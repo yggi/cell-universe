@@ -39,6 +39,7 @@ interface Sound {
   readonly node: number;
   name: string;
   pcm: Uint8Array;
+  crc?: number;
 }
 
 /**
@@ -68,7 +69,7 @@ class SoundsDevice extends FakeDevice {
     if (p[0] === FileOp.LIST) return [0, 0, ...(u16(1) === 0 ? this.sounds.flatMap((s) => [...be16(s.node), 0x1d, ...be32(s.pcm.length), ...file(s), 0]) : [])];
     if (p[0] === FileOp.METADATA && p[1] === 0x02) {
       const s = this.sounds.find((x) => x.node === u16(2));
-      const doc = `{"channels":1,"samplerate":46875,"format":"s16","name":${JSON.stringify(s?.name ?? '')},"crc":1}\0`;
+      const doc = `{"channels":1,"samplerate":46875,"format":"s16","name":${JSON.stringify(s?.name ?? '')}${s?.crc === undefined ? '' : `,"crc":${s.crc}`}}\0`;
       return [...be16(u16(4)), ...(u16(4) === 0 ? [...doc].map((c) => c.charCodeAt(0)) : [])];
     }
     if (p[0] === FileOp.GET && p[1] === 0x00) {
@@ -164,7 +165,8 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
     const state = await read(fake, { onProgress: (p) => progress.push(p) });
     expect(state.problems).toEqual([]);
     expect(state.placements).toHaveLength(34);
-    expect(state.placements[0]).toEqual({ slot: '001', name: 'micro kick' });
+    // the fake's captured metadata carries the slot's crc, as the device reports it
+    expect(state.placements[0]).toEqual({ slot: '001', name: 'micro kick', crc: expect.stringMatching(/^\d+$/) });
     expect(state.placements[33]!.slot).toBe('034');
     expect(state.held).toEqual([]);
     expect(state.facts).toContainEqual({ label: 'OS', value: '2.5.1' });
@@ -260,6 +262,29 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
     const third = await read(changed, { download: true, kept });
     expect(third.held.map((h) => h.slot)).toEqual(['002']);
     expect(fileOps(changed).filter((op) => op === FileOp.GET)).toHaveLength(2);
+  });
+
+  it('knows a slot by its checksum: re-recorded at the same length is pulled, renamed alone is not', async () => {
+    const sounds: Sound[] = [
+      { node: 1, name: 'micro kick', pcm: ramp(350, 7), crc: 11 },
+      { node: 2, name: 'hat', pcm: ramp(40, 3), crc: 22 },
+    ];
+    const page = device();
+    const first = await read(new SoundsDevice(sounds), { download: true });
+    expect(first.placements.map((p) => p.crc)).toEqual(['11', '22']);
+    const snap = await snapshotFiles(page, first, { taken: '2026-12-05T15:01:02Z', sha256, known: new Set(), keep: true });
+    expect(snap.files.find((f) => f.path.startsWith('snapshots/'))!.data).toContain('crc: "11"');
+    const lib = library([{ path: 'devices/ep-133-ko-ii.md', data: `---\nkind: device\ntitle: EP-133 KO II\ndriver: ep-133\n---\n` }, ...snap.files]);
+    const pages: LibraryPage[] = [...lib.pages.values()];
+    const kept = keptFrom(pages.find(isSnapshot), pages);
+    expect(kept.map((k) => k.crc)).toEqual(['11', '22']);
+
+    sounds[0]!.name = 'big kick';
+    sounds[1] = { ...sounds[1]!, pcm: ramp(40, 9), crc: 23 };
+    const changed = new SoundsDevice(sounds);
+    const again = await read(changed, { download: true, kept });
+    expect(again.held.map((h) => h.slot)).toEqual(['002']);
+    expect(again.placements[0]).toEqual({ slot: '001', name: 'big kick', item: kept[0]!.item, crc: '11' });
   });
 
   it('stops when asked, keeping what it pulled and placing every slot', async () => {

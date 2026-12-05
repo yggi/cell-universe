@@ -49,6 +49,8 @@ export interface Kept {
   readonly slot: string;
   readonly item: string;
   readonly name?: string;
+  /** The device's checksum of the slot when it was kept: where both it and the device's now are known, they decide. */
+  readonly crc?: string;
   readonly frames?: number;
   readonly channels?: number;
   readonly bits?: number;

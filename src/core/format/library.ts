@@ -130,6 +130,8 @@ export interface Placement {
   readonly slot: string;
   readonly item?: string;
   readonly name?: string;
+  /** The device's own checksum of what the slot holds, as the device reports it: a slot with the same one is unchanged. */
+  readonly crc?: string;
 }
 
 /** A bundle's slots by what they hold (`samples`, `patches`, `projects`): a page's name per slot, `null` an empty one. */
@@ -414,8 +416,14 @@ function placements(v: YamlValue | undefined, line: number, problems: Problem[])
       return;
     }
     const item = m.item,
-      name = m.name;
-    out.push({ slot: String(slot), ...(typeof item === 'string' ? { item } : {}), ...(typeof name === 'string' ? { name } : {}) });
+      name = m.name,
+      crc = m.crc;
+    out.push({
+      slot: String(slot),
+      ...(typeof item === 'string' ? { item } : {}),
+      ...(typeof name === 'string' ? { name } : {}),
+      ...(typeof crc === 'string' || typeof crc === 'number' ? { crc: String(crc) } : {}),
+    });
   });
   return out;
 }

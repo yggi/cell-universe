@@ -36,13 +36,15 @@ interface Named {
   readonly node: number;
   readonly size: number;
   readonly name?: string;
+  readonly crc?: string;
   readonly rate: number;
   readonly channels: number;
 }
 
 /**
  * Every sound in `/sounds`: a placement per slot (its address, the device's name for it) and, when `download` is asked,
- * each slot's audio as a WAV, unless the library kept it unchanged (the same name and the same length as last read).
+ * each slot's audio as a WAV, unless the library kept it unchanged: the same checksum (the slot's `crc`) as when it was
+ * kept, or, where either is unknown, the same name and the same length.
  */
 export async function readSounds(session: Session, facts: readonly Fact[], options: ReadOptions = {}): Promise<DeviceState> {
   const { signal, onProgress } = options;
@@ -72,11 +74,13 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
     const raw = md.fields?.['name'];
     const name = typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
     const rate = num(md.fields?.['samplerate']);
+    const crc = md.fields?.['crc'];
     if (!md.fields) unread.push(ep133Slot(e.node));
     named.push({
       node: e.node,
       size: e.size,
       ...(name ? { name } : {}),
+      ...(typeof crc === 'number' || (typeof crc === 'string' && crc) ? { crc: String(crc) } : {}),
       rate: rate && Number.isInteger(rate) && rate > 0 ? rate : EP133_RATE,
       channels: num(md.fields?.['channels']) === 2 ? 2 : 1,
     });
@@ -88,6 +92,7 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
   const unchanged = (s: Named): Kept | undefined => {
     const k = kept.get(ep133Slot(s.node));
     const frames = Math.floor(s.size / (2 * s.channels));
+    if (k?.crc !== undefined && s.crc !== undefined) return k.crc === s.crc && (k.channels ?? 1) === s.channels ? k : undefined;
     return k && k.name === s.name && k.frames === frames && (k.channels ?? 1) === s.channels && (k.bits ?? 16) === 16 ? k : undefined;
   };
 
@@ -121,7 +126,7 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
   const placements: Placement[] = entries.map((e) => {
     const s = byNode.get(e.node);
     const k = s && unchanged(s);
-    return { slot: ep133Slot(e.node), ...(s?.name ? { name: s.name } : {}), ...(k ? { item: k.item } : {}) };
+    return { slot: ep133Slot(e.node), ...(s?.name ? { name: s.name } : {}), ...(k ? { item: k.item } : {}), ...(s?.crc ? { crc: s.crc } : {}) };
   });
   return { facts: out, held, placements, problems };
 }
