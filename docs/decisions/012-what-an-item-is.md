@@ -63,7 +63,7 @@ SilverBullet 3.0.1 (its docs and `plugs/index/relation.ts` at 353bbae, read): a 
 ### 6. Version 1 is read, and migrated by a line or two a page
 
 sample → recording, patch → instrument, config → data (its `scheme` the `format`), project → bundle (its layout from its format, its file attached), a set with slots → bundle, a set without → crate, snapshot → bundle with its device; `created` → `added`, a page name in a relation → its wiki link.
-A cells fragment reads as an instrument or a score by its facet, as before; whether it is a fragment or a whole piece is cells' and stays in `cells.role`.
+A cells page with no kind reads as a score, a person telling it otherwise; whether it is a fragment or a whole piece is cells' and stays in `cells.role`.
 
 ## Why
 
