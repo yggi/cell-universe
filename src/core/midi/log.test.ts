@@ -108,3 +108,17 @@ group('named controls', () => {
     expect(l.heard()).toEqual([]);
   });
 });
+
+group('trace pages', () => {
+  it('keep a trace as a data page beside its file, linked to its device, a name never taken twice', async () => {
+    const { tracePages } = await import('../library/traces');
+    const trace = newTrace('cell-universe', '2026-12-05T10:00:00Z', [traced('tx', [0xf0, 0x00, 0x20, 0x29, 0x01, 0xf7], 0), traced('rx', [0xb0, 1, 2], 1500)]);
+    const got = await tracePages(trace, { title: 'Identity', dir: 'traces', sha256: async () => 'ab', taken: (n) => n === 'traces/identity', device: 'devices/circuit-tracks' });
+    expect(got.name).toBe('traces/identity-2');
+    expect(got.files.map((f) => f.path)).toEqual(['traces/identity-2.midi-trace.json', 'traces/identity-2.md']);
+    const page = got.files[1]!.data as string;
+    expect(page).toContain('format: midi-trace');
+    expect(page).toContain('source: "[[devices/circuit-tracks]]"');
+    expect(page).toContain('SysEx 1 from Novation');
+  });
+});

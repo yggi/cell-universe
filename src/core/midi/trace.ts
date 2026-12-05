@@ -3,7 +3,7 @@
  * name the recording it came from (decision 004). Written as `midi-trace/1`; read too, as they are, KO-Multitool's
  * `ko133.trace/1` captures (yggi/ep133-sysex `traces/README.md` @ v0.3.0), whose messages are the same `{ t, dir, hex }`.
  */
-import { fromHex, hex } from './describe';
+import { describe, fromHex, hex, type MessageKind } from './describe';
 
 export const TRACE_SCHEMA = 'midi-trace/1';
 
@@ -75,3 +75,33 @@ export const traced = (dir: 'tx' | 'rx', data: ArrayLike<number>, t: number, por
   ...(port ? { port } : {}),
   hex: hex(data),
 });
+
+/** What a trace holds, at a glance: its length, its messages by direction, by kind, by port, its SysEx by maker. */
+export interface TraceSummary {
+  readonly count: number;
+  /** Milliseconds from its first message to its last. */
+  readonly span: number;
+  readonly tx: number;
+  readonly rx: number;
+  readonly kinds: ReadonlyMap<MessageKind, number>;
+  readonly ports: ReadonlyMap<string, number>;
+  readonly makers: ReadonlyMap<string, number>;
+}
+
+const bump = <K>(m: Map<K, number>, k: K) => m.set(k, (m.get(k) ?? 0) + 1);
+
+export function summarize(trace: Trace): TraceSummary {
+  const kinds = new Map<MessageKind, number>();
+  const ports = new Map<string, number>();
+  const makers = new Map<string, number>();
+  let tx = 0;
+  for (const m of trace.messages) {
+    if (m.dir === 'tx') tx++;
+    const d = describe(bytesOf(m));
+    bump(kinds, d.kind);
+    if (m.port) bump(ports, m.port);
+    if (d.kind === 'sysex') bump(makers, d.maker ?? 'unknown');
+  }
+  const times = trace.messages.map((m) => m.t);
+  return { count: trace.messages.length, span: times.length ? Math.max(...times) - Math.min(...times) : 0, tx, rx: trace.messages.length - tx, kinds, ports, makers };
+}

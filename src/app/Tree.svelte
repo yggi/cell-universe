@@ -4,6 +4,7 @@
   // composer's slots.
   import type { LibraryPage } from '../core';
   import { devices } from './devices.svelte';
+  import { midiLog } from './midilog.svelte';
   import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
   import { addToBundle, addToCrate, editableBundles } from './organize.svelte';
@@ -103,6 +104,10 @@
     <button class="place" aria-current={route.view === 'compose' ? 'page' : undefined} onclick={() => go('compose')}><span class="glyph">▦</span>Compose</button>
     <button class="place" aria-current={route.view === 'import' ? 'page' : undefined} onclick={() => go('import')}><span class="glyph">⇣</span>Import</button>
     <button class="place" aria-current={route.view === 'tags' ? 'page' : undefined} onclick={() => go('tags')}><span class="glyph">#</span>Tags</button>
+    <button class="place" aria-current={route.view === 'midi' ? 'page' : undefined} onclick={() => go('midi')}>
+      <span class="glyph">⇄</span>MIDI log
+      {#if midiLog.recording}<span class="live rec"><span class="dot"></span>rec</span>{:else if midiLog.on}<span class="live"><span class="dot"></span></span>{/if}
+    </button>
   </nav>
 
   <div class="find">
@@ -206,6 +211,12 @@
     width: 1.1rem;
     text-align: center;
     color: var(--soft);
+  }
+  .live.rec {
+    color: var(--warn);
+  }
+  .live.rec .dot {
+    background: var(--warn);
   }
   .live {
     margin-left: auto;

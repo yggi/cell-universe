@@ -13,6 +13,39 @@ export interface Midi {
   output(id: string): MIDIOutput | undefined;
   /** Each message an input by id sends, as it arrives (a running status or a split SysEx as the browser hands it); a function that stops. */
   listen(id: string, take: (data: Uint8Array) => void): () => void;
+  /**
+   * Every message over the wire, both ways, for the log (decision 025): what any input brings, and what the app sends
+   * through any output it hands out; each with the port's name and its time (`performance.now()`'s clock). A function that stops.
+   */
+  tap(take: (m: Tapped) => void): () => void;
+}
+
+export interface Tapped {
+  readonly dir: 'tx' | 'rx';
+  readonly port: string;
+  readonly data: Uint8Array;
+  readonly time: number;
+}
+
+/**
+ * An output whose sends the taps also see: the browser's own, behind a proxy that only looks at `send`, so a driver's
+ * transport and a score's player send as before (decision 025: the log never changes what goes on the wire).
+ */
+function tapped(output: MIDIOutput, taps: ReadonlySet<(m: Tapped) => void>): MIDIOutput {
+  return new Proxy(output, {
+    get(target, key) {
+      if (key === 'send')
+        return (data: number[] | Uint8Array, timestamp?: number) => {
+          target.send(data, timestamp);
+          if (taps.size) {
+            const m = { dir: 'tx' as const, port: target.name ?? target.id, data: Uint8Array.from(data), time: timestamp ?? performance.now() };
+            for (const t of taps) t(m);
+          }
+        };
+      const v = Reflect.get(target, key, target) as unknown;
+      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+    },
+  });
 }
 
 /**
@@ -55,6 +88,11 @@ export async function connectMidi(onChange: () => void): Promise<Midi | string> 
   const access = await MidiAccess.connect({ onChange }, { sysex: true });
   if (typeof access === 'string') return access;
   const raw = access.access;
+  const taps = new Set<(m: Tapped) => void>();
+  const out = (id: string) => {
+    const o = raw.outputs.get(id);
+    return o && tapped(o, taps);
+  };
   return {
     access,
     ports() {
@@ -63,7 +101,7 @@ export async function connectMidi(onChange: () => void): Promise<Midi | string> 
       const port = (p: { id: string; name: string; manufacturer: string }): Port => ({ id: p.id, name: p.name, manufacturer: p.manufacturer });
       return { inputs: all.inputs.filter(live).map(port), outputs: all.outputs.filter(live).map(port) };
     },
-    output: (id) => raw.outputs.get(id),
+    output: out,
     listen(id, take) {
       const input = raw.inputs.get(id);
       if (!input) return () => {};
@@ -71,9 +109,28 @@ export async function connectMidi(onChange: () => void): Promise<Midi | string> 
       input.addEventListener('midimessage', handler);
       return () => input.removeEventListener('midimessage', handler);
     },
+    tap(take) {
+      taps.add(take);
+      const heard = new Map<MIDIInput, (e: MIDIMessageEvent) => void>();
+      const follow = () => {
+        for (const input of raw.inputs.values()) {
+          if (heard.has(input) || input.state === 'disconnected') continue;
+          const handler = (e: MIDIMessageEvent) => e.data && take({ dir: 'rx', port: input.name ?? input.id, data: e.data, time: e.timeStamp });
+          input.addEventListener('midimessage', handler);
+          heard.set(input, handler);
+        }
+      };
+      follow();
+      raw.addEventListener('statechange', follow);
+      return () => {
+        taps.delete(take);
+        raw.removeEventListener('statechange', follow);
+        for (const [input, handler] of heard) input.removeEventListener('midimessage', handler);
+      };
+    },
     linkTo(found) {
       const input = found.input && raw.inputs.get(found.input.id);
-      const output = found.output && raw.outputs.get(found.output.id);
+      const output = found.output && out(found.output.id);
       if (!input || !output) return `${found.name} needs an input and an output to be read`;
       return linkOver(new MidiTransport(input, output), { ep133: found.driver.id === 'ep-133' });
     },

@@ -7,6 +7,7 @@
   import { devices } from './app/devices.svelte';
   import Home from './app/Home.svelte';
   import Import from './app/Import.svelte';
+  import MidiLogView from './app/MidiLogView.svelte';
   import { codeOf } from './app/kinds';
   import KindView from './app/KindView.svelte';
   import { contextFixed, treeFixed } from './app/layout.svelte';
@@ -128,6 +129,8 @@
         <Home />
       {:else if route.view === 'import'}
         <Import />
+      {:else if route.view === 'midi'}
+        <MidiLogView />
       {:else if !session.library}
         <p class="soft">{session.busy ? 'Opening the library…' : 'The library did not open.'}</p>
       {:else if route.view === 'tags'}
