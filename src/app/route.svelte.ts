@@ -1,18 +1,16 @@
-// Where the app is: a view and the page open in it, in the address's hash (`#/sounds/sounds/pack/00-kick`), so the
+// Where the app is: a view and the page open in it, in the address's hash (`#/recordings/recordings/pack/00-kick`), so the
 // browser's back button and a bookmark work. The views follow the library's kinds (decision 012), grouped.
 import type { LibraryPage } from '../core';
 
 export const VIEWS = [
   { id: 'overview', label: 'Library', group: '' },
-  { id: 'sounds', label: 'Sounds', group: 'Play', kinds: ['sound'] },
-  { id: 'scores', label: 'Scores', group: 'Play', kinds: ['score'] },
-  { id: 'snippets', label: 'Snippets', group: 'Play', kinds: ['snippet'] },
-  { id: 'instruments', label: 'Instruments', group: 'Make', kinds: ['instrument'] },
-  { id: 'engines', label: 'Engines', group: 'Make', kinds: ['engine'] },
-  { id: 'modules', label: 'Modules', group: 'Make', kinds: ['module'] },
-  { id: 'effects', label: 'Effects', group: 'Make', kinds: ['effect'] },
+  { id: 'recordings', label: 'Recordings', group: 'Static', kinds: ['recording'] },
+  { id: 'scores', label: 'Scores', group: 'Static', kinds: ['score'] },
+  { id: 'instruments', label: 'Instruments', group: 'Transform', kinds: ['instrument'] },
+  { id: 'processors', label: 'Processors', group: 'Transform', kinds: ['processor'] },
+  { id: 'bundles', label: 'Bundles', group: 'Hold', kinds: ['bundle'] },
+  { id: 'crates', label: 'Crates', group: 'Hold', kinds: ['crate'] },
   { id: 'devices', label: 'Devices', group: 'Hold' },
-  { id: 'sets', label: 'Sets & snapshots', group: 'Hold', kinds: ['set', 'snapshot'] },
   { id: 'data', label: 'Data & notes', group: 'Hold', kinds: ['data', 'prose'] },
   { id: 'compose', label: 'Compose a pack', group: 'Do' },
   { id: 'import', label: 'Import', group: 'Do' },
@@ -21,14 +19,13 @@ export type View = (typeof VIEWS)[number]['id'];
 
 /** What each kind is, in a line, for the views' heads (decision 012). */
 export const ABOUT: { readonly [K in LibraryPage['kind']]?: string } = {
-  sound: 'Plays on its own: a sample, a song, a live set, a recording. Free to play: the channels’ levels.',
-  score: 'Played through instruments: MIDI, sheet music, cells events. Free to play: tempo and swing.',
-  snippet: 'A narrow piece of a score: a theme, a phrase, a motif, a bassline.',
-  instrument: 'Fills a role in a score, events to audio: a synth patch, a cells synthesizer, a DX7 voice.',
-  engine: 'Makes instruments from parameters: the Circuit’s synth, Dexed, cells.',
-  module: 'Events and parameters to events: arpeggiators, sequencers, arrangers.',
-  effect: 'Audio in, audio out.',
-  data: 'An opaque file, kept as it is.',
+  recording: 'Static audio: a sample, a song, a live set, a multitrack. Free to play: the channels’ levels.',
+  score: 'Static events, played through instruments: MIDI, cells. Free to play: tempo and swing.',
+  instrument: 'Events in, audio out: a synth patch, a kit, a cells instrument, a DX7 voice; its engine reads it.',
+  processor: 'Gives what it takes: audio to audio (a filter, a delay) or events to events (an arpeggiator, a sequencer).',
+  bundle: 'Parts in slots, loaded or played as one: a pack, a project, a snapshot of a device.',
+  crate: 'Pages by your choosing, in your order; a page may be in many crates.',
+  data: 'A file of unknown use, kept as it is.',
 };
 
 class Route {

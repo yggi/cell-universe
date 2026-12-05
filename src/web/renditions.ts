@@ -1,4 +1,4 @@
-// Renditions made from the library's sounds and cached in its hidden `.renditions/` folder, by their key's hash: derived
+// Renditions made from the library's recordings and cached in its hidden `.renditions/` folder, by their key's hash: derived
 // files, never pages (docs/format.md), made again when the steps' version changes (RENDITION).
 import { attachmentPath, fits, readWavInfo, render, renditionKey, type ItemPage, type Target } from '../core';
 import { sha256 } from './codec';

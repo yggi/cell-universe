@@ -49,7 +49,7 @@
       </ul>
     {/if}
     {#if live?.state.problems.length}<p class="warn">{live.state.problems.join('; ')}</p>{/if}
-    {#if !live && last}<p class="soft"><a href="#/sets/{last.name}">The snapshot</a></p>{/if}
+    {#if !live && last}<p class="soft"><a href="#/bundles/{last.name}">The snapshot</a></p>{/if}
   {:else}
     <p class="soft">Never read{driver?.read ? '' : ': its driver reads nothing yet'}.</p>
   {/if}

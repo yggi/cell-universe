@@ -1,5 +1,5 @@
-// A composition of the library back into a pack: its slots' pages, their files read from the store, sounds as renditions.
-import { attachmentPath, fitsSlot, readPatchSysex, CIRCUIT_TRACKS, SLOT_HOLDS, type Composition, type Library, type PackSpec, type SlotKind } from '../core';
+// A composition of the library back into a pack: its slots' pages, their files read from the store, recordings as renditions.
+import { attachmentPath, fitsSlot, isItem, readPatchSysex, CIRCUIT_TRACKS, SLOT_HOLDS, type Composition, type Library, type PackSpec, type SlotKind } from '../core';
 import { renditionOf } from './renditions';
 import { readBytes, type Store } from './store';
 
@@ -17,7 +17,7 @@ export async function specOf(store: Store, library: Library, c: Composition, pro
   const samples = [];
   for (const [i, name] of c.slots.samples.entries()) {
     const page = pageOf('samples', name, i);
-    if (!page) {
+    if (!page || !isItem(page)) {
       samples.push(null);
       continue;
     }

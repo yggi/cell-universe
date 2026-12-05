@@ -23,9 +23,10 @@ function fake(answer: (sent: Uint8Array) => Uint8Array | null): Link & { sent: n
   };
 }
 
-const patch = (name: string) => {
+const patch = (name: string, category = 2) => {
   const body = new Uint8Array(PATCH_BYTES);
   body.set(new TextEncoder().encode(name));
+  body[16] = category;
   return body;
 };
 
@@ -81,6 +82,12 @@ describe('the device framework', () => {
     expect((await readCircuitTracks(fake(() => null))).problems).toEqual([expect.stringContaining('synth 1'), expect.stringContaining('synth 2')]);
   });
 
+  it('finds a Circuit Tracks on its main port only, as Components does', () => {
+    const names = ['Circuit Tracks MIDI', 'Circuit Tracks DAW', 'Circuit Tracks MIDI 2', 'Circuit Tracks Bootloader'];
+    const ports = names.map((name, i) => ({ id: String(i), name }));
+    expect(discover({ inputs: ports, outputs: ports }).map((f) => f.name)).toEqual(['Circuit Tracks']);
+  });
+
   it('adds a found device as a page, finds it again, and snapshots what it holds, keeping what the library lacks', async () => {
     const [found] = discover({ inputs: [{ id: 'i', name: 'Circuit Tracks MIDI' }], outputs: [{ id: 'o', name: 'Circuit Tracks MIDI' }] });
     const page = devicePage(found!, '2026-12-05T15:00:00Z');
@@ -108,9 +115,20 @@ describe('the device framework', () => {
       snap.files.filter((f) => typeof f.data !== 'string').map((f) => f.path),
     );
     expect(library.problems).toEqual([]);
+    const kept = snap.files.find((f) => f.path.endsWith('.md') && f.path.startsWith('instruments/'))!;
+    expect(library.pages.get(kept.path.slice(0, -3))).toMatchObject({
+      kind: 'instrument',
+      engine: 'circuit',
+      title: 'Bass One',
+      added: '2026-12-05T15:01:02Z',
+      source: { page: 'devices/circuit-tracks' },
+      meta: { category: 2 },
+    });
+    expect(kept.data).toContain('source: "[[devices/circuit-tracks]]"');
     expect(library.pages.get(snap.name)).toMatchObject({
-      kind: 'snapshot',
+      kind: 'bundle',
       device: 'devices/circuit-tracks',
+      taken: '2026-12-05T15:01:02Z',
       placements: [
         { slot: 'synth-1', name: 'Bass One' },
         { slot: 'synth-2', name: 'Pad Two' },

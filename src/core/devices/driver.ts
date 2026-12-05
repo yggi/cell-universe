@@ -40,8 +40,10 @@ export interface Held {
   readonly slot: string;
   readonly name: string;
   /** The library's kind for it. */
-  readonly kind: 'instrument' | 'sound' | 'score' | 'data';
+  readonly kind: 'instrument' | 'recording' | 'score' | 'data';
   readonly engine?: string;
+  /** A patch's category, as its engine numbers it (a Circuit patch's byte 16). */
+  readonly category?: number;
   readonly format: string;
   /** The file's extension. */
   readonly ext: string;
@@ -70,7 +72,7 @@ export interface Driver {
   readonly recovery: string;
   readonly capabilities: readonly Capability[];
   /** Its MIDI ports' names, most certain first, each with where it was seen. Empty: it is no MIDI device. */
-  readonly ports: readonly { readonly pattern: RegExp; readonly seen: string }[];
+  readonly ports: readonly { readonly pattern: RegExp; readonly seen: string; readonly except?: RegExp }[];
   /** Reads its state over a link; absent when nothing may be asked of it yet. */
   readonly read?: (link: Link) => Promise<DeviceState>;
 }

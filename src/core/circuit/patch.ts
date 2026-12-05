@@ -9,6 +9,15 @@
  * is read here and never written.
  */
 
+/**
+ * A patch's category, by its byte 16, as Novation Components names them (Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html,
+ * lines 142–150, @ a79a2df, read): 0 none, 14 voice.
+ */
+export const CATEGORIES = ['None', 'Arp', 'Bass', 'Bell', 'Classic', 'Drum', 'Keyboard', 'Lead', 'Movement', 'Pad', 'Poly', 'SFX', 'String', 'User', 'Voc'] as const;
+
+/** A category's name, or undefined for a number Components doesn't name. */
+export const categoryName = (category: number): string | undefined => CATEGORIES[category];
+
 export const PATCH_BYTES = 340;
 const NOVATION = [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64] as const;
 
@@ -16,6 +25,7 @@ const NOVATION = [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64] as const;
 export interface CircuitPatch {
   readonly body: Uint8Array;
   readonly name: string;
+  /** Its category, a number; `CATEGORIES` names it. */
   readonly category: number;
   readonly genre: number;
 }

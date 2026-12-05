@@ -1,32 +1,35 @@
 /**
- * A pack composed from anything in the library: pages placed in a device's numbered slots, saved as a set page before it is
+ * A pack composed from anything in the library: pages placed in a device's numbered slots, saved as a bundle before it is
  * ever a file (cell-universe#4). A project plays its pack's samples and patches by slot number, so a project carried away
  * from its pack's slots is warned about, never refused.
  */
 
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
-import { isItem, isWav, type ItemPage, type Library, type LibraryPage, type SetPage } from '../format/library';
+import { isItem, isWav, linked, slotted, type BundlePage, type ItemPage, type Library, type LibraryPage } from '../format/library';
 import { SAMPLE_SECONDS, SLOTS, slug, type LibraryFile } from '../circuit/pack';
 
 export type SlotKind = keyof typeof SLOTS;
 export const SLOT_KINDS: readonly SlotKind[] = ['samples', 'patches', 'projects'];
-/** What each slot list holds, in words, and whether a page is one: a WAV sound, a Circuit instrument, a Circuit Tracks project. */
-export const SLOT_HOLDS: { readonly [K in SlotKind]: string } = { samples: 'a WAV sound', patches: 'a Circuit Tracks instrument', projects: 'a Circuit Tracks project' };
+/** The layout of a Circuit Tracks pack (decision 012): a bundle of samples, patches and projects in their slots. */
+export const PACK_LAYOUT = 'circuit-tracks/pack';
 
-export function fitsSlot(page: LibraryPage | undefined, what: SlotKind): page is ItemPage {
-  if (!isItem(page) || !page.attachment) return false;
-  if (what === 'samples') return page.kind === 'sound' && isWav(page);
-  if (what === 'patches') return page.kind === 'instrument' && page.engine === 'circuit';
-  return page.kind === 'sound' && page.format === 'circuit-tracks-ncs';
+/** What each slot list holds, in words, and whether a page is one: a WAV recording, a Circuit instrument, a Circuit Tracks project. */
+export const SLOT_HOLDS: { readonly [K in SlotKind]: string } = { samples: 'a WAV recording', patches: 'a Circuit Tracks instrument', projects: 'a Circuit Tracks project' };
+
+export function fitsSlot(page: LibraryPage | undefined, what: SlotKind): page is ItemPage | BundlePage {
+  if (!page || !('attachment' in page) || !page.attachment) return false;
+  if (what === 'samples') return isItem(page) && page.kind === 'recording' && isWav(page);
+  if (what === 'patches') return isItem(page) && page.kind === 'instrument' && page.engine === 'circuit';
+  return page.kind === 'bundle' && page.format === 'circuit-tracks-ncs';
 }
 
 export interface Composition {
   readonly title: string;
   readonly color: string;
   readonly slots: { readonly [K in SlotKind]: readonly (string | null)[] };
-  /** The set page it was opened from, if any: saving writes back to it. */
-  readonly set?: string;
+  /** The bundle it was opened from, if any: saving writes back to it. */
+  readonly bundle?: string;
 }
 
 const full = (list: readonly (string | null)[] | undefined, n: number) => Array.from({ length: n }, (_, i) => list?.[i] ?? null);
@@ -35,12 +38,12 @@ export function newComposition(title: string): Composition {
   return { title, color: 'blue', slots: { samples: full([], SLOTS.samples), patches: full([], SLOTS.patches), projects: full([], SLOTS.projects) } };
 }
 
-export function compositionOf(set: SetPage): Composition {
+export function compositionOf(pack: BundlePage): Composition {
   return {
-    title: set.title,
-    color: typeof set.meta.color === 'string' ? set.meta.color : 'blue',
-    slots: { samples: full(set.slots.samples, SLOTS.samples), patches: full(set.slots.patches, SLOTS.patches), projects: full(set.slots.projects, SLOTS.projects) },
-    set: set.name,
+    title: pack.title,
+    color: typeof pack.meta.color === 'string' ? pack.meta.color : 'blue',
+    slots: { samples: full(pack.slots.samples, SLOTS.samples), patches: full(pack.slots.patches, SLOTS.patches), projects: full(pack.slots.projects, SLOTS.projects) },
+    bundle: pack.name,
   };
 }
 
@@ -66,20 +69,20 @@ const trim = (list: readonly (string | null)[]) => {
   return list.slice(0, n);
 };
 
-/** The composition as a set page, at its own name or `sets/<slug>`. */
-export function compositionPage(c: Composition, options: { readonly created?: string; readonly previous?: SetPage } = {}): LibraryFile {
-  const name = c.set ?? `sets/${slug(c.title, 'pack')}`;
+/** The composition as a bundle, at its own name or `packs/<slug>`. */
+export function compositionPage(c: Composition, options: { readonly added?: string; readonly previous?: BundlePage } = {}): LibraryFile {
+  const name = c.bundle ?? `packs/${slug(c.title, 'pack')}`;
   const keep = options.previous?.meta ?? {};
   const frontmatter: { [key: string]: YamlValue } = {
     ...keep,
-    kind: 'set',
+    kind: 'bundle',
     title: c.title,
     tags: [...new Set([...(options.previous?.tags ?? []), 'circuit-tracks', 'pack'])],
-    ...(keep.created === undefined && options.created ? { created: options.created } : {}),
+    ...(keep.added === undefined && options.added ? { added: options.added } : {}),
+    layout: PACK_LAYOUT,
     color: c.color,
-    slots: { samples: trim(c.slots.samples), patches: trim(c.slots.patches), projects: trim(c.slots.projects) },
+    slots: { samples: trim(c.slots.samples).map(linked), patches: trim(c.slots.patches).map(linked), projects: trim(c.slots.projects).map(linked) },
   };
-  delete frontmatter.members;
   const body = options.previous?.body ?? 'A Circuit Tracks pack composed in cell-universe.\n';
   return { path: `${name}.md`, data: writePage({ frontmatter, body }) };
 }
@@ -101,7 +104,7 @@ export function checkComposition(library: Library, c: Composition): Check {
       if (name === null) return;
       const page = library.pages.get(name);
       if (!fitsSlot(page, what)) problems.push(`${what} slot ${i}: ${name} is not ${SLOT_HOLDS[what]}`);
-      else if (what === 'samples' && page.frames && page.rate) {
+      else if (what === 'samples' && isItem(page) && page.frames && page.rate) {
         const r = page.recipe;
         seconds += (Math.min(r.end ?? page.frames, page.frames) - (r.start ?? 0)) / page.rate;
       }
@@ -116,9 +119,9 @@ export function checkComposition(library: Library, c: Composition): Check {
 }
 
 function projectMoves(library: Library, c: Composition, project: LibraryPage, slot: number): string[] {
-  const from = project.source ? library.pages.get(project.source) : undefined;
-  if (!from || from.kind !== 'set') return [`project ${slot} "${project.title}": its pack is unknown, and it plays samples and patches by slot`];
-  if (from.name === c.set) return [];
+  const from = project.source && 'page' in project.source ? library.pages.get(project.source.page) : undefined;
+  if (!from || from.kind !== 'bundle') return [`project ${slot} "${project.title}": its pack is unknown, and it plays samples and patches by slot`];
+  if (from.name === c.bundle) return [];
   const moved: string[] = [];
   for (const what of ['samples', 'patches'] as const)
     (from.slots[what] ?? []).forEach((was, i) => {
@@ -129,13 +132,12 @@ function projectMoves(library: Library, c: Composition, project: LibraryPage, sl
   return [`project ${slot} "${project.title}" came from ${from.title}: it plays by slot, and ${shown} hold${moved.length === 1 ? 's' : ''} something else here`];
 }
 
-/** Every set that holds a page, by the page's name. */
+/** Every bundle and crate that holds a page, by the page's name; snapshots left out (what a device held, not a choice). */
 export function usages(library: Library): ReadonlyMap<string, readonly string[]> {
   const out = new Map<string, string[]>();
   for (const page of library.pages.values()) {
-    if (page.kind !== 'set') continue;
-    const held = new Set([...page.members, ...Object.values(page.slots).flat()]);
-    for (const m of held) if (m !== null) out.set(m, [...(out.get(m) ?? []), page.name]);
+    const held = page.kind === 'crate' ? page.members : page.kind === 'bundle' && page.device === undefined ? slotted(page.slots) : [];
+    for (const m of new Set(held)) out.set(m, [...(out.get(m) ?? []), page.name]);
   }
   return out;
 }

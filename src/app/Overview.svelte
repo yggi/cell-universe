@@ -27,7 +27,7 @@
 {#if !library}
   <section class="welcome">
     <h2>Open a library</h2>
-    <p>A library is a folder of markdown pages beside their files: samples, patches, projects, sets and cells fragments.</p>
+    <p>A library is a folder of markdown pages beside their files: recordings, scores, instruments, processors, bundles, crates, devices and cells fragments (decision 012).</p>
     <p>
       <strong>This browser's storage</strong> needs no permission and suits the tablet. <strong>A folder</strong> on the desktop keeps the pages where you can see them, version them,
       or open them in SilverBullet.
@@ -42,8 +42,9 @@
   {#if old}
     <section class="upgrade">
       <p>
-        <strong>This library is in {library.format}.</strong> It reads as it is. Upgrading writes {FORMAT}: each page's old kind becomes its new one (a sample is a sound, a patch
-        an instrument, a project a sound, a config data), one line each, nothing else touched (decision 012).
+        <strong>This library is in {library.format}.</strong> It reads as it is. Upgrading writes {FORMAT}: a sample becomes a recording, a patch an instrument, a config data, a
+        project, a set with slots or a snapshot a bundle, a set without slots a crate; `created` becomes `added`, and a page named in a link becomes its wiki link, so SilverBullet
+        sees it (decision 012). A page changes by a line or two, a list of links by its lines.
       </p>
       <button disabled={session.busy} onclick={upgrade}>Upgrade the library</button>
     </section>

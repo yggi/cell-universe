@@ -58,9 +58,9 @@
               onclick={() => onpick(p)}
             >
               <span class="title">{p.title}</span>
-              {#if p.kind === 'sound' && p.frames && p.rate}<span class="soft">
+              {#if p.kind === 'recording' && p.frames && p.rate}<span class="soft">
                   {(p.frames / p.rate).toFixed(2)} s
-                </span>{:else if (p.kind === 'score' || p.kind === 'snippet') && typeof p.meta.seconds === 'number'}<span class="soft">{p.meta.seconds.toFixed(1)} s</span>{/if}
+                </span>{:else if p.kind === 'score' && typeof p.meta.seconds === 'number'}<span class="soft">{p.meta.seconds.toFixed(1)} s</span>{/if}
             </button>
           </li>
         {/each}

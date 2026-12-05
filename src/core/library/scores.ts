@@ -7,7 +7,7 @@ import { midiFacts, readMidi } from '../midi/smf';
 
 export async function scorePages(
   file: { readonly name: string; readonly bytes: Uint8Array },
-  options: { readonly dir: string; readonly sha256: Sha256; readonly created?: string; readonly tags?: readonly string[]; readonly kind?: 'score' | 'snippet' },
+  options: { readonly dir: string; readonly sha256: Sha256; readonly added?: string; readonly tags?: readonly string[] },
 ): Promise<{ readonly files: readonly LibraryFile[]; readonly hash: string } | { readonly problem: string }> {
   const midi = readMidi(file.bytes);
   if ('problem' in midi) return { problem: `${file.name}: ${midi.problem}` };
@@ -16,10 +16,10 @@ export async function scorePages(
   const hash = `sha256:${await options.sha256(file.bytes)}`;
   const named = midi.tracks.map((t) => t.name).filter((n): n is string => !!n);
   const frontmatter: { [key: string]: YamlValue } = {
-    kind: options.kind ?? 'score',
+    kind: 'score',
     title,
     tags: [...(options.tags ?? [])],
-    ...(options.created ? { created: options.created } : {}),
+    ...(options.added ? { added: options.added } : {}),
     format: 'midi',
     attachment: `${base}.mid`,
     hash,

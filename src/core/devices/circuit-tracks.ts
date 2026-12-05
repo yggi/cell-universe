@@ -2,8 +2,9 @@
  * Novation Circuit Tracks. Facts: docs/devices.md. Its reads, all from Novation's Circuit Tracks Programmer's Reference
  * Guide v3 (read, not yet run here): the Current Patch Dump Request `F0 00 20 29 01 64 40 <0 synth 1 | 1 synth 2> F7`
  * (p. 14) is answered over USB with a 350-byte Replace Current Patch holding that synth's patch, and messages are at least
- * 20 ms apart. The guide documents no identity reply, so no Universal Device Inquiry is sent; the device is found by its
- * port's name.
+ * 20 ms apart. A patch's name is its first 16 bytes and its category byte 16 (pp. 13–15). The guide documents no identity
+ * reply, so no Universal Device Inquiry is sent; the device is found by its port's name, the main port as Components picks
+ * it (Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html:2654 @ a79a2df, read).
  */
 
 import type { Driver, DeviceState, Held, Link } from './driver';
@@ -24,7 +25,17 @@ export async function readCircuitTracks(link: Link): Promise<DeviceState> {
     }
     const patch = readPatchSysex(reply);
     if ('problem' in patch) problems.push(`synth ${synth + 1}: ${patch.problem}`);
-    else held.push({ slot: `synth-${synth + 1}`, name: patch.name || `Synth ${synth + 1}`, kind: 'instrument', engine: 'circuit', format: 'syx', ext: 'syx', bytes: reply });
+    else
+      held.push({
+        slot: `synth-${synth + 1}`,
+        name: patch.name || `Synth ${synth + 1}`,
+        kind: 'instrument',
+        engine: 'circuit',
+        category: patch.category,
+        format: 'syx',
+        ext: 'syx',
+        bytes: reply,
+      });
   }
   return { facts: [], held, placements: held.map((h) => ({ slot: h.slot, name: h.name })), problems };
 }
@@ -36,7 +47,14 @@ export const CIRCUIT_TRACKS_DRIVER: Driver = {
   engines: ['circuit'],
   sampleRate: 48000,
   recovery: 'the previous pack kept as a backup by Components; a bootloader at power-on with Scales + Preset + Note',
-  ports: [{ pattern: /circuit\s*tracks/i, seen: '"Circuit Tracks MIDI" on macOS, in namirsab/circuit-tracks-tools midi-monitor/sysexprojectsend.mmon @ f064cee' }],
+  ports: [
+    {
+      pattern: /circuit\s*tracks/i,
+      // its other ports (a DAW port, the DIN port, the bootloader's) are left out, as Components leaves them
+      except: /MIDIIN|MIDIOUT|MIDI 2|MIDI 3|DAW|DIN|Bootloader/i,
+      seen: '"Circuit Tracks MIDI" on macOS, in namirsab/circuit-tracks-tools midi-monitor/sysexprojectsend.mmon @ f064cee; the main port only, as in Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html:2654 @ a79a2df',
+    },
+  ],
   read: readCircuitTracks,
   capabilities: [
     { what: 'Packs read into the library', tier: 'read', standing: 'done', via: '.circuittrackspack files' },

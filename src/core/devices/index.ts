@@ -2,7 +2,7 @@
 
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
-import type { DevicePage, LibraryPage } from '../format/library';
+import { linkTo, type DevicePage, type LibraryPage } from '../format/library';
 import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
 import { CIRCUIT_TRACKS_DRIVER } from './circuit-tracks';
 import type { DeviceState, Driver } from './driver';
@@ -45,18 +45,18 @@ export const baseName = (name: string): string =>
 export function discover(ports: { readonly inputs: readonly Port[]; readonly outputs: readonly Port[] }, drivers: readonly Driver[] = DRIVERS): Found[] {
   const found: Found[] = [];
   const taken = new Set<string>();
-  const matches = (p: Port, re: RegExp) => re.test(p.name) || (!!p.manufacturer && re.test(p.manufacturer));
+  const matches = (p: Port, re: RegExp, except?: RegExp) => !except?.test(p.name) && (re.test(p.name) || (!!p.manufacturer && re.test(p.manufacturer)));
   for (const driver of drivers)
-    for (const { pattern } of driver.ports) {
+    for (const { pattern, except } of driver.ports) {
       for (const output of ports.outputs) {
-        if (taken.has(`o${output.id}`) || !matches(output, pattern)) continue;
+        if (taken.has(`o${output.id}`) || !matches(output, pattern, except)) continue;
         const input = ports.inputs.find((i) => !taken.has(`i${i.id}`) && baseName(i.name) === baseName(output.name));
         taken.add(`o${output.id}`);
         if (input) taken.add(`i${input.id}`);
         found.push({ driver, name: baseName(output.name), output, ...(input ? { input } : {}) });
       }
       for (const input of ports.inputs) {
-        if (taken.has(`i${input.id}`) || !matches(input, pattern)) continue;
+        if (taken.has(`i${input.id}`) || !matches(input, pattern, except)) continue;
         taken.add(`i${input.id}`);
         found.push({ driver, name: baseName(input.name), input });
       }
@@ -71,20 +71,20 @@ export function pageOf(found: Found, pages: Iterable<LibraryPage>): DevicePage |
 }
 
 /** A device page for a found device. */
-export function devicePage(found: Found, created: string): LibraryFile {
+export function devicePage(found: Found, added: string): LibraryFile {
   const name = `devices/${slug(found.name, found.driver.id)}`;
   return {
     path: `${name}.md`,
     data: writePage({
-      frontmatter: { kind: 'device', title: found.name, tags: [found.driver.id], created, driver: found.driver.id, port: found.name },
+      frontmatter: { kind: 'device', title: found.name, tags: [found.driver.id], added, driver: found.driver.id, port: found.name },
       body: `A ${found.driver.maker} ${found.driver.name}, found on the port ${found.name}.\n`,
     }),
   };
 }
 
 /**
- * A device's state as library files: a snapshot page (its facts, and a placement per slot read, its item the hash of
- * what was read) and, for each thing held that the library lacks (by hash), its file and page, so it can be kept.
+ * A device's state as library files: a snapshot, a bundle with the device and the time (its facts, and a placement per
+ * slot read, its item the hash of what was read) and, for each thing held that the library lacks (by hash), its file and page, so it can be kept.
  */
 export async function snapshotFiles(
   device: DevicePage,
@@ -114,9 +114,10 @@ export async function snapshotFiles(
             kind: held.kind,
             title: held.name,
             tags: [...device.tags],
-            created: options.taken,
-            source: device.name,
+            added: options.taken,
+            source: linkTo(device.name),
             ...(held.engine ? { engine: held.engine } : {}),
+            ...(held.category !== undefined ? { category: held.category } : {}),
             format: held.format,
             attachment: `${base}.${held.ext}`,
             hash,
@@ -131,10 +132,10 @@ export async function snapshotFiles(
     path: `${name}.md`,
     data: writePage({
       frontmatter: {
-        kind: 'snapshot',
+        kind: 'bundle',
         title: `${device.title}, ${options.taken.slice(0, 16).replace('T', ' ')}`,
         tags: [...device.tags],
-        device: device.name,
+        device: linkTo(device.name),
         taken: options.taken,
         placements,
         ...(state.facts.length ? { facts } : {}),

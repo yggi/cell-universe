@@ -1,6 +1,6 @@
 // The devices as the app sees them: MIDI asked for once, the ports watched, each found device matched to its page in
 // the library (online), and what each was read holding, this session (current) or last saved (the latest snapshot).
-import { devicePage, discover, driverOf, isItem, pageOf, snapshotFiles, type DevicePage, type DeviceState, type Found, type SnapshotPage } from '../core';
+import { devicePage, discover, driverOf, isItem, isSnapshot, pageOf, snapshotFiles, type DevicePage, type DeviceState, type Found, type BundlePage } from '../core';
 import { sha256 } from '../web/codec';
 import { connectMidi, midiGranted, type Midi } from '../web/midi';
 import { now, session } from './session.svelte';
@@ -47,9 +47,9 @@ class Devices {
   }
 
   /** The latest snapshot of a device in the library. */
-  lastSnapshot(page: DevicePage): SnapshotPage | undefined {
+  lastSnapshot(page: DevicePage): (BundlePage & { readonly taken: string }) | undefined {
     return [...(session.library?.pages.values() ?? [])]
-      .filter((p): p is SnapshotPage => p.kind === 'snapshot' && p.device === page.name)
+      .filter((p): p is BundlePage & { readonly device: string; readonly taken: string } => isSnapshot(p) && p.device === page.name)
       .sort((a, b) => b.taken.localeCompare(a.taken))[0];
   }
 
