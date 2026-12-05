@@ -1,6 +1,6 @@
 # 012 · What an item is: five kinds by what flows in and out, a bundle and a crate, one relation that says what reads or made each, links SilverBullet indexes
 
-**Date:** 2026-12-05 · **Status:** proposed. The names and the model are the owner's rulings (2026-12-05, after a naming round across the family): "crate is good, processor is good. one kind with stream. snapshot as a bundle with a device, similar as engine of instrument, source of sample, driver of device"; snippet dropped "until we really need it"; "device and data stay". The SilverBullet details (section 5) are proposed and await the owner.
+**Date:** 2026-12-05 · **Status:** accepted. The names and the model are the owner's rulings (2026-12-05, after a naming round across the family): "crate is good, processor is good. one kind with stream. snapshot as a bundle with a device, similar as engine of instrument, source of sample, driver of device"; snippet dropped "until we really need it"; "device and data stay". The SilverBullet details (section 5): "details look good" (the owner, 2026-12-05).
 
 ## Context
 
@@ -48,8 +48,9 @@ A **device** is a page with a `driver` (decision 007's device model); what it ho
 An instrument's or a processor's engine, a recording's or a score's source, a device's driver, a bundle's layout and a snapshot's device: one relation per kind, its key the relation's name.
 Engines, drivers and layouts are names the code knows; a source and a device are pages.
 Everything else (what a device holds, which crates hold a page, duplicates by hash) is derived from these and the slots, never written.
+They are not one key (an `origin`): an engine, a driver and a layout are what reads a page, names the code knows; a source and a device are where it came from, pages; one key would hold both and say less (the owner: "only if it brings actual benefit").
 
-### 5. The frontmatter is the store, and SilverBullet indexes it (proposed)
+### 5. The frontmatter is the store, and SilverBullet indexes it
 
 SilverBullet 3.0.1 (its docs and `plugs/index/relation.ts` at 353bbae, read): a frontmatter key's value is a page attribute; a wiki link in a top-level value, or a nested value that is exactly one link, is indexed as a relation whose kind is the key; file metadata (`name`, `created`, `lastModified`, `perm`) wins over a frontmatter key of the same name; `tags` are its user tags.
 
