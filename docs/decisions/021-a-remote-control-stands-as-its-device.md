@@ -7,7 +7,7 @@
 [Decision 020](020-live-control.md) lets a driver's remote control send its vendor's documented notes, CCs and NRPNs, which change only what is playing.
 Its first panels were lists of what can be sent, not the device: a player looked for a knob where it isn't on the hardware.
 A vendor's MIDI reaches more than its front panel does (the Circuit Tracks' patch parameters, its drums' and its project's), and some of the front panel MIDI doesn't reach at all (a Save button, a mode key).
-webmidi's panels learnt to draw a face (its decision 015, at aeb1538): a control's size and tint, tabs at the top or at the left, a control with nothing to send drawn idle.
+webmidi's panels learnt to draw a face (its decision 015, released in v0.15.0): a control's size and tint, tabs at the top or at the left, a control with nothing to send drawn idle.
 
 ## Decision
 
