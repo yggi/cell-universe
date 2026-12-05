@@ -8,6 +8,7 @@
 
 import type { Session } from '@yggi/ep133-sysex';
 import type { Placement } from '../format/library';
+import type { RemoteControl } from './remote-control';
 
 /** Decision 004's tiers: reading; writing what a vendor documents; writing what a vendor's tool was recorded doing. */
 export type Tier = 'read' | 'spec' | 'replay';
@@ -115,6 +116,8 @@ export interface Driver {
   readonly ports: readonly { readonly pattern: RegExp; readonly seen: string; readonly except?: RegExp }[];
   /** Reads its state over a link; absent when nothing may be asked of it yet. */
   readonly read?: (link: Link, options?: ReadOptions) => Promise<DeviceState>;
+  /** A panel that plays and controls it live (decision 020); absent when it has none yet. */
+  readonly remoteControl?: RemoteControl;
 }
 
 export const emptyState = (): DeviceState => ({ facts: [], held: [], placements: [], problems: [] });

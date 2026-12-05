@@ -9,6 +9,7 @@
 
 import type { Driver, DeviceState, Held, Link } from './driver';
 import { readPatchSysex } from '../circuit/patch';
+import { CIRCUIT_TRACKS_CONTROL } from './circuit-tracks-control';
 
 const dumpRequest = (synth: 0 | 1) => Uint8Array.from([0xf0, 0x00, 0x20, 0x29, 0x01, 0x64, 0x40, synth, 0xf7]);
 const isCurrentPatch = (synth: 0 | 1) => (b: Uint8Array) => b.length === 350 && b[5] === 0x64 && b[6] === 0x00 && b[7] === synth;
@@ -56,10 +57,17 @@ export const CIRCUIT_TRACKS_DRIVER: Driver = {
     },
   ],
   read: readCircuitTracks,
+  remoteControl: CIRCUIT_TRACKS_CONTROL,
   capabilities: [
     { what: 'Packs read into the library', tier: 'read', standing: 'done', via: '.circuittrackspack files' },
     { what: 'Packs composed and built', tier: 'read', standing: 'done', via: 'a file, sent with Novation Components (decision 009)', issue: '#4' },
     { what: "Synth 1's and 2's current patches read", tier: 'read', standing: 'done', via: "the Programmer's Reference Guide, p. 14" },
+    {
+      what: "Played live: the synths' notes and macros, the drums' notes (a remote control)",
+      tier: 'spec',
+      standing: 'done',
+      via: "the Programmer's Reference Guide, pp. 3–11 (decision 020)",
+    },
     { what: 'A patch sent to synth 1 or 2 (RAM)', tier: 'spec', standing: 'next', via: "the Programmer's Reference Guide, p. 13", issue: '#5' },
     { what: "The pack's slots listed", tier: 'replay', standing: 'planned', via: "Components' file session, as namirsab recorded it" },
     { what: 'Packs sent', tier: 'replay', standing: 'planned', via: "Components' traffic recorded and replayed", issue: '#5' },

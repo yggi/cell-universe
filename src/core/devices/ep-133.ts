@@ -12,6 +12,7 @@ import { enumerate, fileInit, formatBytes, greet, NODE, nodeId, parseDeviceInfo,
 import type { Placement } from '../format/library';
 import type { Driver, DeviceState, Fact, Held, Kept, Link, ReadOptions } from './driver';
 import { downloadSlot, EP133_RATE, pcmWav } from './ep-133-audio';
+import { EP_133_CONTROL } from './ep-133-control';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from './identity';
 
 /** TE's manufacturer id. */
@@ -146,9 +147,11 @@ export const EP_133_DRIVER: Driver = {
     { pattern: /teenage/i, seen: "the port's manufacturer, KO-Multitool @ 8b4b49e" },
   ],
   read: readEp133,
+  remoteControl: EP_133_CONTROL,
   capabilities: [
     { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
     { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.2.0: LIST, METADATA GET, GET', issue: '#3' },
+    { what: "Played live: the pads' notes, vibrato and sustain (a remote control)", tier: 'spec', standing: 'done', via: "TE's EP-133 guide, 14.1, 14.2 and 14.5 (decision 020)" },
     { what: 'A backup of projects', tier: 'read', standing: 'planned', via: 'ep133-sysex at a tag' },
     { what: 'Samples sent', tier: 'replay', standing: 'planned', via: "TE's Sample Tool's traffic, ep133-sysex's write tier" },
   ],
