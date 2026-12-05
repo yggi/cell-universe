@@ -1,0 +1,190 @@
+/* The app's look (decision 017): dark first, light kept; one accent, the kinds by their group's colour, numbers in
+   monospace. Every colour is a token here; the components use the tokens and nothing else. */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0a0b0d;
+  --panel: #101216;
+  --raise: #171a1f;
+  --hover: #1e2229;
+  --line: #262a32;
+  --line-strong: #3b414c;
+  --text: #f3f5f8;
+  --soft: #a0a8b4;
+  --faint: #6c7480;
+  --accent: #ffb224;
+  --accent-ink: #0a0b0d;
+  --accent-soft: color-mix(in srgb, #ffb224 15%, transparent);
+  --ok: #3ddc84;
+  --ok-soft: color-mix(in srgb, #3ddc84 16%, transparent);
+  --warn: #ff6b5b;
+  --warn-soft: color-mix(in srgb, #ff6b5b 16%, transparent);
+  --k-static: #5cc8ff;
+  --k-transform: #c49bff;
+  --k-hold: #ffb224;
+  --k-other: #a0a8b4;
+  --shadow: 0 12px 40px rgb(0 0 0 / 55%);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --raise: #eceef2;
+  --hover: #e3e6eb;
+  --line: #d6dae1;
+  --line-strong: #aab1bc;
+  --text: #0a0b0d;
+  --soft: #474f5b;
+  --faint: #6b7280;
+  --accent: #a85f00;
+  --accent-ink: #ffffff;
+  --accent-soft: color-mix(in srgb, #c77700 14%, transparent);
+  --ok: #11804a;
+  --ok-soft: color-mix(in srgb, #11804a 14%, transparent);
+  --warn: #c22f1d;
+  --warn-soft: color-mix(in srgb, #c22f1d 12%, transparent);
+  --k-static: #0a6fa8;
+  --k-transform: #7442c8;
+  --k-hold: #a85f00;
+  --k-other: #5b6472;
+  --shadow: 0 12px 40px rgb(10 11 13 / 18%);
+}
+:root {
+  --gap: 1rem;
+  --radius: 4px;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --bar: 48px;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+body {
+  font: 15px/1.45 var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+button {
+  min-height: 36px;
+  padding: 0 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--raise);
+  color: var(--text);
+  font: 600 0.9em var(--sans);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--soft);
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, var(--text));
+  border-color: transparent;
+}
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+button.ghost:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: transparent;
+}
+button.danger {
+  color: var(--warn);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  min-height: 36px;
+  padding: 0 0.6rem;
+}
+input:focus,
+select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* a label in caps, as on a panel */
+.label {
+  font: 700 0.7rem/1 var(--sans);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--faint);
+}
+.soft {
+  color: var(--soft);
+}
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  button,
+  input,
+  select {
+    min-height: 44px;
+  }
+}
+
+/* a view's head: a label line, then its title, big */
+.viewhead {
+  margin-bottom: 1.25rem;
+}
+.viewhead h1 {
+  margin: 0.4rem 0 0;
+  font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}

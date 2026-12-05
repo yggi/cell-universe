@@ -2,17 +2,18 @@
 
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
-import { linkTo, type DevicePage, type LibraryPage } from '../format/library';
+import { embed, isItem, linkTo, type BundlePage, type DevicePage, type LibraryPage } from '../format/library';
 import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
 import { CIRCUIT_TRACKS_DRIVER } from './circuit-tracks';
-import type { DeviceState, Driver } from './driver';
+import type { DeviceState, Driver, Kept } from './driver';
 import { EP_133_DRIVER } from './ep-133';
 import { PLANNED } from './planned';
 
 export * from './driver';
 export * from './identity';
 export { CIRCUIT_TRACKS_DRIVER, readCircuitTracks } from './circuit-tracks';
-export { EP_133_DRIVER, readEp133 } from './ep-133';
+export { EP_133_DRIVER, ep133Slot, readEp133, readSounds } from './ep-133';
+export { downloadSlot, EP133_RATE, pcmWav, type SlotAudio } from './ep-133-audio';
 
 export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, ...PLANNED];
 
@@ -98,13 +99,13 @@ export async function snapshotFiles(
   for (const p of state.placements) {
     const held = state.held.find((h) => h.slot === p.slot);
     if (!held) {
-      placements.push({ slot: p.slot, ...(p.name ? { name: p.name } : {}) });
+      placements.push({ slot: p.slot, ...(p.item ? { item: p.item } : {}), ...(p.name ? { name: p.name } : {}) });
       continue;
     }
     const hash = `sha256:${await options.sha256(held.bytes)}`;
     placements.push({ slot: p.slot, item: hash, name: held.name });
     if (options.keep && !options.known.has(hash)) {
-      const dir = `${held.kind === 'instrument' ? 'instruments' : `${held.kind}s`}/${device.name.split('/').pop()}`;
+      const dir = `${held.kind === 'instrument' ? 'instruments' : `${held.kind}s`}/${device.driver}`;
       const base = `${slug(held.name, held.slot)}-${hash.slice(7, 15)}`;
       files.push({ path: `${dir}/${base}.${held.ext}`, data: held.bytes });
       files.push({
@@ -119,10 +120,11 @@ export async function snapshotFiles(
             ...(held.engine ? { engine: held.engine } : {}),
             ...(held.category !== undefined ? { category: held.category } : {}),
             format: held.format,
+            ...(held.audio ? { ...held.audio } : {}),
             attachment: `${base}.${held.ext}`,
             hash,
           },
-          body: `Read from [[${device.name}]]'s ${held.slot} at ${options.taken}.\n`,
+          body: `${held.kind === 'recording' ? `${embed(held.name, `${base}.${held.ext}`)}\n\n` : ''}Read from [[${device.name}]]'s ${held.slot} at ${options.taken}.\n`,
         }),
       });
     }
@@ -144,4 +146,28 @@ export async function snapshotFiles(
     }),
   });
   return { files, name };
+}
+
+/**
+ * What the library kept of a device as its snapshot placed it: each placement with an item the library holds, with the
+ * item's audio, so a driver's read can leave an unchanged slot unpulled.
+ */
+export function keptFrom(snapshot: BundlePage | undefined, pages: Iterable<LibraryPage>): Kept[] {
+  if (!snapshot) return [];
+  const byHash = new Map<string, LibraryPage>();
+  for (const p of pages) if (isItem(p) && p.hash) byHash.set(p.hash, p);
+  return snapshot.placements.flatMap((p) => {
+    const item = p.item ? byHash.get(p.item) : undefined;
+    if (!p.item || !item || !isItem(item)) return [];
+    return [
+      {
+        slot: p.slot,
+        item: p.item,
+        ...(p.name ? { name: p.name } : {}),
+        ...(item.frames !== undefined ? { frames: item.frames } : {}),
+        ...(item.channels !== undefined ? { channels: item.channels } : {}),
+        ...(item.bits !== undefined ? { bits: item.bits } : {}),
+      },
+    ];
+  });
 }

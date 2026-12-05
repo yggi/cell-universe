@@ -106,10 +106,10 @@ Slots matter where a device refers by number: a Circuit Tracks project plays the
 
 ### `device`
 
-| Key      | Value                                                             |
-| -------- | ----------------------------------------------------------------- |
-| `driver` | the driver that speaks to it, required: `ep133`, `circuit-tracks` |
-| `port`   | the MIDI port's name it answers on, as discovery found it         |
+| Key      | Value                                                              |
+| -------- | ------------------------------------------------------------------ |
+| `driver` | the driver that speaks to it, required: `ep-133`, `circuit-tracks` |
+| `port`   | the MIDI port's name it answers on, as discovery found it          |
 
 ## Identity
 

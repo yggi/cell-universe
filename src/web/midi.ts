@@ -1,5 +1,6 @@
 // The devices' MIDI, through @yggi/webmidi at a tag: access asked for with SysEx, the ports listed, and a driver's `Link`
 // over one device's input and output (webmidi's MidiTransport, which reassembles SysEx and captures every message).
+import { Session, type Transport } from '@yggi/ep133-sysex';
 import { listPorts, MidiAccess, MidiTransport } from '@yggi/webmidi/web';
 import type { Found, Link, Port } from '../core';
 
@@ -10,6 +11,39 @@ export interface Midi {
   linkTo(found: Found): (Link & { close(): void }) | string;
   /** An output by id, to play a score through. */
   output(id: string): MIDIOutput | undefined;
+}
+
+/**
+ * A driver's link over a transport (webmidi's MidiTransport, or ep133-sysex's FakeDevice in a test): a request is the
+ * first reply that fits, or none in time. For the EP-133 it opens ep133-sysex's `Session` over the same transport, which
+ * webmidi's transport meets by shape (`send`, `onMessage`), so the session's timers stay here and core stays pure.
+ */
+export function linkOver(transport: Transport & { close?(): void }, options: { readonly ep133?: boolean } = {}): Link & { close(): void } {
+  const session = options.ep133 ? new Session(transport) : undefined;
+  return {
+    send: (b) => transport.send(b),
+    pause: (ms) => new Promise((r) => setTimeout(r, ms)),
+    request(bytes, fits, ms) {
+      return new Promise((resolve) => {
+        const stop = transport.onMessage((m) => {
+          if (!fits(m)) return;
+          clearTimeout(timer);
+          stop();
+          resolve(m);
+        });
+        const timer = setTimeout(() => {
+          stop();
+          resolve(null);
+        }, ms);
+        transport.send(bytes);
+      });
+    },
+    ...(session ? { ep133: session } : {}),
+    close: () => {
+      session?.close();
+      transport.close?.();
+    },
+  };
 }
 
 /** Whether MIDI with SysEx was granted before, so the page may connect with no prompt. */
@@ -32,27 +66,7 @@ export async function connectMidi(onChange: () => void): Promise<Midi | string> 
       const input = found.input && raw.inputs.get(found.input.id);
       const output = found.output && raw.outputs.get(found.output.id);
       if (!input || !output) return `${found.name} needs an input and an output to be read`;
-      const transport = new MidiTransport(input, output);
-      return {
-        send: (b) => transport.send(b),
-        pause: (ms) => new Promise((r) => setTimeout(r, ms)),
-        request(bytes, fits, ms) {
-          return new Promise((resolve) => {
-            const stop = transport.onMessage((m) => {
-              if (!fits(m)) return;
-              clearTimeout(timer);
-              stop();
-              resolve(m);
-            });
-            const timer = setTimeout(() => {
-              stop();
-              resolve(null);
-            }, ms);
-            transport.send(bytes);
-          });
-        },
-        close: () => transport.close(),
-      };
+      return linkOver(new MidiTransport(input, output), { ep133: found.driver.id === 'ep-133' });
     },
   };
 }

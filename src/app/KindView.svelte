@@ -1,0 +1,243 @@
+<script lang="ts">
+  // A kind's pages as a table (decision 017): the columns that kind has (a recording's length and rate, an instrument's
+  // engine and category, a bundle's slots), sorted by any, filtered; a recording heard from its row.
+  import { categoryName, isItem, isSnapshot, isWav, type LibraryPage } from '../core';
+  import { sourceOf } from '../web/renditions';
+  import { play } from './audio';
+  import { folderOf, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
+  import KindTag from './KindTag.svelte';
+  import { ABOUT, route, viewOf } from './route.svelte';
+  import { session } from './session.svelte';
+
+  let { kinds }: { kinds: readonly PageKind[] } = $props();
+
+  interface Column {
+    readonly id: string;
+    readonly label: string;
+    readonly value: (p: LibraryPage) => string | number | undefined;
+    readonly show?: (p: LibraryPage) => string;
+    readonly num?: boolean;
+  }
+  const length: Column = { id: 'length', label: 'Length', value: lengthOf, show: (p) => seconds(lengthOf(p)), num: true };
+  const folder: Column = { id: 'folder', label: 'Folder', value: (p) => folderOf(p.name) };
+  const tags: Column = { id: 'tags', label: 'Tags', value: (p) => p.tags.join(', ') };
+  const added: Column = { id: 'added', label: 'Added', value: (p) => p.added?.slice(0, 10), num: true };
+  const fmt: Column = { id: 'format', label: 'Format', value: (p) => ('format' in p ? p.format : undefined) };
+  const engine: Column = { id: 'engine', label: 'Engine', value: (p) => (isItem(p) ? p.engine : undefined) };
+  const COLUMNS: { readonly [K in PageKind]?: readonly Column[] } = {
+    recording: [
+      length,
+      { id: 'rate', label: 'Rate', value: (p) => (isItem(p) ? p.rate : undefined), num: true },
+      { id: 'ch', label: 'Ch', value: (p) => (isItem(p) ? p.channels : undefined), num: true },
+      { id: 'bits', label: 'Bits', value: (p) => (isItem(p) ? p.bits : undefined), num: true },
+      folder,
+      tags,
+    ],
+    score: [length, fmt, folder, tags],
+    instrument: [
+      engine,
+      { id: 'category', label: 'Category', value: (p) => (typeof p.meta.category === 'number' ? (categoryName(p.meta.category) ?? String(p.meta.category)) : undefined) },
+      fmt,
+      folder,
+      tags,
+    ],
+    processor: [{ id: 'stream', label: 'Stream', value: (p) => (isItem(p) ? p.stream : undefined) }, engine, folder, tags],
+    bundle: [
+      { id: 'layout', label: 'Layout', value: (p) => (p.kind === 'bundle' ? (isSnapshot(p) ? 'snapshot' : p.layout) : undefined) },
+      {
+        id: 'held',
+        label: 'Holds',
+        value: (p) => (p.kind === 'bundle' ? (isSnapshot(p) ? p.placements.length : Object.values(p.slots).flat().filter(Boolean).length) : undefined),
+        num: true,
+      },
+      { id: 'taken', label: 'Taken', value: (p) => (isSnapshot(p) ? p.taken.slice(0, 16).replace('T', ' ') : undefined), num: true },
+      tags,
+    ],
+    crate: [{ id: 'members', label: 'Members', value: (p) => (p.kind === 'crate' ? p.members.length : undefined), num: true }, tags, added],
+  };
+
+  const pages = $derived([...(session.library?.pages.values() ?? [])].filter((p) => kinds.includes(p.kind)));
+  const columns = $derived(
+    kinds.length === 1 ? (COLUMNS[kinds[0]!] ?? [fmt, folder, tags]) : [{ id: 'kind', label: 'Kind', value: (p: LibraryPage) => p.kind }, fmt, folder, tags],
+  );
+  let sort = $state<{ id: string; down: boolean }>({ id: 'title', down: false });
+  let filter = $state('');
+  const rows = $derived.by(() => {
+    const q = filter.trim().toLowerCase();
+    const col = columns.find((c) => c.id === sort.id);
+    const key = (p: LibraryPage) => (col ? col.value(p) : p.title.toLowerCase());
+    return pages
+      .filter((p) => !q || `${p.title} ${p.name} ${p.tags.join(' ')}`.toLowerCase().includes(q))
+      .sort((a, b) => {
+        const x = key(a),
+          y = key(b);
+        const c = x === undefined ? 1 : y === undefined ? -1 : typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+        return sort.down ? -c : c;
+      });
+  });
+  const by = (id: string) => (sort = { id, down: sort.id === id ? !sort.down : false });
+  const arrow = (id: string) => (sort.id === id ? (sort.down ? ' ↓' : ' ↑') : '');
+  const audible = (p: LibraryPage) => isItem(p) && p.kind === 'recording' && isWav(p);
+  const audition = async (p: LibraryPage) => {
+    if (isItem(p) && session.store) play(await sourceOf(session.store, p));
+  };
+  const total = $derived(pages.reduce((s, p) => s + (lengthOf(p) ?? 0), 0));
+</script>
+
+<header class="viewhead">
+  <p class="label">
+    {#each kinds as k (k)}<KindTag kind={k} />{/each}
+    <span class="num">{pages.length}</span> page{pages.length === 1 ? '' : 's'}{#if total}<span class="sep">·</span><span class="num">{seconds(total)}</span>{/if}
+  </p>
+  <h1>{kinds.length === 1 ? KIND_PLURAL[kinds[0]!] : 'Data & notes'}</h1>
+  <p class="about">{kinds.map((k) => ABOUT[k] ?? '').join(' ')}</p>
+</header>
+
+<div class="bar">
+  <input type="search" placeholder="Filter {pages.length}" bind:value={filter} aria-label="Filter" />
+  {#if kinds.includes('recording') || kinds.includes('score')}<button onclick={() => route.go('import')}>⇣ Import</button>{/if}
+  {#if kinds.includes('bundle')}<button onclick={() => route.go('compose')}>▦ Compose a pack</button>{/if}
+</div>
+
+{#if !pages.length}
+  <p class="soft">Nothing here yet: import, or tell a page it is one.</p>
+{:else}
+  <div class="table">
+    <table>
+      <thead>
+        <tr>
+          {#if kinds.includes('recording')}<th class="play"></th>{/if}
+          <th><button class="ghost" onclick={() => by('title')}>Title{arrow('title')}</button></th>
+          {#each columns as c (c.id)}<th class:r={c.num}><button class="ghost" onclick={() => by(c.id)}>{c.label}{arrow(c.id)}</button></th>{/each}
+        </tr>
+      </thead>
+      <tbody>
+        {#each rows as p (p.name)}
+          <tr onclick={() => route.go(viewOf(p.kind), p.name)}>
+            {#if kinds.includes('recording')}
+              <td class="play">
+                {#if audible(p)}<button
+                    class="ghost"
+                    aria-label="Play {p.title}"
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      audition(p);
+                    }}
+                  >
+                    ▶
+                  </button>{/if}
+              </td>
+            {/if}
+            <td class="title"><a href="#/{viewOf(p.kind)}/{p.name}" onclick={(e) => e.stopPropagation()}>{p.title}</a></td>
+            {#each columns as c (c.id)}
+              <td class:r={c.num} class:num={c.num} class:dim={c.id === 'folder' || c.id === 'tags'}>{c.show ? c.show(p) : (c.value(p) ?? '')}</td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+{/if}
+
+<style>
+  .about {
+    color: var(--soft);
+    max-width: 46rem;
+    margin: 0.5rem 0 0;
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .sep {
+    color: var(--line-strong);
+  }
+  .bar {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin: 1.25rem 0 0.75rem;
+  }
+  .bar input {
+    flex: 0 1 18rem;
+  }
+  .table {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+    text-align: left;
+    border-bottom: 1px solid var(--line-strong);
+    padding: 0;
+    white-space: nowrap;
+  }
+  th button {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: inherit;
+    font: 700 0.68rem var(--sans);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--faint);
+    min-height: 34px;
+    padding: 0 0.75rem;
+  }
+  th.r button {
+    text-align: right;
+  }
+  td {
+    padding: 0 0.75rem;
+    height: 36px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  tbody tr {
+    cursor: pointer;
+  }
+  tbody tr:hover {
+    background: var(--hover);
+  }
+  .r {
+    text-align: right;
+  }
+  .dim {
+    color: var(--soft);
+  }
+  .title a {
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .title a:hover {
+    color: var(--accent);
+  }
+  .play {
+    width: 2.5rem;
+    padding: 0 0 0 0.25rem;
+  }
+  .play button {
+    min-height: 30px;
+    padding: 0 0.6rem;
+    color: var(--accent);
+  }
+  @media (pointer: coarse) {
+    td {
+      height: 44px;
+    }
+    .play button {
+      min-height: 44px;
+    }
+  }
+</style>

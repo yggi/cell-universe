@@ -1,6 +1,21 @@
 // The devices as the app sees them: MIDI asked for once, the ports watched, each found device matched to its page in
 // the library (online), and what each was read holding, this session (current) or last saved (the latest snapshot).
-import { devicePage, discover, driverOf, isItem, isSnapshot, pageOf, snapshotFiles, type DevicePage, type DeviceState, type Found, type BundlePage } from '../core';
+import {
+  devicePage,
+  discover,
+  driverOf,
+  isItem,
+  isSnapshot,
+  keptFrom,
+  pageOf,
+  snapshotFiles,
+  type BundlePage,
+  type DevicePage,
+  type DeviceState,
+  type Found,
+  type Progress,
+  type ReadOptions,
+} from '../core';
 import { sha256 } from '../web/codec';
 import { connectMidi, midiGranted, type Midi } from '../web/midi';
 import { now, session } from './session.svelte';
@@ -12,6 +27,9 @@ class Devices {
   /** What each device page was read holding this session, and when. */
   live = $state.raw<Readonly<Record<string, { readonly state: DeviceState; readonly at: string }>>>({});
   reading = $state<string | null>(null);
+  /** A pull of a device's samples under way: the device page's name, whether audio is pulled, how far it has come. */
+  pull = $state<{ readonly device: string; readonly download: boolean; readonly progress: Progress | null } | null>(null);
+  #stop: { aborted: boolean } | null = null;
 
   /** MIDI with SysEx asked for; quietly only when it was granted before. */
   async connect(quietly = false): Promise<void> {
@@ -63,29 +81,65 @@ class Devices {
 
   /** Reads a device and saves what it held as a snapshot, keeping in the library what it held that the library lacks. */
   sync(page: DevicePage): Promise<void> {
-    return session.task(`Reading ${page.title}…`, async () => {
-      const found = this.foundFor(page);
-      const driver = driverOf(page.driver);
-      if (!this.midi || !found || !driver?.read) throw new Error(`${page.title} is not plugged in, or its driver reads nothing yet.`);
-      const link = this.midi.linkTo(found);
-      if (typeof link === 'string') throw new Error(link);
-      this.reading = page.name;
-      let state: DeviceState;
-      try {
-        state = await driver.read(link);
-      } finally {
-        link.close();
-        this.reading = null;
-      }
-      const at = now();
-      this.live = { ...this.live, [page.name]: { state, at } };
-      const known = new Set([...(session.library?.pages.values() ?? [])].flatMap((p) => (isItem(p) && p.hash ? [p.hash] : [])));
-      const snap = await snapshotFiles(page, state, { taken: at, sha256, known, keep: true });
-      await session.write(snap.files);
-      const kept = snap.files.filter((f) => f.path.endsWith('.md')).length - 1;
-      session.status = `Read ${page.title}: saved ${snap.name}${kept ? `, and kept ${kept} new item${kept === 1 ? '' : 's'}` : ''}.`;
-      session.problems = state.problems;
-    });
+    return session.task(`Reading ${page.title}…`, () => this.#read(page, {}));
+  }
+
+  /**
+   * Reads a sampler's library (the EP-133's `/sounds`) into a snapshot: every slot by its name, and with `download` each
+   * slot's audio as a WAV recording, except what the library kept unchanged from the last snapshot or holds by hash.
+   * Its progress is `pull`; `cancelPull()` stops it between requests, and what was read until then is saved.
+   */
+  pullSamples(page: DevicePage, options: { readonly download: boolean }): Promise<void> {
+    if (this.pull) return Promise.resolve();
+    const stop = { aborted: false };
+    this.#stop = stop;
+    this.pull = { device: page.name, download: options.download, progress: null };
+    return session
+      .task(options.download ? `Pulling ${page.title}'s samples…` : `Listing ${page.title}'s samples…`, () =>
+        this.#read(page, {
+          download: options.download,
+          kept: keptFrom(this.lastSnapshot(page), session.library?.pages.values() ?? []),
+          signal: stop,
+          onProgress: (progress) => {
+            this.pull = { device: page.name, download: options.download, progress };
+            session.status = `${page.title}: ${progress.phase} ${progress.done} of ${progress.total}${progress.current ? `, ${progress.current}` : ''}…`;
+          },
+        }),
+      )
+      .finally(() => {
+        this.pull = null;
+        this.#stop = null;
+      });
+  }
+
+  /** Stops the pull under way after the request in flight. */
+  cancelPull(): void {
+    if (this.#stop) this.#stop.aborted = true;
+  }
+
+  async #read(page: DevicePage, options: ReadOptions): Promise<void> {
+    const found = this.foundFor(page);
+    const driver = driverOf(page.driver);
+    if (!this.midi || !found || !driver?.read) throw new Error(`${page.title} is not plugged in, or its driver reads nothing yet.`);
+    const link = this.midi.linkTo(found);
+    if (typeof link === 'string') throw new Error(link);
+    this.reading = page.name;
+    let state: DeviceState;
+    try {
+      state = await driver.read(link, options);
+    } finally {
+      link.close();
+      this.reading = null;
+    }
+    const at = now();
+    this.live = { ...this.live, [page.name]: { state, at } };
+    const known = new Set([...(session.library?.pages.values() ?? [])].flatMap((p) => (isItem(p) && p.hash ? [p.hash] : [])));
+    const snap = await snapshotFiles(page, state, { taken: at, sha256, known, keep: true });
+    await session.write(snap.files);
+    const kept = snap.files.filter((f) => f.path.endsWith('.md')).length - 1;
+    const slots = state.placements.length;
+    session.status = `Read ${page.title}: saved ${snap.name}${slots ? ` (${slots} slot${slots === 1 ? '' : 's'})` : ''}${kept ? `, and kept ${kept} new item${kept === 1 ? '' : 's'}` : ''}.`;
+    session.problems = state.problems;
   }
 }
 

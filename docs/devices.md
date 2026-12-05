@@ -9,14 +9,16 @@ A device's recovery story decides when it may be written ([decision 004](decisio
 ### Teenage Engineering EP-133 K.O. II
 
 - **Protocol:** ep133-sysex, pure TypeScript, read-only by design; framing, request ids, 7-bit packing, paging, the node address space, metadata, `GET` and `PLAYBACK` [verified on OS 2.5.1, ep133-sysex `HANDOVER.md` @ ca8d819].
-- **Samples:** mono s16 at 46,875 Hz as stored; the device advertises `channels: [1,2]` and `samplerate.range: [1,65535]` as accepted input [verified, KO-Multitool `ROADMAP.md` @ 8b4b49e].
+- **Samples:** raw little-endian s16 PCM, `NNN.pcm`, no container, mono at 46,875 Hz in the stock library [verified on OS 2.5.1, ep133-sysex `docs/protocol/audio-format.md` @ v0.2.0]; material below 46,875 Hz is said to be stored at its own rate [borrowed, same], so a slot's `samplerate` and `channels` are read from its metadata, 46,875 Hz mono when it states none; the device advertises `channels: [1,2]` and `samplerate.range: [1,65535]` as accepted input [verified, KO-Multitool `ROADMAP.md` @ 8b4b49e].
 - **Download:** 324 bytes a page, about 65 kB/s; the 40 MB library in about 10.5 minutes, resumable by offset [verified, KO-Multitool `docs/DIRECTION.md` @ 8b4b49e].
 - **Projects:** samples, pad assignments and sound parameters; sequences are not reachable over SysEx, so a backup must say it holds none [verified, same].
 - **Upload:** not implemented; the write tier is ep133-sysex's to open, by replaying traces of TE's own Sample Tool.
 - **Recovery:** TE's web firmware updater [memory].
-- **Identity:** the Universal Device Inquiry's reply `F0 7E 33 06 02 00 20 76 20 00 01 00 00 00 00 00 F7` [verified: a first-party trace, ep133-sysex `src/testing/fixtures.ts` @ ca8d819]; the only read this driver sends yet.
+- **Identity:** the Universal Device Inquiry's reply `F0 7E 33 06 02 00 20 76 20 00 01 00 00 00 00 00 F7` [verified: a first-party trace, ep133-sysex `src/testing/fixtures.ts` @ ca8d819].
+- **Read here** (`src/core/devices/ep-133.ts`), ep133-sysex v0.2.0's safe tier and nothing else (its `SAFETY.md`): the inquiry; `GREET` (product and OS; the serial number left out, as ep133-sysex's reports leave it out); `FILE_INIT`; `LIST` of `/sounds` (node 1000) by page; `METADATA GET` of each slot, paged (its name, rate, channels); and, when audio is pulled, `GET_INIT` and `GET_DATA` of each slot, page by page with the page echo checked [each command verified on OS 2.5.1, ep133-sysex `docs/protocol/commands.md` @ v0.2.0; the order KO-Multitool's, `src/App.svelte` and `src/lib/device/download.ts` @ 8b4b49e, run on hardware there]. Run here against ep133-sysex's `FakeDevice` only, not yet on hardware.
+- **Into the library:** a snapshot placing every slot (`001`–`999`, the device's name for it, the item's hash when held); a pulled slot kept as a recording, `recordings/ep-133/<name>-<hash8>.wav`, the device's bytes under a 44-byte RIFF header, nothing resampled (KO-Multitool `src/lib/audio/wav.ts` @ 8b4b49e); a slot whose name and length match what the last snapshot placed, its item held, is not pulled again. The slot's `crc` is not kept: a placement holds `slot`, `item` and `name` only ([format.md](format.md)), so a sample re-recorded at the same length under the same name is missed until a format decision gives placements the slot's parameters.
 - **Ports:** `/ep[-\s]?133/i`, `/k\.?o\.?\s*(ii|2)/i`, `/teenage/i` [read in code: KO-Multitool `guessPort` @ 8b4b49e].
-- **First capability:** `SampleStore` and `ProjectStore` read, `OpaqueBackup`, `Audition` (through the device's speaker); the sample listing waits for ep133-sysex at a tag that installs from git (v0.1.0 ships no `dist/`).
+- **First capability:** `SampleStore` read (done: listed, and pulled as WAVs); `ProjectStore` read, `OpaqueBackup`, `Audition` (through the device's speaker) next.
 
 ### Novation Circuit Tracks
 

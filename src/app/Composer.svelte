@@ -128,6 +128,10 @@
 {#if !library}
   <p>Open a library first.</p>
 {:else}
+  <header class="viewhead">
+    <p class="label">Circuit Tracks · pack · {used('samples')} samples · {used('patches')} patches · {used('projects')} projects</p>
+    <h1>{c.title || 'Compose a pack'}</h1>
+  </header>
   <div class="bar">
     <label>
       From <select onchange={openSet} value={c.bundle ?? ''}>
@@ -144,7 +148,7 @@
 
   <div class="meter" title="Sample time against the {SAMPLE_SECONDS} s a pack is said to hold">
     <div class="fill" class:over={check.seconds > SAMPLE_SECONDS} style="width: {Math.min(100, (check.seconds / SAMPLE_SECONDS) * 100)}%"></div>
-    <span>{check.seconds.toFixed(1)} s of {SAMPLE_SECONDS} s</span>
+    <span class="num">{check.seconds.toFixed(1)} s of {SAMPLE_SECONDS} s sample time</span>
   </div>
   {#if check.problems.length || check.warnings.length}
     <ul class="checks">
@@ -226,22 +230,8 @@
     min-width: 0;
     flex: 1;
   }
-  input,
-  select {
-    min-height: 44px;
-    font: inherit;
-    padding: 0 0.5rem;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: Canvas;
-    color: inherit;
-  }
   .short {
     width: 7rem;
-  }
-  .primary {
-    background: var(--accent-soft);
-    border-color: var(--accent);
   }
   .soft {
     color: var(--soft);
@@ -249,25 +239,27 @@
   }
   .meter {
     position: relative;
-    height: 1.6rem;
+    height: 1.7rem;
     border: 1px solid var(--line);
-    border-radius: 6px;
-    margin: 0.75rem 0;
+    background: var(--panel);
+    margin: 1rem 0 0.75rem;
     overflow: hidden;
   }
   .fill {
     position: absolute;
     inset: 0 auto 0 0;
     background: var(--accent-soft);
+    box-shadow: inset -2px 0 0 var(--accent);
   }
   .fill.over {
     background: var(--warn-soft);
+    box-shadow: inset -2px 0 0 var(--warn);
   }
   .meter span {
     position: relative;
-    padding: 0 0.5rem;
-    line-height: 1.6rem;
-    font-size: 0.9em;
+    padding: 0 0.6rem;
+    line-height: 1.7rem;
+    font-size: 0.78rem;
   }
   .checks {
     margin: 0 0 0.75rem;
@@ -281,17 +273,26 @@
   }
   .tabs {
     display: flex;
-    gap: 0.25rem;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--line-strong);
+    margin-bottom: 0.9rem;
   }
   .tabs button {
-    border-radius: 6px 6px 0 0;
-    border-bottom: 0;
-    text-transform: capitalize;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-size: 0.72rem;
+    color: var(--soft);
+    box-shadow: inset 0 -2px 0 transparent;
   }
   .tabs [aria-selected='true'] {
-    background: var(--accent-soft);
+    color: var(--text);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .tabs .soft {
+    font-family: var(--mono);
+    letter-spacing: 0;
   }
   .work {
     display: grid;
@@ -310,8 +311,8 @@
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-    gap: 0.35rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: 3px;
   }
   li {
     display: flex;
@@ -324,21 +325,24 @@
     align-items: center;
     text-align: left;
     width: 100%;
-    background: Canvas;
+    background: var(--bg);
+    border-color: var(--line);
     border-style: dashed;
+    font-weight: 500;
   }
   .slot.filled {
     border-style: solid;
-    background: color-mix(in srgb, CanvasText 5%, Canvas);
+    border-color: var(--line-strong);
+    background: var(--panel);
   }
   .slot[aria-current='true'] {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
   .n {
-    width: 2rem;
-    color: var(--soft);
-    font-variant-numeric: tabular-nums;
+    width: 1.8rem;
+    color: var(--faint);
+    font: 0.75rem var(--mono);
   }
   .name {
     flex: 1;

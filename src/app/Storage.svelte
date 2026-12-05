@@ -6,57 +6,100 @@
   const mb = (n?: number) => (n === undefined ? '?' : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(2)} GB`);
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : 'never');
   const report = $derived(session.mirror?.report);
+  const share = $derived(session.storage?.used !== undefined && session.storage.quota ? Math.min(100, (100 * session.storage.used) / session.storage.quota) : 0);
 </script>
 
-<section class="storage">
-  <h3>Where it lives</h3>
-  <p>
-    <strong>Home: this browser's storage</strong>, {mb(session.storage?.used)} used of {mb(session.storage?.quota)}.
+<div class="storage">
+  <div class="block">
+    <p class="row"><strong>Home</strong><span class="soft">this browser</span></p>
+    <div class="track"><div class="fill" style:width="{Math.max(share, 0.5)}%"></div></div>
+    <p class="row num small"><span>{mb(session.storage?.used)}</span><span class="soft">of {mb(session.storage?.quota)}</span></p>
     {#if session.storage?.persisted}
-      The browser keeps it.
+      <p class="ok small">■ Kept by the browser</p>
     {:else}
-      The browser may clear it when space runs short.
+      <p class="warn small">The browser may clear it when space runs short.</p>
       <button disabled={session.busy} onclick={() => session.keep()}>Ask the browser to keep it</button>
     {/if}
-  </p>
-  {#if session.mirror}
-    <p>
-      <strong>Mirror: {session.mirror.folder.name}</strong>, last synced {when(session.mirror.synced)}.
-      <button disabled={session.busy} onclick={() => session.syncNow()}>{session.mirror.granted ? 'Sync now' : 'Allow and sync'}</button>
-      <button class="quiet" disabled={session.busy} onclick={() => session.forgetMirror()}>Forget the mirror</button>
-    </p>
-    {#if report?.conflicts.length}
-      <p class="warn">Left as they are on both sides, for you to settle (edit one side, then sync):</p>
-      <ul class="warn">
-        {#each report.conflicts as c (c.path)}<li><code>{c.path}</code>: {c.why}</li>{/each}
-      </ul>
-    {/if}
-  {:else if session.canMirror}
-    <p>
-      A folder on this computer can mirror the library, so its pages are where you can see them, version them or open them in SilverBullet; a folder that is a library already comes
-      home at the first sync.
+  </div>
+
+  <div class="block">
+    {#if session.mirror}
+      <p class="row"><strong>Mirror</strong><span class="mono">{session.mirror.folder.name}</span></p>
+      <p class="soft small">Last synced {when(session.mirror.synced)}</p>
+      <div class="actions">
+        <button class="primary" disabled={session.busy} onclick={() => session.syncNow()}>{session.mirror.granted ? '⇄ Sync now' : '⇄ Allow and sync'}</button>
+        <button class="ghost" disabled={session.busy} onclick={() => session.forgetMirror()}>Forget</button>
+      </div>
+      {#if report?.conflicts.length}
+        <p class="warn small">Left as they are on both sides, for you to settle (edit one side, then sync):</p>
+        <ul class="warn small">
+          {#each report.conflicts as c (c.path)}<li><code>{c.path}</code>: {c.why}</li>{/each}
+        </ul>
+      {/if}
+    {:else if session.canMirror}
+      <p class="row"><strong>Mirror</strong><span class="soft">none</span></p>
+      <p class="soft small">
+        A folder on this computer can mirror the library, so its pages are where you can see them, version them or open them in SilverBullet; a folder that is a library already
+        comes home at the first sync.
+      </p>
       <button disabled={session.busy} onclick={() => session.pickMirror()}>Mirror to a folder…</button>
-    </p>
-  {:else}
-    <p class="soft">This browser can't pick a folder: the library lives here, and reaches a desktop by a sync there.</p>
-  {/if}
-</section>
+    {:else}
+      <p class="soft small">This browser can't pick a folder: the library lives here, and reaches a desktop by a sync there.</p>
+    {/if}
+  </div>
+</div>
 
 <style>
   .storage {
-    margin-top: 1.5rem;
-    max-width: 48rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
   }
-  .soft {
-    color: var(--soft);
+  .block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    align-items: flex-start;
+  }
+  p {
+    margin: 0;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    font-size: 0.875rem;
+  }
+  .mono {
+    overflow-wrap: anywhere;
+  }
+  .track {
+    width: 100%;
+    height: 6px;
+    background: var(--raise);
+    border: 1px solid var(--line);
+  }
+  .fill {
+    height: 100%;
+    background: var(--accent);
+  }
+  .small {
+    font-size: 0.8rem;
+  }
+  .ok {
+    color: var(--ok);
   }
   .warn {
     color: var(--warn);
   }
-  button {
-    margin-left: 0.25rem;
+  ul {
+    margin: 0;
+    padding-left: 1rem;
   }
-  .quiet {
-    opacity: 0.8;
+  .actions {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
   }
 </style>

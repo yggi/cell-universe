@@ -4,7 +4,7 @@ cell-universe is the family's library for devices and formats: samples, patches,
 
 ## State
 
-Phase 0 under way: the library's format, version 2 ([docs/format.md](docs/format.md), decision 012: recordings, scores, instruments, processors, data, bundles, crates, devices), read and migrated from version 1 by `src/core/format/`; Circuit Tracks packs read, composed and built as bundles (`src/core/circuit/`, `src/core/library/compose.ts`, decision 009); recordings imported and rendered for a device (`src/core/audio/`, decision 010); MIDI files read and played as scores (`src/core/midi/`, `src/app/player.ts`); devices found by port, added as pages and read into snapshots by their drivers (`src/core/devices/`, decision 013): the Circuit Tracks' two current patches, the EP-133's identity; the app's views in `src/app/`; served on GitHub Pages (decision 011). Nothing is written to a device yet; the library at home in OPFS, mirrored both ways to a desktop folder (`src/core/sync/`, `src/web/mirror.ts`, decision 015).
+Phase 0 under way: the library's format, version 2 ([docs/format.md](docs/format.md), decision 012: recordings, scores, instruments, processors, data, bundles, crates, devices), read and migrated from version 1 by `src/core/format/`; Circuit Tracks packs read, composed and built as bundles (`src/core/circuit/`, `src/core/library/compose.ts`, decision 009); recordings imported and rendered for a device (`src/core/audio/`, decision 010); MIDI files read and played as scores (`src/core/midi/`, `src/app/player.ts`); devices found by port, added as pages and read into snapshots by their drivers (`src/core/devices/`, decision 013): the Circuit Tracks' two current patches, the EP-133's identity and its samples (`/sounds` listed and pulled as WAVs, through `@yggi/ep133-sysex` at a tag); the app in three panes, a tree, a view by kind or by driver, a context (`src/app/`, decision 017); served on GitHub Pages (decision 011). Nothing is written to a device yet; the library at home in OPFS, mirrored both ways to a desktop folder (`src/core/sync/`, `src/web/mirror.ts`, decision 015).
 The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md](docs/roadmap.md); what is undecided [docs/questions.md](docs/questions.md).
 
 ## Tools
@@ -17,7 +17,7 @@ The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md]
 
 - **`src/core/`**: pure, no DOM, no Node, no timers (`tsconfig.pure.json` typechecks it with no host types). The format's reader lives here.
 - **`src/web/`**: what the browser hands core (compression, hashing) the library's home in OPFS (`store.ts`) and its mirror in a picked folder (`mirror.ts`, decision 015).
-- **`src/app/`** and `src/App.svelte`: the app, Svelte 5, a view per file, its state in `*.svelte.ts`; it may import core and web, never the other way.
+- **`src/app/`** and `src/App.svelte`: the app, Svelte 5, a view per file, its state in `*.svelte.ts`, its colours as tokens in `theme.css`, a driver's device views in `drivers/`; it may import core and web, never the other way.
 - **`public/`**: the manifest, the icons and the service worker, copied as they are (decision 011).
 - `fixtures/circuit/tiny.circuittrackspack` is written by `tools/fixtures/make-circuit-pack.py` (Python's zipfile, an independent writer).
 
