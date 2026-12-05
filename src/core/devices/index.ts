@@ -11,6 +11,9 @@ import { PLANNED } from './planned';
 
 export * from './driver';
 export * from './identity';
+export * from './remote-control';
+export { CIRCUIT_DRUM_NOTES, CIRCUIT_MACRO_CCS, CIRCUIT_TRACKS_CONTROL } from './circuit-tracks-control';
+export { EP133_CCS, EP133_GROUP_NOTES, EP133_PAD_OFFSETS, EP_133_CONTROL } from './ep-133-control';
 export { CIRCUIT_TRACKS_DRIVER, readCircuitTracks } from './circuit-tracks';
 export { EP_133_DRIVER, ep133Slot, readEp133, readSounds } from './ep-133';
 export { downloadSlot, EP133_RATE, pcmWav, type SlotAudio } from './ep-133-audio';
