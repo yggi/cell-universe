@@ -1,7 +1,7 @@
 /**
  * The EP-133's remote control (decision 020), built here: KO-Multitool has no remote control (its `src/views/PadGrid.svelte`
  * @ 8b4b49e is a read-only view of the pads), so nothing of it is lifted; the pads' physical order is ep133-sysex's
- * (`padLabel`, at its tag v0.2.0), the order that PadGrid draws. Every message is from Teenage Engineering's EP-133
+ * (`padLabel`, at its tag v0.3.0), the order that PadGrid draws. Every message is from Teenage Engineering's EP-133
  * K.O. II online guide, section 14 "system" (teenage.engineering/guides/ep-133/system, read 2026-12-05), not yet run here:
  *
  * - 14.1, the MIDI implementation chart: basic channel 1 by default, 1–16; notes 36–47 group A, 48–59 B, 60–71 C, 72–83 D.
@@ -21,19 +21,28 @@ export const EP133_PAD_OFFSETS: Readonly<Record<string, number>> = { '.': 0, '0'
 /** The CCs it takes (14.5): its number, its range as the map writes it. */
 export const EP133_CCS = { vibrato: { cc: 1, range: [1, 127] }, sustain: { cc: 64, range: [1, 127] } } as const;
 
-/** The pads in rows as they sit on the device, top first: 7 8 9 / 4 5 6 / 1 2 3 / . 0 ENTER (ep133-sysex's order). */
-const ROWS = [0, 1, 2, 3].map((r) => [1, 2, 3].map((c) => padLabel(padNum(r * 3 + c))));
+/** The pads as they sit on the device, top row first: 7 8 9 / 4 5 6 / 1 2 3 / . 0 ENTER (ep133-sysex's order). */
+export const EP133_PAD_LABELS = Array.from({ length: 12 }, (_, i) => padLabel(padNum(i + 1)));
 
+/**
+ * The device's face (webmidi's decision 015): one grid of twelve pads, three to a row and labelled as printed, playing the
+ * group chosen, A to D, as the device plays one group at a time; beside it the two CCs. Its colours are the device's
+ * grey and orange as it looks, not a vendor's value.
+ */
 const group = (name: keyof typeof EP133_GROUP_NOTES): PanelNode => ({
   group: name,
-  label: `GROUP ${name}`,
-  columns: 1,
-  children: ROWS.map((labels, r) => ({
-    type: 'pads',
-    id: `row${r + 1}`,
-    label: labels.join(' '),
-    notes: labels.map((l) => EP133_GROUP_NOTES[name] + EP133_PAD_OFFSETS[l]!),
-  })),
+  label: name,
+  children: [
+    {
+      type: 'pads',
+      id: 'pads',
+      label: `Group ${name}`,
+      notes: EP133_PAD_LABELS.map((l) => EP133_GROUP_NOTES[name] + EP133_PAD_OFFSETS[l]!),
+      labels: EP133_PAD_LABELS,
+      columns: 3,
+      size: 1.25,
+    },
+  ],
 });
 
 export const EP_133_CONTROL: RemoteControl = {
@@ -44,20 +53,16 @@ export const EP_133_CONTROL: RemoteControl = {
       id: 'ep-133-control',
       name: `EP-133 · CH ${ep133}`,
       channel: ep133!,
-      // two groups to a row, as the page's width holds them
-      columns: 2,
       children: [
-        group('A'),
-        group('B'),
-        group('C'),
-        group('D'),
+        { group: 'pads', label: 'PADS', tabs: true, tint: '#b9bab5', children: [group('A'), group('B'), group('C'), group('D')] },
         {
           group: 'play',
           label: 'PLAY',
           columns: 1,
+          tint: '#b9bab5',
           children: [
-            { type: 'knob', id: 'vibrato', label: 'Vibrato', bind: [{ kind: 'cc', number: EP133_CCS.vibrato.cc, range: [...EP133_CCS.vibrato.range] }] },
-            { type: 'switch', id: 'sustain', label: 'Sustain', bind: [{ kind: 'cc', number: EP133_CCS.sustain.cc, range: [...EP133_CCS.sustain.range] }] },
+            { type: 'knob', id: 'vibrato', label: 'Vibrato', tint: '#ff5a1f', bind: [{ kind: 'cc', number: EP133_CCS.vibrato.cc, range: [...EP133_CCS.vibrato.range] }] },
+            { type: 'switch', id: 'sustain', label: 'Sustain', tint: '#ff5a1f', bind: [{ kind: 'cc', number: EP133_CCS.sustain.cc, range: [...EP133_CCS.sustain.range] }] },
           ],
         },
       ],

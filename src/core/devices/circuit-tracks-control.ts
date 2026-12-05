@@ -28,19 +28,19 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
   ],
   panel(given): Panel {
     const ch = channelsOf(CIRCUIT_TRACKS_CONTROL, given);
+    // the device's face (webmidi's decision 015): one track played at a time, chosen as its track buttons choose it, the
+    // synth's eight macros in a row over its notes; its colour the device's black as it looks, not a vendor's value
     return {
       id: 'circuit-tracks-control',
       name: 'Circuit Tracks',
-      // the synths and the drums one under another, so the page's width holds a synth's macros and keyboard
-      columns: 1,
       templates: {
-        // a synth: its eight macros over its keyboard, on the channel of the group that uses it
         synth: {
           params: [],
           columns: 1,
           children: [
             {
               group: 'macros',
+              label: 'MACROS',
               columns: 8,
               children: CIRCUIT_MACRO_CCS.map((cc, i) => ({ type: 'knob', id: `macro${i + 1}`, label: `M${i + 1}`, bind: [{ kind: 'cc', number: cc }] })),
             },
@@ -49,13 +49,20 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
         },
       },
       children: [
-        { group: 'synth1', label: `SYNTH 1 · CH ${ch.synth1}`, channel: ch.synth1!, use: 'synth' },
-        { group: 'synth2', label: `SYNTH 2 · CH ${ch.synth2}`, channel: ch.synth2!, use: 'synth' },
         {
-          group: 'drums',
-          label: `DRUMS · CH ${ch.drums}`,
-          channel: ch.drums!,
-          children: [{ type: 'pads', id: 'pads', label: 'Drum 1–4', notes: [...CIRCUIT_DRUM_NOTES] }],
+          group: 'tracks',
+          tabs: true,
+          tint: '#2a2b2e',
+          children: [
+            { group: 'synth1', label: `SYNTH 1 · CH ${ch.synth1}`, channel: ch.synth1!, use: 'synth' },
+            { group: 'synth2', label: `SYNTH 2 · CH ${ch.synth2}`, channel: ch.synth2!, use: 'synth' },
+            {
+              group: 'drums',
+              label: `DRUMS · CH ${ch.drums}`,
+              channel: ch.drums!,
+              children: [{ type: 'pads', id: 'pads', label: 'Drum', notes: [...CIRCUIT_DRUM_NOTES], labels: ['1', '2', '3', '4'], columns: 4, size: 1.25 }],
+            },
+          ],
         },
       ],
     };

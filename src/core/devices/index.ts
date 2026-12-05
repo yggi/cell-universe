@@ -16,7 +16,6 @@ export { CIRCUIT_DRUM_NOTES, CIRCUIT_MACRO_CCS, CIRCUIT_TRACKS_CONTROL } from '.
 export { EP133_CCS, EP133_GROUP_NOTES, EP133_PAD_OFFSETS, EP_133_CONTROL } from './ep-133-control';
 export { CIRCUIT_TRACKS_DRIVER, readCircuitTracks } from './circuit-tracks';
 export { EP_133_DRIVER, ep133Slot, readEp133, readSounds } from './ep-133';
-export { downloadSlot, EP133_RATE, pcmWav, type SlotAudio } from './ep-133-audio';
 
 export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, ...PLANNED];
 

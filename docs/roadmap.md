@@ -15,7 +15,7 @@ Each phase is useful on its own before the next starts, on the desktop and on th
 - Done: Circuit Tracks packs read into the library, composed from anything in it (slots picked or dragged, sample time against 196.6 s, a moved project warned of) and built with every sample rendered at 48 kHz ([decision 009](decisions/009-circuit-tracks-packs.md)).
 - Done: the app's frame: the library at a glance, a view per kind as browsable trees, the devices' capabilities and tiers; served on GitHub Pages, offline after the first visit ([decision 011](decisions/011-served-on-github-pages.md)).
 - Done: devices found by their ports, added as pages, online or last synced, read into snapshots by their drivers ([decision 013](decisions/013-devices.md)); MIDI files kept as scores, drawn and played with tempo and swing.
-- Done: the EP-133's samples read through ep133-sysex v0.2.0: `/sounds` listed by name and slot into a snapshot, each sample pulled as a WAV the library lacks, with progress and a stop (cell-universe#3); run against ep133-sysex's fake device, not yet on hardware. Still: a pull resumed by offset, the Wake Lock, the slot's parameters on its placement, its projects.
+- Done: the EP-133's samples read through ep133-sysex (v0.3.0, its `downloadSlot` and `toWav`, yggi/ep133-sysex#4): `/sounds` listed by name and slot into a snapshot, each sample pulled as a WAV the library lacks, with progress and a stop (cell-universe#3); run against ep133-sysex's fake device, not yet on hardware. Still: a pull resumed by offset, the Wake Lock, the slot's parameters on its placement, its projects.
 
 ## 1 · Instruments, cells first
 

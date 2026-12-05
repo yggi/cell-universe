@@ -2,7 +2,6 @@
   // A device's remote control (decision 020): its driver's panel (core's `RemoteControl`, data), played in webmidi's PanelView
   // and sent to the device's output as it is touched, only notes and control changes (devices.play). Each part's MIDI
   // channel is a setting here, the vendor's default until changed, kept in this browser per device.
-  import { instantiate } from '@yggi/webmidi/panels';
   import { PanelView } from '@yggi/webmidi/ui/panels';
   import { channelsOf, type DevicePage, type RemoteControl } from '../../core';
   import { devices } from '../devices.svelte';
@@ -20,8 +19,6 @@
   let picked = $derived(channelsOf(control, stored(key)));
   const channels = $derived(channelsOf(control, picked));
   const panel = $derived(control.panel(channels));
-  // a panel with a keyboard takes a wider unit on a touch screen, so a white key is 44 px
-  const keyboard = $derived(instantiate(panel).controls.some((c) => c.type === 'keyboard'));
 
   function set(part: string, channel: number): void {
     picked = { ...channels, [part]: channel };
@@ -34,9 +31,9 @@
   const range = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 </script>
 
-<section class="remote" class:keyboard aria-label="Remote">
+<section class="remote" aria-label="Remote">
   <header>
-    <h4 class="label">RemoteControl</h4>
+    <h4 class="label">Remote</h4>
     <div class="channels">
       {#each control.parts as part (part.id)}
         <label title="Its default, {part.channel}: {part.seen}">
@@ -73,6 +70,8 @@
     --wm-font: var(--sans);
     --wm-font-label: var(--sans);
     --wm-font-num: var(--mono);
+    /* the app's 4 px corners (--radius) on webmidi's widgets: 0.4 of theirs (webmidi's decision 015) */
+    --wm-radius: 0.4;
   }
   header {
     display: flex;
@@ -97,13 +96,11 @@
   select {
     min-width: 4rem;
   }
-  /* 44 px touch targets (decision 016): a control a unit wide, a white key half a unit */
+  /* 44 px touch targets (decision 016): a control a unit wide (a switch 0.8 of it), a white key its own width */
   @media (pointer: coarse) {
     .remote {
       --wm-panel-unit: 56px;
-    }
-    .remote.keyboard {
-      --wm-panel-unit: 88px;
+      --wm-key-width: 44px;
     }
   }
 </style>
