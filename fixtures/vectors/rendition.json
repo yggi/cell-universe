@@ -1,0 +1,134 @@
+{
+  "contract": "rendition",
+  "version": 1,
+  "vectors": [
+    {
+      "name": "same rate, no recipe: the bytes unchanged",
+      "input": {
+        "shape": "sine",
+        "hz": 440,
+        "amplitude": 0.5,
+        "rate": 48000,
+        "frames": 4800
+      },
+      "recipe": {},
+      "target": {
+        "rate": 48000
+      },
+      "frames": 4800,
+      "clipped": 0,
+      "sha256": "1fbd108c973cee5793982675c3988180f0f2fe2165723ea3dca6e04c4a0cfc4a"
+    },
+    {
+      "name": "EP-133 to Circuit Tracks: 1 kHz",
+      "input": {
+        "shape": "sine",
+        "hz": 1000,
+        "amplitude": 0.5,
+        "rate": 46875,
+        "frames": 4688
+      },
+      "recipe": {},
+      "target": {
+        "rate": 48000
+      },
+      "frames": 4801,
+      "clipped": 0,
+      "sha256": "d681edf0e325f79ff52f250d249bfd8ff955f799f8669380bc899353e0e4ddea"
+    },
+    {
+      "name": "Circuit Tracks to EP-133: 1 kHz",
+      "input": {
+        "shape": "sine",
+        "hz": 1000,
+        "amplitude": 0.5,
+        "rate": 48000,
+        "frames": 4800
+      },
+      "recipe": {},
+      "target": {
+        "rate": 46875
+      },
+      "frames": 4688,
+      "clipped": 0,
+      "sha256": "65cdc57345ddd85bb841d8fdb76ab9cc6e607c5f587b076d743074a6a2513ddf"
+    },
+    {
+      "name": "CD to Circuit Tracks: an impulse",
+      "input": {
+        "shape": "impulse",
+        "amplitude": 0.9,
+        "rate": 44100,
+        "frames": 441
+      },
+      "recipe": {},
+      "target": {
+        "rate": 48000
+      },
+      "frames": 480,
+      "clipped": 0,
+      "sha256": "d5cfbb7ba28f1df96aa265eebb0b75476f6f7cb1183ee93125dbc47e6741dacc"
+    },
+    {
+      "name": "down by half: a sweep to 20 kHz",
+      "input": {
+        "shape": "sweep",
+        "hz": 20000,
+        "amplitude": 0.5,
+        "rate": 96000,
+        "frames": 9600
+      },
+      "recipe": {},
+      "target": {
+        "rate": 48000
+      },
+      "frames": 4800,
+      "clipped": 0,
+      "sha256": "9b0d30ca60f989417878cb58f0a3037a32d76edd48fa9cba711b1835b23f88b9"
+    },
+    {
+      "name": "a recipe: trimmed, reversed, faded, normalised, -6 dB",
+      "input": {
+        "shape": "sine",
+        "hz": 220,
+        "amplitude": 0.25,
+        "rate": 44100,
+        "frames": 4410
+      },
+      "recipe": {
+        "start": 441,
+        "end": 3969,
+        "reverse": true,
+        "fadeIn": 200,
+        "fadeOut": 400,
+        "normalise": true,
+        "gain": -6
+      },
+      "target": {
+        "rate": 48000
+      },
+      "frames": 3840,
+      "clipped": 0,
+      "sha256": "2d7ee67f1840f45fb7ae4303f889b7e7772c534c515431480457d581598d68d7"
+    },
+    {
+      "name": "too loud: clipped and counted",
+      "input": {
+        "shape": "sine",
+        "hz": 100,
+        "amplitude": 0.9,
+        "rate": 48000,
+        "frames": 960
+      },
+      "recipe": {
+        "gain": 6
+      },
+      "target": {
+        "rate": 48000
+      },
+      "frames": 960,
+      "clipped": 596,
+      "sha256": "1642b2113865ff8274f66c1384f93effb5cf85b762b5d147e3320b03ffaab736"
+    }
+  ]
+}

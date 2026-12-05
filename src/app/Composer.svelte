@@ -1,0 +1,361 @@
+<script lang="ts">
+  // A pack composed from anything in the library: pick a slot, then a page (or drag one onto it); saved as a set page,
+  // then built into a .circuittrackspack with every sample made 48 kHz mono 16-bit (cell-universe#4).
+  import {
+    checkComposition,
+    compositionOf,
+    compositionPage,
+    firstEmpty,
+    newComposition,
+    place,
+    slug,
+    swap,
+    writePack,
+    CIRCUIT_TRACKS,
+    KIND_OF,
+    SAMPLE_SECONDS,
+    SLOT_KINDS,
+    type SetPage,
+    type SlotKind,
+  } from '../core';
+  import { deflate } from '../web/codec';
+  import { specOf } from '../web/packs';
+  import { renditionOf } from '../web/renditions';
+  import { download, play } from './audio';
+  import { composer } from './composer.svelte';
+  import PageList from './PageList.svelte';
+  import { now, session } from './session.svelte';
+
+  const PAGE = 'text/x-cell-universe-page';
+  const SLOT = 'text/x-cell-universe-slot';
+  let what = $state<SlotKind>('samples');
+  let selected = $state<number | null>(0);
+  let moving = $state<number | null>(null);
+
+  const c = $derived(composer.current);
+  const library = $derived(session.library);
+  const sets = $derived([...(library?.pages.values() ?? [])].filter((p): p is SetPage => p.kind === 'set' && Object.keys(p.slots).length > 0));
+  const check = $derived(library ? checkComposition(library, c) : { problems: [], warnings: [], seconds: 0 });
+  const candidates = $derived([...(library?.pages.values() ?? [])].filter((p) => p.kind === KIND_OF[what]));
+  const titleOf = (name: string) => library?.pages.get(name)?.title ?? name;
+  const used = (k: SlotKind) => c.slots[k].filter(Boolean).length;
+
+  function tapSlot(i: number) {
+    if (moving !== null) {
+      composer.set(swap(c, what, moving, i));
+      moving = null;
+      selected = i;
+    } else selected = i;
+  }
+
+  function put(name: string, at: number | null = selected) {
+    const slot = at ?? firstEmpty(c, what);
+    if (slot < 0) {
+      session.problems = [`Every ${what} slot is full.`];
+      return;
+    }
+    composer.set(place(c, what, slot, name));
+    const next = c.slots[what].findIndex((p, i) => i > slot && p === null);
+    selected = next >= 0 ? next : null;
+  }
+
+  function drop(e: DragEvent, i: number) {
+    e.preventDefault();
+    const page = e.dataTransfer?.getData(PAGE);
+    const from = e.dataTransfer?.getData(SLOT);
+    if (from) composer.set(swap(c, what, Number(from), i));
+    else if (page && library?.pages.get(page)?.kind === KIND_OF[what]) put(page, i);
+  }
+
+  async function hear(name: string) {
+    const page = library?.pages.get(name);
+    if (page?.kind !== 'sample' || !session.store) return;
+    const r = await renditionOf(session.store, page, CIRCUIT_TRACKS);
+    if ('problem' in r) session.problems = [r.problem];
+    else await play(r.wav);
+  }
+
+  const openSet = (e: Event) => {
+    const name = (e.currentTarget as HTMLSelectElement).value;
+    const set = sets.find((s) => s.name === name);
+    if (set) composer.set(compositionOf(set), false);
+    else if (name === '') composer.set(newComposition('New pack'), false);
+  };
+
+  const save = () =>
+    session.task('Saving the set…', async () => {
+      const previous = c.set ? library?.pages.get(c.set) : undefined;
+      const file = compositionPage(c, { created: now(), ...(previous?.kind === 'set' ? { previous } : {}) });
+      await session.write([file]);
+      composer.set({ ...c, set: file.path.slice(0, -3) }, false);
+      session.status = `Saved ${file.path}.`;
+    });
+
+  const build = () =>
+    session.task('Building the pack…', async () => {
+      if (!session.store || !library) return;
+      if (check.problems.length) {
+        session.problems = check.problems;
+        return;
+      }
+      if (composer.dirty || !c.set) await save();
+      const spec = await specOf(session.store, session.library!, composer.current, (s) => (session.status = `Making renditions… ${s}`));
+      if ('problems' in spec) {
+        session.problems = spec.problems;
+        session.status = '';
+        return;
+      }
+      const built = await writePack(spec, deflate);
+      if ('problems' in built) {
+        session.problems = built.problems;
+        session.status = '';
+        return;
+      }
+      const name = `${slug(c.title, 'pack')}.circuittrackspack`;
+      download(built.bytes, name, 'application/zip');
+      session.status = `Built ${name}: load it into Novation Components to send it to the Circuit Tracks.`;
+      session.problems = [...check.warnings, ...built.warnings];
+    });
+</script>
+
+{#if !library}
+  <p>Open a library first.</p>
+{:else}
+  <div class="bar">
+    <label>
+      From <select onchange={openSet} value={c.set ?? ''}>
+        <option value="">A new pack</option>
+        {#each sets as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
+      </select>
+    </label>
+    <label>Name <input value={c.title} oninput={(e) => composer.set({ ...c, title: e.currentTarget.value })} /></label>
+    <label>Colour <input class="short" value={c.color} oninput={(e) => composer.set({ ...c, color: e.currentTarget.value })} /></label>
+    <button disabled={session.busy} onclick={save}>{c.set ? 'Save' : 'Save as a set'}</button>
+    <button class="primary" disabled={session.busy || check.problems.length > 0} onclick={build}>Build pack</button>
+    {#if composer.dirty}<span class="soft">unsaved</span>{/if}
+  </div>
+
+  <div class="meter" title="Sample time against the {SAMPLE_SECONDS} s a pack is said to hold">
+    <div class="fill" class:over={check.seconds > SAMPLE_SECONDS} style="width: {Math.min(100, (check.seconds / SAMPLE_SECONDS) * 100)}%"></div>
+    <span>{check.seconds.toFixed(1)} s of {SAMPLE_SECONDS} s</span>
+  </div>
+  {#if check.problems.length || check.warnings.length}
+    <ul class="checks">
+      {#each check.problems as p (p)}<li class="problem">{p}</li>{/each}
+      {#each check.warnings as w (w)}<li class="warning">{w}</li>{/each}
+    </ul>
+  {/if}
+
+  <div class="tabs" role="tablist">
+    {#each SLOT_KINDS as k (k)}
+      <button
+        role="tab"
+        aria-selected={what === k}
+        onclick={() => {
+          what = k;
+          selected = firstEmpty(c, k) >= 0 ? firstEmpty(c, k) : 0;
+          moving = null;
+        }}
+      >
+        {k} <span class="soft">{used(k)}/{c.slots[k].length}</span>
+      </button>
+    {/each}
+  </div>
+
+  <div class="work">
+    <div class="slots">
+      {#if moving !== null}<p class="hint">Tap the slot to move {what} slot {moving} to. <button onclick={() => (moving = null)}>Cancel</button></p>{/if}
+      <ol>
+        {#each c.slots[what] as name, i (i)}
+          <li>
+            <button
+              class="slot"
+              class:filled={name}
+              aria-current={selected === i}
+              draggable={name !== null}
+              ondragstart={(e) => e.dataTransfer?.setData(SLOT, String(i))}
+              ondragover={(e) => e.preventDefault()}
+              ondrop={(e) => drop(e, i)}
+              onclick={() => tapSlot(i)}
+            >
+              <span class="n">{i}</span>
+              <span class="name">{name ? titleOf(name) : ''}</span>
+            </button>
+            {#if name && selected === i}
+              <span class="actions">
+                {#if what === 'samples'}<button aria-label="Play" onclick={() => hear(name)}>▶</button>{/if}
+                <button onclick={() => (moving = i)}>Move</button>
+                <button onclick={() => composer.set(place(c, what, i, null))}>Clear</button>
+              </span>
+            {/if}
+          </li>
+        {/each}
+      </ol>
+    </div>
+    <div class="picker">
+      <p class="soft">{selected !== null ? `Into ${what} slot ${selected}:` : 'Into the first empty slot:'} pick one, or drag it onto a slot.</p>
+      {#key what}
+        <PageList pages={candidates} draggable onpick={(p) => put(p.name)} empty="No {KIND_OF[what]} pages in the library yet: import some." />
+      {/key}
+    </div>
+  </div>
+{/if}
+
+<style>
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  label {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    min-width: 0;
+  }
+  label input,
+  label select {
+    min-width: 0;
+    flex: 1;
+  }
+  input,
+  select {
+    min-height: 44px;
+    font: inherit;
+    padding: 0 0.5rem;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: Canvas;
+    color: inherit;
+  }
+  .short {
+    width: 7rem;
+  }
+  .primary {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .soft {
+    color: var(--soft);
+    font-size: 0.9em;
+  }
+  .meter {
+    position: relative;
+    height: 1.6rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    margin: 0.75rem 0;
+    overflow: hidden;
+  }
+  .fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--accent-soft);
+  }
+  .fill.over {
+    background: var(--warn-soft);
+  }
+  .meter span {
+    position: relative;
+    padding: 0 0.5rem;
+    line-height: 1.6rem;
+    font-size: 0.9em;
+  }
+  .checks {
+    margin: 0 0 0.75rem;
+    padding-left: 1.2rem;
+  }
+  .problem {
+    color: var(--warn);
+  }
+  .warning {
+    color: var(--soft);
+  }
+  .tabs {
+    display: flex;
+    gap: 0.25rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 0.75rem;
+  }
+  .tabs button {
+    border-radius: 6px 6px 0 0;
+    border-bottom: 0;
+    text-transform: capitalize;
+  }
+  .tabs [aria-selected='true'] {
+    background: var(--accent-soft);
+  }
+  .work {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--gap);
+    align-items: start;
+  }
+  .picker {
+    position: sticky;
+    top: 0;
+    max-height: calc(100vh - 4rem);
+    overflow: auto;
+  }
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 0.35rem;
+  }
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .slot {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    text-align: left;
+    width: 100%;
+    background: Canvas;
+    border-style: dashed;
+  }
+  .slot.filled {
+    border-style: solid;
+    background: color-mix(in srgb, CanvasText 5%, Canvas);
+  }
+  .slot[aria-current='true'] {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .n {
+    width: 2rem;
+    color: var(--soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .actions {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .hint {
+    margin: 0 0 0.5rem;
+  }
+  @media (max-width: 720px) {
+    .work {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bar label {
+      flex: 1 1 100%;
+    }
+    .picker {
+      position: static;
+      max-height: none;
+    }
+  }
+</style>
