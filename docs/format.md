@@ -85,14 +85,14 @@ A score read from a MIDI file keeps its facts as keys: `tracks`, `notes`, `secon
 
 ### `bundle`
 
-| Key                            | Value                                                                                                                                                     |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `layout`                       | how its slots are laid out, a name a driver defines: `circuit-tracks/pack`, `circuit-tracks/project`                                                      |
-| `slots`                        | a map from what the slots hold (`samples`, `patches`, `projects`) to a list, a link per slot from 0, `null` an empty slot                                 |
-| `format`, `attachment`, `hash` | its native file, when it has one: a Circuit Tracks project's `.ncs`                                                                                       |
-| `device`                       | a snapshot's: a link to the device it was read from                                                                                                       |
-| `taken`                        | a snapshot's: when it was read, a quoted ISO 8601 time                                                                                                    |
-| `placements`                   | a snapshot's slots by the device's own address: a list, each a map: `slot` (as text, required), `item` (the hash of what was read), `name` (the device's) |
+| Key                            | Value                                                                                                                                                                                                                                                                                                          |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layout`                       | how its slots are laid out, a name a driver defines: `circuit-tracks/pack`, `circuit-tracks/project`                                                                                                                                                                                                           |
+| `slots`                        | a map from what the slots hold (`samples`, `patches`, `projects`) to a list, a link per slot from 0, `null` an empty slot                                                                                                                                                                                      |
+| `format`, `attachment`, `hash` | its native file, when it has one: a Circuit Tracks project's `.ncs`                                                                                                                                                                                                                                            |
+| `device`                       | a snapshot's: a link to the device it was read from                                                                                                                                                                                                                                                            |
+| `taken`                        | a snapshot's: when it was read, a quoted ISO 8601 time                                                                                                                                                                                                                                                         |
+| `placements`                   | a snapshot's slots by the device's own address: a list, each a map: `slot` (as text, required), `item` (the hash of what was read), `name` (the device's), `crc` (the device's own checksum of what the slot holds, as text, where the device reports one: a slot whose `crc` is unchanged holds what it held) |
 
 A bundle with a `device` and a `taken` is a **snapshot**: what the device held then, including what the library doesn't hold yet (a placement with no `item` is a slot whose contents weren't pulled).
 What a device holds now is its latest snapshot.
@@ -113,7 +113,7 @@ Slots matter where a device refers by number: a Circuit Tracks project plays the
 
 ## Identity
 
-- An item or a bundle with an attachment is identified by `hash`: two pages with the same hash are one file, kept twice.
+- An item or a bundle with an attachment is identified by `hash`, and a recording by its `recipe` too: two pages with the same hash and the same recipe are one item, kept twice; an edit, the same file with a recipe of its own and `source` the page it edits, is another item ([decision 019](decisions/019-edits-on-a-clone.md)).
 - A cells page is identified by cells' `e3:` identity, computed by cells and never stored (cells decision 106).
 - The hash is SHA-256 of the attachment's bytes, as written; a rendition is a derived file and is never a page.
 - A folder or file whose name begins with a dot is not the library's: readers skip it. `.renditions/` is cell-universe's cache of renditions ([decision 010](decisions/010-renditions.md)), deletable at any time; a SilverBullet space opened on the library may need it in its ignore list.

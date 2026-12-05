@@ -3,7 +3,16 @@
 import {
   adding,
   attachmentPath,
+  bouncedPage,
   compositionOf,
+  editPage,
+  readWavInfo,
+  render,
+  slicePages,
+  slices,
+  withRecipe,
+  type ItemPage,
+  type Recipe,
   compositionPage,
   firstEmpty,
   fitsSlot,
@@ -18,7 +27,9 @@ import {
   type BundlePage,
   type LibraryPage,
 } from '../core';
+import { sha256 } from '../web/codec';
 import { readBytes } from '../web/store';
+import { route } from './route.svelte';
 import { now, session } from './session.svelte';
 
 const text = async (name: string) => new TextDecoder().decode(await readBytes(session.store!, `${name}.md`));
@@ -91,4 +102,57 @@ export const downloadPage = (page: LibraryPage) =>
   session.task('Reading the page…', async () => {
     save(await text(page.name), `${page.name.split('/').pop()}.md`, 'text/markdown');
     session.status = '';
+  });
+
+// --- a recording edited (decision 019): on a clone by default, the original overwritten only by choice ---
+
+const titleTaken = (n: string) => !!session.library?.pages.has(n);
+
+/** The edit saved as a new page beside the original, which is left as it is. */
+export const saveEdit = (page: ItemPage, recipe: Recipe, title: string) =>
+  session.task('Saving the edit…', async () => {
+    const f = editPage(page, await text(page.name), recipe, { title, taken: titleTaken, added: now() });
+    if ('problem' in f) throw new Error(f.problem);
+    await session.write([f]);
+    session.status = `Saved ${title} beside ${page.title}, which is unchanged.`;
+    route.go('recordings', f.path.slice(0, -3));
+  });
+
+/** The original's own recipe overwritten: a choice the person makes, after a question. */
+export const overwriteRecipe = (page: ItemPage, recipe: Recipe) =>
+  session.task('Overwriting the recipe…', async () => {
+    const r = withRecipe(await text(page.name), recipe, page.frames);
+    if ('problem' in r) throw new Error(r.problem);
+    await session.write([{ path: `${page.name}.md`, data: r.text }]);
+    session.status = `${page.title}'s recipe is overwritten; its file is as it was.`;
+  });
+
+/** The recording chopped at the cuts: an edit per slice. */
+export const chop = (page: ItemPage, recipe: Recipe, cuts: readonly number[], title: string) =>
+  session.task('Chopping…', async () => {
+    const parts = slices(recipe, page.frames ?? Infinity, cuts);
+    const files = slicePages(page, await text(page.name), parts, { title, taken: titleTaken, added: now() });
+    if ('problem' in files) throw new Error(files.problem);
+    await session.write(files);
+    session.status = `${page.title} chopped into ${files.length} recordings beside it; it is unchanged.`;
+  });
+
+/** The edit bounced: rendered at the source's own rate, mono 16-bit, as a new page with its own file. */
+export const bounce = (page: ItemPage, recipe: Recipe, title: string) =>
+  session.task('Bouncing…', async () => {
+    const source = await readBytes(session.store!, attachmentPath(page.name, page.attachment!));
+    const info = readWavInfo(source);
+    if ('problem' in info) throw new Error(info.problem);
+    const r = render(source, recipe, { rate: info.rate });
+    if ('problem' in r) throw new Error(r.problem);
+    const files = bouncedPage(
+      page,
+      await text(page.name),
+      { bytes: r.wav, hash: `sha256:${await sha256(r.wav)}`, rate: info.rate, frames: r.frames },
+      { title, taken: titleTaken, added: now() },
+    );
+    if ('problem' in files) throw new Error(files.problem);
+    await session.write(files);
+    session.status = `Bounced ${title}: a file of its own${r.clipped ? `, ${r.clipped} samples clipped` : ''}.`;
+    route.go('recordings', files[1]!.path.slice(0, -3));
   });

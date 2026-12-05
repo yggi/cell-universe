@@ -5,6 +5,7 @@ import {
   discover,
   driverOf,
   isItem,
+  isLive,
   isSnapshot,
   keptFrom,
   pageOf,
@@ -110,6 +111,18 @@ class Devices {
         this.pull = null;
         this.#stop = null;
       });
+  }
+
+  /**
+   * A remote's message sent to a device's output (decision 020): a note or a control change, and nothing else, so a
+   * panel can never send SysEx or a program change through here. Returns whether it went out.
+   */
+  play(page: DevicePage, data: readonly number[]): boolean {
+    const found = this.foundFor(page);
+    const output = found?.output && this.midi?.output(found.output.id);
+    if (!output || !isLive(data)) return false;
+    output.send([...data]);
+    return true;
   }
 
   /** Stops the pull under way after the request in flight. */

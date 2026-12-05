@@ -8,10 +8,11 @@
  * Its ports' names lifted from yggi/KO-Multitool `src/lib/transport/midi.ts` @ 8b4b49e (`guessPort`).
  */
 
-import { enumerate, fileInit, formatBytes, greet, NODE, nodeId, parseDeviceInfo, readMetadata, type Session } from '@yggi/ep133-sysex';
+import { enumerate, fileInit, formatBytes, greet, NODE, nodeId, parseDeviceInfo, parseStat, readMetadata, stat, type Session } from '@yggi/ep133-sysex';
 import type { Placement } from '../format/library';
 import type { Driver, DeviceState, Fact, Held, Kept, Link, ReadOptions } from './driver';
 import { downloadSlot, EP133_RATE, pcmWav } from './ep-133-audio';
+import { EP_133_CONTROL } from './ep-133-control';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from './identity';
 
 /** TE's manufacturer id. */
@@ -36,13 +37,15 @@ interface Named {
   readonly node: number;
   readonly size: number;
   readonly name?: string;
+  readonly crc?: string;
   readonly rate: number;
   readonly channels: number;
 }
 
 /**
  * Every sound in `/sounds`: a placement per slot (its address, the device's name for it) and, when `download` is asked,
- * each slot's audio as a WAV, unless the library kept it unchanged (the same name and the same length as last read).
+ * each slot's audio as a WAV, unless the library kept it unchanged: the same checksum (the slot's `crc`) as when it was
+ * kept, or, where either is unknown, the same name and the same length.
  */
 export async function readSounds(session: Session, facts: readonly Fact[], options: ReadOptions = {}): Promise<DeviceState> {
   const { signal, onProgress } = options;
@@ -72,11 +75,13 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
     const raw = md.fields?.['name'];
     const name = typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
     const rate = num(md.fields?.['samplerate']);
+    const crc = md.fields?.['crc'];
     if (!md.fields) unread.push(ep133Slot(e.node));
     named.push({
       node: e.node,
       size: e.size,
       ...(name ? { name } : {}),
+      ...(typeof crc === 'number' || (typeof crc === 'string' && crc) ? { crc: String(crc) } : {}),
       rate: rate && Number.isInteger(rate) && rate > 0 ? rate : EP133_RATE,
       channels: num(md.fields?.['channels']) === 2 ? 2 : 1,
     });
@@ -88,6 +93,7 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
   const unchanged = (s: Named): Kept | undefined => {
     const k = kept.get(ep133Slot(s.node));
     const frames = Math.floor(s.size / (2 * s.channels));
+    if (k?.crc !== undefined && s.crc !== undefined) return k.crc === s.crc && (k.channels ?? 1) === s.channels ? k : undefined;
     return k && k.name === s.name && k.frames === frames && (k.channels ?? 1) === s.channels && (k.bits ?? 16) === 16 ? k : undefined;
   };
 
@@ -98,6 +104,13 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
       if (signal?.aborted) break;
       const slot = ep133Slot(s.node);
       onProgress?.({ phase: 'pulling', done: i, total: toPull.length, current: label(s.node, s.name) });
+      // a file is never opened without a clean STAT of its node first (ep133-sysex SAFETY.md, rule 2)
+      const st = await session.request((rid) => stat(rid, nodeId(s.node)));
+      const node = st.parsed?.status === 0 ? parseStat(st.parsed.payload) : null;
+      if (!node || node.node !== s.node || node.isDir) {
+        problems.push(`slot ${slot}: no clean STAT of its node, so it is not opened`);
+        continue;
+      }
       const audio = await downloadSlot(session, s.node, signal ? { signal } : {});
       if (!audio.complete) {
         problems.push(`slot ${slot}: ${audio.note ?? 'not pulled whole'}`);
@@ -121,7 +134,7 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
   const placements: Placement[] = entries.map((e) => {
     const s = byNode.get(e.node);
     const k = s && unchanged(s);
-    return { slot: ep133Slot(e.node), ...(s?.name ? { name: s.name } : {}), ...(k ? { item: k.item } : {}) };
+    return { slot: ep133Slot(e.node), ...(s?.name ? { name: s.name } : {}), ...(k ? { item: k.item } : {}), ...(s?.crc ? { crc: s.crc } : {}) };
   });
   return { facts: out, held, placements, problems };
 }
@@ -141,9 +154,11 @@ export const EP_133_DRIVER: Driver = {
     { pattern: /teenage/i, seen: "the port's manufacturer, KO-Multitool @ 8b4b49e" },
   ],
   read: readEp133,
+  remoteControl: EP_133_CONTROL,
   capabilities: [
     { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
     { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.2.0: LIST, METADATA GET, GET', issue: '#3' },
+    { what: "Played live: the pads' notes, vibrato and sustain (a remote control)", tier: 'spec', standing: 'done', via: "TE's EP-133 guide, 14.1, 14.2 and 14.5 (decision 020)" },
     { what: 'A backup of projects', tier: 'read', standing: 'planned', via: 'ep133-sysex at a tag' },
     { what: 'Samples sent', tier: 'replay', standing: 'planned', via: "TE's Sample Tool's traffic, ep133-sysex's write tier" },
   ],

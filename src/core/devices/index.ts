@@ -11,6 +11,9 @@ import { PLANNED } from './planned';
 
 export * from './driver';
 export * from './identity';
+export * from './remote-control';
+export { CIRCUIT_DRUM_NOTES, CIRCUIT_MACRO_CCS, CIRCUIT_TRACKS_CONTROL } from './circuit-tracks-control';
+export { EP133_CCS, EP133_GROUP_NOTES, EP133_PAD_OFFSETS, EP_133_CONTROL } from './ep-133-control';
 export { CIRCUIT_TRACKS_DRIVER, readCircuitTracks } from './circuit-tracks';
 export { EP_133_DRIVER, ep133Slot, readEp133, readSounds } from './ep-133';
 export { downloadSlot, EP133_RATE, pcmWav, type SlotAudio } from './ep-133-audio';
@@ -99,11 +102,11 @@ export async function snapshotFiles(
   for (const p of state.placements) {
     const held = state.held.find((h) => h.slot === p.slot);
     if (!held) {
-      placements.push({ slot: p.slot, ...(p.item ? { item: p.item } : {}), ...(p.name ? { name: p.name } : {}) });
+      placements.push({ slot: p.slot, ...(p.item ? { item: p.item } : {}), ...(p.name ? { name: p.name } : {}), ...(p.crc ? { crc: p.crc } : {}) });
       continue;
     }
     const hash = `sha256:${await options.sha256(held.bytes)}`;
-    placements.push({ slot: p.slot, item: hash, name: held.name });
+    placements.push({ slot: p.slot, item: hash, name: held.name, ...(p.crc ? { crc: p.crc } : {}) });
     if (options.keep && !options.known.has(hash)) {
       const dir = `${held.kind === 'instrument' ? 'instruments' : `${held.kind}s`}/${device.driver}`;
       const base = `${slug(held.name, held.slot)}-${hash.slice(7, 15)}`;
@@ -164,6 +167,7 @@ export function keptFrom(snapshot: BundlePage | undefined, pages: Iterable<Libra
         slot: p.slot,
         item: p.item,
         ...(p.name ? { name: p.name } : {}),
+        ...(p.crc ? { crc: p.crc } : {}),
         ...(item.frames !== undefined ? { frames: item.frames } : {}),
         ...(item.channels !== undefined ? { channels: item.channels } : {}),
         ...(item.bits !== undefined ? { bits: item.bits } : {}),

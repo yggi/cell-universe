@@ -158,6 +158,7 @@
   .brand b {
     color: var(--text);
     font-weight: 800;
+    margin-left: 0.45em;
   }
   .mark {
     width: 10px;

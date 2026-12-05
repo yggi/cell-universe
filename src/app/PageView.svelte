@@ -24,9 +24,9 @@
   import { codeOf, folderOf, KIND_GROUP, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
   import { route, viewOf } from './route.svelte';
+  import SampleEditor from './SampleEditor.svelte';
   import ScoreView from './ScoreView.svelte';
   import { session } from './session.svelte';
-  import Waveform from './Waveform.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
@@ -49,6 +49,14 @@
   });
 
   const item = $derived(isItem(page) ? page : null);
+  // the prose, without the embed of the page's own file (it is shown above)
+  const notes = $derived(
+    page.body
+      .split('\n')
+      .filter((l) => !/^!\[[^\]]*\]\([^)]*\)\s*$/.test(l.trim()))
+      .join('\n')
+      .trim(),
+  );
   const wav = $derived(item && isWav(item));
   const info = $derived(file && wav ? readWavInfo(file) : null);
   const patch = $derived(file && item?.engine === 'circuit' ? readPatchSysex(file) : null);
@@ -85,13 +93,11 @@
   </header>
 
   {#if item && wav}
-    <div class="scope">
-      {#if file}<Waveform wav={file} recipe={item.recipe} />{:else}<div class="blank"></div>{/if}
-    </div>
+    {#if file}<SampleEditor page={item} wav={file} />{:else}<div class="blank"></div>{/if}
     <div class="transport">
-      <button class="primary" onclick={() => hear(null)}>▶ Play</button>
-      <button onclick={() => hear(CIRCUIT_TRACKS)}>▶ As the Circuit Tracks gets it</button>
-      <button onclick={() => hear(EP_133)}>▶ As the EP-133 stores it</button>
+      <span class="label">Hear as</span>
+      <button onclick={() => hear(CIRCUIT_TRACKS)}>▶ Circuit Tracks</button>
+      <button onclick={() => hear(EP_133)}>▶ EP-133</button>
       <button onclick={stop} aria-label="Stop">■</button>
     </div>
     {#if info && !('problem' in info)}
@@ -112,10 +118,6 @@
           <dt class="label">Length</dt>
           <dd class="num">{seconds(info.frames / info.rate)}</dd>
         </div>
-        {#each Object.entries(item.recipe) as [k, v] (k)}<div>
-            <dt class="label">{k}</dt>
-            <dd class="num">{v}</dd>
-          </div>{/each}
       </dl>
     {/if}
   {:else if item && midi && file}
@@ -212,9 +214,9 @@
 
   {#if note}<p class="note">{note}</p>{/if}
 
-  {#if page.body.trim()}
+  {#if notes}
     <h2 class="label">Notes</h2>
-    <div class="notes">{page.body.trim()}</div>
+    <div class="notes">{notes}</div>
   {/if}
 </article>
 
@@ -247,15 +249,6 @@
   p {
     margin: 0;
   }
-  .scope {
-    border: 1px solid var(--line);
-    background: var(--panel);
-    padding: 0.5rem;
-  }
-  .scope :global(svg) {
-    height: 160px;
-    border: 0;
-  }
   .blank {
     height: 160px;
   }
@@ -263,6 +256,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
+    align-items: center;
   }
   .readout {
     display: grid;

@@ -1,9 +1,11 @@
 <script lang="ts">
   // One of the person's devices as a panel (decision 017): online or not, its driver, a read, what it holds, shown by its
-  // driver's own view where it has one (drivers/index.ts), else as its slots; on its page, its snapshots too.
+  // driver's own view where it has one (drivers/index.ts), else as its slots; on its page, its remote control while online
+  // (decision 020) and its snapshots too.
   import { driverOf, isItem, isSnapshot, type DevicePage } from '../core';
   import { devices } from './devices.svelte';
   import { DRIVER_VIEWS, type Holding } from './drivers';
+  import RemoteControl from './drivers/RemoteControl.svelte';
   import { session } from './session.svelte';
 
   let { page, compact = false }: { page: DevicePage; compact?: boolean } = $props();
@@ -72,6 +74,7 @@
     <p class="soft small">Never read{driver?.read ? '' : ': its driver reads nothing yet'}.</p>
   {/if}
   {#if live?.state.problems.length}<p class="warn small">{live.state.problems.join('; ')}</p>{/if}
+  {#if !compact && found && driver?.remoteControl}<RemoteControl {page} control={driver.remoteControl} />{/if}
 
   {#if !compact && snapshots.length}
     <h4 class="label">Snapshots</h4>
