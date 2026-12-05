@@ -7,6 +7,7 @@
   import { devices } from './app/devices.svelte';
   import Home from './app/Home.svelte';
   import Import from './app/Import.svelte';
+  import Record from './app/Record.svelte';
   import { codeOf } from './app/kinds';
   import KindView from './app/KindView.svelte';
   import { contextFixed, treeFixed } from './app/layout.svelte';
@@ -59,6 +60,7 @@
     },
     { id: 'bundle', label: 'New bundle', group: 'Actions', hint: 'parts in slots, as one', run: () => void askNewBundle() },
     { id: 'import', label: 'Import files', group: 'Actions', run: () => route.go('import') },
+    { id: 'record', label: 'Record from an input', group: 'Actions', run: () => route.go('record') },
     { id: 'compose', label: 'Compose a pack', group: 'Actions', run: () => route.go('compose') },
     ...(session.mirror ? [{ id: 'sync', label: `Sync with ${session.mirror.folder.name}`, group: 'Actions', run: () => void session.syncNow() }] : []),
     ...(devices.midi ? [] : [{ id: 'midi', label: 'Connect MIDI', group: 'Actions', run: () => void devices.connect() }]),
@@ -128,6 +130,8 @@
         <Home />
       {:else if route.view === 'import'}
         <Import />
+      {:else if route.view === 'record'}
+        <Record />
       {:else if !session.library}
         <p class="soft">{session.busy ? 'Opening the library…' : 'The library did not open.'}</p>
       {:else if route.view === 'tags'}

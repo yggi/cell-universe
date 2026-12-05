@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A crate's members (decision 024): in its order, as a list or as tiles, narrowed to one kind; dragged into a new
+  // A crate's members (decision 026): in its order, as a list or as tiles, narrowed to one kind; dragged into a new
   // order or moved with Alt and the arrows; put in order once by title, kind, length or when added; pages added from a
   // picker or dropped from the tree; some ticked and taken out, or put in a bundle or another crate.
   import { isItem, ORDERS, type CratePage, type LibraryPage, type Order } from '../core';

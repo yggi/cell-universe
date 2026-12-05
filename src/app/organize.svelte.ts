@@ -1,4 +1,4 @@
-// The library organised from the app (decision 024): pages put into crates and bundles, a crate ordered, a bundle's
+// The library organised from the app (decision 026): pages put into crates and bundles, a crate ordered, a bundle's
 // slots set, a bundle made in a layout, a page moved to another name. Each a write of whole pages through the session.
 import {
   filesOf,

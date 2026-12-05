@@ -29,7 +29,7 @@ const ok = (r: { text: string } | { problem: string }) => {
   return r.text;
 };
 
-describe('a bundle’s slots by its layout (decision 024)', () => {
+describe('a bundle’s slots by its layout (decision 026)', () => {
   it('lays a pack out in its fixed lists, a plain bundle in its own growing ones', () => {
     expect(library().problems).toEqual([]);
     const pack = slotsOf(bundle('packs/pack'));
@@ -60,7 +60,7 @@ describe('a bundle’s slots by its layout (decision 024)', () => {
   });
 });
 
-describe('a crate put in order once (decision 024)', () => {
+describe('a crate put in order once (decision 026)', () => {
   const lib = library();
   const get = (n: string) => lib.pages.get(n);
   const members = ['recordings/kick', 'recordings/snare', 'recordings/hat', 'gone'];
@@ -71,7 +71,7 @@ describe('a crate put in order once (decision 024)', () => {
   });
 });
 
-describe('a page moved (decision 024)', () => {
+describe('a page moved (decision 026)', () => {
   it('rewrites links at any depth, and leaves a page without one alone', () => {
     expect(relinked(BUNDLE, 'recordings/kick', 'drums/kick')).toContain('items: ["[[drums/kick]]", null, "[[recordings/snare]]"]');
     expect(relinked(SNARE, 'recordings/kick', 'drums/kick')).toBeUndefined();

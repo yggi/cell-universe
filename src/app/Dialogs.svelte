@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The open dialog (decision 024): modal, its first field or its safe button focused, Escape to cancel, Enter to answer.
+  // The open dialog (decision 026): modal, its first field or its safe button focused, Escape to cancel, Enter to answer.
   // A pick lists the library's pages that fit, searched and filtered by kind, ticked one by one or a range with Shift.
   import { tick } from 'svelte';
   import type { LibraryPage } from '../core';

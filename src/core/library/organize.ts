@@ -1,5 +1,5 @@
 /**
- * The library organised (decision 024): a bundle's slots by its layout, edited a slot at a time; a plain bundle (no
+ * The library organised (decision 026): a bundle's slots by its layout, edited a slot at a time; a plain bundle (no
  * layout, docs/format.md) with lists of its own naming that grow as they fill; a crate's members sorted; a page moved
  * to another name with every link to it rewritten. Each gives whole pages' texts, the rest of each page kept.
  */
