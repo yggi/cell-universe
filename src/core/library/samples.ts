@@ -1,4 +1,4 @@
-/** Samples brought into the library: a WAV file kept as it is, beside a page that records its hash and format. */
+/** Sounds brought into the library: a WAV file kept as it is, beside a page that records its hash and audio format. */
 
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
@@ -16,7 +16,8 @@ export async function samplePages(
   const base = slug(title, 'sample');
   const hash = `sha256:${await options.sha256(file.bytes)}`;
   const frontmatter: { [key: string]: YamlValue } = {
-    kind: 'sample',
+    kind: 'sound',
+    format: 'wav',
     title,
     tags: [...(options.tags ?? [])],
     ...(options.created ? { created: options.created } : {}),

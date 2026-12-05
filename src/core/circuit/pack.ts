@@ -195,8 +195,8 @@ export function slug(text: string, fallback: string): string {
 }
 
 /**
- * A pack as pages of the library (docs/format.md): a sample page per sample, a patch page per patch, a project page per
- * project, each beside its file, and a set page holding them in their slots. `sha256` gives a file's hex digest.
+ * A pack as pages of the library (docs/format.md): a sound per sample, an instrument per patch (engine `circuit`), a sound
+ * per project (format `circuit-tracks-ncs`, playable with its pack), each beside its file, and a set page holding them in their slots. `sha256` gives a file's hex digest.
  */
 export async function packPages(
   pack: Pack,
@@ -226,14 +226,14 @@ export async function packPages(
       continue;
     }
     const info = readWavInfo(s.wav);
-    const format: { [key: string]: YamlValue } = 'problem' in info ? {} : { rate: info.rate, channels: info.channels, bits: info.bits, frames: info.frames };
+    const audio: { [key: string]: YamlValue } = 'problem' in info ? {} : { rate: info.rate, channels: info.channels, bits: info.bits, frames: info.frames };
     samples.push(
       await add(
-        `samples/${options.slug}`,
+        `sounds/${options.slug}`,
         `${pad(i, 2)}-${slug(s.name, 'sample')}`,
         'wav',
         s.wav,
-        (attachment, hash) => ({ kind: 'sample', ...common(s.name || `Sample ${i + 1}`, ['circuit-tracks']), attachment, hash, ...format }),
+        (attachment, hash) => ({ kind: 'sound', ...common(s.name || `Sample ${i + 1}`, ['circuit-tracks']), format: 'wav', attachment, hash, ...audio }),
         `Sample slot ${i} of the pack [[${set}]].\n`,
       ),
     );
@@ -246,14 +246,15 @@ export async function packPages(
     }
     patches.push(
       await add(
-        `patches/${options.slug}`,
+        `instruments/${options.slug}`,
         `${pad(i, 3)}-${slug(p.name, 'patch')}`,
         'syx',
         patchSysex(p.body),
         (attachment, hash) => ({
-          kind: 'patch',
+          kind: 'instrument',
           ...common(p.name || `Patch ${i + 1}`, ['circuit-tracks']),
           engine: 'circuit',
+          format: 'syx',
           attachment,
           hash,
           category: p.category,
@@ -275,7 +276,7 @@ export async function packPages(
         `${pad(i, 2)}-${slug(p.name, 'project')}`,
         'ncs',
         p.ncs,
-        (attachment, hash) => ({ kind: 'project', ...common(p.name || `Project ${i + 1}`, ['circuit-tracks']), format: 'circuit-tracks-ncs', attachment, hash }),
+        (attachment, hash) => ({ kind: 'sound', ...common(p.name || `Project ${i + 1}`, ['circuit-tracks']), format: 'circuit-tracks-ncs', attachment, hash }),
         `Project slot ${i} of the pack [[${set}]]: it plays the pack's patches and samples by their slots.\n`,
       ),
     );

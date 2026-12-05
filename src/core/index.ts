@@ -10,4 +10,6 @@ export * from './circuit/patch';
 export * from './circuit/pack';
 export * from './library/compose';
 export * from './library/samples';
-export * from './drivers';
+export * from './library/scores';
+export * from './midi/smf';
+export * from './devices';

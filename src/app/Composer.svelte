@@ -12,7 +12,8 @@
     swap,
     writePack,
     CIRCUIT_TRACKS,
-    KIND_OF,
+    fitsSlot,
+    SLOT_HOLDS,
     SAMPLE_SECONDS,
     SLOT_KINDS,
     type SetPage,
@@ -36,7 +37,7 @@
   const library = $derived(session.library);
   const sets = $derived([...(library?.pages.values() ?? [])].filter((p): p is SetPage => p.kind === 'set' && Object.keys(p.slots).length > 0));
   const check = $derived(library ? checkComposition(library, c) : { problems: [], warnings: [], seconds: 0 });
-  const candidates = $derived([...(library?.pages.values() ?? [])].filter((p) => p.kind === KIND_OF[what]));
+  const candidates = $derived([...(library?.pages.values() ?? [])].filter((p) => fitsSlot(p, what)));
   const titleOf = (name: string) => library?.pages.get(name)?.title ?? name;
   const used = (k: SlotKind) => c.slots[k].filter(Boolean).length;
 
@@ -64,12 +65,12 @@
     const page = e.dataTransfer?.getData(PAGE);
     const from = e.dataTransfer?.getData(SLOT);
     if (from) composer.set(swap(c, what, Number(from), i));
-    else if (page && library?.pages.get(page)?.kind === KIND_OF[what]) put(page, i);
+    else if (page && fitsSlot(library?.pages.get(page), what)) put(page, i);
   }
 
   async function hear(name: string) {
     const page = library?.pages.get(name);
-    if (page?.kind !== 'sample' || !session.store) return;
+    if (!fitsSlot(page, 'samples') || !session.store) return;
     const r = await renditionOf(session.store, page, CIRCUIT_TRACKS);
     if ('problem' in r) session.problems = [r.problem];
     else await play(r.wav);
@@ -195,7 +196,7 @@
     <div class="picker">
       <p class="soft">{selected !== null ? `Into ${what} slot ${selected}:` : 'Into the first empty slot:'} pick one, or drag it onto a slot.</p>
       {#key what}
-        <PageList pages={candidates} draggable onpick={(p) => put(p.name)} empty="No {KIND_OF[what]} pages in the library yet: import some." />
+        <PageList pages={candidates} draggable onpick={(p) => put(p.name)} empty="Nothing in the library is {SLOT_HOLDS[what]} yet: import some." />
       {/key}
     </div>
   </div>

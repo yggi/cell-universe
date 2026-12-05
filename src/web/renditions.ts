@@ -1,24 +1,25 @@
-// Renditions made from the library's samples and cached in its hidden `.renditions/` folder, by their key's hash: derived
+// Renditions made from the library's sounds and cached in its hidden `.renditions/` folder, by their key's hash: derived
 // files, never pages (docs/format.md), made again when the steps' version changes (RENDITION).
-import { attachmentPath, fits, readWavInfo, render, renditionKey, type SamplePage, type Target } from '../core';
+import { attachmentPath, fits, readWavInfo, render, renditionKey, type ItemPage, type Target } from '../core';
 import { sha256 } from './codec';
 import { readBytes, writeFiles, type Store } from './store';
 
-export async function sourceOf(store: Store, page: SamplePage): Promise<Uint8Array> {
+export async function sourceOf(store: Store, page: ItemPage): Promise<Uint8Array> {
+  if (!page.attachment || !page.hash) throw new Error(`${page.name} has no file`);
   return readBytes(store, attachmentPath(page.name, page.attachment));
 }
 
 /** A sample in a target's format: its own file when that fits, else a rendition, cached. */
 export async function renditionOf(
   store: Store,
-  page: SamplePage,
+  page: ItemPage,
   target: Target,
 ): Promise<{ readonly wav: Uint8Array; readonly made: boolean; readonly clipped: number } | { readonly problem: string }> {
   const source = await sourceOf(store, page);
   const info = readWavInfo(source);
   if ('problem' in info) return info;
   if (fits(info, page.recipe, target)) return { wav: source, made: false, clipped: 0 };
-  const file = `.renditions/${await sha256(new TextEncoder().encode(renditionKey(page.hash, page.recipe, target)))}.wav`;
+  const file = `.renditions/${await sha256(new TextEncoder().encode(renditionKey(page.hash!, page.recipe, target)))}.wav`;
   try {
     return { wav: await readBytes(store, file), made: true, clipped: 0 };
   } catch {

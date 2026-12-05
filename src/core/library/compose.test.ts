@@ -22,7 +22,7 @@ async function twoPacks() {
   if ('problems' in pack) throw new Error(pack.problems.join('; '));
   const ep = await samplePages(
     { name: 'EP Snare.wav', bytes: encodeWav16(signal({ shape: 'sine', hz: 200, amplitude: 0.5, rate: 46875, frames: 4688 }), 46875).bytes },
-    { dir: 'samples/ep-133', sha256, tags: ['ep-133'] },
+    { dir: 'sounds/ep-133', sha256, tags: ['ep-133'] },
   );
   if ('problem' in ep) throw new Error(ep.problem);
   const files: LibraryFile[] = [...(await packPages(pack, { slug: 'a', sha256 })), ...(await packPages(pack, { slug: 'b', sha256 })), ...ep.files];
@@ -41,33 +41,33 @@ describe('a composition', () => {
     let c = newComposition('Mine');
     expect(c.slots.samples.length).toBe(64);
     expect(c.slots.patches.length).toBe(128);
-    c = place(c, 'samples', 0, 'samples/a/00-fixture-kick');
+    c = place(c, 'samples', 0, 'sounds/a/00-fixture-kick');
     expect(firstEmpty(c, 'samples')).toBe(1);
     c = swap(c, 'samples', 0, 5);
-    expect(c.slots.samples.slice(0, 6)).toEqual([null, null, null, null, null, 'samples/a/00-fixture-kick']);
+    expect(c.slots.samples.slice(0, 6)).toEqual([null, null, null, null, null, 'sounds/a/00-fixture-kick']);
     expect(() => place(c, 'patches', 128, null)).toThrow('128');
   });
 
   it('of an EP-133 sample and two packs is saved as a set, rendered, built and read back with no problem', async () => {
     const { read, bytes } = await twoPacks();
     let c = newComposition('Field Kit');
-    c = place(c, 'samples', 0, 'samples/ep-133/ep-snare');
-    c = place(c, 'samples', 1, 'samples/a/00-fixture-kick');
-    c = place(c, 'samples', 2, 'samples/b/02-fixture-hat');
-    c = place(c, 'patches', 0, 'patches/b/005-fixture-pad');
-    c = place(c, 'patches', 1, 'patches/a/000-fixture-bass');
+    c = place(c, 'samples', 0, 'sounds/ep-133/ep-snare');
+    c = place(c, 'samples', 1, 'sounds/a/00-fixture-kick');
+    c = place(c, 'samples', 2, 'sounds/b/02-fixture-hat');
+    c = place(c, 'patches', 0, 'instruments/b/005-fixture-pad');
+    c = place(c, 'patches', 1, 'instruments/a/000-fixture-bass');
     const page = compositionPage(c, { created: '2026-12-05T14:00:00Z' });
     expect(page.path).toBe('sets/field-kit.md');
     const library = read({ [page.path]: page.data as string });
     expect(library.problems).toEqual([]);
     const set = library.pages.get('sets/field-kit') as SetPage;
-    expect(set.slots.samples).toEqual(['samples/ep-133/ep-snare', 'samples/a/00-fixture-kick', 'samples/b/02-fixture-hat']);
+    expect(set.slots.samples).toEqual(['sounds/ep-133/ep-snare', 'sounds/a/00-fixture-kick', 'sounds/b/02-fixture-hat']);
     expect(checkComposition(library, compositionOf(set))).toMatchObject({ problems: [], warnings: [] });
-    expect(usages(library).get('patches/b/005-fixture-pad')).toEqual(['sets/b', 'sets/field-kit']);
+    expect(usages(library).get('instruments/b/005-fixture-pad')).toEqual(['sets/b', 'sets/field-kit']);
 
     const sample = (name: string) => {
       const p = library.pages.get(name);
-      if (p?.kind !== 'sample') throw new Error(name);
+      if (p?.kind !== 'sound' || !p.attachment) throw new Error(name);
       const r = render(bytes.get(`${name.slice(0, name.lastIndexOf('/') + 1)}${p.attachment}`) as Uint8Array, p.recipe, CIRCUIT_TRACKS);
       if ('problem' in r) throw new Error(r.problem);
       return { name: p.title, wav: r.wav };
@@ -75,7 +75,7 @@ describe('a composition', () => {
     const patch = (name: string) => {
       const p = library.pages.get(name);
       const r = readPatchSysex(bytes.get(`${name}.syx`) as Uint8Array);
-      if (p?.kind !== 'patch' || 'problem' in r) throw new Error(name);
+      if (p?.kind !== 'instrument' || 'problem' in r) throw new Error(name);
       return r.body;
     };
     const built = await writePack(
@@ -99,9 +99,9 @@ describe('a composition', () => {
     c = { ...c, set: undefined };
     c = swap(c, 'samples', 0, 3);
     c = place(c, 'patches', 5, null);
-    c = place(c, 'patches', 6, 'samples/a/02-fixture-hat');
+    c = place(c, 'patches', 6, 'sounds/a/02-fixture-hat');
     const check = checkComposition(library, c);
-    expect(check.problems).toEqual(['patches slot 6: samples/a/02-fixture-hat is no patch page']);
+    expect(check.problems).toEqual(['patches slot 6: sounds/a/02-fixture-hat is not a Circuit Tracks instrument']);
     expect(check.warnings).toEqual(['project 1 "Fixture Song" came from Fixture Pack: it plays by slot, and sample 0, patch 5 hold something else here']);
   });
 
@@ -112,6 +112,6 @@ describe('a composition', () => {
     expect(page.path).toBe('sets/a.md');
     const again = readEntry('sets/a', page.data as string);
     expect(again).toMatchObject({ page: { title: 'Fixture Pack', body: set.body, meta: { color: 'orange' } } });
-    expect('page' in again && (again.page as SetPage).slots.samples).toEqual([null, null, 'samples/a/02-fixture-hat']);
+    expect('page' in again && (again.page as SetPage).slots.samples).toEqual([null, null, 'sounds/a/02-fixture-hat']);
   });
 });

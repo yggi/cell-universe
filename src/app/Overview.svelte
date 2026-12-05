@@ -1,6 +1,7 @@
 <script lang="ts">
   // The library at a glance: what it holds by kind, what is kept twice, what could not be read.
-  import { KINDS } from '../core';
+  import { migrateLibrary, KINDS, FORMAT } from '../core';
+  import { readBytes } from '../web/store';
   import { route, viewOf } from './route.svelte';
   import { session } from './session.svelte';
 
@@ -8,8 +9,19 @@
   const counts = $derived.by(() => {
     const c = new Map<string, number>();
     for (const p of library?.pages.values() ?? []) c.set(p.kind, (c.get(p.kind) ?? 0) + 1);
-    return [...KINDS, 'cells', 'prose'].map((k) => [k, c.get(k) ?? 0] as const);
+    return [...KINDS, 'prose'].map((k) => [k, c.get(k) ?? 0] as const);
   });
+  const old = $derived(library?.format && library.format !== FORMAT);
+
+  const upgrade = () =>
+    session.task('Upgrading the library…', async () => {
+      if (!session.store || !library) return;
+      const texts: Record<string, string> = { 'universe.md': new TextDecoder().decode(await readBytes(session.store, 'universe.md')) };
+      for (const name of library.pages.keys()) texts[`${name}.md`] = new TextDecoder().decode(await readBytes(session.store, `${name}.md`));
+      const files = migrateLibrary(texts);
+      await session.write(files);
+      session.status = `The library is in ${FORMAT} now: ${files.length} page${files.length === 1 ? '' : 's'} rewritten, a line or two each.`;
+    });
 </script>
 
 {#if !library}
@@ -27,6 +39,15 @@
   </section>
 {:else}
   <h2>{library.name ?? 'Library'} <span class="soft">in {session.store?.label}</span></h2>
+  {#if old}
+    <section class="upgrade">
+      <p>
+        <strong>This library is in {library.format}.</strong> It reads as it is. Upgrading writes {FORMAT}: each page's old kind becomes its new one (a sample is a sound, a patch
+        an instrument, a project a sound, a config data), one line each, nothing else touched (decision 012).
+      </p>
+      <button disabled={session.busy} onclick={upgrade}>Upgrade the library</button>
+    </section>
+  {/if}
   <div class="grid">
     {#each counts as [kind, n] (kind)}
       <button class="tile" onclick={() => route.go(viewOf(kind))} disabled={viewOf(kind) === 'overview'}>
@@ -84,6 +105,12 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     margin-top: 1rem;
+  }
+  .upgrade {
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 0 1rem 1rem;
+    margin-bottom: 1rem;
   }
   .welcome {
     max-width: 40rem;

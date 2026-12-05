@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FORMAT, pageName, readEntry, readLibrary, readLibraryPage, type LibraryPage } from './library';
+import { FORMAT, migrateLibrary, pageName, readEntry, readLibrary, readLibraryPage, type LibraryPage } from './library';
 import { readPage, writePage } from './page';
 
 const ROOT = join(import.meta.dirname, '../../../fixtures/library-v1');
@@ -35,15 +35,31 @@ describe('the fixture library', () => {
 
   it('names itself', () => expect(library.name).toBe('Fixture'));
 
-  it('holds a page of every kind', () => {
+  it('is in version 1, its kinds read as version 2 names them', () => {
+    expect(library.format).toBe('cell-universe/1');
     const kinds = new Set([...library.pages.values()].map((p) => p.kind));
-    expect([...kinds].sort()).toEqual(['cells', 'config', 'device', 'patch', 'project', 'prose', 'sample', 'set', 'snapshot']);
+    expect([...kinds].sort()).toEqual(['data', 'device', 'instrument', 'prose', 'score', 'set', 'snapshot', 'snippet', 'sound']);
+    expect(library.pages.get('patches/init')).toMatchObject({ kind: 'instrument', engine: 'circuit' });
+    expect(library.pages.get('projects/demo')).toMatchObject({ kind: 'sound', format: 'circuit-tracks-ncs' });
+    expect(library.pages.get('configs/knobs')).toMatchObject({ kind: 'data', format: 'cc-map' });
   });
 
-  it('reads a sample, its format and its recipe', () => {
+  it('is migrated to version 2 by a line or two each, and reads the same', () => {
+    const files = migrateLibrary(texts);
+    expect(files.map((f) => f.path).sort()).toEqual(['configs/knobs.md', 'patches/init.md', 'projects/demo.md', 'samples/drums/tick.md', 'universe.md']);
+    for (const f of files) expect(f.data.split('\n').filter((l, i) => l !== texts[f.path]!.split('\n')[i]).length, f.path).toBe(f.path === 'configs/knobs.md' ? 2 : 1);
+    const again = readLibrary({ ...texts, ...Object.fromEntries(files.map((f) => [f.path, f.data])) }, files.length ? fixture().files : []);
+    expect(again.problems).toEqual([]);
+    expect(again.format).toBe(FORMAT);
+    expect(migrateLibrary({ ...texts, ...Object.fromEntries(files.map((f) => [f.path, f.data])) })).toEqual([]);
+    const strip = (p: LibraryPage) => ({ ...p, meta: { ...p.meta, kind: null, scheme: null, format: null } });
+    expect([...again.pages.values()].map(strip)).toEqual([...library.pages.values()].map(strip));
+  });
+
+  it('reads a sound, its format and its recipe', () => {
     const tick = library.pages.get('samples/drums/tick');
     expect(tick).toMatchObject({
-      kind: 'sample',
+      kind: 'sound',
       title: 'Tick',
       attachment: 'tick.wav',
       rate: 46875,
@@ -54,8 +70,9 @@ describe('the fixture library', () => {
   });
 
   it("tells a cells fragment from a piece by the fragment's id", () => {
-    expect(library.pages.get('cells/lowpass')).toMatchObject({ kind: 'cells', role: 'fragment', id: 'lowpass' });
-    expect(library.pages.get('cells/two-notes')).toMatchObject({ kind: 'cells', role: 'piece', title: 'Two notes' });
+    expect(library.pages.get('cells/lowpass')).toMatchObject({ kind: 'snippet', cells: { role: 'fragment', id: 'lowpass' } });
+    expect(library.pages.get('cells/two-notes')).toMatchObject({ kind: 'score', cells: { role: 'piece' }, title: 'Two notes' });
+    expect(page('x', '---\nkind: instrument\nid: x\n---\n\n```cells\n&x saw\n```\n')).toMatchObject({ kind: 'instrument', cells: { role: 'fragment', id: 'x' } });
   });
 
   it('reads a snapshot, a slot not pulled among its placements', () => {
@@ -79,7 +96,7 @@ describe('the fixture library', () => {
 
   it("checks each attachment's hash against its bytes", async () => {
     for (const p of library.pages.values()) {
-      if (!('attachment' in p) || !p.attachment) continue;
+      if (!('attachment' in p) || typeof p.attachment !== 'string') continue;
       const dir = p.name.includes('/') ? p.name.slice(0, p.name.lastIndexOf('/')) : '';
       const bytes = readFileSync(join(ROOT, dir, p.attachment));
       const digest = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
@@ -107,10 +124,12 @@ describe('a page', () => {
 });
 
 describe('what a page may not say', () => {
-  it('a kind of its own', () => expect(problems('---\ntitle: a\nkind: synth\n---\n')).toEqual([{ line: 3, message: expect.stringContaining('none of sample, patch') }]));
+  it('a kind of its own', () => expect(problems('---\ntitle: a\nkind: synth\n---\n')).toEqual([{ line: 3, message: expect.stringContaining('none of sound, score, instrument') }]));
 
-  it('a sample with no attachment or hash', () => {
-    expect(problems('---\nkind: sample\n---\n').map((p) => p.message)).toEqual([expect.stringContaining('`attachment:`'), expect.stringContaining('`hash:`')]);
+  it('an attachment with no hash, or a hash with no attachment', () => {
+    expect(problems('---\nkind: sound\nattachment: a.wav\n---\n').map((p) => p.message)).toEqual([expect.stringContaining('`hash:`')]);
+    expect(problems(`---\nkind: data\nhash: ${HASH}\n---\n`).map((p) => p.message)).toEqual([expect.stringContaining('no attachment')]);
+    expect(problems('---\nkind: engine\ntitle: Dexed\n---\n')).toEqual([]);
   });
 
   it('a hash not of SHA-256', () =>
@@ -134,7 +153,8 @@ describe('a library', () => {
   const root = `---\nformat: ${FORMAT}\n---\n`;
 
   it("refuses a format it doesn't know, naming it", () => {
-    expect(readLibraryPage('---\nformat: cell-universe/2\n---\n')).toEqual({ problems: [{ line: 2, message: expect.stringContaining('"cell-universe/2"') }] });
+    expect(readLibraryPage('---\nformat: cell-universe/3\n---\n')).toEqual({ problems: [{ line: 2, message: expect.stringContaining('"cell-universe/3"') }] });
+    expect(readLibraryPage('---\nformat: cell-universe/1\n---\n')).toEqual({ format: 'cell-universe/1' });
   });
 
   it('finds an item kept twice', () => {

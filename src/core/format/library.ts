@@ -6,15 +6,29 @@
 import { readPage, type Frontmatter, type Problem } from './page';
 import type { YamlValue } from './yaml';
 
-/** The format this reader knows, as the library's page names it. */
-export const FORMAT = 'cell-universe/1';
+/** The format this reader writes, as the library's page names it. */
+export const FORMAT = 'cell-universe/2';
+/** Every format this reader reads: version 1's kinds are read as version 2's (`V1_KINDS`). */
+export const FORMATS = ['cell-universe/1', FORMAT] as const;
 
 /** The library's own page. */
 export const LIBRARY_PAGE = 'universe';
 
-/** The kinds a page's `kind` may name. */
-export const KINDS = ['sample', 'patch', 'project', 'config', 'device', 'snapshot', 'set'] as const;
+/**
+ * What an item is, musically (decision 012): a **sound** plays on its own; a **score** is played through instruments; an
+ * **instrument** fills a role in a score, events to audio; an **engine** makes instruments from parameters; a **module**
+ * makes events from events and parameters; an **effect** is audio in, audio out; a **snippet** is a narrow piece of a
+ * score (a motif, a bassline); **data** is an opaque file.
+ */
+export const ITEM_KINDS = ['sound', 'score', 'instrument', 'engine', 'module', 'effect', 'snippet', 'data'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+/** The kinds a page's `kind` may name: the items', and the library's own structure (devices, snapshots, sets). */
+export const KINDS = [...ITEM_KINDS, 'device', 'snapshot', 'set'] as const;
 export type Kind = (typeof KINDS)[number];
+
+/** Version 1's kinds, read as version 2's; the migration writes them so (`migrateLibrary`). */
+export const V1_KINDS: { readonly [v1: string]: ItemKind } = { sample: 'sound', patch: 'instrument', project: 'sound', config: 'data' };
 
 /** The keys every kind may have. */
 interface Common {
@@ -29,7 +43,7 @@ interface Common {
   readonly body: string;
 }
 
-/** A sample's edits, applied when a rendition is made, never to its file. */
+/** A sound's edits, applied when a rendition is made, never to its file. */
 export interface Recipe {
   readonly start?: number;
   readonly end?: number;
@@ -40,38 +54,30 @@ export interface Recipe {
   readonly normalise?: boolean;
 }
 
-export interface SamplePage extends Common {
-  readonly kind: 'sample';
-  readonly attachment: string;
-  readonly hash: string;
+/** A cells text on a page: a fragment when its frontmatter has an `id`, else a piece (cells decisions 047, 082). */
+export interface CellsText {
+  readonly role: 'fragment' | 'piece';
+  readonly id?: string;
+}
+
+/** An item: what it is, in what form, for which engine, its file or the cells text in its body. */
+export interface ItemPage extends Common {
+  readonly kind: ItemKind;
+  /** The file's form, a word: `wav`, `syx`, `midi`, `circuit-tracks-ncs`, `cc-map`. */
+  readonly format?: string;
+  /** The engine an instrument, module or effect is for, a driver's word: `circuit`, `dx7`, `cells`. */
+  readonly engine?: string;
+  readonly attachment?: string;
+  readonly hash?: string;
+  /** A sound's audio format, as read when imported. */
   readonly rate?: number;
   readonly channels?: number;
   readonly bits?: number;
   readonly frames?: number;
+  /** A sound's edits. */
   readonly recipe: Recipe;
-}
-
-export interface PatchPage extends Common {
-  readonly kind: 'patch';
-  readonly engine?: string;
-  readonly attachment: string;
-  readonly hash: string;
-}
-
-/** A device's song or session state, kept as its file; opaque unless a driver reads it. */
-export interface ProjectPage extends Common {
-  readonly kind: 'project';
-  /** What reads it, a driver's word: `circuit-tracks-ncs`. */
-  readonly format?: string;
-  readonly attachment: string;
-  readonly hash: string;
-}
-
-export interface ConfigPage extends Common {
-  readonly kind: 'config';
-  readonly scheme?: string;
-  readonly attachment?: string;
-  readonly hash?: string;
+  /** A cells text in the body, when there is one. */
+  readonly cells?: CellsText;
 }
 
 export interface DevicePage extends Common {
@@ -103,19 +109,17 @@ export interface SetPage extends Common {
   readonly device?: string;
 }
 
-/** A cells file as cells writes it: a fragment when its frontmatter has an `id`, else a piece (cells decisions 047, 082). */
-export interface CellsPage extends Common {
-  readonly kind: 'cells';
-  readonly role: 'fragment' | 'piece';
-  readonly id?: string;
-}
-
 /** Any other page: kept, linked, shown, never an item. */
 export interface ProsePage extends Common {
   readonly kind: 'prose';
 }
 
-export type LibraryPage = SamplePage | PatchPage | ProjectPage | ConfigPage | DevicePage | SnapshotPage | SetPage | CellsPage | ProsePage;
+export type LibraryPage = ItemPage | DevicePage | SnapshotPage | SetPage | ProsePage;
+
+export const isItem = (page: LibraryPage | undefined): page is ItemPage => !!page && (ITEM_KINDS as readonly string[]).includes(page.kind);
+
+/** Whether an item's file is audio a WAV reader takes. */
+export const isWav = (page: ItemPage): boolean => page.format === 'wav' || (page.format === undefined && /\.wav$/i.test(page.attachment ?? ''));
 
 const HASH = /^sha256:[0-9a-f]{64}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
@@ -142,14 +146,15 @@ export function pageName(path: string): string | { readonly problem: string } {
 }
 
 /** The library's own page read: its format and its name, or why the folder isn't a library this reader knows. */
-export function readLibraryPage(markdown: string): { readonly format: typeof FORMAT; readonly name?: string } | { readonly problems: readonly Problem[] } {
+export function readLibraryPage(markdown: string): { readonly format: (typeof FORMATS)[number]; readonly name?: string } | { readonly problems: readonly Problem[] } {
   const page = readPage(markdown);
   if ('problems' in page) return page;
   const format = page.frontmatter.format;
   if (format === undefined) return { problems: [{ line: 1, message: `the library's page names no format: \`format: ${FORMAT}\`` }] };
-  if (format !== FORMAT) return { problems: [{ line: page.lines.format ?? 1, message: `the library is in the format ${JSON.stringify(format)}; this reader knows ${FORMAT}` }] };
+  if (!(FORMATS as readonly unknown[]).includes(format))
+    return { problems: [{ line: page.lines.format ?? 1, message: `the library is in the format ${JSON.stringify(format)}; this reader knows ${FORMATS.join(' and ')}` }] };
   const name = page.frontmatter.name;
-  return typeof name === 'string' ? { format: FORMAT, name } : { format: FORMAT };
+  return { format: format as (typeof FORMATS)[number], ...(typeof name === 'string' ? { name } : {}) };
 }
 
 /** One page read into what it is, or what is wrong with it, each problem naming its line. */
@@ -199,15 +204,6 @@ export function readEntry(name: string, markdown: string): { readonly page: Libr
     }
     return v as readonly string[];
   };
-  const attachment = (required: boolean) => {
-    const a = text('attachment', required);
-    if (a !== undefined && (a.includes('/') || a.includes('\\') || a === '' || a.startsWith('.')))
-      bad('attachment', `the attachment ${JSON.stringify(a)} is not a file's name beside the page`);
-    const h = text('hash', required || a !== undefined);
-    if (h !== undefined && !HASH.test(h)) bad('hash', `the hash ${JSON.stringify(h)} is not \`sha256:\` and 64 lower-case hex digits`);
-    if (h !== undefined && a === undefined) bad('hash', 'a hash with no attachment: the hash is of the attachment');
-    return { attachment: a, hash: h };
-  };
 
   const common = (): Common => {
     const created = time('created');
@@ -223,40 +219,51 @@ export function readEntry(name: string, markdown: string): { readonly page: Libr
     };
   };
 
-  const kind = fm.kind;
+  const hasCells = CELLS_FENCE.test(page.body);
+  const cells: CellsText | undefined = hasCells ? (typeof fm.id === 'string' ? { role: 'fragment', id: fm.id } : { role: 'piece' }) : undefined;
+  let kind = fm.kind;
+  if (typeof kind === 'string' && V1_KINDS[kind]) kind = V1_KINDS[kind];
+  // A cells page as cells writes it has no kind: a fragment is a snippet, a piece a score, until a person says otherwise.
+  if ((kind === undefined || kind === null) && cells) kind = cells.role === 'fragment' ? 'snippet' : 'score';
+
   let result: LibraryPage;
-  if (kind === undefined || kind === null) {
-    if (CELLS_FENCE.test(page.body)) {
-      const id = fm.id;
-      result = typeof id === 'string' ? { ...common(), kind: 'cells', role: 'fragment', id } : { ...common(), kind: 'cells', role: 'piece' };
-    } else result = { ...common(), kind: 'prose' };
-  } else if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind)) {
-    return { problems: [{ line: lineOf('kind'), message: `the kind ${JSON.stringify(kind)} is none of ${KINDS.join(', ')}` }] };
-  } else if (kind === 'sample') {
-    const { attachment: a, hash } = attachment(true);
-    const rate = whole('rate'),
-      channels = whole('channels'),
-      bits = whole('bits'),
-      frames = whole('frames');
-    result = { ...common(), kind, attachment: a ?? '', hash: hash ?? '', ...defined({ rate, channels, bits, frames }), recipe: recipe(fm.recipe, lineOf('recipe'), problems) };
-  } else if (kind === 'patch') {
-    const { attachment: a, hash } = attachment(true);
-    result = { ...common(), kind, ...defined({ engine: text('engine') }), attachment: a ?? '', hash: hash ?? '' };
-  } else if (kind === 'project') {
-    const { attachment: a, hash } = attachment(true);
-    result = { ...common(), kind, ...defined({ format: text('format') }), attachment: a ?? '', hash: hash ?? '' };
-  } else if (kind === 'config') {
-    const { attachment: a, hash } = attachment(false);
-    result = { ...common(), kind, ...defined({ scheme: text('scheme'), attachment: a, hash }) };
+  if (kind === undefined || kind === null) result = { ...common(), kind: 'prose' };
+  else if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind)) {
+    return { problems: [{ line: lineOf('kind'), message: `the kind ${JSON.stringify(fm.kind)} is none of ${KINDS.join(', ')}` }] };
   } else if (kind === 'device') {
     result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port') }) };
   } else if (kind === 'snapshot') {
     result = { ...common(), kind, device: text('device', true) ?? '', taken: time('taken', true) ?? '', placements: placements(fm.placements, lineOf('placements'), problems) };
-  } else {
+  } else if (kind === 'set') {
     const slotted = slots(fm.slots, lineOf('slots'), problems);
     const members =
       fm.members === undefined && fm.slots !== undefined ? [...new Set(Object.values(slotted).flatMap((l) => l.filter((n): n is string => n !== null)))] : words('members', true);
     result = { ...common(), kind: 'set', members, slots: slotted, ...defined({ device: text('device') }) };
+  } else {
+    const a = text('attachment');
+    if (a !== undefined && (a.includes('/') || a.includes('\\') || a === '' || a.startsWith('.')))
+      bad('attachment', `the attachment ${JSON.stringify(a)} is not a file's name beside the page`);
+    const h = text('hash', a !== undefined);
+    if (h !== undefined && !HASH.test(h)) bad('hash', `the hash ${JSON.stringify(h)} is not \`sha256:\` and 64 lower-case hex digits`);
+    if (h !== undefined && a === undefined) bad('hash', 'a hash with no attachment: the hash is of the attachment');
+    // version 1's config named its form `scheme`
+    const format = text('format') ?? (fm.kind === 'config' ? text('scheme') : undefined);
+    result = {
+      ...common(),
+      kind: kind as ItemKind,
+      ...defined({
+        format,
+        engine: text('engine'),
+        attachment: a,
+        hash: h,
+        rate: whole('rate'),
+        channels: whole('channels'),
+        bits: whole('bits'),
+        frames: whole('frames'),
+        cells,
+      }),
+      recipe: recipe(fm.recipe, lineOf('recipe'), problems),
+    };
   }
   return problems.length ? { problems: problems.sort((a, b) => a.line - b.line) } : { page: result };
 }
@@ -328,6 +335,8 @@ export interface LibraryProblem extends Problem {
 /** A library read: its name, every page by name, the items kept more than once, and every problem. */
 export interface Library {
   readonly name?: string;
+  /** The format its page names: version 1 is read, and `migrateLibrary` writes it as version 2. */
+  readonly format?: (typeof FORMATS)[number];
   readonly pages: ReadonlyMap<string, LibraryPage>;
   /** Hashes kept on more than one page, with those pages' names: one item, kept twice. */
   readonly duplicates: ReadonlyMap<string, readonly string[]>;
@@ -343,6 +352,7 @@ export function readLibrary(texts: Readonly<Record<string, string>>, files: read
   const problems: LibraryProblem[] = [];
   const pages = new Map<string, LibraryPage>();
   let libraryName: string | undefined;
+  let libraryFormat: (typeof FORMATS)[number] | undefined;
   const root = texts[`${LIBRARY_PAGE}.md`];
   if (root === undefined) problems.push({ page: LIBRARY_PAGE, line: 1, message: `no ${LIBRARY_PAGE}.md: a library's root holds its page, \`format: ${FORMAT}\`` });
   else {
@@ -352,6 +362,7 @@ export function readLibrary(texts: Readonly<Record<string, string>>, files: read
       return { pages, duplicates: new Map(), problems };
     }
     libraryName = read.name;
+    libraryFormat = read.format;
   }
 
   for (const [path, text] of Object.entries(texts)) {
@@ -373,7 +384,7 @@ export function readLibrary(texts: Readonly<Record<string, string>>, files: read
     if (!pages.has(to) && !texts[`${to}.md`]) problems.push({ page: from, line: lineOfKey(texts, from, key), message: `\`${key}\` names ${to}, which is no page of the library` });
   };
   for (const page of pages.values()) {
-    if ('attachment' in page && page.attachment) {
+    if (isItem(page) && page.attachment) {
       if (!fileSet.has(dir(page.name) + page.attachment))
         problems.push({ page: page.name, line: lineOfKey(texts, page.name, 'attachment'), message: `the attachment ${page.attachment} is not beside the page` });
       if (page.hash) byHash.set(page.hash, [...(byHash.get(page.hash) ?? []), page.name]);
@@ -386,7 +397,7 @@ export function readLibrary(texts: Readonly<Record<string, string>>, files: read
     }
   }
   const duplicates = new Map([...byHash].filter(([, names]) => names.length > 1));
-  return { ...(libraryName !== undefined ? { name: libraryName } : {}), pages, duplicates, problems };
+  return { ...(libraryName !== undefined ? { name: libraryName } : {}), ...(libraryFormat ? { format: libraryFormat } : {}), pages, duplicates, problems };
 }
 
 function lineOfKey(texts: Readonly<Record<string, string>>, name: string, key: string): number {
@@ -394,4 +405,50 @@ function lineOfKey(texts: Readonly<Record<string, string>>, name: string, key: s
   if (text === undefined) return 1;
   const page = readPage(text);
   return 'problems' in page ? 1 : (page.lines[key] ?? 1);
+}
+
+/**
+ * A page's text with one frontmatter key's line rewritten (`value` gives the new value from the old, or undefined to
+ * leave it), every other line as it was; or with the key added before the closing `---` when the page lacks it and
+ * `add` is given. Undefined when nothing changes.
+ */
+export function rewrite(text: string, key: string, value: (old: string) => string | undefined, to = key, add?: string): string | undefined {
+  const page = readPage(text);
+  if ('problems' in page) return undefined;
+  const line = page.lines[key];
+  const old = page.frontmatter[key];
+  const lines = text.split('\n');
+  if (line === undefined && add !== undefined && lines[0] === '---') {
+    const close = lines.indexOf('---', 1);
+    if (close < 0) return undefined;
+    lines.splice(close, 0, `${to}: ${add}`);
+    return lines.join('\n');
+  }
+  if (line === undefined || typeof old !== 'string') return undefined;
+  const next = value(old);
+  if (next === undefined) return undefined;
+  lines[line - 1] = `${to}: ${next}`;
+  return lines.join('\n');
+}
+
+/**
+ * A library of version 1 written as version 2: its page's format, and each page whose `kind` is a word of version 1's
+ * (`sample`, `patch`, `project`, `config`) with that line rewritten (and a config's `scheme` named `format`), nothing
+ * else touched. The files to write.
+ */
+export function migrateLibrary(texts: Readonly<Record<string, string>>): { path: string; data: string }[] {
+  const out: { path: string; data: string }[] = [];
+  for (const [path, text] of Object.entries(texts)) {
+    let data: string | undefined;
+    if (path === `${LIBRARY_PAGE}.md`) data = rewrite(text, 'format', (f) => (f === FORMATS[0] ? FORMAT : undefined));
+    else {
+      data = rewrite(text, 'kind', (k) => V1_KINDS[k]);
+      // version 1's config named its form `scheme`; version 2's every item names it `format`
+      const page = readPage(text);
+      if (data !== undefined && !('problems' in page) && page.frontmatter.kind === 'config' && page.frontmatter.format === undefined)
+        data = rewrite(data, 'scheme', (v) => v, 'format') ?? data;
+    }
+    if (data !== undefined && data !== text) out.push({ path, data });
+  }
+  return out;
 }

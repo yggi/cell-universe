@@ -6,13 +6,20 @@
 
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
-import type { Library, LibraryPage, SetPage } from '../format/library';
+import { isItem, isWav, type ItemPage, type Library, type LibraryPage, type SetPage } from '../format/library';
 import { SAMPLE_SECONDS, SLOTS, slug, type LibraryFile } from '../circuit/pack';
 
 export type SlotKind = keyof typeof SLOTS;
 export const SLOT_KINDS: readonly SlotKind[] = ['samples', 'patches', 'projects'];
-/** The page kind each slot list holds. */
-export const KIND_OF: { readonly [K in SlotKind]: 'sample' | 'patch' | 'project' } = { samples: 'sample', patches: 'patch', projects: 'project' };
+/** What each slot list holds, in words, and whether a page is one: a WAV sound, a Circuit instrument, a Circuit Tracks project. */
+export const SLOT_HOLDS: { readonly [K in SlotKind]: string } = { samples: 'a WAV sound', patches: 'a Circuit Tracks instrument', projects: 'a Circuit Tracks project' };
+
+export function fitsSlot(page: LibraryPage | undefined, what: SlotKind): page is ItemPage {
+  if (!isItem(page) || !page.attachment) return false;
+  if (what === 'samples') return page.kind === 'sound' && isWav(page);
+  if (what === 'patches') return page.kind === 'instrument' && page.engine === 'circuit';
+  return page.kind === 'sound' && page.format === 'circuit-tracks-ncs';
+}
 
 export interface Composition {
   readonly title: string;
@@ -93,12 +100,11 @@ export function checkComposition(library: Library, c: Composition): Check {
     c.slots[what].forEach((name, i) => {
       if (name === null) return;
       const page = library.pages.get(name);
-      if (!page || page.kind !== KIND_OF[what]) problems.push(`${what} slot ${i}: ${name} is no ${KIND_OF[what]} page`);
-      else if (page.kind === 'sample' && page.frames && page.rate) {
+      if (!fitsSlot(page, what)) problems.push(`${what} slot ${i}: ${name} is not ${SLOT_HOLDS[what]}`);
+      else if (what === 'samples' && page.frames && page.rate) {
         const r = page.recipe;
         seconds += (Math.min(r.end ?? page.frames, page.frames) - (r.start ?? 0)) / page.rate;
-      } else if (page.kind === 'patch' && page.engine !== undefined && page.engine !== 'circuit')
-        problems.push(`patches slot ${i}: ${page.title} is a patch for ${page.engine}, not the Circuit Tracks`);
+      }
     });
   if (seconds > SAMPLE_SECONDS) warnings.push(`${seconds.toFixed(1)} s of samples; a pack is said to hold ${SAMPLE_SECONDS} s`);
   c.slots.projects.forEach((name, i) => {
