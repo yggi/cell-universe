@@ -139,4 +139,12 @@
     color: var(--soft);
     font-size: 0.85em;
   }
+  @media (pointer: coarse) {
+    .chip {
+      min-height: 40px;
+    }
+    summary {
+      min-height: 44px;
+    }
+  }
 </style>
