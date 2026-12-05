@@ -6,6 +6,7 @@
  * sending (decision 004): reads too.
  */
 
+import type { Session } from '@yggi/ep133-sysex';
 import type { Placement } from '../format/library';
 
 /** Decision 004's tiers: reading; writing what a vendor documents; writing what a vendor's tool was recorded doing. */
@@ -27,6 +28,41 @@ export interface Link {
   request(bytes: Uint8Array, fits: (reply: Uint8Array) => boolean, ms: number): Promise<Uint8Array | null>;
   /** Waits, for a device that needs time between messages. */
   pause(ms: number): Promise<void>;
+  /**
+   * The EP-133's protocol session over the same wire (yggi/ep133-sysex's `Session`), opened by the web for a device whose
+   * driver speaks it: the session keeps its timeouts with the host's timers, so core never constructs one.
+   */
+  readonly ep133?: Session;
+}
+
+/** How far a read has come: its phase, and n of m. */
+export interface Progress {
+  readonly phase: 'listing' | 'naming' | 'pulling';
+  readonly done: number;
+  readonly total: number;
+  /** What is being read now: a slot and its name. */
+  readonly current?: string;
+}
+
+/** A slot as the library last kept it: its placement in the device's latest snapshot, and its item's audio when kept. */
+export interface Kept {
+  readonly slot: string;
+  readonly item: string;
+  readonly name?: string;
+  readonly frames?: number;
+  readonly channels?: number;
+  readonly bits?: number;
+}
+
+/** What a read is asked for. */
+export interface ReadOptions {
+  /** Pull each slot's contents too, not only its name: a sampler's audio. */
+  readonly download?: boolean;
+  /** What the library already holds of the device, so an unchanged slot is not pulled again. */
+  readonly kept?: readonly Kept[];
+  readonly onProgress?: (progress: Progress) => void;
+  /** Stops the read between requests; what was read until then is returned. */
+  readonly signal?: { readonly aborted: boolean };
 }
 
 /** A fact a device told about itself: its firmware, its identity. */
@@ -44,6 +80,8 @@ export interface Held {
   readonly engine?: string;
   /** A patch's category, as its engine numbers it (a Circuit patch's byte 16). */
   readonly category?: number;
+  /** A recording's audio, as its file holds it. */
+  readonly audio?: { readonly rate: number; readonly channels: number; readonly bits: number; readonly frames: number };
   readonly format: string;
   /** The file's extension. */
   readonly ext: string;
@@ -54,7 +92,7 @@ export interface Held {
 export interface DeviceState {
   readonly facts: readonly Fact[];
   readonly held: readonly Held[];
-  /** Slots read by name only, their contents not pulled. */
+  /** Every slot read, by the device's address: its name, and its item's hash when held or kept before. */
   readonly placements: readonly Placement[];
   /** What could not be read, in words. */
   readonly problems: readonly string[];
@@ -74,7 +112,7 @@ export interface Driver {
   /** Its MIDI ports' names, most certain first, each with where it was seen. Empty: it is no MIDI device. */
   readonly ports: readonly { readonly pattern: RegExp; readonly seen: string; readonly except?: RegExp }[];
   /** Reads its state over a link; absent when nothing may be asked of it yet. */
-  readonly read?: (link: Link) => Promise<DeviceState>;
+  readonly read?: (link: Link, options?: ReadOptions) => Promise<DeviceState>;
 }
 
 export const emptyState = (): DeviceState => ({ facts: [], held: [], placements: [], problems: [] });

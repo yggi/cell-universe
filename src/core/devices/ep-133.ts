@@ -1,29 +1,132 @@
 /**
- * Teenage Engineering EP-133 K.O. II. Facts: docs/devices.md. Its one read here is the Universal Device Inquiry, which TE's
+ * Teenage Engineering EP-133 K.O. II. Facts: docs/devices.md. Its first read is the Universal Device Inquiry, which TE's
  * own tool sends and the device answers `F0 7E 33 06 02 00 20 76 20 00 01 00 00 00 00 00 F7` (yggi/ep133-sysex
- * `src/testing/fixtures.ts` @ ca8d819, a first-party trace on OS 2.5.1). Its sample library is read through ep133-sysex
- * once that is consumed at a tag (cell-universe#3). Its ports' names lifted from yggi/KO-Multitool
- * `src/lib/transport/midi.ts` @ 8b4b49e (`guessPort`).
+ * `src/testing/fixtures.ts` @ ca8d819, a first-party trace on OS 2.5.1). Then, through ep133-sysex v0.2.0's safe tier and
+ * nothing else (its `SAFETY.md`, decision 004): `GREET` (the OS version), `FILE_INIT`, `LIST` of `/sounds` by page,
+ * `METADATA GET` of each slot (its name, rate and channels) and, when asked, `GET_INIT` and `GET_DATA` of each slot's audio,
+ * in the order KO-Multitool sends them (src/App.svelte, src/lib/device/download.ts @ 8b4b49e, run on OS 2.5.1).
+ * Its ports' names lifted from yggi/KO-Multitool `src/lib/transport/midi.ts` @ 8b4b49e (`guessPort`).
  */
 
-import type { Driver, DeviceState, Link } from './driver';
+import { enumerate, fileInit, formatBytes, greet, NODE, nodeId, parseDeviceInfo, readMetadata, type Session } from '@yggi/ep133-sysex';
+import type { Placement } from '../format/library';
+import type { Driver, DeviceState, Fact, Held, Kept, Link, ReadOptions } from './driver';
+import { downloadSlot, EP133_RATE, pcmWav } from './ep-133-audio';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from './identity';
 
 /** TE's manufacturer id. */
 const TE = [0x00, 0x20, 0x76];
 
-export async function readEp133(link: Link): Promise<DeviceState> {
+/** A slot's address as the device shows it: `001` to `999`. */
+export const ep133Slot = (node: number): string => String(node).padStart(3, '0');
+
+export async function readEp133(link: Link, options: ReadOptions = {}): Promise<DeviceState> {
   const reply = await link.request(INQUIRY, isIdentityReply, 1000);
   const id = reply ? readIdentity(reply) : null;
   if (!id) return { facts: [], held: [], placements: [], problems: ['no answer to the device inquiry within a second'] };
   const te = id.manufacturer.length === 3 && id.manufacturer.every((b, i) => b === TE[i]);
-  return {
-    facts: identityFacts(id),
-    held: [],
-    placements: [],
-    problems: te ? [] : ['the device that answered is not Teenage Engineering'],
-  };
+  if (!te) return { facts: identityFacts(id), held: [], placements: [], problems: ['the device that answered is not Teenage Engineering'] };
+  if (!link.ep133) return { facts: identityFacts(id), held: [], placements: [], problems: [] };
+  return readSounds(link.ep133, identityFacts(id), options);
 }
+
+const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+
+interface Named {
+  readonly node: number;
+  readonly size: number;
+  readonly name?: string;
+  readonly rate: number;
+  readonly channels: number;
+}
+
+/**
+ * Every sound in `/sounds`: a placement per slot (its address, the device's name for it) and, when `download` is asked,
+ * each slot's audio as a WAV, unless the library kept it unchanged (the same name and the same length as last read).
+ */
+export async function readSounds(session: Session, facts: readonly Fact[], options: ReadOptions = {}): Promise<DeviceState> {
+  const { signal, onProgress } = options;
+  const out: Fact[] = [...facts];
+  const problems: string[] = [];
+  const hello = await session.request((rid) => greet(rid));
+  if (hello.parsed?.status === 0) {
+    const info = parseDeviceInfo(hello.parsed.payload);
+    if (info.product) out.push({ label: 'Product', value: info.product });
+    if (info.osVersion) out.push({ label: 'OS', value: info.osVersion });
+    // its serial number is left out, as ep133-sysex's reports leave it out (its SAFETY.md)
+  }
+  await session.request((rid) => fileInit(rid));
+  onProgress?.({ phase: 'listing', done: 0, total: 1 });
+  const listing = await enumerate(session, NODE.SOUNDS);
+  onProgress?.({ phase: 'listing', done: 1, total: 1 });
+  if (listing.stoppedBecause !== 'empty' && listing.stoppedBecause !== 'short-page')
+    problems.push(`the listing of /sounds stopped (${listing.stoppedBecause}${listing.note ? `: ${listing.note}` : ''}), so it may be incomplete`);
+  const entries = listing.entries.filter((e) => !e.isDir);
+  out.push({ label: 'Sounds', value: `${entries.length} (${formatBytes(entries.reduce((a, e) => a + e.size, 0))})` });
+
+  const named: Named[] = [];
+  const unread: string[] = [];
+  for (const [i, e] of entries.entries()) {
+    if (signal?.aborted) break;
+    const md = await readMetadata(session, nodeId(e.node));
+    const raw = md.fields?.['name'];
+    const name = typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
+    const rate = num(md.fields?.['samplerate']);
+    if (!md.fields) unread.push(ep133Slot(e.node));
+    named.push({
+      node: e.node,
+      size: e.size,
+      ...(name ? { name } : {}),
+      rate: rate && Number.isInteger(rate) && rate > 0 ? rate : EP133_RATE,
+      channels: num(md.fields?.['channels']) === 2 ? 2 : 1,
+    });
+    onProgress?.({ phase: 'naming', done: i + 1, total: entries.length, current: label(e.node, name) });
+  }
+  if (unread.length) problems.push(`no metadata for slot${unread.length === 1 ? '' : 's'} ${unread.join(', ')}`);
+
+  const kept = new Map((options.kept ?? []).map((k) => [k.slot, k]));
+  const unchanged = (s: Named): Kept | undefined => {
+    const k = kept.get(ep133Slot(s.node));
+    const frames = Math.floor(s.size / (2 * s.channels));
+    return k && k.name === s.name && k.frames === frames && (k.channels ?? 1) === s.channels && (k.bits ?? 16) === 16 ? k : undefined;
+  };
+
+  const held: Held[] = [];
+  if (options.download) {
+    const toPull = named.filter((s) => !unchanged(s));
+    for (const [i, s] of toPull.entries()) {
+      if (signal?.aborted) break;
+      const slot = ep133Slot(s.node);
+      onProgress?.({ phase: 'pulling', done: i, total: toPull.length, current: label(s.node, s.name) });
+      const audio = await downloadSlot(session, s.node, signal ? { signal } : {});
+      if (!audio.complete) {
+        problems.push(`slot ${slot}: ${audio.note ?? 'not pulled whole'}`);
+        continue;
+      }
+      held.push({
+        slot,
+        name: s.name ?? `Sound ${slot}`,
+        kind: 'recording',
+        audio: { rate: s.rate, channels: s.channels, bits: 16, frames: Math.floor(audio.bytes.length / (2 * s.channels)) },
+        format: 'wav',
+        ext: 'wav',
+        bytes: pcmWav(audio.bytes, s.rate, s.channels),
+      });
+      onProgress?.({ phase: 'pulling', done: i + 1, total: toPull.length, current: label(s.node, s.name) });
+    }
+  }
+  if (signal?.aborted) problems.push(`stopped when asked: ${named.length} of ${entries.length} slots named, ${held.length} pulled`);
+
+  const byNode = new Map(named.map((s) => [s.node, s]));
+  const placements: Placement[] = entries.map((e) => {
+    const s = byNode.get(e.node);
+    const k = s && unchanged(s);
+    return { slot: ep133Slot(e.node), ...(s?.name ? { name: s.name } : {}), ...(k ? { item: k.item } : {}) };
+  });
+  return { facts: out, held, placements, problems };
+}
+
+const label = (node: number, name?: string) => `${ep133Slot(node)}${name ? ` ${name}` : ''}`;
 
 export const EP_133_DRIVER: Driver = {
   id: 'ep-133',
@@ -40,8 +143,8 @@ export const EP_133_DRIVER: Driver = {
   read: readEp133,
   capabilities: [
     { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
-    { what: 'Samples read into the library', tier: 'read', standing: 'blocked', via: 'ep133-sysex at a tag', issue: '#3' },
-    { what: 'A backup of samples and projects', tier: 'read', standing: 'planned', via: 'ep133-sysex at a tag', issue: '#3' },
+    { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.2.0: LIST, METADATA GET, GET', issue: '#3' },
+    { what: 'A backup of projects', tier: 'read', standing: 'planned', via: 'ep133-sysex at a tag' },
     { what: 'Samples sent', tier: 'replay', standing: 'planned', via: "TE's Sample Tool's traffic, ep133-sysex's write tier" },
   ],
 };
