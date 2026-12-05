@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogs } from './dialogs.svelte';
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles, fades, gain, reverse,
   // normalise), heard as it will sound, zoomed to the selection, chopped at cuts; then saved as a new recording beside
   // it, bounced to a file of its own, or chopped into several. Overwriting the original's recipe is a choice, asked.
@@ -106,8 +107,14 @@
     view = [Math.max(0, start - pad), Math.min(frames, end + pad)];
   };
   const fit = () => (view = [0, frames]);
-  function overwrite() {
-    if (confirm(`Overwrite ${page.title}'s own recipe? Its file is not touched, but every bundle and crate that holds it will play the new edit.`)) overwriteRecipe(page, draft);
+  async function overwrite() {
+    const yes = await dialogs.ask({
+      title: `Overwrite ${page.title}'s own recipe?`,
+      body: 'Its file is not touched, but every bundle and crate that holds it will play the new edit. Saving it as a new page beside it keeps both.',
+      confirm: 'Overwrite',
+      danger: true,
+    });
+    if (yes) overwriteRecipe(page, draft);
   }
 </script>
 

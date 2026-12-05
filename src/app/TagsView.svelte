@@ -2,6 +2,7 @@
   // The library by its tags (decision 023): every tag with how many pages carry it; one tag's pages, the tag renamed or
   // taken off them all. `#/tags` and `#/tags/<tag>`.
   import { normalTag, tagCounts, type LibraryPage } from '../core';
+  import { dialogs } from './dialogs.svelte';
   import KindTag from './KindTag.svelte';
   import { renameTag, tagAll } from './pages.svelte';
   import { route, viewOf } from './route.svelte';
@@ -19,12 +20,28 @@
   let sortBy = $state<'count' | 'name'>('count');
   const sorted = $derived(sortBy === 'name' ? [...shown].sort((a, b) => a[0].localeCompare(b[0])) : shown);
 
-  const rename = (from: string) => {
-    const to = normalTag(prompt(`Rename ${from} on every page to`, from) ?? '');
-    if (to && to !== from) renameTag(from, to).then((ok) => ok && route.go('tags', to));
+  const rename = async (from: string) => {
+    const typed = await dialogs.text({
+      title: `Rename ${from}`,
+      body: 'On every page that carries it; a page that has both keeps one.',
+      label: 'Tag',
+      value: from,
+      check: (t) => (normalTag(t) ? null : 'A tag needs a letter or a digit.'),
+      shows: (t) => normalTag(t),
+      confirm: 'Rename',
+    });
+    const to = normalTag(typed ?? '');
+    if (to && to !== from && (await renameTag(from, to))) route.go('tags', to);
   };
-  const strip = (t: string, pages: readonly LibraryPage[]) => {
-    if (confirm(`Take ${t} off ${pages.length} page${pages.length === 1 ? '' : 's'}?`)) tagAll(pages, t, false).then((ok) => ok && route.go('tags'));
+  const strip = async (t: string, pages: readonly LibraryPage[]) => {
+    const yes = await dialogs.ask({
+      title: `Take ${t} off ${pages.length} page${pages.length === 1 ? '' : 's'}?`,
+      body: 'The pages stay; only the tag goes.',
+      list: pages.map((p) => p.title),
+      confirm: 'Take off',
+      danger: true,
+    });
+    if (yes && (await tagAll(pages, t, false))) route.go('tags');
   };
 </script>
 

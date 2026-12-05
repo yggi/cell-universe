@@ -19,7 +19,10 @@
   import Bell from './app/Bell.svelte';
   import { makeCrate } from './app/edits.svelte';
   import Palette, { type Command } from './app/Palette.svelte';
-  import { makeNote } from './app/pages.svelte';
+  import { askNote } from './app/pages.svelte';
+  import { dialogs } from './app/dialogs.svelte';
+  import Dialogs from './app/Dialogs.svelte';
+  import { askNewBundle } from './app/organize.svelte';
   import TagsView from './app/TagsView.svelte';
   import Toaster from './app/Toaster.svelte';
 
@@ -46,13 +49,16 @@
   const MAC = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '');
   let palette = $state(false);
   let keysSheet = $state<HTMLDialogElement>();
-  const ask = (what: string, then: (title: string) => unknown) => {
-    const t = prompt(what, 'Untitled');
-    if (t !== null && t.trim()) then(t.trim());
-  };
   const actions: Command[] = $derived([
-    { id: 'note', label: 'New note', group: 'Actions', hint: 'a page of prose', run: () => ask('The new note’s title', makeNote) },
-    { id: 'crate', label: 'New crate', group: 'Actions', hint: 'pages by your choosing', run: () => ask('The new crate’s title', (t) => makeCrate(t, [])) },
+    { id: 'note', label: 'New note', group: 'Actions', hint: 'a page of prose', run: () => void askNote() },
+    {
+      id: 'crate',
+      label: 'New crate',
+      group: 'Actions',
+      hint: 'pages by your choosing',
+      run: () => void dialogs.text({ title: 'A new crate', label: 'Title', placeholder: 'Favourites', confirm: 'Make' }).then((t) => (t ? makeCrate(t, []) : false)),
+    },
+    { id: 'bundle', label: 'New bundle', group: 'Actions', hint: 'parts in slots, as one', run: () => void askNewBundle() },
     { id: 'import', label: 'Import files', group: 'Actions', run: () => route.go('import') },
     { id: 'record', label: 'Record from an input', group: 'Actions', run: () => route.go('record') },
     { id: 'compose', label: 'Compose a pack', group: 'Actions', run: () => route.go('compose') },
@@ -150,6 +156,7 @@
 </div>
 
 <Toaster />
+<Dialogs />
 <Palette {actions} bind:open={palette} />
 
 <dialog bind:this={keysSheet} class="keys" aria-label="Keyboard shortcuts" onclick={outside(keysSheet)}>

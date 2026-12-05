@@ -6,6 +6,7 @@
   import { devices } from './devices.svelte';
   import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
+  import { addToBundle, addToCrate, editableBundles } from './organize.svelte';
   import TreeView, { type TreeNode } from './TreeView.svelte';
   import Waveicon from './Waveicon.svelte';
   import { route, viewOf } from './route.svelte';
@@ -146,6 +147,13 @@
         toggle={(n) => flip(n.id, holds(n))}
         onactivate={activate}
         dragData={(n) => (n.data.page ? n.data.page.name : undefined)}
+        canDrop={(n) => !!n.data.page && (n.data.page.kind === 'crate' || editableBundles().some((b) => b.name === n.data.page!.name))}
+        ondropData={(n, name) => {
+          const target = n.data.page;
+          if (!target || name === target.name) return;
+          if (target.kind === 'crate') void addToCrate(target, [name]);
+          else if (target.kind === 'bundle') void addToBundle(target, [name]);
+        }}
       >
         {#snippet row(n)}
           {#if n.data.kind && !n.data.page && n.data.folder === undefined}

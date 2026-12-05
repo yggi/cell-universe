@@ -14,7 +14,9 @@
   import { session } from './session.svelte';
   import Storage from './Storage.svelte';
   import TagEditor from './TagEditor.svelte';
-  import { deleteQuestion, duplicate, remove, retitle } from './pages.svelte';
+  import { askDelete, duplicate, retitle } from './pages.svelte';
+  import { askBundle, askMove } from './organize.svelte';
+  import Properties from './Properties.svelte';
 
   const library = $derived(session.library);
   const page = $derived(route.page ? library?.pages.get(route.page) : undefined);
@@ -33,8 +35,6 @@
         )
       : [],
   );
-  const meta = $derived(page ? Object.entries(page.meta).filter(([k]) => !['title', 'tags', 'kind', 'members', 'slots', 'placements'].includes(k)) : []);
-  const value = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
   const href = (name: string) => `#/${viewOf(library?.pages.get(name)?.kind ?? '')}/${name}`;
   const titleOf = (name: string) => library?.pages.get(name)?.title ?? name;
   const hasFile = $derived(!!page && 'attachment' in page && !!page.attachment);
@@ -47,11 +47,7 @@
     renaming = null;
     if (t && t !== p.title) await retitle(p, t);
   };
-  const del = (p: LibraryPage) => {
-    const q = deleteQuestion(p);
-    if (q && !confirm(`${q}\n\nDelete ${p.title}?`)) return;
-    void remove(p);
-  };
+  const del = (p: LibraryPage) => void askDelete(p);
 
   const CHOICES = ITEM_KINDS.flatMap((k) => (k === 'processor' ? STREAMS.map((s) => `${k} ${s}`) : [k]));
   const choice = $derived(page && isItem(page) ? (page.kind === 'processor' ? `processor ${page.stream}` : page.kind) : '');
@@ -145,6 +141,7 @@
       <h2 class="label">Page</h2>
       <div class="actions">
         <button onclick={() => (renaming = page.title)} disabled={session.busy}>Rename</button>
+        <button onclick={() => askMove(page)} disabled={session.busy} title="Its name: the folder and file it is kept in">Move…</button>
         <button
           onclick={() => duplicate(page)}
           disabled={session.busy || hasFile}
@@ -183,6 +180,7 @@
           <input placeholder="New crate with this" bind:value={crateName} aria-label="A new crate's title" />
           <button disabled={session.busy || !crateName.trim()}>+</button>
         </form>
+        <button class="more" onclick={() => askBundle([page.name])} disabled={session.busy}>Put in a bundle…</button>
       </section>
 
       {#if fits.length && packs.length}
@@ -224,15 +222,10 @@
       </section>
     {/if}
 
-    {#if meta.length}
-      <section>
-        <h2 class="label">Frontmatter</h2>
-        <dl class="facts mono">
-          {#each meta as [k, v] (k)}<dt>{k}</dt>
-            <dd>{value(v)}</dd>{/each}
-        </dl>
-      </section>
-    {/if}
+    <section>
+      <h2 class="label">Properties</h2>
+      <Properties {page} />
+    </section>
   {:else if route.view === 'devices'}
     <section>
       <h2 class="label">MIDI</h2>
@@ -357,10 +350,6 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
-  .facts.mono {
-    margin: 0;
-    font: 0.78rem var(--mono);
-  }
   dd select {
     width: 100%;
     min-height: 30px;
@@ -411,6 +400,11 @@
   .n {
     color: var(--faint);
     font-size: 0.75rem;
+  }
+  .more {
+    margin-top: 0.5rem;
+    min-height: 30px;
+    font-size: 0.82rem;
   }
   .make {
     display: flex;
