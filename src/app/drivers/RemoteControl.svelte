@@ -19,6 +19,9 @@
   let picked = $derived(channelsOf(control, stored(key)));
   const channels = $derived(channelsOf(control, picked));
   const panel = $derived(control.panel(channels));
+  const more = $derived(control.more?.(channels) ?? []);
+  // a folded block is drawn only once opened, and stays drawn after: closing it again leaves its notes to release as any
+  let opened = $state<Record<string, boolean>>({});
 
   function set(part: string, channel: number): void {
     picked = { ...channels, [part]: channel };
@@ -46,6 +49,12 @@
     </div>
   </header>
   <PanelView {panel} bar={false} onsend={(data) => devices.play(page, data)} />
+  {#each more as m (m.id)}
+    <details class="more" ontoggle={(e) => e.currentTarget.open && (opened = { ...opened, [m.id]: true })}>
+      <summary><span class="label">{m.label}</span><span class="note">{m.note}</span></summary>
+      {#if opened[m.id]}<PanelView panel={m.panel} bar={false} onsend={(data) => devices.play(page, data)} />{/if}
+    </details>
+  {/each}
 </section>
 
 <style>
@@ -95,6 +104,25 @@
   }
   select {
     min-width: 4rem;
+  }
+  .more {
+    border-top: 1px solid var(--line);
+  }
+  .more summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.8rem;
+    align-items: baseline;
+    min-height: 44px;
+    padding: 0.6rem 0;
+    cursor: pointer;
+  }
+  .more summary .note {
+    color: var(--soft);
+    font-size: 0.85rem;
+  }
+  .more[open] summary {
+    margin-bottom: 0.4rem;
   }
   /* 44 px touch targets (decision 016): a control a unit wide (a switch 0.8 of it), a white key its own width */
   @media (pointer: coarse) {

@@ -10,7 +10,9 @@
  *   (User Guide p. 103; Programmer's Reference Guide pp. 3 and 11).
  */
 import type { Panel } from '@yggi/webmidi/panels';
-import { channelsOf, type RemoteControl } from './remote-control';
+import { DRUM_SECTIONS, macroAssignments, modSlot, PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks-parameters';
+import { parameterPanel, type Section } from './parameter-panel';
+import { channelsOf, type MoreControl, type RemoteControl } from './remote-control';
 
 const GUIDE = "Novation, Circuit Tracks Programmer's Reference Guide v3";
 const USER_GUIDE = 'Novation, Circuit Tracks User Guide v3';
@@ -19,6 +21,38 @@ const USER_GUIDE = 'Novation, Circuit Tracks User Guide v3';
 export const CIRCUIT_MACRO_CCS = [80, 81, 82, 83, 84, 85, 86, 87] as const;
 /** Drum 1 to 4's notes (p. 11). */
 export const CIRCUIT_DRUM_NOTES = [60, 62, 64, 65] as const;
+
+/** The project's channel, fixed (User Guide p. 103; Programmer's Reference Guide p. 12). */
+export const CIRCUIT_PROJECT_CHANNEL = 16;
+
+/** A synth's whole patch: its sections, its mod matrix's twelve slots, its eight macro knobs' assignments. */
+const synthSections = (): Section[] => [
+  ...SYNTH_SECTIONS,
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({ id: `mod${n}`, label: `Mod ${n}`, parameters: modSlot(n) })),
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `macro${n}`, label: `M${n} assign`, parameters: macroAssignments(n) })),
+];
+
+/** What its MIDI offers beyond the front panel (decision 021): the patches', the drums', the project's parameters. */
+function more(given: Readonly<Record<string, number>>): MoreControl[] {
+  const ch = channelsOf(CIRCUIT_TRACKS_CONTROL, given);
+  const patch = 'Edits the patch playing; the device keeps it only when it is saved there.';
+  return [
+    { id: 'synth1', label: `Synth 1 patch · CH ${ch.synth1}`, note: patch, panel: parameterPanel('circuit-synth1', 'Synth 1 patch', ch.synth1!, synthSections()) },
+    { id: 'synth2', label: `Synth 2 patch · CH ${ch.synth2}`, note: patch, panel: parameterPanel('circuit-synth2', 'Synth 2 patch', ch.synth2!, synthSections()) },
+    {
+      id: 'drums',
+      label: `Drums · CH ${ch.drums}`,
+      note: 'Each drum’s sample, level, pitch, decay, distortion, EQ and pan, in the project playing.',
+      panel: parameterPanel('circuit-drums', 'Drums', ch.drums!, DRUM_SECTIONS),
+    },
+    {
+      id: 'project',
+      label: `Project · CH ${CIRCUIT_PROJECT_CHANNEL}`,
+      note: 'Reverb, delay, the master filter, sidechain, the synths’ mix, FX bypass, in the project playing.',
+      panel: parameterPanel('circuit-project', 'Project', CIRCUIT_PROJECT_CHANNEL, PROJECT_SECTIONS),
+    },
+  ];
+}
 
 export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
   parts: [
@@ -67,18 +101,14 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
       ],
     };
   },
+  more,
   leftOut: [
-    { what: 'Synth parameters beyond the macros (CC and NRPN, pp. 3–4)', why: 'out of this remote control’s scope; documented, so they can be added' },
-    { what: 'The macros’ destinations, start and end positions and depths (NRPN 3:0–3:127, pp. 5–8)', why: 'they edit the patch, not play it' },
-    {
-      what: 'Drum control (patch select, level, pitch, decay, distortion, EQ, pan: CC on the drums’ channel, p. 11)',
-      why: 'out of this remote control’s scope; documented, so they can be added',
-    },
-    {
-      what: 'Project control (reverb, delay, master filter, sidechain, mixer, FX bypass on channel 16, p. 12)',
-      why: 'out of this remote control’s scope; documented, so they can be added',
-    },
     { what: 'Program change (patch and project select, p. 10)', why: 'it loads a saved patch or project over what is playing: decision 020 sends none' },
+    {
+      what: 'The audio inputs’ level, sends and pan (CC 13, 15, 31–36, the Audio Table, p. 10)',
+      why: 'the guide names no channel for them, and on the synths’ channels CC 13 is the octave',
+    },
+    { what: 'A patch sent whole, or written to a slot (SysEx Replace Current Patch and Replace Patch, pp. 13–14)', why: 'writes a patch: decision 004’s, not live control' },
     {
       what: 'The MIDI tracks (channels 3 and 4 by default, User Guide p. 103)',
       why: 'they sequence other gear (User Guide p. 57); the guides document no sound of the Circuit Tracks on them to play',

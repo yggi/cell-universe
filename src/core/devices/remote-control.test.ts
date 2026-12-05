@@ -3,6 +3,7 @@
 // section 14 (docs/devices.md has the pages). A status byte is the kind's high nibble and the channel less one.
 import { PanelRuntime } from '@yggi/webmidi/panels';
 import { describe, expect, it } from 'vitest';
+import { PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks-parameters';
 import { channelsOf, CIRCUIT_TRACKS_CONTROL, DRIVERS, EP_133_CONTROL, isLive, type RemoteControl } from './index';
 
 const hex = (s: string) => s.split(/\s+/).map((h) => parseInt(h, 16));
@@ -90,8 +91,8 @@ describe('live control (decision 020)', () => {
   it('every control of every remote control resolves, and sends only live messages', () => {
     const controls = DRIVERS.flatMap((d) => (d.remoteControl ? [d.remoteControl] : []));
     expect(controls).toEqual([CIRCUIT_TRACKS_CONTROL, EP_133_CONTROL]);
-    for (const control of controls) {
-      const r = play(control);
+    for (const panel of controls.flatMap((c) => [c.panel({}), ...(c.more?.({}) ?? []).map((m) => m.panel)])) {
+      const r = new PanelRuntime(panel);
       expect(r.panel.errors).toEqual([]);
       const sent = r.panel.controls.flatMap((c) => [
         ...r.move(c.key, { x: 1 }),
@@ -101,5 +102,42 @@ describe('live control (decision 020)', () => {
       expect(sent.length).toBeGreaterThan(0);
       expect(sent.filter((m) => !isLive(m))).toEqual([]);
     }
+  });
+});
+
+describe('the Circuit Tracks beyond its front panel (decision 021, Programmer’s Reference Guide pp. 3–12)', () => {
+  const block = (id: string, channels: Record<string, number> = {}) => new PanelRuntime(CIRCUIT_TRACKS_CONTROL.more!(channels).find((m) => m.id === id)!.panel);
+
+  it('sends a synth’s CC parameter as itself on the synth’s channel: filter frequency CC 74, polyphony CC 3 over 0–2', () => {
+    const r = block('synth1');
+    expect(r.move('sections/filter/Frequency', { x: 0 })).toEqual([hex('B0 4A 00')]);
+    expect(r.move('sections/voice/Polyphony', { x: 0 })).toEqual([hex('B0 03 00')]);
+    expect(r.move('sections/voice/Polyphony', { x: 0.5 })).toEqual([hex('B0 03 01')]);
+    expect(block('synth2').move('sections/osc2/Wave', { x: 1 })).toEqual([hex('B1 1D 1D')]);
+  });
+
+  it('sends an NRPN as CC 99, 98, then its 7-bit value in Data Entry: env 2 attack 0:1, mod 12’s depth 2:12, M8’s D depth 3:127', () => {
+    const r = block('synth1');
+    expect(r.move('sections/env2/Attack', { x: 1 })).toEqual([hex('B0 63 00'), hex('B0 62 01'), hex('B0 06 7F'), hex('B0 26 00')]);
+    expect(r.move('sections/mod12/Depth', { x: 0 })).toEqual([hex('B0 63 02'), hex('B0 62 0C'), hex('B0 06 00'), hex('B0 26 00')]);
+    expect(r.move('sections/macro8/D_depth', { x: 1 })).toEqual([hex('B0 63 03'), hex('B0 62 7F'), hex('B0 06 7F'), hex('B0 26 00')]);
+  });
+
+  it('flips an LFO’s flag between its two values: LFO 2 key sync 0:122, 24 off and 25 on', () => {
+    const r = block('synth1');
+    expect(r.move('sections/lfo2/Key_sync', { x: 1 })).toEqual([hex('B0 63 00'), hex('B0 62 7A'), hex('B0 06 19'), hex('B0 26 00')]);
+  });
+
+  it('sends the drums’ on their channel and the project’s on 16: drum 3 decay CC 47, reverb type 1:18, synth 1 pan CC 117', () => {
+    expect(block('drums').move('sections/drum3/Decay', { x: 1 })).toEqual([hex('B9 2F 7F')]);
+    expect(block('drums', { drums: 11 }).move('sections/drum3/Decay', { x: 1 })).toEqual([hex('BA 2F 7F')]);
+    const p = block('project');
+    expect(p.move('sections/reverb/Type', { x: 1 })).toEqual([hex('BF 63 01'), hex('BF 62 12'), hex('BF 06 05'), hex('BF 26 00')]);
+    expect(p.move('sections/mix/Synth_1_pan', { x: 1 })).toEqual([hex('BF 75 7F')]);
+  });
+
+  it('names every value of a choice, one for each value its range has', () => {
+    for (const s of [...SYNTH_SECTIONS, ...PROJECT_SECTIONS])
+      for (const p of s.parameters) if (p.values) expect([s.label, p.name, p.values.length]).toEqual([s.label, p.name, p.hi - p.lo + 1]);
   });
 });

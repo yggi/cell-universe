@@ -19,10 +19,23 @@ export interface ControlPart {
   readonly seen: string;
 }
 
+/** A folded block of a remote control: its summary, a line on what it changes, its panel. */
+export interface MoreControl {
+  readonly id: string;
+  readonly label: string;
+  readonly note: string;
+  readonly panel: Panel;
+}
+
 export interface RemoteControl {
   readonly parts: readonly ControlPart[];
   /** The panel, its parts on the channels given (each 1–16, by part id; one missing or out of range takes its default). */
   panel(channels: Readonly<Record<string, number>>): Panel;
+  /**
+   * What the device's MIDI offers beyond its front panel (decision 021), each a panel of its own shown folded below the
+   * device's face: a patch's parameters, the drums', the project's. On the channels given, as `panel`.
+   */
+  more?(channels: Readonly<Record<string, number>>): readonly MoreControl[];
   /** What the device documents that the remote control leaves out, and why. */
   readonly leftOut: readonly { readonly what: string; readonly why: string }[];
   /** The vendor documents the remote control's messages come from. */

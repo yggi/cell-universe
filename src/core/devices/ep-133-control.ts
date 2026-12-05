@@ -10,7 +10,7 @@
  */
 import { padLabel, padNum } from '@yggi/ep133-sysex';
 import type { Panel, PanelNode } from '@yggi/webmidi/panels';
-import { channelsOf, type RemoteControl } from './remote-control';
+import { channelsOf, type MoreControl, type RemoteControl } from './remote-control';
 
 const GUIDE = 'Teenage Engineering, EP-133 K.O. II guide, 14 system';
 
@@ -45,6 +45,19 @@ const group = (name: keyof typeof EP133_GROUP_NOTES): PanelNode => ({
   ],
 });
 
+/** What its MIDI offers beyond the pads (decision 021): keys mode's notes, 0–127 (14.1), here C2–C6. */
+function more(given: Readonly<Record<string, number>>): MoreControl[] {
+  const { ep133 } = channelsOf(EP_133_CONTROL, given);
+  return [
+    {
+      id: 'keys',
+      label: `Keys mode · CH ${ep133}`,
+      note: 'Notes 0–127 play the sound chosen while the device is in keys mode, a mode set on the device (14.1).',
+      panel: { id: 'ep-133-keys', name: 'Keys mode', channel: ep133!, children: [{ type: 'keyboard', id: 'keys', label: 'Keys', low: 36, high: 84 }] },
+    },
+  ];
+}
+
 export const EP_133_CONTROL: RemoteControl = {
   parts: [{ id: 'ep133', label: 'EP-133', channel: 1, channels: [1, 16], seen: `${GUIDE}, 14.1 (the basic channel) and its system settings 111–126` }],
   panel(given): Panel {
@@ -68,12 +81,12 @@ export const EP_133_CONTROL: RemoteControl = {
       ],
     };
   },
+  more,
   leftOut: [
     {
       what: 'CC 12 and 13, the FX parameters (knob X and Y, 14.5)',
       why: 'the device keeps its edits (the guide’s lock mode, 14.3, is what makes them reset), so moving them would store a change: decision 020 sends nothing that stores',
     },
-    { what: 'Keys mode’s chromatic notes 0–127 (14.1)', why: 'a mode set on the device, not by MIDI; the pads’ notes are what it plays otherwise' },
     {
       what: 'Program change and bank select (14.1: "use bank select to reach all sounds 1-999")',
       why: 'what they change is not documented beyond that line, and a sound chosen may be kept in the project',
