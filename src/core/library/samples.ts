@@ -5,15 +5,30 @@ import type { YamlValue } from '../format/yaml';
 import { embed } from '../format/library';
 import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
 import { readWavInfo } from '../wav';
+import type { Recipe } from '../format/library';
+import { recipeValue } from './editing';
 
 /** A sample's page and file, under `dir`, or why the file is no WAV this reads. */
 export async function samplePages(
   file: { readonly name: string; readonly bytes: Uint8Array },
-  options: { readonly dir: string; readonly sha256: Sha256; readonly added?: string; readonly tags?: readonly string[] },
+  options: {
+    readonly dir: string;
+    readonly sha256: Sha256;
+    readonly added?: string;
+    readonly tags?: readonly string[];
+    /** The page's title; the file's name without its extension by default. */
+    readonly title?: string;
+    /** Edits kept beside the file, which stays as it is: a take's gain (decision 024). */
+    readonly recipe?: Recipe;
+    /** Where it came from, as text or a `[[page]]` link: an input, a device. */
+    readonly source?: string;
+    /** The body's line under the embed: `Imported from <name>.` by default. */
+    readonly note?: string;
+  },
 ): Promise<{ readonly files: readonly LibraryFile[]; readonly hash: string } | { readonly problem: string }> {
   const info = readWavInfo(file.bytes);
   if ('problem' in info) return { problem: `${file.name}: ${info.problem}` };
-  const title = file.name.replace(/\.[^.]*$/, '');
+  const title = options.title ?? file.name.replace(/\.[^.]*$/, '');
   const base = slug(title, 'sample');
   const hash = `sha256:${await options.sha256(file.bytes)}`;
   const frontmatter: { [key: string]: YamlValue } = {
@@ -29,11 +44,14 @@ export async function samplePages(
     bits: info.bits,
     frames: info.frames,
   };
+  const recipe = options.recipe ? recipeValue(options.recipe, info.frames) : undefined;
+  if (recipe) frontmatter.recipe = recipe;
+  if (options.source) frontmatter.source = options.source;
   return {
     hash,
     files: [
       { path: `${options.dir}/${base}.wav`, data: file.bytes },
-      { path: `${options.dir}/${base}.md`, data: writePage({ frontmatter, body: `${embed(title, `${base}.wav`)}\n\nImported from ${file.name}.\n` }) },
+      { path: `${options.dir}/${base}.md`, data: writePage({ frontmatter, body: `${embed(title, `${base}.wav`)}\n\n${options.note ?? `Imported from ${file.name}.`}\n` }) },
     ],
   };
 }

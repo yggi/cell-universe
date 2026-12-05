@@ -107,3 +107,75 @@ export function encodeWav16(samples: Float32Array | readonly number[], rate: num
   }
   return { bytes, clipped };
 }
+
+/** How a WAV file's samples are written: 32-bit float (the default for a take, decision 024) or 24-bit PCM. */
+export type WavFormat = 'float32' | 'pcm24';
+
+/**
+ * The 44 bytes before a WAV file's samples, for `frames` frames of `channels` at `rate`: what a recorder writes first
+ * and writes again, with the count, once the take ends.
+ */
+export function wavHeader(format: WavFormat, channels: number, rate: number, frames: number): Uint8Array {
+  const bits = format === 'float32' ? 32 : 24;
+  const block = (bits / 8) * channels;
+  const size = frames * block;
+  const bytes = new Uint8Array(44);
+  const view = new DataView(bytes.buffer);
+  const ascii = (at: number, s: string) => [...s].forEach((ch, i) => (bytes[at + i] = ch.charCodeAt(0)));
+  ascii(0, 'RIFF');
+  view.setUint32(4, 36 + size, true);
+  ascii(8, 'WAVE');
+  ascii(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, format === 'float32' ? 3 : 1, true);
+  view.setUint16(22, channels, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * block, true);
+  view.setUint16(32, block, true);
+  view.setUint16(34, bits, true);
+  ascii(36, 'data');
+  view.setUint32(40, size, true);
+  return bytes;
+}
+
+/** Frames of every channel, interleaved, as a WAV file's sample bytes; a 24-bit sample past ±1 is held at its end and counted. */
+export function wavSamples(format: WavFormat, channels: readonly Float32Array[]): { readonly bytes: Uint8Array; readonly clipped: number } {
+  const n = channels[0]?.length ?? 0;
+  const c = channels.length;
+  const step = format === 'float32' ? 4 : 3;
+  const bytes = new Uint8Array(n * c * step);
+  const view = new DataView(bytes.buffer);
+  let clipped = 0;
+  for (let f = 0, at = 0; f < n; f++)
+    for (let ch = 0; ch < c; ch++, at += step) {
+      const v = channels[ch]![f]!;
+      if (format === 'float32') view.setFloat32(at, v, true);
+      else {
+        let s = Math.round(v * 8388608);
+        if (s > 8388607 || s < -8388608) ((clipped += 1), (s = s > 0 ? 8388607 : -8388608));
+        bytes[at] = s & 0xff;
+        bytes[at + 1] = (s >> 8) & 0xff;
+        bytes[at + 2] = (s >> 16) & 0xff;
+      }
+    }
+  return { bytes, clipped };
+}
+
+/** A WAV file of 32-bit float samples, every channel: a take as it was heard, nothing rounded or held. */
+export function encodeWavFloat32(channels: readonly Float32Array[], rate: number): Uint8Array {
+  const { bytes } = wavSamples('float32', channels);
+  return concat(wavHeader('float32', channels.length, rate, channels[0]?.length ?? 0), bytes);
+}
+
+/** A WAV file of 24-bit PCM samples, every channel, rounded to the nearest step with no dither. */
+export function encodeWav24(channels: readonly Float32Array[], rate: number): { readonly bytes: Uint8Array; readonly clipped: number } {
+  const s = wavSamples('pcm24', channels);
+  return { bytes: concat(wavHeader('pcm24', channels.length, rate, channels[0]?.length ?? 0), s.bytes), clipped: s.clipped };
+}
+
+function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
+  const out = new Uint8Array(a.length + b.length);
+  out.set(a);
+  out.set(b, a.length);
+  return out;
+}

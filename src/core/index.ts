@@ -6,6 +6,7 @@ export * from './zip';
 export * from './wav';
 export * from './audio/resample';
 export * from './audio/render';
+export * from './audio/take';
 export * from './circuit/patch';
 export * from './circuit/pack';
 export * from './library/compose';

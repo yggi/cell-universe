@@ -101,6 +101,7 @@
     </button>
     <button class="place" aria-current={route.view === 'compose' ? 'page' : undefined} onclick={() => go('compose')}><span class="glyph">▦</span>Compose</button>
     <button class="place" aria-current={route.view === 'import' ? 'page' : undefined} onclick={() => go('import')}><span class="glyph">⇣</span>Import</button>
+    <button class="place" aria-current={route.view === 'record' ? 'page' : undefined} onclick={() => go('record')}><span class="glyph">●</span>Record</button>
     <button class="place" aria-current={route.view === 'tags' ? 'page' : undefined} onclick={() => go('tags')}><span class="glyph">#</span>Tags</button>
   </nav>
 
