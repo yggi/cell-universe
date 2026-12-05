@@ -10,8 +10,11 @@
   import { KIND_PLURAL } from './kinds';
   import KindTag from './KindTag.svelte';
   import { ABOUT, route, VIEWS, viewOf } from './route.svelte';
+  import { notify } from './notify.svelte';
   import { session } from './session.svelte';
   import Storage from './Storage.svelte';
+  import TagEditor from './TagEditor.svelte';
+  import { deleteQuestion, duplicate, remove, retitle } from './pages.svelte';
 
   const library = $derived(session.library);
   const page = $derived(route.page ? library?.pages.get(route.page) : undefined);
@@ -38,6 +41,17 @@
   const view = $derived(VIEWS.find((v) => v.id === route.view));
 
   let crateName = $state('');
+  let renaming = $state<string | null>(null);
+  const rename = async (p: LibraryPage) => {
+    const t = renaming?.trim();
+    renaming = null;
+    if (t && t !== p.title) await retitle(p, t);
+  };
+  const del = (p: LibraryPage) => {
+    const q = deleteQuestion(p);
+    if (q && !confirm(`${q}\n\nDelete ${p.title}?`)) return;
+    void remove(p);
+  };
 
   const CHOICES = ITEM_KINDS.flatMap((k) => (k === 'processor' ? STREAMS.map((s) => `${k} ${s}`) : [k]));
   const choice = $derived(page && isItem(page) ? (page.kind === 'processor' ? `processor ${page.stream}` : page.kind) : '');
@@ -53,8 +67,17 @@
       session.status = `${p.title} is now a ${kind}.`;
       route.go(viewOf(kind), p.name);
     });
-  const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => (session.status = `Copied ${t}`));
+  const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => notify(`Copied ${t}`, 'info'));
 </script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'F2' && page && !session.busy && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+      e.preventDefault();
+      renaming = page.title;
+    }
+  }}
+/>
 
 <aside class="context" aria-label="Context">
   {#if page}
@@ -63,7 +86,22 @@
       <div class="ident">
         <KindTag {page} big />
         <div>
-          <p class="title">{page.title}</p>
+          {#if renaming !== null}
+            <!-- svelte-ignore a11y_autofocus -->
+            <input
+              class="retitle"
+              bind:value={renaming}
+              aria-label="Title"
+              autofocus
+              onkeydown={(e) => {
+                if (e.key === 'Enter') rename(page);
+                if (e.key === 'Escape') renaming = null;
+              }}
+              onblur={() => rename(page)}
+            />
+          {:else}
+            <button class="title ghost" title="Rename (F2)" onclick={() => (renaming = page.title)}>{page.title}</button>
+          {/if}
           <button class="path ghost" title="Copy the path" onclick={() => copy(`${page.name}.md`)}>{page.name}.md</button>
         </div>
       </div>
@@ -92,11 +130,7 @@
         {#if page.source && 'text' in page.source}<dt>Source</dt>
           <dd>{page.source.text}</dd>{/if}
       </dl>
-      {#if page.tags.length}
-        <p class="tags">
-          {#each page.tags as t (t)}<span class="chip">{t}</span>{/each}
-        </p>
-      {/if}
+      <TagEditor {page} />
     </section>
 
     <section>
@@ -104,6 +138,21 @@
       <div class="actions">
         {#if hasFile}<button onclick={() => downloadFile(page)} disabled={session.busy}>⇣ File</button>{/if}
         <button onclick={() => downloadPage(page)} disabled={session.busy}>⇣ Page</button>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="label">Page</h2>
+      <div class="actions">
+        <button onclick={() => (renaming = page.title)} disabled={session.busy}>Rename</button>
+        <button
+          onclick={() => duplicate(page)}
+          disabled={session.busy || hasFile}
+          title={hasFile ? 'A page with a file of its own is copied by importing the file again' : 'A copy beside it'}
+        >
+          Duplicate
+        </button>
+        <button class="danger" onclick={() => del(page)} disabled={session.busy}>Delete…</button>
       </div>
     </section>
 
@@ -208,6 +257,12 @@
       <h2 class="label">Where it lives</h2>
       <Storage />
     </section>
+  {:else if route.view === 'tags'}
+    <section>
+      <h2 class="label">Tags</h2>
+      <p class="soft small">A tag is a word in a page's frontmatter (<code>tags: [a, b]</code>), kept lower case, its words joined by <code>-</code>.</p>
+      <p class="soft small">Add one in a page's context; rename one or take it off every page from its own view here.</p>
+    </section>
   {:else if view && 'kinds' in view}
     <section>
       <h2 class="label">{view.label}</h2>
@@ -256,7 +311,24 @@
     font-weight: 700;
     font-size: 1.05rem;
     margin: 0;
+    padding: 0;
+    min-height: 0;
+    text-align: left;
     overflow-wrap: anywhere;
+    cursor: text;
+  }
+  .title:hover:not(:disabled) {
+    background: none;
+    color: var(--accent);
+  }
+  .retitle {
+    width: 100%;
+    font-weight: 700;
+    font-size: 1rem;
+  }
+  .danger:hover:not(:disabled) {
+    color: var(--warn);
+    border-color: var(--warn);
   }
   .path {
     min-height: 0;
@@ -292,19 +364,6 @@
   dd select {
     width: 100%;
     min-height: 30px;
-  }
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    margin: 0.7rem 0 0;
-  }
-  .chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 2px;
-    padding: 0.05rem 0.45rem;
-    font-size: 0.75rem;
-    color: var(--soft);
   }
   .actions {
     display: flex;

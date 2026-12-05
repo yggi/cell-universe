@@ -7,7 +7,9 @@
   import { folderOf, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
   import { ABOUT, route, viewOf } from './route.svelte';
+  import { makeNote } from './pages.svelte';
   import { session } from './session.svelte';
+  import Waveicon from './Waveicon.svelte';
 
   let { kinds }: { kinds: readonly PageKind[] } = $props();
 
@@ -97,6 +99,15 @@
   <input type="search" placeholder="Filter {pages.length}" bind:value={filter} aria-label="Filter" />
   {#if kinds.includes('recording') || kinds.includes('score')}<button onclick={() => route.go('import')}>⇣ Import</button>{/if}
   {#if kinds.includes('bundle')}<button onclick={() => route.go('compose')}>▦ Compose a pack</button>{/if}
+  {#if kinds.includes('prose')}<button
+      onclick={() => {
+        const t = prompt('The new note’s title', 'Untitled');
+        if (t !== null) makeNote(t);
+      }}
+      disabled={session.busy}
+    >
+      + Note
+    </button>{/if}
 </div>
 
 {#if !pages.length}
@@ -128,9 +139,15 @@
                   </button>{/if}
               </td>
             {/if}
-            <td class="title"><a href="#/{viewOf(p.kind)}/{p.name}" onclick={(e) => e.stopPropagation()}>{p.title}</a></td>
+            <td class="title"><span class="tcell"><Waveicon page={p} /><a href="#/{viewOf(p.kind)}/{p.name}" onclick={(e) => e.stopPropagation()}>{p.title}</a></span></td>
             {#each columns as c (c.id)}
-              <td class:r={c.num} class:num={c.num} class:dim={c.id === 'folder' || c.id === 'tags'}>{c.show ? c.show(p) : (c.value(p) ?? '')}</td>
+              {#if c.id === 'tags'}
+                <td class="dim">
+                  {#each p.tags as t (t)}<a class="tag" href="#/tags/{encodeURIComponent(t)}" onclick={(e) => e.stopPropagation()}>{t}</a>{/each}
+                </td>
+              {:else}
+                <td class:r={c.num} class:num={c.num} class:dim={c.id === 'folder'}>{c.show ? c.show(p) : (c.value(p) ?? '')}</td>
+              {/if}
             {/each}
           </tr>
         {/each}
@@ -140,6 +157,25 @@
 {/if}
 
 <style>
+  .tcell {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .tag {
+    display: inline-block;
+    margin-right: 0.25rem;
+    padding: 0 0.35rem;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    font-size: 0.72rem;
+    color: var(--soft);
+    text-decoration: none;
+  }
+  .tag:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
   .about {
     color: var(--soft);
     max-width: 46rem;

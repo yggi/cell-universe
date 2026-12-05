@@ -12,6 +12,7 @@ export const VIEWS = [
   { id: 'crates', label: 'Crates', group: 'Hold', kinds: ['crate'] },
   { id: 'devices', label: 'Devices', group: 'Hold' },
   { id: 'data', label: 'Data & notes', group: 'Hold', kinds: ['data', 'prose'] },
+  { id: 'tags', label: 'Tags', group: 'Hold' },
   { id: 'compose', label: 'Compose a pack', group: 'Do' },
   { id: 'import', label: 'Import', group: 'Do' },
 ] as const satisfies readonly { id: string; label: string; group: string; kinds?: readonly LibraryPage['kind'][] }[];
@@ -31,6 +32,8 @@ export const ABOUT: { readonly [K in LibraryPage['kind']]?: string } = {
 class Route {
   view = $state<View>('overview');
   page = $state<string | null>(null);
+  /** The pages opened last, the latest first, for the palette (decision 023). */
+  recent = $state<readonly string[]>([]);
 
   constructor() {
     this.read();
@@ -41,6 +44,7 @@ class Route {
     const [view, ...rest] = decodeURIComponent(globalThis.location?.hash.replace(/^#\/?/, '') ?? '').split('/');
     this.view = VIEWS.some((v) => v.id === view) ? (view as View) : 'overview';
     this.page = rest.length ? rest.join('/') : null;
+    if (this.page && this.view !== 'tags') this.recent = [this.page, ...this.recent.filter((p) => p !== this.page)].slice(0, 8);
   }
 
   go(view: View, page: string | null = null): void {
