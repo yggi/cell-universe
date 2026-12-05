@@ -11,6 +11,7 @@
  */
 import { padLabel, padNum } from '@yggi/ep133-sysex';
 import type { Panel, PanelNode } from '@yggi/webmidi/panels';
+import type { NamedControl } from '../midi/controls';
 import { channelsOf, type MoreControl, type RemoteControl } from './remote-control';
 
 const GUIDE = 'Teenage Engineering, EP-133 K.O. II guide, 14 system';
@@ -90,6 +91,27 @@ function more(given: Readonly<Record<string, number>>): MoreControl[] {
 
 export const EP_133_CONTROL: RemoteControl = {
   parts: [{ id: 'ep133', label: 'EP-133', channel: 1, channels: [1, 16], seen: `${GUIDE}, 14.1 (the basic channel) and its system settings 111–126` }],
+  controls(given) {
+    const { ep133 } = channelsOf(EP_133_CONTROL, given);
+    const channel = ep133!;
+    const cc = (name: string, number: number): NamedControl => ({ name, part: 'EP-133', channel, message: 'cc', number, source: 'driver' });
+    return [
+      cc('Vibrato', EP133_CCS.vibrato.cc),
+      cc('FX knob X', EP133_CCS.x.cc),
+      cc('FX knob Y', EP133_CCS.y.cc),
+      cc('Sustain', EP133_CCS.sustain.cc),
+      ...Object.entries(EP133_GROUP_NOTES).flatMap(([g, low]) =>
+        Object.entries(EP133_PAD_OFFSETS).map(([pad, off]): NamedControl => ({
+          name: `Pad ${g} ${pad}`,
+          part: `Group ${g}`,
+          channel,
+          message: 'note',
+          number: low + off,
+          source: 'driver',
+        })),
+      ),
+    ];
+  },
   panel(given): Panel {
     const { ep133 } = channelsOf(EP_133_CONTROL, given);
     return {

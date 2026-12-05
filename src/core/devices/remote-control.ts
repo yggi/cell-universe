@@ -6,6 +6,8 @@
  * implementation, and each is named with its source in docs/devices.md; what nobody documented is left out and listed.
  */
 import type { Panel } from '@yggi/webmidi/panels';
+import { nrpnNumber, type NamedControl } from '../midi/controls';
+import type { Section } from './parameter-panel';
 import type { Link } from './driver';
 
 /** A part of a device that listens on a MIDI channel of its own, set on the device. */
@@ -72,6 +74,11 @@ export interface RemoteControl {
   cautions?(channels: Readonly<Record<string, number>>): readonly Caution[];
   /** What the device documents that the remote control leaves out, and why. */
   readonly leftOut: readonly { readonly what: string; readonly why: string }[];
+  /**
+   * Its controls by name (decision 025), on the channels given: each CC, NRPN, note and program change the vendor
+   * documents, with the part it belongs to, so a log or a setup names what it hears.
+   */
+  controls?(channels: Readonly<Record<string, number>>): readonly NamedControl[];
   /** The vendor documents the remote control's messages come from. */
   readonly sources: readonly string[];
 }
@@ -96,4 +103,17 @@ export function isLive(data: ArrayLike<number>): boolean {
   if (kind === 0xc0) return data.length === 2 && data[1]! < 0x80;
   if (data.length !== 3) return false;
   return (kind === 0x80 || kind === 0x90 || kind === 0xb0) && data[1]! < 0x80 && data[2]! < 0x80;
+}
+
+/** A parameter's control by name, on its part's channel: a CC or an NRPN as its section lists it. */
+export function parameterControls(part: string, channel: number, sections: readonly Section[]): NamedControl[] {
+  return sections.flatMap((s) =>
+    s.parameters.flatMap((p): NamedControl[] => {
+      const name = `${s.label} · ${p.name}`;
+      const values = p.values ? { values: p.values } : {};
+      if (p.cc !== undefined) return [{ name, part, channel, message: 'cc', number: p.cc, source: 'driver', ...values }];
+      if (p.nrpn) return [{ name, part, channel, message: 'nrpn', number: nrpnNumber(p.nrpn[0], p.nrpn[1]), source: 'driver', ...values }];
+      return [];
+    }),
+  );
 }

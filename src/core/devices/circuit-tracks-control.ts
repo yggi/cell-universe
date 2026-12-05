@@ -14,7 +14,8 @@ import { readPatchSysex } from '../circuit/patch';
 import { currentPatch } from './circuit-tracks-patch';
 import { DRUM_SECTIONS, macroAssignments, modSlot, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks-parameters';
 import { parameterPanel, type Section } from './parameter-panel';
-import { channelsOf, type MoreControl, type RemoteControl } from './remote-control';
+import type { NamedControl } from '../midi/controls';
+import { channelsOf, parameterControls, type MoreControl, type RemoteControl } from './remote-control';
 import { CIRCUIT_PROGRAMS } from './circuit-tracks-programs';
 
 const GUIDE = "Novation, Circuit Tracks Programmer's Reference Guide v3";
@@ -203,6 +204,19 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
     { id: 'synth2', label: 'Synth 2', channel: 2, channels: [1, 15], seen: `${USER_GUIDE}, p. 103; ${GUIDE}, p. 3` },
     { id: 'drums', label: 'Drums', channel: 10, channels: [1, 15], seen: `${USER_GUIDE}, p. 103; ${GUIDE}, p. 11` },
   ],
+  controls(given) {
+    const ch = channelsOf(CIRCUIT_TRACKS_CONTROL, given);
+    return [
+      ...parameterControls('Synth 1', ch.synth1!, SYNTH_SECTIONS),
+      ...parameterControls('Synth 2', ch.synth2!, SYNTH_SECTIONS),
+      ...parameterControls('Drums', ch.drums!, DRUM_SECTIONS),
+      ...CIRCUIT_DRUM_NOTES.map((n, i): NamedControl => ({ name: `Drum ${i + 1}`, part: 'Drums', channel: ch.drums!, message: 'note', number: n, source: 'driver' })),
+      ...parameterControls('Project', CIRCUIT_PROJECT_CHANNEL, PROJECT_SECTIONS),
+      { name: 'Patch select', part: 'Synth 1', channel: ch.synth1!, message: 'program', source: 'driver' },
+      { name: 'Patch select', part: 'Synth 2', channel: ch.synth2!, message: 'program', source: 'driver' },
+      { name: 'Project select', part: 'Project', channel: CIRCUIT_PROJECT_CHANNEL, message: 'program', source: 'driver' },
+    ];
+  },
   panel(given): Panel {
     const ch = channelsOf(CIRCUIT_TRACKS_CONTROL, given);
     return {

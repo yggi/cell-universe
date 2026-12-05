@@ -18,3 +18,6 @@ export * from './midi/smf';
 export * from './devices';
 export * from './sync/mirror';
 export * from './library/organize';
+export * from './midi/describe';
+export * from './midi/trace';
+export * from './midi/controls';
