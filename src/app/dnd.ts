@@ -1,4 +1,4 @@
-// What is dragged inside the app, one vocabulary for every view (decision 025): a page by its name, a crate's member by
+// What is dragged inside the app, one vocabulary for every view (decision 026): a page by its name, a crate's member by
 // its place, a bundle's slot by its list and place. A drop takes only the kinds it names, so a drag from elsewhere (a
 // file, a link) passes through.
 export const DRAG = {

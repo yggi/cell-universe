@@ -1,5 +1,5 @@
 /**
- * A MIDI trace (decision 025): what went over the wire, both ways, in time, kept as a file so a fact about a device can
+ * A MIDI trace (decision 027): what went over the wire, both ways, in time, kept as a file so a fact about a device can
  * name the recording it came from (decision 004). Written as `midi-trace/1`; read too, as they are, KO-Multitool's
  * `ko133.trace/1` captures (yggi/ep133-sysex `traces/README.md` @ v0.3.0), whose messages are the same `{ t, dir, hex }`.
  */

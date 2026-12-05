@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A page's frontmatter (decision 024): the format's own keys shown as they are, each changed by its own control; the
+  // A page's frontmatter (decision 026): the format's own keys shown as they are, each changed by its own control; the
   // rest, a person's own (a colour, a BPM, a key, a note), edited in place, added and taken out. A value keeps its type:
   // a number stays a number, true or false a switch.
   import type { LibraryPage } from '../core';

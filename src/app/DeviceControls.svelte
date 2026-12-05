@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's named controls (decision 025): what its driver names from the vendor's document, and what was learned
+  // A device's named controls (decision 027): what its driver names from the vendor's document, and what was learned
   // and named in the MIDI log, kept on its page; a learned one renamed or let go here.
   import { addressText, type DevicePage, type NamedControl } from '../core';
   import { dialogs } from './dialogs.svelte';

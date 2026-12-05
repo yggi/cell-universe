@@ -1,4 +1,4 @@
-# 024 · Crates and bundles organised in place, a bundle by its layout, every question the app's own
+# 026 · Crates and bundles organised in place, a bundle by its layout, every question the app's own
 
 **Date:** 2026-12-05 · **Status:** proposed (asked for in the owner's words, 2026-12-05: "focus on library organization, adding and organizing samples and other items in crates and bundles. bundle layouts and (sub) views for crates and bundles, ordering, name and property editing. in-app Dialogs.")
 

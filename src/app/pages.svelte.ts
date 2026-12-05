@@ -11,7 +11,7 @@ const taken = (n: string) => !!session.library?.pages.has(n);
 const text = async (name: string) => new TextDecoder().decode(await readBytes(session.store!, `${name}.md`));
 
 /**
- * Pages' texts written back as they were before an edit: an Undo's work (decision 025). Every edit of a page's own text
+ * Pages' texts written back as they were before an edit: an Undo's work (decision 023). Every edit of a page's own text
  * keeps what it replaced until its toast is gone.
  */
 export function undoTo(before: readonly LibraryFile[], what: string): NonNullable<Parameters<typeof session.task>[2]> {

@@ -1,5 +1,5 @@
 /**
- * Traces brought into the library (decision 025): a recording of the wire kept as it is, `kind: data` and
+ * Traces brought into the library (decision 027): a recording of the wire kept as it is, `kind: data` and
  * `format: midi-trace` beside a page that records what it holds, so a fact about a device can link the trace it came from.
  */
 import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';

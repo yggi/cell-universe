@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A trace read (decision 025): its messages by direction, kind, port and SysEx maker, then each told in words, filtered,
+  // A trace read (decision 027): its messages by direction, kind, port and SysEx maker, then each told in words, filtered,
   // a SysEx shown whole on a click: an analyzer for what a vendor's tool was recorded doing.
   import { bytesOf, describe, readTrace, summarize } from '../core';
 

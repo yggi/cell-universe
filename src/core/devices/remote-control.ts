@@ -75,7 +75,7 @@ export interface RemoteControl {
   /** What the device documents that the remote control leaves out, and why. */
   readonly leftOut: readonly { readonly what: string; readonly why: string }[];
   /**
-   * Its controls by name (decision 025), on the channels given: each CC, NRPN, note and program change the vendor
+   * Its controls by name (decision 027), on the channels given: each CC, NRPN, note and program change the vendor
    * documents, with the part it belongs to, so a log or a setup names what it hears.
    */
   controls?(channels: Readonly<Record<string, number>>): readonly NamedControl[];

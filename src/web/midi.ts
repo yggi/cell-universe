@@ -14,7 +14,7 @@ export interface Midi {
   /** Each message an input by id sends, as it arrives (a running status or a split SysEx as the browser hands it); a function that stops. */
   listen(id: string, take: (data: Uint8Array) => void): () => void;
   /**
-   * Every message over the wire, both ways, for the log (decision 025): what any input brings, and what the app sends
+   * Every message over the wire, both ways, for the log (decision 027): what any input brings, and what the app sends
    * through any output it hands out; each with the port's name and its time (`performance.now()`'s clock). A function that stops.
    */
   tap(take: (m: Tapped) => void): () => void;
@@ -29,7 +29,7 @@ export interface Tapped {
 
 /**
  * An output whose sends the taps also see: the browser's own, behind a proxy that only looks at `send`, so a driver's
- * transport and a score's player send as before (decision 025: the log never changes what goes on the wire).
+ * transport and a score's player send as before (decision 027: the log never changes what goes on the wire).
  */
 function tapped(output: MIDIOutput, taps: ReadonlySet<(m: Tapped) => void>): MIDIOutput {
   return new Proxy(output, {

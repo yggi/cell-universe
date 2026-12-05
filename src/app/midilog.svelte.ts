@@ -1,4 +1,4 @@
-// The MIDI log (decision 025): every message over the wire, both ways, told in words and labelled with the controls the
+// The MIDI log (decision 027): every message over the wire, both ways, told in words and labelled with the controls the
 // devices' drivers name and the person learned; recorded as a trace into the library; and learning, a control heard and
 // named, kept on its device's page. It only listens: nothing here sends, so the log never changes what goes on the wire.
 import {

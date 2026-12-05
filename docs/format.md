@@ -73,7 +73,7 @@ Any other key is kept as it is written: a person's or another tool's metadata.
 
 | Key                                  | Value                                                                                                                                                                                         |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`                             | the file's form, a word: `wav`, `midi`, `syx`, `cc-map`, `midi-trace` (decision 025)                                                                                                          |
+| `format`                             | the file's form, a word: `wav`, `midi`, `syx`, `cc-map`, `midi-trace` (decision 027)                                                                                                          |
 | `attachment`                         | the file beside the page                                                                                                                                                                      |
 | `hash`                               | `sha256:` and the hex digest of the attachment's bytes, required with an attachment                                                                                                           |
 | `engine`                             | an instrument's or a processor's: what reads its parameters, a name the code knows (`circuit`, `dx7`, `cells`)                                                                                |
@@ -104,7 +104,7 @@ Slots matter where a device refers by number: a Circuit Tracks project plays the
 | Key       | Value                                                                                                                                                        |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `members` | a list of links, in its order                                                                                                                                |
-| `order`   | optional: the order it keeps as pages join, `title`, `kind`, `length` or `added` (the newest first); absent, its order is the owner's by hand (decision 024) |
+| `order`   | optional: the order it keeps as pages join, `title`, `kind`, `length` or `added` (the newest first); absent, its order is the owner's by hand (decision 026) |
 
 ### `device`
 
@@ -112,7 +112,7 @@ Slots matter where a device refers by number: a Circuit Tracks project plays the
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `driver`   | the driver that speaks to it, required: `ep-133`, `circuit-tracks`                                                                                                                                          |
 | `port`     | the MIDI port's name it answers on, as discovery found it                                                                                                                                                   |
-| `controls` | optional: its controls named by the owner, a list, each a map: `name`, `part` (optional), `channel` (1–16), and one of `cc` (0–127), `nrpn` (`"msb:lsb"`), `note` (0–127) or `program: true` (decision 025) |
+| `controls` | optional: its controls named by the owner, a list, each a map: `name`, `part` (optional), `channel` (1–16), and one of `cc` (0–127), `nrpn` (`"msb:lsb"`), `note` (0–127) or `program: true` (decision 027) |
 
 ## Identity
 

@@ -1,4 +1,4 @@
-# 025 · The wire logged, traced and named: a MIDI log, traces as pages, a tap for a vendor's tool, controls by name
+# 027 · The wire logged, traced and named: a MIDI log, traces as pages, a tap for a vendor's tool, controls by name
 
 **Date:** 2026-12-05 · **Status:** proposed (asked for in the owner's words, 2026-12-05: "tooling for recording traces … maybe built-in as a general purpose midi logger / recorder / analyzer. useful application: learning CCs for circuits midi templates. channels, ccs and other messages from known devices (driver or learned) as 'smart tags', not just a magic number, but a name, device relation, etc. this prepares for routing and setups. check how this sits along universe and webmidi") · Builds on [004](004-writes-follow-others-and-need-a-way-back.md), [020](020-live-control.md), [022](022-documented-is-done-persistent-is-asked-risky-is-off.md)
 

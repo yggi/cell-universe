@@ -1,4 +1,4 @@
-// The app's own dialogs (decision 024), in place of the browser's prompt and confirm: a question with its consequence
+// The app's own dialogs (decision 026), in place of the browser's prompt and confirm: a question with its consequence
 // said, a name typed and checked as it is typed, a choice among a few, pages picked from the library. One at a time;
 // each a promise the caller awaits, answered by Escape or Cancel as "no".
 import type { LibraryPage } from '../core';

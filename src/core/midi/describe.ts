@@ -1,5 +1,5 @@
 /**
- * A MIDI message told in words (decision 025): what it is, on which channel (1–16, as a device's manual counts), its
+ * A MIDI message told in words (decision 027): what it is, on which channel (1–16, as a device's manual counts), its
  * number and value; a SysEx by its maker. Channel messages are read by webmidi's `readChannelMessage` (the family's
  * reader, held to the hub's `midi-rx` vectors); the rest by the MIDI 1.0 specification's status bytes.
  */

@@ -1,4 +1,4 @@
-// A tap for a vendor's own web tool (decision 025): a script a person pastes into the browser's console on the tool's
+// A tap for a vendor's own web tool (decision 027): a script a person pastes into the browser's console on the tool's
 // page (Novation Components, Teenage Engineering's sample tool), which records what the tool sends to the device and what
 // the device answers, then saves it as a `midi-trace/1` file for the library to import. It only listens: the tool's
 // sends go out as they would, unchanged; nothing is sent by the tap. Decision 004's third tier needs exactly this

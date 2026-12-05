@@ -1,5 +1,5 @@
 /**
- * Named controls (decision 025): a channel, a controller, a note or a program change known by its name and its device,
+ * Named controls (decision 027): a channel, a controller, a note or a program change known by its name and its device,
  * not by its number alone. A driver names the ones its vendor documents (its remote control's `controls`); the rest are
  * learned, heard from the device and named by the person, and kept on the device's page (`controls:`). The log labels
  * what it hears with them, and a setup will route by them.

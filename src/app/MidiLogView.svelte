@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The MIDI log (decision 025): every message both ways, told in words and by the names the devices give their controls;
+  // The MIDI log (decision 027): every message both ways, told in words and by the names the devices give their controls;
   // recorded as a trace; a control learned and named on its device's page; and a tap for a vendor's own tool.
   import { addressText, type Heard, type MessageKind } from '../core';
   import { devices } from './devices.svelte';
