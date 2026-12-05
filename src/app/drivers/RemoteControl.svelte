@@ -1,7 +1,10 @@
 <script lang="ts">
   // A device's remote control (decision 020): its driver's panel (core's `RemoteControl`, data), played in webmidi's PanelView
-  // and sent to the device's output as it is touched, only notes and control changes (devices.play). Each part's MIDI
-  // channel is a setting here, the vendor's default until changed, kept in this browser per device.
+  // and sent to the device's output as it is touched, only notes and control changes (devices.play). It follows the device
+  // too: what the device's input sends moves the controls bound to it (a knob turned there turns here), the blocks below
+  // included while they are closed, and nothing heard is sent back. Each part's MIDI channel is a setting here, the
+  // vendor's default until changed, kept in this browser per device.
+  import { PanelRuntime } from '@yggi/webmidi/panels';
   import { PanelView } from '@yggi/webmidi/ui/panels';
   import { channelsOf, type DevicePage, type RemoteControl } from '../../core';
   import { devices } from '../devices.svelte';
@@ -22,6 +25,27 @@
   const more = $derived(control.more?.(channels) ?? []);
   // a folded block is drawn only once opened, and stays drawn after: closing it again leaves its notes to release as any
   let opened = $state<Record<string, boolean>>({});
+  // the runtimes are kept here, so a block not yet drawn follows the device as the face does
+  const face = $derived(new PanelRuntime(panel));
+  const blocks = $derived(Object.fromEntries(more.map((m) => [m.id, new PanelRuntime(m.panel)])));
+  /** The last program change heard on each channel: the device loaded a patch or a project, and what was sent before is no longer what plays. */
+  let programs = $state<Record<number, number>>({});
+  const send = (data: readonly number[]) => devices.play(page, data);
+  $effect(() => {
+    const all = [face, ...Object.values(blocks)];
+    const stop = devices.listen(page, (data) => {
+      for (const r of all) r.receive(data);
+      if ((data[0] ?? 0) >> 4 === 0xc && data.length > 1) programs = { ...programs, [(data[0]! & 0x0f) + 1]: data[1]! };
+    });
+    return () => {
+      stop();
+      for (const r of all) r.silence().forEach(send);
+    };
+  });
+  const heard = (channel: number) =>
+    programs[channel] === undefined
+      ? ''
+      : `the device changed to program ${programs[channel]! + 1} on channel ${channel}: these show what was last sent or heard, not what it loaded`;
 
   function set(part: string, channel: number): void {
     picked = { ...channels, [part]: channel };
@@ -48,11 +72,15 @@
       {/each}
     </div>
   </header>
-  <PanelView {panel} bar={false} onsend={(data) => devices.play(page, data)} />
+  <PanelView runtime={face} bar={false} onsend={send} />
   {#each more as m (m.id)}
     <details class="more" ontoggle={(e) => e.currentTarget.open && (opened = { ...opened, [m.id]: true })}>
-      <summary><span class="label">{m.label}</span><span class="note">{m.note}</span></summary>
-      {#if opened[m.id]}<PanelView panel={m.panel} bar={false} onsend={(data) => devices.play(page, data)} />{/if}
+      <summary>
+        <span class="label">{m.label}</span><span class="note">{m.note}</span>{#if heard(Number(m.panel.channel ?? 0))}<span class="heard">
+            {heard(Number(m.panel.channel ?? 0))}
+          </span>{/if}
+      </summary>
+      {#if opened[m.id] && blocks[m.id]}<PanelView runtime={blocks[m.id]} bar={false} onsend={send} />{/if}
     </details>
   {/each}
 </section>
@@ -116,6 +144,10 @@
     min-height: 44px;
     padding: 0.6rem 0;
     cursor: pointer;
+  }
+  .more summary .heard {
+    flex-basis: 100%;
+    color: var(--warn);
   }
   .more summary .note {
     color: var(--soft);

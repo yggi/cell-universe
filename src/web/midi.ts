@@ -11,6 +11,8 @@ export interface Midi {
   linkTo(found: Found): (Link & { close(): void }) | string;
   /** An output by id, to play a score through. */
   output(id: string): MIDIOutput | undefined;
+  /** Each message an input by id sends, as it arrives (a running status or a split SysEx as the browser hands it); a function that stops. */
+  listen(id: string, take: (data: Uint8Array) => void): () => void;
 }
 
 /**
@@ -62,6 +64,13 @@ export async function connectMidi(onChange: () => void): Promise<Midi | string> 
       return { inputs: all.inputs.filter(live).map(port), outputs: all.outputs.filter(live).map(port) };
     },
     output: (id) => raw.outputs.get(id),
+    listen(id, take) {
+      const input = raw.inputs.get(id);
+      if (!input) return () => {};
+      const handler = (e: MIDIMessageEvent) => e.data && take(e.data);
+      input.addEventListener('midimessage', handler);
+      return () => input.removeEventListener('midimessage', handler);
+    },
     linkTo(found) {
       const input = found.input && raw.inputs.get(found.input.id);
       const output = found.output && raw.outputs.get(found.output.id);

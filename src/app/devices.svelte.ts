@@ -125,6 +125,15 @@ class Devices {
     return true;
   }
 
+  /**
+   * What a device's input sends, handed to `take` as it arrives, while the device is plugged in: a remote control follows
+   * the device with it (its knobs turned, its pads pressed). A function that stops; nothing is heard without an input.
+   */
+  listen(page: DevicePage, take: (data: Uint8Array) => void): () => void {
+    const found = this.foundFor(page);
+    return found?.input && this.midi ? this.midi.listen(found.input.id, take) : () => {};
+  }
+
   /** Stops the pull under way after the request in flight. */
   cancelPull(): void {
     if (this.#stop) this.#stop.aborted = true;
