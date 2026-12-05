@@ -428,6 +428,13 @@ function placements(v: YamlValue | undefined, line: number, problems: Problem[])
   return out;
 }
 
+/** A recipe as one line, its edits in a fixed order: two recipes that do the same are the same line. */
+export const recipeKey = (recipe: Recipe): string =>
+  Object.keys(recipe)
+    .sort()
+    .map((k) => `${k}=${String(recipe[k as keyof Recipe])}`)
+    .join(',');
+
 /** A problem in a library, naming its page and line. */
 export interface LibraryProblem extends Problem {
   readonly page: string;
@@ -439,7 +446,7 @@ export interface Library {
   /** The format its page names: version 1 is read, and `migrateLibrary` writes it as version 2. */
   readonly format?: FormatVersion;
   readonly pages: ReadonlyMap<string, LibraryPage>;
-  /** Hashes kept on more than one page, with those pages' names: one file, kept twice. */
+  /** Items kept on more than one page, by their hash (and recipe, where they have one), with those pages' names: one item, kept twice. */
   readonly duplicates: ReadonlyMap<string, readonly string[]>;
   readonly problems: readonly LibraryProblem[];
 }
@@ -497,7 +504,9 @@ export function readLibrary(texts: Readonly<Record<string, string>>, files: read
     if ((isItem(page) || page.kind === 'bundle') && page.attachment) {
       if (!fileSet.has(dir(page.name) + page.attachment))
         problems.push({ page: page.name, line: lineOfKey(texts, page.name, 'attachment'), message: `the attachment ${page.attachment} is not beside the page` });
-      if (page.hash) byHash.set(page.hash, [...(byHash.get(page.hash) ?? []), page.name]);
+      // one file with one recipe is one item: an edit, the same file with a recipe of its own, is another (decision 019)
+      const key = page.hash && isItem(page) && Object.keys(page.recipe).length ? `${page.hash} ${recipeKey(page.recipe)}` : page.hash;
+      if (key) byHash.set(key, [...(byHash.get(key) ?? []), page.name]);
     }
     const said = new Set<string>();
     for (const { key, page: to } of linksOf(page)) {

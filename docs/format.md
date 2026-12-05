@@ -113,7 +113,7 @@ Slots matter where a device refers by number: a Circuit Tracks project plays the
 
 ## Identity
 
-- An item or a bundle with an attachment is identified by `hash`: two pages with the same hash are one file, kept twice.
+- An item or a bundle with an attachment is identified by `hash`, and a recording by its `recipe` too: two pages with the same hash and the same recipe are one item, kept twice; an edit, the same file with a recipe of its own and `source` the page it edits, is another item ([decision 019](decisions/019-edits-on-a-clone.md)).
 - A cells page is identified by cells' `e3:` identity, computed by cells and never stored (cells decision 106).
 - The hash is SHA-256 of the attachment's bytes, as written; a rendition is a derived file and is never a page.
 - A folder or file whose name begins with a dot is not the library's: readers skip it. `.renditions/` is cell-universe's cache of renditions ([decision 010](decisions/010-renditions.md)), deletable at any time; a SilverBullet space opened on the library may need it in its ignore list.
