@@ -73,7 +73,7 @@ class Devices {
       .sort((a, b) => b.taken.localeCompare(a.taken))[0];
   }
 
-  add(found: Found): Promise<void> {
+  add(found: Found): Promise<boolean> {
     return session.task(`Adding ${found.name} to the library…`, async () => {
       const file = devicePage(found, now());
       await session.write([file]);
@@ -82,7 +82,7 @@ class Devices {
   }
 
   /** Reads a device and saves what it held as a snapshot, keeping in the library what it held that the library lacks. */
-  sync(page: DevicePage): Promise<void> {
+  sync(page: DevicePage): Promise<boolean> {
     return session.task(`Reading ${page.title}…`, () => this.#read(page, {}));
   }
 
@@ -91,8 +91,8 @@ class Devices {
    * slot's audio as a WAV recording, except what the library kept unchanged from the last snapshot or holds by hash.
    * Its progress is `pull`; `cancelPull()` stops it between requests, and what was read until then is saved.
    */
-  pullSamples(page: DevicePage, options: { readonly download: boolean }): Promise<void> {
-    if (this.pull) return Promise.resolve();
+  pullSamples(page: DevicePage, options: { readonly download: boolean }): Promise<boolean> {
+    if (this.pull) return Promise.resolve(false);
     const stop = { aborted: false };
     this.#stop = stop;
     this.pull = { device: page.name, download: options.download, progress: null };

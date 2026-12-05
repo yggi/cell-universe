@@ -6,6 +6,8 @@
   import { devices } from './devices.svelte';
   import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
+  import TreeView, { type TreeNode } from './TreeView.svelte';
+  import Waveicon from './Waveicon.svelte';
   import { route, viewOf } from './route.svelte';
   import { session } from './session.svelte';
 
@@ -30,21 +32,46 @@
   const shown = $derived(
     all.filter((p) => (!kinds.length || kinds.includes(p.kind)) && (!tag || p.tags.includes(tag)) && (!q || `${p.title} ${p.name} ${p.tags.join(' ')}`.toLowerCase().includes(q))),
   );
+  interface Row {
+    readonly kind?: PageKind;
+    readonly folder?: string;
+    readonly page?: LibraryPage;
+    readonly count?: number;
+  }
   const tree = $derived(
-    KIND_ORDER.map((kind) => {
-      const pages = shown.filter((p) => p.kind === kind).sort((a, b) => a.name.localeCompare(b.name));
+    KIND_ORDER.flatMap((kind): TreeNode<Row>[] => {
+      const pages = shown.filter((p) => p.kind === kind).sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+      if (!pages.length) return [];
       const by = new Map<string, LibraryPage[]>();
       for (const p of pages) by.set(folderOf(p.name), [...(by.get(folderOf(p.name)) ?? []), p]);
-      return { kind, pages, folders: [...by].sort(([a], [b]) => a.localeCompare(b)) };
-    }).filter((g) => g.pages.length),
+      const leaf = (p: LibraryPage): TreeNode<Row> => ({ id: `page:${p.name}`, label: p.title, data: { kind, page: p } });
+      const children =
+        by.size === 1
+          ? pages.map(leaf)
+          : [...by]
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([dir, list]): TreeNode<Row> => ({ id: `folder:${kind}:${dir}`, label: dir || '/', data: { kind, folder: dir, count: list.length }, children: list.map(leaf) }));
+      return [{ id: `kind:${kind}`, label: KIND_PLURAL[kind], data: { kind, count: pages.length }, children }];
+    }),
   );
   const openPage = $derived(route.page ? session.library?.pages.get(route.page) : undefined);
   const isOpen = (key: string, holds: boolean) => (filtering ? true : (toggled[key] ?? holds));
   const flip = (key: string, holds: boolean) => (toggled = { ...toggled, [key]: !isOpen(key, holds) });
+  /** Whether a branch holds what is open: the open page, or the open kind's view; a kind's few folders open by default. */
+  const holds = (n: TreeNode<Row>): boolean => {
+    if (n.data.folder !== undefined)
+      return !!n.children?.some((c) => c.data.page?.name === route.page) || (tree.find((t) => t.data.kind === n.data.kind)?.children?.length ?? 0) <= 3;
+    return openPage?.kind === n.data.kind || (route.view === viewOf(n.data.kind!) && !route.page);
+  };
   const pick = (p: LibraryPage) => {
     route.go(viewOf(p.kind), p.name);
     onpicked?.();
   };
+  function activate(n: TreeNode<Row>): void {
+    if (n.data.page) pick(n.data.page);
+    else if (n.data.folder !== undefined) flip(n.id, holds(n));
+    else go(n.data.kind === 'device' ? 'devices' : viewOf(n.data.kind!));
+  }
   const go = (view: Parameters<typeof route.go>[0]) => {
     route.go(view);
     onpicked?.();
@@ -103,56 +130,37 @@
     {/if}
   </div>
 
-  <div class="pages" role="tree" aria-label="The library">
+  <div class="pages">
     {#if !session.library}
       <p class="soft pad">{session.busy ? 'Opening…' : 'No library.'}</p>
     {:else if !tree.length}
       <p class="soft pad">{all.length ? 'Nothing matches.' : 'The library is empty: import something.'}</p>
+    {:else}
+      <TreeView
+        nodes={tree}
+        label="The library"
+        selected={route.page && route.view !== 'tags' ? `page:${route.page}` : null}
+        isOpen={(n) => isOpen(n.id, holds(n))}
+        toggle={(n) => flip(n.id, holds(n))}
+        onactivate={activate}
+        dragData={(n) => (n.data.page ? n.data.page.name : undefined)}
+      >
+        {#snippet row(n)}
+          {#if n.data.kind && !n.data.page && n.data.folder === undefined}
+            <span class="kindrow" class:here={route.view === viewOf(n.data.kind) && !route.page}>
+              <KindTag kind={n.data.kind} /><span class="t">{KIND_PLURAL[n.data.kind]}</span><span class="n num">{n.data.count}</span>
+            </span>
+          {:else if n.data.page}
+            {@const p = n.data.page}
+            <Waveicon page={p} />
+            <span class="title">{p.title}</span>
+            {#if lengthOf(p) !== undefined}<span class="meta num">{seconds(lengthOf(p))}</span>{/if}
+          {:else}
+            <span class="path">{n.data.folder || '/'}</span><span class="n num">{n.data.count}</span>
+          {/if}
+        {/snippet}
+      </TreeView>
     {/if}
-    {#each tree as g (g.kind)}
-      {@const holds = openPage?.kind === g.kind || (route.view === viewOf(g.kind) && !route.page)}
-      {@const open = isOpen(g.kind, holds)}
-      <div class="kind" role="treeitem" aria-expanded={open} aria-selected={false}>
-        <div class="head" class:here={route.view === viewOf(g.kind) && !route.page && g.kind !== 'prose'}>
-          <button class="caret ghost" aria-label={open ? 'Close' : 'Open'} onclick={() => flip(g.kind, holds)}>{open ? '▾' : '▸'}</button>
-          <button class="ghost name" onclick={() => (g.kind === 'device' ? go('devices') : go(viewOf(g.kind)))}>
-            <KindTag kind={g.kind} />
-            <span>{KIND_PLURAL[g.kind]}</span>
-            <span class="n num">{g.pages.length}</span>
-          </button>
-        </div>
-        {#if open}
-          {#each g.folders as [dir, pages] (dir)}
-            {@const fkey = `${g.kind}:${dir}`}
-            {@const fopen = g.folders.length === 1 || isOpen(fkey, pages.some((p) => p.name === route.page) || g.folders.length <= 3)}
-            {#if g.folders.length > 1}
-              <button class="folder ghost" onclick={() => flip(fkey, pages.some((p) => p.name === route.page) || g.folders.length <= 3)}>
-                <span class="fc">{fopen ? '▾' : '▸'}</span><span class="path">{dir || '/'}</span><span class="n num">{pages.length}</span>
-              </button>
-            {/if}
-            {#if fopen}
-              <ul role="group">
-                {#each pages as p (p.name)}
-                  <li role="treeitem" aria-selected={route.page === p.name}>
-                    <button
-                      class="item"
-                      class:nested={g.folders.length > 1}
-                      aria-current={route.page === p.name ? 'page' : undefined}
-                      draggable="true"
-                      ondragstart={(e) => e.dataTransfer?.setData('text/x-cell-universe-page', p.name)}
-                      onclick={() => pick(p)}
-                    >
-                      <span class="title">{p.title}</span>
-                      {#if lengthOf(p) !== undefined}<span class="meta num">{seconds(lengthOf(p))}</span>{/if}
-                    </button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          {/each}
-        {/if}
-      </div>
-    {/each}
   </div>
 </div>
 
@@ -296,31 +304,17 @@
   .pad {
     padding: 0 0.9rem;
   }
-  .head {
-    display: flex;
-    align-items: center;
-    padding: 0 0.35rem;
-  }
-  .head.here .name {
-    color: var(--accent);
-  }
-  .caret {
-    min-height: 32px;
-    width: 1.6rem;
-    padding: 0;
-    color: var(--faint);
-    font-size: 0.75rem;
-  }
-  .name {
+  .kindrow {
     flex: 1;
     display: flex;
     align-items: center;
     gap: 0.55rem;
-    min-height: 32px;
-    padding: 0 0.35rem;
+    min-width: 0;
     font-weight: 700;
     font-size: 0.85rem;
-    text-align: left;
+  }
+  .kindrow.here .t {
+    color: var(--accent);
   }
   .n {
     margin-left: auto;
@@ -328,55 +322,12 @@
     font-size: 0.75rem;
     font-weight: 500;
   }
-  .folder {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    width: 100%;
-    min-height: 28px;
-    padding: 0 0.9rem 0 1.9rem;
+  .path {
     font: 500 0.75rem var(--mono);
     color: var(--soft);
-    text-align: left;
-  }
-  .fc {
-    color: var(--faint);
-    width: 0.8rem;
-  }
-  .path {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .item {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 30px;
-    padding: 0 0.9rem 0 2.35rem;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    font: 400 0.875rem var(--sans);
-    text-align: left;
-    color: var(--text);
-  }
-  .item.nested {
-    padding-left: 3.1rem;
-  }
-  .item:hover {
-    background: var(--hover);
-  }
-  .item[aria-current='page'] {
-    background: var(--accent-soft);
-    box-shadow: inset 2px 0 0 var(--accent);
-    font-weight: 600;
   }
   .title {
     overflow: hidden;
@@ -389,11 +340,7 @@
     font-size: 0.72rem;
   }
   @media (pointer: coarse) {
-    .item,
-    .place,
-    .name,
-    .caret,
-    .folder {
+    .place {
       min-height: 44px;
     }
     .chip,

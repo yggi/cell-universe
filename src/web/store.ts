@@ -47,6 +47,21 @@ export async function writeFiles(store: Store, files: readonly LibraryFile[], pr
   }
 }
 
+/** Files taken out of the library; one already gone is passed over. Returns the paths it removed. */
+export async function removeFiles(store: Store, paths: readonly string[]): Promise<string[]> {
+  const removed: string[] = [];
+  for (const path of paths) {
+    try {
+      const [dir, name] = await dirOf(store.root, path, false);
+      await dir.removeEntry(name);
+      removed.push(path);
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'NotFoundError')) throw e;
+    }
+  }
+  return removed;
+}
+
 export async function readBytes(store: Store, path: string): Promise<Uint8Array> {
   const [dir, name] = await dirOf(store.root, path, false);
   return new Uint8Array(await (await (await dir.getFileHandle(name)).getFile()).arrayBuffer());

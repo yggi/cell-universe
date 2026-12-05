@@ -15,12 +15,18 @@
   import { session } from './app/session.svelte';
   import { theme } from './app/theme.svelte';
   import Tree from './app/Tree.svelte';
+  import Bell from './app/Bell.svelte';
+  import { makeCrate } from './app/edits.svelte';
+  import Palette, { type Command } from './app/Palette.svelte';
+  import { makeNote } from './app/pages.svelte';
+  import TagsView from './app/TagsView.svelte';
+  import Toaster from './app/Toaster.svelte';
 
   session.start();
   devices.connect(true);
 
   const view = $derived(VIEWS.find((v) => v.id === route.view)!);
-  const page = $derived(route.page ? (session.library?.pages.get(route.page) ?? null) : null);
+  const page = $derived(route.page && route.view !== 'tags' ? (session.library?.pages.get(route.page) ?? null) : null);
   const online = $derived(devices.found.length);
   let treeDrawer = $state<HTMLDialogElement>();
   let contextDrawer = $state<HTMLDialogElement>();
@@ -36,17 +42,45 @@
   $effect(() => {
     if (contextFixed.current) contextDrawer?.close();
   });
-  // a status fades after a while once nothing runs; a problem stays until it is dismissed
-  $effect(() => {
-    if (!session.status || session.busy) return;
-    const shown = session.status;
-    const t = setTimeout(() => session.status === shown && !session.busy && (session.status = ''), 8000);
-    return () => clearTimeout(t);
-  });
+  const MAC = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '');
+  let palette = $state(false);
+  let keysSheet = $state<HTMLDialogElement>();
+  const ask = (what: string, then: (title: string) => unknown) => {
+    const t = prompt(what, 'Untitled');
+    if (t !== null && t.trim()) then(t.trim());
+  };
+  const actions: Command[] = $derived([
+    { id: 'note', label: 'New note', group: 'Actions', hint: 'a page of prose', run: () => ask('The new note’s title', makeNote) },
+    { id: 'crate', label: 'New crate', group: 'Actions', hint: 'pages by your choosing', run: () => ask('The new crate’s title', (t) => makeCrate(t, [])) },
+    { id: 'import', label: 'Import files', group: 'Actions', run: () => route.go('import') },
+    { id: 'compose', label: 'Compose a pack', group: 'Actions', run: () => route.go('compose') },
+    ...(session.mirror ? [{ id: 'sync', label: `Sync with ${session.mirror.folder.name}`, group: 'Actions', run: () => void session.syncNow() }] : []),
+    ...(devices.midi ? [] : [{ id: 'midi', label: 'Connect MIDI', group: 'Actions', run: () => void devices.connect() }]),
+    { id: 'theme', label: `Switch to ${theme.mode === 'dark' ? 'light' : 'dark'}`, group: 'Actions', run: () => theme.toggle() },
+    { id: 'keys', label: 'Keyboard shortcuts', group: 'Actions', hint: '?', run: () => keysSheet?.showModal() },
+  ]);
+  const typing = (t: EventTarget | null) =>
+    t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
+  function shortcuts(e: KeyboardEvent): void {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      palette = !palette;
+    } else if (!typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === '/') {
+        e.preventDefault();
+        palette = true;
+      } else if (e.key === '?') {
+        e.preventDefault();
+        keysSheet?.showModal();
+      }
+    }
+  }
   const outside = (d: HTMLDialogElement | undefined) => (e: MouseEvent) => {
     if (e.target === d) d?.close();
   };
 </script>
+
+<svelte:window onkeydown={shortcuts} />
 
 <div class="shell" class:withtree={treeFixed.current} class:withcontext={contextFixed.current}>
   <header class="bar">
@@ -56,13 +90,16 @@
       <span class="sep">/</span>
       <a href="#/{view.id}">{view.label}</a>
       {#if page}<span class="sep">/</span><span class="code">{codeOf(page)}</span><span class="here">{page.title}</span>{/if}
+      {#if route.view === 'tags' && route.page}<span class="sep">/</span><span class="here">#{route.page}</span>{/if}
     </nav>
     <p class="status" class:busy={session.busy} aria-live="polite">
-      {#if session.busy}<span class="spin"></span>{/if}<span>{session.status}</span>
+      {#if session.busy}<span class="spin"></span><span>{session.status}</span>{/if}
     </p>
+    <button class="find" onclick={() => (palette = true)} title="Go to or do (Ctrl K)"><span>Go to…</span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd></button>
     <a class="midi" href="#/devices" title={devices.midi ? `${online} online` : 'MIDI not connected'}>
       <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online}></span>MIDI{#if online}<span class="num">{online}</span>{/if}
     </a>
+    <Bell />
     <button class="ghost icon" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
       {theme.mode === 'dark' ? '☀' : '☾'}
     </button>
@@ -90,6 +127,8 @@
         <Import />
       {:else if !session.library}
         <p class="soft">{session.busy ? 'Opening the library…' : 'The library did not open.'}</p>
+      {:else if route.view === 'tags'}
+        <TagsView />
       {:else if route.view === 'compose'}
         <Composer />
       {:else if page}
@@ -108,6 +147,33 @@
     <div class="pane context"><Context /></div>
   {/if}
 </div>
+
+<Toaster />
+<Palette {actions} bind:open={palette} />
+
+<dialog bind:this={keysSheet} class="keys" aria-label="Keyboard shortcuts" onclick={outside(keysSheet)}>
+  <div class="dhead"><span class="label">Keyboard</span><button class="ghost icon" aria-label="Close" onclick={() => keysSheet?.close()}>✕</button></div>
+  <dl>
+    <dt><kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd></dt>
+    <dd>Go to a page, a view or a tag; make a note or a crate</dd>
+    <dt><kbd>?</kbd></dt>
+    <dd>This sheet</dd>
+    <dt><kbd>F2</kbd></dt>
+    <dd>Rename the open page</dd>
+    <dt><kbd>↑</kbd> <kbd>↓</kbd></dt>
+    <dd>In the tree: the row above, below</dd>
+    <dt><kbd>←</kbd> <kbd>→</kbd></dt>
+    <dd>In the tree: close or open a branch, or go to its parent</dd>
+    <dt><kbd>Home</kbd> <kbd>End</kbd></dt>
+    <dd>In the tree: the first row, the last</dd>
+    <dt>a letter</dt>
+    <dd>In the tree: the next row it starts</dd>
+    <dt><kbd>↵</kbd></dt>
+    <dd>Open what is focused</dd>
+    <dt><kbd>Alt</kbd> <kbd>←</kbd></dt>
+    <dd>Back where you were (the browser's own)</dd>
+  </dl>
+</dialog>
 
 <dialog bind:this={treeDrawer} class="drawer left" aria-label="The library" onclick={outside(treeDrawer)}>
   <div class="dhead"><span class="label">Library</span><button class="ghost icon" aria-label="Close" onclick={() => treeDrawer?.close()}>✕</button></div>
@@ -232,6 +298,54 @@
       animation: none;
     }
   }
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 30px;
+    padding: 0 0.4rem 0 0.7rem;
+    font-size: 0.8rem;
+    color: var(--faint);
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    flex: 0 1 12rem;
+    justify-content: space-between;
+  }
+  .find kbd,
+  .keys kbd {
+    font: 0.68rem var(--mono);
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    padding: 0 0.3rem;
+    color: var(--soft);
+  }
+  .keys {
+    padding: 0;
+    width: min(32rem, calc(100vw - 32px));
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: var(--shadow);
+  }
+  .keys::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+  .keys dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.55rem 1rem;
+    margin: 0;
+    padding: 1rem;
+    font-size: 0.85rem;
+  }
+  .keys dt {
+    white-space: nowrap;
+    color: var(--soft);
+  }
+  .keys dd {
+    margin: 0;
+  }
   .midi {
     display: flex;
     align-items: center;
@@ -353,6 +467,7 @@
   }
   @media (max-width: 640px) {
     .crumb,
+    .find span,
     .word {
       display: none;
     }

@@ -2,6 +2,7 @@
 import type { Library, LibraryFile, Step, SyncReport } from '../core';
 import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, storageStanding, syncMirror } from '../web/mirror';
 import { browserStore, load, writeFiles, type Store } from '../web/store';
+import { notify, type Notice } from './notify.svelte';
 
 /** The mirror as the app shows it: its folder, whether it may be written without a click, and its last sync. */
 export interface MirrorView {
@@ -21,22 +22,29 @@ class Session {
   busy = $state(false);
   readonly canMirror = canMirror();
 
-  async task(what: string, run: () => Promise<void>): Promise<void> {
+  /**
+   * Work the app does, one at a time: `what` shows in the bar while it runs; what it says it did (`status`, set by the run)
+   * is told as a toast when it ends, an error as one that stays (decision 023). Returns whether it went through.
+   */
+  async task(what: string, run: () => Promise<void>, action?: Notice['action']): Promise<boolean> {
     this.busy = true;
     this.problems = [];
     this.status = what;
     try {
       await run();
+      if (this.status && this.status !== what && !this.status.endsWith('…')) notify(this.status, 'ok', action);
+      return true;
     } catch (e) {
-      this.problems = [e instanceof Error ? e.message : String(e)];
-      this.status = '';
+      notify(e instanceof Error ? e.message : String(e), 'error');
+      return false;
     } finally {
+      this.status = '';
       this.busy = false;
     }
   }
 
   /** The home opens with the page: the browser's storage needs no permission. The mirror is offered as remembered. */
-  start(): Promise<void> {
+  start(): Promise<boolean> {
     return this.task('Opening the library…', async () => {
       this.store = await browserStore();
       await this.reload();
@@ -51,7 +59,7 @@ class Session {
   }
 
   /** Asks the browser to keep the library: without it, storage pressure may clear a site's data. */
-  keep(): Promise<void> {
+  keep(): Promise<boolean> {
     return this.task('Asking the browser to keep the library…', async () => {
       this.storage = await storageStanding(true);
       this.status = this.storage.persisted ? 'The browser keeps the library.' : 'The browser declined; a mirror on the desktop keeps a copy.';
@@ -71,7 +79,7 @@ class Session {
   }
 
   /** A folder picked as the mirror, then synced. */
-  pickMirror(): Promise<void> {
+  pickMirror(): Promise<boolean> {
     return this.task('Picking a folder…', async () => {
       const folder = await pickMirror();
       this.mirror = { folder, granted: true };
@@ -79,7 +87,7 @@ class Session {
     });
   }
 
-  forgetMirror(): Promise<void> {
+  forgetMirror(): Promise<boolean> {
     return this.task('Forgetting the mirror…', async () => {
       if (this.store) await forgetMirror(this.store);
       this.mirror = null;
@@ -88,7 +96,7 @@ class Session {
   }
 
   /** The home and the folder brought level; a plan that deletes anything at home is shown to the person first. */
-  syncNow(asTask = true): Promise<void> {
+  syncNow(asTask = true): Promise<boolean> {
     const run = async () => {
       const m = this.mirror;
       if (!this.store || !m) return;
@@ -102,7 +110,7 @@ class Session {
       const { toHome, toMirror, deleted, merged, conflicts } = r.report;
       this.status = `Synced with ${m.folder.name}: ${toHome.length} in, ${toMirror.length} out, ${deleted.length} deleted, ${merged.length} merged${conflicts.length ? `, ${conflicts.length} left for you` : ''}.`;
     };
-    return asTask ? this.task('Syncing…', run) : run();
+    return asTask ? this.task('Syncing…', run) : run().then(() => true);
   }
 }
 

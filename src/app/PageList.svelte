@@ -1,6 +1,7 @@
 <script lang="ts">
   // The pages of some kinds as a tree of their folders, searched by title, name and tag.
   import type { LibraryPage } from '../core';
+  import Waveicon from './Waveicon.svelte';
 
   let {
     pages,
@@ -57,7 +58,7 @@
               ondragstart={(e) => e.dataTransfer?.setData('text/x-cell-universe-page', p.name)}
               onclick={() => onpick(p)}
             >
-              <span class="title">{p.title}</span>
+              <Waveicon page={p} /><span class="title">{p.title}</span>
               {#if p.kind === 'recording' && p.frames && p.rate}<span class="soft">
                   {(p.frames / p.rate).toFixed(2)} s
                 </span>{:else if p.kind === 'score' && typeof p.meta.seconds === 'number'}<span class="soft">{p.meta.seconds.toFixed(1)} s</span>{/if}
