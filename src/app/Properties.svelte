@@ -9,7 +9,7 @@
 
   let { page }: { page: LibraryPage } = $props();
 
-  const entries = $derived(Object.entries(page.meta).filter(([k]) => !['title', 'tags', 'kind', 'members', 'slots', 'placements'].includes(k)));
+  const entries = $derived(Object.entries(page.meta).filter(([k]) => !['title', 'tags', 'kind', 'members', 'slots', 'placements', 'controls'].includes(k)));
   const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
   const scalar = (v: unknown): v is string | number | boolean => ['string', 'number', 'boolean'].includes(typeof v);
   const KEY = /^[a-z][a-zA-Z0-9_-]*$/;

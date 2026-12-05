@@ -89,6 +89,7 @@ group('named controls', () => {
     const c = EP_133_CONTROL.controls!({});
     expect(c.find((x) => x.message === 'cc' && x.number === 64)?.name).toBe('Sustain');
     expect(c.filter((x) => x.message === 'note')).toHaveLength(48);
+    expect(indexControls(CIRCUIT_TRACKS_CONTROL.controls!({})).controls.get('1:cc:80')?.name).toBe('Macro 1 · Osc');
   });
   it('are learned: a knob as one CC with its range, an NRPN folded', () => {
     const l = new Learner();

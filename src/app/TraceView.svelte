@@ -65,6 +65,24 @@
 {/if}
 
 <style>
+  .readout {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 1px;
+    margin: 0;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .readout div {
+    background: var(--panel);
+    padding: 0.6rem 0.8rem;
+  }
+  dd {
+    margin: 0.35rem 0 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
   .chips {
     display: flex;
     flex-wrap: wrap;
