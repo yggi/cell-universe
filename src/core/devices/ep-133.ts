@@ -8,7 +8,7 @@
  * Its ports' names lifted from yggi/KO-Multitool `src/lib/transport/midi.ts` @ 8b4b49e (`guessPort`).
  */
 
-import { enumerate, fileInit, formatBytes, greet, NODE, nodeId, parseDeviceInfo, readMetadata, type Session } from '@yggi/ep133-sysex';
+import { enumerate, fileInit, formatBytes, greet, NODE, nodeId, parseDeviceInfo, parseStat, readMetadata, stat, type Session } from '@yggi/ep133-sysex';
 import type { Placement } from '../format/library';
 import type { Driver, DeviceState, Fact, Held, Kept, Link, ReadOptions } from './driver';
 import { downloadSlot, EP133_RATE, pcmWav } from './ep-133-audio';
@@ -103,6 +103,13 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
       if (signal?.aborted) break;
       const slot = ep133Slot(s.node);
       onProgress?.({ phase: 'pulling', done: i, total: toPull.length, current: label(s.node, s.name) });
+      // a file is never opened without a clean STAT of its node first (ep133-sysex SAFETY.md, rule 2)
+      const st = await session.request((rid) => stat(rid, nodeId(s.node)));
+      const node = st.parsed?.status === 0 ? parseStat(st.parsed.payload) : null;
+      if (!node || node.node !== s.node || node.isDir) {
+        problems.push(`slot ${slot}: no clean STAT of its node, so it is not opened`);
+        continue;
+      }
       const audio = await downloadSlot(session, s.node, signal ? { signal } : {});
       if (!audio.complete) {
         problems.push(`slot ${slot}: ${audio.note ?? 'not pulled whole'}`);

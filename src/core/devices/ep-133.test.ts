@@ -40,6 +40,8 @@ interface Sound {
   name: string;
   pcm: Uint8Array;
   crc?: number;
+  /** Answers STAT for another node, as a device in an unexpected state might. */
+  badStat?: boolean;
 }
 
 /**
@@ -67,6 +69,11 @@ class SoundsDevice extends FakeDevice {
     const be32 = (n: number) => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
     const file = (s: Sound) => [...`${String(s.node).padStart(3, '0')}.pcm`].map((c) => c.charCodeAt(0));
     if (p[0] === FileOp.LIST) return [0, 0, ...(u16(1) === 0 ? this.sounds.flatMap((s) => [...be16(s.node), 0x1d, ...be32(s.pcm.length), ...file(s), 0]) : [])];
+    if (p[0] === FileOp.STAT) {
+      const s = this.sounds.find((x) => x.node === u16(1));
+      if (!s) return undefined;
+      return [...be16(s.badStat ? s.node + 1 : s.node), ...be16(1000), 0x1d, ...be32(s.pcm.length), ...file(s), 0];
+    }
     if (p[0] === FileOp.METADATA && p[1] === 0x02) {
       const s = this.sounds.find((x) => x.node === u16(2));
       const doc = `{"channels":1,"samplerate":46875,"format":"s16","name":${JSON.stringify(s?.name ?? '')}${s?.crc === undefined ? '' : `,"crc":${s.crc}`}}\0`;
@@ -262,6 +269,22 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
     const third = await read(changed, { download: true, kept });
     expect(third.held.map((h) => h.slot)).toEqual(['002']);
     expect(fileOps(changed).filter((op) => op === FileOp.GET)).toHaveLength(2);
+  });
+
+  it('opens no slot without a clean STAT of its node first', async () => {
+    const sounds: Sound[] = [
+      { node: 1, name: 'kick', pcm: ramp(30, 1) },
+      { node: 2, name: 'odd', pcm: ramp(30, 2), badStat: true },
+    ];
+    const fake = new SoundsDevice(sounds);
+    const state = await read(fake, { download: true });
+    expect(state.held.map((h) => h.slot)).toEqual(['001']);
+    expect(state.problems).toEqual(['slot 002: no clean STAT of its node, so it is not opened']);
+    const ops = fileOps(fake);
+    expect(ops.filter((op) => op === FileOp.STAT)).toHaveLength(2);
+    expect(ops.filter((op) => op === FileOp.GET)).toHaveLength(2);
+    // each GET_INIT comes after its node's STAT
+    expect(ops.indexOf(FileOp.STAT)).toBeLessThan(ops.indexOf(FileOp.GET));
   });
 
   it('knows a slot by its checksum: re-recorded at the same length is pulled, renamed alone is not', async () => {
