@@ -48,7 +48,6 @@ class Session {
     return this.task('Opening the library…', async () => {
       this.store = await browserStore();
       await this.reload();
-      this.status = `Library in ${this.store.label}: ${this.library!.pages.size} pages.`;
       this.storage = await storageStanding(false);
       const remembered = this.canMirror ? await rememberedMirror() : null;
       if (remembered) {

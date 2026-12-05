@@ -66,10 +66,7 @@
       e.preventDefault();
       palette = !palette;
     } else if (!typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (e.key === '/') {
-        e.preventDefault();
-        palette = true;
-      } else if (e.key === '?') {
+      if (e.key === '?') {
         e.preventDefault();
         keysSheet?.showModal();
       }
@@ -154,8 +151,10 @@
 <dialog bind:this={keysSheet} class="keys" aria-label="Keyboard shortcuts" onclick={outside(keysSheet)}>
   <div class="dhead"><span class="label">Keyboard</span><button class="ghost icon" aria-label="Close" onclick={() => keysSheet?.close()}>✕</button></div>
   <dl>
-    <dt><kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd></dt>
+    <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt>
     <dd>Go to a page, a view or a tag; make a note or a crate</dd>
+    <dt><kbd>/</kbd></dt>
+    <dd>Search the tree</dd>
     <dt><kbd>?</kbd></dt>
     <dd>This sheet</dd>
     <dt><kbd>F2</kbd></dt>

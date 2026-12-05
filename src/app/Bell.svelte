@@ -17,7 +17,9 @@
 
 <div class="bell" bind:this={root}>
   <button class="ghost icon" aria-label="Notifications{notices.unread ? `, ${notices.unread} new` : ''}" aria-expanded={open} title="Notifications" onclick={flip}>
-    ◔{#if notices.unread}<span class="badge num">{notices.unread > 9 ? '9+' : notices.unread}</span>{/if}
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 1.5a4 4 0 0 0-4 4v3L2.5 11h11L12 8.5v-3a4 4 0 0 0-4-4ZM6.5 12.5a1.5 1.5 0 0 0 3 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+    </svg>{#if notices.unread}<span class="badge num">{notices.unread > 9 ? '9+' : notices.unread}</span>{/if}
   </button>
   {#if open}
     <div class="pop" role="dialog" aria-label="Notifications">
