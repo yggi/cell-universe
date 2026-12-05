@@ -2,6 +2,7 @@
 import type { Library, LibraryFile, Step, SyncReport } from '../core';
 import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, storageStanding, syncMirror } from '../web/mirror';
 import { browserStore, load, writeFiles, type Store } from '../web/store';
+import { dialogs } from './dialogs.svelte';
 import { notify, type Notice } from './notify.svelte';
 
 /** The mirror as the app shows it: its folder, whether it may be written without a click, and its last sync. */
@@ -114,14 +115,17 @@ class Session {
 }
 
 /** A plan that deletes is shown before it runs: what goes, on which side. */
-function confirmDeletions(steps: readonly Step[], folder: string): boolean {
+async function confirmDeletions(steps: readonly Step[], folder: string): Promise<boolean> {
   const deletions = steps.filter((s) => s.do === 'delete');
   if (!deletions.length) return true;
   const where = (on: string) => (on === 'home' ? 'this browser' : folder);
-  const list = deletions.slice(0, 12).map((s) => (s.do === 'delete' ? `${s.path} (from ${where(s.on)})` : ''));
-  return confirm(
-    `This sync deletes ${deletions.length} file${deletions.length === 1 ? '' : 's'}, gone from the other side since the last sync:\n\n${list.join('\n')}${deletions.length > 12 ? '\n…' : ''}\n\nGo ahead?`,
-  );
+  return dialogs.ask({
+    title: `This sync deletes ${deletions.length} file${deletions.length === 1 ? '' : 's'}`,
+    body: 'Each is gone from the other side since the last sync, so it goes from this one too.',
+    list: deletions.map((s) => (s.do === 'delete' ? `${s.path} (from ${where(s.on)})` : '')),
+    confirm: 'Sync and delete',
+    danger: true,
+  });
 }
 
 export const session = new Session();

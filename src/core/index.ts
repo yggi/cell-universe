@@ -17,3 +17,4 @@ export * from './library/scores';
 export * from './midi/smf';
 export * from './devices';
 export * from './sync/mirror';
+export * from './library/organize';

@@ -19,6 +19,8 @@
   import { renditionOf, sourceOf } from '../web/renditions';
   import { play, stop } from './audio';
   import { composer } from './composer.svelte';
+  import BundleView from './BundleView.svelte';
+  import CrateView from './CrateView.svelte';
   import DevicePanel from './DevicePanel.svelte';
   import { inCrate, moveInCrate } from './edits.svelte';
   import { codeOf, folderOf, KIND_GROUP, lengthOf, seconds } from './kinds';
@@ -141,54 +143,13 @@
   {:else if item?.cells}
     <p class="soft">A cells {item.cells.role}: kept here, written and played in Cell studio (decision 003).</p>
   {:else if page.kind === 'crate'}
-    {#if page.members.length}
-      <ol class="rows">
-        {#each page.members as name, i (name + i)}
-          {@const m = get(name)}
-          <li>
-            <span class="i num">{String(i + 1).padStart(2, '0')}</span>
-            {#if m}<KindTag page={m} />{/if}
-            <a class="t" href={href(name)}>{m?.title ?? name}</a>
-            {#if m && lengthOf(m) !== undefined}<span class="num soft">{seconds(lengthOf(m))}</span>{/if}
-            <span class="tools">
-              <button class="ghost" aria-label="Up" disabled={session.busy || i === 0} onclick={() => moveInCrate(page.name, i, -1)}>↑</button>
-              <button class="ghost" aria-label="Down" disabled={session.busy || i === page.members.length - 1} onclick={() => moveInCrate(page.name, i, 1)}>↓</button>
-              <button class="ghost" aria-label="Take out" disabled={session.busy} onclick={() => inCrate(page.name, name, false)}>✕</button>
-            </span>
-          </li>
-        {/each}
-      </ol>
-    {:else}
-      <p class="soft">Empty. Put pages in from the context pane of each page.</p>
-    {/if}
+    <CrateView {page} />
   {:else if page.kind === 'bundle' && !isSnapshot(page)}
-    {#if page.format === 'circuit-tracks-ncs'}<p class="soft">A Circuit Tracks project: it plays on the device with its pack's samples and patches, by slot.</p>{/if}
-    {#if page.layout === PACK_LAYOUT || (page.layout === undefined && Object.keys(page.slots).length)}
-      <div>
-        <button
-          class="primary"
-          onclick={() => {
-            if (page.kind !== 'bundle') return;
-            composer.set(compositionOf(page), false);
-            route.go('compose');
-          }}
-        >
-          Open in the composer
-        </button>
-      </div>
+    {#if page.format === 'circuit-tracks-ncs'}
+      <p class="soft">A Circuit Tracks project: it plays on the device with its pack's samples and patches, by slot.</p>
+    {:else}
+      <BundleView {page} />
     {/if}
-    {#each Object.entries(page.slots) as [what, list] (what)}
-      <h2 class="label">{what} <span class="num">{list.filter(Boolean).length}/{list.length}</span></h2>
-      <ol class="grid">
-        {#each list as name, i (i)}
-          {@const m = name ? get(name) : undefined}
-          <li class:empty={!name}>
-            <span class="i num">{i + 1}</span>
-            {#if name}<a href={href(name)}>{m?.title ?? name}</a>{/if}
-          </li>
-        {/each}
-      </ol>
-    {/each}
   {:else if isSnapshot(page)}
     <p>What <a href="#/devices/{page.device}">{get(page.device)?.title ?? page.device}</a> held at <span class="num">{page.taken.slice(0, 16).replace('T', ' ')}</span>.</p>
     {#if page.meta.facts && typeof page.meta.facts === 'object'}
@@ -316,48 +277,6 @@
   a.t:hover {
     color: var(--accent);
   }
-  .tools {
-    display: flex;
-    gap: 2px;
-  }
-  .tools button {
-    min-height: 30px;
-    padding: 0 0.55rem;
-    color: var(--soft);
-  }
-  .grid {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-    gap: 3px;
-  }
-  .grid li {
-    background: var(--panel);
-    border: 1px solid var(--line-strong);
-    display: flex;
-    gap: 0.6rem;
-    align-items: center;
-    min-height: 38px;
-    padding: 0 0.6rem;
-    min-width: 0;
-    font-size: 0.875rem;
-  }
-  .grid li.empty {
-    background: transparent;
-    border: 1px dashed var(--line);
-  }
-  .grid a {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text);
-    text-decoration: none;
-  }
-  .grid a:hover {
-    color: var(--accent);
-  }
   .note {
     color: var(--warn);
   }
@@ -365,11 +284,5 @@
     white-space: pre-wrap;
     max-width: 46rem;
     color: var(--soft);
-  }
-  @media (pointer: coarse) {
-    .tools button {
-      min-height: 44px;
-      min-width: 44px;
-    }
   }
 </style>

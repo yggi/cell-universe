@@ -7,7 +7,11 @@
   import { folderOf, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
   import { ABOUT, route, viewOf } from './route.svelte';
-  import { makeNote } from './pages.svelte';
+  import { askNote, removeAll, tagAll } from './pages.svelte';
+  import { askBundle, askCrate, askNewBundle } from './organize.svelte';
+  import { dialogs } from './dialogs.svelte';
+  import { makeCrate } from './edits.svelte';
+  import { normalTag } from '../core';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
 
@@ -83,6 +87,33 @@
   const audition = async (p: LibraryPage) => {
     if (isItem(p) && session.store) play(await sourceOf(session.store, p));
   };
+  // ticked rows, for what is done to many at once
+  let ticked = $state<string[]>([]);
+  let lastTick = -1;
+  const tickedPages = $derived(ticked.map((n) => session.library?.pages.get(n)).filter((p): p is LibraryPage => !!p));
+  function tick(p: LibraryPage, i: number, e: MouseEvent): void {
+    e.stopPropagation();
+    const on = !ticked.includes(p.name);
+    const names = e.shiftKey && lastTick >= 0 ? rows.slice(Math.min(lastTick, i), Math.max(lastTick, i) + 1).map((r) => r.name) : [p.name];
+    ticked = on ? [...new Set([...ticked, ...names])] : ticked.filter((n) => !names.includes(n));
+    lastTick = i;
+  }
+  const allTicked = $derived(rows.length > 0 && rows.every((r) => ticked.includes(r.name)));
+  const tickAll = () => (ticked = allTicked ? [] : rows.map((r) => r.name));
+  async function tagTicked(): Promise<void> {
+    const t = await dialogs.text({
+      title: `Tag ${ticked.length} page${ticked.length === 1 ? '' : 's'}`,
+      label: 'Tag',
+      check: (x) => (normalTag(x) ? null : 'A tag needs a letter or a digit.'),
+      shows: normalTag,
+      confirm: 'Tag',
+    });
+    if (t) await tagAll(tickedPages, normalTag(t), true);
+  }
+  async function newCrate(): Promise<void> {
+    const t = await dialogs.text({ title: 'A new crate', label: 'Title', placeholder: 'Favourites', confirm: 'Make' });
+    if (t) await makeCrate(t, []);
+  }
   const total = $derived(pages.reduce((s, p) => s + (lengthOf(p) ?? 0), 0));
 </script>
 
@@ -98,17 +129,22 @@
 <div class="bar">
   <input type="search" placeholder="Filter {pages.length}" bind:value={filter} aria-label="Filter" />
   {#if kinds.includes('recording') || kinds.includes('score')}<button onclick={() => route.go('import')}>⇣ Import</button>{/if}
-  {#if kinds.includes('bundle')}<button onclick={() => route.go('compose')}>▦ Compose a pack</button>{/if}
-  {#if kinds.includes('prose')}<button
-      onclick={() => {
-        const t = prompt('The new note’s title', 'Untitled');
-        if (t !== null) makeNote(t);
-      }}
-      disabled={session.busy}
-    >
-      + Note
-    </button>{/if}
+  {#if kinds.includes('bundle')}<button onclick={() => askNewBundle()} disabled={session.busy}>+ Bundle</button>
+    <button onclick={() => route.go('compose')}>▦ Compose a pack</button>{/if}
+  {#if kinds.includes('crate')}<button onclick={newCrate} disabled={session.busy}>+ Crate</button>{/if}
+  {#if kinds.includes('prose')}<button onclick={askNote} disabled={session.busy}> + Note </button>{/if}
 </div>
+
+{#if ticked.length}
+  <div class="bulk" role="toolbar" aria-label="Ticked">
+    <span><span class="num">{ticked.length}</span> ticked</span>
+    <button onclick={() => askCrate(ticked)} disabled={session.busy}>Put in a crate…</button>
+    <button onclick={() => askBundle(ticked)} disabled={session.busy}>Put in a bundle…</button>
+    <button onclick={tagTicked} disabled={session.busy}>Tag…</button>
+    <button class="danger" onclick={() => removeAll(tickedPages).then((ok) => ok && (ticked = []))} disabled={session.busy}>Delete…</button>
+    <button class="ghost" onclick={() => (ticked = [])}>Clear</button>
+  </div>
+{/if}
 
 {#if !pages.length}
   <p class="soft">Nothing here yet: import, or tell a page it is one.</p>
@@ -117,14 +153,21 @@
     <table>
       <thead>
         <tr>
+          <th class="tick"><input type="checkbox" checked={allTicked} onchange={tickAll} aria-label="Tick every row shown" /></th>
           {#if kinds.includes('recording')}<th class="play"></th>{/if}
           <th><button class="ghost" onclick={() => by('title')}>Title{arrow('title')}</button></th>
           {#each columns as c (c.id)}<th class:r={c.num}><button class="ghost" onclick={() => by(c.id)}>{c.label}{arrow(c.id)}</button></th>{/each}
         </tr>
       </thead>
       <tbody>
-        {#each rows as p (p.name)}
-          <tr onclick={() => route.go(viewOf(p.kind), p.name)}>
+        {#each rows as p, i (p.name)}
+          <tr
+            class:ticked={ticked.includes(p.name)}
+            draggable="true"
+            ondragstart={(e) => e.dataTransfer?.setData('text/x-cell-universe-page', p.name)}
+            onclick={() => route.go(viewOf(p.kind), p.name)}
+          >
+            <td class="tick"><input type="checkbox" checked={ticked.includes(p.name)} onclick={(e) => tick(p, i, e)} aria-label="Tick {p.title}" /></td>
             {#if kinds.includes('recording')}
               <td class="play">
                 {#if audible(p)}<button
@@ -157,6 +200,32 @@
 {/if}
 
 <style>
+  .bulk {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 0.4rem 0.6rem;
+    margin: 0 0 0.6rem;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    font-size: 0.85rem;
+  }
+  .bulk > span {
+    margin-right: 0.5rem;
+  }
+  .danger:hover:not(:disabled) {
+    color: var(--warn);
+    border-color: var(--warn);
+  }
+  th.tick,
+  td.tick {
+    width: 2rem;
+    padding: 0 0 0 0.75rem;
+  }
+  tr.ticked td {
+    background: var(--accent-soft);
+  }
   .tcell {
     display: flex;
     align-items: center;

@@ -23,6 +23,8 @@
     selected = null,
     row,
     dragData,
+    canDrop,
+    ondropData,
   }: {
     nodes: readonly TreeNode<T>[];
     label: string;
@@ -33,7 +35,11 @@
     row: Snippet<[TreeNode<T>, { depth: number; open: boolean }]>;
     /** What a row carries when dragged, if it can be. */
     dragData?: (node: TreeNode<T>) => string | undefined;
+    /** Whether a row takes what is dropped on it (a crate, a bundle). */
+    canDrop?: (node: TreeNode<T>) => boolean;
+    ondropData?: (node: TreeNode<T>, data: string) => void;
   } = $props();
+  let over = $state<string | null>(null);
 
   interface Flat {
     readonly node: TreeNode<T>;
@@ -125,7 +131,23 @@
       tabindex={stop === f.node.id ? 0 : -1}
       style:--depth={f.depth - 1}
       draggable={drag ? 'true' : undefined}
+      class:over={over === f.node.id}
       ondragstart={(e) => drag && e.dataTransfer?.setData('text/x-cell-universe-page', drag)}
+      ondragover={(e) => {
+        if (canDrop?.(f.node) && e.dataTransfer?.types.includes('text/x-cell-universe-page')) {
+          e.preventDefault();
+          over = f.node.id;
+        }
+      }}
+      ondragleave={() => over === f.node.id && (over = null)}
+      ondrop={(e) => {
+        const data = e.dataTransfer?.getData('text/x-cell-universe-page');
+        over = null;
+        if (data && canDrop?.(f.node)) {
+          e.preventDefault();
+          ondropData?.(f.node, data);
+        }
+      }}
       onfocus={() => (active = f.node.id)}
       onkeydown={(e) => keys(e, f)}
       onclick={() => onactivate(f.node)}
@@ -177,6 +199,10 @@
     background: var(--accent-soft);
     box-shadow: inset 2px 0 0 var(--accent);
     font-weight: 600;
+  }
+  .row.over {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
   .caret {
     flex: none;
