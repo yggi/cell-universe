@@ -1,13 +1,15 @@
 <script lang="ts">
   // A device's remote control (decision 020): its driver's panel (core's `RemoteControl`, data), played in webmidi's PanelView
-  // and sent to the device's output as it is touched, only notes and control changes (devices.play). It follows the device
+  // and sent to the device's output as it is touched, notes, control changes and program changes (devices.play). A message
+  // that changes what the device keeps, or loses what it holds, waits for a yes first, once a visit, and the person may stop
+  // being asked (decision 022). It follows the device
   // too: what the device's input sends moves the controls bound to it (a knob turned there turns here), the blocks below
   // included while they are closed, and nothing heard is sent back. Each part's MIDI channel is a setting here, the
   // vendor's default until changed, kept in this browser per device.
   import { PanelRuntime } from '@yggi/webmidi/panels';
   import { PanelView } from '@yggi/webmidi/ui/panels';
   import { untrack } from 'svelte';
-  import { channelsOf, type DevicePage, type RemoteControl } from '../../core';
+  import { channelsOf, programChange, type Caution, type DevicePage, type RemoteControl } from '../../core';
   import { devices } from '../devices.svelte';
 
   let { page, control }: { page: DevicePage; control: RemoteControl } = $props();
@@ -29,14 +31,76 @@
   // the runtimes are kept here, so a block not yet drawn follows the device as the face does
   const face = $derived(new PanelRuntime(panel));
   const blocks = $derived(Object.fromEntries(more.map((m) => [m.id, new PanelRuntime(m.panel)])));
-  /** The last program change heard on each channel: the device loaded a patch or a project, and what was sent before is no longer what plays. */
+  /** The last program change heard or sent on each channel, until the next read: what was sent before is no longer what plays. */
   let programs = $state<Record<number, number>>({});
-  const send = (data: readonly number[]) => devices.play(page, data);
+  /** The program each channel last loaded, as heard or sent (0-based), for its choice. */
+  let loaded = $state<Record<number, number>>({});
+  const selects = $derived(control.programs?.(channels) ?? []);
+  const cautions = $derived(control.cautions?.(channels) ?? []);
+
+  // Asking first (decision 022): a caution said yes to this visit, or never to be asked again (kept in this browser).
+  const QUIET = 'cell-universe.remote-control.unasked';
+  const readQuiet = (): string[] => {
+    try {
+      const v = JSON.parse(globalThis.localStorage?.getItem(QUIET) ?? '[]');
+      return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  };
+  let quiet = $state(readQuiet());
+  let allowed = $state<Record<string, boolean>>({});
+  /** What waits for an answer: the caution, and the last message of each kind touched meanwhile (a knob's last value). */
+  let pending = $state<{ caution: Caution; messages: Record<string, readonly number[]> } | null>(null);
+  const kindOf = (d: readonly number[]) => `${d[0]}:${d.length === 3 ? d[1] : ''}`;
+  const out = (data: readonly number[]) => {
+    if (devices.play(page, data) && (data[0]! & 0xf0) === 0xc0) {
+      const channel = (data[0]! & 0x0f) + 1;
+      programs = { ...programs, [channel]: data[1]! };
+      loaded = { ...loaded, [channel]: data[1]! };
+    }
+  };
+  const send = (data: readonly number[]) => {
+    const caution = cautions.find((c) => c.matches(data));
+    if (!caution || allowed[caution.id] || quiet.includes(caution.id)) return out(data);
+    if (pending && pending.caution.id !== caution.id) return;
+    pending = { caution, messages: { ...(pending?.messages ?? {}), [kindOf(data)]: [...data] } };
+  };
+  function answer(yes: boolean, always = false): void {
+    if (!pending) return;
+    const { caution, messages } = pending;
+    pending = null;
+    if (!yes) return;
+    allowed = { ...allowed, [caution.id]: true };
+    if (always) {
+      quiet = [...new Set([...quiet, caution.id])];
+      try {
+        globalThis.localStorage?.setItem(QUIET, JSON.stringify(quiet));
+      } catch {
+        // asked again on the next visit
+      }
+    }
+    Object.values(messages).forEach(out);
+  }
+  function askAgain(): void {
+    quiet = [];
+    allowed = {};
+    try {
+      globalThis.localStorage?.removeItem(QUIET);
+    } catch {
+      // nothing kept
+    }
+  }
+  const quietHere = $derived(cautions.filter((c) => quiet.includes(c.id)).length);
   $effect(() => {
     const all = [face, ...Object.values(blocks)];
     const stop = devices.listen(page, (data) => {
       for (const r of all) r.receive(data);
-      if ((data[0] ?? 0) >> 4 === 0xc && data.length > 1) programs = { ...programs, [(data[0]! & 0x0f) + 1]: data[1]! };
+      if ((data[0] ?? 0) >> 4 === 0xc && data.length > 1) {
+        const channel = (data[0]! & 0x0f) + 1;
+        programs = { ...programs, [channel]: data[1]! };
+        loaded = { ...loaded, [channel]: data[1]! };
+      }
     });
     return () => {
       stop();
@@ -72,9 +136,7 @@
     return () => clearTimeout(settle);
   });
   const heard = (channel: number) =>
-    programs[channel] === undefined
-      ? ''
-      : `the device changed to program ${programs[channel]! + 1} on channel ${channel}: these show what was last sent or heard, not what it loaded`;
+    programs[channel] === undefined ? '' : `program ${programs[channel]! + 1} was loaded on channel ${channel}: these show what was last sent or heard until the device is read`;
 
   function set(part: string, channel: number): void {
     picked = { ...channels, [part]: channel };
@@ -107,6 +169,39 @@
       {/each}
     </div>
   </header>
+  {#if pending}
+    <div class="ask" role="alertdialog" aria-labelledby="ask-says" aria-live="assertive">
+      <p id="ask-says">{pending.caution.says}</p>
+      <div class="answers">
+        <button type="button" class="primary" onclick={() => answer(true)}>Send</button>
+        <button type="button" onclick={() => answer(true, true)}>Send, and don’t ask again</button>
+        <button type="button" onclick={() => answer(false)}>Don’t send</button>
+      </div>
+    </div>
+  {/if}
+  {#if selects.length}
+    <div class="programs">
+      {#each selects as p (p.id)}
+        <label title={p.note}>
+          <span class="label">{p.label}</span>
+          <select
+            class="num"
+            value={loaded[p.channel] === undefined ? '' : String(loaded[p.channel])}
+            onchange={(e) => e.currentTarget.value !== '' && send(programChange(p.channel, Number(e.currentTarget.value) + 1))}
+          >
+            <option value="" disabled>—</option>
+            {#each range(1, p.count) as n (n)}<option value={String(n - 1)}>{n}</option>{/each}
+          </select>
+        </label>
+      {/each}
+    </div>
+  {/if}
+  {#if quietHere}
+    <p class="quiet">
+      {quietHere === 1 ? 'One question' : `${quietHere} questions`} before a change the device keeps or loses won’t be asked here.
+      <button type="button" onclick={askAgain}>Ask again</button>
+    </p>
+  {/if}
   <PanelView runtime={face} bar={false} onsend={send} />
   {#each more as m (m.id)}
     <details class="more" ontoggle={(e) => e.currentTarget.open && (opened = { ...opened, [m.id]: true })}>
@@ -162,6 +257,34 @@
     align-items: center;
   }
   .recall .note {
+    color: var(--soft);
+  }
+  .ask {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--warn);
+    border-radius: var(--radius);
+    background: color-mix(in oklab, var(--warn) 12%, var(--bg));
+  }
+  .ask p {
+    margin: 0;
+  }
+  .answers,
+  .programs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+    align-items: center;
+  }
+  .programs label {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .quiet {
+    margin: 0;
     color: var(--soft);
   }
   .channels {

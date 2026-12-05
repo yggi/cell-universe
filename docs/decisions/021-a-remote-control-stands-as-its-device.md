@@ -19,8 +19,8 @@ webmidi's panels learnt to draw a face (its decision 015, at aeb1538): a control
 - **Still decision 020's line:** these edit what is playing; the Circuit Tracks keeps an edit only when its own Save is pressed (User Guide pp. 23, 33, 36), and nothing here presses it.
 - **The remote control follows its device**: what the device's input sends moves the controls bound to it (a knob turned there turns here, a pad pressed lights), the closed blocks included, and nothing heard is sent back.
 - **It reads what the device holds where the vendor documents a read** (`RemoteControl.recall`): the Circuit Tracks' two current patches by the Current Patch Dump Request (Programmer's Reference p. 14), the read its driver already makes ([decision 013](013-devices.md)), taken in by the panels as if the device had sent each parameter; on opening, on the "Read from the device" button, and 300 ms after a program change heard. Where each parameter stands in the patch's bytes is lifted from namirsab/circuit-tracks-tools (MIT, read, not run); the LFOs' flags are left out.
-- **A program change the app hears is said** on the blocks of its channel until the next read; the app sends none (decision 020).
-- **The EP-133's knobs X and Y (CC 12, 13) stay idle**, as 020 left them: the device keeps its FX settings itself (its OS 2.0 notes, read, not run), so moving them would store; the owner decides.
+- **A program change heard or sent is said** on the blocks of its channel until the next read; the Circuit Tracks' patches and projects are chosen above the face, asked first ([decision 022](022-documented-is-done-persistent-is-asked-risky-is-off.md)).
+- **The EP-133's knobs X and Y (CC 12, 13)** turn its FX parameter, asked first: the device keeps its FX settings itself (its OS 2.0 notes, read, not run; decision 022).
 
 ## Why
 

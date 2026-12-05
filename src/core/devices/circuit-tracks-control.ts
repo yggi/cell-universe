@@ -15,6 +15,7 @@ import { currentPatch } from './circuit-tracks-patch';
 import { DRUM_SECTIONS, macroAssignments, modSlot, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks-parameters';
 import { parameterPanel, type Section } from './parameter-panel';
 import { channelsOf, type MoreControl, type RemoteControl } from './remote-control';
+import { CIRCUIT_PROGRAMS } from './circuit-tracks-programs';
 
 const GUIDE = "Novation, Circuit Tracks Programmer's Reference Guide v3";
 const USER_GUIDE = 'Novation, Circuit Tracks User Guide v3';
@@ -218,6 +219,8 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
     };
   },
   more,
+  programs: (given) => CIRCUIT_PROGRAMS.programs(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
+  cautions: (given) => CIRCUIT_PROGRAMS.cautions(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
   /** Both synths' current patches, asked for in turn (p. 14), as what their blocks and macros show; the drums' and the project's have no read. */
   async recall(link, given) {
     const ch = channelsOf(CIRCUIT_TRACKS_CONTROL, given);
@@ -233,7 +236,6 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
     return { messages, problems };
   },
   leftOut: [
-    { what: 'Program change (patch and project select, p. 10)', why: 'it loads a saved patch or project over what is playing: decision 020 sends none' },
     {
       what: 'The audio inputs’ level, sends and pan (CC 13, 15, 31–36, the Audio Table, p. 10)',
       why: 'the guide names no channel for them, and on the synths’ channels CC 13 is the octave',

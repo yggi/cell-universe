@@ -4,7 +4,7 @@
 import { PanelRuntime, type GroupInstance } from '@yggi/webmidi/panels';
 import { describe, expect, it } from 'vitest';
 import { PATCH_AT, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks-parameters';
-import { channelsOf, CIRCUIT_TRACKS_CONTROL, DRIVERS, EP_133_CONTROL, isLive, type RemoteControl } from './index';
+import { channelsOf, CIRCUIT_TRACKS_CONTROL, DRIVERS, EP_133_CONTROL, isLive, programChange, type RemoteControl } from './index';
 
 const hex = (s: string) => s.split(/\s+/).map((h) => parseInt(h, 16));
 const play = (control: RemoteControl, channels: Record<string, number> = {}) => new PanelRuntime(control.panel(channels));
@@ -98,11 +98,13 @@ describe('the EP-133 remote control', () => {
 });
 
 describe('live control (decision 020)', () => {
-  it('lets notes and control changes through, and nothing else', () => {
+  it('lets notes, control changes and program changes through (decision 022), and nothing else', () => {
     expect(isLive(hex('90 3C 64'))).toBe(true);
     expect(isLive(hex('80 3C 00'))).toBe(true);
     expect(isLive(hex('BF 50 7F'))).toBe(true);
-    expect(isLive(hex('C0 05'))).toBe(false); // a program change: a patch loaded (Programmer's Reference Guide p. 10)
+    expect(isLive(hex('C0 05'))).toBe(true); // a program change: a patch loaded, asked first (Programmer's Reference Guide p. 10)
+    expect(isLive(hex('C0 05 00'))).toBe(false);
+    expect(isLive(hex('C0 80'))).toBe(false);
     expect(isLive(hex('F0 00 20 29 01 64 40 00 F7'))).toBe(false);
     expect(isLive(hex('E0 00 40'))).toBe(false);
     expect(isLive(hex('90 80 64'))).toBe(false);
@@ -223,5 +225,34 @@ describe('the Circuit Tracks beyond its front panel (decision 021, Programmer’
     expect(asked).toEqual(['f0 00 20 29 01 64 40 00 f7', 'pause', 'f0 00 20 29 01 64 40 01 f7']);
     expect(problems).toEqual(['synth 2: no patch came back within a second']);
     expect(messages).toContainEqual(hex('B0 4A 64'));
+  });
+});
+
+describe('what is asked before it is sent (decision 022)', () => {
+  const caution = (c: RemoteControl, data: number[], channels: Record<string, number> = {}) => c.cautions?.(channels).find((k) => k.matches(data))?.id;
+
+  it('turns the EP-133’s knobs X and Y with CC 12 and 13, 1–127 (14.5), and asks before the first', () => {
+    const r = new PanelRuntime(EP_133_CONTROL.panel({ ep133: 3 }));
+    expect(r.move('top/x', { x: 1 })).toEqual([hex('B2 0C 7F')]);
+    expect(r.move('top/y', { x: 0 })).toEqual([hex('B2 0D 01')]);
+    expect(caution(EP_133_CONTROL, hex('B2 0C 7F'), { ep133: 3 })).toBe('ep-133-fx');
+    expect(caution(EP_133_CONTROL, hex('B2 01 7F'), { ep133: 3 })).toBeUndefined();
+    expect(caution(EP_133_CONTROL, hex('B0 0C 7F'), { ep133: 3 })).toBeUndefined();
+  });
+
+  it('offers the Circuit Tracks’ patches on the synths’ channels and its projects on 16, 1–64 (p. 10), and asks before loading', () => {
+    expect(CIRCUIT_TRACKS_CONTROL.programs!({ synth2: 5 }).map((p) => [p.id, p.channel, p.count])).toEqual([
+      ['synth1', 1, 64],
+      ['synth2', 5, 64],
+      ['project', 16, 64],
+    ]);
+    expect(programChange(5, 64)).toEqual(hex('C4 3F'));
+    expect(caution(CIRCUIT_TRACKS_CONTROL, programChange(5, 1), { synth2: 5 })).toBe('circuit-patch');
+    expect(caution(CIRCUIT_TRACKS_CONTROL, programChange(16, 3))).toBe('circuit-project');
+    expect(caution(CIRCUIT_TRACKS_CONTROL, hex('B0 50 7F'))).toBeUndefined();
+  });
+
+  it('does not ask before a Circuit Tracks patch edit: it is lost on a restart unless saved on the device', () => {
+    expect(caution(CIRCUIT_TRACKS_CONTROL, hex('B0 4A 00'))).toBeUndefined();
   });
 });

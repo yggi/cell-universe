@@ -6,7 +6,8 @@
  *
  * - 14.1, the MIDI implementation chart: basic channel 1 by default, 1–16; notes 36–47 group A, 48–59 B, 60–71 C, 72–83 D.
  * - 14.2, the MIDI note map: within a group, from its lowest note, the pads `.`, `0`, `ENTER`, `1` … `9`.
- * - 14.5, the MIDI CC map: CC 1 vibrato and CC 64 the sustain pedal, each 1–127 as the map writes it.
+ * - 14.5, the MIDI CC map: CC 1 vibrato, CC 12 and 13 the FX parameter (knobs X and Y, asked first: decision 022) and
+ *   CC 64 the sustain pedal, each 1–127 as the map writes it.
  */
 import { padLabel, padNum } from '@yggi/ep133-sysex';
 import type { Panel, PanelNode } from '@yggi/webmidi/panels';
@@ -19,7 +20,16 @@ export const EP133_GROUP_NOTES = { A: 36, B: 48, C: 60, D: 72 } as const;
 /** A pad's note above its group's lowest, by the label printed on it (14.2). */
 export const EP133_PAD_OFFSETS: Readonly<Record<string, number>> = { '.': 0, '0': 1, ENTER: 2, '1': 3, '2': 4, '3': 5, '4': 6, '5': 7, '6': 8, '7': 9, '8': 10, '9': 11 };
 /** The CCs it takes (14.5): its number, its range as the map writes it. */
-export const EP133_CCS = { vibrato: { cc: 1, range: [1, 127] }, sustain: { cc: 64, range: [1, 127] } } as const;
+export const EP133_CCS = { vibrato: { cc: 1, range: [1, 127] }, x: { cc: 12, range: [1, 127] }, y: { cc: 13, range: [1, 127] }, sustain: { cc: 64, range: [1, 127] } } as const;
+
+/** Knob X or Y, the FX parameter (14.5): CC 12 or 13, 1–127 as the map writes it; the device keeps what it is set to (decision 022 asks first). */
+const fxKnob = (id: 'x' | 'y', label: string, cc: number, tint?: string): PanelNode => ({
+  type: 'knob',
+  id,
+  label,
+  ...(tint ? { tint } : {}),
+  bind: [{ kind: 'cc', number: cc, range: [...EP133_CCS[id].range] }],
+});
 
 /** The pads as they sit on the device, top row first: 7 8 9 / 4 5 6 / 1 2 3 / . 0 ENTER (ep133-sysex's order). */
 export const EP133_PAD_LABELS = Array.from({ length: 12 }, (_, i) => padLabel(padNum(i + 1)));
@@ -96,8 +106,8 @@ export const EP_133_CONTROL: RemoteControl = {
             idle('sound', 'Sound'),
             idle('main', 'Main'),
             idle('tempo', 'Tempo'),
-            idle('x', 'X', 'knob', '#ff5a1f'),
-            idle('y', 'Y', 'knob'),
+            fxKnob('x', 'X', EP133_CCS.x.cc, '#ff5a1f'),
+            fxKnob('y', 'Y', EP133_CCS.y.cc),
           ],
         },
         {
@@ -117,14 +127,21 @@ export const EP_133_CONTROL: RemoteControl = {
     };
   },
   more,
+  cautions(given) {
+    const { ep133 } = channelsOf(EP_133_CONTROL, given);
+    const status = 0xb0 | (ep133! - 1);
+    return [
+      {
+        id: 'ep-133-fx',
+        says: 'Turning X or Y changes the FX setting the EP-133 keeps in its project. It appears to save it on its own (its guide, 14.3), so this can’t be undone from here.',
+        matches: (d) => d[0] === status && (d[1] === EP133_CCS.x.cc || d[1] === EP133_CCS.y.cc),
+      },
+    ];
+  },
   leftOut: [
     {
-      what: 'CC 12 and 13, the FX parameters (knob X and Y, 14.5)',
-      why: 'the device keeps its edits (the guide’s lock mode, 14.3, is what makes them reset), so moving them would store a change: decision 020 sends nothing that stores',
-    },
-    {
       what: 'Program change and bank select (14.1: "use bank select to reach all sounds 1-999")',
-      why: 'what they change is not documented beyond that line, and a sound chosen may be kept in the project',
+      why: 'which sound a bank and a program reach, and what the choice replaces, is not documented beyond that line: untried behaviour stays off until it is verified on the device (decision 022)',
     },
     { what: 'A pad’s own channel (sound edit’s MIDI page, 8.2.5)', why: 'set on the device per pad; the remote control plays on the one channel set here' },
   ],

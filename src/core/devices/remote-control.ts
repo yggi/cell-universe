@@ -20,6 +20,30 @@ export interface ControlPart {
   readonly seen: string;
 }
 
+/**
+ * A message that changes something the device keeps across a restart, or loses something it holds (decision 022): the
+ * app asks before the first one is sent, once a visit, and the person may stop being asked.
+ */
+export interface Caution {
+  readonly id: string;
+  /** What happens, in a line, as the question asks it. */
+  readonly says: string;
+  readonly matches: (data: ArrayLike<number>) => boolean;
+}
+
+/** A program change offered as a choice (decision 022): its channel (1–16), how many programs, what each loads. */
+export interface ProgramSelect {
+  readonly id: string;
+  readonly label: string;
+  readonly channel: number;
+  /** Programs 1 … count, sent as 0 … count − 1. */
+  readonly count: number;
+  readonly note: string;
+}
+
+/** A program change on a channel (1–16), program 1 … 128 as the guides count them. */
+export const programChange = (channel: number, program: number): number[] => [0xc0 | ((channel - 1) & 0x0f), (program - 1) & 0x7f];
+
 /** A folded block of a remote control: its summary, a line on what it changes, its panel. */
 export interface MoreControl {
   readonly id: string;
@@ -42,6 +66,10 @@ export interface RemoteControl {
    * set the controls showing it: a panel takes them in, and nothing goes back (decision 021). With what couldn't be read.
    */
   recall?(link: Link, channels: Readonly<Record<string, number>>): Promise<{ readonly messages: number[][]; readonly problems: readonly string[] }>;
+  /** The program changes it offers, each a choice of its own (decision 022). */
+  programs?(channels: Readonly<Record<string, number>>): readonly ProgramSelect[];
+  /** What it sends that changes what the device keeps, or loses what it holds: asked before (decision 022). */
+  cautions?(channels: Readonly<Record<string, number>>): readonly Caution[];
   /** What the device documents that the remote control leaves out, and why. */
   readonly leftOut: readonly { readonly what: string; readonly why: string }[];
   /** The vendor documents the remote control's messages come from. */
@@ -59,12 +87,13 @@ export function channelsOf(control: RemoteControl, given: Readonly<Record<string
 }
 
 /**
- * Whether a message is live control as decision 020 allows it: a note off or on (`8n`, `9n`), a control change (`Bn`),
- * whole and with its data bytes below 128. Everything else is refused: SysEx, a program change (which on the Circuit
- * Tracks loads a patch or a project), and every other kind no remote control has a control for.
+ * Whether a message is live control as decisions 020 and 022 allow it: a note off or on (`8n`, `9n`), a control change
+ * (`Bn`), a program change (`Cn`, asked before where it loses something), whole and with its data bytes below 128.
+ * Everything else is refused: SysEx, and every other kind no remote control has a control for.
  */
 export function isLive(data: ArrayLike<number>): boolean {
+  const kind = (data[0] ?? 0) & 0xf0;
+  if (kind === 0xc0) return data.length === 2 && data[1]! < 0x80;
   if (data.length !== 3) return false;
-  const kind = data[0]! & 0xf0;
   return (kind === 0x80 || kind === 0x90 || kind === 0xb0) && data[1]! < 0x80 && data[2]! < 0x80;
 }
