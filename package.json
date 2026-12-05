@@ -13,7 +13,8 @@
     "check": "tsc -p tsconfig.pure.json && tsc -p tsconfig.json && svelte-check --tsconfig tsconfig.json --fail-on-warnings",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "vectors": "VECTORS=write vitest run tools/vectors.test.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

@@ -122,6 +122,7 @@ Slots matter where a device refers by number: a Circuit Tracks project plays the
 - A sample, a patch and a config with an attachment are identified by `hash`: two pages with the same hash are one item, kept twice.
 - A cells page is identified by cells' `e3:` identity, computed by cells and never stored (cells decision 106).
 - The hash is SHA-256 of the attachment's bytes, as written; a rendition is a derived file and is never a page.
+- A folder or file whose name begins with a dot is not the library's: readers skip it. `.renditions/` is cell-universe's cache of renditions ([decision 010](decisions/010-renditions.md)), deletable at any time.
 
 ## Versions
 

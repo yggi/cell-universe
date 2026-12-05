@@ -1,35 +1,47 @@
-// A set of the library back into a pack: its slots' pages, their files read from the store.
-import { readPatchSysex, type Library, type PackSpec, type SetPage } from '../core';
+// A composition of the library back into a pack: its slots' pages, their files read from the store, samples as renditions.
+import { attachmentPath, readPatchSysex, CIRCUIT_TRACKS, KIND_OF, type Composition, type Library, type PackSpec } from '../core';
+import { renditionOf } from './renditions';
 import { readBytes, type Store } from './store';
 
-const fileOf = (page: string, attachment: string) => (page.includes('/') ? `${page.slice(0, page.lastIndexOf('/') + 1)}${attachment}` : attachment);
-
-export async function specOf(store: Store, library: Library, set: SetPage): Promise<PackSpec | { readonly problems: readonly string[] }> {
+export async function specOf(store: Store, library: Library, c: Composition, progress?: (what: string) => void): Promise<PackSpec | { readonly problems: readonly string[] }> {
   const problems: string[] = [];
-  const slot = async <T>(what: string, name: string | null, i: number, kind: string, read: (bytes: Uint8Array, title: string) => T | null): Promise<T | null> => {
-    if (name === null) return null;
+  const pageOf = (what: 'samples' | 'patches' | 'projects', name: string, i: number) => {
     const page = library.pages.get(name);
-    if (!page || page.kind !== kind || !('attachment' in page) || !page.attachment) {
-      problems.push(`${what} slot ${i}: ${name} is no ${kind} page with a file`);
-      return null;
+    if (!page || page.kind !== KIND_OF[what]) {
+      problems.push(`${what} slot ${i}: ${name} is no ${KIND_OF[what]} page`);
+      return undefined;
     }
-    return read(await readBytes(store, fileOf(name, page.attachment)), page.title);
+    return page;
   };
-  const samples = await Promise.all((set.slots.samples ?? []).map((n, i) => slot('samples', n, i, 'sample', (wav, name) => ({ name, wav }))));
-  const projects = await Promise.all((set.slots.projects ?? []).map((n, i) => slot('projects', n, i, 'project', (ncs, name) => ({ name, ncs }))));
+  const samples = [];
+  for (const [i, name] of c.slots.samples.entries()) {
+    const page = name ? pageOf('samples', name, i) : undefined;
+    if (page?.kind !== 'sample') {
+      samples.push(null);
+      continue;
+    }
+    progress?.(`Sample ${i}: ${page.title}`);
+    const r = await renditionOf(store, page, CIRCUIT_TRACKS);
+    if ('problem' in r) problems.push(`samples slot ${i}: ${r.problem}`);
+    else if (r.clipped) problems.push(`samples slot ${i}: ${page.title} clips ${r.clipped} samples; lower its gain`);
+    samples.push('problem' in r ? null : { name: page.title, wav: r.wav });
+  }
   const patches = await Promise.all(
-    (set.slots.patches ?? []).map((n, i) =>
-      slot('patches', n, i, 'patch', (syx) => {
-        const p = readPatchSysex(syx);
-        if ('problem' in p) {
-          problems.push(`patches slot ${i}: ${p.problem}`);
-          return null;
-        }
-        return p.body;
-      }),
-    ),
+    c.slots.patches.map(async (name, i) => {
+      const page = name ? pageOf('patches', name, i) : undefined;
+      if (page?.kind !== 'patch') return null;
+      const p = readPatchSysex(await readBytes(store, attachmentPath(page.name, page.attachment)));
+      if ('problem' in p) problems.push(`patches slot ${i}: ${p.problem}`);
+      return 'problem' in p ? null : p.body;
+    }),
+  );
+  const projects = await Promise.all(
+    c.slots.projects.map(async (name, i) => {
+      const page = name ? pageOf('projects', name, i) : undefined;
+      if (page?.kind !== 'project') return null;
+      return { name: page.title, ncs: await readBytes(store, attachmentPath(page.name, page.attachment)) };
+    }),
   );
   if (problems.length) return { problems };
-  const color = typeof set.meta.color === 'string' ? set.meta.color : undefined;
-  return { name: set.title, ...(color ? { color } : {}), samples, patches, projects };
+  return { name: c.title, color: c.color, samples, patches, projects };
 }

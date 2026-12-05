@@ -6,9 +6,11 @@ Each phase is useful on its own before the next starts, on the desktop and on th
 
 - Done: the library's file format written down, version 1, and read ([format.md](format.md), [decision 005](decisions/005-the-library-is-a-folder-of-pages.md)).
 - Done: the project scaffold: Svelte 5, Vite, Vitest, `npm run verify` and its pre-push hook.
-- Samples: import, content addressing, tags, waveform peaks, audition, trim recipes, renditions by a pure resampler.
+- Done: samples imported from WAV files (content addressing, the same bytes skipped), waveform outlines, audition as is and as each device gets it, renditions by a pure resampler with vectors ([decision 010](decisions/010-renditions.md)).
+- Samples still: recipes edited on the waveform, tags suggested from features.
 - OPFS as home, a desktop folder as mirror; the tablet's layout from the first screen.
-- Done: Circuit Tracks packs read into the library and built back from it ([decision 009](decisions/009-circuit-tracks-packs.md)); a first screen for it.
+- Done: Circuit Tracks packs read into the library, composed from anything in it (slots picked or dragged, sample time against 196.6 s, a moved project warned of) and built with every sample rendered at 48 kHz ([decision 009](decisions/009-circuit-tracks-packs.md)).
+- Done: the app's frame: the library at a glance, samples, patches, projects, sets, cells and devices as browsable trees, the devices' capabilities and tiers; served on GitHub Pages, offline after the first visit ([decision 011](decisions/011-served-on-github-pages.md)).
 - The EP-133 read: a snapshot of its library pulled in as a backup, through ep133-sysex at a tag.
 
 ## 1 · Patches, cells first

@@ -6,7 +6,7 @@ Entrypoint for humans and agents: slow-change, shared knowledge about cell-unive
 
 A library manager for every musical device and format the owner has: a sample library, patches of every engine, projects and backups, configurations, kept local-first and moved between devices by drivers.
 The goal: a central place to manage the devices without gaps between ecosystems and without the manufacturers' apps.
-Phase 0 is begun: the library's format, version 1, is written down ([format.md](format.md)) and read by `src/core/format/`; [shape.md](shape.md) argues the architecture, [roadmap.md](roadmap.md) the order, [devices.md](devices.md) what is known of each target, [questions.md](questions.md) what is open.
+Phase 0 is under way: the library's format, version 1, is written down ([format.md](format.md)) and read by `src/core/format/`; Circuit Tracks packs are read, composed and built, samples rendered to a device's format, and the app is served on GitHub Pages; [shape.md](shape.md) argues the architecture, [roadmap.md](roadmap.md) the order, [devices.md](devices.md) what is known of each target, [questions.md](questions.md) what is open.
 
 ## The family
 
@@ -40,3 +40,5 @@ One line each; the record has the rationale. → [decisions/](decisions/README.m
 - 007 · Drivers, engines and transports: three kinds of code, a device hosts engines, a capability carries its tier · → decisions/007-drivers-engines-transports.md
 - 008 · The user's fragments and pieces live here, as pages of the library; cells computes (query, fit, learn at a tag); the seed stays cells' · → decisions/008-the-users-fragments-live-here.md
 - 009 · Circuit Tracks packs are read and built here (pages in their slots, a pack as Components writes one); sent through Components until its traffic is recorded and replayed (decision 004); a patch to RAM may go first; never by hand on the SD card · → decisions/009-circuit-tracks-packs.md
+- 010 · Renditions: one pure path from a sample to a device's format (mono, recipe, a named windowed-sinc resampler, 16-bit with no dither), cached in `.renditions/`, with vectors proposed to the hub · → decisions/010-renditions.md
+- 011 · Served on GitHub Pages from `main`, offline after the first visit by a service worker that holds the app and never the library · → decisions/011-served-on-github-pages.md

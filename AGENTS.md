@@ -4,19 +4,21 @@ cell-universe is the family's library for devices and formats: samples, patches,
 
 ## State
 
-Phase 0 begun: the scaffold (Svelte 5, Vite, Vitest), the library's format, version 1 ([docs/format.md](docs/format.md)), read by `src/core/format/`, and Circuit Tracks packs read and built (`src/core/circuit/`, decision 009); no device is spoken to over MIDI yet.
+Phase 0 under way: the library's format, version 1 ([docs/format.md](docs/format.md)), read by `src/core/format/`; Circuit Tracks packs read, composed and built (`src/core/circuit/`, `src/core/library/compose.ts`, decision 009); samples imported and rendered for a device (`src/core/audio/`, decision 010); the drivers as data (`src/core/drivers.ts`); the app's views in `src/app/`; served on GitHub Pages (decision 011). No device is spoken to over MIDI yet.
 The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md](docs/roadmap.md); what is undecided [docs/questions.md](docs/questions.md).
 
 ## Tools
 
 - `npm run verify`: everything a push needs: `check` (the purity typecheck of `src/core/`, the full typecheck, svelte-check), `format:check`, the tests. Its first run in a clone points git at `.githooks/` (`tools/hooks.mjs`), whose pre-push hook runs it and blocks a push that fails; never bypass it with `--no-verify`.
-- `npm run dev`: the app; `npx vitest run src/core/format/library.test.ts`: one file while iterating.
+- `npm run dev`: the app; `npm run build`: the app as Pages serves it, in `dist/`; `npx vitest run src/core/format/library.test.ts`: one file while iterating.
+- `npm run vectors`: rewrites `fixtures/vectors/rendition.json` from `src/core/audio/vectors.ts`; a test fails when it is stale. Run it with any change to a rendition's steps, and bump `RENDITION` (decision 010).
 
 ## Layers
 
 - **`src/core/`**: pure, no DOM, no Node, no timers (`tsconfig.pure.json` typechecks it with no host types). The format's reader lives here.
 - **`src/web/`**: what the browser hands core (compression, hashing) and the library's store (OPFS or a picked folder).
-- **`src/`** beside them: the app, Svelte 5; it may import core and web, never the other way.
+- **`src/app/`** and `src/App.svelte`: the app, Svelte 5, a view per file, its state in `*.svelte.ts`; it may import core and web, never the other way.
+- **`public/`**: the manifest, the icons and the service worker, copied as they are (decision 011).
 - `fixtures/circuit/tiny.circuittrackspack` is written by `tools/fixtures/make-circuit-pack.py` (Python's zipfile, an independent writer).
 
 ## Rules

@@ -130,6 +130,9 @@ const RECIPE: { readonly [key: string]: 'frames' | 'number' | 'boolean' } = {
   normalise: 'boolean',
 };
 
+/** Where a page's attachment is, from the library's root: beside the page. */
+export const attachmentPath = (page: string, attachment: string): string => (page.includes('/') ? `${page.slice(0, page.lastIndexOf('/') + 1)}${attachment}` : attachment);
+
 /** A page's name from its path: the path from the library's root without `.md`, or why it can't be one. */
 export function pageName(path: string): string | { readonly problem: string } {
   const p = path.replace(/\\/g, '/').replace(/^\.\//, '');

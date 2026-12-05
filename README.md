@@ -4,7 +4,7 @@ A library for every musical device and format you own: samples, synth patches, p
 
 The name follows [Cell studio](https://github.com/yggi/cell-studio) and _musica universalis_: it is directed at all devices and all formats.
 
-**Status: phase 0 begun.** The library's file format is written down and read ([docs/format.md](docs/format.md)); no device is spoken to yet. The shape is argued in [docs/shape.md](docs/shape.md), the order of work in [docs/roadmap.md](docs/roadmap.md).
+**Status: phase 0 under way.** The app is at **https://yggi.github.io/cell-universe/** (Chromium, desktop and tablet; offline after the first visit). It keeps a library of samples, patches, projects and sets, reads Circuit Tracks packs into it and composes and builds new ones; no device is spoken to over MIDI yet. The shape is argued in [docs/shape.md](docs/shape.md), the order of work in [docs/roadmap.md](docs/roadmap.md).
 
 ```bash
 npm install

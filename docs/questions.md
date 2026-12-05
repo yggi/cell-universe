@@ -31,7 +31,7 @@ To file on cells as a handshake when cell-universe needs them, not before:
 
 ## Devices
 
-- The format of a `.circuittrackspack`, and Components' transfer of samples and projects.
+- Whether a pack built here loads in Components and plays on the Circuit Tracks (the owner, on hardware); Components' transfer of samples and projects.
 - Whether the FM-1 takes standard DX7 SysEx.
 - Whether the NTS-1 mk2's units can be sent over SysEx.
 - The recovery story of each device, checked rather than remembered ([devices.md](devices.md)).
