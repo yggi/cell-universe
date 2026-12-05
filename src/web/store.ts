@@ -1,5 +1,5 @@
-// The library on disk: a directory handle, the browser's own (OPFS, every Chromium, the tablet's home) or a folder the
-// person picks on the desktop (the File System Access API); both are written the same way (decisions 002 and 005).
+// The library on disk: its home is a directory in the browser's own storage (OPFS), which every Chromium has, the
+// tablet's too; a folder on the desktop is a mirror of it (decisions 002, 005 and 015; ./mirror.ts).
 import { FORMAT, LIBRARY_PAGE, readLibrary, type Library, type LibraryFile } from '../core';
 
 export interface Store {
@@ -7,28 +7,21 @@ export interface Store {
   readonly root: FileSystemDirectoryHandle;
 }
 
-type Picker = { showDirectoryPicker?: (o?: { mode?: 'read' | 'readwrite'; id?: string }) => Promise<FileSystemDirectoryHandle> };
+/** The library page a new home starts with; a mirror's own takes its place at the first sync (./mirror.ts). */
+export const FRESH_LIBRARY_PAGE = `---\nformat: ${FORMAT}\n---\n\nA cell-universe library.\n`;
 
-/** Whether this browser lets a person pick a folder (desktop Chromium does; Android Chrome is to be checked, cell-universe#1). */
-export const canPickFolder = (): boolean => typeof (globalThis as Picker).showDirectoryPicker === 'function';
-
+/** The library's home, made on first use. */
 export async function browserStore(): Promise<Store> {
   const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('library', { create: true });
   await ensureLibraryPage(root);
   return { label: 'this browser', root };
 }
 
-export async function folderStore(): Promise<Store> {
-  const root = await (globalThis as Picker).showDirectoryPicker!({ mode: 'readwrite', id: 'cell-universe' });
-  await ensureLibraryPage(root);
-  return { label: root.name, root };
-}
-
 async function ensureLibraryPage(root: FileSystemDirectoryHandle): Promise<void> {
   try {
     await root.getFileHandle(`${LIBRARY_PAGE}.md`);
   } catch {
-    await write(root, `${LIBRARY_PAGE}.md`, `---\nformat: ${FORMAT}\n---\n\nA cell-universe library.\n`);
+    await write(root, `${LIBRARY_PAGE}.md`, FRESH_LIBRARY_PAGE);
   }
 }
 

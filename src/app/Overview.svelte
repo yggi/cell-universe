@@ -4,6 +4,7 @@
   import { readBytes } from '../web/store';
   import { route, viewOf } from './route.svelte';
   import { session } from './session.svelte';
+  import Storage from './Storage.svelte';
 
   const library = $derived(session.library);
   const counts = $derived.by(() => {
@@ -25,18 +26,7 @@
 </script>
 
 {#if !library}
-  <section class="welcome">
-    <h2>Open a library</h2>
-    <p>A library is a folder of markdown pages beside their files: recordings, scores, instruments, processors, bundles, crates, devices and cells fragments (decision 012).</p>
-    <p>
-      <strong>This browser's storage</strong> needs no permission and suits the tablet. <strong>A folder</strong> on the desktop keeps the pages where you can see them, version them,
-      or open them in SilverBullet.
-    </p>
-    <div class="row">
-      <button disabled={session.busy} onclick={() => session.open('browser')}>Use this browser's storage</button>
-      {#if 'showDirectoryPicker' in globalThis}<button disabled={session.busy} onclick={() => session.open('folder')}>Pick a folder…</button>{/if}
-    </div>
-  </section>
+  <p class="soft">{session.busy ? 'Opening the library…' : 'The library did not open.'}</p>
 {:else}
   <h2>{library.name ?? 'Library'} <span class="soft">in {session.store?.label}</span></h2>
   {#if old}
@@ -75,6 +65,7 @@
     <button onclick={() => route.go('import')}>Import…</button>
     <button onclick={() => route.go('compose')}>Compose a pack</button>
   </div>
+  <Storage />
 {/if}
 
 <style>
@@ -112,8 +103,5 @@
     border-radius: 8px;
     padding: 0 1rem 1rem;
     margin-bottom: 1rem;
-  }
-  .welcome {
-    max-width: 40rem;
   }
 </style>

@@ -8,7 +8,7 @@
   import { ABOUT, route, VIEWS } from './app/route.svelte';
   import { session } from './app/session.svelte';
 
-  session.resume();
+  session.start();
   devices.connect(true);
   const count = (kinds: readonly string[]) => [...(session.library?.pages.values() ?? [])].filter((p) => kinds.includes(p.kind)).length;
   const groups = [...new Set(VIEWS.map((v) => v.group))];

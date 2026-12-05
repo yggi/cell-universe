@@ -110,7 +110,7 @@ What follows here:
 
 - The library is a folder: an item is a markdown page with frontmatter beside its attachment; a device, a snapshot and a set are pages too.
 - A cells fragment is already such a page (cells decisions 047 and 051).
-- In the browser the folder lives in OPFS; on the desktop it can be mirrored into a real folder through the File System Access API.
+- The library's home is OPFS on every device; on the desktop a folder mirrors it both ways through the File System Access API ([decision 015](decisions/015-home-and-mirror.md)).
 - A **remote** is a narrow interface (list, get, put by path with an etag): a folder first, SilverBullet's HTTP API second.
 - Blobs addressed by content never conflict; only metadata is merged.
 - The tablet holds a **field kit**, not the whole library: pinned collections, what is on the connected devices, blobs fetched on demand ([decision 002](decisions/002-desktop-first-tablet-in-the-field.md)).
