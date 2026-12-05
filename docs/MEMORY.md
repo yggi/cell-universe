@@ -39,3 +39,4 @@ One line each; the record has the rationale. → [decisions/](decisions/README.m
 - 006 · No Tone.js: cells renders synthesis, Web Audio plays and edits samples, a pure resampler makes renditions · → decisions/006-no-tone-js.md
 - 007 · Drivers, engines and transports: three kinds of code, a device hosts engines, a capability carries its tier · → decisions/007-drivers-engines-transports.md
 - 008 · The user's fragments and pieces live here, as pages of the library; cells computes (query, fit, learn at a tag); the seed stays cells' · → decisions/008-the-users-fragments-live-here.md
+- 009 · Circuit Tracks packs are read and built here (pages in their slots, a pack as Components writes one); sent through Components until its traffic is recorded and replayed (decision 004); a patch to RAM may go first; never by hand on the SD card · → decisions/009-circuit-tracks-packs.md

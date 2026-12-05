@@ -37,7 +37,7 @@ describe('the fixture library', () => {
 
   it('holds a page of every kind', () => {
     const kinds = new Set([...library.pages.values()].map((p) => p.kind));
-    expect([...kinds].sort()).toEqual(['cells', 'config', 'device', 'patch', 'prose', 'sample', 'set', 'snapshot']);
+    expect([...kinds].sort()).toEqual(['cells', 'config', 'device', 'patch', 'project', 'prose', 'sample', 'set', 'snapshot']);
   });
 
   it('reads a sample, its format and its recipe', () => {
@@ -65,6 +65,14 @@ describe('the fixture library', () => {
       { slot: '001', item: 'sha256:55577c1bede2701a9e972d4be62a077e4c7f4897b7f3edf3737ebaa98550fd1e', name: 'tick' },
       { slot: '002', name: 'micro kick' },
     ]);
+  });
+
+  it('reads a set by its slots, its members the pages they name', () => {
+    expect(library.pages.get('sets/pack')).toMatchObject({
+      kind: 'set',
+      members: ['samples/drums/tick', 'patches/init', 'projects/demo'],
+      slots: { samples: ['samples/drums/tick', null], patches: ['patches/init'], projects: ['projects/demo'] },
+    });
   });
 
   it('keeps a page of prose', () => expect(library.pages.get('notes')).toMatchObject({ kind: 'prose', title: 'notes' }));
@@ -142,6 +150,11 @@ describe('a library', () => {
       's:3 `members` names nowhere, which is no page of the library',
       'p:3 the attachment p.syx is not beside the page',
     ]);
+  });
+
+  it('names a slot that names no page', () => {
+    const lib = readLibrary({ 'universe.md': root, 's.md': '---\nkind: set\nslots:\n  samples: [gone, null]\n---\n' });
+    expect(lib.problems.map((p) => p.message)).toEqual(['`slots` names gone, which is no page of the library']);
   });
 
   it('needs its own page', () => expect(readLibrary({}).problems[0]?.message).toContain('no universe.md'));

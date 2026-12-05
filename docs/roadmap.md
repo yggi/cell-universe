@@ -8,6 +8,7 @@ Each phase is useful on its own before the next starts, on the desktop and on th
 - Done: the project scaffold: Svelte 5, Vite, Vitest, `npm run verify` and its pre-push hook.
 - Samples: import, content addressing, tags, waveform peaks, audition, trim recipes, renditions by a pure resampler.
 - OPFS as home, a desktop folder as mirror; the tablet's layout from the first screen.
+- Done: Circuit Tracks packs read into the library and built back from it ([decision 009](decisions/009-circuit-tracks-packs.md)); a first screen for it.
 - The EP-133 read: a snapshot of its library pulled in as a backup, through ep133-sysex at a tag.
 
 ## 1 · Patches, cells first

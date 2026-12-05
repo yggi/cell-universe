@@ -18,11 +18,14 @@ A device's recovery story decides when it may be written ([decision 004](decisio
 
 ### Novation Circuit Tracks
 
-- **Patches:** the synth patch SysEx format is documented in Novation's Programmer's Reference Guide [searched: [scribd copy](https://www.scribd.com/document/766680700/Circuit-Tracks-Programmer-s-Reference-Guide-v3); [the original Circuit's](https://fael-downloads-prod.focusrite.com/customer/prod/downloads/Circuit%20Programmer%27s%20Reference%20Guide%201.3_1.pdf)].
-- **Samples, projects, packs:** through Novation Components; samples converted to 48 kHz mono 16-bit; a pack is a `.circuittrackspack` [searched: [Components guide](https://support.novationmusic.com/hc/de/articles/360020976619-Circuit-Tracks-Components-guide), [packs](https://support.novationmusic.com/hc/en-gb/articles/4405239706770)]; no public reverse engineering of the transfer found.
-- **Prior art:** a bank writer for the original Circuit, with its checksum [searched: [grinsted's gist](https://gist.github.com/grinsted/3fb39aa61accbe8ef2c1aa678c074153)].
-- **Recovery:** firmware through Components, a bootloader mode at power-up [memory].
-- **First capability:** `PatchBank` by the vendor's spec; samples and projects opaque until Components' traffic is recorded.
+- **Packs:** a `.circuittrackspack` is a zip: `index.json` (`{name, color, product: "circuit-tracks", version: "2.0", projects[64], samples[64], patches[128]}`, each entry `{name, url}`, its place the slot; an empty slot listed with no file), `projects/project_N.ncs`, `samples/sample_N.wav`, `patches/patch_N.syx`; no checksum [read in code: spiffomatic64/circuit-tracks-to-og `archive.py` @ 14290fa, Ondrysak/ncstool `pack.rs` @ 8d70299; GuinanNo1/RosettaGM `tools/make_pack.py` @ 7a0edce, said to have loaded on hardware]. Read and built here ([decision 009](decisions/009-circuit-tracks-packs.md)), run against a fixture written by Python's zipfile, not yet against a pack from Components.
+- **Samples:** 48 kHz mono 16-bit [read: Novation's Components guide]; 196.6 s a pack, 98.3 s a sample [claim: RosettaGM's notes].
+- **Patches:** 340 bytes: 0–15 the name, 16 category, 17 genre, 32–123 parameters, 124–203 the mod matrix, 204–339 the macros; "Replace Current Patch" `F0 00 20 29 01 64 00 <synth> 00 <340> F7` (RAM), "Replace Patch" `… 64 01 <0–63> 00 <340> F7` (flash), at least 20 ms apart [read in docs: Programmer's Reference Guide v3, pp. 13–15]. A pack's files are the 350-byte form; some hold a 352-byte form [read in code: FalseP0sitiv3/Circuit-Toolz `sysex.js` @ 06247d7]. How flash slots 64–127 are addressed is unknown.
+- **Projects:** 160,780 bytes, magic `USER`, each with its own copies of synth 1's and 2's patches [read in code: ncstool @ 8d70299].
+- **Sending:** Components, over a SysEx file protocol (`F0 00 20 29 01 64 03 …`: sessions, write init, data in 8,192-byte blocks with a CRC-32, finish) reverse-engineered for projects and patches, not samples [read in code: namirsab/circuit-tracks-tools `docs/sysex-file-protocol.md` @ f064cee, MIT]; no open tool uploads samples. The SD card's layout (`Tracks/<n> <name>/` with `meta`, `Patches` in hexbanks, `PCM`, `Sessions`) is not documented [searched: Novation's support article].
+- **Recovery:** the pack loaded before a transfer is kept as a backup [searched: the Components guide]; a bootloader at power-on with Scales + Preset + Note [read: User Guide v3, p. 108].
+- **Licences:** MIT: circuit-tracks-to-og, circuit-tracks-tools, webtracks; GPL-3.0: Circuit-Toolz; MPL-2.0: RosettaGM; none: ncstool, CircuitPatchConverter. Only the MIT ones may be lifted from.
+- **First capability:** packs read and built (done); a patch sent to RAM; packs sent once Components' traffic is recorded.
 
 ## Extensions
 

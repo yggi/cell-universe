@@ -2,3 +2,7 @@
 export * from './format/page';
 export * from './format/library';
 export type { YamlValue } from './format/yaml';
+export * from './zip';
+export * from './wav';
+export * from './circuit/patch';
+export * from './circuit/pack';

@@ -36,7 +36,7 @@ A reader refuses a library whose `format` it doesn't know, and names it.
 
 ## The kinds
 
-A page's `kind` says what it is: `sample`, `patch`, `config`, `device`, `snapshot` or `set`.
+A page's `kind` says what it is: `sample`, `patch`, `project`, `config`, `device`, `snapshot` or `set`.
 A page with no `kind` and a ` ```cells ` block is a **cells page**: a **fragment** when its frontmatter has an `id`, else a **piece** (cells decisions 047 and 082).
 A cells page is stored exactly as cells writes it; cell-universe reads keys cells already keeps (`title`, `tags`) and adds none cells would need ([decision 008](decisions/008-the-users-fragments-live-here.md)).
 Any other page is **prose**: kept, linked, shown, and never an item.
@@ -72,6 +72,16 @@ Any other key is kept as it is written: a person's or another tool's metadata.
 
 A cells instrument is a cells page, not a patch page: its engine is cells.
 
+### `project`
+
+| Key          | Value                                                   |
+| ------------ | ------------------------------------------------------- |
+| `format`     | what reads it, a driver's word: `circuit-tracks-ncs`    |
+| `attachment` | the project's file in its device's own format, required |
+| `hash`       | as for a sample, required                               |
+
+A device's song or session state, kept as its file; opaque unless a driver reads it.
+
 ### `config`
 
 | Key                  | Value                                                     |
@@ -98,10 +108,14 @@ A snapshot holds what was read, including what the library doesn't hold yet: a p
 
 ### `set`
 
-| Key       | Value                                                         |
-| --------- | ------------------------------------------------------------- |
-| `members` | a list of pages' names, required                              |
-| `device`  | the device page's name, for a project or a pack of one device |
+| Key       | Value                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `members` | a list of pages' names; required unless `slots` is given                                                                                               |
+| `slots`   | a device's numbered slots: a map from what they hold (`samples`, `patches`, `projects`) to a list, a page's name per slot from 0, `null` an empty slot |
+| `device`  | the device page's name, for a project or a pack of one device                                                                                          |
+
+A set with `slots` and no `members` holds every page its slots name.
+Slots matter where a device refers by number: a Circuit Tracks project plays the pack's patches and samples by their slots.
 
 ## Identity
 

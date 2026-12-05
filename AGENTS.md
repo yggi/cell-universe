@@ -4,7 +4,7 @@ cell-universe is the family's library for devices and formats: samples, patches,
 
 ## State
 
-Phase 0 begun: the scaffold (Svelte 5, Vite, Vitest) and the library's format, version 1 ([docs/format.md](docs/format.md)), read by `src/core/format/`; no device is spoken to yet.
+Phase 0 begun: the scaffold (Svelte 5, Vite, Vitest), the library's format, version 1 ([docs/format.md](docs/format.md)), read by `src/core/format/`, and Circuit Tracks packs read and built (`src/core/circuit/`, decision 009); no device is spoken to over MIDI yet.
 The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md](docs/roadmap.md); what is undecided [docs/questions.md](docs/questions.md).
 
 ## Tools
@@ -15,7 +15,9 @@ The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md]
 ## Layers
 
 - **`src/core/`**: pure, no DOM, no Node, no timers (`tsconfig.pure.json` typechecks it with no host types). The format's reader lives here.
-- **`src/`** beside it: the app, Svelte 5; it may import core, never the other way.
+- **`src/web/`**: what the browser hands core (compression, hashing) and the library's store (OPFS or a picked folder).
+- **`src/`** beside them: the app, Svelte 5; it may import core and web, never the other way.
+- `fixtures/circuit/tiny.circuittrackspack` is written by `tools/fixtures/make-circuit-pack.py` (Python's zipfile, an independent writer).
 
 ## Rules
 

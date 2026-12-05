@@ -13,7 +13,7 @@ export const FORMAT = 'cell-universe/1';
 export const LIBRARY_PAGE = 'universe';
 
 /** The kinds a page's `kind` may name. */
-export const KINDS = ['sample', 'patch', 'config', 'device', 'snapshot', 'set'] as const;
+export const KINDS = ['sample', 'patch', 'project', 'config', 'device', 'snapshot', 'set'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** The keys every kind may have. */
@@ -58,6 +58,15 @@ export interface PatchPage extends Common {
   readonly hash: string;
 }
 
+/** A device's song or session state, kept as its file; opaque unless a driver reads it. */
+export interface ProjectPage extends Common {
+  readonly kind: 'project';
+  /** What reads it, a driver's word: `circuit-tracks-ncs`. */
+  readonly format?: string;
+  readonly attachment: string;
+  readonly hash: string;
+}
+
 export interface ConfigPage extends Common {
   readonly kind: 'config';
   readonly scheme?: string;
@@ -87,7 +96,10 @@ export interface SnapshotPage extends Common {
 
 export interface SetPage extends Common {
   readonly kind: 'set';
+  /** Every page the set holds, in its slots or not. */
   readonly members: readonly string[];
+  /** A device's numbered slots, by what they hold (`samples`, `patches`, `projects`): a page's name per slot, `null` an empty one. */
+  readonly slots: { readonly [what: string]: readonly (string | null)[] };
   readonly device?: string;
 }
 
@@ -103,7 +115,7 @@ export interface ProsePage extends Common {
   readonly kind: 'prose';
 }
 
-export type LibraryPage = SamplePage | PatchPage | ConfigPage | DevicePage | SnapshotPage | SetPage | CellsPage | ProsePage;
+export type LibraryPage = SamplePage | PatchPage | ProjectPage | ConfigPage | DevicePage | SnapshotPage | SetPage | CellsPage | ProsePage;
 
 const HASH = /^sha256:[0-9a-f]{64}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
@@ -227,6 +239,9 @@ export function readEntry(name: string, markdown: string): { readonly page: Libr
   } else if (kind === 'patch') {
     const { attachment: a, hash } = attachment(true);
     result = { ...common(), kind, ...defined({ engine: text('engine') }), attachment: a ?? '', hash: hash ?? '' };
+  } else if (kind === 'project') {
+    const { attachment: a, hash } = attachment(true);
+    result = { ...common(), kind, ...defined({ format: text('format') }), attachment: a ?? '', hash: hash ?? '' };
   } else if (kind === 'config') {
     const { attachment: a, hash } = attachment(false);
     result = { ...common(), kind, ...defined({ scheme: text('scheme'), attachment: a, hash }) };
@@ -235,7 +250,10 @@ export function readEntry(name: string, markdown: string): { readonly page: Libr
   } else if (kind === 'snapshot') {
     result = { ...common(), kind, device: text('device', true) ?? '', taken: time('taken', true) ?? '', placements: placements(fm.placements, lineOf('placements'), problems) };
   } else {
-    result = { ...common(), kind: 'set', members: words('members', true), ...defined({ device: text('device') }) };
+    const slotted = slots(fm.slots, lineOf('slots'), problems);
+    const members =
+      fm.members === undefined && fm.slots !== undefined ? [...new Set(Object.values(slotted).flatMap((l) => l.filter((n): n is string => n !== null)))] : words('members', true);
+    result = { ...common(), kind: 'set', members, slots: slotted, ...defined({ device: text('device') }) };
   }
   return problems.length ? { problems: problems.sort((a, b) => a.line - b.line) } : { page: result };
 }
@@ -260,6 +278,21 @@ function recipe(v: YamlValue | undefined, line: number, problems: Problem[]): Re
   }
   if (typeof out.start === 'number' && typeof out.end === 'number' && out.end <= out.start)
     problems.push({ line, message: `the recipe ends at frame ${out.end}, not after its start, ${out.start}` });
+  return out;
+}
+
+function slots(v: YamlValue | undefined, line: number, problems: Problem[]): { readonly [what: string]: readonly (string | null)[] } {
+  if (v === undefined || v === null) return {};
+  if (typeof v !== 'object' || Array.isArray(v)) {
+    problems.push({ line, message: '`slots` is a map of lists (`samples: [samples/pack/00-kick, null]`), a page per slot, `null` an empty one' });
+    return {};
+  }
+  const out: { [what: string]: (string | null)[] } = {};
+  for (const [what, list] of Object.entries(v as { readonly [key: string]: YamlValue })) {
+    if (!Array.isArray(list) || !list.every((n) => n === null || typeof n === 'string'))
+      problems.push({ line, message: `the slots of \`${what}\` are not a list of pages' names and \`null\`` });
+    else out[what] = [...(list as readonly (string | null)[])];
+  }
   return out;
 }
 
@@ -343,7 +376,11 @@ export function readLibrary(texts: Readonly<Record<string, string>>, files: read
       if (page.hash) byHash.set(page.hash, [...(byHash.get(page.hash) ?? []), page.name]);
     }
     if ((page.kind === 'snapshot' || page.kind === 'set') && page.device) link(page.name, 'device', page.device);
-    if (page.kind === 'set') for (const m of page.members) link(page.name, 'members', m);
+    if (page.kind === 'set') {
+      const listed = page.meta.members !== undefined ? page.members : [];
+      for (const m of listed) link(page.name, 'members', m);
+      for (const list of Object.values(page.slots)) for (const m of list) if (m !== null && !listed.includes(m)) link(page.name, 'slots', m);
+    }
   }
   const duplicates = new Map([...byHash].filter(([, names]) => names.length > 1));
   return { ...(libraryName !== undefined ? { name: libraryName } : {}), pages, duplicates, problems };

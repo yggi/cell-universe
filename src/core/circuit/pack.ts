@@ -1,0 +1,298 @@
+/**
+ * A Circuit Tracks pack, `.circuittrackspack`: a zip of `index.json`, `projects/project_N.ncs`, `samples/sample_N.wav`
+ * and `patches/patch_N.syx`, N from 0. `index.json` is `{name, color, product: "circuit-tracks", version: "2.0",
+ * projects[64], samples[64], patches[128]}`, each entry `{name, url}`, its place the slot; an empty slot is still listed
+ * (projects and samples named "", patches "Initial Patch") and has no file. No checksum or manifest hash.
+ * Facts read in spiffomatic64/circuit-tracks-to-og `src/circuitpack_convert/archive.py` @ 14290fa (MIT),
+ * Ondrysak/ncstool `ncs_tool/src/pack.rs` @ 8d70299, and GuinanNo1/RosettaGM `circuitgm/docs/circuit-tracks-file-formats.md`
+ * and `tools/make_pack.py` @ 7a0edce (said to have loaded on hardware); no code lifted. Samples are 48 kHz mono 16-bit
+ * (Novation's Components guide); a project is 160,780 bytes and plays the pack's patches and samples by slot.
+ */
+
+import { writePage } from '../format/page';
+import type { YamlValue } from '../format/yaml';
+import { readWavInfo } from '../wav';
+import { readZip, writeZip, type Deflate, type Inflate, type ZipEntry } from '../zip';
+import { readPatchSysex, patchSysex, type CircuitPatch } from './patch';
+
+export const SLOTS = { projects: 64, samples: 64, patches: 128 } as const;
+export const PRODUCT = 'circuit-tracks';
+export const VERSION = '2.0';
+export const SAMPLE_RATE = 48000;
+export const PROJECT_BYTES = 160780;
+/** Sample time a pack holds, as RosettaGM's notes record it (a claim, not measured here): warned past, never refused. */
+export const SAMPLE_SECONDS = 196.6;
+
+export interface PackSample {
+  readonly name: string;
+  readonly wav: Uint8Array;
+}
+export interface PackProject {
+  readonly name: string;
+  readonly ncs: Uint8Array;
+}
+
+/** A pack read: its name and colour, and each slot's contents or `null`. */
+export interface Pack {
+  readonly name: string;
+  readonly color: string;
+  readonly samples: readonly (PackSample | null)[];
+  readonly patches: readonly (CircuitPatch | null)[];
+  readonly projects: readonly (PackProject | null)[];
+  /** What is odd but readable: a version not 2.0, a file no slot names, a project of another size. */
+  readonly warnings: readonly string[];
+}
+
+type Entry = { readonly name?: unknown; readonly url?: unknown };
+
+/** A pack's archive read into its slots, or why it isn't a pack this reads. */
+export async function readPack(bytes: Uint8Array, inflate: Inflate): Promise<Pack | { readonly problems: readonly string[] }> {
+  const zip = await readZip(bytes, inflate);
+  if ('problem' in zip) return { problems: [zip.problem] };
+  const files = new Map(zip.entries.filter((e) => !e.name.endsWith('/')).map((e) => [e.name, e.data]));
+  const indexBytes = files.get('index.json');
+  if (!indexBytes) return { problems: ['no index.json: not a Circuit Tracks pack'] };
+  let index: { [key: string]: unknown };
+  try {
+    index = JSON.parse(new TextDecoder().decode(indexBytes)) as { [key: string]: unknown };
+  } catch {
+    return { problems: ['index.json is not JSON'] };
+  }
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  if (index.product !== PRODUCT) problems.push(`index.json's product is ${JSON.stringify(index.product)}, not "${PRODUCT}"`);
+  if (index.version !== VERSION) warnings.push(`index.json's version is ${JSON.stringify(index.version)}; this reads ${VERSION}`);
+  const used = new Set<string>(['index.json']);
+
+  const slots = <T>(what: keyof typeof SLOTS, read: (data: Uint8Array, name: string, slot: number) => T | { problem: string }): (T | null)[] => {
+    const list = index[what];
+    if (!Array.isArray(list) || list.length !== SLOTS[what]) {
+      problems.push(`index.json's ${what} is not a list of ${SLOTS[what]}`);
+      return [];
+    }
+    return (list as Entry[]).map((entry, slot) => {
+      const url = typeof entry?.url === 'string' ? entry.url : undefined;
+      const data = url !== undefined ? files.get(url) : undefined;
+      if (!url || !data) return null;
+      used.add(url);
+      const got = read(data, typeof entry.name === 'string' ? entry.name : '', slot);
+      if (typeof got === 'object' && got !== null && 'problem' in got) {
+        problems.push(`${what} slot ${slot} (${url}): ${(got as { problem: string }).problem}`);
+        return null;
+      }
+      return got as T;
+    });
+  };
+
+  const samples = slots<PackSample>('samples', (wav, name) => {
+    const info = readWavInfo(wav);
+    if ('problem' in info) return info;
+    if (info.rate !== SAMPLE_RATE || info.channels !== 1 || info.bits !== 16)
+      warnings.push(`sample "${name}": ${info.rate} Hz, ${info.channels} channels, ${info.bits} bits; a pack's are 48 kHz mono 16-bit`);
+    return { name, wav };
+  });
+  const patches = slots<CircuitPatch>('patches', (syx) => readPatchSysex(syx));
+  const projects = slots<PackProject>('projects', (ncs, name, slot) => {
+    if (ncs.length !== PROJECT_BYTES) warnings.push(`project ${slot}: ${ncs.length} bytes, not ${PROJECT_BYTES}`);
+    return { name, ncs };
+  });
+  for (const f of files.keys()) if (!used.has(f)) warnings.push(`${f}: in the archive, named by no slot`);
+  if (problems.length) return { problems };
+  return { name: typeof index.name === 'string' ? index.name : '', color: typeof index.color === 'string' ? index.color : '', samples, patches, projects, warnings };
+}
+
+/** What a pack is built from: up to 64 samples, 128 patches and 64 projects, each slot's contents or `null`. */
+export interface PackSpec {
+  readonly name: string;
+  readonly color?: string;
+  readonly samples?: readonly (PackSample | null)[];
+  /** A patch's 340 bytes. */
+  readonly patches?: readonly (Uint8Array | null)[];
+  readonly projects?: readonly (PackProject | null)[];
+}
+
+/** A pack's archive, as Components writes one: every slot listed, files for the used ones, patches in the 350-byte form. */
+export async function writePack(
+  spec: PackSpec,
+  deflate: Deflate,
+): Promise<{ readonly bytes: Uint8Array; readonly warnings: readonly string[] } | { readonly problems: readonly string[] }> {
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  const samples = spec.samples ?? [];
+  const patches = spec.patches ?? [];
+  const projects = spec.projects ?? [];
+  for (const [what, list] of [
+    ['samples', samples],
+    ['patches', patches],
+    ['projects', projects],
+  ] as const)
+    if (list.length > SLOTS[what]) problems.push(`${list.length} ${what}: a pack holds ${SLOTS[what]}`);
+
+  let seconds = 0;
+  samples.forEach((s, i) => {
+    if (!s) return;
+    const info = readWavInfo(s.wav);
+    if ('problem' in info) problems.push(`sample ${i} "${s.name}": ${info.problem}`);
+    else if (info.encoding !== 1 || info.rate !== SAMPLE_RATE || info.channels !== 1 || info.bits !== 16)
+      problems.push(`sample ${i} "${s.name}": ${info.rate} Hz, ${info.channels} channels, ${info.bits} bits; a pack takes 48 kHz mono 16-bit PCM (make a rendition first)`);
+    else seconds += info.frames / SAMPLE_RATE;
+  });
+  if (seconds > SAMPLE_SECONDS) warnings.push(`${seconds.toFixed(1)} s of samples; a pack is said to hold ${SAMPLE_SECONDS} s`);
+  const patchNames = patches.map((p, i) => {
+    if (!p) return 'Initial Patch';
+    const read = readPatchSysex(patchSysex(p));
+    if ('problem' in read) {
+      problems.push(`patch ${i}: ${read.problem}`);
+      return '';
+    }
+    return read.name;
+  });
+  projects.forEach((p, i) => {
+    if (p && p.ncs.length !== PROJECT_BYTES) problems.push(`project ${i} "${p.name}": ${p.ncs.length} bytes, not ${PROJECT_BYTES}`);
+  });
+  if (problems.length) return { problems };
+
+  const url = { projects: (i: number) => `projects/project_${i}.ncs`, samples: (i: number) => `samples/sample_${i}.wav`, patches: (i: number) => `patches/patch_${i}.syx` };
+  const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+  const index = {
+    name: spec.name,
+    color: spec.color ?? 'blue',
+    product: PRODUCT,
+    version: VERSION,
+    projects: range(SLOTS.projects).map((i) => ({ name: projects[i]?.name ?? '', url: url.projects(i) })),
+    samples: range(SLOTS.samples).map((i) => ({ name: samples[i]?.name ?? '', url: url.samples(i) })),
+    patches: range(SLOTS.patches).map((i) => ({ name: patchNames[i] ?? 'Initial Patch', url: url.patches(i) })),
+  };
+  const enc = new TextEncoder();
+  const entries: ZipEntry[] = [
+    { name: 'index.json', data: enc.encode(JSON.stringify(index, null, 2)) },
+    { name: 'projects/', data: new Uint8Array() },
+    { name: 'samples/', data: new Uint8Array() },
+    { name: 'patches/', data: new Uint8Array() },
+  ];
+  projects.forEach((p, i) => p && entries.push({ name: url.projects(i), data: p.ncs }));
+  samples.forEach((s, i) => s && entries.push({ name: url.samples(i), data: s.wav }));
+  patches.forEach((p, i) => p && entries.push({ name: url.patches(i), data: patchSysex(p) }));
+  return { bytes: await writeZip(entries, deflate), warnings };
+}
+
+/** A file to write into the library: a page's text or an attachment's bytes, by its path from the library's root. */
+export interface LibraryFile {
+  readonly path: string;
+  readonly data: Uint8Array | string;
+}
+
+export type Sha256 = (data: Uint8Array) => Promise<string>;
+
+/** A word for a path: lower case, letters and digits, dashes between. */
+export function slug(text: string, fallback: string): string {
+  const s = text
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return s || fallback;
+}
+
+/**
+ * A pack as pages of the library (docs/format.md): a sample page per sample, a patch page per patch, a project page per
+ * project, each beside its file, and a set page holding them in their slots. `sha256` gives a file's hex digest.
+ */
+export async function packPages(
+  pack: Pack,
+  options: { readonly slug: string; readonly sha256: Sha256; readonly created?: string; readonly source?: string },
+): Promise<readonly LibraryFile[]> {
+  const out: LibraryFile[] = [];
+  const set = `sets/${options.slug}`;
+  const common = (title: string, tags: readonly string[]): { [key: string]: YamlValue } => ({
+    title,
+    tags: [...tags],
+    ...(options.created ? { created: options.created } : {}),
+    source: set,
+  });
+  const pad = (n: number, width: number) => String(n).padStart(width, '0');
+  const add = async (dir: string, base: string, ext: string, data: Uint8Array, frontmatter: (attachment: string, hash: string) => { [key: string]: YamlValue }, body: string) => {
+    const file = `${base}.${ext}`;
+    const hash = `sha256:${await options.sha256(data)}`;
+    out.push({ path: `${dir}/${file}`, data });
+    out.push({ path: `${dir}/${base}.md`, data: writePage({ frontmatter: frontmatter(file, hash), body }) });
+    return `${dir}/${base}`;
+  };
+
+  const samples: (string | null)[] = [];
+  for (const [i, s] of pack.samples.entries()) {
+    if (!s) {
+      samples.push(null);
+      continue;
+    }
+    const info = readWavInfo(s.wav);
+    const format: { [key: string]: YamlValue } = 'problem' in info ? {} : { rate: info.rate, channels: info.channels, bits: info.bits, frames: info.frames };
+    samples.push(
+      await add(
+        `samples/${options.slug}`,
+        `${pad(i, 2)}-${slug(s.name, 'sample')}`,
+        'wav',
+        s.wav,
+        (attachment, hash) => ({ kind: 'sample', ...common(s.name || `Sample ${i + 1}`, ['circuit-tracks']), attachment, hash, ...format }),
+        `Sample slot ${i} of the pack [[${set}]].\n`,
+      ),
+    );
+  }
+  const patches: (string | null)[] = [];
+  for (const [i, p] of pack.patches.entries()) {
+    if (!p) {
+      patches.push(null);
+      continue;
+    }
+    patches.push(
+      await add(
+        `patches/${options.slug}`,
+        `${pad(i, 3)}-${slug(p.name, 'patch')}`,
+        'syx',
+        patchSysex(p.body),
+        (attachment, hash) => ({
+          kind: 'patch',
+          ...common(p.name || `Patch ${i + 1}`, ['circuit-tracks']),
+          engine: 'circuit',
+          attachment,
+          hash,
+          category: p.category,
+          genre: p.genre,
+        }),
+        `Patch slot ${i} of the pack [[${set}]], as a 350-byte Replace Current Patch message.\n`,
+      ),
+    );
+  }
+  const projects: (string | null)[] = [];
+  for (const [i, p] of pack.projects.entries()) {
+    if (!p) {
+      projects.push(null);
+      continue;
+    }
+    projects.push(
+      await add(
+        `projects/${options.slug}`,
+        `${pad(i, 2)}-${slug(p.name, 'project')}`,
+        'ncs',
+        p.ncs,
+        (attachment, hash) => ({ kind: 'project', ...common(p.name || `Project ${i + 1}`, ['circuit-tracks']), format: 'circuit-tracks-ncs', attachment, hash }),
+        `Project slot ${i} of the pack [[${set}]]: it plays the pack's patches and samples by their slots.\n`,
+      ),
+    );
+  }
+  const frontmatter: { [key: string]: YamlValue } = {
+    kind: 'set',
+    title: pack.name || options.slug,
+    tags: ['circuit-tracks', 'pack'],
+    ...(options.created ? { created: options.created } : {}),
+    ...(options.source ? { source: options.source } : {}),
+    color: pack.color,
+    slots: { samples, patches, projects },
+  };
+  const counted = (l: readonly (string | null)[]) => l.filter(Boolean).length;
+  out.push({
+    path: `${set}.md`,
+    data: writePage({ frontmatter, body: `A Circuit Tracks pack: ${counted(samples)} samples, ${counted(patches)} patches, ${counted(projects)} projects, each in its slot.\n` }),
+  });
+  return out;
+}
