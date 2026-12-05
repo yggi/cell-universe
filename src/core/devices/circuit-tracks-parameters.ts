@@ -9,7 +9,7 @@
  * patch and project select (program changes, p. 10), and the patch's SysEx (pp. 13–14).
  */
 
-import type { Parameter, Section } from './parameter-panel';
+import { messagesOf, type Parameter, type Section } from './parameter-panel';
 
 export type { Parameter, Section };
 
@@ -265,3 +265,69 @@ export const PROJECT_SECTIONS: readonly Section[] = [
   },
   { id: 'bypass', label: 'FX bypass', parameters: [{ name: 'FX bypass', nrpn: [1, 21], lo: 0, hi: 1, default: 0, toggle: true }] },
 ];
+
+/**
+ * Where each parameter stands in a patch's 340 bytes, by section and name. Lifted from namirsab/circuit-tracks-tools
+ * webapp/js/patch.js @ f064cee (MIT, Namir Sayed-Ahmad Baraza; its offsets from the Programmer's Reference Guide v3's
+ * patch format): read, not yet run against a device. The LFOs' flags and fade mode share one byte of bits there, and
+ * are left out.
+ */
+const VOICE_AT = { Polyphony: 32, Portamento: 33, 'Pre-glide': 34, Octave: 35 };
+const OSC_AT = ['Wave', 'Interpolate', 'PW index', 'V-sync', 'Density', 'Detune', 'Semitones', 'Cents', 'Bend range'];
+const MIXER_AT = ['Osc 1', 'Osc 2', 'Ring mod', 'Noise', 'Pre FX', 'Post FX'];
+const FILTER_AT = ['Routing', 'Drive', 'Drive type', 'Type', 'Frequency', 'Tracking', 'Resonance', 'Q normalise', 'Env 2 → freq'];
+const ENV_AT = ['Velocity', 'Attack', 'Decay', 'Sustain', 'Release'];
+const ENV3_AT = ['Delay', 'Attack', 'Decay', 'Sustain', 'Release'];
+const LFO_AT = ['Waveform', 'Phase', 'Slew', 'Delay', 'Delay sync', 'Rate', 'Rate sync'];
+const FX_AT: Record<string, number> = {
+  Distortion: 100,
+  Chorus: 102,
+  'EQ bass freq': 105,
+  'EQ bass': 106,
+  'EQ mid freq': 107,
+  'EQ mid': 108,
+  'EQ treble freq': 109,
+  'EQ treble': 110,
+  'Dist type': 116,
+  'Dist comp': 117,
+  'Chorus type': 118,
+  'Chorus rate': 119,
+  'Rate sync': 120,
+  Feedback: 121,
+  'Mod depth': 122,
+  'Chorus delay': 123,
+};
+const run = (names: readonly string[], from: number): Record<string, number> => Object.fromEntries(names.map((n, i) => [n, from + i]));
+export const PATCH_AT: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  voice: VOICE_AT,
+  osc1: run(OSC_AT, 36),
+  osc2: run(OSC_AT, 45),
+  mixer: run(MIXER_AT, 54),
+  filter: run(FILTER_AT, 60),
+  env1: run(ENV_AT, 69),
+  env2: run(ENV_AT, 74),
+  env3: run(ENV3_AT, 79),
+  lfo1: run(LFO_AT, 84),
+  lfo2: run(LFO_AT, 92),
+  fx: FX_AT,
+};
+/** A mod slot's four from byte 124, four to a slot; a macro's position from byte 204, then its four assignments, seventeen to a macro. */
+export const modSlotAt = (slot: number) => 124 + (slot - 1) * 4;
+export const macroAt = (knob: number) => 204 + (knob - 1) * 17;
+
+/**
+ * A patch's 340 bytes as the messages that would set what a remote control shows of it (on its synth's channel): every
+ * section's parameters with a place in the patch, the twelve mod slots, the macros' assignments and their positions
+ * (CC 80–87). A panel takes them in, and nothing is sent.
+ */
+export function patchMessages(body: Uint8Array, channel: number): number[][] {
+  const out: number[][] = [];
+  const take = (p: Parameter, at: number | undefined) => at !== undefined && at < body.length && out.push(...messagesOf(p, body[at]!, channel));
+  for (const section of SYNTH_SECTIONS) for (const p of section.parameters) take(p, PATCH_AT[section.id]?.[p.name]);
+  for (let slot = 1; slot <= 12; slot++) modSlot(slot).forEach((p, k) => take(p, modSlotAt(slot) + k));
+  for (let knob = 1; knob <= 8; knob++) {
+    take({ name: 'position', cc: 79 + knob, lo: 0, hi: 127, default: 0 }, macroAt(knob));
+    macroAssignments(knob).forEach((p, k) => take(p, macroAt(knob) + 1 + k));
+  }
+  return out;
+}

@@ -6,6 +6,7 @@
  * implementation, and each is named with its source in docs/devices.md; what nobody documented is left out and listed.
  */
 import type { Panel } from '@yggi/webmidi/panels';
+import type { Link } from './driver';
 
 /** A part of a device that listens on a MIDI channel of its own, set on the device. */
 export interface ControlPart {
@@ -36,6 +37,11 @@ export interface RemoteControl {
    * device's face: a patch's parameters, the drums', the project's. On the channels given, as `panel`.
    */
   more?(channels: Readonly<Record<string, number>>): readonly MoreControl[];
+  /**
+   * What the device holds now, read by the vendor's documented request (a read, decision 013), as the messages that would
+   * set the controls showing it: a panel takes them in, and nothing goes back (decision 021). With what couldn't be read.
+   */
+  recall?(link: Link, channels: Readonly<Record<string, number>>): Promise<{ readonly messages: number[][]; readonly problems: readonly string[] }>;
   /** What the device documents that the remote control leaves out, and why. */
   readonly leftOut: readonly { readonly what: string; readonly why: string }[];
   /** The vendor documents the remote control's messages come from. */

@@ -3,7 +3,7 @@
 // section 14 (docs/devices.md has the pages). A status byte is the kind's high nibble and the channel less one.
 import { PanelRuntime, type GroupInstance } from '@yggi/webmidi/panels';
 import { describe, expect, it } from 'vitest';
-import { PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks-parameters';
+import { PATCH_AT, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks-parameters';
 import { channelsOf, CIRCUIT_TRACKS_CONTROL, DRIVERS, EP_133_CONTROL, isLive, type RemoteControl } from './index';
 
 const hex = (s: string) => s.split(/\s+/).map((h) => parseInt(h, 16));
@@ -159,5 +159,69 @@ describe('the Circuit Tracks beyond its front panel (decision 021, Programmer’
   it('names every value of a choice, one for each value its range has', () => {
     for (const s of [...SYNTH_SECTIONS, ...PROJECT_SECTIONS])
       for (const p of s.parameters) if (p.values) expect([s.label, p.name, p.values.length]).toEqual([s.label, p.name, p.hi - p.lo + 1]);
+  });
+
+  it('places every synth parameter in the patch’s bytes but the LFOs’ flags and fade mode, which share a byte of bits', () => {
+    const unplaced = SYNTH_SECTIONS.flatMap((s) => s.parameters.filter((p) => PATCH_AT[s.id]?.[p.name] === undefined).map((p) => `${s.id}/${p.name}`));
+    expect(unplaced).toEqual([
+      'lfo1/One shot',
+      'lfo1/Key sync',
+      'lfo1/Common sync',
+      'lfo1/Delay trigger',
+      'lfo1/Fade mode',
+      'lfo2/One shot',
+      'lfo2/Key sync',
+      'lfo2/Common sync',
+      'lfo2/Delay trigger',
+      'lfo2/Fade mode',
+    ]);
+  });
+
+  it('shows a patch read from the device, sending nothing: filter frequency byte 64, env 2 attack 75, mod 12’s depth 170, macro 1 at 204', () => {
+    const body = new Uint8Array(340);
+    body[32] = 1;
+    body[64] = 100;
+    body[75] = 30;
+    body[124 + 11 * 4 + 2] = 90;
+    body[204] = 127;
+    body[204 + 1 + 4 * 3 + 3] = 20;
+    const r = block('synth2', { synth2: 3 });
+    const messages = patchMessages(body, 3);
+    expect(messages.every((m) => m[0] === 0xb2)).toBe(true);
+    for (const m of messages) r.receive(m);
+    const at = (key: string) => Math.round(r.value(key).x * 127);
+    expect([at('sections/voice/Polyphony') / 127, at('sections/filter/Frequency'), at('sections/env2/Attack'), at('sections/mod12/Depth'), at('sections/macro1/D_depth')]).toEqual([
+      64 / 127,
+      100,
+      30,
+      90,
+      20,
+    ]);
+    const face = new PanelRuntime(CIRCUIT_TRACKS_CONTROL.panel({ synth2: 3 }));
+    for (const m of messages) face.receive(m);
+    expect(face.value('tracks/synth2/macro1').x).toBe(1);
+  });
+
+  it('recalls both synths’ current patches by the dump request, 20 ms apart, and says which didn’t come back', async () => {
+    const asked: string[] = [];
+    const body = new Uint8Array(340);
+    body[64] = 100;
+    const link = {
+      send() {},
+      pause: async () => void asked.push('pause'),
+      request: async (bytes: Uint8Array) => {
+        asked.push([...bytes].map((b) => b.toString(16).padStart(2, '0')).join(' '));
+        if (bytes[7] === 1) return null;
+        const reply = new Uint8Array(350);
+        reply.set([0xf0, 0x00, 0x20, 0x29, 0x01, 0x64, 0x00, 0x00, 0x00]);
+        reply.set(body, 9);
+        reply[349] = 0xf7;
+        return reply;
+      },
+    };
+    const { messages, problems } = await CIRCUIT_TRACKS_CONTROL.recall!(link, {});
+    expect(asked).toEqual(['f0 00 20 29 01 64 40 00 f7', 'pause', 'f0 00 20 29 01 64 40 01 f7']);
+    expect(problems).toEqual(['synth 2: no patch came back within a second']);
+    expect(messages).toContainEqual(hex('B0 4A 64'));
   });
 });

@@ -17,6 +17,9 @@ webmidi's panels learnt to draw a face (its decision 015, at aeb1538): a control
 - **What MIDI reaches and the face doesn't show sits below it**, a block each (`RemoteControl.more`, drawn as a closed `details`), its panel built only when it is opened: the Circuit Tracks' two patches (every parameter of its Programmer's Reference pp. 3–8, the twelve mod slots, the eight macros' assignments), its four drums and its project (reverb, delay, master filter, sidechain, mix, FX bypass); the EP-133's vibrato and sustain, and its keys mode.
 - **Each parameter is a row of a table** (`src/core/devices/parameter-panel.ts`, `circuit-tracks-parameters.ts`): its name, CC or NRPN, its range on the wire and the guide's default, a section a tab; the table is what is reviewed and tested to the byte.
 - **Still decision 020's line:** these edit what is playing; the Circuit Tracks keeps an edit only when its own Save is pressed (User Guide pp. 23, 33, 36), and nothing here presses it.
+- **The remote control follows its device**: what the device's input sends moves the controls bound to it (a knob turned there turns here, a pad pressed lights), the closed blocks included, and nothing heard is sent back.
+- **It reads what the device holds where the vendor documents a read** (`RemoteControl.recall`): the Circuit Tracks' two current patches by the Current Patch Dump Request (Programmer's Reference p. 14), the read its driver already makes ([decision 013](013-devices.md)), taken in by the panels as if the device had sent each parameter; on opening, on the "Read from the device" button, and 300 ms after a program change heard. Where each parameter stands in the patch's bytes is lifted from namirsab/circuit-tracks-tools (MIT, read, not run); the LFOs' flags are left out.
+- **A program change the app hears is said** on the blocks of its channel until the next read; the app sends none (decision 020).
 - **The EP-133's knobs X and Y (CC 12, 13) stay idle**, as 020 left them: the device keeps its FX settings itself (its OS 2.0 notes, read, not run), so moving them would store; the owner decides.
 
 ## Why
@@ -27,6 +30,8 @@ webmidi's panels learnt to draw a face (its decision 015, at aeb1538): a control
 
 ## Consequences
 
-- A knob starts at the guide's default, not at what the device holds: nothing is read back, and the first move sends.
+- A Circuit Tracks patch knob starts at what the device holds once read; the drums', the project's and the EP-133's start at the guide's default, since nothing documented reads them back, and follow only what the device sends.
 - A choice (an oscillator's wave, a mod slot's source) is a knob over its numbers until webmidi has a select control: a follow-up there.
-- The faces were drawn from the guides and checked in Chromium against a fake output, not yet against the hardware.
+- The buttons' second functions are printed as webtracks.namirsab.dev draws them (seen), not yet checked against the hardware.
+- Whether the Circuit Tracks sends its knobs' CCs and its program changes depends on its MIDI settings on the device (its Setup View; which ones, not checked here); the app follows what arrives.
+- The faces were drawn from the guides and checked in Chromium against a fake device, not yet against the hardware.

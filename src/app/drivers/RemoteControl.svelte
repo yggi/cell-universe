@@ -6,6 +6,7 @@
   // vendor's default until changed, kept in this browser per device.
   import { PanelRuntime } from '@yggi/webmidi/panels';
   import { PanelView } from '@yggi/webmidi/ui/panels';
+  import { untrack } from 'svelte';
   import { channelsOf, type DevicePage, type RemoteControl } from '../../core';
   import { devices } from '../devices.svelte';
 
@@ -42,6 +43,34 @@
       for (const r of all) r.silence().forEach(send);
     };
   });
+  /** Reading what the device holds (decision 021): when the remote control opens, after the device changes program, or asked. */
+  let recalling = $state(false);
+  let recalled = $state('');
+  async function recall(): Promise<void> {
+    if (!control.recall || recalling) return;
+    recalling = true;
+    const got = await devices.recall(page, control, channels);
+    recalling = false;
+    if (typeof got === 'string') {
+      recalled = got;
+      return;
+    }
+    for (const r of [face, ...Object.values(blocks)]) for (const m of got.messages) r.receive(m);
+    programs = {};
+    recalled = got.problems.length ? got.problems.join('; ') : `read from the device at ${new Date().toLocaleTimeString()}`;
+  }
+  $effect(() => {
+    void face;
+    untrack(() => void recall());
+  });
+  // a program change heard: the device loaded a patch, read once it has settled
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    if (!control.recall || !Object.keys(programs).length) return;
+    clearTimeout(settle);
+    settle = setTimeout(() => untrack(() => void recall()), 300);
+    return () => clearTimeout(settle);
+  });
   const heard = (channel: number) =>
     programs[channel] === undefined
       ? ''
@@ -61,6 +90,12 @@
 <section class="remote" aria-label="Remote">
   <header>
     <h4 class="label">Remote</h4>
+    {#if control.recall}
+      <div class="recall">
+        <button type="button" disabled={recalling} onclick={() => void recall()}>{recalling ? 'Reading…' : 'Read from the device'}</button>
+        {#if recalled}<span class="note">{recalled}</span>{/if}
+      </div>
+    {/if}
     <div class="channels">
       {#each control.parts as part (part.id)}
         <label title="Its default, {part.channel}: {part.seen}">
@@ -119,6 +154,15 @@
   }
   h4 {
     margin: 0;
+  }
+  .recall {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.7rem;
+    align-items: center;
+  }
+  .recall .note {
+    color: var(--soft);
   }
   .channels {
     display: flex;

@@ -10,7 +10,9 @@
  *   (User Guide p. 103; Programmer's Reference Guide pp. 3 and 11).
  */
 import type { Panel, PanelNode } from '@yggi/webmidi/panels';
-import { DRUM_SECTIONS, macroAssignments, modSlot, PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks-parameters';
+import { readPatchSysex } from '../circuit/patch';
+import { currentPatch } from './circuit-tracks-patch';
+import { DRUM_SECTIONS, macroAssignments, modSlot, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks-parameters';
 import { parameterPanel, type Section } from './parameter-panel';
 import { channelsOf, type MoreControl, type RemoteControl } from './remote-control';
 
@@ -62,13 +64,34 @@ function more(given: Readonly<Record<string, number>>): MoreControl[] {
  * between Note, Velocity, Gate, Pattern Settings at the left and Mixer, FX, Record, Play at the right. A control MIDI
  * doesn't reach (no CC or NRPN in the Programmer's Reference Guide) is drawn idle: there, dimmed, sending nothing.
  */
-const idle = (id: string, label: string, column: number, row: number, type: 'button' | 'knob' = 'button'): PanelNode => ({ type, id, label, cell: { column, row } });
-const printed = (id: string, label: string, column: number, row: number, columns = 1, rows = 1): PanelNode => ({
-  type: 'label',
+const idle = (id: string, label: string, column: number, row: number, type: 'button' | 'knob' = 'button', legend?: string): PanelNode => ({
+  type,
   id,
   label,
-  cell: { column, row, ...(columns > 1 ? { columns } : {}), ...(rows > 1 ? { rows } : {}) },
+  ...(legend ? { legend } : {}),
+  cell: { column, row },
 });
+/**
+ * The buttons' second functions, printed small over their names, as webtracks.namirsab.dev draws the device (seen
+ * 2026-12-05); not yet checked against the User Guide's figure or the hardware.
+ */
+const SHIFTED: Record<string, string> = {
+  Tempo: 'Tap',
+  Clear: 'Click',
+  Duplicate: 'Mutate',
+  Projects: 'Packs',
+  Patterns: 'View lock',
+  Note: 'Expand',
+  Velocity: 'Fixed',
+  Gate: 'Micro step',
+  Settings: 'Probability',
+  FX: 'Side chain',
+  Record: 'Rec quantise',
+};
+const button = (id: string, label: string, column: number, row: number) => idle(id, label, column, row, 'button', SHIFTED[label]);
+/** Pads the device sequences itself (steps, a kit's samples): drawn, idle. */
+const steps = (prefix: string, from: number, count: number, row: number): PanelNode[] =>
+  Array.from({ length: count }, (_, i) => ({ type: 'button', id: `${prefix}${from + i}`, cell: { column: 2 + (i % 8), row: row + Math.floor(i / 8) } }));
 
 /** The macros' panel legends (p. 15), knob 1 to 8, and where each stands on the ten columns: row 1 the even, row 2 the odd. */
 const MACRO_LEGENDS = ['Osc', 'Osc mod', 'Amp env', 'Filt env', 'Freq', 'Res', 'Mod', 'FX'];
@@ -89,11 +112,11 @@ function common(prefix: string): PanelNode[] {
       cell: { column: 10, row: 2 },
       bind: [{ kind: 'cc', number: 74, channel: CIRCUIT_PROJECT_CHANNEL }],
     },
-    ...['Scales', '▼', '▲', '1-16', 'Tempo', 'Clear', 'Duplicate', 'Save', 'Projects', 'Shift'].map((t, i) => idle(`${prefix}_b${i + 1}`, t, i + 1, 3)),
-    idle(`${prefix}_preset`, 'Preset', 1, 4),
-    idle(`${prefix}_patterns`, 'Patterns', 10, 4),
-    ...['Note', 'Velocity', 'Gate', 'Settings'].map((t, i) => idle(`${prefix}_l${i + 1}`, t, 1, 5 + i)),
-    ...['Mixer', 'FX', 'Record', 'Play'].map((t, i) => idle(`${prefix}_r${i + 1}`, t, 10, 5 + i)),
+    ...['Scales', '▼', '▲', '1-16', 'Tempo', 'Clear', 'Duplicate', 'Save', 'Projects', 'Shift'].map((t, i) => button(`${prefix}_b${i + 1}`, t, i + 1, 3)),
+    button(`${prefix}_preset`, 'Preset', 1, 4),
+    button(`${prefix}_patterns`, 'Patterns', 10, 4),
+    ...['Note', 'Velocity', 'Gate', 'Settings'].map((t, i) => button(`${prefix}_l${i + 1}`, t, 1, 5 + i)),
+    ...['Mixer', 'FX', 'Record', 'Play'].map((t, i) => button(`${prefix}_r${i + 1}`, t, 10, 5 + i)),
   ];
 }
 
@@ -124,6 +147,7 @@ function synthFace(id: string, label: string, channel: number, tint: string): Pa
     group: id,
     label: `${label} · CH ${channel}`,
     channel,
+    tint,
     columns: 10,
     children: [
       ...CIRCUIT_MACRO_CCS.map((cc, i): PanelNode => ({
@@ -135,7 +159,7 @@ function synthFace(id: string, label: string, channel: number, tint: string): Pa
         bind: [{ kind: 'cc', number: cc }],
       })),
       ...common(id),
-      printed('steps', 'Steps 1–16: the pattern, sequenced on the device', 2, 5, 8, 2),
+      ...steps('step', 1, 16, 5),
       pads('upper', upper, 7),
       pads('lower', lower, 8),
     ],
@@ -152,11 +176,13 @@ function drumFace(channel: number): PanelNode {
     group: 'drums',
     label: `DRUM 1–4 · CH ${channel}`,
     channel,
+    tint: TRACK_TINTS.drums[0],
     columns: 10,
     children: [
       ...MACRO_LEGENDS.map((legend, i) => idle(`macro${i + 1}`, `${i + 1} ${legend}`, macroCell(i).column, macroCell(i).row, 'knob')),
       ...common('drums'),
-      printed('steps', 'Steps 1–16 and the kit’s samples 17–32: chosen on the device', 2, 5, 8, 3),
+      ...steps('step', 1, 16, 5),
+      ...steps('sample', 17, 12, 7),
       ...CIRCUIT_DRUM_NOTES.map((n, i): PanelNode => ({
         type: 'pads',
         id: `drum${i + 1}`,
@@ -192,6 +218,20 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
     };
   },
   more,
+  /** Both synths' current patches, asked for in turn (p. 14), as what their blocks and macros show; the drums' and the project's have no read. */
+  async recall(link, given) {
+    const ch = channelsOf(CIRCUIT_TRACKS_CONTROL, given);
+    const messages: number[][] = [];
+    const problems: string[] = [];
+    for (const synth of [0, 1] as const) {
+      if (synth) await link.pause(20);
+      const reply = await currentPatch(link, synth);
+      const patch = reply ? readPatchSysex(reply) : { problem: 'no patch came back within a second' };
+      if ('problem' in patch) problems.push(`synth ${synth + 1}: ${patch.problem}`);
+      else messages.push(...patchMessages(patch.body, synth ? ch.synth2! : ch.synth1!));
+    }
+    return { messages, problems };
+  },
   leftOut: [
     { what: 'Program change (patch and project select, p. 10)', why: 'it loads a saved patch or project over what is playing: decision 020 sends none' },
     {

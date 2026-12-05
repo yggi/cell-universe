@@ -32,6 +32,22 @@ export function bindingOf(p: Parameter): Binding {
   return { kind: 'cc', number: p.cc!, range: [p.lo, p.hi] };
 }
 
+/**
+ * A parameter at a 7-bit value as the device would say it (channel 1–16): its CC, or its NRPN's number then the coarse
+ * half of Data Entry. A panel takes these in (webmidi's `PanelRuntime.receive`) to show a value it was told, never sent.
+ */
+export function messagesOf(p: Parameter, value: number, channel: number): number[][] {
+  const status = 0xb0 | ((channel - 1) & 0x0f);
+  const v = value & 0x7f;
+  if (p.nrpn)
+    return [
+      [status, 99, p.nrpn[0]],
+      [status, 98, p.nrpn[1]],
+      [status, 6, v],
+    ];
+  return [[status, p.cc!, v]];
+}
+
 const idOf = (name: string, taken: Set<string>): string => {
   const base =
     name
