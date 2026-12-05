@@ -307,6 +307,17 @@
   ol.tiles li {
     background: var(--panel);
     border: 1px solid var(--line-strong);
+    flex-wrap: wrap;
+    align-content: center;
+    padding: 0.4rem 0.3rem 0.4rem 0.6rem;
+    min-height: 64px;
+  }
+  ol.tiles li:not(.empty) .t {
+    order: 9;
+    flex: 1 1 100%;
+  }
+  ol.tiles li:not(.empty) .x {
+    margin-left: auto;
   }
   ol.rows li {
     border-bottom: 1px solid var(--line);

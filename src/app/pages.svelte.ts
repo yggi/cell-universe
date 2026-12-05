@@ -67,7 +67,7 @@ export async function askDelete(page: LibraryPage): Promise<boolean> {
   if (refs.length) {
     const yes = await dialogs.ask({
       title: `Delete ${page.title}?`,
-      body: `${refs.length === 1 ? 'A page links' : `${refs.length} links point`} to it; they will point at nothing. Undo stays on the toast for a while.`,
+      body: `${refs.length === 1 ? 'A page links to it; that link' : `${refs.length} links point to it; they`} will point at nothing. Undo stays on the toast for a while.`,
       list: refs.map((r) => `${r.from.title} (${r.key})`),
       confirm: 'Delete',
       danger: true,
