@@ -46,6 +46,6 @@
     vector-effect: non-scaling-stroke;
   }
   .cut {
-    fill: color-mix(in srgb, CanvasText 10%, transparent);
+    fill: color-mix(in srgb, var(--text) 10%, transparent);
   }
 </style>

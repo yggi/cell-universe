@@ -10,6 +10,7 @@ Each phase is useful on its own before the next starts, on the desktop and on th
 - Samples still: recipes edited on the waveform, tags suggested from features.
 - Done: OPFS as home, a desktop folder as its mirror, synced both ways with pages merged key by key ([decision 015](decisions/015-home-and-mirror.md)).
 - Done: the tablet's layout: a drawer, the open page as a sheet, touch targets ([decision 016](decisions/016-the-tablets-layout.md)).
+- Done: three panes (tree, view, context), views by kind and by driver, a home, dark first ([decision 017](decisions/017-three-panes-and-a-dark-instrument.md)).
 - Done: Circuit Tracks packs read into the library, composed from anything in it (slots picked or dragged, sample time against 196.6 s, a moved project warned of) and built with every sample rendered at 48 kHz ([decision 009](decisions/009-circuit-tracks-packs.md)).
 - Done: the app's frame: the library at a glance, a view per kind as browsable trees, the devices' capabilities and tiers; served on GitHub Pages, offline after the first visit ([decision 011](decisions/011-served-on-github-pages.md)).
 - Done: devices found by their ports, added as pages, online or last synced, read into snapshots by their drivers ([decision 013](decisions/013-devices.md)); MIDI files kept as scores, drawn and played with tempo and swing.

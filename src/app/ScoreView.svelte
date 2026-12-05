@@ -108,7 +108,7 @@
     font: inherit;
     border-radius: 6px;
     border: 1px solid var(--line);
-    background: Canvas;
+    background: var(--bg);
     color: inherit;
   }
   input[type='range'] {

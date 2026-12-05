@@ -80,9 +80,9 @@
     min-height: 44px;
     font: inherit;
     padding: 0 0.75rem;
-    border-radius: 6px;
+    border-radius: var(--radius);
     border: 1px solid var(--line);
-    background: Canvas;
+    background: var(--bg);
     color: inherit;
   }
   .tags {
@@ -92,12 +92,13 @@
   }
   .chip {
     min-height: 32px;
-    border-radius: 999px;
+    border-radius: 2px;
     padding: 0 0.75rem;
   }
   .chip[aria-pressed='true'] {
-    background: var(--accent-soft);
+    background: var(--accent);
     border-color: var(--accent);
+    color: var(--accent-ink);
   }
   summary {
     min-height: 36px;

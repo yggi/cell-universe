@@ -1,10 +1,10 @@
-// How the app lays itself out (decision 002's surfaces, decision 016): the sidebar on a wide screen, a drawer on a
-// narrow one; a page opened beside its list on the desktop, sliding over it on a tablet or a phone. A touch screen up to
-// 1400 px wide (a 10-inch tablet in landscape) slides too, a mouse at the same width keeps three columns.
+// How the app lays itself out (decision 017, after 016): three panes, the library's tree, the open view and its context.
+// A pane the screen has no room for slides in over the view as a drawer: the context below 1360 px (a 10-inch tablet
+// in landscape keeps the tree beside the view), the tree too below 900 px (the tablet in portrait, a phone).
 import { MediaQuery } from 'svelte/reactivity';
 
-/** Wide enough for the sidebar. */
-export const sidebar = new MediaQuery('(min-width: 1101px)');
+/** Room for the tree beside the view. */
+export const treeFixed = new MediaQuery('(min-width: 900px)');
 
-/** The open page slides over its list, as a sheet. */
-export const sheet = new MediaQuery('(max-width: 1100px), (pointer: coarse) and (max-width: 1400px)');
+/** Room for the context too. */
+export const contextFixed = new MediaQuery('(min-width: 1360px)');

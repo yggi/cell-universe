@@ -1,6 +1,6 @@
 # 016 · The tablet's layout: the sidebar becomes a drawer below 1100 px, an open page slides over its list as a sheet on a touch screen up to 1400 px and on any narrower one
 
-**Date:** 2026-12-05 · **Status:** accepted (the owner, 2026-12-05: "go ahead. tablet layout", on decision 002's surfaces).
+**Date:** 2026-12-05 · **Status:** accepted, its layout superseded by [decision 017](017-three-panes-and-a-dark-instrument.md) (the owner, 2026-12-05: "go ahead. tablet layout", on decision 002's surfaces).
 
 ## Context
 

@@ -97,6 +97,11 @@
     });
 </script>
 
+<header class="viewhead">
+  <p class="label">Into the library · files are kept as they are, a page beside each</p>
+  <h1>Import</h1>
+</header>
+
 <div class="cols">
   <section>
     <h2>A Circuit Tracks pack</h2>
@@ -152,18 +157,18 @@
   <section>
     <h2>The EP-133</h2>
     <p class="soft">
-      Found and identified on the Devices view. Its samples, read over USB into the library, wait on ep133-sysex at a tag (<a
-        href="https://github.com/yggi/cell-universe/issues/3"
-        target="_blank"
-        rel="noreferrer"
-      >
-        cell-universe#3
-      </a>). Its samples are 46,875 Hz; the composer makes them 48 kHz for a pack.
+      Its samples come in over USB from the device's page: connect MIDI, open the EP-133 under Devices, and pull. What the library holds already is not read again. Its samples are
+      46,875 Hz; the composer makes them 48 kHz for a pack.
     </p>
+    <div class="row"><button onclick={() => route.go('devices')}>Devices</button></div>
   </section>
 </div>
 
 <style>
+  h2 {
+    font-size: 1.05rem;
+    margin: 1rem 0 0.5rem;
+  }
   .cols {
     display: grid;
     gap: var(--gap);
@@ -172,7 +177,7 @@
   }
   section {
     border: 1px solid var(--line);
-    border-radius: 8px;
+    background: var(--panel);
     padding: 0 var(--gap) var(--gap);
     min-width: 0;
   }
@@ -198,7 +203,7 @@
     padding: 0 0.5rem;
     border-radius: 6px;
     border: 1px solid var(--line);
-    background: Canvas;
+    background: var(--bg);
     color: inherit;
     flex: 1;
   }
@@ -208,8 +213,9 @@
   }
   .chip {
     border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 0 0.5rem;
+    border-radius: 2px;
+    padding: 0 0.45rem;
+    font-size: 0.8rem;
   }
   .slots {
     list-style: none;
