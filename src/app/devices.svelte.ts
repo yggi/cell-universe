@@ -15,6 +15,7 @@ import {
   type DeviceState,
   type Found,
   type Progress,
+  type RemoteControl,
   type ReadOptions,
 } from '../core';
 import { sha256 } from '../web/codec';
@@ -123,6 +124,32 @@ class Devices {
     if (!output || !isLive(data)) return false;
     output.send([...data]);
     return true;
+  }
+
+  /**
+   * What a device's input sends, handed to `take` as it arrives, while the device is plugged in: a remote control follows
+   * the device with it (its knobs turned, its pads pressed). A function that stops; nothing is heard without an input.
+   */
+  listen(page: DevicePage, take: (data: Uint8Array) => void): () => void {
+    const found = this.foundFor(page);
+    return found?.input && this.midi ? this.midi.listen(found.input.id, take) : () => {};
+  }
+
+  /**
+   * What a device holds now, as its remote control reads it (decision 021): the messages that would set the controls
+   * showing it, for a panel to take in. A string says why nothing was read.
+   */
+  async recall(page: DevicePage, control: RemoteControl, channels: Readonly<Record<string, number>>): Promise<{ messages: number[][]; problems: readonly string[] } | string> {
+    const found = this.foundFor(page);
+    if (!control.recall) return 'its remote control reads nothing back';
+    if (!this.midi || !found) return `${page.title} is not plugged in`;
+    const link = this.midi.linkTo(found);
+    if (typeof link === 'string') return link;
+    try {
+      return await control.recall(link, channels);
+    } finally {
+      link.close();
+    }
   }
 
   /** Stops the pull under way after the request in flight. */

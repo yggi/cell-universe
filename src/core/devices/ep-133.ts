@@ -1,17 +1,32 @@
 /**
  * Teenage Engineering EP-133 K.O. II. Facts: docs/devices.md. Its first read is the Universal Device Inquiry, which TE's
  * own tool sends and the device answers `F0 7E 33 06 02 00 20 76 20 00 01 00 00 00 00 00 F7` (yggi/ep133-sysex
- * `src/testing/fixtures.ts` @ ca8d819, a first-party trace on OS 2.5.1). Then, through ep133-sysex v0.2.0's safe tier and
+ * `src/testing/fixtures.ts` @ ca8d819, a first-party trace on OS 2.5.1). Then, through ep133-sysex v0.3.0's safe tier and
  * nothing else (its `SAFETY.md`, decision 004): `GREET` (the OS version), `FILE_INIT`, `LIST` of `/sounds` by page,
- * `METADATA GET` of each slot (its name, rate and channels) and, when asked, `GET_INIT` and `GET_DATA` of each slot's audio,
- * in the order KO-Multitool sends them (src/App.svelte, src/lib/device/download.ts @ 8b4b49e, run on OS 2.5.1).
+ * `METADATA GET` of each slot (its name, rate and channels) and, when asked, a `STAT` of each slot's node and then its audio
+ * by the package's `downloadSlot` (`GET_INIT`, `GET_DATA`; moved there from KO-Multitool, yggi/ep133-sysex#4), written as a
+ * WAV by its `toWav`: the device's bytes under a RIFF header, nothing resampled.
  * Its ports' names lifted from yggi/KO-Multitool `src/lib/transport/midi.ts` @ 8b4b49e (`guessPort`).
  */
 
-import { enumerate, fileInit, formatBytes, greet, NODE, nodeId, parseDeviceInfo, parseStat, readMetadata, stat, type Session } from '@yggi/ep133-sysex';
+import {
+  downloadSlot,
+  enumerate,
+  fileInit,
+  formatBytes,
+  greet,
+  NATIVE_RATE,
+  NODE,
+  nodeId,
+  parseDeviceInfo,
+  parseStat,
+  readMetadata,
+  stat,
+  toWav,
+  type Session,
+} from '@yggi/ep133-sysex';
 import type { Placement } from '../format/library';
 import type { Driver, DeviceState, Fact, Held, Kept, Link, ReadOptions } from './driver';
-import { downloadSlot, EP133_RATE, pcmWav } from './ep-133-audio';
 import { EP_133_CONTROL } from './ep-133-control';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from './identity';
 
@@ -82,7 +97,7 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
       size: e.size,
       ...(name ? { name } : {}),
       ...(typeof crc === 'number' || (typeof crc === 'string' && crc) ? { crc: String(crc) } : {}),
-      rate: rate && Number.isInteger(rate) && rate > 0 ? rate : EP133_RATE,
+      rate: rate && Number.isInteger(rate) && rate > 0 ? rate : NATIVE_RATE,
       channels: num(md.fields?.['channels']) === 2 ? 2 : 1,
     });
     onProgress?.({ phase: 'naming', done: i + 1, total: entries.length, current: label(e.node, name) });
@@ -123,7 +138,7 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
         audio: { rate: s.rate, channels: s.channels, bits: 16, frames: Math.floor(audio.bytes.length / (2 * s.channels)) },
         format: 'wav',
         ext: 'wav',
-        bytes: pcmWav(audio.bytes, s.rate, s.channels),
+        bytes: toWav(audio.bytes, s.rate, s.channels),
       });
       onProgress?.({ phase: 'pulling', done: i + 1, total: toPull.length, current: label(s.node, s.name) });
     }
@@ -157,7 +172,7 @@ export const EP_133_DRIVER: Driver = {
   remoteControl: EP_133_CONTROL,
   capabilities: [
     { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
-    { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.2.0: LIST, METADATA GET, GET', issue: '#3' },
+    { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: LIST, METADATA GET, STAT, GET', issue: '#3' },
     { what: "Played live: the pads' notes, vibrato and sustain (a remote control)", tier: 'spec', standing: 'done', via: "TE's EP-133 guide, 14.1, 14.2 and 14.5 (decision 020)" },
     { what: 'A backup of projects', tier: 'read', standing: 'planned', via: 'ep133-sysex at a tag' },
     { what: 'Samples sent', tier: 'replay', standing: 'planned', via: "TE's Sample Tool's traffic, ep133-sysex's write tier" },

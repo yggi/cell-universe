@@ -10,16 +10,14 @@
 import type { Driver, DeviceState, Held, Link } from './driver';
 import { readPatchSysex } from '../circuit/patch';
 import { CIRCUIT_TRACKS_CONTROL } from './circuit-tracks-control';
-
-const dumpRequest = (synth: 0 | 1) => Uint8Array.from([0xf0, 0x00, 0x20, 0x29, 0x01, 0x64, 0x40, synth, 0xf7]);
-const isCurrentPatch = (synth: 0 | 1) => (b: Uint8Array) => b.length === 350 && b[5] === 0x64 && b[6] === 0x00 && b[7] === synth;
+import { currentPatch } from './circuit-tracks-patch';
 
 export async function readCircuitTracks(link: Link): Promise<DeviceState> {
   const held: Held[] = [];
   const problems: string[] = [];
   for (const synth of [0, 1] as const) {
     if (synth) await link.pause(20);
-    const reply = await link.request(dumpRequest(synth), isCurrentPatch(synth), 1000);
+    const reply = await currentPatch(link, synth);
     if (!reply) {
       problems.push(`synth ${synth + 1}: no patch came back within a second`);
       continue;

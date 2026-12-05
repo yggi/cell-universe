@@ -1,6 +1,6 @@
 # 020 · Live control: a driver's remote control plays its device by the vendor's documented MIDI, and stores nothing
 
-**Date:** 2026-12-05 · **Status:** proposed (the owner, 2026-12-05: "device remote control with ui in the driver, lift from ko repo for ep-133, custom for circuit tracks"; cell-universe#9). The owner accepts it.
+**Date:** 2026-12-05 · **Status:** accepted (the owner asked for it on 2026-12-05: "device remote control with ui in the driver, lift from ko repo for ep-133, custom for circuit tracks", cell-universe#9; and accepted this record on 2026-12-05: "accept 020"). Amended by [decision 022](022-documented-is-done-persistent-is-asked-risky-is-off.md): a program change and a message the device keeps are sent too, asked first.
 
 ## Context
 
