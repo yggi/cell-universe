@@ -36,11 +36,11 @@ A tree is one way to show a view; lists, grids and the similarity graph are othe
 
 Three kinds of code ([decision 007](decisions/007-drivers-engines-transports.md)):
 
-| Kind | Owns | Examples |
-|---|---|---|
-| **Engine** | a sound model: its parameter schema, its patch codec, perhaps a simulation | DX7-style FM (M-VAVE FM-1, Dexed); Novation's Circuit synth engine (Circuit, Circuit Tracks); Zoom MS effects (MS-50G, 60B, 70CDR); logue units (NTS-1 mk2); cells |
-| **Driver** | a device model: its slots, capacity, accepted formats, quirks, the engines it hosts, its capabilities | EP-133, Circuit Tracks, FM-1, flow3r, a cells synth |
-| **Transport** | bytes in and out | webmidi's SysEx transport; a file; later serial or USB mass storage (flow3r) |
+| Kind          | Owns                                                                                                  | Examples                                                                                                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Engine**    | a sound model: its parameter schema, its patch codec, perhaps a simulation                            | DX7-style FM (M-VAVE FM-1, Dexed); Novation's Circuit synth engine (Circuit, Circuit Tracks); Zoom MS effects (MS-50G, 60B, 70CDR); logue units (NTS-1 mk2); cells |
+| **Driver**    | a device model: its slots, capacity, accepted formats, quirks, the engines it hosts, its capabilities | EP-133, Circuit Tracks, FM-1, flow3r, a cells synth                                                                                                                |
+| **Transport** | bytes in and out                                                                                      | webmidi's SysEx transport; a file; later serial or USB mass storage (flow3r)                                                                                       |
 
 A driver declares **capabilities**, each a trait with a safety tier ([decision 004](decisions/004-writes-follow-others-and-need-a-way-back.md)):
 `Reference` (the MIDI implementation), `ControlSurface`, `Audition`, `SampleStore`, `PatchBank`, `ProjectStore`, `OpaqueBackup`.
@@ -85,16 +85,16 @@ Translation between engines is lossy and is not promised; it is offered within a
 
 The full record is [decision 003](decisions/003-cells-items-are-fragment-files.md); what follows is what cells offers, read at yggi/cells 0db98db.
 
-| Wanted | In cells |
-|---|---|
-| a synth description | instrument and module fragments (`fragments/instruments/`, `fragments/modules/`, decision 067) |
-| its knobs | the fragment's signature: optional parameters with defaults, a jack a share from 0 to 1 (decision 065) |
-| a bank | a document of fragments: several signatures in one file, each part taken and hashed alone (decision 082) |
-| arpeggiators, sequencers, euclidean engines | plugin-fragments: WASM with no imports, deterministic, writing `fill()` braid text (decision 085) |
-| hearing it | the renderer: events in, samples out, pure, in a worklet; `writeWav` (decision 062) |
-| identity | `e3:`, a fragment's hash of its cells' identities; a rename changes nothing (decisions 075, 106) |
-| driving hardware | MIDI cards, `map=midi(10, 2)`; notes, velocities, bends; no CC and no program change yet |
-| finding things | the repository: query by style, fit, learn, recognise (`@yggi/cells/repository`, decisions 041, 048) |
+| Wanted                                      | In cells                                                                                                 |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| a synth description                         | instrument and module fragments (`fragments/instruments/`, `fragments/modules/`, decision 067)           |
+| its knobs                                   | the fragment's signature: optional parameters with defaults, a jack a share from 0 to 1 (decision 065)   |
+| a bank                                      | a document of fragments: several signatures in one file, each part taken and hashed alone (decision 082) |
+| arpeggiators, sequencers, euclidean engines | plugin-fragments: WASM with no imports, deterministic, writing `fill()` braid text (decision 085)        |
+| hearing it                                  | the renderer: events in, samples out, pure, in a worklet; `writeWav` (decision 062)                      |
+| identity                                    | `e3:`, a fragment's hash of its cells' identities; a rename changes nothing (decisions 075, 106)         |
+| driving hardware                            | MIDI cards, `map=midi(10, 2)`; notes, velocities, bends; no CC and no program change yet                 |
+| finding things                              | the repository: query by style, fit, learn, recognise (`@yggi/cells/repository`, decisions 041, 048)     |
 
 What follows here:
 
@@ -102,7 +102,7 @@ What follows here:
 - **A cells synth is a virtual device** in the devices view, as webmidi makes the built-in sound an output (webmidi decision 004).
 - **Rendering into samples is the bridge to hardware**: a cells instrument rendered to WAV is a sample like any other, loaded onto a device that has no engine for it.
 - **Hosting plugin-fragments makes cell-universe a cells host**: their fills run in a worker, with cells' window (at least 4 s filled ahead, chunks of 8 s, 250 ms before a worker counts as hung; cells `engine/buffer.ts`, decision 085 §6).
-- **cells' repository is stateless by design** (decision 048: the learned layer is plain data the frontend hands each query, never stored). Its algorithms stay in cells, which they read the language for; what cell-universe can take on is the store: personal fragments, learned layers, provenance and sync ([questions.md](questions.md#the-repository)).
+- **cells' repository is stateless by design** (decision 048: the learned layer is plain data the frontend hands each query, never stored). Its algorithms stay in cells, which they read the language for; cell-universe is the store: the user's own fragments and pieces, their provenance and their sync ([decision 008](decisions/008-the-users-fragments-live-here.md)).
 
 ## Storage and sync
 

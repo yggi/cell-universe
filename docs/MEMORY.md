@@ -6,14 +6,14 @@ Entrypoint for humans and agents: slow-change, shared knowledge about cell-unive
 
 A library manager for every musical device and format the owner has: a sample library, patches of every engine, projects and backups, configurations, kept local-first and moved between devices by drivers.
 The goal: a central place to manage the devices without gaps between ecosystems and without the manufacturers' apps.
-It is planned, not built: [shape.md](shape.md) argues the architecture, [roadmap.md](roadmap.md) the order, [devices.md](devices.md) what is known of each target, [questions.md](questions.md) what is open.
+Phase 0 is begun: the library's format, version 1, is written down ([format.md](format.md)) and read by `src/core/format/`; [shape.md](shape.md) argues the architecture, [roadmap.md](roadmap.md) the order, [devices.md](devices.md) what is known of each target, [questions.md](questions.md) what is open.
 
 ## The family
 
 The hub is [yggi/music-commons](https://github.com/yggi/music-commons).
 cell-universe is to be a frontend of three cores, each at a tag:
 
-- [cells](https://github.com/yggi/cells): the language; its fragments are the library's cells items, its renderer the in-browser synthesis, its repository (query, fit, learn) the search over them ([decision 003](decisions/003-cells-items-are-fragment-files.md)).
+- [cells](https://github.com/yggi/cells): the language; its fragments are the library's cells items, its renderer the in-browser synthesis, its repository (query, fit, learn) the search over them; the user's own fragments and pieces are stored here ([decisions 003](decisions/003-cells-items-are-fragment-files.md) and [008](decisions/008-the-users-fragments-live-here.md)).
 - [webmidi](https://github.com/yggi/webmidi): ports, the SysEx transport, the patchbay's book of devices, control panels as data.
 - [ep133-sysex](https://github.com/yggi/ep133-sysex): the EP-133's protocol, read-only today.
 
@@ -38,3 +38,4 @@ One line each; the record has the rationale. → [decisions/](decisions/README.m
 - 005 · The library is a folder of markdown pages and attachments, ours and versioned, which SilverBullet can open and sync; SilverBullet is one remote and one UI, never a dependency · → decisions/005-the-library-is-a-folder-of-pages.md
 - 006 · No Tone.js: cells renders synthesis, Web Audio plays and edits samples, a pure resampler makes renditions · → decisions/006-no-tone-js.md
 - 007 · Drivers, engines and transports: three kinds of code, a device hosts engines, a capability carries its tier · → decisions/007-drivers-engines-transports.md
+- 008 · The user's fragments and pieces live here, as pages of the library; cells computes (query, fit, learn at a tag); the seed stays cells' · → decisions/008-the-users-fragments-live-here.md

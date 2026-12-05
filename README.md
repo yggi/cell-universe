@@ -2,9 +2,15 @@
 
 A library for every musical device and format you own: samples, synth patches, projects and configurations, kept in one place and moved between devices, instead of walled into each manufacturer's app.
 
-The name follows [Cell studio](https://github.com/yggi/cell-studio) and *musica universalis*: it is directed at all devices and all formats.
+The name follows [Cell studio](https://github.com/yggi/cell-studio) and _musica universalis_: it is directed at all devices and all formats.
 
-**Status: planning.** There is no code yet; the shape is argued in [docs/shape.md](docs/shape.md) and the order of work in [docs/roadmap.md](docs/roadmap.md).
+**Status: phase 0 begun.** The library's file format is written down and read ([docs/format.md](docs/format.md)); no device is spoken to yet. The shape is argued in [docs/shape.md](docs/shape.md), the order of work in [docs/roadmap.md](docs/roadmap.md).
+
+```bash
+npm install
+npm run verify   # the gate before every push
+npm run dev
+```
 
 ## What it is to become
 

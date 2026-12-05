@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs `npm run verify` before a push and blocks the push if it fails: the gate, CI only a witness. A dirty tracked tree
+# is refused, since the push sends the commit and verify sees the tree. Never bypassed with --no-verify by an agent.
+# A simple form of yggi/webmidi .githooks/pre-push @ 7acb327, without its stamp, its count or its docs-only path.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if ! git diff --quiet HEAD --; then
+  echo "pre-push: the tree has changes not committed; commit them, then push" >&2
+  exit 1
+fi
+log="$(git rev-parse --git-dir)/cell-universe-verify-failed.log"
+if npm run verify >"$log" 2>&1; then
+  rm -f "$log"
+  echo "pre-push: npm run verify passed"
+else
+  tail -40 "$log" >&2
+  echo "pre-push: npm run verify failed; the whole output is in $log" >&2
+  exit 1
+fi

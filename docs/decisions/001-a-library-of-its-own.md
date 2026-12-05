@@ -9,7 +9,7 @@ KO-Multitool is a phone-first, read-only EP-133 tool; webmidi is the MIDI layer;
 
 ## Decision
 
-- **A new app, `yggi/cell-universe`**, named after Cell studio and *musica universalis*: it is directed at all devices and formats.
+- **A new app, `yggi/cell-universe`**, named after Cell studio and _musica universalis_: it is directed at all devices and formats.
 - **A frontend of cells, webmidi and ep133-sysex**, each at a tag; none of them imports it.
 - **Not KO-Multitool grown:** KO-Multitool stays the phone-first EP-133 tool, and the EP-133 driver both need moves to a core when the second consumer needs it (the charter's rule 6).
 - **Not a SilverBullet plugin:** SilverBullet can open and sync the library ([005](005-the-library-is-a-folder-of-pages.md)), and cell-universe runs without it.

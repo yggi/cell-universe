@@ -4,13 +4,25 @@ cell-universe is the family's library for devices and formats: samples, patches,
 
 ## State
 
-Planning: documents only, no code, no package, no checks yet.
+Phase 0 begun: the scaffold (Svelte 5, Vite, Vitest) and the library's format, version 1 ([docs/format.md](docs/format.md)), read by `src/core/format/`; no device is spoken to yet.
 The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md](docs/roadmap.md); what is undecided [docs/questions.md](docs/questions.md).
-The first pull request with code adds `npm run verify` and its pre-push hook, as cells and webmidi have them, before anything else.
+
+## Tools
+
+- `npm run verify`: everything a push needs: `check` (the purity typecheck of `src/core/`, the full typecheck, svelte-check), `format:check`, the tests. Its first run in a clone points git at `.githooks/` (`tools/hooks.mjs`), whose pre-push hook runs it and blocks a push that fails; never bypass it with `--no-verify`.
+- `npm run dev`: the app; `npx vitest run src/core/format/library.test.ts`: one file while iterating.
+
+## Layers
+
+- **`src/core/`**: pure, no DOM, no Node, no timers (`tsconfig.pure.json` typechecks it with no host types). The format's reader lives here.
+- **`src/`** beside it: the app, Svelte 5; it may import core, never the other way.
 
 ## Rules
 
-Judgment (nothing checks these yet; you do):
+Enforced: the purity of `src/core/`; Prettier owns whitespace; `tools/docs.test.ts` holds every docs page in `docs/INDEX.md`, every relative link resolving, every decision in `docs/MEMORY.md`.
+
+Judgment (nothing checks these; you do):
+
 - **A device is never written on a guess.** A driver writes only what a vendor documents or what a vendor's own tool was recorded doing, only to a device with a known way back, and only after a snapshot of what it overwrites ([decision 004](docs/decisions/004-writes-follow-others-and-need-a-way-back.md)).
 - **A fact about a device names its source** (a vendor document, a recorded trace, a sibling's file at a commit) and whether it was run on hardware or read.
 - **The library's files are ours**: markdown pages with frontmatter beside their attachments, readable by SilverBullet and by nothing in particular ([decision 005](docs/decisions/005-the-library-is-a-folder-of-pages.md)).

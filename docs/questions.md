@@ -9,13 +9,13 @@ The owner, 2026-12-05: cell-universe "might also align with or subsume the repos
 What cells has (read at yggi/cells 0db98db): `src/repository/`, exported as `@yggi/cells/repository`: query by style, fit, learn, recognise, extract, decompose, the catalogue; the seed library in `fragments/`, a module of cells.
 It is stateless by design: the learned layer is plain data a frontend hands each query, merged there, never stored (cells decision 048); and it reads the parser, the compiler and the meter's taps to judge a fragment's fit (cells decision 047).
 
-So there are three ways, from least to most:
+**Decided, 2026-12-05: the first way** ([decision 008](decisions/008-the-users-fragments-live-here.md)). The three, from least to most:
 
-1. **cell-universe stores, cells computes.** cell-universe keeps personal fragments, learned layers, provenance and sync, and hands them to cells' repository as its layer; cells keeps the algorithms and the seed. Nothing in cells moves. *Recommended first.*
+1. **cell-universe stores, cells computes.** cell-universe keeps personal fragments, learned layers, provenance and sync, and hands them to cells' repository as its layer; cells keeps the algorithms and the seed. Nothing in cells moves. _Chosen._
 2. **The seed library moves.** cells keeps the algorithms; its seed (`fragments/`) becomes content cell-universe serves. Cells' own tests read the seed, so this needs cells to keep a test copy or take it at a tag.
 3. **The repository moves.** Its modules leave cells for a core of their own. They read the language's internals (fit compiles, recognise reads), so this is a large extraction, like cells' own out of Cell studio.
 
-Whose: the owner's, with a handshake on cells and Jambot; how Jambot stores what its jams learn today is not read here.
+Left open: whether Jambot keeps what its jams learn in a library later (Jambot's choice; how it stores it today is not read here).
 
 ## A studio
 
@@ -43,4 +43,4 @@ To file on cells as a handshake when cell-universe needs them, not before:
 
 ## Words
 
-Clashes to write in the hub's glossary before a file carries them: *plugin* (cells' show plugins and plugin-fragments; here, drivers), *slot* (a cells MIDI card's output slot; an EP-133 sample slot), *fill* (a plugin-fragment's fill; the drum-fill fragments), *patch* (flow3r-aeiou's JSON instrument; cells' `edit` patch of a text; a synth patch here), *kit*, *instrument*, *module*, *project*.
+Clashes to write in the hub's glossary before a file carries them: _plugin_ (cells' show plugins and plugin-fragments; here, drivers), _slot_ (a cells MIDI card's output slot; an EP-133 sample slot), _fill_ (a plugin-fragment's fill; the drum-fill fragments), _patch_ (flow3r-aeiou's JSON instrument; cells' `edit` patch of a text; a synth patch here), _kit_, _instrument_, _module_, _project_.
