@@ -2,6 +2,7 @@
   // The pages of some kinds as a tree of their folders, searched by title, name and tag.
   import type { LibraryPage } from '../core';
   import Waveicon from './Waveicon.svelte';
+  import { carry } from './dnd';
 
   let {
     pages,
@@ -51,13 +52,7 @@
       <ul>
         {#each list as p (p.name)}
           <li>
-            <button
-              class="item"
-              aria-current={selected === p.name}
-              {draggable}
-              ondragstart={(e) => e.dataTransfer?.setData('text/x-cell-universe-page', p.name)}
-              onclick={() => onpick(p)}
-            >
+            <button class="item" aria-current={selected === p.name} {draggable} ondragstart={(e) => carry(e, { page: p.name })} onclick={() => onpick(p)}>
               <Waveicon page={p} /><span class="title">{p.title}</span>
               {#if p.kind === 'recording' && p.frames && p.rate}<span class="soft">
                   {(p.frames / p.rate).toFixed(2)} s

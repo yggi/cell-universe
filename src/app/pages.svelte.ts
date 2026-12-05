@@ -1,7 +1,7 @@
 // A page made, renamed, retagged, copied or deleted (decision 023): each a write of whole files through the session, so
 // the tree and the views follow; a delete keeps what it took until the toast's Undo is gone, and asks first when other
 // pages link to what it takes (decision 022: a loss is told before it happens).
-import { copyOf, filesOf, newNote, referencesTo, withKey, withTags, withTitle, type LibraryFile, type LibraryPage } from '../core';
+import { copyOf, filesOf, newNote, normalTags, referencesTo, withKey, withTags, withTitle, type LibraryFile, type LibraryPage } from '../core';
 import { readBytes, removeFiles } from '../web/store';
 import { dialogs } from './dialogs.svelte';
 import { route, viewOf } from './route.svelte';
@@ -10,39 +10,79 @@ import { now, session } from './session.svelte';
 const taken = (n: string) => !!session.library?.pages.has(n);
 const text = async (name: string) => new TextDecoder().decode(await readBytes(session.store!, `${name}.md`));
 
-async function rewritten(page: LibraryPage, change: (text: string) => { readonly text: string } | { readonly problem: string }): Promise<void> {
-  const r = change(await text(page.name));
-  if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
-  await session.write([{ path: `${page.name}.md`, data: r.text }]);
+/**
+ * Pages' texts written back as they were before an edit: an Undo's work (decision 025). Every edit of a page's own text
+ * keeps what it replaced until its toast is gone.
+ */
+export function undoTo(before: readonly LibraryFile[], what: string): NonNullable<Parameters<typeof session.task>[2]> {
+  return {
+    label: 'Undo',
+    run: () =>
+      void session.task('Undoing…', async () => {
+        await session.write(before);
+        session.status = `Undone: ${what}`;
+      }),
+  };
+}
+
+/**
+ * A page's text changed by a rule from core, written, and told with an Undo; `say` is what the toast says, the change
+ * made. A change that leaves the text as it was writes nothing and says nothing.
+ */
+export function editPage(
+  what: string,
+  page: { readonly name: string; readonly title: string },
+  change: (text: string) => { readonly text: string } | { readonly problem: string },
+  say: string,
+) {
+  const before: LibraryFile[] = [];
+  return session.task(
+    what,
+    async () => {
+      const was = await text(page.name);
+      const r = change(was);
+      if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
+      if (r.text === was) {
+        session.status = '';
+        return;
+      }
+      before.push({ path: `${page.name}.md`, data: was });
+      await session.write([{ path: `${page.name}.md`, data: r.text }]);
+      session.status = say;
+    },
+    undoTo(before, say),
+  );
 }
 
 export const retitle = (page: LibraryPage, title: string) =>
-  session.task('Renaming…', async () => {
-    if (!title.trim() || title.trim() === page.title) return;
-    await rewritten(page, (t) => withTitle(t, title));
-    session.status = `${page.title} is now ${title.trim()}.`;
-  });
+  !title.trim() || title.trim() === page.title ? Promise.resolve(true) : editPage('Renaming…', page, (t) => withTitle(t, title), `${page.title} is now ${title.trim()}.`);
 
-/** The page's tags set as given (normal, each once); quiet, since the chips show it. */
+/** The page's tags set as given (normal, each once). */
 export const retag = (page: LibraryPage, tags: readonly string[]) =>
-  session.task('Tagging…', async () => {
-    await rewritten(page, (t) => withTags(t, tags));
-    session.status = '';
-  });
+  editPage('Tagging…', page, (t) => withTags(t, tags), tags.length ? `${page.title}: ${normalTags(tags).join(', ')}.` : `${page.title} has no tags.`);
 
 /** A tag added to many pages at once, or taken from them. */
-export const tagAll = (pages: readonly LibraryPage[], tag: string, put: boolean) =>
-  session.task(put ? 'Tagging…' : 'Untagging…', async () => {
-    const files: LibraryFile[] = [];
-    for (const p of pages) {
-      const next = put ? [...p.tags, tag] : p.tags.filter((t) => t !== tag);
-      const r = withTags(await text(p.name), next);
-      if ('problem' in r) throw new Error(`${p.title}: ${r.problem}`);
-      files.push({ path: `${p.name}.md`, data: r.text });
-    }
-    await session.write(files);
-    session.status = `${tag} ${put ? 'added to' : 'taken from'} ${pages.length} page${pages.length === 1 ? '' : 's'}.`;
-  });
+export const tagAll = (pages: readonly LibraryPage[], tag: string, put: boolean) => {
+  const before: LibraryFile[] = [];
+  const say = `${tag} ${put ? 'added to' : 'taken from'} ${pages.length} page${pages.length === 1 ? '' : 's'}.`;
+  return session.task(
+    put ? 'Tagging…' : 'Untagging…',
+    async () => {
+      const files: LibraryFile[] = [];
+      for (const p of pages) {
+        const was = await text(p.name);
+        const next = put ? [...p.tags, tag] : p.tags.filter((t) => t !== tag);
+        const r = withTags(was, next);
+        if ('problem' in r) throw new Error(`${p.title}: ${r.problem}`);
+        before.push({ path: `${p.name}.md`, data: was });
+        files.push({ path: `${p.name}.md`, data: r.text });
+      }
+      await session.write(files);
+      session.status = say;
+    },
+    undoTo(before, say),
+  );
+};
 
 export const makeNote = (title: string) =>
   session.task('Making a note…', async () => {
@@ -201,8 +241,6 @@ export const PROTECTED = new Set([
 
 /** A key of the page's own set, changed or taken out (undefined); quiet, since the field shows it. */
 export const setProperty = (page: LibraryPage, key: string, value: string | number | boolean | undefined) =>
-  session.task('Saving…', async () => {
-    if (PROTECTED.has(key)) throw new Error(`${key} is the format's: it changes by its own control.`);
-    await rewritten(page, (t) => withKey(t, key, value));
-    session.status = '';
-  });
+  PROTECTED.has(key)
+    ? Promise.reject(new Error(`${key} is the format's: it changes by its own control.`))
+    : editPage('Saving…', page, (t) => withKey(t, key, value), value === undefined ? `${key} taken out of ${page.title}.` : `${page.title}: ${key} is ${value}.`);

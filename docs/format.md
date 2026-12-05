@@ -100,9 +100,10 @@ Slots matter where a device refers by number: a Circuit Tracks project plays the
 
 ### `crate`
 
-| Key       | Value                         |
-| --------- | ----------------------------- |
-| `members` | a list of links, in its order |
+| Key       | Value                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `members` | a list of links, in its order                                                                                                                                |
+| `order`   | optional: the order it keeps as pages join, `title`, `kind`, `length` or `added` (the newest first); absent, its order is the owner's by hand (decision 025) |
 
 ### `device`
 

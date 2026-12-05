@@ -27,10 +27,9 @@
   import { download, play } from './audio';
   import { composer } from './composer.svelte';
   import PageList from './PageList.svelte';
+  import { carry, taken } from './dnd';
   import { now, session } from './session.svelte';
 
-  const PAGE = 'text/x-cell-universe-page';
-  const SLOT = 'text/x-cell-universe-slot';
   let what = $state<SlotKind>('samples');
   let selected = $state<number | null>(0);
   let moving = $state<number | null>(null);
@@ -68,10 +67,12 @@
 
   function drop(e: DragEvent, i: number) {
     e.preventDefault();
-    const page = e.dataTransfer?.getData(PAGE);
-    const from = e.dataTransfer?.getData(SLOT);
-    if (from) composer.set(swap(c, what, Number(from), i));
-    else if (page && fitsSlot(library?.pages.get(page), what)) put(page, i);
+    const page = taken(e, 'page');
+    const from = taken(e, 'slot');
+    if (from) {
+      const [list, at] = JSON.parse(from) as [string, number];
+      if (list === what) composer.set(swap(c, what, at, i));
+    } else if (page && fitsSlot(library?.pages.get(page), what)) put(page, i);
   }
 
   async function hear(name: string) {
@@ -184,7 +185,7 @@
               class:filled={name}
               aria-current={selected === i}
               draggable={name !== null}
-              ondragstart={(e) => e.dataTransfer?.setData(SLOT, String(i))}
+              ondragstart={(e) => carry(e, { slot: JSON.stringify([what, i]), ...(name ? { page: name } : {}) })}
               ondragover={(e) => e.preventDefault()}
               ondrop={(e) => drop(e, i)}
               onclick={() => tapSlot(i)}
