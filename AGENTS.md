@@ -4,7 +4,7 @@ cell-universe is the family's library for devices and formats: samples, patches,
 
 ## State
 
-Phase 0 under way: the library's format, version 1 ([docs/format.md](docs/format.md)), read by `src/core/format/`; Circuit Tracks packs read, composed and built (`src/core/circuit/`, `src/core/library/compose.ts`, decision 009); samples imported and rendered for a device (`src/core/audio/`, decision 010); the drivers as data (`src/core/drivers.ts`); the app's views in `src/app/`; served on GitHub Pages (decision 011). No device is spoken to over MIDI yet.
+Phase 0 under way: the library's format, version 2 ([docs/format.md](docs/format.md), decision 012: recordings, scores, instruments, processors, data, bundles, crates, devices), read and migrated from version 1 by `src/core/format/`; Circuit Tracks packs read, composed and built as bundles (`src/core/circuit/`, `src/core/library/compose.ts`, decision 009); recordings imported and rendered for a device (`src/core/audio/`, decision 010); MIDI files read and played as scores (`src/core/midi/`, `src/app/player.ts`); devices found by port, added as pages and read into snapshots by their drivers (`src/core/devices/`, decision 013): the Circuit Tracks' two current patches, the EP-133's identity; the app's views in `src/app/`; served on GitHub Pages (decision 011). Nothing is written to a device yet; the library at home in OPFS, mirrored both ways to a desktop folder (`src/core/sync/`, `src/web/mirror.ts`, decision 015).
 The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md](docs/roadmap.md); what is undecided [docs/questions.md](docs/questions.md).
 
 ## Tools
@@ -16,7 +16,7 @@ The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md]
 ## Layers
 
 - **`src/core/`**: pure, no DOM, no Node, no timers (`tsconfig.pure.json` typechecks it with no host types). The format's reader lives here.
-- **`src/web/`**: what the browser hands core (compression, hashing) and the library's store (OPFS or a picked folder).
+- **`src/web/`**: what the browser hands core (compression, hashing) the library's home in OPFS (`store.ts`) and its mirror in a picked folder (`mirror.ts`, decision 015).
 - **`src/app/`** and `src/App.svelte`: the app, Svelte 5, a view per file, its state in `*.svelte.ts`; it may import core and web, never the other way.
 - **`public/`**: the manifest, the icons and the service worker, copied as they are (decision 011).
 - `fixtures/circuit/tiny.circuittrackspack` is written by `tools/fixtures/make-circuit-pack.py` (Python's zipfile, an independent writer).

@@ -4,22 +4,24 @@ Each phase is useful on its own before the next starts, on the desktop and on th
 
 ## 0 · The library and the samples
 
-- Done: the library's file format written down, version 1, and read ([format.md](format.md), [decision 005](decisions/005-the-library-is-a-folder-of-pages.md)).
+- Done: the library's file format written down, version 1, and read ([format.md](format.md), [decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); version 2, its kinds by what flows in and out and its links as SilverBullet indexes them, with a migration ([decision 012](decisions/012-what-an-item-is.md)).
 - Done: the project scaffold: Svelte 5, Vite, Vitest, `npm run verify` and its pre-push hook.
-- Done: samples imported from WAV files (content addressing, the same bytes skipped), waveform outlines, audition as is and as each device gets it, renditions by a pure resampler with vectors ([decision 010](decisions/010-renditions.md)).
+- Done: recordings imported from WAV files (content addressing, the same bytes skipped), waveform outlines, audition as is and as each device gets it, renditions by a pure resampler with vectors ([decision 010](decisions/010-renditions.md)).
 - Samples still: recipes edited on the waveform, tags suggested from features.
-- OPFS as home, a desktop folder as mirror; the tablet's layout from the first screen.
+- Done: OPFS as home, a desktop folder as its mirror, synced both ways with pages merged key by key ([decision 015](decisions/015-home-and-mirror.md)).
+- The tablet's layout from the first screen.
 - Done: Circuit Tracks packs read into the library, composed from anything in it (slots picked or dragged, sample time against 196.6 s, a moved project warned of) and built with every sample rendered at 48 kHz ([decision 009](decisions/009-circuit-tracks-packs.md)).
-- Done: the app's frame: the library at a glance, samples, patches, projects, sets, cells and devices as browsable trees, the devices' capabilities and tiers; served on GitHub Pages, offline after the first visit ([decision 011](decisions/011-served-on-github-pages.md)).
+- Done: the app's frame: the library at a glance, a view per kind as browsable trees, the devices' capabilities and tiers; served on GitHub Pages, offline after the first visit ([decision 011](decisions/011-served-on-github-pages.md)).
+- Done: devices found by their ports, added as pages, online or last synced, read into snapshots by their drivers ([decision 013](decisions/013-devices.md)); MIDI files kept as scores, drawn and played with tempo and swing.
 - The EP-133 read: a snapshot of its library pulled in as a backup, through ep133-sysex at a tag.
 
-## 1 · Patches, cells first
+## 1 · Instruments, cells first
 
 - The parameter schema's format, proposed to the hub as a contract.
 - The user's cells fragments and pieces stored and managed as pages, searched through cells' repository ([decision 008](decisions/008-the-users-fragments-live-here.md)).
-- Cells fragments as patches: the signature read as the schema, a generated control surface (a webmidi panel), a preview through cells' renderer.
+- Cells fragments as instruments: the signature read as the schema, a generated control surface (a webmidi panel), a preview through cells' renderer.
 - Rendering a cells instrument into a sample.
-- Circuit Tracks patches read and written by Novation's documented SysEx.
+- Circuit Tracks patches read (done: the two current ones) and written by Novation's documented SysEx.
 - The generic SysEx librarian (L1) for the FM-1 and the Zoom pedals.
 
 ## 2 · Writing, by replay

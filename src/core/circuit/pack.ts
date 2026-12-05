@@ -9,6 +9,7 @@
  * (Novation's Components guide); a project is 160,780 bytes and plays the pack's patches and samples by slot.
  */
 
+import { embed, linked, linkTo } from '../format/library';
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { readWavInfo } from '../wav';
@@ -195,27 +196,35 @@ export function slug(text: string, fallback: string): string {
 }
 
 /**
- * A pack as pages of the library (docs/format.md): a sample page per sample, a patch page per patch, a project page per
- * project, each beside its file, and a set page holding them in their slots. `sha256` gives a file's hex digest.
+ * A pack as pages of the library (docs/format.md, decision 012): a recording per sample, an instrument per patch (engine
+ * `circuit`), a bundle per project (layout `circuit-tracks/project`, its `.ncs` attached, played with its pack), each beside
+ * its file, and a bundle for the pack (layout `circuit-tracks/pack`) holding them in their slots. `sha256` gives a file's hex digest.
  */
 export async function packPages(
   pack: Pack,
-  options: { readonly slug: string; readonly sha256: Sha256; readonly created?: string; readonly source?: string },
+  options: { readonly slug: string; readonly sha256: Sha256; readonly added?: string; readonly source?: string },
 ): Promise<readonly LibraryFile[]> {
   const out: LibraryFile[] = [];
-  const set = `sets/${options.slug}`;
+  const set = `packs/${options.slug}`;
   const common = (title: string, tags: readonly string[]): { [key: string]: YamlValue } => ({
     title,
     tags: [...tags],
-    ...(options.created ? { created: options.created } : {}),
-    source: set,
+    ...(options.added ? { added: options.added } : {}),
+    source: linkTo(set),
   });
   const pad = (n: number, width: number) => String(n).padStart(width, '0');
-  const add = async (dir: string, base: string, ext: string, data: Uint8Array, frontmatter: (attachment: string, hash: string) => { [key: string]: YamlValue }, body: string) => {
+  const add = async (
+    dir: string,
+    base: string,
+    ext: string,
+    data: Uint8Array,
+    frontmatter: (attachment: string, hash: string) => { [key: string]: YamlValue },
+    body: (attachment: string) => string,
+  ) => {
     const file = `${base}.${ext}`;
     const hash = `sha256:${await options.sha256(data)}`;
     out.push({ path: `${dir}/${file}`, data });
-    out.push({ path: `${dir}/${base}.md`, data: writePage({ frontmatter: frontmatter(file, hash), body }) });
+    out.push({ path: `${dir}/${base}.md`, data: writePage({ frontmatter: frontmatter(file, hash), body: body(file) }) });
     return `${dir}/${base}`;
   };
 
@@ -226,15 +235,15 @@ export async function packPages(
       continue;
     }
     const info = readWavInfo(s.wav);
-    const format: { [key: string]: YamlValue } = 'problem' in info ? {} : { rate: info.rate, channels: info.channels, bits: info.bits, frames: info.frames };
+    const audio: { [key: string]: YamlValue } = 'problem' in info ? {} : { rate: info.rate, channels: info.channels, bits: info.bits, frames: info.frames };
     samples.push(
       await add(
-        `samples/${options.slug}`,
+        `recordings/${options.slug}`,
         `${pad(i, 2)}-${slug(s.name, 'sample')}`,
         'wav',
         s.wav,
-        (attachment, hash) => ({ kind: 'sample', ...common(s.name || `Sample ${i + 1}`, ['circuit-tracks']), attachment, hash, ...format }),
-        `Sample slot ${i} of the pack [[${set}]].\n`,
+        (attachment, hash) => ({ kind: 'recording', ...common(s.name || `Sample ${i + 1}`, ['circuit-tracks']), format: 'wav', attachment, hash, ...audio }),
+        (file) => `${embed(s.name || `Sample ${i + 1}`, file)}\n\nSample slot ${i} of the pack [[${set}]].\n`,
       ),
     );
   }
@@ -246,20 +255,21 @@ export async function packPages(
     }
     patches.push(
       await add(
-        `patches/${options.slug}`,
+        `instruments/${options.slug}`,
         `${pad(i, 3)}-${slug(p.name, 'patch')}`,
         'syx',
         patchSysex(p.body),
         (attachment, hash) => ({
-          kind: 'patch',
+          kind: 'instrument',
           ...common(p.name || `Patch ${i + 1}`, ['circuit-tracks']),
           engine: 'circuit',
+          format: 'syx',
           attachment,
           hash,
           category: p.category,
           genre: p.genre,
         }),
-        `Patch slot ${i} of the pack [[${set}]], as a 350-byte Replace Current Patch message.\n`,
+        () => `Patch slot ${i} of the pack [[${set}]], as a 350-byte Replace Current Patch message.\n`,
       ),
     );
   }
@@ -275,19 +285,27 @@ export async function packPages(
         `${pad(i, 2)}-${slug(p.name, 'project')}`,
         'ncs',
         p.ncs,
-        (attachment, hash) => ({ kind: 'project', ...common(p.name || `Project ${i + 1}`, ['circuit-tracks']), format: 'circuit-tracks-ncs', attachment, hash }),
-        `Project slot ${i} of the pack [[${set}]]: it plays the pack's patches and samples by their slots.\n`,
+        (attachment, hash) => ({
+          kind: 'bundle',
+          ...common(p.name || `Project ${i + 1}`, ['circuit-tracks']),
+          layout: 'circuit-tracks/project',
+          format: 'circuit-tracks-ncs',
+          attachment,
+          hash,
+        }),
+        () => `Project slot ${i} of the pack [[${set}]]: it plays the pack's patches and samples by their slots.\n`,
       ),
     );
   }
   const frontmatter: { [key: string]: YamlValue } = {
-    kind: 'set',
+    kind: 'bundle',
     title: pack.name || options.slug,
     tags: ['circuit-tracks', 'pack'],
-    ...(options.created ? { created: options.created } : {}),
+    ...(options.added ? { added: options.added } : {}),
     ...(options.source ? { source: options.source } : {}),
+    layout: 'circuit-tracks/pack',
     color: pack.color,
-    slots: { samples, patches, projects },
+    slots: { samples: samples.map(linked), patches: patches.map(linked), projects: projects.map(linked) },
   };
   const counted = (l: readonly (string | null)[]) => l.filter(Boolean).length;
   out.push({

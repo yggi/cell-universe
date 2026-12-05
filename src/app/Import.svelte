@@ -1,6 +1,6 @@
 <script lang="ts">
   // Bringing things into the library: a Circuit Tracks pack split into its parts, WAV files as samples, the EP-133 later.
-  import { packPages, readPack, readWavInfo, samplePages, slug, type LibraryFile, type Pack } from '../core';
+  import { packPages, readPack, readWavInfo, samplePages, scorePages, slug, type LibraryFile, type Pack } from '../core';
   import { inflate, sha256 } from '../web/codec';
   import { play } from './audio';
   import { route } from './route.svelte';
@@ -8,7 +8,8 @@
 
   let pack = $state<Pack | null>(null);
   let packFile = $state('');
-  let folder = $state('samples/imported');
+  let folder = $state('recordings/imported');
+  let scoreFolder = $state('scores/imported');
   const count = (l: readonly unknown[]) => l.filter(Boolean).length;
   const seconds = (wav: Uint8Array) => {
     const i = readWavInfo(wav);
@@ -36,11 +37,11 @@
     session.task('Adding the pack to the library…', async () => {
       if (!pack) return;
       const s = slug(pack.name, 'pack');
-      const files = await packPages(pack, { slug: s, sha256, created: now(), source: packFile });
+      const files = await packPages(pack, { slug: s, sha256, added: now(), source: packFile });
       await session.write(files);
       session.status = `Added ${pack.name}: ${files.length} files.`;
       pack = null;
-      route.go('sets', `sets/${s}`);
+      route.go('bundles', `packs/${s}`);
     });
 
   const addWavs = (e: Event) =>
@@ -55,7 +56,7 @@
         .map((p) => slug(p, 'samples'))
         .join('/');
       for (const f of input.files ?? []) {
-        const got = await samplePages({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, { dir, sha256, created: now(), tags: ['imported'] });
+        const got = await samplePages({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, { dir, sha256, added: now(), tags: ['imported'] });
         if ('problem' in got) problems.push(got.problem);
         else if (known.has(got.hash)) skipped.push(f.name);
         else {
@@ -65,7 +66,33 @@
       }
       if (files.length) await session.write(files);
       input.value = '';
-      session.status = `Imported ${files.length / 2} sample${files.length === 2 ? '' : 's'}${skipped.length ? `; ${skipped.length} already in the library` : ''}.`;
+      session.status = `Imported ${files.length / 2} recording${files.length === 2 ? '' : 's'}${skipped.length ? `; ${skipped.length} already in the library` : ''}.`;
+      session.problems = problems;
+    });
+
+  const addMidi = (e: Event) =>
+    session.task('Importing MIDI files…', async () => {
+      const input = e.currentTarget as HTMLInputElement;
+      const known = new Set([...(session.library?.pages.values() ?? [])].flatMap((p) => ('hash' in p && p.hash ? [p.hash] : [])));
+      const files: LibraryFile[] = [];
+      const problems: string[] = [];
+      let skipped = 0;
+      const dir = scoreFolder
+        .split('/')
+        .map((p) => slug(p, 'scores'))
+        .join('/');
+      for (const f of input.files ?? []) {
+        const got = await scorePages({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, { dir, sha256, added: now(), tags: ['imported'] });
+        if ('problem' in got) problems.push(got.problem);
+        else if (known.has(got.hash)) skipped++;
+        else {
+          known.add(got.hash);
+          files.push(...got.files);
+        }
+      }
+      if (files.length) await session.write(files);
+      input.value = '';
+      session.status = `Imported ${files.length / 2} MIDI file${files.length === 2 ? '' : 's'} as scores${skipped ? `; ${skipped} already in the library` : ''}.`;
       session.problems = problems;
     });
 </script>
@@ -73,7 +100,10 @@
 <div class="cols">
   <section>
     <h2>A Circuit Tracks pack</h2>
-    <p class="soft">A <code>.circuittrackspack</code> from Novation Components: its samples, patches and projects become pages, and a set keeps them in their slots.</p>
+    <p class="soft">
+      A <code>.circuittrackspack</code> from Novation Components: its samples become recordings, its patches instruments and its projects bundles, and a bundle for the pack keeps them
+      in their slots.
+    </p>
     <label class="file"><input type="file" accept=".circuittrackspack,application/zip" disabled={session.busy} onchange={openPack} /></label>
     {#if pack}
       <div class="row">
@@ -105,7 +135,7 @@
   </section>
 
   <section>
-    <h2>Samples</h2>
+    <h2>Sounds</h2>
     <p class="soft">WAV files, kept as they are; a file already in the library (the same bytes) is skipped.</p>
     <label>Into the folder <input class="text" bind:value={folder} /></label>
     <label class="file"><input type="file" accept=".wav,audio/wav,audio/x-wav" multiple disabled={session.busy || !session.library} onchange={addWavs} /></label>
@@ -113,9 +143,20 @@
   </section>
 
   <section>
+    <h2>MIDI files</h2>
+    <p class="soft">Standard MIDI files, kept as they are: scores, to play through any instrument.</p>
+    <label>Into the folder <input class="text" bind:value={scoreFolder} /></label>
+    <label class="file"><input type="file" accept=".mid,.midi,audio/midi,audio/x-midi" multiple disabled={session.busy || !session.library} onchange={addMidi} /></label>
+  </section>
+
+  <section>
     <h2>The EP-133</h2>
     <p class="soft">
-      Its samples, read over USB into the library, wait on ep133-sysex at a tag (<a href="https://github.com/yggi/cell-universe/issues/3" target="_blank" rel="noreferrer">
+      Found and identified on the Devices view. Its samples, read over USB into the library, wait on ep133-sysex at a tag (<a
+        href="https://github.com/yggi/cell-universe/issues/3"
+        target="_blank"
+        rel="noreferrer"
+      >
         cell-universe#3
       </a>). Its samples are 46,875 Hz; the composer makes them 48 kHz for a pack.
     </p>

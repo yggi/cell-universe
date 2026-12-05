@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A pack composed from anything in the library: pick a slot, then a page (or drag one onto it); saved as a set page,
+  // A pack composed from anything in the library: pick a slot, then a page (or drag one onto it); saved as a bundle (layout circuit-tracks/pack),
   // then built into a .circuittrackspack with every sample made 48 kHz mono 16-bit (cell-universe#4).
   import {
     checkComposition,
@@ -12,10 +12,13 @@
     swap,
     writePack,
     CIRCUIT_TRACKS,
-    KIND_OF,
+    fitsSlot,
+    isItem,
+    PACK_LAYOUT,
+    SLOT_HOLDS,
     SAMPLE_SECONDS,
     SLOT_KINDS,
-    type SetPage,
+    type BundlePage,
     type SlotKind,
   } from '../core';
   import { deflate } from '../web/codec';
@@ -34,9 +37,13 @@
 
   const c = $derived(composer.current);
   const library = $derived(session.library);
-  const sets = $derived([...(library?.pages.values() ?? [])].filter((p): p is SetPage => p.kind === 'set' && Object.keys(p.slots).length > 0));
+  const sets = $derived(
+    [...(library?.pages.values() ?? [])].filter(
+      (p): p is BundlePage => p.kind === 'bundle' && (p.layout === PACK_LAYOUT || (p.layout === undefined && p.device === undefined && Object.keys(p.slots).length > 0)),
+    ),
+  );
   const check = $derived(library ? checkComposition(library, c) : { problems: [], warnings: [], seconds: 0 });
-  const candidates = $derived([...(library?.pages.values() ?? [])].filter((p) => p.kind === KIND_OF[what]));
+  const candidates = $derived([...(library?.pages.values() ?? [])].filter((p) => fitsSlot(p, what)));
   const titleOf = (name: string) => library?.pages.get(name)?.title ?? name;
   const used = (k: SlotKind) => c.slots[k].filter(Boolean).length;
 
@@ -64,12 +71,12 @@
     const page = e.dataTransfer?.getData(PAGE);
     const from = e.dataTransfer?.getData(SLOT);
     if (from) composer.set(swap(c, what, Number(from), i));
-    else if (page && library?.pages.get(page)?.kind === KIND_OF[what]) put(page, i);
+    else if (page && fitsSlot(library?.pages.get(page), what)) put(page, i);
   }
 
   async function hear(name: string) {
     const page = library?.pages.get(name);
-    if (page?.kind !== 'sample' || !session.store) return;
+    if (!fitsSlot(page, 'samples') || !isItem(page) || !session.store) return;
     const r = await renditionOf(session.store, page, CIRCUIT_TRACKS);
     if ('problem' in r) session.problems = [r.problem];
     else await play(r.wav);
@@ -83,11 +90,11 @@
   };
 
   const save = () =>
-    session.task('Saving the set…', async () => {
-      const previous = c.set ? library?.pages.get(c.set) : undefined;
-      const file = compositionPage(c, { created: now(), ...(previous?.kind === 'set' ? { previous } : {}) });
+    session.task('Saving the pack…', async () => {
+      const previous = c.bundle ? library?.pages.get(c.bundle) : undefined;
+      const file = compositionPage(c, { added: now(), ...(previous?.kind === 'bundle' ? { previous } : {}) });
       await session.write([file]);
-      composer.set({ ...c, set: file.path.slice(0, -3) }, false);
+      composer.set({ ...c, bundle: file.path.slice(0, -3) }, false);
       session.status = `Saved ${file.path}.`;
     });
 
@@ -98,7 +105,7 @@
         session.problems = check.problems;
         return;
       }
-      if (composer.dirty || !c.set) await save();
+      if (composer.dirty || !c.bundle) await save();
       const spec = await specOf(session.store, session.library!, composer.current, (s) => (session.status = `Making renditions… ${s}`));
       if ('problems' in spec) {
         session.problems = spec.problems;
@@ -123,14 +130,14 @@
 {:else}
   <div class="bar">
     <label>
-      From <select onchange={openSet} value={c.set ?? ''}>
+      From <select onchange={openSet} value={c.bundle ?? ''}>
         <option value="">A new pack</option>
         {#each sets as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
       </select>
     </label>
     <label>Name <input value={c.title} oninput={(e) => composer.set({ ...c, title: e.currentTarget.value })} /></label>
     <label>Colour <input class="short" value={c.color} oninput={(e) => composer.set({ ...c, color: e.currentTarget.value })} /></label>
-    <button disabled={session.busy} onclick={save}>{c.set ? 'Save' : 'Save as a set'}</button>
+    <button disabled={session.busy} onclick={save}>{c.bundle ? 'Save' : 'Save as a bundle'}</button>
     <button class="primary" disabled={session.busy || check.problems.length > 0} onclick={build}>Build pack</button>
     {#if composer.dirty}<span class="soft">unsaved</span>{/if}
   </div>
@@ -195,7 +202,7 @@
     <div class="picker">
       <p class="soft">{selected !== null ? `Into ${what} slot ${selected}:` : 'Into the first empty slot:'} pick one, or drag it onto a slot.</p>
       {#key what}
-        <PageList pages={candidates} draggable onpick={(p) => put(p.name)} empty="No {KIND_OF[what]} pages in the library yet: import some." />
+        <PageList pages={candidates} draggable onpick={(p) => put(p.name)} empty="Nothing in the library is {SLOT_HOLDS[what]} yet: import some." />
       {/key}
     </div>
   </div>

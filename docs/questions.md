@@ -43,4 +43,4 @@ To file on cells as a handshake when cell-universe needs them, not before:
 
 ## Words
 
-Clashes to write in the hub's glossary before a file carries them: _plugin_ (cells' show plugins and plugin-fragments; here, drivers), _slot_ (a cells MIDI card's output slot; an EP-133 sample slot), _fill_ (a plugin-fragment's fill; the drum-fill fragments), _patch_ (flow3r-aeiou's JSON instrument; cells' `edit` patch of a text; a synth patch here), _kit_, _instrument_, _module_, _project_.
+Clashes written in the hub's glossary before a file carries them: _plugin_ (cells' show plugins and plugin-fragments; here, drivers), _slot_ (a cells MIDI card's output slot; an EP-133 sample slot; here, a bundle's), _fill_, _patch_ (flow3r-aeiou's JSON instrument; cells' text edit; webmidi's patchbay; here not used: an instrument), _module_ (cells' processor after its voices; here not used: a processor), _sound_ (cells' voice or mix; the EP-133's samples; here not used: a recording), _engine_, _project_, and the words decision 012 brings: recording, processor, bundle, crate, layout.

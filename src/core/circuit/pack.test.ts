@@ -79,7 +79,7 @@ describe('a pack', () => {
   });
 
   it('becomes pages of the library that read with no problem, in their slots', async () => {
-    const files = await packPages(await fixturePack(), { slug: 'fixture-pack', sha256, created: '2026-12-05T13:00:00Z', source: 'tiny.circuittrackspack' });
+    const files = await packPages(await fixturePack(), { slug: 'fixture-pack', sha256, added: '2026-12-05T13:00:00Z', source: 'tiny.circuittrackspack' });
     const texts = Object.fromEntries(files.filter((f) => typeof f.data === 'string').map((f) => [f.path, f.data as string]));
     texts['universe.md'] = `---\nformat: ${FORMAT}\n---\n`;
     const library = readLibrary(
@@ -87,17 +87,23 @@ describe('a pack', () => {
       files.filter((f) => typeof f.data !== 'string').map((f) => f.path),
     );
     expect(library.problems).toEqual([]);
-    const set = library.pages.get('sets/fixture-pack');
-    expect(set?.kind === 'set' && set.slots.samples?.slice(0, 3)).toEqual(['samples/fixture-pack/00-fixture-kick', null, 'samples/fixture-pack/02-fixture-hat']);
-    expect(set?.kind === 'set' && set.slots.patches?.[5]).toBe('patches/fixture-pack/005-fixture-pad');
-    expect(library.pages.get('patches/fixture-pack/005-fixture-pad')).toMatchObject({ kind: 'patch', engine: 'circuit', title: 'Fixture Pad', meta: { category: 7, genre: 2 } });
-    expect(library.pages.get('samples/fixture-pack/00-fixture-kick')).toMatchObject({ kind: 'sample', rate: 48000, channels: 1, bits: 16, frames: 480 });
-    expect(library.pages.get('projects/fixture-pack/01-fixture-song')).toMatchObject({ kind: 'project', format: 'circuit-tracks-ncs' });
+    const set = library.pages.get('packs/fixture-pack');
+    expect(set?.kind === 'bundle' && set.slots.samples?.slice(0, 3)).toEqual(['recordings/fixture-pack/00-fixture-kick', null, 'recordings/fixture-pack/02-fixture-hat']);
+    expect(set?.kind === 'bundle' && set.slots.patches?.[5]).toBe('instruments/fixture-pack/005-fixture-pad');
+    expect(library.pages.get('instruments/fixture-pack/005-fixture-pad')).toMatchObject({
+      kind: 'instrument',
+      engine: 'circuit',
+      format: 'syx',
+      title: 'Fixture Pad',
+      meta: { category: 7, genre: 2 },
+    });
+    expect(library.pages.get('recordings/fixture-pack/00-fixture-kick')).toMatchObject({ kind: 'recording', format: 'wav', rate: 48000, channels: 1, bits: 16, frames: 480 });
+    expect(library.pages.get('projects/fixture-pack/01-fixture-song')).toMatchObject({ kind: 'bundle', layout: 'circuit-tracks/project', format: 'circuit-tracks-ncs' });
   });
 
   it('writes the 352-byte patch back in the 350-byte form', async () => {
     const files = await packPages(await fixturePack(), { slug: 'p', sha256 });
-    const syx = files.find((f) => f.path === 'patches/p/005-fixture-pad.syx')?.data as Uint8Array;
+    const syx = files.find((f) => f.path === 'instruments/p/005-fixture-pad.syx')?.data as Uint8Array;
     expect(syx.length).toBe(350);
   });
 
@@ -143,6 +149,6 @@ describe('a pack', () => {
 
 it('a page written for a pack reads as its kind alone, too', async () => {
   const files = await packPages(await fixturePack(), { slug: 'x', sha256 });
-  const page = files.find((f) => f.path === 'samples/x/00-fixture-kick.md')!;
-  expect(readEntry('samples/x/00-fixture-kick', page.data as string)).toMatchObject({ page: { kind: 'sample', source: 'sets/x' } });
+  const page = files.find((f) => f.path === 'recordings/x/00-fixture-kick.md')!;
+  expect(readEntry('recordings/x/00-fixture-kick', page.data as string)).toMatchObject({ page: { kind: 'recording', source: { page: 'packs/x' } } });
 });

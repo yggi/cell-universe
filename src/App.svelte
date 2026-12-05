@@ -2,29 +2,36 @@
   import Browser from './app/Browser.svelte';
   import Composer from './app/Composer.svelte';
   import Devices from './app/Devices.svelte';
+  import { devices } from './app/devices.svelte';
   import Import from './app/Import.svelte';
   import Overview from './app/Overview.svelte';
-  import { route, VIEWS } from './app/route.svelte';
+  import { ABOUT, route, VIEWS } from './app/route.svelte';
   import { session } from './app/session.svelte';
 
-  session.resume();
-  const count = (kind: string) => [...(session.library?.pages.values() ?? [])].filter((p) => p.kind === kind).length;
-  const KIND = { samples: 'sample', patches: 'patch', projects: 'project', sets: 'set', cells: 'cells' } as Record<string, string>;
+  session.start();
+  devices.connect(true);
+  const count = (kinds: readonly string[]) => [...(session.library?.pages.values() ?? [])].filter((p) => kinds.includes(p.kind)).length;
+  const groups = [...new Set(VIEWS.map((v) => v.group))];
+  const view = $derived(VIEWS.find((v) => v.id === route.view)!);
+  const online = $derived(devices.found.length);
 </script>
 
 <div class="shell">
   <nav aria-label="Views">
     <a class="brand" href="#/overview">cell-universe</a>
-    <ul>
-      {#each VIEWS as v (v.id)}
-        <li>
-          <a href="#/{v.id}" aria-current={route.view === v.id ? 'page' : undefined}>
-            {v.label}
-            {#if KIND[v.id] && session.library}<span class="n">{count(KIND[v.id]!)}</span>{/if}
-          </a>
-        </li>
-      {/each}
-    </ul>
+    {#each groups as g (g)}
+      {#if g}<p class="group">{g}</p>{/if}
+      <ul>
+        {#each VIEWS.filter((v) => v.group === g) as v (v.id)}
+          <li>
+            <a href="#/{v.id}" aria-current={route.view === v.id ? 'page' : undefined}>
+              {v.label}
+              {#if 'kinds' in v && session.library}<span class="n">{count(v.kinds)}</span>{:else if v.id === 'devices' && online}<span class="n on">{online} online</span>{/if}
+            </a>
+          </li>
+        {/each}
+      </ul>
+    {/each}
     <p class="where">{session.store ? session.store.label : 'No library open'}</p>
   </nav>
 
@@ -43,24 +50,25 @@
 
     {#if route.view === 'overview'}
       <Overview />
-    {:else if !session.library && route.view !== 'devices' && route.view !== 'import'}
-      <p>Open a library first: <a href="#/overview">Library</a>.</p>
-    {:else if route.view === 'samples'}
-      <Browser kinds={['sample']} empty="No samples yet: import WAV files or a pack." />
-    {:else if route.view === 'patches'}
-      <Browser kinds={['patch']} empty="No patches yet: import a Circuit Tracks pack." />
-    {:else if route.view === 'projects'}
-      <Browser kinds={['project']} intro="A project is kept as its file; it plays its pack's samples and patches by slot." />
-    {:else if route.view === 'sets'}
-      <Browser kinds={['set', 'snapshot']} intro="A set keeps pages together, in a device's slots for a pack." />
-    {:else if route.view === 'cells'}
-      <Browser kinds={['cells', 'prose', 'config']} intro="Cells fragments and pieces, kept here and written in Cell studio; other notes and configurations." />
     {:else if route.view === 'devices'}
       <Devices />
-    {:else if route.view === 'compose'}
-      <Composer />
     {:else if route.view === 'import'}
       <Import />
+    {:else if !session.library}
+      <p>Open a library first: <a href="#/overview">Library</a>.</p>
+    {:else if route.view === 'compose'}
+      <Composer />
+    {:else if 'kinds' in view}
+      {#key view.id}
+        <Browser
+          kinds={view.kinds}
+          intro={view.kinds
+            .map((k) => ABOUT[k])
+            .filter(Boolean)
+            .join(' ')}
+          empty="Nothing here yet: import, or tell a page it is one."
+        />
+      {/key}
     {/if}
   </main>
 </div>
@@ -112,9 +120,21 @@
     top: 0;
     height: 100vh;
     box-sizing: border-box;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+  }
+  .group {
+    margin: 0.75rem 0 0;
+    padding: 0 0.75rem;
+    font-size: 0.75em;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--soft);
+  }
+  .n.on {
+    color: #2f9e5b;
   }
   .brand {
     font-weight: 600;
@@ -134,7 +154,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    min-height: 44px;
+    min-height: 40px;
     padding: 0 0.75rem;
     border-radius: 6px;
     text-decoration: none;
@@ -179,16 +199,24 @@
     nav {
       position: sticky;
       height: auto;
+      overflow-y: visible;
       border-right: 0;
       border-bottom: 1px solid var(--line);
       padding: 0.5rem 16px;
       background: Canvas;
       z-index: 1;
     }
-    nav ul {
+    nav {
       flex-direction: row;
       overflow-x: auto;
       scrollbar-width: none;
+      align-items: center;
+    }
+    nav ul {
+      flex-direction: row;
+    }
+    .group {
+      display: none;
     }
     nav li a {
       white-space: nowrap;

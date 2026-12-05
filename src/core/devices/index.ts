@@ -1,0 +1,147 @@
+/** The drivers, and what the framework does with any of them: find devices on ports, match them to the library's pages, snapshot what they hold. */
+
+import { writePage } from '../format/page';
+import type { YamlValue } from '../format/yaml';
+import { linkTo, type DevicePage, type LibraryPage } from '../format/library';
+import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
+import { CIRCUIT_TRACKS_DRIVER } from './circuit-tracks';
+import type { DeviceState, Driver } from './driver';
+import { EP_133_DRIVER } from './ep-133';
+import { PLANNED } from './planned';
+
+export * from './driver';
+export * from './identity';
+export { CIRCUIT_TRACKS_DRIVER, readCircuitTracks } from './circuit-tracks';
+export { EP_133_DRIVER, readEp133 } from './ep-133';
+
+export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, ...PLANNED];
+
+export const driverOf = (id: string): Driver | undefined => DRIVERS.find((d) => d.id === id);
+
+/** A MIDI port as the browser lists it. */
+export interface Port {
+  readonly id: string;
+  readonly name: string;
+  readonly manufacturer?: string;
+}
+
+/** A device found on the ports: its driver, its input and output, the name it goes by. */
+export interface Found {
+  readonly driver: Driver;
+  readonly name: string;
+  readonly input?: Port;
+  readonly output?: Port;
+}
+
+/** The port's name without what an OS adds to it (` MIDI 1`, `:0`, a leading `2- `), so an input and an output pair. */
+export const baseName = (name: string): string =>
+  name
+    .replace(/^\d+-\s*/, '')
+    .replace(/\s*\d+:\d+$/, '')
+    .replace(/\s*(midi)?\s*(in|out|input|output)?\s*\d*$/i, '')
+    .trim() || name;
+
+/** Every device a driver recognises among the ports: inputs and outputs of one base name paired, each driver's patterns tried most certain first. */
+export function discover(ports: { readonly inputs: readonly Port[]; readonly outputs: readonly Port[] }, drivers: readonly Driver[] = DRIVERS): Found[] {
+  const found: Found[] = [];
+  const taken = new Set<string>();
+  const matches = (p: Port, re: RegExp, except?: RegExp) => !except?.test(p.name) && (re.test(p.name) || (!!p.manufacturer && re.test(p.manufacturer)));
+  for (const driver of drivers)
+    for (const { pattern, except } of driver.ports) {
+      for (const output of ports.outputs) {
+        if (taken.has(`o${output.id}`) || !matches(output, pattern, except)) continue;
+        const input = ports.inputs.find((i) => !taken.has(`i${i.id}`) && baseName(i.name) === baseName(output.name));
+        taken.add(`o${output.id}`);
+        if (input) taken.add(`i${input.id}`);
+        found.push({ driver, name: baseName(output.name), output, ...(input ? { input } : {}) });
+      }
+      for (const input of ports.inputs) {
+        if (taken.has(`i${input.id}`) || !matches(input, pattern, except)) continue;
+        taken.add(`i${input.id}`);
+        found.push({ driver, name: baseName(input.name), input });
+      }
+    }
+  return found;
+}
+
+/** The library's device page a found device is: its driver's, with its port's name, else its driver's only one with no port named. */
+export function pageOf(found: Found, pages: Iterable<LibraryPage>): DevicePage | undefined {
+  const mine = [...pages].filter((p): p is DevicePage => p.kind === 'device' && p.driver === found.driver.id);
+  return mine.find((p) => p.port === found.name) ?? (mine.length === 1 && !mine[0]!.port ? mine[0] : undefined);
+}
+
+/** A device page for a found device. */
+export function devicePage(found: Found, added: string): LibraryFile {
+  const name = `devices/${slug(found.name, found.driver.id)}`;
+  return {
+    path: `${name}.md`,
+    data: writePage({
+      frontmatter: { kind: 'device', title: found.name, tags: [found.driver.id], added, driver: found.driver.id, port: found.name },
+      body: `A ${found.driver.maker} ${found.driver.name}, found on the port ${found.name}.\n`,
+    }),
+  };
+}
+
+/**
+ * A device's state as library files: a snapshot, a bundle with the device and the time (its facts, and a placement per
+ * slot read, its item the hash of what was read) and, for each thing held that the library lacks (by hash), its file and page, so it can be kept.
+ */
+export async function snapshotFiles(
+  device: DevicePage,
+  state: DeviceState,
+  options: { readonly taken: string; readonly sha256: Sha256; readonly known: ReadonlySet<string>; readonly keep: boolean },
+): Promise<{ readonly files: readonly LibraryFile[]; readonly name: string }> {
+  const files: LibraryFile[] = [];
+  const stamp = options.taken.replace(/[:]/g, '').replace(/\.\d+/, '');
+  const name = `snapshots/${device.name.split('/').pop()}-${stamp}`.toLowerCase();
+  const placements: { [key: string]: YamlValue }[] = [];
+  for (const p of state.placements) {
+    const held = state.held.find((h) => h.slot === p.slot);
+    if (!held) {
+      placements.push({ slot: p.slot, ...(p.name ? { name: p.name } : {}) });
+      continue;
+    }
+    const hash = `sha256:${await options.sha256(held.bytes)}`;
+    placements.push({ slot: p.slot, item: hash, name: held.name });
+    if (options.keep && !options.known.has(hash)) {
+      const dir = `${held.kind === 'instrument' ? 'instruments' : `${held.kind}s`}/${device.name.split('/').pop()}`;
+      const base = `${slug(held.name, held.slot)}-${hash.slice(7, 15)}`;
+      files.push({ path: `${dir}/${base}.${held.ext}`, data: held.bytes });
+      files.push({
+        path: `${dir}/${base}.md`,
+        data: writePage({
+          frontmatter: {
+            kind: held.kind,
+            title: held.name,
+            tags: [...device.tags],
+            added: options.taken,
+            source: linkTo(device.name),
+            ...(held.engine ? { engine: held.engine } : {}),
+            ...(held.category !== undefined ? { category: held.category } : {}),
+            format: held.format,
+            attachment: `${base}.${held.ext}`,
+            hash,
+          },
+          body: `Read from [[${device.name}]]'s ${held.slot} at ${options.taken}.\n`,
+        }),
+      });
+    }
+  }
+  const facts: { [key: string]: YamlValue } = Object.fromEntries(state.facts.map((f) => [f.label, f.value]));
+  files.push({
+    path: `${name}.md`,
+    data: writePage({
+      frontmatter: {
+        kind: 'bundle',
+        title: `${device.title}, ${options.taken.slice(0, 16).replace('T', ' ')}`,
+        tags: [...device.tags],
+        device: linkTo(device.name),
+        taken: options.taken,
+        placements,
+        ...(state.facts.length ? { facts } : {}),
+      },
+      body: state.problems.length ? `Not read: ${state.problems.join('; ')}.\n` : `What [[${device.name}]] held when read.\n`,
+    }),
+  });
+  return { files, name };
+}

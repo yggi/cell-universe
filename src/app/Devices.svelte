@@ -1,48 +1,81 @@
 <script lang="ts">
-  // The drivers this knows, each capability with its write tier (decision 004) and where it stands, and the person's own
-  // devices as pages of the library.
-  import { writePage, DRIVERS, type Driver } from '../core';
-  import { route } from './route.svelte';
-  import { now, session } from './session.svelte';
+  // The person's devices: found on the MIDI ports, added to the library, online or not, read into snapshots; and every
+  // driver, each capability with its write tier (decision 004) and where it stands.
+  import { DRIVERS, type DevicePage, type Driver } from '../core';
+  import DeviceCard from './DeviceCard.svelte';
+  import { devices } from './devices.svelte';
+  import { session } from './session.svelte';
 
   const TIER = { read: 'read only', spec: "vendor's spec", replay: 'replays vendor traces' } as const;
+  const mine = $derived([...(session.library?.pages.values() ?? [])].filter((p): p is DevicePage => p.kind === 'device'));
+  const fresh = $derived(devices.found.filter((f) => !devices.pageFor(f)));
   const facts = (d: Driver) =>
     [d.engines.length ? `Engines: ${d.engines.join(', ')}` : '', d.sampleRate ? `Samples: mono 16-bit, ${d.sampleRate.toLocaleString('en')} Hz` : '', `Way back: ${d.recovery}`]
       .filter(Boolean)
       .join(' · ');
-  const mine = $derived([...(session.library?.pages.values() ?? [])].filter((p) => p.kind === 'device'));
   const issue = (ref: string) => {
     const [repo, n] = ref.includes('#') && !ref.startsWith('#') ? ref.split('#') : ['yggi/cell-universe', ref.slice(1)];
     return `https://github.com/${repo}/issues/${n}`;
   };
-
-  const add = (d: Driver) =>
-    session.task(`Adding your ${d.name}…`, async () => {
-      const name = `devices/${d.id}`;
-      await session.write([
-        {
-          path: `${name}.md`,
-          data: writePage({ frontmatter: { kind: 'device', title: `My ${d.name}`, tags: [d.id], created: now(), driver: d.id }, body: `My ${d.maker} ${d.name}.\n` }),
-        },
-      ]);
-      session.status = `Added ${name}.`;
-      route.go('devices', name);
-    });
+  const otherPorts = $derived.by(() => {
+    if (!devices.midi) return [];
+    const known = new Set(devices.found.flatMap((f) => [f.input?.id, f.output?.id]));
+    const { inputs, outputs } = devices.midi.ports();
+    return [...new Set([...inputs, ...outputs].filter((p) => !known.has(p.id)).map((p) => p.name))];
+  });
 </script>
 
-<p class="soft">
-  No device is spoken to over MIDI yet. A device is written only by what its maker documents or what its maker's own tool was recorded doing, only with a way back, and only after a
-  snapshot of what it overwrites (decision 004).
-</p>
+<section class="midi">
+  {#if devices.midi}
+    <p>
+      <strong>MIDI connected.</strong>
+      {devices.found.length ? `${devices.found.length} device${devices.found.length === 1 ? '' : 's'} recognised.` : 'No device a driver knows is plugged in.'}
+      {#if otherPorts.length}<span class="soft">Other ports: {otherPorts.join(', ')}.</span>{/if}
+    </p>
+    <button onclick={() => devices.scan()}>Look again</button>
+  {:else}
+    <p>
+      Devices are found on their MIDI ports. Reading one sends it only what its maker documents, or what its maker's own tool was recorded sending; nothing is written to a device
+      (decision 004).
+    </p>
+    <button onclick={() => devices.connect()}>Connect MIDI</button>
+    {#if devices.error}<p class="warn">{devices.error}</p>{/if}
+  {/if}
+</section>
+
+{#if fresh.length}
+  <h2>Found</h2>
+  <ul class="found">
+    {#each fresh as f (f.name + f.driver.id)}
+      <li>
+        <span class="dot on"></span>
+        <span class="what">
+          <strong>{f.name}</strong> <span class="soft">{f.driver.maker} {f.driver.name}{f.input && f.output ? '' : ` · ${f.input ? 'input' : 'output'} only`}</span>
+        </span>
+        <button disabled={session.busy || !session.library} onclick={() => devices.add(f)}>{session.library ? 'Add to the universe' : 'Open a library first'}</button>
+      </li>
+    {/each}
+  </ul>
+{/if}
+
+<h2>Your devices</h2>
+{#if mine.length}
+  <div class="cards">
+    {#each mine as page (page.name)}<DeviceCard {page} />{/each}
+  </div>
+{:else}
+  <p class="soft">None yet: plug one in and connect MIDI, and add it when it is found.</p>
+{/if}
+
+<h2>Drivers</h2>
 <div class="cards">
   {#each DRIVERS as d (d.id)}
-    {@const own = mine.filter((p) => p.kind === 'device' && p.driver === d.id)}
-    <section class="card">
-      <header>
-        <h3>{d.name}</h3>
-        <span class="soft">{d.maker}</span>
-      </header>
+    <details class="card">
+      <summary>
+        <strong>{d.name}</strong> <span class="soft">{d.maker}</span>
+      </summary>
       <p class="soft">{facts(d)}</p>
+      {#if d.ports.length}<p class="soft">Found by its port: {d.ports.map((p) => p.seen).join('; ')}</p>{/if}
       <ul>
         {#each d.capabilities as c (c.what)}
           <li>
@@ -52,59 +85,65 @@
           </li>
         {/each}
       </ul>
-      {#if own.length}
-        {#each own as p (p.name)}<a href="#/devices/{p.name}">{p.title}</a>{/each}
-      {:else if session.library}
-        <button disabled={session.busy} onclick={() => add(d)}>I have one</button>
-      {/if}
-    </section>
+    </details>
   {/each}
 </div>
 
 <style>
+  .midi {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0 1rem 1rem;
+  }
+  h2 {
+    margin: 1.5rem 0 0.5rem;
+  }
   .cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
     gap: var(--gap);
+    align-items: start;
   }
   .card {
     border: 1px solid var(--line);
     border-radius: 8px;
     padding: 0.75rem 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    align-items: flex-start;
   }
-  header {
-    display: flex;
-    gap: 0.5rem;
-    align-items: baseline;
-    flex-wrap: wrap;
-  }
-  h3 {
-    margin: 0;
+  summary {
+    cursor: pointer;
+    min-height: 32px;
   }
   .soft {
     color: var(--soft);
     font-size: 0.9em;
-    margin: 0;
+  }
+  .warn {
+    color: var(--warn);
   }
   ul {
     list-style: none;
     padding: 0;
     margin: 0;
-    width: 100%;
   }
   li {
     display: flex;
     gap: 0.5rem;
-    align-items: flex-start;
+    align-items: center;
     padding: 0.35rem 0;
     border-bottom: 1px solid var(--line);
   }
   .what {
     flex: 1;
+  }
+  .dot {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: var(--line);
+    flex: none;
+  }
+  .dot.on {
+    background: #2f9e5b;
   }
   .standing {
     font-size: 0.75em;
@@ -115,6 +154,7 @@
     min-width: 4.5rem;
     text-align: center;
     border: 1px solid var(--line);
+    align-self: flex-start;
   }
   .done {
     background: var(--ok-soft);

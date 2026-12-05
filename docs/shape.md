@@ -98,9 +98,9 @@ The full record is [decision 003](decisions/003-cells-items-are-fragment-files.m
 
 What follows here:
 
-- **A cells patch is a fragment file**, in the patches view beside Circuit and DX7 patches; its signature is its parameter schema, so its control surface is generated as any engine's is.
+- **A cells instrument is a fragment file**, in the instruments view beside Circuit and DX7 patches; its signature is its parameter schema, so its control surface is generated as any engine's is.
 - **A cells synth is a virtual device** in the devices view, as webmidi makes the built-in sound an output (webmidi decision 004).
-- **Rendering into samples is the bridge to hardware**: a cells instrument rendered to WAV is a sample like any other, loaded onto a device that has no engine for it.
+- **Rendering into samples is the bridge to hardware**: a cells instrument rendered to WAV is a recording like any other, loaded onto a device that has no engine for it.
 - **Hosting plugin-fragments makes cell-universe a cells host**: their fills run in a worker, with cells' window (at least 4 s filled ahead, chunks of 8 s, 250 ms before a worker counts as hung; cells `engine/buffer.ts`, decision 085 §6).
 - **cells' repository is stateless by design** (decision 048: the learned layer is plain data the frontend hands each query, never stored). Its algorithms stay in cells, which they read the language for; cell-universe is the store: the user's own fragments and pieces, their provenance and their sync ([decision 008](decisions/008-the-users-fragments-live-here.md)).
 
@@ -110,7 +110,7 @@ What follows here:
 
 - The library is a folder: an item is a markdown page with frontmatter beside its attachment; a device, a snapshot and a set are pages too.
 - A cells fragment is already such a page (cells decisions 047 and 051).
-- In the browser the folder lives in OPFS; on the desktop it can be mirrored into a real folder through the File System Access API.
+- The library's home is OPFS on every device; on the desktop a folder mirrors it both ways through the File System Access API ([decision 015](decisions/015-home-and-mirror.md)).
 - A **remote** is a narrow interface (list, get, put by path with an etag): a folder first, SilverBullet's HTTP API second.
 - Blobs addressed by content never conflict; only metadata is merged.
 - The tablet holds a **field kit**, not the whole library: pinned collections, what is on the connected devices, blobs fetched on demand ([decision 002](decisions/002-desktop-first-tablet-in-the-field.md)).

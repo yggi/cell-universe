@@ -1,22 +1,23 @@
-// A composition of the library back into a pack: its slots' pages, their files read from the store, samples as renditions.
-import { attachmentPath, readPatchSysex, CIRCUIT_TRACKS, KIND_OF, type Composition, type Library, type PackSpec } from '../core';
+// A composition of the library back into a pack: its slots' pages, their files read from the store, recordings as renditions.
+import { attachmentPath, fitsSlot, isItem, readPatchSysex, CIRCUIT_TRACKS, SLOT_HOLDS, type Composition, type Library, type PackSpec, type SlotKind } from '../core';
 import { renditionOf } from './renditions';
 import { readBytes, type Store } from './store';
 
 export async function specOf(store: Store, library: Library, c: Composition, progress?: (what: string) => void): Promise<PackSpec | { readonly problems: readonly string[] }> {
   const problems: string[] = [];
-  const pageOf = (what: 'samples' | 'patches' | 'projects', name: string, i: number) => {
+  const pageOf = (what: SlotKind, name: string | null, i: number) => {
+    if (name === null) return undefined;
     const page = library.pages.get(name);
-    if (!page || page.kind !== KIND_OF[what]) {
-      problems.push(`${what} slot ${i}: ${name} is no ${KIND_OF[what]} page`);
+    if (!fitsSlot(page, what)) {
+      problems.push(`${what} slot ${i}: ${name} is not ${SLOT_HOLDS[what]}`);
       return undefined;
     }
     return page;
   };
   const samples = [];
   for (const [i, name] of c.slots.samples.entries()) {
-    const page = name ? pageOf('samples', name, i) : undefined;
-    if (page?.kind !== 'sample') {
+    const page = pageOf('samples', name, i);
+    if (!page || !isItem(page)) {
       samples.push(null);
       continue;
     }
@@ -28,8 +29,8 @@ export async function specOf(store: Store, library: Library, c: Composition, pro
   }
   const patches = await Promise.all(
     c.slots.patches.map(async (name, i) => {
-      const page = name ? pageOf('patches', name, i) : undefined;
-      if (page?.kind !== 'patch') return null;
+      const page = pageOf('patches', name, i);
+      if (!page?.attachment) return null;
       const p = readPatchSysex(await readBytes(store, attachmentPath(page.name, page.attachment)));
       if ('problem' in p) problems.push(`patches slot ${i}: ${p.problem}`);
       return 'problem' in p ? null : p.body;
@@ -37,8 +38,8 @@ export async function specOf(store: Store, library: Library, c: Composition, pro
   );
   const projects = await Promise.all(
     c.slots.projects.map(async (name, i) => {
-      const page = name ? pageOf('projects', name, i) : undefined;
-      if (page?.kind !== 'project') return null;
+      const page = pageOf('projects', name, i);
+      if (!page?.attachment) return null;
       return { name: page.title, ncs: await readBytes(store, attachmentPath(page.name, page.attachment)) };
     }),
   );
