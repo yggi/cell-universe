@@ -1,0 +1,40 @@
+# Memory
+
+Entrypoint for humans and agents: slow-change, shared knowledge about cell-universe. The full hierarchy is [INDEX.md](INDEX.md).
+
+## The project
+
+A library manager for every musical device and format the owner has: a sample library, patches of every engine, projects and backups, configurations, kept local-first and moved between devices by drivers.
+The goal: a central place to manage the devices without gaps between ecosystems and without the manufacturers' apps.
+It is planned, not built: [shape.md](shape.md) argues the architecture, [roadmap.md](roadmap.md) the order, [devices.md](devices.md) what is known of each target, [questions.md](questions.md) what is open.
+
+## The family
+
+The hub is [yggi/music-commons](https://github.com/yggi/music-commons).
+cell-universe is to be a frontend of three cores, each at a tag:
+
+- [cells](https://github.com/yggi/cells): the language; its fragments are the library's cells items, its renderer the in-browser synthesis, its repository (query, fit, learn) the search over them ([decision 003](decisions/003-cells-items-are-fragment-files.md)).
+- [webmidi](https://github.com/yggi/webmidi): ports, the SysEx transport, the patchbay's book of devices, control panels as data.
+- [ep133-sysex](https://github.com/yggi/ep133-sysex): the EP-133's protocol, read-only today.
+
+[KO-Multitool](https://github.com/yggi/KO-Multitool) stays the phone-first EP-133 tool; the EP-133 driver both need moves to a core when this second consumer needs it (the charter's rule 6).
+Cell studio keeps writing and playing cells pieces; a shared studio library, or a studio inside cell-universe, is a later step ([decision 003](decisions/003-cells-items-are-fragment-files.md)).
+
+## The model in one breath
+
+An **item** is what a thing is (its bytes by their hash, or a cells fragment by its `e3:` identity), a **placement** where it is (a device's slot), a **snapshot** what a device held when read; backup, load and "where is this used" are all comparisons of the three.
+A **driver** speaks to one device model through **capabilities**, each with a safety tier; an **engine** is a sound model several devices share (its parameter schema, its codec, perhaps a simulation); a **transport** carries bytes.
+A format is **opaque**, **semi-opaque** or **structured**, and every item is at least opaque.
+Details: [shape.md](shape.md).
+
+## Decisions
+
+One line each; the record has the rationale. → [decisions/](decisions/README.md)
+
+- 001 · A library of its own: a new app, `yggi/cell-universe`, a frontend of cells, webmidi and ep133-sysex at tags; not a SilverBullet plugin, not KO-Multitool grown · → decisions/001-a-library-of-its-own.md
+- 002 · Desktop first, the tablet the field surface (Chrome on a 10-inch Android tablet, close to the desktop), the phone in a pinch (everything doable) · → decisions/002-desktop-first-tablet-in-the-field.md
+- 003 · Cells items are fragment files, read by `@yggi/cells`: a synth's knobs its signature, a bank a document, an arpeggiator a plugin-fragment; a cells synth is a virtual device; writing and playing pieces stays in Cell studio · → decisions/003-cells-items-are-fragment-files.md
+- 004 · Writes follow others and need a way back: four tiers (read, vendor spec, replayed vendor traces, never a guess), a recovery story per device, a snapshot before every write · → decisions/004-writes-follow-others-and-need-a-way-back.md
+- 005 · The library is a folder of markdown pages and attachments, ours and versioned, which SilverBullet can open and sync; SilverBullet is one remote and one UI, never a dependency · → decisions/005-the-library-is-a-folder-of-pages.md
+- 006 · No Tone.js: cells renders synthesis, Web Audio plays and edits samples, a pure resampler makes renditions · → decisions/006-no-tone-js.md
+- 007 · Drivers, engines and transports: three kinds of code, a device hosts engines, a capability carries its tier · → decisions/007-drivers-engines-transports.md

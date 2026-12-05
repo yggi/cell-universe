@@ -1,0 +1,13 @@
+# Index
+
+The full hierarchy of `docs/`. Start with [MEMORY.md](MEMORY.md).
+
+- [MEMORY.md](MEMORY.md) — entrypoint: the project, the family, the model in one breath, decisions
+- [shape.md](shape.md) — the architecture as argued: items and placements, drivers and engines, formats, samples, cells, storage and sync, surfaces
+- [devices.md](devices.md) — each target: what is known, from where, how it is recovered, its first capability
+- [roadmap.md](roadmap.md) — the order of work, each phase useful on its own
+- [questions.md](questions.md) — what is open, and whose question it is
+
+## Directories
+
+- [decisions/](decisions/README.md) — one record per decision; the one-line list is in MEMORY.md

@@ -1,0 +1,46 @@
+# Questions
+
+What is open, and whose question it is.
+
+## The repository
+
+The owner, 2026-12-05: cell-universe "might also align with or subsume the repository functionality in cells, mainly consumed by Jambot currently".
+
+What cells has (read at yggi/cells 0db98db): `src/repository/`, exported as `@yggi/cells/repository`: query by style, fit, learn, recognise, extract, decompose, the catalogue; the seed library in `fragments/`, a module of cells.
+It is stateless by design: the learned layer is plain data a frontend hands each query, merged there, never stored (cells decision 048); and it reads the parser, the compiler and the meter's taps to judge a fragment's fit (cells decision 047).
+
+So there are three ways, from least to most:
+
+1. **cell-universe stores, cells computes.** cell-universe keeps personal fragments, learned layers, provenance and sync, and hands them to cells' repository as its layer; cells keeps the algorithms and the seed. Nothing in cells moves. *Recommended first.*
+2. **The seed library moves.** cells keeps the algorithms; its seed (`fragments/`) becomes content cell-universe serves. Cells' own tests read the seed, so this needs cells to keep a test copy or take it at a tag.
+3. **The repository moves.** Its modules leave cells for a core of their own. They read the language's internals (fit compiles, recognise reads), so this is a large extraction, like cells' own out of Cell studio.
+
+Whose: the owner's, with a handshake on cells and Jambot; how Jambot stores what its jams learn today is not read here.
+
+## A studio
+
+The owner, 2026-12-05: writing and playing cells stays in Cell studio for now; a shared studio library, or a studio inside cell-universe, is a later step.
+Whose: the owner's, when cell-universe has a surface a studio would sit in.
+
+## Gaps in cells
+
+To file on cells as a handshake when cell-universe needs them, not before:
+
+- **A MIDI card sends no control change and no program change** (cells `docs/language/midi.md` @ 0db98db): a cells arpeggiator can play a device but not recall its patch or move its knobs.
+- **FM has no feedback and no loops between operators** (cells `docs/language/physics.md` @ 0db98db): a DX7 patch can't be written exactly in cells, so the DX7 engine is its own.
+
+## Devices
+
+- The format of a `.circuittrackspack`, and Components' transfer of samples and projects.
+- Whether the FM-1 takes standard DX7 SysEx.
+- Whether the NTS-1 mk2's units can be sent over SysEx.
+- The recovery story of each device, checked rather than remembered ([devices.md](devices.md)).
+
+## Platform
+
+- Whether Chrome on Android offers a directory picker; if not, the tablet's library lives in OPFS alone and reaches the desktop only by sync.
+- Several devices on one tablet: a powered USB hub, tested early.
+
+## Words
+
+Clashes to write in the hub's glossary before a file carries them: *plugin* (cells' show plugins and plugin-fragments; here, drivers), *slot* (a cells MIDI card's output slot; an EP-133 sample slot), *fill* (a plugin-fragment's fill; the drum-fill fragments), *patch* (flow3r-aeiou's JSON instrument; cells' `edit` patch of a text; a synth patch here), *kit*, *instrument*, *module*, *project*.
