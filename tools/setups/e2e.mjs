@@ -1,4 +1,4 @@
-// Setups end to end (decision 047), run by hand, not by verify: it needs Chromium and takes about 25 s. Web MIDI is
+// Setups end to end (decision 048), run by hand, not by verify: it needs Chromium and takes about 25 s. Web MIDI is
 // stubbed with a fake "Circuit Tracks MIDI" that answers the Current Patch Dump Request (Programmer's Reference Guide
 // v3, p. 14), and the audio devices with a fake "Scarlett 2i2 USB" whose input sounds for half a second each time the
 // Circuit Tracks is sent a note while `window.__cable` is true: a cable from its output to the Scarlett's input. Both are

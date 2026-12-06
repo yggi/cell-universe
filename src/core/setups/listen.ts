@@ -1,5 +1,5 @@
 /**
- * Whether a signal was heard (decision 047): the loudest moment at an input while a source was played, against the
+ * Whether a signal was heard (decision 048): the loudest moment at an input while a source was played, against the
  * loudest before it. Heard when it is above the floor and at least `RISE` above what was there before.
  */
 

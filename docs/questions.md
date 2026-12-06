@@ -30,7 +30,7 @@ The concept is [repositories.md](repositories.md) (decision 040, accepted 2026-1
 
 ## Setups
 
-- **Webmidi's setup on a setup page**: decision 047 keeps the routing matrix webmidi's; whether a setup page carries one (as the routing of its MIDI) waits for a frontend that shares it (cell-universe#6's fourth question).
+- **Webmidi's setup on a setup page**: decision 048 keeps the routing matrix webmidi's; whether a setup page carries one (as the routing of its MIDI) waits for a frontend that shares it (cell-universe#6's fourth question).
 - **What a device loads for a setup** (a project, a pack, a snapshot to return to), from #6: not yet a key.
 
 ## A studio

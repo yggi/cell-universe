@@ -6,7 +6,7 @@ import { embed, isItem, linkTo, type BundlePage, type DevicePage, type LibraryPa
 import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
 import { CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/driver';
 import type { DeviceState, Driver, Kept } from './driver';
-import { EP_133_DRIVER } from './ep-133';
+import { EP_133_DRIVER } from './ep-133/driver';
 import { SOUNDCARD_DRIVER, type AudioFound } from './audio';
 import { PLANNED } from './planned';
 
@@ -15,9 +15,10 @@ export * from './audio';
 export * from './identity';
 export * from './remote-control';
 export { messagesOf, type Parameter } from './parameter-panel';
-export { EP133_CCS, EP133_GROUP_NOTES, EP133_PAD_OFFSETS, EP_133_CONTROL } from './ep-133-control';
 export * from './circuit-tracks/index';
-export { EP_133_DRIVER, ep133Slot, readEp133, readSounds } from './ep-133';
+export * from './ep-133/index';
+export * from './device-face';
+export * from './samples';
 
 export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, SOUNDCARD_DRIVER, ...PLANNED];
 

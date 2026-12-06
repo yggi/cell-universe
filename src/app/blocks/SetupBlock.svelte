@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A setup (decision 047): its devices, each plugged in or not, then its wires, the USB ones each device has to the
+  // A setup (decision 048): its devices, each plugged in or not, then its wires, the USB ones each device has to the
   // computer and the routes the person declared, each absent, unverified, verified or failed, checked here where it can
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
   // sentence. On a setup's page, routes are added and removed.

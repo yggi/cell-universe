@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The setups (decision 047): the current one, of what is plugged in now, its USB wires derived and checked here, saved
+  // The setups (decision 048): the current one, of what is plugged in now, its USB wires derived and checked here, saved
   // as a page to declare how the devices are cabled; then the saved setups, each with how much of it is plugged in.
   import { stateOf, type SetupPage } from '../core';
   import SetupBlock from './blocks/SetupBlock.svelte';

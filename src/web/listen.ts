@@ -1,4 +1,4 @@
-// Listening for a signal (decision 047): an audio input opened as Record opens one (the browser's processing off), its
+// Listening for a signal (decision 048): an audio input opened as Record opens one (the browser's processing off), its
 // loudest moment measured before a source is played and while it plays; and a short tone played to an output of the
 // person's choosing, as a source the computer itself is.
 

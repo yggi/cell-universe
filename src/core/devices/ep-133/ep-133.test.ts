@@ -1,8 +1,9 @@
-import { Cmd, FileOp, pack7, parseMessage, Session, type Transport } from '@yggi/ep133-sysex';
+import { Cmd, FileOp, parseMessage, Session, type Transport } from '@yggi/ep133-sysex';
 import { FakeDevice } from '@yggi/ep133-sysex/testing';
+import { ramp, SoundsDevice, type Sound } from '../../../../tools/ep-133/sounds-device';
 import { describe, expect, it } from 'vitest';
-import { isSnapshot, readEntry, readLibrary, FORMAT, type DevicePage, type LibraryPage } from '../format/library';
-import { devicePage, discover, keptFrom, readEp133, snapshotFiles, type Link, type Progress, type ReadOptions } from './index';
+import { isSnapshot, readEntry, readLibrary, FORMAT, type DevicePage, type LibraryPage } from '../../format/library';
+import { devicePage, discover, EP_133_DRIVER, keptFrom, readEp133, snapshotFiles, type Link, type Progress, type ReadOptions } from '../index';
 
 const sha256 = async (b: Uint8Array) => Buffer.from(await crypto.subtle.digest('SHA-256', b as BufferSource)).toString('hex');
 
@@ -34,88 +35,6 @@ const fileOps = (device: FakeDevice) =>
     const m = parseMessage(b);
     return m.kind === 'te' && m.cmd === Cmd.FILE ? [m.payload[0]!] : [];
   });
-
-interface Sound {
-  readonly node: number;
-  name: string;
-  pcm: Uint8Array;
-  crc?: number;
-  /** Answers STAT for another node, as a device in an unexpected state might. */
-  badStat?: boolean;
-}
-
-/**
- * ep133-sysex's FakeDevice, its `/sounds` and its audio answered from `sounds` (its own answers every GET_DATA with the
- * end of the file): LIST, METADATA GET and GET as the protocol lays them out (its docs/protocol/commands.md @ v0.2.0);
- * the inquiry, GREET and FILE_INIT left to the fake's captured replies.
- */
-class SoundsDevice extends FakeDevice {
-  #open: Sound | undefined;
-  constructor(readonly sounds: Sound[]) {
-    super();
-  }
-  override send(bytes: Uint8Array): void {
-    const m = parseMessage(bytes);
-    const p = m.kind === 'te' && m.cmd === Cmd.FILE ? m.payload : undefined;
-    const answer = p && m.kind === 'te' ? this.#answer(p) : undefined;
-    if (!answer || m.kind !== 'te') return super.send(bytes);
-    this.sent.push(bytes);
-    const reply = this.#reply(m.requestId, answer);
-    queueMicrotask(() => this.#deliver(reply));
-  }
-  #answer(p: Uint8Array): number[] | undefined {
-    const u16 = (i: number) => (p[i]! << 8) | p[i + 1]!;
-    const be16 = (n: number) => [(n >> 8) & 0xff, n & 0xff];
-    const be32 = (n: number) => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
-    const file = (s: Sound) => [...`${String(s.node).padStart(3, '0')}.pcm`].map((c) => c.charCodeAt(0));
-    if (p[0] === FileOp.LIST) return [0, 0, ...(u16(1) === 0 ? this.sounds.flatMap((s) => [...be16(s.node), 0x1d, ...be32(s.pcm.length), ...file(s), 0]) : [])];
-    if (p[0] === FileOp.STAT) {
-      const s = this.sounds.find((x) => x.node === u16(1));
-      if (!s) return undefined;
-      return [...be16(s.badStat ? s.node + 1 : s.node), ...be16(1000), 0x1d, ...be32(s.pcm.length), ...file(s), 0];
-    }
-    if (p[0] === FileOp.METADATA && p[1] === 0x02) {
-      const s = this.sounds.find((x) => x.node === u16(2));
-      const doc = `{"channels":1,"samplerate":46875,"format":"s16","name":${JSON.stringify(s?.name ?? '')}${s?.crc === undefined ? '' : `,"crc":${s.crc}`}}\0`;
-      return [...be16(u16(4)), ...(u16(4) === 0 ? [...doc].map((c) => c.charCodeAt(0)) : [])];
-    }
-    if (p[0] === FileOp.GET && p[1] === 0x00) {
-      this.#open = this.sounds.find((x) => x.node === u16(2));
-      const s = this.#open!;
-      return [...be16(s.node), 0x1d, ...be32(s.pcm.length), ...file(s), 0];
-    }
-    if (p[0] === FileOp.GET && p[1] === 0x01) {
-      const page = u16(2);
-      return [...be16(page), ...this.#open!.pcm.subarray(page * 320, page * 320 + 320)];
-    }
-    return undefined;
-  }
-  #reply(requestId: number, raw: number[]): Uint8Array {
-    const packed = pack7(Uint8Array.from(raw));
-    return Uint8Array.from([0xf0, 0x00, 0x20, 0x76, 0x33, 0x40, 0x20 | ((requestId >> 7) & 0x1f), requestId & 0x7f, Cmd.FILE, 0, ...packed, 0xf7]);
-  }
-  #deliver(msg: Uint8Array) {
-    // the fake's listeners, reached through its own onMessage
-    for (const cb of this.#listeners) cb(msg);
-  }
-  #listeners = new Set<(b: Uint8Array) => void>();
-  override onMessage(cb: (b: Uint8Array) => void) {
-    this.#listeners.add(cb);
-    const off = super.onMessage(cb);
-    return () => {
-      this.#listeners.delete(cb);
-      return off();
-    };
-  }
-}
-
-/** A sound's PCM: s16 little-endian, a ramp, so every byte is known. */
-const ramp = (frames: number, step: number) => {
-  const pcm = new Uint8Array(frames * 2);
-  const view = new DataView(pcm.buffer);
-  for (let i = 0; i < frames; i++) view.setInt16(i * 2, (i * step) % 30000, true);
-  return pcm;
-};
 
 /** The WAV a slot should become, written here independently: a canonical 44-byte header over the device's bytes. */
 function expectedWav(pcm: Uint8Array): number[] {
@@ -321,5 +240,63 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
     expect(state.held.map((h) => h.slot)).toEqual(['001']);
     expect(state.placements.map((p) => p.slot)).toEqual(['001', '002', '003']);
     expect(state.problems).toEqual(['stopped when asked: 3 of 3 slots named, 1 pulled']);
+  });
+
+  it('pulls one slot alone, naming only it, and places every other slot as the last snapshot did', async () => {
+    const sounds = [1, 2, 3].map((node) => ({ node, name: `s${node}`, pcm: ramp(10, node) }));
+    const fake = new SoundsDevice(sounds);
+    const placed = [
+      { slot: '001', name: 'kick', item: 'sha256:aa' },
+      { slot: '003', name: 'hat' },
+      { slot: '009', name: 'gone' },
+    ];
+    const state = await read(fake, { download: true, only: ['002', '007'], placed });
+    expect(state.held.map((h) => [h.slot, h.name])).toEqual([['002', 's2']]);
+    expect(state.placements).toEqual([
+      { slot: '001', name: 'kick', item: 'sha256:aa' },
+      { slot: '002', name: 's2' },
+      { slot: '003', name: 'hat' },
+    ]);
+    expect(state.problems).toEqual(['slot 007 holds nothing']);
+    // the metadata asked for is slot 2's alone
+    const asked = fake.sent.flatMap((b) => {
+      const m = parseMessage(b);
+      return m.kind === 'te' && m.cmd === Cmd.FILE && m.payload[0] === FileOp.METADATA ? [(m.payload[2]! << 8) | m.payload[3]!] : [];
+    });
+    expect([...new Set(asked)]).toEqual([2]);
+  });
+
+  it('plays a slot on its own speaker after a clean STAT, and stops that slot, writing nothing (decision 047)', async () => {
+    const sounds = [{ node: 5, name: 'snare', pcm: ramp(30, 3) }];
+    const fake = new SoundsDevice(sounds);
+    const link = linkOver(fake);
+    try {
+      expect(await EP_133_DRIVER.samples!.audition!(link, '005')).toBeNull();
+      await EP_133_DRIVER.samples!.silence!(link, '005');
+      expect(await EP_133_DRIVER.samples!.audition!(link, '1000')).toBe('1000 is not a slot (001–999)');
+    } finally {
+      link.close();
+    }
+    expect(fileOps(fake)).toEqual([FileOp.STAT, FileOp.INIT, FileOp.PLAY, FileOp.PLAY]);
+    const plays = fake.sent.flatMap((b) => {
+      const m = parseMessage(b);
+      return m.kind === 'te' && m.cmd === Cmd.FILE && m.payload[0] === FileOp.PLAY ? [[...m.payload.subarray(1, 12)]] : [];
+    });
+    // START node 5, offset 0, the whole 60 bytes; STOP node 5
+    expect(plays).toEqual([
+      [1, 0, 5, 0, 0, 0, 0, 0, 0, 0, 60],
+      [2, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0],
+    ]);
+  });
+
+  it('plays no slot whose STAT names another node', async () => {
+    const fake = new SoundsDevice([{ node: 4, name: 'x', pcm: ramp(4, 1), badStat: true }]);
+    const link = linkOver(fake);
+    try {
+      expect(await EP_133_DRIVER.samples!.audition!(link, '004')).toBe('slot 004: no clean STAT of its node, so it is not played');
+    } finally {
+      link.close();
+    }
+    expect(fileOps(fake)).toEqual([FileOp.STAT]);
   });
 });

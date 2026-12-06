@@ -1,5 +1,5 @@
 /**
- * The library's format, version 4 (docs/format.md, decisions 012, 040 and 047): what each page is, read from its frontmatter, and the library
+ * The library's format, version 4 (docs/format.md, decisions 012, 040 and 048): what each page is, read from its frontmatter, and the library
  * as a whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
  */
 
@@ -10,7 +10,7 @@ import { writeYaml, type YamlValue } from './yaml';
 export const FORMAT = 'cell-universe/4';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
- * repository's kind (decision 040), version 4 version 3 with the setup's (decision 047); `migrateLibrary` writes any as
+ * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048); `migrateLibrary` writes any as
  * version 4.
  */
 export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', FORMAT] as const;
@@ -33,11 +33,11 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
  */
 export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository', 'setup'] as const;
 
-/** What a setup's route carries (decision 047): notes and controls, or sound. */
+/** What a setup's route carries (decision 048): notes and controls, or sound. */
 export const SIGNALS = ['midi', 'audio'] as const;
 export type Signal = (typeof SIGNALS)[number];
 
-/** The end of a route that is the computer the app runs on, a word, since it is no page (decision 047). */
+/** The end of a route that is the computer the app runs on, a word, since it is no page (decision 048). */
 export const COMPUTER = 'computer';
 export type Kind = (typeof KINDS)[number];
 
@@ -174,7 +174,7 @@ export interface RepositoryPage extends Common {
 }
 
 /**
- * A route of a setup (decision 047): a signal from one end to the other, each a device's page or `COMPUTER`; where it
+ * A route of a setup (decision 048): a signal from one end to the other, each a device's page or `COMPUTER`; where it
  * leaves and enters (`out`, `in`, a jack's name) and a note in words, when the person gives them.
  */
 export interface Route {
@@ -187,7 +187,7 @@ export interface Route {
 }
 
 /**
- * A setup (decision 047): the devices it expects, and the routes between them the person declared; what links each to
+ * A setup (decision 048): the devices it expects, and the routes between them the person declared; what links each to
  * the computer over USB is its device's own (its ports), derived and never written.
  */
 export interface SetupPage extends Common {

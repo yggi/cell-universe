@@ -14,8 +14,8 @@
   /** The synth edited: the track chosen when it is a synth, else the last synth chosen. */
   let last = $state<Synth>(0);
   $effect(() => {
-    if (mem.track === 'synth1') last = 0;
-    else if (mem.track === 'synth2') last = 1;
+    if (memory.track(page) === 'synth1') last = 0;
+    else if (memory.track(page) === 'synth2') last = 1;
   });
   const synth = $derived(last);
   const s = $derived(mem.synths[synth]);

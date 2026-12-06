@@ -1,5 +1,5 @@
 /**
- * A setup (decision 047): devices as nodes and routes as wires, each wire's state as plugged and checked now, and where
+ * A setup (decision 048): devices as nodes and routes as wires, each wire's state as plugged and checked now, and where
  * a failed check stops. What links a device to the computer over USB is derived from its page and its driver, never
  * written; the routes between devices (a cable from an output to an input, a MIDI cable) are the person's. Pure: what
  * is plugged in and what was checked come in, states and sentences go out.
@@ -98,7 +98,7 @@ export function graphOf(
   return { nodes, wires };
 }
 
-/** The setup of what is plugged in now: the devices online, with no routes but their USB wires (decision 047). */
+/** The setup of what is plugged in now: the devices online, with no routes but their USB wires (decision 048). */
 export const currentSetup = (online: readonly DevicePage[]): Pick<SetupPage, 'devices' | 'routes'> => ({ devices: online.map((d) => d.name), routes: [] });
 
 /** Whether a wire's ends are plugged in: a USB wire by the device's ports, a cable by both devices being online. */
@@ -189,7 +189,7 @@ export function narrow(
   };
 }
 
-/** A setup's page, written from its devices and routes (decision 047). */
+/** A setup's page, written from its devices and routes (decision 048). */
 export function setupFrontmatter(title: string, added: string, setup: Pick<SetupPage, 'devices' | 'routes'>): { [key: string]: YamlValue } {
   const end = (n: string) => (n === COMPUTER ? COMPUTER : linkTo(n));
   return {

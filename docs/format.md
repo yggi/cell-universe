@@ -1,6 +1,6 @@
 # The library's format, version 4
 
-How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), and its setups [decision 047](decisions/047-setups.md).
+How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), and its setups [decision 048](decisions/048-setups.md).
 The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a library of version 1 holding every kind of page, which the tests read and migrate.
 
 ## A library is a folder of pages
@@ -142,7 +142,7 @@ A remote repository's pages are named under its page (`repositories/cells/fragme
 
 ### `setup`
 
-What is plugged in and how it is wired ([decision 047](decisions/047-setups.md)); a kind of version 4, which a library of version 3 is told to upgrade for.
+What is plugged in and how it is wired ([decision 048](decisions/048-setups.md)); a kind of version 4, which a library of version 3 is told to upgrade for.
 
 | Key       | Value                                                                                                                                                                                                                                               |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

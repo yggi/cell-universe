@@ -1,4 +1,4 @@
-// Setups as the app sees them (decision 047): the current one, of what is plugged in now, and the saved ones as pages;
+// Setups as the app sees them (decision 048): the current one, of what is plugged in now, and the saved ones as pages;
 // each wire's state from what is plugged and what was checked this session, and the checks: a driver's MIDI round trip,
 // a sound played and listened for where it enters the computer, or the person's word. A check's outcome is kept for the
 // session by the wire's key, so a cable checked in one setup is checked in every setup that has it.
