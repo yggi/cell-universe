@@ -8,6 +8,7 @@
 
 import type { Session } from '@yggi/ep133-sysex';
 import type { Placement } from '../format/library';
+import type { Jack, Through } from './jacks';
 import type { RemoteControl } from './remote-control';
 import type { SampleStore } from './samples';
 
@@ -136,6 +137,13 @@ export interface Driver {
    * reaches the computer; a note, as its remote control plays, so nothing is kept (decision 020). Channel 1–16.
    */
   readonly trigger?: { readonly channel: number; readonly note: number; readonly velocity: number; readonly seen: string };
+  /**
+   * Its physical jacks, each with what it carries and where that was seen (decision 053): what a setup's graph anchors
+   * its wires to, and what reaches the computer over its own USB cable. Absent: derived from its ports.
+   */
+  readonly jacks?: readonly Jack[];
+  /** What passes through it from a jack in to a jack out (decision 053); absent with its jacks: unknown, so anything may. */
+  readonly through?: readonly Through[];
   /** Its samples, when it is a sampler: its slots, how they come and go, heard on it (decision 047). */
   readonly samples?: SampleStore;
   /** A panel that plays and controls it live (decision 020); absent when it has none yet. */

@@ -163,12 +163,14 @@ A remote repository's pages are named under its page (`repositories/cells/fragme
 
 What is plugged in and how it is wired ([decision 048](decisions/048-setups.md)); a kind of version 4, which a library of version 3 is told to upgrade for.
 
-| Key       | Value                                                                                                                                                                                                                                               |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `devices` | the devices it expects, a list of links                                                                                                                                                                                                             |
-| `routes`  | the routes the person declared, a list, each a map: `from` and `to` (a link to a device, or `computer`, the computer the app runs on), `signal` (`audio` or `midi`), and optional words: `out` and `in` (the jacks it leaves and enters) and `note` |
+| Key       | Value                                                                                                                                                                                                                                                                                                |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `devices` | the devices it expects, a list of links                                                                                                                                                                                                                                                              |
+| `routes`  | the routes the person declared, a list, each a map: `from` and `to` (a link to a device, or `computer`, the computer the app runs on), `signal` (`audio` or `midi`), and optional words: `out` and `in` (the jacks it leaves and enters, by the name its driver gives them where it does) and `note` |
+| `places`  | optional: where the person kept its graph's nodes, a list, each a map: `node` (a link to a device, or `computer`) and `x` and `y`; a reader that doesn't know the key passes it by, and one that can't read a place passes that place by                                                             |
 
-What links a device to the computer over USB (MIDI both ways by its `port` and its driver, audio both ways where it is an audio interface) is derived from its page and never written; a check's outcome is the session's, never written.
+What links a device to the computer over USB is derived and never written: its driver's USB jack in its mode ([decision 053](decisions/053-jacks-bundles-and-modes.md)), else MIDI both ways by its `port` and audio both ways where it is an audio interface; a check's outcome is the session's, never written.
+A route's `out` and `in` name a jack as its device's driver does (`Outputs L/Mono and R`, `Headphones`, `Input`); words no jack is named by stay the person's, and the route is drawn from the first jack that carries its signal.
 
 ```yaml
 kind: setup
@@ -178,11 +180,20 @@ routes:
   - from: '[[devices/ep-133]]'
     to: '[[devices/circuit-tracks]]'
     signal: audio
-    out: main
+    out: Output
+    in: Inputs 1 and 2
   - from: '[[devices/circuit-tracks]]'
     to: '[[devices/scarlett-2i2-usb]]'
     signal: audio
-    in: inputs 1/2
+    out: Outputs L/Mono and R
+    in: Inputs
+places:
+  - node: computer
+    x: 720
+    y: -46
+  - node: '[[devices/circuit-tracks]]'
+    x: 0
+    y: 120
 ```
 
 ## Identity

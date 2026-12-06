@@ -15,6 +15,9 @@ const pages = new Map([ct, ep, card].map((d) => [d.name, d]));
 const graph = (s: Pick<SetupPage, 'devices' | 'routes'>) => graphOf(s, (n) => pages.get(n), driverOf);
 const title = (n: string) => (n === COMPUTER ? 'the computer' : (pages.get(n)?.title ?? n));
 
+const EPCT = 'audio:cable:devices/ep>devices/ct:output.audio.out>inputs.audio.in';
+const CTCARD = 'audio:cable:devices/ct>devices/card:outputs.audio.out>inputs.audio.in';
+
 const studio = {
   devices: ['devices/ct', 'devices/ep', 'devices/card'],
   routes: [
@@ -35,6 +38,18 @@ describe('a setup (decision 048)', () => {
     expect(lib.problems.map((p) => p.message)).toEqual([expect.stringContaining('devices/ep'), expect.stringContaining('devices/card')]);
   });
 
+  it('keeps where its graph’s nodes stand, passing by a place it can’t read (decision 053)', () => {
+    const places = [
+      { node: COMPUTER, x: 720, y: -46 },
+      { node: 'devices/ct', x: 0.4, y: 120 },
+    ];
+    const text = writePage({ frontmatter: setupFrontmatter('Studio', '2026-12-06T12:00:00Z', { ...studio, places }), body: '' });
+    expect(text).toContain('node: computer');
+    expect((page('setups/studio', text) as SetupPage).places).toEqual([places[0], { node: 'devices/ct', x: 0, y: 120 }]);
+    const odd = page('setups/odd', '---\nkind: setup\nplaces:\n  - node: "[[devices/ct]]"\n    x: 1\n  - nowhere\n  - node: computer\n    x: 1\n    y: 2\n---\n') as SetupPage;
+    expect(odd.places).toEqual([{ node: COMPUTER, x: 1, y: 2 }]);
+  });
+
   it('names what is wrong with a route, and is refused in a library of version 3', () => {
     const bad = readEntry('setups/x', '---\nkind: setup\nroutes:\n  - from: "[[devices/a]]"\n    to: devices/b\n    signal: light\n---\n');
     expect('problems' in bad && bad.problems.map((p) => p.message)).toEqual([expect.stringContaining('`to`'), expect.stringContaining('`signal`')]);
@@ -51,12 +66,12 @@ describe('a setup (decision 048)', () => {
       'midi:usb:devices/ct>computer',
       'midi:usb:computer>devices/ep',
       'midi:usb:devices/ep>computer',
-      'audio:usb:devices/ep>computer',
       'audio:usb:computer>devices/ep',
+      'audio:usb:devices/ep>computer',
       'audio:usb:devices/card>computer',
       'audio:usb:computer>devices/card',
-      'audio:cable:devices/ep>devices/ct',
-      'audio:cable:devices/ct>devices/card',
+      EPCT,
+      CTCARD,
     ]);
     expect(currentSetup([ct, card])).toEqual({ devices: ['devices/ct', 'devices/card'], routes: [] });
   });
@@ -67,23 +82,25 @@ describe('a setup (decision 048)', () => {
     const of = (key: string) => wires.find((w) => w.key === key)!;
     expect(stateOf(of('midi:usb:computer>devices/ct'), plugged, undefined)).toBe('unverified');
     expect(stateOf(of('midi:usb:computer>devices/ep'), plugged, undefined)).toBe('absent');
-    expect(stateOf(of('audio:cable:devices/ct>devices/card'), plugged, { ok: false, how: 'signal', at: 't', detail: '' })).toBe('failed');
-    expect(stateOf(of('audio:cable:devices/ep>devices/ct'), plugged, undefined)).toBe('absent');
+    expect(stateOf(of(CTCARD), plugged, { ok: false, how: 'signal', at: 't', detail: '' })).toBe('failed');
+    expect(stateOf(of(EPCT), plugged, undefined)).toBe('absent');
   });
 
   it('finds the way a sound is heard: on through the routes to an interface’s input', () => {
     const { wires } = graph(studio);
     const of = (key: string) => wires.find((w) => w.key === key)!;
-    expect(listenPath(wires, of('audio:cable:devices/ep>devices/ct'))!.map((w) => w.key)).toEqual([
-      'audio:cable:devices/ep>devices/ct',
-      'audio:cable:devices/ct>devices/card',
-      'audio:usb:devices/card>computer',
-    ]);
+    expect(listenPath(wires, of(EPCT))!.map((w) => w.key)).toEqual([EPCT, CTCARD, 'audio:usb:devices/card>computer']);
     expect(listenPath(wires, of('audio:usb:devices/ep>computer'))!.map((w) => w.key)).toEqual(['audio:usb:devices/ep>computer']);
     expect(listenPath(wires, of('midi:usb:computer>devices/ct'))).toBeUndefined();
     // what the computer plays to the interface needs a cable from its output to be heard again
     expect(listenPath(wires, of('audio:usb:computer>devices/card'))).toBeUndefined();
     // a cable to a device that leads nowhere the computer hears
+    // through the Circuit Tracks: its inputs reach its outputs, as its driver declares (decision 053)
+    const { nodes } = graph(studio);
+    expect(listenPath(wires, of(EPCT), nodes)!.map((w) => w.key)).toEqual([EPCT, CTCARD, 'audio:usb:devices/card>computer']);
+    const fromPhones = graph({ ...studio, routes: [studio.routes[0]!, { from: 'devices/ct', to: 'devices/card', signal: 'audio', out: 'Headphones' }] });
+    const phones = fromPhones.wires.find((w) => w.out === 'headphones.audio.out')!;
+    expect(listenPath(fromPhones.wires, phones, fromPhones.nodes)!.map((w) => w.key)).toEqual([phones.key, 'audio:usb:devices/card>computer']);
     const lone = graph({ devices: [], routes: [{ from: 'devices/ct', to: 'devices/ep', signal: 'audio' }] }).wires.filter((w) => w.via === 'cable');
     expect(listenPath(lone, lone[0]!)).toBeUndefined();
   });
@@ -92,12 +109,12 @@ describe('a setup (decision 048)', () => {
     const { wires } = graph(studio);
     const path = listenPath(
       wires,
-      wires.find((w) => w.key === 'audio:cable:devices/ep>devices/ct')!,
+      wires.find((w) => w.key === EPCT)!,
     )!;
     // the EP-133 isn't heard; the Circuit Tracks is: the cable from the EP-133 to the Circuit Tracks
     const a = narrow(path, [false, true, undefined], title, true);
-    expect(a.failed?.key).toBe('audio:cable:devices/ep>devices/ct');
-    expect(a.verified.map((w) => w.key)).toEqual(['audio:cable:devices/ct>devices/card', 'audio:usb:devices/card>computer']);
+    expect(a.failed?.key).toBe(EPCT);
+    expect(a.verified.map((w) => w.key)).toEqual([CTCARD, 'audio:usb:devices/card>computer']);
     expect(a.sentence).toBe(
       "ep answers MIDI and was played, but no sound from ep reached card; ct's own does, so the signal stops between ep and ct: the cable, ep's output (main) or ct's input.",
     );
@@ -108,7 +125,7 @@ describe('a setup (decision 048)', () => {
     expect(narrow(path, [true], title).verified).toHaveLength(3);
     // the interface can't be played, but the way on from it was checked before: the cable into it
     const c = narrow(path.slice(1), [false, 'earlier'], title, true);
-    expect(c.failed?.key).toBe('audio:cable:devices/ct>devices/card');
+    expect(c.failed?.key).toBe(CTCARD);
     expect(c.sentence).toContain('card on to the computer was checked before, so the signal stops between ct and card');
     // one wire, not heard: that wire
     const one = [wires.find((w) => w.key === 'audio:usb:devices/ep>computer')!];

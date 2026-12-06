@@ -194,6 +194,15 @@ export interface SetupPage extends Common {
   readonly kind: 'setup';
   readonly devices: readonly string[];
   readonly routes: readonly Route[];
+  /** Where its graph's nodes stand, when the person kept them (decision 053): a reader that doesn't know the key passes it by. */
+  readonly places?: readonly Place[];
+}
+
+/** Where a node of a setup's graph stands: a device's page or `COMPUTER`, and its place in the graph's units. */
+export interface Place {
+  readonly node: string;
+  readonly x: number;
+  readonly y: number;
 }
 
 /** A device's slot as read: its own address, the hash of what the library holds there, what the device calls it. */
@@ -424,7 +433,14 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       if (from !== undefined && to !== undefined && (SIGNALS as readonly unknown[]).includes(signal))
         routes.push({ from, to, signal: signal as Signal, ...defined({ out: words('out'), in: words('in'), note: words('note') }) });
     }
-    result = { ...common(), kind, devices: links('devices'), routes };
+    // where the nodes stand: kept by the person, a convenience, so a place that can't be read is passed by, not a problem
+    const places: Place[] = [];
+    for (const p of Array.isArray(fm.places) ? fm.places : []) {
+      if (typeof p !== 'object' || p === null || Array.isArray(p) || typeof p.x !== 'number' || typeof p.y !== 'number') continue;
+      const node = p.node === COMPUTER ? COMPUTER : typeof p.node === 'string' ? linkedPage(p.node) : undefined;
+      if (node !== undefined) places.push({ node, x: p.x, y: p.y });
+    }
+    result = { ...common(), kind, devices: links('devices'), routes, ...(places.length ? { places } : {}) };
   } else if (kind === 'repository') {
     const mode = text('mode') ?? 'remote';
     if (!(REPOSITORY_MODES as readonly string[]).includes(mode)) bad('mode', `\`mode\` is ${JSON.stringify(mode)}: one of ${REPOSITORY_MODES.join(', ')}`);

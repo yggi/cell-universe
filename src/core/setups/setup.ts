@@ -8,6 +8,7 @@
 import { COMPUTER, linkTo, type DevicePage, type Route, type SetupPage, type Signal } from '../format/library';
 import { speaksMidi } from '../devices/audio';
 import type { Driver } from '../devices/driver';
+import { COMPUTER_JACKS, anchorFor, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Anchor, type Jack } from '../devices/jacks';
 import type { YamlValue } from '../format/yaml';
 
 /** How a wire is carried: over USB between the computer and a device, else a cable the person declared. */
@@ -20,16 +21,23 @@ export interface Wire {
   readonly to: string;
   readonly signal: Signal;
   readonly via: Via;
+  /** The stream it leaves on its `from` node and the one it enters on its `to`, by key (decision 053); absent where no jack carries it. */
+  readonly out?: string;
+  readonly in?: string;
+  /** The cable it is carried on: a device's USB cable is one bundle of wires, cut only as a whole. */
+  readonly cable: string;
   /** The route on the setup's page this wire is, when the person declared it; a USB wire is derived. */
   readonly route?: Route;
 }
 
-/** A node: the computer, or a device by its page. */
+/** A node: the computer, or a device by its page; its jacks, and their streams as anchors for its wires. */
 export interface Node {
   readonly id: string;
   readonly title: string;
   readonly device?: DevicePage;
   readonly driver?: Driver;
+  readonly jacks: readonly Jack[];
+  readonly anchors: readonly Anchor[];
 }
 
 /** What is plugged in now, by device page: its MIDI ports, its audio interface's input (heard here) and output (played to). */
@@ -60,17 +68,37 @@ const isInterface = (device: DevicePage, driver: Driver | undefined): boolean =>
 /** Whether a device is reached over USB MIDI: its page's `port`, or a driver that speaks MIDI and knows its ports. */
 const isMidi = (device: DevicePage, driver: Driver | undefined): boolean => speaksMidi(driver) && (device.port !== undefined || !!driver?.ports.length);
 
-/** The USB wires a device has to the computer, by its page and driver: MIDI both ways, audio both ways if it is an interface. */
-export function usbWires(device: DevicePage, driver: Driver | undefined): Wire[] {
+/**
+ * A device's jacks: its driver's (decision 053), else one USB jack derived from its page and driver: MIDI both ways
+ * where it is reached over MIDI, audio both ways where it is an audio interface.
+ */
+export function jacksOf(device: DevicePage, driver: Driver | undefined): readonly Jack[] {
+  if (driver?.jacks) return driver.jacks;
+  const streams = [...(isMidi(device, driver) ? [inp('midi'), outp('midi')] : []), ...(isInterface(device, driver) ? [outp('audio'), inp('audio')] : [])];
+  return streams.length ? [jack('usb', 'USB', 'USB', streams, 'derived from its page: its MIDI port and its audio', { usb: true })] : [];
+}
+
+/** The USB wires a device has to the computer: each stream of its USB jacks in their modes, one bundle on its cable. */
+export function usbWires(device: DevicePage, driver: Driver | undefined, modes: Readonly<Record<string, string>> = {}): Wire[] {
   const out: Wire[] = [];
-  const add = (from: string, to: string, signal: Signal) => out.push({ key: wireKey({ from, to, signal, via: 'usb' }), from, to, signal, via: 'usb' });
-  if (isMidi(device, driver)) {
-    add(COMPUTER, device.name, 'midi');
-    add(device.name, COMPUTER, 'midi');
-  }
-  if (isInterface(device, driver)) {
-    add(device.name, COMPUTER, 'audio');
-    add(COMPUTER, device.name, 'audio');
+  const cable = `usb:${device.name}`;
+  for (const j of jacksOf(device, driver).filter((j) => j.usb)) {
+    for (const s of modeOf(j, modes[j.id]).streams) {
+      if (s.signal !== 'midi' && s.signal !== 'audio') continue;
+      const [from, to] = s.direction === 'out' ? [device.name, COMPUTER] : [COMPUTER, device.name];
+      const here = streamKey(j.id, s);
+      const there = streamKey('usb', { signal: s.signal, direction: s.direction === 'out' ? 'in' : 'out' });
+      out.push({
+        key: wireKey({ from, to, signal: s.signal, via: 'usb' }),
+        from,
+        to,
+        signal: s.signal,
+        via: 'usb',
+        out: from === COMPUTER ? there : here,
+        in: from === COMPUTER ? here : there,
+        cable,
+      });
+    }
   }
   return out;
 }
@@ -82,18 +110,22 @@ export function graphOf(
   driverOf: (id: string) => Driver | undefined,
 ): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {
   const names = [...new Set([...setup.devices, ...setup.routes.flatMap((r) => [r.from, r.to])])].filter((n) => n !== COMPUTER);
-  const nodes: Node[] = [{ id: COMPUTER, title: 'This computer' }];
+  const nodes: Node[] = [{ id: COMPUTER, title: 'This computer', jacks: COMPUTER_JACKS, anchors: anchorsOf(COMPUTER_JACKS) }];
   const wires: Wire[] = [];
   for (const name of names) {
     const device = pageOf(name);
     const driver = device ? driverOf(device.driver) : undefined;
-    nodes.push({ id: name, title: device?.title ?? name.split('/').pop()!, ...(device ? { device } : {}), ...(driver ? { driver } : {}) });
+    const jacks = device ? jacksOf(device, driver) : [];
+    nodes.push({ id: name, title: device?.title ?? name.split('/').pop()!, ...(device ? { device } : {}), ...(driver ? { driver } : {}), jacks, anchors: anchorsOf(jacks) });
     if (device) wires.push(...usbWires(device, driver));
   }
+  const anchors = (n: string) => nodes.find((x) => x.id === n)?.anchors ?? [];
   for (const route of setup.routes) {
+    const out = anchorFor(anchors(route.from), route.signal, 'out', route.out)?.key;
+    const into = anchorFor(anchors(route.to), route.signal, 'in', route.in)?.key;
     const wire = { from: route.from, to: route.to, signal: route.signal, via: 'cable' as const };
-    const key = wireKey(wire);
-    if (!wires.some((w) => w.key === key)) wires.push({ ...wire, key, route });
+    const key = `${wireKey(wire)}:${out ?? '?'}>${into ?? '?'}`;
+    if (!wires.some((w) => w.key === key)) wires.push({ ...wire, key, route, cable: key, ...(out ? { out } : {}), ...(into ? { in: into } : {}) });
   }
   return { nodes, wires };
 }
@@ -120,7 +152,14 @@ export function stateOf(wire: Wire, plugged: Plugged, check: WireCheck | undefin
  * the computer, an audio interface's input. None when no declared route leads there. What the computer plays to an
  * interface is not taken to come straight back from it: a cable from its output on is what carries it.
  */
-export function listenPath(wires: readonly Wire[], wire: Wire): Wire[] | undefined {
+export function listenPath(wires: readonly Wire[], wire: Wire, nodes: readonly Node[] = []): Wire[] | undefined {
+  // a signal entering a node at one stream leaves at another where the node passes it: its driver says, or nothing is known
+  const through = (at: string, from: Wire, next: Wire): boolean => {
+    const node = nodes.find((n) => n.id === at);
+    const declared = node?.driver?.through !== undefined || !!node?.jacks.some((j) => j.modes.some((m) => m.through));
+    if (!node || !declared || !from.in || !next.out) return !(from.from === COMPUTER && from.via === 'usb' && next.via === 'usb');
+    return passes(node.driver?.through, node.jacks, {}, from.in, next.out);
+  };
   if (wire.signal !== 'audio') return undefined;
   const audio = wires.filter((w) => w.signal === 'audio' && w.from !== COMPUTER);
   const queue: Wire[][] = [[wire]];
@@ -131,7 +170,7 @@ export function listenPath(wires: readonly Wire[], wire: Wire): Wire[] | undefin
     if (last.to === COMPUTER) return path;
     for (const next of audio) {
       if (next.from !== last.to || seen.has(next.key)) continue;
-      if (last.from === COMPUTER && last.via === 'usb' && next.via === 'usb') continue;
+      if (!through(last.to, last, next)) continue;
       seen.add(next.key);
       queue.push([...path, next]);
     }
@@ -190,7 +229,7 @@ export function narrow(
 }
 
 /** A setup's page, written from its devices and routes (decision 048). */
-export function setupFrontmatter(title: string, added: string, setup: Pick<SetupPage, 'devices' | 'routes'>): { [key: string]: YamlValue } {
+export function setupFrontmatter(title: string, added: string, setup: Pick<SetupPage, 'devices' | 'routes' | 'places'>): { [key: string]: YamlValue } {
   const end = (n: string) => (n === COMPUTER ? COMPUTER : linkTo(n));
   return {
     kind: 'setup',
@@ -205,5 +244,6 @@ export function setupFrontmatter(title: string, added: string, setup: Pick<Setup
       ...(r.in ? { in: r.in } : {}),
       ...(r.note ? { note: r.note } : {}),
     })),
+    ...(setup.places?.length ? { places: setup.places.map((p) => ({ node: end(p.node), x: Math.round(p.x), y: Math.round(p.y) })) } : {}),
   };
 }
