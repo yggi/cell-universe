@@ -14,7 +14,7 @@ A page could not be renamed, tagged, copied or deleted from the app; what the ap
 - **A delete takes the page and its attachment, and keeps their bytes for an Undo** on the toast that says so; when other pages link to it, it asks first, naming them (decision 022: a loss is told before it happens).
 - **Tags are edited where they show** (the context's chips, Enter to add, the library's tags offered) and browsed in their own view, `#/tags` and `#/tags/<tag>`, where a tag is renamed or taken off every page.
 - **What the app did is a toast**: a result for five seconds, a warning for nine, an error until dismissed, held while pointed at; the last forty are kept under the bell in the bar. The bar's line shows only what is running. A task that says nothing new is quiet.
-- **The tree is one component** (`src/app/TreeView.svelte`) as the WAI-ARIA tree pattern has it: one tab stop, the arrows, Home and End, type-ahead; its rows and what is open are the caller's.
+- **The tree is one component** (`src/ui/TreeView.svelte` since decision 061) as the WAI-ARIA tree pattern has it: one tab stop, the arrows, Home and End, type-ahead; its rows and what is open are the caller's.
 - **Everything is a keystroke away**: Ctrl or ⌘ K opens a palette of the pages opened last, the actions (a note, a crate, an import, a sync, the theme) and the views, narrowed by every word typed; `?` shows the keys; F2 renames the open page.
 - **A recording is drawn as its waveform** wherever it is listed: 24 columns, read once it is on screen, kept by its hash in this browser (`src/app/waveicons.svelte.ts`).
 

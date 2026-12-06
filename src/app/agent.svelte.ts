@@ -3,8 +3,7 @@
 // this browser's (decision 050), never the library's.
 import { BRIDGE_PORT, checkArgs, type ToolAnswer, type ToolCall, type ToolSpec } from '../core';
 import { agentTools } from './contrib';
-
-const KEY = 'cell-universe.agent';
+import { keepJson, keptRecord } from './kept';
 
 /** Where the link stands: off; waiting for the bridge; linked; refused (a wrong code, or the bridge stopped); another tab took it. */
 export type LinkState = 'off' | 'waiting' | 'linked' | 'refused' | 'replaced';
@@ -16,12 +15,8 @@ interface Kept {
 }
 
 function kept(): Kept {
-  try {
-    const k = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Kept> | null;
-    return { on: !!k?.on, port: Number.isInteger(k?.port) ? k!.port! : BRIDGE_PORT, code: typeof k?.code === 'string' ? k.code : '' };
-  } catch {
-    return { on: false, port: BRIDGE_PORT, code: '' };
-  }
+  const k = keptRecord('agent');
+  return { on: !!k.on, port: Number.isInteger(k.port) ? (k.port as number) : BRIDGE_PORT, code: typeof k.code === 'string' ? k.code : '' };
 }
 
 class AgentLink {
@@ -35,8 +30,7 @@ class AgentLink {
   #source: EventSource | null = null;
 
   constructor() {
-    const k = typeof localStorage === 'undefined' ? null : kept();
-    if (k) Object.assign(this, k);
+    Object.assign(this, kept());
   }
 
   get #base(): string {
@@ -44,11 +38,7 @@ class AgentLink {
   }
 
   #keep(): void {
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ on: this.on, port: this.port, code: this.code }));
-    } catch {
-      // a browser that keeps nothing links each time it is asked
-    }
+    keepJson('agent', { on: this.on, port: this.port, code: this.code });
   }
 
   /** Links again when it was on as the app was last left. */
@@ -88,7 +78,7 @@ class AgentLink {
       this.calls = 0;
       void this.#post('tools', { tools: specs() });
     });
-    source.addEventListener('call', (e) => void this.#answer(JSON.parse((e as MessageEvent<string>).data) as ToolCall));
+    source.addEventListener('call', (e) => void this.#answer((e as MessageEvent<string>).data));
     source.addEventListener('replaced', () => this.#close('replaced'));
     // a stream that is closed for good was refused; one still connecting waits for the bridge to come back
     source.onerror = () => {
@@ -110,7 +100,23 @@ class AgentLink {
     }
   }
 
-  async #answer(call: ToolCall): Promise<void> {
+  /** A call as the bridge sent it, run and answered; one that isn't a call is answered as an error, if it has an id to answer. */
+  async #answer(data: string): Promise<void> {
+    let call: ToolCall;
+    try {
+      call = JSON.parse(data) as ToolCall;
+      if (typeof call?.name !== 'string') throw new Error('no tool named');
+    } catch (e) {
+      const id = (() => {
+        try {
+          return (JSON.parse(data) as { id?: unknown })?.id;
+        } catch {
+          return undefined;
+        }
+      })();
+      if (id !== undefined) await this.#post('answer', { id, text: `The app couldn't read this call: ${e instanceof Error ? e.message : String(e)}.`, error: true });
+      return;
+    }
     this.calls++;
     this.last = call.name;
     await this.#post('answer', await runCall(call));

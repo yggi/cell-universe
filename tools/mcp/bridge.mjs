@@ -125,6 +125,12 @@ function aTool(t) {
 
 const server = createServer(async (req, res) => {
   const origin = req.headers.origin;
+  // a request addressed by another name is refused, so a site whose name is made to point here (DNS rebinding) is not served
+  const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+  if (host !== '127.0.0.1' && host !== 'localhost') {
+    res.writeHead(421).end();
+    return;
+  }
   // a page of another site is refused: the browser says where it is from (decision 057)
   if (origin && !ORIGINS.has(origin) && !LOCAL.test(origin)) {
     res.writeHead(403).end();

@@ -1,7 +1,8 @@
 /* The app's look (decisions 017 and 042): dark first, light kept; one accent, the kinds by their group's colour, numbers
    in monospace; IBM Plex Sans for words and JetBrains Mono for figures, both bundled so the app looks the same offline.
    Every colour, size and step is a token here; the components use the tokens, and the native controls (a select, a
-   slider, a number, a box) are drawn here once so every view gets them right without asking. */
+   slider, a number, a box) are drawn once in src/ui/controls.css, from these tokens mapped below, so every view gets
+   them right without asking. */
 :root,
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -27,8 +28,31 @@
   --k-other: #a0a8b4;
   --shadow: 0 12px 40px rgb(0 0 0 / 55%);
 }
-/* cell-ui's tokens (its decision 003), mapped to the app's for both themes (decision 025). */
+/* cell-ui's tokens (its decision 003), mapped to the app's for both themes (decision 025); the controls' and the ui
+   layer's (src/ui/controls.css, decision 061) the same way. */
 :root {
+  --cell-ui-field: var(--bg);
+  --cell-ui-panel: var(--panel);
+  --cell-ui-raise: var(--raise);
+  --cell-ui-hover: var(--hover);
+  --cell-ui-line: var(--line);
+  --cell-ui-line-strong: var(--line-strong);
+  --cell-ui-text: var(--text);
+  --cell-ui-soft: var(--soft);
+  --cell-ui-faint: var(--faint);
+  --cell-ui-accent: var(--accent);
+  --cell-ui-accent-ink: var(--accent-ink);
+  --cell-ui-accent-soft: var(--accent-soft);
+  --cell-ui-ok: var(--ok);
+  --cell-ui-danger: var(--warn);
+  --cell-ui-shadow: var(--shadow);
+  --cell-ui-radius: var(--radius);
+  --cell-ui-ctl: var(--ctl);
+  --cell-ui-ctl-s: var(--ctl-s);
+  --cell-ui-ease: var(--ease);
+  --cell-ui-sans: var(--sans);
+  --cell-ui-mono: var(--mono);
+  --cell-ui-chevron: var(--chevron);
   --cell-ui-face: var(--bg);
   --cell-ui-grid: color-mix(in srgb, var(--text) 8%, transparent);
   --cell-ui-ink: var(--faint);
@@ -127,268 +151,8 @@ pre,
   color: var(--accent-ink);
 }
 
-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45em;
-  min-height: var(--ctl);
-  padding: 0 0.85rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--line-strong);
-  background: var(--raise);
-  color: var(--text);
-  font: 550 var(--fs-s) var(--sans);
-  letter-spacing: 0.005em;
-  cursor: pointer;
-  transition:
-    background-color 120ms var(--ease),
-    border-color 120ms var(--ease),
-    color 120ms var(--ease);
-}
-button:active:not(:disabled) {
-  transform: translateY(0.5px);
-}
-button:hover:not(:disabled) {
-  background: var(--hover);
-  border-color: var(--soft);
-}
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-button.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 85%, var(--text));
-  border-color: transparent;
-}
-button.ghost {
-  background: transparent;
-  border-color: transparent;
-}
-button.ghost:hover:not(:disabled) {
-  background: var(--hover);
-  border-color: transparent;
-}
-button.danger {
-  color: var(--warn);
-}
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-input,
-select,
-textarea {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  min-height: var(--ctl);
-  padding: 0 0.6rem;
-  transition: border-color 120ms var(--ease);
-}
-input:hover:not(:disabled, :focus),
-select:hover:not(:disabled, :focus),
-textarea:hover:not(:disabled, :focus) {
-  border-color: var(--soft);
-}
-input::placeholder,
-textarea::placeholder {
-  color: var(--faint);
-}
-textarea {
-  padding: 0.5rem 0.6rem;
-  line-height: 1.5;
-}
-/* a select is a button with a chevron, not the platform's box */
-select {
-  appearance: none;
-  padding-right: 2rem;
-  background: var(--raise) var(--chevron) no-repeat right 0.55rem center / 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-select:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-/* a number is figures, right-aligned, its spinners NumberField's (widgets/NumberField.svelte), not the platform's */
-input[type='number'] {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
-input[type='number']::-webkit-inner-spin-button,
-input[type='number']::-webkit-outer-spin-button {
-  appearance: none;
-  margin: 0;
-}
-input[type='search'] {
-  padding-left: 2rem;
-  background: transparent
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")
-    no-repeat 0.6rem center / 0.95rem;
-}
-/* a box, a dot or a slider is not a text field: no field's height or padding, the accent its colour */
-input[type='checkbox'],
-input[type='radio'],
-input[type='range'] {
-  min-height: 0;
-  padding: 0;
-  accent-color: var(--accent);
-}
-/* a box and a dot drawn in the app's line and accent */
-input[type='checkbox'],
-input[type='radio'] {
-  appearance: none;
-  display: inline-grid;
-  place-content: center;
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 3px;
-  background: var(--bg);
-  cursor: pointer;
-  transition:
-    background-color 100ms var(--ease),
-    border-color 100ms var(--ease);
-}
-input[type='radio'] {
-  border-radius: 50%;
-}
-input[type='checkbox']:hover:not(:disabled),
-input[type='radio']:hover:not(:disabled) {
-  border-color: var(--soft);
-}
-input[type='checkbox']:checked,
-input[type='radio']:checked {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-input[type='checkbox']::before {
-  content: '';
-  width: 0.55rem;
-  height: 0.55rem;
-  background: var(--accent-ink);
-  clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 22%, 86% 8%, 38% 72%);
-  transform: scale(0);
-  transition: transform 100ms var(--ease);
-}
-input[type='checkbox']:checked::before {
-  transform: scale(1);
-}
-input[type='checkbox']:indeterminate {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-input[type='checkbox']:indeterminate::before {
-  clip-path: inset(40% 0);
-  transform: scale(1);
-}
-input[type='radio']::before {
-  content: '';
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 50%;
-  background: var(--accent-ink);
-  transform: scale(0);
-}
-input[type='radio']:checked::before {
-  transform: scale(1);
-}
-/* a slider: a thin track, filled to its value where a component sets --fill (0 to 100%), and a round thumb */
-input[type='range'] {
-  appearance: none;
-  border: 0;
-  height: 1.25rem;
-  background: transparent;
-  cursor: pointer;
-  --fill: 0%;
-}
-input[type='range']::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--accent) var(--fill), var(--line-strong) var(--fill));
-}
-input[type='range']::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line-strong);
-}
-input[type='range']::-moz-range-progress {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--accent);
-}
-input[type='range']::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
-  border-radius: 50%;
-  background: var(--text);
-  border: 2px solid var(--accent);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
-  transition: transform 100ms var(--ease);
-}
-input[type='range']::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--text);
-  border: 2px solid var(--accent);
-}
-input[type='range']:hover::-webkit-slider-thumb {
-  transform: scale(1.15);
-}
-input[type='range']:focus-visible {
-  outline: none;
-}
-input[type='range']:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-/* a file picker drawn as the app's buttons, its "no file chosen" soft beside it */
-input[type='file'] {
-  max-width: 100%;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--soft);
-  font-size: 0.85rem;
-}
-input[type='file']::file-selector-button {
-  min-height: var(--ctl);
-  margin-right: 0.75rem;
-  padding: 0 0.9rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--line-strong);
-  background: var(--raise);
-  color: var(--text);
-  font: 600 0.9rem var(--sans);
-  cursor: pointer;
-}
-input[type='file']:hover:not(:disabled)::file-selector-button {
-  background: var(--hover);
-  border-color: var(--soft);
-}
-input[type='file']:disabled::file-selector-button {
-  opacity: 0.45;
-  cursor: default;
-}
 kbd {
   white-space: nowrap;
-}
-input:focus,
-select:focus {
-  border-color: var(--accent);
-  outline: none;
 }
 
 /* a label in caps, as on a panel */
@@ -404,66 +168,6 @@ select:focus {
 .num {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
-}
-
-@media (pointer: coarse) {
-  input[type='file']::file-selector-button {
-    min-height: 44px;
-  }
-  input[type='checkbox'],
-  input[type='radio'] {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-}
-
-/* a busy mark: a ring turning, in the text's colour (Spinner.svelte draws one; a button marked aria-busy gets one) */
-@keyframes spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
-.spinner,
-button[aria-busy='true']::before {
-  content: '';
-  display: inline-block;
-  flex: none;
-  width: 0.9em;
-  height: 0.9em;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin 700ms linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .spinner,
-  button[aria-busy='true']::before {
-    animation-duration: 2s;
-  }
-}
-
-/* buttons side by side as one control: a choice of a few (List, Tiles), the pressed one in the accent */
-.seg {
-  display: inline-flex;
-  isolation: isolate;
-}
-.seg > button {
-  border-radius: 0;
-  margin-left: -1px;
-}
-.seg > button:first-child {
-  border-radius: var(--radius) 0 0 var(--radius);
-  margin-left: 0;
-}
-.seg > button:last-child {
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-.seg > button[aria-pressed='true'],
-.seg > button[aria-selected='true'] {
-  z-index: 1;
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
 }
 
 /* figures in cells, ruled between them; a short last row leaves the panel's own face, not a grey block. Named `ruled`,

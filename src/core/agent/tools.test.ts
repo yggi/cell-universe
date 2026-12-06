@@ -52,6 +52,11 @@ describe('the library read for an agent', () => {
     });
   });
 
+  it('gives a field that is a record as a record, not as [object Object]', () => {
+    const r = queryAnswer(pages, 'recordings where title = "Hat" select mood', { mood: () => ({ dark: true, notes: new Set(['a']) }) });
+    expect(r).toMatchObject({ rows: [{ mood: { dark: true, notes: ['a'] } }] });
+  });
+
   it('says what is wrong with a query it can’t read', () => {
     expect(queryAnswer(pages, 'sounds')).toHaveProperty('problem');
   });

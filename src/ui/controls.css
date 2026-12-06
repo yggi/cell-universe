@@ -1,0 +1,356 @@
+/* The controls' look (cell-universe decision 042, staged for cell-ui's ui layer, decision 061): a button, a field, a
+   select, a box, a dot, a slider, a file picker, a busy mark and a segmented choice, drawn once for every view inside
+   `.cell-ui` (an app puts the class on its root). Every rule is under `:where(.cell-ui)`, so it weighs no more than the
+   bare element and an app's own rule wins. Every colour, size and step is a `--cell-ui-*` token (`tokens.ts`), its dark
+   default below; an app maps its own, as cell-universe's theme.css does. */
+:where(:root) {
+  --cell-ui-field: #0a0b0d;
+  --cell-ui-panel: #101216;
+  --cell-ui-raise: #171a1f;
+  --cell-ui-hover: #1e2229;
+  --cell-ui-line: #262a32;
+  --cell-ui-line-strong: #3b414c;
+  --cell-ui-text: #f3f5f8;
+  --cell-ui-soft: #a0a8b4;
+  --cell-ui-faint: #6c7480;
+  --cell-ui-accent: #ffb224;
+  --cell-ui-accent-ink: #0a0b0d;
+  --cell-ui-accent-soft: color-mix(in srgb, #ffb224 15%, transparent);
+  --cell-ui-ok: #3ddc84;
+  --cell-ui-danger: #ff6b5b;
+  --cell-ui-shadow: 0 12px 40px rgb(0 0 0 / 55%);
+  --cell-ui-radius: 4px;
+  --cell-ui-ctl: 34px;
+  --cell-ui-ctl-s: 28px;
+  --cell-ui-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --cell-ui-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --cell-ui-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --cell-ui-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+@media (pointer: coarse) {
+  :where(:root) {
+    --cell-ui-ctl: 44px;
+    --cell-ui-ctl-s: 40px;
+  }
+}
+
+:where(.cell-ui) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  min-height: var(--cell-ui-ctl);
+  padding: 0 0.85rem;
+  border-radius: var(--cell-ui-radius);
+  border: 1px solid var(--cell-ui-line-strong);
+  background: var(--cell-ui-raise);
+  color: var(--cell-ui-text);
+  font: 550 0.82rem var(--cell-ui-sans);
+  letter-spacing: 0.005em;
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--cell-ui-ease),
+    border-color 120ms var(--cell-ui-ease),
+    color 120ms var(--cell-ui-ease);
+}
+:where(.cell-ui) button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+:where(.cell-ui) button:hover:not(:disabled) {
+  background: var(--cell-ui-hover);
+  border-color: var(--cell-ui-soft);
+}
+:where(.cell-ui) button.primary {
+  background: var(--cell-ui-accent);
+  border-color: var(--cell-ui-accent);
+  color: var(--cell-ui-accent-ink);
+}
+:where(.cell-ui) button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cell-ui-accent) 85%, var(--cell-ui-text));
+  border-color: transparent;
+}
+:where(.cell-ui) button.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+:where(.cell-ui) button.ghost:hover:not(:disabled) {
+  background: var(--cell-ui-hover);
+  border-color: transparent;
+}
+:where(.cell-ui) button.danger {
+  color: var(--cell-ui-danger);
+}
+:where(.cell-ui) button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+:where(.cell-ui) input,
+:where(.cell-ui) select,
+:where(.cell-ui) textarea {
+  font: inherit;
+  color: var(--cell-ui-text);
+  background: var(--cell-ui-field);
+  border: 1px solid var(--cell-ui-line-strong);
+  border-radius: var(--cell-ui-radius);
+  min-height: var(--cell-ui-ctl);
+  padding: 0 0.6rem;
+  transition: border-color 120ms var(--cell-ui-ease);
+}
+:where(.cell-ui) input:hover:not(:disabled, :focus),
+:where(.cell-ui) select:hover:not(:disabled, :focus),
+:where(.cell-ui) textarea:hover:not(:disabled, :focus) {
+  border-color: var(--cell-ui-soft);
+}
+:where(.cell-ui) input::placeholder,
+:where(.cell-ui) textarea::placeholder {
+  color: var(--cell-ui-faint);
+}
+:where(.cell-ui) textarea {
+  padding: 0.5rem 0.6rem;
+  line-height: 1.5;
+}
+/* a select is a button with a chevron, not the platform's box */
+:where(.cell-ui) select {
+  appearance: none;
+  padding-right: 2rem;
+  background: var(--cell-ui-raise) var(--cell-ui-chevron) no-repeat right 0.55rem center / 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+:where(.cell-ui) select:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* a number is figures, right-aligned, its spinners NumberField's (NumberField.svelte), not the platform's */
+:where(.cell-ui) input[type='number'] {
+  font-family: var(--cell-ui-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+:where(.cell-ui) input[type='number']::-webkit-inner-spin-button,
+:where(.cell-ui) input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+:where(.cell-ui) input[type='search'] {
+  padding-left: 2rem;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")
+    no-repeat 0.6rem center / 0.95rem;
+}
+/* a box, a dot or a slider is not a text field: no field's height or padding, the accent its colour */
+:where(.cell-ui) input[type='checkbox'],
+:where(.cell-ui) input[type='radio'],
+:where(.cell-ui) input[type='range'] {
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--cell-ui-accent);
+}
+/* a box and a dot drawn in the app's line and accent */
+:where(.cell-ui) input[type='checkbox'],
+:where(.cell-ui) input[type='radio'] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1.5px solid var(--cell-ui-line-strong);
+  border-radius: 3px;
+  background: var(--cell-ui-field);
+  cursor: pointer;
+  transition:
+    background-color 100ms var(--cell-ui-ease),
+    border-color 100ms var(--cell-ui-ease);
+}
+:where(.cell-ui) input[type='radio'] {
+  border-radius: 50%;
+}
+:where(.cell-ui) input[type='checkbox']:hover:not(:disabled),
+:where(.cell-ui) input[type='radio']:hover:not(:disabled) {
+  border-color: var(--cell-ui-soft);
+}
+:where(.cell-ui) input[type='checkbox']:checked,
+:where(.cell-ui) input[type='radio']:checked {
+  background: var(--cell-ui-accent);
+  border-color: var(--cell-ui-accent);
+}
+:where(.cell-ui) input[type='checkbox']::before {
+  content: '';
+  width: 0.55rem;
+  height: 0.55rem;
+  background: var(--cell-ui-accent-ink);
+  clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 22%, 86% 8%, 38% 72%);
+  transform: scale(0);
+  transition: transform 100ms var(--cell-ui-ease);
+}
+:where(.cell-ui) input[type='checkbox']:checked::before {
+  transform: scale(1);
+}
+:where(.cell-ui) input[type='checkbox']:indeterminate {
+  background: var(--cell-ui-accent);
+  border-color: var(--cell-ui-accent);
+}
+:where(.cell-ui) input[type='checkbox']:indeterminate::before {
+  clip-path: inset(40% 0);
+  transform: scale(1);
+}
+:where(.cell-ui) input[type='radio']::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--cell-ui-accent-ink);
+  transform: scale(0);
+}
+:where(.cell-ui) input[type='radio']:checked::before {
+  transform: scale(1);
+}
+/* a slider: a thin track, filled to its value where a component sets --fill (0 to 100%), and a round thumb */
+:where(.cell-ui) input[type='range'] {
+  appearance: none;
+  border: 0;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+  --fill: 0%;
+}
+:where(.cell-ui) input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--cell-ui-accent) var(--fill), var(--cell-ui-line-strong) var(--fill));
+}
+:where(.cell-ui) input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cell-ui-line-strong);
+}
+:where(.cell-ui) input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cell-ui-accent);
+}
+:where(.cell-ui) input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--cell-ui-text);
+  border: 2px solid var(--cell-ui-accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+  transition: transform 100ms var(--cell-ui-ease);
+}
+:where(.cell-ui) input[type='range']::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cell-ui-text);
+  border: 2px solid var(--cell-ui-accent);
+}
+:where(.cell-ui) input[type='range']:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+:where(.cell-ui) input[type='range']:focus-visible {
+  outline: none;
+}
+:where(.cell-ui) input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--cell-ui-accent-soft);
+}
+/* a file picker drawn as the app's buttons, its "no file chosen" soft beside it */
+:where(.cell-ui) input[type='file'] {
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cell-ui-soft);
+  font-size: 0.85rem;
+}
+:where(.cell-ui) input[type='file']::file-selector-button {
+  min-height: var(--cell-ui-ctl);
+  margin-right: 0.75rem;
+  padding: 0 0.9rem;
+  border-radius: var(--cell-ui-radius);
+  border: 1px solid var(--cell-ui-line-strong);
+  background: var(--cell-ui-raise);
+  color: var(--cell-ui-text);
+  font: 600 0.9rem var(--cell-ui-sans);
+  cursor: pointer;
+}
+:where(.cell-ui) input[type='file']:hover:not(:disabled)::file-selector-button {
+  background: var(--cell-ui-hover);
+  border-color: var(--cell-ui-soft);
+}
+:where(.cell-ui) input[type='file']:disabled::file-selector-button {
+  opacity: 0.45;
+  cursor: default;
+}
+:where(.cell-ui) input:focus,
+:where(.cell-ui) select:focus {
+  border-color: var(--cell-ui-accent);
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  :where(.cell-ui) input[type='file']::file-selector-button {
+    min-height: 44px;
+  }
+  :where(.cell-ui) input[type='checkbox'],
+  :where(.cell-ui) input[type='radio'] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+/* a busy mark: a ring turning, in the text's colour (Spinner.svelte draws one; a button marked aria-busy gets one) */
+@keyframes cell-ui-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+:where(.cell-ui) .spinner,
+:where(.cell-ui) button[aria-busy='true']::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: cell-ui-spin 700ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.cell-ui) .spinner,
+  :where(.cell-ui) button[aria-busy='true']::before {
+    animation-duration: 2s;
+  }
+}
+
+/* buttons side by side as one control: a choice of a few (List, Tiles), the pressed one in the accent */
+:where(.cell-ui) .seg {
+  display: inline-flex;
+  isolation: isolate;
+}
+:where(.cell-ui) .seg > button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+:where(.cell-ui) .seg > button:first-child {
+  border-radius: var(--cell-ui-radius) 0 0 var(--cell-ui-radius);
+  margin-left: 0;
+}
+:where(.cell-ui) .seg > button:last-child {
+  border-radius: 0 var(--cell-ui-radius) var(--cell-ui-radius) 0;
+}
+:where(.cell-ui) .seg > button[aria-pressed='true'],
+:where(.cell-ui) .seg > button[aria-selected='true'] {
+  z-index: 1;
+  border-color: var(--cell-ui-accent);
+  color: var(--cell-ui-accent);
+  background: var(--cell-ui-accent-soft);
+}

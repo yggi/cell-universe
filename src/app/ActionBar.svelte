@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { typing } from './keys';
+  import { typing } from '../ui/typing';
   // The actions for where the person is (decision 034), as providers declared them: the primary filled and first,
   // those shown beside it, the rest behind ⋯, the dangerous last. A key an action names runs it here.
   import { actionsHere, type AnyAction as Action, type Subject } from './contrib';

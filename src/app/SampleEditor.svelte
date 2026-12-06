@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Slider from './widgets/Slider.svelte';
-  import NumberField from './widgets/NumberField.svelte';
+  import Slider from '../ui/Slider.svelte';
+  import NumberField from '../ui/NumberField.svelte';
   import Icon from './Icon.svelte';
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles, fades, gain, reverse,
   // normalise), heard as it will sound, zoomed to the selection, chopped at cuts; then saved as a new recording beside

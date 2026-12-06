@@ -1,38 +1,7 @@
-// The app's own dialogs (decision 026), in place of the browser's prompt and confirm: a question with its consequence
-// said, a name typed and checked as it is typed, a choice among a few, pages picked from the library. One at a time;
-// each a promise the caller awaits, answered by Escape or Cancel as "no".
+// The app's dialogs (decision 026): the ui layer's (`src/ui/dialogs.svelte.ts`), and pages picked from the library as a
+// kind of the app's own, drawn by `PagePick.svelte`.
 import type { LibraryPage } from '../core';
-
-export interface AskOptions {
-  readonly title: string;
-  /** What will happen, in a sentence or two. */
-  readonly body?: string;
-  /** Things listed under the body: the files a delete takes, the pages that link. */
-  readonly list?: readonly string[];
-  readonly confirm?: string;
-  readonly cancel?: string;
-  /** The confirming button in the colour of a loss. */
-  readonly danger?: boolean;
-}
-
-export interface TextOptions extends AskOptions {
-  readonly label: string;
-  readonly value?: string;
-  readonly placeholder?: string;
-  /** Why the text can't be taken, or null when it can; shown as it is typed. */
-  readonly check?: (text: string) => string | null;
-  /** What the text will become, shown under it (a name as it will be kept). */
-  readonly shows?: (text: string) => string;
-  /** Texts offered as it is typed (the parts a device already has). */
-  readonly suggestions?: readonly string[];
-  /** Whether nothing may be answered: an optional field cleared. */
-  readonly empty?: boolean;
-}
-
-export interface ChoiceOptions extends AskOptions {
-  readonly choices: readonly { readonly id: string; readonly label: string; readonly hint?: string }[];
-  readonly value?: string;
-}
+import { Dialogs, type AskOptions } from '../ui/dialogs.svelte';
 
 export interface PickOptions extends AskOptions {
   /** Which pages may be picked; the rest are not listed. */
@@ -42,39 +11,11 @@ export interface PickOptions extends AskOptions {
   readonly already?: readonly string[];
 }
 
-type Open =
-  | { readonly kind: 'ask'; readonly o: AskOptions; readonly done: (v: boolean) => void }
-  | { readonly kind: 'text'; readonly o: TextOptions; readonly done: (v: string | null) => void }
-  | { readonly kind: 'choice'; readonly o: ChoiceOptions; readonly done: (v: string | null) => void }
-  | { readonly kind: 'pick'; readonly o: PickOptions; readonly done: (v: string[] | null) => void };
-
-class Dialogs {
-  open = $state<Open | null>(null);
-  #queue: (() => void)[] = [];
-
-  #show(next: Open): void {
-    if (this.open) this.#queue.push(() => (this.open = next));
-    else this.open = next;
-  }
-
-  /** The dialog answered: it closes, and the next waiting opens. */
-  close(): void {
-    this.open = null;
-    this.#queue.shift()?.();
-  }
-
-  ask(o: AskOptions): Promise<boolean> {
-    return new Promise((done) => this.#show({ kind: 'ask', o, done }));
-  }
-  text(o: TextOptions): Promise<string | null> {
-    return new Promise((done) => this.#show({ kind: 'text', o, done }));
-  }
-  choose(o: ChoiceOptions): Promise<string | null> {
-    return new Promise((done) => this.#show({ kind: 'choice', o, done }));
-  }
+class LibraryDialogs extends Dialogs {
+  /** Pages picked from the library, by name, or null. */
   pick(o: PickOptions): Promise<string[] | null> {
-    return new Promise((done) => this.#show({ kind: 'pick', o, done }));
+    return this.custom<string[]>({ ...o, kind: 'pick', wide: true });
   }
 }
 
-export const dialogs = new Dialogs();
+export const dialogs = new LibraryDialogs();

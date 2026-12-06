@@ -1,13 +1,15 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
-  // The toasts (decision 023): bottom right, the newest at the bottom, read by a screen reader as they come; an error
-  // stays until dismissed, the rest leave on their own and wait while hovered or focused.
-  import { notices } from './notify.svelte';
+  // The toasts (cell-universe decision 023): bottom right, the newest at the bottom, read by a screen reader as they
+  // come; an error stays until dismissed, the rest leave on their own and wait while hovered or focused.
+  import Glyph from './Glyph.svelte';
+  import type { Notices } from './notices.svelte';
+
+  let { notices, label = 'Notifications', dismiss = 'Dismiss' }: { notices: Notices; label?: string; dismiss?: string } = $props();
 
   const GLYPH = { ok: 'check', info: 'info', warn: 'info', error: 'close' } as const;
 </script>
 
-<section class="toaster" aria-label="Notifications">
+<section class="toaster" aria-label={label}>
   <ol aria-live="polite" aria-relevant="additions">
     {#each notices.showing as n (n.id)}
       <li
@@ -18,10 +20,10 @@
         onfocusin={() => notices.hold(n.id, true)}
         onfocusout={() => notices.hold(n.id, false)}
       >
-        <span class="glyph" aria-hidden="true"><Icon name={GLYPH[n.tone]} size="0.8em" /></span>
+        <span class="glyph" aria-hidden="true"><Glyph shape={GLYPH[n.tone]} size="0.8em" /></span>
         <p>{n.text}</p>
         {#if n.action}<button class="act" onclick={() => notices.act(n)}>{n.action.label}</button>{/if}
-        <button class="ghost x" aria-label="Dismiss" onclick={() => notices.dismiss(n.id)}><Icon name="close" /></button>
+        <button class="ghost x" aria-label={dismiss} onclick={() => notices.dismiss(n.id)}><Glyph shape="close" /></button>
       </li>
     {/each}
   </ol>
@@ -50,22 +52,22 @@
     align-items: center;
     gap: 0.6rem;
     padding: 0.55rem 0.4rem 0.55rem 0.75rem;
-    background: var(--raise);
-    border: 1px solid var(--line-strong);
+    background: var(--cell-ui-raise);
+    border: 1px solid var(--cell-ui-line-strong);
     border-left: 3px solid var(--tone);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
+    border-radius: var(--cell-ui-radius);
+    box-shadow: var(--cell-ui-shadow);
     animation: rise 160ms ease-out;
-    --tone: var(--ok);
+    --tone: var(--cell-ui-ok);
   }
   .info {
-    --tone: var(--soft);
+    --tone: var(--cell-ui-soft);
   }
   .warn {
-    --tone: var(--accent);
+    --tone: var(--cell-ui-accent);
   }
   .error {
-    --tone: var(--warn);
+    --tone: var(--cell-ui-danger);
   }
   .glyph {
     flex: none;
@@ -75,8 +77,8 @@
     place-items: center;
     border-radius: 50%;
     background: var(--tone);
-    color: var(--bg);
-    font: 800 0.72rem var(--mono);
+    color: var(--cell-ui-field);
+    font: 800 0.72rem var(--cell-ui-mono);
   }
   p {
     flex: 1;
@@ -89,14 +91,14 @@
     flex: none;
     min-height: 30px;
     font-weight: 700;
-    color: var(--accent);
+    color: var(--cell-ui-accent);
   }
   .x {
     flex: none;
     min-width: 30px;
     min-height: 30px;
     padding: 0;
-    color: var(--faint);
+    color: var(--cell-ui-faint);
   }
   @keyframes rise {
     from {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Slider from './widgets/Slider.svelte';
+  import Slider from '../ui/Slider.svelte';
   // Recording from an audio input (decisions 024 and 031, #31): the transport at the top (the input, Arm, a direct
   // Record, the monitor), the deck below it (the meter with gain, trigger and release on it and as the three main
   // sliders, the rest folded, the input's live pictures and its tuning), then the take under way drawn as it comes, then the session's
