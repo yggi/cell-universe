@@ -112,7 +112,7 @@ export interface Screen {
 }
 
 /**
- * A group of the Settings view (decision 049): its settings are those declared with its id; a component draws what is
+ * A group of the Settings view (decision 050): its settings are those declared with its id; a component draws what is
  * kept by a store of its own (the audio output, light or dark).
  */
 export interface SettingGroup {
@@ -139,7 +139,7 @@ export interface Provider {
   readonly blocks?: readonly AnyBlock[];
   readonly takes?: readonly AnyTake[];
   readonly screens?: readonly Screen[];
-  /** Settings, each shown in its group of the Settings view (decision 049). */
+  /** Settings, each shown in its group of the Settings view (decision 050). */
   readonly settings?: readonly Setting[];
   readonly settingGroups?: readonly SettingGroup[];
 }

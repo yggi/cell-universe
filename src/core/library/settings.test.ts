@@ -13,7 +13,7 @@ const LOOK: Setting = {
 const THEME: Setting = { key: 'light', group: 'app', label: 'Light', where: 'browser', shape: { type: 'switch', default: false } };
 const ALL = [A4, LOOK, THEME];
 
-describe('the settings (decision 049)', () => {
+describe('the settings (decision 050)', () => {
   it('reads what is set and keeps the default for the rest, a value it does not take set aside and said', () => {
     const r = readSettings(ALL, 'library', { a4: 442, look: 'neon', mine: 1 }, 4);
     expect(r.values).toEqual({ a4: 442, look: 'auto' });

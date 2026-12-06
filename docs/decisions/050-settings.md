@@ -1,4 +1,4 @@
-# 049 · Settings: taste kept with the library, the machine's in the browser, one view
+# 050 · Settings: taste kept with the library, the machine's in the browser, one view
 
 **Date:** 2026-12-06 · **Status:** accepted (the owner, 2026-12-06, on the proposal of a Settings view, `settings.md` for taste and the browser for the machine, and a link from each picture: "yes, as proposed. format change accepted").
 

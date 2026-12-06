@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Settings view (decision 049): every group the providers declare, in order; a group named in the address
+  // The Settings view (decision 050): every group the providers declare, in order; a group named in the address
   // (`#/settings/tuner`, a picture's own link) scrolled to. What the library's page sets aside is said at the top.
   import { SETTINGS_PAGE } from '../../core';
   import { declaredSettings, settingGroups } from '../contrib';

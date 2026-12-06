@@ -1,5 +1,5 @@
 /**
- * The app's settings (decision 049): each declared once, with its default and where it is kept. A setting about the
+ * The app's settings (decision 050): each declared once, with its default and where it is kept. A setting about the
  * person's taste is kept in the library, in `settings.md`'s frontmatter under `settings:`, so it travels with the
  * library and its mirror and SilverBullet reads it; one about this machine is kept in the browser. Only what differs
  * from a default is written; a key the app doesn't know is kept as it is. Pure.

@@ -1,4 +1,4 @@
-// How the app's pictures are drawn, from the settings (decision 049): a look chosen, or the theme's (decision 017);
+// How the app's pictures are drawn, from the settings (decision 050): a look chosen, or the theme's (decision 017);
 // colour by pitch or by level; the tuner's reference. Every cell-ui view asks here.
 import { settings } from './settings.svelte';
 import { theme } from './theme.svelte';

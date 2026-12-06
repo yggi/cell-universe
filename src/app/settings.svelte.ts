@@ -1,4 +1,4 @@
-// The app's settings (decision 049): declared by providers, each with its default and where it is kept. Taste is read
+// The app's settings (decision 050): declared by providers, each with its default and where it is kept. Taste is read
 // from the library's `settings.md` and written there with an Undo, the page made on the first change; what belongs to
 // this machine is kept in this browser. A view asks `settings.get(key)` and follows.
 import { readSettings, SETTINGS_PAGE, settingsOf, settingsPage, withSetting, type Setting, type SettingValue } from '../core';

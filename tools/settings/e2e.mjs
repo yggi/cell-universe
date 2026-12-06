@@ -1,4 +1,4 @@
-// The settings (decision 049) in headless Chromium, run by hand, not by verify (about 20 s): a fresh library has no
+// The settings (decision 050) in headless Chromium, run by hand, not by verify (about 20 s): a fresh library has no
 // settings.md; a look chosen writes it with only that, and Undo takes it out; A4 set by its slider is written once on
 // release; the page edited by hand with a value no setting takes and a key the app doesn't know is read with the value
 // set aside and said, the key kept through the next change; a picture turned off on Record is kept in this browser and

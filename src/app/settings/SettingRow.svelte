@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One setting (decision 049): its control by its shape, where it is kept, and a reset where it differs from its
+  // One setting (decision 050): its control by its shape, where it is kept, and a reset where it differs from its
   // default. A number is saved when let go, so a slider's drag writes the page once.
   import type { Setting } from '../../core';
   import { session } from '../session.svelte';

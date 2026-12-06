@@ -14,6 +14,7 @@ import { features } from './features';
 import { library } from './library';
 import { page } from './page';
 import { sections } from './sections';
+import { seed } from './seed';
 import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
@@ -36,6 +37,7 @@ export const PROVIDERS = [
   repositories,
   takes,
   screens,
+  seed,
   settingsProvider,
   ...DRIVER_PROVIDERS,
 ];
@@ -105,7 +107,7 @@ export function dropOn(s: Subject, names: readonly string[], get: (name: string)
 
 const SCREENS: readonly Screen[] = PROVIDERS.flatMap((p) => p.screens ?? []);
 
-/** Every declared setting (decision 049); asked when read, so a store that imports this module may be imported by a provider. */
+/** Every declared setting (decision 050); asked when read, so a store that imports this module may be imported by a provider. */
 export const declaredSettings = (): readonly Setting[] => PROVIDERS.flatMap((p) => p.settings ?? []);
 
 /** The Settings view's groups, in order. */

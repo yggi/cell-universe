@@ -1,4 +1,4 @@
-// The app's settings and its Settings view (decision 049): what a picture looks like, which run on Record, the sample
+// The app's settings and its Settings view (decision 050): what a picture looks like, which run on Record, the sample
 // editor's picture, the tuner's reference, a score's colours, kept with the library; light or dark and the audio output,
 // kept in this browser by their own stores. A driver may declare a group and settings of its own the same way.
 import { SETTINGS_PAGE, type Setting } from '../../core';

@@ -180,3 +180,65 @@ export function midiFacts(file: MidiFile): { tracks: number; notes: number; seco
     ppq: file.ppq,
   };
 }
+
+/** What `writeMidi` writes: one track of notes, its name, one tempo and one meter. */
+export interface MidiToWrite {
+  readonly ppq: number;
+  readonly name?: string;
+  /** Microseconds a quarter note; 500000 (120 BPM) when absent. */
+  readonly micros?: number;
+  readonly meter?: { readonly numerator: number; readonly denominator: number };
+  readonly notes: readonly Pick<MidiNote, 'channel' | 'key' | 'velocity' | 'tick' | 'ticks'>[];
+  /** The track's end, in ticks; its last note's end when absent or earlier. */
+  readonly end?: number;
+}
+
+/**
+ * A Standard MIDI File of format 0 written (SMF 1.0): one `MTrk` with the track's name, its tempo and meter at tick 0,
+ * then each note as a note on and a note off (velocity 0 off as a note off, 0x80), an off before an on at the same tick,
+ * no running status. `readMidi` reads back what it was given. Pure.
+ */
+export function writeMidi(m: MidiToWrite): Uint8Array {
+  const events: { tick: number; order: number; data: number[] }[] = [];
+  const text = (s: string) => [...new TextEncoder().encode(s)];
+  if (m.name) events.push({ tick: 0, order: 0, data: [0xff, 0x03, ...vlqOf(text(m.name).length), ...text(m.name)] });
+  const micros = m.micros ?? 500000;
+  events.push({ tick: 0, order: 0, data: [0xff, 0x51, 3, (micros >> 16) & 0xff, (micros >> 8) & 0xff, micros & 0xff] });
+  if (m.meter) events.push({ tick: 0, order: 0, data: [0xff, 0x58, 4, m.meter.numerator, Math.round(Math.log2(m.meter.denominator)), 24, 8] });
+  let end = m.end ?? 0;
+  for (const n of m.notes) {
+    const ch = n.channel & 0x0f;
+    const key = Math.max(0, Math.min(127, Math.round(n.key)));
+    const on = Math.max(0, Math.round(n.tick));
+    const off = on + Math.max(1, Math.round(n.ticks));
+    events.push({ tick: on, order: 2, data: [0x90 | ch, key, Math.max(1, Math.min(127, Math.round(n.velocity)))] });
+    events.push({ tick: off, order: 1, data: [0x80 | ch, key, 0] });
+    end = Math.max(end, off);
+  }
+  events.sort((a, b) => a.tick - b.tick || a.order - b.order);
+  const body: number[] = [];
+  let at = 0;
+  for (const e of events) {
+    body.push(...vlqOf(e.tick - at), ...e.data);
+    at = e.tick;
+  }
+  body.push(...vlqOf(end - at), 0xff, 0x2f, 0);
+  const out = new Uint8Array(14 + 8 + body.length);
+  const view = new DataView(out.buffer);
+  out.set([0x4d, 0x54, 0x68, 0x64], 0);
+  view.setUint32(4, 6);
+  view.setUint16(8, 0);
+  view.setUint16(10, 1);
+  view.setUint16(12, m.ppq);
+  out.set([0x4d, 0x54, 0x72, 0x6b], 14);
+  view.setUint32(18, body.length);
+  out.set(body, 22);
+  return out;
+}
+
+/** A number as a MIDI variable-length quantity: seven bits a byte, the high bit set on all but the last. */
+function vlqOf(n: number): number[] {
+  const out = [n & 0x7f];
+  for (let v = n >>> 7; v > 0; v >>>= 7) out.unshift((v & 0x7f) | 0x80);
+  return out;
+}

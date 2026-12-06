@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What this browser keeps by stores of its own (decision 049): light or dark (decision 017) and the audio output
+  // What this browser keeps by stores of its own (decision 050): light or dark (decision 017) and the audio output
   // (decision 046), shown in the Settings view beside the declared settings.
   import AudioOutput from '../AudioOutput.svelte';
   import { theme } from '../theme.svelte';
