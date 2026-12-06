@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { discover, discoverAudio, DRIVERS } from '../index';
+import { anchorsOf, passes } from '../jacks';
+import { LIVETRAK_L6_DRIVER as L6, LIVETRAK_L6MAX_DRIVER as L6MAX } from './driver';
+
+describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
+  it('is found by its Mixer Control Port on each system, never by its jacks’ port or ZOOM L6 Editor’s', () => {
+    const mac = discover({
+      inputs: [
+        { id: 'i1', name: 'L6max MIDI I/O Port' },
+        { id: 'i2', name: 'L6max Mixer Control Port' },
+        { id: 'i3', name: 'for L6 Editor Port' },
+      ],
+      outputs: [
+        { id: 'o1', name: 'L6max MIDI I/O Port' },
+        { id: 'o2', name: 'L6max Mixer Control Port' },
+        { id: 'o3', name: 'for L6 Editor Port' },
+      ],
+    });
+    expect(mac.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([['zoom-livetrak-l6max', 'L6max Mixer Control Port', 'i2', 'o2']]);
+    const windows = discover({
+      inputs: [
+        { id: 'i1', name: 'ZOOM L6' },
+        { id: 'i2', name: 'MIDIIN2 (ZOOM L6)' },
+        { id: 'i3', name: 'MIDIIN3 (ZOOM L6)' },
+      ],
+      outputs: [
+        { id: 'o1', name: 'ZOOM L6' },
+        { id: 'o2', name: 'MIDIOUT2 (ZOOM L6)' },
+        { id: 'o3', name: 'MIDIOUT3 (ZOOM L6)' },
+      ],
+    });
+    expect(windows.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([['zoom-livetrak-l6', 'ZOOM L6 (2)', 'i2', 'o2']]);
+  });
+
+  it('claims its USB audio by the name Zoom gives it, each model its own, before the soundcard', () => {
+    const found = discoverAudio(
+      [
+        { id: 'a', label: 'ZOOM L6max', kind: 'input' },
+        { id: 'b', label: 'ZOOM L6max', kind: 'output' },
+        { id: 'c', label: 'ZOOM L6', kind: 'input' },
+        { id: 'd', label: 'Built-in Microphone', kind: 'input' },
+      ],
+      DRIVERS,
+    );
+    expect(found.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([
+      ['zoom-livetrak-l6max', 'ZOOM L6max', 'a', 'b'],
+      ['zoom-livetrak-l6', 'ZOOM L6', 'c', undefined],
+      ['soundcard', 'Built-in Microphone', 'd', undefined],
+    ]);
+  });
+
+  it('declares its jacks: six channels or eight, the L6max’s SUB OUT, a USB port that is an interface or a card reader', () => {
+    const inputs = (d: typeof L6) => d.jacks!.filter((j) => j.id.startsWith('input-')).map((j) => j.label);
+    expect(inputs(L6)).toEqual(['INPUT 1', 'INPUT 2', 'INPUT 3 (L/R)', 'INPUT 4 (L/R)', 'INPUT 5 (L/R)', 'INPUT 6 (L/R)']);
+    expect(inputs(L6MAX)).toHaveLength(8);
+    expect(L6.jacks!.some((j) => j.id === 'sub-out')).toBe(false);
+    expect(L6MAX.jacks!.some((j) => j.id === 'sub-out')).toBe(true);
+    const usb = (d: typeof L6, modes = {}) => anchorsOf(d.jacks!, modes).filter((a) => a.jack.usb);
+    expect(usb(L6).find((a) => a.key === 'usb.audio.out')?.stream.channels).toBe(12);
+    expect(usb(L6MAX).find((a) => a.key === 'usb.audio.out')?.stream.channels).toBe(14);
+    expect(usb(L6MAX, { usb: 'stereo-mix' }).find((a) => a.key === 'usb.audio.out')?.stream.channels).toBe(2);
+    expect(usb(L6, { usb: 'files' }).map((a) => a.key)).toEqual(['usb.storage.in', 'usb.storage.out']);
+    // its two USB MIDI ports each way, each its own anchor: the jacks' port and the mixer's control
+    expect(
+      usb(L6)
+        .filter((a) => a.key.startsWith('usb.midi.in'))
+        .map((a) => [a.key, a.label]),
+    ).toEqual([
+      ['usb.midi.in', 'L6 MIDI I/O Port'],
+      ['usb.midi.in.control', 'L6 Mixer Control Port'],
+    ]);
+  });
+
+  it('passes its channels to its buses and the computer, and its MIDI IN to its MIDI OUT only in Thru', () => {
+    const p = (d: typeof L6, from: string, to: string, modes = {}) => passes(d.through, d.jacks!, modes, from, to);
+    expect(p(L6, 'input-3.audio.in', 'master.audio.out')).toBe(true);
+    expect(p(L6, 'input-3.audio.in', 'usb.audio.out')).toBe(true);
+    expect(p(L6MAX, 'input-8.audio.in', 'sub-out.audio.out')).toBe(true);
+    expect(p(L6, 'usb.audio.in', 'monitor.audio.out')).toBe(true);
+    expect(p(L6, 'master.audio.out', 'input-1.audio.in')).toBe(false);
+    expect(p(L6, 'midi-in.midi.in', 'midi-out.midi.out')).toBe(false);
+    expect(p(L6, 'midi-in.midi.in', 'midi-out.midi.out', { 'midi-out': 'thru' })).toBe(true);
+    expect(p(L6, 'usb.midi.in', 'midi-out.midi.out')).toBe(true);
+  });
+
+  it('sends it nothing: no read, no probe, no note, no remote control, until Zoom documents what it answers', () => {
+    for (const d of [L6, L6MAX]) {
+      expect([d.read, d.probe, d.trigger, d.remoteControl]).toEqual([undefined, undefined, undefined, undefined]);
+      expect(d.capabilities.filter((c) => c.tier !== 'read').every((c) => c.standing === 'blocked')).toBe(true);
+    }
+  });
+});
