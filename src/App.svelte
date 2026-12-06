@@ -21,7 +21,8 @@
   import Tree from './app/Tree.svelte';
   import Bell from './app/Bell.svelte';
   import Palette, { type Command } from './app/Palette.svelte';
-  import { actionsAnywhere, sectionsHere, type Subject } from './app/contrib';
+  import { actionsAnywhere, actionsHere, sectionsHere, type Subject } from './app/contrib';
+  import { selection } from './app/selection.svelte';
   import { here } from './app/here.svelte';
   import Dialogs from './app/Dialogs.svelte';
   import TagsView from './app/TagsView.svelte';
@@ -41,6 +42,7 @@
   $effect(() => {
     void route.view;
     void route.page;
+    selection.clear();
     if (treeFixed.current || treeDrawer?.open) treeDrawer?.close();
     main?.scrollTo?.({ top: 0 });
   });
@@ -54,6 +56,13 @@
   let keysSheet = $state<HTMLDialogElement>();
   // the palette offers what the providers offer here, then every library action (decision 034), and the keys' sheet
   const actions: Command[] = $derived([
+    ...(here.selected ? actionsHere(here.selected) : []).map((a): Command => ({
+      id: `pages:${a.id}`,
+      label: `${a.label.replace(/…$/, '')}: ${selection.pages.length} ticked`,
+      group: 'Ticked',
+      hint: a.hint,
+      run: () => void (a.run as (s: Subject) => unknown)(here.selected!),
+    })),
     ...actionsAnywhere(here.subject).map((a): Command => ({
       id: `${a.on}:${a.id}`,
       label: a.on === 'page' && here.page ? `${a.label.replace(/…$/, '')}: ${here.page.title}` : a.label,

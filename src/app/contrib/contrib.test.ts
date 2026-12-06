@@ -53,4 +53,14 @@ describe('what the providers offer where', () => {
     if ('problem' in q) throw new Error(q.problem);
     expect(runQuery(lib.pages.values(), q, FIELDS).map((p) => p.name)).toEqual(['packs/a']);
   });
+
+  it('offers ticked pages their own actions, taking out only where a crate holds them', () => {
+    const pages = [lib.pages.get('s/kick')!];
+    expect(ids(actionsHere({ type: 'pages', pages }))).toEqual(['crate', 'bundle', 'tag', 'delete']);
+    const crate = readLibrary({
+      'universe.md': `---\nformat: ${FORMAT}\n---\n`,
+      'c.md': '---\nkind: crate\ntitle: C\nmembers: ["[[s/kick]]"]\n---\n',
+    }).pages.get('c')!;
+    expect(ids(actionsHere({ type: 'pages', pages, in: crate }))[0]).toBe('take-out');
+  });
 });

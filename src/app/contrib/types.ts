@@ -11,7 +11,9 @@ export type Subject =
   | { readonly type: 'library' }
   | { readonly type: 'view'; readonly view: View }
   | { readonly type: 'page'; readonly page: LibraryPage }
-  | { readonly type: 'tag'; readonly tag: string };
+  | { readonly type: 'tag'; readonly tag: string }
+  /** Ticked pages, and the page they were ticked in when it holds them (a crate). */
+  | { readonly type: 'pages'; readonly pages: readonly LibraryPage[]; readonly in?: LibraryPage };
 export type SubjectType = Subject['type'];
 export type SubjectOf<T extends SubjectType> = Extract<Subject, { type: T }>;
 

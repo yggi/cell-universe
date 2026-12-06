@@ -8,9 +8,11 @@
   import { dialogs } from './dialogs.svelte';
   import { KIND_ORDER, KIND_PLURAL, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
-  import { addToCrate, askBundle, askCrate, crateable, setMembers, sortCrate } from './organize.svelte';
+  import { addToCrate, crateable, setMembers, sortCrate } from './organize.svelte';
   import { viewOf } from './route.svelte';
   import { session } from './session.svelte';
+  import { selection } from './selection.svelte';
+  import SelectionBar from './SelectionBar.svelte';
   import Waveicon from './Waveicon.svelte';
   import { carries, carry, taken } from './dnd';
 
@@ -25,7 +27,6 @@
   const rows = $derived(members.map((name, i) => ({ name, i, p: get(name) })).filter((r) => !only || r.p?.kind === only));
   const total = $derived(members.reduce((s, m) => s + ((get(m) && lengthOf(get(m)!)) || 0), 0));
   let mode = $state<'list' | 'tiles'>(readMode());
-  let ticked = $state<string[]>([]);
   let over = $state<number | null>(null);
 
   function readMode(): 'list' | 'tiles' {
@@ -97,8 +98,8 @@
       page,
       members.filter((m) => !names.includes(m)),
       `${names.length === 1 ? (get(names[0]!)?.title ?? names[0]) : `${names.length} pages`} taken out of ${page.title}.`,
-    ).then(() => (ticked = ticked.filter((t) => !names.includes(t))));
-  const tick = (name: string) => (ticked = ticked.includes(name) ? ticked.filter((t) => t !== name) : [...ticked, name]);
+    ).then(() => selection.drop(names));
+  const tick = (name: string) => selection.toggle(name);
   const audible = (p: LibraryPage | undefined) => !!p && p.kind === 'recording' && 'attachment' in p && !!p.attachment;
   const hear = async (p: LibraryPage) => {
     if (session.store && isItem(p)) play(await sourceOf(session.store, p));
@@ -149,15 +150,7 @@
   </div>
 {/if}
 
-{#if ticked.length}
-  <div class="bulk" role="toolbar" aria-label="Ticked">
-    <span><span class="num">{ticked.length}</span> ticked</span>
-    <button onclick={() => takeOut(ticked)} disabled={session.busy}>Take out</button>
-    <button onclick={() => askBundle(ticked)} disabled={session.busy}>Put in a bundle…</button>
-    <button onclick={() => askCrate(ticked)} disabled={session.busy}>Put in another crate…</button>
-    <button class="ghost" onclick={() => (ticked = [])}>Clear</button>
-  </div>
-{/if}
+<SelectionBar />
 
 {#if !members.length}
   <div
@@ -178,7 +171,7 @@
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <li
         class:over={over === r.i}
-        class:ticked={ticked.includes(r.name)}
+        class:ticked={selection.has(r.name)}
         draggable={!only ? 'true' : undefined}
         tabindex="0"
         ondragstart={(e) => {
@@ -198,7 +191,7 @@
           }
         }}
       >
-        <input type="checkbox" checked={ticked.includes(r.name)} onchange={() => tick(r.name)} aria-label="Tick {r.p?.title ?? r.name}" />
+        <input type="checkbox" checked={selection.has(r.name)} onchange={() => tick(r.name)} aria-label="Tick {r.p?.title ?? r.name}" />
         {#if mode === 'list'}<span class="grip" aria-hidden="true">⠿</span><span class="i num">{String(r.i + 1).padStart(2, '0')}</span>{/if}
         {#if r.p}<KindTag page={r.p} />{/if}
         {#if r.p}<Waveicon page={r.p} width={mode === 'tiles' ? 96 : 28} height={mode === 'tiles' ? 28 : 14} />{/if}
@@ -267,19 +260,6 @@
   }
   .tabs .num {
     color: var(--faint);
-  }
-  .bulk {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    flex-wrap: wrap;
-    padding: 0.4rem 0.6rem;
-    background: var(--accent-soft);
-    border: 1px solid var(--accent);
-    font-size: 0.85rem;
-  }
-  .bulk > span {
-    margin-right: 0.5rem;
   }
   .empty {
     border: 1px dashed var(--line-strong);

@@ -7,12 +7,13 @@ import { features } from './features';
 import { library } from './library';
 import { page } from './page';
 import { sections } from './sections';
+import { ticked } from './selection';
 import { tags } from './tags';
 import type { AnyAction, AnySection, Column, Rank, Subject } from './types';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
 
-export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns];
+export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked];
 
 const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
 const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);

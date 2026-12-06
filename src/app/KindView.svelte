@@ -10,16 +10,16 @@
   import PageTable from './PageTable.svelte';
   import SuggestAll from './SuggestAll.svelte';
   import { measurable, suggester } from './suggest.svelte';
+  import { selection } from './selection.svelte';
 
   let { kinds }: { kinds: readonly PageKind[] } = $props();
 
   const query = $derived<Query>({ kinds, where: [], order: [] });
   const pages = $derived(runQuery(session.library?.pages.values() ?? [], query, FIELDS));
   const columns = $derived(columnsFor(kinds));
-  let ticked = $state<string[]>([]);
   let shown = $state<LibraryPage[]>([]);
   // the batch pass takes the ticked recordings, or every one the filter shows
-  const toSuggest = $derived((ticked.length ? ticked.map((n) => session.library?.pages.get(n)).filter((p): p is LibraryPage => !!p) : shown).filter(measurable));
+  const toSuggest = $derived((selection.pages.length ? selection.pages : shown).filter(measurable));
   const total = $derived(pages.reduce((s, p) => s + (lengthOf(p) ?? 0), 0));
 </script>
 
@@ -31,7 +31,7 @@
 {#if !pages.length}
   <p class="soft">Nothing here yet: import, or tell a page it is one.</p>
 {:else}
-  <PageTable {pages} {columns} bind:ticked bind:shown>
+  <PageTable {pages} {columns} bind:shown>
     {#if suggester.open && kinds.includes('recording') && toSuggest.length}
       <SuggestAll pages={toSuggest} onclose={() => (suggester.open = false)} />
     {/if}

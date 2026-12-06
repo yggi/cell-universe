@@ -2,14 +2,13 @@
   // Pages as a table (decisions 017 and 035): rows a query gave, the columns providers declare, sorted by any, filtered,
   // ticked with shift for ranges, a recording heard from its row, a row carried by dragging. Every list of pages is one.
   import type { Snippet } from 'svelte';
-  import { isItem, isWav, normalTag, runQuery, type LibraryPage } from '../core';
+  import { isItem, isWav, runQuery, type LibraryPage } from '../core';
   import { sourceOf } from '../web/renditions';
   import { play } from './audio';
   import { FIELDS, type Column } from './contrib';
   import { route, viewOf } from './route.svelte';
-  import { removeAll, tagAll } from './pages.svelte';
-  import { askBundle, askCrate } from './organize.svelte';
-  import { dialogs } from './dialogs.svelte';
+  import { selection } from './selection.svelte';
+  import SelectionBar from './SelectionBar.svelte';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
   import KindTag from './KindTag.svelte';
@@ -20,7 +19,6 @@
     columns: declared,
     filterable = true,
     tickable = true,
-    ticked = $bindable([]),
     shown = $bindable([]),
     children,
   }: {
@@ -28,7 +26,6 @@
     columns: readonly Column[];
     filterable?: boolean;
     tickable?: boolean;
-    ticked?: string[];
     shown?: LibraryPage[];
     children?: Snippet;
   } = $props();
@@ -58,28 +55,17 @@
     const v = c.value(p);
     return Array.isArray(v) ? v.join(', ') : (v ?? '');
   };
-  // ticked rows, for what is done to many at once
+  // ticked rows, the app's one selection (decision 036)
   let lastTick = -1;
-  const tickedPages = $derived(ticked.map((n) => session.library?.pages.get(n)).filter((p): p is LibraryPage => !!p));
   function tick(p: LibraryPage, i: number, e: MouseEvent): void {
     e.stopPropagation();
-    const on = !ticked.includes(p.name);
     const names = e.shiftKey && lastTick >= 0 ? rows.slice(Math.min(lastTick, i), Math.max(lastTick, i) + 1).map((r) => r.name) : [p.name];
-    ticked = on ? [...new Set([...ticked, ...names])] : ticked.filter((n) => !names.includes(n));
+    if (selection.has(p.name)) selection.drop(names);
+    else selection.add(names);
     lastTick = i;
   }
-  const allTicked = $derived(rows.length > 0 && rows.every((r) => ticked.includes(r.name)));
-  const tickAll = () => (ticked = allTicked ? [] : rows.map((r) => r.name));
-  async function tagTicked(): Promise<void> {
-    const t = await dialogs.text({
-      title: `Tag ${ticked.length} page${ticked.length === 1 ? '' : 's'}`,
-      label: 'Tag',
-      check: (x) => (normalTag(x) ? null : 'A tag needs a letter or a digit.'),
-      shows: normalTag,
-      confirm: 'Tag',
-    });
-    if (t) await tagAll(tickedPages, normalTag(t), true);
-  }
+  const allTicked = $derived(rows.length > 0 && rows.every((r) => selection.has(r.name)));
+  const tickAll = () => (allTicked ? selection.drop(rows.map((r) => r.name)) : selection.add(rows.map((r) => r.name)));
 </script>
 
 {#if filterable}
@@ -90,16 +76,7 @@
 
 {@render children?.()}
 
-{#if ticked.length}
-  <div class="bulk" role="toolbar" aria-label="Ticked">
-    <span><span class="num">{ticked.length}</span> ticked</span>
-    <button onclick={() => askCrate(ticked)} disabled={session.busy}>Put in a crate…</button>
-    <button onclick={() => askBundle(ticked)} disabled={session.busy}>Put in a bundle…</button>
-    <button onclick={tagTicked} disabled={session.busy}>Tag…</button>
-    <button class="danger" onclick={() => removeAll(tickedPages).then((ok) => ok && (ticked = []))} disabled={session.busy}>Delete…</button>
-    <button class="ghost" onclick={() => (ticked = [])}>Clear</button>
-  </div>
-{/if}
+{#if tickable}<SelectionBar />{/if}
 
 <div class="table">
   <table>
@@ -113,8 +90,8 @@
     </thead>
     <tbody>
       {#each rows as p, i (p.name)}
-        <tr class:ticked={ticked.includes(p.name)} draggable="true" ondragstart={(e) => carry(e, { page: p.name })} onclick={() => route.go(viewOf(p.kind), p.name)}>
-          {#if tickable}<td class="tick"><input type="checkbox" checked={ticked.includes(p.name)} onclick={(e) => tick(p, i, e)} aria-label="Tick {p.title}" /></td>{/if}
+        <tr class:ticked={selection.has(p.name)} draggable="true" ondragstart={(e) => carry(e, { page: p.name })} onclick={() => route.go(viewOf(p.kind), p.name)}>
+          {#if tickable}<td class="tick"><input type="checkbox" checked={selection.has(p.name)} onclick={(e) => tick(p, i, e)} aria-label="Tick {p.title}" /></td>{/if}
           {#if hearable}
             <td class="play">
               {#if audible(p)}<button
@@ -148,24 +125,6 @@
 </div>
 
 <style>
-  .bulk {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    flex-wrap: wrap;
-    padding: 0.4rem 0.6rem;
-    margin: 0 0 0.6rem;
-    background: var(--accent-soft);
-    border: 1px solid var(--accent);
-    font-size: 0.85rem;
-  }
-  .bulk > span {
-    margin-right: 0.5rem;
-  }
-  .danger:hover:not(:disabled) {
-    color: var(--warn);
-    border-color: var(--warn);
-  }
   th.tick,
   td.tick {
     width: 2rem;
