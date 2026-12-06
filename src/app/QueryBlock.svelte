@@ -4,10 +4,12 @@
   import { columnsFor, FIELDS } from './contrib';
   import PageTable from './PageTable.svelte';
   import { session } from './session.svelte';
+  import { remotes } from './remotes.svelte';
 
   let { text }: { text: string } = $props();
   const q = $derived(parseQuery(text));
-  const pages = $derived('problem' in q ? [] : runQuery(session.library?.pages.values() ?? [], q, FIELDS));
+  // a query from a repository reads its pages too (decision 040)
+  const pages = $derived('problem' in q ? [] : runQuery([...(session.library?.pages.values() ?? []), ...(q.from ? remotes.of(q.from) : [])], q, FIELDS));
 </script>
 
 <figure>
@@ -19,7 +21,7 @@
   {:else if !pages.length}
     <p class="soft">No page answers it.</p>
   {:else}
-    <PageTable {pages} columns={columnsFor(q.kinds, q.select)} filterable={false} tickable={false} />
+    <PageTable {pages} columns={columnsFor(q.kinds.length ? q.kinds : [...new Set(pages.map((p) => p.kind))], q.select)} filterable={false} tickable={false} />
   {/if}
 </figure>
 

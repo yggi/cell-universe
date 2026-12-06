@@ -18,11 +18,19 @@ export interface EntryView {
   readonly styles: readonly { readonly name: string; readonly distance: number }[];
 }
 
+/** A page of a remote repository, as the worker read it (decision 040). */
+export type { RemotePage } from '../../core/cells/cells';
+import type { CellsDiagnostic, RemotePage } from '../../core/cells/cells';
+export type { CellsDiagnostic };
+
 export type ToCells =
   | { readonly type: 'layer'; readonly id: number; readonly pages: readonly { readonly name: string; readonly text: string }[] }
   | { readonly type: 'near'; readonly id: number; readonly entry: string; readonly k: number }
   | { readonly type: 'file'; readonly id: number; readonly name: string; readonly text: string }
-  | { readonly type: 'render'; readonly id: number; readonly role: 'fragment' | 'piece'; readonly text: string; readonly seconds?: number };
+  | { readonly type: 'render'; readonly id: number; readonly role: 'fragment' | 'piece'; readonly text: string; readonly seconds?: number }
+  /** A cells repository's pages under `root`: the pinned tag's own files, or another tag's, fetched and handed in. */
+  | { readonly type: 'remote'; readonly id: number; readonly root: string; readonly files?: readonly { readonly path: string; readonly text: string }[] }
+  | { readonly type: 'check'; readonly id: number; readonly text: string };
 
 export type FromCells =
   | {
@@ -35,4 +43,6 @@ export type FromCells =
   | { readonly type: 'file'; readonly id: number; readonly text: string; readonly role: 'fragment' | 'piece' }
   | { readonly type: 'near'; readonly id: number; readonly near: readonly { readonly id: string; readonly distance: number }[] }
   | { readonly type: 'render'; readonly id: number; readonly wav: Uint8Array; readonly seconds: number; readonly peakDb: number; readonly diagnostics: readonly string[] }
+  | { readonly type: 'remote'; readonly id: number; readonly pages: readonly RemotePage[]; readonly problems: readonly string[] }
+  | { readonly type: 'check'; readonly id: number; readonly diagnostics: readonly CellsDiagnostic[] }
   | { readonly type: 'problem'; readonly id: number; readonly problem: string };

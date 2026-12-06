@@ -24,7 +24,7 @@ The concept is [repositories.md](repositories.md) (decision 040, accepted 2026-1
 - **The format's third version**, agreed with the concept: `kind: repository` and its keys (`adapter`, `address`, `mode`, `access`, `editable`, `scope`) written in format.md by the first pull request that reads one.
 - **The words** _repository_ (cells' query engine, git's) and _adapter_, in the hub's glossary: proposed at yggi/music-commons, the owner's to merge.
 - **How a link names a remote page**: under its repository's page (`[[repositories/cells/…]]`), or SilverBullet's federation (`[[!host/page]]`, to check against a pinned version).
-- **Editing cells pages here**, which moves decision 003: Cell studio opening a page, the text edited here with cells' diagnostics, or the studio's views through cell-ui; the owner's, with Cell studio.
+- **Editing cells pages here**: decided, the text with cells' diagnostics ([decision 041](decisions/041-cells-text-edited-here.md)); the studio's views through cell-ui are the next step, the owner's, with Cell studio.
 - **A shared universe's index** for a host that can't list: its form, and whether it is a hub contract.
 - **Which web sources** allow other sites to read them (CORS), checked one by one, not assumed.
 

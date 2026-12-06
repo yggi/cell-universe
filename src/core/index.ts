@@ -28,3 +28,4 @@ export * from './library/traces';
 export * from './library/relations';
 export * from './library/query';
 export * from './repositories/repository';
+export * from './repositories/cells';

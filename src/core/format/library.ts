@@ -557,6 +557,8 @@ export function readLibrary(texts: Readonly<Record<string, string>>, files: read
   const fileSet = new Set(files.map((f) => f.replace(/\\/g, '/')));
   const dir = (name: string) => (name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : '');
   const byHash = new Map<string, string[]>();
+  // a page of a remote repository is the repository's to hold, named under its page (decision 040)
+  const remote = [...pages.values()].filter((p) => p.kind === 'repository' && p.mode === 'remote').map((p) => `${p.name}/`);
   for (const page of pages.values()) {
     if ((isItem(page) || page.kind === 'bundle') && page.attachment) {
       if (!fileSet.has(dir(page.name) + page.attachment))
@@ -567,7 +569,7 @@ export function readLibrary(texts: Readonly<Record<string, string>>, files: read
     }
     const said = new Set<string>();
     for (const { key, page: to } of linksOf(page)) {
-      if (said.has(`${key} ${to}`) || pages.has(to) || texts[`${to}.md`] !== undefined) continue;
+      if (said.has(`${key} ${to}`) || pages.has(to) || texts[`${to}.md`] !== undefined || remote.some((r) => to.startsWith(r))) continue;
       said.add(`${key} ${to}`);
       problems.push({ page: page.name, line: lineOfKey(texts, page.name, key), message: `\`${key}\` names ${to}, which is no page of the library` });
     }

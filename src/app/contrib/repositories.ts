@@ -1,7 +1,11 @@
 // Repositories (decision 040): a repository page's body and its removal with an Undo; adding one in the repositories'
-// view, by adapter (the folder that mirrors the library, for now); a line beside the view in the context.
-import { ADAPTERS, FOLDER } from '../../core';
+// view, by adapter (the folder that mirrors the library, cells at a tag); a line beside the view in the context; a remote
+// repository's pages read-only, their crates and bundles as tables, a cells page made the person's.
+import { ADAPTERS, CELLS, FOLDER, isItem } from '../../core';
+import RemoteMembers from '../blocks/RemoteMembers.svelte';
 import RepositoryBlock from '../blocks/RepositoryBlock.svelte';
+import RemoteSection from '../RemoteSection.svelte';
+import { remotes } from '../remotes.svelte';
 import { session } from '../session.svelte';
 import { action, block, section, type Provider } from './types';
 
@@ -18,6 +22,27 @@ export const repositories: Provider = {
       views: ['repositories'],
       when: () => session.canMirror && !session.mirror,
       run: () => session.pickMirror(),
+    }),
+    action({
+      id: 'add-cells',
+      on: 'library',
+      label: 'Add cells…',
+      glyph: '+',
+      hint: 'its examples and its seed of fragments, read-only',
+      views: ['repositories'],
+      idle: true,
+      run: () => remotes.addCells(),
+    }),
+    action({
+      id: 'make-mine',
+      on: 'page',
+      label: 'Make it mine',
+      glyph: '⤓',
+      hint: 'copied home, to change it',
+      rank: 'primary',
+      remote: true,
+      when: (s) => remotes.has(s.page.name) && !remotes.made(s.page.name) && isItem(s.page) && !!s.page.cells,
+      run: (s) => remotes.makeMine(s.page.name),
     }),
     action({
       id: 'remove-repository',
@@ -37,10 +62,32 @@ export const repositories: Provider = {
       views: ['repositories'],
       text: [
         'A repository is a place outside the library that holds pages, added and removed as a device is; its adapter speaks to it as a driver speaks to a device.',
-        `This app has ${ADAPTERS.length === 1 ? 'one adapter' : `${ADAPTERS.length} adapters`}: ${ADAPTERS.map((a) => a.label.toLowerCase()).join(', ')}. cells, SilverBullet, a shared library and the web come next (cell-universe#37).`,
+        `This app has ${ADAPTERS.length === 1 ? 'one adapter' : `${ADAPTERS.length} adapters`}: ${ADAPTERS.map((a) => a.label.toLowerCase()).join('; ')}. SilverBullet, a shared library and the web come next (cell-universe#37).`,
+        `${CELLS.label[0]!.toUpperCase()}${CELLS.label.slice(1)}: its pages are read where they are, never copied, and none is changed; Make it mine copies one home.`,
         'A credential a repository needs is kept in this browser, never in its page.',
       ],
     }),
+    section({ id: 'remote', on: 'page', title: 'From a repository', order: 0, remote: true, when: (s) => remotes.has(s.page.name), component: RemoteSection }),
   ],
-  blocks: [block({ id: 'repository', on: 'page', order: 10, when: (s) => s.page.kind === 'repository', component: RepositoryBlock, props: (s) => ({ page: s.page }) })],
+  blocks: [
+    block({
+      id: 'remote-crate',
+      on: 'page',
+      order: 10,
+      replaces: 'crate',
+      when: (s) => s.page.kind === 'crate' && remotes.has(s.page.name),
+      component: RemoteMembers,
+      props: (s) => ({ page: s.page }),
+    }),
+    block({
+      id: 'remote-bundle',
+      on: 'page',
+      order: 10,
+      replaces: 'bundle',
+      when: (s) => s.page.kind === 'bundle' && remotes.has(s.page.name),
+      component: RemoteMembers,
+      props: (s) => ({ page: s.page }),
+    }),
+    block({ id: 'repository', on: 'page', order: 10, when: (s) => s.page.kind === 'repository', component: RepositoryBlock, props: (s) => ({ page: s.page }) }),
+  ],
 };

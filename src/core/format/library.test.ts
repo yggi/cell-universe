@@ -234,6 +234,16 @@ describe('a library', () => {
     expect(lib.problems.map((p) => p.message)).toEqual(['`slots` names gone, which is no page of the library']);
   });
 
+  it('leaves a link into a remote repository to the repository (decision 040)', () => {
+    const lib = readLibrary({
+      'universe.md': root,
+      'repositories/cells.md': '---\nkind: repository\nadapter: cells\n---\n',
+      'cells/mine.md': '---\nid: mine\nsource: "[[repositories/cells/fragments/bass/01-root-bass]]"\n---\n\n```cells\n&a 0\n```\n',
+      'x.md': '---\nkind: crate\nmembers: ["[[repositories/other/a]]"]\n---\n',
+    });
+    expect(lib.problems.map((p) => p.message)).toEqual(['`members` names repositories/other/a, which is no page of the library']);
+  });
+
   it('needs its own page', () => expect(readLibrary({}).problems[0]?.message).toContain('no universe.md'));
 
   it('names a page by its path, inside the library only', () => {

@@ -21,4 +21,5 @@ Read at yggi/cells 0db98db: instrument and module fragments describe synths (dec
 
 - A MIDI card's lack of CC and program change, and FM's lack of feedback, are cells' gaps to file when needed ([../questions.md](../questions.md#gaps-in-cells)).
 - cell-universe follows cells' changelog at each pin, as Cell studio and Jambot do.
+- A page's text is now written here, cells reading each change, and heard here; Cell studio keeps the graph, the wheels and live play ([decision 041](041-cells-text-edited-here.md)).
 - How far cell-universe takes on cells' repository is open ([../questions.md](../questions.md#the-repository)).

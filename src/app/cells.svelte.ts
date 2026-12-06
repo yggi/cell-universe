@@ -9,6 +9,7 @@ import { readBytes } from '../web/store';
 import { play, stop } from './audio';
 import { route } from './route.svelte';
 import { move } from './organize.svelte';
+import { remotes } from './remotes.svelte';
 import { now, session } from './session.svelte';
 
 /** Seconds a fragment or a piece is heard for here; a render to a recording takes up to cells' 30. */
@@ -67,9 +68,24 @@ class Cells {
     return nearOf(id, k);
   }
 
-  /** A page's cells text as cells reads it: its whole file, for the worker to read. */
+  /** A page's cells text as cells reads it: its whole file, for the worker to read; a remote repository's as it holds it. */
   async textOf(page: ItemPage): Promise<string> {
+    const remote = remotes.text(page.name);
+    if (remote !== undefined) return remote;
     return new TextDecoder().decode(await readBytes(session.store!, `${page.name}.md`));
+  }
+
+  /** A page of the person's written with its text edited (decision 041), with an Undo that writes it back. */
+  save(page: ItemPage, before: string, after: string): Promise<boolean> {
+    const write = (data: string) => session.write([{ path: `${page.name}.md`, data }]);
+    return session.task(
+      `Saving ${page.title}…`,
+      async () => {
+        await write(after);
+        session.status = `${page.title} saved.`;
+      },
+      { label: 'Undo', run: () => void session.task(`Undoing the edit of ${page.title}…`, () => write(before)) },
+    );
   }
 
   /** Heard for a few seconds: a fragment alone in cells' host, a piece from its start. */

@@ -5,7 +5,8 @@
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
   // every page by kind and folder, a crate or a bundle opening onto what it holds, and the tags as a folder. A head opens
   // its view, a page opens in the view, a page can be dragged onto a crate, a bundle or the composer's slots.
-  import { isItem, type ItemPage, type LibraryPage } from '../core';
+  import { isItem, slotted, type ItemPage, type LibraryPage } from '../core';
+  import { pageNamed, remotes } from './remotes.svelte';
   import { devices } from './devices.svelte';
   import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
@@ -58,7 +59,8 @@
       const id = `${parent}>${p.name}`;
       const within = new Set([...seen, p.name]);
       let children: Node[] = [];
-      if (depth < DEPTH) {
+      if (p.kind === 'repository') children = remoteKids(p, id);
+      else if (depth < DEPTH) {
         // what a page holds, by its relations: a crate its members, a device its snapshots and what is for it
         const groups = heldGroups(p)
           .map((g) => ({
@@ -77,6 +79,24 @@
       }
       if (filtering && !matches(p) && !children.length) return null;
       return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
+    };
+    /** A remote repository's pages (decision 040): its crates and bundles, each with its pages; pruned to what matches. */
+    const remoteKids = (p: LibraryPage, id: string): Node[] => {
+      const all = remotes.of(p.name);
+      const byName = new Map(all.map((x) => [x.name, x]));
+      return all
+        .filter((h) => h.kind === 'crate' || h.kind === 'bundle')
+        .sort(byTitle)
+        .map((h): Node | null => {
+          const names = h.kind === 'crate' ? h.members : h.kind === 'bundle' ? slotted(h.slots) : [];
+          const kids = names
+            .map((n) => byName.get(n))
+            .filter((x): x is LibraryPage => !!x && (!filtering || matches(x)))
+            .map((x): Node => ({ id: `${id}/${h.name}>${x.name}`, label: x.title, data: { t: 'page', page: x, home: true, mixed: true } }));
+          if (filtering && !kids.length && !matches(h)) return null;
+          return { id: `${id}>${h.name}`, label: h.title, data: { t: 'page', page: h, home: true, mixed: true }, children: kids };
+        })
+        .filter((x): x is Node => !!x);
     };
     /** Pages under a head, by folder when they are in more than one. */
     const byFolder = (pages: LibraryPage[], parent: string): Node[] => {
@@ -281,7 +301,7 @@
         canDrop={(n) => !!targetOf(n) && takesHere(targetOf(n)!).length > 0}
         ondropData={(n, names) => {
           const s = targetOf(n);
-          if (s) dropOn(s, names.split('\n'), (x) => session.library?.pages.get(x));
+          if (s) dropOn(s, names.split('\n'), pageNamed);
         }}
       >
         {#snippet row(n)}
