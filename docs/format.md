@@ -14,6 +14,7 @@ The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a libr
 
 ```
 universe.md        the library's own page: its format and title
+settings.md        the app's settings kept with the library, once one differs from its default (decision 050)
 recordings/        recordings, each a page beside its audio file
 scores/            scores: MIDI files, each a page beside its file
 instruments/       instruments of an engine, each a page beside its file
@@ -39,6 +40,22 @@ title: Studio
 ```
 
 A reader refuses a library whose `format` it doesn't know, and names it; it reads versions 1 (whose page has `name`), 2 and 3, and migrates any.
+
+## The settings' page
+
+`settings.md` is a note whose `settings:` map holds the app's settings kept with the library ([decision 050](decisions/050-settings.md)), each only where it differs from its default:
+
+```yaml
+title: Settings
+tags: []
+settings:
+  look: phosphor
+  a4: 442
+  editor-picture: scalogram
+```
+
+A value a setting doesn't take is set aside, its default used and the problem said in the app's Settings; a key the app doesn't know is kept as written.
+It is no kind of its own, so it adds no version: a reader that doesn't know it reads a note.
 
 ## The kinds
 
@@ -83,13 +100,13 @@ Any other key is kept as it is written: a person's or another tool's metadata.
 | `hash`                               | `sha256:` and the hex digest of the attachment's bytes, required with an attachment                                                                                                           |
 | `engine`                             | an instrument's or a processor's: what reads its parameters, a name the code knows (`circuit`, `dx7`, `cells`, `arpeggiator`, `step-sequencer`)                                               |
 | `stream`                             | a processor's, required: `audio` or `events`                                                                                                                                                  |
-| `parameters`                         | an event processor's: its engine's parameters by name, over the engine's defaults (`arpeggiator`, `step-sequencer`, decision 049)                                                             |
+| `parameters`                         | an event processor's: its engine's parameters by name, over the engine's defaults (`arpeggiator`, `step-sequencer`, decision 050)                                                             |
 | `rate`, `channels`, `bits`, `frames` | a recording's file's own format, numbers, as read when imported                                                                                                                               |
 | `recipe`                             | a recording's edits, applied when a rendition is made, never to the file: `start` and `end` (frames), `gain` (dB), `fadeIn` and `fadeOut` (frames), `reverse` and `normalise` (true or false) |
 
 A recording's body embeds its file (`![Kick]` and the file's name in parentheses), so SilverBullet plays it.
 A score read from a MIDI file keeps its facts as keys: `tracks`, `notes`, `seconds`, `tempo`, `meter`, `ppq`.
-The seed's pages (decision 049) are pages of these kinds under `seed/` in their folders, their `source` the words `cell-universe seed 1`.
+The seed's pages (decision 050) are pages of these kinds under `seed/` in their folders, their `source` the words `cell-universe seed 1`.
 
 ### `bundle`
 

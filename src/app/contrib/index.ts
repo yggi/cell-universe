@@ -8,6 +8,7 @@ import { cellsProvider } from './cells';
 import { repositories } from './repositories';
 import { columns } from './columns';
 import { screens } from './screens';
+import { settingsProvider } from './settings';
 import { deviceProvider } from './devices';
 import { features } from './features';
 import { library } from './library';
@@ -17,12 +18,29 @@ import { seed } from './seed';
 import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
-import type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Screen, Subject } from './types';
-import type { LibraryPage } from '../../core';
+import type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Screen, SettingGroup, Subject } from './types';
+import type { LibraryPage, Setting } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
 
-export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, cellsProvider, repositories, takes, screens, seed, ...DRIVER_PROVIDERS];
+export const PROVIDERS = [
+  library,
+  page,
+  deviceProvider,
+  tags,
+  features,
+  sections,
+  columns,
+  ticked,
+  bodies,
+  cellsProvider,
+  repositories,
+  takes,
+  screens,
+  seed,
+  settingsProvider,
+  ...DRIVER_PROVIDERS,
+];
 
 const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
 const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);
@@ -89,6 +107,12 @@ export function dropOn(s: Subject, names: readonly string[], get: (name: string)
 
 const SCREENS: readonly Screen[] = PROVIDERS.flatMap((p) => p.screens ?? []);
 
+/** Every declared setting (decision 050); asked when read, so a store that imports this module may be imported by a provider. */
+export const declaredSettings = (): readonly Setting[] => PROVIDERS.flatMap((p) => p.settings ?? []);
+
+/** The Settings view's groups, in order. */
+export const settingGroups = (): readonly SettingGroup[] => PROVIDERS.flatMap((p) => p.settingGroups ?? []).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+
 /** What a view draws (decision 042). */
 export const screenOf = (view: string): Screen | undefined => SCREENS.find((s) => s.view === view);
 
@@ -125,4 +149,4 @@ export function columnsFor(kinds: readonly string[], select?: readonly string[])
   return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-export type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Screen, Subject };
+export type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Screen, SettingGroup, Subject };
