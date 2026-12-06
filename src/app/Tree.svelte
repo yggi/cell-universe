@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { typing } from './keys';
+  import { typing } from '../ui/typing';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
   import { dropOn, holdingScreens, takesHere, type Subject } from './contrib';
@@ -14,7 +14,8 @@
   import { folderOf, KIND_ORDER, pluralOf, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
   import { heldGroups, ownerOf } from './relations.svelte';
-  import TreeView, { type TreeNode } from './TreeView.svelte';
+  import TreeView, { type TreeNode } from '../ui/TreeView.svelte';
+  import { DRAG } from './dnd';
   import Waveicon from './Waveicon.svelte';
   import { route, viewOf, VIEWS, type View } from './route.svelte';
   import { session } from './session.svelte';
@@ -322,6 +323,7 @@
       <TreeView
         nodes={tree}
         label="The library"
+        dragType={DRAG.page}
         selected={(n) => n.id === current}
         {isOpen}
         toggle={flip}

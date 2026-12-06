@@ -7,7 +7,7 @@
   import { devices } from './devices.svelte';
   import { hold, play, timed, type Playing } from './player';
   import { pictures } from './pictures.svelte';
-  import Slider from './widgets/Slider.svelte';
+  import Slider from '../ui/Slider.svelte';
   import Icon from './Icon.svelte';
 
   let { bytes }: { bytes: Uint8Array } = $props();

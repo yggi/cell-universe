@@ -10,7 +10,7 @@
   import ViewHead from './ViewHead.svelte';
   import { session } from './session.svelte';
   import Icon from './Icon.svelte';
-  import Spinner from './widgets/Spinner.svelte';
+  import Spinner from '../ui/Spinner.svelte';
 
   let filter = $state('');
   let source = $state<'all' | 'mine' | 'seed'>('all');

@@ -6,7 +6,7 @@ import { readBytes } from '../web/store';
 import { session } from './session.svelte';
 import { keepJson, keptRecord } from './kept';
 
-export const COLUMNS = 24;
+const COLUMNS = 24;
 const KEY = 'waveicons';
 const MAX_KEPT = 3000;
 

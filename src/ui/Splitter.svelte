@@ -1,10 +1,27 @@
-<script lang="ts">
-  // A pane's edge, dragged to size it (a WAI-ARIA window splitter): a pointer drags it, the arrows move it 16 px
-  // (Shift 64), Home and End take it to its least and most, a double click or Enter puts it back.
-  import type { PaneWidth } from './layout.svelte';
+<script lang="ts" module>
+  /** A pane's width in px, kept by the app: its bounds, and what setting and resetting it does. */
+  export interface PaneSize {
+    readonly current: number;
+    readonly min: number;
+    readonly max: number;
+    set(px: number): void;
+    reset(): void;
+  }
+</script>
 
-  /** `column`: the shell's grid column whose start is the edge. */
-  let { width, side, column, label }: { width: PaneWidth; side: 'left' | 'right'; column: number; label: string } = $props();
+<script lang="ts">
+  // A pane's edge, dragged to size it (a WAI-ARIA window splitter, cell-universe decision 032): a pointer drags it, the
+  // arrows move it 16 px (Shift 64), Home and End take it to its least and most, a double click or Enter puts it back.
+  // It stands in a grid at the `row` and `column` whose start is the edge; `side` is the side of the edge its pane is on.
+
+  let {
+    width,
+    side,
+    column,
+    row,
+    label,
+    title = 'Drag to size; double click to reset',
+  }: { width: PaneSize; side: 'left' | 'right'; column: number | string; row?: number | string; label: string; title?: string } = $props();
   let dragging = $state(false);
 
   function down(e: PointerEvent): void {
@@ -44,6 +61,7 @@
 <div
   class="resizer {side}"
   style:grid-column={column}
+  style:grid-row={row}
   class:dragging
   role="separator"
   aria-orientation="vertical"
@@ -52,7 +70,7 @@
   aria-valuemin={width.min}
   aria-valuemax={width.max}
   tabindex="0"
-  title="Drag to size; double click to reset"
+  {title}
   onpointerdown={down}
   ondblclick={() => width.reset()}
   onkeydown={keys}
@@ -60,7 +78,6 @@
 
 <style>
   .resizer {
-    grid-row: 2;
     justify-self: start;
     position: relative;
     width: 9px;
@@ -82,7 +99,7 @@
   .resizer:hover::after,
   .resizer:focus-visible::after,
   .resizer.dragging::after {
-    background: var(--accent);
+    background: var(--cell-ui-accent);
   }
   .resizer:focus-visible {
     outline: none;

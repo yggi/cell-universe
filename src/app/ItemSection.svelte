@@ -8,7 +8,7 @@
   import { askTitle } from './pages.svelte';
   import { route, viewOf } from './route.svelte';
   import { session } from './session.svelte';
-  import TagEditor from './TagEditor.svelte';
+  import PageTags from './PageTags.svelte';
 
   let { subject }: { subject: SubjectOf<'page'> } = $props();
   const page = $derived(subject.page);
@@ -61,7 +61,7 @@
   {#if page.source && 'text' in page.source}<dt>Source</dt>
     <dd>{page.source.text}</dd>{/if}
 </dl>
-<TagEditor {page} />
+<PageTags {page} />
 
 <style>
   .ident {

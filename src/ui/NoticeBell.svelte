@@ -1,9 +1,16 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
-  // What the app said, to read again (decision 023): a bell in the bar with how many came since it was last opened; the
-  // last forty, the newest first, each with its time and its action while that still means something.
-  import { notices } from './notify.svelte';
+  // What an app said, to read again (cell-universe decision 023): a bell in the bar with how many came since it was last
+  // opened; the last ones kept, the newest first, each with its time.
+  import Glyph from './Glyph.svelte';
+  import type { Notices } from './notices.svelte';
 
+  let {
+    notices,
+    label = 'Notifications',
+    clear = 'Clear',
+    empty = 'Nothing yet.',
+    fresh = (n: number) => `${n} new`,
+  }: { notices: Notices; label?: string; clear?: string; empty?: string; fresh?: (n: number) => string } = $props();
   let open = $state(false);
   let root = $state<HTMLElement>();
   const GLYPH = { ok: 'check', info: 'info', warn: 'info', error: 'close' } as const;
@@ -17,23 +24,23 @@
 <svelte:window onpointerdown={(e) => open && root && !root.contains(e.target as Node) && (open = false)} onkeydown={(e) => open && e.key === 'Escape' && (open = false)} />
 
 <div class="bell" bind:this={root}>
-  <button class="ghost icon" aria-label="Notifications{notices.unread ? `, ${notices.unread} new` : ''}" aria-expanded={open} title="Notifications" onclick={flip}>
-    <Icon name="bell" />{#if notices.unread}<span class="badge num">{notices.unread > 9 ? '9+' : notices.unread}</span>{/if}
+  <button class="ghost icon" aria-label="{label}{notices.unread ? `, ${fresh(notices.unread)}` : ''}" aria-expanded={open} title={label} onclick={flip}>
+    <Glyph shape="bell" />{#if notices.unread}<span class="badge">{notices.unread > 9 ? '9+' : notices.unread}</span>{/if}
   </button>
   {#if open}
-    <div class="pop" role="dialog" aria-label="Notifications">
+    <div class="pop" role="dialog" aria-label={label}>
       <div class="head">
-        <span class="label">Notifications</span>
-        <button class="ghost" onclick={() => notices.clear()} disabled={!notices.history.length}>Clear</button>
+        <span class="title">{label}</span>
+        <button class="ghost" onclick={() => notices.clear()} disabled={!notices.history.length}>{clear}</button>
       </div>
       {#if !notices.history.length}
-        <p class="soft empty">Nothing yet.</p>
+        <p class="empty">{empty}</p>
       {:else}
         <ol>
           {#each notices.history as n (n.id)}
             <li class={n.tone}>
-              <span class="glyph" aria-hidden="true"><Icon name={GLYPH[n.tone]} size="0.8em" /></span>
-              <p>{n.text}<time class="num">{time(n.at)}</time></p>
+              <span class="glyph" aria-hidden="true"><Glyph shape={GLYPH[n.tone]} size="0.8em" /></span>
+              <p>{n.text}<time>{time(n.at)}</time></p>
             </li>
           {/each}
         </ol>
@@ -60,10 +67,9 @@
     min-width: 15px;
     height: 15px;
     border-radius: 8px;
-    background: var(--accent);
-    color: var(--bg);
-    font-size: 0.6rem;
-    font-weight: 800;
+    background: var(--cell-ui-accent);
+    color: var(--cell-ui-field);
+    font: 800 0.6rem var(--cell-ui-mono);
     line-height: 15px;
     text-align: center;
   }
@@ -75,24 +81,31 @@
     width: min(24rem, calc(100vw - 32px));
     max-height: min(28rem, 70dvh);
     overflow-y: auto;
-    background: var(--panel);
-    border: 1px solid var(--line-strong);
-    box-shadow: var(--shadow);
-    border-radius: var(--radius);
+    background: var(--cell-ui-panel);
+    border: 1px solid var(--cell-ui-line-strong);
+    box-shadow: var(--cell-ui-shadow);
+    border-radius: var(--cell-ui-radius);
   }
   .head {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 0.3rem 0.4rem 0.3rem 0.8rem;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--cell-ui-line);
     position: sticky;
     top: 0;
-    background: var(--panel);
+    background: var(--cell-ui-panel);
+  }
+  .title {
+    font: 650 0.7rem/1 var(--cell-ui-sans);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--cell-ui-faint);
   }
   .empty {
     padding: 1rem;
     margin: 0;
+    color: var(--cell-ui-soft);
   }
   ol {
     list-style: none;
@@ -103,7 +116,7 @@
     display: flex;
     gap: 0.6rem;
     padding: 0.5rem 0.8rem;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--cell-ui-line);
     font-size: 0.82rem;
   }
   li p {
@@ -113,7 +126,9 @@
   }
   time {
     display: block;
-    color: var(--faint);
+    font-family: var(--cell-ui-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--cell-ui-faint);
     font-size: 0.7rem;
   }
   .glyph {
@@ -121,16 +136,16 @@
     width: 1rem;
     text-align: center;
     font-weight: 800;
-    color: var(--ok);
+    color: var(--cell-ui-ok);
   }
   .info .glyph {
-    color: var(--soft);
+    color: var(--cell-ui-soft);
   }
   .warn .glyph {
-    color: var(--accent);
+    color: var(--cell-ui-accent);
   }
   .error .glyph {
-    color: var(--warn);
+    color: var(--cell-ui-danger);
   }
   @media (pointer: coarse) {
     .icon {

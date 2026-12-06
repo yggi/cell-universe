@@ -19,7 +19,7 @@ The shell asks `screenOf(view)` and the tree `holdingScreens()`; a provider adds
 
 **Type is bundled**: IBM Plex Sans and JetBrains Mono as variable fonts from `@fontsource-variable`, a scale of five sizes as tokens (`--fs-xs` to `--fs-xl`) and a control height (`--ctl`, 44 px on a coarse pointer).
 
-**Controls are the app's by default** (`src/app/theme.css`): a select with its chevron, a search field with its magnifier, a checkbox and a radio in the accent, a range filled to its value, a number field's figures right-aligned, a segmented control (`.seg`), a spinner (`.spinner`, a busy button's `aria-busy`); the few that need behaviour are widgets (`src/app/widgets/`: `Slider`, `NumberField` with its steppers, `Spinner`).
+**Controls are the app's by default** (`src/ui/controls.css` since decision 059, from theme.css's tokens): a select with its chevron, a search field with its magnifier, a checkbox and a radio in the accent, a range filled to its value, a number field's figures right-aligned, a segmented control (`.seg`), a spinner (`.spinner`, a busy button's `aria-busy`); the few that need behaviour are widgets (`Slider`, `NumberField` with its steppers, `Spinner`, in `src/ui/` since decision 059).
 
 **A table yields columns as it narrows**: a column declares `yields: 2 | 3` and a table's container query hides the third rank below 60 rem and the second below 44 rem.
 

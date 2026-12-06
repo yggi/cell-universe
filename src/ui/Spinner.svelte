@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Something under way (decision 042): a ring turning, and what it is in words for a screen reader.
+  // Something under way (cell-universe decision 042): a ring turning, and what it is in words for a screen reader.
   let { label = 'Working' }: { label?: string } = $props();
 </script>
 

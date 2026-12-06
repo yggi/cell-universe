@@ -4,7 +4,7 @@
   // value as the device would say it. It edits whatever it is given, a page's patch or a synth's working memory: each
   // change goes to `onset`, which keeps it and, for a synth, sends it. `from` marks the fields changed since a patch.
   import { LIVE_ONLY, PATCH_EDITOR, fieldValue, shownValue, type Parameter, type PatchField, type PatchFieldGroup } from '../../../core';
-  import Slider from '../../widgets/Slider.svelte';
+  import Slider from '../../../ui/Slider.svelte';
   import { keepText, keptText } from '../../kept';
 
   let {
