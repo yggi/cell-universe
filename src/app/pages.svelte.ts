@@ -84,6 +84,30 @@ export const tagAll = (pages: readonly LibraryPage[], tag: string, put: boolean)
   );
 };
 
+/** Tags added to many pages, each its own, at once with one Undo (decision 033's suggestions taken). */
+export const addTags = (changes: readonly { readonly page: LibraryPage; readonly tags: readonly string[] }[]) => {
+  const before: LibraryFile[] = [];
+  const todo = changes.filter((c) => c.tags.some((t) => !c.page.tags.includes(t)));
+  const n = todo.reduce((k, c) => k + c.tags.filter((t) => !c.page.tags.includes(t)).length, 0);
+  const say = `${n} tag${n === 1 ? '' : 's'} added to ${todo.length} page${todo.length === 1 ? '' : 's'}.`;
+  return session.task(
+    'Tagging…',
+    async () => {
+      const files: LibraryFile[] = [];
+      for (const { page, tags } of todo) {
+        const was = await text(page.name);
+        const r = withTags(was, [...page.tags, ...tags.filter((t) => !page.tags.includes(t))]);
+        if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
+        before.push({ path: `${page.name}.md`, data: was });
+        files.push({ path: `${page.name}.md`, data: r.text });
+      }
+      await session.write(files);
+      session.status = say;
+    },
+    undoTo(before, say),
+  );
+};
+
 export const makeNote = (title: string) =>
   session.task('Making a note…', async () => {
     const f = newNote(title || 'Untitled', taken, now());

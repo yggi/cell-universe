@@ -14,6 +14,8 @@
   import { session } from './session.svelte';
   import Storage from './Storage.svelte';
   import TagEditor from './TagEditor.svelte';
+  import TagSuggest from './TagSuggest.svelte';
+  import { measurable, suggester } from './suggest.svelte';
   import { askDelete, duplicate, retitle } from './pages.svelte';
   import { askBundle, askMove, askNewBundle } from './organize.svelte';
   import { composer } from './composer.svelte';
@@ -75,7 +77,7 @@
     const recording = { label: '● Record', run: () => route.go('record') };
     const composing = { label: '▦ Compose a pack', run: () => route.go('compose') };
     if (v === 'overview') out.push({ ...importing, primary: true }, recording, composing);
-    if (v === 'recordings') out.push({ ...importing, primary: true }, recording);
+    if (v === 'recordings') out.push({ ...importing, primary: true }, recording, { label: '✦ Suggest tags', run: () => (route.go('recordings'), (suggester.open = true)) });
     if (v === 'scores') out.push({ ...importing, primary: true });
     if (v === 'bundles') out.push({ ...composing, primary: true }, { label: '+ Bundle', run: () => askNewBundle() });
     if (v === 'crates' || v === 'overview') out.push({ label: '+ Crate', run: newCrate });
@@ -170,6 +172,7 @@
           <dd>{page.source.text}</dd>{/if}
       </dl>
       <TagEditor {page} />
+      {#if measurable(page)}<TagSuggest {page} />{/if}
     </section>
 
     {#if owner || held || composable}
