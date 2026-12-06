@@ -2,12 +2,12 @@
   import Slider from './widgets/Slider.svelte';
   // Recording from an audio input (decisions 024 and 031, #31): the transport at the top (the input, Arm, a direct
   // Record, the monitor), the deck below it (the meter with gain, trigger and release on it and as the three main
-  // sliders, the rest folded, the input's live pictures), then the take under way drawn as it comes, then the session's
+  // sliders, the rest folded, the input's live pictures and its tuning), then the take under way drawn as it comes, then the session's
   // takes, newest first, each already a page in the library. The views are cell-ui's (decision 025).
   import Icon from './Icon.svelte';
   import ViewHead from './ViewHead.svelte';
   import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
-  import { LevelMeter, Scope, Spectrum, Waterfall, Waveform } from '@yggi/cell-ui/widgets';
+  import { LevelMeter, Scope, Spectrum, Tuner, Waterfall, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
   import { PEAK_BLOCK, peaksTake, TAKE_BOUNDS } from '../core';
   import MicHelp from './MicHelp.svelte';
@@ -191,6 +191,7 @@
       <div class="scope"><Scope tap={r.capture.tap} look={theme.tube} ms={20} label="The input, as a scope" /></div>
       <div class="spectrum"><Spectrum tap={r.capture.tap} look={theme.tube} pitch label="The input's spectrum" /></div>
       <div class="waterfall"><Waterfall tap={r.capture.tap} look={theme.look} seconds={6} label="The input's last 6 seconds, as a waterfall" /></div>
+      <div class="tuner"><Tuner tap={r.capture.tap} look={theme.look} label="The input's tuning" /></div>
     </div>
   </section>
 {/if}
@@ -398,6 +399,9 @@
   }
   .waterfall {
     height: 7.5rem;
+  }
+  .tuner {
+    height: 6.5rem;
   }
 
   /* the takes: the one under way, then the saved, newest first */
