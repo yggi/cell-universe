@@ -7,6 +7,7 @@ import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
 import { CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/driver';
 import type { DeviceState, Driver, Kept } from './driver';
 import { EP_133_DRIVER } from './ep-133/driver';
+import { LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER } from './livetrak/driver';
 import { SOUNDCARD_DRIVER, type AudioFound } from './audio';
 import { PLANNED } from './planned';
 
@@ -18,10 +19,11 @@ export * from './remote-control';
 export { messagesOf, type Parameter } from './parameter-panel';
 export * from './circuit-tracks/index';
 export * from './ep-133/index';
+export * from './livetrak/index';
 export * from './device-face';
 export * from './samples';
 
-export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, SOUNDCARD_DRIVER, ...PLANNED];
+export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6MAX_DRIVER, LIVETRAK_L6_DRIVER, SOUNDCARD_DRIVER, ...PLANNED];
 
 export const driverOf = (id: string): Driver | undefined => DRIVERS.find((d) => d.id === id);
 
@@ -43,6 +45,8 @@ export interface Found {
 /** The port's name without what an OS adds to it (` MIDI 1`, `:0`, a leading `2- `), so an input and an output pair. */
 export const baseName = (name: string): string =>
   name
+    // Windows' second and later ports of a device: `MIDIIN2 (ZOOM L6)` and `MIDIOUT2 (ZOOM L6)`, one pair
+    .replace(/^MIDI(?:IN|OUT)(\d+)\s*\((.+)\)$/i, '$2 ($1)')
     .replace(/^\d+-\s*/, '')
     .replace(/\s*\d+:\d+$/, '')
     .replace(/\s*(midi)?\s*(in|out|input|output)?\s*\d*$/i, '')

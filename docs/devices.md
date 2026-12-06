@@ -59,6 +59,20 @@ A device's recovery story decides when it may be written ([decision 004](decisio
 - **Jacks** ([decision 053](decisions/053-jacks-bundles-and-modes.md)): USB (audio both ways), and its own inputs and outputs, not yet named; what comes in at its inputs reaches the computer, and what the computer plays leaves by its outputs, as any audio interface does.
 - **Run** against Chromium's fake audio devices only, not yet with an interface plugged in and out.
 
+### Zoom LiveTrak L6 and L6max
+
+- **Drivers:** `zoom-livetrak-l6` and `zoom-livetrak-l6max` (`src/core/devices/livetrak/`, [decision 054](decisions/054-the-livetrak-mixer.md), cell-universe#7); a mixer, an audio interface and a recorder; the owner's first words named the L6max.
+- **Sources:** each model's operation manual, its MIDI implementation chart an appendix; Zoom publishes no separate MIDI document [read: zoomcorp.com/manuals/l6-en and l6max-en, both models' support pages, 2026-12-06]; firmware L6 1.20 and L6max 1.10 listed there, their supplementary manuals not read.
+- **Channels:** L6 INPUT 1–2 mono (XLR/TRS combo), 3–6 stereo (two TS each); L6max INPUT 1–4 mono, 5–8 stereo; outputs AUX SEND 1 and 2 (mono), MASTER (stereo, balanced TRS), MONITOR, and the L6max's SUB OUT [read].
+- **USB audio:** 48 kHz, 32-bit float or 24-bit; L6 12 channels to the computer, L6max 14 ("CH1 … CH8 L, CH8 R, MASTER L and MASTER R") or a stereo mix by Menu > USB Audio Interface > Mode; 4 from the computer, its 1/2 and 3/4 to channels 5 and 6 (L6max 7 and 8) while their USB buttons are lit; named "ZOOM L6" or "ZOOM L6max" on macOS, other systems' labels not stated [read].
+- **USB MIDI ports:** the MIDI IN/OUT jacks' interface (`L6 MIDI I/O Port` on macOS, `ZOOM L6` on Windows), the mixer's control (`L6 Mixer Control Port`, `MIDIIN2/MIDIOUT2 (ZOOM L6)`), and ZOOM L6 Editor's (`for L6 Editor Port`, `MIDIIN3/MIDIOUT3`), "Do not use it"; the L6max's the same with `L6max` [read].
+- **MIDI received:** Control Change 1–31, 33–95 and 102–119 for parameters mapped in ZOOM L6 Editor (per channel: EQ, sends, pan, level, mute; the USB buttons, mono, effect type, compressor), no numbers or defaults published, "Mixer Control via MIDI" on for the jacks; notes to the sound pads by the Editor's mapping, velocity ignored; Program Change for scenes (L6 A–C as 0–2; the L6max's chart says 0–2 for A–D); clock (the tap tempo and the pads' sync), the L6max's Song Position too; no SysEx [read].
+- **MIDI sent:** the same CC range, Program Change, the sound pads' notes; no clock, no SysEx, no state dump or request documented [read].
+- **MIDI OUT mode:** Out (what the mixer or the computer sends) or Thru ("MIDI signals input through the MIDI IN are output as is") [read].
+- **File transfer mode:** from ZOOM L6 Editor, the L6max from its menu too; the card reader "Mass storage class USB 2.0 High Speed"; recording blocked and the Editor unusable meanwhile; whether the audio interface keeps working not stated [read].
+- **Scenes:** L6 three, L6max four, saved and recalled on their buttons, where and in what format not stated [read].
+- **Sent here:** nothing (decision 054). Not yet seen on hardware.
+
 ## Extensions
 
 ### Zoom MultiStomp (MS-50G, MS-60B, MS-70CDR, the MS+ pedals)

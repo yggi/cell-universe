@@ -183,7 +183,10 @@ try {
   await page.locator('.svelte-flow__node[data-id="devices/scarlett-2i2-usb"] .svelte-flow__handle[data-handleid="inputs.audio.in"]').click();
   const phones = page.locator('.wires li').filter({ hasText: 'Circuit Tracks (Headphones) → Scarlett 2i2 USB (Inputs)' });
   await phones.waitFor({ timeout: 10000 });
-  expect((await page.locator('g.wire').count()) === (await page.locator('.wires li').count()), 'the drawn route drawn and listed');
+  const counted = async () => [await page.locator('g.wire').count(), await page.locator('.wires li').count()];
+  for (let i = 0; i < 50 && new Set(await counted()).size > 1; i++) await page.waitForTimeout(100);
+  const [onGraph, inList] = await counted();
+  expect(onGraph === inList, `the drawn route drawn and listed: ${onGraph} drawn, ${inList} listed`);
 
   step('the places kept on the page, then back to columns');
   const box = await ctNode.locator('.head').boundingBox();

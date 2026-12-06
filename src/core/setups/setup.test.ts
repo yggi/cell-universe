@@ -50,9 +50,15 @@ describe('a setup (decision 048)', () => {
     expect(odd.places).toEqual([{ node: COMPUTER, x: 1, y: 2 }]);
   });
 
-  it('names what is wrong with a route, and is refused in a library of version 3', () => {
+  it('names what is wrong with a route, passes by a signal it doesn’t know, and is refused in a library of version 3', () => {
     const bad = readEntry('setups/x', '---\nkind: setup\nroutes:\n  - from: "[[devices/a]]"\n    to: devices/b\n    signal: light\n---\n');
-    expect('problems' in bad && bad.problems.map((p) => p.message)).toEqual([expect.stringContaining('`to`'), expect.stringContaining('`signal`')]);
+    expect('problems' in bad && bad.problems.map((p) => p.message)).toEqual([expect.stringContaining('`to`')]);
+    // a signal this reader doesn't know is passed by, so the setup still reads; a clock's is known
+    const later = page(
+      'setups/later',
+      '---\nkind: setup\nroutes:\n  - from: "[[devices/a]]"\n    to: "[[devices/b]]"\n    signal: dmx\n  - from: "[[devices/a]]"\n    to: "[[devices/b]]"\n    signal: clock\n---\n',
+    ) as SetupPage;
+    expect(later.routes).toEqual([{ from: 'devices/a', to: 'devices/b', signal: 'clock' }]);
     const old = readEntry('setups/x', '---\nkind: setup\n---\n', 'cell-universe/3');
     expect('problems' in old && old.problems[0]!.message).toContain('upgrade');
     expect('page' in readEntry('repositories/r', '---\nkind: repository\nadapter: folder\n---\n', 'cell-universe/3')).toBe(true);
