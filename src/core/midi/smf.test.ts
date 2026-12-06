@@ -64,3 +64,25 @@ describe('swing', () => {
     expect(swing(72, 96, 2 / 3)).toBeCloseTo(80, 9);
   });
 });
+
+describe('a MIDI file written', () => {
+  it('reads back as its notes, name, tempo and meter, notes at one tick off before on', async () => {
+    const { writeMidi } = await import('./smf');
+    const notes = [
+      { channel: 0, key: 60, velocity: 100, tick: 0, ticks: 96 },
+      { channel: 0, key: 60, velocity: 90, tick: 96, ticks: 96 },
+      { channel: 9, key: 36, velocity: 127, tick: 0, ticks: 24 },
+    ];
+    const f = readMidi(writeMidi({ ppq: 96, name: 'Two Cs', micros: 400000, meter: { numerator: 3, denominator: 4 }, notes, end: 384 }));
+    if ('problem' in f) throw new Error(f.problem);
+    expect(f).toMatchObject({
+      format: 0,
+      ppq: 96,
+      end: 384,
+      tracks: [{ name: 'Two Cs', notes: 3 }],
+      tempos: [{ tick: 0, micros: 400000 }],
+      meters: [{ tick: 0, numerator: 3, denominator: 4 }],
+    });
+    expect(f.notes.map(({ channel, key, velocity, tick, ticks }) => ({ channel, key, velocity, tick, ticks }))).toEqual([notes[2], notes[0], notes[1]]);
+  });
+});

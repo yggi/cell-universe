@@ -8,6 +8,7 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { fakeCircuit } from './fake-device.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -23,58 +24,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(() => {
-    const sent = (window.__sent = []);
-    const listeners = new Set();
-    const deliver = (bytes) => setTimeout(() => listeners.forEach((l) => l({ data: new Uint8Array(bytes) })), 5);
-    const held = [null, null];
-    const core = () => import('/src/core/index.ts');
-    const input = {
-      id: 'in',
-      name: 'Circuit Tracks MIDI',
-      manufacturer: 'Focusrite A.E. Ltd',
-      type: 'input',
-      state: 'connected',
-      connection: 'open',
-      addEventListener: (_t, l) => listeners.add(l),
-      removeEventListener: (_t, l) => listeners.delete(l),
-      open: async () => input,
-      close: async () => input,
-    };
-    const output = {
-      id: 'out',
-      name: 'Circuit Tracks MIDI',
-      manufacturer: 'Focusrite A.E. Ltd',
-      type: 'output',
-      state: 'connected',
-      connection: 'open',
-      async send(data) {
-        const b = [...data];
-        sent.push(b);
-        const { initialPatch, renamedPatch, patchSysex } = await core();
-        held[0] ??= renamedPatch(initialPatch(), 'Wobble Bass');
-        held[1] ??= renamedPatch(initialPatch(), 'Glass Pad');
-        const head = b.slice(0, 7).join(',');
-        if (head === '240,0,32,41,1,100,64') deliver([...patchSysex(held[b[7]], b[7])]);
-        if (head === '240,0,32,41,1,100,0' && b.length === 350) held[b[7]] = new Uint8Array(b.slice(9, 349));
-      },
-      open: async () => output,
-      close: async () => output,
-      clear() {},
-    };
-    window.__circuit = { deliver };
-    const access = {
-      inputs: new Map([['in', input]]),
-      outputs: new Map([['out', output]]),
-      sysexEnabled: true,
-      onstatechange: null,
-      addEventListener() {},
-      removeEventListener() {},
-    };
-    navigator.requestMIDIAccess = async () => access;
-    const query = navigator.permissions.query.bind(navigator.permissions);
-    navigator.permissions.query = (d) => (d.name === 'midi' ? Promise.resolve({ state: 'granted' }) : query(d));
-  });
+  await page.addInitScript(fakeCircuit);
 
   step('the devices view, the Circuit Tracks found');
   await page.goto(`http://localhost:${port}/#/devices`);
