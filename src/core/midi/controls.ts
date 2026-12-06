@@ -1,20 +1,23 @@
 /**
- * Named controls (decision 027): a channel, a controller, a note or a program change known by its name and its device,
+ * Named controls (decision 027): a channel's controller, note, parameter, program change, bend or pressure known by its name and its device,
  * not by its number alone. A driver names the ones its vendor documents (its remote control's `controls`); the rest are
  * learned, heard from the device and named by the person, and kept on the device's page (`controls:`). The log labels
  * what it hears with them, and a setup will route by them.
  */
-import { indexControls as indexByAddress, type NamedControl } from '@yggi/webmidi/core';
+import { CONTROL_KINDS, indexControls as indexByAddress, partsByChannel, type NamedControl } from '@yggi/webmidi/core';
 import type { YamlValue } from '../format/yaml';
 
-// The control itself, its address in words, the learner and a message's address are webmidi's (its decision 016, at
-// v0.17.0), which this app first wrote here; what stays is how a device page keeps them and the parts by channel.
+// The control itself, its address in words, the learner and a message's address are webmidi's (its decisions 016 and
+// 017, at v0.18.0), which this app first wrote here; what stays is how a device page keeps them and the parts by channel.
 export { addressOf, addressOfMessage, addressText, isParameterPlumbing, Learner, type Address, type HeardControl as Heard, type NamedControl } from '@yggi/webmidi/core';
 
-/** The kinds a device page keeps (`cc: 74`, `nrpn: "2:5"`, `note: 36`, `program: true`); a learned name of another kind waits for the page to keep it. */
-export const PAGE_KINDS = ['cc', 'nrpn', 'note', 'program'] as const;
-export type PageKind = (typeof PAGE_KINDS)[number];
-export const isPageKind = (kind: string): kind is PageKind => (PAGE_KINDS as readonly string[]).includes(kind);
+/**
+ * How a device page writes each kind (`controls:`): a number for a controller, a 14-bit controller's MSB (0–31) or a note;
+ * `"msb:lsb"` for an NRPN or an RPN; `true` for a program change, the bend or pressure, which have no number.
+ */
+const NUMBERED = { cc: 127, cc14: 31, note: 127 } as const;
+const PAIRED = ['nrpn', 'rpn'] as const;
+const FLAGGED = ['program', 'bend', 'pressure'] as const;
 
 /** A device's part on its channel, which names a channel as the controls name a controller. */
 export interface NamedChannel {
@@ -22,9 +25,19 @@ export interface NamedChannel {
   readonly channel: number;
 }
 
-/** An NRPN's number from its two halves, as a guide writes it `msb:lsb`. */
+/** An NRPN's or an RPN's number from its two halves, as a guide writes it `msb:lsb`. */
 export const nrpnNumber = (msb: number, lsb: number): number => msb * 128 + lsb;
-const nrpnText = (n: number) => `${Math.floor(n / 128)}:${n % 128}`;
+const pairText = (n: number) => `${Math.floor(n / 128)}:${n % 128}`;
+
+/** A control's number as its page writes it: undefined when the value can't be one of this kind. */
+function numberOf(kind: NamedControl['kind'], raw: YamlValue): number | null | undefined {
+  if (kind in NUMBERED) return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= NUMBERED[kind as keyof typeof NUMBERED] ? raw : undefined;
+  if ((PAIRED as readonly string[]).includes(kind)) {
+    const m = typeof raw === 'string' ? /^(\d+):(\d+)$/.exec(raw) : null;
+    return m && Number(m[1]) <= 127 && Number(m[2]) <= 127 ? nrpnNumber(Number(m[1]), Number(m[2])) : undefined;
+  }
+  return raw === true ? null : undefined;
+}
 
 /** The controls a device page keeps (`controls:`), each checked; what can't be read is left out. */
 export function learnedControls(meta: { readonly [key: string]: YamlValue }): NamedControl[] {
@@ -34,17 +47,12 @@ export function learnedControls(meta: { readonly [key: string]: YamlValue }): Na
   for (const v of list) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
     const o = v as { readonly [key: string]: YamlValue };
-    const kind = PAGE_KINDS.find((m) => m in o);
+    const kind = CONTROL_KINDS.find((k) => k in o);
     const channel = o.channel;
-    if (typeof o.name !== 'string' || !kind || typeof channel !== 'number' || channel < 1 || channel > 16) continue;
-    const raw = o[kind];
-    let number: number | undefined;
-    if (kind === 'nrpn' && typeof raw === 'string' && /^\d+:\d+$/.test(raw)) {
-      const [a, b] = raw.split(':').map(Number) as [number, number];
-      number = nrpnNumber(a, b);
-    } else if (kind !== 'program' && typeof raw === 'number' && raw >= 0 && raw <= 127) number = raw;
-    else if (kind !== 'program') continue;
-    out.push({ name: o.name, channel, kind, ...(number !== undefined ? { number } : {}), ...(typeof o.part === 'string' ? { part: o.part } : {}), source: 'learned' });
+    if (typeof o.name !== 'string' || !kind || typeof channel !== 'number' || !Number.isInteger(channel) || channel < 1 || channel > 16) continue;
+    const number = numberOf(kind, o[kind]!);
+    if (number === undefined) continue;
+    out.push({ name: o.name, ...(typeof o.part === 'string' && o.part ? { part: o.part } : {}), channel, kind, ...(number !== null ? { number } : {}), source: 'learned' });
   }
   return out;
 }
@@ -52,23 +60,26 @@ export function learnedControls(meta: { readonly [key: string]: YamlValue }): Na
 /** Learned controls as a device page writes them, `cc: 74` rather than a number to decode. */
 export function controlsValue(controls: readonly NamedControl[]): YamlValue {
   return controls
-    .filter((c) => c.source === 'learned' && isPageKind(c.kind))
+    .filter((c) => c.source === 'learned')
     .map((c) => ({
       name: c.name,
       ...(c.part ? { part: c.part } : {}),
       channel: c.channel,
-      [c.kind]: c.kind === 'nrpn' ? nrpnText(c.number ?? 0) : c.kind === 'program' ? true : (c.number ?? 0),
+      [c.kind]: (PAIRED as readonly string[]).includes(c.kind) ? pairText(c.number ?? 0) : (FLAGGED as readonly string[]).includes(c.kind) ? true : (c.number ?? 0),
     }));
 }
 
-/** A device's controls by address, a learned name before a driver's; and its parts by channel. */
+/** A device's controls by address, a learned name before a driver's; and its parts by channel, a learned part first. */
 export interface ControlIndex {
   readonly controls: ReadonlyMap<string, NamedControl>;
   readonly parts: ReadonlyMap<number, string>;
 }
 
 export function indexControls(controls: readonly NamedControl[], channels: readonly NamedChannel[] = []): ControlIndex {
-  const parts = new Map<number, string>();
+  // a part the person gave a learned control names its channel first, as a learned name comes before a driver's; then the
+  // driver's parts on the channels its remote control was set to; then any part a driver's control carries
+  const parts = new Map(partsByChannel(controls.filter((c) => c.source === 'learned')));
   for (const p of channels) if (!parts.has(p.channel)) parts.set(p.channel, p.part);
+  for (const [channel, part] of partsByChannel(controls)) if (!parts.has(channel)) parts.set(channel, part);
   return { controls: indexByAddress(controls), parts };
 }

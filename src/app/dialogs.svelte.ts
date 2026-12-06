@@ -23,6 +23,10 @@ export interface TextOptions extends AskOptions {
   readonly check?: (text: string) => string | null;
   /** What the text will become, shown under it (a name as it will be kept). */
   readonly shows?: (text: string) => string;
+  /** Texts offered as it is typed (the parts a device already has). */
+  readonly suggestions?: readonly string[];
+  /** Whether nothing may be answered: an optional field cleared. */
+  readonly empty?: boolean;
 }
 
 export interface ChoiceOptions extends AskOptions {
