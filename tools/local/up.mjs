@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// The local stack (decision 058): the app built and served by Caddy, and SilverBullet 3 serving the library's folder as
-// a space under /sb on the same origin, so the app reads it as a repository with the person's own sign-in and no CORS.
-// From `nix-shell` (shell.nix gives node, caddy and silverbullet):
+// The local stack (decisions 058 and 060): the app built and served by Caddy, and SilverBullet 3 serving the library's
+// folder as a space under /sb on the same origin, declared to the app as its backend in /backend.json, so the library is
+// kept there and synced with the person's own sign-in and no CORS. From `nix-shell` (shell.nix gives node, caddy and
+// silverbullet):
 //
 //   node tools/local/up.mjs [library folder] [--port 8133] [--site <address>] [--build]
+//   node tools/local/up.mjs --backend https://home.tailnet.ts.net [--port 8133]
 //
 //   the library folder   the folder of pages (the app's mirror, decision 015), served as SilverBullet's space; remembered
 //   --port               where the app listens on 127.0.0.1 (8133), SilverBullet one above it (8134), never outside
@@ -11,6 +13,8 @@
 //                        certificate, trusted once on each device), `music.example.com` (Let's Encrypt). Over Tailscale
 //                        keep the default and run `tailscale serve --bg 8133` instead.
 //   --build              build the app again (else only when there is no build)
+//   --backend            another machine's stack as the backend: /sb passed through to its /sb, no SilverBullet here;
+//                        sign in to it through this one (http://localhost:8133/sb/)
 //
 // The first run provisions SilverBullet: an admin account (CELL_UNIVERSE_SB_ADMIN=user:pass, or asked) and one space,
 // `library` at /sb, its folder the library's, its revisions managed (a git history in the folder's `.git`, which the
@@ -46,21 +50,26 @@ const flag = (name) => {
 const build = args.includes('--build') ? (args.splice(args.indexOf('--build'), 1), true) : false;
 const port = Number(flag('--port') ?? 8133);
 const site = flag('--site');
+const remote = flag('--backend')?.replace(/\/+$/, '').replace(/\/sb$/, '');
+if (remote !== undefined && !/^https?:\/\/[^/]+$/.test(remote)) fail(`--backend ${remote} is no stack's address: https://host, its space at /sb`);
 if (!Number.isInteger(port) || port < 1 || port > 65534) fail(`--port ${port} is no port`);
 
 let kept = {};
+// the library's folder, served as the space; none here when another machine's stack is the backend
 try {
   kept = JSON.parse(readFileSync(CONFIG, 'utf8'));
 } catch {
   // the first run
 }
 const library = resolve(args[0] ?? kept.library ?? join(homedir(), 'cell-universe-library'));
-mkdirSync(library, { recursive: true });
-mkdirSync(dirname(CONFIG), { recursive: true });
-writeFileSync(CONFIG, JSON.stringify({ ...kept, library }, null, 2) + '\n');
+if (!remote) {
+  mkdirSync(library, { recursive: true });
+  mkdirSync(dirname(CONFIG), { recursive: true });
+  writeFileSync(CONFIG, JSON.stringify({ ...kept, library }, null, 2) + '\n');
+}
 
 const need = (cmd) => spawnSync(cmd, ['--version'], { stdio: 'ignore' }).status === 0 || spawnSync(cmd, ['version'], { stdio: 'ignore' }).status === 0;
-for (const cmd of ['caddy', 'silverbullet']) if (!need(cmd)) fail(`${cmd} isn't on the PATH: run this from \`nix-shell\` (shell.nix gives it)`);
+for (const cmd of remote ? ['caddy'] : ['caddy', 'silverbullet']) if (!need(cmd)) fail(`${cmd} isn't on the PATH: run this from \`nix-shell\` (shell.nix gives it)`);
 
 // ── the app ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -86,7 +95,9 @@ async function ask(question, hidden = false) {
   return answer.trim();
 }
 
-if (!existsSync(join(DATA, 'server.json'))) {
+if (remote) {
+  // another machine's SilverBullet keeps the library
+} else if (!existsSync(join(DATA, 'server.json'))) {
   let admin = process.env.CELL_UNIVERSE_SB_ADMIN;
   if (!admin) {
     if (!process.stdin.isTTY) fail('SilverBullet needs an admin account the first time: set CELL_UNIVERSE_SB_ADMIN=user:pass');
@@ -122,8 +133,21 @@ const caddyfile = `# Written by tools/local/up.mjs (decision 058): the app, and 
 }
 ${address} {
 ${site ? '' : '\tbind 127.0.0.1\n'}	redir ${SPACE} ${SPACE}/ 308
-	handle ${SPACE}/* {
-		reverse_proxy 127.0.0.1:${sbPort}
+	handle /backend.json {
+		header Content-Type application/json
+		header Cache-Control no-cache
+		respond \`{"silverbullet": "${SPACE}"}\` 200
+	}
+	# the space, the server's other spaces (repositories of their own) and SilverBullet's own pages (its Dashboard)
+	@silverbullet path ${SPACE}/* /spaces/* /.*
+	handle @silverbullet {
+${
+  remote
+    ? `		reverse_proxy ${remote} {
+			header_up Host {upstream_hostport}
+		}`
+    : `		reverse_proxy 127.0.0.1:${sbPort}`
+}
 	}
 	handle {
 		root * ${JSON.stringify(dist)}
@@ -134,6 +158,7 @@ ${site ? '' : '\tbind 127.0.0.1\n'}	redir ${SPACE} ${SPACE}/ 308
 }
 `;
 const caddyPath = join(DATA, '..', 'Caddyfile');
+mkdirSync(dirname(caddyPath), { recursive: true });
 writeFileSync(caddyPath, caddyfile);
 
 const children = [];
@@ -162,7 +187,7 @@ const stop = (code = 0) => {
 process.on('SIGINT', () => stop());
 process.on('SIGTERM', () => stop());
 
-start('silverbullet', 'silverbullet', ['-L', '127.0.0.1', '-p', String(sbPort), DATA]);
+if (!remote) start('silverbullet', 'silverbullet', ['-L', '127.0.0.1', '-p', String(sbPort), DATA]);
 start('caddy', 'caddy', ['run', '--config', caddyPath, '--adapter', 'caddyfile']);
 
 // ready when both answer through Caddy
@@ -173,7 +198,8 @@ for (let i = 0; i < 100; i++) {
     const [app, sb] = await Promise.all([fetch(`${base}/`), fetch(`${base}${SPACE}/.ping`)]);
     if (app.ok && sb.ok) {
       say(`the app is at ${base}/ and SilverBullet at ${base}${SPACE}/`);
-      say(`sign in to SilverBullet there once; then in the app, Repositories → Add a SilverBullet space… → ${SPACE}`);
+      say(`SilverBullet's Dashboard is at ${base}/.dashboard; a space made there at /spaces/<name> can be added as a repository`);
+      say(`sign in to SilverBullet there once${remote ? ` (it is ${remote}'s)` : ''}; the app keeps its library in it, synced as you go`);
       say('the agent’s bridge is started by the agent: node tools/mcp/bridge.mjs (decision 057)');
       console.log('READY');
       break;

@@ -1,13 +1,13 @@
 // Auditions (decision 049): a sound heard over a bassline, chords, a melody, an arpeggio or a sequence, each a page of
 // the library tagged `audition`: a score plays as it is; an event processor plays over the first audition score tagged
 // `chords`. The seed brings five; a person's own page joins by its tag. The seed itself is added here too.
-import { attachmentPath, eventEngineOf, isItem, parametersOf, processEvents, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
+import { eventEngineOf, isItem, parametersOf, processEvents, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
 import { eventsOf } from '../web/cells/client';
 import { sha256 } from '../web/codec';
-import { readBytes } from '../web/store';
 import { cells } from './cells.svelte';
 import { everyPage, pageNamed } from './remotes.svelte';
 import { session } from './session.svelte';
+import { fileOf } from './page-file';
 import { route } from './route.svelte';
 
 /**
@@ -83,8 +83,7 @@ export function defaultInput(): ItemPage | undefined {
 
 /** A score page's MIDI file, read. */
 export async function midiOf(page: ItemPage): Promise<MidiFile> {
-  if (!session.store || !page.attachment) throw new Error(`${page.title} has no file here`);
-  const read = readMidi(await readBytes(session.store, attachmentPath(page.name, page.attachment)));
+  const read = readMidi(await fileOf(page));
   if ('problem' in read) throw new Error(`${page.title}: ${read.problem}`);
   return read;
 }

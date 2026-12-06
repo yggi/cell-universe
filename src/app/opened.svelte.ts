@@ -1,9 +1,9 @@
 // The open page's file (decision 037): read once as the page opens, for every block that shows it (a recording's editor,
 // a score, a trace, a patch's readout); a recording's kept peaks first, so its waveform is drawn before its file arrives
 // (decision 030).
-import { attachmentPath, isItem, isWav, type LibraryPage, type Peaks } from '../core';
+import { isItem, isWav, type LibraryPage, type Peaks } from '../core';
 import { keptPeaks } from '../web/peaks';
-import { readBytes } from '../web/store';
+import { fileOf } from './page-file';
 import { session } from './session.svelte';
 
 class Opened {
@@ -24,7 +24,7 @@ class Opened {
       void keptPeaks(session.store, p.hash).then((k) => {
         if (p === this.page && !this.file) this.peaks = k;
       });
-    readBytes(session.store, attachmentPath(p.name, p.attachment))
+    fileOf(p)
       .then((b) => {
         if (p === this.page) this.file = b;
       })

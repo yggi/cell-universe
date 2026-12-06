@@ -1,10 +1,13 @@
-// The app's state: the open library, its mirror, what it is doing, and what went wrong. One per page.
+// The app's state: the open library, its mirror or its backend, what it is doing, and what went wrong. One per page.
 import {
   FOLDER,
   FORMAT,
   FORMATS,
   LIBRARY_PAGE,
+  attachmentPath,
+  lazyFiles,
   migrateLibrary,
+  spaceUrl,
   mirrorPageOf,
   repositoryPage,
   rewrite,
@@ -16,6 +19,8 @@ import {
   type LibraryPage,
 } from '../core';
 import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, rememberMirror, storageStanding, syncMirror, writeRecord } from '../web/mirror';
+import { backendFile, backendLazyFiles, readBackendRecord, syncBackend } from '../web/backend';
+import { declaredBackend } from '../web/silverbullet';
 import { browserStore, load, readBytes, removeFiles, writeFiles, type Store } from '../web/store';
 import { dialogs } from './dialogs.svelte';
 import { notify, type Notice } from './notify.svelte';
@@ -28,6 +33,24 @@ export interface MirrorView {
   readonly report?: SyncReport;
 }
 
+/**
+ * The library's backend as the app shows it (decision 060): the SilverBullet space it is kept in, its last sync and what
+ * it did, and what stopped the latest one (the person signed out, the server down).
+ */
+export interface BackendView {
+  readonly space: string;
+  readonly synced?: string;
+  readonly report?: SyncReport;
+  readonly problem?: string;
+  readonly syncing?: boolean;
+}
+
+/** How often the home asks the backend what changed while the app is in sight, and how long it waits after a change here. */
+const POLL_MS = 10_000;
+const SETTLE_MS = 1_000;
+/** More deletions at home than this in one sync are shown first: a backend emptied by mistake must not empty the home. */
+const ASK_OVER = 10;
+
 /** A running task's own words: what it is, how far it got, what it did. */
 export interface TaskWords {
   readonly what: string;
@@ -39,6 +62,12 @@ class Session {
   store = $state<Store | null>(null);
   library = $state<Library | null>(null);
   mirror = $state<MirrorView | null>(null);
+  backend = $state<BackendView | null>(null);
+  /** The attachments left in the backend's space, by path, with the space's version of each. */
+  lazy = $state.raw<ReadonlyMap<string, string>>(new Map());
+  #syncing = false;
+  #again = false;
+  #settle: ReturnType<typeof setTimeout> | undefined;
   storage = $state<{ persisted: boolean; used?: number; quota?: number } | null>(null);
   /** What the latest action found wrong (an import's files it couldn't read), until dismissed or the next one says. */
   problems = $state<readonly string[]>([]);
@@ -46,7 +75,11 @@ class Session {
   #tasks = $state<TaskWords[]>([]);
   /** The library's own problems as last read, dismissed until it is read again. */
   #dismissed = $state<Library | null>(null);
-  readonly canMirror = canMirror();
+  readonly #canMirror = canMirror();
+  /** Whether a folder may mirror the library here: a desktop browser, and no backend keeping it. */
+  get canMirror(): boolean {
+    return this.#canMirror && !this.backend;
+  }
 
   /** Whether any task runs. */
   get busy(): boolean {
@@ -129,6 +162,25 @@ class Session {
   start(): Promise<boolean> {
     return this.task('Opening the library…', async () => {
       this.store = await browserStore();
+      const declared = await declaredBackend(document.baseURI);
+      const space = declared && spaceUrl(declared.space, location.origin);
+      if (typeof space === 'string') {
+        const store = this.store;
+        this.backend = { space };
+        this.lazy = await backendLazyFiles(store, space);
+        store.fallback = (path) => {
+          const version = this.lazy.get(path);
+          if (version === undefined) return Promise.reject(new DOMException(`${path} is not in the library`, 'NotFoundError'));
+          return backendFile(store, space, path, version);
+        };
+        const record = await readBackendRecord(store);
+        if (record?.space === space) this.backend = { space, synced: record.synced };
+        await this.#load();
+        this.storage = await storageStanding(false);
+        await this.syncBackend(false);
+        this.#watch();
+        return;
+      }
       await this.reload();
       this.storage = await storageStanding(false);
       const remembered = this.canMirror ? await rememberedMirror() : null;
@@ -148,9 +200,79 @@ class Session {
     });
   }
 
+  /** The library read again from home; a change made here goes to the backend once changes settle. */
   async reload(): Promise<void> {
+    await this.#load();
+    if (this.backend) {
+      clearTimeout(this.#settle);
+      this.#settle = setTimeout(() => void this.syncBackend(false), SETTLE_MS);
+    }
+  }
+
+  async #load(): Promise<void> {
     if (!this.store) return;
-    this.library = await load(this.store);
+    this.library = await load(this.store, [...this.lazy.keys()]);
+  }
+
+  /** The backend asked what changed while the app is in sight: every POLL_MS, and as it comes back into sight. */
+  #watch(): void {
+    setInterval(() => document.visibilityState === 'visible' && void this.syncBackend(false), POLL_MS);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void this.syncBackend(false));
+  }
+
+  /**
+   * The home and the backend's space brought level (decision 060): pages both ways, attachments sent and their places
+   * held. One runs at a time; asked again meanwhile, it runs once more after. Asked by the person (`asTask`), it is a
+   * task told as a toast; otherwise what stopped it is kept on the backend's view and said once.
+   */
+  async syncBackend(asTask = true): Promise<boolean> {
+    const b = this.backend;
+    if (!this.store || !b) return false;
+    if (this.#syncing) {
+      this.#again = true;
+      return true;
+    }
+    const store = this.store;
+    const run = async (): Promise<string> => {
+      this.#syncing = true;
+      this.backend = { ...b, syncing: true };
+      try {
+        const held = new Set([...(this.library?.pages.values() ?? [])].flatMap((p) => ('attachment' in p && p.attachment ? [attachmentPath(p.name, p.attachment)] : [])));
+        const synced = now();
+        const r = await syncBackend(
+          store,
+          b.space,
+          (steps) => confirmDeletions(steps, 'SilverBullet', ASK_OVER),
+          synced,
+          (path) => held.has(path),
+        );
+        if ('problem' in r) throw new Error(`Not synced: ${r.problem}.`);
+        this.lazy = lazyFiles(r.state);
+        const { toHome, toMirror, deleted, merged, conflicts } = r.report;
+        if (toHome.length || merged.length || deleted.some((d) => d.on === 'home')) await this.#load();
+        this.backend = { space: b.space, synced, report: r.report };
+        return toHome.length + toMirror.length + deleted.length + merged.length + conflicts.length
+          ? `Synced with SilverBullet: ${toHome.length} in, ${toMirror.length} out, ${deleted.length} deleted, ${merged.length} merged${conflicts.length ? `, ${conflicts.length} left for you` : ''}.`
+          : '';
+      } catch (e) {
+        const problem = e instanceof Error ? e.message : String(e);
+        const before = this.backend?.problem;
+        this.backend = { ...b, problem, syncing: false };
+        if (asTask) throw e;
+        if (problem !== before) notify(problem, 'error');
+        return '';
+      } finally {
+        this.#syncing = false;
+        if (this.backend?.syncing) this.backend = { ...this.backend, syncing: false };
+        if (this.#again) {
+          this.#again = false;
+          setTimeout(() => void this.syncBackend(false), 0);
+        }
+      }
+    };
+    if (asTask) return this.task('Syncing with SilverBullet…', run);
+    await run();
+    return true;
   }
 
   async write(files: readonly LibraryFile[]): Promise<void> {
@@ -292,10 +414,11 @@ class Session {
   }
 }
 
-/** A plan that deletes is shown before it runs: what goes, on which side. */
-async function confirmDeletions(steps: readonly Step[], folder: string): Promise<boolean> {
+/** A plan that deletes is shown before it runs: what goes, on which side; with `over`, only when more than that go from this browser. */
+async function confirmDeletions(steps: readonly Step[], folder: string, over?: number): Promise<boolean> {
   const deletions = steps.filter((s) => s.do === 'delete');
   if (!deletions.length) return true;
+  if (over !== undefined && deletions.filter((s) => s.do === 'delete' && s.on === 'home').length <= over) return true;
   const where = (on: string) => (on === 'home' ? 'this browser' : folder);
   return dialogs.ask({
     title: `This sync deletes ${deletions.length} file${deletions.length === 1 ? '' : 's'}`,
