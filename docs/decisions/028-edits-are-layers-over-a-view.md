@@ -10,8 +10,9 @@ The piano roll (yggi/cell-ui#11) has the same shape: a view that draws and an ed
 ## Decision
 
 **A view draws, a layer edits, the app owns the values.**
-The sample editor draws with cell-ui's `Waveform` and, under it, its `Spectrograph` (one view, zoomed and panned together) or the `Spectrum` of what plays; its edit is `TrimLayer`, placed in each view's `overlay`.
-`TrimLayer` takes only the geometry, values in seconds and callbacks, so it moves to cell-ui as it is ([yggi/cell-ui#25](https://github.com/yggi/cell-ui/issues/25)); panning stays the widget's, and only the layer's handles stop it (`data-handle`).
+The sample editor draws with cell-ui's `Waveform` and, under it, its `Spectrograph` (one view, zoomed and panned together), the `Spectrum` of what plays, or a `Harmonograph` of what plays, its forks tuned to the selection's pitch and a fifth above.
+Its edit is cell-ui's edit layers in each view's `overlay` (cell-ui's decision 005, v0.3.0): `Region` for the selection, `Ramps` for the fades, `Markers` for the cuts, each a slider the keyboard steps; the values stay the editor's, in frames, given the layers in seconds.
+They began here as `TrimLayer`, which took only the geometry, seconds and callbacks, so it moved to cell-ui as it was ([yggi/cell-ui#25](https://github.com/yggi/cell-ui/issues/25)); panning stays the widget's, and only the layers' handles stop it (`data-handle`).
 Record shows the input's `Spectrum` and `Waterfall` under its scope, and each take's `Waveform` and `Spectrograph`.
 `--cell-ui-*` tokens are mapped once, in `theme.css`; a view's look follows the theme (`theme.look`, `theme.tube`).
 The app's components that know no library (the tree, notices, the dialogs' core, the palette's core, the tag editor's core) are lifted to cell-ui ([yggi/cell-ui#26](https://github.com/yggi/cell-ui/issues/26)), and this app moves to each at the tag that ships it.
@@ -24,5 +25,5 @@ The app's components that know no library (the tree, notices, the dialogs' core,
 ## Consequences
 
 - A tap on the waveform away from a handle pans; it no longer moves the nearer edge. The fields and Chop still place every value.
-- The handles are pointer only until cell-ui#25 gives them keys; the fields set the same values by keyboard.
+- Every handle is a slider: the arrows step it 1 % of the view, Shift 10 %, Delete removes a cut.
 - `peaks()` in `src/core/audio/render.ts` is gone: cell-ui's `Waveform` reads its own columns.
