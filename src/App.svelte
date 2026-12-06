@@ -25,10 +25,13 @@
   import { here } from './app/here.svelte';
   import Dialogs from './app/Dialogs.svelte';
   import Toaster from './app/Toaster.svelte';
+  import { agent } from './app/agent.svelte';
 
   void session.start().then(writeViews);
   devices.connect(true);
   void devices.scanAudio();
+  // the agent's bridge linked again when it was as the app was last left (decision 057)
+  agent.resume();
 
   const screen = $derived(screenOf(route.view));
   const page = $derived(here.page ?? null);

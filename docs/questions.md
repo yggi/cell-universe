@@ -55,6 +55,11 @@ To file on cells as a handshake when cell-universe needs them, not before:
 - Whether the NTS-1 mk2's units can be sent over SysEx.
 - The recovery story of each device, checked rather than remembered ([devices.md](devices.md)).
 
+## An agent
+
+- **The words** _agent_ (a model acting through tools) and _tool_ (MCP's sense, where `tools/` is this repository's scripts), for the hub's glossary before more files carry them: the owner's to propose at yggi/music-commons ([decision 057](decisions/057-an-agent-reaches-the-app-through-a-bridge.md)).
+- **Two agents at once** (Claude Desktop and Claude Code each starting a bridge): the second finds the port taken and links no tab; whether a second bridge should hand its calls to the first is open until it is wanted.
+
 ## Platform
 
 - Whether Chrome on Android offers a directory picker; if not, the tablet's library lives in OPFS alone and reaches the desktop only by sync.

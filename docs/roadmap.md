@@ -39,6 +39,15 @@ Agreed ([repositories.md](repositories.md), [decision 040](decisions/040-reposit
 - SilverBullet as a repository: remote, then pull, push and sync with decision 015's conflicts.
 - A universe shared as a repository; public web sources as read-only ones, Strudel's sample maps first.
 
+## An agent, beside every phase
+
+[Decision 057](decisions/057-an-agent-reaches-the-app-through-a-bridge.md): an agent works the app through a bridge, the tools declared by providers.
+
+- Done: the bridge, the link from Settings → Agent, and the tools that read: the library at a glance, a query, a page, the devices.
+- The library's writes: tags, a note, a crate and its members, a pack composed and built.
+- The devices': a slot played, a documented CC sent (the EP-133's knob X asked first), a take recorded, a sequence of these on the app's clock.
+- What lets an agent check what it made: a recording's features, a sweep of knob X with the filter chosen checked as a low-pass cutoff moving.
+
 ## 2 · Writing, by replay
 
 - Each write behind [decision 004](decisions/004-writes-follow-others-and-need-a-way-back.md): a recovery story, prior art, a snapshot first.

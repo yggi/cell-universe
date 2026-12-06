@@ -9,6 +9,7 @@ import { repositories } from './repositories';
 import { columns } from './columns';
 import { screens } from './screens';
 import { settingsProvider } from './settings';
+import { agentProvider } from './agent';
 import { deviceProvider } from './devices';
 import { features } from './features';
 import { library } from './library';
@@ -19,7 +20,7 @@ import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
 import type { AuditionTarget } from '../auditions.svelte';
-import type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Screen, SettingGroup, Subject } from './types';
+import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Screen, SettingGroup, Subject } from './types';
 import type { LibraryPage, Setting } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
@@ -40,6 +41,7 @@ export const PROVIDERS = [
   screens,
   seed,
   settingsProvider,
+  agentProvider,
   ...DRIVER_PROVIDERS,
 ];
 
@@ -115,6 +117,9 @@ export const auditionTargets = (): readonly AuditionTarget[] =>
 
 export const declaredSettings = (): readonly Setting[] => PROVIDERS.flatMap((p) => p.settings ?? []);
 
+/** Every tool an agent may call (decision 057), asked when the tab links, so the bridge lists them. */
+export const agentTools = (): readonly AgentTool[] => PROVIDERS.flatMap((p) => p.agentTools ?? []);
+
 /** The Settings view's groups, in order. */
 export const settingGroups = (): readonly SettingGroup[] => PROVIDERS.flatMap((p) => p.settingGroups ?? []).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 
@@ -154,4 +159,4 @@ export function columnsFor(kinds: readonly string[], select?: readonly string[])
   return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-export type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Screen, SettingGroup, Subject };
+export type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Screen, SettingGroup, Subject };
