@@ -3,7 +3,7 @@
 // kind of subject, and when; the shell asks for all of them where they go (the view's head, the context, the palette)
 // and places each where its rank says. Nothing in the shell names a provider.
 import type { Component } from 'svelte';
-import type { LibraryPage } from '../../core';
+import type { LibraryPage, Setting } from '../../core';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
 import type { IconName } from '../icons';
@@ -111,6 +111,19 @@ export interface Screen {
   readonly icon?: IconName;
 }
 
+/**
+ * A group of the Settings view (decision 049): its settings are those declared with its id; a component draws what is
+ * kept by a store of its own (the audio output, light or dark).
+ */
+export interface SettingGroup {
+  readonly id: string;
+  readonly label: string;
+  readonly hint?: string;
+  /** Lower first. */
+  readonly order?: number;
+  readonly component?: Component<any>;
+}
+
 /** An action or a section for one kind of subject or another. */
 export type AnyAction = { [T in SubjectType]: Action<T> }[SubjectType];
 export type AnySection = { [T in SubjectType]: Section<T> }[SubjectType];
@@ -126,6 +139,9 @@ export interface Provider {
   readonly blocks?: readonly AnyBlock[];
   readonly takes?: readonly AnyTake[];
   readonly screens?: readonly Screen[];
+  /** Settings, each shown in its group of the Settings view (decision 049). */
+  readonly settings?: readonly Setting[];
+  readonly settingGroups?: readonly SettingGroup[];
 }
 
 /** Typed declarations: an action or a section for one kind of subject, its subject typed by `on`. */

@@ -14,6 +14,7 @@ The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a libr
 
 ```
 universe.md        the library's own page: its format and title
+settings.md        the app's settings kept with the library, once one differs from its default (decision 049)
 recordings/        recordings, each a page beside its audio file
 scores/            scores: MIDI files, each a page beside its file
 instruments/       instruments of an engine, each a page beside its file
@@ -39,6 +40,22 @@ title: Studio
 ```
 
 A reader refuses a library whose `format` it doesn't know, and names it; it reads versions 1 (whose page has `name`), 2 and 3, and migrates any.
+
+## The settings' page
+
+`settings.md` is a note whose `settings:` map holds the app's settings kept with the library ([decision 049](decisions/049-settings.md)), each only where it differs from its default:
+
+```yaml
+title: Settings
+tags: []
+settings:
+  look: phosphor
+  a4: 442
+  editor-picture: scalogram
+```
+
+A value a setting doesn't take is set aside, its default used and the problem said in the app's Settings; a key the app doesn't know is kept as written.
+It is no kind of its own, so it adds no version: a reader that doesn't know it reads a note.
 
 ## The kinds
 

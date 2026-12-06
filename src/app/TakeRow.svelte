@@ -12,6 +12,7 @@
   import { recorder as r, type SessionTake } from './record.svelte';
   import { route, viewOf } from './route.svelte';
   import { session } from './session.svelte';
+  import { pictures } from './pictures.svelte';
   import { theme } from './theme.svelte';
 
   let { take: t, fresh = false }: { take: SessionTake; fresh?: boolean } = $props();
@@ -98,7 +99,7 @@
   {/snippet}
   <div class="wave">
     {#if peaks}
-      <Waveform take={peaksTake(peaks, 4096)} playhead={at} bind:view look={theme.look} label="{title}'s waveform" overlay={edit} />
+      <Waveform take={peaksTake(peaks, 4096)} playhead={at} bind:view look={pictures.look} label="{title}'s waveform" overlay={edit} />
     {:else if page}
       <p class="soft">The waveform comes once the take's peaks are read.</p>
     {:else}
