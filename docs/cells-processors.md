@@ -8,6 +8,8 @@ The owner asked, 2026-12-06: "check if we can express the processors purely as c
 **An arpeggiator**, over a harmony written in cells: a line read through the chord in force, its indices past the chord climbing octaves (`&arp over=&harm step=16n 0 1 2 3 4 5` plays A3 C4 E4 A4 C5 E5 over Am).
 Its order is its steps (up, down, up and down written out), its rate `step=`, its gate `legato=`, a random order `[0|1|2]` with `seed=`.
 
+**Over an outside score**: the seed's chords, held through their bars, imported by `cellsFromMidi` and read in force (`&arp over=&chords step=16n 0 1 2 3 4 5` plays A3 C4 E4 A4 C5 E5).
+
 **A transposing step sequencer**, the same way: the root of the chord in force at the harmony's rate (`&root over=&harm step=&harm 0`) plus semitones a step (`&steps step=16n 0 0 12 0 3 ~ 7 0`), played as `(&root + &steps) * &bass`; a rest is `~`, an accent a level.
 
 **Filters**: cells' seed has them as modules (`lowpass`, `lowpass24`, `highpass`, `bandpass`, decision 067 of cells), each `from (&cutoff, &res, &eg) &in`, acting on cells' own voices.
@@ -17,7 +19,7 @@ A score of the library plays through them: cells reads the MIDI file (`cellsFrom
 
 ## What is missing
 
-1. **An outside score as a harmony.** `cellsFromMidi` writes chords as a line at the grid's rate (`&chords step=16n [-3,0,4]@15 ~ …`), and a line read `over=` it doesn't see the chord in force: index 3 is the next chord's root (F3), not the octave (A4), and a root read at its rate starts notes at the steps' rate, an error. The seed's processors take any score; cells' take only a harmony written in cells. Missing: an import that writes the chords as a harmony at their own rate (`&harm step=1m [-3,0,4] [-7,-3,0] …`), or `over=` reading the chord sounding at a time. yggi/cells#1052.
+1. **Chords held short of their step, as a harmony.** Chords held through their bars are imported as a harmony (`&chords step=4n [-3,0,4]@4 [-7,-3,0]@4 …`), and `over=` reads the chord in force: the arpeggiator runs over the seed's chords. Chords that stop short (stabs, a staccato part) are imported with rests (`[-3,0,4]@15 ~ …`), and a braid of stacks with a rest in it reads as a plain table, so index 3 is the next chord's root (F3), not the octave (A4). yggi/cells#1052; its fix keeps the chord struck before a rest in force.
 2. **Live events.** A fragment plays its own lines; nothing transforms notes arriving live (`free()` holds a take, it doesn't process a stream). An arpeggiator between a device's keys and its synth is no cells fragment. yggi/cells#1053, and Cell studio's question.
 3. **A recording as input.** A voice is a built-in wave (`s=` sine to brown; `s=kick.wav` is "Unknown sound"), and a tape records only the piece's own mix, so cells' filters can't filter a recording of the library. Missing: a sample voice, a recording handed in by the host (a buffer, by name or hash), or an input to a piece. yggi/cells#1054; with it, an effect is a module fragment over `&in`, and the sample editor's recipe could name one.
 4. **A compressor.** cells has no dynamics: `compressor=` is "Unknown attribute" (Strudel's superdough has one), and there is no envelope follower to build one from. yggi/cells#1055.

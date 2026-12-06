@@ -199,7 +199,7 @@ export const SEED_SCORES: readonly SeedScore[] = [
     tags: ['chords', 'audition'],
     about: 'Am F C G, a bar each, held: what the arpeggiator and the step sequencer are heard over.',
     end: 4 * BAR,
-    notes: bars(4, (b) => CHORDS[b]!.map((k) => n(0, BAR - S, k, 88))),
+    notes: bars(4, (b) => CHORDS[b]!.map((k) => n(0, BAR, k, 88))),
   },
   {
     slug: 'chords-stabs',
