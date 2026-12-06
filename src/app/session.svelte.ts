@@ -1,19 +1,5 @@
 // The app's state: the open library, its mirror, what it is doing, and what went wrong. One per page.
-import {
-  FOLDER,
-  FORMAT,
-  FORMATS,
-  LIBRARY_PAGE,
-  migrateLibrary,
-  mirrorPageOf,
-  repositoryPage,
-  rewrite,
-  type Library,
-  type LibraryFile,
-  type RepositoryPage,
-  type Step,
-  type SyncReport,
-} from '../core';
+import { FOLDER, FORMAT, FORMATS, LIBRARY_PAGE, migrateLibrary, mirrorPageOf, repositoryPage, rewrite, type Library, type LibraryFile, type RepositoryPage, type Step, type SyncReport, type LibraryPage } from '../core';
 import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, rememberMirror, storageStanding, syncMirror, writeRecord } from '../web/mirror';
 import { browserStore, load, readBytes, removeFiles, writeFiles, type Store } from '../web/store';
 import { dialogs } from './dialogs.svelte';
@@ -36,6 +22,20 @@ class Session {
   problems = $state<readonly string[]>([]);
   busy = $state(false);
   readonly canMirror = canMirror();
+
+  /** A page's text as kept at home. */
+  async textOf(name: string): Promise<string> {
+    if (!this.store) throw new Error('The library is not open.');
+    return new TextDecoder().decode(await readBytes(this.store, `${name}.md`));
+  }
+
+  /** Whether the library has a page of this name: what a new page's name must not be. */
+  readonly taken = (name: string): boolean => !!this.library?.pages.has(name);
+
+  /** Every page of the library, in no order. */
+  get pages(): LibraryPage[] {
+    return [...(this.library?.pages.values() ?? [])];
+  }
 
   /**
    * Work the app does, one at a time: `what` shows in the bar while it runs; what it says it did (`status`, set by the run)

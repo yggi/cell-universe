@@ -9,7 +9,7 @@
 
   let { subject }: { subject: SubjectOf<'page'> } = $props();
   const page = $derived(subject.page);
-  const all = $derived([...(session.library?.pages.values() ?? [])]);
+  const all = $derived(session.pages);
   const crates = $derived(all.filter((p): p is CratePage => p.kind === 'crate' && p.name !== page.name).sort((a, b) => a.title.localeCompare(b.title)));
   const fits = $derived(packSlotsFor(page));
   const packs = $derived(fits.length ? all.filter((p): p is BundlePage => p.kind === 'bundle' && p.layout === PACK_LAYOUT) : []);

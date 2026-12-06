@@ -19,7 +19,7 @@
   const online = $derived(!!devices.foundFor(page));
   const mem = $derived(memory.of(page));
   const holding = $derived(devices.holdingOf(page));
-  const items = $derived([...(session.library?.pages.values() ?? [])].filter(isItem));
+  const items = $derived(session.pages.filter(isItem));
   const channels = $derived(channelsFor(page));
   const live = $derived(devices.live[page.name]);
 

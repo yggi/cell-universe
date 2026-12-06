@@ -8,7 +8,7 @@
   import { route, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
 
-  const all = $derived([...(session.library?.pages.values() ?? [])]);
+  const all = $derived(session.pages);
   const counts = $derived(tagCounts(all));
   const tag = $derived(route.page);
   // one tag's pages are the query `page where tags = "<tag>"` (decision 035)

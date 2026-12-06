@@ -13,7 +13,7 @@
   let { page, compact = false }: { page: DevicePage; compact?: boolean } = $props();
   const store = $derived(driverOf(page.driver)?.samples);
   const holding = $derived(devices.holdingOf(page));
-  const items = $derived([...(session.library?.pages.values() ?? [])].filter(isItem));
+  const items = $derived(session.pages.filter(isItem));
   const found = $derived(devices.foundFor(page));
   const pull = $derived(devices.pull?.device === page.name ? devices.pull : null);
   const sounds = $derived(holding?.placements ?? []);

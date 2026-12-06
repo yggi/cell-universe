@@ -226,7 +226,7 @@ class Recorder {
               : device
                 ? `Recorded from [[${device.name}]].`
                 : `Recorded from ${source.replace(/^input: /, '')}.`,
-            taken: (n) => !!session.library?.pages.has(n),
+            taken: session.taken,
           },
         );
         if ('problem' in got) throw new Error(got.problem);

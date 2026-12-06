@@ -107,7 +107,7 @@ class CircuitMemory {
 
   /** A library page's patch, found by the hash of its file, if the library holds one. */
   #itemFor(bytes: Uint8Array): Promise<string | undefined> {
-    return sha256(bytes).then((h) => [...(session.library?.pages.values() ?? [])].find((p) => isItem(p) && p.hash === `sha256:${h}`)?.name);
+    return sha256(bytes).then((h) => session.pages.find((p) => isItem(p) && p.hash === `sha256:${h}`)?.name);
   }
 
   /** Both synths' current patches, or one's, read by the dump request (p. 14): no snapshot, only a look (Read saves one). */

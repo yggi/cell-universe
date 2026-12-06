@@ -54,7 +54,7 @@
         sha256,
         source: linkTo(page.name),
         about: `[[${from.name}]] run through [[${page.name}]].`,
-        taken: (n) => !!session.library?.pages.has(n),
+        taken: session.taken,
         added: now(),
       });
       if ('problem' in made) throw new Error(made.problem);

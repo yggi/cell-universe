@@ -74,7 +74,7 @@ class Remotes {
 
   /** Read the library's remote cells repositories that aren't read yet, and forget those removed. */
   sync(): void {
-    const repos = [...(session.library?.pages.values() ?? [])].filter((p): p is RepositoryPage => p.kind === 'repository' && p.adapter === CELLS.id && p.mode === 'remote');
+    const repos = session.pages.filter((p): p is RepositoryPage => p.kind === 'repository' && p.adapter === CELLS.id && p.mode === 'remote');
     const want = new Map(repos.map((r) => [r.name, r.address ?? cellsAddress(CELLS_TAG)]));
     for (const root of [...this.read.keys()]) if (want.get(root) !== this.read.get(root)) this.drop(root);
     for (const [root, address] of want) if (!this.read.has(root)) void this.load(root, address);
@@ -128,7 +128,7 @@ class Remotes {
     return session.task('Adding cells…', async () => {
       const r = repositoryPage(
         { title: at === CELLS_TAG ? 'cells' : `cells ${at}`, adapter: CELLS.id, address: cellsAddress(at), mode: 'remote', access: 'read', added: now() },
-        (n) => !!session.library?.pages.has(n),
+        session.taken,
       );
       await session.write([{ path: `${r.name}.md`, data: r.text }]);
       session.status = `cells ${at} added.`;
@@ -149,10 +149,7 @@ class Remotes {
       text = rewrite(text, 'source', () => JSON.stringify(linkTo(name)), 'source', JSON.stringify(linkTo(name))) ?? text;
       const page = r.page;
       if (isItem(page) && page.cells?.role === 'fragment') {
-        const ids = new Set([
-          ...cells.entries.map((e) => e.id),
-          ...[...(session.library?.pages.values() ?? [])].flatMap((p) => (isItem(p) && p.cells?.role === 'fragment' ? [p.cells.id] : [])),
-        ]);
+        const ids = new Set([...cells.entries.map((e) => e.id), ...session.pages.flatMap((p) => (isItem(p) && p.cells?.role === 'fragment' ? [p.cells.id] : []))]);
         const id = freshId(page.cells.id ?? 'fragment', (x) => ids.has(x));
         text = rewrite(text, 'id', () => id) ?? text;
         if (page.meta.title === undefined) text = rewrite(text, 'title', () => '', 'title', JSON.stringify(id)) ?? text;

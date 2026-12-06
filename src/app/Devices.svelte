@@ -8,7 +8,7 @@
   import { devices } from './devices.svelte';
   import { session } from './session.svelte';
 
-  const mine = $derived([...(session.library?.pages.values() ?? [])].filter((p): p is DevicePage => p.kind === 'device'));
+  const mine = $derived(session.pages.filter((p): p is DevicePage => p.kind === 'device'));
   // each found on MIDI with the audio ports it has too, then the audio interfaces found alone
   const fresh = $derived.by(() => {
     const midi = devices.found.filter((f) => !devices.pageFor(f)).map((f) => ({ midi: f, audio: devices.companion(f) }));

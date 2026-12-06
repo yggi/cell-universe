@@ -32,7 +32,7 @@ import { readBytes } from '../web/store';
 import { route } from './route.svelte';
 import { now, session } from './session.svelte';
 
-const text = async (name: string) => new TextDecoder().decode(await readBytes(session.store!, `${name}.md`));
+const text = (name: string) => session.textOf(name);
 
 /** The pack slot lists a page fits: a WAV recording a sample, a Circuit instrument a patch, a project a project. */
 export const packSlotsFor = (page: LibraryPage) => SLOT_KINDS.filter((what) => fitsSlot(page, what));

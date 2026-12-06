@@ -54,7 +54,7 @@
   const addWavs = (e: Event) =>
     session.task('Importing samples…', async () => {
       const input = e.currentTarget as HTMLInputElement;
-      const known = new Set([...(session.library?.pages.values() ?? [])].flatMap((p) => ('hash' in p && p.hash ? [p.hash] : [])));
+      const known = new Set(session.pages.flatMap((p) => ('hash' in p && p.hash ? [p.hash] : [])));
       const files: LibraryFile[] = [];
       const skipped: string[] = [];
       const problems: string[] = [];
@@ -88,7 +88,7 @@
   const addMidi = (e: Event) =>
     session.task('Importing MIDI files…', async () => {
       const input = e.currentTarget as HTMLInputElement;
-      const known = new Set([...(session.library?.pages.values() ?? [])].flatMap((p) => ('hash' in p && p.hash ? [p.hash] : [])));
+      const known = new Set(session.pages.flatMap((p) => ('hash' in p && p.hash ? [p.hash] : [])));
       const files: LibraryFile[] = [];
       const problems: string[] = [];
       let skipped = 0;
@@ -139,7 +139,7 @@
   const addTraces = (e: Event) =>
     session.task('Importing traces…', async () => {
       const input = e.currentTarget as HTMLInputElement;
-      const known = new Set([...(session.library?.pages.values() ?? [])].flatMap((p) => ('hash' in p && p.hash ? [p.hash] : [])));
+      const known = new Set(session.pages.flatMap((p) => ('hash' in p && p.hash ? [p.hash] : [])));
       const files: LibraryFile[] = [];
       const names = new Set<string>();
       const problems: string[] = [];

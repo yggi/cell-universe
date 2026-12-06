@@ -35,7 +35,7 @@ import { lengthOf } from './kinds';
 import { route, viewOf } from './route.svelte';
 import { now, session } from './session.svelte';
 
-const text = async (name: string) => new TextDecoder().decode(await readBytes(session.store!, `${name}.md`));
+const text = (name: string) => session.textOf(name);
 const get = (name: string) => session.library?.pages.get(name);
 const taken = (n: string) => !!session.library?.pages.has(n);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -106,7 +106,7 @@ export const sortCrate = (crate: CratePage, by: Order, keep = false) =>
 
 /** A crate asked for (one of the library's, or a new one), then the pages put in it. */
 export async function askCrate(names: readonly string[]): Promise<void> {
-  const crates = [...(session.library?.pages.values() ?? [])].filter((p): p is CratePage => p.kind === 'crate').sort((a, b) => a.title.localeCompare(b.title));
+  const crates = session.pages.filter((p): p is CratePage => p.kind === 'crate').sort((a, b) => a.title.localeCompare(b.title));
   const id = await dialogs.choose({
     title: `Put ${names.length === 1 ? (get(names[0]!)?.title ?? names[0]) : plural(names.length, 'page')} in a crate`,
     choices: [...crates.map((c) => ({ id: c.name, label: c.title, hint: plural(c.members.length, 'page') })), { id: '', label: 'A new crate…', hint: 'named next' }],
@@ -152,7 +152,7 @@ export async function addToBundle(bundle: BundlePage, names: readonly string[]):
 }
 
 /** Bundles a person makes (not snapshots, not a project's own file). */
-export const editableBundles = () => [...(session.library?.pages.values() ?? [])].filter(isEditableBundle).sort((a, b) => a.title.localeCompare(b.title));
+export const editableBundles = () => session.pages.filter(isEditableBundle).sort((a, b) => a.title.localeCompare(b.title));
 
 /** A bundle made: its layout and title asked; the pages given placed in it. */
 export async function askNewBundle(names: readonly string[] = []): Promise<void> {
@@ -198,7 +198,7 @@ export async function askBundle(names: readonly string[]): Promise<void> {
 }
 
 /** Every file the library keeps, to tell a free name from a taken one. */
-const files = () => new Set([...(session.library?.pages.values() ?? [])].flatMap(filesOf));
+const files = () => new Set(session.pages.flatMap(filesOf));
 
 /** A page moved to a new name: its file renamed or put in another folder, and every link to it rewritten. Undo moves it back. */
 export async function move(page: LibraryPage, to: string): Promise<boolean> {

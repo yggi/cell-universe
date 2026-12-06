@@ -6,7 +6,7 @@
   import { session } from '../session.svelte';
 
   let { placements, compact = false }: { placements: readonly Placement[]; compact?: boolean } = $props();
-  const items = $derived([...(session.library?.pages.values() ?? [])].filter(isItem));
+  const items = $derived(session.pages.filter(isItem));
 </script>
 
 {#if placements.length}

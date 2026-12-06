@@ -13,7 +13,7 @@
     void [devices.found, devices.audio, session.library];
     return setups.current();
   });
-  const saved = $derived([...(session.library?.pages.values() ?? [])].filter((p): p is SetupPage => p.kind === 'setup'));
+  const saved = $derived(session.pages.filter((p): p is SetupPage => p.kind === 'setup'));
   let title = $state('Studio');
 
   async function save() {

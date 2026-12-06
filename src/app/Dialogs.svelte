@@ -43,7 +43,7 @@
     });
   });
 
-  const pages = $derived(d?.kind === 'pick' ? [...(session.library?.pages.values() ?? [])].filter((p) => (d.o.fits ? d.o.fits(p) : true)) : []);
+  const pages = $derived(d?.kind === 'pick' ? session.pages.filter((p) => (d.o.fits ? d.o.fits(p) : true)) : []);
   const present = $derived(KIND_ORDER.filter((k) => pages.some((p) => p.kind === k)));
   const shown = $derived.by(() => {
     return pages

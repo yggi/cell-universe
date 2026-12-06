@@ -3,7 +3,6 @@
   // last, what needs a look (an old format, pages that do not read, files kept twice).
   import ViewHead from './ViewHead.svelte';
   import { migrateLibrary, FORMAT, type DevicePage, LIBRARY_PAGE } from '../core';
-  import { readBytes } from '../web/store';
   import { devices } from './devices.svelte';
   import { KIND_ORDER, KIND_PLURAL, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
@@ -26,8 +25,8 @@
   const upgrade = () =>
     session.task('Upgrading the library…', async () => {
       if (!session.store || !library) return;
-      const texts: Record<string, string> = { [`${LIBRARY_PAGE}.md`]: new TextDecoder().decode(await readBytes(session.store, `${LIBRARY_PAGE}.md`)) };
-      for (const name of library.pages.keys()) texts[`${name}.md`] = new TextDecoder().decode(await readBytes(session.store, `${name}.md`));
+      const texts: Record<string, string> = { [`${LIBRARY_PAGE}.md`]: await session.textOf(LIBRARY_PAGE) };
+      for (const name of library.pages.keys()) texts[`${name}.md`] = await session.textOf(name);
       const files = migrateLibrary(texts);
       await session.write(files);
       session.status = `The library is in ${FORMAT} now: ${files.length} page${files.length === 1 ? '' : 's'} rewritten, a line or two each.`;

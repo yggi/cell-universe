@@ -200,7 +200,7 @@ class MidiLog {
         title: keep.title,
         dir: 'traces',
         sha256,
-        taken: (n) => !!session.library?.pages.has(n),
+        taken: session.taken,
         added: now(),
         tags: ['trace'],
         ...(one ? { device: one.name } : {}),

@@ -16,7 +16,7 @@ export const features: Provider = {
       hint: 'from what the recordings sound like',
       views: ['recordings'],
       idle: true,
-      when: () => [...(session.library?.pages.values() ?? [])].some(measurable),
+      when: () => session.pages.some(measurable),
       run: () => (suggester.open = !suggester.open),
     }),
   ],
