@@ -1,8 +1,12 @@
 <script lang="ts">
-  // A MIDI score: its notes drawn as a roll, played through the browser or a MIDI output, at a tempo and a swing.
+  // A MIDI score: its notes drawn as cell-ui's roll in seconds as they play (decision 025), played through the browser or
+  // a MIDI output, at a tempo and a swing; its keys and a tapped note heard the same way.
+  import { Roll } from '@yggi/cell-ui/widgets';
+  import { onDestroy } from 'svelte';
   import { bpm, readMidi } from '../core';
   import { devices } from './devices.svelte';
-  import { play, timed, type Playing } from './player';
+  import { hold, play, timed, type Playing } from './player';
+  import { theme } from './theme.svelte';
   import Slider from './widgets/Slider.svelte';
   import Icon from './Icon.svelte';
 
@@ -15,12 +19,36 @@
   let playing = $state<Playing | null>(null);
   const outputs = $derived(devices.midi ? devices.midi.ports().outputs : []);
 
-  const roll = $derived.by(() => {
-    if ('problem' in file || !file.notes.length) return null;
-    const lo = Math.min(...file.notes.map((n) => n.key));
-    const hi = Math.max(...file.notes.map((n) => n.key));
-    return { lo, hi, end: Math.max(1, file.end) };
+  const notes = $derived('problem' in file ? [] : timed(file, tempo, swingAmount).map((n) => ({ start: n.at, end: n.at + n.length, pitch: n.key, velocity: n.velocity / 127 })));
+  const duration = $derived(notes.reduce((m, n) => Math.max(m, n.end), 0));
+  let view = $state<[number, number] | undefined>();
+  let rows = $state<[number, number] | undefined>();
+  $effect(() => {
+    // a new score, a new tempo: shown whole again
+    void duration;
+    view = undefined;
+    rows = undefined;
   });
+
+  let playhead = $state<number | undefined>();
+  let frame = 0;
+  const follow = () => {
+    const t = playing?.at();
+    playhead = t !== undefined && t >= 0 ? t : undefined;
+    frame = playing ? requestAnimationFrame(follow) : 0;
+  };
+  onDestroy(() => cancelAnimationFrame(frame));
+
+  const held = new Map<number, () => void>();
+  function press(note: number, velocity: number) {
+    held.get(note)?.();
+    held.set(note, hold(note, velocity, out ? devices.midi?.output(out) : undefined));
+  }
+  function release(note: number) {
+    held.get(note)?.();
+    held.delete(note);
+  }
+  onDestroy(() => held.forEach((off) => off()));
 
   function start() {
     if ('problem' in file) return;
@@ -28,11 +56,14 @@
     const output = out ? devices.midi?.output(out) : undefined;
     const p = play(timed(file, tempo, swingAmount), output);
     playing = p;
-    setTimeout(() => playing === p && (playing = null), p.seconds * 1000 + 500);
+    cancelAnimationFrame(frame);
+    follow();
+    setTimeout(() => playing === p && stop(), p.seconds * 1000 + 500);
   }
   function stop() {
     playing?.stop();
     playing = null;
+    playhead = undefined;
   }
   $effect(() => () => playing?.stop());
 </script>
@@ -40,12 +71,21 @@
 {#if 'problem' in file}
   <p class="warn">{file.problem}</p>
 {:else}
-  {#if roll}
-    <svg viewBox="0 0 {roll.end} {roll.hi - roll.lo + 1}" preserveAspectRatio="none" role="img" aria-label="Piano roll">
-      {#each file.notes as n, i (i)}
-        <rect x={n.tick} y={roll.hi - n.key} width={Math.max(n.ticks, roll.end / 400)} height="1" class:drum={n.channel === 9} opacity={0.4 + (n.velocity / 127) * 0.6} />
-      {/each}
-    </svg>
+  {#if notes.length}
+    <div class="roll">
+      <Roll
+        {notes}
+        {duration}
+        {playhead}
+        bind:view
+        bind:pitches={rows}
+        onpress={press}
+        onrelease={release}
+        onpick={(p) => p.note && (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250))}
+        look={theme.look}
+        label="The score's notes"
+      />
+    </div>
   {/if}
   <p class="soft">
     {file.tracks.length} track{file.tracks.length === 1 ? '' : 's'}{file.tracks.some((t) => t.name)
@@ -73,19 +113,11 @@
 {/if}
 
 <style>
-  svg {
-    width: 100%;
-    height: 140px;
+  .roll {
+    height: 220px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--panel);
-    display: block;
-  }
-  rect {
-    fill: var(--accent);
-  }
-  rect.drum {
-    fill: var(--warn);
+    overflow: hidden;
   }
   .soft {
     color: var(--soft);

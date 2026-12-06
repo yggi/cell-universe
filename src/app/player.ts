@@ -6,6 +6,8 @@ import { output as audioOutput } from './audio';
 export interface Playing {
   stop(): void;
   readonly seconds: number;
+  /** Where the score is now, seconds from its start (negative while the first lookahead waits). */
+  at(): number;
 }
 
 interface Note {
@@ -55,9 +57,11 @@ export function play(notes: readonly Note[], output?: MIDIOutput): Playing {
   let next = 0;
   const channels = new Set(sorted.map((n) => n.channel));
   let tick: () => void;
+  let at: () => number;
   let bus: GainNode | null = null;
   if (output) {
     const t0 = performance.now() + 100;
+    at = () => (performance.now() - t0) / 1000;
     tick = () => {
       const until = (performance.now() - t0 + 300) / 1000;
       for (; next < sorted.length && sorted[next]!.at <= until; next++) {
@@ -74,6 +78,7 @@ export function play(notes: readonly Note[], output?: MIDIOutput): Playing {
     bus = b;
     void ctx.resume();
     const t0 = ctx.currentTime + 0.1;
+    at = () => ctx.currentTime - t0;
     tick = () => {
       const until = ctx.currentTime - t0 + 0.3;
       for (; next < sorted.length && sorted[next]!.at <= until; next++) browserVoice(ctx, b, sorted[next]!, t0 + sorted[next]!.at);
@@ -86,6 +91,7 @@ export function play(notes: readonly Note[], output?: MIDIOutput): Playing {
   }, 100);
   return {
     seconds,
+    at,
     stop() {
       clearInterval(timer);
       next = sorted.length;
@@ -96,5 +102,32 @@ export function play(notes: readonly Note[], output?: MIDIOutput): Playing {
         setTimeout(off, 400); // again, after what the lookahead had already queued
       } else bus?.disconnect(); // what was already scheduled plays on into nothing and ends
     },
+  };
+}
+
+/**
+ * One note held, as a key is: through the browser's synth, or `output` on channel 1, until it is released. The note on
+ * and off are the same messages a score sends through that output.
+ */
+export function hold(key: number, velocity: number, output?: MIDIOutput): () => void {
+  if (output) {
+    output.send([0x90, key, velocity]);
+    return () => output.send([0x80, key, 0]);
+  }
+  const { context: ctx, node } = audioOutput();
+  void ctx.resume();
+  const osc = ctx.createOscillator();
+  const out = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.value = 440 * 2 ** ((key - 69) / 12);
+  osc.connect(out).connect(node);
+  const t = ctx.currentTime;
+  out.gain.setValueAtTime(0, t);
+  out.gain.linearRampToValueAtTime((velocity / 127) * 0.18, t + 0.005);
+  osc.start(t);
+  return () => {
+    const end = ctx.currentTime;
+    out.gain.setTargetAtTime(0, end, 0.03);
+    osc.stop(end + 0.2);
   };
 }
