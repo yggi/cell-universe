@@ -9,9 +9,11 @@
   import Import from './app/Import.svelte';
   import Record from './app/Record.svelte';
   import MidiLogView from './app/MidiLogView.svelte';
-  import { codeOf } from './app/kinds';
   import KindView from './app/KindView.svelte';
-  import { contextFixed, treeFixed } from './app/layout.svelte';
+  import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
+  import Crumbs from './app/Crumbs.svelte';
+  import { midiLog } from './app/midilog.svelte';
+  import Resizer from './app/Resizer.svelte';
   import PageView from './app/PageView.svelte';
   import { route, VIEWS } from './app/route.svelte';
   import { session } from './app/session.svelte';
@@ -63,6 +65,7 @@
     { id: 'import', label: 'Import files', group: 'Actions', run: () => route.go('import') },
     { id: 'record', label: 'Record from an input', group: 'Actions', run: () => route.go('record') },
     { id: 'compose', label: 'Compose a pack', group: 'Actions', run: () => route.go('compose') },
+    { id: 'midilog', label: 'MIDI log', group: 'Actions', hint: 'the wire, both ways', run: () => route.go('midi') },
     ...(session.mirror ? [{ id: 'sync', label: `Sync with ${session.mirror.folder.name}`, group: 'Actions', run: () => void session.syncNow() }] : []),
     ...(devices.midi ? [] : [{ id: 'midi', label: 'Connect MIDI', group: 'Actions', run: () => void devices.connect() }]),
     { id: 'theme', label: `Switch to ${theme.mode === 'dark' ? 'light' : 'dark'}`, group: 'Actions', run: () => theme.toggle() },
@@ -88,16 +91,11 @@
 
 <svelte:window onkeydown={shortcuts} />
 
-<div class="shell" class:withtree={treeFixed.current} class:withcontext={contextFixed.current}>
+<div class="shell" class:withtree={treeFixed.current} class:withcontext={contextFixed.current} style:--tree-w="{treeWidth.current}px" style:--context-w="{contextWidth.current}px">
   <header class="bar">
     {#if !treeFixed.current}<button class="ghost icon" aria-label="The library" onclick={() => treeDrawer?.showModal()}>☰</button>{/if}
     <a class="brand" href="#/overview"><span class="mark"></span><span class="word">cell<b>universe</b></span></a>
-    <nav class="crumb" aria-label="Where">
-      <span class="sep">/</span>
-      <a href="#/{view.id}">{view.label}</a>
-      {#if page}<span class="sep">/</span><span class="code">{codeOf(page)}</span><span class="here">{page.title}</span>{/if}
-      {#if route.view === 'tags' && route.page}<span class="sep">/</span><span class="here">#{route.page}</span>{/if}
-    </nav>
+    <Crumbs />
     <p class="status" class:busy={session.busy} aria-live="polite">
       {#if session.busy}<span class="spin"></span><span>{session.status}</span>{/if}
     </p>
@@ -105,6 +103,7 @@
     <a class="midi" href="#/devices" title={devices.midi ? `${online} online` : 'MIDI not connected'}>
       <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online}></span>MIDI{#if online}<span class="num">{online}</span>{/if}
     </a>
+    {#if midiLog.recording}<a class="midi rec" href="#/midi" title="The MIDI log is recording a trace"><span class="led"></span>REC</a>{/if}
     <Bell />
     <button class="ghost icon" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
       {theme.mode === 'dark' ? '☀' : '☾'}
@@ -114,6 +113,7 @@
 
   {#if treeFixed.current}
     <div class="pane tree"><Tree /></div>
+    <Resizer width={treeWidth} side="left" column={2} label="The library's width" />
   {/if}
 
   <main class="pane view" bind:this={main}>
@@ -155,6 +155,7 @@
 
   {#if contextFixed.current}
     <div class="pane context"><Context /></div>
+    <Resizer width={contextWidth} side="right" column={3} label="The context's width" />
   {/if}
 </div>
 
@@ -206,11 +207,11 @@
     grid-template-areas: 'bar' 'view';
   }
   .shell.withtree {
-    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-columns: var(--tree-w) minmax(0, 1fr);
     grid-template-areas: 'bar bar' 'tree view';
   }
   .shell.withtree.withcontext {
-    grid-template-columns: 17rem minmax(0, 1fr) 20rem;
+    grid-template-columns: var(--tree-w) minmax(0, 1fr) var(--context-w);
     grid-template-areas: 'bar bar bar' 'tree view context';
   }
   .bar {
@@ -243,35 +244,6 @@
     width: 10px;
     height: 10px;
     background: var(--accent);
-  }
-  .crumb {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-    font-size: 0.875rem;
-    flex: 0 1 auto;
-  }
-  .crumb a {
-    color: var(--soft);
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  .crumb a:hover {
-    color: var(--text);
-  }
-  .sep {
-    color: var(--line-strong);
-  }
-  .code {
-    font: 700 0.7rem var(--mono);
-    color: var(--faint);
-  }
-  .here {
-    font-weight: 700;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .status {
     flex: 1;
@@ -373,6 +345,14 @@
     border-radius: 2px;
     flex: none;
   }
+  .midi.rec {
+    color: var(--warn);
+    border-color: var(--warn);
+  }
+  .midi.rec .led {
+    background: var(--warn);
+    box-shadow: 0 0 6px var(--warn);
+  }
   .midi .num {
     color: var(--ok);
   }
@@ -415,7 +395,7 @@
     border-left: 1px solid var(--line);
   }
   .inner {
-    padding: 1.75rem clamp(16px, 3vw, 2.5rem) 4rem;
+    padding: 1rem clamp(12px, 2vw, 1.75rem) 3rem;
     max-width: 78rem;
   }
   .problems {
@@ -480,7 +460,6 @@
     min-height: 0;
   }
   @media (max-width: 640px) {
-    .crumb,
     .find kbd,
     .word {
       display: none;

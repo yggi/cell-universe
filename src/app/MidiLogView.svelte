@@ -210,11 +210,6 @@
 </details>
 
 <style>
-  .about {
-    color: var(--soft);
-    max-width: 46rem;
-    margin: 0.5rem 0 0;
-  }
   .bar,
   .filters {
     display: flex;

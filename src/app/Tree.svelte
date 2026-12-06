@@ -1,16 +1,17 @@
 <script lang="ts">
-  // The library as a tree (decision 017): its places, then every page by kind and folder, searched by title, name and tag,
-  // filtered by kind and by tag. A kind's head opens its view; a page opens in the view; a page can be dragged into the
-  // composer's slots.
+  // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
+  // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
+  // every page by kind and folder, a crate or a bundle opening onto what it holds, and the tags as a folder. A head opens
+  // its view, a page opens in the view, a page can be dragged onto a crate, a bundle or the composer's slots.
   import type { LibraryPage } from '../core';
   import { devices } from './devices.svelte';
-  import { midiLog } from './midilog.svelte';
   import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
   import { addToBundle, addToCrate, editableBundles } from './organize.svelte';
+  import { heldBy, membersOf, ownerOf } from './places';
   import TreeView, { type TreeNode } from './TreeView.svelte';
   import Waveicon from './Waveicon.svelte';
-  import { route, viewOf } from './route.svelte';
+  import { route, viewOf, type View } from './route.svelte';
   import { session } from './session.svelte';
 
   let { onpicked }: { onpicked?: () => void } = $props();
@@ -18,72 +19,173 @@
   let query = $state('');
   let kinds = $state<PageKind[]>([]);
   let tag = $state<string | null>(null);
+  let showFilters = $state(false);
   /** What the person opened or closed; anything else is open when it holds the open page. */
   let toggled = $state<Record<string, boolean>>({});
+  /** The row last chosen, so a page opened from a crate stays chosen there and not only in its kind. */
+  let chosen = $state<string | null>(null);
   let search = $state<HTMLInputElement>();
 
-  const all = $derived([...(session.library?.pages.values() ?? [])]);
+  const map = $derived(session.library?.pages ?? new Map<string, LibraryPage>());
+  const all = $derived([...map.values()]);
   const present = $derived(KIND_ORDER.filter((k) => all.some((p) => p.kind === k)));
-  const tags = $derived.by(() => {
+  const tagCounts = $derived.by(() => {
     const count = new Map<string, number>();
     for (const p of all) for (const t of p.tags) count.set(t, (count.get(t) ?? 0) + 1);
-    return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 14);
+    return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   });
   const q = $derived(query.trim().toLowerCase());
   const filtering = $derived(!!q || !!tag || kinds.length > 0);
-  const shown = $derived(
-    all.filter((p) => (!kinds.length || kinds.includes(p.kind)) && (!tag || p.tags.includes(tag)) && (!q || `${p.title} ${p.name} ${p.tags.join(' ')}`.toLowerCase().includes(q))),
-  );
-  interface Row {
-    readonly kind?: PageKind;
-    readonly folder?: string;
-    readonly page?: LibraryPage;
-    readonly count?: number;
-  }
-  const tree = $derived(
-    KIND_ORDER.flatMap((kind): TreeNode<Row>[] => {
-      const pages = shown.filter((p) => p.kind === kind).sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
-      if (!pages.length) return [];
-      const by = new Map<string, LibraryPage[]>();
-      for (const p of pages) by.set(folderOf(p.name), [...(by.get(folderOf(p.name)) ?? []), p]);
-      const leaf = (p: LibraryPage): TreeNode<Row> => ({ id: `page:${p.name}`, label: p.title, data: { kind, page: p } });
-      const children =
-        by.size === 1
-          ? pages.map(leaf)
-          : [...by]
-              .sort(([a], [b]) => a.localeCompare(b))
-              .map(([dir, list]): TreeNode<Row> => ({ id: `folder:${kind}:${dir}`, label: dir || '/', data: { kind, folder: dir, count: list.length }, children: list.map(leaf) }));
-      return [{ id: `kind:${kind}`, label: KIND_PLURAL[kind], data: { kind, count: pages.length }, children }];
-    }),
-  );
-  const openPage = $derived(route.page ? session.library?.pages.get(route.page) : undefined);
-  const isOpen = (key: string, holds: boolean) => (filtering ? true : (toggled[key] ?? holds));
-  const flip = (key: string, holds: boolean) => (toggled = { ...toggled, [key]: !isOpen(key, holds) });
-  /** Whether a branch holds what is open: the open page, or the open kind's view; a kind's few folders open by default. */
-  const holds = (n: TreeNode<Row>): boolean => {
-    if (n.data.folder !== undefined)
-      return !!n.children?.some((c) => c.data.page?.name === route.page) || (tree.find((t) => t.data.kind === n.data.kind)?.children?.length ?? 0) <= 3;
-    return openPage?.kind === n.data.kind || (route.view === viewOf(n.data.kind!) && !route.page);
-  };
-  const pick = (p: LibraryPage) => {
-    route.go(viewOf(p.kind), p.name);
+  const filters = $derived(kinds.length + (tag ? 1 : 0));
+  const matches = (p: LibraryPage) =>
+    (!kinds.length || kinds.includes(p.kind)) && (!tag || p.tags.includes(tag)) && (!q || `${p.title} ${p.name} ${p.tags.join(' ')}`.toLowerCase().includes(q));
+  const shownCount = $derived(all.filter(matches).length);
+
+  type Row =
+    | { readonly t: 'group'; readonly view: View; readonly label: string; readonly kind?: PageKind; readonly glyph?: string; readonly count: number }
+    | { readonly t: 'sub'; readonly label: string; readonly count: number }
+    | { readonly t: 'folder'; readonly path: string; readonly count: number }
+    | { readonly t: 'tag'; readonly tag: string; readonly count: number }
+    | { readonly t: 'page'; readonly page: LibraryPage; readonly home: boolean; readonly mixed: boolean };
+  type Node = TreeNode<Row>;
+
+  const byTitle = (a: LibraryPage, b: LibraryPage) => a.title.localeCompare(b.title, undefined, { numeric: true });
+  /** Deeper than this a crate or a bundle in a crate or a bundle is a leaf. */
+  const DEPTH = 3;
+
+  const tree = $derived.by((): Node[] => {
+    if (!session.library) return [];
+    /** A page's row: a device opens onto what it holds, a crate or a bundle onto its pages; pruned to what matches. */
+    const pageNode = (p: LibraryPage, parent: string, home: boolean, mixed: boolean, depth = 0, seen: ReadonlySet<string> = new Set()): Node | null => {
+      const id = `${parent}>${p.name}`;
+      const within = new Set([...seen, p.name]);
+      let children: Node[] = [];
+      if (p.kind === 'device') {
+        const held = heldBy(p, all);
+        const sub = (key: string, label: string, list: readonly LibraryPage[]): Node[] => {
+          const kids = list.map((x) => pageNode(x, `${id}/${key}`, key === 'snapshots', true, depth + 1, within)).filter((x): x is Node => !!x);
+          return kids.length ? [{ id: `${id}/${key}`, label, data: { t: 'sub', label, count: kids.length }, children: kids }] : [];
+        };
+        children = [...sub('bundles', 'Bundles', held.bundles), ...sub('snapshots', 'Snapshots', held.snapshots), ...sub('instruments', 'Instruments', held.instruments)];
+      } else if (depth < DEPTH && (p.kind === 'crate' || p.kind === 'bundle')) {
+        children = membersOf(p)
+          .filter((n) => !within.has(n))
+          .map((n) => map.get(n))
+          .filter((x): x is LibraryPage => !!x)
+          .map((x) => pageNode(x, id, false, true, depth + 1, within))
+          .filter((x): x is Node => !!x);
+      }
+      if (filtering && !matches(p) && !children.length) return null;
+      return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
+    };
+    /** Pages under a head, by folder when they are in more than one. */
+    const byFolder = (pages: LibraryPage[], parent: string): Node[] => {
+      const nodes = pages
+        .sort(byTitle)
+        .map((p) => ({ p, n: pageNode(p, parent, true, false) }))
+        .filter((x): x is { p: LibraryPage; n: Node } => !!x.n);
+      const by = new Map<string, Node[]>();
+      for (const { p, n } of nodes) by.set(folderOf(p.name), [...(by.get(folderOf(p.name)) ?? []), n]);
+      if (by.size <= 1) return nodes.map((x) => x.n);
+      return [...by]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([dir, list]): Node => ({ id: `${parent}/${dir || '.'}`, label: dir || '/', data: { t: 'folder', path: dir, count: list.length }, children: list }));
+    };
+    const count = (nodes: readonly Node[]): number => nodes.reduce((s, n) => s + (n.data.t === 'folder' ? n.data.count : 1), 0);
+
+    const out: Node[] = [];
+    const mine = all.filter((p) => p.kind === 'device').sort(byTitle);
+    const devs = mine.map((d) => pageNode(d, 'devices', true, false)).filter((x): x is Node => !!x);
+    if (devs.length || !filtering)
+      out.push({ id: 'devices', label: 'Devices', data: { t: 'group', view: 'devices', label: 'Devices', kind: 'device', count: mine.length }, children: devs });
+
+    for (const kind of KIND_ORDER) {
+      if (kind === 'device') continue;
+      // a snapshot is shown under its device, when that is in the library
+      const pages = all.filter((p) => p.kind === kind && !ownerOf(p, map));
+      const children = byFolder(pages, kind);
+      if (children.length)
+        out.push({ id: kind, label: KIND_PLURAL[kind], data: { t: 'group', view: viewOf(kind), label: KIND_PLURAL[kind], kind, count: count(children) }, children });
+    }
+
+    const tags = tagCounts
+      .map(([t]): Node | null => {
+        const pages = all.filter((p) => p.tags.includes(t) && (!filtering || matches(p) || t.includes(q)));
+        if (filtering && !pages.length) return null;
+        const kids = pages.sort(byTitle).map((p): Node => ({ id: `tags/${t}>${p.name}`, label: p.title, data: { t: 'page', page: p, home: false, mixed: true } }));
+        return { id: `tags/${t}`, label: t, data: { t: 'tag', tag: t, count: pages.length }, children: kids };
+      })
+      .filter((x): x is Node => !!x);
+    if (tags.length || (!filtering && tagCounts.length))
+      out.push({ id: 'tags', label: 'Tags', data: { t: 'group', view: 'tags', label: 'Tags', glyph: 'TAG', count: tags.length }, children: tags });
+    return out;
+  });
+
+  /** Every row's id with its parent's, to find what holds the open page. */
+  const parents = $derived.by(() => {
+    const up = new Map<string, string | null>();
+    const walk = (list: readonly Node[], parent: string | null) => {
+      for (const n of list) {
+        up.set(n.id, parent);
+        if (n.children) walk(n.children, n.id);
+      }
+    };
+    walk(tree, null);
+    return up;
+  });
+  const nodes = $derived.by(() => {
+    const byId = new Map<string, Node>();
+    const walk = (list: readonly Node[]) => {
+      for (const n of list) {
+        byId.set(n.id, n);
+        if (n.children) walk(n.children);
+      }
+    };
+    walk(tree);
+    return byId;
+  });
+  /** The row that stands for the open page: the one chosen, else its home (its kind's, or its device's). */
+  const current = $derived.by(() => {
+    if (route.view === 'tags') return route.page ? `tags/${route.page}` : null;
+    if (!route.page) return null;
+    const c = chosen && nodes.get(chosen);
+    if (c && c.data.t === 'page' && c.data.page.name === route.page) return c.id;
+    for (const n of nodes.values()) if (n.data.t === 'page' && n.data.home && n.data.page.name === route.page) return n.id;
+    return null;
+  });
+  const holding = $derived.by(() => {
+    const open = new Set<string>();
+    for (let id = current ? (parents.get(current) ?? null) : null; id; id = parents.get(id) ?? null) open.add(id);
+    // a device opened shows what it holds
+    if (current && nodes.get(current)?.data.t === 'page' && (nodes.get(current)!.data as { page: LibraryPage }).page.kind === 'device') open.add(current);
+    if (!route.page) for (const n of tree) if (n.data.t === 'group' && n.data.view === route.view) open.add(n.id);
+    open.add('devices');
+    return open;
+  });
+  /** A head's few folders open by default. */
+  const few = (n: Node) => n.data.t === 'folder' && (tree.find((t) => n.id.startsWith(`${t.id}/`))?.children?.length ?? 0) <= 3;
+  const isOpen = (n: Node) => (filtering ? true : (toggled[n.id] ?? (holding.has(n.id) || few(n))));
+  const flip = (n: Node) => (toggled = { ...toggled, [n.id]: !isOpen(n) });
+
+  function activate(n: Node): void {
+    const d = n.data;
+    if (d.t === 'page') {
+      chosen = n.id;
+      route.go(viewOf(d.page.kind), d.page.name);
+    } else if (d.t === 'group') route.go(d.view);
+    else if (d.t === 'tag') route.go('tags', d.tag);
+    else {
+      flip(n);
+      return;
+    }
     onpicked?.();
-  };
-  function activate(n: TreeNode<Row>): void {
-    if (n.data.page) pick(n.data.page);
-    else if (n.data.folder !== undefined) flip(n.id, holds(n));
-    else go(n.data.kind === 'device' ? 'devices' : viewOf(n.data.kind!));
   }
-  const go = (view: Parameters<typeof route.go>[0]) => {
-    route.go(view);
-    onpicked?.();
-  };
-  const online = $derived(devices.found.length);
   const toggleKind = (k: PageKind) => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]);
+  const clear = () => ((query = ''), (kinds = []), (tag = null));
 
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
-    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) {
+    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) && !t.isContentEditable) {
       e.preventDefault();
       search?.focus();
     }
@@ -93,47 +195,56 @@
 <svelte:window onkeydown={keys} />
 
 <div class="tree">
-  <nav class="places" aria-label="Places">
-    <button class="place" aria-current={route.view === 'overview' && !route.page ? 'page' : undefined} onclick={() => go('overview')}>
-      <span class="glyph">⌂</span>Home
-    </button>
-    <button class="place" aria-current={route.view === 'devices' && !route.page ? 'page' : undefined} onclick={() => go('devices')}>
-      <span class="glyph">⏚</span>Devices
-      {#if online}<span class="live"><span class="dot"></span>{online}</span>{/if}
-    </button>
-    <button class="place" aria-current={route.view === 'compose' ? 'page' : undefined} onclick={() => go('compose')}><span class="glyph">▦</span>Compose</button>
-    <button class="place" aria-current={route.view === 'import' ? 'page' : undefined} onclick={() => go('import')}><span class="glyph">⇣</span>Import</button>
-    <button class="place" aria-current={route.view === 'record' ? 'page' : undefined} onclick={() => go('record')}><span class="glyph">●</span>Record</button>
-    <button class="place" aria-current={route.view === 'tags' ? 'page' : undefined} onclick={() => go('tags')}><span class="glyph">#</span>Tags</button>
-    <button class="place" aria-current={route.view === 'midi' ? 'page' : undefined} onclick={() => go('midi')}>
-      <span class="glyph">⇄</span>MIDI log
-      {#if midiLog.recording}<span class="live rec"><span class="dot"></span>rec</span>{:else if midiLog.on}<span class="live"><span class="dot"></span></span>{/if}
-    </button>
-  </nav>
-
   <div class="find">
-    <div class="searchbox">
-      <input type="search" placeholder="Search {all.length} pages" bind:this={search} bind:value={query} aria-label="Search the library" />
-      <kbd>/</kbd>
-    </div>
-    {#if present.length > 1}
-      <div class="filters" role="group" aria-label="Kinds">
-        {#each present as k (k)}
-          <button class="kf" aria-pressed={kinds.includes(k)} onclick={() => toggleKind(k)} title={KIND_PLURAL[k]}><KindTag kind={k} /></button>
-        {/each}
+    <div class="searchrow">
+      <div class="searchbox">
+        <input
+          type="search"
+          placeholder="Search {all.length} pages"
+          bind:this={search}
+          bind:value={query}
+          aria-label="Search the library"
+          onkeydown={(e) => e.key === 'Escape' && clear()}
+        />
+        {#if !query}<kbd>/</kbd>{/if}
       </div>
-    {/if}
-    {#if tags.length > 1}
-      <div class="filters" role="group" aria-label="Tags">
-        {#each tags as [t, n] (t)}
-          <button class="chip" aria-pressed={tag === t} onclick={() => (tag = tag === t ? null : t)}>{t}<span class="n">{n}</span></button>
-        {/each}
+      <button
+        class="filterbtn"
+        class:on={filters > 0}
+        aria-expanded={showFilters}
+        aria-controls="tree-filters"
+        title="Filter by kind and tag"
+        onclick={() => (showFilters = !showFilters)}
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+        {#if filters}<span class="badge num">{filters}</span>{/if}
+        <span class="sr">Filters</span>
+      </button>
+    </div>
+    {#if showFilters}
+      <div class="filters" id="tree-filters">
+        {#if present.length}
+          <div class="chips" role="group" aria-label="Kinds">
+            {#each present as k (k)}
+              <button class="kf" aria-pressed={kinds.includes(k)} onclick={() => toggleKind(k)} title={KIND_PLURAL[k]}><KindTag kind={k} /></button>
+            {/each}
+          </div>
+        {/if}
+        {#if tagCounts.length}
+          <div class="chips" role="group" aria-label="Tags">
+            {#each tagCounts.slice(0, 16) as [t, n] (t)}
+              <button class="chip" aria-pressed={tag === t} onclick={() => (tag = tag === t ? null : t)}>{t}<span class="n">{n}</span></button>
+            {/each}
+          </div>
+        {/if}
       </div>
     {/if}
     {#if filtering}
       <p class="matched">
-        <span class="num">{shown.length}</span> of <span class="num">{all.length}</span>
-        <button class="ghost clear" onclick={() => ((query = ''), (kinds = []), (tag = null))}>Clear</button>
+        <span class="num">{shownCount}</span> of <span class="num">{all.length}</span>
+        {#each kinds as k (k)}<button class="pill" onclick={() => toggleKind(k)} title="Remove">{KIND_PLURAL[k]} ✕</button>{/each}
+        {#if tag}<button class="pill" onclick={() => (tag = null)} title="Remove">#{tag} ✕</button>{/if}
+        <button class="ghost clear" onclick={clear}>Clear</button>
       </p>
     {/if}
   </div>
@@ -147,31 +258,46 @@
       <TreeView
         nodes={tree}
         label="The library"
-        selected={route.page && route.view !== 'tags' ? `page:${route.page}` : null}
-        isOpen={(n) => isOpen(n.id, holds(n))}
-        toggle={(n) => flip(n.id, holds(n))}
+        selected={(n) => n.id === current}
+        {isOpen}
+        toggle={flip}
         onactivate={activate}
-        dragData={(n) => (n.data.page ? n.data.page.name : undefined)}
-        canDrop={(n) => !!n.data.page && (n.data.page.kind === 'crate' || editableBundles().some((b) => b.name === n.data.page!.name))}
+        dragData={(n) => (n.data.t === 'page' && n.data.page.kind !== 'device' ? n.data.page.name : undefined)}
+        canDrop={(n) => n.data.t === 'page' && (n.data.page.kind === 'crate' || editableBundles().some((b) => n.data.t === 'page' && b.name === n.data.page.name))}
         ondropData={(n, name) => {
+          if (n.data.t !== 'page' || name === n.data.page.name) return;
           const target = n.data.page;
-          if (!target || name === target.name) return;
           if (target.kind === 'crate') void addToCrate(target, [name]);
           else if (target.kind === 'bundle') void addToBundle(target, [name]);
         }}
       >
         {#snippet row(n)}
-          {#if n.data.kind && !n.data.page && n.data.folder === undefined}
-            <span class="kindrow" class:here={route.view === viewOf(n.data.kind) && !route.page}>
-              <KindTag kind={n.data.kind} /><span class="t">{KIND_PLURAL[n.data.kind]}</span><span class="n num">{n.data.count}</span>
+          {@const d = n.data}
+          {#if d.t === 'group'}
+            <span class="head" class:here={route.view === d.view && !route.page}>
+              {#if d.kind}<KindTag kind={d.kind} />{:else}<span class="glyph">{d.glyph}</span>{/if}
+              <span class="t">{d.label}</span>
+              {#if d.view === 'devices' && devices.found.length}<span class="live" title="{devices.found.length} online"><span class="dot"></span>{devices.found.length}</span>{/if}
+              <span class="n num">{d.count}</span>
             </span>
-          {:else if n.data.page}
-            {@const p = n.data.page}
+          {:else if d.t === 'sub'}
+            <span class="sub">{d.label}</span><span class="n num">{d.count}</span>
+          {:else if d.t === 'folder'}
+            <span class="path">{d.path || '/'}</span><span class="n num">{d.count}</span>
+          {:else if d.t === 'tag'}
+            <span class="tag" class:here={route.view === 'tags' && route.page === d.tag}><span class="hash">#</span>{d.tag}</span><span class="n num">{d.count}</span>
+          {:else}
+            {@const p = d.page}
+            {#if p.kind === 'device'}
+              <span class="led" class:on={!!devices.foundFor(p)} title={devices.foundFor(p) ? 'Online' : 'Offline'}></span>
+            {:else if d.mixed}
+              <KindTag page={p} />
+            {/if}
             <Waveicon page={p} />
             <span class="title">{p.title}</span>
-            {#if lengthOf(p) !== undefined}<span class="meta num">{seconds(lengthOf(p))}</span>{/if}
-          {:else}
-            <span class="path">{n.data.folder || '/'}</span><span class="n num">{n.data.count}</span>
+            {#if lengthOf(p) !== undefined}<span class="meta num">{seconds(lengthOf(p))}</span>{:else if n.children?.length && p.kind !== 'device'}<span class="n num">
+                {n.children.length}
+              </span>{/if}
           {/if}
         {/snippet}
       </TreeView>
@@ -186,66 +312,25 @@
     height: 100%;
     min-height: 0;
   }
-  .places {
-    display: flex;
-    flex-direction: column;
-    padding: 0.5rem;
-    gap: 1px;
-    border-bottom: 1px solid var(--line);
-  }
-  .place {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    border: 0;
-    background: transparent;
-    min-height: 34px;
-    padding: 0 0.6rem;
-    font-weight: 600;
-    text-align: left;
-  }
-  .place[aria-current='page'] {
-    background: var(--raise);
-    box-shadow: inset 2px 0 0 var(--accent);
-  }
-  .glyph {
-    width: 1.1rem;
-    text-align: center;
-    color: var(--soft);
-  }
-  .live.rec {
-    color: var(--warn);
-  }
-  .live.rec .dot {
-    background: var(--warn);
-  }
-  .live {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: var(--ok);
-    font: 700 0.75rem var(--mono);
-  }
-  .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--ok);
-    box-shadow: 0 0 6px var(--ok);
-  }
   .find {
-    padding: 0.6rem 0.5rem 0.4rem;
+    padding: 0.5rem;
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
+    gap: 0.4rem;
     border-bottom: 1px solid var(--line);
+  }
+  .searchrow {
+    display: flex;
+    gap: 0.3rem;
   }
   .searchbox {
     position: relative;
+    flex: 1;
+    min-width: 0;
   }
   .searchbox input {
     width: 100%;
+    min-height: 32px;
     padding-right: 2rem;
     background: var(--bg);
   }
@@ -261,7 +346,40 @@
     padding: 0 0.3rem;
     pointer-events: none;
   }
+  .filterbtn {
+    position: relative;
+    flex: none;
+    min-height: 32px;
+    min-width: 32px;
+    padding: 0 0.4rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    color: var(--soft);
+    background: var(--bg);
+  }
+  .filterbtn[aria-expanded='true'],
+  .filterbtn.on {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .badge {
+    font: 700 0.68rem var(--mono);
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .filters {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .chips {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
@@ -305,27 +423,36 @@
   .matched {
     margin: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.3rem;
     color: var(--soft);
     font-size: 0.8rem;
   }
+  .pill {
+    min-height: 20px;
+    padding: 0 0.4rem;
+    font-size: 0.72rem;
+    border-radius: 2px;
+    background: var(--raise);
+    color: var(--text);
+  }
   .clear {
     margin-left: auto;
-    min-height: 24px;
+    min-height: 22px;
     font-size: 0.8rem;
     color: var(--accent);
   }
   .pages {
     flex: 1;
     overflow-y: auto;
-    padding: 0.35rem 0 2rem;
+    padding: 0.3rem 0 2rem;
     min-height: 0;
   }
   .pad {
     padding: 0 0.9rem;
   }
-  .kindrow {
+  .head {
     flex: 1;
     display: flex;
     align-items: center;
@@ -334,14 +461,55 @@
     font-weight: 700;
     font-size: 0.85rem;
   }
-  .kindrow.here .t {
+  .head .t {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .head.here .t,
+  .tag.here {
     color: var(--accent);
+  }
+  .glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 2.6em;
+    height: 1.55em;
+    font: 700 0.68rem/1 var(--mono);
+    letter-spacing: 0.06em;
+    border-radius: 2px;
+    border: 1px solid currentColor;
+    color: var(--k-other);
+  }
+  .sub {
+    font: 700 0.68rem var(--sans);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .tag {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hash {
+    color: var(--faint);
+    margin-right: 0.1rem;
   }
   .n {
     margin-left: auto;
     color: var(--faint);
     font-size: 0.75rem;
     font-weight: 500;
+    flex: none;
+  }
+  .head .n {
+    margin-left: 0;
+  }
+  .head .t {
+    flex: 1;
   }
   .path {
     font: 500 0.75rem var(--mono);
@@ -359,13 +527,36 @@
   .meta {
     color: var(--faint);
     font-size: 0.72rem;
+    flex: none;
+  }
+  .live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--ok);
+    font: 700 0.72rem var(--mono);
+  }
+  .dot,
+  .led {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 6px var(--ok);
+    flex: none;
+  }
+  .led {
+    background: var(--faint);
+    box-shadow: none;
+  }
+  .led.on {
+    background: var(--ok);
+    box-shadow: 0 0 6px var(--ok);
   }
   @media (pointer: coarse) {
-    .place {
-      min-height: 44px;
-    }
     .chip,
-    .kf {
+    .kf,
+    .filterbtn {
       min-height: 36px;
     }
   }

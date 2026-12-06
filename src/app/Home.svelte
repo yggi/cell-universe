@@ -106,6 +106,7 @@
       {/if}
       <div class="row">
         <button class="primary" onclick={() => route.go('import')}>⇣ Import</button>
+        <button onclick={() => route.go('record')}>● Record</button>
         <button onclick={() => route.go('compose')}>▦ Compose a pack</button>
       </div>
     </section>

@@ -6,6 +6,7 @@
   import { devices } from './devices.svelte';
   import { DRIVER_VIEWS, type Holding } from './drivers';
   import RemoteControl from './drivers/RemoteControl.svelte';
+  import { heldBy } from './places';
   import { session } from './session.svelte';
 
   let { page, compact = false }: { page: DevicePage; compact?: boolean } = $props();
@@ -30,6 +31,8 @@
       .filter((p) => isSnapshot(p) && p.device === page.name)
       .sort((a, b) => ((b as { taken: string }).taken ?? '').localeCompare((a as { taken: string }).taken ?? '')),
   );
+  /** The bundles laid out for its driver (a pack) and the instruments of its engines (decision 032). */
+  const held = $derived(heldBy(page, session.library?.pages.values() ?? []));
   const when = (iso: string) => iso.slice(0, 16).replace('T', ' ');
 </script>
 
@@ -76,6 +79,19 @@
   {#if live?.state.problems.length}<p class="warn small">{live.state.problems.join('; ')}</p>{/if}
   {#if !compact && found && driver?.remoteControl}<RemoteControl {page} control={driver.remoteControl} />{/if}
 
+  {#if !compact && held.bundles.length}
+    <h4 class="label">Bundles for it <span class="num">{held.bundles.length}</span></h4>
+    <ul class="snaps">
+      {#each held.bundles as b (b.name)}
+        <li><a href="#/bundles/{b.name}">{b.title}</a><span class="num soft">{b.layout}</span></li>
+      {/each}
+    </ul>
+  {/if}
+  {#if !compact && held.instruments.length}
+    <p class="soft small">
+      <span class="num">{held.instruments.length}</span> instrument{held.instruments.length === 1 ? '' : 's'} for its engines, listed under it in the tree.
+    </p>
+  {/if}
   {#if !compact && snapshots.length}
     <h4 class="label">Snapshots</h4>
     <ul class="snaps">

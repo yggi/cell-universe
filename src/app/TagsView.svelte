@@ -98,11 +98,6 @@
   .label a {
     color: var(--soft);
   }
-  .about {
-    color: var(--soft);
-    max-width: 46rem;
-    margin: 0.5rem 0 0;
-  }
   .bar {
     display: flex;
     gap: 0.4rem;

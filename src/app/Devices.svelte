@@ -19,6 +19,7 @@
 <header class="viewhead">
   <p class="label">Hold · {mine.length} in the library · {devices.found.length} online</p>
   <h1>Devices</h1>
+  <a class="log" href="#/midi">⇄ MIDI log</a>
 </header>
 
 {#if !devices.midi}
@@ -55,6 +56,10 @@
 {#if otherPorts.length}<p class="soft small">Other MIDI ports: {otherPorts.join(', ')}.</p>{/if}
 
 <style>
+  .log {
+    margin-left: auto;
+    font-size: 0.85rem;
+  }
   h2 {
     margin: 1.75rem 0 0.75rem;
   }
