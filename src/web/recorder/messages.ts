@@ -7,7 +7,8 @@ import type { TakeEvent, TakeSettings, TakeState, WavFormat } from '../../core';
 export type ToRecorder =
   | { readonly type: 'init'; readonly audio: MessagePort; readonly rate: number; readonly channels: number; readonly settings: TakeSettings }
   | { readonly type: 'settings'; readonly settings: TakeSettings }
-  | { readonly type: 'arm'; readonly armed: boolean; readonly format: WavFormat }
+  /** `arming` counts the page's arms and disarms, so a state the worker sent before it saw one is known by its count (#20). */
+  | { readonly type: 'arm'; readonly armed: boolean; readonly format: WavFormat; readonly arming: number }
   | { readonly type: 'stop' };
 
 /** A finished take, written to OPFS: `path` under the origin's root. */
@@ -25,7 +26,7 @@ export interface TakeFile {
 
 /** The worker to the page. */
 export type FromRecorder =
-  | { readonly type: 'state'; readonly state: TakeState; readonly frame: number; readonly armed: boolean; readonly events: readonly TakeEvent[] }
+  | { readonly type: 'state'; readonly state: TakeState; readonly frame: number; readonly armed: boolean; readonly arming: number; readonly events: readonly TakeEvent[] }
   | { readonly type: 'take'; readonly take: TakeFile }
   | { readonly type: 'error'; readonly message: string };
 

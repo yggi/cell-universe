@@ -3,9 +3,10 @@
 // by a port of their own, and a tap the meter pulls from (cell-ui's, decision 004). The page sends settings and gets the
 // state; the audio never passes through it.
 
-import { analyserTap, MicDenied, type Tap } from '@yggi/cell-ui/web';
+import { analyserTap, type Tap } from '@yggi/cell-ui/web';
 import type { TakeSettings, WavFormat } from '../../core';
 import workletUrl from './capture.worklet.ts?worker&url';
+import { micState, MicRefused, refusalOf } from './refused';
 import { TAKES_DIR, type FromRecorder, type TakeFile, type ToRecorder } from './messages';
 
 export interface Capture {
@@ -14,7 +15,7 @@ export interface Capture {
   readonly channels: number;
   readonly label: string;
   set(settings: TakeSettings): void;
-  arm(armed: boolean, format: WavFormat): void;
+  arm(armed: boolean, format: WavFormat, arming: number): void;
   stop(): void;
 }
 
@@ -42,7 +43,7 @@ export async function openCapture(o: CaptureOptions): Promise<Capture> {
       },
     });
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'NotAllowedError') throw new MicDenied();
+    if (error instanceof DOMException && error.name === 'NotAllowedError') throw new MicRefused(refusalOf(error.message, await micState()), location.host);
     throw error;
   }
   const context = new AudioContext(o.rate ? { sampleRate: o.rate } : {});
@@ -71,7 +72,7 @@ export async function openCapture(o: CaptureOptions): Promise<Capture> {
     channels,
     label: stream.getAudioTracks()[0]?.label ?? 'input',
     set: (settings) => send({ type: 'settings', settings }),
-    arm: (armed, format) => send({ type: 'arm', armed, format }),
+    arm: (armed, format, arming) => send({ type: 'arm', armed, format, arming }),
     stop() {
       send({ type: 'stop' });
       tap.stop();

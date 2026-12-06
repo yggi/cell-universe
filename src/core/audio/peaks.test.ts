@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PEAK_BLOCK, peaksOf, peaksPath, peaksTake, readPeaks, writePeaks } from './peaks';
+import { PEAK_BLOCK, peaksOf, peaksPath, peaksTake, readPeaks, takePeaks, writePeaks } from './peaks';
 
 const take = Float32Array.from({ length: 48000 * 3 + 100 }, (_, i) => Math.sin(i * 0.013) * (i / (48000 * 3)) - 0.1);
 
@@ -38,5 +38,16 @@ describe('peaks', () => {
 
   it('are kept under .peaks/ by the hash of the file', () => {
     expect(peaksPath(`sha256:${'ab'.repeat(32)}`)).toBe(`.peaks/${'ab'.repeat(32)}.peaks`);
+  });
+
+  it('hand a view their blocks as its own, the mins and maxes apart, and nothing for another take', () => {
+    const p = peaksOf(take, 48000);
+    const t = takePeaks(p, take.length, 48000)!;
+    expect(t.block).toBe(PEAK_BLOCK);
+    expect(t.min.length).toBe(p.minmax.length / 2);
+    expect([t.min[7], t.max[7]]).toEqual([p.minmax[14], p.minmax[15]]);
+    expect(takePeaks(p, take.length - 1, 48000)).toBeUndefined();
+    expect(takePeaks(p, take.length, 44100)).toBeUndefined();
+    expect(takePeaks(undefined, take.length, 48000)).toBeUndefined();
   });
 });

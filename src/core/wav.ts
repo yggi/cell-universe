@@ -61,7 +61,9 @@ const LITTLE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 /**
  * Float 32 and PCM 16, the two formats a take and a device's sample are, read as a typed array over the data (copied
  * first when it does not start on its own alignment) rather than a sample at a time: a 300 s take in a tenth of the
- * time (yggi/cell-universe#15). Undefined for any other format, or a big-endian host, which the general reader takes.
+ * time (yggi/cell-universe#15). A mono float file's channel is a view of the file's own bytes, not a copy, so a 300 s
+ * take decodes at once (#27): it changes if they do, and nothing here writes into either. Undefined for any other
+ * format, or a big-endian host, which the general reader takes.
  */
 function typed(bytes: Uint8Array, l: { encoding: number; bits: number; channels: number; frames: number; dataAt: number }): Float32Array[] | undefined {
   const float = l.encoding === 3 && l.bits === 32;
@@ -74,7 +76,7 @@ function typed(bytes: Uint8Array, l: { encoding: number; bits: number; channels:
   const k = l.channels;
   if (float) {
     const data = new Float32Array(aligned, offset, n);
-    if (k === 1) return [data.slice()];
+    if (k === 1) return [data];
     const channels = Array.from({ length: k }, () => new Float32Array(l.frames));
     for (let c = 0; c < k; c++) {
       const out = channels[c]!;
@@ -91,7 +93,7 @@ function typed(bytes: Uint8Array, l: { encoding: number; bits: number; channels:
   return channels;
 }
 
-/** A WAV file's samples as numbers from -1 to 1, one array per channel: PCM of 8, 16, 24 or 32 bits, or float of 32 or 64. */
+/** A WAV file's samples as numbers from -1 to 1, one array per channel: PCM of 8, 16, 24 or 32 bits, or float of 32 or 64; a mono float file's may be a view of `bytes`. */
 export function decodeWav(bytes: Uint8Array): { readonly rate: number; readonly channels: readonly Float32Array[] } | { readonly problem: string } {
   const l = readWavLayout(bytes);
   if ('problem' in l) return l;

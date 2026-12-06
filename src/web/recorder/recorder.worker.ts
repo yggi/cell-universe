@@ -34,6 +34,8 @@ let writing: Writing | undefined;
 let pending: TakeEvent[] = [];
 let lastPost = 0;
 let armed = false;
+/** The last arm or disarm of the page's this worker has applied, echoed in each state. */
+let arming = 0;
 
 async function open(e: Extract<TakeEvent, { kind: 'start' }>): Promise<void> {
   const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(TAKES_DIR, { create: true });
@@ -78,7 +80,7 @@ async function block(data: Float32Array[]): Promise<void> {
   const now = performance.now();
   if (pending.length || now - lastPost > 33) {
     lastPost = now;
-    post({ type: 'state', state: step.state, frame: machine.frame, armed, events: pending });
+    post({ type: 'state', state: step.state, frame: machine.frame, armed, arming, events: pending });
     pending = [];
   }
 }
@@ -100,6 +102,7 @@ onmessage = (e: MessageEvent<ToRecorder>) => {
     else if (m.type === 'arm') {
       format = m.format;
       armed = m.armed;
+      arming = m.arming;
       chain = chain.then(async () => {
         const events = machine?.arm(m.armed) ?? [];
         for (const ev of events) {
