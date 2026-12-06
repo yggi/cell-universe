@@ -1,0 +1,38 @@
+/**
+ * Listed or for reference (decision 043): whether a page stands in the lists the app opens on (its kind's view, the
+ * tree's heads) or only where it is asked for (its repository, a query that names it). A page at home is the person's
+ * and listed. A remote repository's page is for reference unless the person may write it, its adapter lists its kind,
+ * or the person put it in a crate of theirs: what you may write is yours, what you only read is for reference until you
+ * choose it. Pure; a view asks it as the query field `listed`.
+ */
+import type { LibraryPage, RepositoryPage } from '../format/library';
+import { mayWrite, type Adapter } from '../repositories/repository';
+
+/** Where a remote page is: its repository's page and that repository's adapter, if the app has it. */
+export interface RemotePlace {
+  readonly repository: Pick<RepositoryPage, 'name' | 'access' | 'editable'>;
+  readonly adapter: Pick<Adapter, 'writes' | 'lists'> | undefined;
+  /** Whether the adapter made the page (a folder's crate), with nothing to write back to. */
+  readonly made?: boolean;
+}
+
+/** What `listed` asks: where a page is when it isn't at home, and the pages the person's crates hold. */
+export interface ListedAsk {
+  readonly remote: (name: string) => RemotePlace | undefined;
+  readonly crated: ReadonlySet<string>;
+}
+
+export function isListed(page: LibraryPage, ask: ListedAsk): boolean {
+  const place = ask.remote(page.name);
+  if (!place) return true;
+  if (ask.crated.has(page.name)) return true;
+  if (place.adapter?.lists?.includes(page.kind)) return true;
+  return mayWrite(place.repository, page.name.slice(place.repository.name.length + 1), place.adapter, { made: !!place.made });
+}
+
+/** Every page a crate of the person's holds, by name. */
+export function cratedIn(pages: Iterable<LibraryPage>): Set<string> {
+  const out = new Set<string>();
+  for (const p of pages) if (p.kind === 'crate') for (const m of p.members) out.add(m);
+  return out;
+}

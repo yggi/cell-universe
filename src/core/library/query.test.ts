@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORMAT, readLibrary, type LibraryPage } from '../format/library';
-import { bodyParts, parseQuery, queriesIn, runQuery, type Fields, type Query } from './query';
+import { bodyParts, groupsOf, parseQuery, queriesIn, runQuery, type Fields, type Query } from './query';
 
 const lib = readLibrary({
   'universe.md': `---\nformat: ${FORMAT}\n---\n`,
@@ -55,7 +55,7 @@ describe('queries over the pages', () => {
     expect(parseQuery('page where')).toEqual({ problem: 'A field to test at the end' });
     expect(parseQuery('page where length <')).toEqual({ problem: 'A value after < at the end' });
     expect(parseQuery('page limit two')).toEqual({ problem: 'A whole number after limit, not “two”' });
-    expect(parseQuery('page sorted')).toEqual({ problem: 'where, order by, limit or select, not “sorted”' });
+    expect(parseQuery('page sorted')).toEqual({ problem: 'where, order by, group by, limit or select, not “sorted”' });
   });
 
   it("finds a page body's query blocks", () => {
@@ -90,5 +90,26 @@ describe('a query from a folder or a repository (decision 040)', () => {
 
   it('names what is missing after from', () => {
     expect(parseQuery('scores from')).toEqual({ problem: 'A folder or a repository after from at the end' });
+  });
+});
+
+describe('a query grouped by a field (decision 043)', () => {
+  it('reads the field to group by, before a limit', () => {
+    expect(parsed('recordings where tags has drums group by folder limit 5')).toMatchObject({ kinds: ['recording'], group: 'folder', limit: 5 });
+    expect(parseQuery('recordings group folder')).toEqual({ problem: '“group by”, not “folder”' });
+  });
+
+  it('groups the pages by their value as a person reads it, each group in the query’s order, a page with none last', () => {
+    const q = parsed('page order by title group by kind');
+    const groups = groupsOf(runQuery(all, q, fields), q.group!, fields);
+    expect(groups.map((g) => [g.key, g.pages.map((p) => p.title)])).toEqual([
+      ['crate', ['Fav']],
+      ['prose', ['Notes']],
+      ['recording', ['Hat', 'Kick', 'Pad Wash']],
+    ]);
+    expect(groupsOf(all, 'bpm', fields).map((g) => [g.key, g.pages.length])).toEqual([
+      ['120', 1],
+      ['', 4],
+    ]);
   });
 });

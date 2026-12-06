@@ -1,7 +1,7 @@
 // Every provider, and the questions the shell asks of them (decision 034): the actions for a subject, in a view's head
 // and in the palette; the sections of the context. A new provider is one line here.
 import { route } from '../route.svelte';
-import { remotes } from '../remotes.svelte';
+import { listed, remotes } from '../remotes.svelte';
 import { DRIVER_PROVIDERS } from '../drivers';
 import { bodies } from './bodies';
 import { cellsProvider } from './cells';
@@ -94,8 +94,15 @@ export const screenOf = (view: string): Screen | undefined => SCREENS.find((s) =
 /** The views that list pages under their head in the tree, and which. */
 export const holdingScreens = (): readonly Screen[] => SCREENS.filter((s) => s.holds);
 
-/** Every column as a query's field, by its id. */
-export const FIELDS: Fields = Object.fromEntries(COLUMNS.map((c) => [c.id, c.value]));
+/**
+ * Every column as a query's field, by its id; and two that are no column (decision 043): `listed`, whether a page stands
+ * in the app's lists or is for reference, and `place`, where it is (`home`, or its repository's page).
+ */
+export const FIELDS: Fields = {
+  ...Object.fromEntries(COLUMNS.map((c) => [c.id, c.value])),
+  listed: (p: LibraryPage) => listed(p),
+  place: (p: LibraryPage) => remotes.rootOf(p.name) ?? 'home',
+};
 
 /** The columns of a table: those a query selects (a field no provider declares read as it is), else its kinds' own. */
 export function columnsFor(kinds: readonly string[], select?: readonly string[]): Column[] {
