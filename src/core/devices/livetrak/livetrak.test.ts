@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { devicePage, discover, discoverAudio, DRIVERS } from '../index';
 import { anchorsOf, passes } from '../jacks';
 import { LIVETRAK_L6_DRIVER as L6, LIVETRAK_L6MAX_DRIVER as L6MAX } from './driver';
-import { L6MAX_CONTROLS, UNHEARD, effectOf, followMixer, mixerControls } from './mixer';
+import { L6MAX_CONTROLS, UNHEARD, effectOf, followMixer, mixerControls, overwrites, presetFrontmatter, presetOf, presetValues, recallMessage, sent, setMessages } from './mixer';
+import { readEntry, type ItemPage } from '../../format/library';
+import { writePage } from '../../format/page';
 
 describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
   it('is found by its Mixer Control Port on each system, never by its jacks’ port or ZOOM L6 Editor’s', () => {
@@ -90,11 +92,10 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
     expect(p(L6, 'usb.midi.in', 'midi-out.midi.out')).toBe(true);
   });
 
-  it('sends it nothing: no read, no probe, no note, no remote control, until Zoom documents what it answers', () => {
-    for (const d of [L6, L6MAX]) {
-      expect([d.read, d.probe, d.trigger, d.remoteControl]).toEqual([undefined, undefined, undefined, undefined]);
-      expect(d.capabilities.filter((c) => c.tier !== 'read').every((c) => c.standing === 'blocked')).toBe(true);
-    }
+  it('asks it nothing: no read, no probe, no note; the L6 sent nothing, the L6max only what Zoom documents (decision 056)', () => {
+    for (const d of [L6, L6MAX]) expect([d.read, d.probe, d.trigger, d.remoteControl]).toEqual([undefined, undefined, undefined, undefined]);
+    expect(L6.capabilities.filter((c) => c.tier !== 'read').every((c) => c.standing === 'blocked')).toBe(true);
+    expect(L6MAX.capabilities.filter((c) => c.tier !== 'read').every((c) => c.tier === 'spec')).toBe(true);
   });
 
   it('names the L6max’s 94 controls by its default CC map, one control to a number, on the channel set in L6 Editor (decision 055)', () => {
@@ -120,5 +121,29 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
     expect(followMixer(s, [0x90, 60, 100], 1)).toBe(s);
     expect(followMixer(s, [0xc0, 2], 1)).toEqual({ values: {}, scene: 2 });
     expect(followMixer(UNHEARD, [0xb3, 81, 5], 4).values).toEqual({ 'level-1': 5 });
+  });
+
+  it('sends a value as its control change, and says what it overwrites: the heard with their way back, the unheard with none (decision 056)', () => {
+    const heard = followMixer(UNHEARD, [0xb0, 81, 100], 1);
+    expect(setMessages({ 'mute-4': 127, 'level-1': 90, nothing: 3 }, 2)).toEqual([
+      [0xb1, 81, 90],
+      [0xb1, 102, 127],
+    ]);
+    expect(overwrites(heard, { 'level-1': 90, 'mute-4': 127 })).toEqual({ back: { 'level-1': 100 }, unheard: ['mute-4'] });
+    expect(sent(heard, { 'mute-4': 127 }).values).toEqual({ 'level-1': 100, 'mute-4': 127 });
+    expect(recallMessage(2, 1)).toEqual([0xc0, 2]);
+  });
+
+  it('keeps a full or a partial preset as a processor page, its heard values by control id, read back as they were', () => {
+    let s = followMixer(UNHEARD, [0xb0, 81, 100], 1);
+    s = followMixer(s, [0xb0, 82, 64], 1);
+    s = followMixer(s, [0xb0, 117, 30], 1);
+    expect(presetOf(s, ['ch-1'])).toEqual({ 'level-1': 100 });
+    expect(presetOf(s, ['ch-1', 'ch-2', 'mixer'])).toEqual({ 'level-1': 100, 'level-2': 64, 'efx-type': 30 });
+    const text = writePage({ frontmatter: presetFrontmatter('Podcast', '2026-12-06T12:00:00Z', presetOf(s, ['ch-1', 'mixer']), 'devices/livetrak-l6max'), body: '' });
+    const page = (readEntry('processors/podcast', text) as { page: ItemPage }).page;
+    expect([page.kind, page.engine, page.stream, page.source]).toEqual(['processor', 'livetrak-l6max', 'audio', { page: 'devices/livetrak-l6max' }]);
+    expect(presetValues(page.meta)).toEqual({ 'level-1': 100, 'efx-type': 30 });
+    expect(presetValues({ parameters: { 'level-1': 300, 'pan-1': 2.5, odd: 1, 'pan-2': 70 } })).toEqual({ 'pan-2': 70 });
   });
 });

@@ -1,10 +1,11 @@
 /**
- * The Zoom LiveTrak L6 and L6max (decisions 054 and 055, cell-universe#7): a mixer, an audio interface and a recorder,
+ * The Zoom LiveTrak L6 and L6max (decisions 054 to 056, cell-universe#7): a mixer, an audio interface and a recorder,
  * found by its Mixer Control Port and its USB audio, its jacks drawn in a setup, the L6max's controls named and followed
- * as it sends them (`mixer.ts`). Nothing is sent to it: Zoom documents no request it answers (no SysEx, no state read),
- * so a control set from here or a scene recalled would overwrite what nothing can read back first (decisions 004 and
- * 022). Its MIDI implementation chart, port names and audio device name are its operation manuals'
- * [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06], none yet seen on hardware.
+ * as it sends them (`mixer.ts`). Zoom documents no request it answers (no SysEx, no state read), so what a control is set
+ * to is known only once heard: the L6max's controls are set from its page by their CCs, asked first where never heard
+ * (no way back), and its scenes A–C recalled by Program Change, always asked (decisions 004, 022 and 056); the L6 is
+ * sent nothing. Its MIDI implementation chart, port names and audio device name are its operation manuals'
+ * [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06], none yet seen on hardware (cell-universe#60).
  */
 import type { Driver } from '../driver';
 import { L6, L6MAX, liveTrakJacks, liveTrakThrough, type LiveTrak } from './jacks';
@@ -56,16 +57,16 @@ function liveTrak(m: LiveTrak): Driver {
             },
           ]),
       {
-        what: 'Faders, mutes, pans, EQ and sends set from here',
+        what: 'Faders, mutes, pans, EQ and sends set from here, and presets sent',
         tier: 'spec',
-        standing: 'blocked',
-        via: 'Control Change, documented; but nothing reads what it would overwrite, so there is no way back (decision 004)',
+        standing: m.model === 'L6max' ? 'done' : 'blocked',
+        via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
       },
       {
-        what: `Scenes A to ${'ABCD'[m.scenes - 1]} recalled`,
+        what: 'Scenes A to C recalled',
         tier: 'spec',
-        standing: 'blocked',
-        via: 'Program Change 0–2, its MIDI implementation chart; a recall replaces unsaved settings, and nothing reads them back first',
+        standing: m.model === 'L6max' ? 'done' : 'blocked',
+        via: "Program Change 0–2, its MIDI implementation chart, always asked: the mixer's settings are lost unless saved on it; D's number not stated (decision 056)",
       },
       { what: "Its microSD's recordings read in file transfer mode", tier: 'read', standing: 'planned', via: 'USB mass storage, the folder mirror (decision 015)' },
     ],

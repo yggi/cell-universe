@@ -1,11 +1,15 @@
 <script lang="ts">
-  // The L6max's channel strips as they stand (decision 055): nothing can ask the mixer where its controls are, so each
-  // shows once it is heard moving, from its control port on the channel set in L6 Editor; a scene switched on it sets
-  // them all anew, so they are unknown again until moved. Nothing is sent.
-  import { L6MAX_CONTROLS, effectOf, type DevicePage, type MixerControl } from '../../../core';
+  // The L6max's mixer on its device's page (decisions 055 and 056): its strips as heard, each unknown until it moves on
+  // the mixer or is set here; a control set here sends its control change, asked first when it was never heard, since
+  // what it is now can't be set back; the heard values kept as a preset page, all of them or some strips; a scene on
+  // the mixer recalled by its program change, asked first.
+  import { L6MAX_CONTROLS, L6MAX_SCENES, controlById, freeName, presetFrontmatter, presetOf, slug, writePage, type DevicePage, type MixerPart } from '../../../core';
   import { devices } from '../../devices.svelte';
   import { channelOf, setChannelOf } from '../../midilog.svelte';
+  import { route } from '../../route.svelte';
+  import { now, session } from '../../session.svelte';
   import { mixers } from './mixer.svelte';
+  import Strips from './Strips.svelte';
 
   let { page }: { page: DevicePage } = $props();
   let channel = $state(1);
@@ -17,33 +21,57 @@
   const mix = $derived(mixers.of(page));
   const heard = $derived(Object.keys(mix.values).length);
 
-  const strips = [1, 2, 3, 4, 5, 6, 7, 8];
-  const control = (param: MixerControl['param'], strip?: number) => L6MAX_CONTROLS.find((c) => c.param === param && c.strip === strip);
-  const value = (c: MixerControl | undefined) => (c ? mix.values[c.id] : undefined);
-  const on = (c: MixerControl | undefined) => (value(c) === undefined ? undefined : value(c)! >= 64);
-  const pan = (v: number | undefined) => (v === undefined ? '–' : v === 64 ? 'C' : v < 64 ? `L${64 - v}` : `R${v - 64}`);
-  const ROWS: readonly { param: MixerControl['param']; label: string }[] = [
-    { param: 'eq-hi', label: 'EQ hi' },
-    { param: 'eq-mid-freq', label: 'Mid freq' },
-    { param: 'eq-mid', label: 'EQ mid' },
-    { param: 'eq-lo', label: 'EQ lo' },
-    { param: 'aux-1', label: 'AUX 1' },
-    { param: 'aux-2', label: 'AUX 2' },
-    { param: 'efx', label: 'EFX' },
-    { param: 'sub-mix', label: 'Sub mix' },
+  // a control moved here: sent, or held while the person is asked about an unheard one
+  let pending = $state<Record<string, number> | null>(null);
+  function set(id: string, value: number) {
+    const unheard = mix.values[id] === undefined;
+    if (pending || (unheard && !mixers.mayOverwrite(page))) {
+      pending = { ...(pending ?? {}), [id]: value };
+      return;
+    }
+    mixers.send(page, { [id]: value }, channel);
+  }
+  function answer(yes: boolean, always = false) {
+    const values = pending;
+    pending = null;
+    if (!yes || !values) return;
+    mixers.allow(page, always);
+    mixers.send(page, values, channel);
+  }
+  const asking = $derived(pending ? Object.keys(pending).map((id) => controlById(id)?.name ?? id) : []);
+
+  // keeping what is heard as a preset: the strips chosen, and the mixer's own
+  const PARTS: readonly { id: MixerPart; label: string }[] = [
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `ch-${n}` as MixerPart, label: `CH ${n}` })),
+    { id: 'mixer', label: 'Effect' },
   ];
-  const efx = $derived(value(control('efx-type')));
-  const compressor = $derived(on(control('compressor')));
+  let parts = $state<MixerPart[]>(PARTS.map((p) => p.id));
+  let title = $state('');
+  const keeping = $derived(presetOf(mix, parts));
+  const keepCount = $derived(Object.keys(keeping).length);
+  function keep() {
+    const name = title.trim() || `${page.title} preset`;
+    void session.task('Keeping a preset…', async () => {
+      const taken = (n: string) => !!session.library?.pages.has(n);
+      const at = freeName(`processors/${slug(name, 'preset')}`, taken);
+      await session.write([
+        { path: `${at}.md`, data: writePage({ frontmatter: presetFrontmatter(name, now(), keeping, page.name), body: `\nWhat ${page.title}'s mixer was heard set to.\n` }) },
+      ]);
+      session.status = `Kept ${keepCount} controls as ${name}.`;
+      title = '';
+      route.go('processors', at);
+    });
+  }
 </script>
 
-<section class="mixer" aria-label="{page.title}'s mixer as heard">
+<section class="mixer" aria-label="{page.title}'s mixer">
   <p class="head">
     <span class="soft small">
       {#if !online}Not plugged in: what was heard this visit stands below.
       {:else if !heard}Listening: move a fader or a knob on the L6max and it shows here; the mixer can't be asked where they stand.
       {:else}Heard {heard} of {L6MAX_CONTROLS.length} controls; the rest show once moved.{/if}
     </span>
-    {#if mix.scene !== undefined}<span class="scene">Scene {'ABCD'[mix.scene] ?? mix.scene + 1}</span>{/if}
+    {#if mix.scene !== undefined}<span class="scene">Scene {L6MAX_SCENES[mix.scene]?.label ?? mix.scene + 1}</span>{/if}
     <label class="small">
       Channel <select
         bind:value={channel}
@@ -57,28 +85,49 @@
       </select>
     </label>
   </p>
-  <div class="strips">
-    {#each strips as n (n)}
-      {@const level = value(control('level', n))}
-      {@const mute = on(control('mute', n))}
-      <div class="strip" class:muted={mute}>
-        <span class="ch">CH {n}</span>
-        {#each ROWS as r (r.param)}
-          {@const v = value(control(r.param, n))}
-          <span class="row" title="{r.label}, CH {n}"><span class="k">{r.label}</span><span class="v num">{v ?? '–'}</span></span>
-        {/each}
-        <span class="row"><span class="k">Pan</span><span class="v num">{pan(value(control('pan', n)))}</span></span>
-        <span class="fader" title="LEVEL CH {n}: {level ?? 'not heard yet'}">
-          <span class="fill" class:unknown={level === undefined} style="height: {((level ?? 0) / 127) * 100}%"></span>
-        </span>
-        <span class="mute" class:on={mute} class:unknown={mute === undefined}>{mute === undefined ? 'Mute ?' : mute ? 'Muted' : 'Mute'}</span>
+
+  {#if pending}
+    <div class="ask" role="alertdialog" aria-labelledby="mixer-ask" aria-live="assertive">
+      <p id="mixer-ask">
+        {asking.join(', ')}
+        {asking.length === 1 ? "hasn't" : "haven't"} been heard from the mixer: what {asking.length === 1 ? 'it is' : 'they are'} set to now can't be set back from here.
+      </p>
+      <div class="answers">
+        <button type="button" class="primary" onclick={() => answer(true)}>Send</button>
+        <button type="button" onclick={() => answer(true, true)}>Send, and don’t ask again</button>
+        <button type="button" onclick={() => answer(false)}>Don’t send</button>
       </div>
+    </div>
+  {/if}
+
+  <Strips values={mix.values} onset={online ? set : undefined} />
+
+  {#if online}
+    <div class="scenes">
+      <span class="small soft">Recall a scene on the mixer:</span>
+      {#each L6MAX_SCENES as s, i (s.label)}
+        <button
+          type="button"
+          class="ghost"
+          disabled={s.program === undefined}
+          title={s.program === undefined ? "Zoom's MIDI chart gives Program Change 0–2 for its scenes: D's number isn't stated" : `Program Change ${s.program}`}
+          onclick={() => s.program !== undefined && mixers.recall(page, s.program, s.label)}
+        >
+          {s.label}
+        </button>
+      {/each}
+      {#if mixers.quiet}<button type="button" class="ghost small" onclick={() => mixers.askAgain()}>Ask again before sending</button>{/if}
+    </div>
+  {/if}
+
+  <form class="keep" onsubmit={(e) => (e.preventDefault(), keep())}>
+    <span class="small soft">Keep what is heard as a preset:</span>
+    {#each PARTS as p (p.id)}
+      <label class="small"><input type="checkbox" value={p.id} bind:group={parts} />{p.label}</label>
     {/each}
-  </div>
-  <p class="soft small foot">
-    Effect: {efx === undefined ? '–' : effectOf(efx)} · Compressor: {compressor === undefined ? '–' : compressor ? 'on' : 'off'} · by the L6max's default CC map; a map changed in L6
-    Editor is learned in the MIDI log.
-  </p>
+    <input bind:value={title} placeholder="its name" aria-label="The preset's name" />
+    <button class="primary" disabled={!keepCount}>Keep {keepCount} control{keepCount === 1 ? '' : 's'}</button>
+  </form>
 </section>
 
 <style>
@@ -99,73 +148,36 @@
     border: 1px solid var(--line-strong);
     border-radius: 4px;
   }
-  .strips {
-    display: grid;
-    grid-template-columns: repeat(8, minmax(4.5rem, 1fr));
-    gap: 0.4rem;
-    overflow-x: auto;
-  }
-  .strip {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 0.4rem;
-    border: 1px solid var(--line);
+  .ask {
+    margin: 0 0 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--warn);
     border-radius: 6px;
-    background: var(--panel);
   }
-  .strip.muted {
-    opacity: 0.6;
+  .ask p {
+    margin: 0 0 0.5rem;
   }
-  .ch {
-    font-weight: 600;
-    font-size: 0.85rem;
-  }
-  .row {
+  .answers,
+  .scenes,
+  .keep {
     display: flex;
-    justify-content: space-between;
-    font-size: var(--fs-xs);
+    gap: 0.4rem;
+    align-items: center;
+    flex-wrap: wrap;
   }
-  .k {
-    color: var(--soft);
+  .scenes,
+  .keep {
+    margin-top: 0.75rem;
   }
-  .fader {
-    position: relative;
-    height: 90px;
-    margin: 0.3rem auto;
-    width: 10px;
-    border-radius: 5px;
-    background: var(--line);
-    overflow: hidden;
+  .keep label {
+    display: inline-flex;
+    gap: 0.2rem;
+    align-items: center;
   }
-  .fill {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: var(--accent);
-  }
-  .fill.unknown {
-    background: transparent;
-  }
-  .mute {
-    text-align: center;
-    font-size: var(--fs-xs);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    color: var(--soft);
-  }
-  .mute.on {
-    color: var(--warn);
-    border-color: var(--warn);
-  }
-  .mute.unknown {
-    border-style: dashed;
+  .keep input:not([type='checkbox']) {
+    width: 10rem;
   }
   .small {
     font-size: 0.8rem;
-  }
-  .foot {
-    margin: 0.6rem 0 0;
   }
 </style>

@@ -1,7 +1,9 @@
 // The LiveTrak L6max's mixer as heard end to end (decision 055), run by hand, not by verify: it needs Chromium and takes
 // about 15 s. Web MIDI is stubbed with a fake L6max's three ports as Zoom's manual names them on macOS; the device is
 // added as a page by its Mixer Control Port alone; the mixer sends control changes by the default CC map as its faders
-// and mutes move and a program change as a scene is switched, and the page follows them; nothing is sent to it.
+// and mutes move and a program change as a scene is switched, and the page follows them, sending nothing; then a heard
+// control set at once, an unheard one asked first, what is heard kept as a preset page and sent from it, and scene B
+// recalled after asking (decision 056).
 // SHOTS=<dir> keeps pictures.
 //   node tools/livetrak/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -88,8 +90,8 @@ try {
   expect((await mixer.locator('.strip').nth(0).getAttribute('class')).includes('muted') === false, 'CH 1 not muted');
   expect((await mixer.locator('.strip').nth(0).textContent()).includes('L24'), 'CH 1 panned L24');
   expect((await mixer.locator('.foot').textContent()).includes('Effect: Hall'), 'the effect heard as Hall');
-  const fill = await mixer.locator('.strip').nth(0).locator('.fill').getAttribute('style');
-  expect(/height: 78\.\d+%/.test(fill), `CH 1's fader drawn at 100 of 127: ${fill}`);
+  const fader = await mixer.getByLabel('LEVEL CH 1', { exact: true }).inputValue();
+  expect(fader === '100', `CH 1's fader at 100: ${fader}`);
   await shot(page, '2-heard');
 
   step('a scene switched on the mixer: Scene C, every control unknown again');
@@ -107,7 +109,60 @@ try {
   await mixer.getByText(/Heard 1 of 94/).waitFor({ timeout: 5000 });
 
   const sent = await page.evaluate(() => window.__sent);
-  expect(sent.length === 0, `nothing sent to the mixer: ${JSON.stringify(sent)}`);
+  expect(sent.length === 0, `nothing sent to the mixer while listening: ${JSON.stringify(sent)}`);
+  const sentSince = (n) => page.evaluate((k) => window.__sent.slice(k), n);
+
+  step('CH 1 level, heard, set here: sent at once on the control port and channel 3');
+  await mixer.getByLabel('LEVEL CH 1', { exact: true }).fill('100');
+  await page.waitForTimeout(200);
+  let out = await sentSince(0);
+  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xb2, 81, 100]]), `CH 1's level sent: ${JSON.stringify(out)}`);
+
+  step('CH 2 EQ hi, never heard, set here: asked first, then sent');
+  await mixer.getByLabel('EQ HI LEVEL CH 2', { exact: true }).fill('90');
+  await mixer.getByRole('alertdialog').waitFor({ timeout: 5000 });
+  expect((await sentSince(1)).length === 0, 'nothing sent before the answer');
+  await shot(page, '4-asked');
+  await mixer.getByRole('alertdialog').getByRole('button', { name: 'Send', exact: true }).click();
+  await page.waitForTimeout(200);
+  out = await sentSince(1);
+  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xb2, 2, 90]]), `CH 2's EQ hi sent once answered: ${JSON.stringify(out)}`);
+
+  step('what is heard kept as a preset page, then sent from it');
+  await mixer.getByLabel("The preset's name").fill('Podcast');
+  await mixer.getByRole('button', { name: 'Keep 2 controls' }).click();
+  await page.getByRole('button', { name: 'Send to LiveTrak L6max' }).waitFor({ timeout: 10000 });
+  const preset = await page.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('processors');
+    return (await (await dir.getFileHandle('podcast.md')).getFile()).text();
+  });
+  expect(
+    preset.includes('kind: processor') && preset.includes('engine: livetrak-l6max') && preset.includes('level-1: 100') && preset.includes('eq-hi-2: 90'),
+    `the preset page:\n${preset}`,
+  );
+  await shot(page, '5-preset');
+  await page.getByRole('button', { name: 'Send to LiveTrak L6max' }).click();
+  await page.waitForTimeout(300);
+  out = await sentSince(2);
+  expect(
+    JSON.stringify(out) ===
+      JSON.stringify([
+        ['out2', 0xb2, 2, 90],
+        ['out2', 0xb2, 81, 100],
+      ]),
+    `the preset sent in the map's order: ${JSON.stringify(out)}`,
+  );
+  await page.getByText(/Sent Podcast to LiveTrak L6max: 2 controls/).waitFor({ timeout: 5000 });
+
+  step('scene B recalled on the mixer, asked first');
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
+  await mixer.getByRole('button', { name: 'B', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Recall B' }).click();
+  await mixer.getByText('Scene B').waitFor({ timeout: 5000 });
+  out = await sentSince(4);
+  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xc2, 1]]), `scene B recalled by Program Change 1: ${JSON.stringify(out)}`);
+  expect(await mixer.getByRole('button', { name: 'D', exact: true }).isDisabled(), "scene D not offered: its number isn't stated");
+  await shot(page, '6-scene-b');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

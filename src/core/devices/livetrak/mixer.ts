@@ -6,9 +6,11 @@
  * zoomcorp.com, 2026-12-06]. Its default CC numbers are midi.guide's (`Zoom/LiveTrak L6max.csv`, pencilresearch/midi,
  * contributed by benjaminfox, CC BY-SA 4.0, read 2026-12-06), the same as the CC map in the dump Zoom's L6 Editor was
  * recorded reading from an L6max (philmillman/zoom-l6-companion `editor-captures.json`, `maxA-connect`, @ d97fb14); the
- * person may map them otherwise in L6 Editor. Nothing here is sent: it listens.
+ * person may map them otherwise in L6 Editor. What is sent to it, a control set, a preset or a scene, is built here and
+ * asked first in the app (decision 056).
  */
 import type { NamedControl } from '../../midi/controls';
+import type { YamlValue } from '../../format/yaml';
 
 /** What a control of a channel's strip sets. */
 export type StripParam = 'level' | 'pan' | 'mute' | 'eq-hi' | 'eq-mid-freq' | 'eq-mid' | 'eq-lo' | 'aux-1' | 'aux-2' | 'efx' | 'sub-mix';
@@ -90,3 +92,76 @@ export function followMixer(state: MixerState, data: ArrayLike<number>, channel:
   if ((status & 0xf0) === 0xc0 && data.length >= 2) return { values: {}, scene: data[1]! };
   return state;
 }
+
+/** A control change that sets a control, on the mixer's channel. */
+export const setMessage = (c: MixerControl, value: number, channel: number): number[] => [0xb0 | (channel - 1), c.cc, Math.max(0, Math.min(127, Math.round(value)))];
+
+const BY_ID = new Map(L6MAX_CONTROLS.map((c) => [c.id, c]));
+export const controlById = (id: string): MixerControl | undefined => BY_ID.get(id);
+
+/** The messages that set the values given, in the map's order; ids it doesn't know are passed by. */
+export function setMessages(values: Readonly<Record<string, number>>, channel: number): number[][] {
+  return L6MAX_CONTROLS.filter((c) => values[c.id] !== undefined).map((c) => setMessage(c, values[c.id]!, channel));
+}
+
+/** What sending the values would do to what is known: the controls heard before (their values, the way back) and those never heard (no way back). */
+export function overwrites(state: MixerState, values: Readonly<Record<string, number>>): { readonly back: Readonly<Record<string, number>>; readonly unheard: readonly string[] } {
+  const back: Record<string, number> = {};
+  const unheard: string[] = [];
+  for (const id of Object.keys(values)) {
+    if (!BY_ID.has(id)) continue;
+    if (state.values[id] === undefined) unheard.push(id);
+    else back[id] = state.values[id]!;
+  }
+  return { back, unheard };
+}
+
+/** The state once the values were sent: each now known as sent. */
+export const sent = (state: MixerState, values: Readonly<Record<string, number>>): MixerState => ({
+  ...state,
+  values: { ...state.values, ...Object.fromEntries(Object.entries(values).filter(([id]) => BY_ID.has(id))) },
+});
+
+/** The parts a preset may hold, chosen when it is saved: a channel's strip, or the mixer's own (effect, compressor). */
+export type MixerPart = `ch-${number}` | 'mixer';
+export const partOf = (c: MixerControl): MixerPart => (c.strip ? `ch-${c.strip}` : 'mixer');
+
+/** The engine a mixer preset's page names: the processor its values set. */
+export const L6MAX_ENGINE = 'livetrak-l6max';
+
+/** A preset's values from its page's `parameters`: each a control of the map, an integer 0–127; anything else passed by. */
+export function presetValues(meta: Readonly<Record<string, unknown>>): Record<string, number> {
+  const given = meta.parameters;
+  if (!given || typeof given !== 'object' || Array.isArray(given)) return {};
+  const out: Record<string, number> = {};
+  for (const [id, v] of Object.entries(given as Record<string, unknown>)) if (BY_ID.has(id) && typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 127) out[id] = v;
+  return out;
+}
+
+/** The values of the parts chosen, of those heard: what a preset saved now holds. */
+export function presetOf(state: MixerState, parts: readonly MixerPart[]): Record<string, number> {
+  return Object.fromEntries(L6MAX_CONTROLS.filter((c) => parts.includes(partOf(c)) && state.values[c.id] !== undefined).map((c) => [c.id, state.values[c.id]!]));
+}
+
+/** A preset's page: a processor of audio, the mixer, its values by control id (decision 056). */
+export function presetFrontmatter(title: string, added: string, values: Readonly<Record<string, number>>, device?: string): { [key: string]: YamlValue } {
+  return {
+    kind: 'processor',
+    title,
+    tags: ['mixer-preset'],
+    added,
+    engine: L6MAX_ENGINE,
+    stream: 'audio',
+    ...(device ? { source: `[[${device}]]` } : {}),
+    parameters: Object.fromEntries(L6MAX_CONTROLS.filter((c) => values[c.id] !== undefined).map((c) => [c.id, values[c.id]!])),
+  };
+}
+
+/** Its scenes as Program Change numbers, by its MIDI chart: 0–2, A to C; D's number is not stated. */
+export const L6MAX_SCENES: readonly { readonly label: string; readonly program?: number }[] = [
+  { label: 'A', program: 0 },
+  { label: 'B', program: 1 },
+  { label: 'C', program: 2 },
+  { label: 'D' },
+];
+export const recallMessage = (program: number, channel: number): number[] => [0xc0 | (channel - 1), program];
