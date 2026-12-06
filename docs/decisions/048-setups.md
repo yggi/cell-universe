@@ -40,9 +40,9 @@ webmidi's setup says where the browser sends MIDI; this one says what is plugged
 - The source's MIDI is asked first, so the sentence says whether it was played at all: "Circuit Tracks answers MIDI and was played, but no sound from Circuit Tracks reached Scarlett 2i2 USB; Scarlett 2i2 USB on to the computer was checked before, so the signal stops between Circuit Tracks and Scarlett 2i2 USB: the cable, Circuit Tracks' output or Scarlett 2i2 USB's input (inputs 1/2)."
 - Where nothing on the way can be played, the sentence says so, and the person's word is asked.
 
-### 6. The node graph is next
+### 6. The node graph
 
-Devices as nodes, routes as wires and the signal on them, drawn from the same graph (`graphOf`) with Svelte Flow (decision 014); today a setup is drawn as lists.
+Devices as nodes, routes as wires and the signal on them, drawn from the same graph (`graphOf`) with Svelte Flow (decision 014), above the lists: [decision 051](051-the-setup-graph.md).
 
 ## Why
 
