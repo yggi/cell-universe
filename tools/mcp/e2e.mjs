@@ -2,7 +2,7 @@
 // started as an agent's client starts it and spoken to over its stdio, the tab is linked from Settings → Agent in
 // headless Chromium, each tool is called and answered from the tab, a wrong argument is said; the agent writes a note,
 // tags it twice and undoes the second, refused the first since it changed after, makes a crate the person's Ctrl Z
-// takes away again (decision 061); a reload links again, and Unlink takes the tools away.
+// takes away again (decision 062); a reload links again, and Unlink takes the tools away.
 //   node tools/mcp/e2e.mjs
 
 import { spawn } from 'node:child_process';
@@ -105,7 +105,7 @@ try {
   check(!devs.isError && /devices are plugged in/.test(devs.content[0].text), 'devices reads the devices');
   check(/answered 7 calls, the last devices/.test(await group.innerText()), 'the tab shows what it answered');
 
-  // ── what changes the library, each change in its one history (decision 061) ─────────────────────────────────────
+  // ── what changes the library, each change in its one history (decision 062) ─────────────────────────────────────
   const field = (r, key) => new RegExp(`"${key}": ?"?([^",\n]+)"?`).exec(r.content[0].text)?.[1];
   const wrote = await call('write_note', { title: 'Ideas', body: 'Kicks to try.' });
   const note = field(wrote, 'name');

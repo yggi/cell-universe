@@ -9,12 +9,12 @@
 </script>
 
 <script lang="ts" generics="T">
-  // A tree as the WAI-ARIA tree pattern has it (decision 023): one tab stop, the arrows to move, open and close, Home and
-  // End, Enter or Space to choose, a letter typed to jump to the next row it starts. The rows are the caller's (a snippet);
-  // what is open is the caller's too, so a filter can open everything and the open page keep its branch open.
+  // A tree as the WAI-ARIA tree pattern has it (cell-universe decision 023): one tab stop, the arrows to move, open and
+  // close, Home and End, Enter or Space to choose, a letter typed to jump to the next row it starts. The rows are the
+  // caller's (a snippet); what is open is the caller's too, so a filter can open everything and the open row keep its
+  // branch open. A row dragged carries its data as `dragType` (and as text, for a drop elsewhere); a drop takes only that.
   import type { Snippet } from 'svelte';
-  import Icon from './Icon.svelte';
-  import { carries, carry, taken } from './dnd';
+  import Glyph from './Glyph.svelte';
 
   let {
     nodes,
@@ -27,6 +27,7 @@
     dragData,
     canDrop,
     ondropData,
+    dragType = 'text/plain',
   }: {
     nodes: readonly TreeNode<T>[];
     label: string;
@@ -41,7 +42,18 @@
     /** Whether a row takes what is dropped on it (a crate, a bundle). */
     canDrop?: (node: TreeNode<T>) => boolean;
     ondropData?: (node: TreeNode<T>, data: string) => void;
+    /** The type a row's data is dragged as, and the only one a drop takes: an app's own (`text/x-…`). */
+    dragType?: string;
   } = $props();
+
+  function carry(e: DragEvent, data: string): void {
+    const t = e.dataTransfer;
+    if (!t) return;
+    t.effectAllowed = 'copyMove';
+    t.setData(dragType, data);
+    if (dragType !== 'text/plain') t.setData('text/plain', data);
+  }
+  const carries = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes(dragType);
   let over = $state<string | null>(null);
 
   interface Flat {
@@ -141,16 +153,16 @@
       style:--depth={f.depth - 1}
       draggable={drag ? 'true' : undefined}
       class:over={over === f.node.id}
-      ondragstart={(e) => drag && carry(e, { page: drag })}
+      ondragstart={(e) => drag && carry(e, drag)}
       ondragover={(e) => {
-        if (canDrop?.(f.node) && carries(e, 'page')) {
+        if (canDrop?.(f.node) && carries(e)) {
           e.preventDefault();
           over = f.node.id;
         }
       }}
       ondragleave={() => over === f.node.id && (over = null)}
       ondrop={(e) => {
-        const data = taken(e, 'page');
+        const data = e.dataTransfer?.getData(dragType) || undefined;
         over = null;
         if (data && canDrop?.(f.node)) {
           e.preventDefault();
@@ -171,7 +183,7 @@
             toggle(f.node);
           }}
         >
-          <Icon name="chevron" size="0.9em" />
+          <Glyph shape="chevron" size="0.9em" />
         </span>
       {:else}
         <span class="caret" aria-hidden="true"></span>
@@ -193,33 +205,33 @@
     min-height: 30px;
     padding: 0 0.75rem 0 calc(0.4rem + var(--depth) * 0.9rem);
     cursor: pointer;
-    color: var(--text);
+    color: var(--cell-ui-text);
     font-size: 0.875rem;
     min-width: 0;
     user-select: none;
   }
   .row:hover {
-    background: var(--hover);
+    background: var(--cell-ui-hover);
   }
   .row:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--cell-ui-accent);
     outline-offset: -2px;
   }
   .row[aria-selected='true'] {
-    background: var(--accent-soft);
-    box-shadow: inset 2px 0 0 var(--accent);
+    background: var(--cell-ui-accent-soft);
+    box-shadow: inset 2px 0 0 var(--cell-ui-accent);
     font-weight: 600;
   }
   .row.over {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px var(--accent);
+    background: var(--cell-ui-accent-soft);
+    box-shadow: inset 0 0 0 1px var(--cell-ui-accent);
   }
   .caret {
     flex: none;
     width: 1rem;
     display: inline-grid;
     place-items: center;
-    color: var(--faint);
+    color: var(--cell-ui-faint);
     transition: transform 120ms ease;
   }
   .caret.open {

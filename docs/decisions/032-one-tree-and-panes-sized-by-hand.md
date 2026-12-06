@@ -22,7 +22,7 @@ Every one stays in the palette (Ctrl K).
 
 **The bar's trail** (`src/app/Crumbs.svelte`): Library › the view, or Devices › the device for a snapshot › its folders (a long path its first and last, the whole in the title; a folder named as its view left out) › the page with its kind's code, then ‹ n/m › to step through the pages beside it and ▾ to list them.
 
-**Panes are sized by hand** (`src/app/Resizer.svelte`): the tree's and the context's inner edges drag, from 200 to 560 px and 240 to 600 px; the arrows move one 16 px (Shift 64), Home and End go to the least and most, Enter or a double click to the default (288 and 320 px); the widths are kept in `localStorage`. The breakpoints of decision 017 stand.
+**Panes are sized by hand** (`src/ui/Splitter.svelte` since decision 061): the tree's and the context's inner edges drag, from 200 to 560 px and 240 to 600 px; the arrows move one 16 px (Shift 64), Home and End go to the least and most, Enter or a double click to the default (288 and 320 px); the widths are kept in `localStorage`. The breakpoints of decision 017 stand.
 
 **A view's head is a line**: the title at 1.15 to 1.4 rem with its label beside it, and what the view is in one line that opens on hover; the view's padding is 1 rem.
 

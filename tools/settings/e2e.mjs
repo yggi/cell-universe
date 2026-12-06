@@ -66,7 +66,11 @@ try {
   await row('look').locator('select').selectOption('phosphor');
   check(await until((t) => !!t && /settings:\n {2}look: phosphor\n---/.test(t)), 'a look chosen writes settings.md with that alone');
   await page.getByRole('button', { name: 'Undo' }).click();
-  check(await until((t) => t === null), 'Undo takes the page it made away again (decision 061)');
+  check(await until((t) => t === null), 'Undo takes the page it made away again (decision 062)');
+  await page
+    .getByText(/^Undone: /)
+    .first()
+    .waitFor({ timeout: 5000 });
 
   const slider = row('a4').locator('input[type=range]');
   await slider.evaluate((el) => {
@@ -77,7 +81,9 @@ try {
     el.dispatchEvent(new Event('change', { bubbles: true }));
   });
   check(await until((t) => !!t && t.includes('  a4: 442\n')), 'A4 dragged to 442 is written on release');
-  check((await row('a4').innerText()).includes('442 Hz'), 'and shown as 442 Hz');
+  let shownAs = false;
+  for (const end = Date.now() + 3000; !shownAs && Date.now() < end; await page.waitForTimeout(50)) shownAs = (await row('a4').innerText()).includes('442 Hz');
+  check(shownAs, 'and shown as 442 Hz');
 
   // by hand, as in SilverBullet: a value no setting takes, and a key of someone else's
   await page.evaluate(async () => {

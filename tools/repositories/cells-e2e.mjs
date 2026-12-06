@@ -67,7 +67,7 @@ try {
   const home = await listing('library/repositories');
   if (home.join() !== 'cells.md') fail.push(`home holds ${home.join(', ')} under repositories/, not only cells.md`);
   const text = await opfs('library/repositories/cells.md');
-  if (!/adapter: cells/.test(text ?? '') || !/address: "?github:yggi\/cells#v0\.34\.0/.test(text ?? '')) fail.push(`its page: ${text}`);
+  if (!/adapter: cells/.test(text ?? '') || !/address: "?github:yggi\/cells#v0\.35\.0/.test(text ?? '')) fail.push(`its page: ${text}`);
 
   step('a seed fragment, read-only, heard');
   await page.evaluate(() => (location.hash = '#/scores/repositories/cells/fragments/bass/01-root-bass'));
@@ -106,7 +106,7 @@ try {
   if (!(await opfs('library/cells/bass/01-root-bass.md'))?.includes('step=2n 0 4')) fail.push('the edit was not saved');
 
   step('the save undone');
-  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await page.locator('li.toast', { hasText: 'root_bass_mine saved.' }).getByRole('button', { name: 'Undo' }).click();
   await page.waitForFunction(
     async () => {
       const dir = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('cells')).getDirectoryHandle('bass');

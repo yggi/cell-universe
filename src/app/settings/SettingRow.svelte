@@ -4,7 +4,7 @@
   import type { Setting } from '../../core';
   import { session } from '../session.svelte';
   import { settings, shown } from '../settings.svelte';
-  import Slider from '../widgets/Slider.svelte';
+  import Slider from '../../ui/Slider.svelte';
 
   let { setting: s }: { setting: Setting } = $props();
   const value = $derived(settings.get(s.key));

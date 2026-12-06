@@ -1,5 +1,5 @@
 /**
- * The library's changes, one history (decision 061): every change to the library is files written and files removed, and
+ * The library's changes, one history (decision 062): every change to the library is files written and files removed, and
  * what each of those paths held before it is kept, so the change is undone by writing that back. A change is undone only
  * where its files are still as it left them, or after the person is told which are not. Pure: the app reads and hashes.
  */
@@ -40,7 +40,7 @@ export function changedSince(left: readonly Left[], now: readonly Left[]): strin
 export const sizeOf = (before: readonly Before[]): number =>
   before.reduce((n, h) => n + (h.data === null ? 0 : typeof h.data === 'string' ? h.data.length * 2 : h.data.byteLength), 0);
 
-/** The history kept: at most this many changes, and at most this many bytes of what they replaced (decision 061). */
+/** The history kept: at most this many changes, and at most this many bytes of what they replaced (decision 062). */
 export const KEPT_CHANGES = 50;
 export const KEPT_BYTES = 64 * 1024 * 1024;
 

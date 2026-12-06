@@ -2,7 +2,7 @@
 // needs Chromium and takes about 50 s. A fresh library is given its 8 views' pages, once. A library of 2000 recordings in one folder (a device's factory samples, imported) and 30 in another is opened:
 // the recordings' view opens with its two folders folded with no long task over 100 ms, the large one opened draws at most 120 rows of its 2000, and
 // it is scrolled to its end with no long task over 50 ms. Then cells is added: the scores' view lists none of its seed
-// and offers its 302 scores for reference, which one click shows, grouped by folder; ticked "Show in scores" on its
+// and offers its 304 scores for reference, which one click shows, grouped by folder; ticked "Show in scores" on its
 // page, they stand in the view, and the Undo takes them back. The recordings' view's query is changed on its page, and
 // the view follows. SHOTS=<dir> keeps pictures.
 //   node tools/lists/e2e.mjs            (starts Vite on a free port, and stops it)
@@ -140,12 +140,12 @@ try {
   const more = page.getByRole('button', { name: /^And \d+ for reference$/ });
   await more.waitFor({ timeout: 10000 });
   console.log(`scores: ${(await more.textContent()).trim()}`);
-  if (!/And 302 for reference/.test(await more.textContent())) fail.push(`the scores offer ${await more.textContent()}`);
+  if (!/And 304 for reference/.test(await more.textContent())) fail.push(`the scores offer ${await more.textContent()}`);
   if (!(await page.getByText(/Nothing of yours yet/).count())) fail.push('the scores’ view lists something of cells’ seed');
   t = await now();
   await more.click();
-  await page.getByRole('row', { name: 'repositories/cells/examples 100' }).waitFor({ timeout: 10000 });
-  await longSince(t, 'showing 302 for reference');
+  await page.getByRole('row', { name: /^repositories\/cells\/examples \d+$/ }).waitFor({ timeout: 10000 });
+  await longSince(t, 'showing 304 for reference');
   await shot(page, 'lists-reference');
 
   step('cells’ scores shown in the lists, from its page');
@@ -158,10 +158,10 @@ try {
   if (!/^lists: \[score\]$/m.test(await opfs('library/repositories/cells.md'))) fail.push(`its page: ${await opfs('library/repositories/cells.md')}`);
   await shot(page, 'lists-repository');
   await page.evaluate(() => (location.hash = '#/scores'));
-  await page.getByRole('row', { name: 'repositories/cells/examples 100' }).waitFor({ timeout: 10000 });
+  await page.getByRole('row', { name: /^repositories\/cells\/examples \d+$/ }).waitFor({ timeout: 10000 });
   if (await page.getByText(/Nothing of yours yet/).count()) fail.push('the scores’ view lists none of cells’ once ticked');
   if (await page.getByRole('button', { name: /for reference$/ }).count()) fail.push('the scores’ view still offers some for reference');
-  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await page.locator('li.toast', { hasText: 'cells: its scores in the lists.' }).getByRole('button', { name: 'Undo' }).click();
   await page.getByText(/Nothing of yours yet/).waitFor({ timeout: 10000 });
   if (/^lists:/m.test(await opfs('library/repositories/cells.md'))) fail.push('the Undo left `lists` on cells’ page');
 

@@ -1,4 +1,4 @@
-// The library's changes, one history (decision 061): every change the person, a provider or the agent makes to the library
+// The library's changes, one history (decision 062): every change the person, a provider or the agent makes to the library
 // goes through `change`, which reads what each path it touches held, writes and removes through the session, and keeps
 // that, so the toast's Undo, Ctrl Z, the bell's list and the agent's `undo` all undo the same way. A change is undone
 // where its files are still as it left them; where not, the person is asked first and the agent refused. A device's

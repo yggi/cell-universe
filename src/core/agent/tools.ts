@@ -84,11 +84,14 @@ function problemWith(s: Schema, v: unknown, at: string): string | undefined {
 /** What is wrong with a call's arguments against its tool's schema, said to the agent; nothing when they fit. */
 export const checkArgs = (schema: Schema, args: unknown): string | undefined => problemWith(schema, args ?? {}, '');
 
-/** A value as JSON carries it: a list, a number, text, or nothing. */
+/** A value as JSON carries it: a list, a record, a number, text, or nothing. */
 function plain(v: unknown): unknown {
   if (v === undefined || v === null) return undefined;
   if (Array.isArray(v)) return v.map(plain);
+  if (v instanceof Set) return [...v].map(plain);
   if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') return v;
+  if (typeof v === 'object' && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null))
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
   return String(v);
 }
 

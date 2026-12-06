@@ -1,4 +1,4 @@
-# 061 · One history of the library's changes
+# 062 · One history of the library's changes
 
 **Date:** 2026-12-06 · **Status:** accepted (the owner, 2026-12-06: "go ahead with the agent plan. check the overall undo architecture while you are at it. is it coherent, one shared system?").
 

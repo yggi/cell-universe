@@ -7,13 +7,8 @@
   import { remotes } from '../remotes.svelte';
 
   let { page }: { page: CratePage | BundlePage } = $props();
-  // a link in a space names its page from the space's root (decision 058); one the adapter made names it in full
-  const root = $derived(remotes.rootOf(page.name));
-  const pages = $derived(
-    (page.kind === 'crate' ? page.members : slotted(page.slots))
-      .map((n) => remotes.get(n) ?? (root ? remotes.get(`${root}/${n}`) : undefined))
-      .filter((p): p is LibraryPage => !!p),
-  );
+  // its links named in full: an adapter makes them so, and a space's are put under its repository's page as it is read
+  const pages = $derived((page.kind === 'crate' ? page.members : slotted(page.slots)).map((n) => remotes.get(n)).filter((p): p is LibraryPage => !!p));
   const made = $derived(remotes.made(page.name));
   const kinds = $derived([...new Set(pages.map((p) => p.kind))]);
 </script>

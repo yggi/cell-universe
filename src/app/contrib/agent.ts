@@ -1,6 +1,6 @@
 // What an agent may do through the bridge (decision 057): what only reads, the library at a glance, a query in the views'
 // own language (decision 035), a page, the devices; then what changes the library, each change in its one history with
-// an Undo (decision 061, `agent-changes.ts`). The link's own settings are a group of the Settings view, kept in this
+// an Undo (decision 062, `agent-changes.ts`). The link's own settings are a group of the Settings view, kept in this
 // browser (decision 050).
 import { MAX_ROWS, nearNames, overviewOf, pageAnswer, queryAnswer, said, type DevicePage } from '../../core';
 import AgentSettings from '../settings/AgentSettings.svelte';
@@ -28,7 +28,8 @@ const overview: AgentTool = {
   run: () => {
     open();
     const o = overviewOf(everyPage(), placeOf);
-    return said(`${o.pages} pages; ${Object.keys(o.places).length - (o.places.home ? 1 : 0)} repositories beside home.`, o);
+    const repositories = session.pages.filter((p) => p.kind === 'repository').length;
+    return said(`${o.pages} pages; ${repositories} ${repositories === 1 ? 'repository' : 'repositories'} beside home.`, o);
   },
 };
 

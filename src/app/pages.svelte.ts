@@ -1,5 +1,5 @@
 // A page made, renamed, retagged, copied or deleted (decision 023): each a change of whole files through the library's one
-// history (decision 061), so the tree and the views follow and the toast's Undo, Ctrl Z and the bell undo it; a delete
+// history (decision 062), so the tree and the views follow and the toast's Undo, Ctrl Z and the bell undo it; a delete
 // asks first when other pages link to what it takes (decision 022: a loss is told before it happens).
 import {
   copyOf,

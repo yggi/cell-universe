@@ -5,7 +5,7 @@ import { decodeWav, isItem, outline, type LibraryPage } from '../core';
 import { fileOf } from './page-file';
 import { keepJson, keptRecord } from './kept';
 
-export const COLUMNS = 24;
+const COLUMNS = 24;
 const KEY = 'waveicons';
 const MAX_KEPT = 3000;
 

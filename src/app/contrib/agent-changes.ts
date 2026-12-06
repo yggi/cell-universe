@@ -1,5 +1,5 @@
 // What an agent may change through the bridge (decision 057's second step): tags on pages, a note, a crate and its
-// members, a Circuit Tracks pack composed; each a change in the library's one history (decision 061), told to the person
+// members, a Circuit Tracks pack composed; each a change in the library's one history (decision 062), told to the person
 // as a toast with its Undo and kept in the bell's list marked as the agent's; the history read, and a change of the
 // agent's undone where its files are still as it left them. Only pages at home are changed; a repository's are read-only.
 import {

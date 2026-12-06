@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { typing } from './app/keys';
+  import { typing } from './ui/typing';
   import { untrack } from 'svelte';
   import Icon from './app/Icon.svelte';
-  import Spinner from './app/widgets/Spinner.svelte';
+  import Spinner from './ui/Spinner.svelte';
   // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and its
   // context. A pane the screen has no room for is a drawer, opened from the bar.
   import Context from './app/Context.svelte';
@@ -10,7 +10,7 @@
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
   import Crumbs from './app/Crumbs.svelte';
   import { midiLog } from './app/midilog.svelte';
-  import Resizer from './app/Resizer.svelte';
+  import Splitter from './ui/Splitter.svelte';
   import PageView from './app/PageView.svelte';
   import { route } from './app/route.svelte';
   import { changes, undoChange } from './app/changes.svelte';
@@ -19,13 +19,18 @@
   import { writeViews } from './app/views.svelte';
   import { theme } from './app/theme.svelte';
   import Tree from './app/Tree.svelte';
-  import Bell from './app/Bell.svelte';
-  import Palette, { type Command } from './app/Palette.svelte';
+  import NoticeBell from './ui/NoticeBell.svelte';
+  import ChangeList from './app/ChangeList.svelte';
+  import LibraryPalette from './app/LibraryPalette.svelte';
+  import type { Command } from './ui/Palette.svelte';
   import { actionsAnywhere, actionsHere, screenOf, sectionsHere, type Subject } from './app/contrib';
   import { selection } from './app/selection.svelte';
   import { here } from './app/here.svelte';
-  import Dialogs from './app/Dialogs.svelte';
-  import Toaster from './app/Toaster.svelte';
+  import Dialogs from './ui/Dialogs.svelte';
+  import PagePick from './app/PagePick.svelte';
+  import { dialogs, type PickOptions } from './app/dialogs.svelte';
+  import Toaster from './ui/Toaster.svelte';
+  import { notices } from './app/notify.svelte';
   import { agent } from './app/agent.svelte';
 
   void session.start().then(writeViews);
@@ -95,7 +100,7 @@
       e.preventDefault();
       palette = !palette;
     } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !typing(e.target)) {
-      // the library's last change undone (decision 061); in a field the browser's own undo stays
+      // the library's last change undone (decision 062); in a field the browser's own undo stays
       e.preventDefault();
       if (changes.latest && !session.busy) void undoChange();
     } else if (!typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -133,7 +138,7 @@
       <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online}></span>MIDI{#if online}<span class="num">{online}</span>{/if}
     </a>
     {#if midiLog.recording}<a class="midi rec" href="#/midi" title="The MIDI log is recording a trace"><span class="led"></span>REC</a>{/if}
-    <Bell />
+    <NoticeBell {notices}><ChangeList /></NoticeBell>
     <button class="ghost icon" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
       <Icon name={theme.mode === 'dark' ? 'sun' : 'moon'} />
     </button>
@@ -142,7 +147,7 @@
 
   {#if treeFixed.current}
     <div class="pane tree"><Tree /></div>
-    <Resizer width={treeWidth} side="left" column={2} label="The library's width" />
+    <Splitter width={treeWidth} side="left" column={2} row={2} label="The library's width" />
   {/if}
 
   <main class="pane view" bind:this={main}>
@@ -177,13 +182,17 @@
 
   {#if contextFixed.current && hasContext}
     <div class="pane context"><Context /></div>
-    <Resizer width={contextWidth} side="right" column={3} label="The context's width" />
+    <Splitter width={contextWidth} side="right" column={3} row={2} label="The context's width" />
   {/if}
 </div>
 
-<Toaster />
-<Dialogs />
-<Palette {actions} bind:open={palette} />
+<Toaster {notices} />
+<Dialogs {dialogs}>
+  {#snippet custom(o, take)}
+    {#if o.kind === 'pick'}<PagePick o={o as PickOptions & typeof o} {take} />{/if}
+  {/snippet}
+</Dialogs>
+<LibraryPalette {actions} bind:open={palette} />
 
 <dialog bind:this={keysSheet} class="keys" aria-label="Keyboard shortcuts" onclick={outside(keysSheet)}>
   <div class="dhead"><span class="label">Keyboard</span><button class="ghost icon" aria-label="Close" onclick={() => keysSheet?.close()}><Icon name="close" /></button></div>

@@ -1,7 +1,7 @@
 // The L6max's mixer as heard and as set from here (decisions 055 and 056): each device's state followed from its control
 // port while its page is open, kept for the visit; a value sent from here known as sent. A control never heard has no way
 // back, so sending to one is asked first (decision 022, as the EP-133's X and Y are), once a visit, or never again in
-// this browser; a preset sent or a scene recalled is kept in the library's history (decision 061) with an Undo that
+// this browser; a preset sent or a scene recalled is kept in the library's history (decision 062) with an Undo that
 // sends back what was heard before.
 import { SvelteMap } from 'svelte/reactivity';
 import { L6MAX_CONTROLS, L6MAX_MIXER, UNHEARD, controlById, followMixer, overwrites, recallMessage, sent, setMessages, type DevicePage, type MixerState } from '../../../core';

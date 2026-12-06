@@ -58,7 +58,23 @@ export function spacePage(root: string, path: string, text: string): RemotePage 
   const name = `${root}/${path.replace(/\.md$/, '')}`;
   const r = readEntry(name, text);
   if ('problems' in r) return { problem: `${path}: ${r.problems.map((p) => `line ${p.line}, ${p.message}`).join('; ')}` };
-  return { page: r.page as LibraryPage, text, made: false };
+  return { page: rooted(root, r.page), text, made: false };
+}
+
+/**
+ * A page's links named from the library's root: a link in a space names its page from the space's root (decision 058),
+ * so a crate's members and a bundle's slots and placements are put under the repository's page once, as the space is read.
+ */
+function rooted(root: string, page: LibraryPage): LibraryPage {
+  const at = (n: string) => `${root}/${n}`;
+  if (page.kind === 'crate') return { ...page, members: page.members.map(at) };
+  if (page.kind === 'bundle')
+    return {
+      ...page,
+      slots: Object.fromEntries(Object.entries(page.slots).map(([k, l]) => [k, l.map((n) => (n === null ? n : at(n)))])),
+      placements: page.placements.map((p) => (p.item ? { ...p, item: at(p.item) } : p)),
+    };
+  return page;
 }
 
 /** A space's pages read: each page, and each file that isn't one the library can read, named. */

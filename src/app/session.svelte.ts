@@ -56,7 +56,7 @@ export interface TaskWords {
   readonly what: string;
   progress: string;
   said: string;
-  /** What its toast offers, when the run chose it (a change's Undo, decision 061). */
+  /** What its toast offers, when the run chose it (a change's Undo, decision 062). */
   offer?: Notice['action'];
 }
 
