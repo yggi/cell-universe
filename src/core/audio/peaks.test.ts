@@ -36,6 +36,16 @@ describe('peaks', () => {
     expect(of(t.channels[0]!.subarray(80, 180))).toEqual(of(take.subarray(a, b)));
   });
 
+  it('draw a short take with a pair a column, its duration and envelope the same', () => {
+    const p = peaksOf(take.subarray(0, 10 * PEAK_BLOCK), 48000);
+    const t = peaksTake(p, 4000);
+    expect(t.channels[0]!.length).toBeGreaterThanOrEqual(4000);
+    expect(t.channels[0]!.length / t.sampleRate).toBeCloseTo(peaksTake(p).channels[0]!.length / peaksTake(p).sampleRate, 9);
+    const of = (x: Float32Array) => [Math.min(...x), Math.max(...x)];
+    expect(of(t.channels[0]!)).toEqual(of(p.minmax));
+    expect(peaksTake(p, 0).channels[0]).toBe(p.minmax);
+  });
+
   it('are kept under .peaks/ by the hash of the file', () => {
     expect(peaksPath(`sha256:${'ab'.repeat(32)}`)).toBe(`.peaks/${'ab'.repeat(32)}.peaks`);
   });

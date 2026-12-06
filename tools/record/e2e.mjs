@@ -1,9 +1,10 @@
 // Record's end-to-end check (issue #14, decision 024), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // Chromium's fake microphone plays a known file in a loop; the check records one take with the page's main thread
 // blocked for 2000 ms in the middle of it, then requires the take to follow the file at one lag throughout, nothing
-// dropped or repeated, its pre-roll and length as set; and before that, that previewing keeps nothing on disk;
-// after it, the take saved and its edge dragged and a cut placed in the sample editor, its harmonograph and scalogram
-// drawn, and the edit resampled to the EP-133's rate. SHOTS=<dir> keeps pictures.
+// dropped or repeated, its pre-roll and length as set, saved as a page as it ended (decision 031) and the take under
+// way drawn while it ran; before that, that previewing keeps nothing; after it, a direct take and a rename, then the
+// first take opened, its edge dragged and a cut placed in the sample editor, its harmonograph and scalogram drawn,
+// and the edit resampled to the EP-133's rate. SHOTS=<dir> keeps pictures.
 //   node tools/record/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -84,14 +85,15 @@ try {
   await page.goto(`http://localhost:${port}/#/record`);
   await page.getByLabel('Channels').selectOption('1');
   await page.getByRole('button', { name: 'Open the input' }).click();
-  await page.getByRole('checkbox', { name: 'Release' }).check();
-  await page.locator('.range input').first().fill('300');
-  const status = page.locator('[aria-live="polite"]').filter({ hasText: /Preview|Armed/ });
+  await page.getByRole('checkbox', { name: 'Release on' }).check();
+  await page.locator('.controls .main input[type=range]').nth(2).fill('300');
+  const status = page.locator('.transport .status strong');
 
   step('previewing');
   // Previewing: a take starts and ends, and nothing is written.
-  await status.filter({ hasText: /the last preview started at .*ended at/ }).waitFor({ timeout: 15000 });
-  const preview = await status.textContent();
+  await status.filter({ hasText: /^Preview: (triggered|releasing)$/ }).waitFor({ timeout: 15000 });
+  await status.filter({ hasText: /^Preview: waiting$/ }).waitFor({ timeout: 15000 });
+  const preview = 'a preview triggered and ended';
   const written = await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
     try {
@@ -104,35 +106,51 @@ try {
     }
   });
   if (written) fail.push(`previewing wrote ${written} takes`);
+  if (await page.locator('.takes article.take').count()) fail.push('previewing listed a take');
 
   step('arming');
-  // Armed: wait for silence, arm, block the main thread once the take is recording.
-  await status.filter({ hasText: /Preview: waiting/ }).waitFor({ timeout: 15000 });
-  await page.getByRole('button', { name: 'Arm' }).click();
+  // Armed: wait for silence, arm, block the main thread once the take is recording; the take under way is drawn.
+  await page.getByRole('button', { name: 'Arm', exact: true }).click();
   await status
-    .filter({ hasText: /Armed: recording/ })
+    .filter({ hasText: /^Recording$/ })
     .waitFor({ timeout: 15000 })
     .catch(async (e) => {
-      throw new Error(
-        `no recording 15 s after arming; the status reads: ${await status.allTextContents()}; bloom ${await page.locator('[data-bloom]').evaluateAll((els) => els.map((el) => el.dataset.bloom).join(' '))}`,
-        { cause: e },
-      );
+      throw new Error(`no recording 15 s after arming; the status reads: ${await status.allTextContents()}`, { cause: e });
     });
+  await page
+    .locator('.now.on canvas')
+    .waitFor({ timeout: 5000 })
+    .catch(() => fail.push('the take under way is not drawn'));
   await page.waitForTimeout(300);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/record-recording.png` });
   const countsBefore = await counts();
   await page.evaluate((ms) => {
     const end = performance.now() + ms;
     while (performance.now() < end);
   }, BLOCK_MS);
-  step('waiting for the take');
-  await page.locator('.takes article').waitFor({ timeout: 15000 });
+  step('waiting for the take, saved as it ends');
+  await page.locator('.takes article.take').first().waitFor({ timeout: 15000 });
+  // armed stays armed for the next phrase (decision 031): disarmed here, before the file loops into its noise again
+  if (!(await page.getByRole('button', { name: 'Armed', exact: true }).isVisible())) fail.push('the recorder disarmed after a take');
+  await page.getByRole('button', { name: 'Armed', exact: true }).click();
   const countsAfter = await counts();
 
   const take = await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
-    const d = await root.getDirectoryHandle('takes');
-    for await (const [, h] of d.entries()) return Array.from(new Uint8Array(await (await h.getFile()).arrayBuffer()));
+    let d = await root.getDirectoryHandle('library');
+    for (const p of ['recordings', 'takes']) d = await d.getDirectoryHandle(p);
+    for await (const [name, h] of d.entries()) if (name.endsWith('.wav')) return Array.from(new Uint8Array(await (await h.getFile()).arrayBuffer()));
   });
+  const left = await page.evaluate(async () => {
+    try {
+      let n = 0;
+      for await (const _ of (await (await navigator.storage.getDirectory()).getDirectoryHandle('takes')).keys()) n++;
+      return n;
+    } catch {
+      return 0;
+    }
+  });
+  if (left) fail.push(`${left} take files left in the recorder's storage after the take was saved`);
   const bytes = Buffer.from(take);
   if (process.env.TAKE_OUT) writeFileSync(process.env.TAKE_OUT, bytes);
   const format = bytes.readUInt16LE(20);
@@ -212,12 +230,28 @@ try {
   if (weakest < 0.8) fail.push(`a window correlates ${weakest.toFixed(3)} with the file`);
   if (Math.abs(preRoll - 0.05) > 0.001) fail.push(`pre-roll ${preRoll} s, not 50 ms`);
   if (Math.abs(length - 3.35) > 0.02) fail.push(`take is ${length} s past its gaps, not 3 s of noise and 300 ms of release and 50 ms before it`);
-  if (process.env.SHOTS) await page.locator('section.take').screenshot({ path: `${process.env.SHOTS}/record.png` });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/record.png` });
+
+  // A direct take: Record now, whatever the trigger, until stopped; a second row, marked direct.
+  step('a direct take');
+  await page.locator('.transport').getByRole('button', { name: '● Record' }).click();
+  await status.filter({ hasText: /^Recording directly$/ }).waitFor({ timeout: 5000 });
+  await page.waitForTimeout(800);
+  await page.locator('.transport').getByRole('button', { name: '■ Stop' }).click();
+  await page.locator('.takes article.take').nth(1).waitFor({ timeout: 15000 });
+  if (!(await page.locator('.takes article.take').first().getByText('direct').isVisible())) fail.push('the newest take is not the direct one');
+  // renamed in place: its page's title
+  const titleField = page.locator('.takes article.take').first().getByLabel("The take's title");
+  await titleField.fill('A direct one');
+  await titleField.press('Enter');
+  await page.waitForTimeout(1000);
+  if ((await titleField.inputValue()) !== 'A direct one') fail.push(`the rename did not hold: ${await titleField.inputValue()}`);
+  if (process.env.SHOTS) await page.locator('section.takes').screenshot({ path: `${process.env.SHOTS}/takes.png` });
 
   // The take saved opens as its page, where the editor's edge is dragged on the waveform and a cut placed, and its
   // harmonograph drawn as it plays (decision 028).
   step('editing the take');
-  await page.locator('.takes article').getByRole('button', { name: 'Save' }).click();
+  await page.locator('.takes article.take').nth(1).getByRole('button', { name: 'Open' }).click();
   const wave = page.locator('.editor .wave');
   await wave.waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
