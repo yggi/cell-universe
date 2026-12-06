@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { cellsFromMidi, codeShifts, compileSource, pieceMidi, readMidi as readCellsMidi, writeMidi } from '@yggi/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
-import { readMidi } from '../midi/smf';
+import { readMidi, writeMidi as writeSmf } from '../midi/smf';
 import { seedFiles } from '../seed';
 
 const resolve = resolverOf(EMPTY_LAYER);
@@ -43,11 +43,31 @@ describe('cells expresses, over a harmony written in cells', () => {
   });
 });
 
-describe('what cells lacks', () => {
-  it('reads an outside score as flat lines at the grid’s rate, not as a harmony: index 3 is the next chord’s, not the octave', async () => {
+describe('cells expresses, over an outside score', () => {
+  it('an arpeggiator over the seed’s chords, held through their bars: imported as a harmony, read in force', async () => {
     const files = await seedFiles(sha256);
     const chords = files.find((f) => f.path === 'scores/seed/chords-am-f-c-g.mid')!.data as Uint8Array;
     const imported = cellsFromMidi(readCellsMidi(chords) as never, 'Chords') as { source: string };
+    const line = /^&chords .*$/m.exec(imported.source)![0];
+    expect(line).toBe('&chords step=4n [-3,0,4]@4 [-7,-3,0]@4 [-5,0,4]@4 [-5,-1,2]@4');
+    const text = `&bar meter("4/4") step=free(120bpm, 72..180) laps=4\n${line}\n&arp over=&chords step=16n 0 1 2 3 4 5\n` + out('&arp * &lead');
+    expect(play(text, 8)).toEqual([57, 60, 64, 69, 72, 76, 57, 60]);
+  });
+});
+
+describe('what cells lacks', () => {
+  it('reads chords held short of their bar as a line with rests, not a harmony: index 3 is the next chord’s (yggi/cells#1052)', () => {
+    // the seed's chords, each a sixteenth short of its bar, as stabs or a staccato part are
+    const CH = [
+      [57, 60, 64],
+      [53, 57, 60],
+      [55, 60, 64],
+      [55, 59, 62],
+    ];
+    const notes = CH.flatMap((c, b) => c.map((key) => ({ channel: 0, key, velocity: 88, tick: b * 384, ticks: 384 - 24 })));
+    const imported = cellsFromMidi(readCellsMidi(writeSmf({ ppq: 96, name: 'Chords', meter: { numerator: 4, denominator: 4 }, notes, end: 4 * 384 })) as never, 'Chords') as {
+      source: string;
+    };
     const line = /^&chords .*$/m.exec(imported.source)![0];
     expect(line).toBe('&chords step=16n [-3,0,4]@15 ~ [-7,-3,0]@15 ~ [-5,0,4]@15 ~ [-5,-1,2]@15 ~');
     const text = `&bar meter("4/4") step=free(120bpm, 72..180) laps=4\n${line}\n&arp over=&chords step=16n 0 1 2 3\n` + out('&arp * &lead');
