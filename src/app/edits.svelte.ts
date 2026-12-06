@@ -1,5 +1,6 @@
 // What the context pane does to the library (decision 017): a page put into a crate or a pack or taken out, a crate
 // made, a file downloaded. Each is a write of whole pages through the session, so the tree and the views follow.
+import { download } from './files';
 import {
   adding,
   attachmentPath,
@@ -82,18 +83,11 @@ export const inPack = (pack: BundlePage, page: LibraryPage, put: boolean) =>
     await session.write([compositionPage(c, { previous: pack })]);
   });
 
-function save(bytes: Uint8Array | string, name: string, type: string) {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: name });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
 /** The page's file as it is kept (an item's or a bundle's attachment). */
 export const downloadFile = (page: LibraryPage) =>
   session.task('Reading the file…', async () => {
     if (!('attachment' in page) || !page.attachment) return;
-    save(
+    download(
       await readBytes(session.store!, attachmentPath(page.name, page.attachment)),
       page.attachment,
       isItem(page) && page.format === 'wav' ? 'audio/wav' : 'application/octet-stream',
@@ -104,7 +98,7 @@ export const downloadFile = (page: LibraryPage) =>
 /** The page itself, its markdown. */
 export const downloadPage = (page: LibraryPage) =>
   session.task('Reading the page…', async () => {
-    save(await text(page.name), `${page.name.split('/').pop()}.md`, 'text/markdown');
+    download(await text(page.name), `${page.name.split('/').pop()}.md`, 'text/markdown');
     session.status = '';
   });
 

@@ -8,25 +8,39 @@ let context: AudioContext | null = null;
 let out: { node: GainNode; tap: Tap } | null = null;
 let playing: AudioBufferSourceNode | null = null;
 let started = { at: 0, from: 0, duration: 0 };
+/** The latest call to `play`: one still decoding when a later one starts plays nothing. */
+let latest = 0;
+
+/** A sound playing: `ended` settles when it ends, by itself or stopped, or when a later sound takes its place. */
+export interface Playing {
+  readonly ended: Promise<void>;
+}
 
 /**
- * Play a WAV file's bytes; `from` is where its first sample lies in the recording it was rendered from (s), so
- * `playhead` reads in that recording's time.
+ * Play a WAV file's bytes, stopping whatever played; `from` is where its first sample lies in the recording it was
+ * rendered from (s), so `playhead` reads in that recording's time. Undefined when a later call came first.
  */
-export async function play(wav: Uint8Array, from = 0): Promise<void> {
+export async function play(wav: Uint8Array, from = 0): Promise<Playing | undefined> {
+  const call = ++latest;
   const { context, node } = output();
+  stop();
   await context.resume();
-  playing?.stop();
   const buffer = await context.decodeAudioData(wav.slice().buffer as ArrayBuffer);
+  if (call !== latest) return undefined;
+  stop();
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.connect(node);
+  const ended = new Promise<void>((resolve) => {
+    source.onended = () => {
+      if (playing === source) playing = null;
+      resolve();
+    };
+  });
   source.start();
   playing = source;
   started = { at: context.currentTime, from, duration: buffer.duration };
-  source.onended = () => {
-    if (playing === source) playing = null;
-  };
+  return { ended };
 }
 
 /** Where playback is, in the recording's seconds, or undefined when nothing plays. */
@@ -57,15 +71,8 @@ export function playbackTap(): Tap | undefined {
   return out?.tap;
 }
 
+/** Whatever plays stopped; its `ended` settles. */
 export function stop(): void {
   playing?.stop();
   playing = null;
-}
-
-export function download(bytes: Uint8Array, name: string, type: string): void {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }

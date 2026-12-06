@@ -26,7 +26,8 @@
   import { deflate } from '../web/codec';
   import { specOf } from '../web/packs';
   import { renditionOf } from '../web/renditions';
-  import { download, play } from './audio';
+  import { play } from './audio';
+  import { download } from './files';
   import { composer } from './composer.svelte';
   import PageList from './PageList.svelte';
   import { carry, taken, takenPages } from './dnd';

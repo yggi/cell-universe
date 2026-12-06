@@ -4,7 +4,7 @@
 // heard as each sampler plays it and saved as each takes it. Nothing here writes a device (decision 004).
 import { DRIVERS, driverOf, isItem, isWav, slug, type Driver, type LibraryPage, type SampleStore } from '../../core';
 import { renditionOf } from '../../web/renditions';
-import { download } from '../audio';
+import { download } from '../files';
 import { action, block, type AnyAction, type Provider } from '../contrib/types';
 import { devices } from '../devices.svelte';
 import { hearAs } from '../hear';

@@ -96,7 +96,9 @@ class Cells {
     try {
       const r = await renderOf(role, text, HEAR_SECONDS);
       this.heard = key;
-      await play(r.wav);
+      const p = await play(r.wav);
+      // the item heard no longer once its sound ends, so its button says Hear again
+      void p?.ended.then(() => this.heard === key && (this.heard = null));
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
     } finally {

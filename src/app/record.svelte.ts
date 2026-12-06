@@ -277,7 +277,8 @@ class Recorder {
     const page = this.pageOf(t);
     if (!page?.attachment || !session.store) return;
     this.playing = t.page;
-    await play(await readBytes(session.store, attachmentPath(page.name, page.attachment)));
+    const p = await play(await readBytes(session.store, attachmentPath(page.name, page.attachment)));
+    void p?.ended.then(() => this.playing === t.page && (this.playing = null));
   }
 
   stop(): void {

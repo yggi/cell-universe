@@ -44,7 +44,11 @@ describe('a page’s keys set in place (decision 023)', () => {
   it('keeps a page written with Windows line endings in them, a list replaced whole', () => {
     const crlf = PAGE.replace(/\n/g, '\r\n');
     expect(ok(withTags(crlf, ['bass']))).toBe(PAGE.replace('tags:\n  - drums\n  - one-shot', 'tags: [bass]').replace(/\n/g, '\r\n'));
-    expect(ok(withKey(crlf, 'added', 'x'))).toBe(PAGE.replace('format: wav\n', 'format: wav\n').replace(/\n---\n/, '\nadded: x\n---\n').replace(/\n/g, '\r\n'));
+    expect(ok(withKey(crlf, 'added', 'x'))).toBe(
+      PAGE.replace('format: wav\n', 'format: wav\n')
+        .replace(/\n---\n/, '\nadded: x\n---\n')
+        .replace(/\n/g, '\r\n'),
+    );
   });
 
   it('refuses a page whose frontmatter can’t be read', () => {

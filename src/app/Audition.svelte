@@ -43,10 +43,10 @@
         const r = await throughOf(fileFor(file), await target.cells());
         if (rendering !== page.name) return;
         rendering = null;
-        await playWav(r.wav);
+        const heard = await playWav(r.wav);
         const p = { stop: stopWav };
         playing = { page: page.name, p };
-        setTimeout(() => playing?.p === p && (playing = null), r.seconds * 1000 + 300);
+        void heard?.ended.then(() => playing?.p === p && (playing = null));
         return;
       }
       const output = target?.output?.();
