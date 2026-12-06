@@ -1,4 +1,4 @@
-// The pure core: no DOM, no Node, no timers (tsconfig.pure.json). Its first part is the library's format, version 2.
+// The pure core: no DOM, no Node, no timers (tsconfig.pure.json). Its first part is the library's format, version 3.
 export * from './format/page';
 export * from './format/library';
 export type { YamlValue } from './format/yaml';
@@ -27,3 +27,4 @@ export * from './midi/controls';
 export * from './library/traces';
 export * from './library/relations';
 export * from './library/query';
+export * from './repositories/repository';
