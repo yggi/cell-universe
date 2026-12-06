@@ -6,10 +6,13 @@
 import type { Clip } from '@yggi/cell-ui/widgets';
 import {
   attachmentPath,
+  audioName,
   isItem,
+  linkTo,
   PEAK_BLOCK,
   samplePages,
   TAKE_DEFAULTS,
+  type DevicePage,
   type ItemPage,
   type Peaks,
   type TakeEvent,
@@ -24,6 +27,7 @@ import type { LivePeaks, TakeFile } from '../web/recorder/messages';
 import { MicRefused, type Refusal } from '../web/recorder/refused';
 import { readBytes } from '../web/store';
 import { output } from './output.svelte';
+import { devices } from './devices.svelte';
 import { play, stop } from './audio';
 import { chop } from './edits.svelte';
 import { remove, retitle } from './pages.svelte';
@@ -134,6 +138,7 @@ class Recorder {
       this.capture.monitor(this.monitoring, this.volume);
       void output.attach(this.capture.context); // the monitor plays where everything else does
       void output.list(); // the outputs are named once an input is allowed
+      void devices.scanAudio(); // and so are the audio interfaces (decision 046)
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
       if (e instanceof MicRefused) this.refusal = e.refusal;
@@ -187,10 +192,19 @@ class Recorder {
     this.live = { id: p.take, rate: this.capture?.rate ?? 48000, minmax: this.grow.subarray(0, need), direct };
   }
 
+  /** The device page the open input belongs to, by its label (decision 046), if it was added. */
+  #device(): DevicePage | undefined {
+    const label = this.capture?.label;
+    const found = label ? devices.audio.find((a) => a.input?.label === label || (!!a.input && a.name === audioName(label))) : undefined;
+    return found && devices.pageForAudio(found);
+  }
+
   /** A take ended: saved as a recording page at once, its file in OPFS let go once the page holds it (decision 031). */
   private keep(t: TakeFile, recovered = false): Promise<unknown> {
     this.saving++;
-    const source = recovered ? 'input: a take left by a closed tab' : `input: ${this.capture?.label ?? 'an audio input'}`;
+    // a take from a device's audio ports is the device's (decision 046); else it names the input it came from
+    const device = recovered ? undefined : this.#device();
+    const source = device ? linkTo(device.name) : recovered ? 'input: a take left by a closed tab' : `input: ${this.capture?.label ?? 'an audio input'}`;
     const gain = recovered ? 0 : this.gain;
     const at = now();
     const run = async () => {
@@ -207,7 +221,11 @@ class Recorder {
             title,
             ...(gain ? { recipe: { gain } } : {}),
             source,
-            note: recovered ? 'Recorded, and found again after the tab that recorded it closed.' : `Recorded from ${source.replace(/^input: /, '')}.`,
+            note: recovered
+              ? 'Recorded, and found again after the tab that recorded it closed.'
+              : device
+                ? `Recorded from [[${device.name}]].`
+                : `Recorded from ${source.replace(/^input: /, '')}.`,
             taken: (n) => !!session.library?.pages.has(n),
           },
         );

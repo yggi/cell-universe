@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The person's devices (decision 013): found on the MIDI ports and not yet added, then those in the library, each as a
+  // The person's devices (decision 013): found on the MIDI ports or their audio ports (decision 046) and not yet added, then those in the library, each as a
   // card of the blocks its providers show compact, its driver's among them (decisions 017 and 037). The MIDI connection and the drivers are in the context pane.
   import ViewHead from './ViewHead.svelte';
   import type { DevicePage } from '../core';
@@ -8,7 +8,21 @@
   import { session } from './session.svelte';
 
   const mine = $derived([...(session.library?.pages.values() ?? [])].filter((p): p is DevicePage => p.kind === 'device'));
-  const fresh = $derived(devices.found.filter((f) => !devices.pageFor(f)));
+  // each found on MIDI with the audio ports it has too, then the audio interfaces found alone
+  const fresh = $derived.by(() => {
+    const midi = devices.found.filter((f) => !devices.pageFor(f)).map((f) => ({ midi: f, audio: devices.companion(f) }));
+    const paired = new Set(midi.map((m) => m.audio));
+    const audio = devices.audio.filter((a) => !paired.has(a) && !devices.pageForAudio(a)).map((a) => ({ midi: undefined, audio: a }));
+    return [...midi, ...audio];
+  });
+  const online = $derived(mine.filter((p) => devices.online(p)).length + fresh.length);
+  const ports = (f: (typeof fresh)[number]) =>
+    [
+      f.midi && `MIDI${f.midi.input && f.midi.output ? '' : ` ${f.midi.input ? 'input' : 'output'} only`}`,
+      f.audio && `audio${f.audio.input && f.audio.output ? ' in and out' : f.audio.input ? ' in' : ' out'}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   const otherPorts = $derived.by(() => {
     if (!devices.midi) return [];
     const known = new Set(devices.found.flatMap((f) => [f.input?.id, f.output?.id]));
@@ -17,8 +31,8 @@
   });
 </script>
 
-<ViewHead title="Devices" about="Found on their MIDI ports. Reading one sends only what its maker documents; nothing is written to a device.">
-  <span class="num">{mine.length}</span> in the library · <span class="num">{devices.found.length}</span> online
+<ViewHead title="Devices" about="Found on their MIDI ports and their audio ports. Reading one sends only what its maker documents; nothing is written to a device.">
+  <span class="num">{mine.length}</span> in the library · <span class="num">{online}</span> online
 </ViewHead>
 
 {#if devices.error}<p class="warn">{devices.error}</p>{/if}
@@ -26,11 +40,13 @@
 {#if fresh.length}
   <h2 class="label">Found, not in the library</h2>
   <ul class="found">
-    {#each fresh as f (f.name + f.driver.id)}
+    {#each fresh as f ((f.midi ?? f.audio)!.name + (f.midi ?? f.audio)!.driver.id)}
+      {@const first = (f.midi ?? f.audio)!}
       <li>
         <span class="led"></span>
         <span class="what">
-          <strong>{f.name}</strong> <span class="soft">{f.driver.maker} {f.driver.name}{f.input && f.output ? '' : ` · ${f.input ? 'input' : 'output'} only`}</span>
+          <strong>{first.name}</strong>
+          <span class="soft">{first.driver.id === 'soundcard' ? 'An audio interface' : `${first.driver.maker} ${first.driver.name}`} · {ports(f)}</span>
         </span>
         <button class="primary" disabled={session.busy || !session.library} onclick={() => devices.add(f)}>Add to the library</button>
       </li>
@@ -47,6 +63,7 @@
   <p class="soft">None yet: plug one in, connect MIDI, and add it when it is found.</p>
 {/if}
 {#if otherPorts.length}<p class="soft small">Other MIDI ports: {otherPorts.join(', ')}.</p>{/if}
+<p class="soft small">Audio interfaces are named once an input has been allowed: open one in Record, and they are found here.</p>
 
 <style>
   h2 {

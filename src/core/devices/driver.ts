@@ -114,6 +114,11 @@ export interface Driver {
   readonly capabilities: readonly Capability[];
   /** Its MIDI ports' names, most certain first, each with where it was seen. Empty: it is no MIDI device. */
   readonly ports: readonly { readonly pattern: RegExp; readonly seen: string; readonly except?: RegExp }[];
+  /**
+   * Its audio ports' labels, when it is an audio interface (decision 046): the name its input and output share, each
+   * pattern with where it was seen or read. Absent: it is no audio interface.
+   */
+  readonly audio?: readonly { readonly pattern: RegExp; readonly seen: string; readonly except?: RegExp }[];
   /** Reads its state over a link; absent when nothing may be asked of it yet. */
   readonly read?: (link: Link, options?: ReadOptions) => Promise<DeviceState>;
   /** A panel that plays and controls it live (decision 020); absent when it has none yet. */

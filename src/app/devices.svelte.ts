@@ -1,15 +1,21 @@
 // The devices as the app sees them: MIDI asked for once, the ports watched, each found device matched to its page in
 // the library (online), and what each was read holding, this session (current) or last saved (the latest snapshot).
 import {
+  audioName,
   devicePage,
   discover,
+  discoverAudio,
+  DRIVERS,
   driverOf,
   isItem,
   isLive,
   isSnapshot,
   keptFrom,
   pageOf,
+  pageOfAudio,
   snapshotFiles,
+  type AudioFound,
+  type AudioPort,
   type BundlePage,
   type DevicePage,
   type DeviceState,
@@ -36,6 +42,9 @@ class Devices {
   midi = $state.raw<Midi | null>(null);
   error = $state('');
   found = $state.raw<readonly Found[]>([]);
+  /** Audio interfaces found among the browser's audio inputs and outputs (decision 046), named once an input is allowed. */
+  audio = $state.raw<readonly AudioFound[]>([]);
+  #watchingAudio = false;
   /** What each device page was read holding this session, and when. */
   live = $state.raw<Readonly<Record<string, { readonly state: DeviceState; readonly at: string }>>>({});
   reading = $state<string | null>(null);
@@ -59,6 +68,43 @@ class Devices {
 
   scan(): void {
     this.found = this.midi ? discover(this.midi.ports()) : [];
+  }
+
+  /** Lists the audio interfaces, and from then on follows them as they come and go. */
+  async scanAudio(): Promise<void> {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+    if (!this.#watchingAudio) {
+      this.#watchingAudio = true;
+      navigator.mediaDevices.addEventListener?.('devicechange', () => void this.scanAudio());
+    }
+    const ports: AudioPort[] = (await navigator.mediaDevices.enumerateDevices())
+      .filter((d) => d.kind === 'audioinput' || d.kind === 'audiooutput')
+      .map((d) => ({ id: d.deviceId, label: d.label, kind: d.kind === 'audioinput' ? 'input' : 'output' }));
+    this.audio = discoverAudio(ports, DRIVERS);
+  }
+
+  /** The audio interface a page is, if it is plugged in. */
+  audioFor(page: DevicePage): AudioFound | undefined {
+    const pages = this.pages();
+    return this.audio.find((a) => pageOfAudio(a, pages) === page);
+  }
+
+  /** The library's page an audio interface is, if it was added. */
+  pageForAudio(found: AudioFound): DevicePage | undefined {
+    return pageOfAudio(found, this.pages());
+  }
+
+  /** The audio interface a device found on MIDI is too, by its driver and its name: the EP-133's USB audio beside its MIDI. */
+  companion(midi: Found): AudioFound | undefined {
+    const name = audioName(midi.name).toLowerCase();
+    const same = (a: AudioFound) => a.name.toLowerCase().startsWith(name) || name.startsWith(a.name.toLowerCase());
+    const mine = this.audio.filter((a) => a.driver === midi.driver && !this.pageForAudio(a));
+    return mine.find(same) ?? (mine.length === 1 ? mine[0] : undefined);
+  }
+
+  /** Whether a device is plugged in, on its MIDI ports or its audio ports. */
+  online(page: DevicePage): boolean {
+    return !!this.foundFor(page) || !!this.audioFor(page);
   }
 
   pages(): DevicePage[] {
@@ -92,8 +138,10 @@ class Devices {
     return live ? { facts: live.state.facts.map((f) => [f.label, f.value] as const), placements: live.state.placements, at: live.at, saved: false } : null;
   }
 
-  add(found: Found): Promise<boolean> {
-    return session.task(`Adding ${found.name} to the library…`, async () => {
+  /** Adds a device found on MIDI ports, on audio ports, or both, as a page. */
+  add(found: { readonly midi?: Found; readonly audio?: AudioFound }): Promise<boolean> {
+    const name = (found.midi ?? found.audio)?.name ?? 'a device';
+    return session.task(`Adding ${name} to the library…`, async () => {
       const file = devicePage(found, now());
       await session.write([file]);
       session.status = `Added ${file.path.slice(0, -3)}.`;
