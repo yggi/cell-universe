@@ -1,13 +1,13 @@
 <script lang="ts">
   // A kind's code, coloured by its group: REC, SCO, INS…
   import type { LibraryPage } from '../core';
-  import { codeOf, KIND_CODE, KIND_GROUP, type PageKind } from './kinds';
+  import { codeOf, KIND, type PageKind } from './kinds';
 
   let { page, kind, big = false }: { page?: LibraryPage; kind?: PageKind; big?: boolean } = $props();
   const k = $derived(page?.kind ?? kind ?? 'prose');
 </script>
 
-<span class="tag {KIND_GROUP[k]}" class:big title={k}>{page ? codeOf(page) : KIND_CODE[k]}</span>
+<span class="tag {KIND[k].group}" class:big title={k}>{page ? codeOf(page) : KIND[k].code}</span>
 
 <style>
   .tag {

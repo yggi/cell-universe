@@ -4,10 +4,10 @@
   // repository holds for reference shown when asked, the query run with every page taken as listed.
   import ViewHead from './ViewHead.svelte';
   import { answers, runQuery, type LibraryPage } from '../core';
-  import { KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
+  import { KIND, lengthOf, seconds, type PageKind } from './kinds';
   import { everyPage, listed } from './remotes.svelte';
   import KindTag from './KindTag.svelte';
-  import { ABOUT } from './route.svelte';
+  import { VIEWS } from './route.svelte';
   import { editView, queryOf } from './views.svelte';
   import { session } from './session.svelte';
   import { columnsFor, FIELDS } from './contrib';
@@ -38,7 +38,7 @@
   const total = $derived(pages.reduce((s, p) => s + (lengthOf(p) ?? 0), 0));
 </script>
 
-<ViewHead title={kinds.length === 1 ? KIND_PLURAL[kinds[0]!] : 'Data & notes'} about={kinds.map((k) => ABOUT[k] ?? '').join(' ')}>
+<ViewHead title={VIEWS.find((v) => v.id === view)?.label ?? ''} about={kinds.map((k) => KIND[k].about ?? '').join(' ')}>
   {#each kinds as k (k)}<KindTag kind={k} />{/each}
   <span class="num">{pages.length}</span> page{pages.length === 1 ? '' : 's'}{#if total}<span class="sep">·</span><span class="num">{seconds(total)}</span>{/if}
 </ViewHead>

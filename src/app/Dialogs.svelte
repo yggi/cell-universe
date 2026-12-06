@@ -5,7 +5,7 @@
   import { tick } from 'svelte';
   import type { LibraryPage } from '../core';
   import { dialogs } from './dialogs.svelte';
-  import { KIND_ORDER, KIND_PLURAL, lengthOf, seconds } from './kinds';
+  import { KIND_ORDER, pluralOf, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
@@ -134,7 +134,7 @@
               {#each present as k (k)}
                 <button type="button" class="kind" aria-pressed={kinds.includes(k)} onclick={() => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k])}>
                   <KindTag kind={k} />
-                  {KIND_PLURAL[k]}
+                  {pluralOf(k)}
                 </button>
               {/each}
             </div>

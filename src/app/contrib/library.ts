@@ -5,15 +5,11 @@ import { askNote, askView } from '../pages.svelte';
 import { askNewBundle } from '../organize.svelte';
 import { dialogs } from '../dialogs.svelte';
 import { makeCrate } from '../organize.svelte';
-import { route, VIEWS } from '../route.svelte';
+import { kindsOf } from '../kinds';
+import { route } from '../route.svelte';
 import { session } from '../session.svelte';
 import { theme } from '../theme.svelte';
 import { action, type Provider } from './types';
-
-const kindsOf = (view: string): readonly string[] | undefined => {
-  const v = VIEWS.find((x) => x.id === view);
-  return v && 'kinds' in v ? v.kinds : undefined;
-};
 
 export const library: Provider = {
   id: 'library',
@@ -39,7 +35,7 @@ export const library: Provider = {
       icon: 'edit',
       hint: 'its query, a note of yours',
       rank: 'more',
-      when: (s) => !!kindsOf(s.view),
+      when: (s) => kindsOf(s.view).length > 0,
       run: (s) => editView(s.view),
     }),
     action({
@@ -48,7 +44,7 @@ export const library: Provider = {
       label: 'Save as a view…',
       hint: 'a note listing these pages, its query yours to change',
       rank: 'more',
-      when: (s) => !!kindsOf(s.view),
+      when: (s) => kindsOf(s.view).length > 0,
       run: (s) => askView(queryOf(s.view).text),
     }),
     action({
