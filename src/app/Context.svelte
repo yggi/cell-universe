@@ -250,6 +250,22 @@
       <h2 class="label">Where it lives</h2>
       <Storage />
     </section>
+  {:else if route.view === 'midi'}
+    <section>
+      <h2 class="label">Named controls</h2>
+      <p class="soft small">
+        A message's channel and number, known by a name: a driver names what its vendor documents; the rest you learn, and the name is kept on the device's page (<code>
+          controls:
+        </code>).
+      </p>
+      <p class="soft small">A learned name is shown in green and wins over a driver's. A setup will route by these names.</p>
+    </section>
+    <section>
+      <h2 class="label">Traces</h2>
+      <p class="soft small">
+        A recording of the wire, both ways, kept as a <code>.midi-trace.json</code> under <code>traces/</code>: what a fact about a device can name as its source.
+      </p>
+    </section>
   {:else if route.view === 'tags'}
     <section>
       <h2 class="label">Tags</h2>

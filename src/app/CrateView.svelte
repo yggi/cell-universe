@@ -2,7 +2,7 @@
   // A crate's members (decision 026): in its order, as a list or as tiles, narrowed to one kind; dragged into a new
   // order or moved with Alt and the arrows; put in order once by title, kind, length or when added; pages added from a
   // picker or dropped from the tree; some ticked and taken out, or put in a bundle or another crate.
-  import { isItem, ORDERS, type CratePage, type LibraryPage, type Order } from '../core';
+  import { isItem, KEPT_ORDERS, orderOf, ORDERS, type CratePage, type LibraryPage, type Order } from '../core';
   import { sourceOf } from '../web/renditions';
   import { play } from './audio';
   import { dialogs } from './dialogs.svelte';
@@ -12,11 +12,10 @@
   import { viewOf } from './route.svelte';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
+  import { carries, carry, taken } from './dnd';
 
   let { page }: { page: CratePage } = $props();
 
-  const PAGE = 'text/x-cell-universe-page';
-  const MEMBER = 'text/x-cell-universe-member';
   const VIEW_KEY = 'cell-universe.crate-view';
 
   const get = (name: string) => session.library?.pages.get(name);
@@ -53,17 +52,17 @@
   };
   const moveBy = (i: number, by: number) => {
     const to = Math.max(0, Math.min(members.length - 1, i + by));
-    if (to !== i) void setMembers(page, moved(i, by > 0 ? to + 1 : to));
+    if (to !== i) void setMembers(page, moved(i, by > 0 ? to + 1 : to), `${get(members[i]!)?.title ?? members[i]} moved to ${to + 1}.`);
   };
 
   function drop(e: DragEvent, at: number): void {
     e.preventDefault();
     over = null;
-    const from = e.dataTransfer?.getData(MEMBER);
-    const name = e.dataTransfer?.getData(PAGE);
+    const from = taken(e, 'member');
+    const name = taken(e, 'page');
     if (from) {
       const i = Number(from);
-      if (i !== at && i + 1 !== at) void setMembers(page, moved(i, at));
+      if (i !== at && i + 1 !== at) void setMembers(page, moved(i, at), `${get(members[i]!)?.title ?? members[i]} moved.`);
     } else if (name && name !== page.name && get(name) && crateable(get(name)!)) {
       const rest = members.filter((m) => m !== name);
       const before = members.slice(0, at).filter((m) => m !== name).length;
@@ -71,7 +70,7 @@
     }
   }
   const allow = (e: DragEvent, at: number) => {
-    if (!e.dataTransfer?.types.some((t) => t === MEMBER || t === PAGE)) return;
+    if (!carries(e, 'member', 'page')) return;
     e.preventDefault();
     over = at;
   };
@@ -87,8 +86,11 @@
     });
     if (names) await addToCrate(page, names);
   }
-  async function sort(by: Order): Promise<void> {
-    await sortCrate(page, by);
+  const kept = $derived(orderOf(page));
+  async function sort(how: string): Promise<void> {
+    const [mode, by] = how.split(':') as ['once' | 'keep' | 'hand', Order];
+    if (mode === 'hand') await setMembers(page, members, `${page.title} is ordered by hand.`);
+    else await sortCrate(page, by, mode === 'keep');
   }
   const takeOut = (names: readonly string[]) =>
     setMembers(
@@ -112,15 +114,21 @@
     <button class="primary" onclick={add} disabled={session.busy}>+ Add pages…</button>
     <select
       aria-label="Put in order"
-      disabled={session.busy || members.length < 2}
+      disabled={session.busy}
       onchange={(e) => {
-        const v = e.currentTarget.value as Order;
+        const v = e.currentTarget.value;
         e.currentTarget.value = '';
         if (v) sort(v);
       }}
     >
-      <option value="">Order…</option>
-      {#each ORDERS as o (o)}<option value={o}>{LABEL[o]}</option>{/each}
+      <option value="">{kept ? `Kept: ${LABEL[kept].toLowerCase()}` : 'Order…'}</option>
+      <optgroup label="Once">
+        {#each ORDERS as o (o)}<option value="once:{o}">{LABEL[o]}</option>{/each}
+      </optgroup>
+      <optgroup label="Keep, as pages join">
+        {#each KEPT_ORDERS as o (o)}<option value="keep:{o}">{LABEL[o]}</option>{/each}
+      </optgroup>
+      {#if kept}<option value="hand:">By hand</option>{/if}
     </select>
     <div class="seg" role="group" aria-label="Shown as">
       <button aria-pressed={mode === 'list'} onclick={() => setMode('list')}>List</button>
@@ -174,8 +182,7 @@
         draggable={!only ? 'true' : undefined}
         tabindex="0"
         ondragstart={(e) => {
-          e.dataTransfer?.setData(MEMBER, String(r.i));
-          e.dataTransfer?.setData(PAGE, r.name);
+          carry(e, { member: String(r.i), page: r.name });
         }}
         ondragover={(e) => allow(e, r.i)}
         ondragleave={() => (over = null)}

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Bringing things into the library: a Circuit Tracks pack split into its parts, WAV files as samples, the EP-133 later.
-  import { packPages, readPack, readWavInfo, samplePages, scorePages, slug, type LibraryFile, type Pack } from '../core';
+  import { packPages, readPack, readTrace, readWavInfo, samplePages, scorePages, slug, tracePages, type LibraryFile, type Pack } from '../core';
   import { inflate, sha256 } from '../web/codec';
   import { play } from './audio';
   import { route } from './route.svelte';
@@ -95,6 +95,36 @@
       session.status = `Imported ${files.length / 2} MIDI file${files.length === 2 ? '' : 's'} as scores${skipped ? `; ${skipped} already in the library` : ''}.`;
       session.problems = problems;
     });
+
+  const addTraces = (e: Event) =>
+    session.task('Importing traces…', async () => {
+      const input = e.currentTarget as HTMLInputElement;
+      const known = new Set([...(session.library?.pages.values() ?? [])].flatMap((p) => ('hash' in p && p.hash ? [p.hash] : [])));
+      const files: LibraryFile[] = [];
+      const names = new Set<string>();
+      const problems: string[] = [];
+      let skipped = 0;
+      for (const f of input.files ?? []) {
+        const text = await f.text();
+        const trace = readTrace(text);
+        if ('problem' in trace) {
+          problems.push(`${f.name}: ${trace.problem}.`);
+          continue;
+        }
+        const title = f.name.replace(/(\.midi-trace)?\.json$/i, '');
+        const got = await tracePages(trace, { title, dir: 'traces', sha256, text, added: now(), tags: ['trace'], taken: (n) => names.has(n) || !!session.library?.pages.has(n) });
+        if (known.has(got.hash)) skipped++;
+        else {
+          known.add(got.hash);
+          names.add(got.name);
+          files.push(...got.files);
+        }
+      }
+      if (files.length) await session.write(files);
+      input.value = '';
+      session.status = `Imported ${files.length / 2} trace${files.length === 2 ? '' : 's'}${skipped ? `; ${skipped} already in the library` : ''}.`;
+      session.problems = problems;
+    });
 </script>
 
 <header class="viewhead">
@@ -152,6 +182,15 @@
     <p class="soft">Standard MIDI files, kept as they are: scores, to play through any instrument.</p>
     <label>Into the folder <input class="text" bind:value={scoreFolder} /></label>
     <label class="file"><input type="file" accept=".mid,.midi,audio/midi,audio/x-midi" multiple disabled={session.busy || !session.library} onchange={addMidi} /></label>
+  </section>
+
+  <section>
+    <h2>Traces</h2>
+    <p class="soft">
+      Recordings of the wire, kept as they are under <code>traces/</code>: from the <a href="#/midi">MIDI log</a>, from the tap in a vendor's tool, or KO-Multitool's
+      <code>ko133.trace/1</code> captures.
+    </p>
+    <label class="file"><input type="file" accept=".json,application/json" multiple disabled={session.busy || !session.library} onchange={addTraces} /></label>
   </section>
 
   <section>

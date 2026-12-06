@@ -12,11 +12,10 @@
   import { route, viewOf } from './route.svelte';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
+  import { carries, carry, taken } from './dnd';
 
   let { page }: { page: BundlePage } = $props();
 
-  const PAGE = 'text/x-cell-universe-page';
-  const SLOT = 'text/x-cell-universe-slot';
   const get = (name: string) => session.library?.pages.get(name);
 
   const layout = $derived(layoutOf(page));
@@ -29,7 +28,7 @@
   let filledOnly = $state(false);
   let over = $state<number | null>(null);
 
-  const save = (next: SlotMap, say = '') => setSlots(page, next, say);
+  const save = (next: SlotMap, say?: string) => setSlots(page, next, say);
 
   async function fill(at: number): Promise<void> {
     const names = await dialogs.pick({
@@ -66,8 +65,8 @@
   function drop(e: DragEvent, at: number): void {
     e.preventDefault();
     over = null;
-    const from = e.dataTransfer?.getData(SLOT);
-    const name = e.dataTransfer?.getData(PAGE);
+    const from = taken(e, 'slot');
+    const name = taken(e, 'page');
     if (from) {
       const [key, i] = JSON.parse(from) as [string, number];
       if (key === list.key && i === at) return;
@@ -78,7 +77,7 @@
         notify(`That slot doesn't take ${get(moving ?? there ?? '')?.title ?? 'it'}.`, 'warn');
         return;
       }
-      void save(swapSlots(slots, { key, at: i }, { key: list.key, at }));
+      void save(swapSlots(slots, { key, at: i }, { key: list.key, at }), `${key} ${i + 1} and ${list.key} ${at + 1} swapped.`);
     } else if (name) {
       const p = get(name);
       if (!p || !list.fits(p) || p.name === page.name) {
@@ -89,12 +88,12 @@
     }
   }
   const allow = (e: DragEvent, at: number) => {
-    if (!e.dataTransfer?.types.some((t) => t === SLOT || t === PAGE)) return;
+    if (!carries(e, 'slot', 'page')) return;
     e.preventDefault();
     over = at;
   };
 
-  const clear = (at: number) => save(putIn(slots, list.key, at, null));
+  const clear = (at: number) => save(putIn(slots, list.key, at, null), `${list.key} slot ${at + 1} emptied.`);
   const compact = () => save({ ...slots, [list.key]: shown.filter(Boolean) }, `${list.key} has no gaps.`);
 
   async function addList(): Promise<void> {
@@ -106,7 +105,7 @@
       confirm: 'Add',
     });
     if (!key) return;
-    await save({ ...slots, [key]: [] });
+    await save({ ...slots, [key]: [] }, `${page.title} has a list ${key}.`);
     tab = key;
   }
   async function renameList(): Promise<void> {
@@ -120,7 +119,7 @@
       confirm: 'Rename',
     });
     if (!key || key === from) return;
-    await save(Object.fromEntries(Object.entries(slots).map(([k, v]) => [k === from ? key : k, v])));
+    await save(Object.fromEntries(Object.entries(slots).map(([k, v]) => [k === from ? key : k, v])), `${from} is now ${key}.`);
     tab = key;
   }
   async function dropList(): Promise<void> {
@@ -136,7 +135,7 @@
     )
       return;
     const rest = Object.fromEntries(Object.entries(slots).filter(([k]) => k !== list.key));
-    await save(Object.keys(rest).length ? rest : { items: [] });
+    await save(Object.keys(rest).length ? rest : { items: [] }, `${list.key} taken away.`);
     tab = null;
   }
   const label = (p: LibraryPage | undefined) => (p && lengthOf(p) !== undefined ? seconds(lengthOf(p)) : '');
@@ -203,8 +202,7 @@
         class:over={over === i}
         draggable={name ? 'true' : undefined}
         ondragstart={(e) => {
-          e.dataTransfer?.setData(SLOT, JSON.stringify([list.key, i]));
-          if (name) e.dataTransfer?.setData(PAGE, name);
+          carry(e, { slot: JSON.stringify([list.key, i]), ...(name ? { page: name } : {}) });
         }}
         ondragover={(e) => allow(e, i)}
         ondragleave={() => (over = null)}

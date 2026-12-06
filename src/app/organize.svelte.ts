@@ -18,6 +18,8 @@ import {
   referencesTo,
   slotsOf,
   withMembers,
+  withKey,
+  orderOf,
   withSlots,
   type BundlePage,
   type CratePage,
@@ -27,6 +29,7 @@ import {
 } from '../core';
 import { readBytes, removeFiles } from '../web/store';
 import { dialogs } from './dialogs.svelte';
+import { editPage } from './pages.svelte';
 import { lengthOf } from './kinds';
 import { route, viewOf } from './route.svelte';
 import { now, session } from './session.svelte';
@@ -40,23 +43,39 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 export const crateable = (p: LibraryPage) => p.kind !== 'device';
 
 /** A crate's members set as given, in this order. */
-export const setMembers = (crate: CratePage, members: readonly string[], say = '') =>
-  session.task('Saving the crate…', async () => {
-    const r = withMembers(await text(crate.name), members);
-    if ('problem' in r) throw new Error(`${crate.title}: ${r.problem}`);
-    await session.write([{ path: `${crate.name}.md`, data: r.text }]);
-    session.status = say;
-  });
+/** A crate's members set by hand, as given: an order it kept is let go, since the hand chose this one. */
+export const setMembers = (crate: CratePage, members: readonly string[], say = `${crate.title} saved.`) =>
+  editPage(
+    'Saving the crate…',
+    crate,
+    (t) => {
+      const r = withMembers(t, members);
+      return 'problem' in r || !orderOf(crate) ? r : withKey(r.text, 'order', undefined);
+    },
+    orderOf(crate) ? `${say} It is no longer kept by ${orderOf(crate)}.` : say,
+  );
 
-/** Pages added at a crate's end, each once. */
+/** Pages added at a crate's end, each once; a crate that keeps an order puts them in it. */
 export async function addToCrate(crate: CratePage, names: readonly string[]): Promise<boolean> {
   const members = membersOf(await text(crate.name));
   const fresh = names.filter((n) => !members.includes(n) && n !== crate.name);
   if (!fresh.length) return true;
-  return setMembers(crate, [...members, ...fresh], `${plural(fresh.length, 'page')} added to ${crate.title}.`);
+  const kept = orderOf(crate);
+  const next = kept ? ordered([...members, ...fresh], kept, get, lengthOf) : [...members, ...fresh];
+  return editPage('Saving the crate…', crate, (t) => withMembers(t, next), `${plural(fresh.length, 'page')} added to ${crate.title}.`);
 }
 
-export const sortCrate = (crate: CratePage, by: Order) => setMembers(crate, ordered(crate.members, by, get, lengthOf), '');
+/** A crate put in an order once, or kept in it (`order:` on its page) as pages join. */
+export const sortCrate = (crate: CratePage, by: Order, keep = false) =>
+  editPage(
+    'Sorting…',
+    crate,
+    (t) => {
+      const r = withMembers(t, ordered(crate.members, by, get, lengthOf));
+      return 'problem' in r ? r : withKey(r.text, 'order', keep && by !== 'reverse' ? by : undefined);
+    },
+    keep ? `${crate.title} is kept by ${by}.` : `${crate.title} put in order: ${by}.`,
+  );
 
 /** A crate asked for (one of the library's, or a new one), then the pages put in it. */
 export async function askCrate(names: readonly string[]): Promise<void> {
@@ -82,13 +101,7 @@ export async function askCrate(names: readonly string[]): Promise<void> {
 }
 
 /** A bundle's slots set as given. */
-export const setSlots = (bundle: BundlePage, slots: SlotMap, say = '') =>
-  session.task('Saving the bundle…', async () => {
-    const r = withSlots(await text(bundle.name), slots);
-    if ('problem' in r) throw new Error(`${bundle.title}: ${r.problem}`);
-    await session.write([{ path: `${bundle.name}.md`, data: r.text }]);
-    session.status = say;
-  });
+export const setSlots = (bundle: BundlePage, slots: SlotMap, say = `${bundle.title} saved.`) => editPage('Saving the bundle…', bundle, (t) => withSlots(t, slots), say);
 
 /** Pages put in a bundle, each in the first empty slot that takes it; what fits nowhere is said. */
 export function placed(bundle: BundlePage, names: readonly string[]) {

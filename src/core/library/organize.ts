@@ -129,6 +129,12 @@ export function ordered(members: readonly string[], by: Order, page: (name: stri
   });
 }
 
+/** The orders a crate can keep (`order:` on its page): put in it again whenever a page joins it. */
+export const KEPT_ORDERS: readonly Order[] = ['title', 'kind', 'length', 'added'];
+
+/** The order a crate keeps, if it keeps one. */
+export const orderOf = (crate: LibraryPage): Order | undefined => ((KEPT_ORDERS as readonly unknown[]).includes(crate.meta.order) ? (crate.meta.order as Order) : undefined);
+
 /** A frontmatter value with every link to `from` made a link to `to`, at any depth. */
 function relink(v: YamlValue, from: string, to: string): YamlValue {
   if (typeof v === 'string') return linkedPage(v) === from ? linkTo(to) : v;

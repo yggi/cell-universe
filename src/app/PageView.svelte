@@ -22,6 +22,8 @@
   import BundleView from './BundleView.svelte';
   import CrateView from './CrateView.svelte';
   import DevicePanel from './DevicePanel.svelte';
+  import DeviceControls from './DeviceControls.svelte';
+  import TraceView from './TraceView.svelte';
   import { inCrate, moveInCrate } from './edits.svelte';
   import { codeOf, folderOf, KIND_GROUP, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
@@ -124,6 +126,8 @@
     {/if}
   {:else if item && midi && file}
     <ScoreView bytes={file} />
+  {:else if item?.format === 'midi-trace' && file}
+    <TraceView bytes={file} />
   {:else if patch && !('problem' in patch)}
     <dl class="readout">
       <div>
@@ -171,6 +175,7 @@
     </ol>
   {:else if page.kind === 'device'}
     <DevicePanel {page} />
+    <DeviceControls {page} />
   {/if}
 
   {#if note}<p class="note">{note}</p>{/if}
