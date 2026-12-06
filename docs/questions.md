@@ -17,6 +17,17 @@ It is stateless by design: the learned layer is plain data a frontend hands each
 
 Left open: whether Jambot keeps what its jams learn in a library later (Jambot's choice; how it stores it today is not read here).
 
+## Repositories
+
+The concept is [repositories.md](repositories.md) (decision 040, accepted 2026-12-06); what it leaves open, and whose:
+
+- **The format's third version**, agreed with the concept: `kind: repository` and its keys (`adapter`, `address`, `mode`, `access`, `editable`, `scope`) written in format.md by the first pull request that reads one.
+- **The words** _repository_ (cells' query engine, git's) and _adapter_, in the hub's glossary: proposed at yggi/music-commons, the owner's to merge.
+- **How a link names a remote page**: under its repository's page (`[[repositories/cells/…]]`), or SilverBullet's federation (`[[!host/page]]`, to check against a pinned version).
+- **Editing cells pages here**, which moves decision 003: Cell studio opening a page, the text edited here with cells' diagnostics, or the studio's views through cell-ui; the owner's, with Cell studio.
+- **A shared universe's index** for a host that can't list: its form, and whether it is a hub contract.
+- **Which web sources** allow other sites to read them (CORS), checked one by one, not assumed.
+
 ## A studio
 
 The owner, 2026-12-05: writing and playing cells stays in Cell studio for now; a shared studio library, or a studio inside cell-universe, is a later step.

@@ -1,9 +1,10 @@
 <script lang="ts">
   // Bringing things into the library: a Circuit Tracks pack split into its parts, WAV files as samples, the EP-133 later.
   import ViewHead from './ViewHead.svelte';
-  import { packPages, peaksOfWav, readPack, readTrace, readWavInfo, samplePages, scorePages, slug, tracePages, type LibraryFile, type Pack } from '../core';
+  import { freeName, packPages, peaksOfWav, readPack, readTrace, readWavInfo, samplePages, scorePages, slug, tracePages, type LibraryFile, type Pack } from '../core';
   import { inflate, sha256 } from '../web/codec';
   import { keepPeaks } from '../web/peaks';
+  import { cellsFile } from '../web/cells/client';
   import { play } from './audio';
   import { route } from './route.svelte';
   import { now, session } from './session.svelte';
@@ -106,6 +107,31 @@
       session.problems = problems;
     });
 
+  // cells files kept as cells writes them, under cells/ (decision 039): a Markdown fragment or piece byte for byte, a
+  // bare .cells text made a piece; each read by cells in its worker first, so what isn't cells stays out.
+  const addCells = (e: Event) =>
+    session.task('Importing cells files…', async () => {
+      const input = e.currentTarget as HTMLInputElement;
+      const files: LibraryFile[] = [];
+      const names = new Set<string>();
+      const problems: string[] = [];
+      const roles = { fragment: 0, piece: 0 };
+      for (const f of input.files ?? []) {
+        try {
+          const got = await cellsFile(f.name, await f.text());
+          const name = freeName(`cells/${slug(f.name.replace(/\.(md|cells)$/i, ''), 'cells')}`, (n) => names.has(n) || !!session.library?.pages.has(n));
+          names.add(name);
+          roles[got.role]++;
+          files.push({ path: `${name}.md`, data: got.text });
+        } catch (err) {
+          problems.push(`${f.name}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      if (files.length) await session.write(files);
+      input.value = '';
+      session.status = `Imported ${roles.fragment} fragment${roles.fragment === 1 ? '' : 's'} and ${roles.piece} piece${roles.piece === 1 ? '' : 's'}${problems.length ? `; not cells: ${problems.join(' ')}` : ''}.`;
+    });
+
   const addTraces = (e: Event) =>
     session.task('Importing traces…', async () => {
       const input = e.currentTarget as HTMLInputElement;
@@ -189,6 +215,15 @@
     <p class="soft">Standard MIDI files, kept as they are: scores, to play through any instrument.</p>
     <label>Into the folder <input class="text" bind:value={scoreFolder} /></label>
     <label class="file"><input type="file" accept=".mid,.midi,audio/midi,audio/x-midi" multiple disabled={session.busy || !session.library} onchange={addMidi} /></label>
+  </section>
+
+  <section>
+    <h2>Cells</h2>
+    <p class="soft">
+      Your cells fragments and pieces, kept as cells writes them under <code>cells/</code>: Markdown files read by cells first, a bare <code>.cells</code> text made a piece. The
+      <a href="#/cells">Cells</a> view lists them beside cells' seed.
+    </p>
+    <label class="file"><input type="file" accept=".md,.cells,text/markdown,text/plain" multiple disabled={session.busy || !session.library} onchange={addCells} /></label>
   </section>
 
   <section>

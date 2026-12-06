@@ -1,0 +1,41 @@
+# 040 · Repositories: places outside the library, added as devices are, spoken to by adapters, their pages read in place or synced, each page's permission the least of three
+
+**Date:** 2026-12-06 · **Status:** accepted (the owner, 2026-12-06: "repositories (like devices) … yggi/cells is a first addable repository … sync and backup via silverbullet-repository … users sharing their universe-library as repository … other public web sources as read-only repositories"; "work out the repository concept"; then "go ahead with the repository concept as proposed").
+
+## Context
+
+The library knows two places: its home (OPFS, mirrored to a folder, decision 015) and the devices (decision 013).
+Other stores hold the same kinds of things: cells' seed and examples, a SilverBullet space, a friend's library, the web's sample collections.
+Decision 015 already made a side of a sync an interface with adapters, and decision 005 named SilverBullet's API as the second remote.
+
+## Decision
+
+The concept is [repositories.md](../repositories.md); in short:
+
+1. **A repository is a place**, as a device is: a page (`repositories/<name>`, `kind: repository`), added and removed, online while its address answers; its listing a snapshot of placements by path, so a question over placements spans the home, the devices and the repositories.
+2. **An adapter is its code**, as a driver is a device's: decision 015's `Side` (list, get, put, remove) with capabilities (what it can write, a page's own permission, how its files become the library's kinds), pure where it can be and tested against a fake store.
+3. **Four modes**: remote (read in place, a cache at home), pull, push and sync (decision 015's plan); the desktop mirror becomes a repository in mode sync.
+4. **A page's permission is the least of three**: the adapter's, the repository's grant (`access`, `editable` paths), and what the page is (an adapter's made page is read-only); editing a read-only page copies it home as the person's, as an edit is made on a clone (decision 019).
+5. **Credentials live in the browser, never in a page.**
+6. **cells is the first repository**, remote and read-only at the pinned tag, its files read by cells; the person's own cells pages stay home and editable (decision 039).
+7. **The format's third version** brings the kind, agreed with the concept; the words are written in the hub's glossary first.
+8. **In the shell** (decisions 034 to 038), an adapter is a provider as a driver is (037): it declares a repository page's blocks and actions (add, remove, pull, push, sync, make a page mine); a repository is a query's source as a kind is (035); its pages are subjects as any page is, so ticking, tags and drops (036, 038) reach them where their permission allows.
+
+## Why
+
+- **One more place, not a new model**: items, placements and snapshots already cover "what is where"; a repository is one more where, so search, provenance and backup extend without a second system.
+- **The adapter is the driver's twin**: the same ladder (read before write, a way back before a write), the same testing at a desk, and decision 015's interface reused rather than a second one.
+- **Remote beside sync**: a large store (cells' seed, a server's library) is browsed without copying, and a small one kept close; the person chooses per repository.
+- **A page, not a setting**: a repository is something pages refer to (`source`), synced and seen like a device; only its secrets stay in the browser.
+
+## Why not the others
+
+- **Repositories as settings outside the library** (as the mirror's handle is in IndexedDB): no format change, but a page couldn't link to where it came from, and a second device wouldn't know the repositories.
+- **Importing everything** (no remote mode): cells' seed would be copied into every library and fall behind its tag.
+- **"Driver" for both**: the glossary keeps driver for per-device code; a store is not a device model, and its capabilities differ.
+
+## Consequences
+
+- The format's version 3 is written in [format.md](../format.md) by the pull request that first reads a repository page, with its migration (version 2's pages unchanged, the library's page's `format` moved); version 2's reader refuses an unknown kind, so a library of version 3 opened by an older app is named, not misread.
+- The words: **repository** is cells' already (`@yggi/cells/repository`, the query, fit and learn over fragments) and git's; **adapter** is decision 015's. The hub's glossary takes a row for each before code carries them (the charter's rule 11), proposed at yggi/music-commons with this decision.
+- Editing cells pages here moves decision 003; which of the three steps in repositories.md is the owner's choice, as a decision of its own.

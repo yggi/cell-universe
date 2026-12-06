@@ -21,11 +21,20 @@ Each phase is useful on its own before the next starts, on the desktop and on th
 ## 1 · Instruments, cells first
 
 - The parameter schema's format, proposed to the hub as a contract.
-- The user's cells fragments and pieces stored and managed as pages, searched through cells' repository ([decision 008](decisions/008-the-users-fragments-live-here.md)).
+- Done: the user's cells fragments and pieces stored and managed as pages, searched through cells' repository ([decision 008](decisions/008-the-users-fragments-live-here.md)): imported as cells writes them, filed as cells' learned layer by their folders' facets, listed beside the seed with their neighbours, heard and rendered into recordings by cells in a worker ([decision 039](decisions/039-cells-pages-read-by-cells-in-a-worker.md)).
 - Cells fragments as instruments: the signature read as the schema, a generated control surface (a webmidi panel), a preview through cells' renderer.
 - Rendering a cells instrument into a sample.
 - Circuit Tracks patches read (done: the two current ones) and written by Novation's documented SysEx.
 - The generic SysEx librarian (L1) for the FM-1 and the Zoom pedals.
+
+## Repositories, beside every phase
+
+Agreed ([repositories.md](repositories.md), [decision 040](decisions/040-repositories.md)), not yet built.
+
+- The mirror as a repository; then cells' seed and examples as the first repository, remote and read-only at the pinned tag.
+- Editing the person's cells pages, by the step the owner chooses (Cell studio opening a page, the text edited here with cells' diagnostics, or the studio's views through cell-ui).
+- SilverBullet as a repository: remote, then pull, push and sync with decision 015's conflicts.
+- A universe shared as a repository; public web sources as read-only ones, Strudel's sample maps first.
 
 ## 2 · Writing, by replay
 
@@ -34,6 +43,6 @@ Each phase is useful on its own before the next starts, on the desktop and on th
 
 ## 3 · Further
 
-- Sync through SilverBullet as a remote; the field kit on the tablet.
+- The field kit on the tablet (SilverBullet as a remote is now a repository, above).
 - A DX7 engine (FM-1, Dexed), with a simulation; Zoom MS; NTS-1 mk2.
 - The similarity graph over learned embeddings.

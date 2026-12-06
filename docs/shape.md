@@ -113,6 +113,7 @@ What follows here:
 - The library's home is OPFS on every device; on the desktop a folder mirrors it both ways through the File System Access API ([decision 015](decisions/015-home-and-mirror.md)).
 - A **remote** is a narrow interface (list, get, put by path with an etag): a folder first, SilverBullet's HTTP API second.
 - Blobs addressed by content never conflict; only metadata is merged.
+- **Repositories** are places outside the library, added as devices are and spoken to by adapters; the mirror becomes one, SilverBullet, cells' seed, a shared universe and web sources are others ([repositories.md](repositories.md), decision 040).
 - The tablet holds a **field kit**, not the whole library: pinned collections, what is on the connected devices, blobs fetched on demand ([decision 002](decisions/002-desktop-first-tablet-in-the-field.md)).
 
 ## Surfaces
