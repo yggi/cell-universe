@@ -1,16 +1,16 @@
 <script lang="ts">
   // A kind's pages as a table (decision 017): the columns that kind has (a recording's length and rate, an instrument's
   // engine and category, a bundle's slots), sorted by any, filtered; a recording heard from its row.
+  import ViewHead from './ViewHead.svelte';
   import { categoryName, isItem, isSnapshot, isWav, type LibraryPage } from '../core';
   import { sourceOf } from '../web/renditions';
   import { play } from './audio';
   import { folderOf, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
   import { ABOUT, route, viewOf } from './route.svelte';
-  import { askNote, removeAll, tagAll } from './pages.svelte';
-  import { askBundle, askCrate, askNewBundle } from './organize.svelte';
+  import { removeAll, tagAll } from './pages.svelte';
+  import { askBundle, askCrate } from './organize.svelte';
   import { dialogs } from './dialogs.svelte';
-  import { makeCrate } from './edits.svelte';
   import { normalTag } from '../core';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
@@ -111,30 +111,16 @@
     });
     if (t) await tagAll(tickedPages, normalTag(t), true);
   }
-  async function newCrate(): Promise<void> {
-    const t = await dialogs.text({ title: 'A new crate', label: 'Title', placeholder: 'Favourites', confirm: 'Make' });
-    if (t) await makeCrate(t, []);
-  }
   const total = $derived(pages.reduce((s, p) => s + (lengthOf(p) ?? 0), 0));
 </script>
 
-<header class="viewhead">
-  <p class="label">
-    {#each kinds as k (k)}<KindTag kind={k} />{/each}
-    <span class="num">{pages.length}</span> page{pages.length === 1 ? '' : 's'}{#if total}<span class="sep">·</span><span class="num">{seconds(total)}</span>{/if}
-  </p>
-  <h1>{kinds.length === 1 ? KIND_PLURAL[kinds[0]!] : 'Data & notes'}</h1>
-  <p class="about">{kinds.map((k) => ABOUT[k] ?? '').join(' ')}</p>
-</header>
+<ViewHead title={kinds.length === 1 ? KIND_PLURAL[kinds[0]!] : 'Data & notes'} about={kinds.map((k) => ABOUT[k] ?? '').join(' ')}>
+  {#each kinds as k (k)}<KindTag kind={k} />{/each}
+  <span class="num">{pages.length}</span> page{pages.length === 1 ? '' : 's'}{#if total}<span class="sep">·</span><span class="num">{seconds(total)}</span>{/if}
+</ViewHead>
 
 <div class="bar">
   <input type="search" placeholder="Filter {pages.length}" bind:value={filter} aria-label="Filter" />
-  {#if kinds.includes('recording') || kinds.includes('score')}<button onclick={() => route.go('import')}>⇣ Import</button>{/if}
-  {#if kinds.includes('recording')}<button onclick={() => route.go('record')}>● Record</button>{/if}
-  {#if kinds.includes('bundle')}<button onclick={() => askNewBundle()} disabled={session.busy}>+ Bundle</button>
-    <button onclick={() => route.go('compose')}>▦ Compose a pack</button>{/if}
-  {#if kinds.includes('crate')}<button onclick={newCrate} disabled={session.busy}>+ Crate</button>{/if}
-  {#if kinds.includes('prose')}<button onclick={askNote} disabled={session.busy}> + Note </button>{/if}
 </div>
 
 {#if ticked.length}
@@ -241,11 +227,6 @@
   .tag:hover {
     color: var(--accent);
     border-color: var(--accent);
-  }
-  .label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
   }
   .sep {
     color: var(--line-strong);

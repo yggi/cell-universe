@@ -11,6 +11,8 @@
     const [repo, n] = ref.includes('#') && !ref.startsWith('#') ? ref.split('#') : ['yggi/cell-universe', ref.slice(1)];
     return `https://github.com/${repo}/issues/${n}`;
   };
+  // a section of the context, given its subject (decision 033), which it does not need
+  let {}: { subject?: unknown } = $props();
 </script>
 
 {#each DRIVERS as d (d.id)}

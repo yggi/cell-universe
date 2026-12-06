@@ -1,10 +1,9 @@
 <script lang="ts">
   // The library by its tags (decision 023): every tag with how many pages carry it; one tag's pages, the tag renamed or
   // taken off them all. `#/tags` and `#/tags/<tag>`.
-  import { normalTag, tagCounts, type LibraryPage } from '../core';
-  import { dialogs } from './dialogs.svelte';
+  import ViewHead from './ViewHead.svelte';
+  import { tagCounts } from '../core';
   import KindTag from './KindTag.svelte';
-  import { renameTag, tagAll } from './pages.svelte';
   import { route, viewOf } from './route.svelte';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
@@ -19,41 +18,12 @@
   const shown = $derived(counts.filter(([t]) => t.includes(filter.trim().toLowerCase())));
   let sortBy = $state<'count' | 'name'>('count');
   const sorted = $derived(sortBy === 'name' ? [...shown].sort((a, b) => a[0].localeCompare(b[0])) : shown);
-
-  const rename = async (from: string) => {
-    const typed = await dialogs.text({
-      title: `Rename ${from}`,
-      body: 'On every page that carries it; a page that has both keeps one.',
-      label: 'Tag',
-      value: from,
-      check: (t) => (normalTag(t) ? null : 'A tag needs a letter or a digit.'),
-      shows: (t) => normalTag(t),
-      confirm: 'Rename',
-    });
-    const to = normalTag(typed ?? '');
-    if (to && to !== from && (await renameTag(from, to))) route.go('tags', to);
-  };
-  const strip = async (t: string, pages: readonly LibraryPage[]) => {
-    const yes = await dialogs.ask({
-      title: `Take ${t} off ${pages.length} page${pages.length === 1 ? '' : 's'}?`,
-      body: 'The pages stay; only the tag goes.',
-      list: pages.map((p) => p.title),
-      confirm: 'Take off',
-      danger: true,
-    });
-    if (yes && (await tagAll(pages, t, false))) route.go('tags');
-  };
 </script>
 
 {#if tag}
-  <header class="viewhead">
-    <p class="label"><a href="#/tags">Tags</a> <span class="num">{tagged.length}</span> page{tagged.length === 1 ? '' : 's'}</p>
-    <h1>#{tag}</h1>
-  </header>
-  <div class="bar">
-    <button onclick={() => rename(tag)} disabled={session.busy || !tagged.length}>Rename…</button>
-    <button onclick={() => strip(tag, tagged)} disabled={session.busy || !tagged.length}>Take off all…</button>
-  </div>
+  <ViewHead title="#{tag}">
+    <span class="num">{tagged.length}</span> page{tagged.length === 1 ? '' : 's'}
+  </ViewHead>
   {#if !tagged.length}
     <p class="soft">No page carries {tag}.</p>
   {:else}
@@ -71,11 +41,9 @@
     </ul>
   {/if}
 {:else}
-  <header class="viewhead">
-    <p class="label"><span class="num">{counts.length}</span> tag{counts.length === 1 ? '' : 's'} · <span class="num">{untagged}</span> pages untagged</p>
-    <h1>Tags</h1>
-    <p class="about">Words you give pages, to find them across kinds and folders. Add them in a page's context; a tag here opens its pages.</p>
-  </header>
+  <ViewHead title="Tags" about="Words you give pages, to find them across kinds and folders. Add them in a page's context; a tag here opens its pages.">
+    <span class="num">{counts.length}</span> tag{counts.length === 1 ? '' : 's'} · <span class="num">{untagged}</span> pages untagged
+  </ViewHead>
   <div class="bar">
     <input type="search" placeholder="Filter {counts.length}" bind:value={filter} aria-label="Filter tags" />
     <div class="seg" role="group" aria-label="Order">
@@ -95,9 +63,6 @@
 {/if}
 
 <style>
-  .label a {
-    color: var(--soft);
-  }
   .bar {
     display: flex;
     gap: 0.4rem;

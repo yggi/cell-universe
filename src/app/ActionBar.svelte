@@ -1,0 +1,155 @@
+<script lang="ts">
+  // The actions for where the person is (decision 033), as providers declared them: the primary filled and first,
+  // those shown beside it, the rest behind ⋯, the dangerous last. A key an action names runs it here.
+  import { actionsHere, type AnyAction as Action, type Subject } from './contrib';
+  import { here } from './here.svelte';
+  import { session } from './session.svelte';
+
+  let { subject = here.subject }: { subject?: Subject } = $props();
+  const all = $derived(actionsHere(subject));
+  const bar = $derived(all.filter((a) => (a.rank ?? 'shown') !== 'more'));
+  const more = $derived(all.filter((a) => a.rank === 'more').sort((a, b) => Number(!!a.danger) - Number(!!b.danger)));
+  const off = (a: Action) => session.busy && !a.idle;
+  const run = (a: Action) => {
+    open = false;
+    void (a.run as (s: Subject) => unknown)(subject);
+  };
+
+  let open = $state(false);
+  let box = $state<HTMLElement>();
+  $effect(() => {
+    if (!open) return;
+    box?.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus();
+    const away = (e: PointerEvent) => !box?.contains(e.target as Node) && (open = false);
+    addEventListener('pointerdown', away);
+    return () => removeEventListener('pointerdown', away);
+  });
+  function menuKeys(e: KeyboardEvent): void {
+    const items = [...(box?.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)') ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'Escape') open = false;
+    else if (e.key === 'ArrowDown') items[(i + 1) % items.length]?.focus();
+    else if (e.key === 'ArrowUp') items[(i - 1 + items.length) % items.length]?.focus();
+    else return;
+    e.preventDefault();
+  }
+  const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+</script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const a = all.find((x) => x.key === e.key);
+    if (a && !off(a)) {
+      e.preventDefault();
+      run(a);
+    }
+  }}
+/>
+
+{#if all.length}
+  <div class="actions" role="toolbar" aria-label="Actions">
+    {#each bar as a (a.id)}
+      <button class:primary={a.rank === 'primary'} disabled={off(a)} title={a.hint} onclick={() => run(a)}>
+        {#if a.glyph}<span class="g" aria-hidden="true">{a.glyph}</span>{/if}{a.label}
+      </button>
+    {/each}
+    {#if more.length}
+      <span class="more" bind:this={box}>
+        <button class="dots" aria-haspopup="menu" aria-expanded={open} aria-label="More actions" title="More" onclick={() => (open = !open)}>⋯</button>
+        {#if open}
+          <!-- svelte-ignore a11y_interactive_supports_focus -->
+          <div class="menu" role="menu" tabindex="-1" onkeydown={menuKeys}>
+            {#each more as a (a.id)}
+              <button role="menuitem" class:danger={a.danger} disabled={off(a)} onclick={() => run(a)}>
+                <span>{a.label}</span>{#if a.key}<kbd>{a.key}</kbd>{:else if a.hint}<span class="hint">{a.hint}</span>{/if}
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </span>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .actions > button,
+  .dots {
+    min-height: 30px;
+    padding: 0 0.7rem;
+    font-size: 0.82rem;
+  }
+  .g {
+    margin-right: 0.35rem;
+    opacity: 0.85;
+  }
+  .more {
+    position: relative;
+  }
+  .dots {
+    padding: 0 0.55rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+  }
+  .menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 30;
+    min-width: 13rem;
+    display: flex;
+    flex-direction: column;
+    padding: 0.25rem 0;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .menu button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    min-height: 32px;
+    padding: 0 0.8rem;
+    text-align: left;
+    font-weight: 500;
+    font-size: 0.85rem;
+  }
+  .menu button:hover:not(:disabled),
+  .menu button:focus-visible {
+    background: var(--hover);
+    outline: none;
+  }
+  .menu .danger {
+    color: var(--warn);
+    border-top: 1px solid var(--line);
+  }
+  .hint {
+    color: var(--faint);
+    font-size: 0.75rem;
+  }
+  kbd {
+    font: 0.68rem var(--mono);
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    padding: 0 0.3rem;
+    color: var(--soft);
+  }
+  @media (pointer: coarse) {
+    .actions > button,
+    .dots,
+    .menu button {
+      min-height: 44px;
+    }
+  }
+</style>

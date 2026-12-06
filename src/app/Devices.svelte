@@ -1,6 +1,7 @@
 <script lang="ts">
   // The person's devices (decision 013): found on the MIDI ports and not yet added, then those in the library, each as a
   // panel its driver fills (decision 017). The MIDI connection and the drivers are in the context pane.
+  import ViewHead from './ViewHead.svelte';
   import type { DevicePage } from '../core';
   import DevicePanel from './DevicePanel.svelte';
   import { devices } from './devices.svelte';
@@ -16,19 +17,11 @@
   });
 </script>
 
-<header class="viewhead">
-  <p class="label">Hold · {mine.length} in the library · {devices.found.length} online</p>
-  <h1>Devices</h1>
-  <a class="log" href="#/midi">⇄ MIDI log</a>
-</header>
+<ViewHead title="Devices" about="Found on their MIDI ports. Reading one sends only what its maker documents; nothing is written to a device.">
+  <span class="num">{mine.length}</span> in the library · <span class="num">{devices.found.length}</span> online
+</ViewHead>
 
-{#if !devices.midi}
-  <div class="banner">
-    <p>Devices are found on their MIDI ports. Reading one sends only what its maker documents; nothing is written to a device.</p>
-    <button class="primary" onclick={() => devices.connect()}>Connect MIDI</button>
-    {#if devices.error}<p class="warn">{devices.error}</p>{/if}
-  </div>
-{/if}
+{#if devices.error}<p class="warn">{devices.error}</p>{/if}
 
 {#if fresh.length}
   <h2 class="label">Found, not in the library</h2>
@@ -56,25 +49,8 @@
 {#if otherPorts.length}<p class="soft small">Other MIDI ports: {otherPorts.join(', ')}.</p>{/if}
 
 <style>
-  .log {
-    margin-left: auto;
-    font-size: 0.85rem;
-  }
   h2 {
     margin: 1.75rem 0 0.75rem;
-  }
-  .banner {
-    border: 1px solid var(--accent);
-    background: var(--accent-soft);
-    padding: 0.9rem 1rem;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    align-items: center;
-  }
-  .banner p {
-    margin: 0;
-    flex: 1 1 20rem;
   }
   .found {
     list-style: none;

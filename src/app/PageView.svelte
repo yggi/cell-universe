@@ -1,6 +1,8 @@
 <script lang="ts">
   // The open page in the centre (decision 017): its file heard or seen, a crate's members to order, a pack's slots, a
   // snapshot's placements, a device's panel, and its notes. What it is and what it touches is the context pane's.
+  import ViewHead from './ViewHead.svelte';
+  import Related from './Related.svelte';
   import {
     attachmentPath,
     categoryName,
@@ -27,7 +29,7 @@
   import DeviceControls from './DeviceControls.svelte';
   import TraceView from './TraceView.svelte';
   import { inCrate, moveInCrate } from './edits.svelte';
-  import { codeOf, folderOf, KIND_GROUP, lengthOf, seconds } from './kinds';
+  import { lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
   import { route, viewOf } from './route.svelte';
   import SampleEditor from './SampleEditor.svelte';
@@ -80,7 +82,6 @@
       item?.engine ? `engine ${item.engine}` : '',
       item?.format ?? '',
       page.kind === 'bundle' ? (isSnapshot(page) ? 'snapshot' : (page.layout ?? '')) : '',
-      folderOf(page.name),
     ].filter(Boolean),
   );
 
@@ -98,12 +99,9 @@
 </script>
 
 <article>
-  <header class="viewhead">
-    <p class="label">
-      <span class="k {KIND_GROUP[page.kind]}">{codeOf(page)}</span>{#each sub as s (s)}<span class="sep">·</span>{s}{/each}
-    </p>
-    <h1>{page.title}</h1>
-  </header>
+  <ViewHead title={page.title}>
+    <KindTag {page} />{#each sub as s, i (s)}{#if i}<span class="sep">·</span>{/if}{s}{/each}
+  </ViewHead>
 
   {#if item && wav}
     {#if file || peaks}<SampleEditor page={item} wav={file} {peaks} />{:else}<div class="blank"></div>{/if}
@@ -193,6 +191,7 @@
     <h2 class="label">Notes</h2>
     <div class="notes">{notes}</div>
   {/if}
+  <Related {page} />
 </article>
 
 <style>
@@ -201,18 +200,6 @@
     flex-direction: column;
     gap: 1rem;
     min-width: 0;
-  }
-  .k {
-    font-family: var(--mono);
-  }
-  .static {
-    color: var(--k-static);
-  }
-  .transform {
-    color: var(--k-transform);
-  }
-  .hold {
-    color: var(--k-hold);
   }
   .sep {
     margin: 0 0.5rem;
@@ -259,7 +246,6 @@
   .rows li:hover {
     background: var(--hover);
   }
-  .i,
   .slot {
     color: var(--faint);
     font-size: 0.8rem;

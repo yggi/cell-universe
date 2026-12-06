@@ -20,12 +20,10 @@
   import { theme } from './app/theme.svelte';
   import Tree from './app/Tree.svelte';
   import Bell from './app/Bell.svelte';
-  import { makeCrate } from './app/edits.svelte';
   import Palette, { type Command } from './app/Palette.svelte';
-  import { askNote } from './app/pages.svelte';
-  import { dialogs } from './app/dialogs.svelte';
+  import { actionsAnywhere, sectionsHere, type Subject } from './app/contrib';
+  import { here } from './app/here.svelte';
   import Dialogs from './app/Dialogs.svelte';
-  import { askNewBundle } from './app/organize.svelte';
   import TagsView from './app/TagsView.svelte';
   import Toaster from './app/Toaster.svelte';
 
@@ -49,26 +47,20 @@
   $effect(() => {
     if (contextFixed.current) contextDrawer?.close();
   });
+  /** The context pane stands only when a provider has something to show in it (decision 033). */
+  const hasContext = $derived(sectionsHere(here.subject).length > 0);
   const MAC = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '');
   let palette = $state(false);
   let keysSheet = $state<HTMLDialogElement>();
+  // the palette offers what the providers offer here, then every library action (decision 033), and the keys' sheet
   const actions: Command[] = $derived([
-    { id: 'note', label: 'New note', group: 'Actions', hint: 'a page of prose', run: () => void askNote() },
-    {
-      id: 'crate',
-      label: 'New crate',
-      group: 'Actions',
-      hint: 'pages by your choosing',
-      run: () => void dialogs.text({ title: 'A new crate', label: 'Title', placeholder: 'Favourites', confirm: 'Make' }).then((t) => (t ? makeCrate(t, []) : false)),
-    },
-    { id: 'bundle', label: 'New bundle', group: 'Actions', hint: 'parts in slots, as one', run: () => void askNewBundle() },
-    { id: 'import', label: 'Import files', group: 'Actions', run: () => route.go('import') },
-    { id: 'record', label: 'Record from an input', group: 'Actions', run: () => route.go('record') },
-    { id: 'compose', label: 'Compose a pack', group: 'Actions', run: () => route.go('compose') },
-    { id: 'midilog', label: 'MIDI log', group: 'Actions', hint: 'the wire, both ways', run: () => route.go('midi') },
-    ...(session.mirror ? [{ id: 'sync', label: `Sync with ${session.mirror.folder.name}`, group: 'Actions', run: () => void session.syncNow() }] : []),
-    ...(devices.midi ? [] : [{ id: 'midi', label: 'Connect MIDI', group: 'Actions', run: () => void devices.connect() }]),
-    { id: 'theme', label: `Switch to ${theme.mode === 'dark' ? 'light' : 'dark'}`, group: 'Actions', run: () => theme.toggle() },
+    ...actionsAnywhere(here.subject).map((a): Command => ({
+      id: `${a.on}:${a.id}`,
+      label: a.on === 'page' && here.page ? `${a.label.replace(/…$/, '')}: ${here.page.title}` : a.label,
+      group: a.on === 'library' ? 'Actions' : 'Here',
+      hint: a.key ?? a.hint,
+      run: () => void (a.run as (s: Subject) => unknown)(a.on === 'library' ? { type: 'library' } : here.subject),
+    })),
     { id: 'keys', label: 'Keyboard shortcuts', group: 'Actions', hint: '?', run: () => keysSheet?.showModal() },
   ]);
   const typing = (t: EventTarget | null) =>
@@ -91,7 +83,13 @@
 
 <svelte:window onkeydown={shortcuts} />
 
-<div class="shell" class:withtree={treeFixed.current} class:withcontext={contextFixed.current} style:--tree-w="{treeWidth.current}px" style:--context-w="{contextWidth.current}px">
+<div
+  class="shell"
+  class:withtree={treeFixed.current}
+  class:withcontext={contextFixed.current && hasContext}
+  style:--tree-w="{treeWidth.current}px"
+  style:--context-w="{contextWidth.current}px"
+>
   <header class="bar">
     {#if !treeFixed.current}<button class="ghost icon" aria-label="The library" onclick={() => treeDrawer?.showModal()}>☰</button>{/if}
     <a class="brand" href="#/overview"><span class="mark"></span><span class="word">cell<b>universe</b></span></a>
@@ -108,7 +106,7 @@
     <button class="ghost icon" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
       {theme.mode === 'dark' ? '☀' : '☾'}
     </button>
-    {#if !contextFixed.current}<button class="ghost icon" aria-label="Context" onclick={() => contextDrawer?.showModal()}>ⓘ</button>{/if}
+    {#if !contextFixed.current && hasContext}<button class="ghost icon" aria-label="Context" onclick={() => contextDrawer?.showModal()}>ⓘ</button>{/if}
   </header>
 
   {#if treeFixed.current}
@@ -153,7 +151,7 @@
     </div>
   </main>
 
-  {#if contextFixed.current}
+  {#if contextFixed.current && hasContext}
     <div class="pane context"><Context /></div>
     <Resizer width={contextWidth} side="right" column={3} label="The context's width" />
   {/if}

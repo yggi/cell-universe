@@ -13,7 +13,7 @@ The panes had fixed widths, and every view opened under a title of 2.2 rem and a
 **The sidebar is one tree** (`src/app/Tree.svelte`): a search and a filter button at its top (the kinds and the most used tags fold out under it; what is on shows as pills with a Clear), then Devices, the kinds, and Tags as a folder of tags, each tag a branch of its pages.
 A head opens its view, a tag its view, a page its page; Escape in the search clears it, `/` focuses it.
 
-**A page opens onto what it holds** (`src/app/places.ts`): a device onto the bundles laid out for its driver (a layout `circuit-tracks/pack` is the Circuit Tracks'), its snapshots (latest first, shown there and not under Bundles) and the instruments of the engines it hosts; a crate onto its members, a bundle onto its slotted pages, three levels deep and never round a cycle.
+**A page opens onto what it holds** (`src/app/places.ts` then; since decision 033 the relations in core): a device onto the bundles laid out for its driver (a layout `circuit-tracks/pack` is the Circuit Tracks'), its snapshots (latest first, shown there and not under Bundles) and the instruments of the engines it hosts; a crate onto its members, a bundle onto its slotted pages, three levels deep and never round a cycle.
 The same page may stand in several places; the row chosen stays chosen, else its home row (its kind's, or its device's for a snapshot), whose branches open.
 The device's page and its context say the same: the bundles for it, its snapshots, its instruments.
 

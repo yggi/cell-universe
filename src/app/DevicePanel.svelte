@@ -1,12 +1,11 @@
 <script lang="ts">
   // One of the person's devices as a panel (decision 017): online or not, its driver, a read, what it holds, shown by its
   // driver's own view where it has one (drivers/index.ts), else as its slots; on its page, its remote control while online
-  // (decision 020) and its snapshots too.
-  import { driverOf, isItem, isSnapshot, type DevicePage } from '../core';
+  // (decision 020); its snapshots and what is for it are its relations, at the page's foot (decision 033).
+  import { driverOf, isItem, type DevicePage } from '../core';
   import { devices } from './devices.svelte';
   import { DRIVER_VIEWS, type Holding } from './drivers';
   import RemoteControl from './drivers/RemoteControl.svelte';
-  import { heldBy } from './places';
   import { session } from './session.svelte';
 
   let { page, compact = false }: { page: DevicePage; compact?: boolean } = $props();
@@ -26,13 +25,6 @@
   );
   const View = $derived(DRIVER_VIEWS[page.driver]);
   const items = $derived([...(session.library?.pages.values() ?? [])].filter(isItem));
-  const snapshots = $derived(
-    [...(session.library?.pages.values() ?? [])]
-      .filter((p) => isSnapshot(p) && p.device === page.name)
-      .sort((a, b) => ((b as { taken: string }).taken ?? '').localeCompare((a as { taken: string }).taken ?? '')),
-  );
-  /** The bundles laid out for its driver (a pack) and the instruments of its engines (decision 032). */
-  const held = $derived(heldBy(page, session.library?.pages.values() ?? []));
   const when = (iso: string) => iso.slice(0, 16).replace('T', ' ');
 </script>
 
@@ -43,7 +35,7 @@
       {#if compact}<h3><a href="#/devices/{page.name}">{page.title}</a></h3>{/if}
       <p class="soft">{driver ? `${driver.maker} ${driver.name}` : `driver ${page.driver} (unknown)`}</p>
     </div>
-    {#if found && driver?.read}
+    {#if compact && found && driver?.read}
       <button class="primary" disabled={session.busy} onclick={() => devices.sync(page)}>{devices.reading === page.name ? 'Reading…' : 'Read'}</button>
     {/if}
   </header>
@@ -77,29 +69,8 @@
     <p class="soft small">Never read{driver?.read ? '' : ': its driver reads nothing yet'}.</p>
   {/if}
   {#if live?.state.problems.length}<p class="warn small">{live.state.problems.join('; ')}</p>{/if}
-  {#if !compact && found && driver?.remoteControl}<RemoteControl {page} control={driver.remoteControl} />{/if}
 
-  {#if !compact && held.bundles.length}
-    <h4 class="label">Bundles for it <span class="num">{held.bundles.length}</span></h4>
-    <ul class="snaps">
-      {#each held.bundles as b (b.name)}
-        <li><a href="#/bundles/{b.name}">{b.title}</a><span class="num soft">{b.layout}</span></li>
-      {/each}
-    </ul>
-  {/if}
-  {#if !compact && held.instruments.length}
-    <p class="soft small">
-      <span class="num">{held.instruments.length}</span> instrument{held.instruments.length === 1 ? '' : 's'} for its engines, listed under it in the tree.
-    </p>
-  {/if}
-  {#if !compact && snapshots.length}
-    <h4 class="label">Snapshots</h4>
-    <ul class="snaps">
-      {#each snapshots as s (s.name)}
-        <li><a href="#/bundles/{s.name}">{s.title}</a><span class="num soft">{isSnapshot(s) ? when(s.taken) : ''}</span></li>
-      {/each}
-    </ul>
-  {/if}
+  {#if !compact && found && driver?.remoteControl}<RemoteControl {page} control={driver.remoteControl} />{/if}
 </section>
 
 <style>
@@ -170,24 +141,10 @@
     padding: 0;
   }
   .slots li,
-  .snaps li {
-    display: flex;
-    gap: 0.75rem;
-    min-height: 32px;
-    align-items: center;
-    border-bottom: 1px solid var(--line);
-    font-size: 0.9rem;
-  }
-  .snaps li {
-    justify-content: space-between;
-  }
   .slot {
     min-width: 5rem;
     color: var(--faint);
     font-size: 0.8rem;
-  }
-  h4 {
-    margin: 0.4rem 0 0;
   }
   .small {
     font-size: 0.85rem;

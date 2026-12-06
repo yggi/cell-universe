@@ -1,5 +1,6 @@
 <script lang="ts">
   // Bringing things into the library: a Circuit Tracks pack split into its parts, WAV files as samples, the EP-133 later.
+  import ViewHead from './ViewHead.svelte';
   import { packPages, peaksOfWav, readPack, readTrace, readWavInfo, samplePages, scorePages, slug, tracePages, type LibraryFile, type Pack } from '../core';
   import { inflate, sha256 } from '../web/codec';
   import { keepPeaks } from '../web/peaks';
@@ -136,10 +137,7 @@
     });
 </script>
 
-<header class="viewhead">
-  <p class="label">Into the library · files are kept as they are, a page beside each</p>
-  <h1>Import</h1>
-</header>
+<ViewHead title="Import">Into the library · files are kept as they are, a page beside each</ViewHead>
 
 <div class="cols">
   <section>
