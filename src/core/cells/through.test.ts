@@ -18,7 +18,7 @@ const keysOf = (text: string, seconds: number) => {
   return f.notes;
 };
 
-describe('a score through a cells instrument (decision 051)', () => {
+describe('a score through a cells instrument (decision 052)', () => {
   for (const id of ['bass', 'pad', 'lead', 'keys']) {
     it(`plays each seed score's melodic keys as written through ${id}`, () => {
       for (const s of SEED_SCORES.filter((x) => !x.tags.includes('drums'))) {

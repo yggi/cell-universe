@@ -1,5 +1,5 @@
 /**
- * A score heard through a cells instrument (decision 051): the MIDI file read by cells (`cellsFromMidi`), each melodic
+ * A score heard through a cells instrument (decision 052): the MIDI file read by cells (`cellsFromMidi`), each melodic
  * line's voice a copy of the instrument from cells' library at C4, where cells' import writes its pitches (a head's
  * `loop=` before `from` is the copy's register, so a bass plays the line as written, not two octaves down), and the
  * drums a kit of cells' (`gm_kit`). The instrument is named by a page's `from` line, read by cells (`references`); the

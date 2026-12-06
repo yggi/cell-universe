@@ -2,7 +2,7 @@
 // The seed is added from the palette and its crate opened; a recording and a score of it open; the arpeggiator's page
 // runs it over the chords, and its result is saved as a score; then a fake Circuit Tracks (tools/circuit-tracks/
 // fake-device.mjs) is added, and its Synth 2 auditioned over the bassline and the arpeggio: notes on Synth 2's channel.
-// Before that, cells' bass and kit (decision 051): the bassline and a drum score rendered through each in cells' worker,
+// Before that, cells' bass and kit (decision 052): the bassline and a drum score rendered through each in cells' worker,
 // and a buffer of sound started.
 // SHOTS=<dir> keeps pictures.
 //   node tools/seed/e2e.mjs            (starts Vite on a free port, and stops it)

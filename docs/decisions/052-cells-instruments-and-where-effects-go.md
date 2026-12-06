@@ -1,4 +1,4 @@
-# 051 · cells' instruments as seed pages, a score auditioned through them, and where effects go
+# 052 · cells' instruments as seed pages, a score auditioned through them, and where effects go
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "build cells-instrument auditions now, with seed instruments from cells"; on effects, accepted: "effects can go for all of them, step in a recipe, applied as a bounce, (renditions for a device, e.g. a circuits track pack auto-bounce) or as insert node in a setup. the current setup is the place to view and edit the whole routing, saved with the setup").
 

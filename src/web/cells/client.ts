@@ -50,7 +50,7 @@ export async function renderOf(role: 'fragment' | 'piece', text: string, seconds
   return m.type === 'render' ? m : fail(m);
 }
 
-/** A MIDI file heard through the instrument a cells page takes (`&bassV from bass`), rendered by cells to a WAV (decision 051). */
+/** A MIDI file heard through the instrument a cells page takes (`&bassV from bass`), rendered by cells to a WAV (decision 052). */
 export async function throughOf(midi: Uint8Array, page: string, seconds?: number) {
   const m = await ask({ type: 'through', midi, page, ...(seconds ? { seconds } : {}) });
   return m.type === 'render' ? m : fail(m);

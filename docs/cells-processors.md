@@ -13,7 +13,7 @@ Its order is its steps (up, down, up and down written out), its rate `step=`, it
 **Filters**: cells' seed has them as modules (`lowpass`, `lowpass24`, `highpass`, `bandpass`, decision 067 of cells), each `from (&cutoff, &res, &eg) &in`, acting on cells' own voices.
 
 **Instruments**: cells' seed has the four asked for: `gm_kit` (General MIDI's 47 drums, each writing its `note=`), `bass`, `pad` and `lead`, each `from (&style)`; they are pages of the cells repository here already (decision 040).
-A score of the library plays through them: cells reads the MIDI file (`cellsFromMidi`), its voice line is replaced by `&<line>Voice loop=C4 from bass` (the head's `loop=` is the copy's register, so the line plays as written), its drums by `from gm_kit`, and cells renders it (`pieceAudio`, as decision 039 renders a piece); [decision 051](decisions/051-cells-instruments-and-where-effects-go.md) builds on it.
+A score of the library plays through them: cells reads the MIDI file (`cellsFromMidi`), its voice line is replaced by `&<line>Voice loop=C4 from bass` (the head's `loop=` is the copy's register, so the line plays as written), its drums by `from gm_kit`, and cells renders it (`pieceAudio`, as decision 039 renders a piece); [decision 052](decisions/052-cells-instruments-and-where-effects-go.md) builds on it.
 
 ## What is missing
 
@@ -26,6 +26,6 @@ A score of the library plays through them: cells reads the MIDI file (`cellsFrom
 ## What follows here
 
 - The seed's two event engines stay this app's (`src/core/events/`) until gap 1 closes; then each is a fragment (`&arp from &harm`), and the score an audition plays is imported and handed to it, cells computing.
-- Instruments needed nothing of cells: the seed has cells' kit, bass, pad, lead and keys as instrument pages, and a score is auditioned through each in the worker (decision 051).
+- Instruments needed nothing of cells: the seed has cells' kit, bass, pad, lead and keys as instrument pages, and a score is auditioned through each in the worker (decision 052).
 - Audio effects on recordings wait for gaps 3 and 4; a filter or compressor written here instead would be a second language of effects beside cells', which decision 003 rules out.
-- Once they exist, the owner has placed them in four places (decision 051): a step in a recording's recipe, applied as a bounce, in a rendition for a device (a Circuit Tracks pack's samples bounced through one as it is built), and an insert node in a setup; the current setup is where the whole routing is viewed and edited, saved with the setup.
+- Once they exist, the owner has placed them in four places (decision 052): a step in a recording's recipe, applied as a bounce, in a rendition for a device (a Circuit Tracks pack's samples bounced through one as it is built), and an insert node in a setup; the current setup is where the whole routing is viewed and edited, saved with the setup.

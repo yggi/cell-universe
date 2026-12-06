@@ -1,7 +1,7 @@
 <script lang="ts" module>
   /**
    * Where an audition plays: a device's output on a channel (1–16); an instrument of cells', the text of the cells page
-   * that takes it, rendered in cells' worker (decision 051), with drum scores offered when it is a kit; or this
+   * that takes it, rendered in cells' worker (decision 052), with drum scores offered when it is a kit; or this
    * browser's synth when it has neither.
    */
   export interface AuditionTarget {
@@ -17,7 +17,7 @@
 <script lang="ts">
   // A sound auditioned (decision 049): each page tagged `audition` a button, a score played as it is, an event processor
   // over the chords, through a target (a synth's channel on a device, or this browser), an octave up or down. Notes only,
-  // as a remote control plays (decision 020); or through an instrument of cells', rendered (decision 051).
+  // as a remote control plays (decision 020); or through an instrument of cells', rendered (decision 052).
   import { writeMidi, type ItemPage, type MidiFile } from '../core';
   import { throughOf } from '../web/cells/client';
   import { play as playWav, stop as stopWav } from './audio';

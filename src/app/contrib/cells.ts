@@ -1,7 +1,7 @@
 // The person's cells pages (decision 039): the Cells view offered from the scores and the home, a line beside it in the
 // context, a cells page's body read by cells in place of the line that only named it, and its actions: heard, rendered,
 // opened among its neighbours (decision 042); a cells instrument's page auditioned, the library's auditions heard
-// through it (decision 051).
+// through it (decision 052).
 import { isItem, type ItemPage } from '../../core';
 import Audition from '../Audition.svelte';
 import CellsPage from '../CellsPage.svelte';

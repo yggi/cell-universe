@@ -145,7 +145,7 @@ export const SEED_PROCESSORS: readonly SeedProcessor[] = [
 ];
 
 /**
- * A seed instrument (decision 051): one of cells' library (`id`), a page of `kind: instrument` and `engine: cells` whose
+ * A seed instrument (decision 052): one of cells' library (`id`), a page of `kind: instrument` and `engine: cells` whose
  * cells block is a seed score played through it, as cells imports the score and writes the `from` line; heard as any
  * cells piece is, and offered where a score is auditioned.
  */
