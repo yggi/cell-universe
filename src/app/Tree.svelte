@@ -343,7 +343,9 @@
             <span class="head" class:here={route.view === d.view && !route.page}>
               {#if d.kind}<KindTag kind={d.kind} />{:else if d.icon}<span class="glyph"><Icon name={d.icon} size="0.95em" /></span>{/if}
               <span class="t">{d.label}</span>
-              {#if d.view === 'devices' && devices.found.length}<span class="live" title="{devices.found.length} online"><span class="dot"></span>{devices.found.length}</span>{/if}
+              {#if d.view === 'devices' && devices.onlineCount()}<span class="live" title="{devices.onlineCount()} online">
+                  <span class="dot"></span>{devices.onlineCount()}
+                </span>{/if}
               <span class="n num">{d.count}</span>
             </span>
           {:else if d.t === 'sub'}
@@ -357,7 +359,7 @@
           {:else}
             {@const p = d.page}
             {#if p.kind === 'device'}
-              <span class="led" class:on={!!devices.foundFor(p)} title={devices.foundFor(p) ? 'Online' : 'Offline'}></span>
+              <span class="led" class:on={devices.online(p)} title={devices.online(p) ? 'Online' : 'Offline'}></span>
             {:else if d.mixed}
               <KindTag page={p} />
             {/if}
