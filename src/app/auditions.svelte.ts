@@ -27,6 +27,13 @@ export function auditions(): ItemPage[] {
     .sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
 }
 
+/** The drum scores a kit is auditioned with: every MIDI score tagged `drums`, by title (decision 051). */
+export function drumAuditions(): ItemPage[] {
+  return everyPage()
+    .filter((p): p is ItemPage => isMidiScore(p) && p.tags.includes('drums'))
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
 /** Scores a processor may run over: every MIDI score, the auditions' first. */
 export function scores(): ItemPage[] {
   return everyPage()

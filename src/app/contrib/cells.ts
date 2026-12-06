@@ -1,7 +1,9 @@
 // The person's cells pages (decision 039): the Cells view offered from the scores and the home, a line beside it in the
 // context, a cells page's body read by cells in place of the line that only named it, and its actions: heard, rendered,
-// opened among its neighbours (decision 042).
-import { isItem } from '../../core';
+// opened among its neighbours (decision 042); a cells instrument's page auditioned, the library's auditions heard
+// through it (decision 051).
+import { isItem, type ItemPage } from '../../core';
+import Audition from '../Audition.svelte';
 import CellsPage from '../CellsPage.svelte';
 import CellsView from '../CellsView.svelte';
 import { cells, HEAR_SECONDS } from '../cells.svelte';
@@ -84,5 +86,17 @@ export const cellsProvider: Provider = {
   screens: [{ view: 'cells', component: CellsView, holds: (p) => isItem(p) && !!p.cells, icon: 'cells' }],
   blocks: [
     block({ id: 'cells-page', on: 'page', order: 10, replaces: 'cells', when: (s) => isItem(s.page) && !!s.page.cells, component: CellsPage, props: (s) => ({ page: s.page }) }),
+    block({
+      id: 'cells-audition',
+      on: 'page',
+      order: 20,
+      // the library's auditions through the instrument of cells' library the page takes, rendered by cells; a kit's, its drum scores
+      when: (s) => isItem(s.page) && s.page.kind === 'instrument' && !!s.page.cells,
+      component: Audition,
+      props: (s) => {
+        const page = s.page as ItemPage;
+        return { targets: [{ id: 'cells', label: page.title, cells: () => cells.textOf(page), drums: page.tags.includes('drums') }] };
+      },
+    }),
   ],
 };
