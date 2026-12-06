@@ -30,7 +30,9 @@ export type ToCells =
   | { readonly type: 'render'; readonly id: number; readonly role: 'fragment' | 'piece'; readonly text: string; readonly seconds?: number }
   /** A cells repository's pages under `root`: the pinned tag's own files, or another tag's, fetched and handed in. */
   | { readonly type: 'remote'; readonly id: number; readonly root: string; readonly files?: readonly { readonly path: string; readonly text: string }[] }
-  | { readonly type: 'check'; readonly id: number; readonly text: string };
+  | { readonly type: 'check'; readonly id: number; readonly text: string }
+  /** A MIDI file heard through the instrument of cells' library a cells page takes, its drums on cells' kit (decision 052): a render's answer. */
+  | { readonly type: 'through'; readonly id: number; readonly midi: Uint8Array; readonly page: string; readonly seconds?: number };
 
 export type FromCells =
   | {

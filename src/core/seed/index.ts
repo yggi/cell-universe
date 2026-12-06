@@ -13,12 +13,14 @@ import { midiFacts, readMidi, writeMidi } from '../midi/smf';
 import { ARPEGGIATOR, STEP_SEQUENCER, type EventEngine } from '../events/processors';
 import * as sound from './sound';
 import { SEED_PPQ, SEED_SCORES } from './scores';
+import { writePiece } from '@yggi/cells';
+import { scoreThrough } from '../cells/through';
 
 export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -142,6 +144,36 @@ export const SEED_PROCESSORS: readonly SeedProcessor[] = [
   },
 ];
 
+/**
+ * A seed instrument (decision 052): one of cells' library (`id`), a page of `kind: instrument` and `engine: cells` whose
+ * cells block is a seed score played through it, as cells imports the score and writes the `from` line; heard as any
+ * cells piece is, and offered where a score is auditioned.
+ */
+export interface SeedInstrument {
+  readonly slug: string;
+  readonly id: string;
+  readonly title: string;
+  readonly tags: readonly string[];
+  /** The seed score its block plays. */
+  readonly plays: string;
+  readonly about: string;
+}
+
+export const SEED_INSTRUMENTS: readonly SeedInstrument[] = [
+  {
+    slug: 'gm-kit',
+    id: 'gm_kit',
+    title: 'GM kit (cells)',
+    tags: ['audition', 'drums'],
+    plays: 'drums-breakbeat',
+    about: 'cells’ General MIDI kit: each of its 47 drums on its key.',
+  },
+  { slug: 'bass', id: 'bass', title: 'Bass (cells)', tags: ['audition', 'bass'], plays: 'bassline-root-fifth', about: 'cells’ bass.' },
+  { slug: 'pad', id: 'pad', title: 'Pad (cells)', tags: ['audition', 'pad'], plays: 'chords-am-f-c-g', about: 'cells’ pad.' },
+  { slug: 'lead', id: 'lead', title: 'Lead (cells)', tags: ['audition', 'lead'], plays: 'melody-a-minor', about: 'cells’ lead.' },
+  { slug: 'keys', id: 'keys', title: 'Keys (cells)', tags: ['audition', 'keys'], plays: 'arpeggio-broken-chords', about: 'cells’ keys.' },
+];
+
 const SEED_TIME = '2026-12-06T00:00:00Z';
 
 /** Every file of the seed: each recording's WAV (44.1 kHz, 16-bit, mono) and page, each score's MIDI file and page, each processor's page. */
@@ -188,12 +220,20 @@ export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
     const frontmatter: { [key: string]: YamlValue } = { kind: 'processor', ...common(p.title, p.tags), engine: p.engine.id, stream: 'events', parameters: p.parameters };
     out.push({ path: `processors/seed/${p.slug}.md`, data: writePage({ frontmatter, body: `\n${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) });
   }
+  for (const i of SEED_INSTRUMENTS) {
+    const s = SEED_SCORES.find((x) => x.slug === i.plays)!;
+    const through = scoreThrough(writeMidi({ ppq: SEED_PPQ, name: s.title, meter: { numerator: 4, denominator: 4 }, notes: s.notes, end: s.end }), i.id, undefined, s.title);
+    if ('problem' in through) throw new Error(`the seed's ${i.slug}: ${through.problem}`);
+    const frontmatter = { kind: 'instrument', ...common(i.title, i.tags), engine: 'cells' };
+    const prose = `${i.about} Its block plays the seed’s ${s.title.toLowerCase()} through it; a score auditioned on this page plays through it the same way. Made by cell-universe’s seed from cells’ library, free to use (CC0).\n`;
+    out.push({ path: `instruments/seed/${i.slug}.md`, data: writePiece({ frontmatter, text: through.text.replace(/\s+$/, ''), prose }) });
+  }
   const items = out.filter((f) => f.path.endsWith('.md')).map((f) => linkTo(f.path.replace(/\.md$/, '')));
   out.push({
     path: 'crates/seed.md',
     data: writePage({
       frontmatter: { kind: 'crate', title: 'The seed', added: SEED_TIME, source: SEED_SOURCE, members: items },
-      body: `\nWhat cell-universe’s seed brought: drums, leads, pads, basses and effects; melodies, basslines, drums, arpeggios and chords in A minor at 120 BPM; arpeggiators and step sequencers. A page tagged \`audition\` is offered where a sound is auditioned.\n`,
+      body: `\nWhat cell-universe’s seed brought: drums, leads, pads, basses and effects; melodies, basslines, drums, arpeggios and chords in A minor at 120 BPM; arpeggiators and step sequencers; cells’ kit, bass, pad, lead and keys as instruments. A page tagged \`audition\` is offered where a sound is auditioned.\n`,
     }),
   });
   return out;
