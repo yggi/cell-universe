@@ -1,0 +1,89 @@
+// An event processor written in cells (decision 059): a piece over a stand-in &in, the score run through it in its place.
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { codeShifts, compileSource, pieceMidi, readPiece, writeMidi as writeCellsMidi } from '@yggi/cells';
+import { resolverOf } from '@yggi/cells/library';
+import { EMPTY_LAYER } from '@yggi/cells/repository';
+import { readMidi } from '../midi/smf';
+import { readEntry } from '../format/library';
+import { SEED_CELLS_PROCESSORS, seedFiles } from '../seed';
+import { processorPiece, runCellsProcessor } from './events';
+
+const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+const STAND_IN = '&bar meter("4/4") step=120bpm laps=4\n&in step=1m [0,4,7] [5,9,12] [7,11,14] [0,4,7]\n';
+const ARP = STAND_IN + '&arp over=&in step=16n 0 1 2 3\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .3]';
+const SEQ = STAND_IN + '&root over=&in step=&in 0\n&steps step=16n 0 0 12 0 3 ~ 7 0\n&bass s=saw loop=C4\n&out map=sample [(&root + &steps) * &bass * .3]';
+const seedScore = async (path: string) => (await seedFiles(sha256)).find((f) => f.path === path)!.data as Uint8Array;
+const chords = async () => {
+  const midi = await seedScore('scores/seed/chords-am-f-c-g.mid');
+  const input = readMidi(midi);
+  if ('problem' in input) throw new Error(input.problem);
+  return { midi, input };
+};
+
+describe('an event processor written in cells (decision 059)', () => {
+  it('is a piece of its own: it plays over its stand-in &in', () => {
+    const r = compileSource(ARP, undefined, { resolve: resolverOf(EMPTY_LAYER) });
+    expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    const f = readMidi(writeCellsMidi(pieceMidi(r, codeShifts(r), r.off, 'x', { seconds: 2 }).smf));
+    expect('notes' in f && f.notes.slice(0, 4).map((n) => n.key)).toEqual([60, 64, 67, 72]);
+  });
+
+  it('reads the score as &in in place of its own, its voices and card left out (cells’ import @ v0.35.0)', async () => {
+    const p = processorPiece((await chords()).midi, ARP);
+    if ('problem' in p) throw new Error(p.problem);
+    expect(p.text).toContain('&in step=4n [-3,0,4]@4 [-7,-3,0]@4 [-5,0,4]@4 [-5,-1,2]@4');
+    expect(p.text).not.toMatch(/chordsVoice|&chords /);
+    expect(p.text).toContain('# &in step=1m');
+    expect(p.text).toContain('# &bar meter');
+    expect(p.text.split('\n')[p.from + 2]).toBe('&arp over=&in step=16n 0 1 2 3');
+  });
+
+  it('an arpeggiator over the seed’s chords, on the score’s clock', async () => {
+    const { midi, input } = await chords();
+    const out = runCellsProcessor(midi, ARP, input);
+    if ('problem' in out) throw new Error(out.problem);
+    expect(out.notes.slice(0, 5).map((n) => n.key)).toEqual([57, 60, 64, 69, 57]);
+    expect(out.notes[1]!.tick - out.notes[0]!.tick).toBe(input.ppq / 4);
+    expect(out.ppq).toBe(input.ppq);
+    // a bar a chord: the second bar's first note is F's root
+    expect(out.notes.find((n) => n.tick === input.ppq * 4)!.key).toBe(53);
+  });
+
+  it('a transposing step sequencer: the root in force plus semitones a step', async () => {
+    const { midi, input } = await chords();
+    const out = runCellsProcessor(midi, SEQ, input);
+    if ('problem' in out) throw new Error(out.problem);
+    expect(out.notes.slice(0, 7).map((n) => n.key)).toEqual([57, 57, 69, 57, 60, 64, 57]);
+  });
+
+  it('says what is wrong: no &in, no &out, a mistake on its line', async () => {
+    const { midi, input } = await chords();
+    expect(runCellsProcessor(midi, '&out map=sample [&x]', input)).toMatchObject({ problem: expect.stringMatching(/no &in/) });
+    expect(runCellsProcessor(midi, STAND_IN, input)).toMatchObject({ problem: expect.stringMatching(/no &out/) });
+    const wrong = runCellsProcessor(midi, STAND_IN + '&arp over=&nothing step=16n 0 1\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead]', input);
+    expect(JSON.stringify(wrong)).toMatch(/line 3: .*nothing/);
+  });
+});
+
+describe('the seed’s processors in cells (decision 059)', () => {
+  it('are pages of engine cells, a piece each, running over the seed’s chords', async () => {
+    const files = await seedFiles(sha256);
+    const { midi, input } = await chords();
+    const played: number[][] = [];
+    for (const p of SEED_CELLS_PROCESSORS) {
+      const file = files.find((f) => f.path === `processors/seed/${p.slug}.md`)!;
+      const read = readEntry(`processors/seed/${p.slug}`, file.data as string);
+      expect('page' in read && read.page).toMatchObject({ kind: 'processor', engine: 'cells', stream: 'events', cells: { role: 'piece' } });
+      const piece = readPiece(file.data as string);
+      if ('problems' in piece) throw new Error(piece.problems.join('; '));
+      const out = runCellsProcessor(midi, piece.text, input);
+      if ('problem' in out) throw new Error(out.problem);
+      played.push(out.notes.slice(0, 6).map((n) => n.key));
+    }
+    expect(played).toEqual([
+      [57, 60, 64, 69, 72, 76],
+      [33, 33, 45, 33, 36, 40],
+    ]);
+  });
+});

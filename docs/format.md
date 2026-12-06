@@ -93,16 +93,16 @@ Any other key is kept as it is written: a person's or another tool's metadata.
 
 ### Items
 
-| Key                                  | Value                                                                                                                                                                                                     |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`                             | the file's form, a word: `wav`, `midi`, `syx`, `cc-map`, `midi-trace` (decision 027)                                                                                                                      |
-| `attachment`                         | the file beside the page                                                                                                                                                                                  |
-| `hash`                               | `sha256:` and the hex digest of the attachment's bytes, required with an attachment                                                                                                                       |
-| `engine`                             | an instrument's or a processor's: what reads its parameters, a name the code knows (`circuit`, `dx7`, `cells`, `arpeggiator`, `step-sequencer`)                                                           |
-| `stream`                             | a processor's, required: `audio` or `events`                                                                                                                                                              |
-| `parameters`                         | a processor's: its engine's parameters by name, over the engine's defaults (`arpeggiator`, `step-sequencer`, decision 050); a mixer preset's, its controls' values by id (`livetrak-l6max`, decision 056) |
-| `rate`, `channels`, `bits`, `frames` | a recording's file's own format, numbers, as read when imported                                                                                                                                           |
-| `recipe`                             | a recording's edits, applied when a rendition is made, never to the file: `start` and `end` (frames), `gain` (dB), `fadeIn` and `fadeOut` (frames), `reverse` and `normalise` (true or false)             |
+| Key                                  | Value                                                                                                                                                                                                                   |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`                             | the file's form, a word: `wav`, `midi`, `syx`, `cc-map`, `midi-trace` (decision 027)                                                                                                                                    |
+| `attachment`                         | the file beside the page                                                                                                                                                                                                |
+| `hash`                               | `sha256:` and the hex digest of the attachment's bytes, required with an attachment                                                                                                                                     |
+| `engine`                             | an instrument's or a processor's: what reads its parameters, a name the code knows (`circuit`, `dx7`, `cells`, `arpeggiator`, `step-sequencer`); a processor of `cells` is a piece over a stand-in `&in` (decision 059) |
+| `stream`                             | a processor's, required: `audio` or `events`                                                                                                                                                                            |
+| `parameters`                         | a processor's: its engine's parameters by name, over the engine's defaults (`arpeggiator`, `step-sequencer`, decision 050); a mixer preset's, its controls' values by id (`livetrak-l6max`, decision 056)               |
+| `rate`, `channels`, `bits`, `frames` | a recording's file's own format, numbers, as read when imported                                                                                                                                                         |
+| `recipe`                             | a recording's edits, applied when a rendition is made, never to the file: `start` and `end` (frames), `gain` (dB), `fadeIn` and `fadeOut` (frames), `reverse` and `normalise` (true or false)                           |
 
 A recording's body embeds its file (`![Kick]` and the file's name in parentheses), so SilverBullet plays it.
 A score read from a MIDI file keeps its facts as keys: `tracks`, `notes`, `seconds`, `tempo`, `meter`, `ppq`; read together where all are numbers (the meter a text), and set aside without a problem where one isn't.
@@ -156,7 +156,7 @@ A place outside the library that holds pages, spoken to by an adapter as a devic
 A page may be written only where all three allow it: the adapter (it writes at all, and the store's own word on the page), the grant (`access`, `editable`), and what the page is (one an adapter made from what is no page is read-only).
 **No credential is ever a key**: a key named like one (`token`, `password`, `secret`, `key`, `apiKey` and the like) is a problem, since a credential is kept in the browser and a library that syncs or is shared must carry none.
 The folder that mirrors the library is a repository of adapter `folder` and mode `sync`, its `address` the folder's name.
-cells is a repository of adapter `cells` and mode `remote`, its `address` a tag, `github:yggi/cells#v0.34.0`.
+cells is a repository of adapter `cells` and mode `remote`, its `address` a tag, `github:yggi/cells#v0.35.0`.
 A remote repository's pages are named under its page (`repositories/cells/fragments/bass/01-root-bass`), and a link to one is the repository's to resolve, never named as a page the library lacks.
 
 ### `setup`
