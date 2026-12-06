@@ -1,7 +1,10 @@
 <script lang="ts">
   // A repository's page (decision 040): what it is, how its pages come in, what may be written, and for the folder that
   // mirrors the library its state here: connected or not, its last sync, what it left for the person to settle.
-  import { adapterOf, mayWrite, type RepositoryPage } from '../../core';
+  import { adapterOf, CELLS, mayWrite, type RepositoryPage } from '../../core';
+  import { columnsFor } from '../contrib';
+  import PageTable from '../PageTable.svelte';
+  import { remotes } from '../remotes.svelte';
   import { session } from '../session.svelte';
   import Readout from './Readout.svelte';
 
@@ -10,6 +13,8 @@
   const isMirror = $derived(session.mirrorPage?.name === page.name);
   const report = $derived(isMirror ? session.mirror?.report : undefined);
   const writes = $derived(mayWrite(page, '', adapter));
+  const remote = $derived(remotes.states.get(page.name));
+  const heads = $derived(remotes.of(page.name).filter((p) => p.kind === 'crate' || p.kind === 'bundle'));
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : 'never');
   const MODES = {
     remote: 'read where it is, never copied',
@@ -50,6 +55,24 @@
     <div class="row"><button class="primary" disabled={session.busy} onclick={() => session.pickMirror(page)}>Connect the folder…</button></div>
   {:else}
     <p class="soft">This browser can't pick a folder; the library reaches it by a sync on a desktop.</p>
+  {/if}
+{:else if page.adapter === CELLS.id}
+  {#if remote?.problem}
+    <p class="warn">{remote.problem}</p>
+  {:else if !remote || remote.reading}
+    <p class="soft">
+      Reading cells{#if remote?.tag}&nbsp;<code>{remote.tag}</code>{/if}…{#if remote?.fetched}&nbsp;<span class="num">{remote.fetched[0]}</span> of
+        <span class="num">{remote.fetched[1]}</span> files from GitHub{/if}
+    </p>
+  {:else}
+    <p class="soft">
+      <span class="num">{remote.count}</span> pages read by cells at <code>{remote.tag}</code>: its examples, its fragments by folder, its documents' parts. A query reads them as
+      <code>from {page.name} where tags = bass</code>.
+    </p>
+    {#if remote.skipped.length}<p class="warn">
+        Not read: {remote.skipped.slice(0, 5).join('; ')}{remote.skipped.length > 5 ? `; and ${remote.skipped.length - 5} more` : ''}
+      </p>{/if}
+    <PageTable pages={heads} columns={columnsFor(['crate'])} tickable={false} />
   {/if}
 {:else if !adapter}
   <p class="soft">This app has no adapter <code>{page.adapter}</code> yet; the page is kept as it is.</p>

@@ -2,7 +2,22 @@
 // fragment's neighbours found and a piece rendered here, so the seed's hundreds of fragments are read and a render runs
 // without stalling a frame. It keeps the last layer it was given.
 import { writeWav } from '@yggi/cells';
-import { cellsFileOf, entriesOf, facetFolders, layerOf, neighboursOf, pointOf, renderCells, stylesNear, type CatalogueEntry, type LearnedLayer } from '../../core/cells/cells';
+import {
+  cellsFileOf,
+  cellsRepository,
+  checkCells,
+  entriesOf,
+  facetFolders,
+  layerOf,
+  neighboursOf,
+  pinnedFiles,
+  pinnedParts,
+  pointOf,
+  renderCells,
+  stylesNear,
+  type CatalogueEntry,
+  type LearnedLayer,
+} from '../../core/cells/cells';
 import type { EntryView, FromCells, ToCells } from './messages';
 
 let layer: LearnedLayer | undefined;
@@ -47,6 +62,12 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
     } else if (m.type === 'file') {
       const r = cellsFileOf(m.name, m.text);
       post('problems' in r ? { type: 'problem', id: m.id, problem: r.problems.join('; ') } : { type: 'file', id: m.id, text: r.text, role: r.role });
+    } else if (m.type === 'remote') {
+      // another tag's banks aren't split: the pinned cells reads only its own documents' parts
+      const r = m.files ? cellsRepository(m.root, m.files, []) : cellsRepository(m.root, pinnedFiles(), pinnedParts());
+      post({ type: 'remote', id: m.id, pages: r.pages, problems: r.problems });
+    } else if (m.type === 'check') {
+      post({ type: 'check', id: m.id, diagnostics: checkCells(m.text, layer) });
     } else if (m.type === 'near') {
       const entry = entries.find((x) => x.id === m.entry);
       post({ type: 'near', id: m.id, near: entry && layer ? neighboursOf(entry, layer, m.k) : [] });

@@ -18,6 +18,7 @@
   import PageView from './app/PageView.svelte';
   import { route, VIEWS } from './app/route.svelte';
   import { session } from './app/session.svelte';
+  import { pageNamed, remotes } from './app/remotes.svelte';
   import { theme } from './app/theme.svelte';
   import Tree from './app/Tree.svelte';
   import Bell from './app/Bell.svelte';
@@ -33,7 +34,12 @@
   devices.connect(true);
 
   const view = $derived(VIEWS.find((v) => v.id === route.view)!);
-  const page = $derived(route.page && route.view !== 'tags' ? (session.library?.pages.get(route.page) ?? null) : null);
+  const page = $derived(route.page && route.view !== 'tags' ? (pageNamed(route.page) ?? null) : null);
+  // a remote repository's pages are read when the library names it, and forgotten when it doesn't (decision 040)
+  $effect(() => {
+    void session.library;
+    remotes.sync();
+  });
   const online = $derived(devices.found.length);
   let treeDrawer = $state<HTMLDialogElement>();
   let contextDrawer = $state<HTMLDialogElement>();

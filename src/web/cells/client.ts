@@ -1,5 +1,5 @@
 // The page's way to the cells worker (decision 039): one worker, made when first asked, each request answered by id.
-import type { EntryView, FromCells, ToCells } from './messages';
+import type { CellsDiagnostic, EntryView, FromCells, RemotePage, ToCells } from './messages';
 
 let worker: Worker | undefined;
 let next = 0;
@@ -50,4 +50,16 @@ export async function renderOf(role: 'fragment' | 'piece', text: string, seconds
   return m.type === 'render' ? m : fail(m);
 }
 
-export type { EntryView };
+/** A cells repository's pages under `root`, read in the worker: the pinned tag's, or the files of another handed in. */
+export async function remotePages(root: string, files?: readonly { readonly path: string; readonly text: string }[]) {
+  const m = await ask({ type: 'remote', root, ...(files ? { files } : {}) });
+  return m.type === 'remote' ? { pages: m.pages, problems: m.problems } : fail(m);
+}
+
+/** What cells says of a page's text, with the person's fragments resolved: its diagnostics, placed on the page's lines. */
+export async function checkOf(text: string): Promise<readonly CellsDiagnostic[]> {
+  const m = await ask({ type: 'check', text });
+  return m.type === 'check' ? m.diagnostics : fail(m);
+}
+
+export type { CellsDiagnostic, EntryView, RemotePage };

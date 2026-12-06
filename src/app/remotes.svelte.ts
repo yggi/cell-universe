@@ -1,0 +1,155 @@
+// Remote repositories' pages (decision 040, cell-universe#37 rung 3): a repository in mode `remote` is read where it is,
+// never copied, so its pages live here, beside the library's, not in it. The cells repository at the pinned tag is read
+// by cells in its worker from the files the app is built with; another tag is fetched from GitHub once and kept in a
+// dot folder. A page here is read-only; made the person's, it is copied home, its `source` its place here.
+import { CELLS, CELLS_TAG, cellsAddress, freshId, homeOf, isItem, linkTo, repositoryPage, rewrite, tagOf, under, type LibraryPage, type RepositoryPage } from '../core';
+import { cellsAtTag } from '../web/cells/github';
+import { remotePages, type RemotePage } from '../web/cells/client';
+import { cells } from './cells.svelte';
+import { dialogs } from './dialogs.svelte';
+import { route, viewOf } from './route.svelte';
+import { now, session } from './session.svelte';
+
+/** A remote repository's state here: reading, read (how many pages), or why not. */
+export interface RemoteState {
+  readonly reading: boolean;
+  readonly tag?: string;
+  readonly count: number;
+  readonly problem?: string;
+  /** Files of cells' the library can't read, named. */
+  readonly skipped: readonly string[];
+  readonly fetched?: readonly [number, number];
+}
+
+class Remotes {
+  /** Every remote repository's pages, by name. */
+  pages = $state.raw(new Map<string, RemotePage>());
+  states = $state.raw(new Map<string, RemoteState>());
+  private read = new Map<string, string>();
+
+  /** A remote page, by name. */
+  get(name: string): LibraryPage | undefined {
+    return this.pages.get(name)?.page;
+  }
+  has(name: string): boolean {
+    return this.pages.has(name);
+  }
+  /** A remote page's text, as its repository holds it. */
+  text(name: string): string | undefined {
+    return this.pages.get(name)?.text;
+  }
+  /** Whether the adapter made the page (a crate, a bundle), so there is nothing of the repository's to copy. */
+  made(name: string): boolean {
+    return !!this.pages.get(name)?.made;
+  }
+  /** A repository's pages: everything under its page's name. */
+  of(root: string): LibraryPage[] {
+    return [...this.pages.values()].filter((p) => under(root, p.page.name)).map((p) => p.page);
+  }
+  /** The repository a remote page is in. */
+  rootOf(name: string): string | undefined {
+    return [...this.read.keys()].find((root) => under(root, name));
+  }
+  get all(): LibraryPage[] {
+    return [...this.pages.values()].map((p) => p.page);
+  }
+
+  /** Read the library's remote cells repositories that aren't read yet, and forget those removed. */
+  sync(): void {
+    const repos = [...(session.library?.pages.values() ?? [])].filter((p): p is RepositoryPage => p.kind === 'repository' && p.adapter === CELLS.id && p.mode === 'remote');
+    const want = new Map(repos.map((r) => [r.name, r.address ?? cellsAddress(CELLS_TAG)]));
+    for (const root of [...this.read.keys()]) if (want.get(root) !== this.read.get(root)) this.drop(root);
+    for (const [root, address] of want) if (!this.read.has(root)) void this.load(root, address);
+  }
+
+  private set(root: string, s: RemoteState): void {
+    this.states = new Map(this.states).set(root, s);
+  }
+
+  private drop(root: string): void {
+    this.read.delete(root);
+    this.pages = new Map([...this.pages].filter(([name]) => !under(root, name)));
+    const states = new Map(this.states);
+    states.delete(root);
+    this.states = states;
+  }
+
+  private async load(root: string, address: string): Promise<void> {
+    this.read.set(root, address);
+    const tag = tagOf(address);
+    if (!tag) return this.set(root, { reading: false, count: 0, skipped: [], problem: `cells is added by a tag, github:yggi/cells#v0.34.0, not ${address}` });
+    this.set(root, { reading: true, tag, count: 0, skipped: [] });
+    try {
+      const files =
+        tag === CELLS_TAG || !session.store
+          ? undefined
+          : await cellsAtTag(session.store, tag, (done, of) => this.set(root, { reading: true, tag, count: 0, skipped: [], fetched: [done, of] }));
+      const got = await remotePages(root, files);
+      if (this.read.get(root) !== address) return;
+      const pages = new Map(this.pages);
+      for (const p of got.pages) pages.set(p.page.name, p);
+      this.pages = pages;
+      this.set(root, { reading: false, tag, count: got.pages.length, skipped: got.problems });
+    } catch (e) {
+      this.set(root, { reading: false, tag, count: 0, skipped: [], problem: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  /** The cells repository added: its page written, at the tag this app pins, or another the person names. */
+  async addCells(): Promise<boolean> {
+    const tag = await dialogs.text({
+      title: 'Add cells',
+      body: `cells' examples and its seed of fragments, read where they are, never copied. ${CELLS_TAG} is the tag this app is built with, read with no network; another is fetched from GitHub once.`,
+      label: 'Tag',
+      value: CELLS_TAG,
+      confirm: 'Add',
+      check: (t) => (/^v?\d+\.\d+\.\d+$/.test(t.trim()) ? null : 'A tag of cells, as v0.34.0'),
+    });
+    if (tag === null) return false;
+    const at = tag.trim().startsWith('v') ? tag.trim() : `v${tag.trim()}`;
+    return session.task('Adding cells…', async () => {
+      const r = repositoryPage(
+        { title: at === CELLS_TAG ? 'cells' : `cells ${at}`, adapter: CELLS.id, address: cellsAddress(at), mode: 'remote', access: 'read', added: now() },
+        (n) => !!session.library?.pages.has(n),
+      );
+      await session.write([{ path: `${r.name}.md`, data: r.text }]);
+      session.status = `cells ${at} added.`;
+      route.go('repositories', r.name);
+    });
+  }
+
+  /**
+   * A remote page made the person's (decision 040): copied home under `cells/`, its `source` its place there; a
+   * fragment takes a fresh id, since cells refuses a layer that files a seed's id (decision 039).
+   */
+  makeMine(name: string): Promise<boolean> {
+    return session.task('Making it yours…', async () => {
+      const r = this.pages.get(name);
+      const root = this.rootOf(name);
+      if (!r || !root || r.made) throw new Error('Only a page of the repository’s own is copied home.');
+      let text = r.text;
+      text = rewrite(text, 'source', () => JSON.stringify(linkTo(name)), 'source', JSON.stringify(linkTo(name))) ?? text;
+      const page = r.page;
+      if (isItem(page) && page.cells?.role === 'fragment') {
+        const ids = new Set([
+          ...cells.entries.map((e) => e.id),
+          ...[...(session.library?.pages.values() ?? [])].flatMap((p) => (isItem(p) && p.cells?.role === 'fragment' ? [p.cells.id] : [])),
+        ]);
+        const id = freshId(page.cells.id ?? 'fragment', (x) => ids.has(x));
+        text = rewrite(text, 'id', () => id) ?? text;
+        if (page.meta.title === undefined) text = rewrite(text, 'title', () => '', 'title', JSON.stringify(id)) ?? text;
+      }
+      const base = homeOf(root, name);
+      let home = base;
+      for (let i = 2; session.library?.pages.has(home); i++) home = `${base}-${i}`;
+      await session.write([{ path: `${home}.md`, data: text }]);
+      session.status = `${page.title} is yours, in ${home}.`;
+      route.go(viewOf(page.kind), home);
+    });
+  }
+}
+
+export const remotes = new Remotes();
+
+/** A page by name: the library's, else a remote repository's. */
+export const pageNamed = (name: string): LibraryPage | undefined => session.library?.pages.get(name) ?? remotes.get(name);

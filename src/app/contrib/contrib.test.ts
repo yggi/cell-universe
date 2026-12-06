@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FORMAT, parseQuery, readLibrary, runQuery } from '../../core';
+import { FORMAT, parseQuery, readEntry, readLibrary, runQuery, type LibraryPage } from '../../core';
+import { remotes } from '../remotes.svelte';
 import { actionsAnywhere, actionsHere, blocksHere, columnsFor, takeFor, takesHere, FIELDS, PROVIDERS, sectionsHere } from './index';
 
 const lib = readLibrary({
@@ -92,5 +93,25 @@ describe('what the providers offer where', () => {
     expect(takeFor({ type: 'tag', tag: 'drums' }, [kick])?.id).toBe('tag');
     expect(takesHere(page('s/kick'))).toEqual([]);
     expect(takesHere(page('devices/ct'))).toEqual([]);
+  });
+});
+
+describe('a remote repository’s pages (decision 040)', () => {
+  const read = (name: string, text: string) => ({ page: (readEntry(name, text) as { page: LibraryPage }).page, text, made: !text.includes('```cells') });
+  const frag = read('repositories/cells/fragments/bass/root', '---\nid: root\n---\n\n```cells\n&bassline 0\n```\n');
+  const crate = read('repositories/cells/fragments/bass', '---\nkind: crate\ntitle: bass\nmembers: ["[[repositories/cells/fragments/bass/root]]"]\n---\n');
+  remotes.pages = new Map([frag, crate].map((p) => [p.page.name, p]));
+  const at = (p: { page: LibraryPage }) => ({ type: 'page', page: p.page }) as const;
+
+  it('offers only what changes nothing in them, and Make it mine on a page of cells’ own', () => {
+    expect(ids(actionsHere(at(frag)))).toEqual(['make-mine']);
+    expect(ids(actionsHere(at(crate)))).toEqual([]);
+    expect(ids(actionsHere(page('cells/hum')))).not.toContain('make-mine');
+  });
+
+  it('shows where they are from in place of the sections that edit, and a crate’s members read-only', () => {
+    expect(ids(sectionsHere(at(frag)))).toEqual(['remote']);
+    expect(ids(blocksHere(at(crate)))).toEqual(['remote-crate']);
+    expect(ids(blocksHere(at(frag)))).toContain('cells-page');
   });
 });

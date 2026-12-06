@@ -1,7 +1,7 @@
 # Repositories
 
 A **repository** is a place outside the library that holds what the library holds (scores, instruments, recordings, bundles, cells pages), added and removed as a device is, spoken to by an **adapter** as a device is by its driver.
-This page works the idea out ([decision 040](decisions/040-repositories.md)); the format's third version and the mirror as a repository are built (cell-universe#37, rungs 1 and 2), the rest is not yet; its open points are in [questions.md](questions.md#repositories).
+This page works the idea out ([decision 040](decisions/040-repositories.md)); the format's third version, the mirror as a repository, the cells repository and editing cells pages are built (cell-universe#37, rungs 1 to 4), the rest is not yet; its open points are in [questions.md](questions.md#repositories).
 The owner, 2026-12-06: "repositories (like devices). they hold scores, instruments, recordings, bundles etc. they can be read-only or editable, per-page permissions. they have a 'driver' or 'adapter' like a device that connects universe to the repository."
 
 ## A place, as a device is
@@ -70,7 +70,7 @@ A cells fragment copied so takes a new `id`, since cells refuses a layer that fi
 
 yggi/cells is the first repository a person adds: its seed of fragments and its examples, at a tag.
 
-- **Its address** is a tag of `github:yggi/cells`; the tag the app already pins (`@yggi/cells` v0.34.0) is there with no network, and another tag is read from GitHub's raw files when the person asks for one.
+- **Its address** is a tag of `github:yggi/cells`; the tag the app already pins (`@yggi/cells` v0.34.0) is there with no network, and another tag is listed by GitHub's git trees API and read from its raw files when the person asks for one, kept in the home's `.repositories/`.
 - **Its adapter, `cells`**, maps cells' files to the library's kinds, reading each with cells itself, never here (decision 003):
 
 | In cells                                       | In the library                                                               |
@@ -79,16 +79,16 @@ yggi/cells is the first repository a person adds: its seed of fragments and its 
 | `fragments/<folder>/*.md` (234 fragments)      | cells pages, the folder's facet their tag (`bass`, `meter`)                  |
 | `fragments/instruments/`, `fragments/modules/` | cells pages the person may take as instruments and processors (decision 003) |
 | a folder                                       | a crate of its pages, made by the adapter, read-only                         |
-| a document of fragments (a bank, cells' 082)   | a bundle of its parts                                                        |
+| a document of fragments (a bank, cells' 082)   | a bundle of its parts (`banks/<name>`), each part a page under its document  |
 
 - **Read-only, all of it**: the seed is cells' (decision 008); a fragment or a piece the person wants to change is copied home, made theirs, as above.
 - **The person's own fragments and pieces stay home** (decision 039), filed as cells' learned layer, and editable.
 
-What "editable" means for a cells page is the one point here that moves an earlier decision: decision 003 keeps writing and playing pieces in Cell studio.
-Three steps, each its own decision, from least to most:
+What "editable" means for a cells page is the one point here that moved an earlier decision: decision 003 kept writing and playing pieces in Cell studio.
+Three steps, each its own decision, from least to most; the owner chose the second ([decision 041](decisions/041-cells-text-edited-here.md)):
 
 1. **Cell studio opens a library page**: a link from a cells page to Cell studio with the page's text, and back; nothing of the studio here.
-2. **The text edited here, cells reading it**: a text field with cells' own diagnostics on each change and Hear, through the worker of decision 039; the language is still only cells'.
+2. **Done: the text edited here, cells reading it**: a text field with cells' own diagnostics on each change and Hear, through the worker of decision 039; the language is still only cells'.
 3. **The studio's views here**: Cell studio's graph and wheels drawn by cell-ui (whose roadmap has "Cell studio's wheels"), so a studio sits in cell-universe as the sample editor does.
 
 ## SilverBullet: sync and backup
@@ -125,8 +125,8 @@ Each step is useful alone:
 
 1. **Done:** the concept agreed, the words in the hub's glossary, and the format's third version: `kind: repository`, its keys ([format.md](format.md#repository)).
 2. **Done:** the mirror as a repository: decision 015's folder, nothing changed for the person but where it is shown and that it is added and removed in Repositories.
-3. **The cells repository, remote, read-only**, at the pinned tag: cells' examples and fragments in the tree and the views beside the person's own, a seed page made theirs by copying.
-4. **Editing cells pages**, by the step the owner chooses of the three above.
+3. **Done: the cells repository, remote, read-only**, at the pinned tag or another: cells' examples and fragments in the tree, its page's table and queries, a seed page made the person's by copying.
+4. **Done: editing cells pages**, the text edited here, cells reading each change ([decision 041](decisions/041-cells-text-edited-here.md)).
 5. **SilverBullet**, remote first, then pull, push and sync.
 6. **A universe shared**, and read as a repository.
 7. **Web sources**, Strudel's sample maps first.

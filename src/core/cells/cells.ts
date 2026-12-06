@@ -6,7 +6,9 @@
  * cells' renderer. cells computes; this keeps.
  */
 import { codeShifts, compileSource, pieceAudio, readPiece, writePiece, type PieceFile } from '@yggi/cells';
-import { isLibraryFragment, LIBRARY, nearestStyle, resolverOf, SEED_FILES } from '@yggi/cells/library';
+import { EXAMPLES, isLibraryFragment, LIBRARY, nearestStyle, resolverOf, SEED_FILES } from '@yggi/cells/library';
+import { isItem, readEntry, type LibraryPage } from '../format/library';
+import { cellsPages, type BankPart, type CellsFile } from '../repositories/cells';
 import {
   audition,
   catalogue,
@@ -180,6 +182,87 @@ export function renderCells(ask: RenderAsk): Rendered | { readonly problem: stri
     peakDb: audio.loudness.peak,
     diagnostics: [...result.diagnostics.map((d) => d.message), ...audio.diagnostics.map((d) => `${d.voice} ${d.param}: ${d.message}`)],
   };
+}
+
+/** cells' own files at the tag this app pins: its seed's fragments and its examples, by their paths in the repository. */
+export function pinnedFiles(): CellsFile[] {
+  return [
+    ...Object.entries(SEED_FILES).map(([path, text]) => ({ path: `fragments/${path}.md`, text })),
+    ...Object.entries(EXAMPLES).map(([key, e]) => ({ path: `examples/${key}.md`, text: e.file })),
+  ];
+}
+
+/** The parts of cells' documents of fragments at the pinned tag (cells' decision 082), as its catalogue lists them. */
+export const pinnedParts = (): BankPart[] =>
+  catalogue(EMPTY_LAYER)
+    .filter((e) => e.path && !(e.path in SEED_FILES))
+    .map((e) => ({ id: e.id, path: e.path!, text: e.text }));
+
+/** A page of a remote repository: the page as the library reads it, its text, and whether the adapter made it. */
+export interface RemotePage {
+  readonly page: LibraryPage;
+  readonly text: string;
+  readonly made: boolean;
+}
+
+/**
+ * A cells repository's pages under `root`, read as the library reads a page: the adapter's tags and kind on each, and
+ * the files the library can't read named in `problems`, not listed.
+ */
+export function cellsRepository(root: string, files: readonly CellsFile[], parts: readonly BankPart[]): { readonly pages: RemotePage[]; readonly problems: string[] } {
+  const pages: RemotePage[] = [];
+  const problems: string[] = [];
+  const facets = facetFolders();
+  for (const p of cellsPages(root, files, parts, (f) => facets.get(f))) {
+    const r = readEntry(p.name, p.text);
+    if ('problems' in r) {
+      problems.push(`${p.name}: ${r.problems.map((x) => x.message).join('; ')}`);
+      continue;
+    }
+    const title = r.page.meta.title === undefined && isItem(r.page) && r.page.cells?.role === 'fragment' ? { title: r.page.cells.id } : {};
+    const page = { ...r.page, ...title, tags: [...new Set([...r.page.tags, ...(p.tags ?? [])])], ...(p.kind ? { kind: p.kind } : {}) } as LibraryPage;
+    pages.push({ page, text: p.text, made: !!p.made });
+  }
+  return { pages, problems };
+}
+
+/** What cells says of a text: each diagnostic, its severity, and its line in the page where it has one. */
+export interface CellsDiagnostic {
+  readonly severity: 'error' | 'warning' | 'info';
+  readonly message: string;
+  /** The line in the page, from 1. */
+  readonly line?: number;
+}
+
+/**
+ * A cells page checked as cells checks it, for an editor: read (a fragment's frontmatter and text, a piece's), then
+ * compiled with the person's fragments resolved (a fragment in cells' host, its own lines only placed), each
+ * diagnostic placed on the page's lines. Nothing is rendered.
+ */
+export function checkCells(markdown: string, layer: LearnedLayer = EMPTY_LAYER): CellsDiagnostic[] {
+  const read = readCells(markdown);
+  if ('problems' in read) {
+    return read.problems.map((p) => {
+      const m = /^line (\d+): ([\s\S]*)$/.exec(p);
+      return m ? { severity: 'error', message: m[2]!, line: Number(m[1]) } : { severity: 'error', message: p };
+    });
+  }
+  const lines = markdown.split('\n');
+  const fence = lines.findIndex((l) => /^```cells\s*$/.test(l));
+  const text = read.role === 'fragment' ? read.file.fragment.text : read.file.text;
+  const own = text.split('\n').length;
+  const resolve = resolverOf(layer);
+  let source = text;
+  if (read.role === 'fragment') {
+    const a = audition(text, { resolve });
+    if (a.why) return [{ severity: 'error', message: a.why }];
+    source = a.text;
+  }
+  return compileSource(source, undefined, { resolve }).diagnostics.map((d) => ({
+    severity: d.severity,
+    message: d.message,
+    ...(d.span.line >= 1 && d.span.line <= own && fence >= 0 ? { line: fence + 1 + d.span.line } : {}),
+  }));
 }
 
 export type { CatalogueEntry, LearnedLayer, StylePoint };

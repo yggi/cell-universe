@@ -75,3 +75,20 @@ describe('queries over the pages', () => {
     expect(bodyParts('Just prose')).toEqual([{ prose: 'Just prose' }]);
   });
 });
+
+describe('a query from a folder or a repository (decision 040)', () => {
+  const at = (name: string, tags: string[]) => ({ ...all[4]!, name, title: name.split('/').pop()!, tags });
+  const there = [at('repositories/cells/fragments/bass/root', ['bass']), at('repositories/cells/fragments/meters/four', ['meter']), at('repositories/cellsy/x', ['bass'])];
+  const from = (text: string) => runQuery([...all, ...there], parsed(text), fields).map((p) => p.title);
+
+  it('reads only the pages under it', () => {
+    expect(from('from repositories/cells where tags = bass')).toEqual(['root']);
+    expect(from('repositories/cells')).toEqual(['four', 'root']);
+    expect(from('page from [[repositories/cells]] where tags = meter')).toEqual(['four']);
+    expect(parsed('recordings from repositories/cells/')).toMatchObject({ kinds: ['recording'], from: 'repositories/cells' });
+  });
+
+  it('names what is missing after from', () => {
+    expect(parseQuery('scores from')).toEqual({ problem: 'A folder or a repository after from at the end' });
+  });
+});
