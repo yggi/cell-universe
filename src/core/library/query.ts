@@ -1,0 +1,224 @@
+// Queries over the library's pages (decision 035), in the shape of SilverBullet's own:
+//   recordings where tags has "drums" and length < 1 order by length desc limit 20 select title, length
+// A source (`page` for all, or a kind, singular or plural), conditions joined by `and` and `or` (`and` binds tighter),
+// `not` before one, an order, a limit, and the fields to show. A field is what the caller names (a page's length, its
+// folder: the app's columns) or else a key of the page or of its frontmatter. A query is read, never written back:
+// it is text in a page's body, in a fenced `query` block, as SilverBullet keeps its own.
+import type { LibraryPage } from '../format/library';
+
+export type Value = string | number | boolean | null | readonly Value[];
+export type Op = '=' | '!=' | '<' | '<=' | '>' | '>=' | 'has' | '~';
+
+export interface Condition {
+  readonly field: string;
+  /** Absent: the field is there and not empty, false or zero. */
+  readonly op?: Op;
+  readonly value?: Value;
+  readonly not?: boolean;
+}
+
+export interface Query {
+  /** The kinds it reads; empty for every page. */
+  readonly kinds: readonly string[];
+  /** Conditions: any of the groups, each all of its conditions. */
+  readonly where: readonly (readonly Condition[])[];
+  readonly order: readonly { readonly field: string; readonly desc: boolean }[];
+  readonly limit?: number;
+  readonly select?: readonly string[];
+}
+
+/** A field's value for a page, by the caller's own fields first. */
+export type Fields = { readonly [name: string]: (page: LibraryPage) => unknown };
+
+const KINDS = ['recording', 'score', 'instrument', 'processor', 'bundle', 'crate', 'device', 'data', 'prose'];
+const PLURALS: { readonly [w: string]: string } = { notes: 'prose', note: 'prose', data: 'data', ...Object.fromEntries(KINDS.map((k) => [`${k}s`, k])) };
+
+type Token = { readonly t: 'word' | 'str' | 'num' | 'op' | 'link' | 'comma'; readonly v: string; readonly at: number };
+
+function tokens(text: string): Token[] | { problem: string } {
+  const out: Token[] = [];
+  const re = /\s*(?:(\[\[[^\]]+\]\])|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|(-?\d+(?:\.\d+)?)(?![\w/])|(<=|>=|!=|=|<|>|~)|(,)|([\w./-]+))/y;
+  let at = 0;
+  while (at < text.length) {
+    if (/^\s*$/.test(text.slice(at))) break;
+    re.lastIndex = at;
+    const m = re.exec(text);
+    if (!m) return { problem: `I can't read “${text.slice(at).trim().slice(0, 12)}”` };
+    const pos = at + m[0].length - m[0].trimStart().length;
+    if (m[1]) out.push({ t: 'link', v: m[1].slice(2, -2).trim(), at: pos });
+    else if (m[2] !== undefined || m[3] !== undefined) out.push({ t: 'str', v: (m[2] ?? m[3]!).replace(/\\(.)/g, '$1'), at: pos });
+    else if (m[4]) out.push({ t: 'num', v: m[4], at: pos });
+    else if (m[5]) out.push({ t: 'op', v: m[5], at: pos });
+    else if (m[6]) out.push({ t: 'comma', v: ',', at: pos });
+    else out.push({ t: 'word', v: m[7]!, at: pos });
+    at = re.lastIndex;
+  }
+  return out;
+}
+
+/** A query read from its text, or what is wrong with it. */
+export function parseQuery(text: string): Query | { readonly problem: string } {
+  const ts = tokens(text);
+  if ('problem' in ts) return ts;
+  let i = 0;
+  const peek = (w?: string) => (w === undefined ? ts[i] : ts[i]?.t === 'word' && ts[i]!.v.toLowerCase() === w ? ts[i] : undefined);
+  const word = (w: string) => (peek(w) ? (i++, true) : false);
+  const fail = (what: string): { problem: string } => ({ problem: ts[i] ? `${what}, not “${ts[i]!.v}”` : `${what} at the end` });
+
+  const src = ts[i++];
+  if (!src || src.t !== 'word') return { problem: 'A query starts with what it reads: page, or a kind (recordings, crates…)' };
+  const s = src.v.toLowerCase();
+  const kinds = s === 'page' || s === 'pages' ? [] : KINDS.includes(s) ? [s] : PLURALS[s] ? [PLURALS[s]!] : null;
+  if (!kinds) return { problem: `No kind “${src.v}”: page, or one of ${KINDS.join(', ')}` };
+
+  const value = (): Value | undefined => {
+    const t = ts[i];
+    if (!t) return undefined;
+    i++;
+    if (t.t === 'num') return Number(t.v);
+    if (t.t === 'str' || t.t === 'link') return t.v;
+    if (t.t === 'word') return t.v === 'true' ? true : t.v === 'false' ? false : t.v === 'null' ? null : t.v;
+    i--;
+    return undefined;
+  };
+  const where: Condition[][] = [];
+  if (word('where')) {
+    let group: Condition[] = [];
+    for (;;) {
+      const not = word('not');
+      const f = ts[i];
+      if (!f || f.t !== 'word') return fail('A field to test');
+      i++;
+      let op: Op | undefined;
+      if (ts[i]?.t === 'op') op = ts[i++]!.v as Op;
+      else if (word('has')) op = 'has';
+      let v: Value | undefined;
+      if (op) {
+        v = value();
+        if (v === undefined) return fail(`A value after ${op}`);
+      }
+      group.push({ field: f.v, ...(op ? { op, value: v } : {}), ...(not ? { not } : {}) });
+      if (word('and')) continue;
+      if (word('or')) {
+        where.push(group);
+        group = [];
+        continue;
+      }
+      break;
+    }
+    where.push(group);
+  }
+  const order: { field: string; desc: boolean }[] = [];
+  if (word('order')) {
+    if (!word('by')) return fail('“order by”');
+    do {
+      const f = ts[i];
+      if (!f || f.t !== 'word') return fail('A field to order by');
+      i++;
+      const desc = word('desc') ? true : (word('asc'), false);
+      order.push({ field: f.v, desc });
+    } while (ts[i]?.t === 'comma' && ++i);
+  }
+  let limit: number | undefined;
+  if (word('limit')) {
+    const n = ts[i];
+    if (!n || n.t !== 'num' || !Number.isInteger(Number(n.v)) || Number(n.v) < 0) return fail('A whole number after limit');
+    limit = Number(n.v);
+    i++;
+  }
+  let select: string[] | undefined;
+  if (word('select')) {
+    select = [];
+    do {
+      const f = ts[i];
+      if (!f || f.t !== 'word') return fail('A field to show');
+      select.push(f.v);
+      i++;
+    } while (ts[i]?.t === 'comma' && ++i);
+  }
+  if (i < ts.length) return fail('where, order by, limit or select');
+  return { kinds, where, order, ...(limit !== undefined ? { limit } : {}), ...(select ? { select } : {}) };
+}
+
+/** A field of a page: the caller's, else the page's own key, else its frontmatter's. */
+export function fieldOf(page: LibraryPage, field: string, fields: Fields = {}): unknown {
+  const own = fields[field];
+  if (own) return own(page);
+  const p = page as unknown as Record<string, unknown>;
+  return field in p && field !== 'meta' && field !== 'body' ? p[field] : page.meta[field];
+}
+
+const empty = (v: unknown) => v === undefined || v === null || v === false || v === 0 || v === '' || (Array.isArray(v) && v.length === 0);
+const norm = (v: unknown): unknown => (typeof v === 'string' ? v.replace(/^\[\[(.*)\]\]$/, '$1').toLowerCase() : v);
+const cmp = (a: unknown, b: unknown): number => {
+  if (a === undefined || a === null) return b === undefined || b === null ? 0 : 1;
+  if (b === undefined || b === null) return -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  return String(a).localeCompare(String(b), undefined, { numeric: true });
+};
+
+function test(c: Condition, page: LibraryPage, fields: Fields): boolean {
+  const v = fieldOf(page, c.field, fields);
+  let ok: boolean;
+  if (!c.op) ok = !empty(v);
+  else {
+    const want = norm(c.value);
+    const list = Array.isArray(v) ? v.map(norm) : null;
+    const got = norm(v);
+    switch (c.op) {
+      case '=':
+        ok = list ? list.includes(want) : got === want || (typeof got === 'number' && Number(want) === got);
+        break;
+      case '!=':
+        ok = list ? !list.includes(want) : got !== want;
+        break;
+      case 'has':
+        ok = list ? list.includes(want) : typeof got === 'string' && got.includes(String(want));
+        break;
+      case '~':
+        ok = (list ?? [got]).some((x) => typeof x === 'string' && x.includes(String(want)));
+        break;
+      default: {
+        if (got === undefined || got === null || list) ok = false;
+        else {
+          const d = cmp(got, want);
+          ok = c.op === '<' ? d < 0 : c.op === '<=' ? d <= 0 : c.op === '>' ? d > 0 : d >= 0;
+        }
+      }
+    }
+  }
+  return c.not ? !ok : ok;
+}
+
+/** The pages a query reads, in its order, to its limit. */
+export function runQuery(pages: Iterable<LibraryPage>, q: Query, fields: Fields = {}): LibraryPage[] {
+  const out = [...pages].filter((p) => (!q.kinds.length || q.kinds.includes(p.kind)) && (!q.where.length || q.where.some((g) => g.every((c) => test(c, p, fields)))));
+  const order = q.order.length ? q.order : [{ field: 'title', desc: false }];
+  out.sort((a, b) => {
+    for (const o of order) {
+      const d = cmp(fieldOf(a, o.field, fields), fieldOf(b, o.field, fields));
+      if (d) return o.desc ? -d : d;
+    }
+    return 0;
+  });
+  return q.limit !== undefined ? out.slice(0, q.limit) : out;
+}
+
+/** The `query` blocks of a page's body, as SilverBullet fences them: each its text, in order. */
+export function queriesIn(body: string): string[] {
+  return [...body.matchAll(/^```query[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)].map((m) => m[1]!.trim());
+}
+
+/** A body cut at its `query` blocks: prose and queries, in order, the blank prose between them dropped. */
+export function bodyParts(body: string): ({ readonly prose: string } | { readonly query: string })[] {
+  const out: ({ prose: string } | { query: string })[] = [];
+  let at = 0;
+  const push = (t: string) => t.trim() && out.push({ prose: t.trim() });
+  for (const m of body.matchAll(/^```query[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)) {
+    push(body.slice(at, m.index));
+    out.push({ query: m[1]!.trim() });
+    at = m.index! + m[0].length;
+  }
+  push(body.slice(at));
+  return out;
+}

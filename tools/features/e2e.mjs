@@ -79,7 +79,7 @@ try {
 
   step('the batch pass');
   const t0 = await page.evaluate(() => performance.now());
-  await page.locator('.bar').getByRole('button', { name: '✦ Suggest tags' }).click();
+  await page.getByRole('toolbar', { name: 'Actions' }).getByRole('button', { name: 'Suggest tags' }).click();
   const panel = page.locator('section.suggest');
   await panel.getByText(/3 measured/).waitFor({ timeout: 20000 });
   const long = await page.evaluate((t) => window.__long.filter((e) => e.at >= t).map((e) => e.ms), t0);

@@ -7,6 +7,8 @@
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : 'never');
   const report = $derived(session.mirror?.report);
   const share = $derived(session.storage?.used !== undefined && session.storage.quota ? Math.min(100, (100 * session.storage.used) / session.storage.quota) : 0);
+  // a section of the context, given its subject (decision 034), which it does not need
+  let {}: { subject?: unknown } = $props();
 </script>
 
 <div class="storage">

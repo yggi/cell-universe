@@ -3,6 +3,7 @@
   // Record, the monitor), the deck below it (the meter with gain, trigger and release on it and as the three main
   // sliders, the rest folded, the input's live pictures), then the take under way drawn as it comes, then the session's
   // takes, newest first, each already a page in the library. The views are cell-ui's (decision 025).
+  import ViewHead from './ViewHead.svelte';
   import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
   import { LevelMeter, Scope, Spectrum, Waterfall, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
@@ -75,10 +76,7 @@
 
 <svelte:window onkeydown={keys} />
 
-<header class="viewhead">
-  <p class="label">From an audio input · a take each time the trigger fires, each saved as it ends</p>
-  <h1>Record</h1>
-</header>
+<ViewHead title="Record">From an audio input · a take each time the trigger fires, each saved as it ends</ViewHead>
 
 <section class="transport" aria-label="Transport" data-mode={r.mode} data-state={r.state}>
   <div class="input">

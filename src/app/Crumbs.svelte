@@ -5,27 +5,31 @@
   import type { LibraryPage } from '../core';
   import { folderOf } from './kinds';
   import KindTag from './KindTag.svelte';
-  import { ownerOf } from './places';
+  import { ownerOf } from './relations.svelte';
   import { route, VIEWS, viewOf } from './route.svelte';
   import { session } from './session.svelte';
+  import { find } from './find.svelte';
 
   interface Crumb {
     readonly label: string;
     readonly href?: string;
     readonly title?: string;
-    readonly dim?: boolean;
+    /** A folder: a click narrows the tree to it. */
+    readonly folder?: string;
   }
 
   const map = $derived(session.library?.pages ?? new Map<string, LibraryPage>());
   const view = $derived(VIEWS.find((v) => v.id === route.view)!);
   const page = $derived(route.page && route.view !== 'tags' ? map.get(route.page) : undefined);
-  const owner = $derived(page ? ownerOf(page, map) : undefined);
+  const owner = $derived(page ? ownerOf(page) : undefined);
   const trail = $derived.by((): Crumb[] => {
     const out: Crumb[] = [];
     if (route.view === 'overview' && !route.page) return out;
     if (page && owner) {
-      out.push({ label: 'Devices', href: '#/devices' });
-      out.push({ label: owner.title, href: `#/devices/${owner.name}` });
+      // a page with an owner (a snapshot's device) is where its owner is
+      const v = viewOf(owner.kind);
+      out.push({ label: VIEWS.find((x) => x.id === v)?.label ?? v, href: `#/${v}` });
+      out.push({ label: owner.title, href: `#/${v}/${owner.name}` });
       return out;
     }
     if (!route.page) return out;
@@ -33,10 +37,11 @@
     if (page) {
       const dir = folderOf(page.name);
       // a folder named as its view (recordings/ under Recordings) says nothing the view's crumb did not
-      const parts = (dir ? dir.split('/') : []).filter((p, i) => !(i === 0 && p === view.id));
+      const all = dir ? dir.split('/') : [];
+      const folders = all.map((p, i) => ({ label: p, folder: all.slice(0, i + 1).join('/') })).filter((f, i) => !(i === 0 && f.label === view.id));
       // a long path shows its first and last folder; the rest is in the title of the dots
-      const shown = parts.length > 3 ? [parts[0]!, '…', parts.at(-1)!] : parts;
-      for (const p of shown) out.push({ label: p, dim: true, title: dir });
+      const shown = folders.length > 3 ? [folders[0]!, { label: '…', folder: folders.at(-2)!.folder }, folders.at(-1)!] : folders;
+      for (const f of shown) out.push({ ...f, title: `${f.folder}/: narrow the tree to it` });
     }
     return out;
   });
@@ -45,7 +50,7 @@
     if (!page) return [];
     const dir = folderOf(page.name);
     return [...map.values()]
-      .filter((p) => (owner ? ownerOf(p, map)?.name === owner.name : p.kind === page.kind && folderOf(p.name) === dir && !ownerOf(p, map)))
+      .filter((p) => (owner ? ownerOf(p)?.name === owner.name : p.kind === page.kind && folderOf(p.name) === dir && !ownerOf(p)))
       .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
   });
   const at = $derived(page ? siblings.findIndex((p) => p.name === page.name) : -1);
@@ -75,8 +80,10 @@
       <li class="root"><a href="#/overview" title="The library">Library</a></li>
     {/if}
     {#each trail as c, i (i)}
-      <li class:dim={c.dim} title={c.title}>
-        {#if c.href}<a href={c.href}>{c.label}</a>{:else}<span>{c.label}</span>{/if}
+      <li class:dim={!!c.folder}>
+        {#if c.href}<a href={c.href}>{c.label}</a>{:else if c.folder}<button class="ghost folder" title={c.title} onclick={() => (find.folder = c.folder!)}>
+            {c.label}
+          </button>{:else}<span>{c.label}</span>{/if}
       </li>
     {/each}
     <li class="here" bind:this={box}>
@@ -154,9 +161,17 @@
   li.root {
     flex: none;
   }
-  .dim > span {
+  .folder {
+    min-height: 0;
+    padding: 0.15rem 0.3rem;
+    border: 0;
     font: 500 0.78rem var(--mono);
     color: var(--faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .folder:hover {
+    color: var(--text);
   }
   .here {
     position: relative;

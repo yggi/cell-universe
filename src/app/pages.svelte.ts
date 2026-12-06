@@ -1,7 +1,7 @@
 // A page made, renamed, retagged, copied or deleted (decision 023): each a write of whole files through the session, so
 // the tree and the views follow; a delete keeps what it took until the toast's Undo is gone, and asks first when other
 // pages link to what it takes (decision 022: a loss is told before it happens).
-import { copyOf, filesOf, newNote, normalTags, referencesTo, withKey, withTags, withTitle, type LibraryFile, type LibraryPage } from '../core';
+import { copyOf, filesOf, newNote, parseQuery, normalTags, referencesTo, withKey, withTags, withTitle, type LibraryFile, type LibraryPage } from '../core';
 import { readBytes, removeFiles } from '../web/store';
 import { dialogs } from './dialogs.svelte';
 import { route, viewOf } from './route.svelte';
@@ -108,9 +108,9 @@ export const addTags = (changes: readonly { readonly page: LibraryPage; readonly
   );
 };
 
-export const makeNote = (title: string) =>
+export const makeNote = (title: string, body?: string) =>
   session.task('Making a note…', async () => {
-    const f = newNote(title || 'Untitled', taken, now());
+    const f = newNote(title || 'Untitled', taken, now(), body);
     await session.write([f]);
     session.status = `The note ${title || 'Untitled'} is made.`;
     route.go('data', f.path.slice(0, -3));
@@ -145,6 +145,24 @@ export async function askDelete(page: LibraryPage): Promise<boolean> {
 export async function askNote(): Promise<void> {
   const t = await dialogs.text({ title: 'A new note', label: 'Title', value: 'Untitled', confirm: 'Make' });
   if (t) await makeNote(t);
+}
+
+/** A view saved (decision 035): a note whose body is a query block, its pages shown live; the query asked, then a title. */
+export async function askView(start = 'recordings order by added desc limit 20'): Promise<void> {
+  const q = await dialogs.text({
+    title: 'A new view',
+    body: 'A query, as SilverBullet writes them: what it reads, then where, order by, limit, select. It is kept in a note.',
+    label: 'Query',
+    value: start,
+    check: (x) => {
+      const r = parseQuery(x);
+      return 'problem' in r ? r.problem : null;
+    },
+    confirm: 'Next',
+  });
+  if (!q) return;
+  const t = await dialogs.text({ title: 'A new view', label: 'Title', value: q.split(/\s+where\s+/)[0]!.replace(/^./, (c) => c.toUpperCase()), confirm: 'Make' });
+  if (t) await makeNote(t, `\`\`\`query\n${q.trim()}\n\`\`\`\n`);
 }
 
 /** The page's title asked, as it shows; its name stays. */

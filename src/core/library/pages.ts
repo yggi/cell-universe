@@ -68,11 +68,11 @@ export function freeName(base: string, taken: (name: string) => boolean): string
   return name;
 }
 
-/** A new note (a page of prose, decision 012) under `notes/`, named after its title. */
-export function newNote(title: string, taken: (name: string) => boolean, added?: string): LibraryFile {
+/** A new note (a page of prose, decision 012) under `notes/`, named after its title, with a body when given. */
+export function newNote(title: string, taken: (name: string) => boolean, added?: string, body = ''): LibraryFile {
   const name = freeName(`notes/${slug(title, 'note')}`, taken);
   const frontmatter: { [key: string]: YamlValue } = { title: title.trim(), tags: [], ...(added ? { added } : {}) };
-  return { path: `${name}.md`, data: writePage({ frontmatter, body: '\n' }) };
+  return { path: `${name}.md`, data: writePage({ frontmatter, body: `\n${body}` }) };
 }
 
 /** The files a page is kept in: its markdown, and its attachment beside it when it has one. */

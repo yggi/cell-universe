@@ -1,6 +1,7 @@
 <script lang="ts">
   // A pack composed from anything in the library: pick a slot, then a page (or drag one onto it); saved as a bundle (layout circuit-tracks/pack),
   // then built into a .circuittrackspack with every sample made 48 kHz mono 16-bit (cell-universe#4).
+  import ViewHead from './ViewHead.svelte';
   import {
     checkComposition,
     compositionOf,
@@ -27,7 +28,7 @@
   import { download, play } from './audio';
   import { composer } from './composer.svelte';
   import PageList from './PageList.svelte';
-  import { carry, taken } from './dnd';
+  import { carry, taken, takenPages } from './dnd';
   import { now, session } from './session.svelte';
 
   let what = $state<SlotKind>('samples');
@@ -67,7 +68,7 @@
 
   function drop(e: DragEvent, i: number) {
     e.preventDefault();
-    const page = taken(e, 'page');
+    const page = takenPages(e)[0];
     const from = taken(e, 'slot');
     if (from) {
       const [list, at] = JSON.parse(from) as [string, number];
@@ -129,10 +130,9 @@
 {#if !library}
   <p>Open a library first.</p>
 {:else}
-  <header class="viewhead">
-    <p class="label">Circuit Tracks · pack · {used('samples')} samples · {used('patches')} patches · {used('projects')} projects</p>
-    <h1>{c.title || 'Compose a pack'}</h1>
-  </header>
+  <ViewHead title={c.title || 'Compose a pack'}>
+    Circuit Tracks pack · {used('samples')} samples · {used('patches')} patches · {used('projects')} projects
+  </ViewHead>
   <div class="bar">
     <label>
       From <select onchange={openSet} value={c.bundle ?? ''}>

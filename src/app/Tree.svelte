@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { dropOn, takesHere, type Subject } from './contrib';
+  import { selection } from './selection.svelte';
   // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
   // every page by kind and folder, a crate or a bundle opening onto what it holds, and the tags as a folder. A head opens
@@ -7,18 +9,15 @@
   import { devices } from './devices.svelte';
   import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
-  import { addToBundle, addToCrate, editableBundles } from './organize.svelte';
-  import { heldBy, membersOf, ownerOf } from './places';
+  import { heldGroups, ownerOf } from './relations.svelte';
   import TreeView, { type TreeNode } from './TreeView.svelte';
   import Waveicon from './Waveicon.svelte';
   import { route, viewOf, type View } from './route.svelte';
   import { session } from './session.svelte';
+  import { find } from './find.svelte';
 
   let { onpicked }: { onpicked?: () => void } = $props();
 
-  let query = $state('');
-  let kinds = $state<PageKind[]>([]);
-  let tag = $state<string | null>(null);
   let showFilters = $state(false);
   /** What the person opened or closed; anything else is open when it holds the open page. */
   let toggled = $state<Record<string, boolean>>({});
@@ -34,11 +33,10 @@
     for (const p of all) for (const t of p.tags) count.set(t, (count.get(t) ?? 0) + 1);
     return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   });
-  const q = $derived(query.trim().toLowerCase());
-  const filtering = $derived(!!q || !!tag || kinds.length > 0);
-  const filters = $derived(kinds.length + (tag ? 1 : 0));
-  const matches = (p: LibraryPage) =>
-    (!kinds.length || kinds.includes(p.kind)) && (!tag || p.tags.includes(tag)) && (!q || `${p.title} ${p.name} ${p.tags.join(' ')}`.toLowerCase().includes(q));
+  const q = $derived(find.query.trim().toLowerCase());
+  const filtering = $derived(find.active);
+  const filters = $derived(find.kinds.length + (find.tag ? 1 : 0));
+  const matches = (p: LibraryPage) => find.matches(p);
   const shownCount = $derived(all.filter(matches).length);
 
   type Row =
@@ -60,20 +58,22 @@
       const id = `${parent}>${p.name}`;
       const within = new Set([...seen, p.name]);
       let children: Node[] = [];
-      if (p.kind === 'device') {
-        const held = heldBy(p, all);
-        const sub = (key: string, label: string, list: readonly LibraryPage[]): Node[] => {
-          const kids = list.map((x) => pageNode(x, `${id}/${key}`, key === 'snapshots', true, depth + 1, within)).filter((x): x is Node => !!x);
-          return kids.length ? [{ id: `${id}/${key}`, label, data: { t: 'sub', label, count: kids.length }, children: kids }] : [];
-        };
-        children = [...sub('bundles', 'Bundles', held.bundles), ...sub('snapshots', 'Snapshots', held.snapshots), ...sub('instruments', 'Instruments', held.instruments)];
-      } else if (depth < DEPTH && (p.kind === 'crate' || p.kind === 'bundle')) {
-        children = membersOf(p)
-          .filter((n) => !within.has(n))
-          .map((n) => map.get(n))
-          .filter((x): x is LibraryPage => !!x)
-          .map((x) => pageNode(x, id, false, true, depth + 1, within))
-          .filter((x): x is Node => !!x);
+      if (depth < DEPTH) {
+        // what a page holds, by its relations: a crate its members, a device its snapshots and what is for it
+        const groups = heldGroups(p)
+          .map((g) => ({
+            g,
+            kids: g.pages
+              .filter((x) => !within.has(x.name))
+              .sort(byTitle)
+              .map((x) => pageNode(x, `${id}/${g.dir}:${g.key}`, ownerOf(x)?.name === p.name, true, depth + 1, within))
+              .filter((x): x is Node => !!x),
+          }))
+          .filter((x) => x.kids.length);
+        children =
+          groups.length === 1
+            ? groups[0]!.kids
+            : groups.map(({ g, kids }): Node => ({ id: `${id}/${g.dir}:${g.key}`, label: g.label, data: { t: 'sub', label: g.label, count: kids.length }, children: kids }));
       }
       if (filtering && !matches(p) && !children.length) return null;
       return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
@@ -102,7 +102,7 @@
     for (const kind of KIND_ORDER) {
       if (kind === 'device') continue;
       // a snapshot is shown under its device, when that is in the library
-      const pages = all.filter((p) => p.kind === kind && !ownerOf(p, map));
+      const pages = all.filter((p) => p.kind === kind && !ownerOf(p));
       const children = byFolder(pages, kind);
       if (children.length)
         out.push({ id: kind, label: KIND_PLURAL[kind], data: { t: 'group', view: viewOf(kind), label: KIND_PLURAL[kind], kind, count: count(children) }, children });
@@ -180,8 +180,8 @@
     }
     onpicked?.();
   }
-  const toggleKind = (k: PageKind) => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]);
-  const clear = () => ((query = ''), (kinds = []), (tag = null));
+  const toggleKind = (k: PageKind) => (find.kinds = find.kinds.includes(k) ? find.kinds.filter((x) => x !== k) : [...find.kinds, k]);
+  const clear = () => find.clear();
 
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
@@ -190,6 +190,11 @@
       search?.focus();
     }
   }
+  // a row as a drop target (decision 038): a page or a tag, taking what its providers declare
+  const targetOf = (n: Node): Subject | undefined =>
+    n.data.t === 'page' ? { type: 'page', page: n.data.page } : n.data.t === 'tag' ? { type: 'tag', tag: n.data.tag } : undefined;
+  /** A dragged page carries every ticked page with it when it is ticked. */
+  const carried = (name: string) => (selection.has(name) ? selection.names.join('\n') : name);
 </script>
 
 <svelte:window onkeydown={keys} />
@@ -202,11 +207,11 @@
           type="search"
           placeholder="Search {all.length} pages"
           bind:this={search}
-          bind:value={query}
+          bind:value={find.query}
           aria-label="Search the library"
           onkeydown={(e) => e.key === 'Escape' && clear()}
         />
-        {#if !query}<kbd>/</kbd>{/if}
+        {#if !find.query}<kbd>/</kbd>{/if}
       </div>
       <button
         class="filterbtn"
@@ -226,14 +231,14 @@
         {#if present.length}
           <div class="chips" role="group" aria-label="Kinds">
             {#each present as k (k)}
-              <button class="kf" aria-pressed={kinds.includes(k)} onclick={() => toggleKind(k)} title={KIND_PLURAL[k]}><KindTag kind={k} /></button>
+              <button class="kf" aria-pressed={find.kinds.includes(k)} onclick={() => toggleKind(k)} title={KIND_PLURAL[k]}><KindTag kind={k} /></button>
             {/each}
           </div>
         {/if}
         {#if tagCounts.length}
           <div class="chips" role="group" aria-label="Tags">
             {#each tagCounts.slice(0, 16) as [t, n] (t)}
-              <button class="chip" aria-pressed={tag === t} onclick={() => (tag = tag === t ? null : t)}>{t}<span class="n">{n}</span></button>
+              <button class="chip" aria-pressed={find.tag === t} onclick={() => (find.tag = find.tag === t ? null : t)}>{t}<span class="n">{n}</span></button>
             {/each}
           </div>
         {/if}
@@ -242,8 +247,9 @@
     {#if filtering}
       <p class="matched">
         <span class="num">{shownCount}</span> of <span class="num">{all.length}</span>
-        {#each kinds as k (k)}<button class="pill" onclick={() => toggleKind(k)} title="Remove">{KIND_PLURAL[k]} ✕</button>{/each}
-        {#if tag}<button class="pill" onclick={() => (tag = null)} title="Remove">#{tag} ✕</button>{/if}
+        {#if find.folder}<button class="pill" onclick={() => (find.folder = null)} title="Remove">in {find.folder}/ ✕</button>{/if}
+        {#each find.kinds as k (k)}<button class="pill" onclick={() => toggleKind(k)} title="Remove">{KIND_PLURAL[k]} ✕</button>{/each}
+        {#if find.tag}<button class="pill" onclick={() => (find.tag = null)} title="Remove">#{find.tag} ✕</button>{/if}
         <button class="ghost clear" onclick={clear}>Clear</button>
       </p>
     {/if}
@@ -262,13 +268,11 @@
         {isOpen}
         toggle={flip}
         onactivate={activate}
-        dragData={(n) => (n.data.t === 'page' && n.data.page.kind !== 'device' ? n.data.page.name : undefined)}
-        canDrop={(n) => n.data.t === 'page' && (n.data.page.kind === 'crate' || editableBundles().some((b) => n.data.t === 'page' && b.name === n.data.page.name))}
-        ondropData={(n, name) => {
-          if (n.data.t !== 'page' || name === n.data.page.name) return;
-          const target = n.data.page;
-          if (target.kind === 'crate') void addToCrate(target, [name]);
-          else if (target.kind === 'bundle') void addToBundle(target, [name]);
+        dragData={(n) => (n.data.t === 'page' && n.data.page.kind !== 'device' ? carried(n.data.page.name) : undefined)}
+        canDrop={(n) => !!targetOf(n) && takesHere(targetOf(n)!).length > 0}
+        ondropData={(n, names) => {
+          const s = targetOf(n);
+          if (s) dropOn(s, names.split('\n'), (x) => session.library?.pages.get(x));
         }}
       >
         {#snippet row(n)}

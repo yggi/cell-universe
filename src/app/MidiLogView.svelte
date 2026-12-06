@@ -1,6 +1,7 @@
 <script lang="ts">
   // The MIDI log (decision 027): every message both ways, told in words and by the names the devices give their controls;
   // recorded as a trace; a control learned and named on its device's page; and a tap for a vendor's own tool.
+  import ViewHead from './ViewHead.svelte';
   import { addressText, type Heard, type MessageKind } from '../core';
   import { devices } from './devices.svelte';
   import { dialogs } from './dialogs.svelte';
@@ -82,16 +83,12 @@
   const labelOf = (e: Entry) => e.control?.name ?? (e.nrpn !== undefined ? `NRPN ${Math.floor(e.nrpn / 128)}:${e.nrpn % 128}` : '');
 </script>
 
-<header class="viewhead">
-  <p class="label">
-    Do · <span class="num">{midiLog.seen}</span> messages seen{#if midiLog.on}, listening{/if}
-  </p>
-  <h1>MIDI log</h1>
-  <p class="about">
-    Every message over the wire, both ways: what the devices send, and what this app sends them. A control a driver documents, or you learned, shows by its name. Record it as a
-    trace, or learn a control and name it. It only listens.
-  </p>
-</header>
+<ViewHead
+  title="MIDI log"
+  about="Every message over the wire, both ways: what the devices send, and what this app sends them. A control a driver documents, or you learned, shows by its name. It only listens."
+>
+  <span class="num">{midiLog.seen}</span> messages seen{#if midiLog.on}, listening{/if}
+</ViewHead>
 
 {#if !devices.midi}
   <div class="bar">

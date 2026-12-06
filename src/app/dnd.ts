@@ -1,4 +1,5 @@
-// What is dragged inside the app, one vocabulary for every view (decision 026): a page by its name, a crate's member by
+// What is dragged inside the app, one vocabulary for every view (decision 026): a page by its name (pages, one a line,
+// when ticked ones are dragged together, decision 038), a crate's member by
 // its place, a bundle's slot by its list and place. A drop takes only the kinds it names, so a drag from elsewhere (a
 // file, a link) passes through.
 export const DRAG = {
@@ -19,6 +20,9 @@ export function carry(e: DragEvent, what: { readonly [K in DragKind]?: string })
 
 /** Whether a drag carries one of these kinds: called on dragover, where only the types can be read. */
 export const carries = (e: DragEvent, ...kinds: readonly DragKind[]): boolean => kinds.some((k) => !!e.dataTransfer?.types.includes(DRAG[k]));
+
+/** The pages a drop carries, by name: one, or every ticked page when a ticked row was dragged (decision 038). */
+export const takenPages = (e: DragEvent): string[] => (taken(e, 'page') ?? '').split('\n').filter(Boolean);
 
 /** What a drop carries of one kind, or undefined. */
 export const taken = (e: DragEvent, kind: DragKind): string | undefined => e.dataTransfer?.getData(DRAG[kind]) || undefined;

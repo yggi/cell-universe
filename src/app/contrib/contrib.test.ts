@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { FORMAT, parseQuery, readLibrary, runQuery } from '../../core';
+import { actionsAnywhere, actionsHere, blocksHere, columnsFor, takeFor, takesHere, FIELDS, PROVIDERS, sectionsHere } from './index';
+
+const lib = readLibrary({
+  'universe.md': `---\nformat: ${FORMAT}\n---\n`,
+  'devices/ct.md': '---\nkind: device\ntitle: Circuit Tracks\ndriver: circuit-tracks\n---\n',
+  'packs/a.md': '---\nkind: bundle\ntitle: Pack A\nlayout: circuit-tracks/pack\nslots:\n  samples: ["[[s/kick]]"]\n---\n',
+  's/kick.md': '---\nkind: recording\ntitle: Kick\nfile: kick.wav\n---\n',
+});
+const page = (n: string) => ({ type: 'page', page: lib.pages.get(n)! }) as const;
+const ids = (list: readonly { id: string }[]) => list.map((a) => a.id);
+
+describe('what the providers offer where', () => {
+  it('gives each action an id of its own within its subject', () => {
+    const all = PROVIDERS.flatMap((p) => (p.actions ?? []).map((a) => `${a.on}:${a.id}`));
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("puts a library action in the heads of the views it names, the primary first, and the palette's own nowhere", () => {
+    expect(ids(actionsHere({ type: 'view', view: 'recordings' }))).toEqual(['import', 'record', 'save-view']); // no measurable recording in an empty session
+    expect(ids(actionsHere({ type: 'view', view: 'bundles' }))).toEqual(['compose', 'bundle', 'save-view']);
+    expect(ids(actionsHere({ type: 'view', view: 'processors' }))).toEqual(['save-view']);
+    expect(ids(actionsHere({ type: 'view', view: 'tags' }))).toEqual([]);
+    expect(ids(actionsAnywhere({ type: 'view', view: 'processors' }))).toContain('theme');
+  });
+
+  it("offers a page's actions by what the page is", () => {
+    const pack = ids(actionsHere(page('packs/a')));
+    expect(pack[0]).toBe('compose');
+    expect(pack).toContain('crate-all');
+    expect(ids(actionsHere(page('s/kick')))).not.toContain('compose');
+    expect(ids(actionsHere(page('devices/ct')))).toContain('device-log');
+    expect(ids(actionsHere(page('devices/ct')))).not.toContain('bundle');
+  });
+
+  it('shows the sections for a subject, in order', () => {
+    expect(ids(sectionsHere(page('s/kick')))).toEqual(['item', 'put', 'properties']);
+    expect(ids(sectionsHere(page('devices/ct')))).toEqual(['item', 'properties']);
+    expect(ids(sectionsHere({ type: 'view', view: 'recordings' }))).toEqual([]);
+    expect(ids(sectionsHere({ type: 'view', view: 'devices' }))).toEqual(['midi', 'drivers']);
+  });
+
+  it("gives a kind's table its columns in order, and a query's select its own", () => {
+    expect(ids(columnsFor(['recording']))).toEqual(['length', 'rate', 'ch', 'bits', 'folder', 'tags']);
+    expect(ids(columnsFor(['data', 'prose']))).toEqual(['kind', 'format', 'folder', 'tags']);
+    expect(ids(columnsFor(['crate']))).toEqual(['members', 'tags', 'added']);
+    expect(ids(columnsFor([], ['title', 'held', 'layout', 'whatever']))).toEqual(['held', 'layout', 'whatever']);
+  });
+
+  it("lets a query name a column's field", () => {
+    const q = parseQuery('bundles where held > 0');
+    if ('problem' in q) throw new Error(q.problem);
+    expect(runQuery(lib.pages.values(), q, FIELDS).map((p) => p.name)).toEqual(['packs/a']);
+  });
+
+  it('offers ticked pages their own actions, taking out only where a crate holds them', () => {
+    const pages = [lib.pages.get('s/kick')!];
+    expect(ids(actionsHere({ type: 'pages', pages }))).toEqual(['crate', 'bundle', 'tag', 'delete']);
+    const crate = readLibrary({
+      'universe.md': `---\nformat: ${FORMAT}\n---\n`,
+      'c.md': '---\nkind: crate\ntitle: C\nmembers: ["[[s/kick]]"]\n---\n',
+    }).pages.get('c')!;
+    expect(ids(actionsHere({ type: 'pages', pages, in: crate }))[0]).toBe('take-out');
+  });
+
+  it("draws a page's body from its blocks, a driver's standing in for the generic, a card only the compact", () => {
+    expect(ids(blocksHere(page('devices/ct')))).toEqual(['device', 'ct-synths', 'controls']);
+    expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths']);
+    expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
+    expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw
+  });
+
+  it('offers a recording as each driver hears it', () => {
+    const wav = readLibrary({ 'universe.md': `---\nformat: ${FORMAT}\n---\n`, 'k.md': '---\nkind: recording\ntitle: K\nfile: k.wav\nformat: wav\n---\n' }).pages.get('k')!;
+    expect(ids(actionsHere({ type: 'page', page: wav }))).toEqual(expect.arrayContaining(['hear-ct', 'hear-ep']));
+  });
+
+  it('lets a crate, an editable bundle and a tag take dropped pages, and nothing take itself', () => {
+    const kick = lib.pages.get('s/kick')!;
+    expect(takeFor(page('packs/a'), [kick])?.id).toBe('bundle');
+    expect(takeFor(page('packs/a'), [lib.pages.get('packs/a')!])).toBeUndefined();
+    expect(takeFor({ type: 'tag', tag: 'drums' }, [kick])?.id).toBe('tag');
+    expect(takesHere(page('s/kick'))).toEqual([]);
+    expect(takesHere(page('devices/ct'))).toEqual([]);
+  });
+});

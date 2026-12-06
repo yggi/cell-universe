@@ -1,18 +1,17 @@
 <script lang="ts">
   // A bundle's slots by its layout (decision 026): a list of slots at a time, as tiles or as rows; an empty slot filled
   // from a picker of what it takes, or by a page dropped from the tree; a slot dragged onto another to move or swap; a
-  // plain bundle's lists named, added, emptied of gaps and taken away. A pack opens in the composer to be built.
-  import { compositionOf, layoutOf, PACK_LAYOUT, putIn, slotsOf, swapSlots, type BundlePage, type LibraryPage, type SlotMap } from '../core';
-  import { composer } from './composer.svelte';
+  // plain bundle's lists named, added, emptied of gaps and taken away. A pack opens in the composer to be built, from its actions (decision 034).
+  import { layoutOf, putIn, slotsOf, swapSlots, type BundlePage, type LibraryPage, type SlotMap } from '../core';
   import { dialogs } from './dialogs.svelte';
   import KindTag from './KindTag.svelte';
   import { lengthOf, seconds } from './kinds';
   import { notify } from './notify.svelte';
-  import { askCrate, setSlots } from './organize.svelte';
-  import { route, viewOf } from './route.svelte';
+  import { setSlots } from './organize.svelte';
+  import { viewOf } from './route.svelte';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
-  import { carries, carry, taken } from './dnd';
+  import { carries, carry, taken, takenPages } from './dnd';
 
   let { page }: { page: BundlePage } = $props();
 
@@ -66,7 +65,7 @@
     e.preventDefault();
     over = null;
     const from = taken(e, 'slot');
-    const name = taken(e, 'page');
+    const name = takenPages(e)[0];
     if (from) {
       const [key, i] = JSON.parse(from) as [string, number];
       if (key === list.key && i === at) return;
@@ -148,27 +147,6 @@
   </p>
   <div class="tools">
     <button class="primary" onclick={fillMany} disabled={session.busy}>+ Add pages…</button>
-    {#if page.layout === PACK_LAYOUT}
-      <button
-        onclick={() => {
-          composer.set(compositionOf(page), false);
-          route.go('compose');
-        }}
-      >
-        Open in the composer
-      </button>
-    {/if}
-    <button
-      onclick={() =>
-        askCrate(
-          Object.values(slots)
-            .flat()
-            .filter((n): n is string => !!n),
-        )}
-      disabled={session.busy || !Object.values(slots).flat().some(Boolean)}
-    >
-      Put all in a crate…
-    </button>
     <div class="seg" role="group" aria-label="Shown as">
       <button aria-pressed={mode === 'tiles'} onclick={() => (mode = 'tiles')}>Tiles</button>
       <button aria-pressed={mode === 'rows'} onclick={() => (mode = 'rows')}>Rows</button>

@@ -1,12 +1,12 @@
 <script lang="ts">
   // The EP-133's panel (cell-universe#3): its sounds by slot as last read, listed or pulled into the library as WAV
-  // recordings, with the pull's progress and a stop. Reads only: nothing is written to the device (decision 004).
-  import { isItem } from '../../core';
+  // recordings (its actions, decision 037), with the pull's progress. Reads only: nothing is written to the device (decision 004).
+  import { isItem, type DevicePage } from '../../core';
   import { devices } from '../devices.svelte';
   import { session } from '../session.svelte';
-  import type { DriverViewProps } from './index';
 
-  let { page, holding, compact }: DriverViewProps = $props();
+  let { page, compact = false }: { page: DevicePage; compact?: boolean } = $props();
+  const holding = $derived(devices.holdingOf(page));
   const items = $derived([...(session.library?.pages.values() ?? [])].filter(isItem));
   const found = $derived(devices.foundFor(page));
   const pull = $derived(devices.pull?.device === page.name ? devices.pull : null);
@@ -33,14 +33,9 @@
       <p class="label">{pull.progress ? PHASE[pull.progress.phase] : 'Starting'} <span class="num">{pull.progress ? `${pull.progress.done}/${pull.progress.total}` : ''}</span></p>
       <div class="track"><div class="fill" style:width="{pct}%"></div></div>
       {#if pull.progress?.current}<p class="soft small num">{pull.progress.current}</p>{/if}
-      <button onclick={() => devices.cancelPull()}>■ Stop</button>
     </div>
-  {:else if found}
-    <div class="actions">
-      <button class="primary" disabled={session.busy} onclick={() => devices.pullSamples(page, { download: true })}>⇣ Pull samples</button>
-      <button disabled={session.busy} onclick={() => devices.pullSamples(page, { download: false })}>List only</button>
-    </div>
-    <p class="soft small">Pulls what the library lacks; a slot already kept is not read again. About a minute per 4 MB.</p>
+  {:else if found && !compact}
+    <p class="soft small">Pull samples takes what the library lacks; a slot already kept is not read again. About a minute per 4 MB.</p>
   {/if}
 
   {#if sounds.length && !compact}
@@ -80,11 +75,6 @@
     font-size: 1.6rem;
     font-weight: 700;
     margin-top: 0.35rem;
-  }
-  .actions {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
   }
   .progress {
     display: flex;

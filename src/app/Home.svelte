@@ -1,6 +1,7 @@
 <script lang="ts">
   // Home (decision 017): the library at a glance. What it holds by kind, its devices and how they stand, what came in
   // last, what needs a look (an old format, pages that do not read, files kept twice).
+  import ViewHead from './ViewHead.svelte';
   import { migrateLibrary, FORMAT, type DevicePage } from '../core';
   import { readBytes } from '../web/store';
   import { devices } from './devices.svelte';
@@ -36,10 +37,9 @@
 {#if !library}
   <p class="soft">{session.busy ? 'Opening the library…' : 'The library did not open.'}</p>
 {:else}
-  <header class="viewhead">
-    <p class="label">{library.format ?? FORMAT} · {session.store?.label}{session.mirror ? ` · mirrored to ${session.mirror.folder.name}` : ''}</p>
-    <h1>{library.name ?? 'Library'}</h1>
-  </header>
+  <ViewHead title={library.name ?? 'Library'}>
+    {library.format ?? FORMAT} · {session.store?.label}{session.mirror ? ` · mirrored to ${session.mirror.folder.name}` : ''}
+  </ViewHead>
 
   {#if old}
     <section class="alert">
@@ -84,9 +84,6 @@
       {:else}
         <p class="soft">No device yet.</p>
       {/if}
-      <div class="row">
-        {#if devices.midi}<button onclick={() => route.go('devices')}>Devices</button>{:else}<button onclick={() => devices.connect()}>Connect MIDI</button>{/if}
-      </div>
     </section>
 
     <section>
@@ -104,11 +101,6 @@
       {:else}
         <p class="soft">Nothing yet.</p>
       {/if}
-      <div class="row">
-        <button class="primary" onclick={() => route.go('import')}>⇣ Import</button>
-        <button onclick={() => route.go('record')}>● Record</button>
-        <button onclick={() => route.go('compose')}>▦ Compose a pack</button>
-      </div>
     </section>
   </div>
 
@@ -235,12 +227,6 @@
   .led.on {
     background: var(--ok);
     box-shadow: 0 0 6px var(--ok);
-  }
-  .row {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-    margin-top: 0.8rem;
   }
   .health {
     margin-top: var(--gap);

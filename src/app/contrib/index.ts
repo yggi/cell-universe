@@ -1,0 +1,105 @@
+// Every provider, and the questions the shell asks of them (decision 034): the actions for a subject, in a view's head
+// and in the palette; the sections of the context. A new provider is one line here.
+import { route } from '../route.svelte';
+import { DRIVER_PROVIDERS } from '../drivers';
+import { bodies } from './bodies';
+import { columns } from './columns';
+import { deviceProvider } from './devices';
+import { features } from './features';
+import { library } from './library';
+import { page } from './page';
+import { sections } from './sections';
+import { ticked } from './selection';
+import { takes } from './takes';
+import { tags } from './tags';
+import type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Subject } from './types';
+import type { LibraryPage } from '../../core';
+import { fieldOf, type Fields } from '../../core';
+import type { PageKind } from '../kinds';
+
+export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, takes, ...DRIVER_PROVIDERS];
+
+const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
+const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);
+const BLOCKS: readonly AnyBlock[] = PROVIDERS.flatMap((p) => p.blocks ?? []);
+const TAKES: readonly AnyTake[] = PROVIDERS.flatMap((p) => p.takes ?? []);
+const COLUMNS: readonly Column[] = PROVIDERS.flatMap((p) => p.columns ?? []);
+const RANK: Record<Rank, number> = { primary: 0, shown: 1, more: 2 };
+
+/** Whether a declaration answers a subject: the same type, in its views if it names any, and its own `when`. */
+function fits(d: AnyAction | AnySection | AnyBlock, s: Subject): boolean {
+  const view = s.type === 'view' ? s.view : route.view;
+  // a library action stands in the heads of the views it names; one that names none is the palette's only
+  if (d.on === 'library') return 'views' in d && !!d.views?.includes(view) && (!d.when || (d.when as (s: Subject) => boolean)(s));
+  if (d.on !== s.type) return false;
+  if ('views' in d && d.views && !d.views.includes(view)) return false;
+  return !d.when || (d.when as (s: Subject) => boolean)(s);
+}
+
+/** The actions for where the person is: the subject's own, or for a view the library's offered in it; by rank. */
+export function actionsHere(s: Subject): AnyAction[] {
+  const own = ACTIONS.filter((a) => (s.type === 'view' ? a.on === 'view' || a.on === 'library' : a.on === s.type) && fits(a, s));
+  return own.sort((a, b) => RANK[a.rank ?? 'shown'] - RANK[b.rank ?? 'shown']);
+}
+
+/** Everything the palette offers: what is here, then every library action wherever offered. */
+export function actionsAnywhere(s: Subject): AnyAction[] {
+  const near = actionsHere(s);
+  const lib = ACTIONS.filter((a) => a.on === 'library' && !near.includes(a) && (!a.when || (a.when as (s: Subject) => boolean)({ type: 'library' })));
+  return [...near, ...lib];
+}
+
+/** The context's sections for where the person is, in order. */
+export function sectionsHere(s: Subject): AnySection[] {
+  return SECTIONS.filter((d) => fits(d, s)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+}
+
+/** A subject's body: every block that fits it (in a card, those shown compact), less those another stands in for, in order. */
+export function blocksHere(s: Subject, compact = false): AnyBlock[] {
+  const fit = BLOCKS.filter((b) => fits(b, s) && (!compact || b.compact));
+  const replaced = new Set(fit.map((b) => b.replaces).filter(Boolean));
+  return fit.filter((b) => !replaced.has(b.id)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+}
+
+/** What a subject takes when pages are dropped on it, asked while dragging (decision 038). */
+export function takesHere(s: Subject): AnyTake[] {
+  return TAKES.filter((t) => t.on === s.type && (!t.when || (t.when as (s: Subject) => boolean)(s)));
+}
+
+/** The first take of a subject that takes these pages. */
+export function takeFor(s: Subject, pages: readonly LibraryPage[]): AnyTake | undefined {
+  return pages.length ? takesHere(s).find((t) => !t.takes || (t.takes as (s: Subject, p: readonly LibraryPage[]) => boolean)(s, pages)) : undefined;
+}
+
+/** Drop pages, by name, on a subject: the first take that takes them runs; whether one did. */
+export function dropOn(s: Subject, names: readonly string[], get: (name: string) => LibraryPage | undefined): boolean {
+  const pages = names.map(get).filter((p): p is LibraryPage => !!p);
+  const t = takeFor(s, pages);
+  if (t) void (t.run as (s: Subject, p: readonly LibraryPage[]) => unknown)(s, pages);
+  return !!t;
+}
+
+/** Every column as a query's field, by its id. */
+export const FIELDS: Fields = Object.fromEntries(COLUMNS.map((c) => [c.id, c.value]));
+
+/** The columns of a table: those a query selects (a field no provider declares read as it is), else its kinds' own. */
+export function columnsFor(kinds: readonly string[], select?: readonly string[]): Column[] {
+  if (select)
+    return select
+      .filter((f) => f !== 'title')
+      .map(
+        (f) =>
+          COLUMNS.find((c) => c.id === f) ?? {
+            id: f,
+            label: f,
+            value: (p) => {
+              const v = fieldOf(p, f);
+              return typeof v === 'number' || typeof v === 'string' ? v : Array.isArray(v) ? v.map(String) : v === undefined || v === null ? undefined : String(v);
+            },
+          },
+      );
+  const key = kinds.length === 1 ? (kinds[0] as PageKind) : 'mixed';
+  return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+}
+
+export type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Subject };

@@ -14,6 +14,7 @@ import {
   type DevicePage,
   type DeviceState,
   type Found,
+  type Placement,
   type Progress,
   type RemoteControl,
   type ReadOptions,
@@ -21,6 +22,14 @@ import {
 import { sha256 } from '../web/codec';
 import { connectMidi, midiGranted, type Midi } from '../web/midi';
 import { now, session } from './session.svelte';
+
+/** What a device holds, as its driver read it: the facts it says of itself and its slots, when, and whether it is kept. */
+export interface Holding {
+  readonly facts: readonly (readonly [string, string])[];
+  readonly placements: readonly Placement[];
+  readonly at: string;
+  readonly saved: boolean;
+}
 
 class Devices {
   midi = $state.raw<Midi | null>(null);
@@ -71,6 +80,15 @@ class Devices {
     return [...(session.library?.pages.values() ?? [])]
       .filter((p): p is BundlePage & { readonly device: string; readonly taken: string } => isSnapshot(p) && p.device === page.name)
       .sort((a, b) => b.taken.localeCompare(a.taken))[0];
+  }
+
+  /** What a device holds as last known (decision 017): its latest snapshot when it is as fresh as this session's read, else the read. */
+  holdingOf(page: DevicePage): Holding | null {
+    const live = this.live[page.name];
+    const last = this.lastSnapshot(page);
+    if (last && (!live || last.taken >= live.at))
+      return { facts: Object.entries((last.meta.facts as Record<string, string> | undefined) ?? {}), placements: last.placements, at: last.taken, saved: true };
+    return live ? { facts: live.state.facts.map((f) => [f.label, f.value] as const), placements: live.state.placements, at: live.at, saved: false } : null;
   }
 
   add(found: Found): Promise<boolean> {
