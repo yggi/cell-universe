@@ -1,4 +1,4 @@
-# 043 · The Circuit Tracks: a face as it stands, its synths' working memory, and a patch editor apart
+# 045 · The Circuit Tracks: a face as it stands, its synths' working memory, and a patch editor apart
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "improve and disentangle the circuit tracks device. separate patch editor and frontend/remote control. improve the frontend, buttons at the correction position for synth1,2 instead of tabs, add midi 1,2 etc. align it with the new architecture. bring forward loading a circuit tracks instrument to working memory").
 

@@ -1,4 +1,4 @@
-// The Circuit Tracks' working memory as the app knows it (decision 043): what each synth plays, where it came from,
+// The Circuit Tracks' working memory as the app knows it (decision 045): what each synth plays, where it came from,
 // and the way back. One place for the face, the patch editor and the synths' cards: a patch read from the device, loaded
 // from the library, edited here or on the device (its knobs heard), kept as a page. Loading writes only the synth's
 // working memory (Replace Current Patch, p. 13; decision 009), asks first once a visit (decision 022), keeps what it

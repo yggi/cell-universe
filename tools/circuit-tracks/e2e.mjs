@@ -1,4 +1,4 @@
-// The Circuit Tracks' face and working memory end to end (decision 043), run by hand, not by verify: it needs Chromium and
+// The Circuit Tracks' face and working memory end to end (decision 045), run by hand, not by verify: it needs Chromium and
 // takes about 20 s. Web MIDI is stubbed with a fake "Circuit Tracks MIDI" that holds a patch per synth, answers the
 // Current Patch Dump Request and takes Replace Current Patch (Programmer's Reference Guide v3, pp. 13–14), and says a
 // track was chosen on it as NC Editor's script reads (F0 00 20 29 01 64 04 03 <track> F7). The device is added as a page;

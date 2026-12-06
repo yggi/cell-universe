@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A Circuit Tracks patch kept as a page (decision 043): what it is (its category, genre and size, CIRCUIT-HACKS-RC,
+  // A Circuit Tracks patch kept as a page (decision 045): what it is (its category, genre and size, CIRCUIT-HACKS-RC,
   // read), which synth of a Circuit Tracks plugged in plays it (loaded by the page's actions), and edited. Its edits are a draft of this
   // visit until saved as a page of its own beside it (decision 019); while a synth plays it, they are sent there live too.
   import { categoryName, CATEGORIES, readPatchSysex, renamedPatch, withCategory, withField, patchPageFiles, type ItemPage, type PatchField } from '../../../core';

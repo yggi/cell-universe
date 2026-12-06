@@ -1,5 +1,6 @@
 // Queries over the library's pages (decision 035), in the shape of SilverBullet's own:
 //   recordings where tags has "drums" and length < 1 order by length desc limit 20 select title, length
+// SilverBullet groups no table; `group by <field>` here heads each run of pages with their value (decision 043).
 // A source (`page` for all, or a kind, singular or plural; a folder or a repository's page, `repositories/cells`, for the
 // pages under it; or a kind `from` one: `scores from repositories/cells`), conditions joined by `and` and `or` (`and` binds tighter),
 // `not` before one, an order, a limit, and the fields to show. A field is what the caller names (a page's length, its
@@ -26,6 +27,8 @@ export interface Query {
   /** Conditions: any of the groups, each all of its conditions. */
   readonly where: readonly (readonly Condition[])[];
   readonly order: readonly { readonly field: string; readonly desc: boolean }[];
+  /** The field its pages are grouped by, a group a heading over its pages (decision 043). */
+  readonly group?: string;
   readonly limit?: number;
   readonly select?: readonly string[];
 }
@@ -33,8 +36,14 @@ export interface Query {
 /** A field's value for a page, by the caller's own fields first. */
 export type Fields = { readonly [name: string]: (page: LibraryPage) => unknown };
 
-const KINDS = ['recording', 'score', 'instrument', 'processor', 'bundle', 'crate', 'device', 'data', 'prose'];
-const PLURALS: { readonly [w: string]: string } = { notes: 'prose', note: 'prose', data: 'data', ...Object.fromEntries(KINDS.map((k) => [`${k}s`, k])) };
+const KINDS = ['recording', 'score', 'instrument', 'processor', 'bundle', 'crate', 'device', 'repository', 'data', 'prose'];
+const PLURALS: { readonly [w: string]: string } = {
+  notes: 'prose',
+  note: 'prose',
+  data: 'data',
+  repositories: 'repository',
+  ...Object.fromEntries(KINDS.map((k) => [`${k}s`, k])),
+};
 
 type Token = { readonly t: 'word' | 'str' | 'num' | 'op' | 'link' | 'comma'; readonly v: string; readonly at: number };
 
@@ -132,6 +141,14 @@ export function parseQuery(text: string): Query | { readonly problem: string } {
       order.push({ field: f.v, desc });
     } while (ts[i]?.t === 'comma' && ++i);
   }
+  let group: string | undefined;
+  if (word('group')) {
+    if (!word('by')) return fail('“group by”');
+    const f = ts[i];
+    if (!f || f.t !== 'word') return fail('A field to group by');
+    group = f.v;
+    i++;
+  }
   let limit: number | undefined;
   if (word('limit')) {
     const n = ts[i];
@@ -149,8 +166,8 @@ export function parseQuery(text: string): Query | { readonly problem: string } {
       i++;
     } while (ts[i]?.t === 'comma' && ++i);
   }
-  if (i < ts.length) return fail('where, order by, limit or select');
-  return { kinds, ...(from ? { from } : {}), where, order, ...(limit !== undefined ? { limit } : {}), ...(select ? { select } : {}) };
+  if (i < ts.length) return fail('where, order by, group by, limit or select');
+  return { kinds, ...(from ? { from } : {}), where, order, ...(group ? { group } : {}), ...(limit !== undefined ? { limit } : {}), ...(select ? { select } : {}) };
 }
 
 /** A field of a page: the caller's, else the page's own key, else its frontmatter's. */
@@ -161,13 +178,15 @@ export function fieldOf(page: LibraryPage, field: string, fields: Fields = {}): 
   return field in p && field !== 'meta' && field !== 'body' ? p[field] : page.meta[field];
 }
 
+/** Text compared as a person reads it, numbers by their value (`take 2` before `take 10`); one collator, made once. */
+const collate = new Intl.Collator(undefined, { numeric: true }).compare;
 const empty = (v: unknown) => v === undefined || v === null || v === false || v === 0 || v === '' || (Array.isArray(v) && v.length === 0);
 const norm = (v: unknown): unknown => (typeof v === 'string' ? v.replace(/^\[\[(.*)\]\]$/, '$1').toLowerCase() : v);
 const cmp = (a: unknown, b: unknown): number => {
   if (a === undefined || a === null) return b === undefined || b === null ? 0 : 1;
   if (b === undefined || b === null) return -1;
   if (typeof a === 'number' && typeof b === 'number') return a - b;
-  return String(a).localeCompare(String(b), undefined, { numeric: true });
+  return collate(String(a), String(b));
 };
 
 function test(c: Condition, page: LibraryPage, fields: Fields): boolean {
@@ -203,12 +222,13 @@ function test(c: Condition, page: LibraryPage, fields: Fields): boolean {
   return c.not ? !ok : ok;
 }
 
+/** Whether a page answers a query's `from`, kinds and `where`, its order and limit aside. */
+export const answers = (p: LibraryPage, q: Query, fields: Fields = {}): boolean =>
+  (!q.from || p.name.startsWith(`${q.from}/`)) && (!q.kinds.length || q.kinds.includes(p.kind)) && (!q.where.length || q.where.some((g) => g.every((c) => test(c, p, fields))));
+
 /** The pages a query reads, in its order, to its limit. */
 export function runQuery(pages: Iterable<LibraryPage>, q: Query, fields: Fields = {}): LibraryPage[] {
-  const out = [...pages].filter(
-    (p) =>
-      (!q.from || p.name.startsWith(`${q.from}/`)) && (!q.kinds.length || q.kinds.includes(p.kind)) && (!q.where.length || q.where.some((g) => g.every((c) => test(c, p, fields)))),
-  );
+  const out = [...pages].filter((p) => answers(p, q, fields));
   const order = q.order.length ? q.order : [{ field: 'title', desc: false }];
   out.sort((a, b) => {
     for (const o of order) {
@@ -220,9 +240,36 @@ export function runQuery(pages: Iterable<LibraryPage>, q: Query, fields: Fields 
   return q.limit !== undefined ? out.slice(0, q.limit) : out;
 }
 
+/** A query's pages in their groups, by the group's field, each in the query's order: the groups by their value as a person reads it, a page with none in a last group of its own, `''`. */
+export function groupsOf(pages: readonly LibraryPage[], field: string, fields: Fields = {}): { readonly key: string; readonly pages: LibraryPage[] }[] {
+  const by = new Map<string, LibraryPage[]>();
+  for (const p of pages) {
+    const v = fieldOf(p, field, fields);
+    const key = v === undefined || v === null ? '' : Array.isArray(v) ? v.map(String).join(', ') : String(v);
+    const list = by.get(key);
+    if (list) list.push(p);
+    else by.set(key, [p]);
+  }
+  return [...by].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : collate(a, b))).map(([key, pages]) => ({ key, pages }));
+}
+
 /** The `query` blocks of a page's body, as SilverBullet fences them: each its text, in order. */
 export function queriesIn(body: string): string[] {
   return [...body.matchAll(/^```query[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)].map((m) => m[1]!.trim());
+}
+
+/** A page's text with its `k`th `query` block's text replaced (decision 044: a view changed in the app), or why not. */
+export function withQuery(text: string, k: number, query: string): { readonly text: string } | { readonly problem: string } {
+  const q = parseQuery(query);
+  if ('problem' in q) return q;
+  let i = 0;
+  let found = false;
+  const out = text.replace(/^(```query[ \t]*\n)([\s\S]*?)(^```[ \t]*$)/gm, (all, open: string, _old: string, close: string) => {
+    if (i++ !== k) return all;
+    found = true;
+    return `${open}${query.trim()}\n${close}`;
+  });
+  return found ? { text: out } : { problem: `it has no query block ${k + 1}` };
 }
 
 /** A body cut at its `query` blocks: prose and queries, in order, the blank prose between them dropped. */

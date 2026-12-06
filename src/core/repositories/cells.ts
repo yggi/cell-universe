@@ -15,6 +15,8 @@ export const CELLS: Adapter = {
   about: 'yggi/cells at a tag: its examples and its seed of fragments, read by cells where they are, never copied; a page you want to change is made yours, copied home.',
   modes: ['remote'],
   writes: false,
+  // the seed is for reference: a fragment of cells' stands in the lists once the person makes it theirs or crates it
+  lists: [],
 };
 
 /** The tag of cells this app is built with (package.json's pin): its files are here with no network. */

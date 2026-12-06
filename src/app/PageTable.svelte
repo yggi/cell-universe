@@ -2,8 +2,9 @@
   import Icon from './Icon.svelte';
   // Pages as a table (decisions 017 and 035): rows a query gave, the columns providers declare, sorted by any, filtered,
   // ticked with shift for ranges, a recording heard from its row, a row carried by dragging. Every list of pages is one.
+  // Grouped by a field, each group a heading that folds; a long table draws only the rows near the screen (decision 043).
   import type { Snippet } from 'svelte';
-  import { isItem, isWav, runQuery, type LibraryPage } from '../core';
+  import { groupsOf, isItem, isWav, runQuery, type LibraryPage } from '../core';
   import { sourceOf } from '../web/renditions';
   import { play } from './audio';
   import { FIELDS, type Column } from './contrib';
@@ -21,6 +22,7 @@
     filterable = true,
     tickable = true,
     shown = $bindable([]),
+    group,
     children,
   }: {
     pages: readonly LibraryPage[];
@@ -28,12 +30,21 @@
     filterable?: boolean;
     tickable?: boolean;
     shown?: LibraryPage[];
+    /** The field its rows are grouped by. */
+    group?: string;
     children?: Snippet;
   } = $props();
 
+  /** Past this many rows a grouped table opens with its groups folded. */
+  const FOLD_OVER = 200;
+  /** Past this many rows only those near the screen are drawn, and this many beyond it each way. */
+  const WINDOW_OVER = 100;
+  const OVERSCAN = 20;
+
   // a column no page shown has a value for says nothing
   const full = (v: unknown) => v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
-  const columns = $derived(declared.filter((c) => pages.some((p) => full(c.value(p)))));
+  // and the field the rows are grouped by says what each group's heading says
+  const columns = $derived(declared.filter((c) => c.id !== group && pages.some((p) => full(c.value(p)))));
   let sort = $state<{ id: string; down: boolean } | null>(null);
   let filter = $state('');
   const rows = $derived.by(() => {
@@ -65,6 +76,60 @@
     else selection.add(names);
     lastTick = i;
   }
+  // the groups, when there is more than one; a group folded or open as the person left it, else folded in a long table
+  const groups = $derived.by(() => {
+    if (!group) return null;
+    const g = groupsOf(rows, group, FIELDS);
+    return g.length > 1 ? g : null;
+  });
+  let toggled = $state<Record<string, boolean>>({});
+  const isOpen = (key: string) => !!filter.trim() || (toggled[key] ?? rows.length <= FOLD_OVER);
+  type Item = { readonly t: 'head'; readonly key: string; readonly count: number } | { readonly t: 'row'; readonly p: LibraryPage; readonly i: number };
+  const items = $derived.by((): Item[] => {
+    if (!groups) return rows.map((p, i) => ({ t: 'row', p, i }));
+    const index = new Map(rows.map((p, i) => [p, i]));
+    return groups.flatMap((g): Item[] => [
+      { t: 'head', key: g.key, count: g.pages.length },
+      ...(isOpen(g.key) ? g.pages.map((p): Item => ({ t: 'row', p, i: index.get(p)! })) : []),
+    ]);
+  });
+
+  // a long table draws the rows near the screen, the rest stood in for by two spacers of their height
+  let body = $state<HTMLElement>();
+  let rowHeight = $state(37);
+  let span = $state<[number, number]>([0, 2 * OVERSCAN]);
+  const windowed = $derived(items.length > WINDOW_OVER);
+  const drawn = $derived(windowed ? items.slice(span[0], span[1]) : items);
+  function place(): void {
+    if (!body || !windowed) return;
+    const first = body.querySelector('tr.item') as HTMLElement | null;
+    if (first?.offsetHeight) rowHeight = first.offsetHeight;
+    const top = body.getBoundingClientRect().top;
+    const from = Math.max(0, Math.floor(-top / rowHeight) - OVERSCAN);
+    const to = Math.min(items.length, Math.ceil((innerHeight - top) / rowHeight) + OVERSCAN);
+    if (from !== span[0] || to !== span[1]) span = [from, Math.max(from, to)];
+  }
+  let frame = 0;
+  const soon = () => {
+    if (!frame) frame = requestAnimationFrame(() => ((frame = 0), place()));
+  };
+  // placed on the next frame, when the browser lays the page out anyway, never in the task that drew it
+  $effect(() => {
+    void items;
+    void body;
+    soon();
+  });
+  $effect(() => {
+    addEventListener('scroll', soon, { capture: true, passive: true });
+    addEventListener('resize', soon, { passive: true });
+    return () => {
+      removeEventListener('scroll', soon, { capture: true });
+      removeEventListener('resize', soon);
+      cancelAnimationFrame(frame);
+    };
+  });
+  const width = $derived((tickable ? 1 : 0) + (hearable ? 1 : 0) + 1 + columns.length);
+
   const allTicked = $derived(rows.length > 0 && rows.every((r) => selection.has(r.name)));
   const tickAll = () => (allTicked ? selection.drop(rows.map((r) => r.name)) : selection.add(rows.map((r) => r.name)));
 </script>
@@ -98,43 +163,60 @@
           </th>{/each}
       </tr>
     </thead>
-    <tbody>
-      {#each rows as p, i (p.name)}
-        <tr
-          class:ticked={selection.has(p.name)}
-          draggable="true"
-          ondragstart={(e) => carry(e, { page: selection.has(p.name) ? selection.names.join('\n') : p.name })}
-          onclick={() => route.go(viewOf(p.kind), p.name)}
-        >
-          {#if tickable}<td class="tick"><input type="checkbox" checked={selection.has(p.name)} onclick={(e) => tick(p, i, e)} aria-label="Tick {p.title}" /></td>{/if}
-          {#if hearable}
-            <td class="play">
-              {#if audible(p)}<button
-                  class="ghost"
-                  aria-label="Play {p.title}"
-                  onclick={(e) => {
-                    e.stopPropagation();
-                    audition(p);
-                  }}
-                >
-                  <Icon name="play" />
-                </button>{/if}
+    <tbody bind:this={body}>
+      {#if windowed && span[0]}<tr class="spacer" aria-hidden="true" style:height="{span[0] * rowHeight}px"><td colspan={width}></td></tr>{/if}
+      {#each drawn as item (item.t === 'head' ? `group:${item.key}` : item.p.name)}
+        {#if item.t === 'head'}
+          <tr class="group item">
+            <td colspan={width}>
+              <button class="ghost" aria-expanded={isOpen(item.key)} onclick={() => (toggled = { ...toggled, [item.key]: !isOpen(item.key) })}>
+                <Icon name={isOpen(item.key) ? 'down' : 'chevron'} />
+                <span>{item.key || '—'}</span>
+                <span class="num">{item.count}</span>
+              </button>
             </td>
-          {/if}
-          <td class="title"><span class="tcell"><Waveicon page={p} /><a href="#/{viewOf(p.kind)}/{p.name}" onclick={(e) => e.stopPropagation()}>{p.title}</a></span></td>
-          {#each columns as c (c.id)}
-            {#if c.as === 'kind'}
-              <td class:y2={c.yields === 2} class:y3={c.yields === 3}><KindTag page={p} /></td>
-            {:else if c.as === 'tags'}
-              <td class="dim" class:y2={c.yields === 2} class:y3={c.yields === 3}>
-                {#each [c.value(p) ?? []].flat() as t (t)}<a class="tag" href="#/tags/{encodeURIComponent(String(t))}" onclick={(e) => e.stopPropagation()}>{t}</a>{/each}
+          </tr>
+        {:else}
+          {@const p = item.p}
+          {@const i = item.i}
+          <tr
+            class="item"
+            class:ticked={selection.has(p.name)}
+            draggable="true"
+            ondragstart={(e) => carry(e, { page: selection.has(p.name) ? selection.names.join('\n') : p.name })}
+            onclick={() => route.go(viewOf(p.kind), p.name)}
+          >
+            {#if tickable}<td class="tick"><input type="checkbox" checked={selection.has(p.name)} onclick={(e) => tick(p, i, e)} aria-label="Tick {p.title}" /></td>{/if}
+            {#if hearable}
+              <td class="play">
+                {#if audible(p)}<button
+                    class="ghost"
+                    aria-label="Play {p.title}"
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      audition(p);
+                    }}
+                  >
+                    <Icon name="play" />
+                  </button>{/if}
               </td>
-            {:else}
-              <td class:r={c.num} class:num={c.num} class:dim={c.id === 'folder'} class:y2={c.yields === 2} class:y3={c.yields === 3}>{cell(c, p)}</td>
             {/if}
-          {/each}
-        </tr>
+            <td class="title"><span class="tcell"><Waveicon page={p} /><a href="#/{viewOf(p.kind)}/{p.name}" onclick={(e) => e.stopPropagation()}>{p.title}</a></span></td>
+            {#each columns as c (c.id)}
+              {#if c.as === 'kind'}
+                <td class:y2={c.yields === 2} class:y3={c.yields === 3}><KindTag page={p} /></td>
+              {:else if c.as === 'tags'}
+                <td class="dim" class:y2={c.yields === 2} class:y3={c.yields === 3}>
+                  {#each [c.value(p) ?? []].flat() as t (t)}<a class="tag" href="#/tags/{encodeURIComponent(String(t))}" onclick={(e) => e.stopPropagation()}>{t}</a>{/each}
+                </td>
+              {:else}
+                <td class:r={c.num} class:num={c.num} class:dim={c.id === 'folder'} class:y2={c.yields === 2} class:y3={c.yields === 3}>{cell(c, p)}</td>
+              {/if}
+            {/each}
+          </tr>
+        {/if}
       {/each}
+      {#if windowed && span[1] < items.length}<tr class="spacer" aria-hidden="true" style:height="{(items.length - span[1]) * rowHeight}px"><td colspan={width}></td></tr>{/if}
     </tbody>
   </table>
 </div>
@@ -243,6 +325,28 @@
   }
   tbody tr {
     cursor: pointer;
+  }
+  tr.spacer td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  tr.group td {
+    padding: 0;
+    background: var(--raise);
+  }
+  tr.group button {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    min-height: 36px;
+    padding: 0 0.75rem;
+    font-weight: 650;
+    color: var(--soft);
+  }
+  tr.group .num {
+    color: var(--faint);
+    font-weight: 400;
   }
   tbody tr:hover {
     background: var(--hover);

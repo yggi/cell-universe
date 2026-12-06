@@ -6,7 +6,7 @@
   // too: what the device's input sends moves the controls bound to it (a knob turned there turns here), the blocks below
   // included while they are closed, and nothing heard is sent back. Each part's MIDI channel is a setting here, the
   // vendor's default until changed, kept in this browser per device. A driver that lays its device out itself gives its
-  // `Face`, drawn in place of the whole panel with the runtimes of the face's parts (`RemoteControl.faces`, decision 043).
+  // `Face`, drawn in place of the whole panel with the runtimes of the face's parts (`RemoteControl.faces`, decision 045).
   import { PanelRuntime } from '@yggi/webmidi/panels';
   import { PanelView } from '@yggi/webmidi/ui/panels';
   import { untrack, type Component } from 'svelte';

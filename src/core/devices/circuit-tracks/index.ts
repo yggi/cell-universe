@@ -1,4 +1,4 @@
-// The Circuit Tracks' driver (decisions 009, 013, 020, 021 and 043): its reads and its loads (`sysex.ts`), its face
+// The Circuit Tracks' driver (decisions 009, 013, 020, 021 and 045): its reads and its loads (`sysex.ts`), its face
 // (`face.ts`) and remote control (`remote.ts`), its parameters (`parameters.ts`), its patch editor (`editor.ts`).
 export { CIRCUIT_TRACKS_DRIVER, heldPatch, readCircuitTracks } from './driver';
 export * from './editor';

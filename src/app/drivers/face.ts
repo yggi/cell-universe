@@ -1,4 +1,4 @@
-// What a driver's own face is given by the remote control (decision 043): the device, the channels set, each part's
+// What a driver's own face is given by the remote control (decision 045): the device, the channels set, each part's
 // runtime by name (`RemoteControl.faces`), and where a touch goes, past the questions asked first (decision 022).
 import type { PanelRuntime } from '@yggi/webmidi/panels';
 import type { DevicePage } from '../../core';

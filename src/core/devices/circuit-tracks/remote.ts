@@ -1,5 +1,5 @@
 /**
- * The Circuit Tracks' remote control (decisions 020, 021 and 043), made here: nothing open plays it from a browser. Every
+ * The Circuit Tracks' remote control (decisions 020, 021 and 045), made here: nothing open plays it from a browser. Every
  * number is from Novation's Circuit Tracks Programmer's Reference Guide v3 (2022-10-19, read) and its User Guide v3
  * (read), page by page in docs/devices.md; none is run on hardware yet.
  *

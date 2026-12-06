@@ -1,5 +1,5 @@
 /**
- * The Circuit Tracks' patch editor, as data (decision 043): a patch's 340 bytes as fields, each where it stands in the
+ * The Circuit Tracks' patch editor, as data (decision 045): a patch's 340 bytes as fields, each where it stands in the
  * patch, its range and default, the names of its values, and how it is sent while the synth plays it (its CC or NRPN,
  * from `parameters.ts`). The same fields edit a patch kept as a page (its bytes) and a synth's working memory (its bytes,
  * and each change sent live); a field with no live message reaches a playing synth only with the whole patch (Replace

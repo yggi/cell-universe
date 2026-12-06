@@ -1,5 +1,5 @@
 /**
- * The Circuit Tracks' face, as data: its eight tracks and, for each, what its knobs and its pads play (decision 043).
+ * The Circuit Tracks' face, as data: its eight tracks and, for each, what its knobs and its pads play (decision 045).
  * Positions are the User Guide v3's Top View (p. 15, callouts 1–20, read; positions from its figure): Master Volume far
  * left, the eight macros in two staggered rows (2 4 6 8 over 1 3 5 7, half a step left), the Master Filter far right; a
  * row of buttons; Preset, the eight track buttons (Synth 1, Synth 2, MIDI 1, MIDI 2, Drum 1–4) and Patterns; then the

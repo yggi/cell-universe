@@ -1,4 +1,4 @@
-// What the Circuit Tracks' driver brings to the app (decisions 037 and 043), each its own block: on a device's page, its
+// What the Circuit Tracks' driver brings to the app (decisions 037 and 045), each its own block: on a device's page, its
 // synths' working memory in place of the generic slots, its face as the device stands in place of the generic remote
 // control, and the patch editor over the synth chosen; on a patch's page, the patch loaded into a synth and edited; what a
 // project is; a recording heard as the device plays it; a new patch from the guide's defaults.

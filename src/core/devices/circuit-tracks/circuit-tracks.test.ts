@@ -1,4 +1,4 @@
-// The Circuit Tracks' working memory and patch editor (decision 043), its bytes written here by hand from Novation's
+// The Circuit Tracks' working memory and patch editor (decision 045), its bytes written here by hand from Novation's
 // Programmer's Reference Guide v3 (pp. 13–15) and, for what the device says on its own, from NC Editor's TouchOSC script
 // (read 2026-12-06); run against a fake device, not yet on hardware.
 import { describe, expect, it } from 'vitest';
@@ -80,7 +80,7 @@ describe('the Circuit Tracks’ working memory (pp. 13–14)', () => {
   });
 });
 
-describe('the patch editor (decision 043)', () => {
+describe('the patch editor (decision 045)', () => {
   it('places every field on a byte of its own among the parameters, the mod matrix and the macros, 32–339', () => {
     const at = PATCH_FIELDS.map((f) => f.at);
     expect(new Set(at).size).toBe(at.length);

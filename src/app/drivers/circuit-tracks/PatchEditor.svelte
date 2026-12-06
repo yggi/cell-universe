@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A Circuit Tracks patch edited (decision 043): core's `PATCH_EDITOR`, a tab a page as NC Editor orders them (what the
+  // A Circuit Tracks patch edited (decision 045): core's `PATCH_EDITOR`, a tab a page as NC Editor orders them (what the
   // sound is, what moves it, the mod matrix, the macros, the effects, the voice), each field a slider or a choice with its
   // value as the device would say it. It edits whatever it is given, a page's patch or a synth's working memory: each
   // change goes to `onset`, which keeps it and, for a synth, sends it. `from` marks the fields changed since a patch.

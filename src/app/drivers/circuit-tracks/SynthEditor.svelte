@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A synth's patch edited as it plays (decision 043): the patch editor over the working memory of the synth chosen
+  // A synth's patch edited as it plays (decision 045): the patch editor over the working memory of the synth chosen
   // (on the face, on the cards, or on the device), each change sent live by its CC or NRPN, the mod matrix's last slots by
   // the whole patch; a knob turned on the device moves its field here. Changes are marked against the patch as it was
   // read or loaded; the device keeps them only when saved there, or here with Keep.

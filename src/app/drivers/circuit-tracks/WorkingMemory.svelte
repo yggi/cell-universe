@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Circuit Tracks' two synths as they play (decision 043): each one's patch in its working memory, where it came
+  // The Circuit Tracks' two synths as they play (decision 045): each one's patch in its working memory, where it came
   // from, whether it was edited since, and what can be done with it: edited below, a patch from the library loaded in
   // (asked first, what it played kept before), the one before brought back, kept as a page, read again. Without the
   // device, what it was last read holding (its latest snapshot).

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Circuit Tracks' face as the device stands (decision 043; User Guide v3 p. 15): the chosen track's knobs across the
+  // The Circuit Tracks' face as the device stands (decision 045; User Guide v3 p. 15): the chosen track's knobs across the
   // top, the row of buttons, Preset, the eight track buttons and Patterns, then the chosen track's pads between their side
   // columns. The track buttons choose as the device's do, and follow the device when it says a track was chosen there;
   // the knobs and pads are webmidi's panels (`RemoteControl.faces`), every track's kept playing and following while

@@ -156,6 +156,8 @@ export interface RepositoryPage extends Common {
   readonly access: Access;
   readonly editable: readonly string[];
   readonly scope?: string;
+  /** The kinds of its pages that stand in the app's lists though the person only reads them, over its adapter's (decision 044); absent, the adapter's. */
+  readonly lists?: readonly string[];
 }
 
 /** A device's slot as read: its own address, the hash of what the library holds there, what the device calls it. */
@@ -369,6 +371,8 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     for (const w of paths)
       if (w.startsWith('/') || w.split('/').some((s) => s === '..' || s === '.'))
         bad(w === scope ? 'scope' : 'editable', `${JSON.stringify(w)} is not a path inside the library or the repository`);
+    const lists = fm.lists === undefined ? undefined : words('lists');
+    for (const k of lists ?? []) if (!(KINDS as readonly string[]).includes(k)) bad('lists', `\`lists\` names ${JSON.stringify(k)}: none of ${KINDS.join(', ')}`);
     for (const key of Object.keys(fm))
       if ((CREDENTIAL_KEYS as readonly string[]).includes(key.toLowerCase().replace(/[-_]/g, '')))
         bad(key, `\`${key}\` looks like a credential: those are kept in the browser, never in a page (decision 040)`);
@@ -380,6 +384,7 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       access: access as Access,
       editable: words('editable'),
       ...defined({ address: text('address'), scope }),
+      ...(lists !== undefined ? { lists: lists.filter((k) => (KINDS as readonly string[]).includes(k)) } : {}),
     };
   } else if (kind === 'device') {
     result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port') }) };
