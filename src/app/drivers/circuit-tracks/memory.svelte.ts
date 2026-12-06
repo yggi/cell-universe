@@ -1,0 +1,331 @@
+// The Circuit Tracks' working memory as the app knows it (decision 045): what each synth plays, where it came from,
+// and the way back. One place for the face, the patch editor and the synths' cards: a patch read from the device, loaded
+// from the library, edited here or on the device (its knobs heard), kept as a page. Loading writes only the synth's
+// working memory (Replace Current Patch, p. 13; decision 009), asks first once a visit (decision 022), keeps what it
+// overwrites as a snapshot before (decision 004), and reads the synth back to check it took.
+import {
+  CIRCUIT_TRACKS_CONTROL,
+  channelsOf,
+  currentPatch,
+  fieldValue,
+  heldPatch,
+  isItem,
+  liveMessages,
+  messagesOf,
+  loadCurrentPatch,
+  patchFollower,
+  patchOf,
+  patchPageFiles,
+  patchSysex,
+  readNotice,
+  readPatchSysex,
+  withField,
+  type DevicePage,
+  type ItemPage,
+  type Parameter,
+  type PatchField,
+  type TrackId,
+} from '../../../core';
+import { sha256 } from '../../../web/codec';
+import { devices } from '../../devices.svelte';
+import { dialogs } from '../../dialogs.svelte';
+import { now, session } from '../../session.svelte';
+
+export type Synth = 0 | 1;
+
+/** What a synth plays, as last known here. */
+export interface SynthMemory {
+  /** Its patch's 340 bytes; null until read. */
+  readonly body: Uint8Array | null;
+  /** The patch as it was read, loaded or kept, before any edit: what the editor marks changes against. */
+  readonly base?: Uint8Array;
+  /** Where it came from, in words. */
+  readonly from: string;
+  /** The library's page it was loaded from or kept as. */
+  readonly item?: string;
+  /** Changed since it was read, loaded or kept: by the editor here, or by a knob on the device. */
+  readonly edited: boolean;
+  /** What it played before the last load here, kept as a snapshot first: what Revert loads. */
+  readonly before?: Uint8Array;
+}
+
+export interface DeviceMemory {
+  readonly synths: readonly [SynthMemory, SynthMemory];
+  /** The track chosen, on the face or on the device. */
+  readonly track: TrackId;
+  /** What is under way, in words. */
+  readonly busy: string;
+  /** What was last said: a problem, or what the device did. */
+  readonly note: string;
+}
+
+const UNREAD: SynthMemory = { body: null, from: 'not read yet', edited: false };
+const FRESH: DeviceMemory = { synths: [UNREAD, UNREAD], track: 'synth1', busy: '', note: '' };
+const nameOf = (body: Uint8Array | null) => {
+  const p = body && patchOf(body);
+  return p && !('problem' in p) ? p.name : '';
+};
+
+/** The channels set for a device's remote control, as `RemoteControl.svelte` keeps them in this browser. */
+export function channelsFor(page: DevicePage): Record<string, number> {
+  try {
+    return channelsOf(CIRCUIT_TRACKS_CONTROL, JSON.parse(globalThis.localStorage?.getItem(`cell-universe.remote-control.${page.name}`) ?? '{}') ?? {});
+  } catch {
+    return channelsOf(CIRCUIT_TRACKS_CONTROL);
+  }
+}
+
+class CircuitMemory {
+  #all = $state<Readonly<Record<string, DeviceMemory>>>({});
+  /** Loads said yes to this visit, by device. */
+  #allowed = new Set<string>();
+  #watching = new Map<string, { count: number; stop: () => void }>();
+  #resend = new Map<string, ReturnType<typeof setTimeout>>();
+  #reread = new Map<string, ReturnType<typeof setTimeout>>();
+
+  of(page: DevicePage): DeviceMemory {
+    return this.#all[page.name] ?? FRESH;
+  }
+
+  #set(page: DevicePage, change: (m: DeviceMemory) => Partial<DeviceMemory>): void {
+    const m = this.of(page);
+    this.#all = { ...this.#all, [page.name]: { ...m, ...change(m) } };
+  }
+
+  #synth(page: DevicePage, synth: Synth, change: (s: SynthMemory) => SynthMemory): void {
+    this.#set(page, (m) => {
+      const synths = [...m.synths] as [SynthMemory, SynthMemory];
+      synths[synth] = change(synths[synth]);
+      return { synths };
+    });
+  }
+
+  choose(page: DevicePage, track: TrackId): void {
+    if (this.of(page).track !== track) this.#set(page, () => ({ track }));
+  }
+
+  /** A library page's patch, found by the hash of its file, if the library holds one. */
+  #itemFor(bytes: Uint8Array): Promise<string | undefined> {
+    return sha256(bytes).then((h) => [...(session.library?.pages.values() ?? [])].find((p) => isItem(p) && p.hash === `sha256:${h}`)?.name);
+  }
+
+  /** Both synths' current patches, or one's, read by the dump request (p. 14): no snapshot, only a look (Read saves one). */
+  async read(page: DevicePage, only?: Synth): Promise<void> {
+    this.#set(page, () => ({ busy: 'Reading…', note: '' }));
+    const problems: string[] = [];
+    for (const synth of only === undefined ? ([0, 1] as const) : [only]) {
+      const got = await devices.withLink(page, async (link) => {
+        if (synth && only === undefined) await link.pause(20);
+        return currentPatch(link, synth);
+      });
+      if (typeof got === 'string') {
+        problems.push(got);
+        break;
+      }
+      const patch = got ? readPatchSysex(got) : { problem: 'no patch came back within a second' };
+      if ('problem' in patch) {
+        problems.push(`synth ${synth + 1}: ${patch.problem}`);
+        continue;
+      }
+      const item = await this.#itemFor(got!);
+      this.#synth(page, synth, (s) => ({
+        body: patch.body,
+        base: patch.body,
+        from: `read at ${new Date().toLocaleTimeString()}`,
+        edited: false,
+        ...(item ? { item } : {}),
+        ...(s.before ? { before: s.before } : {}),
+      }));
+    }
+    this.#set(page, () => ({ busy: '', note: problems.join('; ') }));
+  }
+
+  /** What a read of the device (its Read action) found, taken in. */
+  take(page: DevicePage, held: readonly { readonly slot: string; readonly bytes: Uint8Array }[], at: string): void {
+    for (const synth of [0, 1] as const) {
+      const h = held.find((x) => x.slot === `synth-${synth + 1}`);
+      const patch = h && readPatchSysex(h.bytes);
+      if (!patch || 'problem' in patch) continue;
+      const known = this.of(page).synths[synth];
+      if (known.body && !known.edited && patch.body.every((b, i) => b === known.body![i])) continue;
+      this.#synth(page, synth, (s) => ({
+        body: patch.body,
+        base: patch.body,
+        from: `read at ${new Date(at).toLocaleTimeString()}`,
+        edited: false,
+        ...(s.before ? { before: s.before } : {}),
+      }));
+    }
+  }
+
+  /**
+   * A patch loaded into a synth's working memory: asked first once a visit, what the synth plays kept as a snapshot
+   * before (decision 004), sent, and read back to check. Returns whether it went through.
+   */
+  async load(page: DevicePage, synth: Synth, body: Uint8Array, from?: ItemPage | { readonly name: string; readonly title: string }, revert = false): Promise<boolean> {
+    const name = nameOf(body) || from?.title || 'this patch';
+    if (!this.#allowed.has(page.name)) {
+      const yes = await dialogs.ask({
+        title: `Load “${name}” into Synth ${synth + 1}?`,
+        body: `It replaces what Synth ${synth + 1} plays, in its working memory only: nothing is written to the flash of ${page.title}, and it is gone on a restart unless saved there. What it plays now is read and kept in the library first, so Revert brings it back. Not asked again this visit.`,
+        confirm: 'Load',
+      });
+      if (!yes) return false;
+      this.#allowed.add(page.name);
+    }
+    this.#set(page, () => ({ busy: revert ? 'Reverting…' : `Loading into Synth ${synth + 1}…`, note: '' }));
+    let kept = '';
+    const ok = await session.task(`${revert ? 'Reverting' : `Loading “${name}” into`} Synth ${synth + 1}…`, async () => {
+      const got = await devices.withLink(page, async (link) => {
+        const was = await currentPatch(link, synth);
+        if (!was) throw new Error(`Synth ${synth + 1} said nothing when asked what it plays, so nothing was sent.`);
+        const patch = readPatchSysex(was);
+        if ('problem' in patch) throw new Error(`Synth ${synth + 1}’s patch could not be read (${patch.problem}), so nothing was sent.`);
+        const snap = await devices.keep(page, {
+          facts: [],
+          held: [heldPatch(synth, was, patch.name, patch.category)],
+          placements: [{ slot: `synth-${synth + 1}`, name: patch.name }],
+          problems: [],
+        });
+        kept = snap.name;
+        await link.pause(20);
+        return { was: patch.body, loaded: await loadCurrentPatch(link, synth, body) };
+      });
+      if (typeof got === 'string') throw new Error(got);
+      if (!got.loaded.ok) throw new Error(got.loaded.problem);
+      this.#synth(page, synth, () => ({
+        body: body.slice(),
+        base: body.slice(),
+        from: revert ? 'reverted' : from ? `loaded from ${from.title}` : 'loaded',
+        edited: false,
+        ...(from && !revert ? { item: from.name } : {}),
+        ...(revert ? {} : { before: got.was }),
+      }));
+      session.status = `${revert ? 'Reverted' : `Loaded “${name}” into`} Synth ${synth + 1}; what it played is kept in ${kept}.`;
+    });
+    this.#set(page, () => ({ busy: '' }));
+    return ok;
+  }
+
+  /** The patch a synth played before the last load here, loaded again. */
+  revert(page: DevicePage, synth: Synth): Promise<boolean> {
+    const before = this.of(page).synths[synth].before;
+    return before ? this.load(page, synth, before, undefined, true) : Promise.resolve(false);
+  }
+
+  /**
+   * A field changed on a synth: in what the app knows it plays, and on the device, by its CC or NRPN; a field with none
+   * (the mod matrix's slots 13–20) by the whole patch, sent a fifth of a second after the last change.
+   */
+  set(page: DevicePage, synth: Synth, field: PatchField, value: number): void {
+    const known = this.of(page).synths[synth].body;
+    if (!known) return;
+    const body = withField(known, field, value);
+    this.#synth(page, synth, (s) => ({ ...s, body, edited: true }));
+    const channel = channelsFor(page)[synth ? 'synth2' : 'synth1']!;
+    const messages = liveMessages(field, fieldValue(body, field), channel);
+    if (messages.length) return void messages.forEach((m) => devices.play(page, m));
+    const key = `${page.name}:${synth}`;
+    clearTimeout(this.#resend.get(key));
+    this.#resend.set(
+      key,
+      setTimeout(() => {
+        const now = this.of(page).synths[synth].body;
+        if (now) void devices.withLink(page, async (link) => link.send(patchSysex(now, synth)));
+      }, 200),
+    );
+  }
+
+  /** A parameter with no byte in the patch (an LFO's flag) sent to a synth as it plays. */
+  sendLive(page: DevicePage, synth: Synth, parameter: Parameter, value: number): void {
+    const channel = channelsFor(page)[synth ? 'synth2' : 'synth1']!;
+    messagesOf(parameter, value, channel).forEach((m) => devices.play(page, m));
+    this.#synth(page, synth, (s) => ({ ...s, edited: true }));
+  }
+
+  /** A synth's patch as it stands kept as an instrument page: a new page beside what it was loaded from. */
+  async keep(page: DevicePage, synth: Synth): Promise<void> {
+    const body = this.of(page).synths[synth].body;
+    if (!body) return;
+    const name = nameOf(body) || `Synth ${synth + 1}`;
+    const title = await dialogs.text({
+      title: `Keep Synth ${synth + 1}’s patch`,
+      body: 'As an instrument page in the library, as it plays now.',
+      label: 'Title',
+      value: name,
+      confirm: 'Keep',
+    });
+    if (title === null) return;
+    await session.task(`Keeping ${title}…`, async () => {
+      const at = now();
+      const made = await patchPageFiles(body, { title, source: page.name, taken: at, sha256, tags: page.tags, says: `Kept from [[${page.name}]]'s synth ${synth + 1} at ${at}.` });
+      await session.write(made.files);
+      this.#synth(page, synth, (s) => ({ ...s, base: body, item: made.name, edited: false, from: `kept as ${title}` }));
+      session.status = `Kept Synth ${synth + 1}’s patch as ${made.name}.`;
+    });
+  }
+
+  /** What the device sends, taken in: a track chosen on it, a knob turned on a synth, a patch or project loaded there. */
+  heard(page: DevicePage, data: Uint8Array, follow: Map<number, ReturnType<typeof patchFollower>>): void {
+    const notice = readNotice(data);
+    if (notice?.kind === 'track') return this.choose(page, notice.track);
+    if (notice?.kind === 'projects')
+      return void this.#set(page, () => ({ note: `${page.title} opened its projects or packs: choosing one there replaces what both synths play.` }));
+    const kind = (data[0] ?? 0) & 0xf0;
+    const channel = ((data[0] ?? 0) & 0x0f) + 1;
+    const ch = channelsFor(page);
+    const synth: Synth | undefined = channel === ch.synth1 ? 0 : channel === ch.synth2 ? 1 : undefined;
+    if (kind === 0xc0 && (synth !== undefined || channel === 16)) return this.#rereadSoon(page, synth);
+    if (kind !== 0xb0 || synth === undefined) return;
+    if (!follow.has(channel)) follow.set(channel, patchFollower());
+    const got = follow.get(channel)!(data);
+    const known = this.of(page).synths[synth].body;
+    if (got && known && fieldValue(known, got.field) !== got.value) this.#synth(page, synth, (s) => ({ ...s, body: withField(known, got.field, got.value), edited: true }));
+  }
+
+  /** A program change heard: the device loaded a patch or a project; read once it has settled (as NC Editor does). */
+  #rereadSoon(page: DevicePage, synth?: Synth): void {
+    clearTimeout(this.#reread.get(page.name));
+    this.#reread.set(
+      page.name,
+      setTimeout(() => void this.read(page, synth), 300),
+    );
+  }
+
+  /** Follow what the device sends while something shows it; a function that stops. Counted, so many can watch one device. */
+  watch(page: DevicePage): () => void {
+    const w = this.#watching.get(page.name);
+    if (w) w.count++;
+    else {
+      const follow = new Map<number, ReturnType<typeof patchFollower>>();
+      this.#watching.set(page.name, { count: 1, stop: devices.listen(page, (d) => this.heard(page, d, follow)) });
+    }
+    return () => {
+      const v = this.#watching.get(page.name);
+      if (!v || --v.count > 0) return;
+      v.stop();
+      this.#watching.delete(page.name);
+    };
+  }
+}
+
+export const memory = new CircuitMemory();
+
+/** The Circuit Tracks' device pages that are plugged in: where a patch can be loaded. */
+export const onlineCircuits = (): DevicePage[] => devices.pages().filter((p) => p.driver === 'circuit-tracks' && !!devices.foundFor(p));
+
+/**
+ * A patch page's edits, by page, while it is open and after: what its editor shows and what Load sends, until saved as a
+ * page of its own or reset. Kept for this visit only.
+ */
+class Drafts {
+  #all = $state<Readonly<Record<string, Uint8Array>>>({});
+  of(name: string): Uint8Array | undefined {
+    return this.#all[name];
+  }
+  set(name: string, body: Uint8Array | undefined): void {
+    const { [name]: _, ...rest } = this.#all;
+    this.#all = body ? { ...rest, [name]: body } : rest;
+  }
+}
+export const drafts = new Drafts();

@@ -1,4 +1,4 @@
-# 045 · The soundcard: one owner of playback, the output chosen by its label, audio ports on a device
+# 046 · The soundcard: one owner of playback, the output chosen by its label, audio ports on a device
 
 **Date:** 2026-12-06 · **Status:** proposed; sections 1 and 2 built, section 3 for discussion (the owner, 2026-12-06, cell-universe#46: "the soundcard is a device with a driver, it owns record and playback"; "prepare a pr for 1 and 2. and 3 for discussion").
 
