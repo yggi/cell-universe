@@ -1,5 +1,20 @@
 // The app's state: the open library, its mirror, what it is doing, and what went wrong. One per page.
-import { FOLDER, FORMAT, FORMATS, LIBRARY_PAGE, migrateLibrary, mirrorPageOf, repositoryPage, rewrite, type Library, type LibraryFile, type RepositoryPage, type Step, type SyncReport, type LibraryPage } from '../core';
+import {
+  FOLDER,
+  FORMAT,
+  FORMATS,
+  LIBRARY_PAGE,
+  migrateLibrary,
+  mirrorPageOf,
+  repositoryPage,
+  rewrite,
+  type Library,
+  type LibraryFile,
+  type RepositoryPage,
+  type Step,
+  type SyncReport,
+  type LibraryPage,
+} from '../core';
 import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, rememberMirror, storageStanding, syncMirror, writeRecord } from '../web/mirror';
 import { browserStore, load, readBytes, removeFiles, writeFiles, type Store } from '../web/store';
 import { dialogs } from './dialogs.svelte';

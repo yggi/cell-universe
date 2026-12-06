@@ -50,14 +50,8 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
     if (m.type === 'layer') {
       const got = layerOf(m.pages);
       layer = got.layer;
-      pageOf = new Map();
-      for (const p of m.pages) {
-        const id = /^id:\s*(.+)$/m
-          .exec(p.text)?.[1]
-          ?.trim()
-          .replace(/^["']|["']$/g, '');
-        if (id && layer.filed.some((f) => f.fragment.id === id)) pageOf.set(id, p.name);
-      }
+      // each filed fragment's page, as cells read it, not as a pattern over its text
+      pageOf = new Map(got.pageOf);
       entries = entriesOf(layer);
       post({ type: 'layer', id: m.id, entries: entries.map(view), left: got.left, folders: [...facetFolders()] });
     } else if (m.type === 'file') {

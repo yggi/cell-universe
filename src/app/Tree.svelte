@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { typing } from './keys';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
   import { dropOn, holdingScreens, takesHere, type Subject } from './contrib';
@@ -243,7 +244,7 @@
 
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
-    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) && !t.isContentEditable) {
+    if (e.key === '/' && !typing(t)) {
       e.preventDefault();
       search?.focus();
     }

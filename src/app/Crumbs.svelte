@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { here as where } from './here.svelte';
   import Icon from './Icon.svelte';
   // Where the app is, as a trail across the bar: the library, the view or the device a page belongs under, its folders,
   // then the page, whose ▾ lists the pages beside it to step to. A folder's crumb filters nothing: it says where the page
@@ -21,7 +22,7 @@
 
   const map = $derived(session.library?.pages ?? new Map<string, LibraryPage>());
   const view = $derived(VIEWS.find((v) => v.id === route.view)!);
-  const page = $derived(route.page && route.view !== 'tags' ? map.get(route.page) : undefined);
+  const page = $derived(where.page);
   const owner = $derived(page ? ownerOf(page) : undefined);
   const trail = $derived.by((): Crumb[] => {
     const out: Crumb[] = [];
