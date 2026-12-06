@@ -9,6 +9,7 @@ import KindView from '../KindView.svelte';
 import MidiLogView from '../MidiLogView.svelte';
 import Record from '../Record.svelte';
 import Setups from '../Setups.svelte';
+import { kindsOf } from '../kinds';
 import { VIEWS } from '../route.svelte';
 import TagsView from '../TagsView.svelte';
 import type { Provider, Screen } from './types';
@@ -24,6 +25,6 @@ export const screens: Provider = {
     { view: 'compose', component: Composer, owns: true },
     { view: 'devices', component: Devices },
     { view: 'setups', component: Setups },
-    ...VIEWS.flatMap((v): Screen[] => ('kinds' in v ? [{ view: v.id, component: KindView, props: { kinds: v.kinds, view: v.id } }] : [])),
+    ...VIEWS.flatMap((v): Screen[] => (kindsOf(v.id).length ? [{ view: v.id, component: KindView, props: { kinds: kindsOf(v.id), view: v.id } }] : [])),
   ],
 };

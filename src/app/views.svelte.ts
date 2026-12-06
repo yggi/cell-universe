@@ -1,12 +1,14 @@
 // The kinds' views as pages (decision 044): each view's query read from `views/<view>.md`, a note of the person's,
 // written once with the default on a library's first opening with none of them; the default where its page is gone.
 import { viewPage, viewPageName, viewPagesToWrite, viewQuery } from '../core';
-import { kindQuery } from './kinds';
+import { kindQuery, kindsOf } from './kinds';
 import { route, VIEWS } from './route.svelte';
 import { session } from './session.svelte';
 
 /** Each kind's view: its id, its title, its default query. */
-export const KIND_VIEWS = VIEWS.flatMap((v) => ('kinds' in v ? [{ view: v.id, title: v.label, kinds: v.kinds as readonly string[], query: kindQuery(v.kinds) }] : []));
+export const KIND_VIEWS = VIEWS.flatMap((v) =>
+  kindsOf(v.id).length ? [{ view: v.id, title: v.label, kinds: kindsOf(v.id) as readonly string[], query: kindQuery(kindsOf(v.id)) }] : [],
+);
 
 /** The views' pages written where the library has none, once. */
 export async function writeViews(): Promise<void> {

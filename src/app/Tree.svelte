@@ -11,7 +11,7 @@
   import { slotted, type LibraryPage, tagCounts } from '../core';
   import { listed, pageNamed, remotes } from './remotes.svelte';
   import { devices } from './devices.svelte';
-  import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
+  import { folderOf, KIND_ORDER, pluralOf, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
   import { heldGroups, ownerOf } from './relations.svelte';
   import TreeView, { type TreeNode } from './TreeView.svelte';
@@ -146,8 +146,7 @@
       // a snapshot is shown under its device, when that is in the library
       const pages = [...all.filter((p) => p.kind === kind && !ownerOf(p)), ...listedRemote.filter((p) => p.kind === kind)];
       const children = byFolder(pages, kind);
-      if (children.length)
-        out.push({ id: kind, label: KIND_PLURAL[kind], data: { t: 'group', view: viewOf(kind), label: KIND_PLURAL[kind], kind, count: count(children) }, children });
+      if (children.length) out.push({ id: kind, label: pluralOf(kind), data: { t: 'group', view: viewOf(kind), label: pluralOf(kind), kind, count: count(children) }, children });
     }
 
     // the pages a view holds, again under its head where its own view of them opens (cells' pages, decision 042)
@@ -290,7 +289,7 @@
         {#if present.length}
           <div class="chips" role="group" aria-label="Kinds">
             {#each present as k (k)}
-              <button class="kf" aria-pressed={find.kinds.includes(k)} onclick={() => toggleKind(k)} title={KIND_PLURAL[k]}><KindTag kind={k} /></button>
+              <button class="kf" aria-pressed={find.kinds.includes(k)} onclick={() => toggleKind(k)} title={pluralOf(k)}><KindTag kind={k} /></button>
             {/each}
           </div>
         {/if}
@@ -307,7 +306,7 @@
       <p class="matched">
         <span class="num">{shownCount}</span> of <span class="num">{all.length}</span>
         {#if find.folder}<button class="pill" onclick={() => (find.folder = null)} title="Remove">in {find.folder}/ ✕</button>{/if}
-        {#each find.kinds as k (k)}<button class="pill" onclick={() => toggleKind(k)} title="Remove">{KIND_PLURAL[k]} ✕</button>{/each}
+        {#each find.kinds as k (k)}<button class="pill" onclick={() => toggleKind(k)} title="Remove">{pluralOf(k)} ✕</button>{/each}
         {#if find.tag}<button class="pill" onclick={() => (find.tag = null)} title="Remove">#{find.tag} ✕</button>{/if}
         <button class="ghost clear" onclick={clear}>Clear</button>
       </p>

@@ -38,13 +38,11 @@ export type Fields = { readonly [name: string]: (page: LibraryPage) => unknown }
 
 /** Every kind a page may be, and prose, the page of no kind. */
 const KINDS: readonly string[] = [...PAGE_KINDS, 'prose'];
-const PLURALS: { readonly [w: string]: string } = {
-  notes: 'prose',
-  note: 'prose',
-  data: 'data',
-  repositories: 'repository',
-  ...Object.fromEntries(KINDS.map((k) => [`${k}s`, k])),
-};
+
+/** A kind's word in a query, its plural: `recordings`, `repositories`, `data`, `notes` (prose). */
+export const kindWord = (kind: string): string => (kind === 'prose' ? 'notes' : kind === 'data' ? 'data' : kind === 'repository' ? 'repositories' : `${kind}s`);
+
+const PLURALS: { readonly [w: string]: string } = { note: 'prose', ...Object.fromEntries(KINDS.map((k) => [kindWord(k), k])) };
 
 type Token = { readonly t: 'word' | 'str' | 'num' | 'op' | 'link' | 'comma'; readonly v: string; readonly at: number };
 
