@@ -25,5 +25,5 @@ The read alone is most of 100 ms, so only a waveform drawn before the file is re
 ## Consequences
 
 - A 300 s take's page draws its waveform 14–41 ms after its route changes, three opens in each of two runs (`tools/page/e2e.mjs`, headless Chromium, 2026-12-06); its spectrogram (about 1.8 s) and its scalogram (about 1.8–2.3 s) compute in cell-ui's worker with no long task on the page.
-- When the file arrives, it is decoded at once (a mono float file's channel is a view of its bytes) and the editor mounts with no long task over 50 ms on the page, where it was one task of 134–148 ms (#27).
+- When the file arrives, it is decoded at once (a mono float file's channel is a view of its bytes) and the editor mounts with no long task over 50 ms on the page, where it was one task of 134–148 ms (#27; against cell-ui v0.4.1, 2026-12-06).
 - A SilverBullet space opened on the library may need `.peaks/` in its ignore list, as `.renditions/`.

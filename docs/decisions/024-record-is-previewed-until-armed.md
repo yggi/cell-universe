@@ -19,6 +19,8 @@ A browser page's main thread stalls (a layout, a garbage collection, a tab in th
 - The page counts its arms and disarms and the worker echoes the last it applied in each state, so a state sent before the worker saw an arm is not taken for its take's end (#20: it disarmed the page in 2 cold runs of 60 while the worker recorded).
 
 **Audio never passes the page** (cell-ui's decision 004): an AudioWorklet batches the input into 512-frame blocks and posts them on a port of their own to a recorder worker (`src/web/recorder/`), which runs the machine and, armed, writes the take as a WAV into OPFS (`takes/`) through a synchronous handle: the header first, the samples as they come, flushed each second, the header rewritten at the end.
+
+A refused microphone says which of three refusals it was, from Chromium's message and the permission's state, and where to allow it (`src/web/recorder/refused.ts`, #30): the system's (Android hasn't given the browser the microphone), the site's (blocked for the whole host, `yggi.github.io`, which every app served there and the installed app share, so a block made in one counts in all), or a question closed unanswered.
 The page sends settings and gets the state at most 30 times a second; the meter and the scope pull from cell-ui's tap (decision 025).
 A take a tab closed on is found in `takes/` the next time Record opens, its header mended from the file's size.
 
