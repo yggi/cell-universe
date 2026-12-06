@@ -36,3 +36,4 @@ export * from './repositories/repository';
 export * from './repositories/cells';
 export * from './events/processors';
 export * from './seed';
+export * from './agent/tools';

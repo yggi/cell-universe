@@ -4,7 +4,7 @@
 // and places each where its rank says. Nothing in the shell names a provider.
 import type { AuditionTarget } from '../auditions.svelte';
 import type { Component } from 'svelte';
-import type { LibraryPage, Setting } from '../../core';
+import type { LibraryPage, Schema, Setting } from '../../core';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
 import type { IconName } from '../icons';
@@ -145,6 +145,23 @@ export interface Provider {
   readonly settingGroups?: readonly SettingGroup[];
   /** Where an audition may play, now (decision 052): cells' instruments always, a device's synths while it is online. */
   readonly auditionTargets?: () => readonly AuditionTarget[];
+  /** What an agent may do here, through the bridge (decision 057). */
+  readonly agentTools?: readonly AgentTool[];
+}
+
+/**
+ * A tool an agent calls through the bridge (decision 057): its name, what it does in words the agent reads, its input's
+ * JSON Schema, whether it only reads, and what it runs, given arguments that fit the schema; it answers in text, a line
+ * a person would read and the data as JSON (core's `said`), or throws what went wrong. A tool that changes the library
+ * goes through the session with an Undo, and one that changes a device asks first, as the person's own actions do.
+ */
+export interface AgentTool {
+  readonly name: string;
+  readonly title?: string;
+  readonly description: string;
+  readonly input: Schema;
+  readonly readOnly?: boolean;
+  readonly run: (args: Readonly<Record<string, unknown>>) => string | Promise<string>;
 }
 
 /** Typed declarations: an action or a section for one kind of subject, its subject typed by `on`. */
