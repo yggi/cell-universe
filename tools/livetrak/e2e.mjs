@@ -163,6 +163,22 @@ try {
   expect(JSON.stringify(out) === JSON.stringify([['out2', 0xc2, 1]]), `scene B recalled by Program Change 1: ${JSON.stringify(out)}`);
   expect(await mixer.getByRole('button', { name: 'D', exact: true }).isDisabled(), "scene D not offered: its number isn't stated");
   await shot(page, '6-scene-b');
+
+  step("the presets listed on the device's page, one sent from there");
+  await mixer.getByRole('list', { name: 'Mixer presets' }).getByText('Podcast').waitFor({ timeout: 5000 });
+  const before = (await sentSince(0)).length;
+  await mixer.getByRole('button', { name: 'Send Podcast' }).click();
+  // nothing is heard since the recall, but sending to unheard controls was said yes to this visit: not asked again
+  await page.waitForTimeout(300);
+  out = await sentSince(before);
+  expect(
+    JSON.stringify(out) ===
+      JSON.stringify([
+        ['out2', 0xb2, 2, 90],
+        ['out2', 0xb2, 81, 100],
+      ]),
+    `the preset sent from the device's page: ${JSON.stringify(out)}`,
+  );
 } finally {
   await browser.close();
   process.kill(-vite.pid);

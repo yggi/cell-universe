@@ -24,7 +24,7 @@ Zoom's operation manuals for the L6 and the L6max are the only MIDI documentatio
 
 - Each channel's input, the two AUX SENDs, MASTER, MONITOR, the L6max's SUB OUT, MIDI IN and OUT on 3.5 mm TRS, the microSD card, and the USB port's modes: an audio interface (the L6max's multitrack or stereo mix) or file transfer, a card reader.
 - MIDI OUT has two modes, Out and Thru, and passes MIDI IN through only in Thru.
-- Every channel passes to every bus and to the computer, the computer's audio to every bus; that USB 1/2 and 3/4 take channels 5 and 6 (7 and 8) only while their buttons are lit is the mixer's state, not declared.
+- Every channel passes to every bus and to the computer; the computer's audio reaches the buses only while USB 1/2 or 3/4 takes channel 5 or 6 (the L6max's 7 or 8), a mode of that channel's jack (`usb-1-2`, `usb-3-4`), the jack out of the graph meanwhile.
 
 ### 4. Nothing is sent to it
 

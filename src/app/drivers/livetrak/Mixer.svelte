@@ -3,7 +3,21 @@
   // the mixer or is set here; a control set here sends its control change, asked first when it was never heard, since
   // what it is now can't be set back; the heard values kept as a preset page, all of them or some strips; a scene on
   // the mixer recalled by its program change, asked first.
-  import { L6MAX_CONTROLS, L6MAX_SCENES, controlById, freeName, presetFrontmatter, presetOf, slug, writePage, type DevicePage, type MixerPart } from '../../../core';
+  import {
+    L6MAX_CONTROLS,
+    L6MAX_ENGINE,
+    L6MAX_SCENES,
+    controlById,
+    freeName,
+    presetFrontmatter,
+    presetOf,
+    presetValues,
+    slug,
+    writePage,
+    type DevicePage,
+    type ItemPage,
+    type MixerPart,
+  } from '../../../core';
   import { devices } from '../../devices.svelte';
   import { channelOf, setChannelOf } from '../../midilog.svelte';
   import { route } from '../../route.svelte';
@@ -49,6 +63,14 @@
   let title = $state('');
   const keeping = $derived(presetOf(mix, parts));
   const keepCount = $derived(Object.keys(keeping).length);
+  // the presets in the library, this device's first: each opened, or sent
+  const mine = (p: ItemPage) => !!p.source && 'page' in p.source && p.source.page === page.name;
+  const presets = $derived(
+    [...(session.library?.pages.values() ?? [])]
+      .filter((p): p is ItemPage => p.kind === 'processor' && (p as ItemPage).engine === L6MAX_ENGINE)
+      .sort((a, b) => Number(mine(b)) - Number(mine(a)) || a.title.localeCompare(b.title)),
+  );
+
   function keep() {
     const name = title.trim() || `${page.title} preset`;
     void session.task('Keeping a preset…', async () => {
@@ -128,6 +150,19 @@
     <input bind:value={title} placeholder="its name" aria-label="The preset's name" />
     <button class="primary" disabled={!keepCount}>Keep {keepCount} control{keepCount === 1 ? '' : 's'}</button>
   </form>
+
+  {#if presets.length}
+    <ul class="presets" aria-label="Mixer presets">
+      {#each presets as p (p.name)}
+        {@const values = presetValues(p.meta)}
+        <li>
+          <button type="button" class="link" onclick={() => route.go('processors', p.name)}>{p.title}</button>
+          <span class="soft small">{Object.keys(values).length} controls</span>
+          {#if online}<button type="button" class="ghost" aria-label="Send {p.title}" onclick={() => mixers.apply(page, values, p.title)}>Send</button>{/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </section>
 
 <style>
@@ -176,6 +211,29 @@
   }
   .keep input:not([type='checkbox']) {
     width: 10rem;
+  }
+  .presets {
+    list-style: none;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  .presets li {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    min-height: 36px;
+    border-bottom: 1px solid var(--line);
+  }
+  .presets .small {
+    margin-right: auto;
+  }
+  .link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--accent);
+    cursor: pointer;
   }
   .small {
     font-size: 0.8rem;
