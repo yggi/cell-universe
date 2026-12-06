@@ -11,7 +11,7 @@
   import { viewOf } from './route.svelte';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
-  import { carries, carry, taken } from './dnd';
+  import { carries, carry, taken, takenPages } from './dnd';
 
   let { page }: { page: BundlePage } = $props();
 
@@ -65,7 +65,7 @@
     e.preventDefault();
     over = null;
     const from = taken(e, 'slot');
-    const name = taken(e, 'page');
+    const name = takenPages(e)[0];
     if (from) {
       const [key, i] = JSON.parse(from) as [string, number];
       if (key === list.key && i === at) return;

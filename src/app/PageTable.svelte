@@ -90,7 +90,12 @@
     </thead>
     <tbody>
       {#each rows as p, i (p.name)}
-        <tr class:ticked={selection.has(p.name)} draggable="true" ondragstart={(e) => carry(e, { page: p.name })} onclick={() => route.go(viewOf(p.kind), p.name)}>
+        <tr
+          class:ticked={selection.has(p.name)}
+          draggable="true"
+          ondragstart={(e) => carry(e, { page: selection.has(p.name) ? selection.names.join('\n') : p.name })}
+          onclick={() => route.go(viewOf(p.kind), p.name)}
+        >
           {#if tickable}<td class="tick"><input type="checkbox" checked={selection.has(p.name)} onclick={(e) => tick(p, i, e)} aria-label="Tick {p.title}" /></td>{/if}
           {#if hearable}
             <td class="play">

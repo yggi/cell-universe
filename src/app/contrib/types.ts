@@ -72,10 +72,28 @@ export interface Block<T extends SubjectType = SubjectType> {
   readonly text?: string | ((s: SubjectOf<T>) => string);
 }
 
+/**
+ * What a subject takes when pages are dropped on it (decision 038): a crate takes pages as members, a tag puts itself on
+ * them. Wherever the subject is drawn as a target (the tree, a view's head), a drop asks these; the first that takes the
+ * pages runs.
+ */
+export interface Take<T extends SubjectType = SubjectType> {
+  readonly id: string;
+  readonly on: T;
+  /** Whether this subject takes drops at all: asked while dragging, before what is carried can be read. */
+  readonly when?: (s: SubjectOf<T>) => boolean;
+  /** Whether it takes these pages. */
+  readonly takes?: (s: SubjectOf<T>, pages: readonly LibraryPage[]) => boolean;
+  /** What a drop here does, said while dragging over it: "Put in Favourites". */
+  readonly label: (s: SubjectOf<T>) => string;
+  readonly run: (s: SubjectOf<T>, pages: readonly LibraryPage[]) => unknown;
+}
+
 /** An action or a section for one kind of subject or another. */
 export type AnyAction = { [T in SubjectType]: Action<T> }[SubjectType];
 export type AnySection = { [T in SubjectType]: Section<T> }[SubjectType];
 export type AnyBlock = { [T in SubjectType]: Block<T> }[SubjectType];
+export type AnyTake = { [T in SubjectType]: Take<T> }[SubjectType];
 
 /** What one provider offers. */
 export interface Provider {
@@ -84,12 +102,14 @@ export interface Provider {
   readonly sections?: readonly AnySection[];
   readonly columns?: readonly Column[];
   readonly blocks?: readonly AnyBlock[];
+  readonly takes?: readonly AnyTake[];
 }
 
 /** Typed declarations: an action or a section for one kind of subject, its subject typed by `on`. */
 export const action = <T extends SubjectType>(a: Action<T>): AnyAction => a as unknown as AnyAction;
 export const section = <T extends SubjectType>(s: Section<T>): AnySection => s as unknown as AnySection;
 export const block = <T extends SubjectType>(b: Block<T>): AnyBlock => b as unknown as AnyBlock;
+export const take = <T extends SubjectType>(t: Take<T>): AnyTake => t as unknown as AnyTake;
 
 /** A column of a table of pages, and a field a query can name (decision 035): its value for a page, how it is shown. */
 export interface Column {

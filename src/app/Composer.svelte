@@ -28,7 +28,7 @@
   import { download, play } from './audio';
   import { composer } from './composer.svelte';
   import PageList from './PageList.svelte';
-  import { carry, taken } from './dnd';
+  import { carry, taken, takenPages } from './dnd';
   import { now, session } from './session.svelte';
 
   let what = $state<SlotKind>('samples');
@@ -68,7 +68,7 @@
 
   function drop(e: DragEvent, i: number) {
     e.preventDefault();
-    const page = taken(e, 'page');
+    const page = takenPages(e)[0];
     const from = taken(e, 'slot');
     if (from) {
       const [list, at] = JSON.parse(from) as [string, number];

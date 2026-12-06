@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { dropOn, takesHere, type Subject } from './contrib';
+  import { selection } from './selection.svelte';
   // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
   // every page by kind and folder, a crate or a bundle opening onto what it holds, and the tags as a folder. A head opens
@@ -7,7 +9,6 @@
   import { devices } from './devices.svelte';
   import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
-  import { addToBundle, addToCrate, editableBundles } from './organize.svelte';
   import { heldGroups, ownerOf } from './relations.svelte';
   import TreeView, { type TreeNode } from './TreeView.svelte';
   import Waveicon from './Waveicon.svelte';
@@ -189,6 +190,11 @@
       search?.focus();
     }
   }
+  // a row as a drop target (decision 038): a page or a tag, taking what its providers declare
+  const targetOf = (n: Node): Subject | undefined =>
+    n.data.t === 'page' ? { type: 'page', page: n.data.page } : n.data.t === 'tag' ? { type: 'tag', tag: n.data.tag } : undefined;
+  /** A dragged page carries every ticked page with it when it is ticked. */
+  const carried = (name: string) => (selection.has(name) ? selection.names.join('\n') : name);
 </script>
 
 <svelte:window onkeydown={keys} />
@@ -262,13 +268,11 @@
         {isOpen}
         toggle={flip}
         onactivate={activate}
-        dragData={(n) => (n.data.t === 'page' && n.data.page.kind !== 'device' ? n.data.page.name : undefined)}
-        canDrop={(n) => n.data.t === 'page' && (n.data.page.kind === 'crate' || editableBundles().some((b) => n.data.t === 'page' && b.name === n.data.page.name))}
-        ondropData={(n, name) => {
-          if (n.data.t !== 'page' || name === n.data.page.name) return;
-          const target = n.data.page;
-          if (target.kind === 'crate') void addToCrate(target, [name]);
-          else if (target.kind === 'bundle') void addToBundle(target, [name]);
+        dragData={(n) => (n.data.t === 'page' && n.data.page.kind !== 'device' ? carried(n.data.page.name) : undefined)}
+        canDrop={(n) => !!targetOf(n) && takesHere(targetOf(n)!).length > 0}
+        ondropData={(n, names) => {
+          const s = targetOf(n);
+          if (s) dropOn(s, names.split('\n'), (x) => session.library?.pages.get(x));
         }}
       >
         {#snippet row(n)}

@@ -14,7 +14,7 @@
   import { selection } from './selection.svelte';
   import SelectionBar from './SelectionBar.svelte';
   import Waveicon from './Waveicon.svelte';
-  import { carries, carry, taken } from './dnd';
+  import { carries, carry, taken, takenPages } from './dnd';
 
   let { page }: { page: CratePage } = $props();
 
@@ -60,14 +60,15 @@
     e.preventDefault();
     over = null;
     const from = taken(e, 'member');
-    const name = taken(e, 'page');
+    const names = takenPages(e).filter((n) => n !== page.name && get(n) && crateable(get(n)!));
     if (from) {
       const i = Number(from);
       if (i !== at && i + 1 !== at) void setMembers(page, moved(i, at), `${get(members[i]!)?.title ?? members[i]} moved.`);
-    } else if (name && name !== page.name && get(name) && crateable(get(name)!)) {
-      const rest = members.filter((m) => m !== name);
-      const before = members.slice(0, at).filter((m) => m !== name).length;
-      void setMembers(page, [...rest.slice(0, before), name, ...rest.slice(before)], `${get(name)!.title} put in ${page.title}.`);
+    } else if (names.length) {
+      const rest = members.filter((m) => !names.includes(m));
+      const before = members.slice(0, at).filter((m) => !names.includes(m)).length;
+      const what = names.length === 1 ? get(names[0]!)!.title : `${names.length} pages`;
+      void setMembers(page, [...rest.slice(0, before), ...names, ...rest.slice(before)], `${what} put in ${page.title}.`);
     }
   }
   const allow = (e: DragEvent, at: number) => {

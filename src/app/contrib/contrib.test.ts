@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORMAT, parseQuery, readLibrary, runQuery } from '../../core';
-import { actionsAnywhere, actionsHere, blocksHere, columnsFor, FIELDS, PROVIDERS, sectionsHere } from './index';
+import { actionsAnywhere, actionsHere, blocksHere, columnsFor, takeFor, takesHere, FIELDS, PROVIDERS, sectionsHere } from './index';
 
 const lib = readLibrary({
   'universe.md': `---\nformat: ${FORMAT}\n---\n`,
@@ -74,5 +74,14 @@ describe('what the providers offer where', () => {
   it('offers a recording as each driver hears it', () => {
     const wav = readLibrary({ 'universe.md': `---\nformat: ${FORMAT}\n---\n`, 'k.md': '---\nkind: recording\ntitle: K\nfile: k.wav\nformat: wav\n---\n' }).pages.get('k')!;
     expect(ids(actionsHere({ type: 'page', page: wav }))).toEqual(expect.arrayContaining(['hear-ct', 'hear-ep']));
+  });
+
+  it('lets a crate, an editable bundle and a tag take dropped pages, and nothing take itself', () => {
+    const kick = lib.pages.get('s/kick')!;
+    expect(takeFor(page('packs/a'), [kick])?.id).toBe('bundle');
+    expect(takeFor(page('packs/a'), [lib.pages.get('packs/a')!])).toBeUndefined();
+    expect(takeFor({ type: 'tag', tag: 'drums' }, [kick])?.id).toBe('tag');
+    expect(takesHere(page('s/kick'))).toEqual([]);
+    expect(takesHere(page('devices/ct'))).toEqual([]);
   });
 });
