@@ -1,5 +1,6 @@
 // The library's own actions (decision 034): making pages and bringing them in, offered in the palette everywhere and in
 // the heads of the views they serve.
+import { kindQuery } from '../kinds';
 import { askNote, askView } from '../pages.svelte';
 import { askNewBundle } from '../organize.svelte';
 import { dialogs } from '../dialogs.svelte';
@@ -40,7 +41,7 @@ export const library: Provider = {
       when: (s) => !!kindsOf(s.view),
       run: (s) => {
         const k = kindsOf(s.view)!;
-        return askView(k.length === 1 ? `${k[0]}s` : `page where ${k.map((x) => `kind = ${x}`).join(' or ')}`);
+        return askView(kindQuery(k));
       },
     }),
     action({

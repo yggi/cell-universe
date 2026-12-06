@@ -67,3 +67,16 @@ export function lengthOf(page: LibraryPage): number | undefined {
   if (typeof page.meta.seconds === 'number') return page.meta.seconds;
   return undefined;
 }
+
+/**
+ * A kind's view as the query it runs (decision 043): its pages that are listed, the person's and what a repository
+ * lists, grouped by folder; or with `every`, its pages for reference too. A saved view starts from the same text.
+ */
+export function kindQuery(kinds: readonly string[], every = false): string {
+  const listed = every ? '' : ' and listed';
+  const source =
+    kinds.length === 1
+      ? `${kinds[0] === 'repository' ? 'repositories' : `${kinds[0]}s`}${every ? '' : ' where listed'}`
+      : `page where ${kinds.map((k) => `kind = ${k}${listed}`).join(' or ')}`;
+  return `${source} group by folder`;
+}

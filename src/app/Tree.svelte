@@ -8,7 +8,7 @@
   // every page by kind and folder, a crate or a bundle opening onto what it holds, and the tags as a folder. A head opens
   // its view, a page opens in the view, a page can be dragged onto a crate, a bundle or the composer's slots.
   import { isItem, slotted, type ItemPage, type LibraryPage } from '../core';
-  import { pageNamed, remotes } from './remotes.svelte';
+  import { listed, pageNamed, remotes } from './remotes.svelte';
   import { devices } from './devices.svelte';
   import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
@@ -30,6 +30,8 @@
 
   const map = $derived(session.library?.pages ?? new Map<string, LibraryPage>());
   const all = $derived([...map.values()]);
+  /** A repository's pages that stand in the lists (decision 043), under their kinds' heads beside the person's. */
+  const listedRemote = $derived(remotes.all.filter(listed));
   const present = $derived(KIND_ORDER.filter((k) => all.some((p) => p.kind === k)));
   const tagCounts = $derived.by(() => {
     const count = new Map<string, number>();
@@ -47,12 +49,16 @@
     | { readonly t: 'sub'; readonly label: string; readonly count: number }
     | { readonly t: 'folder'; readonly path: string; readonly count: number }
     | { readonly t: 'tag'; readonly tag: string; readonly count: number }
+    /** The rows past a head's first few, as one row that opens its view (decision 043). */
+    | { readonly t: 'more'; readonly view: View; readonly page: string | null; readonly count: number }
     | { readonly t: 'page'; readonly page: LibraryPage; readonly home: boolean; readonly mixed: boolean };
   type Node = TreeNode<Row>;
 
   const byTitle = (a: LibraryPage, b: LibraryPage) => a.title.localeCompare(b.title, undefined, { numeric: true });
   /** Deeper than this a crate or a bundle in a crate or a bundle is a leaf. */
   const DEPTH = 3;
+  /** A head or a folder shows this many pages, the rest one row that opens its view: a list of thousands is the view's (decision 043). */
+  const TREE_SHOWS = 30;
 
   const tree = $derived.by((): Node[] => {
     if (!session.library) return [];
@@ -100,20 +106,37 @@
         })
         .filter((x): x is Node => !!x);
     };
+    /** A list of rows cut at its first few, the rest one row that opens `view` (the tree isn't built again as the person moves). */
+    const capped = (list: Node[], parent: string, view: View, page: string | null = null): Node[] => {
+      if (list.length <= TREE_SHOWS) return list;
+      const kept = list.slice(0, TREE_SHOWS);
+      return [...kept, { id: `${parent}/…more`, label: 'more', data: { t: 'more', view, page, count: list.length - kept.length } }];
+    };
     /** Pages under a head, by folder when they are in more than one. */
     const byFolder = (pages: LibraryPage[], parent: string): Node[] => {
+      const view = viewOf(pages[0]?.kind ?? '');
       const nodes = pages
         .sort(byTitle)
         .map((p) => ({ p, n: pageNode(p, parent, true, false) }))
         .filter((x): x is { p: LibraryPage; n: Node } => !!x.n);
       const by = new Map<string, Node[]>();
       for (const { p, n } of nodes) by.set(folderOf(p.name), [...(by.get(folderOf(p.name)) ?? []), n]);
-      if (by.size <= 1) return nodes.map((x) => x.n);
+      if (by.size <= 1)
+        return capped(
+          nodes.map((x) => x.n),
+          parent,
+          view,
+        );
       return [...by]
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([dir, list]): Node => ({ id: `${parent}/${dir || '.'}`, label: dir || '/', data: { t: 'folder', path: dir, count: list.length }, children: list }));
+        .map(([dir, list]): Node => ({
+          id: `${parent}/${dir || '.'}`,
+          label: dir || '/',
+          data: { t: 'folder', path: dir, count: list.length },
+          children: capped(list, `${parent}/${dir || '.'}`, view),
+        }));
     };
-    const count = (nodes: readonly Node[]): number => nodes.reduce((s, n) => s + (n.data.t === 'folder' ? n.data.count : 1), 0);
+    const count = (nodes: readonly Node[]): number => nodes.reduce((s, n) => s + (n.data.t === 'folder' || n.data.t === 'more' ? n.data.count : 1), 0);
 
     const out: Node[] = [];
     const mine = all.filter((p) => p.kind === 'device').sort(byTitle);
@@ -124,7 +147,7 @@
     for (const kind of KIND_ORDER) {
       if (kind === 'device') continue;
       // a snapshot is shown under its device, when that is in the library
-      const pages = all.filter((p) => p.kind === kind && !ownerOf(p));
+      const pages = [...all.filter((p) => p.kind === kind && !ownerOf(p)), ...listedRemote.filter((p) => p.kind === kind)];
       const children = byFolder(pages, kind);
       if (children.length)
         out.push({ id: kind, label: KIND_PLURAL[kind], data: { t: 'group', view: viewOf(kind), label: KIND_PLURAL[kind], kind, count: count(children) }, children });
@@ -138,14 +161,19 @@
         .map((p) => pageNode(p, sc.view, false, true))
         .filter((x): x is Node => !!x);
       const label = VIEWS.find((v) => v.id === sc.view)?.label ?? sc.view;
-      if (kids.length) out.push({ id: sc.view, label, data: { t: 'group', view: sc.view, label, icon: sc.icon, count: kids.length }, children: kids });
+      if (kids.length) out.push({ id: sc.view, label, data: { t: 'group', view: sc.view, label, icon: sc.icon, count: kids.length }, children: capped(kids, sc.view, sc.view) });
     }
 
     const tags = tagCounts
       .map(([t]): Node | null => {
         const pages = all.filter((p) => p.tags.includes(t) && (!filtering || matches(p) || t.includes(q)));
         if (filtering && !pages.length) return null;
-        const kids = pages.sort(byTitle).map((p): Node => ({ id: `tags/${t}>${p.name}`, label: p.title, data: { t: 'page', page: p, home: false, mixed: true } }));
+        const kids = capped(
+          pages.sort(byTitle).map((p): Node => ({ id: `tags/${t}>${p.name}`, label: p.title, data: { t: 'page', page: p, home: false, mixed: true } })),
+          `tags/${t}`,
+          'tags',
+          t,
+        );
         return { id: `tags/${t}`, label: t, data: { t: 'tag', tag: t, count: pages.length }, children: kids };
       })
       .filter((x): x is Node => !!x);
@@ -207,6 +235,7 @@
       route.go(viewOf(d.page.kind), d.page.name);
     } else if (d.t === 'group') route.go(d.view);
     else if (d.t === 'tag') route.go('tags', d.tag);
+    else if (d.t === 'more') route.go(d.view, d.page);
     else {
       flip(n);
       return;
@@ -321,6 +350,8 @@
             <span class="sub">{d.label}</span><span class="n num">{d.count}</span>
           {:else if d.t === 'folder'}
             <span class="path">{d.path || '/'}</span><span class="n num">{d.count}</span>
+          {:else if d.t === 'more'}
+            <span class="more">and <span class="num">{d.count}</span> more</span>
           {:else if d.t === 'tag'}
             <span class="tag" class:here={route.view === 'tags' && route.page === d.tag}><span class="hash">#</span>{d.tag}</span><span class="n num">{d.count}</span>
           {:else}
@@ -547,6 +578,10 @@
   }
   .head .t {
     flex: 1;
+  }
+  .more {
+    color: var(--faint);
+    font-style: italic;
   }
   .path {
     font: 500 0.75rem var(--mono);

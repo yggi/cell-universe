@@ -18,6 +18,8 @@ export interface Adapter {
   readonly modes: readonly RepositoryMode[];
   /** Whether it can put and remove; a store that can't is read-only whatever the person grants. */
   readonly writes: boolean;
+  /** The kinds whose pages stand in the app's lists though the person only reads them (decision 043); absent, none. */
+  readonly lists?: readonly string[];
 }
 
 /** A folder on this computer, picked by the person: the desktop mirror of decision 015, synced both ways. */

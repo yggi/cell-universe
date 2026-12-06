@@ -34,6 +34,7 @@ Agreed ([repositories.md](repositories.md), [decision 040](decisions/040-reposit
 - Done: the format's third version, `kind: repository`; the mirror as a repository, added and removed in Repositories with an Undo.
 - Done: cells' seed and examples as the first repository, remote and read-only at a tag, a query's source, a page made the person's by copying.
 - Done: the person's cells pages edited here as text, cells reading each change ([decision 041](decisions/041-cells-text-edited-here.md)); next, Cell studio's views through cell-ui.
+- Done: which pages stand in the lists and which are for reference, the kinds' views as queries with smart defaults, long lists grouped and drawn near the screen ([lists.md](lists.md), [decision 043](decisions/043-listed-or-for-reference.md)); next, a repository's own `lists:` and the default views as pages, once agreed.
 - SilverBullet as a repository: remote, then pull, push and sync with decision 015's conflicts.
 - A universe shared as a repository; public web sources as read-only ones, Strudel's sample maps first.
 
