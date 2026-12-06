@@ -106,7 +106,7 @@ try {
   if (!(await opfs('library/cells/bass/01-root-bass.md'))?.includes('step=2n 0 4')) fail.push('the edit was not saved');
 
   step('the save undone');
-  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await page.locator('li.toast', { hasText: 'root_bass_mine saved.' }).getByRole('button', { name: 'Undo' }).click();
   await page.waitForFunction(
     async () => {
       const dir = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('cells')).getDirectoryHandle('bass');

@@ -1,6 +1,7 @@
 // The library organised from the app (decision 026): pages put into crates and bundles, a crate ordered, a bundle's
 // slots set, a bundle made in a layout, a page moved to another name. Each a write of whole pages through the session.
 import {
+  readEntry,
   filesOf,
   layoutOf,
   LAYOUTS,
@@ -29,7 +30,8 @@ import {
   LIBRARY_PAGE,
   isEditableBundle,
 } from '../core';
-import { readBytes, removeFiles } from '../web/store';
+import { readBytes } from '../web/store';
+import { change } from './changes.svelte';
 import { dialogs } from './dialogs.svelte';
 import { editPage } from './pages.svelte';
 import { lengthOf } from './kinds';
@@ -85,13 +87,18 @@ export async function takeOutOfCrate(crate: CratePage, names: readonly string[],
 }
 
 /** A new crate under `crates/` holding the pages given, opened when `open` is said. */
-export const makeCrate = (title: string, names: readonly string[], open = false) =>
-  session.task('Making a crate…', async () => {
-    const f = newCrate(title, names, taken, now());
-    await session.write([f]);
-    session.said = names.length ? `The crate ${title} is made with ${plural(names.length, 'page')}.` : `The crate ${title} is made.`;
-    if (open) route.go('crates', f.path.slice(0, -3));
-  });
+export const makeCrate = (title: string, names: readonly string[], open = false) => {
+  let name = '';
+  return change(
+    'Making a crate…',
+    () => {
+      const f = newCrate(title, names, taken, now());
+      name = f.path.slice(0, -3);
+      return { say: names.length ? `The crate ${title} is made with ${plural(names.length, 'page')}.` : `The crate ${title} is made.`, write: [f] };
+    },
+    { made: () => open && route.go('crates', name) },
+  );
+};
 
 /** A crate put in an order once, or kept in it (`order:` on its page) as pages join. */
 export const sortCrate = (crate: CratePage, by: Order, keep = false) =>
@@ -173,19 +180,19 @@ export async function askNewBundle(names: readonly string[] = []): Promise<void>
   if (layout === null) return;
   const title = await dialogs.text({ title: 'Its title', label: 'Title', value: '', placeholder: layout ? 'My pack' : 'Live set', confirm: 'Make' });
   if (!title) return;
-  await session.task('Making a bundle…', async () => {
-    const f = layout === PACK_LAYOUT ? compositionPage(newComposition(title), { added: now() }) : newBundle(title, [], taken, now());
-    if (taken(f.path.slice(0, -3))) throw new Error(`${f.path.slice(0, -3)} is taken.`);
-    await session.write([f]);
-    const made = get(f.path.slice(0, -3));
-    if (made?.kind === 'bundle' && names.length) {
-      const { slots } = placed(made, names);
-      const r = withSlots(await text(made.name), slots);
-      if (!('problem' in r)) await session.write([{ path: f.path, data: r.text }]);
-    }
-    session.said = `The bundle ${title} is made.`;
-    route.go('bundles', f.path.slice(0, -3));
-  });
+  const f = layout === PACK_LAYOUT ? compositionPage(newComposition(title), { added: now() }) : newBundle(title, [], taken, now());
+  const name = f.path.slice(0, -3);
+  await change(
+    'Making a bundle…',
+    () => {
+      if (taken(name)) throw new Error(`${name} is taken.`);
+      // its first members placed by its layout, read from the page as the library would read it
+      const as = names.length ? readEntry(name, f.data as string) : null;
+      const filled = as && !('problems' in as) && as.page.kind === 'bundle' ? withSlots(f.data as string, placed(as.page as BundlePage, names).slots) : null;
+      return { say: `The bundle ${title} is made.`, write: [filled && !('problem' in filled) ? { path: f.path, data: filled.text } : f] };
+    },
+    { made: () => route.go('bundles', name) },
+  );
 }
 
 /** A bundle asked for (or a new one), then the pages put in it. */
@@ -208,7 +215,7 @@ const files = () => new Set(session.pages.flatMap(filesOf));
 /** A page moved to a new name: its file renamed or put in another folder, and every link to it rewritten. Undo moves it back. */
 export async function move(page: LibraryPage, to: string): Promise<boolean> {
   const there = normalName(to);
-  return session.task(
+  return change(
     'Moving…',
     async () => {
       const refs = session.library ? referencesTo(session.library, page.name) : [];
@@ -219,19 +226,9 @@ export async function move(page: LibraryPage, to: string): Promise<boolean> {
       if ('problem' in plan) throw new Error(`Not moved: ${plan.problem}.`);
       const out = [];
       for (const w of plan.write) out.push({ path: w.path, data: typeof w.data === 'string' ? w.data : await readBytes(session.store!, w.data.copyOf) });
-      await session.write(out);
-      await removeFiles(session.store!, plan.remove);
-      await session.reload();
-      if (route.page === page.name) route.go(viewOf(page.kind), there);
-      session.said = `${page.title} is now at ${there}${plan.relinked.length ? `; ${plural(plan.relinked.length, 'link')} followed it` : ''}.`;
+      return { say: `${page.title} is now at ${there}${plan.relinked.length ? `; ${plural(plan.relinked.length, 'link')} followed it` : ''}.`, write: out, remove: plan.remove };
     },
-    {
-      label: 'Undo',
-      run: () => {
-        const moved = get(there);
-        if (moved) void move(moved, page.name);
-      },
-    },
+    { made: () => route.page === page.name && route.go(viewOf(page.kind), there) },
   );
 }
 

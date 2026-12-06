@@ -12,6 +12,7 @@ export * from './audio/take';
 export * from './audio/features';
 export * from './circuit/patch';
 export * from './circuit/pack';
+export * from './library/changes';
 export * from './library/compose';
 export * from './library/crates';
 export * from './library/editing';

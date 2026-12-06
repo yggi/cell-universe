@@ -20,6 +20,7 @@ import { devices } from '../../devices.svelte';
 import { opened } from '../../opened.svelte';
 import { route } from '../../route.svelte';
 import { now, session } from '../../session.svelte';
+import { keep } from '../../changes.svelte';
 import Audition from '../../Audition.svelte';
 import type { AuditionTarget } from '../../auditions.svelte';
 import { auditionTargets } from '../../contrib/index';
@@ -160,8 +161,7 @@ export const circuitTracks: Provider = {
       run: () =>
         session.task('Making a patch…', async () => {
           const made = await patchPageFiles(initialPatch('Initial'), { title: 'Initial', taken: now(), sha256, says: 'A patch from the guide’s defaults, to start from.' });
-          await session.write(made.files);
-          session.said = `Made ${made.name}.`;
+          await keep({ say: `Made ${made.name}.`, write: made.files });
           route.go('instruments', made.name);
         }),
     }),

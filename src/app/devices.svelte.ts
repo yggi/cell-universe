@@ -29,6 +29,7 @@ import {
 import { sha256 } from '../web/codec';
 import { connectMidi, midiGranted, type Midi } from '../web/midi';
 import { now, session } from './session.svelte';
+import { change } from './changes.svelte';
 
 /** What a device holds, as its driver read it: the facts it says of itself and its slots, when, and whether it is kept. */
 export interface Holding {
@@ -152,10 +153,9 @@ class Devices {
   /** Adds a device found on MIDI ports, on audio ports, or both, as a page. */
   add(found: { readonly midi?: Found; readonly audio?: AudioFound }): Promise<boolean> {
     const name = (found.midi ?? found.audio)?.name ?? 'a device';
-    return session.task(`Adding ${name} to the library…`, async () => {
+    return change(`Adding ${name} to the library…`, () => {
       const file = devicePage(found, now());
-      await session.write([file]);
-      session.said = `Added ${file.path.slice(0, -3)}.`;
+      return { say: `Added ${file.path.slice(0, -3)}.`, write: [file] };
     });
   }
 

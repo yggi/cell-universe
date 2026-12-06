@@ -1,6 +1,7 @@
 <script lang="ts">
   // What an app said, to read again (cell-universe decision 023): a bell in the bar with how many came since it was last
-  // opened; the last ones kept, the newest first, each with its time.
+  // opened; the last ones kept, the newest first, each with its time; and below them what the app hands in (its changes).
+  import type { Snippet } from 'svelte';
   import Glyph from './Glyph.svelte';
   import type { Notices } from './notices.svelte';
 
@@ -10,7 +11,8 @@
     clear = 'Clear',
     empty = 'Nothing yet.',
     fresh = (n: number) => `${n} new`,
-  }: { notices: Notices; label?: string; clear?: string; empty?: string; fresh?: (n: number) => string } = $props();
+    children,
+  }: { notices: Notices; label?: string; clear?: string; empty?: string; fresh?: (n: number) => string; children?: Snippet } = $props();
   let open = $state(false);
   let root = $state<HTMLElement>();
   const GLYPH = { ok: 'check', info: 'info', warn: 'info', error: 'close' } as const;
@@ -45,6 +47,7 @@
           {/each}
         </ol>
       {/if}
+      {@render children?.()}
     </div>
   {/if}
 </div>

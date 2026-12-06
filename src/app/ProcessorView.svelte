@@ -7,6 +7,7 @@
   import { defaultInput, isCellsProcessor, midiOf, processed, scores } from './auditions.svelte';
   import { pageNamed } from './remotes.svelte';
   import { route } from './route.svelte';
+  import { keep } from './changes.svelte';
   import { now, session } from './session.svelte';
   import ScoreView from './ScoreView.svelte';
   import Icon from './Icon.svelte';
@@ -59,8 +60,7 @@
         added: now(),
       });
       if ('problem' in made) throw new Error(made.problem);
-      await session.write(made.files);
-      session.said = `Saved ${made.name}.`;
+      await keep({ say: `Saved ${made.name}.`, write: made.files });
       route.go('scores', made.name);
     });
   }

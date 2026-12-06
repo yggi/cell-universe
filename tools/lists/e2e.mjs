@@ -161,7 +161,7 @@ try {
   await page.getByRole('row', { name: /^repositories\/cells\/examples \d+$/ }).waitFor({ timeout: 10000 });
   if (await page.getByText(/Nothing of yours yet/).count()) fail.push('the scores’ view lists none of cells’ once ticked');
   if (await page.getByRole('button', { name: /for reference$/ }).count()) fail.push('the scores’ view still offers some for reference');
-  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await page.locator('li.toast', { hasText: 'cells: its scores in the lists.' }).getByRole('button', { name: 'Undo' }).click();
   await page.getByText(/Nothing of yours yet/).waitFor({ timeout: 10000 });
   if (/^lists:/m.test(await opfs('library/repositories/cells.md'))) fail.push('the Undo left `lists` on cells’ page');
 

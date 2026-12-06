@@ -3,7 +3,8 @@
 // this machine is kept in this browser. A view asks `settings.get(key)` and follows.
 import { readSettings, SETTINGS_PAGE, settingsOf, settingsPage, withSetting, type Setting, type SettingValue } from '../core';
 import { declaredSettings } from './contrib';
-import { editPage, undoTo } from './pages.svelte';
+import { change } from './changes.svelte';
+import { editPage } from './pages.svelte';
 import { session } from './session.svelte';
 import { keepJson, keptRecord } from './kept';
 
@@ -60,17 +61,8 @@ class Settings {
       return;
     }
     if (value === undefined || value === s.shape.default) return;
-    // the page made on the first change; its Undo leaves the page with nothing set, every setting at its default
-    const made = settingsPage({ [s.key]: value });
-    const empty = withSetting(made.data as string, s, undefined);
-    await session.task(
-      'Saving the setting…',
-      async () => {
-        await session.write([made]);
-        session.said = `${say} Kept in the library's ${SETTINGS_PAGE}.md.`;
-      },
-      'text' in empty ? undoTo([{ path: made.path, data: empty.text }], say) : undefined,
-    );
+    // the page made on the first change; its Undo takes the page away again, every setting at its default
+    await change('Saving the setting…', () => ({ say: `${say} Kept in the library's ${SETTINGS_PAGE}.md.`, write: [settingsPage({ [s.key]: value })] }));
   }
 }
 

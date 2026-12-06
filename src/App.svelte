@@ -13,12 +13,14 @@
   import Splitter from './ui/Splitter.svelte';
   import PageView from './app/PageView.svelte';
   import { route } from './app/route.svelte';
+  import { changes, undoChange } from './app/changes.svelte';
   import { session } from './app/session.svelte';
   import { remotes } from './app/remotes.svelte';
   import { writeViews } from './app/views.svelte';
   import { theme } from './app/theme.svelte';
   import Tree from './app/Tree.svelte';
   import NoticeBell from './ui/NoticeBell.svelte';
+  import ChangeList from './app/ChangeList.svelte';
   import LibraryPalette from './app/LibraryPalette.svelte';
   import type { Command } from './ui/Palette.svelte';
   import { actionsAnywhere, actionsHere, screenOf, sectionsHere, type Subject } from './app/contrib';
@@ -88,12 +90,19 @@
       hint: a.key ?? a.hint,
       run: () => void (a.run as (s: Subject) => unknown)(a.on === 'library' ? { type: 'library' } : here.subject),
     })),
+    ...(changes.latest
+      ? [{ id: 'undo', label: `Undo: ${changes.latest.what}`, group: 'Actions', hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => void undoChange() } satisfies Command]
+      : []),
     { id: 'keys', label: 'Keyboard shortcuts', group: 'Actions', hint: '?', run: () => keysSheet?.showModal() },
   ]);
   function shortcuts(e: KeyboardEvent): void {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       palette = !palette;
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !typing(e.target)) {
+      // the library's last change undone (decision 062); in a field the browser's own undo stays
+      e.preventDefault();
+      if (changes.latest && !session.busy) void undoChange();
     } else if (!typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (e.key === '?') {
         e.preventDefault();
@@ -129,7 +138,7 @@
       <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online}></span>MIDI{#if online}<span class="num">{online}</span>{/if}
     </a>
     {#if midiLog.recording}<a class="midi rec" href="#/midi" title="The MIDI log is recording a trace"><span class="led"></span>REC</a>{/if}
-    <NoticeBell {notices} />
+    <NoticeBell {notices}><ChangeList /></NoticeBell>
     <button class="ghost icon" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
       <Icon name={theme.mode === 'dark' ? 'sun' : 'moon'} />
     </button>
@@ -194,6 +203,8 @@
     <dd>Search the tree</dd>
     <dt><kbd>?</kbd></dt>
     <dd>This sheet</dd>
+    <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt>
+    <dd>Undo the library's last change; the bell lists the others</dd>
     <dt><kbd>F2</kbd></dt>
     <dd>Rename the open page</dd>
     <dt><kbd>↑</kbd> <kbd>↓</kbd></dt>

@@ -1,6 +1,6 @@
-// A page made, renamed, retagged, copied or deleted (decision 023): each a write of whole files through the session, so
-// the tree and the views follow; a delete keeps what it took until the toast's Undo is gone, and asks first when other
-// pages link to what it takes (decision 022: a loss is told before it happens).
+// A page made, renamed, retagged, copied or deleted (decision 023): each a change of whole files through the library's one
+// history (decision 062), so the tree and the views follow and the toast's Undo, Ctrl Z and the bell undo it; a delete
+// asks first when other pages link to what it takes (decision 022: a loss is told before it happens).
 import {
   copyOf,
   filesOf,
@@ -16,7 +16,8 @@ import {
   type LibraryPage,
   type RepositoryPage,
 } from '../core';
-import { readBytes, removeFiles } from '../web/store';
+import { forgetMirror, readRecord, rememberMirror, writeRecord } from '../web/mirror';
+import { change } from './changes.svelte';
 import { dialogs } from './dialogs.svelte';
 import { route, viewOf } from './route.svelte';
 import { now, session } from './session.svelte';
@@ -25,47 +26,39 @@ const taken = (n: string) => !!session.library?.pages.has(n);
 const text = (name: string) => session.textOf(name);
 
 /**
- * Pages' texts written back as they were before an edit: an Undo's work (decision 023). Every edit of a page's own text
- * keeps what it replaced until its toast is gone.
- */
-export function undoTo(before: readonly LibraryFile[], what: string): NonNullable<Parameters<typeof session.task>[2]> {
-  return {
-    label: 'Undo',
-    run: () =>
-      void session.task('Undoing…', async () => {
-        await session.write(before);
-        session.said = `Undone: ${what}`;
-      }),
-  };
-}
-
-/**
- * A page's text changed by a rule from core, written, and told with an Undo; `say` is what the toast says, the change
- * made. A change that leaves the text as it was writes nothing and says nothing.
+ * A page's text changed by a rule from core, as a change with an Undo; `say` is what the toast says, the change made. A
+ * change that leaves the text as it was writes nothing and says nothing.
  */
 export function editPage(
   what: string,
   page: { readonly name: string; readonly title: string },
-  change: (text: string) => { readonly text: string } | { readonly problem: string },
+  rule: (text: string) => { readonly text: string } | { readonly problem: string },
   say: string,
 ) {
-  const before: LibraryFile[] = [];
-  return session.task(
-    what,
-    async () => {
-      const was = await text(page.name);
-      const r = change(was);
-      if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
-      if (r.text === was) {
-        session.said = '';
-        return;
-      }
-      before.push({ path: `${page.name}.md`, data: was });
-      await session.write([{ path: `${page.name}.md`, data: r.text }]);
-      session.said = say;
-    },
-    undoTo(before, say),
-  );
+  return change(what, async () => {
+    const r = rule(await text(page.name));
+    if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
+    return { say, write: [{ path: `${page.name}.md`, data: r.text }] };
+  });
+}
+
+/** Pages' texts each changed by a rule, as one change with one Undo; a page the rule leaves as it was is left out. */
+export function editPages(
+  what: string,
+  pages: readonly LibraryPage[],
+  rule: (text: string, page: LibraryPage) => { readonly text: string } | { readonly problem: string },
+  say: string,
+) {
+  return change(what, async () => {
+    const write: LibraryFile[] = [];
+    for (const p of pages) {
+      const was = await text(p.name);
+      const r = rule(was, p);
+      if ('problem' in r) throw new Error(`${p.title}: ${r.problem}`);
+      if (r.text !== was) write.push({ path: `${p.name}.md`, data: r.text });
+    }
+    return write.length ? { say, write } : null;
+  });
 }
 
 export const retitle = (page: LibraryPage, title: string) =>
@@ -96,68 +89,54 @@ export const retag = (page: LibraryPage, tags: readonly string[]) =>
   editPage('Tagging…', page, (t) => withTags(t, tags), tags.length ? `${page.title}: ${normalTags(tags).join(', ')}.` : `${page.title} has no tags.`);
 
 /** A tag added to many pages at once, or taken from them. */
-export const tagAll = (pages: readonly LibraryPage[], tag: string, put: boolean) => {
-  const before: LibraryFile[] = [];
-  const say = `${tag} ${put ? 'added to' : 'taken from'} ${pages.length} page${pages.length === 1 ? '' : 's'}.`;
-  return session.task(
+export const tagAll = (pages: readonly LibraryPage[], tag: string, put: boolean) =>
+  editPages(
     put ? 'Tagging…' : 'Untagging…',
-    async () => {
-      const files: LibraryFile[] = [];
-      for (const p of pages) {
-        const was = await text(p.name);
-        const next = put ? [...p.tags, tag] : p.tags.filter((t) => t !== tag);
-        const r = withTags(was, next);
-        if ('problem' in r) throw new Error(`${p.title}: ${r.problem}`);
-        before.push({ path: `${p.name}.md`, data: was });
-        files.push({ path: `${p.name}.md`, data: r.text });
-      }
-      await session.write(files);
-      session.said = say;
-    },
-    undoTo(before, say),
+    pages,
+    (t, p) => withTags(t, put ? [...p.tags, tag] : p.tags.filter((x) => x !== tag)),
+    `${tag} ${put ? 'added to' : 'taken from'} ${pages.length} page${pages.length === 1 ? '' : 's'}.`,
   );
-};
 
 /** Tags added to many pages, each its own, at once with one Undo (decision 033's suggestions taken). */
 export const addTags = (changes: readonly { readonly page: LibraryPage; readonly tags: readonly string[] }[]) => {
-  const before: LibraryFile[] = [];
   const todo = changes.filter((c) => c.tags.some((t) => !c.page.tags.includes(t)));
+  const own = new Map(todo.map((c) => [c.page.name, c.tags]));
   const n = todo.reduce((k, c) => k + c.tags.filter((t) => !c.page.tags.includes(t)).length, 0);
-  const say = `${n} tag${n === 1 ? '' : 's'} added to ${todo.length} page${todo.length === 1 ? '' : 's'}.`;
-  return session.task(
+  return editPages(
     'Tagging…',
-    async () => {
-      const files: LibraryFile[] = [];
-      for (const { page, tags } of todo) {
-        const was = await text(page.name);
-        const r = withTags(was, [...page.tags, ...tags.filter((t) => !page.tags.includes(t))]);
-        if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
-        before.push({ path: `${page.name}.md`, data: was });
-        files.push({ path: `${page.name}.md`, data: r.text });
-      }
-      await session.write(files);
-      session.said = say;
-    },
-    undoTo(before, say),
+    todo.map((c) => c.page),
+    (t, p) => withTags(t, [...p.tags, ...(own.get(p.name) ?? []).filter((x) => !p.tags.includes(x))]),
+    `${n} tag${n === 1 ? '' : 's'} added to ${todo.length} page${todo.length === 1 ? '' : 's'}.`,
   );
 };
 
-export const makeNote = (title: string, body?: string) =>
-  session.task('Making a note…', async () => {
-    const f = newNote(title || 'Untitled', taken, now(), body);
-    await session.write([f]);
-    session.said = `The note ${title || 'Untitled'} is made.`;
-    route.go('data', f.path.slice(0, -3));
-  });
+/** A note made, and opened unless `open` is false; `made` is told its name. */
+export function makeNote(title: string, body?: string) {
+  let name = '';
+  return change(
+    'Making a note…',
+    () => {
+      const f = newNote(title || 'Untitled', taken, now(), body);
+      name = f.path.slice(0, -3);
+      return { say: `The note ${title || 'Untitled'} is made.`, write: [f] };
+    },
+    { made: () => route.go('data', name) },
+  );
+}
 
-export const duplicate = (page: LibraryPage) =>
-  session.task('Copying…', async () => {
-    const f = copyOf(page, await text(page.name), taken, now());
-    if ('problem' in f) throw new Error(f.problem);
-    await session.write([f]);
-    session.said = `Copied ${page.title}.`;
-    route.go(viewOf(page.kind), f.path.slice(0, -3));
-  });
+export const duplicate = (page: LibraryPage) => {
+  let name = '';
+  return change(
+    'Copying…',
+    async () => {
+      const f = copyOf(page, await text(page.name), taken, now());
+      if ('problem' in f) throw new Error(f.problem);
+      name = f.path.slice(0, -3);
+      return { say: `Copied ${page.title}.`, write: [f] };
+    },
+    { made: () => route.go(viewOf(page.kind), name) },
+  );
+};
 
 /** A delete asked first when other pages link to what it takes (decision 022), then done, with an Undo. */
 export async function askDelete(page: LibraryPage): Promise<boolean> {
@@ -165,7 +144,7 @@ export async function askDelete(page: LibraryPage): Promise<boolean> {
   if (refs.length) {
     const yes = await dialogs.ask({
       title: `Delete ${page.title}?`,
-      body: `${refs.length === 1 ? 'A page links to it; that link' : `${refs.length} links point to it; they`} will point at nothing. Undo stays on the toast for a while.`,
+      body: `${refs.length === 1 ? 'A page links to it; that link' : `${refs.length} links point to it; they`} will point at nothing. Undo takes it back, from the toast, Ctrl Z or the bell.`,
       list: refs.map((r) => `${r.from.title} (${r.key})`),
       confirm: 'Delete',
       danger: true,
@@ -218,74 +197,76 @@ export async function removeAll(pages: readonly LibraryPage[]): Promise<boolean>
   const refs = session.library ? pages.flatMap((p) => referencesTo(session.library!, p.name)).filter((r) => !names.has(r.from.name)) : [];
   const yes = await dialogs.ask({
     title: `Delete ${pages.length} page${pages.length === 1 ? '' : 's'}?`,
-    body: `Their files go with them${refs.length ? `, and ${refs.length} link${refs.length === 1 ? '' : 's'} from other pages will point at nothing` : ''}. Undo stays on the toast for a while.`,
+    body: `Their files go with them${refs.length ? `, and ${refs.length} link${refs.length === 1 ? '' : 's'} from other pages will point at nothing` : ''}. Undo takes it back, from the toast, Ctrl Z or the bell.`,
     list: pages.map((p) => p.title),
     confirm: 'Delete',
     danger: true,
   });
   if (!yes) return false;
-  let kept: LibraryFile[] = [];
-  return session.task(
-    'Deleting…',
-    async () => {
-      const paths = pages.flatMap(filesOf);
-      kept = await Promise.all(paths.map(async (path) => ({ path, data: await readBytes(session.store!, path) })));
-      await removeFiles(session.store!, paths);
-      await session.reload();
-      if (route.page && names.has(route.page)) route.go(route.view);
-      session.said = `Deleted ${pages.length} page${pages.length === 1 ? '' : 's'}.`;
-    },
-    {
-      label: 'Undo',
-      run: () =>
-        void session.task('Restoring…', async () => {
-          await session.write(kept);
-          session.said = `${pages.length} page${pages.length === 1 ? ' is' : 's are'} back.`;
-        }),
-    },
-  );
+  return change('Deleting…', () => ({ say: `Deleted ${pages.length} page${pages.length === 1 ? '' : 's'}.`, remove: pages.flatMap(filesOf) }), {
+    made: () => route.page && names.has(route.page) && route.go(route.view),
+  });
 }
 
-/** The page and its attachment deleted, kept in memory for an Undo that writes them back as they were. */
+/** The page and its attachment deleted, kept in the history for its Undo. */
 export function remove(page: LibraryPage): Promise<boolean> {
-  let kept: LibraryFile[] = [];
-  return session.task(
-    'Deleting…',
-    async () => {
-      const paths = filesOf(page);
-      kept = await Promise.all(paths.map(async (path) => ({ path, data: await readBytes(session.store!, path) })));
-      await removeFiles(session.store!, paths);
-      await session.reload();
-      if (route.page === page.name) route.go(route.view);
-      session.said = `Deleted ${page.title}${paths.length > 1 ? ' and its file' : ''}.`;
-    },
-    {
-      label: 'Undo',
-      run: () =>
-        void session.task('Restoring…', async () => {
-          await session.write(kept);
-          session.said = `${page.title} is back.`;
-        }),
-    },
-  );
+  const paths = filesOf(page);
+  return change('Deleting…', () => ({ say: `Deleted ${page.title}${paths.length > 1 ? ' and its file' : ''}.`, remove: paths }), {
+    made: () => route.page === page.name && route.go(route.view),
+  });
+}
+
+/**
+ * A repository removed: its page goes; the mirror's also stops this browser syncing with its folder, which keeps its
+ * files, and undoing it connects the folder again as it was.
+ */
+export async function removeRepository(page: RepositoryPage): Promise<boolean> {
+  const store = session.store;
+  if (!store) return false;
+  const mirror = session.mirrorPage?.name === page.name ? session.mirror : null;
+  const yes = await dialogs.ask({
+    title: `Remove ${page.title}?`,
+    body: mirror ? `Its page goes, and this browser stops syncing with ${mirror.folder.name}; the folder keeps its files.` : 'Its page goes; what it holds stays where it is.',
+    confirm: 'Remove',
+    danger: true,
+  });
+  if (!yes) return false;
+  return change(`Removing ${page.title}…`, async () => {
+    const record = mirror ? await readRecord(store) : null;
+    if (mirror) {
+      await forgetMirror(store);
+      session.mirror = null;
+    }
+    return {
+      say: `${page.title} is removed${mirror ? `; ${mirror.folder.name} keeps its files` : ''}.`,
+      remove: [`${page.name}.md`],
+      ...(mirror
+        ? {
+            also: async () => {
+              await rememberMirror(mirror.folder);
+              if (record) await writeRecord(store, record);
+              session.mirror = { folder: mirror.folder, granted: mirror.granted, ...(record ? { synced: record.synced } : {}) };
+            },
+          }
+        : {}),
+    };
+  });
 }
 
 /** A tag renamed on every page that carries it (merged into the new one where a page has both). */
-export const renameTag = (from: string, to: string) =>
-  session.task('Renaming the tag…', async () => {
-    const pages = session.pages.filter((p) => p.tags.includes(from));
-    const files: LibraryFile[] = [];
-    for (const p of pages) {
-      const r = withTags(
-        await text(p.name),
-        p.tags.map((t) => (t === from ? to : t)),
-      );
-      if ('problem' in r) throw new Error(`${p.title}: ${r.problem}`);
-      files.push({ path: `${p.name}.md`, data: r.text });
-    }
-    await session.write(files);
-    session.said = `${from} is now ${to} on ${pages.length} page${pages.length === 1 ? '' : 's'}.`;
-  });
+export const renameTag = (from: string, to: string) => {
+  const pages = session.pages.filter((p) => p.tags.includes(from));
+  return editPages(
+    'Renaming the tag…',
+    pages,
+    (t, p) =>
+      withTags(
+        t,
+        p.tags.map((x) => (x === from ? to : x)),
+      ),
+    `${from} is now ${to} on ${pages.length} page${pages.length === 1 ? '' : 's'}.`,
+  );
+};
 
 /** The keys the format gives meaning to, which only their own controls change (docs/format.md). */
 export const PROTECTED = new Set([

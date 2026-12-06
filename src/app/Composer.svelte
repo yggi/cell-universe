@@ -21,6 +21,7 @@
     SAMPLE_SECONDS,
     SLOT_KINDS,
     type BundlePage,
+    type LibraryFile,
     type SlotKind,
   } from '../core';
   import { deflate } from '../web/codec';
@@ -32,6 +33,7 @@
   import PageList from './PageList.svelte';
   import { carry, taken, takenPages } from './dnd';
   import { now, session } from './session.svelte';
+  import { change } from './changes.svelte';
 
   let what = $state<SlotKind>('samples');
   let selected = $state<number | null>(0);
@@ -93,15 +95,17 @@
     else if (name === '') composer.set(newComposition('New pack'), false);
   };
 
+  let file: LibraryFile | undefined;
   const save = () =>
-    session.task('Saving the pack…', async () => {
-      const previous = c.bundle ? library?.pages.get(c.bundle) : undefined;
-      const file = compositionPage(c, { added: now(), ...(previous?.kind === 'bundle' ? { previous } : {}) });
-      await session.write([file]);
-      composer.set({ ...c, bundle: file.path.slice(0, -3) }, false);
-      session.said = `Saved ${file.path}.`;
-    });
-
+    change(
+      'Saving the pack…',
+      () => {
+        const previous = c.bundle ? library?.pages.get(c.bundle) : undefined;
+        file = compositionPage(c, { added: now(), ...(previous?.kind === 'bundle' ? { previous } : {}) });
+        return { say: `Saved ${file.path}.`, write: [file] };
+      },
+      { made: () => file && composer.set({ ...c, bundle: file.path.slice(0, -3) }, false) },
+    );
   const build = () =>
     session.task('Building the pack…', async () => {
       if (!session.store || !library) return;

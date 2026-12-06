@@ -35,6 +35,7 @@ import { cells } from './cells.svelte';
 import { dialogs } from './dialogs.svelte';
 import { route, viewOf } from './route.svelte';
 import { now, session } from './session.svelte';
+import { keep } from './changes.svelte';
 
 /** A remote repository's state here: reading, read (how many pages), or why not. */
 export interface RemoteState {
@@ -215,8 +216,7 @@ class Remotes {
     if (address === null) return false;
     return session.task('Adding the space…', async () => {
       const r = repositoryPage({ title: 'SilverBullet', adapter: SILVERBULLET.id, address: address.trim(), mode: 'remote', access: 'read', added: now() }, session.taken);
-      await session.write([{ path: `${r.name}.md`, data: r.text }]);
-      session.said = `The space at ${address.trim()} added.`;
+      await keep({ say: `The space at ${address.trim()} added.`, write: [{ path: `${r.name}.md`, data: r.text }] });
       route.go('repositories', r.name);
     });
   }
@@ -238,8 +238,7 @@ class Remotes {
         { title: at === CELLS_TAG ? 'cells' : `cells ${at}`, adapter: CELLS.id, address: cellsAddress(at), mode: 'remote', access: 'read', added: now() },
         session.taken,
       );
-      await session.write([{ path: `${r.name}.md`, data: r.text }]);
-      session.said = `cells ${at} added.`;
+      await keep({ say: `cells ${at} added.`, write: [{ path: `${r.name}.md`, data: r.text }] });
       route.go('repositories', r.name);
     });
   }
@@ -265,8 +264,7 @@ class Remotes {
       const base = homeOf(root, name);
       let home = base;
       for (let i = 2; session.library?.pages.has(home); i++) home = `${base}-${i}`;
-      await session.write([{ path: `${home}.md`, data: text }]);
-      session.said = `${page.title} is yours, in ${home}.`;
+      await keep({ say: `${page.title} is yours, in ${home}.`, write: [{ path: `${home}.md`, data: text }] });
       route.go(viewOf(page.kind), home);
     });
   }

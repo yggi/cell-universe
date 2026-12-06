@@ -1,11 +1,13 @@
-// What an agent may do through the bridge (decision 057), first what only reads: the library at a glance, a query in
-// the views' own language (decision 035), a page, the devices. The link's own settings are a group of the Settings view,
-// kept in this browser (decision 050).
+// What an agent may do through the bridge (decision 057): what only reads, the library at a glance, a query in the views'
+// own language (decision 035), a page, the devices; then what changes the library, each change in its one history with
+// an Undo (decision 062, `agent-changes.ts`). The link's own settings are a group of the Settings view, kept in this
+// browser (decision 050).
 import { MAX_ROWS, nearNames, overviewOf, pageAnswer, queryAnswer, said, type DevicePage } from '../../core';
 import AgentSettings from '../settings/AgentSettings.svelte';
 import { devices } from '../devices.svelte';
 import { everyPage, pageNamed, remotes } from '../remotes.svelte';
 import { session } from '../session.svelte';
+import { agentChanges } from './agent-changes';
 import { FIELDS } from './index';
 import type { AgentTool, Provider } from './types';
 
@@ -125,5 +127,5 @@ export const agentProvider: Provider = {
       component: AgentSettings,
     },
   ],
-  agentTools: [overview, query, page, deviceList],
+  agentTools: [overview, query, page, deviceList, ...agentChanges],
 };

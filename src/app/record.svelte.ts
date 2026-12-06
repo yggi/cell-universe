@@ -29,6 +29,7 @@ import { devices } from './devices.svelte';
 import { play, stop } from './audio';
 import { chop } from './edits.svelte';
 import { remove, retitle } from './pages.svelte';
+import { changes } from './changes.svelte';
 import { now, session } from './session.svelte';
 import { fileOf } from './page-file';
 
@@ -229,7 +230,7 @@ class Recorder {
           },
         );
         if ('problem' in got) throw new Error(got.problem);
-        await session.write(got.files);
+        await changes.apply({ say: `${title} recorded.`, write: got.files }, 'person');
         const peaks: Peaks | undefined = t.minmax.length && t.rate ? { block: PEAK_BLOCK, rate: t.rate, frames: t.frames, minmax: t.minmax } : undefined;
         if (peaks) await keepPeaks(session.store!, got.hash, peaks); // decision 030
         await dropTake(t.path);

@@ -29,6 +29,7 @@ import { hold } from './player';
 import { devices } from './devices.svelte';
 import { editPage } from './pages.svelte';
 import { now, session } from './session.svelte';
+import { keep } from './changes.svelte';
 
 /** A setup's devices and routes: a page's, or the current one's. */
 export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes'>;
@@ -105,8 +106,10 @@ class Setups {
     let unique = name;
     for (let i = 2; session.library?.pages.has(unique); i++) unique = `${name}-${i}`;
     const ok = await session.task(`Saving the setup ${title}…`, async () => {
-      await session.write([{ path: `${unique}.md`, data: writePage({ frontmatter: setupFrontmatter(title, now(), setup), body: 'What is plugged in, and how it is wired.\n' }) }]);
-      session.said = `Saved ${unique}.`;
+      await keep({
+        say: `Saved ${unique}.`,
+        write: [{ path: `${unique}.md`, data: writePage({ frontmatter: setupFrontmatter(title, now(), setup), body: 'What is plugged in, and how it is wired.\n' }) }],
+      });
     });
     return ok ? unique : undefined;
   }

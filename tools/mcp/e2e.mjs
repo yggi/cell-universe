@@ -1,7 +1,8 @@
 // The agent bridge end to end (decision 057), by hand, not by verify (about 20 s): Vite serves the app, the bridge is
 // started as an agent's client starts it and spoken to over its stdio, the tab is linked from Settings → Agent in
-// headless Chromium, each tool is called and answered from the tab, a wrong argument is said, a reload links again,
-// and Unlink takes the tools away.
+// headless Chromium, each tool is called and answered from the tab, a wrong argument is said; the agent writes a note,
+// tags it twice and undoes the second, refused the first since it changed after, makes a crate the person's Ctrl Z
+// takes away again (decision 062); a reload links again, and Unlink takes the tools away.
 //   node tools/mcp/e2e.mjs
 
 import { spawn } from 'node:child_process';
@@ -72,7 +73,19 @@ try {
   await waitFor(() => (changes() > before ? true : undefined), 'list_changed as the tab sends its tools');
   const names = await toolNames();
   check(
-    ['library_overview', 'library_query', 'library_page', 'devices'].every((n) => names.includes(n)),
+    [
+      'library_overview',
+      'library_query',
+      'library_page',
+      'devices',
+      'tag_pages',
+      'write_note',
+      'make_crate',
+      'add_to_crate',
+      'compose_pack',
+      'library_changes',
+      'undo_change',
+    ].every((n) => names.includes(n)),
     `the tab's tools are listed: ${names.join(', ')}`,
   );
 
@@ -91,6 +104,42 @@ try {
   const devs = await call('devices');
   check(!devs.isError && /devices are plugged in/.test(devs.content[0].text), 'devices reads the devices');
   check(/answered 7 calls, the last devices/.test(await group.innerText()), 'the tab shows what it answered');
+
+  // ── what changes the library, each change in its one history (decision 062) ─────────────────────────────────────
+  const field = (r, key) => new RegExp(`"${key}": ?"?([^",\n]+)"?`).exec(r.content[0].text)?.[1];
+  const wrote = await call('write_note', { title: 'Ideas', body: 'Kicks to try.' });
+  const note = field(wrote, 'name');
+  check(!wrote.isError && note === 'notes/ideas' && field(wrote, 'change'), 'write_note writes a note and names its change');
+  const tagged = await call('tag_pages', { pages: [note], add: ['idea'] });
+  const later = await call('tag_pages', { pages: [note], add: ['later'] });
+  const refused = await call('undo_change', { id: Number(field(tagged, 'change')) });
+  check(refused.isError && /changed since/.test(refused.content[0].text), 'undo_change refuses a change whose files were changed since');
+  const undone = await call('undo_change', { id: Number(field(later, 'change')) });
+  const read = await call('library_page', { name: note });
+  check(!undone.isError && /idea/.test(read.content[0].text) && !/later/.test(read.content[0].text), 'and undoes the latest, its tag gone and the first kept');
+  const crate = await call('make_crate', { title: 'Agent picks', members: [note] });
+  const crateName = field(crate, 'name');
+  check(!crate.isError && crateName === 'crates/agent-picks', 'make_crate makes a crate of pages');
+  const again = await call('add_to_crate', { crate: crateName, members: [note] });
+  check(!again.isError && /holds them all already/.test(again.content[0].text), 'add_to_crate leaves a crate holding them as it was');
+  const pack = await call('compose_pack', { title: 'Agent pack', samples: [note] });
+  check(pack.isError && /can’t be one of a pack’s samples/.test(pack.content[0].text), 'compose_pack refuses a page that doesn’t fit a slot');
+  const history = await call('library_changes');
+  check(
+    !history.isError && /"by": ?"agent"/.test(history.content[0].text) && /"undone": ?true/.test(history.content[0].text),
+    'library_changes lists the agent’s changes, one undone',
+  );
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  check(await page.getByRole('list', { name: 'Changes' }).getByText('by the agent').first().isVisible(), 'the bell lists them, marked as the agent’s');
+  await page.keyboard.press('Escape');
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+z');
+  let crateGone = false;
+  for (let i = 0; i < 40 && !crateGone; i++) {
+    crateGone = (await call('library_page', { name: crateName })).isError;
+    if (!crateGone) await page.waitForTimeout(100);
+  }
+  check(crateGone, 'Ctrl Z in the app undoes the latest change, the crate gone');
 
   before = changes();
   await page.reload();
