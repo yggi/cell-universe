@@ -1,11 +1,16 @@
 <script lang="ts">
-  // The EP-133's panel (cell-universe#3): its sounds by slot as last read, listed or pulled into the library as WAV
-  // recordings (its actions, decision 037), with the pull's progress. Reads only: nothing is written to the device (decision 004).
-  import { isItem, type DevicePage } from '../../core';
+  // A sampler's slots as last read (decision 047, cell-universe#3), for any driver whose read pulls its samples: how many,
+  // how many the library keeps, a pull's progress, and each slot with its name, a link to its recording when kept, and,
+  // with the device plugged in, pulled alone or played on the device's own speaker. Reads only: nothing is written to the
+  // device (decision 004).
+  import { driverOf, isItem, type DevicePage } from '../../core';
+  import Icon from '../Icon.svelte';
   import { devices } from '../devices.svelte';
+  import { notify } from '../notify.svelte';
   import { session } from '../session.svelte';
 
   let { page, compact = false }: { page: DevicePage; compact?: boolean } = $props();
+  const store = $derived(driverOf(page.driver)?.samples);
   const holding = $derived(devices.holdingOf(page));
   const items = $derived([...(session.library?.pages.values() ?? [])].filter(isItem));
   const found = $derived(devices.foundFor(page));
@@ -13,10 +18,18 @@
   const sounds = $derived(holding?.placements ?? []);
   const kept = $derived(sounds.filter((p) => p.item && items.some((i) => i.hash === p.item)).length);
   const pct = $derived(pull?.progress && pull.progress.total ? Math.round((100 * pull.progress.done) / pull.progress.total) : 0);
+  const sounding = $derived(devices.sounding[page.name]);
+  const busy = $derived(!!devices.pull || !!devices.reading);
   const PHASE = { listing: 'Listing', naming: 'Naming', pulling: 'Pulling' } as const;
+
+  async function play(slot: string): Promise<void> {
+    if (sounding === slot) return void devices.silence(page);
+    const problem = await devices.audition(page, slot);
+    if (problem) notify(problem, 'warn');
+  }
 </script>
 
-<div class="ep">
+<div class="samples">
   <div class="meters">
     <div>
       <p class="label">Sounds</p>
@@ -35,16 +48,47 @@
       {#if pull.progress?.current}<p class="soft small num">{pull.progress.current}</p>{/if}
     </div>
   {:else if found && !compact}
-    <p class="soft small">Pull samples takes what the library lacks; a slot already kept is not read again. About a minute per 4 MB.</p>
+    <p class="soft small">
+      Pull samples takes what the library lacks; a slot already kept is not read again. About a minute per 4 MB.
+      {#if store?.audition}A slot’s ▶ plays it on the device’s own speaker.{/if}
+    </p>
   {/if}
 
   {#if sounds.length && !compact}
     <ol class="slots">
       {#each sounds as s (s.slot)}
         {@const item = s.item ? items.find((i) => i.hash === s.item) : undefined}
-        <li class:kept={item}>
+        <li class:kept={item} class:sounding={sounding === s.slot}>
           <span class="n num">{s.slot}</span>
-          {#if item}<a href="#/recordings/{item.name}">{s.name ?? item.title}</a>{:else}<span class="soft">{s.name ?? '—'}</span>{/if}
+          {#if item}<a href="#/recordings/{item.name}">{s.name ?? item.title}</a>{:else}<span class="soft name">{s.name ?? '—'}</span>{/if}
+          {#if found}
+            <span class="acts">
+              {#if store?.audition}
+                <button
+                  type="button"
+                  class="ghost"
+                  aria-label="{sounding === s.slot ? 'Stop' : 'Play'} {s.slot} on {page.title}"
+                  title="{sounding === s.slot ? 'Stop' : 'Play'} on {page.title}"
+                  disabled={busy}
+                  onclick={() => play(s.slot)}
+                >
+                  <Icon name={sounding === s.slot ? 'stop' : 'play'} size="0.85em" />
+                </button>
+              {/if}
+              {#if !item}
+                <button
+                  type="button"
+                  class="ghost"
+                  aria-label="Pull {s.slot}"
+                  title="Pull {s.slot} alone"
+                  disabled={busy}
+                  onclick={() => devices.pullSamples(page, { download: true, only: [s.slot] })}
+                >
+                  <Icon name="import" size="0.85em" />
+                </button>
+              {/if}
+            </span>
+          {/if}
         </li>
       {/each}
     </ol>
@@ -52,7 +96,7 @@
 </div>
 
 <style>
-  .ep {
+  .samples {
     display: flex;
     flex-direction: column;
     gap: 0.8rem;
@@ -101,7 +145,7 @@
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
     gap: 1px;
     background: var(--line);
     border: 1px solid var(--line);
@@ -114,15 +158,20 @@
     gap: 0.6rem;
     align-items: center;
     min-height: 32px;
-    padding: 0 0.6rem;
+    padding: 0 0.3rem 0 0.6rem;
     font-size: 0.82rem;
     min-width: 0;
   }
   .slots li.kept {
     background: var(--panel);
   }
+  .slots li.sounding {
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
   .slots a,
-  .slots span:last-child {
+  .name {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -137,5 +186,13 @@
   .n {
     color: var(--faint);
     font-size: 0.72rem;
+  }
+  .acts {
+    display: inline-flex;
+    margin-left: auto;
+  }
+  .acts button {
+    min-height: 28px;
+    padding: 0 0.4rem;
   }
 </style>

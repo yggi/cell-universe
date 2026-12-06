@@ -71,7 +71,7 @@ describe('what the providers offer where', () => {
   });
 
   it("draws a page's body from its blocks, a driver's standing in for the generic, a card only the compact", () => {
-    expect(ids(blocksHere(page('devices/ct')))).toEqual(['device', 'ct-synths', 'controls']);
+    expect(ids(blocksHere(page('devices/ct')))).toEqual(['device', 'ct-synths', 'sample-routes', 'controls']);
     expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths']);
     expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
     expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw
@@ -86,7 +86,7 @@ describe('what the providers offer where', () => {
 
   it('offers a recording as each driver hears it', () => {
     const wav = readLibrary({ 'universe.md': `---\nformat: ${FORMAT}\n---\n`, 'k.md': '---\nkind: recording\ntitle: K\nfile: k.wav\nformat: wav\n---\n' }).pages.get('k')!;
-    expect(ids(actionsHere({ type: 'page', page: wav }))).toEqual(expect.arrayContaining(['hear-ct', 'hear-ep']));
+    expect(ids(actionsHere({ type: 'page', page: wav }))).toEqual(expect.arrayContaining(['hear-circuit-tracks', 'hear-ep-133', 'save-for-ep-133']));
   });
 
   it('lets a crate, an editable bundle and a tag take dropped pages, and nothing take itself', () => {

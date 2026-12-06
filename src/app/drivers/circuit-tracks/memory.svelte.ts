@@ -27,6 +27,7 @@ import {
   type TrackId,
 } from '../../../core';
 import { sha256 } from '../../../web/codec';
+import { chosen } from '../chosen.svelte';
 import { devices } from '../../devices.svelte';
 import { dialogs } from '../../dialogs.svelte';
 import { now, session } from '../../session.svelte';
@@ -51,8 +52,6 @@ export interface SynthMemory {
 
 export interface DeviceMemory {
   readonly synths: readonly [SynthMemory, SynthMemory];
-  /** The track chosen, on the face or on the device. */
-  readonly track: TrackId;
   /** What is under way, in words. */
   readonly busy: string;
   /** What was last said: a problem, or what the device did. */
@@ -60,7 +59,7 @@ export interface DeviceMemory {
 }
 
 const UNREAD: SynthMemory = { body: null, from: 'not read yet', edited: false };
-const FRESH: DeviceMemory = { synths: [UNREAD, UNREAD], track: 'synth1', busy: '', note: '' };
+const FRESH: DeviceMemory = { synths: [UNREAD, UNREAD], busy: '', note: '' };
 const nameOf = (body: Uint8Array | null) => {
   const p = body && patchOf(body);
   return p && !('problem' in p) ? p.name : '';
@@ -100,8 +99,13 @@ class CircuitMemory {
     });
   }
 
+  /** The track chosen on the face, on the device or here (decision 047): the face's choice, Synth 1 until one is made. */
+  track(page: DevicePage): TrackId {
+    return chosen.of(page, 'synth1') as TrackId;
+  }
+
   choose(page: DevicePage, track: TrackId): void {
-    if (this.of(page).track !== track) this.#set(page, () => ({ track }));
+    chosen.set(page, track);
   }
 
   /** A library page's patch, found by the hash of its file, if the library holds one. */

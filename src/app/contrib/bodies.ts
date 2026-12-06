@@ -4,6 +4,7 @@
 import { driverOf, isItem, isSnapshot, isWav, speaksMidi } from '../../core';
 import Placements from '../blocks/Placements.svelte';
 import RecordingBlock from '../blocks/RecordingBlock.svelte';
+import SetupBlock from '../blocks/SetupBlock.svelte';
 import SnapshotBlock from '../blocks/SnapshotBlock.svelte';
 import BundleView from '../BundleView.svelte';
 import CrateView from '../CrateView.svelte';
@@ -65,6 +66,14 @@ export const bodies: Provider = {
       when: (s) => s.page.kind === 'device' && !!devices.foundFor(s.page) && !!driverOf(s.page.driver)?.remoteControl,
       component: RemoteControl,
       props: (s) => ({ page: s.page, control: s.page.kind === 'device' ? driverOf(s.page.driver)?.remoteControl : undefined }),
+    }),
+    block({
+      id: 'setup',
+      on: 'page',
+      order: 10,
+      when: (s) => s.page.kind === 'setup',
+      component: SetupBlock,
+      props: (s) => (s.page.kind === 'setup' ? { setup: s.page, page: s.page } : { setup: { devices: [], routes: [] } }),
     }),
     block({ id: 'controls', on: 'page', order: 80, when: (s) => s.page.kind === 'device' && speaksMidi(driverOf(s.page.driver)), component: DeviceControls, props: page }),
   ],

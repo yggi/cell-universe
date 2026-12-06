@@ -9,6 +9,7 @@
 import type { Session } from '@yggi/ep133-sysex';
 import type { Placement } from '../format/library';
 import type { RemoteControl } from './remote-control';
+import type { SampleStore } from './samples';
 
 /** Decision 004's tiers: reading; writing what a vendor documents; writing what a vendor's tool was recorded doing. */
 export type Tier = 'read' | 'spec' | 'replay';
@@ -64,6 +65,10 @@ export interface ReadOptions {
   /** What the library already holds of the device, so an unchanged slot is not pulled again. */
   readonly kept?: readonly Kept[];
   readonly onProgress?: (progress: Progress) => void;
+  /** Only these slots named and pulled; every other slot listed is placed as `placed` had it (decision 047). */
+  readonly only?: readonly string[];
+  /** The last snapshot's placements, for the slots a read with `only` leaves alone. */
+  readonly placed?: readonly Placement[];
   /** Stops the read between requests; what was read until then is returned. */
   readonly signal?: { readonly aborted: boolean };
 }
@@ -121,6 +126,18 @@ export interface Driver {
   readonly audio?: readonly { readonly pattern: RegExp; readonly seen: string; readonly except?: RegExp }[];
   /** Reads its state over a link; absent when nothing may be asked of it yet. */
   readonly read?: (link: Link, options?: ReadOptions) => Promise<DeviceState>;
+  /**
+   * A round trip that shows it answers MIDI both ways (decision 048): a request its maker documents or its maker's tool
+   * was recorded sending, and whether a reply came; absent when nothing may be asked of it.
+   */
+  readonly probe?: (link: Link) => Promise<boolean>;
+  /**
+   * A note that makes it sound, as its maker documents it, with where (decision 048): played to hear whether its audio
+   * reaches the computer; a note, as its remote control plays, so nothing is kept (decision 020). Channel 1–16.
+   */
+  readonly trigger?: { readonly channel: number; readonly note: number; readonly velocity: number; readonly seen: string };
+  /** Its samples, when it is a sampler: its slots, how they come and go, heard on it (decision 047). */
+  readonly samples?: SampleStore;
   /** A panel that plays and controls it live (decision 020); absent when it has none yet. */
   readonly remoteControl?: RemoteControl;
 }

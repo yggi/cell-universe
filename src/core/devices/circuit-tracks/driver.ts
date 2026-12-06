@@ -10,7 +10,7 @@
 import type { Driver, DeviceState, Held, Link } from '../driver';
 import { readPatchSysex } from '../../circuit/patch';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
-import { currentPatches } from './sysex';
+import { currentPatch, currentPatches } from './sysex';
 
 export async function readCircuitTracks(link: Link): Promise<DeviceState> {
   const held: Held[] = [];
@@ -53,7 +53,14 @@ export const CIRCUIT_TRACKS_DRIVER: Driver = {
     },
   ],
   read: readCircuitTracks,
+  probe: async (link) => !!(await currentPatch(link, 0)),
+  trigger: { channel: 10, note: 60, velocity: 100, seen: "Novation's Programmer's Reference Guide v3, p. 11: Drum 1 is note 60 on channel 10, its default" },
   remoteControl: CIRCUIT_TRACKS_CONTROL,
+  samples: {
+    slots: { first: 1, last: 64, digits: 2 },
+    pull: { via: 'file', how: 'a .circuittrackspack read into the library, its 64 samples each a recording (decision 009)', standing: 'done' },
+    send: { via: 'file', how: 'a pack composed here, every sample rendered at 48 kHz, sent with Novation Components (decision 009)', standing: 'done' },
+  },
   capabilities: [
     { what: 'Packs read into the library', tier: 'read', standing: 'done', via: '.circuittrackspack files' },
     { what: 'Packs composed and built', tier: 'read', standing: 'done', via: 'a file, sent with Novation Components (decision 009)', issue: '#4' },

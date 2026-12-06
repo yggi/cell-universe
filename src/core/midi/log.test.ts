@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from 'vitest';
 import { CIRCUIT_TRACKS_CONTROL } from '../devices/circuit-tracks/remote';
-import { EP_133_CONTROL } from '../devices/ep-133-control';
+import { EP_133_CONTROL } from '../devices/ep-133/remote';
 import { readPage } from '../format/page';
 import { addressOf, addressOfMessage, controlsValue, indexControls, learnedControls, Learner, type NamedControl } from './controls';
 import { describe, fromHex, hex, makerOf, noteName } from './describe';
