@@ -4,7 +4,6 @@
 // working memory (Replace Current Patch, p. 13; decision 009), asks first once a visit (decision 022), keeps what it
 // overwrites as a snapshot before (decision 004), and reads the synth back to check it took.
 import {
-  CIRCUIT_TRACKS_CONTROL,
   currentPatch,
   fieldValue,
   heldPatch,

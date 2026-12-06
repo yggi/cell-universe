@@ -29,7 +29,6 @@ import { ParameterReader, readChannelMessage } from '@yggi/webmidi/core';
 import { sha256 } from '../web/codec';
 import type { Tapped } from '../web/midi';
 import { devices } from './devices.svelte';
-import { keepJson, keptRecord } from './kept';
 import { channelsSet } from './drivers/channels';
 import { editPage } from './pages.svelte';
 import { route } from './route.svelte';

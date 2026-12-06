@@ -1,10 +1,9 @@
-// What the context pane does to the library (decision 017): a page put into a crate or a pack or taken out, a crate
-// made, a file downloaded. Each is a write of whole pages through the session, so the tree and the views follow.
+// What the context pane does to a page (decision 017): its file or its markdown downloaded, a recording's edit saved,
+// chopped or bounced (decision 019). Each write is of whole pages through the session, so the tree and the views follow.
 import { download } from './files';
 import {
   attachmentPath,
   bouncedPage,
-  compositionOf,
   editPage,
   readWavInfo,
   peaksOfWav,
@@ -16,13 +15,7 @@ import {
   withRecipe,
   type ItemPage,
   type Recipe,
-  compositionPage,
-  firstEmpty,
-  fitsSlot,
   isItem,
-  place,
-  SLOT_KINDS,
-  type BundlePage,
   type LibraryPage,
   pageHash,
 } from '../core';
@@ -33,26 +26,6 @@ import { route } from './route.svelte';
 import { now, session } from './session.svelte';
 
 const text = (name: string) => session.textOf(name);
-
-/** The pack slot lists a page fits: a WAV recording a sample, a Circuit instrument a patch, a project a project. */
-export const packSlotsFor = (page: LibraryPage) => SLOT_KINDS.filter((what) => fitsSlot(page, what));
-
-export const inPack = (pack: BundlePage, page: LibraryPage, put: boolean) =>
-  session.task(put ? 'Placing in the pack…' : 'Taking out of the pack…', async () => {
-    let c = compositionOf(pack);
-    if (put) {
-      const what = packSlotsFor(page)[0];
-      if (!what) throw new Error(`${page.title} fits no slot of a pack.`);
-      const slot = firstEmpty(c, what);
-      if (slot < 0) throw new Error(`${pack.title} has no empty ${what} slot.`);
-      c = place(c, what, slot, page.name);
-      session.said = `${page.title} is in ${pack.title}, ${what} slot ${slot + 1}.`;
-    } else {
-      for (const what of SLOT_KINDS) c.slots[what].forEach((n, i) => n === page.name && (c = place(c, what, i, null)));
-      session.said = `${page.title} is out of ${pack.title}.`;
-    }
-    await session.write([compositionPage(c, { previous: pack })]);
-  });
 
 /** The page's file as it is kept (an item's or a bundle's attachment). */
 export const downloadFile = (page: LibraryPage) =>
