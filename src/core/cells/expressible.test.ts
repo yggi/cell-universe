@@ -127,6 +127,34 @@ describe('what cells lacks', () => {
     const gap = '&bar meter("4/4") step=120bpm laps=1\n&in step=2n [0,4,7] ~\n&v s=saw loop=C4\n&a over=&in step=4n 0 1 2 3\n&out map=sample [&a * &v]';
     expect(notesOf(gap, 0, 8)).toHaveLength(4); // the engine unlatched plays 2
   });
+
+  it('has no figure by the chord’s size: two octaves up is 0…5 over three notes, 0…7 over four (decision 059)', () => {
+    const up = (chord: string) =>
+      notesOf(`&bar meter("4/4") step=120bpm laps=1\n&in step=1m ${chord}\n&v s=saw loop=C4\n&a over=&in step=16n 0 1 2 3 4 5\n&out map=sample [&a * &v]`, 0, 6);
+    const keys = (n: number[][] | string) => (Array.isArray(n) ? n.map((x) => x[0]) : n);
+    expect(keys(up('[0,4,7]'))).toEqual([60, 64, 67, 72, 76, 79]); // two octaves
+    expect(keys(up('[0,4,7,11]'))).toEqual([60, 64, 67, 71, 72, 76]); // one and a half; the engine plays 79 and 83 next
+  });
+
+  it('imports no harmony of what is held across lines: a strummed chord a line a note, a bass a line of its own (decision 059)', () => {
+    const lines = (notes: { key: number; tick: number; ticks: number }[]) =>
+      (
+        cellsFromMidi(
+          readCellsMidi(
+            writeSmf({ ppq: 96, name: 'X', meter: { numerator: 4, denominator: 4 }, notes: notes.map((n) => ({ channel: 0, velocity: 90, ...n })), end: 768 }),
+          ) as never,
+          'X',
+        ) as { source: string }
+      ).source
+        .split('\n')
+        .filter((l) => /^&\w+ step=/.test(l) && !l.startsWith('&bar'));
+    // C E G struck a 32nd triplet apart, held to the bar's end: three lines, no stack
+    expect(lines([0, 4, 7].map((k, i) => ({ key: 60 + k, tick: i * 8, ticks: 384 - i * 8 })))).toHaveLength(3);
+    // a held C3 under two chords: the bass a line, the chords another; the engine hears C3 with each chord
+    expect(
+      lines([{ key: 48, tick: 0, ticks: 768 }, ...[0, 4, 7].map((k) => ({ key: 60 + k, tick: 0, ticks: 192 })), ...[0, 4, 7].map((k) => ({ key: 65 + k, tick: 384, ticks: 192 }))]),
+    ).toEqual(['&x step=4n -12@8', '&x2 step=4n [0,4,7]@2 ~@2 [5,9,12]@2 ~@2']);
+  });
   it('plays no recording: a voice is a built-in wave', () => {
     expect(play(out('&v', '&v s=kick.wav loop=C3'))).toMatch(/Unknown sound 'kick.wav'/);
   });
