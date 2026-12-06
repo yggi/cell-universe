@@ -5,14 +5,16 @@
   // being asked (decision 022). It follows the device
   // too: what the device's input sends moves the controls bound to it (a knob turned there turns here), the blocks below
   // included while they are closed, and nothing heard is sent back. Each part's MIDI channel is a setting here, the
-  // vendor's default until changed, kept in this browser per device.
+  // vendor's default until changed, kept in this browser per device. A driver that lays its device out itself gives its
+  // `Face`, drawn in place of the whole panel with the runtimes of the face's parts (`RemoteControl.faces`, decision 045).
   import { PanelRuntime } from '@yggi/webmidi/panels';
   import { PanelView } from '@yggi/webmidi/ui/panels';
-  import { untrack } from 'svelte';
+  import { untrack, type Component } from 'svelte';
+  import type { FaceProps } from './face';
   import { channelsOf, programChange, type Caution, type DevicePage, type RemoteControl } from '../../core';
   import { devices } from '../devices.svelte';
 
-  let { page, control }: { page: DevicePage; control: RemoteControl } = $props();
+  let { page, control, Face }: { page: DevicePage; control: RemoteControl; Face?: Component<FaceProps> } = $props();
 
   const key = $derived(`cell-universe.remote-control.${page.name}`);
   const stored = (k: string): Record<string, unknown> => {
@@ -24,13 +26,16 @@
   };
   let picked = $derived(channelsOf(control, stored(key)));
   const channels = $derived(channelsOf(control, picked));
+  const parts = $derived(Face ? control.faces?.(channels) : undefined);
   const panel = $derived(control.panel(channels));
   const more = $derived(control.more?.(channels) ?? []);
   // a folded block is drawn only once opened, and stays drawn after: closing it again leaves its notes to release as any
   let opened = $state<Record<string, boolean>>({});
   // the runtimes are kept here, so a block not yet drawn follows the device as the face does
-  const face = $derived(new PanelRuntime(panel));
+  const face = $derived(new PanelRuntime(parts ? { id: '', name: '', children: [] } : panel));
+  const faceParts = $derived(Object.fromEntries(Object.entries(parts ?? {}).map(([k, p]) => [k, new PanelRuntime(p)])));
   const blocks = $derived(Object.fromEntries(more.map((m) => [m.id, new PanelRuntime(m.panel)])));
+  const runtimes = $derived([face, ...Object.values(faceParts), ...Object.values(blocks)]);
   /** The last program change heard or sent on each channel, until the next read: what was sent before is no longer what plays. */
   let programs = $state<Record<number, number>>({});
   /** The program each channel last loaded, as heard or sent (0-based), for its choice. */
@@ -93,7 +98,7 @@
   }
   const quietHere = $derived(cautions.filter((c) => quiet.includes(c.id)).length);
   $effect(() => {
-    const all = [face, ...Object.values(blocks)];
+    const all = runtimes;
     const stop = devices.listen(page, (data) => {
       for (const r of all) r.receive(data);
       if ((data[0] ?? 0) >> 4 === 0xc && data.length > 1) {
@@ -119,7 +124,7 @@
       recalled = got;
       return;
     }
-    for (const r of [face, ...Object.values(blocks)]) for (const m of got.messages) r.receive(m);
+    for (const r of runtimes) for (const m of got.messages) r.receive(m);
     programs = {};
     recalled = got.problems.length ? got.problems.join('; ') : `read from the device at ${new Date().toLocaleTimeString()}`;
   }
@@ -202,7 +207,11 @@
       <button type="button" onclick={askAgain}>Ask again</button>
     </p>
   {/if}
-  <PanelView runtime={face} bar={false} onsend={send} />
+  {#if Face && parts}
+    <Face {page} {channels} runtimes={faceParts} onsend={send} />
+  {:else}
+    <PanelView runtime={face} bar={false} onsend={send} />
+  {/if}
   {#each more as m (m.id)}
     <details class="more" ontoggle={(e) => e.currentTarget.open && (opened = { ...opened, [m.id]: true })}>
       <summary>

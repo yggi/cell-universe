@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from 'vitest';
-import { CIRCUIT_TRACKS_CONTROL } from '../devices/circuit-tracks-control';
+import { CIRCUIT_TRACKS_CONTROL } from '../devices/circuit-tracks/remote';
 import { EP_133_CONTROL } from '../devices/ep-133-control';
 import { readPage } from '../format/page';
 import { addressOf, addressOfMessage, controlsValue, indexControls, learnedControls, Learner, type NamedControl } from './controls';
@@ -123,7 +123,7 @@ group('named controls', () => {
     const c = EP_133_CONTROL.controls!({});
     expect(c.find((x) => x.kind === 'cc' && x.number === 64)?.name).toBe('Sustain');
     expect(c.filter((x) => x.kind === 'note')).toHaveLength(48);
-    expect(indexControls(CIRCUIT_TRACKS_CONTROL.controls!({})).controls.get('1:cc:80')?.name).toBe('Macro 1 · Osc');
+    expect(indexControls(CIRCUIT_TRACKS_CONTROL.controls!({})).controls.get('1:cc:80')?.name).toBe('Macro 1 · Oscillator');
   });
   it('are learned: a knob as one CC with its range, an NRPN folded', () => {
     const l = new Learner();
