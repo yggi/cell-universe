@@ -8,12 +8,21 @@ import { freeName } from './pages';
 
 export async function scorePages(
   file: { readonly name: string; readonly bytes: Uint8Array },
-  options: { readonly dir: string; readonly sha256: Sha256; readonly added?: string; readonly tags?: readonly string[] },
+  options: {
+    readonly dir: string;
+    readonly sha256: Sha256;
+    /** Whether a page name is taken: a name in use gets `-2`, `-3`… */
+    readonly taken: (name: string) => boolean;
+    readonly added?: string;
+    readonly tags?: readonly string[];
+  },
 ): Promise<{ readonly files: readonly LibraryFile[]; readonly hash: string } | { readonly problem: string }> {
   const midi = readMidi(file.bytes);
   if ('problem' in midi) return { problem: `${file.name}: ${midi.problem}` };
   const title = file.name.replace(/\.[^.]*$/, '');
-  const base = slug(title, 'score');
+  const base = freeName(`${options.dir}/${slug(title, 'score')}`, options.taken)
+    .split('/')
+    .pop()!;
   const hash = `sha256:${await options.sha256(file.bytes)}`;
   const named = midi.tracks.map((t) => t.name).filter((n): n is string => !!n);
   const frontmatter: { [key: string]: YamlValue } = {

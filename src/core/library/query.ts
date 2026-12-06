@@ -6,7 +6,7 @@
 // `not` before one, an order, a limit, and the fields to show. A field is what the caller names (a page's length, its
 // folder: the app's columns) or else a key of the page or of its frontmatter. A query is read, never written back:
 // it is text in a page's body, in a fenced `query` block, as SilverBullet keeps its own.
-import type { LibraryPage } from '../format/library';
+import { KINDS as PAGE_KINDS, type LibraryPage } from '../format/library';
 
 export type Value = string | number | boolean | null | readonly Value[];
 export type Op = '=' | '!=' | '<' | '<=' | '>' | '>=' | 'has' | '~';
@@ -36,7 +36,8 @@ export interface Query {
 /** A field's value for a page, by the caller's own fields first. */
 export type Fields = { readonly [name: string]: (page: LibraryPage) => unknown };
 
-const KINDS = ['recording', 'score', 'instrument', 'processor', 'bundle', 'crate', 'device', 'repository', 'data', 'prose'];
+/** Every kind a page may be, and prose, the page of no kind. */
+const KINDS: readonly string[] = [...PAGE_KINDS, 'prose'];
 const PLURALS: { readonly [w: string]: string } = {
   notes: 'prose',
   note: 'prose',
@@ -49,7 +50,7 @@ type Token = { readonly t: 'word' | 'str' | 'num' | 'op' | 'link' | 'comma'; rea
 
 function tokens(text: string): Token[] | { problem: string } {
   const out: Token[] = [];
-  const re = /\s*(?:(\[\[[^\]]+\]\])|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|(-?\d+(?:\.\d+)?)(?![\w/])|(<=|>=|!=|=|<|>|~)|(,)|([\w./-]+))/y;
+  const re = /\s*(?:(\[\[[^\]]+\]\])|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|(-?\d+(?:\.\d+)?)(?![\w/.:-])|(<=|>=|!=|=|<|>|~)|(,)|([\w./-]+))/y;
   let at = 0;
   while (at < text.length) {
     if (/^\s*$/.test(text.slice(at))) break;

@@ -47,7 +47,7 @@ describe('a MIDI file', () => {
   it('refuses a file that is no MIDI', () => expect(readMidi(new Uint8Array(20))).toEqual({ problem: expect.stringContaining('MThd') }));
 
   it('becomes a score page that reads with no problem', async () => {
-    const got = await scorePages({ name: 'Tiny.mid', bytes: TINY }, { dir: 'scores', sha256: async () => 'a'.repeat(64) });
+    const got = await scorePages({ name: 'Tiny.mid', bytes: TINY }, { dir: 'scores', sha256: async () => 'a'.repeat(64), taken: () => false });
     if ('problem' in got) throw new Error(got.problem);
     const md = got.files.find((f) => f.path === 'scores/tiny.md')!;
     expect(readEntry('scores/tiny', md.data as string)).toMatchObject({ page: { kind: 'score', format: 'midi', attachment: 'tiny.mid', meta: { tempo: 100, notes: 6 } } });

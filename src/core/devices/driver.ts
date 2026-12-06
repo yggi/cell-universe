@@ -23,7 +23,8 @@ export interface Capability {
   readonly standing: Standing;
   /** How: a file, a protocol, a core at a tag. */
   readonly via: string;
-  readonly issue?: string;
+  /** Its issue: `#n` in this repository, `owner/repo#n` in another. */
+  readonly issue?: `#${number}` | `${string}/${string}#${number}`;
 }
 
 /** A connection to a device, as a driver's reads need it: bytes out, and the first reply that fits, or none in time. */

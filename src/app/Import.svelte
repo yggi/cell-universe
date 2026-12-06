@@ -37,10 +37,13 @@
       session.problems = read.warnings;
     });
 
+  /** Whether a page name is taken: in the library, or by a page this import is about to write. */
+  const takenBy = (files: readonly LibraryFile[]) => (name: string) => !!session.library?.pages.has(name) || files.some((f) => f.path === `${name}.md`);
+
   const addPack = () =>
     session.task('Adding the pack to the library…', async () => {
       if (!pack) return;
-      const s = slug(pack.name, 'pack');
+      const s = freeName(`packs/${slug(pack.name, 'pack')}`, takenBy([])).slice('packs/'.length);
       const files = await packPages(pack, { slug: s, sha256, added: now(), source: packFile });
       await session.write(files);
       session.status = `Added ${pack.name}: ${files.length} files.`;
@@ -62,7 +65,7 @@
       const peaks: { hash: string; bytes: Uint8Array }[] = [];
       for (const f of input.files ?? []) {
         const bytes = new Uint8Array(await f.arrayBuffer());
-        const got = await samplePages({ name: f.name, bytes }, { dir, sha256, added: now(), tags: ['imported'] });
+        const got = await samplePages({ name: f.name, bytes }, { dir, sha256, added: now(), tags: ['imported'], taken: takenBy(files) });
         if ('problem' in got) problems.push(got.problem);
         else if (known.has(got.hash)) skipped.push(f.name);
         else {
@@ -94,7 +97,7 @@
         .map((p) => slug(p, 'scores'))
         .join('/');
       for (const f of input.files ?? []) {
-        const got = await scorePages({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, { dir, sha256, added: now(), tags: ['imported'] });
+        const got = await scorePages({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, { dir, sha256, added: now(), tags: ['imported'], taken: takenBy(files) });
         if ('problem' in got) problems.push(got.problem);
         else if (known.has(got.hash)) skipped++;
         else {

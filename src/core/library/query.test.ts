@@ -25,6 +25,11 @@ describe('queries over the pages', () => {
     expect(run('recordings')).toEqual(['Hat', 'Kick', 'Pad Wash']);
     expect(run('crate')).toEqual(['Fav']);
     expect(run('notes')).toEqual(['Notes']);
+    expect(parsed('setups').kinds).toEqual(['setup']);
+  });
+
+  it('reads an unquoted date as text', () => {
+    expect(parsed('page where added > 2026-01-01').where).toEqual([[{ field: 'added', op: '>', value: '2026-01-01' }]]);
   });
 
   it('tests a list by what it holds, a number by its size, text by its words', () => {

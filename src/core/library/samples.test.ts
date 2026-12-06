@@ -19,6 +19,7 @@ describe('a take as a recording page', () => {
         recipe: { gain: 6 },
         source: 'input: USB Audio',
         note: 'Recorded from USB Audio.',
+        taken: () => false,
       },
     );
     if ('problem' in got) throw new Error(got.problem);
@@ -34,7 +35,7 @@ describe('a take as a recording page', () => {
 
   it('takes a free name when given what is taken: two takes in one second', async () => {
     const bytes = encodeWavFloat32([Float32Array.of(0, 0.25)], 48000);
-    const options = { dir: 'recordings/takes', sha256, title: 'Take 2026-12-06 14.03.22' };
+    const options = { dir: 'recordings/takes', sha256, title: 'Take 2026-12-06 14.03.22', taken: () => false };
     const first = await samplePages({ name: 't.wav', bytes }, options);
     const second = await samplePages({ name: 't.wav', bytes }, { ...options, taken: (n) => n === 'recordings/takes/take-2026-12-06-14-03-22' });
     if ('problem' in first || 'problem' in second) throw new Error('no page');

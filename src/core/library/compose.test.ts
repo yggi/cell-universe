@@ -22,7 +22,7 @@ async function twoPacks() {
   if ('problems' in pack) throw new Error(pack.problems.join('; '));
   const ep = await samplePages(
     { name: 'EP Snare.wav', bytes: encodeWav16(signal({ shape: 'sine', hz: 200, amplitude: 0.5, rate: 46875, frames: 4688 }), 46875).bytes },
-    { dir: 'recordings/ep-133', sha256, tags: ['ep-133'] },
+    { dir: 'recordings/ep-133', sha256, tags: ['ep-133'], taken: () => false },
   );
   if ('problem' in ep) throw new Error(ep.problem);
   const files: LibraryFile[] = [...(await packPages(pack, { slug: 'a', sha256 })), ...(await packPages(pack, { slug: 'b', sha256 })), ...ep.files];

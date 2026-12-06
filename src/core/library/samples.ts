@@ -25,18 +25,16 @@ export async function samplePages(
     readonly source?: string;
     /** The body's line under the embed: `Imported from <name>.` by default. */
     readonly note?: string;
-    /** Whether a page name is taken: given, a name in use gets `-2`, `-3`… (two takes in one second, #31). */
-    readonly taken?: (name: string) => boolean;
+    /** Whether a page name is taken: a name in use gets `-2`, `-3`… (two takes in one second, #31; a second `kick.wav`). */
+    readonly taken: (name: string) => boolean;
   },
 ): Promise<{ readonly files: readonly LibraryFile[]; readonly hash: string } | { readonly problem: string }> {
   const info = readWavInfo(file.bytes);
   if ('problem' in info) return { problem: `${file.name}: ${info.problem}` };
   const title = options.title ?? file.name.replace(/\.[^.]*$/, '');
-  const base = options.taken
-    ? freeName(`${options.dir}/${slug(title, 'sample')}`, options.taken)
-        .split('/')
-        .pop()!
-    : slug(title, 'sample');
+  const base = freeName(`${options.dir}/${slug(title, 'sample')}`, options.taken)
+    .split('/')
+    .pop()!;
   const hash = `sha256:${await options.sha256(file.bytes)}`;
   const frontmatter: { [key: string]: YamlValue } = {
     kind: 'recording',

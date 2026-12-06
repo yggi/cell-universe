@@ -31,7 +31,7 @@ function liveTrak(m: LiveTrak): Driver {
     jacks: liveTrakJacks(m),
     through: liveTrakThrough(m),
     capabilities: [
-      { what: 'Found by its Mixer Control Port and its USB audio', tier: 'read', standing: 'done', via: 'the port names in its operation manual', issue: 'cell-universe#7' },
+      { what: 'Found by its Mixer Control Port and its USB audio', tier: 'read', standing: 'done', via: 'the port names in its operation manual', issue: '#7' },
       { what: 'Its jacks and what passes them drawn in a setup', tier: 'read', standing: 'done', via: 'its operation manual (decision 053)' },
       {
         what: `Takes recorded from its USB audio, ${m.usbOut} channels in`,
