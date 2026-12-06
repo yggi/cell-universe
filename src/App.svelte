@@ -2,6 +2,7 @@
   // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and its
   // context. A pane the screen has no room for is a drawer, opened from the bar.
   import Composer from './app/Composer.svelte';
+  import CellsView from './app/CellsView.svelte';
   import Context from './app/Context.svelte';
   import Devices from './app/Devices.svelte';
   import { devices } from './app/devices.svelte';
@@ -148,6 +149,8 @@
         <TagsView />
       {:else if route.view === 'compose'}
         <Composer />
+      {:else if route.view === 'cells' && !page}
+        <CellsView />
       {:else if page}
         {#key page.name}<PageView {page} />{/key}
       {:else if route.page}

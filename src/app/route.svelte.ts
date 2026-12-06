@@ -8,6 +8,7 @@ export const VIEWS = [
   { id: 'scores', label: 'Scores', group: 'Static', kinds: ['score'] },
   { id: 'instruments', label: 'Instruments', group: 'Transform', kinds: ['instrument'] },
   { id: 'processors', label: 'Processors', group: 'Transform', kinds: ['processor'] },
+  { id: 'cells', label: 'Cells', group: 'Transform' },
   { id: 'bundles', label: 'Bundles', group: 'Hold', kinds: ['bundle'] },
   { id: 'crates', label: 'Crates', group: 'Hold', kinds: ['crate'] },
   { id: 'devices', label: 'Devices', group: 'Hold' },

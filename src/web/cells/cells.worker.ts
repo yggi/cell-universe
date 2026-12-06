@@ -1,0 +1,62 @@
+// cells off the page (decisions 003, 039): the person's fragments filed as cells' layer, its catalogue listed, a
+// fragment's neighbours found and a piece rendered here, so the seed's hundreds of fragments are read and a render runs
+// without stalling a frame. It keeps the last layer it was given.
+import { writeWav } from '@yggi/cells';
+import { cellsFileOf, entriesOf, facetFolders, layerOf, neighboursOf, pointOf, renderCells, stylesNear, type CatalogueEntry, type LearnedLayer } from '../../core/cells/cells';
+import type { EntryView, FromCells, ToCells } from './messages';
+
+let layer: LearnedLayer | undefined;
+let entries: readonly CatalogueEntry[] = [];
+let pageOf = new Map<string, string>();
+
+const post = (m: FromCells, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
+
+function view(e: CatalogueEntry): EntryView {
+  const point = pointOf(e);
+  const s = e.signature;
+  return {
+    id: e.id,
+    path: e.path,
+    ...(pageOf.has(e.id) ? { page: pageOf.get(e.id)! } : {}),
+    source: e.source,
+    facets: e.facets,
+    text: e.text,
+    signature: s ? { heads: s.names, main: s.main, optional: s.optional } : null,
+    takes: e.takes,
+    point,
+    styles: Object.keys(point).length ? stylesNear(point, 3).map((n) => ({ name: n.style.name, distance: n.distance })) : [],
+  };
+}
+
+self.onmessage = (e: MessageEvent<ToCells>) => {
+  const m = e.data;
+  try {
+    if (m.type === 'layer') {
+      const got = layerOf(m.pages);
+      layer = got.layer;
+      pageOf = new Map();
+      for (const p of m.pages) {
+        const id = /^id:\s*(.+)$/m
+          .exec(p.text)?.[1]
+          ?.trim()
+          .replace(/^["']|["']$/g, '');
+        if (id && layer.filed.some((f) => f.fragment.id === id)) pageOf.set(id, p.name);
+      }
+      entries = entriesOf(layer);
+      post({ type: 'layer', id: m.id, entries: entries.map(view), left: got.left, folders: [...facetFolders()] });
+    } else if (m.type === 'file') {
+      const r = cellsFileOf(m.name, m.text);
+      post('problems' in r ? { type: 'problem', id: m.id, problem: r.problems.join('; ') } : { type: 'file', id: m.id, text: r.text, role: r.role });
+    } else if (m.type === 'near') {
+      const entry = entries.find((x) => x.id === m.entry);
+      post({ type: 'near', id: m.id, near: entry && layer ? neighboursOf(entry, layer, m.k) : [] });
+    } else {
+      const r = renderCells({ role: m.role, text: m.text, ...(m.seconds ? { seconds: m.seconds } : {}), ...(layer ? { layer } : {}) });
+      if ('problem' in r) return post({ type: 'problem', id: m.id, problem: r.problem });
+      const wav = writeWav(r.channels, r.rate, 'float32');
+      post({ type: 'render', id: m.id, wav, seconds: r.channels[0].length / r.rate, peakDb: r.peakDb, diagnostics: r.diagnostics }, [wav.buffer]);
+    }
+  } catch (err) {
+    post({ type: 'problem', id: m.id, problem: err instanceof Error ? err.message : String(err) });
+  }
+};

@@ -5,7 +5,7 @@
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
   // every page by kind and folder, a crate or a bundle opening onto what it holds, and the tags as a folder. A head opens
   // its view, a page opens in the view, a page can be dragged onto a crate, a bundle or the composer's slots.
-  import type { LibraryPage } from '../core';
+  import { isItem, type ItemPage, type LibraryPage } from '../core';
   import { devices } from './devices.svelte';
   import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
@@ -107,6 +107,15 @@
       if (children.length)
         out.push({ id: kind, label: KIND_PLURAL[kind], data: { t: 'group', view: viewOf(kind), label: KIND_PLURAL[kind], kind, count: count(children) }, children });
     }
+
+    // the person's cells pages, again under Cells, where cells' own view of them opens (decision 039)
+    const cellsPages = all.filter((p): p is ItemPage => isItem(p) && !!p.cells);
+    const cellsKids = cellsPages
+      .sort(byTitle)
+      .map((p) => pageNode(p, 'cells', false, true))
+      .filter((x): x is Node => !!x);
+    if (cellsKids.length)
+      out.push({ id: 'cells', label: 'Cells', data: { t: 'group', view: 'cells', label: 'Cells', glyph: 'CEL', count: cellsKids.length }, children: cellsKids });
 
     const tags = tagCounts
       .map(([t]): Node | null => {

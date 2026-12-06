@@ -21,7 +21,7 @@ Each phase is useful on its own before the next starts, on the desktop and on th
 ## 1 · Instruments, cells first
 
 - The parameter schema's format, proposed to the hub as a contract.
-- The user's cells fragments and pieces stored and managed as pages, searched through cells' repository ([decision 008](decisions/008-the-users-fragments-live-here.md)).
+- Done: the user's cells fragments and pieces stored and managed as pages, searched through cells' repository ([decision 008](decisions/008-the-users-fragments-live-here.md)): imported as cells writes them, filed as cells' learned layer by their folders' facets, listed beside the seed with their neighbours, heard and rendered into recordings by cells in a worker ([decision 039](decisions/039-cells-pages-read-by-cells-in-a-worker.md)).
 - Cells fragments as instruments: the signature read as the schema, a generated control surface (a webmidi panel), a preview through cells' renderer.
 - Rendering a cells instrument into a sample.
 - Circuit Tracks patches read (done: the two current ones) and written by Novation's documented SysEx.

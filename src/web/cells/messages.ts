@@ -1,0 +1,38 @@
+// What the page and the cells worker say to each other (decision 039): the library's cells pages in, cells' catalogue,
+// a fragment's neighbours and a render out.
+
+/** A fragment as the page lists it: what cells' catalogue says of it, its place, and the presets it is nearest. */
+export interface EntryView {
+  readonly id: string;
+  /** Where in cells' seed (`bass/01-root-bass`), or null for the person's own. */
+  readonly path: string | null;
+  /** The library page it is read from, for the person's own. */
+  readonly page?: string;
+  readonly source: string | null;
+  readonly facets: readonly string[];
+  readonly text: string;
+  /** Its signature as cells reads it: heads, the main parameter, the optional ones; null for a collection. */
+  readonly signature: { readonly heads: readonly string[]; readonly main: string | null; readonly optional: readonly string[] } | null;
+  readonly takes: readonly string[];
+  readonly point: Readonly<Record<string, number>>;
+  readonly styles: readonly { readonly name: string; readonly distance: number }[];
+}
+
+export type ToCells =
+  | { readonly type: 'layer'; readonly id: number; readonly pages: readonly { readonly name: string; readonly text: string }[] }
+  | { readonly type: 'near'; readonly id: number; readonly entry: string; readonly k: number }
+  | { readonly type: 'file'; readonly id: number; readonly name: string; readonly text: string }
+  | { readonly type: 'render'; readonly id: number; readonly role: 'fragment' | 'piece'; readonly text: string; readonly seconds?: number };
+
+export type FromCells =
+  | {
+      readonly type: 'layer';
+      readonly id: number;
+      readonly entries: readonly EntryView[];
+      readonly left: readonly string[];
+      readonly folders: readonly (readonly [string, string])[];
+    }
+  | { readonly type: 'file'; readonly id: number; readonly text: string; readonly role: 'fragment' | 'piece' }
+  | { readonly type: 'near'; readonly id: number; readonly near: readonly { readonly id: string; readonly distance: number }[] }
+  | { readonly type: 'render'; readonly id: number; readonly wav: Uint8Array; readonly seconds: number; readonly peakDb: number; readonly diagnostics: readonly string[] }
+  | { readonly type: 'problem'; readonly id: number; readonly problem: string };
