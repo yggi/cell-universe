@@ -16,6 +16,8 @@
   import { keepPeaks } from '../web/peaks';
   import { play, playbackTap, playhead, stop } from './audio';
   import { dialogs } from './dialogs.svelte';
+  import { pictures } from './pictures.svelte';
+  import { settings } from './settings.svelte';
   import { theme } from './theme.svelte';
   import { bounce, chop, overwriteRecipe, saveEdit } from './edits.svelte';
   import { selectionPitch } from './selection-pitch';
@@ -49,7 +51,7 @@
   /** The seconds shown, shared by the waveform and the spectrogram. */
   let view = $state<[number, number]>([0, 1]);
   /** The picture under the waveform: the take's spectrogram or scalogram, the spectrum of what plays, or the harmonograph. */
-  let under = $state<'spectrogram' | 'scalogram' | 'spectrum' | 'harmonograph' | 'none'>('spectrogram');
+  let under = $state<'spectrogram' | 'scalogram' | 'spectrum' | 'harmonograph' | 'none'>(settings.get('editor-picture') as 'spectrogram');
   let tap = $state.raw(playbackTap());
   let title = $state('');
   /** A bounce's rate, when it resamples (decision 029): 0 keeps the file's own. */
@@ -163,7 +165,7 @@
   <!-- the waveform from the kept peaks while the file is read: the editor comes with it -->
   <div class="editor">
     <div class="wave reading">
-      <Waveform take={peaksTake(peaks)} look={theme.look} label="{page.title}'s waveform" onframe={waveDrawn} />
+      <Waveform take={peaksTake(peaks)} look={pictures.look} label="{page.title}'s waveform" onframe={waveDrawn} />
     </div>
     <p class="soft small" role="status">Reading the file…</p>
   </div>
@@ -186,6 +188,7 @@
         <button class="ghost" aria-pressed={under === 'harmonograph'} onclick={() => (under = 'harmonograph')}>Harmonograph</button>
         <button class="ghost" aria-pressed={under === 'none'} onclick={() => (under = 'none')}>None</button>
       </div>
+      <a class="tune" href="#/settings/editor" title="What a page opens with, and how pictures look" aria-label="The editor's settings"><Icon name="settings" /></a>
       <span class="spacer"></span>
       <span class="num soft">{length} s of {(frames / rate).toFixed(3)} s</span>
     </div>
@@ -215,25 +218,25 @@
       />
     {/snippet}
     <div class="wave">
-      <Waveform take={take!} playhead={at} bind:view look={theme.look} label="{page.title}'s waveform" overlay={edit} onframe={waveDrawn} />
+      <Waveform take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={edit} onframe={waveDrawn} />
     </div>
     {#if under === 'spectrogram'}
       <div class="graph">
-        <Spectrograph take={take!} playhead={at} bind:view look={theme.look} label="{page.title}'s spectrogram" overlay={edit} />
+        <Spectrograph take={take!} playhead={at} bind:view look={pictures.look} colour={pictures.byPitch ? 'pitch' : 'ramp'} label="{page.title}'s spectrogram" overlay={edit} />
       </div>
     {:else if under === 'scalogram'}
       <div class="graph">
-        <Scalogram take={take!} playhead={at} bind:view look={theme.look} label="{page.title}'s scalogram" overlay={edit} />
+        <Scalogram take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s scalogram" overlay={edit} />
       </div>
     {:else if under === 'spectrum'}
       <div class="graph">
-        {#if tap}<Spectrum {tap} look={theme.tube} label="The spectrum of what plays" />{:else}<p class="blank soft">
+        {#if tap}<Spectrum {tap} look={pictures.tube} label="The spectrum of what plays" />{:else}<p class="blank soft">
             The spectrum of what plays shows once something has played.
           </p>{/if}
       </div>
     {:else if under === 'harmonograph'}
       <div class="figure">
-        {#if tap}<Harmonograph {tap} fx={pitch ?? 261.63} ratio={[3, 2]} look={theme.tube} label="A harmonograph of what plays" />{:else}<p class="blank soft">
+        {#if tap}<Harmonograph {tap} fx={pitch ?? 261.63} ratio={[3, 2]} look={pictures.tube} label="A harmonograph of what plays" />{:else}<p class="blank soft">
             The harmonograph shows once something has played.
           </p>{/if}
         <p class="soft">
@@ -410,5 +413,10 @@
   .small {
     font-size: 0.8rem;
     margin: 0;
+  }
+  .tune {
+    display: inline-flex;
+    align-items: center;
+    color: var(--soft);
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A setup (decisions 048 and 050): its graph, its devices as nodes and its wires between them, then its wires as lists, the USB ones each device has to the
+  // A setup (decisions 048 and 051): its graph, its devices as nodes and its wires between them, then its wires as lists, the USB ones each device has to the
   // computer and the routes the person declared, each absent, unverified, verified or failed, checked here where it can
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
   // sentence. On a setup's page, routes are added and removed, or drawn on the graph from one node to another.

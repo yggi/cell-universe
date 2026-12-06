@@ -13,6 +13,7 @@
   import MicHelp from './MicHelp.svelte';
   import { recorder as r } from './record.svelte';
   import TakeRow from './TakeRow.svelte';
+  import { pictures } from './pictures.svelte';
   import { theme } from './theme.svelte';
 
   let devices = $state.raw<InputDevice[]>([]);
@@ -188,10 +189,15 @@
     </div>
 
     <div class="pictures">
-      <div class="scope"><Scope tap={r.capture.tap} look={theme.tube} ms={20} label="The input, as a scope" /></div>
-      <div class="spectrum"><Spectrum tap={r.capture.tap} look={theme.tube} pitch label="The input's spectrum" /></div>
-      <div class="waterfall"><Waterfall tap={r.capture.tap} look={theme.look} seconds={6} label="The input's last 6 seconds, as a waterfall" /></div>
-      <div class="tuner"><Tuner tap={r.capture.tap} look={theme.look} label="The input's tuning" /></div>
+      {#if pictures.runs('scope')}<div class="scope"><Scope tap={r.capture.tap} look={pictures.tube} ms={20} label="The input, as a scope" /></div>{/if}
+      {#if pictures.runs('spectrum')}<div class="spectrum"><Spectrum tap={r.capture.tap} look={pictures.tube} pitch={pictures.byPitch} label="The input's spectrum" /></div>{/if}
+      {#if pictures.runs('waterfall')}<div class="waterfall">
+          <Waterfall tap={r.capture.tap} look={pictures.look} colour={pictures.byPitch ? 'pitch' : 'ramp'} seconds={6} label="The input's last 6 seconds, as a waterfall" />
+        </div>{/if}
+      {#if pictures.runs('tuner')}<div class="tuner">
+          <Tuner tap={r.capture.tap} look={pictures.look} a4={pictures.a4} band={pictures.inTune} label="The input's tuning" />
+        </div>{/if}
+      <a class="tune small" href="#/settings/record" title="Which pictures run here, and how they look"><Icon name="settings" />Pictures</a>
     </div>
   </section>
 {/if}
@@ -204,7 +210,7 @@
 
   <div class="now" class:on={!!live} data-mode={r.mode} aria-label="The take under way">
     {#if live}
-      <Waveform take={peaksTake(live, 4096)} view={shown} look={theme.look} label="The take under way" />
+      <Waveform take={peaksTake(live, 4096)} view={shown} look={pictures.look} label="The take under way" />
       <span class="badge">{r.live?.direct ? '● direct' : '● take'} · {liveSeconds.toFixed(1)} s</span>
     {:else}
       <p class="soft">
@@ -402,6 +408,14 @@
   }
   .tuner {
     height: 6.5rem;
+  }
+  .tune {
+    justify-self: end;
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+    color: var(--soft);
+    font-size: 0.85em;
   }
 
   /* the takes: the one under way, then the saved, newest first */

@@ -50,6 +50,7 @@ export const ICONS = {
   plug: 'M9 3.5v5M15 3.5v5M6.5 8.5h11V12a5.5 5.5 0 0 1-11 0zM12 17.5V21',
   midi: 'circle:12,12,8.5|circle:8,11,1:fill|circle:16,11,1:fill|circle:12,8,1:fill|circle:9.5,15,1:fill|circle:14.5,15,1:fill',
   keyboard: 'M3.5 6.5h17v11h-17zM7 10v.1M10.5 10v.1M14 10v.1M17.5 10v.1M8 14h8',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
 } as const;
 export type IconName = keyof typeof ICONS;
 export const isIcon = (name: string | undefined): name is IconName => !!name && name in ICONS;

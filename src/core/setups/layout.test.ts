@@ -15,7 +15,7 @@ const { nodes, wires } = graphOf(
   driverOf,
 );
 
-describe("a setup's graph (decision 050)", () => {
+describe("a setup's graph (decision 051)", () => {
   it('stands what only plays at the left and below, the audio interfaces in the middle, the computer at the right', () => {
     expect([COMPUTER, 'devices/ct', 'devices/ep', 'devices/card'].map((n) => columnOf(n, wires))).toEqual([2, 0, 1, 1]);
     const at = placesOf(nodes, wires);

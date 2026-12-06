@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A wire of a setup's graph (decision 050), drawn between its nodes' edges in its lane: its colour its state, its
+  // A wire of a setup's graph (decision 051), drawn between its nodes' edges in its lane: its colour its state, its
   // weight its signal, its arrow its way; a signal moving along it while it is verified or being checked.
   import { BaseEdge, useInternalNode, type Edge, type EdgeProps } from '@xyflow/svelte';
   import { wirePath, type Box } from '../../core';

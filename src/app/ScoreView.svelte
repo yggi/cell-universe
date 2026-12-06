@@ -6,6 +6,7 @@
   import { bpm, readMidi } from '../core';
   import { devices } from './devices.svelte';
   import { hold, play, timed, type Playing } from './player';
+  import { pictures } from './pictures.svelte';
   import { theme } from './theme.svelte';
   import Slider from './widgets/Slider.svelte';
   import Icon from './Icon.svelte';
@@ -82,7 +83,8 @@
         onpress={press}
         onrelease={release}
         onpick={(p) => p.note && (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250))}
-        look={theme.look}
+        look={pictures.look}
+        colour={pictures.byPitch ? 'pitch' : 'beam'}
         label="The score's notes"
       />
     </div>
@@ -107,6 +109,7 @@
         {#each outputs as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
       </select>
     </label>
+    <a class="tune" href="#/settings/pictures" title="How pictures look" aria-label="The pictures' settings"><Icon name="settings" /></a>
     {#if playing}<button class="primary" onclick={stop}><Icon name="stop" />Stop</button>{:else}<button class="primary" onclick={start}><Icon name="play" />Play</button>{/if}
   </div>
   {#if !devices.midi}<p class="soft">Connect MIDI on the Devices view to play it through a device.</p>{/if}
@@ -141,5 +144,10 @@
   .num {
     min-width: 4.5rem;
     font-variant-numeric: tabular-nums;
+  }
+  .tune {
+    display: inline-flex;
+    align-items: center;
+    color: var(--soft);
   }
 </style>

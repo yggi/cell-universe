@@ -1,4 +1,4 @@
-# 050 · A setup drawn as a graph: devices as nodes, wires in the colour of their state, the signal moving on what works
+# 051 · A setup drawn as a graph: devices as nodes, wires in the colour of their state, the signal moving on what works
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "its merged, go ahead with the node graph", on decision 048's sixth part: "the later node graph shows devices as nodes, routes as wires and signal flow between devices on those wires").
 

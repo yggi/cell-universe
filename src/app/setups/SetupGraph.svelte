@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A setup as a graph (decision 050): its devices and the computer as nodes, its wires between them, each in the colour
+  // A setup as a graph (decision 051): its devices and the computer as nodes, its wires between them, each in the colour
   // of its state and with the signal moving along it while it is verified or being checked. Nodes are placed by column
   // (what only plays, the interfaces, the computer) and may be moved for the session; a wire chosen is the person's
   // to check in the list below; on a page, a route is drawn from one node's right to another's left.

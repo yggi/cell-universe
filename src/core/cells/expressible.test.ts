@@ -1,0 +1,76 @@
+// What cells (at the pinned tag) can express of the seed's processors and instruments, and what it can't: each claim of
+// docs/cells-processors.md run, so a new tag of cells that closes a gap fails here and says so.
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { cellsFromMidi, codeShifts, compileSource, pieceMidi, readMidi as readCellsMidi, writeMidi } from '@yggi/cells';
+import { resolverOf } from '@yggi/cells/library';
+import { EMPTY_LAYER } from '@yggi/cells/repository';
+import { readMidi } from '../midi/smf';
+import { seedFiles } from '../seed';
+
+const resolve = resolverOf(EMPTY_LAYER);
+const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+
+/** A text's errors, or the keys of its first notes as MIDI out sends them. */
+function play(text: string, count = 8): number[] | string {
+  const r = compileSource(text, undefined, { resolve });
+  const errors = r.diagnostics.filter((d) => d.severity === 'error');
+  if (errors.length) return errors.map((d) => d.message).join('; ');
+  const f = readMidi(writeMidi(pieceMidi(r, codeShifts(r), r.off, 'x', { seconds: 4 }).smf));
+  if ('problem' in f) return f.problem;
+  return f.notes.slice(0, count).map((n) => n.key);
+}
+
+const HOST = `&bar from bar &tempo
+&tempo step=120bpm
+&key from diatonic(mode=aeolian) A
+&harm over=&key step=1m [0,2,4] [-2,0,2] [2,4,6] [-1,1,3]
+`;
+const out = (line: string, voice = '&lead s=saw loop=C4') => `${voice}\n&out loop=SAMPLE_RATE map=sample [${line}]\n`;
+
+describe('cells expresses, over a harmony written in cells', () => {
+  it('an arpeggiator: the chord in force, up over two octaves, in sixteenths', () => {
+    expect(play(HOST + '&arp over=&harm step=16n 0 1 2 3 4 5\n' + out('&arp * &lead'), 6)).toEqual([69, 72, 76, 81, 84, 88]);
+  });
+
+  it('up and down, written as the steps', () => {
+    expect(play(HOST + '&arp over=&harm step=8n 0 1 2 3 2 1\n' + out('&arp * &lead'), 6)).toEqual([69, 72, 76, 81, 76, 72]);
+  });
+
+  it('a transposing step sequencer: semitones over the root, read at the harmony’s rate', () => {
+    const seq = '&root over=&harm step=&harm 0\n&steps step=16n 0 0 12 0 3 ~ 7 0\n' + out('(&root + &steps) * &bass', '&bass s=saw loop=C2');
+    expect(play(HOST + seq, 6)).toEqual([45, 45, 57, 45, 48, 52]);
+  });
+});
+
+describe('what cells lacks', () => {
+  it('reads an outside score as flat lines at the grid’s rate, not as a harmony: index 3 is the next chord’s, not the octave', async () => {
+    const files = await seedFiles(sha256);
+    const chords = files.find((f) => f.path === 'scores/seed/chords-am-f-c-g.mid')!.data as Uint8Array;
+    const imported = cellsFromMidi(readCellsMidi(chords) as never, 'Chords') as { source: string };
+    const line = /^&chords .*$/m.exec(imported.source)![0];
+    expect(line).toBe('&chords step=16n [-3,0,4]@15 ~ [-7,-3,0]@15 ~ [-5,0,4]@15 ~ [-5,-1,2]@15 ~');
+    const text = `&bar meter("4/4") step=free(120bpm, 72..180) laps=4\n${line}\n&arp over=&chords step=16n 0 1 2 3\n` + out('&arp * &lead');
+    expect(play(text, 4)).toEqual([57, 60, 64, 53]); // 53 is F3, the next chord's root; an arpeggiator wants 69
+  });
+
+  it('has no compressor', () => {
+    expect(play(out('&v', '&v s=saw loop=C3 compressor=.5'))).toMatch(/Unknown attribute compressor=/);
+  });
+
+  it('plays no recording: a voice is a built-in wave', () => {
+    expect(play(out('&v', '&v s=kick.wav loop=C3'))).toMatch(/Unknown sound 'kick.wav'/);
+  });
+});
+
+describe('cells’ seed instruments play a score of the library', () => {
+  it('a bassline through cells’ bass, two octaves down from the import’s C4', () => {
+    const text = `&bar meter("4/4") step=free(120bpm, 72..180) laps=4\n&line step=8n -27 -27 -15 -27\n&bassV from bass\n&out map=sample [(&line + 24) * &bassV * .5]\n`;
+    expect(play(text, 4)).toEqual([33, 33, 45, 33]);
+  });
+
+  it('drums through cells’ gm_kit, General MIDI’s notes on channel 10', () => {
+    const text = `&bar meter("4/4") step=free(120bpm, 72..180) laps=1\n&bd, &cp, &hh from gm_kit\n&drums step=8n &bd &hh [&bd,&cp] &hh\n&out map=sample [&drums * .6]\n`;
+    expect(play(text, 4)).toEqual([36, 42, 36, 39]);
+  });
+});
