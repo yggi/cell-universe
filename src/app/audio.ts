@@ -1,6 +1,8 @@
 // Audition: a WAV file's bytes played through Web Audio, one at a time, through one output a cell-ui tap reads, so a
-// view can show what plays (yggi/cell-universe#15).
+// view can show what plays (yggi/cell-universe#15). Everything the app plays goes out through this context and its
+// output, a score's browser voices too, so there is one place that chooses where sound goes.
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
+import { output as chosen } from './output.svelte';
 
 let context: AudioContext | null = null;
 let out: { node: GainNode; tap: Tap } | null = null;
@@ -12,14 +14,13 @@ let started = { at: 0, from: 0, duration: 0 };
  * `playhead` reads in that recording's time.
  */
 export async function play(wav: Uint8Array, from = 0): Promise<void> {
-  context ??= new AudioContext();
+  const { context, node } = output();
   await context.resume();
-  const output = outputOf(context);
   playing?.stop();
   const buffer = await context.decodeAudioData(wav.slice().buffer as ArrayBuffer);
   const source = context.createBufferSource();
   source.buffer = buffer;
-  source.connect(output.node);
+  source.connect(node);
   source.start();
   playing = source;
   started = { at: context.currentTime, from, duration: buffer.duration };
@@ -33,6 +34,15 @@ export function playhead(): number | undefined {
   if (!playing || !context) return undefined;
   const t = context.currentTime - started.at;
   return t <= started.duration ? started.from + t : undefined;
+}
+
+/** The app's one audio context and the output everything it plays connects to, made on first use. */
+export function output(): { readonly context: AudioContext; readonly node: AudioNode } {
+  if (!context) {
+    context = new AudioContext();
+    void chosen.attach(context); // to the output chosen in this browser (#46)
+  }
+  return { context, node: outputOf(context).node };
 }
 
 function outputOf(c: AudioContext): { node: GainNode; tap: Tap } {

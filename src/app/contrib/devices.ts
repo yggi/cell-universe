@@ -3,6 +3,7 @@
 import { driverOf } from '../../core';
 import { devices } from '../devices.svelte';
 import Drivers from '../Drivers.svelte';
+import AudioOutput from '../AudioOutput.svelte';
 import MidiStatus from '../MidiStatus.svelte';
 import { route } from '../route.svelte';
 import { action, section, type Provider } from './types';
@@ -44,6 +45,7 @@ export const deviceProvider: Provider = {
   ],
   sections: [
     section({ id: 'midi', on: 'view', title: 'MIDI', views: ['devices'], component: MidiStatus }),
+    section({ id: 'audio-output', on: 'view', title: 'Audio output', views: ['devices', 'record'], component: AudioOutput }),
     section({ id: 'drivers', on: 'view', title: 'Drivers', views: ['devices'], component: Drivers }),
   ],
 };
