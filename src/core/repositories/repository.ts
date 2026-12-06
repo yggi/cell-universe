@@ -7,6 +7,7 @@ import { writePage } from '../format/page';
 import { FORMAT, type Access, type LibraryPage, type RepositoryMode, type RepositoryPage } from '../format/library';
 import { slug, freeName } from '../format/names';
 import { CELLS } from './cells';
+import { SILVERBULLET } from './silverbullet';
 
 /** An adapter as data: its id (a repository page's `adapter`), what it speaks to, the modes it offers, whether it writes. */
 export interface Adapter {
@@ -32,7 +33,7 @@ export const FOLDER: Adapter = {
 };
 
 /** Every adapter the app has, by id. */
-export const ADAPTERS: readonly Adapter[] = [FOLDER, CELLS];
+export const ADAPTERS: readonly Adapter[] = [FOLDER, CELLS, SILVERBULLET];
 export const adapterOf = (id: string): Adapter | undefined => ADAPTERS.find((a) => a.id === id);
 
 /** What a new repository's page says. */

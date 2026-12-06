@@ -26,6 +26,9 @@
   Read-only, from <a href={hrefOf('repositories', root)}>{session.library?.pages.get(root ?? '')?.title ?? root}</a>{#if state?.tag}&nbsp;at <code>{state.tag}</code>{/if}: read
   where it is, never copied.{#if mine}&nbsp;Make it yours to change it: it is copied home, its source this page.{/if}
 </p>
+{#if state?.address && root}<p>
+    <a href="{state.address}/{page.name.slice(root.length + 1)}" target="_blank" rel="noopener">Open in SilverBullet</a>, where it is edited.
+  </p>{/if}
 {#if page.tags.length}<p class="tags">
     {#each page.tags as t (t)}<span class="tag">{t}</span>{/each}
   </p>{/if}

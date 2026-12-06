@@ -2,7 +2,7 @@
   // A repository's page (decision 040): what it is, how its pages come in, what may be written, and for the folder that
   // mirrors the library its state here: connected or not, its last sync, what it left for the person to settle.
   import Icon from '../Icon.svelte';
-  import { adapterOf, CELLS, mayWrite, type RepositoryPage } from '../../core';
+  import { adapterOf, CELLS, mayWrite, SILVERBULLET, type RepositoryPage } from '../../core';
   import { KIND_ORDER, pluralOf, type PageKind } from '../kinds';
   import { relist } from '../pages.svelte';
   import { columnsFor } from '../contrib';
@@ -102,6 +102,26 @@
         {#each lists.filter((k) => !held.some((h) => h.kind === k)) as k (k)}<p class="warn">It lists {k}, but holds none.</p>{/each}
       </fieldset>
     {/if}
+    <PageTable pages={heads} columns={columnsFor(['crate'])} tickable={false} />
+  {/if}
+{:else if page.adapter === SILVERBULLET.id}
+  {#if remote?.problem}
+    <p class="warn">{remote.problem}</p>
+    <div class="row"><button class="primary" onclick={() => remotes.reread(page.name)}><Icon name="sync" />Read again</button></div>
+  {:else if !remote || remote.reading}
+    <p class="soft">
+      Reading the space{#if remote?.address}&nbsp;<code>{remote.address}</code>{/if}…{#if remote?.fetched}&nbsp;<span class="num">{remote.fetched[0]}</span> of
+        <span class="num">{remote.fetched[1]}</span> pages{/if}
+    </p>
+  {:else}
+    <p class="soft">
+      <span class="num">{remote.count}</span> pages read from <a href="{remote.address}/" target="_blank" rel="noopener">{remote.address}</a>, where they are; nothing is copied,
+      and SilverBullet edits them. A query reads them as <code>from {page.name}</code>.
+    </p>
+    <div class="row"><button onclick={() => remotes.reread(page.name)}><Icon name="sync" />Read again</button></div>
+    {#if remote.skipped.length}<p class="warn">
+        Not read: {remote.skipped.slice(0, 5).join('; ')}{remote.skipped.length > 5 ? `; and ${remote.skipped.length - 5} more` : ''}
+      </p>{/if}
     <PageTable pages={heads} columns={columnsFor(['crate'])} tickable={false} />
   {/if}
 {:else if !adapter}

@@ -1,5 +1,5 @@
 // Repositories (decision 040): a repository page's body and its removal with an Undo; adding one in the repositories'
-// view, by adapter (the folder that mirrors the library, cells at a tag); a line beside the view in the context; a remote
+// view, by adapter (the folder that mirrors the library, cells at a tag, a SilverBullet space); a line beside the view in the context; a remote
 // repository's pages read-only, their crates and bundles as tables, a cells page made the person's.
 import { ADAPTERS, CELLS, FOLDER, isItem } from '../../core';
 import RemoteMembers from '../blocks/RemoteMembers.svelte';
@@ -34,6 +34,16 @@ export const repositories: Provider = {
       run: () => remotes.addCells(),
     }),
     action({
+      id: 'add-space',
+      on: 'library',
+      label: 'Add a SilverBullet space…',
+      icon: 'plus',
+      hint: 'your library on a server, read where it is',
+      views: ['repositories'],
+      idle: true,
+      run: () => remotes.addSpace(),
+    }),
+    action({
       id: 'make-mine',
       on: 'page',
       label: 'Make it mine',
@@ -62,8 +72,9 @@ export const repositories: Provider = {
       views: ['repositories'],
       text: [
         'A repository is a place outside the library that holds pages, added and removed as a device is; its adapter speaks to it as a driver speaks to a device.',
-        `This app has ${ADAPTERS.length === 1 ? 'one adapter' : `${ADAPTERS.length} adapters`}: ${ADAPTERS.map((a) => a.label.toLowerCase()).join('; ')}. SilverBullet, a shared library and the web come next (cell-universe#37).`,
+        `This app has ${ADAPTERS.length === 1 ? 'one adapter' : `${ADAPTERS.length} adapters`}: ${ADAPTERS.map((a) => a.label.toLowerCase()).join('; ')}. A shared library and the web come next (cell-universe#37).`,
         `${CELLS.label[0]!.toUpperCase()}${CELLS.label.slice(1)}: its pages are read where they are, never copied, and none is changed; Make it mine copies one home.`,
+        'A SilverBullet space is read where it is, with your own sign-in to SilverBullet in this browser: served beside the app by the local stack, it is /sb (tools/local).',
         'A credential a repository needs is kept in this browser, never in its page.',
       ],
     }),
