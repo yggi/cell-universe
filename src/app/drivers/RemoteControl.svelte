@@ -15,18 +15,12 @@
   import DeviceFace from './DeviceFace.svelte';
   import { channelsOf, programChange, type Caution, type DevicePage, type RemoteControl } from '../../core';
   import { devices } from '../devices.svelte';
+  import { keepJson, keepText, keptJson } from '../kept';
+  import { channelsSet, keepChannels } from './channels';
 
   let { page, control, Screen }: { page: DevicePage; control: RemoteControl; Screen?: Component<ScreenProps> } = $props();
 
-  const key = $derived(`cell-universe.remote-control.${page.name}`);
-  const stored = (k: string): Record<string, unknown> => {
-    try {
-      return JSON.parse(globalThis.localStorage?.getItem(k) ?? '{}') ?? {};
-    } catch {
-      return {};
-    }
-  };
-  let picked = $derived(channelsOf(control, stored(key)));
+  let picked = $derived(channelsSet(page, control));
   const channels = $derived(channelsOf(control, picked));
   const laid = $derived(control.face?.(channels));
   const parts = $derived(laid?.parts);
@@ -47,14 +41,10 @@
   const cautions = $derived(control.cautions?.(channels) ?? []);
 
   // Asking first (decision 022): a caution said yes to this visit, or never to be asked again (kept in this browser).
-  const QUIET = 'cell-universe.remote-control.unasked';
+  const QUIET = 'remote-control.unasked';
   const readQuiet = (): string[] => {
-    try {
-      const v = JSON.parse(globalThis.localStorage?.getItem(QUIET) ?? '[]');
-      return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
-    } catch {
-      return [];
-    }
+    const v = keptJson(QUIET);
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
   };
   let quiet = $state(readQuiet());
   let allowed = $state<Record<string, boolean>>({});
@@ -82,22 +72,14 @@
     allowed = { ...allowed, [caution.id]: true };
     if (always) {
       quiet = [...new Set([...quiet, caution.id])];
-      try {
-        globalThis.localStorage?.setItem(QUIET, JSON.stringify(quiet));
-      } catch {
-        // asked again on the next visit
-      }
+      keepJson(QUIET, quiet);
     }
     Object.values(messages).forEach(out);
   }
   function askAgain(): void {
     quiet = [];
     allowed = {};
-    try {
-      globalThis.localStorage?.removeItem(QUIET);
-    } catch {
-      // nothing kept
-    }
+    keepText(QUIET, undefined);
   }
   const quietHere = $derived(cautions.filter((c) => quiet.includes(c.id)).length);
   $effect(() => {
@@ -148,11 +130,7 @@
 
   function set(part: string, channel: number): void {
     picked = { ...channels, [part]: channel };
-    try {
-      globalThis.localStorage?.setItem(key, JSON.stringify(picked));
-    } catch {
-      // kept for this visit only
-    }
+    keepChannels(page, picked);
   }
   const range = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 </script>

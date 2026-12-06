@@ -3,7 +3,6 @@
 // named, kept on its device's page. It only listens: nothing here sends, so the log never changes what goes on the wire.
 import {
   addressOfMessage,
-  channelsOf,
   controlsValue,
   describe,
   driverOf,
@@ -28,6 +27,8 @@ import { ParameterReader, readChannelMessage } from '@yggi/webmidi/core';
 import { sha256 } from '../web/codec';
 import type { Tapped } from '../web/midi';
 import { devices } from './devices.svelte';
+import { keepJson, keptRecord } from './kept';
+import { channelsSet } from './drivers/channels';
 import { editPage } from './pages.svelte';
 import { route } from './route.svelte';
 import { now, session } from './session.svelte';
@@ -53,31 +54,19 @@ export interface Entry {
 /** How many messages the log keeps; older ones leave as new ones come. */
 export const KEEP = 2000;
 
-const stored = (k: string): Record<string, unknown> => {
-  try {
-    return JSON.parse(globalThis.localStorage?.getItem(k) ?? '{}') ?? {};
-  } catch {
-    return {};
-  }
-};
-
 /** The MIDI channel a device without a remote control was set to on it (L6 Editor's for the L6max), in this browser: 1 until said otherwise. */
 export function channelOf(page: DevicePage): number {
-  const c = stored(`cell-universe.channel.${page.name}`).channel;
+  const c = keptRecord(`channel.${page.name}`).channel;
   return typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= 16 ? c : 1;
 }
 export function setChannelOf(page: DevicePage, channel: number): void {
-  try {
-    globalThis.localStorage?.setItem(`cell-universe.channel.${page.name}`, JSON.stringify({ channel }));
-  } catch {
-    // a browser that keeps nothing: the channel lasts this visit
-  }
+  keepJson(`channel.${page.name}`, { channel });
 }
 
 /** A device page's controls, its driver's on the channels its remote control was set to, and the ones learned on it. */
 export function controlsOf(page: DevicePage): { all: NamedControl[]; index: ControlIndex } {
   const control = driverOf(page.driver)?.remoteControl;
-  const channels = control ? channelsOf(control, stored(`cell-universe.remote-control.${page.name}`)) : {};
+  const channels = control ? channelsSet(page, control) : {};
   const driver = driverOf(page.driver);
   const all = [...(control?.controls?.(channels) ?? driver?.controls?.(channelOf(page)) ?? []), ...learnedControls(page.meta)];
   const parts = control ? control.parts.map((p) => ({ part: p.label, channel: channels[p.id] ?? p.channel })) : [];

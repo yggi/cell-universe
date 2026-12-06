@@ -16,10 +16,11 @@
   import SelectionBar from './SelectionBar.svelte';
   import Waveicon from './Waveicon.svelte';
   import { carries, carry, taken, takenPages } from './dnd';
+  import { keepText, keptText } from './kept';
 
   let { page }: { page: CratePage } = $props();
 
-  const VIEW_KEY = 'cell-universe.crate-view';
+  const VIEW_KEY = 'crate-view';
 
   const get = (name: string) => session.library?.pages.get(name);
   const members = $derived(page.members);
@@ -27,23 +28,12 @@
   let only = $state<string | null>(null);
   const rows = $derived(members.map((name, i) => ({ name, i, p: get(name) })).filter((r) => !only || r.p?.kind === only));
   const total = $derived(members.reduce((s, m) => s + ((get(m) && lengthOf(get(m)!)) || 0), 0));
-  let mode = $state<'list' | 'tiles'>(readMode());
+  let mode = $state<'list' | 'tiles'>(keptText(VIEW_KEY) === 'tiles' ? 'tiles' : 'list');
   let over = $state<number | null>(null);
 
-  function readMode(): 'list' | 'tiles' {
-    try {
-      return localStorage.getItem(VIEW_KEY) === 'tiles' ? 'tiles' : 'list';
-    } catch {
-      return 'list';
-    }
-  }
   function setMode(m: 'list' | 'tiles'): void {
     mode = m;
-    try {
-      localStorage.setItem(VIEW_KEY, m);
-    } catch {
-      // kept for this visit
-    }
+    keepText(VIEW_KEY, m);
   }
 
   const moved = (from: number, to: number) => {

@@ -5,7 +5,6 @@
 // overwrites as a snapshot before (decision 004), and reads the synth back to check it took.
 import {
   CIRCUIT_TRACKS_CONTROL,
-  channelsOf,
   currentPatch,
   fieldValue,
   heldPatch,
@@ -30,6 +29,7 @@ import { sha256 } from '../../../web/codec';
 import { chosen } from '../chosen.svelte';
 import { devices } from '../../devices.svelte';
 import { dialogs } from '../../dialogs.svelte';
+import { channelsSet } from '../channels';
 import { now, session } from '../../session.svelte';
 
 export type Synth = 0 | 1;
@@ -67,11 +67,7 @@ const nameOf = (body: Uint8Array | null) => {
 
 /** The channels set for a device's remote control, as `RemoteControl.svelte` keeps them in this browser. */
 export function channelsFor(page: DevicePage): Record<string, number> {
-  try {
-    return channelsOf(CIRCUIT_TRACKS_CONTROL, JSON.parse(globalThis.localStorage?.getItem(`cell-universe.remote-control.${page.name}`) ?? '{}') ?? {});
-  } catch {
-    return channelsOf(CIRCUIT_TRACKS_CONTROL);
-  }
+  return channelsSet(page, CIRCUIT_TRACKS_CONTROL);
 }
 
 class CircuitMemory {

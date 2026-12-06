@@ -7,7 +7,7 @@
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { isItem, isWav, linked, slotted, type BundlePage, type ItemPage, type Library, type LibraryPage } from '../format/library';
-import { SAMPLE_SECONDS, SLOTS, slug, type LibraryFile } from '../circuit/pack';
+import { SLOTS, sampleTimeWarnings, slug, type LibraryFile } from '../circuit/pack';
 
 export type SlotKind = keyof typeof SLOTS;
 export const SLOT_KINDS: readonly SlotKind[] = ['samples', 'patches', 'projects'];
@@ -109,7 +109,7 @@ export function checkComposition(library: Library, c: Composition): Check {
         seconds += (Math.min(r.end ?? page.frames, page.frames) - (r.start ?? 0)) / page.rate;
       }
     });
-  if (seconds > SAMPLE_SECONDS) warnings.push(`${seconds.toFixed(1)} s of samples; a pack is said to hold ${SAMPLE_SECONDS} s`);
+  warnings.push(...sampleTimeWarnings(seconds));
   c.slots.projects.forEach((name, i) => {
     const page = name ? library.pages.get(name) : undefined;
     if (!page) return;

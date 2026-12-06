@@ -4,20 +4,15 @@ import { SvelteMap } from 'svelte/reactivity';
 import { attachmentPath, decodeWav, isItem, outline, type LibraryPage } from '../core';
 import { readBytes } from '../web/store';
 import { session } from './session.svelte';
+import { keepJson, keptRecord } from './kept';
 
 export const COLUMNS = 24;
-const KEY = 'cell-universe.waveicons';
+const KEY = 'waveicons';
 const MAX_KEPT = 3000;
 
 /** By the file's hash: its outline, or null when it couldn't be read. */
 const outlines = new SvelteMap<string, Uint8Array | null>();
-const kept: Record<string, string> = (() => {
-  try {
-    return JSON.parse(globalThis.localStorage?.getItem(KEY) ?? '{}') ?? {};
-  } catch {
-    return {};
-  }
-})();
+const kept: Record<string, string> = Object.fromEntries(Object.entries(keptRecord(KEY)).filter((e): e is [string, string] => typeof e[1] === 'string'));
 for (const [hash, b64] of Object.entries(kept))
   outlines.set(
     hash,
@@ -31,11 +26,7 @@ function keep(hash: string, o: Uint8Array): void {
   saving = setTimeout(() => {
     const keys = Object.keys(kept);
     for (const k of keys.slice(0, Math.max(0, keys.length - MAX_KEPT))) delete kept[k];
-    try {
-      globalThis.localStorage?.setItem(KEY, JSON.stringify(kept));
-    } catch {
-      // kept for this visit
-    }
+    keepJson(KEY, kept);
   }, 1000);
 }
 

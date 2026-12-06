@@ -24,6 +24,10 @@ export const PROJECT_BYTES = 160780;
 /** Sample time a pack holds, as RosettaGM's notes record it (a claim, not measured here): warned past, never refused. */
 export const SAMPLE_SECONDS = 196.6;
 
+/** What a pack's sample time says when it is over what a pack holds: one warning, or none. */
+export const sampleTimeWarnings = (seconds: number): string[] =>
+  seconds > SAMPLE_SECONDS ? [`${seconds.toFixed(1)} s of samples; a pack is said to hold ${SAMPLE_SECONDS} s`] : [];
+
 export interface PackSample {
   readonly name: string;
   readonly wav: Uint8Array;
@@ -138,7 +142,7 @@ export async function writePack(
       problems.push(`sample ${i} "${s.name}": ${info.rate} Hz, ${info.channels} channels, ${info.bits} bits; a pack takes 48 kHz mono 16-bit PCM (make a rendition first)`);
     else seconds += info.frames / SAMPLE_RATE;
   });
-  if (seconds > SAMPLE_SECONDS) warnings.push(`${seconds.toFixed(1)} s of samples; a pack is said to hold ${SAMPLE_SECONDS} s`);
+  warnings.push(...sampleTimeWarnings(seconds));
   const patchNames = patches.map((p, i) => {
     if (!p) return 'Initial Patch';
     const read = readPatchSysex(patchSysex(p));
