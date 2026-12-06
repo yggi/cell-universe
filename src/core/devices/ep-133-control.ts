@@ -94,7 +94,7 @@ export const EP_133_CONTROL: RemoteControl = {
   controls(given) {
     const { ep133 } = channelsOf(EP_133_CONTROL, given);
     const channel = ep133!;
-    const cc = (name: string, number: number): NamedControl => ({ name, part: 'EP-133', channel, message: 'cc', number, source: 'driver' });
+    const cc = (name: string, number: number): NamedControl => ({ name, part: 'EP-133', channel, kind: 'cc', number, source: 'driver' });
     return [
       cc('Vibrato', EP133_CCS.vibrato.cc),
       cc('FX knob X', EP133_CCS.x.cc),
@@ -105,7 +105,7 @@ export const EP_133_CONTROL: RemoteControl = {
           name: `Pad ${g} ${pad}`,
           part: `Group ${g}`,
           channel,
-          message: 'note',
+          kind: 'note',
           number: low + off,
           source: 'driver',
         })),

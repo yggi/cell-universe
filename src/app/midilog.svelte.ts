@@ -8,12 +8,12 @@ import {
   describe,
   driverOf,
   hex,
+  isPageKind,
   indexControls,
   isStream,
   learnedControls,
   Learner,
   newTrace,
-  NrpnFollower,
   addressOf,
   traced,
   tracePages,
@@ -25,6 +25,7 @@ import {
   type NamedControl,
   type TraceMessage,
 } from '../core';
+import { ParameterReader, readChannelMessage } from '@yggi/webmidi/core';
 import { sha256 } from '../web/codec';
 import type { Tapped } from '../web/midi';
 import { devices } from './devices.svelte';
@@ -86,7 +87,7 @@ class MidiLog {
   #start = 0;
   #id = 0;
   #learner = new Learner();
-  #nrpn = new NrpnFollower();
+  #parameters = new ParameterReader();
   #pending: Entry[] = [];
   #frame = 0;
 
@@ -132,14 +133,18 @@ class MidiLog {
     if (this.recording) this.recording = { ...this.recording, messages: [...this.recording.messages, traced(m.dir, m.data, t - this.recording.start, m.port)] };
     const page = this.deviceOf(m.port);
     if (this.learning && m.dir === 'rx') {
-      this.#learner.take(d, m.port);
-      this.heard = this.#learner.heard();
+      this.#learner.take(m.data, m.port);
+      // a bend or pressure is heard too, but a device page keeps a name only for a CC, an NRPN, a note or a program change
+      this.heard = this.#learner.heard().filter((h) => isPageKind(h.kind));
     }
     if (this.paused) return;
-    const nrpn = m.dir === 'rx' ? this.#nrpn.take(d) : undefined;
+    const message = readChannelMessage(m.data);
+    const parameter = m.dir === 'rx' ? this.#parameters.read(message) : null;
+    const nrpn = parameter?.type === 'nrpn' ? parameter.parameter : undefined;
     const index = page && this.#indexOf(page);
-    const address = nrpn !== undefined && d.channel ? addressOf({ channel: d.channel, message: 'nrpn', number: nrpn }) : addressOfMessage(d);
-    const control = index && address ? index.controls.get(address) : undefined;
+    const at = parameter ?? message;
+    const address = at && addressOfMessage(at);
+    const control = index && address ? index.controls.get(addressOf(address)) : undefined;
     const part = index && d.channel ? index.parts.get(d.channel) : undefined;
     this.#pending.push({
       id: ++this.#id,

@@ -2,7 +2,7 @@ import { describe as group, expect, it } from 'vitest';
 import { CIRCUIT_TRACKS_CONTROL } from '../devices/circuit-tracks-control';
 import { EP_133_CONTROL } from '../devices/ep-133-control';
 import { readPage } from '../format/page';
-import { addressOfMessage, controlsValue, indexControls, learnedControls, Learner, type NamedControl } from './controls';
+import { addressOf, addressOfMessage, controlsValue, indexControls, learnedControls, Learner, type NamedControl } from './controls';
 import { describe, fromHex, hex, makerOf, noteName } from './describe';
 import { newTrace, readTrace, traced, writeTrace } from './trace';
 
@@ -64,46 +64,47 @@ group('traces', () => {
 group('named controls', () => {
   it('are kept on a device page and read back', () => {
     const mine: NamedControl[] = [
-      { name: 'Filter', part: 'Synth 1', channel: 1, message: 'cc', number: 74, source: 'learned' },
-      { name: 'Reverb send', channel: 16, message: 'nrpn', number: 2 * 128 + 5, source: 'learned' },
-      { name: 'Pad', channel: 10, message: 'note', number: 60, source: 'learned' },
-      { name: 'Patch', channel: 1, message: 'program', source: 'learned' },
+      { name: 'Filter', part: 'Synth 1', channel: 1, kind: 'cc', number: 74, source: 'learned' },
+      { name: 'Reverb send', channel: 16, kind: 'nrpn', number: 2 * 128 + 5, source: 'learned' },
+      { name: 'Pad', channel: 10, kind: 'note', number: 60, source: 'learned' },
+      { name: 'Patch', channel: 1, kind: 'program', source: 'learned' },
     ];
     const value = controlsValue(mine);
     expect(value).toContainEqual({ name: 'Reverb send', channel: 16, nrpn: '2:5' });
     expect(learnedControls({ controls: value })).toEqual(mine);
     expect(learnedControls({ controls: [{ name: 'x', channel: 17, cc: 1 }, { name: 'y', channel: 1, cc: 200 }, 'z'] })).toEqual([]);
     const page = readPage(`---\nkind: device\ncontrols:\n  - name: Filter\n    channel: 1\n    cc: 74\n---\n`);
-    expect('problems' in page ? [] : learnedControls(page.frontmatter)).toEqual([{ name: 'Filter', channel: 1, message: 'cc', number: 74, source: 'learned' }]);
+    expect('problems' in page ? [] : learnedControls(page.frontmatter)).toEqual([{ name: 'Filter', channel: 1, kind: 'cc', number: 74, source: 'learned' }]);
   });
   it('label a message, a learned name over a driver’s', () => {
     const driver = CIRCUIT_TRACKS_CONTROL.controls!({});
     const index = indexControls(driver);
-    const cutoff = index.controls.get(addressOfMessage(describe([0xb0, 74, 64]))!);
+    const cutoff = index.controls.get(addressOf(addressOfMessage({ type: 'control_change', channel: 0, code: 74, value: 64 })!));
     expect(cutoff?.part).toBe('Synth 1');
     expect(cutoff?.source).toBe('driver');
-    const over = indexControls([...driver, { name: 'My cutoff', channel: 1, message: 'cc', number: 74, source: 'learned' }]);
+    const over = indexControls([...driver, { name: 'My cutoff', channel: 1, kind: 'cc', number: 74, source: 'learned' }]);
     expect(over.controls.get('1:cc:74')?.name).toBe('My cutoff');
   });
   it('come from the EP-133’s driver: its CCs and every pad', () => {
     const c = EP_133_CONTROL.controls!({});
-    expect(c.find((x) => x.message === 'cc' && x.number === 64)?.name).toBe('Sustain');
-    expect(c.filter((x) => x.message === 'note')).toHaveLength(48);
+    expect(c.find((x) => x.kind === 'cc' && x.number === 64)?.name).toBe('Sustain');
+    expect(c.filter((x) => x.kind === 'note')).toHaveLength(48);
     expect(indexControls(CIRCUIT_TRACKS_CONTROL.controls!({})).controls.get('1:cc:80')?.name).toBe('Macro 1 · Osc');
   });
   it('are learned: a knob as one CC with its range, an NRPN folded', () => {
     const l = new Learner();
-    for (const v of [10, 40, 20]) l.take(describe([0xb0, 74, v]), 'A');
+    for (const v of [10, 40, 20]) l.take([0xb0, 74, v], 'A');
     for (const b of [
       [0xbf, 99, 2],
       [0xbf, 98, 5],
       [0xbf, 6, 100],
     ])
-      l.take(describe(b), 'A');
-    l.take(describe([0x90, 60, 90]), 'A');
+      l.take(b, 'A');
+    l.take([0x90, 60, 90], 'A');
     const heard = l.heard();
-    expect(heard.map((h) => h.message)).toEqual(['note', 'nrpn', 'cc']);
-    expect(heard[1]).toMatchObject({ channel: 16, number: 2 * 128 + 5, last: 100 });
+    expect(heard.map((h) => h.kind)).toEqual(['note', 'nrpn', 'cc']);
+    // webmidi's learner keeps an NRPN's 14-bit value: its data entry's MSB, 100, is 100 × 128
+    expect(heard[1]).toMatchObject({ channel: 16, number: 2 * 128 + 5, last: 100 << 7 });
     expect(heard[2]).toMatchObject({ number: 74, count: 3, low: 10, high: 40, last: 20 });
     l.clear();
     expect(l.heard()).toEqual([]);

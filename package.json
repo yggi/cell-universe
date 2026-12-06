@@ -21,7 +21,7 @@
     "@types/node": "^24.0.0",
     "@yggi/cell-ui": "github:yggi/cell-ui#v0.2.0",
     "@yggi/ep133-sysex": "github:yggi/ep133-sysex#v0.3.0",
-    "@yggi/webmidi": "github:yggi/webmidi#v0.15.0",
+    "@yggi/webmidi": "github:yggi/webmidi#v0.17.0",
     "prettier": "^3.10.2",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.60.2",
