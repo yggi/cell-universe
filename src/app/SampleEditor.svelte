@@ -18,7 +18,6 @@
   import { dialogs } from './dialogs.svelte';
   import { pictures } from './pictures.svelte';
   import { settings } from './settings.svelte';
-  import { theme } from './theme.svelte';
   import { bounce, chop, overwriteRecipe, saveEdit } from './edits.svelte';
   import { selectionPitch } from './selection-pitch';
   import { session } from './session.svelte';

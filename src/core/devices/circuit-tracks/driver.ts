@@ -10,7 +10,7 @@
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_THROUGH } from './jacks';
 import type { Driver, DeviceState, Held, Link } from '../driver';
 import { readPatchSysex } from '../../circuit/patch';
-import { SAMPLE_RATE } from '../../circuit/pack';
+import { CIRCUIT_ENGINE, SAMPLE_RATE } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
 
@@ -32,7 +32,7 @@ export const heldPatch = (synth: 0 | 1, bytes: Uint8Array, name: string, categor
   slot: `synth-${synth + 1}`,
   name: name || `Synth ${synth + 1}`,
   kind: 'instrument',
-  engine: 'circuit',
+  engine: CIRCUIT_ENGINE,
   category,
   format: 'syx',
   ext: 'syx',

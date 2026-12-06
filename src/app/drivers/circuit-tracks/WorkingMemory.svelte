@@ -4,7 +4,7 @@
   // from, whether it was edited since, and what can be done with it: edited below, a patch from the library loaded in
   // (asked first, what it played kept before), the one before brought back, kept as a page, read again. Without the
   // device, what it was last read holding (its latest snapshot).
-  import { categoryName, isItem, patchOf, type DevicePage, type ItemPage } from '../../../core';
+  import { categoryName, isItem, patchOf, type DevicePage, type ItemPage, isCircuitPatch } from '../../../core';
   import Icon from '../../Icon.svelte';
   import { devices } from '../../devices.svelte';
   import { dialogs } from '../../dialogs.svelte';
@@ -54,7 +54,7 @@
     const picked = await dialogs.pick({
       title: `Load a patch into Synth ${synth + 1}`,
       body: 'A Circuit Tracks patch from the library, into the synth’s working memory.',
-      fits: (p) => isItem(p) && p.engine === 'circuit' && p.format === 'syx',
+      fits: isCircuitPatch,
     });
     const chosen = picked?.[0] && session.library?.pages.get(picked[0]);
     if (!chosen || !isItem(chosen) || !chosen.attachment || !session.store) return;

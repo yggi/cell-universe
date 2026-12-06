@@ -17,6 +17,7 @@ import { PATCH_BYTES, patchOf, patchSysex } from '../../circuit/patch';
 import { slug, type LibraryFile, type Sha256, pageHash } from '../../format/names';
 import { linkTo } from '../../format/library';
 import { writePage } from '../../format/page';
+import { CIRCUIT_ENGINE } from '../../circuit/pack';
 
 export interface PatchField {
   /** Unique among the editor's: `osc1.Wave`, `mod3.depth`, `macro2.a.destination`. */
@@ -395,7 +396,7 @@ export async function patchPageFiles(
             tags: [...(o.tags ?? ['circuit-tracks'])],
             added: o.taken,
             ...(o.source ? { source: linkTo(o.source) } : {}),
-            engine: 'circuit',
+            engine: CIRCUIT_ENGINE,
             category: patch.category,
             format: 'syx',
             attachment: `${base}.syx`,

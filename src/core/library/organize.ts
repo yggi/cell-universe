@@ -3,7 +3,7 @@
  * layout, docs/format.md) with lists of its own naming that grow as they fill; a crate's members sorted; a page moved
  * to another name with every link to it rewritten. Each gives whole pages' texts, the rest of each page kept.
  */
-import { SLOTS } from '../circuit/pack';
+import { PROJECT_FORMAT, SLOTS } from '../circuit/pack';
 import { freeName, slug, type LibraryFile } from '../format/names';
 import { attachmentPath, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage, LIBRARY_PAGE } from '../format/library';
 import { readPage, writePage } from '../format/page';
@@ -209,3 +209,6 @@ export function movePlan(
   }
   return { write, remove, relinked: changed };
 }
+
+/** Whether a bundle's slots are the person's to change: not a snapshot (what a device held), not a Circuit Tracks project. */
+export const isEditableBundle = (p: LibraryPage): p is BundlePage => p.kind === 'bundle' && !isSnapshot(p) && p.format !== PROJECT_FORMAT;

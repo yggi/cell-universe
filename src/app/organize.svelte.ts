@@ -2,7 +2,6 @@
 // slots set, a bundle made in a layout, a page moved to another name. Each a write of whole pages through the session.
 import {
   filesOf,
-  isSnapshot,
   layoutOf,
   LAYOUTS,
   membersOf,
@@ -27,6 +26,7 @@ import {
   type Order,
   type SlotMap,
   LIBRARY_PAGE,
+  isEditableBundle,
 } from '../core';
 import { readBytes, removeFiles } from '../web/store';
 import { dialogs } from './dialogs.svelte';
@@ -131,10 +131,7 @@ export async function addToBundle(bundle: BundlePage, names: readonly string[]):
 }
 
 /** Bundles a person makes (not snapshots, not a project's own file). */
-export const editableBundles = () =>
-  [...(session.library?.pages.values() ?? [])]
-    .filter((p): p is BundlePage => p.kind === 'bundle' && !isSnapshot(p) && p.format !== 'circuit-tracks-ncs')
-    .sort((a, b) => a.title.localeCompare(b.title));
+export const editableBundles = () => [...(session.library?.pages.values() ?? [])].filter(isEditableBundle).sort((a, b) => a.title.localeCompare(b.title));
 
 /** A bundle made: its layout and title asked; the pages given placed in it. */
 export async function askNewBundle(names: readonly string[] = []): Promise<void> {

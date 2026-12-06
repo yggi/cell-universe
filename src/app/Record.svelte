@@ -14,7 +14,6 @@
   import { recorder as r } from './record.svelte';
   import TakeRow from './TakeRow.svelte';
   import { pictures } from './pictures.svelte';
-  import { theme } from './theme.svelte';
 
   let devices = $state.raw<InputDevice[]>([]);
   const host = typeof location === 'undefined' ? 'this site' : location.host;

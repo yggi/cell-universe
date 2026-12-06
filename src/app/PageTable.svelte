@@ -4,7 +4,7 @@
   // ticked with shift for ranges, a recording heard from its row, a row carried by dragging. Every list of pages is one.
   // Grouped by a field, each group a heading that folds; a long table draws only the rows near the screen (decision 043).
   import type { Snippet } from 'svelte';
-  import { groupsOf, isItem, isWav, runQuery, type LibraryPage } from '../core';
+  import { groupsOf, isItem, isWav, runQuery, type LibraryPage, matchesText } from '../core';
   import { sourceOf } from '../web/renditions';
   import { play } from './audio';
   import { FIELDS, type Column } from './contrib';
@@ -48,8 +48,7 @@
   let sort = $state<{ id: string; down: boolean } | null>(null);
   let filter = $state('');
   const rows = $derived.by(() => {
-    const q = filter.trim().toLowerCase();
-    const kept = pages.filter((p) => !q || `${p.title} ${p.name} ${p.tags.join(' ')}`.toLowerCase().includes(q));
+    const kept = pages.filter((p) => matchesText(p, filter));
     return sort ? runQuery(kept, { kinds: [], where: [], order: [{ field: sort.id, desc: sort.down }] }, FIELDS) : kept;
   });
   $effect(() => {

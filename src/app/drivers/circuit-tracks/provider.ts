@@ -3,7 +3,17 @@
 // control, and the patch editor over the synth chosen; on a patch's page, the patch loaded into a synth and edited; what a
 // project is; a recording heard as the device plays it; a new patch from the guide's defaults; the synths auditioned over
 // the library's auditions (decision 049).
-import { CIRCUIT_TRACKS_CONTROL, initialPatch, isItem, patchPageFiles, readPatchSysex, type DevicePage, type ItemPage, CIRCUIT_TRACKS_DRIVER } from '../../../core';
+import {
+  CIRCUIT_TRACKS_CONTROL,
+  initialPatch,
+  patchPageFiles,
+  readPatchSysex,
+  type DevicePage,
+  type ItemPage,
+  CIRCUIT_TRACKS_DRIVER,
+  PROJECT_FORMAT,
+  isCircuitPatch,
+} from '../../../core';
 import { sha256 } from '../../../web/codec';
 import { action, block, type Provider } from '../../contrib/types';
 import { devices } from '../../devices.svelte';
@@ -21,7 +31,7 @@ import SynthEditor from './SynthEditor.svelte';
 import WorkingMemory from './WorkingMemory.svelte';
 
 const isCircuit = (p: { kind: string; driver?: string }): p is DevicePage => p.kind === 'device' && p.driver === CIRCUIT_TRACKS_DRIVER.id;
-const isPatch = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && (p as ItemPage).engine === 'circuit' && (p as ItemPage).format === 'syx';
+const isPatch = isCircuitPatch;
 
 /** The open patch page's patch as its editor stands: its draft, else its file. */
 function patchOfOpen(page: ItemPage): Uint8Array | null {
@@ -120,7 +130,7 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-project',
       on: 'page',
-      when: (s) => s.page.kind === 'bundle' && s.page.format === 'circuit-tracks-ncs',
+      when: (s) => s.page.kind === 'bundle' && s.page.format === PROJECT_FORMAT,
       replaces: 'bundle',
       order: 10,
       text: 'A Circuit Tracks project: it plays on the device with its pack’s samples and patches, by slot.',

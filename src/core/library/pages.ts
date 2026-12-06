@@ -53,6 +53,14 @@ export const normalTags = (tags: readonly string[]): string[] => [...new Set(tag
 export const withTitle = (text: string, title: string) => withKey(text, 'title', title.trim());
 export const withTags = (text: string, tags: readonly string[]) => withKey(text, 'tags', normalTags(tags));
 
+/** Whether a page answers words typed to find it: each word somewhere in its title, its name or its tags, any case. */
+export function matchesText(page: LibraryPage, query: string): boolean {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = `${page.title} ${page.name} ${page.tags.join(' ')}`.toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
 /** Every tag of the library, with how many pages carry it, the most used first. */
 export function tagCounts(pages: Iterable<LibraryPage>): [string, number][] {
   const count = new Map<string, number>();

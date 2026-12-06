@@ -12,7 +12,6 @@
   import { route, viewOf } from './route.svelte';
   import { session } from './session.svelte';
   import { pictures } from './pictures.svelte';
-  import { theme } from './theme.svelte';
 
   let { take: t, fresh = false }: { take: SessionTake; fresh?: boolean } = $props();
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tagCounts, matchesText } from '../core';
   // The pages of some kinds as a tree of their folders, searched by title, name and tag.
   import type { LibraryPage } from '../core';
   import Waveicon from './Waveicon.svelte';
@@ -15,15 +16,8 @@
   let query = $state('');
   let tag = $state<string | null>(null);
 
-  const tags = $derived.by(() => {
-    const count = new Map<string, number>();
-    for (const p of pages) for (const t of p.tags) count.set(t, (count.get(t) ?? 0) + 1);
-    return [...count].sort((a, b) => b[1] - a[1]).slice(0, 12);
-  });
-  const shown = $derived.by(() => {
-    const q = query.trim().toLowerCase();
-    return pages.filter((p) => (!tag || p.tags.includes(tag)) && (!q || `${p.title} ${p.name} ${p.tags.join(' ')}`.toLowerCase().includes(q)));
-  });
+  const tags = $derived(tagCounts(pages).slice(0, 12));
+  const shown = $derived(pages.filter((p) => (!tag || p.tags.includes(tag)) && matchesText(p, query)));
   const folders = $derived.by(() => {
     const by = new Map<string, LibraryPage[]>();
     for (const p of shown) {

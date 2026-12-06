@@ -7,7 +7,6 @@
   import { devices } from './devices.svelte';
   import { hold, play, timed, type Playing } from './player';
   import { pictures } from './pictures.svelte';
-  import { theme } from './theme.svelte';
   import Slider from './widgets/Slider.svelte';
   import Icon from './Icon.svelte';
 
