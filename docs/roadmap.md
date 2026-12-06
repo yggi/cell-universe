@@ -27,6 +27,15 @@ Each phase is useful on its own before the next starts, on the desktop and on th
 - Circuit Tracks patches read (done: the two current ones) and written by Novation's documented SysEx.
 - The generic SysEx librarian (L1) for the FM-1 and the Zoom pedals.
 
+## Repositories, beside every phase
+
+Agreed ([repositories.md](repositories.md), [decision 040](decisions/040-repositories.md)), not yet built.
+
+- The mirror as a repository; then cells' seed and examples as the first repository, remote and read-only at the pinned tag.
+- Editing the person's cells pages, by the step the owner chooses (Cell studio opening a page, the text edited here with cells' diagnostics, or the studio's views through cell-ui).
+- SilverBullet as a repository: remote, then pull, push and sync with decision 015's conflicts.
+- A universe shared as a repository; public web sources as read-only ones, Strudel's sample maps first.
+
 ## 2 · Writing, by replay
 
 - Each write behind [decision 004](decisions/004-writes-follow-others-and-need-a-way-back.md): a recovery story, prior art, a snapshot first.
@@ -34,6 +43,6 @@ Each phase is useful on its own before the next starts, on the desktop and on th
 
 ## 3 · Further
 
-- Sync through SilverBullet as a remote; the field kit on the tablet.
+- The field kit on the tablet (SilverBullet as a remote is now a repository, above).
 - A DX7 engine (FM-1, Dexed), with a simulation; Zoom MS; NTS-1 mk2.
 - The similarity graph over learned embeddings.
