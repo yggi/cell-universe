@@ -3,7 +3,7 @@
   // computer and the routes the person declared, each absent, unverified, verified or failed, checked here where it can
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
   // sentence. On a setup's page, routes are added and removed, or drawn on the graph from one node to another.
-  import { COMPUTER, listenPath, stateOf, type Anchor, type Route, type SetupPage, type Signal, type Wire, type WireState } from '../../core';
+  import { COMPUTER, SIGNAL_NAMES, SIGNALS, listenPath, stateOf, type Anchor, type Route, type SetupPage, type Signal, type Wire, type WireState } from '../../core';
   import { devices } from '../devices.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
 
@@ -101,7 +101,7 @@
     <li data-state={s} data-wire={w.key} class:selected={selected === w.key}>
       <span class="state {s}">{SAY[s]}</span>
       <span class="what">
-        <span class="sig">{w.signal === 'midi' ? 'MIDI' : 'Audio'}</span>
+        <span class="sig">{SIGNAL_NAMES[w.signal]}</span>
         {setups.title(w.from)}{w.route?.out ? ` (${w.route.out})` : ''} → {setups.title(w.to)}{w.route?.in ? ` (${w.route.in})` : ''}
         {#if check && check.detail !== setups.findings[w.key]}<span class="soft small" title={check.at}> · {check.detail}</span>{/if}
         {#if setups.findings[w.key]}<span class="finding">{setups.findings[w.key]}</span>{/if}
@@ -154,7 +154,9 @@
       <datalist id="{listId}-ins">
         {#each ins as o (o)}<option value={o}></option>{/each}
       </datalist>
-      <select bind:value={signal} aria-label="What the route carries"><option value="audio">Audio</option><option value="midi">MIDI</option></select>
+      <select bind:value={signal} aria-label="What the route carries">
+        {#each SIGNALS as s (s)}<option value={s}>{SIGNAL_NAMES[s]}</option>{/each}
+      </select>
       <button class="primary" disabled={!to || from === to}>Add a route</button>
     </form>
   {/if}

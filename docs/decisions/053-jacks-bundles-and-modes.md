@@ -29,7 +29,7 @@ The next device, the Zoom LiveTrak L6 (cell-universe#7), has 8 input jacks on 6 
 - Each node is a row per stream: inputs on its left, outputs on its right, each handle in its signal's colour, its jack's connector and modes on hover; a node as tall as its jacks make it.
 - The computer is drawn twice, as it plays and sends at the left and as it records and hears at the right, so every wire runs left to right; it is one node in the setup.
 - A route anchors to the jack its words name (its driver's name for it), else the first jack not over USB that carries its signal; drawn from an output to an input of the same signal, it is added at once with both jacks named, with an Undo.
-- A route is MIDI or audio still: jacks of other signals are drawn and not yet routed (§5).
+- A route is MIDI or audio still: jacks of other signals are drawn and not yet routed (§5; a clock's since decision 054).
 
 ### 4. A setup keeps its graph's places, and fits again
 
@@ -38,7 +38,7 @@ The next device, the Zoom LiveTrak L6 (cell-universe#7), has 8 input jacks on 6 
 
 ### 5. Left for the owner
 
-- **A route of another signal** (a sync cable, a card carried by hand): a reader of version 4 leaves out a whole setup page with a `signal` it doesn't know, so it waits for the format's fifth version, or for readers that pass an unknown route by.
+- **A route of another signal** (a sync cable, a card carried by hand): a reader of version 4 leaves out a whole setup page with a `signal` it doesn't know, so it waits for the format's fifth version, or for readers that pass an unknown route by (the owner chose the second, and `clock`: decision 054).
 - **A jack's mode chosen in a setup** (`modes` on its page): each setup takes a jack's default until the first driver that needs another, the L6 with its USB in file transfer mode.
 
 ## Why

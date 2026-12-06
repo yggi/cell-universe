@@ -8,7 +8,7 @@
   import '@xyflow/svelte/dist/style.css';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { COMPUTER, PLAYS, SIGNALS, placesOf, type Anchor, type Node, type Place, type Wire, type WireState } from '../../core';
+  import { COMPUTER, PLAYS, SIGNALS, SIGNAL_NAMES, placesOf, type Anchor, type Node, type Place, type Wire, type WireState } from '../../core';
   import DeviceNode from './DeviceNode.svelte';
   import Refit from './Refit.svelte';
   import WireEdge from './WireEdge.svelte';
@@ -119,7 +119,7 @@
         sourceHandle: w.out ?? null,
         targetHandle: w.in ?? null,
         type: 'wire',
-        ariaLabel: `${w.signal === 'midi' ? 'MIDI' : 'Audio'} from ${title(w.from)} to ${title(w.to)}${bundle ? ' over USB' : ''}, ${state}`,
+        ariaLabel: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}${bundle ? ' over USB' : ''}, ${state}`,
         data: {
           state,
           signal: w.signal,

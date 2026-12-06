@@ -33,9 +33,11 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
  */
 export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository', 'setup'] as const;
 
-/** What a setup's route carries (decision 048): notes and controls, or sound. */
-export const SIGNALS = ['midi', 'audio'] as const;
+/** What a setup's route carries (decisions 048 and 054): notes and controls, sound, or a clock's pulses (analogue sync). */
+export const SIGNALS = ['midi', 'audio', 'clock'] as const;
 export type Signal = (typeof SIGNALS)[number];
+/** A route's signal in a person's words. */
+export const SIGNAL_NAMES: Record<Signal, string> = { midi: 'MIDI', audio: 'Audio', clock: 'Sync' };
 
 /** The end of a route that is the computer the app runs on, a word, since it is no page (decision 048). */
 export const COMPUTER = 'computer';
@@ -426,9 +428,8 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       }
       const from = end('from', r.from, at);
       const to = end('to', r.to, at);
+      // a signal this reader doesn't know (a later version's DMX, OSC) is passed by, so the setup still reads
       const signal = r.signal;
-      if (!(SIGNALS as readonly unknown[]).includes(signal))
-        problems.push({ line: at, message: `a route's \`signal\` is ${JSON.stringify(signal ?? null)}: \`midi\` or \`audio\`` });
       const words = (k: string) => (typeof r[k] === 'string' ? (r[k] as string) : undefined);
       if (from !== undefined && to !== undefined && (SIGNALS as readonly unknown[]).includes(signal))
         routes.push({ from, to, signal: signal as Signal, ...defined({ out: words('out'), in: words('in'), note: words('note') }) });
