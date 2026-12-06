@@ -61,7 +61,7 @@
       body: `Kept on ${page.title}'s page (controls:), and shown in the log wherever it is heard. A name the driver gives is overridden here.`,
       label: 'Name',
       value: '',
-      placeholder: h.kind === 'note' ? 'Kick' : 'Filter cutoff',
+      placeholder: h.kind === 'note' ? 'Kick' : h.kind === 'bend' ? 'Pitch' : h.kind === 'pressure' ? 'Pressure' : 'Filter cutoff',
       confirm: 'Name it',
     });
     if (!given?.trim()) return;

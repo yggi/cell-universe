@@ -8,7 +8,6 @@ import {
   describe,
   driverOf,
   hex,
-  isPageKind,
   indexControls,
   isStream,
   learnedControls,
@@ -134,8 +133,7 @@ class MidiLog {
     const page = this.deviceOf(m.port);
     if (this.learning && m.dir === 'rx') {
       this.#learner.take(m.data, m.port);
-      // a bend or pressure is heard too, but a device page keeps a name only for a CC, an NRPN, a note or a program change
-      this.heard = this.#learner.heard().filter((h) => isPageKind(h.kind));
+      this.heard = this.#learner.heard();
     }
     if (this.paused) return;
     const message = readChannelMessage(m.data);

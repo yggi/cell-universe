@@ -17,6 +17,23 @@
     const name = await dialogs.text({ title: `Rename ${c.name}`, label: 'Name', value: c.name, confirm: 'Rename' });
     if (name?.trim() && name.trim() !== c.name) await midiLog.keep(page, { ...c, name: name.trim() });
   }
+  /** The parts the device already has, a driver's and the learned ones, offered when one is given. */
+  const parts = $derived([...new Set(all.map((c) => c.part).filter((p): p is string => !!p))].sort());
+  async function setPart(c: NamedControl) {
+    const part = await dialogs.text({
+      title: `${c.name}’s part`,
+      body: `The part of ${page.title} it belongs to. A part given here names its channel, ${c.channel}, in the MIDI log, before the driver's; leave it empty for none.`,
+      label: 'Part',
+      value: c.part ?? '',
+      placeholder: parts[0] ?? 'Synth 1',
+      suggestions: parts,
+      empty: true,
+      confirm: 'Keep',
+    });
+    if (part === null || part === (c.part ?? '')) return;
+    const { part: _was, ...rest } = c;
+    await midiLog.keep(page, part ? { ...rest, part } : rest);
+  }
   async function drop(c: NamedControl) {
     await midiLog.unname(page, c);
   }
@@ -31,9 +48,10 @@
     <ul>
       {#each learned as c (`${c.channel}:${c.kind}:${c.number}`)}
         <li>
-          <span class="n">{c.name}</span><span class="mono soft small">{addressText(c)}</span>
+          <span class="n">{c.name}</span>{#if c.part}<span class="soft small">{c.part}</span>{/if}<span class="mono soft small">{addressText(c)}</span>
           <span class="acts">
             <button class="ghost" onclick={() => rename(c)} disabled={session.busy}>Rename…</button>
+            <button class="ghost" onclick={() => setPart(c)} disabled={session.busy}>Part…</button>
             <button class="ghost" onclick={() => drop(c)} disabled={session.busy} aria-label="Let {c.name} go">✕</button>
           </span>
         </li>
@@ -73,7 +91,8 @@
   }
   li {
     display: flex;
-    gap: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
     align-items: center;
     min-height: 34px;
     border-top: 1px solid var(--line);

@@ -76,6 +76,40 @@ group('named controls', () => {
     const page = readPage(`---\nkind: device\ncontrols:\n  - name: Filter\n    channel: 1\n    cc: 74\n---\n`);
     expect('problems' in page ? [] : learnedControls(page.frontmatter)).toEqual([{ name: 'Filter', channel: 1, kind: 'cc', number: 74, source: 'learned' }]);
   });
+  it('keep every kind webmidi names: a 14-bit CC, an RPN, the bend and pressure', () => {
+    const more: NamedControl[] = [
+      { name: 'Mod', channel: 2, kind: 'cc14', number: 1, source: 'learned' },
+      { name: 'Bend range', channel: 2, kind: 'rpn', number: 0, source: 'learned' },
+      { name: 'Pitch', part: 'Lead', channel: 2, kind: 'bend', source: 'learned' },
+      { name: 'Squeeze', channel: 2, kind: 'pressure', source: 'learned' },
+    ];
+    const value = controlsValue(more);
+    expect(value).toEqual([
+      { name: 'Mod', channel: 2, cc14: 1 },
+      { name: 'Bend range', channel: 2, rpn: '0:0' },
+      { name: 'Pitch', part: 'Lead', channel: 2, bend: true },
+      { name: 'Squeeze', channel: 2, pressure: true },
+    ]);
+    expect(learnedControls({ controls: value })).toEqual(more);
+    // a 14-bit CC's MSB is 0–31; an RPN's halves are 7-bit; a flag is true
+    expect(
+      learnedControls({
+        controls: [
+          { name: 'a', channel: 1, cc14: 32 },
+          { name: 'b', channel: 1, rpn: '128:0' },
+          { name: 'c', channel: 1, bend: 1 },
+        ],
+      }),
+    ).toEqual([]);
+  });
+  it('name a channel by a learned part before the driver’s', () => {
+    const driver = CIRCUIT_TRACKS_CONTROL.controls!({});
+    expect(indexControls(driver, [{ part: 'Synth 1', channel: 1 }]).parts.get(1)).toBe('Synth 1');
+    const mine: NamedControl = { name: 'Wobble', part: 'Bass', channel: 1, kind: 'cc', number: 74, source: 'learned' };
+    expect(indexControls([...driver, mine], [{ part: 'Synth 1', channel: 1 }]).parts.get(1)).toBe('Bass');
+    // a channel no driver part is on takes its learned part
+    expect(indexControls([{ ...mine, channel: 9 }]).parts.get(9)).toBe('Bass');
+  });
   it('label a message, a learned name over a driver’s', () => {
     const driver = CIRCUIT_TRACKS_CONTROL.controls!({});
     const index = indexControls(driver);

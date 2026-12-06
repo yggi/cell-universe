@@ -108,11 +108,11 @@ Slots matter where a device refers by number: a Circuit Tracks project plays the
 
 ### `device`
 
-| Key        | Value                                                                                                                                                                                                       |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `driver`   | the driver that speaks to it, required: `ep-133`, `circuit-tracks`                                                                                                                                          |
-| `port`     | the MIDI port's name it answers on, as discovery found it                                                                                                                                                   |
-| `controls` | optional: its controls named by the owner, a list, each a map: `name`, `part` (optional), `channel` (1–16), and one of `cc` (0–127), `nrpn` (`"msb:lsb"`), `note` (0–127) or `program: true` (decision 027) |
+| Key        | Value                                                                                                                                                                                                                                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`   | the driver that speaks to it, required: `ep-133`, `circuit-tracks`                                                                                                                                                                                                                                                                        |
+| `port`     | the MIDI port's name it answers on, as discovery found it                                                                                                                                                                                                                                                                                 |
+| `controls` | optional: its controls named by the owner, a list, each a map: `name`, `part` (optional), `channel` (1–16), and one of `cc` (0–127), `cc14` (its MSB, 0–31), `note` (0–127), `nrpn` or `rpn` (`"msb:lsb"`, each 0–127), or `program`, `bend` or `pressure` as `true`; a learned `part` names its channel before a driver's (decision 027) |
 
 ## Identity
 

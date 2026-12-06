@@ -69,7 +69,7 @@
   function answer(yes: boolean): void {
     const now = d;
     if (!now) return;
-    if (yes && now.kind === 'text' && (problem || !text.trim())) return;
+    if (yes && now.kind === 'text' && (problem || (!text.trim() && !now.o.empty))) return;
     if (yes && now.kind === 'pick' && !picked.length) return;
     dialogs.close();
     if (now.kind === 'ask') now.done(yes);
@@ -109,8 +109,11 @@
       {#if d.kind === 'text'}
         <label class="field">
           <span class="label">{d.o.label}</span>
-          <input data-first bind:value={text} placeholder={d.o.placeholder} aria-invalid={!!problem} />
+          <input data-first bind:value={text} placeholder={d.o.placeholder} aria-invalid={!!problem} list={d.o.suggestions?.length ? 'dialog-suggestions' : undefined} />
         </label>
+        {#if d.o.suggestions?.length}<datalist id="dialog-suggestions">
+            {#each d.o.suggestions as s (s)}<option value={s}></option>{/each}
+          </datalist>{/if}
         {#if problem}<p class="problem" role="alert">{problem}</p>{:else if d.o.shows && text.trim()}<p class="shows">{d.o.shows(text)}</p>{/if}
       {:else if d.kind === 'choice'}
         <div class="choices" role="radiogroup">
@@ -170,7 +173,7 @@
         <button type="button" onclick={() => answer(false)} data-first={d.kind === 'ask' && d.o.danger ? '' : undefined}>{d.o.cancel ?? 'Cancel'}</button>
         <button
           class={d.o.danger ? 'danger' : 'primary'}
-          disabled={(d.kind === 'text' && (!!problem || !text.trim())) || (d.kind === 'pick' && !picked.length)}
+          disabled={(d.kind === 'text' && (!!problem || (!text.trim() && !d.o.empty))) || (d.kind === 'pick' && !picked.length)}
           data-first={d.kind === 'ask' && !d.o.danger ? '' : undefined}
         >
           {d.o.confirm ?? 'OK'}
