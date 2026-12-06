@@ -1,0 +1,86 @@
+/**
+ * Audio interfaces (decision 046 §3, cell-universe#46): a device's audio ports found by the labels the browser gives
+ * its audio inputs and outputs, as its MIDI ports are by their names (decision 013). A driver that is an audio interface
+ * declares its labels' patterns (`Driver.audio`); the soundcard, a generic driver, claims any interface no other driver
+ * claims. Labels, never ids: an id is per site and per machine and changes when the site's data is cleared.
+ */
+
+import type { DevicePage, LibraryPage } from '../format/library';
+import type { Driver } from './driver';
+
+/** An audio input or output as the browser lists it (`MediaDeviceInfo`). */
+export interface AudioPort {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: 'input' | 'output';
+}
+
+/** An audio interface found among the inputs and outputs: its driver, the name its ports share, and the ports. */
+export interface AudioFound {
+  readonly driver: Driver;
+  readonly name: string;
+  readonly input?: AudioPort;
+  readonly output?: AudioPort;
+}
+
+/** The browser's own entries for whatever the system's default is, not interfaces of their own. */
+const PSEUDO = new Set(['default', 'communications']);
+
+/**
+ * An audio port's label without what a system or browser adds to it, so an interface's input and output pair: Chrome's
+ * `Default - ` and `Communications - ` and USB ids (` (2367:0008)`), Windows' `Speakers (…)` and `Microphone (…)`,
+ * PulseAudio's ` Analog Stereo`; inferred from those systems' habits, the EP-133's own labels not yet seen.
+ */
+export function audioName(label: string): string {
+  let s = label
+    .trim()
+    .replace(/^(?:default|communications)\s*-\s*/i, '')
+    .replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '');
+  const wrapped = /^(?:speakers|microphone|line(?: in| out)?|headphones|headset|digital audio interface)\s*\((.+)\)$/i.exec(s);
+  if (wrapped) s = wrapped[1]!.trim();
+  s = s.replace(/^\d+-\s*/, '').replace(/\s+(?:analog|digital|multichannel)(?:\s+(?:stereo|mono|surround[\s\d.]*))?$/i, '');
+  return s.trim() || label;
+}
+
+/** Every audio interface among the ports, its driver the first whose pattern its name fits, the soundcard's last. */
+export function discoverAudio(ports: readonly AudioPort[], drivers: readonly Driver[]): AudioFound[] {
+  const named = new Map<string, { input?: AudioPort; output?: AudioPort }>();
+  for (const p of ports) {
+    if (PSEUDO.has(p.id) || !p.label || /^monitor of /i.test(p.label)) continue;
+    const name = audioName(p.label);
+    const pair = named.get(name) ?? {};
+    if (!pair[p.kind]) pair[p.kind] = p;
+    named.set(name, pair);
+  }
+  const ordered = [...drivers.filter((d) => d.id !== 'soundcard'), ...drivers.filter((d) => d.id === 'soundcard')];
+  const found: AudioFound[] = [];
+  for (const [name, pair] of named) {
+    const driver = ordered.find((d) => d.audio?.some(({ pattern, except }) => pattern.test(name) && !except?.test(name)));
+    if (driver) found.push({ driver, name, ...pair });
+  }
+  return found;
+}
+
+/** The library's device page an audio interface is: its driver's with its audio name, else its driver's only one with none named. */
+export function pageOfAudio(found: AudioFound, pages: Iterable<LibraryPage>): DevicePage | undefined {
+  const mine = [...pages].filter((p): p is DevicePage => p.kind === 'device' && p.driver === found.driver.id);
+  return mine.find((p) => p.audio === found.name) ?? (mine.length === 1 && !mine[0]!.audio ? mine[0] : undefined);
+}
+
+/** Whether a device is reached over MIDI: every driver's but one that is an audio interface alone, as the soundcard is. */
+export const speaksMidi = (driver: Driver | undefined): boolean => !driver || !(driver.audio && !driver.ports.length);
+
+/** The soundcard: any audio interface no other driver claims, the computer's own among them. Nothing is written to it. */
+export const SOUNDCARD_DRIVER: Driver = {
+  id: 'soundcard',
+  name: 'Soundcard',
+  maker: 'Generic',
+  engines: [],
+  recovery: 'none needed: nothing is stored on it',
+  ports: [],
+  audio: [{ pattern: /./, seen: 'any audio interface the browser lists that no other driver claims' }],
+  capabilities: [
+    { what: 'Plays what the app plays', tier: 'read', standing: 'done', via: 'Web Audio, AudioContext.setSinkId (decision 046)' },
+    { what: 'Records takes', tier: 'read', standing: 'done', via: 'getUserMedia and the recorder worker (decision 024)' },
+  ],
+};

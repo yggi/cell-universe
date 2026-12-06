@@ -1,7 +1,7 @@
 <script lang="ts">
   // A device's state (decision 017): online or not, its driver, when it was last read and the facts it said; in a card on
   // the devices view, its name and the actions it offers first. What it holds is its driver's block (decision 037).
-  import { driverOf, type DevicePage } from '../core';
+  import { driverOf, speaksMidi, type DevicePage } from '../core';
   import ActionBar from './ActionBar.svelte';
   import Readout from './blocks/Readout.svelte';
   import { devices } from './devices.svelte';
@@ -10,6 +10,9 @@
 
   const driver = $derived(driverOf(page.driver));
   const found = $derived(devices.foundFor(page));
+  const audio = $derived(devices.audioFor(page));
+  const online = $derived(!!found || !!audio);
+  const where = $derived([found && found.name, audio && `audio ${audio.name}`].filter(Boolean).join(' · '));
   const holding = $derived(devices.holdingOf(page));
   const problems = $derived(devices.live[page.name]?.state.problems ?? []);
   const when = (iso: string) => iso.slice(0, 16).replace('T', ' ');
@@ -17,7 +20,7 @@
 
 {#if compact}
   <header>
-    <span class="led" class:on={found} title={found ? 'online' : 'offline'}></span>
+    <span class="led" class:on={online} title={online ? 'online' : 'offline'}></span>
     <div class="name">
       <h3><a href="#/devices/{page.name}">{page.title}</a></h3>
       <p class="soft">{driver ? `${driver.maker} ${driver.name}` : `driver ${page.driver} (unknown)`}</p>
@@ -26,11 +29,12 @@
   </header>
 {/if}
 <p class="status">
-  {#if !compact}<span class="led" class:on={found} title={found ? 'online' : 'offline'}></span>{/if}
-  <span class="label">{found ? 'Online' : 'Offline'}</span>
-  <span class="soft">{found ? found.name : devices.midi ? 'not plugged in' : 'MIDI not connected'}</span>
+  {#if !compact}<span class="led" class:on={online} title={online ? 'online' : 'offline'}></span>{/if}
+  <span class="label">{online ? 'Online' : 'Offline'}</span>
+  <span class="soft">{online ? where : devices.midi || page.audio ? 'not plugged in' : 'MIDI not connected'}</span>
   {#if !compact}<span class="soft">· {driver ? `${driver.maker} ${driver.name}` : `driver ${page.driver} (unknown)`}</span>{/if}
-  <span class="label right">{holding ? `Read ${when(holding.at)}` : `Never read${driver?.read ? '' : ': its driver reads nothing yet'}`}</span>
+  {#if driver?.read || holding}<span class="label right">{holding ? `Read ${when(holding.at)}` : 'Never read'}</span>
+  {:else if speaksMidi(driver)}<span class="label right">Never read: its driver reads nothing yet</span>{/if}
 </p>
 <Readout facts={holding?.facts ?? []} small />
 {#if problems.length}<p class="warn small">{problems.join('; ')}</p>{/if}

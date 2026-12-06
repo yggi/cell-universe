@@ -26,6 +26,7 @@
 
   void session.start().then(writeViews);
   devices.connect(true);
+  void devices.scanAudio();
 
   const screen = $derived(screenOf(route.view));
   const page = $derived(route.page && route.view !== 'tags' ? (pageNamed(route.page) ?? null) : null);

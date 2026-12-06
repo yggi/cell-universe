@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { patchSysex, PATCH_BYTES } from '../circuit/patch';
-import { readEntry, readLibrary, FORMAT } from '../format/library';
-import { baseName, devicePage, discover, pageOf, readCircuitTracks, readEp133, readIdentity, snapshotFiles, DRIVERS, type Link } from './index';
+import { readEntry, readLibrary, FORMAT, type LibraryPage } from '../format/library';
+import {
+  speaksMidi,
+  SOUNDCARD_DRIVER,
+  audioName,
+  baseName,
+  devicePage,
+  discover,
+  discoverAudio,
+  pageOf,
+  pageOfAudio,
+  readCircuitTracks,
+  readEp133,
+  readIdentity,
+  snapshotFiles,
+  DRIVERS,
+  type Link,
+} from './index';
 
 const sha256 = async (b: Uint8Array) => Buffer.from(await crypto.subtle.digest('SHA-256', b as BufferSource)).toString('hex');
 const hex = (s: string) => Uint8Array.from(s.split(/\s+/).map((h) => parseInt(h, 16)));
@@ -90,7 +106,7 @@ describe('the device framework', () => {
 
   it('adds a found device as a page, finds it again, and snapshots what it holds, keeping what the library lacks', async () => {
     const [found] = discover({ inputs: [{ id: 'i', name: 'Circuit Tracks MIDI' }], outputs: [{ id: 'o', name: 'Circuit Tracks MIDI' }] });
-    const page = devicePage(found!, '2026-12-05T15:00:00Z');
+    const page = devicePage({ midi: found! }, '2026-12-05T15:00:00Z');
     expect(page.path).toBe('devices/circuit-tracks.md');
     const device = readEntry('devices/circuit-tracks', page.data as string);
     if (!('page' in device) || device.page.kind !== 'device') throw new Error('device');
@@ -134,5 +150,67 @@ describe('the device framework', () => {
         { slot: 'synth-2', name: 'Pad Two' },
       ],
     });
+  });
+});
+
+describe('audio interfaces (decision 046)', () => {
+  const port = (id: string, label: string, kind: 'input' | 'output') => ({ id, label, kind });
+
+  it('names an audio port as its interface, without what systems add', () => {
+    expect(audioName('EP-133 (2367:0008)')).toBe('EP-133');
+    expect(audioName('Speakers (EP-133 KO II)')).toBe('EP-133 KO II');
+    expect(audioName('Microphone (ZOOM L6)')).toBe('ZOOM L6');
+    expect(audioName('EP-133 Analog Stereo')).toBe('EP-133');
+    expect(audioName('Built-in Audio Analog Stereo')).toBe('Built-in Audio');
+    expect(audioName('MacBook Pro Speakers')).toBe('MacBook Pro Speakers');
+    expect(audioName('MacBook Pro Microphone')).toBe('MacBook Pro Microphone');
+    expect(audioName('Default - Microphone (EP-133) (2367:0008)')).toBe('EP-133');
+  });
+
+  it("pairs an interface's input and output, the EP-133 its own driver's and the rest the soundcard's", () => {
+    const found = discoverAudio(
+      [
+        port('default', 'Default - Speakers (EP-133)', 'output'),
+        port('a', 'Microphone (EP-133)', 'input'),
+        port('b', 'Speakers (EP-133)', 'output'),
+        port('c', 'Scarlett 2i2 USB', 'input'),
+        port('d', 'Scarlett 2i2 USB', 'output'),
+        port('e', 'Monitor of Scarlett 2i2 USB', 'input'),
+        port('f', '', 'output'),
+      ],
+      DRIVERS,
+    );
+    expect(found.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([
+      ['ep-133', 'EP-133', 'a', 'b'],
+      ['soundcard', 'Scarlett 2i2 USB', 'c', 'd'],
+    ]);
+  });
+
+  it('a page found by audio keeps its name as `audio`, and is matched back by it', () => {
+    const [ep] = discoverAudio([port('a', 'EP-133', 'input')], DRIVERS);
+    const file = devicePage({ audio: ep! }, '2026-12-06T00:00:00Z');
+    const text = String(file.data);
+    expect(text).toContain('audio: EP-133');
+    expect(text).not.toContain('port:');
+    const page = (readEntry(file.path.slice(0, -3), text) as { page: LibraryPage }).page;
+    expect(page.kind === 'device' && page.audio).toBe('EP-133');
+    expect(pageOfAudio(ep!, [page])).toBe(page);
+  });
+
+  it('a device found on both writes both names', () => {
+    const [midi] = discover({ inputs: [{ id: 'i', name: 'EP-133 KO II MIDI 1' }], outputs: [] });
+    const [audio] = discoverAudio([port('a', 'EP-133 KO II', 'output')], DRIVERS);
+    const text = String(devicePage({ midi, audio }, '2026-12-06T00:00:00Z').data);
+    expect(text).toContain('port: EP-133 KO II');
+    expect(text).toContain('audio: EP-133 KO II');
+  });
+
+  it('the soundcard is reached by its audio ports alone, the EP-133 by both', () => {
+    expect(speaksMidi(SOUNDCARD_DRIVER)).toBe(false);
+    expect(speaksMidi(DRIVERS.find((d) => d.id === 'ep-133'))).toBe(true);
+  });
+
+  it('every audio driver names where its labels were seen or read', () => {
+    for (const d of DRIVERS) for (const p of d.audio ?? []) expect(p.seen, d.id).toBeTruthy();
   });
 });

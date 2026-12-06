@@ -141,6 +141,8 @@ export interface DevicePage extends Common {
   readonly kind: 'device';
   readonly driver: string;
   readonly port?: string;
+  /** The name its audio ports share, when it is an audio interface (decision 046). */
+  readonly audio?: string;
 }
 
 /**
@@ -387,7 +389,7 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       ...(lists !== undefined ? { lists: lists.filter((k) => (KINDS as readonly string[]).includes(k)) } : {}),
     };
   } else if (kind === 'device') {
-    result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port') }) };
+    result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port'), audio: text('audio') }) };
   } else if (kind === 'crate') {
     result = { ...common(), kind, members: links('members', true) };
   } else if (kind === 'bundle') {
