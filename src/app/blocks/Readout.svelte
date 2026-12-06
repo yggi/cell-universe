@@ -4,7 +4,7 @@
 </script>
 
 {#if facts.length}
-  <dl class="readout cells" class:small>
+  <dl class="readout ruled" class:small>
     {#each facts as [k, v] (k)}<div>
         <dt class="label">{k}</dt>
         <dd class="num">{v}</dd>

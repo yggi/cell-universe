@@ -2,16 +2,15 @@
 // synths' working memory in place of the generic slots, its face as the device stands in place of the generic remote
 // control, and the patch editor over the synth chosen; on a patch's page, the patch loaded into a synth and edited; what a
 // project is; a recording heard as the device plays it; a new patch from the guide's defaults.
-import { CIRCUIT_TRACKS, CIRCUIT_TRACKS_CONTROL, initialPatch, isItem, isWav, patchPageFiles, readPatchSysex, type DevicePage, type ItemPage } from '../../../core';
+import { CIRCUIT_TRACKS_CONTROL, initialPatch, isItem, patchPageFiles, readPatchSysex, type DevicePage, type ItemPage } from '../../../core';
 import { sha256 } from '../../../web/codec';
 import { action, block, type Provider } from '../../contrib/types';
 import { devices } from '../../devices.svelte';
-import { hearAs } from '../../hear';
 import { opened } from '../../opened.svelte';
 import { route } from '../../route.svelte';
 import { now, session } from '../../session.svelte';
 import RemoteControl from '../RemoteControl.svelte';
-import Face from './Face.svelte';
+import Screen from './Screen.svelte';
 import { drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
 import PatchPage from './PatchPage.svelte';
 import SynthEditor from './SynthEditor.svelte';
@@ -65,7 +64,7 @@ export const circuitTracks: Provider = {
       replaces: 'remote',
       order: 30,
       component: RemoteControl,
-      props: (s) => ({ page: s.page, control: CIRCUIT_TRACKS_CONTROL, Face }),
+      props: (s) => ({ page: s.page, control: CIRCUIT_TRACKS_CONTROL, Screen }),
     }),
     block({
       id: 'ct-editor',
@@ -114,16 +113,6 @@ export const circuitTracks: Provider = {
           session.status = `Made ${made.name}.`;
           route.go('instruments', made.name);
         }),
-    }),
-    action({
-      id: 'hear-ct',
-      on: 'page',
-      label: 'Hear as Circuit Tracks',
-      icon: 'play',
-      hint: '48 kHz mono 16-bit',
-      idle: true,
-      when: (s) => isItem(s.page) && s.page.kind === 'recording' && isWav(s.page),
-      run: (s) => hearAs(s.page, CIRCUIT_TRACKS),
     }),
   ],
 };

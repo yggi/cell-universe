@@ -59,7 +59,7 @@
     </section>
   {/if}
 
-  <div class="meters cells">
+  <div class="meters ruled">
     <button class="meter total" onclick={() => route.go('recordings')}>
       <span class="label">Pages</span>
       <span class="big num">{pages.length}</span>

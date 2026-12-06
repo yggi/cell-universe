@@ -108,24 +108,28 @@ class Devices {
   /**
    * Reads a sampler's library (the EP-133's `/sounds`) into a snapshot: every slot by its name, and with `download` each
    * slot's audio as a WAV recording, except what the library kept unchanged from the last snapshot or holds by hash.
+   * With `only`, those slots alone are named and pulled, every other placed as the last snapshot had it (decision 047).
    * Its progress is `pull`; `cancelPull()` stops it between requests, and what was read until then is saved.
    */
-  pullSamples(page: DevicePage, options: { readonly download: boolean }): Promise<boolean> {
+  pullSamples(page: DevicePage, options: { readonly download: boolean; readonly only?: readonly string[] }): Promise<boolean> {
     if (this.pull) return Promise.resolve(false);
     const stop = { aborted: false };
     this.#stop = stop;
     this.pull = { device: page.name, download: options.download, progress: null };
     return session
-      .task(options.download ? `Pulling ${page.title}'s samples…` : `Listing ${page.title}'s samples…`, () =>
-        this.#read(page, {
-          download: options.download,
-          kept: keptFrom(this.lastSnapshot(page), session.library?.pages.values() ?? []),
-          signal: stop,
-          onProgress: (progress) => {
-            this.pull = { device: page.name, download: options.download, progress };
-            session.status = `${page.title}: ${progress.phase} ${progress.done} of ${progress.total}${progress.current ? `, ${progress.current}` : ''}…`;
-          },
-        }),
+      .task(
+        options.only ? `Pulling ${options.only.join(', ')} from ${page.title}…` : options.download ? `Pulling ${page.title}'s samples…` : `Listing ${page.title}'s samples…`,
+        () =>
+          this.#read(page, {
+            download: options.download,
+            kept: keptFrom(this.lastSnapshot(page), session.library?.pages.values() ?? []),
+            ...(options.only ? { only: options.only, placed: this.holdingOf(page)?.placements ?? [] } : {}),
+            signal: stop,
+            onProgress: (progress) => {
+              this.pull = { device: page.name, download: options.download, progress };
+              session.status = `${page.title}: ${progress.phase} ${progress.done} of ${progress.total}${progress.current ? `, ${progress.current}` : ''}…`;
+            },
+          }),
       )
       .finally(() => {
         this.pull = null;
@@ -177,6 +181,37 @@ class Devices {
     } finally {
       link.close();
     }
+  }
+
+  /** The slot sounding on a device's own speaker, by device, until it is stopped or another plays. */
+  sounding = $state<Readonly<Record<string, string>>>({});
+
+  /**
+   * A slot played on a sampler's own speaker (decision 047), by its driver's `audition`, a read that writes nothing; what
+   * was sounding there stopped first. Says why not, in words, or nothing.
+   */
+  async audition(page: DevicePage, slot: string): Promise<string | null> {
+    const store = driverOf(page.driver)?.samples;
+    if (!store?.audition) return `${page.title} can't play a slot on its own speaker`;
+    if (this.reading || this.pull) return `${page.title} is busy being read`;
+    const was = this.sounding[page.name];
+    const got = await this.withLink(page, async (link) => {
+      if (was && store.silence) await store.silence(link, was);
+      return store.audition!(link, slot);
+    });
+    const problem = typeof got === 'string' ? got : null;
+    const { [page.name]: _, ...rest } = this.sounding;
+    this.sounding = problem ? rest : { ...rest, [page.name]: slot };
+    return problem;
+  }
+
+  /** What `audition` started on a device, stopped. */
+  async silence(page: DevicePage): Promise<void> {
+    const slot = this.sounding[page.name];
+    const store = driverOf(page.driver)?.samples;
+    const { [page.name]: _, ...rest } = this.sounding;
+    this.sounding = rest;
+    if (slot && store?.silence) await this.withLink(page, (link) => store.silence!(link, slot));
   }
 
   /** Stops the pull under way after the request in flight. */

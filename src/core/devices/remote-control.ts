@@ -8,6 +8,7 @@
 import type { Panel } from '@yggi/webmidi/panels';
 import { nrpnNumber, type NamedControl } from '../midi/controls';
 import type { Section } from './parameter-panel';
+import type { DeviceFace } from './device-face';
 import type { Link } from './driver';
 
 /** A part of a device that listens on a MIDI channel of its own, set on the device. */
@@ -59,10 +60,11 @@ export interface RemoteControl {
   /** The panel, its parts on the channels given (each 1–16, by part id; one missing or out of range takes its default). */
   panel(channels: Readonly<Record<string, number>>): Panel;
   /**
-   * The face in parts, for a driver whose view lays its device out itself (decision 045): each part a panel by name, on
-   * the channels given, played and followed as `panel` is. `panel` stays the whole face, for anything else.
+   * The face as the device stands (decision 047): a grid of areas holding idle keys, the buttons that choose what it shows,
+   * and its parts, each a panel by name on the channels given, played and followed as `panel` is. `panel` stays the
+   * whole face in one, for anything that draws no face.
    */
-  faces?(channels: Readonly<Record<string, number>>): Readonly<Record<string, Panel>>;
+  face?(channels: Readonly<Record<string, number>>): DeviceFace;
   /**
    * What the device's MIDI offers beyond its front panel (decision 021), each a panel of its own shown folded below the
    * device's face: a patch's parameters, the drums', the project's. On the channels given, as `panel`.

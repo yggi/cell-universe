@@ -1,5 +1,5 @@
 /**
- * The Circuit Tracks' remote control (decisions 020, 021 and 045), made here: nothing open plays it from a browser. Every
+ * The Circuit Tracks' remote control (decisions 020, 021, 045 and 047), made here: nothing open plays it from a browser. Every
  * number is from Novation's Circuit Tracks Programmer's Reference Guide v3 (2022-10-19, read) and its User Guide v3
  * (read), page by page in docs/devices.md; none is run on hardware yet.
  *
@@ -14,7 +14,7 @@
 import type { NamedControl } from '../../midi/controls';
 import { parameterPanel } from '../parameter-panel';
 import { channelsOf, parameterControls, type MoreControl, type RemoteControl } from '../remote-control';
-import { CIRCUIT_DRUM_NOTES, CIRCUIT_MACRO_CCS, CIRCUIT_PROJECT_CHANNEL, knobsPanel, MACRO_LEGENDS, padsPanel, TRACKS, wholePanel } from './face';
+import { circuitFace, CIRCUIT_DRUM_NOTES, CIRCUIT_MACRO_CCS, CIRCUIT_PROJECT_CHANNEL, MACRO_LEGENDS, wholePanel } from './face';
 import { DRUM_SECTIONS, PROJECT_SECTIONS, SYNTH_SECTIONS } from './parameters';
 import { CIRCUIT_PROGRAMS } from './programs';
 
@@ -67,10 +67,7 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
     ];
   },
   panel: (given) => wholePanel(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
-  faces(given) {
-    const ch = channelsOf(CIRCUIT_TRACKS_CONTROL, given);
-    return Object.fromEntries(TRACKS.flatMap((t) => [[`${t.id}-knobs`, knobsPanel(t, ch[t.part]!)] as const, [`${t.id}-pads`, padsPanel(t, ch[t.part]!)] as const]));
-  },
+  face: (given) => circuitFace(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
   more,
   programs: (given) => CIRCUIT_PROGRAMS.programs(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
   cautions: (given) => CIRCUIT_PROGRAMS.cautions(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),

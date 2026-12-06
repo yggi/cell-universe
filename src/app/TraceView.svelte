@@ -18,7 +18,7 @@
 {#if 'problem' in trace}
   <p class="warn">This trace does not read: {trace.problem}.</p>
 {:else if summary}
-  <dl class="readout cells">
+  <dl class="readout ruled">
     <div>
       <dt class="label">Messages</dt>
       <dd class="num">{summary.count}</dd>

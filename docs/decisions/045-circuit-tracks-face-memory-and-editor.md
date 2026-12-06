@@ -40,6 +40,8 @@ A synth's patch is kept as a page with Keep; a new patch starts from the guide's
 
 ## Consequences
 
+- Decision 047 made the face data drawn by one view: `RemoteControl.faces` and `Face.svelte` became `RemoteControl.face` (`circuitFace`) and `Screen.svelte`.
+
 - The remote control no longer reads the synths itself (`recall` gone); the memory store does, once.
 - The channels' picker has MIDI 1 and MIDI 2; the MIDI tracks' macros stay out, as their template sets them.
 - `tools/circuit-tracks/e2e.mjs` runs the face, the device's track notice, an edit sent live and a load with its question against a fake device in Chromium (by hand, not in verify).

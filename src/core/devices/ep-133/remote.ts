@@ -1,5 +1,5 @@
 /**
- * The EP-133's remote control (decision 020), built here: KO-Multitool has no remote control (its `src/views/PadGrid.svelte`
+ * The EP-133's remote control (decisions 020 and 047), built here: KO-Multitool has no remote control (its `src/views/PadGrid.svelte`
  * @ 8b4b49e is a read-only view of the pads), so nothing of it is lifted; the pads' physical order is ep133-sysex's
  * (`padLabel`, at its tag v0.3.0), the order that PadGrid draws. Every message is from Teenage Engineering's EP-133
  * K.O. II online guide, section 14 "system" (teenage.engineering/guides/ep-133/system, read 2026-12-05), not yet run here:
@@ -9,58 +9,11 @@
  * - 14.5, the MIDI CC map: CC 1 vibrato, CC 12 and 13 the FX parameter (knobs X and Y, asked first: decision 022) and
  *   CC 64 the sustain pedal, each 1–127 as the map writes it.
  */
-import { padLabel, padNum } from '@yggi/ep133-sysex';
-import type { Panel, PanelNode } from '@yggi/webmidi/panels';
-import type { NamedControl } from '../midi/controls';
-import { channelsOf, type MoreControl, type RemoteControl } from './remote-control';
+import type { NamedControl } from '../../midi/controls';
+import { channelsOf, type MoreControl, type RemoteControl } from '../remote-control';
+import { EP133_CCS, EP133_GROUP_NOTES, EP133_PAD_OFFSETS, ep133Face, ep133Panel } from './face';
 
 const GUIDE = 'Teenage Engineering, EP-133 K.O. II guide, 14 system';
-
-/** Each group's lowest note (14.1). */
-export const EP133_GROUP_NOTES = { A: 36, B: 48, C: 60, D: 72 } as const;
-/** A pad's note above its group's lowest, by the label printed on it (14.2). */
-export const EP133_PAD_OFFSETS: Readonly<Record<string, number>> = { '.': 0, '0': 1, ENTER: 2, '1': 3, '2': 4, '3': 5, '4': 6, '5': 7, '6': 8, '7': 9, '8': 10, '9': 11 };
-/** The CCs it takes (14.5): its number, its range as the map writes it. */
-export const EP133_CCS = { vibrato: { cc: 1, range: [1, 127] }, x: { cc: 12, range: [1, 127] }, y: { cc: 13, range: [1, 127] }, sustain: { cc: 64, range: [1, 127] } } as const;
-
-/** Knob X or Y, the FX parameter (14.5): CC 12 or 13, 1–127 as the map writes it; the device keeps what it is set to (decision 022 asks first). */
-const fxKnob = (id: 'x' | 'y', label: string, cc: number, tint?: string): PanelNode => ({
-  type: 'knob',
-  id,
-  label,
-  ...(tint ? { tint } : {}),
-  bind: [{ kind: 'cc', number: cc, range: [...EP133_CCS[id].range] }],
-});
-
-/** The pads as they sit on the device, top row first: 7 8 9 / 4 5 6 / 1 2 3 / . 0 ENTER (ep133-sysex's order). */
-export const EP133_PAD_LABELS = Array.from({ length: 12 }, (_, i) => padLabel(padNum(i + 1)));
-
-/**
- * The face, as the guide's hardware overview draws it (§1, its labelled front figure, read): under the display a row of
- * VOLUME, SOUND, MAIN, TEMPO and the knobs X and Y; then four rows, KEYS, FADER, the fader and SHIFT at the left, the
- * group buttons A–D in a column (the tabs here), the twelve pads 7 8 9 / 4 5 6 / 1 2 3 / . 0 ENTER, and at the right
- * SAMPLE and TIMING, FX and ERASE, − and +, RECORD and PLAY. MIDI reaches only the pads (14.1, 14.2): the rest is drawn
- * idle, there and sending nothing (no CC sends or takes them, 14.5), the knobs X and Y included (decision 021).
- * Its colours are the device's light grey, its X knob's orange, as it looks, not a vendor's value.
- */
-const idle = (id: string, label: string, type: 'button' | 'knob' | 'fader' = 'button', tint?: string): PanelNode => ({ type, id, label, ...(tint ? { tint } : {}) });
-const FACE = '#b9bab5';
-
-const group = (name: keyof typeof EP133_GROUP_NOTES): PanelNode => ({
-  group: name,
-  label: name,
-  children: [
-    {
-      type: 'pads',
-      id: 'pads',
-      label: `Group ${name}`,
-      notes: EP133_PAD_LABELS.map((l) => EP133_GROUP_NOTES[name] + EP133_PAD_OFFSETS[l]!),
-      labels: EP133_PAD_LABELS,
-      columns: 3,
-      size: 1.25,
-    },
-  ],
-});
 
 /** What its MIDI offers beyond the pads (decision 021): vibrato and the sustain pedal (14.5), keys mode's notes, 0–127 (14.1), here C3–C5. */
 function more(given: Readonly<Record<string, number>>): MoreControl[] {
@@ -112,42 +65,8 @@ export const EP_133_CONTROL: RemoteControl = {
       ),
     ];
   },
-  panel(given): Panel {
-    const { ep133 } = channelsOf(EP_133_CONTROL, given);
-    return {
-      id: 'ep-133-control',
-      name: `EP-133 · CH ${ep133}`,
-      channel: ep133!,
-      columns: 1,
-      children: [
-        {
-          group: 'top',
-          tint: FACE,
-          children: [
-            idle('volume', 'Volume', 'knob'),
-            idle('sound', 'Sound'),
-            idle('main', 'Main'),
-            idle('tempo', 'Tempo'),
-            fxKnob('x', 'X', EP133_CCS.x.cc, '#ff5a1f'),
-            fxKnob('y', 'Y', EP133_CCS.y.cc),
-          ],
-        },
-        {
-          group: 'main',
-          tint: FACE,
-          children: [
-            { group: 'left', columns: 1, children: [idle('keys', 'Keys'), idle('fader_button', 'Fader'), idle('fader', 'Fader', 'fader'), idle('shift', 'Shift')] },
-            { group: 'pads', tabs: 'left', children: [group('A'), group('B'), group('C'), group('D')] },
-            {
-              group: 'right',
-              columns: 2,
-              children: ['Sample', 'Timing', 'FX', 'Erase', '−', '+', 'Record', 'Play'].map((t, i) => idle(`r${i + 1}`, t)),
-            },
-          ],
-        },
-      ],
-    };
-  },
+  panel: (given) => ep133Panel(channelsOf(EP_133_CONTROL, given).ep133!),
+  face: (given) => ep133Face(channelsOf(EP_133_CONTROL, given).ep133!),
   more,
   cautions(given) {
     const { ep133 } = channelsOf(EP_133_CONTROL, given);
