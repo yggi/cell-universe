@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // A bundle's slots by its layout (decision 026): a list of slots at a time, as tiles or as rows; an empty slot filled
   // from a picker of what it takes, or by a page dropped from the tree; a slot dragged onto another to move or swap; a
   // plain bundle's lists named, added, emptied of gaps and taken away. A pack opens in the composer to be built, from its actions (decision 034).
@@ -191,7 +192,7 @@
           {#if p}<KindTag page={p} /><Waveicon page={p} width={mode === 'tiles' ? 64 : 28} height={mode === 'tiles' ? 18 : 14} />{/if}
           <a class="t" class:gone={!p} href="#/{viewOf(p?.kind ?? '')}/{name}">{p?.title ?? `${name} (gone)`}</a>
           {#if mode === 'rows'}<span class="num soft len">{label(p)}</span>{/if}
-          <button class="ghost x" aria-label="Empty slot {i + 1}" disabled={session.busy} onclick={() => clear(i)}>✕</button>
+          <button class="ghost x" aria-label="Empty slot {i + 1}" disabled={session.busy} onclick={() => clear(i)}><Icon name="close" /></button>
         {:else}
           <button class="ghost fill" onclick={() => fill(i)} disabled={session.busy} aria-label="Fill {list.key} slot {i + 1}">+</button>
         {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // A crate's members (decision 026): in its order, as a list or as tiles, narrowed to one kind; dragged into a new
   // order or moved with Alt and the arrows; put in order once by title, kind, length or when added; pages added from a
   // picker or dropped from the tree; some ticked and taken out, or put in a bundle or another crate.
@@ -193,18 +194,18 @@
         }}
       >
         <input type="checkbox" checked={selection.has(r.name)} onchange={() => tick(r.name)} aria-label="Tick {r.p?.title ?? r.name}" />
-        {#if mode === 'list'}<span class="grip" aria-hidden="true">⠿</span><span class="i num">{String(r.i + 1).padStart(2, '0')}</span>{/if}
+        {#if mode === 'list'}<span class="grip" aria-hidden="true"><Icon name="grip" /></span><span class="i num">{String(r.i + 1).padStart(2, '0')}</span>{/if}
         {#if r.p}<KindTag page={r.p} />{/if}
         {#if r.p}<Waveicon page={r.p} width={mode === 'tiles' ? 96 : 28} height={mode === 'tiles' ? 28 : 14} />{/if}
         <a class="t" href="#/{viewOf(r.p?.kind ?? '')}/{r.name}" class:gone={!r.p}>{r.p?.title ?? `${r.name} (gone)`}</a>
         {#if r.p && lengthOf(r.p) !== undefined}<span class="num soft len">{seconds(lengthOf(r.p))}</span>{/if}
         <span class="row-tools">
-          {#if audible(r.p)}<button class="ghost" aria-label="Play {r.p!.title}" onclick={() => hear(r.p!)}>▶</button>{/if}
+          {#if audible(r.p)}<button class="ghost" aria-label="Play {r.p!.title}" onclick={() => hear(r.p!)}><Icon name="play" /></button>{/if}
           {#if mode === 'list' && !only}
             <button class="ghost" aria-label="Up" disabled={session.busy || r.i === 0} onclick={() => moveBy(r.i, -1)}>↑</button>
             <button class="ghost" aria-label="Down" disabled={session.busy || r.i === members.length - 1} onclick={() => moveBy(r.i, 1)}>↓</button>
           {/if}
-          <button class="ghost" aria-label="Take out {r.p?.title ?? r.name}" disabled={session.busy} onclick={() => takeOut([r.name])}>✕</button>
+          <button class="ghost" aria-label="Take out {r.p?.title ?? r.name}" disabled={session.busy} onclick={() => takeOut([r.name])}><Icon name="close" /></button>
         </span>
       </li>
     {/each}
@@ -241,10 +242,6 @@
   .tools select {
     min-height: 34px;
   }
-  .seg {
-    display: flex;
-  }
-  .seg button[aria-pressed='true'],
   .tabs button[aria-selected='true'] {
     border-color: var(--accent);
     color: var(--accent);

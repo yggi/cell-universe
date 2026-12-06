@@ -52,7 +52,7 @@ export const ticked: Provider = {
       id: 'suggest',
       on: 'pages',
       label: 'Suggest tags',
-      glyph: '✦',
+      icon: 'sparkle',
       hint: 'for the ticked recordings',
       views: ['recordings'],
       idle: true,

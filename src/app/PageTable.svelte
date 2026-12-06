@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Pages as a table (decisions 017 and 035): rows a query gave, the columns providers declare, sorted by any, filtered,
   // ticked with shift for ranges, a recording heard from its row, a row carried by dragging. Every list of pages is one.
   import type { Snippet } from 'svelte';
@@ -84,8 +85,17 @@
       <tr>
         {#if tickable}<th class="tick"><input type="checkbox" checked={allTicked} onchange={tickAll} aria-label="Tick every row shown" /></th>{/if}
         {#if hearable}<th class="play"></th>{/if}
-        <th><button class="ghost" onclick={() => by('title')}>Title{arrow('title')}</button></th>
-        {#each columns as c (c.id)}<th class:r={c.num}><button class="ghost" onclick={() => by(c.id)}>{c.label}{arrow(c.id)}</button></th>{/each}
+        <th aria-sort={sort?.id === 'title' ? (sort.down ? 'descending' : 'ascending') : undefined}>
+          <button class="ghost" onclick={() => by('title')}>Title<span class="arrow">{arrow('title')}</span></button>
+        </th>
+        {#each columns as c (c.id)}<th
+            class:r={c.num}
+            class:y2={c.yields === 2}
+            class:y3={c.yields === 3}
+            aria-sort={sort?.id === c.id ? (sort.down ? 'descending' : 'ascending') : undefined}
+          >
+            <button class="ghost" onclick={() => by(c.id)}>{c.label}<span class="arrow">{arrow(c.id)}</span></button>
+          </th>{/each}
       </tr>
     </thead>
     <tbody>
@@ -107,20 +117,20 @@
                     audition(p);
                   }}
                 >
-                  ▶
+                  <Icon name="play" />
                 </button>{/if}
             </td>
           {/if}
           <td class="title"><span class="tcell"><Waveicon page={p} /><a href="#/{viewOf(p.kind)}/{p.name}" onclick={(e) => e.stopPropagation()}>{p.title}</a></span></td>
           {#each columns as c (c.id)}
             {#if c.as === 'kind'}
-              <td><KindTag page={p} /></td>
+              <td class:y2={c.yields === 2} class:y3={c.yields === 3}><KindTag page={p} /></td>
             {:else if c.as === 'tags'}
-              <td class="dim">
+              <td class="dim" class:y2={c.yields === 2} class:y3={c.yields === 3}>
                 {#each [c.value(p) ?? []].flat() as t (t)}<a class="tag" href="#/tags/{encodeURIComponent(String(t))}" onclick={(e) => e.stopPropagation()}>{t}</a>{/each}
               </td>
             {:else}
-              <td class:r={c.num} class:num={c.num} class:dim={c.id === 'folder'}>{cell(c, p)}</td>
+              <td class:r={c.num} class:num={c.num} class:dim={c.id === 'folder'} class:y2={c.yields === 2} class:y3={c.yields === 3}>{cell(c, p)}</td>
             {/if}
           {/each}
         </tr>
@@ -169,6 +179,20 @@
   .table {
     overflow-x: auto;
     border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    container-type: inline-size;
+  }
+  /* a column that yields is left out where the table is narrow: the least telling first */
+  @container (max-width: 60rem) {
+    .y3 {
+      display: none;
+    }
+  }
+  @container (max-width: 44rem) {
+    .y2 {
+      display: none;
+    }
   }
   table {
     width: 100%;
@@ -188,7 +212,8 @@
     width: 100%;
     justify-content: flex-start;
     text-align: inherit;
-    font: 700 0.68rem var(--sans);
+    gap: 0.25rem;
+    font: 650 var(--fs-xs) var(--sans);
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--faint);
@@ -196,7 +221,16 @@
     padding: 0 0.75rem;
   }
   th.r button {
-    text-align: right;
+    justify-content: flex-end;
+  }
+  th button:hover:not(:disabled) {
+    color: var(--text);
+  }
+  th[aria-sort] button {
+    color: var(--text);
+  }
+  .arrow {
+    color: var(--accent);
   }
   td {
     padding: 0 0.75rem;

@@ -1,11 +1,12 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // What the app said, to read again (decision 023): a bell in the bar with how many came since it was last opened; the
   // last forty, the newest first, each with its time and its action while that still means something.
   import { notices } from './notify.svelte';
 
   let open = $state(false);
   let root = $state<HTMLElement>();
-  const GLYPH = { ok: '✓', info: 'i', warn: '!', error: '✕' } as const;
+  const GLYPH = { ok: 'check', info: 'info', warn: 'info', error: 'close' } as const;
   const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const flip = () => {
     open = !open;
@@ -17,9 +18,7 @@
 
 <div class="bell" bind:this={root}>
   <button class="ghost icon" aria-label="Notifications{notices.unread ? `, ${notices.unread} new` : ''}" aria-expanded={open} title="Notifications" onclick={flip}>
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M8 1.5a4 4 0 0 0-4 4v3L2.5 11h11L12 8.5v-3a4 4 0 0 0-4-4ZM6.5 12.5a1.5 1.5 0 0 0 3 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
-    </svg>{#if notices.unread}<span class="badge num">{notices.unread > 9 ? '9+' : notices.unread}</span>{/if}
+    <Icon name="bell" />{#if notices.unread}<span class="badge num">{notices.unread > 9 ? '9+' : notices.unread}</span>{/if}
   </button>
   {#if open}
     <div class="pop" role="dialog" aria-label="Notifications">
@@ -33,7 +32,7 @@
         <ol>
           {#each notices.history as n (n.id)}
             <li class={n.tone}>
-              <span class="glyph" aria-hidden="true">{GLYPH[n.tone]}</span>
+              <span class="glyph" aria-hidden="true"><Icon name={GLYPH[n.tone]} size="0.8em" /></span>
               <p>{n.text}<time class="num">{time(n.at)}</time></p>
             </li>
           {/each}

@@ -1,39 +1,32 @@
 <script lang="ts">
+  import Icon from './app/Icon.svelte';
+  import Spinner from './app/widgets/Spinner.svelte';
   // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and its
   // context. A pane the screen has no room for is a drawer, opened from the bar.
-  import Composer from './app/Composer.svelte';
-  import CellsView from './app/CellsView.svelte';
   import Context from './app/Context.svelte';
-  import Devices from './app/Devices.svelte';
   import { devices } from './app/devices.svelte';
-  import Home from './app/Home.svelte';
-  import Import from './app/Import.svelte';
-  import Record from './app/Record.svelte';
-  import MidiLogView from './app/MidiLogView.svelte';
-  import KindView from './app/KindView.svelte';
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
   import Crumbs from './app/Crumbs.svelte';
   import { midiLog } from './app/midilog.svelte';
   import Resizer from './app/Resizer.svelte';
   import PageView from './app/PageView.svelte';
-  import { route, VIEWS } from './app/route.svelte';
+  import { route } from './app/route.svelte';
   import { session } from './app/session.svelte';
   import { pageNamed, remotes } from './app/remotes.svelte';
   import { theme } from './app/theme.svelte';
   import Tree from './app/Tree.svelte';
   import Bell from './app/Bell.svelte';
   import Palette, { type Command } from './app/Palette.svelte';
-  import { actionsAnywhere, actionsHere, sectionsHere, type Subject } from './app/contrib';
+  import { actionsAnywhere, actionsHere, screenOf, sectionsHere, type Subject } from './app/contrib';
   import { selection } from './app/selection.svelte';
   import { here } from './app/here.svelte';
   import Dialogs from './app/Dialogs.svelte';
-  import TagsView from './app/TagsView.svelte';
   import Toaster from './app/Toaster.svelte';
 
   session.start();
   devices.connect(true);
 
-  const view = $derived(VIEWS.find((v) => v.id === route.view)!);
+  const screen = $derived(screenOf(route.view));
   const page = $derived(route.page && route.view !== 'tags' ? (pageNamed(route.page) ?? null) : null);
   // a remote repository's pages are read when the library names it, and forgotten when it doesn't (decision 040)
   $effect(() => {
@@ -107,22 +100,24 @@
   style:--context-w="{contextWidth.current}px"
 >
   <header class="bar">
-    {#if !treeFixed.current}<button class="ghost icon" aria-label="The library" onclick={() => treeDrawer?.showModal()}>☰</button>{/if}
+    {#if !treeFixed.current}<button class="ghost icon" aria-label="The library" onclick={() => treeDrawer?.showModal()}><Icon name="menu" /></button>{/if}
     <a class="brand" href="#/overview"><span class="mark"></span><span class="word">cell<b>universe</b></span></a>
     <Crumbs />
     <p class="status" class:busy={session.busy} aria-live="polite">
-      {#if session.busy}<span class="spin"></span><span>{session.status}</span>{/if}
+      {#if session.busy}<Spinner label="Working" /><span>{session.status}</span>{/if}
     </p>
-    <button class="find" onclick={() => (palette = true)} title="Go to or do (Ctrl K)"><span>Go to…</span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd></button>
+    <button class="find" onclick={() => (palette = true)} title="Go to or do (Ctrl K)">
+      <span><Icon name="search" size="1em" />Go to…</span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
+    </button>
     <a class="midi" href="#/devices" title={devices.midi ? `${online} online` : 'MIDI not connected'}>
       <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online}></span>MIDI{#if online}<span class="num">{online}</span>{/if}
     </a>
     {#if midiLog.recording}<a class="midi rec" href="#/midi" title="The MIDI log is recording a trace"><span class="led"></span>REC</a>{/if}
     <Bell />
     <button class="ghost icon" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
-      {theme.mode === 'dark' ? '☀' : '☾'}
+      <Icon name={theme.mode === 'dark' ? 'sun' : 'moon'} />
     </button>
-    {#if !contextFixed.current && hasContext}<button class="ghost icon" aria-label="Context" onclick={() => contextDrawer?.showModal()}>ⓘ</button>{/if}
+    {#if !contextFixed.current && hasContext}<button class="ghost icon" aria-label="Context" onclick={() => contextDrawer?.showModal()}><Icon name="info" /></button>{/if}
   </header>
 
   {#if treeFixed.current}
@@ -137,34 +132,25 @@
           {#each session.problems.slice(0, 20) as p, i (i)}<li>{p}</li>{/each}
           {#if session.problems.length > 20}<li>and {session.problems.length - 20} more</li>{/if}
         </ul>
-        <button class="ghost" aria-label="Dismiss" onclick={() => (session.problems = [])}>✕</button>
+        <button class="ghost" aria-label="Dismiss" onclick={() => (session.problems = [])}><Icon name="close" /></button>
       </div>
     {/if}
     <div class="inner">
-      {#if route.view === 'overview' && !page}
-        <Home />
-      {:else if route.view === 'import'}
-        <Import />
-      {:else if route.view === 'record'}
-        <Record />
-      {:else if route.view === 'midi'}
-        <MidiLogView />
+      <!-- the view's screen, as its provider declares it (decision 042) -->
+      {#if screen?.early}
+        <screen.component {...screen.props} />
       {:else if !session.library}
-        <p class="soft">{session.busy ? 'Opening the library…' : 'The library did not open.'}</p>
-      {:else if route.view === 'tags'}
-        <TagsView />
-      {:else if route.view === 'compose'}
-        <Composer />
-      {:else if route.view === 'cells' && !page}
-        <CellsView />
+        <p class="soft">
+          {#if session.busy}<Spinner label="Opening" /> Opening the library…{:else}The library did not open.{/if}
+        </p>
+      {:else if screen?.owns}
+        <screen.component {...screen.props} />
       {:else if page}
         {#key page.name}<PageView {page} />{/key}
       {:else if route.page}
         <p class="soft">No page {route.page} in the library.</p>
-      {:else if route.view === 'devices'}
-        <Devices />
-      {:else if 'kinds' in view}
-        {#key view.id}<KindView kinds={view.kinds} />{/key}
+      {:else if screen}
+        {#key screen.view}<screen.component {...screen.props} />{/key}
       {/if}
     </div>
   </main>
@@ -180,7 +166,7 @@
 <Palette {actions} bind:open={palette} />
 
 <dialog bind:this={keysSheet} class="keys" aria-label="Keyboard shortcuts" onclick={outside(keysSheet)}>
-  <div class="dhead"><span class="label">Keyboard</span><button class="ghost icon" aria-label="Close" onclick={() => keysSheet?.close()}>✕</button></div>
+  <div class="dhead"><span class="label">Keyboard</span><button class="ghost icon" aria-label="Close" onclick={() => keysSheet?.close()}><Icon name="close" /></button></div>
   <dl>
     <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt>
     <dd>Go to a page, a view or a tag; make a note or a crate</dd>
@@ -206,11 +192,11 @@
 </dialog>
 
 <dialog bind:this={treeDrawer} class="drawer left" aria-label="The library" onclick={outside(treeDrawer)}>
-  <div class="dhead"><span class="label">Library</span><button class="ghost icon" aria-label="Close" onclick={() => treeDrawer?.close()}>✕</button></div>
+  <div class="dhead"><span class="label">Library</span><button class="ghost icon" aria-label="Close" onclick={() => treeDrawer?.close()}><Icon name="close" /></button></div>
   {#if !treeFixed.current}<Tree onpicked={() => treeDrawer?.close()} />{/if}
 </dialog>
 <dialog bind:this={contextDrawer} class="drawer right" aria-label="Context" onclick={outside(contextDrawer)}>
-  <div class="dhead"><span class="label">Context</span><button class="ghost icon" aria-label="Close" onclick={() => contextDrawer?.close()}>✕</button></div>
+  <div class="dhead"><span class="label">Context</span><button class="ghost icon" aria-label="Close" onclick={() => contextDrawer?.close()}><Icon name="close" /></button></div>
   {#if !contextFixed.current}<Context />{/if}
 </dialog>
 
@@ -280,25 +266,6 @@
   .status.busy {
     color: var(--accent);
   }
-  .spin {
-    width: 10px;
-    height: 10px;
-    border: 2px solid var(--accent);
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: spin 700ms linear infinite;
-    flex: none;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spin {
-      animation: none;
-    }
-  }
   .find {
     display: flex;
     align-items: center;
@@ -312,6 +279,11 @@
     flex: 0 1 12rem;
     justify-content: space-between;
     white-space: nowrap;
+  }
+  .find span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
   }
   .find kbd,
   .keys kbd {

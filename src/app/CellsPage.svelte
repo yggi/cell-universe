@@ -1,13 +1,14 @@
 <script lang="ts">
-  // A cells page's panel (decisions 039 and 041): its text, edited here where the page is the person's, cells' own
-  // diagnostics on each change, heard as it stands, saved with an Undo; a remote repository's page shown as it is, made
-  // the person's to change it. Heard and rendered by cells itself, in its worker; the language is only cells'.
+  // A cells page's panel (decisions 039, 041 and 042): its text, edited here where the page is the person's, cells' own
+  // diagnostics on each change, heard as edited, saved with an Undo; a remote repository's page shown as it is. Hearing
+  // it as kept, rendering it, its neighbours and making a remote page the person's are its actions, in the head.
   import { cellsBlockOf, withCellsBlock } from '../core/cells/block';
   import type { ItemPage } from '../core';
   import { cellsFile, checkOf, type CellsDiagnostic } from '../web/cells/client';
   import { cells } from './cells.svelte';
   import { remotes } from './remotes.svelte';
-  import { route } from './route.svelte';
+  import Icon from './Icon.svelte';
+  import Spinner from './widgets/Spinner.svelte';
   import { session } from './session.svelte';
 
   /** How long after a keystroke cells is asked again, in ms. */
@@ -80,11 +81,7 @@
     }
   }
 
-  const busy = $derived(!!cells.busy && cells.busy !== page.name);
-  function open(): void {
-    cells.focus = id;
-    route.go('cells');
-  }
+  const busy = $derived(!!cells.busy && cells.busy !== `${page.name}#draft`);
 </script>
 
 {#if problem}
@@ -94,19 +91,17 @@
     A cells {role}{#if id}&nbsp;<code>{id}</code>{/if}, read by cells{#if remote}; read-only where it is: make it yours to change it{:else}; its text edited here, cells saying what
       it finds as you write (decision 041){/if}.
   </p>
-  <div class="row">
-    <button class="primary" disabled={!text || busy} onclick={() => cells.hear(page.name, role, text)}>
-      {cells.heard === page.name ? 'Stop' : cells.busy === page.name ? 'Rendering…' : dirty ? 'Hear as edited' : 'Hear'}
-    </button>
-    {#if remote}
-      <button disabled={session.busy} onclick={() => remotes.makeMine(page.name)}>Make it mine</button>
-    {:else}
-      <button disabled={!dirty || session.busy} onclick={save} title="Ctrl S">Save</button>
-      <button class="ghost" disabled={!dirty} onclick={revert}>Revert</button>
-    {/if}
-    <button disabled={!text || busy || dirty} onclick={() => cells.render(page.name, role, text, page.title, `[[${page.name}]]`)}>Render to a recording</button>
-    {#if role === 'fragment'}<button disabled={!id} onclick={open}>Its neighbours in Cells</button>{:else}<button onclick={() => route.go('cells')}>Cells</button>{/if}
-  </div>
+  {#if dirty}
+    <div class="row">
+      <button class="primary" disabled={!text || busy} onclick={() => cells.hear(`${page.name}#draft`, role, text)}>
+        {#if cells.busy === `${page.name}#draft`}<Spinner label="Starting" />Starting{:else if cells.heard === `${page.name}#draft`}<Icon name="stop" />Stop{:else}<Icon
+            name="play"
+          />Hear as edited{/if}
+      </button>
+      <button disabled={session.busy} onclick={save} title="Ctrl S"><Icon name="check" />Save</button>
+      <button class="ghost" onclick={revert}><Icon name="undo" />Revert</button>
+    </div>
+  {/if}
   {#if cells.error}<p class="warn">{cells.error}</p>{/if}
 
   {#if block}
@@ -116,7 +111,7 @@
       <textarea class="code" aria-label="Its cells text" spellcheck="false" rows={Math.min(30, Math.max(6, draft.split('\n').length + 1))} bind:value={draft} onkeydown={keys}
       ></textarea>
       <div class="said" aria-live="polite" aria-label="What cells says">
-        {#if checking}<span class="soft">cells is reading…</span>{:else if !diagnostics.length}<span class="ok">cells finds nothing wrong.</span>{:else}
+        {#if checking}<span class="soft"><Spinner label="Reading" /> cells is reading…</span>{:else if !diagnostics.length}<span class="ok">cells finds nothing wrong.</span>{:else}
           <span class={errors ? 'warn' : 'soft'}>
             {errors ? `${errors} error${errors === 1 ? '' : 's'}` : 'No errors'}{diagnostics.length > errors
               ? `, ${diagnostics.length - errors} note${diagnostics.length - errors === 1 ? '' : 's'}`

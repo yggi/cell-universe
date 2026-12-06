@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // A pack composed from anything in the library: pick a slot, then a page (or drag one onto it); saved as a bundle (layout circuit-tracks/pack),
   // then built into a .circuittrackspack with every sample made 48 kHz mono 16-bit (cell-universe#4).
   import ViewHead from './ViewHead.svelte';
@@ -195,7 +196,7 @@
             </button>
             {#if name && selected === i}
               <span class="actions">
-                {#if what === 'samples'}<button aria-label="Play" onclick={() => hear(name)}>▶</button>{/if}
+                {#if what === 'samples'}<button aria-label="Play" onclick={() => hear(name)}><Icon name="play" /></button>{/if}
                 <button onclick={() => (moving = i)}>Move</button>
                 <button onclick={() => composer.set(place(c, what, i, null))}>Clear</button>
               </span>

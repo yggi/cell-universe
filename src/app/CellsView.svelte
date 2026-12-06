@@ -8,6 +8,8 @@
   import { cells, HEAR_SECONDS, type EntryView } from './cells.svelte';
   import ViewHead from './ViewHead.svelte';
   import { session } from './session.svelte';
+  import Icon from './Icon.svelte';
+  import Spinner from './widgets/Spinner.svelte';
 
   let filter = $state('');
   let source = $state<'all' | 'mine' | 'seed'>('all');
@@ -53,8 +55,11 @@
     const p = cells.pages.find((x) => x.name === name);
     if (p) await cells.render(name, 'piece', await cells.textOf(p), p.title, `[[${p.name}]]`);
   }
-  const hearing = (key: string) => (cells.busy === key ? '…' : cells.heard === key ? '■ Stop' : `▶ Hear ${HEAR_SECONDS} s`);
 </script>
+
+{#snippet hearing(key: string)}
+  {#if cells.busy === key}<Spinner label="Starting" />Starting{:else if cells.heard === key}<Icon name="stop" />Stop{:else}<Icon name="play" />Hear {HEAR_SECONDS} s{/if}
+{/snippet}
 
 <ViewHead title="Cells" about="Your cells fragments and pieces beside cells' seed, read, placed and heard by cells itself; written and played in Cell studio.">
   <span class="num">{cells.entries.length}</span> fragments · <span class="num">{mineCount}</span> yours · <span class="num">{pieces.length}</span> pieces
@@ -79,8 +84,8 @@
           <a href="#/scores/{p.name}">{p.title}</a>
           <span class="soft">{p.name}</span>
           <span class="ops">
-            <button class="ghost" disabled={!!cells.busy && cells.busy !== p.name} onclick={() => hearPiece(p.name)}>{hearing(p.name)}</button>
-            <button class="ghost" disabled={session.busy || !!cells.busy} onclick={() => renderPiece(p.name)}>⇢ Render to a recording</button>
+            <button class="ghost" disabled={!!cells.busy && cells.busy !== p.name} onclick={() => hearPiece(p.name)}>{@render hearing(p.name)}</button>
+            <button class="ghost" disabled={session.busy || !!cells.busy} onclick={() => renderPiece(p.name)}><Icon name="render" />Render</button>
           </span>
         </li>
       {/each}
@@ -99,7 +104,9 @@
     <option value="">Every facet</option>
     {#each facets as f (f)}<option value={f}>{f}</option>{/each}
   </select>
-  <span class="soft">{cells.loading ? 'cells is reading…' : `${shown.length} shown`}</span>
+  <span class="soft">
+    {#if cells.loading}<Spinner label="Reading" /> cells is reading…{:else}{shown.length} shown{/if}
+  </span>
 </div>
 
 <div class="split" class:opened={!!entry}>
@@ -121,19 +128,19 @@
     <section class="detail" aria-label={entry.id}>
       <header>
         <h2>{entry.id}</h2>
-        <button class="ghost" aria-label="Close" onclick={() => (open = null)}>✕</button>
+        <button class="ghost" aria-label="Close" onclick={() => (open = null)}><Icon name="close" /></button>
       </header>
       <p class="soft">
         {entry.path === null ? 'yours' : `cells' seed, ${entry.path}`}{entry.source ? ` · by ${entry.source}` : ''}{#if entry.page}
           · <a href="#/scores/{entry.page}">its page</a>{/if}
       </p>
       <div class="ops">
-        <button class="primary" disabled={!!cells.busy && cells.busy !== entry.id} onclick={() => cells.hear(entry.id, 'fragment', entry.text)}>{hearing(entry.id)}</button>
+        <button class="primary" disabled={!!cells.busy && cells.busy !== entry.id} onclick={() => cells.hear(entry.id, 'fragment', entry.text)}>{@render hearing(entry.id)}</button>
         <button
           disabled={session.busy || !!cells.busy}
           onclick={() => cells.render(entry.id, 'fragment', entry.text, entry.id, entry.page ? `[[${entry.page}]]` : `cells' ${entry.id}`)}
         >
-          ⇢ Render to a recording
+          <Icon name="render" />Render to a recording
         </button>
       </div>
       <dl>
@@ -186,16 +193,6 @@
   }
   .bar input[type='search'] {
     flex: 1 1 14rem;
-  }
-  .seg {
-    display: inline-flex;
-  }
-  .seg button {
-    border-radius: 0;
-  }
-  .seg button[aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
   }
   .split {
     display: grid;

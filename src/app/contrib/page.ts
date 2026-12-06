@@ -20,7 +20,7 @@ export const page: Provider = {
       id: 'compose',
       on: 'page',
       label: 'Open in the composer',
-      glyph: '▦',
+      icon: 'compose',
       rank: 'primary',
       when: (s) => composable(s.page),
       idle: true,
@@ -39,7 +39,7 @@ export const page: Provider = {
         route.go('compose');
       },
     }),
-    action({ id: 'file', on: 'page', label: 'File', glyph: '⇣', hint: 'its attachment, as it is', when: (s) => hasFile(s.page), run: (s) => downloadFile(s.page) }),
+    action({ id: 'file', on: 'page', label: 'File', icon: 'export', hint: 'its attachment, as it is', when: (s) => hasFile(s.page), run: (s) => downloadFile(s.page) }),
     action({ id: 'rename', on: 'page', label: 'Rename…', rank: 'more', key: 'F2', run: (s) => askTitle(s.page) }),
     action({ id: 'move', on: 'page', label: 'Move…', hint: 'its folder and file name', rank: 'more', run: (s) => askMove(s.page) }),
     action({ id: 'duplicate', on: 'page', label: 'Duplicate', rank: 'more', when: (s) => !hasFile(s.page), run: (s) => duplicate(s.page) }),
@@ -59,7 +59,7 @@ export const page: Provider = {
       when: (s) => s.page.kind === 'bundle' && slotted(s.page.slots).length > 0,
       run: (s) => s.page.kind === 'bundle' && askCrate(slotted(s.page.slots)),
     }),
-    action({ id: 'download', on: 'page', label: 'Download the page', glyph: '⇣', rank: 'more', run: (s) => downloadPage(s.page) }),
+    action({ id: 'download', on: 'page', label: 'Download the page', icon: 'export', rank: 'more', run: (s) => downloadPage(s.page) }),
     action({ id: 'delete', on: 'page', label: 'Delete…', rank: 'more', danger: true, run: (s) => askDelete(s.page) }),
   ],
 };

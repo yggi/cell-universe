@@ -3,6 +3,8 @@
   import { bpm, readMidi } from '../core';
   import { devices } from './devices.svelte';
   import { play, timed, type Playing } from './player';
+  import Slider from './widgets/Slider.svelte';
+  import Icon from './Icon.svelte';
 
   let { bytes }: { bytes: Uint8Array } = $props();
 
@@ -57,15 +59,15 @@
       : ''}
   </p>
   <div class="controls">
-    <label>Tempo <input type="range" min="0.5" max="2" step="0.01" bind:value={tempo} /> <span class="num">{Math.round(bpm(file.tempos[0]!) * tempo)} BPM</span></label>
-    <label>Swing <input type="range" min="0.5" max="0.75" step="0.01" bind:value={swingAmount} /> <span class="num">{Math.round(swingAmount * 100)} %</span></label>
+    <label>Tempo <Slider min="0.5" max="2" step="0.01" bind:value={tempo} /> <span class="num">{Math.round(bpm(file.tempos[0]!) * tempo)} BPM</span></label>
+    <label>Swing <Slider min="0.5" max="0.75" step="0.01" bind:value={swingAmount} /> <span class="num">{Math.round(swingAmount * 100)} %</span></label>
     <label>
       Through <select bind:value={out}>
         <option value="">this browser</option>
         {#each outputs as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
       </select>
     </label>
-    {#if playing}<button onclick={stop}>■ Stop</button>{:else}<button onclick={start}>▶ Play</button>{/if}
+    {#if playing}<button class="primary" onclick={stop}><Icon name="stop" />Stop</button>{:else}<button class="primary" onclick={start}><Icon name="play" />Play</button>{/if}
   </div>
   {#if !devices.midi}<p class="soft">Connect MIDI on the Devices view to play it through a device.</p>{/if}
 {/if}
@@ -75,7 +77,8 @@
     width: 100%;
     height: 140px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius);
+    background: var(--panel);
     display: block;
   }
   rect {
@@ -102,17 +105,6 @@
     display: flex;
     gap: 0.4rem;
     align-items: center;
-  }
-  select {
-    min-height: 44px;
-    font: inherit;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: var(--bg);
-    color: inherit;
-  }
-  input[type='range'] {
-    min-height: 44px;
   }
   .num {
     min-width: 4.5rem;

@@ -1,5 +1,7 @@
-/* The app's look (decision 017): dark first, light kept; one accent, the kinds by their group's colour, numbers in
-   monospace. Every colour is a token here; the components use the tokens and nothing else. */
+/* The app's look (decisions 017 and 042): dark first, light kept; one accent, the kinds by their group's colour, numbers
+   in monospace; IBM Plex Sans for words and JetBrains Mono for figures, both bundled so the app looks the same offline.
+   Every colour, size and step is a token here; the components use the tokens, and the native controls (a select, a
+   slider, a number, a box) are drawn here once so every view gets them right without asking. */
 :root,
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -61,9 +63,26 @@
 :root {
   --gap: 1rem;
   --radius: 4px;
-  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --sans: 'IBM Plex Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --bar: 48px;
+  /* a type scale of five steps, a step of 1.2 */
+  --fs-xs: 0.7rem;
+  --fs-s: 0.82rem;
+  --fs-m: 0.94rem;
+  --fs-l: 1.13rem;
+  --fs-xl: 1.4rem;
+  /* the height of a control: a row's, a field's, a button's */
+  --ctl: 34px;
+  --ctl-s: 28px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+@media (pointer: coarse) {
+  :root {
+    --ctl: 44px;
+    --ctl-s: 40px;
+  }
 }
 
 * {
@@ -75,7 +94,8 @@ body {
   height: 100%;
 }
 body {
-  font: 15px/1.45 var(--sans);
+  font: 15px/1.5 var(--sans);
+  font-optical-sizing: auto;
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
@@ -108,15 +128,26 @@ pre,
 }
 
 button {
-  min-height: 36px;
-  padding: 0 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  min-height: var(--ctl);
+  padding: 0 0.85rem;
   border-radius: var(--radius);
   border: 1px solid var(--line-strong);
   background: var(--raise);
   color: var(--text);
-  font: 600 0.9em var(--sans);
-  letter-spacing: 0.01em;
+  font: 550 var(--fs-s) var(--sans);
+  letter-spacing: 0.005em;
   cursor: pointer;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease),
+    color 120ms var(--ease);
+}
+button:active:not(:disabled) {
+  transform: translateY(0.5px);
 }
 button:hover:not(:disabled) {
   background: var(--hover);
@@ -154,8 +185,53 @@ textarea {
   background: var(--bg);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  min-height: 36px;
+  min-height: var(--ctl);
   padding: 0 0.6rem;
+  transition: border-color 120ms var(--ease);
+}
+input:hover:not(:disabled, :focus),
+select:hover:not(:disabled, :focus),
+textarea:hover:not(:disabled, :focus) {
+  border-color: var(--soft);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--faint);
+}
+textarea {
+  padding: 0.5rem 0.6rem;
+  line-height: 1.5;
+}
+/* a select is a button with a chevron, not the platform's box */
+select {
+  appearance: none;
+  padding-right: 2rem;
+  background: var(--raise) var(--chevron) no-repeat right 0.55rem center / 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+select:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* a number is figures, right-aligned, its spinners NumberField's (widgets/NumberField.svelte), not the platform's */
+input[type='number'] {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+input[type='search'] {
+  padding-left: 2rem;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")
+    no-repeat 0.6rem center / 0.95rem;
 }
 /* a box, a dot or a slider is not a text field: no field's height or padding, the accent its colour */
 input[type='checkbox'],
@@ -165,11 +241,117 @@ input[type='range'] {
   padding: 0;
   accent-color: var(--accent);
 }
+/* a box and a dot drawn in the app's line and accent */
 input[type='checkbox'],
 input[type='radio'] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
   width: 1rem;
   height: 1rem;
   margin: 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--bg);
+  cursor: pointer;
+  transition:
+    background-color 100ms var(--ease),
+    border-color 100ms var(--ease);
+}
+input[type='radio'] {
+  border-radius: 50%;
+}
+input[type='checkbox']:hover:not(:disabled),
+input[type='radio']:hover:not(:disabled) {
+  border-color: var(--soft);
+}
+input[type='checkbox']:checked,
+input[type='radio']:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type='checkbox']::before {
+  content: '';
+  width: 0.55rem;
+  height: 0.55rem;
+  background: var(--accent-ink);
+  clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 22%, 86% 8%, 38% 72%);
+  transform: scale(0);
+  transition: transform 100ms var(--ease);
+}
+input[type='checkbox']:checked::before {
+  transform: scale(1);
+}
+input[type='checkbox']:indeterminate {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type='checkbox']:indeterminate::before {
+  clip-path: inset(40% 0);
+  transform: scale(1);
+}
+input[type='radio']::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--accent-ink);
+  transform: scale(0);
+}
+input[type='radio']:checked::before {
+  transform: scale(1);
+}
+/* a slider: a thin track, filled to its value where a component sets --fill (0 to 100%), and a round thumb */
+input[type='range'] {
+  appearance: none;
+  border: 0;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+  --fill: 0%;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--line-strong) var(--fill));
+}
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+  transition: transform 100ms var(--ease);
+}
+input[type='range']::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 2px solid var(--accent);
+}
+input[type='range']:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+input[type='range']:focus-visible {
+  outline: none;
+}
+input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 /* a file picker drawn as the app's buttons, its "no file chosen" soft beside it */
 input[type='file'] {
@@ -182,7 +364,7 @@ input[type='file'] {
   font-size: 0.85rem;
 }
 input[type='file']::file-selector-button {
-  min-height: 36px;
+  min-height: var(--ctl);
   margin-right: 0.75rem;
   padding: 0 0.9rem;
   border-radius: var(--radius);
@@ -211,7 +393,7 @@ select:focus {
 
 /* a label in caps, as on a panel */
 .label {
-  font: 700 0.7rem/1 var(--sans);
+  font: 650 var(--fs-xs)/1 var(--sans);
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--faint);
@@ -225,12 +407,63 @@ select:focus {
 }
 
 @media (pointer: coarse) {
-  button,
-  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
-  select,
   input[type='file']::file-selector-button {
     min-height: 44px;
   }
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+/* a busy mark: a ring turning, in the text's colour (Spinner.svelte draws one; a button marked aria-busy gets one) */
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.spinner,
+button[aria-busy='true']::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  button[aria-busy='true']::before {
+    animation-duration: 2s;
+  }
+}
+
+/* buttons side by side as one control: a choice of a few (List, Tiles), the pressed one in the accent */
+.seg {
+  display: inline-flex;
+  isolation: isolate;
+}
+.seg > button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.seg > button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+  margin-left: 0;
+}
+.seg > button:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.seg > button[aria-pressed='true'],
+.seg > button[aria-selected='true'] {
+  z-index: 1;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 /* figures in cells, ruled between them; a short last row leaves the panel's own face, not a grey block */

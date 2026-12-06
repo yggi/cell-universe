@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { dropOn, takesHere, type Subject } from './contrib';
+  import Icon from './Icon.svelte';
+  import type { IconName } from './icons';
+  import { dropOn, holdingScreens, takesHere, type Subject } from './contrib';
   import { selection } from './selection.svelte';
   // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
@@ -13,7 +15,7 @@
   import { heldGroups, ownerOf } from './relations.svelte';
   import TreeView, { type TreeNode } from './TreeView.svelte';
   import Waveicon from './Waveicon.svelte';
-  import { route, viewOf, type View } from './route.svelte';
+  import { route, viewOf, VIEWS, type View } from './route.svelte';
   import { session } from './session.svelte';
   import { find } from './find.svelte';
 
@@ -41,7 +43,7 @@
   const shownCount = $derived(all.filter(matches).length);
 
   type Row =
-    | { readonly t: 'group'; readonly view: View; readonly label: string; readonly kind?: PageKind; readonly glyph?: string; readonly count: number }
+    | { readonly t: 'group'; readonly view: View; readonly label: string; readonly kind?: PageKind; readonly icon?: IconName; readonly count: number }
     | { readonly t: 'sub'; readonly label: string; readonly count: number }
     | { readonly t: 'folder'; readonly path: string; readonly count: number }
     | { readonly t: 'tag'; readonly tag: string; readonly count: number }
@@ -128,14 +130,16 @@
         out.push({ id: kind, label: KIND_PLURAL[kind], data: { t: 'group', view: viewOf(kind), label: KIND_PLURAL[kind], kind, count: count(children) }, children });
     }
 
-    // the person's cells pages, again under Cells, where cells' own view of them opens (decision 039)
-    const cellsPages = all.filter((p): p is ItemPage => isItem(p) && !!p.cells);
-    const cellsKids = cellsPages
-      .sort(byTitle)
-      .map((p) => pageNode(p, 'cells', false, true))
-      .filter((x): x is Node => !!x);
-    if (cellsKids.length)
-      out.push({ id: 'cells', label: 'Cells', data: { t: 'group', view: 'cells', label: 'Cells', glyph: 'CEL', count: cellsKids.length }, children: cellsKids });
+    // the pages a view holds, again under its head where its own view of them opens (cells' pages, decision 042)
+    for (const sc of holdingScreens()) {
+      const kids = all
+        .filter(sc.holds!)
+        .sort(byTitle)
+        .map((p) => pageNode(p, sc.view, false, true))
+        .filter((x): x is Node => !!x);
+      const label = VIEWS.find((v) => v.id === sc.view)?.label ?? sc.view;
+      if (kids.length) out.push({ id: sc.view, label, data: { t: 'group', view: sc.view, label, icon: sc.icon, count: kids.length }, children: kids });
+    }
 
     const tags = tagCounts
       .map(([t]): Node | null => {
@@ -146,7 +150,7 @@
       })
       .filter((x): x is Node => !!x);
     if (tags.length || (!filtering && tagCounts.length))
-      out.push({ id: 'tags', label: 'Tags', data: { t: 'group', view: 'tags', label: 'Tags', glyph: 'TAG', count: tags.length }, children: tags });
+      out.push({ id: 'tags', label: 'Tags', data: { t: 'group', view: 'tags', label: 'Tags', icon: 'tag', count: tags.length }, children: tags });
     return out;
   });
 
@@ -308,7 +312,7 @@
           {@const d = n.data}
           {#if d.t === 'group'}
             <span class="head" class:here={route.view === d.view && !route.page}>
-              {#if d.kind}<KindTag kind={d.kind} />{:else}<span class="glyph">{d.glyph}</span>{/if}
+              {#if d.kind}<KindTag kind={d.kind} />{:else if d.icon}<span class="glyph"><Icon name={d.icon} size="0.95em" /></span>{/if}
               <span class="t">{d.label}</span>
               {#if d.view === 'devices' && devices.found.length}<span class="live" title="{devices.found.length} online"><span class="dot"></span>{devices.found.length}</span>{/if}
               <span class="n num">{d.count}</span>
@@ -365,7 +369,7 @@
     width: 100%;
     min-height: 32px;
     padding-right: 2rem;
-    background: var(--bg);
+    background-color: var(--bg);
   }
   kbd {
     position: absolute;

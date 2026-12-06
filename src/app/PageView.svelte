@@ -6,6 +6,7 @@
   import Related from './Related.svelte';
   import QueryBlock from './QueryBlock.svelte';
   import Blocks from './Blocks.svelte';
+  import Prose from './Prose.svelte';
   import { bodyParts, isItem, isSnapshot, type LibraryPage } from '../core';
   import KindTag from './KindTag.svelte';
   import { opened } from './opened.svelte';
@@ -45,7 +46,7 @@
   {#if notes}
     <h2 class="label">Notes</h2>
     {#each bodyParts(notes) as part, i (i)}
-      {#if 'query' in part}<QueryBlock text={part.query} />{:else}<div class="notes">{part.prose}</div>{/if}
+      {#if 'query' in part}<QueryBlock text={part.query} />{:else}<Prose text={part.prose} />{/if}
     {/each}
   {/if}
   <Related {page} />
@@ -68,10 +69,5 @@
   .note {
     margin: 0;
     color: var(--warn);
-  }
-  .notes {
-    white-space: pre-wrap;
-    max-width: 46rem;
-    color: var(--soft);
   }
 </style>

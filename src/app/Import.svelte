@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Bringing things into the library: a Circuit Tracks pack split into its parts, WAV files as samples, the EP-133 later.
   import ViewHead from './ViewHead.svelte';
   import { freeName, packPages, peaksOfWav, readPack, readTrace, readWavInfo, samplePages, scorePages, slug, tracePages, type LibraryFile, type Pack } from '../core';
@@ -183,7 +184,7 @@
         {#each pack.samples as s, i (i)}
           {#if s}<li>
               <span class="slot">{i}</span><span class="name">{s.name}</span><span class="soft">{seconds(s.wav)}</span>
-              <button class="play" aria-label="Play {s.name}" onclick={() => play(s.wav)}>▶</button>
+              <button class="play" aria-label="Play {s.name}" onclick={() => play(s.wav)}><Icon name="play" /></button>
             </li>{/if}
         {/each}
       </ul>

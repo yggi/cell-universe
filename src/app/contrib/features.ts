@@ -12,7 +12,7 @@ export const features: Provider = {
       id: 'suggest',
       on: 'library',
       label: 'Suggest tags',
-      glyph: '✦',
+      icon: 'sparkle',
       hint: 'from what the recordings sound like',
       views: ['recordings'],
       idle: true,

@@ -104,6 +104,16 @@ class Cells {
     }
   }
 
+  /** A cells page heard, or quietened when it is the one heard (decision 042: its page's action). */
+  async hearPage(page: ItemPage): Promise<void> {
+    if (page.cells) await this.hear(page.name, page.cells.role, await this.textOf(page));
+  }
+
+  /** A cells page rendered into a recording beside it. */
+  async renderPage(page: ItemPage): Promise<boolean> {
+    return !!page.cells && this.render(page.name, page.cells.role, await this.textOf(page), page.title, `[[${page.name}]]`);
+  }
+
   quiet(): void {
     stop();
     this.heard = null;

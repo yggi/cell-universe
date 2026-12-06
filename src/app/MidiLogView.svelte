@@ -227,9 +227,6 @@
     align-items: center;
     color: var(--soft);
   }
-  .seg {
-    display: flex;
-  }
   button[aria-pressed='true'] {
     border-color: var(--accent);
     color: var(--accent);

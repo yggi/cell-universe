@@ -1,9 +1,10 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // The toasts (decision 023): bottom right, the newest at the bottom, read by a screen reader as they come; an error
   // stays until dismissed, the rest leave on their own and wait while hovered or focused.
   import { notices } from './notify.svelte';
 
-  const GLYPH = { ok: '✓', info: 'i', warn: '!', error: '✕' } as const;
+  const GLYPH = { ok: 'check', info: 'info', warn: 'info', error: 'close' } as const;
 </script>
 
 <section class="toaster" aria-label="Notifications">
@@ -17,10 +18,10 @@
         onfocusin={() => notices.hold(n.id, true)}
         onfocusout={() => notices.hold(n.id, false)}
       >
-        <span class="glyph" aria-hidden="true">{GLYPH[n.tone]}</span>
+        <span class="glyph" aria-hidden="true"><Icon name={GLYPH[n.tone]} size="0.8em" /></span>
         <p>{n.text}</p>
         {#if n.action}<button class="act" onclick={() => notices.act(n)}>{n.action.label}</button>{/if}
-        <button class="ghost x" aria-label="Dismiss" onclick={() => notices.dismiss(n.id)}>✕</button>
+        <button class="ghost x" aria-label="Dismiss" onclick={() => notices.dismiss(n.id)}><Icon name="close" /></button>
       </li>
     {/each}
   </ol>

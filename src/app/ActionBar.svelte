@@ -3,6 +3,7 @@
   // those shown beside it, the rest behind ⋯, the dangerous last. A key an action names runs it here.
   import { actionsHere, type AnyAction as Action, type Subject } from './contrib';
   import { here } from './here.svelte';
+  import Icon from './Icon.svelte';
   import { session } from './session.svelte';
 
   import type { Rank } from './contrib/types';
@@ -54,12 +55,12 @@
   <div class="actions" role="toolbar" aria-label="Actions">
     {#each bar as a (a.id)}
       <button class:primary={a.rank === 'primary'} disabled={off(a)} title={a.hint} onclick={() => run(a)}>
-        {#if a.glyph}<span class="g" aria-hidden="true">{a.glyph}</span>{/if}{a.label}
+        {#if a.icon}<Icon name={a.icon} />{/if}{a.label}
       </button>
     {/each}
     {#if more.length}
       <span class="more" bind:this={box}>
-        <button class="dots" aria-haspopup="menu" aria-expanded={open} aria-label="More actions" title="More" onclick={() => (open = !open)}>⋯</button>
+        <button class="dots" aria-haspopup="menu" aria-expanded={open} aria-label="More actions" title="More" onclick={() => (open = !open)}><Icon name="more" /></button>
         {#if open}
           <!-- svelte-ignore a11y_interactive_supports_focus -->
           <div class="menu" role="menu" tabindex="-1" onkeydown={menuKeys}>
@@ -87,10 +88,6 @@
     min-height: 30px;
     padding: 0 0.7rem;
     font-size: 0.82rem;
-  }
-  .g {
-    margin-right: 0.35rem;
-    opacity: 0.85;
   }
   .more {
     position: relative;

@@ -30,7 +30,7 @@ export const deviceProvider: Provider = {
       when: () => !!devices.midi,
       run: () => devices.scan(),
     }),
-    action({ id: 'log', on: 'library', label: 'MIDI log', glyph: '⇄', hint: 'the wire, both ways', views: ['devices'], idle: true, run: () => route.go('midi') }),
+    action({ id: 'log', on: 'library', label: 'MIDI log', icon: 'log', hint: 'the wire, both ways', views: ['devices'], idle: true, run: () => route.go('midi') }),
     action({
       id: 'read',
       on: 'page',
@@ -40,7 +40,7 @@ export const deviceProvider: Provider = {
       when: (s) => s.page.kind === 'device' && !!devices.foundFor(s.page) && !!driverOf(s.page.driver)?.read,
       run: (s) => s.page.kind === 'device' && devices.sync(s.page),
     }),
-    action({ id: 'device-log', on: 'page', label: 'MIDI log', glyph: '⇄', idle: true, when: (s) => s.page.kind === 'device', run: () => route.go('midi') }),
+    action({ id: 'device-log', on: 'page', label: 'MIDI log', icon: 'log', idle: true, when: (s) => s.page.kind === 'device', run: () => route.go('midi') }),
   ],
   sections: [
     section({ id: 'midi', on: 'view', title: 'MIDI', views: ['devices'], component: MidiStatus }),

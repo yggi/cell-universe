@@ -1,6 +1,7 @@
 <script lang="ts">
   // A repository's page (decision 040): what it is, how its pages come in, what may be written, and for the folder that
   // mirrors the library its state here: connected or not, its last sync, what it left for the person to settle.
+  import Icon from '../Icon.svelte';
   import { adapterOf, CELLS, mayWrite, type RepositoryPage } from '../../core';
   import { columnsFor } from '../contrib';
   import PageTable from '../PageTable.svelte';
@@ -40,7 +41,7 @@
   {#if isMirror && session.mirror}
     <p><span class="led on"></span> Connected in this browser to <span class="mono">{session.mirror.folder.name}</span>; last synced {when(session.mirror.synced)}.</p>
     <div class="row">
-      <button class="primary" disabled={session.busy} onclick={() => session.syncNow()}>{session.mirror.granted ? '⇄ Sync now' : '⇄ Allow and sync'}</button>
+      <button class="primary" disabled={session.busy} onclick={() => session.syncNow()}><Icon name="sync" />{session.mirror.granted ? 'Sync now' : 'Allow and sync'}</button>
     </div>
     {#if report?.conflicts.length}
       <p class="warn">Left as they are on both sides, for you to settle (edit one side, then sync):</p>

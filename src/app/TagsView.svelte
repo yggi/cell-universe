@@ -62,13 +62,6 @@
   .bar input {
     flex: 0 1 18rem;
   }
-  .seg {
-    display: flex;
-  }
-  .seg button[aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
   ul {
     list-style: none;
     margin: 0;
