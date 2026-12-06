@@ -18,7 +18,7 @@ import { createInterface } from 'node:readline';
 
 const VERSION = '0.1.0';
 const PORT = Number(process.env.CELL_UNIVERSE_PORT ?? 47133);
-/** How long a call waits for the tab's answer. */
+/** How long a call waits for the tab's answer, or since the tab last said it is still working on it. */
 const WAIT_MS = Number(process.env.CELL_UNIVERSE_WAIT_MS ?? 30_000);
 const CONFIG = process.env.CELL_UNIVERSE_CONFIG ?? join(homedir(), '.config', 'cell-universe', 'bridge.json');
 const ORIGINS = new Set(['https://yggi.github.io', ...(process.env.CELL_UNIVERSE_ORIGINS ?? '').split(',').filter(Boolean)]);
@@ -195,7 +195,8 @@ const server = createServer(async (req, res) => {
       log(`the tab offers ${tab.tools.length} tools`);
     } else {
       const w = body && waiting.get(body.id);
-      if (w) {
+      if (w && body.working) w.working(typeof body.text === 'string' ? body.text.slice(0, 200) : '');
+      else if (w) {
         clearTimeout(w.timer);
         waiting.delete(body.id);
         w.done({ text: String(body.text ?? ''), error: !!body.error });
@@ -217,16 +218,31 @@ server.listen(PORT, '127.0.0.1', () => {
   log(`listening on 127.0.0.1:${port}; the code is ${CODE}`);
 });
 
-/** Sends a call to the tab and waits for its answer, or says why there is none. */
-function callTab(name, args) {
+/**
+ * Sends a call to the tab and waits for its answer, or says why there is none. A call the tab says it is still working
+ * on (a sequence played on the app's clock, a question the person is answering) waits again from then, and the client
+ * is told its progress when it asked to be.
+ */
+function callTab(name, args, progressToken) {
   if (!tab) return Promise.resolve({ text: notLinked(), error: true });
   const id = String(nextCall++);
   return new Promise((done) => {
-    const timer = setTimeout(() => {
-      waiting.delete(id);
-      done({ text: `The app didn’t answer ${name} within ${WAIT_MS / 1000} s.`, error: true });
-    }, WAIT_MS);
-    waiting.set(id, { done, timer });
+    const late = () =>
+      setTimeout(() => {
+        waiting.delete(id);
+        done({ text: `The app didn’t answer ${name} within ${WAIT_MS / 1000} s.`, error: true });
+      }, WAIT_MS);
+    let steps = 0;
+    const w = {
+      done,
+      timer: late(),
+      working(message) {
+        clearTimeout(w.timer);
+        w.timer = late();
+        if (progressToken !== undefined) send({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken, progress: ++steps, ...(message ? { message } : {}) } });
+      },
+    };
+    waiting.set(id, w);
     event(tab.res, 'call', { id, name, arguments: args ?? {} });
   });
 }
@@ -308,7 +324,7 @@ async function handle(msg) {
         fail(-32602, `No tool ${name}`);
         return;
       }
-      const r = await callTab(name, params?.arguments);
+      const r = await callTab(name, params?.arguments, params?._meta?.progressToken);
       answer({ content: [{ type: 'text', text: r.text }], ...(r.error ? { isError: true } : {}) });
       return;
     }

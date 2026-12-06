@@ -1,6 +1,6 @@
 # 057 · An agent reaches the app through a bridge
 
-**Date:** 2026-12-06 · **Status:** accepted for the bridge, the link and the first tools, which only read (the owner, 2026-12-06: "bridge a)", and "go ahead"), and for the library's writes (2026-12-06: "go ahead with the agent plan"); the devices' tools after them proposed, each its own pull request.
+**Date:** 2026-12-06 · **Status:** accepted for the bridge, the link and the first tools, which only read (the owner, 2026-12-06: "bridge a)", and "go ahead"), for the library's writes (2026-12-06: "go ahead with the agent plan"), and for the devices' (2026-12-06: "change on wire accepted", decision 063); what lets an agent check what it made proposed, its own pull request.
 
 ## Context
 
@@ -23,8 +23,8 @@ Everything the app can do lives in its tab: Web MIDI, Web Audio, the library in 
 6. **The order of the tools**, each step its own pull request:
    - Done: tools that only read: the library at a glance (`library_overview`), a query in decision 035's language (`library_query`), a page (`library_page`), the devices and what is plugged in (`devices`); and the bridge's own `cell_universe_status`, which says how to link when no tab is.
    - Done: the library's writes, each a change in decision 062's history the person sees and can undo: `tag_pages`, `write_note`, `make_crate`, `add_to_crate`, `compose_pack` (decision 009; the pack built from its page by the person, since the build is a download for Novation Components), and `library_changes` and `undo_change`, the agent undoing only its own and never over a later change.
-   - Next the devices': a slot played on the EP-133, a documented CC sent (knob X asked first, decision 022), a take recorded from an input (decision 031), and `run_sequence`, these in steps on the app's clock.
-   - Then what lets an agent check what it made: a recording's features (decision 033), the spectral centroid among them; a sweep of knob X with the EP-133's filter chosen is a low-pass cutoff moving, its takes' centroids falling or rising in step.
+   - Done: the devices', decision 063: `device_controls`, `device_send`, `device_play_slot`, `record_take` and `run_sequence`, only what a driver declares sent, a sequence checked whole and its cautions asked once up front, timed by Web MIDI's timestamps.
+   - Next what lets an agent check what it made: a recording's features (decision 033), the spectral centroid among them; a sweep of knob X with the EP-133's filter chosen is a low-pass cutoff moving, its takes' centroids falling or rising in step.
      That knob X is the filter's cutoff when the filter is the FX chosen is the owner's word, on hardware (2026-12-06), not yet read in TE's guide.
 
 ## Why

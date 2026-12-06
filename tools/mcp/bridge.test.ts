@@ -38,6 +38,7 @@ async function rpc(method: string, params?: unknown): Promise<Msg> {
 }
 
 const listChanges = () => got.filter((m) => m.method === 'notifications/tools/list_changed').length;
+const progress = () => got.filter((m) => m.method === 'notifications/progress').map((m) => (m as { params: Record<string, unknown> }).params);
 
 /** A tab's link: its status, and the events it is sent, by name. */
 function link(withCode: string, origin = APP): Promise<{ status: number; events: { name: string; data: any }[]; close: () => void }> {
@@ -164,6 +165,17 @@ describe('the bridge', () => {
     const failed = rpc('tools/call', { name: 'echo', arguments: { say: 'again' } });
     await post('/answer', { id: 'not-asked', text: 'ignored' });
     expect((await failed).result).toMatchObject({ isError: true, content: [{ text: 'The app didn’t answer echo within 0.4 s.' }] });
+
+    // a call the tab says it is still working on waits on past the bridge's wait, its progress told to the client
+    const slow = rpc('tools/call', { name: 'echo', arguments: { say: 'slow' }, _meta: { progressToken: 7 } });
+    const slowCall = await waitFor(() => tab.events.find((e) => e.name === 'call' && e.data.arguments?.say === 'slow')?.data as { id: string } | undefined, 'the slow call');
+    for (let i = 0; i < 3; i++) {
+      await new Promise((r) => setTimeout(r, 250));
+      await post('/answer', { id: slowCall.id, working: true, text: `step ${i + 1}` });
+    }
+    await post('/answer', { id: slowCall.id, text: 'done' });
+    expect((await slow).result).toEqual({ content: [{ type: 'text', text: 'done' }] });
+    expect(progress().filter((p) => p.progressToken === 7)).toEqual([1, 2, 3].map((n) => ({ progressToken: 7, progress: n, message: `step ${n}` })));
     tab.close();
   });
 

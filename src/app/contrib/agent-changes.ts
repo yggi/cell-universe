@@ -34,7 +34,7 @@ export const AGENT_MAX_PAGES = 200;
 
 const names: AgentTool['input'] = { type: 'array', items: { type: 'string' }, description: 'Pages by name, as library_query gives them' };
 
-function open(): void {
+export function open(): void {
   if (!session.library || !session.store) throw new Error('The library isn’t open in the app yet: ask the person to open or start one.');
 }
 
@@ -50,7 +50,7 @@ function homePage(name: string): LibraryPage {
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 /** A plan done as the agent's change: a task the person sees, a toast with its Undo, the change's id in the answer. */
-async function agentChange(doing: string, plan: () => Promise<Plan | null> | Plan | null): Promise<Change | null> {
+export async function agentChange(doing: string, plan: () => Promise<Plan | null> | Plan | null): Promise<Change | null> {
   let failed: unknown;
   let made: Change | null = null;
   await session.task(doing, async () => {

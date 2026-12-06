@@ -161,7 +161,8 @@ export interface AgentTool {
   readonly description: string;
   readonly input: Schema;
   readonly readOnly?: boolean;
-  readonly run: (args: Readonly<Record<string, unknown>>) => string | Promise<string>;
+  /** `working` tells the agent's client how far a long call got (a sequence's step), and keeps the bridge waiting. */
+  readonly run: (args: Readonly<Record<string, unknown>>, working: (text: string) => void) => string | Promise<string>;
 }
 
 /** Typed declarations: an action or a section for one kind of subject, its subject typed by `on`. */
