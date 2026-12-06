@@ -85,7 +85,22 @@ export const linked = (page: string | null): string | null => (page === null ? n
 /** A page body's embed of its attachment, relative to the page, which SilverBullet shows or plays (decision 012). */
 export const embed = (title: string, file: string): string => `![${title.replace(/[[\]\\]/g, '')}](${encodeURI(file)})`;
 
-/** The page a wiki link names, or undefined when the text is no single wiki link. */
+/**
+ * What a wiki link's inside names, as SilverBullet writes one: the page, before a `#` heading, an `@` position or a `|`
+ * label; the label, when it has one.
+ */
+export function wikiTarget(inside: string): { readonly page: string; readonly label?: string } {
+  const page = inside.split(/[|#@]/, 1)[0]!.trim();
+  const bar = inside.indexOf('|');
+  return bar < 0 ? { page } : { page, label: inside.slice(bar + 1).trim() };
+}
+
+/** Every wiki link in a text, by what it names, in order. */
+export function wikiLinks(text: string): { readonly page: string; readonly label?: string }[] {
+  return [...text.matchAll(/\[\[([^[\]]+)\]\]/g)].map((m) => wikiTarget(m[1]!)).filter((l) => l.page !== '');
+}
+
+/** The page a wiki link names, or undefined when the text is no single wiki link to a page alone (a frontmatter value). */
 export function linkedPage(text: string): string | undefined {
   const m = /^\[\[([^\[\]|#@]+)\]\]$/.exec(text.trim());
   return m ? m[1]!.trim() : undefined;

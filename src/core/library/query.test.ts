@@ -131,3 +131,11 @@ describe('a query block changed', () => {
     expect(withQuery(page, 2, 'scores')).toEqual({ problem: 'it has no query block 3' });
   });
 });
+
+describe('wiki links as SilverBullet writes them', () => {
+  it('names the page before a heading, a position or a label, and the label after a bar', async () => {
+    const { wikiLinks, wikiTarget } = await import('../format/library');
+    expect(wikiTarget('drums#kick|Kick')).toEqual({ page: 'drums', label: 'Kick' });
+    expect(wikiLinks('See [[a/b@12]], [[c|C]] and [[ ]].')).toEqual([{ page: 'a/b' }, { page: 'c', label: 'C' }]);
+  });
+});

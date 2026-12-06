@@ -1,3 +1,4 @@
+import { wikiTarget } from '../core';
 // A page's prose as blocks and runs (decision 042), the markdown SilverBullet writes: headings, paragraphs (a line's
 // break inside one is a space, as CommonMark joins them), lists, quotes, rules and fenced code, and inline code,
 // strong, emphasis, wiki links and links. Read into data, never into HTML, so the view draws it with no markup injected.
@@ -29,8 +30,10 @@ export function runsOf(text: string): Run[] {
     if (m[1] !== undefined) out.push({ t: 'code', v: m[1] });
     else if (m[2] !== undefined) out.push({ t: 'strong', runs: runsOf(m[2]) });
     else if (m[3] !== undefined || m[4] !== undefined) out.push({ t: 'em', runs: runsOf(m[3] ?? m[4]!) });
-    else if (m[5] !== undefined) out.push({ t: 'wiki', page: m[5].trim(), label: (m[6] ?? m[5]).trim() });
-    else if (/^(https?:|mailto:|#)/.test(m[8]!)) out.push({ t: 'link', href: m[8]!, runs: runsOf(m[7]!) });
+    else if (m[5] !== undefined) {
+      const link = wikiTarget(m[6] !== undefined ? `${m[5]}|${m[6]}` : m[5]);
+      out.push({ t: 'wiki', page: link.page, label: link.label ?? m[5].trim() });
+    } else if (/^(https?:|mailto:|#)/.test(m[8]!)) out.push({ t: 'link', href: m[8]!, runs: runsOf(m[7]!) });
     else out.push({ t: 'text', v: m[0] });
     at = m.index! + m[0].length;
   }
