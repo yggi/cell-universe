@@ -31,6 +31,7 @@ import { devices } from '../../devices.svelte';
 import { dialogs } from '../../dialogs.svelte';
 import { channelsSet } from '../channels';
 import { now, session } from '../../session.svelte';
+import { keep } from '../../changes.svelte';
 
 export type Synth = 0 | 1;
 
@@ -259,9 +260,8 @@ class CircuitMemory {
     await session.task(`Keeping ${title}…`, async () => {
       const at = now();
       const made = await patchPageFiles(body, { title, source: page.name, taken: at, sha256, tags: page.tags, says: `Kept from [[${page.name}]]'s synth ${synth + 1} at ${at}.` });
-      await session.write(made.files);
+      await keep({ say: `Kept Synth ${synth + 1}’s patch as ${made.name}.`, write: made.files });
       this.#synth(page, synth, (s) => ({ ...s, base: body, item: made.name, edited: false, from: `kept as ${title}` }));
-      session.said = `Kept Synth ${synth + 1}’s patch as ${made.name}.`;
     });
   }
 

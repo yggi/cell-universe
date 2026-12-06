@@ -32,6 +32,7 @@ import { devices } from './devices.svelte';
 import { channelsSet } from './drivers/channels';
 import { editPage } from './pages.svelte';
 import { route } from './route.svelte';
+import { keep as keepChange } from './changes.svelte';
 import { now, session } from './session.svelte';
 
 export interface Entry {
@@ -196,8 +197,7 @@ class MidiLog {
         tags: ['trace'],
         ...(one ? { device: one.name } : {}),
       });
-      await session.write(got.files);
-      session.said = `${keep.title}: ${r.messages.length} messages kept as a trace.`;
+      await keepChange({ say: `${keep.title}: ${r.messages.length} messages kept as a trace.`, write: got.files });
       route.go('data', got.name);
     });
   }

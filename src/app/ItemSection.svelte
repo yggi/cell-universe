@@ -7,6 +7,7 @@
   import { notify } from './notify.svelte';
   import { askTitle } from './pages.svelte';
   import { route, viewOf } from './route.svelte';
+  import { keep } from './changes.svelte';
   import { session } from './session.svelte';
   import TagEditor from './TagEditor.svelte';
 
@@ -23,8 +24,7 @@
       let next = rewrite(text, 'kind', () => kind, 'kind', kind);
       if (next !== undefined && stream) next = rewrite(next, 'stream', () => stream, 'stream', stream) ?? next;
       if (next === undefined) throw new Error(`${page.name}.md could not be rewritten`);
-      await session.write([{ path: `${page.name}.md`, data: next }]);
-      session.said = `${page.title} is now a ${kind}.`;
+      await keep({ say: `${page.title} is now a ${kind}.`, write: [{ path: `${page.name}.md`, data: next }] });
       route.go(viewOf(kind), page.name);
     });
   const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => notify(`Copied ${t}`, 'info'));

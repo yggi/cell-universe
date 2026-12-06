@@ -152,7 +152,10 @@ try {
       ]),
     `the preset sent in the map's order: ${JSON.stringify(out)}`,
   );
-  await page.getByText(/Sent Podcast to LiveTrak L6max: 2 controls/).waitFor({ timeout: 5000 });
+  await page
+    .getByText(/^Sent Podcast to LiveTrak L6max: 2 controls/)
+    .first()
+    .waitFor({ timeout: 5000 });
 
   step('scene B recalled on the mixer, asked first');
   await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);

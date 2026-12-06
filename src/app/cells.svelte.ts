@@ -7,6 +7,7 @@ import { sha256 } from '../web/codec';
 import { keepPeaks } from '../web/peaks';
 import { readBytes } from '../web/store';
 import { play, stop } from './audio';
+import { change, keep } from './changes.svelte';
 import { route } from './route.svelte';
 import { move } from './organize.svelte';
 import { remotes } from './remotes.svelte';
@@ -75,17 +76,9 @@ class Cells {
     return await session.textOf(page.name);
   }
 
-  /** A page of the person's written with its text edited (decision 041), with an Undo that writes it back. */
-  save(page: ItemPage, before: string, after: string): Promise<boolean> {
-    const write = (data: string) => session.write([{ path: `${page.name}.md`, data }]);
-    return session.task(
-      `Saving ${page.title}…`,
-      async () => {
-        await write(after);
-        session.said = `${page.title} saved.`;
-      },
-      { label: 'Undo', run: () => void session.task(`Undoing the edit of ${page.title}…`, () => write(before)) },
-    );
+  /** A page of the person's written with its text edited (decision 041), as a change with an Undo. */
+  save(page: ItemPage, after: string): Promise<boolean> {
+    return change(`Saving ${page.title}…`, () => ({ say: `${page.title} saved.`, write: [{ path: `${page.name}.md`, data: after }] }));
   }
 
   /** Heard for a few seconds: a fragment alone in cells' host, a piece from its start. */
@@ -141,10 +134,9 @@ class Cells {
           },
         );
         if ('problem' in got) throw new Error(got.problem);
-        await session.write(got.files);
         const peaks = peaksOfWav(r.wav);
         if (!('problem' in peaks) && peaks.block === PEAK_BLOCK) await keepPeaks(session.store!, got.hash, peaks);
-        session.said = `${title} rendered: ${r.seconds.toFixed(2)} s.`;
+        await keep({ say: `${title} rendered: ${r.seconds.toFixed(2)} s.`, write: got.files });
         route.go('recordings', got.files[1]!.path.replace(/\.md$/, ''));
       })
       .finally(() => (this.busy = null));

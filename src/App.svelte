@@ -13,6 +13,7 @@
   import Resizer from './app/Resizer.svelte';
   import PageView from './app/PageView.svelte';
   import { route } from './app/route.svelte';
+  import { changes, undoChange } from './app/changes.svelte';
   import { session } from './app/session.svelte';
   import { remotes } from './app/remotes.svelte';
   import { writeViews } from './app/views.svelte';
@@ -84,12 +85,19 @@
       hint: a.key ?? a.hint,
       run: () => void (a.run as (s: Subject) => unknown)(a.on === 'library' ? { type: 'library' } : here.subject),
     })),
+    ...(changes.latest
+      ? [{ id: 'undo', label: `Undo: ${changes.latest.what}`, group: 'Actions', hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => void undoChange() } satisfies Command]
+      : []),
     { id: 'keys', label: 'Keyboard shortcuts', group: 'Actions', hint: '?', run: () => keysSheet?.showModal() },
   ]);
   function shortcuts(e: KeyboardEvent): void {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       palette = !palette;
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !typing(e.target)) {
+      // the library's last change undone (decision 061); in a field the browser's own undo stays
+      e.preventDefault();
+      if (changes.latest && !session.busy) void undoChange();
     } else if (!typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (e.key === '?') {
         e.preventDefault();
@@ -186,6 +194,8 @@
     <dd>Search the tree</dd>
     <dt><kbd>?</kbd></dt>
     <dd>This sheet</dd>
+    <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt>
+    <dd>Undo the library's last change; the bell lists the others</dd>
     <dt><kbd>F2</kbd></dt>
     <dd>Rename the open page</dd>
     <dt><kbd>↑</kbd> <kbd>↓</kbd></dt>

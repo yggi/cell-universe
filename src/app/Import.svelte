@@ -9,6 +9,7 @@
   import { play } from './audio';
   import { route } from './route.svelte';
   import { now, session } from './session.svelte';
+  import { keep } from './changes.svelte';
 
   let pack = $state<Pack | null>(null);
   let packFile = $state('');
@@ -45,8 +46,7 @@
       if (!pack) return;
       const s = freeName(`packs/${slug(pack.name, 'pack')}`, takenBy([])).slice('packs/'.length);
       const files = await packPages(pack, { slug: s, sha256, added: now(), source: packFile });
-      await session.write(files);
-      session.said = `Added ${pack.name}: ${files.length} files.`;
+      await keep({ say: `Added ${pack.name}: ${files.length} files.`, write: files });
       pack = null;
       route.go('bundles', `packs/${s}`);
     });
@@ -74,14 +74,16 @@
           peaks.push({ hash: got.hash, bytes });
         }
       }
-      if (files.length) await session.write(files);
       // each file's peaks kept, so its page draws its waveform before reading it (decision 030)
       for (const p of peaks) {
         const got = peaksOfWav(p.bytes);
         if (!('problem' in got)) await keepPeaks(session.store!, p.hash, got);
       }
       input.value = '';
-      session.said = `Imported ${files.length / 2} recording${files.length === 2 ? '' : 's'}${skipped.length ? `; ${skipped.length} already in the library` : ''}.`;
+      await keep({
+        say: `Imported ${files.length / 2} recording${files.length === 2 ? '' : 's'}${skipped.length ? `; ${skipped.length} already in the library` : ''}.`,
+        write: files,
+      });
       session.problems = problems;
     });
 
@@ -105,9 +107,8 @@
           files.push(...got.files);
         }
       }
-      if (files.length) await session.write(files);
       input.value = '';
-      session.said = `Imported ${files.length / 2} MIDI file${files.length === 2 ? '' : 's'} as scores${skipped ? `; ${skipped} already in the library` : ''}.`;
+      await keep({ say: `Imported ${files.length / 2} MIDI file${files.length === 2 ? '' : 's'} as scores${skipped ? `; ${skipped} already in the library` : ''}.`, write: files });
       session.problems = problems;
     });
 
@@ -131,9 +132,11 @@
           problems.push(`${f.name}: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
-      if (files.length) await session.write(files);
       input.value = '';
-      session.said = `Imported ${roles.fragment} fragment${roles.fragment === 1 ? '' : 's'} and ${roles.piece} piece${roles.piece === 1 ? '' : 's'}${problems.length ? `; not cells: ${problems.join(' ')}` : ''}.`;
+      await keep({
+        say: `Imported ${roles.fragment} fragment${roles.fragment === 1 ? '' : 's'} and ${roles.piece} piece${roles.piece === 1 ? '' : 's'}${problems.length ? `; not cells: ${problems.join(' ')}` : ''}.`,
+        write: files,
+      });
     });
 
   const addTraces = (e: Event) =>
@@ -160,9 +163,8 @@
           files.push(...got.files);
         }
       }
-      if (files.length) await session.write(files);
       input.value = '';
-      session.said = `Imported ${files.length / 2} trace${files.length === 2 ? '' : 's'}${skipped ? `; ${skipped} already in the library` : ''}.`;
+      await keep({ say: `Imported ${files.length / 2} trace${files.length === 2 ? '' : 's'}${skipped ? `; ${skipped} already in the library` : ''}.`, write: files });
       session.problems = problems;
     });
 </script>

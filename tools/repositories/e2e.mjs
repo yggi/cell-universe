@@ -99,12 +99,12 @@ try {
   await page.getByRole('button', { name: 'More actions' }).first().click();
   await page.getByRole('menuitem', { name: /Remove/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
-  const toast = page.getByText(/Studio is removed; Studio keeps its files/);
-  await toast.waitFor({ timeout: 10000 });
+  const toast = page.getByText(/^Studio is removed; Studio keeps its files/);
+  await toast.first().waitFor({ timeout: 10000 });
   if (await opfs('library/repositories/studio.md')) fail.push('the page is still at home after Remove');
   if (!(await opfs('Studio/repositories/studio.md'))) fail.push('Remove took the folder’s files');
   await page.getByRole('button', { name: 'Undo' }).first().click();
-  await page.getByText('Studio is back.').first().waitFor({ timeout: 10000 });
+  await page.getByText('Undone: Studio is removed; Studio keeps its files.').first().waitFor({ timeout: 10000 });
   await page.evaluate(() => (location.hash = '#/repositories/repositories/studio'));
   await page.getByText(/Connected in this browser to/).waitFor({ timeout: 10000 });
 

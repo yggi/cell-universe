@@ -1,8 +1,11 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   // What the app said, to read again (decision 023): a bell in the bar with how many came since it was last opened; the
-  // last forty, the newest first, each with its time and its action while that still means something.
+  // last forty, the newest first, each with its time and its action while that still means something; and the library's
+  // changes kept (decision 061), each undone from here, the agent's marked.
+  import { changes, undoChange } from './changes.svelte';
   import { notices } from './notify.svelte';
+  import { session } from './session.svelte';
 
   let open = $state(false);
   let root = $state<HTMLElement>();
@@ -34,6 +37,19 @@
             <li class={n.tone}>
               <span class="glyph" aria-hidden="true"><Icon name={GLYPH[n.tone]} size="0.8em" /></span>
               <p>{n.text}<time class="num">{time(n.at)}</time></p>
+            </li>
+          {/each}
+        </ol>
+      {/if}
+      {#if changes.list.length}
+        <div class="head"><span class="label">Changes</span></div>
+        <ol class="changes" aria-label="Changes">
+          {#each changes.list as c (c.id)}
+            <li class:undone={c.undone}>
+              <p>
+                {c.what}<time class="num">{time(c.at)}{c.by === 'agent' ? ' · by the agent' : ''}{c.undone ? ' · undone' : ''}</time>
+              </p>
+              {#if !c.undone}<button class="ghost" onclick={() => undoChange(c.id)} disabled={session.busy}>Undo</button>{/if}
             </li>
           {/each}
         </ol>
@@ -110,6 +126,12 @@
     margin: 0;
     flex: 1;
     overflow-wrap: anywhere;
+  }
+  .changes li {
+    align-items: center;
+  }
+  .undone p {
+    color: var(--soft);
   }
   time {
     display: block;

@@ -23,6 +23,7 @@ import { sha256 } from '../web/codec';
 import { keepPeaks } from '../web/peaks';
 import { readBytes } from '../web/store';
 import { route } from './route.svelte';
+import { change } from './changes.svelte';
 import { now, session } from './session.svelte';
 import { fileOf } from './page-file';
 
@@ -48,53 +49,63 @@ export const downloadPage = (page: LibraryPage) =>
 const titleTaken = (n: string) => !!session.library?.pages.has(n);
 
 /** The edit saved as a new page beside the original, which is left as it is. */
-export const saveEdit = (page: ItemPage, recipe: Recipe, title: string) =>
-  session.task('Saving the edit…', async () => {
-    const f = editPage(page, await text(page.name), recipe, { title, taken: titleTaken, added: now() });
-    if ('problem' in f) throw new Error(f.problem);
-    await session.write([f]);
-    session.said = `Saved ${title} beside ${page.title}, which is unchanged.`;
-    route.go('recordings', f.path.slice(0, -3));
-  });
+export const saveEdit = (page: ItemPage, recipe: Recipe, title: string) => {
+  let name = '';
+  return change(
+    'Saving the edit…',
+    async () => {
+      const f = editPage(page, await text(page.name), recipe, { title, taken: titleTaken, added: now() });
+      if ('problem' in f) throw new Error(f.problem);
+      name = f.path.slice(0, -3);
+      return { say: `Saved ${title} beside ${page.title}, which is unchanged.`, write: [f] };
+    },
+    { made: () => route.go('recordings', name) },
+  );
+};
 
 /** The original's own recipe overwritten: a choice the person makes, after a question. */
 export const overwriteRecipe = (page: ItemPage, recipe: Recipe) =>
-  session.task('Overwriting the recipe…', async () => {
+  change('Overwriting the recipe…', async () => {
     const r = withRecipe(await text(page.name), recipe, page.frames);
     if ('problem' in r) throw new Error(r.problem);
-    await session.write([{ path: `${page.name}.md`, data: r.text }]);
-    session.said = `${page.title}'s recipe is overwritten; its file is as it was.`;
+    return { say: `${page.title}'s recipe is overwritten; its file is as it was.`, write: [{ path: `${page.name}.md`, data: r.text }] };
   });
 
 /** The recording chopped at the cuts: an edit per slice. */
 export const chop = (page: ItemPage, recipe: Recipe, cuts: readonly number[], title: string) =>
-  session.task('Chopping…', async () => {
+  change('Chopping…', async () => {
     const parts = slices(recipe, page.frames ?? Infinity, cuts);
     const files = slicePages(page, await text(page.name), parts, { title, taken: titleTaken, added: now() });
     if ('problem' in files) throw new Error(files.problem);
-    await session.write(files);
-    session.said = `${page.title} chopped into ${files.length} recordings beside it; it is unchanged.`;
+    return { say: `${page.title} chopped into ${files.length} recordings beside it; it is unchanged.`, write: files };
   });
 
 /**
  * The edit bounced (decision 029): rendered mono at `rate` (the source's own by default; another resamples it, through
  * the renditions' resampler) and written at `depth` (32-bit float by default), as a new page with its own file.
  */
-export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: number, depth: Depth = 'float32') =>
-  session.task(rate ? 'Resampling…' : 'Bouncing…', async () => {
-    const source = await readBytes(session.store!, attachmentPath(page.name, page.attachment!));
-    const info = readWavInfo(source);
-    if ('problem' in info) throw new Error(info.problem);
-    const to = rate ?? info.rate;
-    const r = bounced(source, recipe, to, depth);
-    if ('problem' in r) throw new Error(r.problem);
-    const hash = await pageHash(sha256, r.wav);
-    const files = bouncedPage(page, await text(page.name), { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] }, { title, taken: titleTaken, added: now() });
-    if ('problem' in files) throw new Error(files.problem);
-    await session.write(files);
-    const peaks = peaksOfWav(r.wav);
-    if (!('problem' in peaks)) await keepPeaks(session.store!, hash, peaks); // decision 030
-    const resampled = to !== info.rate ? `, resampled from ${info.rate} to ${to} Hz` : '';
-    session.said = `Bounced ${title}: a file of its own${resampled}${r.clipped ? `, ${r.clipped} samples clipped` : ''}.`;
-    route.go('recordings', files[1]!.path.slice(0, -3));
-  });
+export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: number, depth: Depth = 'float32') => {
+  let after = () => {};
+  return change(
+    rate ? 'Resampling…' : 'Bouncing…',
+    async () => {
+      const source = await readBytes(session.store!, attachmentPath(page.name, page.attachment!));
+      const info = readWavInfo(source);
+      if ('problem' in info) throw new Error(info.problem);
+      const to = rate ?? info.rate;
+      const r = bounced(source, recipe, to, depth);
+      if ('problem' in r) throw new Error(r.problem);
+      const hash = await pageHash(sha256, r.wav);
+      const files = bouncedPage(page, await text(page.name), { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] }, { title, taken: titleTaken, added: now() });
+      if ('problem' in files) throw new Error(files.problem);
+      after = () => {
+        const peaks = peaksOfWav(r.wav);
+        if (!('problem' in peaks)) void keepPeaks(session.store!, hash, peaks); // decision 030
+        route.go('recordings', files[1]!.path.slice(0, -3));
+      };
+      const resampled = to !== info.rate ? `, resampled from ${info.rate} to ${to} Hz` : '';
+      return { say: `Bounced ${title}: a file of its own${resampled}${r.clipped ? `, ${r.clipped} samples clipped` : ''}.`, write: files };
+    },
+    { made: () => after() },
+  );
+};

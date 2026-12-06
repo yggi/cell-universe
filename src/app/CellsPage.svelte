@@ -69,9 +69,8 @@
 
   async function save(): Promise<void> {
     if (!dirty || session.busy) return;
-    const before = saved;
     const after = text;
-    if (await cells.save(page, before, after)) saved = after;
+    if (await cells.save(page, after)) saved = after;
   }
   const revert = () => block && (draft = block.text);
   function keys(e: KeyboardEvent): void {

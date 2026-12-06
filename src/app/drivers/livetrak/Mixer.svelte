@@ -23,6 +23,7 @@
   import { keepChannels } from '../channels';
   import { route } from '../../route.svelte';
   import { now, session } from '../../session.svelte';
+  import { keep as keepChange } from '../../changes.svelte';
   import { mixerChannel, mixers } from './mixer.svelte';
   import Strips from './Strips.svelte';
 
@@ -77,10 +78,12 @@
     void session.task('Keeping a preset…', async () => {
       const taken = (n: string) => !!session.library?.pages.has(n);
       const at = freeName(`processors/${slug(name, 'preset')}`, taken);
-      await session.write([
-        { path: `${at}.md`, data: writePage({ frontmatter: presetFrontmatter(name, now(), keeping, page.name), body: `\nWhat ${page.title}'s mixer was heard set to.\n` }) },
-      ]);
-      session.said = `Kept ${keepCount} controls as ${name}.`;
+      await keepChange({
+        say: `Kept ${keepCount} controls as ${name}.`,
+        write: [
+          { path: `${at}.md`, data: writePage({ frontmatter: presetFrontmatter(name, now(), keeping, page.name), body: `\nWhat ${page.title}'s mixer was heard set to.\n` }) },
+        ],
+      });
       title = '';
       route.go('processors', at);
     });

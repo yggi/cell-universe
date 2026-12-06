@@ -1,5 +1,5 @@
 // The settings (decision 050) in headless Chromium, run by hand, not by verify (about 20 s): a fresh library has no
-// settings.md; a look chosen writes it with only that, and Undo takes it out; A4 set by its slider is written once on
+// settings.md; a look chosen writes it with only that, and Undo takes the page away again; A4 set by its slider is written once on
 // release; the page edited by hand with a value no setting takes and a key the app doesn't know is read with the value
 // set aside and said, the key kept through the next change; a picture turned off on Record is kept in this browser and
 // leaves the page alone; the editor's picture chosen is what a recording's page opens with. SHOTS=<dir> keeps pictures.
@@ -66,7 +66,7 @@ try {
   await row('look').locator('select').selectOption('phosphor');
   check(await until((t) => !!t && /settings:\n {2}look: phosphor\n---/.test(t)), 'a look chosen writes settings.md with that alone');
   await page.getByRole('button', { name: 'Undo' }).click();
-  check(await until((t) => !!t && !t.includes('look') && !t.includes('settings:')), 'Undo takes it out, `settings:` with it');
+  check(await until((t) => t === null), 'Undo takes the page it made away again (decision 061)');
 
   const slider = row('a4').locator('input[type=range]');
   await slider.evaluate((el) => {

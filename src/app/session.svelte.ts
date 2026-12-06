@@ -18,10 +18,10 @@ import {
   type SyncReport,
   type LibraryPage,
 } from '../core';
-import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, rememberMirror, storageStanding, syncMirror, writeRecord } from '../web/mirror';
+import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, storageStanding, syncMirror } from '../web/mirror';
 import { backendFile, backendLazyFiles, readBackendRecord, syncBackend } from '../web/backend';
 import { declaredBackend } from '../web/silverbullet';
-import { browserStore, load, readBytes, removeFiles, writeFiles, type Store } from '../web/store';
+import { browserStore, load, readBytes, writeFiles, type Store } from '../web/store';
 import { dialogs } from './dialogs.svelte';
 import { notify, type Notice } from './notify.svelte';
 
@@ -56,6 +56,8 @@ export interface TaskWords {
   readonly what: string;
   progress: string;
   said: string;
+  /** What its toast offers, when the run chose it (a change's Undo, decision 061). */
+  offer?: Notice['action'];
 }
 
 class Session {
@@ -106,6 +108,12 @@ class Session {
     if (t) t.said = text;
   }
 
+  /** What the latest running task's toast offers (a change's Undo), in place of what it was started with. */
+  set offer(action: Notice['action']) {
+    const t = this.#tasks.at(-1);
+    if (t) t.offer = action;
+  }
+
   /** What the library's pages have wrong, as read. */
   readonly libraryProblems = $derived(this.library?.problems.map((p) => `${p.page}:${p.line} ${p.message}`) ?? []);
 
@@ -148,7 +156,7 @@ class Session {
     try {
       const returned = await run(own);
       const said = typeof returned === 'string' ? returned : own.said;
-      if (said) notify(said, 'ok', action);
+      if (said) notify(said, 'ok', own.offer ?? action);
       return true;
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e), 'error');
@@ -325,50 +333,6 @@ class Session {
     files.push({ path: `${name}.md`, data: text });
     await this.write(files);
     return true;
-  }
-
-  /**
-   * A repository removed: its page goes, with an Undo; the mirror's also stops this browser syncing with its folder,
-   * which keeps its files, and the Undo connects it again as it was.
-   */
-  async removeRepository(page: RepositoryPage): Promise<boolean> {
-    if (!this.store) return false;
-    const store = this.store;
-    const text = new TextDecoder().decode(await readBytes(store, `${page.name}.md`));
-    const mirror = this.mirrorPage?.name === page.name ? this.mirror : null;
-    const record = mirror ? await readRecord(store) : null;
-    const yes = await dialogs.ask({
-      title: `Remove ${page.title}?`,
-      body: mirror ? `Its page goes, and this browser stops syncing with ${mirror.folder.name}; the folder keeps its files.` : 'Its page goes; what it holds stays where it is.',
-      confirm: 'Remove',
-      danger: true,
-    });
-    if (!yes) return false;
-    return this.task(
-      `Removing ${page.title}…`,
-      async () => {
-        await removeFiles(store, [`${page.name}.md`]);
-        if (mirror) {
-          await forgetMirror(store);
-          this.mirror = null;
-        }
-        await this.reload();
-        this.said = `${page.title} is removed${mirror ? `; ${mirror.folder.name} keeps its files` : ''}.`;
-      },
-      {
-        label: 'Undo',
-        run: () =>
-          void this.task(`Bringing ${page.title} back…`, async () => {
-            await this.write([{ path: `${page.name}.md`, data: text }]);
-            if (mirror) {
-              await rememberMirror(mirror.folder);
-              if (record) await writeRecord(store, record);
-              this.mirror = { folder: mirror.folder, granted: mirror.granted, ...(record ? { synced: record.synced } : {}) };
-            }
-            this.said = `${page.title} is back.`;
-          }),
-      },
-    );
   }
 
   forgetMirror(): Promise<boolean> {

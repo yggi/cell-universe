@@ -10,6 +10,7 @@
   import { opened } from '../../opened.svelte';
   import { route } from '../../route.svelte';
   import { now, session } from '../../session.svelte';
+  import { keep } from '../../changes.svelte';
   import PatchEditor from './PatchEditor.svelte';
   import { drafts, memory, onlineCircuits } from './memory.svelte';
 
@@ -46,9 +47,8 @@
     if (title === null) return;
     await session.task(`Saving ${title}…`, async () => {
       const made = await patchPageFiles(renamedPatch(body, title), { title, source: page.name, taken: now(), sha256, tags: page.tags, says: `Edited from [[${page.name}]].` });
-      await session.write(made.files);
+      await keep({ say: `Saved ${made.name}.`, write: made.files });
       drafts.set(page.name, undefined);
-      session.said = `Saved ${made.name}.`;
       route.go('instruments', made.name);
     });
   }

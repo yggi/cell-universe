@@ -7,6 +7,8 @@ import { sha256 } from '../web/codec';
 import { cells } from './cells.svelte';
 import { everyPage, pageNamed } from './remotes.svelte';
 import { session } from './session.svelte';
+import { change } from './changes.svelte';
+import { notify } from './notify.svelte';
 import { fileOf } from './page-file';
 import { route } from './route.svelte';
 
@@ -109,16 +111,16 @@ export async function auditionFile(page: ItemPage, input?: string): Promise<Midi
 
 /** The seed's files the library lacks, written: nothing of the person's is overwritten, a page kept is kept with its file. */
 export function addSeed(): Promise<boolean> {
-  return session.task('Adding the seed…', async () => {
-    const pages = session.library?.pages;
-    const has = (path: string) => !!pages?.has(path.replace(/\.[^./]+$/, ''));
-    const files = await seedToAdd(sha256, has);
-    if (!files.length) {
-      session.said = 'The library has the seed already.';
-      return;
-    }
-    await session.write(files);
-    session.said = `Added the seed: ${files.filter((f) => f.path.endsWith('.md')).length} pages.`;
-    route.go('crates', 'crates/seed');
-  });
+  let none = false;
+  return change(
+    'Adding the seed…',
+    async () => {
+      const pages = session.library?.pages;
+      const has = (path: string) => !!pages?.has(path.replace(/\.[^./]+$/, ''));
+      const files = await seedToAdd(sha256, has);
+      none = !files.length;
+      return files.length ? { say: `Added the seed: ${files.filter((f) => f.path.endsWith('.md')).length} pages.`, write: files } : null;
+    },
+    { made: () => route.go('crates', 'crates/seed') },
+  ).then((ok) => (none && notify('The library has the seed already.', 'info'), ok));
 }

@@ -1,13 +1,15 @@
 // The L6max's mixer as heard and as set from here (decisions 055 and 056): each device's state followed from its control
 // port while its page is open, kept for the visit; a value sent from here known as sent. A control never heard has no way
 // back, so sending to one is asked first (decision 022, as the EP-133's X and Y are), once a visit, or never again in
-// this browser; a preset sent or a scene recalled is told with an Undo that sends back what was heard before.
+// this browser; a preset sent or a scene recalled is kept in the library's history (decision 061) with an Undo that
+// sends back what was heard before.
 import { SvelteMap } from 'svelte/reactivity';
 import { L6MAX_CONTROLS, L6MAX_MIXER, UNHEARD, controlById, followMixer, overwrites, recallMessage, sent, setMessages, type DevicePage, type MixerState } from '../../../core';
 import { devices } from '../../devices.svelte';
 import { dialogs } from '../../dialogs.svelte';
 import { keepText, keptText } from '../../kept';
 import { channelsSet } from '../channels';
+import { changes, undoAction } from '../../changes.svelte';
 import { notify } from '../../notify.svelte';
 
 const QUIET = 'mixer.unasked';
@@ -91,12 +93,9 @@ class Mixers {
       notify(`${page.title} is not plugged in.`, 'error');
       return false;
     }
-    const undo = Object.keys(back).length;
-    notify(
-      `Sent ${what} to ${page.title}: ${Object.keys(values).length} controls.`,
-      'ok',
-      undo ? { label: 'Undo', run: () => void (this.send(page, back) && notify(`Set back the ${undo} controls heard before.`, 'ok')) } : undefined,
-    );
+    const said = `Sent ${what} to ${page.title}: ${Object.keys(values).length} controls.`;
+    const c = Object.keys(back).length ? changes.device(said, () => this.#back(page, back)) : null;
+    notify(said, 'ok', c ? undoAction(() => c.id) : undefined);
     return true;
   }
 
@@ -117,8 +116,15 @@ class Mixers {
       return false;
     }
     this.#states.set(page.name, followMixer(state, recallMessage(program, channel), channel));
-    notify(`Recalled scene ${label} on ${page.title}.`, 'ok', heard ? { label: 'Undo', run: () => void this.send(page, state.values, channel) } : undefined);
+    const said = `Recalled scene ${label} on ${page.title}.`;
+    const c = heard ? changes.device(said, () => this.#back(page, state.values, channel)) : null;
+    notify(said, 'ok', c ? undoAction(() => c.id) : undefined);
     return true;
+  }
+
+  /** What was heard before sent back, an undo's way back; refused when the mixer is unplugged. */
+  #back(page: DevicePage, values: Readonly<Record<string, number>>, channel?: number): void {
+    if (!this.send(page, values, channel)) throw new Error(`${page.title} is not plugged in.`);
   }
 }
 

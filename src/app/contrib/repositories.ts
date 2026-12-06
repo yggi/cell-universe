@@ -5,6 +5,7 @@ import { ADAPTERS, CELLS, FOLDER, isItem } from '../../core';
 import RemoteMembers from '../blocks/RemoteMembers.svelte';
 import RepositoryBlock from '../blocks/RepositoryBlock.svelte';
 import RemoteSection from '../RemoteSection.svelte';
+import { removeRepository } from '../pages.svelte';
 import { remotes } from '../remotes.svelte';
 import { session } from '../session.svelte';
 import { action, block, section, type Provider } from './types';
@@ -61,7 +62,7 @@ export const repositories: Provider = {
       danger: true,
       rank: 'more',
       when: (s) => s.page.kind === 'repository',
-      run: (s) => s.page.kind === 'repository' && session.removeRepository(s.page),
+      run: (s) => s.page.kind === 'repository' && removeRepository(s.page),
     }),
   ],
   sections: [
