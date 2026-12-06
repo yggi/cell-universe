@@ -65,8 +65,11 @@ export const L6MAX_EFFECTS: readonly { readonly from: number; readonly name: str
 export const effectOf = (value: number): string => [...L6MAX_EFFECTS].reverse().find((e) => value >= e.from)?.name ?? '';
 
 /** The controls as the MIDI log names them (decision 027), on the channel set in L6 Editor. */
-export const mixerControls = (channel: number): NamedControl[] =>
-  L6MAX_CONTROLS.map((c) => ({ name: c.name, part: c.strip ? `CH ${c.strip}` : 'Mixer', channel, kind: 'cc', number: c.cc, source: 'driver' }));
+export const mixerControls = (channel: number): NamedControl[] => [
+  ...L6MAX_CONTROLS.map((c): NamedControl => ({ name: c.name, part: c.strip ? `CH ${c.strip}` : 'Mixer', channel, kind: 'cc', number: c.cc, source: 'driver' })),
+  // a scene switched on it, or recalled here: its program change, A from 0
+  { name: 'SCENE', part: 'Mixer', channel, kind: 'program', source: 'driver', values: ['A', 'B', 'C', 'D'] },
+];
 
 /** What is known of the mixer: each control's value since it was heard, and the scene last switched to (0 is A). */
 export interface MixerState {

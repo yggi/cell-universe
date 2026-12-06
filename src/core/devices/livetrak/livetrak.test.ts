@@ -85,7 +85,11 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
     expect(p(L6, 'input-3.audio.in', 'master.audio.out')).toBe(true);
     expect(p(L6, 'input-3.audio.in', 'usb.audio.out')).toBe(true);
     expect(p(L6MAX, 'input-8.audio.in', 'sub-out.audio.out')).toBe(true);
-    expect(p(L6, 'usb.audio.in', 'monitor.audio.out')).toBe(true);
+    // the computer's audio reaches the buses only while USB 1/2 or 3/4 takes a channel's place: a mode of that channel's jack
+    expect(p(L6, 'usb.audio.in', 'monitor.audio.out')).toBe(false);
+    expect(p(L6, 'usb.audio.in', 'monitor.audio.out', { 'input-5': 'usb-1-2' })).toBe(true);
+    expect(p(L6MAX, 'usb.audio.in', 'master.audio.out', { 'input-8': 'usb-3-4' })).toBe(true);
+    expect(anchorsOf(L6MAX.jacks!, { 'input-7': 'usb-1-2' }).some((a) => a.jack.id === 'input-7')).toBe(false);
     expect(p(L6, 'master.audio.out', 'input-1.audio.in')).toBe(false);
     expect(p(L6, 'midi-in.midi.in', 'midi-out.midi.out')).toBe(false);
     expect(p(L6, 'midi-in.midi.in', 'midi-out.midi.out', { 'midi-out': 'thru' })).toBe(true);
@@ -106,7 +110,8 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
     expect(L6MAX_CONTROLS.find((c) => c.id === 'level-1')!.cc).toBe(81);
     expect(L6MAX_CONTROLS.find((c) => c.id === 'mute-4')!.cc).toBe(102);
     expect(L6MAX.controls!(3).find((c) => c.number === 81)).toEqual({ name: 'LEVEL CH 1', part: 'CH 1', channel: 3, kind: 'cc', number: 81, source: 'driver' });
-    expect(mixerControls(1)).toHaveLength(94);
+    expect(mixerControls(1)).toHaveLength(95);
+    expect(mixerControls(1).at(-1)).toMatchObject({ name: 'SCENE', kind: 'program', values: ['A', 'B', 'C', 'D'] });
     expect(L6.controls).toBeUndefined();
     expect([effectOf(0), effectOf(42), effectOf(43), effectOf(127)]).toEqual(['AI Noise Reduction', 'Hall', 'Room', 'Echo']);
   });

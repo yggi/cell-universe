@@ -43,11 +43,27 @@ export function liveTrakJacks(m: LiveTrak): Jack[] {
   ];
   const toComputer = (n: number) => outp('audio', n);
   return [
-    ...channels(m).map((n) =>
-      n <= m.mono
-        ? jack(`input-${n}`, `INPUT ${n}`, 'XLR/TRS combo', [inp('audio', 1)], `${M}, specifications: mic/line inputs, XLR/TRS combo`)
-        : jack(`input-${n}`, `INPUT ${n} (L/R)`, '¼″ TS ×2', [inp('audio', 2)], `${M}, specifications: line inputs, stereo, TS phone jacks`),
-    ),
+    ...channels(m).map((n): Jack => {
+      if (n <= m.mono) return jack(`input-${n}`, `INPUT ${n}`, 'XLR/TRS combo', [inp('audio', 1)], `${M}, specifications: mic/line inputs, XLR/TRS combo`);
+      const line = jack(`input-${n}`, `INPUT ${n} (L/R)`, '¼″ TS ×2', [inp('audio', 2)], `${M}, specifications: line inputs, stereo, TS phone jacks`);
+      // the channels the computer's audio may take: while USB 1/2 (or 3/4) is lit, the jack is out and the computer's two channels in
+      const feed = m.usbFeeds.indexOf(n);
+      if (feed < 0) return line;
+      const pair = feed ? '3/4' : '1/2';
+      return {
+        ...line,
+        modes: [
+          { id: 'input', label: `INPUT ${n} (L/R)`, streams: [inp('audio', 2)] },
+          {
+            id: `usb-${feed ? '3-4' : '1-2'}`,
+            label: `USB ${pair} in its place`,
+            streams: [],
+            through: buses(m).map((to) => ({ from: 'usb.audio.in', to: `${to}.audio.out`, seen: `${M}: USB ${pair} lit, the computer's channels ${pair} to channel ${n}` })),
+          },
+        ],
+        seen: `${line.seen}; "USB 1/2" and "USB 3/4" buttons`,
+      };
+    }),
     jack('aux-1', 'AUX SEND 1', '¼″ TRS', [outp('audio', 1)], `${M}, specifications: AUX SEND, mono`),
     jack('aux-2', 'AUX SEND 2', '¼″ TRS', [outp('audio', 1)], `${M}, specifications: AUX SEND, mono`),
     jack('master', 'MASTER L/R', '¼″ TRS ×2', [outp('audio', 2)], `${M}, specifications: MASTER, stereo, balanced TRS`),
@@ -85,17 +101,12 @@ export function liveTrakJacks(m: LiveTrak): Jack[] {
   ];
 }
 
-/** What passes it: every channel to every bus and to the computer, the computer's audio to the buses, the MIDI jacks to and from their USB port. */
+/** What passes it: every channel to every bus and to the computer, the MIDI jacks to and from their USB port; the computer's audio to the buses only by a channel's USB mode. */
 export function liveTrakThrough(m: LiveTrak): Through[] {
   const M = m.manual;
   return [
     ...channels(m).flatMap((n) => buses(m).map((to) => ({ from: `input-${n}.audio.in`, to: `${to}.audio.out`, seen: `${M}: a channel's level, pan and sends` }))),
     ...channels(m).map((n) => ({ from: `input-${n}.audio.in`, to: 'usb.audio.out', seen: `${M}: its channels and master recorded over USB` })),
-    ...buses(m).map((to) => ({
-      from: 'usb.audio.in',
-      to: `${to}.audio.out`,
-      seen: `${M}: USB 1/2 and 3/4 input to channels ${m.usbFeeds[0]} and ${m.usbFeeds[1]} while their buttons are lit`,
-    })),
     { from: 'midi-in.midi.in', to: 'usb.midi.out', seen: `${M}: the MIDI I/O port uses "the MIDI IN/OUT jacks as a USB MIDI interface"` },
     { from: 'usb.midi.in', to: 'midi-out.midi.out', seen: `${M}: the MIDI I/O port uses "the MIDI IN/OUT jacks as a USB MIDI interface"` },
   ];

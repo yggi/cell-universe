@@ -38,13 +38,13 @@ Its four scenes A–D can be recalled by Program Change, documented, but not rea
 - **A preset** here is a processor's or an instrument's settings as a page of the library, sent to a device: what a Circuit Tracks patch is to a synth (decision 045), the mixer's to the L6max.
 - **A scene** is the L6max's word for one of its four on-device slots of mixer settings; the Circuit Tracks' and the EP-133's scenes are their sequencers' (patterns played together), so the word means two things in this family and goes to the hub's glossary before a page carries it (the charter's rule 11).
 - **A snapshot** (decision 013) is what a device held when read; the L6max can't be read, so a preset of it is what was heard, not a snapshot.
-- They overlap where a setting changes the flow: the L6max's USB 1/2 and 3/4 (taking channels 7 and 8 from the computer) and MONO x2 are in its scenes and its presets and change what passes, which its jacks' modes don't follow yet.
+- They overlap where a setting changes the flow: the L6max's USB 1/2 and 3/4 (taking channels 7 and 8 from the computer) and MONO x2 are in its scenes and its presets and change what passes: USB 1/2 and 3/4 are modes of the channels they take (a setup names them), not yet set from what is heard or sent.
 
 ## Left for the owner
 
 - **The name**: "preset" (recommended: a page of settings sent to a device, kept apart from the device's own slots), or "scene" (Zoom's word, but the sequencers' in the Circuit Tracks and the EP-133).
 - **A setup naming a preset per device** (what a device loads for a setup, an open question since cell-universe#6).
-- **USB 1/2 and 3/4 heard or sent** changing the graph's through, as a mode does.
+- **USB 1/2 and 3/4 heard or sent** choosing that mode in the setup: how a device's state and a setup's modes meet, cell-universe#62.
 
 ## Why
 
