@@ -67,7 +67,7 @@ try {
   const home = await listing('library/repositories');
   if (home.join() !== 'cells.md') fail.push(`home holds ${home.join(', ')} under repositories/, not only cells.md`);
   const text = await opfs('library/repositories/cells.md');
-  if (!/adapter: cells/.test(text ?? '') || !/address: "?github:yggi\/cells#v0\.34\.0/.test(text ?? '')) fail.push(`its page: ${text}`);
+  if (!/adapter: cells/.test(text ?? '') || !/address: "?github:yggi\/cells#v0\.35\.0/.test(text ?? '')) fail.push(`its page: ${text}`);
 
   step('a seed fragment, read-only, heard');
   await page.evaluate(() => (location.hash = '#/scores/repositories/cells/fragments/bass/01-root-bass'));

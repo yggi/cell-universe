@@ -137,7 +137,7 @@ class Remotes {
   private async load(root: string, reading: Reading): Promise<void> {
     const { address } = reading;
     const tag = tagOf(address);
-    if (!tag) return this.set(root, { reading: false, count: 0, skipped: [], problem: `cells is added by a tag, github:yggi/cells#v0.35.0, not ${address}` });
+    if (!tag) return this.set(root, { reading: false, count: 0, skipped: [], problem: `cells is added by a tag, github:yggi/cells#${CELLS_TAG}, not ${address}` });
     this.set(root, { reading: true, tag, count: 0, skipped: [] });
     try {
       const files =
@@ -204,7 +204,7 @@ class Remotes {
       label: 'Tag',
       value: CELLS_TAG,
       confirm: 'Add',
-      check: (t) => (/^v?\d+\.\d+\.\d+$/.test(t.trim()) ? null : 'A tag of cells, as v0.35.0'),
+      check: (t) => (/^v?\d+\.\d+\.\d+$/.test(t.trim()) ? null : `A tag of cells, as ${CELLS_TAG}`),
     });
     if (tag === null) return false;
     const at = tag.trim().startsWith('v') ? tag.trim() : `v${tag.trim()}`;
