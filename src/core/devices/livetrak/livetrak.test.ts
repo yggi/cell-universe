@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { discover, discoverAudio, DRIVERS } from '../index';
+import { devicePage, discover, discoverAudio, DRIVERS } from '../index';
 import { anchorsOf, passes } from '../jacks';
 import { LIVETRAK_L6_DRIVER as L6, LIVETRAK_L6MAX_DRIVER as L6MAX } from './driver';
+import { L6MAX_CONTROLS, UNHEARD, effectOf, followMixer, mixerControls } from './mixer';
 
 describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
   it('is found by its Mixer Control Port on each system, never by its jacks’ port or ZOOM L6 Editor’s', () => {
@@ -31,6 +32,11 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
       ],
     });
     expect(windows.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([['zoom-livetrak-l6', 'ZOOM L6 (2)', 'i2', 'o2']]);
+    // its page named for the mixer, not its port, the port kept to find it again
+    const file = devicePage({ midi: mac[0]! }, '2026-12-06T00:00:00Z');
+    expect(file.path).toBe('devices/livetrak-l6max.md');
+    expect(String(file.data)).toContain('title: LiveTrak L6max');
+    expect(String(file.data)).toContain('port: L6max Mixer Control Port');
   });
 
   it('claims its USB audio by the name Zoom gives it, each model its own, before the soundcard', () => {
@@ -89,5 +95,30 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
       expect([d.read, d.probe, d.trigger, d.remoteControl]).toEqual([undefined, undefined, undefined, undefined]);
       expect(d.capabilities.filter((c) => c.tier !== 'read').every((c) => c.standing === 'blocked')).toBe(true);
     }
+  });
+
+  it('names the L6max’s 94 controls by its default CC map, one control to a number, on the channel set in L6 Editor (decision 055)', () => {
+    expect(L6MAX_CONTROLS).toHaveLength(94);
+    expect(new Set(L6MAX_CONTROLS.map((c) => c.cc)).size).toBe(94);
+    // every number is one Zoom's MIDI chart says the mixer takes and sends: 1–31, 33–95, 102–119
+    expect(L6MAX_CONTROLS.every((c) => (c.cc >= 1 && c.cc <= 31) || (c.cc >= 33 && c.cc <= 95) || (c.cc >= 102 && c.cc <= 119))).toBe(true);
+    expect(L6MAX_CONTROLS.find((c) => c.id === 'level-1')!.cc).toBe(81);
+    expect(L6MAX_CONTROLS.find((c) => c.id === 'mute-4')!.cc).toBe(102);
+    expect(L6MAX.controls!(3).find((c) => c.number === 81)).toEqual({ name: 'LEVEL CH 1', part: 'CH 1', channel: 3, kind: 'cc', number: 81, source: 'driver' });
+    expect(mixerControls(1)).toHaveLength(94);
+    expect(L6.controls).toBeUndefined();
+    expect([effectOf(0), effectOf(42), effectOf(43), effectOf(127)]).toEqual(['AI Noise Reduction', 'Hall', 'Room', 'Echo']);
+  });
+
+  it('follows the mixer as it sends: a control known once heard, a scene switched forgetting them all, another channel ignored', () => {
+    let s = followMixer(UNHEARD, [0xb0, 81, 100], 1);
+    expect(s.values).toEqual({ 'level-1': 100 });
+    s = followMixer(s, [0xb0, 102, 127], 1);
+    expect(s.values).toEqual({ 'level-1': 100, 'mute-4': 127 });
+    expect(followMixer(s, [0xb1, 81, 0], 1)).toBe(s);
+    expect(followMixer(s, [0xb0, 120, 0], 1)).toBe(s);
+    expect(followMixer(s, [0x90, 60, 100], 1)).toBe(s);
+    expect(followMixer(s, [0xc0, 2], 1)).toEqual({ values: {}, scene: 2 });
+    expect(followMixer(UNHEARD, [0xb3, 81, 5], 4).values).toEqual({ 'level-1': 5 });
   });
 });

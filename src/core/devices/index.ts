@@ -88,7 +88,8 @@ export function pageOf(found: Found, pages: Iterable<LibraryPage>): DevicePage |
 export function devicePage(found: { readonly midi?: Found; readonly audio?: AudioFound }, added: string): LibraryFile {
   const first = (found.midi ?? found.audio)!;
   const driver = first.driver;
-  const name = `devices/${slug(first.name, driver.id)}`;
+  const title = driver.title ?? first.name;
+  const name = `devices/${slug(title, driver.id)}`;
   const on = [found.midi && `the MIDI port ${found.midi.name}`, found.audio && `the audio ports ${found.audio.name}`].filter(Boolean).join(' and ');
   const what = driver.id === 'soundcard' ? 'An audio interface' : `A ${driver.maker} ${driver.name}`;
   return {
@@ -96,7 +97,7 @@ export function devicePage(found: { readonly midi?: Found; readonly audio?: Audi
     data: writePage({
       frontmatter: {
         kind: 'device',
-        title: first.name,
+        title,
         tags: [driver.id],
         added,
         driver: driver.id,

@@ -8,6 +8,7 @@
 
 import type { Session } from '@yggi/ep133-sysex';
 import type { Placement } from '../format/library';
+import type { NamedControl } from '../midi/controls';
 import type { Jack, Through } from './jacks';
 import type { RemoteControl } from './remote-control';
 import type { SampleStore } from './samples';
@@ -111,6 +112,8 @@ export interface Driver {
   readonly id: string;
   readonly name: string;
   readonly maker: string;
+  /** The title a page of it is given when it is found, where its port's name is no name for it (`L6max Mixer Control Port`); else the port's. */
+  readonly title?: string;
   /** Sound models it hosts, a driver's words (`circuit`, `dx7`, `zoom-ms`, `logue`, `cells`). */
   readonly engines: readonly string[];
   /** Its samples' format, when it takes samples: mono 16-bit at this rate. */
@@ -146,6 +149,11 @@ export interface Driver {
   readonly through?: readonly Through[];
   /** Its samples, when it is a sampler: its slots, how they come and go, heard on it (decision 047). */
   readonly samples?: SampleStore;
+  /**
+   * Its controls by name on the channel the person set on it (decision 027), where it has no remote control to name
+   * them: what the MIDI log calls what it hears, and what a driver's blocks follow (decision 055).
+   */
+  readonly controls?: (channel: number) => readonly NamedControl[];
   /** A panel that plays and controls it live (decision 020); absent when it has none yet. */
   readonly remoteControl?: RemoteControl;
 }
