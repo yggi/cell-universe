@@ -59,7 +59,7 @@ function expectedWav(pcm: Uint8Array): number[] {
 
 const device = (): DevicePage => {
   const [found] = discover({ inputs: [{ id: 'i', name: 'EP-133 KO II MIDI 1' }], outputs: [{ id: 'o', name: 'EP-133 KO II MIDI 1' }] });
-  const page = devicePage(found!, '2026-12-05T15:00:00Z');
+  const page = devicePage({ midi: found! }, '2026-12-05T15:00:00Z');
   const read = readEntry(page.path.slice(0, -3), page.data as string);
   if (!('page' in read) || read.page.kind !== 'device') throw new Error('device');
   return read.page;

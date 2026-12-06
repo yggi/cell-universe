@@ -1,6 +1,6 @@
 # 046 · The soundcard: one owner of playback, the output chosen by its label, audio ports on a device
 
-**Date:** 2026-12-06 · **Status:** proposed; sections 1 and 2 built, section 3 for discussion (the owner, 2026-12-06, cell-universe#46: "the soundcard is a device with a driver, it owns record and playback"; "prepare a pr for 1 and 2. and 3 for discussion").
+**Date:** 2026-12-06 · **Status:** accepted; sections 1 and 2 built first (cell-universe#47), section 3 after (the owner, 2026-12-06, cell-universe#46: "the soundcard is a device with a driver, it owns record and playback"; "prepare a pr for 1 and 2. and 3 for discussion"; then "merged, 3 as suggested. go ahead").
 
 ## Context
 
@@ -23,16 +23,19 @@ Record's capture keeps its own context, since it opens at the rate the person ch
 - With no choice, or the chosen output not connected, the system's default plays, and the person is told; the choice is kept and applies again when the output returns.
 - A browser without `setSinkId` plays to the default and says so; the browser names its outputs only once an input has been allowed (Chrome), and the section says that too.
 
-### 3. Audio ports on a device (for discussion; nothing built)
+### 3. Audio ports on a device
 
-- **"Audio interface" is a capability**, not a device of its own: a driver that is one declares its audio ports' name patterns beside its MIDI ones, so the EP-133 stays one page with both, and the L6 too.
-- **`soundcard` is a generic driver** that claims any audio interface no other driver claims: the built-in card, an unknown USB box; found by `enumerateDevices()`'s labels as MIDI devices are by their ports' names.
+- **"Audio interface" is a capability**, not a device of its own: a driver that is one declares its audio labels' patterns (`Driver.audio`) beside its MIDI ports' (`src/core/devices/audio.ts`), so the EP-133 stays one page with both, and the L6 (#7) will too.
+- **`soundcard` is a generic driver** that claims any audio interface no other driver claims: the built-in card, an unknown USB box. Nothing is stored on it, so it has nothing to read or write, and no MIDI: its page shows no MIDI log and no named controls.
+- **Found by the browser's labels** (`discoverAudio`), as MIDI devices are by their ports' names: an input and an output of one name paired, once what systems add is taken off (`audioName`: Chrome's `Default - ` and USB ids, Windows' `Speakers (…)` and `Microphone (…)`, PulseAudio's ` Analog Stereo`, inferred from those systems' habits); the browser's own `default` and `communications` entries and PulseAudio's monitors left out. The browser names them only once an input is allowed, as it does the outputs.
+- **A device page keeps the name its audio ports share** (`audio`, beside `port`), written when it is added, from MIDI, audio or both; never the browser's id. A reader of version 3 keeps a key it doesn't read, so this is no new version (format.md's rule). A page with no `audio` is matched to an interface of its driver when it is that driver's only one, as with `port`.
+- **Online by either**: a device is online while its MIDI ports or its audio ports are there; what a driver does over MIDI (a read, a remote control) still asks for its MIDI ports.
+- **A device page that is an audio interface offers Play through it** (everything the app plays sent to its output, section 2's choice) **and Record from it** (Record opened on its input); **a take from a device's input names the device as its `source`**, a link to its page.
 - **No page is needed to hear anything**: a soundcard page names an interface and places it in a setup; without one, sections 1 and 2 hold.
-- **A device page keeps its audio ports by label** (an `audio` key beside `port`): a change to the format, so the owner's to approve, and the format's next version if a reader of this one would misread it.
 - **The setup's cables (#6) join audio ports**, and the soundcard's are the computer's end of each; a score played on a device and its sound taken back by an input is then a setup's route, recorded as a take whose `source` is the device.
-- **The words** _soundcard_ and _audio interface_ go into the hub's glossary before a file of the format carries them (the charter's rule 11).
+- **The words** _soundcard_ and _audio interface_ are for the hub's glossary (the charter's rule 11); proposed there by the owner, since this session reaches cell-universe alone.
 
-To check before section 3 is built, each with its source: the EP-133 as a USB audio interface (TE's documentation, the OS it came in, its channels); the Circuit Tracks as USB MIDI only (Novation's User Guide v3); `setSinkId` on Chrome for Android (decision 002); a USB interface's channels in and out, per platform.
+Checked (`docs/devices.md`): the EP-133 is a class-compliant USB audio interface from OS 2.5, stereo in and audio out (TE's guide, read); the Circuit Tracks' USB carries MIDI only (a dealer's guide, searched). Open: the names a host gives the EP-133's audio ports, its USB rate and channels, `setSinkId` on Chrome for Android (decision 002), and how many channels an interface gets in and out per platform.
 
 ## Why
 
@@ -43,4 +46,4 @@ To check before section 3 is built, each with its source: the EP-133 as a USB au
 ## Consequences
 
 - A new place that plays sound calls `output()` and connects to its node; a new context that sounds is attached to `output`.
-- Section 3 waits for the owner's word on the format and the facts above; #6 and #7 build on it.
+- A driver that is an audio interface adds its labels' patterns to `audio`, each with where it was seen; #6 and #7 build on it.

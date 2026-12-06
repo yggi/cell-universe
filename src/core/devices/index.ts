@@ -7,9 +7,11 @@ import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
 import { CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/driver';
 import type { DeviceState, Driver, Kept } from './driver';
 import { EP_133_DRIVER } from './ep-133/driver';
+import { SOUNDCARD_DRIVER, type AudioFound } from './audio';
 import { PLANNED } from './planned';
 
 export * from './driver';
+export * from './audio';
 export * from './identity';
 export * from './remote-control';
 export { messagesOf, type Parameter } from './parameter-panel';
@@ -18,7 +20,7 @@ export * from './ep-133/index';
 export * from './device-face';
 export * from './samples';
 
-export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, ...PLANNED];
+export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, SOUNDCARD_DRIVER, ...PLANNED];
 
 export const driverOf = (id: string): Driver | undefined => DRIVERS.find((d) => d.id === id);
 
@@ -74,14 +76,29 @@ export function pageOf(found: Found, pages: Iterable<LibraryPage>): DevicePage |
   return mine.find((p) => p.port === found.name) ?? (mine.length === 1 && !mine[0]!.port ? mine[0] : undefined);
 }
 
-/** A device page for a found device. */
-export function devicePage(found: Found, added: string): LibraryFile {
-  const name = `devices/${slug(found.name, found.driver.id)}`;
+/**
+ * A device page for a found device: found on MIDI ports, on audio ports (decision 046), or both, its `port` and its
+ * `audio` the names each goes by.
+ */
+export function devicePage(found: { readonly midi?: Found; readonly audio?: AudioFound }, added: string): LibraryFile {
+  const first = (found.midi ?? found.audio)!;
+  const driver = first.driver;
+  const name = `devices/${slug(first.name, driver.id)}`;
+  const on = [found.midi && `the MIDI port ${found.midi.name}`, found.audio && `the audio ports ${found.audio.name}`].filter(Boolean).join(' and ');
+  const what = driver.id === 'soundcard' ? 'An audio interface' : `A ${driver.maker} ${driver.name}`;
   return {
     path: `${name}.md`,
     data: writePage({
-      frontmatter: { kind: 'device', title: found.name, tags: [found.driver.id], added, driver: found.driver.id, port: found.name },
-      body: `A ${found.driver.maker} ${found.driver.name}, found on the port ${found.name}.\n`,
+      frontmatter: {
+        kind: 'device',
+        title: first.name,
+        tags: [driver.id],
+        added,
+        driver: driver.id,
+        ...(found.midi ? { port: found.midi.name } : {}),
+        ...(found.audio ? { audio: found.audio.name } : {}),
+      },
+      body: `${what}, found on ${on}.\n`,
     }),
   };
 }

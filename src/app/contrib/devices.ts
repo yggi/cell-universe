@@ -1,10 +1,12 @@
 // What the devices offer (decision 034): MIDI connected or looked at again, a device read, the wire's log; the MIDI
 // connection and the drivers in the context of the devices' view.
-import { driverOf } from '../../core';
+import { driverOf, speaksMidi } from '../../core';
 import { devices } from '../devices.svelte';
 import Drivers from '../Drivers.svelte';
 import AudioOutput from '../AudioOutput.svelte';
 import MidiStatus from '../MidiStatus.svelte';
+import { output } from '../output.svelte';
+import { recorder } from '../record.svelte';
 import { route } from '../route.svelte';
 import { action, section, type Provider } from './types';
 
@@ -41,7 +43,45 @@ export const deviceProvider: Provider = {
       when: (s) => s.page.kind === 'device' && !!devices.foundFor(s.page) && !!driverOf(s.page.driver)?.read,
       run: (s) => s.page.kind === 'device' && devices.sync(s.page),
     }),
-    action({ id: 'device-log', on: 'page', label: 'MIDI log', icon: 'log', idle: true, when: (s) => s.page.kind === 'device', run: () => route.go('midi') }),
+    // a device that is an audio interface (decision 046): everything the app plays sent to it, or a take recorded from it
+    action({
+      id: 'play-through',
+      on: 'page',
+      label: 'Play through it',
+      icon: 'play',
+      hint: 'everything the app plays, to its audio output',
+      idle: true,
+      when: (s) => s.page.kind === 'device' && !!devices.audioFor(s.page)?.output && output.choosable && output.label !== devices.audioFor(s.page)?.output?.label,
+      run: (s) => {
+        const out = s.page.kind === 'device' ? devices.audioFor(s.page)?.output : undefined;
+        if (out) void output.choose(out.label);
+      },
+    }),
+    action({
+      id: 'record-from',
+      on: 'page',
+      label: 'Record from it',
+      icon: 'record',
+      hint: 'its audio input, in Record',
+      idle: true,
+      when: (s) => s.page.kind === 'device' && !!devices.audioFor(s.page)?.input,
+      run: (s) => {
+        const input = s.page.kind === 'device' ? devices.audioFor(s.page)?.input : undefined;
+        if (!input) return;
+        recorder.close();
+        recorder.deviceId = input.id;
+        route.go('record');
+      },
+    }),
+    action({
+      id: 'device-log',
+      on: 'page',
+      label: 'MIDI log',
+      icon: 'log',
+      idle: true,
+      when: (s) => s.page.kind === 'device' && speaksMidi(driverOf(s.page.driver)),
+      run: () => route.go('midi'),
+    }),
   ],
   sections: [
     section({ id: 'midi', on: 'view', title: 'MIDI', views: ['devices'], component: MidiStatus }),

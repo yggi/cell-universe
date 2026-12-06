@@ -216,6 +216,12 @@ export const EP_133_DRIVER: Driver = {
     { pattern: /k\.?o\.?\s*(ii|2)/i, seen: 'KO-Multitool @ 8b4b49e' },
     { pattern: /teenage/i, seen: "the port's manufacturer, KO-Multitool @ 8b4b49e" },
   ],
+  // USB audio since OS 2.5, stereo in and out to any class-compliant host (TE's guide, teenage.engineering/guides/ep-133/whats-new,
+  // read 2026-12-06); the name a host gives it is not stated there, so these are its MIDI port's, not yet seen as audio.
+  audio: [
+    { pattern: /ep[-\s]?133/i, seen: "its MIDI port's name, assumed for its audio ports; not yet seen" },
+    { pattern: /k\.?o\.?\s*(ii|2)/i, seen: "its MIDI port's name, assumed for its audio ports; not yet seen" },
+  ],
   read: readEp133,
   samples: EP_133_SAMPLES,
   remoteControl: EP_133_CONTROL,
@@ -225,6 +231,12 @@ export const EP_133_DRIVER: Driver = {
     { what: "Played live: the pads' notes, vibrato and sustain (a remote control)", tier: 'spec', standing: 'done', via: "TE's EP-133 guide, 14.1, 14.2 and 14.5 (decision 020)" },
     { what: 'A slot heard on its own speaker', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: STAT, PLAYBACK (its audition)' },
     { what: 'One slot pulled, the rest left as they were', tier: 'read', standing: 'done', via: 'the same reads, named and pulled for that slot alone' },
+    {
+      what: 'An audio interface: stereo in and out over USB, from OS 2.5',
+      tier: 'read',
+      standing: 'done',
+      via: "class-compliant USB audio, TE's guide (what's new, OS 2.5); played to and recorded from as a soundcard (decision 046)",
+    },
     { what: 'A backup of projects', tier: 'read', standing: 'planned', via: 'ep133-sysex at a tag' },
     { what: 'Samples sent', tier: 'replay', standing: 'planned', via: "TE's Sample Tool's traffic, ep133-sysex's write tier" },
   ],

@@ -1,7 +1,7 @@
 // What a page shows in the centre by what it is (decision 037): a recording's editor, a score, a trace, a crate's members,
 // a bundle's slots, a snapshot; a device's state, its slots unless its driver shows them, its remote control while it is
 // online, its named controls. A driver adds its own (`src/app/drivers/`).
-import { driverOf, isItem, isSnapshot, isWav } from '../../core';
+import { driverOf, isItem, isSnapshot, isWav, speaksMidi } from '../../core';
 import Placements from '../blocks/Placements.svelte';
 import RecordingBlock from '../blocks/RecordingBlock.svelte';
 import SnapshotBlock from '../blocks/SnapshotBlock.svelte';
@@ -66,6 +66,6 @@ export const bodies: Provider = {
       component: RemoteControl,
       props: (s) => ({ page: s.page, control: s.page.kind === 'device' ? driverOf(s.page.driver)?.remoteControl : undefined }),
     }),
-    block({ id: 'controls', on: 'page', order: 80, when: (s) => s.page.kind === 'device', component: DeviceControls, props: page }),
+    block({ id: 'controls', on: 'page', order: 80, when: (s) => s.page.kind === 'device' && speaksMidi(driverOf(s.page.driver)), component: DeviceControls, props: page }),
   ],
 };
