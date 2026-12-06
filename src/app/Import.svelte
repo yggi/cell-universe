@@ -233,18 +233,9 @@
     align-items: center;
     margin: 0.5rem 0;
   }
-  .file input {
-    min-height: 44px;
-  }
   .text {
-    min-height: 44px;
-    font: inherit;
-    padding: 0 0.5rem;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: var(--bg);
-    color: inherit;
     flex: 1;
+    min-width: 10rem;
   }
   .soft {
     color: var(--soft);

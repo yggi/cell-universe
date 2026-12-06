@@ -105,7 +105,7 @@
       <button onclick={stop} aria-label="Stop">■</button>
     </div>
     {#if info && !('problem' in info)}
-      <dl class="readout">
+      <dl class="readout cells">
         <div>
           <dt class="label">Rate</dt>
           <dd class="num">{info.rate} Hz</dd>
@@ -129,7 +129,7 @@
   {:else if item?.format === 'midi-trace' && file}
     <TraceView bytes={file} />
   {:else if patch && !('problem' in patch)}
-    <dl class="readout">
+    <dl class="readout cells">
       <div>
         <dt class="label">Category</dt>
         <dd class="num">{categoryName(patch.category) ?? patch.category}</dd>
@@ -157,7 +157,7 @@
   {:else if isSnapshot(page)}
     <p>What <a href="#/devices/{page.device}">{get(page.device)?.title ?? page.device}</a> held at <span class="num">{page.taken.slice(0, 16).replace('T', ' ')}</span>.</p>
     {#if page.meta.facts && typeof page.meta.facts === 'object'}
-      <dl class="readout">
+      <dl class="readout cells">
         {#each Object.entries(page.meta.facts) as [k, v] (k)}<div>
             <dt class="label">{k}</dt>
             <dd class="num">{typeof v === 'string' ? v : JSON.stringify(v)}</dd>
@@ -224,16 +224,7 @@
     gap: 0.4rem;
     align-items: center;
   }
-  .readout {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-    gap: 1px;
-    margin: 0;
-    background: var(--line);
-    border: 1px solid var(--line);
-  }
   .readout div {
-    background: var(--panel);
     padding: 0.6rem 0.8rem;
   }
   dd {

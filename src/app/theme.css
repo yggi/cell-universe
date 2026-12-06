@@ -157,6 +157,52 @@ textarea {
   min-height: 36px;
   padding: 0 0.6rem;
 }
+/* a box, a dot or a slider is not a text field: no field's height or padding, the accent its colour */
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+}
+/* a file picker drawn as the app's buttons, its "no file chosen" soft beside it */
+input[type='file'] {
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+input[type='file']::file-selector-button {
+  min-height: 36px;
+  margin-right: 0.75rem;
+  padding: 0 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--raise);
+  color: var(--text);
+  font: 600 0.9rem var(--sans);
+  cursor: pointer;
+}
+input[type='file']:hover:not(:disabled)::file-selector-button {
+  background: var(--hover);
+  border-color: var(--soft);
+}
+input[type='file']:disabled::file-selector-button {
+  opacity: 0.45;
+  cursor: default;
+}
+kbd {
+  white-space: nowrap;
+}
 input:focus,
 select:focus {
   border-color: var(--accent);
@@ -180,10 +226,33 @@ select:focus {
 
 @media (pointer: coarse) {
   button,
-  input,
-  select {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  select,
+  input[type='file']::file-selector-button {
     min-height: 44px;
   }
+}
+
+/* figures in cells, ruled between them; a short last row leaves the panel's own face, not a grey block */
+.cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+/* each cell rules its own top and left edge, inside it, so a cell with a face of its own keeps its rules; the first
+   row's and column's fall under the frame, and the last cell closes the row */
+.cells > * {
+  margin: -1px 0 0 -1px;
+  box-shadow: inset 1px 1px 0 var(--line);
+  min-width: 0;
+}
+.cells > :last-child {
+  box-shadow:
+    inset 1px 1px 0 var(--line),
+    1px 0 0 var(--line);
 }
 
 /* a view's head: a label line, then its title, big */

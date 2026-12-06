@@ -18,7 +18,7 @@
 {#if 'problem' in trace}
   <p class="warn">This trace does not read: {trace.problem}.</p>
 {:else if summary}
-  <dl class="readout">
+  <dl class="readout cells">
     <div>
       <dt class="label">Messages</dt>
       <dd class="num">{summary.count}</dd>
@@ -65,16 +65,7 @@
 {/if}
 
 <style>
-  .readout {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-    gap: 1px;
-    margin: 0;
-    background: var(--line);
-    border: 1px solid var(--line);
-  }
   .readout div {
-    background: var(--panel);
     padding: 0.6rem 0.8rem;
   }
   dd {

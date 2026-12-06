@@ -323,6 +323,7 @@
     border: 1px solid var(--line-strong);
     flex: 0 1 12rem;
     justify-content: space-between;
+    white-space: nowrap;
   }
   .find kbd,
   .keys kbd {
@@ -480,7 +481,7 @@
   }
   @media (max-width: 640px) {
     .crumb,
-    .find span,
+    .find kbd,
     .word {
       display: none;
     }

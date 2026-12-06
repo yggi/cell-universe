@@ -169,7 +169,7 @@
   }
   .take {
     display: grid;
-    grid-template-columns: 9rem 1fr;
+    grid-template-columns: minmax(6.5rem, 9rem) 1fr;
     gap: 0 var(--gap);
   }
   .take h2,
@@ -218,13 +218,20 @@
     align-items: center;
     margin: 0.5rem 0;
   }
-  .range input {
-    flex: 1;
-    min-width: 8rem;
+  /* a slider under its words, the full width, so the words never wrap around it */
+  .range {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0.25rem;
   }
-  button,
-  select {
-    min-height: 44px;
+  .range input {
+    width: 100%;
+  }
+  .settings label:not(.range) {
+    flex-wrap: nowrap;
+  }
+  .settings p {
+    margin: 0 0 0.5rem 1.5rem;
   }
   .arm[aria-pressed='true'] {
     background: var(--warn);
@@ -232,13 +239,6 @@
     border-color: var(--warn);
   }
   .text {
-    min-height: 44px;
-    font: inherit;
-    padding: 0 0.5rem;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: var(--bg);
-    color: inherit;
     flex: 1;
     min-width: 12rem;
   }
@@ -248,5 +248,17 @@
   }
   .warn {
     color: var(--warn);
+  }
+  @media (max-width: 640px) {
+    .take {
+      grid-template-columns: 5.5rem 1fr;
+    }
+    .settings p {
+      margin-left: 0;
+    }
+    /* a take's words on a line of their own, its two buttons together under them */
+    .takes .row .soft {
+      flex: 1 1 100%;
+    }
   }
 </style>
