@@ -45,7 +45,7 @@ Judgment (nothing checks these; you do):
 
 ## Working
 
-- Work on the branch the session gives you; never push to `main`; **agents don't merge**. Open a pull request with what and why, the commit verified, and follow-ups; keep it a draft while it moves.
+- Work on the branch the session gives you; never push to `main`; **agents don't merge**. Open a pull request with what and why, the commit verified, and follow-ups; mark it ready for review when it is finished, and keep it a draft only while it is unfinished or waits on a major open decision.
 - **Just do, no comment:** typos, nits, an added test, fixing a check you broke. **File an issue instead of widening it:** anything out of scope you notice. **Stop, push back, recommend:** any write to a device a decision doesn't cover, a change to the library's file format, anything that changes what goes on the wire, anything irreversible or outward-facing.
 - An issue meant for an agent states each bound as a number (a size, a count, a time), or says "choose it and name it".
 
