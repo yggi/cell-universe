@@ -1,0 +1,209 @@
+/**
+ * A setup (decision 047): devices as nodes and routes as wires, each wire's state as plugged and checked now, and where
+ * a failed check stops. What links a device to the computer over USB is derived from its page and its driver, never
+ * written; the routes between devices (a cable from an output to an input, a MIDI cable) are the person's. Pure: what
+ * is plugged in and what was checked come in, states and sentences go out.
+ */
+
+import { COMPUTER, linkTo, type DevicePage, type Route, type SetupPage, type Signal } from '../format/library';
+import { speaksMidi } from '../devices/audio';
+import type { Driver } from '../devices/driver';
+import type { YamlValue } from '../format/yaml';
+
+/** How a wire is carried: over USB between the computer and a device, else a cable the person declared. */
+export type Via = 'usb' | 'cable';
+
+/** A wire of a setup: a signal from one node to another, a key to know it by, and whether the person declared it. */
+export interface Wire {
+  readonly key: string;
+  readonly from: string;
+  readonly to: string;
+  readonly signal: Signal;
+  readonly via: Via;
+  /** The route on the setup's page this wire is, when the person declared it; a USB wire is derived. */
+  readonly route?: Route;
+}
+
+/** A node: the computer, or a device by its page. */
+export interface Node {
+  readonly id: string;
+  readonly title: string;
+  readonly device?: DevicePage;
+  readonly driver?: Driver;
+}
+
+/** What is plugged in now, by device page: its MIDI ports, its audio interface's input (heard here) and output (played to). */
+export interface Plugged {
+  midi(device: string): boolean;
+  audioIn(device: string): boolean;
+  audioOut(device: string): boolean;
+}
+
+/** A check's outcome: whether the signal got through, how it was known, when, and in words. */
+export interface WireCheck {
+  readonly ok: boolean;
+  readonly how: 'probe' | 'signal' | 'person';
+  readonly at: string;
+  readonly detail: string;
+}
+
+/**
+ * A wire's state: `absent`, an end of it not plugged in; `unverified`, both there and nothing checked; `verified`, a
+ * signal seen to get through (or the person says so); `failed`, a check found none.
+ */
+export type WireState = 'absent' | 'unverified' | 'verified' | 'failed';
+
+export const wireKey = (w: { readonly from: string; readonly to: string; readonly signal: Signal; readonly via: Via }): string => `${w.signal}:${w.via}:${w.from}>${w.to}`;
+
+/** Whether a device's audio reaches the computer and the computer's reaches it over USB: its page's `audio`, or its driver's. */
+const isInterface = (device: DevicePage, driver: Driver | undefined): boolean => device.audio !== undefined || !!driver?.audio?.length;
+/** Whether a device is reached over USB MIDI: its page's `port`, or a driver that speaks MIDI and knows its ports. */
+const isMidi = (device: DevicePage, driver: Driver | undefined): boolean => speaksMidi(driver) && (device.port !== undefined || !!driver?.ports.length);
+
+/** The USB wires a device has to the computer, by its page and driver: MIDI both ways, audio both ways if it is an interface. */
+export function usbWires(device: DevicePage, driver: Driver | undefined): Wire[] {
+  const out: Wire[] = [];
+  const add = (from: string, to: string, signal: Signal) => out.push({ key: wireKey({ from, to, signal, via: 'usb' }), from, to, signal, via: 'usb' });
+  if (isMidi(device, driver)) {
+    add(COMPUTER, device.name, 'midi');
+    add(device.name, COMPUTER, 'midi');
+  }
+  if (isInterface(device, driver)) {
+    add(device.name, COMPUTER, 'audio');
+    add(COMPUTER, device.name, 'audio');
+  }
+  return out;
+}
+
+/** A setup's nodes and wires: the computer, its devices (its page's and the routes' ends), their USB wires, its routes. */
+export function graphOf(
+  setup: Pick<SetupPage, 'devices' | 'routes'>,
+  pageOf: (name: string) => DevicePage | undefined,
+  driverOf: (id: string) => Driver | undefined,
+): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {
+  const names = [...new Set([...setup.devices, ...setup.routes.flatMap((r) => [r.from, r.to])])].filter((n) => n !== COMPUTER);
+  const nodes: Node[] = [{ id: COMPUTER, title: 'This computer' }];
+  const wires: Wire[] = [];
+  for (const name of names) {
+    const device = pageOf(name);
+    const driver = device ? driverOf(device.driver) : undefined;
+    nodes.push({ id: name, title: device?.title ?? name.split('/').pop()!, ...(device ? { device } : {}), ...(driver ? { driver } : {}) });
+    if (device) wires.push(...usbWires(device, driver));
+  }
+  for (const route of setup.routes) {
+    const wire = { from: route.from, to: route.to, signal: route.signal, via: 'cable' as const };
+    const key = wireKey(wire);
+    if (!wires.some((w) => w.key === key)) wires.push({ ...wire, key, route });
+  }
+  return { nodes, wires };
+}
+
+/** The setup of what is plugged in now: the devices online, with no routes but their USB wires (decision 047). */
+export const currentSetup = (online: readonly DevicePage[]): Pick<SetupPage, 'devices' | 'routes'> => ({ devices: online.map((d) => d.name), routes: [] });
+
+/** Whether a wire's ends are plugged in: a USB wire by the device's ports, a cable by both devices being online. */
+export function present(wire: Wire, plugged: Plugged): boolean {
+  const device = wire.from === COMPUTER ? wire.to : wire.from;
+  if (wire.via === 'usb') return wire.signal === 'midi' ? plugged.midi(device) : wire.from === COMPUTER ? plugged.audioOut(device) : plugged.audioIn(device);
+  const online = (n: string) => n === COMPUTER || plugged.midi(n) || plugged.audioIn(n) || plugged.audioOut(n);
+  return online(wire.from) && online(wire.to);
+}
+
+/** A wire's state, from what is plugged in and its last check this session. */
+export function stateOf(wire: Wire, plugged: Plugged, check: WireCheck | undefined): WireState {
+  if (!present(wire, plugged)) return 'absent';
+  return check ? (check.ok ? 'verified' : 'failed') : 'unverified';
+}
+
+/**
+ * The audio wires from `wire` on to the computer, the shortest: a signal on `wire` is heard where the last one enters
+ * the computer, an audio interface's input. None when no declared route leads there. What the computer plays to an
+ * interface is not taken to come straight back from it: a cable from its output on is what carries it.
+ */
+export function listenPath(wires: readonly Wire[], wire: Wire): Wire[] | undefined {
+  if (wire.signal !== 'audio') return undefined;
+  const audio = wires.filter((w) => w.signal === 'audio' && w.from !== COMPUTER);
+  const queue: Wire[][] = [[wire]];
+  const seen = new Set<string>([wire.key]);
+  while (queue.length) {
+    const path = queue.shift()!;
+    const last = path[path.length - 1]!;
+    if (last.to === COMPUTER) return path;
+    for (const next of audio) {
+      if (next.from !== last.to || seen.has(next.key)) continue;
+      if (last.from === COMPUTER && last.via === 'usb' && next.via === 'usb') continue;
+      seen.add(next.key);
+      queue.push([...path, next]);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * What a failed signal check says, once the sources along its path were tried from the first on (`heard[i]`: whether a
+ * signal started at `path[i].from` was heard at the end, or `'earlier'`: every wire from it on was checked before): the
+ * first source heard shows every wire from it on works, so the wire before it is where the signal stops. `answers` is
+ * whether the first source answered MIDI.
+ */
+export function narrow(
+  path: readonly Wire[],
+  heard: readonly (boolean | 'earlier' | undefined)[],
+  title: (node: string) => string,
+  answers?: boolean,
+): { readonly verified: readonly Wire[]; readonly failed?: Wire; readonly unknown: readonly Wire[]; readonly sentence: string } {
+  const at = title(path[path.length - 1]!.from);
+  const source = title(path[0]!.from);
+  const of = (name: string) => (/s$/.test(name) ? `${name}'` : `${name}'s`);
+  if (heard[0] === true) return { verified: path, unknown: [], sentence: `${of(source)} sound reaches the computer through ${at}.` };
+  const k = heard.findIndex((h, i) => i > 0 && (h === true || h === 'earlier'));
+  const works = (i: number) => (heard[i] === 'earlier' ? `${title(path[i]!.from)} on to the computer was checked before` : `${of(title(path[i]!.from))} own does`);
+  const midi = answers === undefined ? '' : answers ? `${source} answers MIDI and was played, but ` : `${source} did not answer MIDI, and `;
+  // the wires between the last source not heard and the first heard: one is where it stops, else somewhere among them
+  const lastQuiet = k > 0 ? Math.max(...heard.slice(0, k).map((h, i) => (h === false ? i : -1))) : -1;
+  if (k > 0 && k - lastQuiet > 1) {
+    const span = path.slice(lastQuiet, k);
+    return {
+      verified: path.slice(k),
+      unknown: path.slice(0, k),
+      sentence: `${midi}no sound from ${source} reached ${at}; ${works(k)}, so the signal stops somewhere from ${title(span[0]!.from)} to ${title(path[k]!.from)}.`,
+    };
+  }
+  if (k > 0) {
+    const broken = path[k - 1]!;
+    return {
+      verified: path.slice(k),
+      failed: broken,
+      unknown: path.slice(0, k - 1),
+      sentence: `${midi}no sound from ${source} reached ${at}; ${works(k)}, so the signal stops between ${title(broken.from)} and ${title(broken.to)}: the cable, ${of(title(broken.from))} output${broken.route?.out ? ` (${broken.route.out})` : ''} or ${of(title(broken.to))} input${broken.route?.in ? ` (${broken.route.in})` : ''}.`,
+    };
+  }
+  const tried = heard.filter((h) => h === false).length;
+  return {
+    verified: [],
+    failed: path.length === 1 ? path[0] : undefined,
+    unknown: path.length === 1 ? [] : path,
+    sentence:
+      `${midi}no sound from ${source} reached ${at}` +
+      (tried > 1 ? `, nor from anything after it on the way` : '') +
+      (path.length > 1 ? `: somewhere from ${source} to ${at}; a device on the way that can be played would narrow it.` : `: ${of(source)} output, its level, or ${of(at)} input.`),
+  };
+}
+
+/** A setup's page, written from its devices and routes (decision 047). */
+export function setupFrontmatter(title: string, added: string, setup: Pick<SetupPage, 'devices' | 'routes'>): { [key: string]: YamlValue } {
+  const end = (n: string) => (n === COMPUTER ? COMPUTER : linkTo(n));
+  return {
+    kind: 'setup',
+    title,
+    added,
+    devices: setup.devices.map(linkTo),
+    routes: setup.routes.map((r) => ({
+      from: end(r.from),
+      to: end(r.to),
+      signal: r.signal,
+      ...(r.out ? { out: r.out } : {}),
+      ...(r.in ? { in: r.in } : {}),
+      ...(r.note ? { note: r.note } : {}),
+    })),
+  };
+}

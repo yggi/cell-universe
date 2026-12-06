@@ -1,0 +1,216 @@
+// Setups as the app sees them (decision 047): the current one, of what is plugged in now, and the saved ones as pages;
+// each wire's state from what is plugged and what was checked this session, and the checks: a driver's MIDI round trip,
+// a sound played and listened for where it enters the computer, or the person's word. A check's outcome is kept for the
+// session by the wire's key, so a cable checked in one setup is checked in every setup that has it.
+import {
+  COMPUTER,
+  currentSetup,
+  driverOf,
+  graphOf,
+  heard,
+  listenPath,
+  narrow,
+  setupFrontmatter,
+  slug,
+  withKey,
+  writePage,
+  type DevicePage,
+  type Node,
+  type Route,
+  type Plugged,
+  type SetupPage,
+  type Wire,
+  type WireCheck,
+} from '../core';
+import { listen, tone } from '../web/listen';
+import { devices } from './devices.svelte';
+import { editPage } from './pages.svelte';
+import { now, session } from './session.svelte';
+
+/** A setup's devices and routes: a page's, or the current one's. */
+export type SetupShape = Pick<SetupPage, 'devices' | 'routes'>;
+
+class Setups {
+  /** Each wire's last check this session, by its key. */
+  checks = $state.raw<Readonly<Record<string, WireCheck>>>({});
+  /** What the last signal check found, in a sentence, by the key of the wire it started from. */
+  findings = $state.raw<Readonly<Record<string, string>>>({});
+  /** The wire being checked now, by key. */
+  checking = $state<string | null>(null);
+
+  /** The setup of what is plugged in now: every device page online. */
+  current(): SetupShape {
+    return currentSetup(devices.pages().filter((p) => devices.online(p)));
+  }
+
+  graph(setup: SetupShape): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {
+    const pages = new Map(devices.pages().map((p) => [p.name, p]));
+    return graphOf(setup, (n) => pages.get(n), driverOf);
+  }
+
+  /** What is plugged in now, by device page. */
+  plugged(): Plugged {
+    const page = (n: string) => devices.pages().find((p) => p.name === n);
+    return {
+      midi: (n) => !!(page(n) && devices.foundFor(page(n)!)),
+      audioIn: (n) => !!(page(n) && devices.audioFor(page(n)!)?.input),
+      audioOut: (n) => !!(page(n) && devices.audioFor(page(n)!)?.output),
+    };
+  }
+
+  title(node: string): string {
+    return node === COMPUTER ? 'the computer' : (devices.pages().find((p) => p.name === node)?.title ?? node.split('/').pop()!);
+  }
+
+  /** Whether a wire can be checked here: a MIDI wire over USB by its driver's probe, an audio wire by listening where it ends. */
+  checkable(wire: Wire, wires: readonly Wire[]): boolean {
+    if (wire.signal === 'midi') return wire.via === 'usb' && !!driverOf(this.#page(wire.from === COMPUTER ? wire.to : wire.from)?.driver ?? '')?.probe;
+    const path = listenPath(wires, wire);
+    return !!path && path.some((_, i) => !!this.#player(path, i));
+  }
+
+  /** The person's word on a wire: checked by ear or by eye, or not. */
+  mark(wire: Wire, ok: boolean): void {
+    this.#set([wire], ok, 'person', ok ? 'the person says it gets through' : 'the person says it does not get through');
+  }
+
+  forget(wire: Wire): void {
+    const { [wire.key]: _, ...rest } = this.checks;
+    this.checks = rest;
+  }
+
+  /** Checks a wire as it can be: a MIDI round trip, or a sound played and listened for. */
+  async check(wire: Wire, wires: readonly Wire[]): Promise<void> {
+    if (this.checking) return;
+    this.checking = wire.key;
+    try {
+      if (wire.signal === 'midi') await this.#probe(wire, wires);
+      else await this.#signal(wire, wires);
+    } catch (e) {
+      session.problems = [e instanceof Error ? e.message : String(e)];
+    } finally {
+      this.checking = null;
+    }
+  }
+
+  /** Saves a setup as a page under `setups/`, and returns its name. */
+  async save(title: string, setup: SetupShape): Promise<string | undefined> {
+    const name = `setups/${slug(title, 'setup')}`;
+    let unique = name;
+    for (let i = 2; session.library?.pages.has(unique); i++) unique = `${name}-${i}`;
+    const ok = await session.task(`Saving the setup ${title}…`, async () => {
+      await session.write([{ path: `${unique}.md`, data: writePage({ frontmatter: setupFrontmatter(title, now(), setup), body: 'What is plugged in, and how it is wired.\n' }) }]);
+      session.status = `Saved ${unique}.`;
+    });
+    return ok ? unique : undefined;
+  }
+
+  /** A route added to a setup's page, its ends among its devices, with an Undo. */
+  addRoute(page: SetupPage, route: Route) {
+    const next = { devices: [...new Set([...page.devices, ...[route.from, route.to].filter((n) => n !== COMPUTER)])], routes: [...page.routes, route] };
+    const yaml = setupFrontmatter(page.title, '', next);
+    const say = `Added a route from ${this.title(route.from)} to ${this.title(route.to)}.`;
+    return editPage(
+      'Adding a route…',
+      page,
+      (t) => {
+        const a = withKey(t, 'devices', yaml.devices);
+        return 'problem' in a ? a : withKey(a.text, 'routes', yaml.routes);
+      },
+      say,
+    );
+  }
+
+  /** A route taken off a setup's page, with an Undo. */
+  removeRoute(page: SetupPage, route: Route) {
+    const routes = page.routes.filter((r) => r !== route);
+    return editPage(
+      'Removing a route…',
+      page,
+      (t) => withKey(t, 'routes', setupFrontmatter(page.title, '', { devices: page.devices, routes }).routes),
+      `Removed the route from ${this.title(route.from)} to ${this.title(route.to)}.`,
+    );
+  }
+
+  #page(name: string): DevicePage | undefined {
+    return devices.pages().find((p) => p.name === name);
+  }
+
+  #set(wires: readonly Wire[], ok: boolean, how: WireCheck['how'], detail: string): void {
+    const at = now();
+    this.checks = { ...this.checks, ...Object.fromEntries(wires.map((w) => [w.key, { ok, how, at, detail }])) };
+  }
+
+  /** A driver's round trip over USB MIDI: a reply needs both ways, so both wires take what it found. */
+  async #probe(wire: Wire, wires: readonly Wire[]): Promise<void> {
+    const name = wire.from === COMPUTER ? wire.to : wire.from;
+    const page = this.#page(name);
+    const driver = page && driverOf(page.driver);
+    if (!page || !driver?.probe) throw new Error(`Nothing here can ask ${this.title(name)} for an answer over MIDI.`);
+    const answered = await devices.withLink(page, (link) => driver.probe!(link));
+    if (typeof answered === 'string') throw new Error(answered);
+    const both = wires.filter((w) => w.signal === 'midi' && w.via === 'usb' && (w.from === name || w.to === name));
+    this.#set(both, answered, 'probe', answered ? `${page.title} answered over MIDI` : `${page.title} did not answer over MIDI within a second`);
+  }
+
+  /** Whether a source can be played: a device's documented note over MIDI, or the computer's tone to an interface's output. */
+  #player(path: readonly Wire[], i: number): (() => void) | undefined {
+    const from = path[i]!.from;
+    if (from === COMPUTER) {
+      const out = this.#page(path[i]!.to) && devices.audioFor(this.#page(path[i]!.to)!)?.output;
+      return out ? () => void tone(out.id) : undefined;
+    }
+    const page = this.#page(from);
+    const trigger = page && driverOf(page.driver)?.trigger;
+    if (!page || !trigger || !devices.foundFor(page)) return undefined;
+    const ch = trigger.channel - 1;
+    return () => {
+      devices.play(page, [0x90 | ch, trigger.note, trigger.velocity]);
+      setTimeout(() => devices.play(page, [0x80 | ch, trigger.note, 0]), 400);
+    };
+  }
+
+  /**
+   * A sound played at the wire's start and listened for where the route enters the computer; not heard, each source
+   * further on is played in turn, so the first heard shows where the signal stops (`narrow`).
+   */
+  async #signal(wire: Wire, wires: readonly Wire[]): Promise<void> {
+    const path = listenPath(wires, wire);
+    if (!path) throw new Error(`Nothing hears ${this.title(wire.to)}: no route from it reaches an audio interface's input.`);
+    const at = this.#page(path[path.length - 1]!.from);
+    const input = at && devices.audioFor(at)?.input;
+    if (!input) throw new Error(`${at ? at.title : 'The interface'}'s input is not plugged in, or not named yet: allow an input in Record.`);
+    // whether the first source answers MIDI, asked first, so a sound not heard can say whether it was played at all
+    const first = path[0]!.from;
+    const firstPage = first === COMPUTER ? undefined : this.#page(first);
+    if (firstPage && driverOf(firstPage.driver)?.probe && devices.foundFor(firstPage)) {
+      const toIt = wires.find((w) => w.key === `midi:usb:computer>${first}`);
+      if (toIt) await this.#probe(toIt, wires);
+    }
+    // a source that can't be played counts as heard when every wire from it on was checked this session, by any means
+    const before = (i: number) => path.slice(i).every((w) => this.checks[w.key]?.ok);
+    const results: (boolean | 'earlier' | undefined)[] = [];
+    for (let i = 0; i < path.length; i++) {
+      const play = this.#player(path, i);
+      if (!play) {
+        results.push(i > 0 && before(i) ? 'earlier' : undefined);
+        if (results[i]) break;
+        continue;
+      }
+      const level = await listen(input.id, play);
+      results.push(heard(level.before, level.after));
+      if (results[i]) break;
+    }
+    if (results.every((r) => r === undefined))
+      throw new Error(`Nothing on the way to ${at!.title} can be played from here: play ${this.title(path[0]!.from)} by hand and mark the wire.`);
+    const answers = first === COMPUTER ? undefined : this.checks[`midi:usb:${first}>computer`]?.ok;
+    const found = narrow(path, results, (n) => this.title(n), answers);
+    for (const w of found.verified) if (results[0] === true || !this.checks[w.key]?.ok) this.#set([w], true, 'signal', found.sentence);
+    if (found.failed) this.#set([found.failed], false, 'signal', found.sentence);
+    // not narrowed to one wire: the one checked carries the finding, the rest stay as they were
+    if (results[0] !== true && !found.failed) this.#set([wire], false, 'signal', found.sentence);
+    this.findings = { ...this.findings, [wire.key]: found.sentence };
+  }
+}
+
+export const setups = new Setups();

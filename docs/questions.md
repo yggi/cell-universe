@@ -28,6 +28,11 @@ The concept is [repositories.md](repositories.md) (decision 040, accepted 2026-1
 - **A shared universe's index** for a host that can't list: its form, and whether it is a hub contract.
 - **Which web sources** allow other sites to read them (CORS), checked one by one, not assumed.
 
+## Setups
+
+- **Webmidi's setup on a setup page**: decision 047 keeps the routing matrix webmidi's; whether a setup page carries one (as the routing of its MIDI) waits for a frontend that shares it (cell-universe#6's fourth question).
+- **What a device loads for a setup** (a project, a pack, a snapshot to return to), from #6: not yet a key.
+
 ## A studio
 
 The owner, 2026-12-05: writing and playing cells stays in Cell studio for now; a shared studio library, or a studio inside cell-universe, is a later step.

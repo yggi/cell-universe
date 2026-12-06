@@ -1,6 +1,6 @@
-# The library's format, version 3
+# The library's format, version 4
 
-How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), and its repositories [decision 040](decisions/040-repositories.md).
+How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), and its setups [decision 047](decisions/047-setups.md).
 The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a library of version 1 holding every kind of page, which the tests read and migrate.
 
 ## A library is a folder of pages
@@ -22,6 +22,7 @@ cells/             cells fragments and pieces, as cells writes them
 packs/             bundles a device loads as one: packs, and their projects in projects/
 devices/           the devices, one page each
 repositories/      the repositories, one page each: places outside the library that hold pages
+setups/            the setups, one page each: the devices and how they are wired
 snapshots/         bundles of what a device held when it was read
 crates/            crates: pages by the owner's choosing
 traces/            recordings of the wire, each a page beside its .midi-trace.json
@@ -33,15 +34,15 @@ views/             the kinds' views, each a note whose first query the view runs
 `universe.md` says which format the folder is in:
 
 ```yaml
-format: cell-universe/3
+format: cell-universe/4
 title: Studio
 ```
 
-A reader refuses a library whose `format` it doesn't know, and names it; it reads versions 1 (whose page has `name`) and 2, and migrates either.
+A reader refuses a library whose `format` it doesn't know, and names it; it reads versions 1 (whose page has `name`), 2 and 3, and migrates any.
 
 ## The kinds
 
-A page's `kind` is one of nine: five **items**, by what flows in and out, two that **hold** others, a **device** and a **repository**.
+A page's `kind` is one of ten: five **items**, by what flows in and out, two that **hold** others, a **device**, a **repository** and a **setup**.
 
 | Kind         | In → out                                      | Its relation                    |
 | ------------ | --------------------------------------------- | ------------------------------- |
@@ -54,6 +55,7 @@ A page's `kind` is one of nine: five **items**, by what flows in and out, two th
 | `crate`      | pages by the owner's choosing                 |                                 |
 | `device`     | a piece of hardware                           | `driver`                        |
 | `repository` | a place outside the library that holds pages  | `adapter`                       |
+| `setup`      | devices, and the routes between them          | `devices`                       |
 
 A page with no `kind` and a ` ```cells ` block is a **cells page**, read as a score: a **fragment** when its frontmatter has an `id`, else a **piece** (cells decisions 047 and 082); a person may tell it it is an instrument or a processor.
 A cells page is stored exactly as cells writes it; cell-universe reads keys cells already keeps (`title`, `tags`) and adds none cells would need ([decision 008](decisions/008-the-users-fragments-live-here.md)).
@@ -138,6 +140,32 @@ The folder that mirrors the library is a repository of adapter `folder` and mode
 cells is a repository of adapter `cells` and mode `remote`, its `address` a tag, `github:yggi/cells#v0.34.0`.
 A remote repository's pages are named under its page (`repositories/cells/fragments/bass/01-root-bass`), and a link to one is the repository's to resolve, never named as a page the library lacks.
 
+### `setup`
+
+What is plugged in and how it is wired ([decision 047](decisions/047-setups.md)); a kind of version 4, which a library of version 3 is told to upgrade for.
+
+| Key       | Value                                                                                                                                                                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `devices` | the devices it expects, a list of links                                                                                                                                                                                                             |
+| `routes`  | the routes the person declared, a list, each a map: `from` and `to` (a link to a device, or `computer`, the computer the app runs on), `signal` (`audio` or `midi`), and optional words: `out` and `in` (the jacks it leaves and enters) and `note` |
+
+What links a device to the computer over USB (MIDI both ways by its `port` and its driver, audio both ways where it is an audio interface) is derived from its page and never written; a check's outcome is the session's, never written.
+
+```yaml
+kind: setup
+title: Studio
+devices: ['[[devices/circuit-tracks]]', '[[devices/ep-133]]', '[[devices/scarlett-2i2-usb]]']
+routes:
+  - from: '[[devices/ep-133]]'
+    to: '[[devices/circuit-tracks]]'
+    signal: audio
+    out: main
+  - from: '[[devices/circuit-tracks]]'
+    to: '[[devices/scarlett-2i2-usb]]'
+    signal: audio
+    in: inputs 1/2
+```
+
 ## Identity
 
 - An item or a bundle with an attachment is identified by `hash`, and a recording by its `recipe` too: two pages with the same hash and the same recipe are one item, kept twice; an edit, the same file with a recipe of its own and `source` the page it edits, is another item ([decision 019](decisions/019-edits-on-a-clone.md)).
@@ -145,13 +173,13 @@ A remote repository's pages are named under its page (`repositories/cells/fragme
 - The hash is SHA-256 of the attachment's bytes, as written; a rendition is a derived file and is never a page.
 - A folder or file whose name begins with a dot is not the library's: readers skip it. `.renditions/` is cell-universe's cache of renditions ([decision 010](decisions/010-renditions.md)) and `.peaks/` its cache of recordings' waveform peaks ([decision 030](decisions/030-peaks-are-kept-beside-the-library.md)), each deletable at any time; a SilverBullet space opened on the library may need them in its ignore list.
 
-## From version 2
+## From versions 2 and 3
 
-Version 3 is version 2 with the repository's kind: `migrateLibrary` writes the library's page's `format` and touches no other page.
+Version 3 is version 2 with the repository's kind, and version 4 version 3 with the setup's: `migrateLibrary` writes the library's page's `format` and touches no other page.
 
 ## From version 1
 
-`migrateLibrary` writes a library of version 1 as version 3, a line or two a page (a list of links is rewritten whole):
+`migrateLibrary` writes a library of version 1 as version 4, a line or two a page (a list of links is rewritten whole):
 
 | Version 1               | Version 2                                                                    |
 | ----------------------- | ---------------------------------------------------------------------------- |

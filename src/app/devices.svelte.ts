@@ -102,6 +102,17 @@ class Devices {
     return mine.find(same) ?? (mine.length === 1 ? mine[0] : undefined);
   }
 
+  /** How many devices are plugged in, on MIDI or audio: an interface counted once when it is also a device found on MIDI. */
+  onlineCount(): number {
+    const viaMidi = new Set(this.found.map((f) => this.pageFor(f)).filter(Boolean));
+    return this.found.length + this.audio.filter((a) => !this.companionOf(a) && !viaMidi.has(this.pageForAudio(a))).length;
+  }
+
+  /** The device found on MIDI an audio interface is too, if any: the inverse of `companion`. */
+  companionOf(audio: AudioFound): Found | undefined {
+    return this.found.find((f) => this.companion(f) === audio);
+  }
+
   /** Whether a device is plugged in, on its MIDI ports or its audio ports. */
   online(page: DevicePage): boolean {
     return !!this.foundFor(page) || !!this.audioFor(page);

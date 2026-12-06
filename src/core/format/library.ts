@@ -1,5 +1,5 @@
 /**
- * The library's format, version 3 (docs/format.md, decisions 012 and 040): what each page is, read from its frontmatter, and the library
+ * The library's format, version 4 (docs/format.md, decisions 012, 040 and 047): what each page is, read from its frontmatter, and the library
  * as a whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
  */
 
@@ -7,12 +7,13 @@ import { readPage, writePage, type Frontmatter, type Problem } from './page';
 import { writeYaml, type YamlValue } from './yaml';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/3';
+export const FORMAT = 'cell-universe/4';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
- * repository's kind (decision 040); `migrateLibrary` writes either as version 3.
+ * repository's kind (decision 040), version 4 version 3 with the setup's (decision 047); `migrateLibrary` writes any as
+ * version 4.
  */
-export const FORMATS = ['cell-universe/1', 'cell-universe/2', FORMAT] as const;
+export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', FORMAT] as const;
 export type FormatVersion = (typeof FORMATS)[number];
 
 /** The library's own page. */
@@ -26,8 +27,18 @@ export const LIBRARY_PAGE = 'universe';
 export const ITEM_KINDS = ['recording', 'score', 'instrument', 'processor', 'data'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
-/** The kinds a page's `kind` may name: the items', the two that hold others (a bundle, a crate), a device, and a repository (version 3). */
-export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository'] as const;
+/**
+ * The kinds a page's `kind` may name: the items', the two that hold others (a bundle, a crate), a device, a repository
+ * (version 3) and a setup (version 4).
+ */
+export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository', 'setup'] as const;
+
+/** What a setup's route carries (decision 047): notes and controls, or sound. */
+export const SIGNALS = ['midi', 'audio'] as const;
+export type Signal = (typeof SIGNALS)[number];
+
+/** The end of a route that is the computer the app runs on, a word, since it is no page (decision 047). */
+export const COMPUTER = 'computer';
 export type Kind = (typeof KINDS)[number];
 
 /**
@@ -162,6 +173,29 @@ export interface RepositoryPage extends Common {
   readonly lists?: readonly string[];
 }
 
+/**
+ * A route of a setup (decision 047): a signal from one end to the other, each a device's page or `COMPUTER`; where it
+ * leaves and enters (`out`, `in`, a jack's name) and a note in words, when the person gives them.
+ */
+export interface Route {
+  readonly from: string;
+  readonly to: string;
+  readonly signal: Signal;
+  readonly out?: string;
+  readonly in?: string;
+  readonly note?: string;
+}
+
+/**
+ * A setup (decision 047): the devices it expects, and the routes between them the person declared; what links each to
+ * the computer over USB is its device's own (its ports), derived and never written.
+ */
+export interface SetupPage extends Common {
+  readonly kind: 'setup';
+  readonly devices: readonly string[];
+  readonly routes: readonly Route[];
+}
+
 /** A device's slot as read: its own address, the hash of what the library holds there, what the device calls it. */
 export interface Placement {
   readonly slot: string;
@@ -198,7 +232,7 @@ export interface ProsePage extends Common {
   readonly kind: 'prose';
 }
 
-export type LibraryPage = ItemPage | DevicePage | RepositoryPage | BundlePage | CratePage | ProsePage;
+export type LibraryPage = ItemPage | DevicePage | RepositoryPage | SetupPage | BundlePage | CratePage | ProsePage;
 
 export const isItem = (page: LibraryPage | undefined): page is ItemPage => !!page && (ITEM_KINDS as readonly string[]).includes(page.kind);
 
@@ -361,8 +395,36 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
   if (kind === undefined || kind === null) result = { ...common(), kind: 'prose' };
   else if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind)) {
     return { problems: [{ line: lineOf('kind'), message: `the kind ${JSON.stringify(fm.kind)} is none of ${KINDS.join(', ')}` }] };
-  } else if (kind === 'repository' && format !== FORMAT) {
-    return { problems: [{ line: lineOf('kind'), message: `a repository is a kind of ${FORMAT}; this library is in ${format}, upgrade it first` }] };
+  } else if (kind === 'repository' && (format === FORMATS[0] || format === FORMATS[1])) {
+    return { problems: [{ line: lineOf('kind'), message: `a repository is a kind of ${FORMATS[2]}; this library is in ${format}, upgrade it first` }] };
+  } else if (kind === 'setup' && format !== FORMAT) {
+    return { problems: [{ line: lineOf('kind'), message: `a setup is a kind of ${FORMAT}; this library is in ${format}, upgrade it first` }] };
+  } else if (kind === 'setup') {
+    const end = (key: string, v: YamlValue | undefined, at: number): string | undefined => {
+      if (v === COMPUTER) return COMPUTER;
+      const page = typeof v === 'string' ? linkedPage(v) : undefined;
+      if (page === undefined) problems.push({ line: at, message: `a route's \`${key}\` is ${JSON.stringify(v ?? null)}: a device's page, linked, or \`${COMPUTER}\`` });
+      return page;
+    };
+    const routes: Route[] = [];
+    const list = fm.routes;
+    if (list !== undefined && list !== null && !Array.isArray(list)) bad('routes', '`routes` is a list, each a map: `from`, `to`, `signal`');
+    for (const r of Array.isArray(list) ? list : []) {
+      const at = lineOf('routes');
+      if (typeof r !== 'object' || r === null || Array.isArray(r)) {
+        problems.push({ line: at, message: 'a route is a map: `from`, `to`, `signal`' });
+        continue;
+      }
+      const from = end('from', r.from, at);
+      const to = end('to', r.to, at);
+      const signal = r.signal;
+      if (!(SIGNALS as readonly unknown[]).includes(signal))
+        problems.push({ line: at, message: `a route's \`signal\` is ${JSON.stringify(signal ?? null)}: \`midi\` or \`audio\`` });
+      const words = (k: string) => (typeof r[k] === 'string' ? (r[k] as string) : undefined);
+      if (from !== undefined && to !== undefined && (SIGNALS as readonly unknown[]).includes(signal))
+        routes.push({ from, to, signal: signal as Signal, ...defined({ out: words('out'), in: words('in'), note: words('note') }) });
+    }
+    result = { ...common(), kind, devices: links('devices'), routes };
   } else if (kind === 'repository') {
     const mode = text('mode') ?? 'remote';
     if (!(REPOSITORY_MODES as readonly string[]).includes(mode)) bad('mode', `\`mode\` is ${JSON.stringify(mode)}: one of ${REPOSITORY_MODES.join(', ')}`);
@@ -520,6 +582,10 @@ export function linksOf(page: LibraryPage): { readonly key: string; readonly pag
   const out: { key: string; page: string }[] = [];
   if (page.source && 'page' in page.source) out.push({ key: 'source', page: page.source.page });
   if (page.kind === 'crate') for (const m of page.members) out.push({ key: 'members', page: m });
+  if (page.kind === 'setup') {
+    const ends = new Set([...page.devices, ...page.routes.flatMap((r) => [r.from, r.to])].filter((p) => p !== COMPUTER));
+    for (const d of ends) out.push({ key: 'devices', page: d });
+  }
   if (page.kind === 'bundle') {
     if (page.device) out.push({ key: 'device', page: page.device });
     for (const m of slotted(page.slots)) out.push({ key: 'slots', page: m });
@@ -630,8 +696,8 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
   if (root !== undefined) {
     const read = readLibraryPage(root);
     if (!('problems' in read) && read.format === FORMAT) return [];
-    // version 2 is version 3 without the repository's kind: only the library's page changes
-    if (!('problems' in read) && read.format === FORMATS[1]) {
+    // versions 2 and 3 are version 4 without the repository's kind or the setup's: only the library's page changes
+    if (!('problems' in read) && (read.format === FORMATS[1] || read.format === FORMATS[2])) {
       const data = rewrite(root, 'format', () => FORMAT);
       return data === undefined ? [] : [{ path: `${LIBRARY_PAGE}.md`, data }];
     }

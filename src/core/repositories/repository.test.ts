@@ -68,17 +68,17 @@ describe('a repository page', () => {
   });
 });
 
-describe('the format’s third version', () => {
+describe('the format’s later versions', () => {
   it('comes from version 2 by its library page’s format alone', () => {
     const v2 = { 'universe.md': '---\nformat: cell-universe/2\ntitle: Studio\n---\n', 'crates/a.md': '---\nkind: crate\nmembers: []\n---\n' };
-    expect(migrateLibrary(v2)).toEqual([{ path: 'universe.md', data: '---\nformat: cell-universe/3\ntitle: Studio\n---\n' }]);
+    expect(migrateLibrary(v2)).toEqual([{ path: 'universe.md', data: '---\nformat: cell-universe/4\ntitle: Studio\n---\n' }]);
     expect(readLibrary(v2).format).toBe('cell-universe/2');
     expect(migrateLibrary({ ...v2, 'universe.md': root })).toEqual([]);
   });
 
   it('comes from version 1 in one pass, every page as before', () => {
     const files = migrateLibrary({ 'universe.md': '---\nformat: cell-universe/1\nname: Old\n---\n', 's.md': '---\nkind: sample\n---\n' });
-    expect(files.find((f) => f.path === 'universe.md')?.data).toBe('---\nformat: cell-universe/3\ntitle: Old\n---\n');
+    expect(files.find((f) => f.path === 'universe.md')?.data).toBe('---\nformat: cell-universe/4\ntitle: Old\n---\n');
     expect(files.find((f) => f.path === 's.md')?.data).toBe('---\nkind: recording\n---\n');
   });
 });
