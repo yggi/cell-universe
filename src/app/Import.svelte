@@ -1,7 +1,8 @@
 <script lang="ts">
   // Bringing things into the library: a Circuit Tracks pack split into its parts, WAV files as samples, the EP-133 later.
-  import { packPages, readPack, readTrace, readWavInfo, samplePages, scorePages, slug, tracePages, type LibraryFile, type Pack } from '../core';
+  import { packPages, peaksOfWav, readPack, readTrace, readWavInfo, samplePages, scorePages, slug, tracePages, type LibraryFile, type Pack } from '../core';
   import { inflate, sha256 } from '../web/codec';
+  import { keepPeaks } from '../web/peaks';
   import { play } from './audio';
   import { route } from './route.svelte';
   import { now, session } from './session.svelte';
@@ -55,16 +56,24 @@
         .split('/')
         .map((p) => slug(p, 'samples'))
         .join('/');
+      const peaks: { hash: string; bytes: Uint8Array }[] = [];
       for (const f of input.files ?? []) {
-        const got = await samplePages({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, { dir, sha256, added: now(), tags: ['imported'] });
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        const got = await samplePages({ name: f.name, bytes }, { dir, sha256, added: now(), tags: ['imported'] });
         if ('problem' in got) problems.push(got.problem);
         else if (known.has(got.hash)) skipped.push(f.name);
         else {
           known.add(got.hash);
           files.push(...got.files);
+          peaks.push({ hash: got.hash, bytes });
         }
       }
       if (files.length) await session.write(files);
+      // each file's peaks kept, so its page draws its waveform before reading it (decision 030)
+      for (const p of peaks) {
+        const got = peaksOfWav(p.bytes);
+        if (!('problem' in got)) await keepPeaks(session.store!, p.hash, got);
+      }
       input.value = '';
       session.status = `Imported ${files.length / 2} recording${files.length === 2 ? '' : 's'}${skipped.length ? `; ${skipped.length} already in the library` : ''}.`;
       session.problems = problems;

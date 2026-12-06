@@ -7,8 +7,11 @@ import {
   compositionOf,
   editPage,
   readWavInfo,
-  render,
+  peaksOfWav,
+  bounced,
+  BITS,
   slicePages,
+  type Depth,
   slices,
   withRecipe,
   type ItemPage,
@@ -28,6 +31,7 @@ import {
   type LibraryPage,
 } from '../core';
 import { sha256 } from '../web/codec';
+import { keepPeaks } from '../web/peaks';
 import { readBytes } from '../web/store';
 import { route } from './route.svelte';
 import { now, session } from './session.svelte';
@@ -137,22 +141,25 @@ export const chop = (page: ItemPage, recipe: Recipe, cuts: readonly number[], ti
     session.status = `${page.title} chopped into ${files.length} recordings beside it; it is unchanged.`;
   });
 
-/** The edit bounced: rendered at the source's own rate, mono 16-bit, as a new page with its own file. */
-export const bounce = (page: ItemPage, recipe: Recipe, title: string) =>
-  session.task('Bouncing…', async () => {
+/**
+ * The edit bounced (decision 029): rendered mono at `rate` (the source's own by default; another resamples it, through
+ * the renditions' resampler) and written at `depth` (32-bit float by default), as a new page with its own file.
+ */
+export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: number, depth: Depth = 'float32') =>
+  session.task(rate ? 'Resampling…' : 'Bouncing…', async () => {
     const source = await readBytes(session.store!, attachmentPath(page.name, page.attachment!));
     const info = readWavInfo(source);
     if ('problem' in info) throw new Error(info.problem);
-    const r = render(source, recipe, { rate: info.rate });
+    const to = rate ?? info.rate;
+    const r = bounced(source, recipe, to, depth);
     if ('problem' in r) throw new Error(r.problem);
-    const files = bouncedPage(
-      page,
-      await text(page.name),
-      { bytes: r.wav, hash: `sha256:${await sha256(r.wav)}`, rate: info.rate, frames: r.frames },
-      { title, taken: titleTaken, added: now() },
-    );
+    const hash = `sha256:${await sha256(r.wav)}`;
+    const files = bouncedPage(page, await text(page.name), { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] }, { title, taken: titleTaken, added: now() });
     if ('problem' in files) throw new Error(files.problem);
     await session.write(files);
-    session.status = `Bounced ${title}: a file of its own${r.clipped ? `, ${r.clipped} samples clipped` : ''}.`;
+    const peaks = peaksOfWav(r.wav);
+    if (!('problem' in peaks)) await keepPeaks(session.store!, hash, peaks); // decision 030
+    const resampled = to !== info.rate ? `, resampled from ${info.rate} to ${to} Hz` : '';
+    session.status = `Bounced ${title}: a file of its own${resampled}${r.clipped ? `, ${r.clipped} samples clipped` : ''}.`;
     route.go('recordings', files[1]!.path.slice(0, -3));
   });

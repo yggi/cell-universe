@@ -1,13 +1,16 @@
 <script lang="ts">
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles, fades, gain, reverse,
   // normalise), heard as it will sound, zoomed to the selection, chopped at cuts; then saved as a new recording beside
-  // it, bounced to a file of its own, or chopped into several. Overwriting the original's recipe is a choice, asked.
-  // The pictures are cell-ui's Waveform and Spectrograph on one view, the edit drawn over both by cell-ui's edit layers
-  // (decision 028); under them, the spectrum of what plays, or a harmonograph tuned to the selection's pitch and a fifth.
+  // it, bounced to a file of its own at its rate or resampled to another, 32-bit float by default (decision 029), or
+  // chopped into several. Overwriting the original's recipe is a choice, asked.
+  // The pictures are cell-ui's Waveform and, on the same view, its Spectrograph or Scalogram, the edit drawn over both by
+  // cell-ui's edit layers (decision 028); or under the waveform, the spectrum of what plays, or a harmonograph tuned to
+  // the selection's pitch and a fifth.
   import type { Geometry } from '@yggi/cell-ui/web';
-  import { Harmonograph, Markers, Ramps, Region, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
+  import { Harmonograph, Markers, Ramps, Region, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
-  import { decodeWav, render, type ItemPage, type Recipe } from '../core';
+  import { decodeWav, peaksOf, peaksTake, render, type Depth, type ItemPage, type Peaks, type Recipe } from '../core';
+  import { keepPeaks } from '../web/peaks';
   import { play, playbackTap, playhead, stop } from './audio';
   import { dialogs } from './dialogs.svelte';
   import { theme } from './theme.svelte';
@@ -15,14 +18,20 @@
   import { selectionPitch } from './selection-pitch';
   import { session } from './session.svelte';
 
-  let { page, wav }: { page: ItemPage; wav: Uint8Array } = $props();
+  /** The file, once read; until then its kept peaks draw the waveform alone (decision 030). */
+  let { page, wav, peaks }: { page: ItemPage; wav: Uint8Array | null; peaks?: Peaks } = $props();
 
   const decoded = $derived.by(() => {
+    if (!wav) return null;
     const d = decodeWav(wav);
     if ('problem' in d || !d.channels.length) return null;
     const n = d.channels[0]!.length;
-    const mono = new Float32Array(n);
-    for (const c of d.channels) for (let i = 0; i < n; i++) mono[i]! += c[i]! / d.channels.length;
+    // a mono file is its own mix: no copy, as a take's is (a 300 s take opens without one, #15)
+    let mono = d.channels[0]!;
+    if (d.channels.length > 1) {
+      mono = new Float32Array(n);
+      for (const c of d.channels) for (let i = 0; i < n; i++) mono[i]! += c[i]! / d.channels.length;
+    }
     return { rate: d.rate, frames: n, mono, take: { channels: [mono], sampleRate: d.rate } };
   });
   const frames = $derived(decoded?.frames ?? 1);
@@ -34,13 +43,44 @@
   let chopping = $state(false);
   /** The seconds shown, shared by the waveform and the spectrogram. */
   let view = $state<[number, number]>([0, 1]);
-  /** The picture under the waveform: the take's spectrogram, the spectrum of what plays, or the harmonograph. */
-  let under = $state<'spectrogram' | 'spectrum' | 'harmonograph' | 'none'>('spectrogram');
+  /** The picture under the waveform: the take's spectrogram or scalogram, the spectrum of what plays, or the harmonograph. */
+  let under = $state<'spectrogram' | 'scalogram' | 'spectrum' | 'harmonograph' | 'none'>('spectrogram');
   let tap = $state.raw(playbackTap());
   let title = $state('');
+  /** A bounce's rate, when it resamples (decision 029): 0 keeps the file's own. */
+  let resampleTo = $state(0);
+  /** A bounce's depth: 32-bit float by default, as a take is. */
+  let depth = $state<Depth>('float32');
+  /** Rates a bounce resamples to: the devices' first. */
+  const RATES = [
+    [48000, '48 kHz · Circuit Tracks'],
+    [46875, '46.875 kHz · EP-133'],
+    [44100, '44.1 kHz'],
+    [32000, '32 kHz'],
+    [22050, '22.05 kHz'],
+  ] as const;
+  // A recording opened with no peaks kept keeps them now, once its file is decoded, for the next time (decision 030).
+  $effect(() => {
+    if (!decoded || peaks || !page.hash || !session.store) return;
+    const { mono, rate: r } = decoded;
+    const hash = page.hash;
+    const store = session.store;
+    const t = setTimeout(() => void keepPeaks(store, hash, peaksOf(mono, r)), 1000);
+    return () => clearTimeout(t);
+  });
+
+  // The first time the waveform draws for a page, a mark a test times the page's opening by (tools/page/e2e.mjs).
+  let drawn = false;
+  const waveDrawn = () => {
+    if (drawn) return;
+    drawn = true;
+    performance.mark('cell-universe:waveform', { detail: page.name });
+  };
   $effect.pre(() => {
+    drawn = false;
     draft = { ...page.recipe };
     cuts = [];
+    resampleTo = 0;
     view = [0, (decoded?.frames ?? 1) / (decoded?.rate ?? 48000)];
     title = `${page.title} edit`;
   });
@@ -84,8 +124,17 @@
   const toFrames = (v: string) => Math.max(0, Math.round((Number(v) / 1000) * rate));
   const length = $derived(((end - start) / rate).toFixed(3));
 
+  const kHz = (r: number) => `${r / 1000} kHz`;
+  function resampling(to: number) {
+    // the title follows the rate while it is still the one suggested
+    if (title === `${page.title} edit` || (resampleTo && title === `${page.title} at ${kHz(resampleTo)}`)) title = to ? `${page.title} at ${kHz(to)}` : `${page.title} edit`;
+    resampleTo = to;
+  }
+
   async function hearDraft() {
-    const r = render(wav, draft, { rate });
+    // heard at the rate it will be bounced at, so a resample is heard through its filter
+    if (!wav) return;
+    const r = render(wav, draft, { rate: resampleTo || rate });
     if ('problem' in r) session.problems = [r.problem];
     else await play(r.wav, draft.reverse ? Number.NaN : sec(start)); // reversed, it has no place in the recording's time
   }
@@ -105,7 +154,15 @@
   }
 </script>
 
-{#if decoded}
+{#if !decoded && peaks}
+  <!-- the waveform from the kept peaks while the file is read: the editor comes with it -->
+  <div class="editor">
+    <div class="wave reading">
+      <Waveform take={peaksTake(peaks)} look={theme.look} label="{page.title}'s waveform" onframe={waveDrawn} />
+    </div>
+    <p class="soft small" role="status">Reading the file…</p>
+  </div>
+{:else if decoded}
   <div class="editor">
     <div class="tools">
       <div class="seg" role="group" aria-label="Zoom">
@@ -119,6 +176,7 @@
       {#if cuts.length}<button class="ghost" onclick={() => (cuts = [])}>Clear cuts</button>{/if}
       <div class="seg" role="group" aria-label="Under the waveform">
         <button class="ghost" aria-pressed={under === 'spectrogram'} onclick={() => (under = 'spectrogram')}>Spectrogram</button>
+        <button class="ghost" aria-pressed={under === 'scalogram'} onclick={() => (under = 'scalogram')}>Scalogram</button>
         <button class="ghost" aria-pressed={under === 'spectrum'} onclick={() => (under = 'spectrum')}>Spectrum</button>
         <button class="ghost" aria-pressed={under === 'harmonograph'} onclick={() => (under = 'harmonograph')}>Harmonograph</button>
         <button class="ghost" aria-pressed={under === 'none'} onclick={() => (under = 'none')}>None</button>
@@ -152,11 +210,15 @@
       />
     {/snippet}
     <div class="wave">
-      <Waveform take={decoded.take} playhead={at} bind:view look={theme.look} label="{page.title}'s waveform" overlay={edit} />
+      <Waveform take={decoded.take} playhead={at} bind:view look={theme.look} label="{page.title}'s waveform" overlay={edit} onframe={waveDrawn} />
     </div>
     {#if under === 'spectrogram'}
       <div class="graph">
         <Spectrograph take={decoded.take} playhead={at} bind:view look={theme.look} label="{page.title}'s spectrogram" overlay={edit} />
+      </div>
+    {:else if under === 'scalogram'}
+      <div class="graph">
+        <Scalogram take={decoded.take} playhead={at} bind:view look={theme.look} label="{page.title}'s scalogram" overlay={edit} />
       </div>
     {:else if under === 'spectrum'}
       <div class="graph">
@@ -179,7 +241,7 @@
 
     <div class="transport">
       <button class="primary" onclick={hearDraft}>▶ {dirty ? 'The edit' : 'Play'}</button>
-      {#if dirty}<button onclick={() => play(wav)}>▶ The original</button>{/if}
+      {#if dirty && wav}<button onclick={() => play(wav)}>▶ The original</button>{/if}
       <button onclick={stop} aria-label="Stop">■</button>
     </div>
 
@@ -218,6 +280,13 @@
         <span class="label">Gain <span class="num">{(draft.gain ?? 0) > 0 ? '+' : ''}{(draft.gain ?? 0).toFixed(1)} dB</span></span>
         <input type="range" min="-24" max="12" step="0.5" value={draft.gain ?? 0} oninput={(e) => set({ gain: Number(e.currentTarget.value) })} />
       </label>
+      <label>
+        <span class="label">Resample to</span>
+        <select value={resampleTo} onchange={(e) => resampling(Number(e.currentTarget.value))}>
+          <option value={0}>Its own, {kHz(rate)}</option>
+          {#each RATES.filter(([r]) => r !== rate) as [r, name] (r)}<option value={r}>{name}</option>{/each}
+        </select>
+      </label>
       <div class="flags">
         <button class="flag" aria-pressed={!!draft.reverse} onclick={() => set({ reverse: !draft.reverse })}>Reverse</button>
         <button class="flag" aria-pressed={!!draft.normalise} onclick={() => set({ normalise: !draft.normalise })}>Normalise</button>
@@ -225,20 +294,35 @@
       </div>
     </div>
 
-    {#if dirty || cuts.length}
+    {#if dirty || cuts.length || resampleTo}
       <div class="commit">
         <label class="name"><span class="label">New title</span><input bind:value={title} /></label>
         <div class="actions">
-          {#if cuts.length}
+          {#if resampleTo}
+            <button class="primary" disabled={session.busy || !title.trim()} onclick={() => bounce(page, draft, title.trim(), resampleTo, depth)}>
+              Resample to {kHz(resampleTo)}
+            </button>
+          {:else if cuts.length}
             <button class="primary" disabled={session.busy || !title.trim()} onclick={() => chop(page, draft, cuts, title.trim())}>Chop into {cuts.length + 1}</button>
           {:else}
             <button class="primary" disabled={session.busy || !title.trim()} onclick={() => saveEdit(page, draft, title.trim())}>Save as a new recording</button>
           {/if}
-          <button disabled={session.busy || !title.trim()} onclick={() => bounce(page, draft, title.trim())}>Bounce to a new file</button>
-          {#if dirty && !cuts.length}<button class="ghost danger" disabled={session.busy} onclick={overwrite}>Overwrite the original…</button>{/if}
+          {#if !resampleTo}<button disabled={session.busy || !title.trim()} onclick={() => bounce(page, draft, title.trim(), undefined, depth)}>Bounce to a new file</button>{/if}
+          <label class="depth">
+            <span class="label">As</span>
+            <select bind:value={depth}>
+              <option value="float32">32-bit float</option>
+              <option value="pcm24">24-bit</option>
+              <option value="pcm16">16-bit</option>
+            </select>
+          </label>
+          {#if dirty && !cuts.length && !resampleTo}<button class="ghost danger" disabled={session.busy} onclick={overwrite}>Overwrite the original…</button>{/if}
         </div>
         <p class="soft small">
-          A new recording keeps this one's file and its own recipe; a bounce writes the edit as a file of its own. {page.title} stays as it is either way.
+          {resampleTo
+            ? `A resample writes the edit at ${kHz(resampleTo)} as a file of its own, mono, through the renditions' resampler.`
+            : "A new recording keeps this one's file and its own recipe; a bounce writes the edit as a file of its own."}
+          {page.title} stays as it is either way.
         </p>
       </div>
     {/if}
@@ -334,6 +418,11 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
+  }
+  .depth {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
   }
   .name {
     display: flex;

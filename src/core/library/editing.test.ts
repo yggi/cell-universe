@@ -84,4 +84,12 @@ describe('an edit bounced', () => {
     const page = read({ 'recordings/kick-short.md': text(files[1]!) }).pages.get('recordings/kick-short');
     expect(page).toMatchObject({ attachment: 'kick-short.wav', hash: B, frames: 800, channels: 1, recipe: {}, source: { page: 'recordings/kick' } });
   });
+
+  it("records a resampled bounce's rate and bits, and says it was resampled", () => {
+    const files = bouncedPage(kick(), KICK, { bytes: new Uint8Array(8), hash: B, rate: 46875, frames: 977, bits: 32 }, { title: 'Kick EP', taken: () => false });
+    if ('problem' in files) throw new Error(files.problem);
+    const md = text(files[1]!);
+    expect(read({ 'recordings/kick-ep.md': md }).pages.get('recordings/kick-ep')).toMatchObject({ rate: 46875, bits: 32, frames: 977 });
+    expect(md).toContain('resampled to 46875 Hz');
+  });
 });

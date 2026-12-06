@@ -16,7 +16,7 @@ The owner wants editing that never loses the original unless asked, and editing 
   - zoom to the selection and back;
   - the draft heard as it will sound (rendered at the file's own rate), the original beside it.
 - **Saving makes a clone** (`src/core/library/editing.ts`, `editPage`): a new page in the original's folder, every key of the original kept, the edit's title and recipe, `source` the original's page link, the same attachment; the original's text is not changed.
-- **A bounce** (`bouncedPage`) is a clone with a file of its own: the draft rendered at the file's rate, mono 16-bit, written beside it, its hash and audio keys from the new file, no recipe.
+- **A bounce** (`bouncedPage`) is a clone with a file of its own: the draft rendered mono, at the file's rate or another and at a depth chosen, 32-bit float by default ([decision 029](029-a-bounce-chooses-its-rate-and-depth.md)), written beside it, its hash and audio keys from the new file, no recipe.
 - **A chop** (`slices`, `slicePages`) cuts the kept stretch at the cuts placed on the waveform: a clone per slice, numbered, each with the draft's edits within its stretch.
 - **Overwriting the original's recipe** (`withRecipe`) is offered apart, in the warning colour, and asks first: its file is never touched, but whatever holds it plays the new edit.
 - **Identity** (docs/format.md): a recording is its hash and its recipe; two pages with the same hash and the same recipe are one item kept twice, an edit with a recipe of its own is not.
