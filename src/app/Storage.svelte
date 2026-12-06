@@ -1,13 +1,14 @@
 <script lang="ts">
   import { hrefOf } from './route.svelte';
   // Where the library lives: its home in this browser, whether the browser keeps it, and the folder that mirrors it
-  // (decision 015).
+  // (decision 015), or the SilverBullet space it is kept in where the app is served beside one (decision 060).
+  import { remotes } from './remotes.svelte';
   import Icon from './Icon.svelte';
   import { session } from './session.svelte';
 
   const mb = (n?: number) => (n === undefined ? '?' : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(2)} GB`);
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : 'never');
-  const report = $derived(session.mirror?.report);
+  const report = $derived(session.backend?.report ?? session.mirror?.report);
   const share = $derived(session.storage?.used !== undefined && session.storage.quota ? Math.min(100, (100 * session.storage.used) / session.storage.quota) : 0);
   // a section of the context, given its subject (decision 034), which it does not need
   let {}: { subject?: unknown } = $props();
@@ -27,7 +28,26 @@
   </div>
 
   <div class="block">
-    {#if session.mirror}
+    {#if session.backend}
+      {@const b = session.backend}
+      <p class="row"><strong>Kept in SilverBullet</strong><a class="mono" href="{b.space}/" target="_blank" rel="noreferrer">{b.space}</a></p>
+      <p class="soft small">
+        This browser keeps a working copy, synced as you change it and every few seconds: pages whole, a recording's file fetched when it is wanted ({session.lazy.size} left in the space).
+        Last synced {when(b.synced)}{b.syncing ? ' · syncing…' : ''}.
+      </p>
+      {#if b.problem}<p class="warn small">{b.problem}</p>{/if}
+      <div class="actions">
+        <button class="primary" disabled={session.busy} onclick={() => session.syncBackend()}><Icon name="sync" />Sync now</button>
+        <button class="ghost" onclick={() => window.open(`${b.space}/`, '_blank', 'noreferrer')}>Open SilverBullet</button>
+      </div>
+      {#if report?.conflicts.length}
+        <p class="warn small">Left as they are on both sides, for you to settle (edit one side, it syncs):</p>
+        <ul class="warn small">
+          {#each report.conflicts as c (c.path)}<li><code>{c.path}</code>: {c.why}</li>{/each}
+        </ul>
+      {/if}
+      {#if remotes.states.size}<p class="soft small">Other spaces are repositories of their own, under Repositories.</p>{/if}
+    {:else if session.mirror}
       <p class="row"><strong>Mirror</strong><span class="mono">{session.mirror.folder.name}</span></p>
       <p class="soft small">
         Last synced {when(session.mirror.synced)}{#if session.mirrorPage}

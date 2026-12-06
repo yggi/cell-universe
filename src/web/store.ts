@@ -5,6 +5,11 @@ import { FORMAT, LIBRARY_PAGE, readLibrary, type Library, type LibraryFile } fro
 export interface Store {
   readonly label: string;
   readonly root: FileSystemDirectoryHandle;
+  /**
+   * Where a file not at home is read from when it is wanted (decision 060): an attachment a library kept in SilverBullet
+   * leaves in its space until then. It rejects a path it doesn't hold, as a missing file.
+   */
+  fallback?: (path: string) => Promise<Uint8Array>;
 }
 
 /** The library page a new home starts with; a mirror's own takes its place at the first sync (./mirror.ts). */
@@ -97,18 +102,25 @@ export async function removeFolder(store: Store, path: string): Promise<void> {
   }
 }
 
+/** A file's bytes: from home, else from the store's fallback where it has one (an attachment left in the backend's space). */
 export async function readBytes(store: Store, path: string): Promise<Uint8Array> {
-  const [dir, name] = await dirOf(store.root, path, false);
-  return new Uint8Array(await (await (await dir.getFileHandle(name)).getFile()).arrayBuffer());
+  try {
+    const [dir, name] = await dirOf(store.root, path, false);
+    return new Uint8Array(await (await (await dir.getFileHandle(name)).getFile()).arrayBuffer());
+  } catch (e) {
+    if (store.fallback && e instanceof DOMException && (e.name === 'NotFoundError' || e.name === 'TypeMismatchError')) return store.fallback(path);
+    throw e;
+  }
 }
 
 /** Every page's text and every other file's path, walking the library. */
-export async function load(store: Store): Promise<Library> {
+export async function load(store: Store, elsewhere: readonly string[] = []): Promise<Library> {
   const texts: Record<string, string> = {};
   const files: string[] = [];
   await walkFiles(store.root, async (path, handle) => {
     if (path.endsWith('.md')) texts[path] = await (await handle.getFile()).text();
     else files.push(path);
   });
-  return readLibrary(texts, files);
+  // attachments kept elsewhere (the backend's space, decision 060) stand beside their pages too
+  return readLibrary(texts, [...new Set([...files, ...elsewhere])]);
 }

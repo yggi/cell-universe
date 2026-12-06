@@ -42,7 +42,7 @@ async function next(): Promise<void> {
   if (!page || !isItem(page)) return;
   running++;
   try {
-    const decoded = decodeWav(await fileOf(page));
+    const decoded = decodeWav(await fileOf(page, false));
     const o = 'problem' in decoded ? null : outline(decoded.channels, COLUMNS);
     outlines.set(page.hash!, o);
     if (o) keep(page.hash!, o);

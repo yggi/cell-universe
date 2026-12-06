@@ -39,6 +39,28 @@ export interface SyncState {
 
 export const NEVER_SYNCED: SyncState = { version: 1, entries: {} };
 
+/**
+ * A home token for a file the mirror holds and the home doesn't yet (decision 060): an attachment of a library kept in
+ * SilverBullet, fetched when it is wanted. It is the mirror's token behind this prefix, so the home reads as unchanged.
+ */
+export const LAZY = 'lazy:';
+
+/** The files a state holds lazily, by path, with the mirror's token for each: where they are and which version. */
+export const lazyFiles = (state: SyncState): ReadonlyMap<string, string> =>
+  new Map(
+    Object.entries(state.entries)
+      .filter(([, s]) => s.home.startsWith(LAZY))
+      .map(([path, s]) => [path, s.mirror]),
+  );
+
+/** How a sync treats attachments a home leaves on the mirror until wanted. */
+export interface Laziness {
+  /** Whether a file new or changed on the mirror is left there, the home holding its place (an attachment). */
+  readonly lazy: (path: string) => boolean;
+  /** Whether the home still wants a lazy file (a page names it); one it doesn't is deleted from the mirror. */
+  readonly held: (path: string) => boolean;
+}
+
 export type Where = 'home' | 'mirror';
 
 /** A step of a plan: a copy, a deletion, a path changed on both sides to settle by its bytes, or a path gone from both. */
@@ -142,8 +164,14 @@ export async function syncSides(
   mirror: Side,
   state: SyncState,
   confirm: (steps: readonly Step[]) => boolean | Promise<boolean> = () => true,
+  laziness?: Laziness,
 ): Promise<{ readonly state: SyncState; readonly report: SyncReport } | { readonly problem: string }> {
-  const [hl, ml] = await Promise.all([home.list(), mirror.list()]);
+  const [listed, ml] = await Promise.all([home.list(), mirror.list()]);
+  // a lazy file stands at home as it was synced while a page holds it; let go, it reads as deleted at home
+  const real = new Set(listed.map((e) => e.path));
+  const lazy = new Set<string>();
+  for (const [path, s] of Object.entries(state.entries)) if (s.home.startsWith(LAZY) && !real.has(path) && (laziness?.held(path) ?? true)) lazy.add(path);
+  const hl = [...listed, ...[...lazy].map((path) => ({ path, token: state.entries[path]!.home }))];
   const planned = planSync(hl, ml, state);
   if ('problem' in planned) return planned;
   if (!(await confirm(planned.steps))) return { problem: 'the plan was not confirmed: nothing is done' };
@@ -162,7 +190,12 @@ export async function syncSides(
   // old one, so the next sync finds it again
   for (const step of planned.steps) {
     const { path } = step;
-    if (step.do === 'copy') {
+    if (step.do === 'copy' && step.from === 'mirror' && laziness?.lazy(path)) {
+      // left on the mirror: its place held at home by the mirror's token
+      const token = tokens.mirror.get(path)!;
+      entries[path] = { home: LAZY + token, mirror: token };
+      report.toHome.push(path);
+    } else if (step.do === 'copy') {
       const data = await side[step.from].get(path);
       const to = other(step.from);
       const written = await side[to].put(path, data);
@@ -170,7 +203,7 @@ export async function syncSides(
       entries[path] = { home: step.from === 'home' ? from : written, mirror: step.from === 'mirror' ? from : written, ...text(path, data) };
       (to === 'mirror' ? report.toMirror : report.toHome).push(path);
     } else if (step.do === 'delete') {
-      await side[step.on].remove(path);
+      if (!(step.on === 'home' && lazy.has(path))) await side[step.on].remove(path);
       delete entries[path];
       report.deleted.push({ path, on: step.on });
     } else if (step.do === 'forget') delete entries[path];

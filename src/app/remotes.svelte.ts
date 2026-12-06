@@ -29,8 +29,8 @@ import {
 } from '../core';
 import { cellsAtTag } from '../web/cells/github';
 import { remotePages, type RemotePage } from '../web/cells/client';
-import { spaceFile, spaceListing, spacePageFiles, spaceTexts } from '../web/silverbullet';
-import { readBytes, removeFolder, writeFiles } from '../web/store';
+import { keptFolderOf, keptSpaceFile, spaceListing, spacePageFiles, spaceTexts } from '../web/silverbullet';
+import { removeFolder } from '../web/store';
 import { cells } from './cells.svelte';
 import { dialogs } from './dialogs.svelte';
 import { route, viewOf } from './route.svelte';
@@ -56,7 +56,6 @@ class Remotes {
   private read = new Map<string, string>();
   /** A space's files by path, with when each last changed: an attachment's place in the cache. */
   private listed = new Map<string, Map<string, number>>();
-  private fetching = new Map<string, Promise<Uint8Array>>();
 
   /** A remote page, by name. */
   get(name: string): LibraryPage | undefined {
@@ -117,29 +116,13 @@ class Remotes {
     const address = root && this.states.get(root)?.address;
     if (!root || !address) return Promise.reject(new Error(`${name} keeps no file here: its repository has none to fetch`));
     const path = attachmentPath(name, attachment).slice(root.length + 1);
-    const kept = `${cacheOf(address)}/${this.listed.get(root)?.get(path) ?? 0}/${path}`;
-    let got = this.fetching.get(kept);
-    if (!got) {
-      const store = session.store;
-      got = (async () => {
-        if (store)
-          try {
-            return await readBytes(store, kept);
-          } catch {
-            // not kept yet
-          }
-        const bytes = await spaceFile(address, path);
-        if (store) await writeFiles(store, [{ path: kept, data: bytes }]).catch(() => undefined);
-        return bytes;
-      })().finally(() => this.fetching.delete(kept));
-      this.fetching.set(kept, got);
-    }
-    return got;
+    const version = String(this.listed.get(root)?.get(path) ?? 0);
+    return keptSpaceFile(session.store, keptFolderOf(address), address, path, version);
   }
 
   private drop(root: string): void {
     const address = this.states.get(root)?.address;
-    if (address && session.store) void removeFolder(session.store, cacheOf(address)).catch(() => undefined);
+    if (address && session.store) void removeFolder(session.store, keptFolderOf(address)).catch(() => undefined);
     this.listed.delete(root);
     this.read.delete(root);
     this.pages = new Map([...this.pages].filter(([name]) => !under(root, name)));
@@ -198,13 +181,14 @@ class Remotes {
   async addSpace(): Promise<boolean> {
     const address = await dialogs.text({
       title: 'Add a SilverBullet space',
-      body: `A SilverBullet ${SILVERBULLET_VERSION} space, read where it is, never copied. ${LOCAL_SPACE} is the space the local stack serves beside this app; a space on another origin can't be read from here, since SilverBullet allows no other site. Sign in to SilverBullet in this browser first.`,
+      body: `A SilverBullet ${SILVERBULLET_VERSION} space, read where it is, never copied: another space of the server this app is served beside, made in its Dashboard at /spaces/<name>${session.backend ? '' : `, or ${LOCAL_SPACE}, the space the local stack serves`}. A space on another origin can't be read from here, since SilverBullet allows no other site. Sign in to SilverBullet in this browser first.`,
       label: 'Address',
-      value: LOCAL_SPACE,
+      value: session.backend ? '' : LOCAL_SPACE,
       confirm: 'Add',
       check: (t) => {
         const u = spaceUrl(t, location.origin);
-        return typeof u === 'string' ? null : u.problem;
+        if (typeof u !== 'string') return u.problem;
+        return u === session.backend?.space ? 'This space keeps the library itself: its pages are already here' : null;
       },
     });
     if (address === null) return false;
@@ -265,13 +249,6 @@ class Remotes {
       route.go(viewOf(page.kind), home);
     });
   }
-}
-
-/** Where a space's fetched files are kept in the home: a hidden folder named by its address's hash (FNV-1a). */
-function cacheOf(address: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < address.length; i++) h = Math.imul(h ^ address.charCodeAt(i), 0x01000193);
-  return `.remote/${(h >>> 0).toString(16).padStart(8, '0')}`;
 }
 
 export const remotes = new Remotes();

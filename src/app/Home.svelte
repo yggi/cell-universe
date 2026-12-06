@@ -37,7 +37,11 @@
   <p class="soft">{session.busy ? 'Opening the library…' : 'The library did not open.'}</p>
 {:else}
   <ViewHead title={library.name ?? 'Library'}>
-    {library.format ?? FORMAT} · {session.store?.label}{session.mirror ? ` · mirrored to ${session.mirror.folder.name}` : ''}
+    {library.format ?? FORMAT} · {session.store?.label}{session.backend
+      ? ` · kept in SilverBullet at ${session.backend.space}`
+      : session.mirror
+        ? ` · mirrored to ${session.mirror.folder.name}`
+        : ''}
   </ViewHead>
 
   {#if old}

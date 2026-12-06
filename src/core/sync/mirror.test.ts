@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergePage, NEVER_SYNCED, planSync, syncSides, type Side, type SyncState } from './mirror';
+import { lazyFiles, LAZY, mergePage, NEVER_SYNCED, planSync, syncSides, type Laziness, type Side, type SyncState } from './mirror';
 
 /** A side in memory: its token a counter bumped on every write, as a file's modification time would be. */
 function memory(label: string, files: Record<string, string> = {}): Side & { files: Map<string, Uint8Array>; tokens: Map<string, string> } {
@@ -167,5 +167,54 @@ describe('two sides synced', () => {
     const mirror = memory('m');
     expect(await syncSides(home, mirror, NEVER_SYNCED, () => false)).toEqual({ problem: expect.stringContaining('not confirmed') });
     expect(mirror.files.size).toBe(0);
+  });
+});
+
+describe('a home that leaves attachments on the mirror until wanted (decision 060)', () => {
+  const lazy = (held: (p: string) => boolean = () => true): Laziness => ({ lazy: (p) => !p.endsWith('.md'), held });
+  const syncLazy = async (home: Side, mirror: Side, state: SyncState, held?: (p: string) => boolean) => {
+    const r = await syncSides(home, mirror, state, () => true, lazy(held));
+    if ('problem' in r) throw new Error(r.problem);
+    return r;
+  };
+
+  it('takes the pages home and holds the attachments’ places, fetching none, and a second sync does nothing', async () => {
+    const home = memory('h', { 'universe.md': 'u' });
+    const mirror = memory('m', { 'kick.md': PAGE, 'kick.wav': 'audio' });
+    let gets = 0;
+    const counted: Side = { ...mirror, get: (p) => (gets++, mirror.get(p)) };
+    const first = await syncLazy(home, counted, NEVER_SYNCED);
+    expect([...home.files.keys()].sort()).toEqual(['kick.md', 'universe.md']);
+    expect(gets).toBe(1);
+    expect(first.state.entries['kick.wav']).toEqual({ home: LAZY + mirror.tokens.get('kick.wav'), mirror: mirror.tokens.get('kick.wav') });
+    expect([...lazyFiles(first.state)]).toEqual([['kick.wav', mirror.tokens.get('kick.wav')]]);
+    const again = await syncLazy(home, counted, first.state);
+    expect(again.report).toEqual({ toMirror: [], toHome: [], deleted: [], merged: [], conflicts: [] });
+  });
+
+  it('follows a changed attachment by its token, lets go of one the mirror deleted, and sends one made at home', async () => {
+    const home = memory('h', { 'universe.md': 'u' });
+    const mirror = memory('m', { 'kick.md': PAGE, 'kick.wav': 'one', 'snare.wav': 's' });
+    const { state } = await syncLazy(home, mirror, NEVER_SYNCED);
+    await change(mirror, 'kick.wav', 'two');
+    await mirror.remove('snare.wav');
+    await change(home, 'hat.wav', 'h');
+    const r = await syncLazy(home, mirror, state);
+    expect(r.report).toMatchObject({ toHome: ['kick.wav'], toMirror: ['hat.wav'], deleted: [{ path: 'snare.wav', on: 'home' }] });
+    expect(lazyFiles(r.state).get('kick.wav')).toBe(mirror.tokens.get('kick.wav'));
+    expect(home.files.has('kick.wav')).toBe(false);
+  });
+
+  it('deletes from the mirror an attachment no page holds any more', async () => {
+    const home = memory('h', { 'universe.md': 'u' });
+    const mirror = memory('m', { 'kick.md': PAGE, 'kick.wav': 'one' });
+    const { state } = await syncLazy(home, mirror, NEVER_SYNCED);
+    await home.remove('kick.md');
+    const r = await syncLazy(home, mirror, state, () => false);
+    expect(r.report.deleted).toEqual([
+      { path: 'kick.md', on: 'mirror' },
+      { path: 'kick.wav', on: 'mirror' },
+    ]);
+    expect([...mirror.files.keys()]).toEqual(['universe.md']);
   });
 });
