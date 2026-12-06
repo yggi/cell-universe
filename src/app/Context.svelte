@@ -2,7 +2,7 @@
   // The right pane (decision 017): what the open page is and what it touches. Its kind, path and tags; its file to
   // download; the crates and packs it is in, to put it in or take it out; its links both ways; its frontmatter. With no
   // page open, the open view's own context: what the kind is, the MIDI connection and the drivers, where the library lives.
-  import { isItem, isSnapshot, linksOf, PACK_LAYOUT, rewrite, usages, ITEM_KINDS, STREAMS, type BundlePage, type CratePage, type LibraryPage } from '../core';
+  import { compositionOf, isItem, isSnapshot, linksOf, PACK_LAYOUT, rewrite, usages, ITEM_KINDS, STREAMS, type BundlePage, type CratePage, type LibraryPage } from '../core';
   import { readBytes } from '../web/store';
   import { downloadFile, downloadPage, inCrate, inPack, makeCrate, packSlotsFor } from './edits.svelte';
   import Drivers from './Drivers.svelte';
@@ -15,7 +15,11 @@
   import Storage from './Storage.svelte';
   import TagEditor from './TagEditor.svelte';
   import { askDelete, duplicate, retitle } from './pages.svelte';
-  import { askBundle, askMove } from './organize.svelte';
+  import { askBundle, askMove, askNewBundle } from './organize.svelte';
+  import { composer } from './composer.svelte';
+  import { dialogs } from './dialogs.svelte';
+  import { askNote } from './pages.svelte';
+  import { heldBy, ownerOf } from './places';
   import Properties from './Properties.svelte';
 
   const library = $derived(session.library);
@@ -63,6 +67,45 @@
       session.status = `${p.title} is now a ${kind}.`;
       route.go(viewOf(kind), p.name);
     });
+  /** What can be done from the open view: making and bringing in, where it belongs (decision 032). */
+  const doing = $derived.by(() => {
+    const out: { label: string; run: () => unknown; primary?: boolean }[] = [];
+    const v = route.view;
+    const importing = { label: '⇣ Import files', run: () => route.go('import') };
+    const recording = { label: '● Record', run: () => route.go('record') };
+    const composing = { label: '▦ Compose a pack', run: () => route.go('compose') };
+    if (v === 'overview') out.push({ ...importing, primary: true }, recording, composing);
+    if (v === 'recordings') out.push({ ...importing, primary: true }, recording);
+    if (v === 'scores') out.push({ ...importing, primary: true });
+    if (v === 'bundles') out.push({ ...composing, primary: true }, { label: '+ Bundle', run: () => askNewBundle() });
+    if (v === 'crates' || v === 'overview') out.push({ label: '+ Crate', run: newCrate });
+    if (v === 'data' || v === 'overview') out.push({ label: '+ Note', run: () => askNote() });
+    if (v === 'devices') out.push({ label: '⇄ MIDI log', run: () => route.go('midi') });
+    if (v === 'midi') out.push({ label: '⏚ Devices', run: () => route.go('devices') });
+    return out;
+  });
+  async function newCrate(): Promise<void> {
+    const t = await dialogs.text({ title: 'A new crate', label: 'Title', placeholder: 'Favourites', confirm: 'Make' });
+    if (t) await makeCrate(t, []);
+  }
+  const composable = $derived(
+    page?.kind === 'bundle' && (page.layout === PACK_LAYOUT || (page.layout === undefined && page.device === undefined && Object.keys(page.slots).length > 0)),
+  );
+  async function compose(p: BundlePage): Promise<void> {
+    if (composer.dirty && composer.current.bundle !== p.name) {
+      const yes = await dialogs.ask({
+        title: 'Leave the pack being composed?',
+        body: `${composer.current.title} has changes not saved; opening ${p.title} sets them aside.`,
+        confirm: 'Open',
+        danger: true,
+      });
+      if (!yes) return;
+    }
+    if (composer.current.bundle !== p.name || !composer.dirty) composer.set(compositionOf(p), false);
+    route.go('compose');
+  }
+  const owner = $derived(page && library ? ownerOf(page, library.pages) : undefined);
+  const held = $derived(page?.kind === 'device' ? heldBy(page, all) : undefined);
   const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => notify(`Copied ${t}`, 'info'));
 </script>
 
@@ -128,6 +171,29 @@
       </dl>
       <TagEditor {page} />
     </section>
+
+    {#if owner || held || composable}
+      <section>
+        <h2 class="label">{page.kind === 'device' ? 'Holds' : 'Belongs to'}</h2>
+        {#if owner}
+          <p><span class="key">device</span> <a href="#/devices/{owner.name}">{owner.title}</a></p>
+        {/if}
+        {#if held}
+          <ul class="links">
+            <li><span class="key">bundles</span><span class="num">{held.bundles.length}</span></li>
+            <li>
+              <span class="key">snapshots</span><span class="num">{held.snapshots.length}</span>{#if held.snapshots[0]}<a href={href(held.snapshots[0].name)}>the latest</a>{/if}
+            </li>
+            <li><span class="key">instruments</span><span class="num">{held.instruments.length}</span></li>
+          </ul>
+          <p class="soft small">Listed under the device in the tree.</p>
+          <div class="actions"><button onclick={() => route.go('midi')}>⇄ MIDI log</button></div>
+        {/if}
+        {#if composable && page.kind === 'bundle'}
+          <div class="actions"><button class="primary" onclick={() => compose(page)} disabled={session.busy}>▦ Open in the composer</button></div>
+        {/if}
+      </section>
+    {/if}
 
     <section>
       <h2 class="label">Export</h2>
@@ -226,75 +292,85 @@
       <h2 class="label">Properties</h2>
       <Properties {page} />
     </section>
-  {:else if route.view === 'devices'}
-    <section>
-      <h2 class="label">MIDI</h2>
-      {#if devices.midi}
-        <p><span class="led on"></span><strong>Connected</strong></p>
-        <p class="soft small">
-          Reading a device sends only what its maker documents, or what its maker's own tool was recorded sending; nothing is written to a device (decision 004).
-        </p>
-        <button onclick={() => devices.scan()}>Look again</button>
-      {:else}
-        <p><span class="led"></span><strong>Not connected</strong></p>
-        <button class="primary" onclick={() => devices.connect()}>Connect MIDI</button>
-        {#if devices.error}<p class="warn small">{devices.error}</p>{/if}
-      {/if}
-    </section>
-    <section>
-      <h2 class="label">Drivers</h2>
-      <Drivers />
-    </section>
-  {:else if route.view === 'overview'}
-    <section>
-      <h2 class="label">Where it lives</h2>
-      <Storage />
-    </section>
-  {:else if route.view === 'midi'}
-    <section>
-      <h2 class="label">Named controls</h2>
-      <p class="soft small">
-        A message's channel and number, known by a name: a driver names what its vendor documents; the rest you learn, and the name is kept on the device's page (<code>
-          controls:
-        </code>).
-      </p>
-      <p class="soft small">A learned name is shown in green and wins over a driver's. A setup will route by these names.</p>
-    </section>
-    <section>
-      <h2 class="label">Traces</h2>
-      <p class="soft small">
-        A recording of the wire, both ways, kept as a <code>.midi-trace.json</code> under <code>traces/</code>: what a fact about a device can name as its source.
-      </p>
-    </section>
-  {:else if route.view === 'record'}
-    <section>
-      <h2 class="label">Record</h2>
-      <p class="soft small">Open an input, set the gain and the trigger on the meter, and watch a take start and end in preview; arm it, and the next take is kept.</p>
-      <p class="soft small">A take is kept raw, as the input gave it; its gain goes in the page's recipe, and the sample editor trims it on a clone.</p>
-    </section>
-  {:else if route.view === 'tags'}
-    <section>
-      <h2 class="label">Tags</h2>
-      <p class="soft small">A tag is a word in a page's frontmatter (<code>tags: [a, b]</code>), kept lower case, its words joined by <code>-</code>.</p>
-      <p class="soft small">Add one in a page's context; rename one or take it off every page from its own view here.</p>
-    </section>
-  {:else if view && 'kinds' in view}
-    <section>
-      <h2 class="label">{view.label}</h2>
-      {#each view.kinds as k (k)}
-        <p class="about"><KindTag kind={k} /> <span>{ABOUT[k] ?? KIND_PLURAL[k]}</span></p>
-      {/each}
-      <p class="soft small">Pick one in the tree or the table to see it here.</p>
-    </section>
   {:else}
-    <section>
-      <h2 class="label">{view?.label ?? ''}</h2>
-      <p class="soft small">
-        {route.view === 'compose'
-          ? 'Drag pages from the tree or the list into the slots; a pack is saved as a bundle, then built as a file.'
-          : 'Files come in as pages beside their attachments; nothing is changed in them.'}
-      </p>
-    </section>
+    {#if doing.length}
+      <section>
+        <h2 class="label">Do</h2>
+        <div class="actions">
+          {#each doing as d (d.label)}<button class:primary={d.primary} onclick={d.run} disabled={session.busy && d.label.startsWith('+')}>{d.label}</button>{/each}
+        </div>
+      </section>
+    {/if}
+    {#if route.view === 'devices'}
+      <section>
+        <h2 class="label">MIDI</h2>
+        {#if devices.midi}
+          <p><span class="led on"></span><strong>Connected</strong></p>
+          <p class="soft small">
+            Reading a device sends only what its maker documents, or what its maker's own tool was recorded sending; nothing is written to a device (decision 004).
+          </p>
+          <button onclick={() => devices.scan()}>Look again</button>
+        {:else}
+          <p><span class="led"></span><strong>Not connected</strong></p>
+          <button class="primary" onclick={() => devices.connect()}>Connect MIDI</button>
+          {#if devices.error}<p class="warn small">{devices.error}</p>{/if}
+        {/if}
+      </section>
+      <section>
+        <h2 class="label">Drivers</h2>
+        <Drivers />
+      </section>
+    {:else if route.view === 'overview'}
+      <section>
+        <h2 class="label">Where it lives</h2>
+        <Storage />
+      </section>
+    {:else if route.view === 'midi'}
+      <section>
+        <h2 class="label">Named controls</h2>
+        <p class="soft small">
+          A message's channel and number, known by a name: a driver names what its vendor documents; the rest you learn, and the name is kept on the device's page (<code>
+            controls:
+          </code>).
+        </p>
+        <p class="soft small">A learned name is shown in green and wins over a driver's. A setup will route by these names.</p>
+      </section>
+      <section>
+        <h2 class="label">Traces</h2>
+        <p class="soft small">
+          A recording of the wire, both ways, kept as a <code>.midi-trace.json</code> under <code>traces/</code>: what a fact about a device can name as its source.
+        </p>
+      </section>
+    {:else if route.view === 'record'}
+      <section>
+        <h2 class="label">Record</h2>
+        <p class="soft small">Open an input, set the gain and the trigger on the meter, and watch a take start and end in preview; arm it, and the next take is kept.</p>
+        <p class="soft small">A take is kept raw, as the input gave it; its gain goes in the page's recipe, and the sample editor trims it on a clone.</p>
+      </section>
+    {:else if route.view === 'tags'}
+      <section>
+        <h2 class="label">Tags</h2>
+        <p class="soft small">A tag is a word in a page's frontmatter (<code>tags: [a, b]</code>), kept lower case, its words joined by <code>-</code>.</p>
+        <p class="soft small">Add one in a page's context; rename one or take it off every page from its own view here.</p>
+      </section>
+    {:else if view && 'kinds' in view}
+      <section>
+        <h2 class="label">{view.label}</h2>
+        {#each view.kinds as k (k)}
+          <p class="about"><KindTag kind={k} /> <span>{ABOUT[k] ?? KIND_PLURAL[k]}</span></p>
+        {/each}
+        <p class="soft small">Pick one in the tree or the table to see it here.</p>
+      </section>
+    {:else}
+      <section>
+        <h2 class="label">{view?.label ?? ''}</h2>
+        <p class="soft small">
+          {route.view === 'compose'
+            ? 'Drag pages from the tree or the list into the slots; a pack is saved as a bundle, then built as a file.'
+            : 'Files come in as pages beside their attachments; nothing is changed in them.'}
+        </p>
+      </section>
+    {/if}
   {/if}
 </aside>
 

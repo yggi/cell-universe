@@ -130,6 +130,7 @@
 <div class="bar">
   <input type="search" placeholder="Filter {pages.length}" bind:value={filter} aria-label="Filter" />
   {#if kinds.includes('recording') || kinds.includes('score')}<button onclick={() => route.go('import')}>⇣ Import</button>{/if}
+  {#if kinds.includes('recording')}<button onclick={() => route.go('record')}>● Record</button>{/if}
   {#if kinds.includes('bundle')}<button onclick={() => askNewBundle()} disabled={session.busy}>+ Bundle</button>
     <button onclick={() => route.go('compose')}>▦ Compose a pack</button>{/if}
   {#if kinds.includes('crate')}<button onclick={newCrate} disabled={session.busy}>+ Crate</button>{/if}
@@ -240,11 +241,6 @@
   .tag:hover {
     color: var(--accent);
     border-color: var(--accent);
-  }
-  .about {
-    color: var(--soft);
-    max-width: 46rem;
-    margin: 0.5rem 0 0;
   }
   .label {
     display: flex;

@@ -1,0 +1,242 @@
+<script lang="ts">
+  // Where the app is, as a trail across the bar: the library, the view or the device a page belongs under, its folders,
+  // then the page, whose ▾ lists the pages beside it to step to. A folder's crumb filters nothing: it says where the page
+  // is kept, and its whole path is its title.
+  import type { LibraryPage } from '../core';
+  import { folderOf } from './kinds';
+  import KindTag from './KindTag.svelte';
+  import { ownerOf } from './places';
+  import { route, VIEWS, viewOf } from './route.svelte';
+  import { session } from './session.svelte';
+
+  interface Crumb {
+    readonly label: string;
+    readonly href?: string;
+    readonly title?: string;
+    readonly dim?: boolean;
+  }
+
+  const map = $derived(session.library?.pages ?? new Map<string, LibraryPage>());
+  const view = $derived(VIEWS.find((v) => v.id === route.view)!);
+  const page = $derived(route.page && route.view !== 'tags' ? map.get(route.page) : undefined);
+  const owner = $derived(page ? ownerOf(page, map) : undefined);
+  const trail = $derived.by((): Crumb[] => {
+    const out: Crumb[] = [];
+    if (route.view === 'overview' && !route.page) return out;
+    if (page && owner) {
+      out.push({ label: 'Devices', href: '#/devices' });
+      out.push({ label: owner.title, href: `#/devices/${owner.name}` });
+      return out;
+    }
+    if (!route.page) return out;
+    out.push({ label: view.label, href: `#/${view.id}` });
+    if (page) {
+      const dir = folderOf(page.name);
+      // a folder named as its view (recordings/ under Recordings) says nothing the view's crumb did not
+      const parts = (dir ? dir.split('/') : []).filter((p, i) => !(i === 0 && p === view.id));
+      // a long path shows its first and last folder; the rest is in the title of the dots
+      const shown = parts.length > 3 ? [parts[0]!, '…', parts.at(-1)!] : parts;
+      for (const p of shown) out.push({ label: p, dim: true, title: dir });
+    }
+    return out;
+  });
+  const here = $derived(page ? page.title : route.view === 'tags' && route.page ? `#${route.page}` : route.page ? route.page : route.view === 'overview' ? 'Library' : view.label);
+  const siblings = $derived.by(() => {
+    if (!page) return [];
+    const dir = folderOf(page.name);
+    return [...map.values()]
+      .filter((p) => (owner ? ownerOf(p, map)?.name === owner.name : p.kind === page.kind && folderOf(p.name) === dir && !ownerOf(p, map)))
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+  });
+  const at = $derived(page ? siblings.findIndex((p) => p.name === page.name) : -1);
+  const step = (by: number) => {
+    const next = siblings[at + by];
+    if (next) route.go(viewOf(next.kind), next.name);
+  };
+
+  let open = $state(false);
+  let box = $state<HTMLElement>();
+  $effect(() => {
+    void route.page;
+    open = false;
+  });
+  $effect(() => {
+    if (!open) return;
+    box?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+    const away = (e: PointerEvent) => !box?.contains(e.target as Node) && (open = false);
+    addEventListener('pointerdown', away);
+    return () => removeEventListener('pointerdown', away);
+  });
+</script>
+
+<nav class="crumbs" aria-label="Where">
+  <ol>
+    {#if route.view !== 'overview' || route.page}
+      <li class="root"><a href="#/overview" title="The library">Library</a></li>
+    {/if}
+    {#each trail as c, i (i)}
+      <li class:dim={c.dim} title={c.title}>
+        {#if c.href}<a href={c.href}>{c.label}</a>{:else}<span>{c.label}</span>{/if}
+      </li>
+    {/each}
+    <li class="here" bind:this={box}>
+      {#if page}<KindTag {page} />{/if}
+      <span class="t" aria-current="page" title={page ? `${page.name}.md` : undefined}>{here}</span>
+      {#if siblings.length > 1}
+        <span class="stepper">
+          <button class="ghost" aria-label="The page before" title="The page before" disabled={at <= 0} onclick={() => step(-1)}>‹</button>
+          <button
+            class="ghost count num"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            title="The pages beside it"
+            onclick={() => (open = !open)}
+            onkeydown={(e) => e.key === 'Escape' && (open = false)}
+          >
+            {at + 1}/{siblings.length} ▾
+          </button>
+          <button class="ghost" aria-label="The page after" title="The page after" disabled={at >= siblings.length - 1} onclick={() => step(1)}>›</button>
+        </span>
+        {#if open}
+          <ul class="menu" role="listbox" aria-label="The pages beside it">
+            {#each siblings as s (s.name)}
+              <li role="option" aria-selected={s.name === page?.name}>
+                <a href="#/{viewOf(s.kind)}/{s.name}" aria-current={s.name === page?.name ? 'page' : undefined} onclick={() => (open = false)}>{s.title}</a>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      {/if}
+    </li>
+  </ol>
+</nav>
+
+<style>
+  .crumbs {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    font-size: 0.85rem;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 0 1 auto;
+    white-space: nowrap;
+  }
+  li + li::before {
+    content: '›';
+    color: var(--faint);
+    padding: 0 0.45rem;
+    flex: none;
+  }
+  li > a,
+  li > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--soft);
+    text-decoration: none;
+    padding: 0.15rem 0.3rem;
+    border-radius: 2px;
+  }
+  li > a:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+  li.root {
+    flex: none;
+  }
+  .dim > span {
+    font: 500 0.78rem var(--mono);
+    color: var(--faint);
+  }
+  .here {
+    position: relative;
+    flex: 0 0.2 auto;
+    gap: 0.35rem;
+  }
+  .here .t {
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0;
+  }
+  .stepper {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    margin-left: 0.2rem;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+  }
+  .stepper button {
+    min-height: 24px;
+    min-width: 22px;
+    padding: 0 0.3rem;
+    font-size: 0.85rem;
+    color: var(--soft);
+  }
+  .stepper .count {
+    font: 0.72rem var(--mono);
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    border-radius: 0;
+  }
+  .menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 30;
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0;
+    min-width: 14rem;
+    max-width: 24rem;
+    max-height: 60vh;
+    overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .menu li::before {
+    content: none;
+  }
+  .menu a {
+    display: block;
+    width: 100%;
+    padding: 0.35rem 0.8rem;
+    color: var(--text);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .menu a:hover {
+    background: var(--hover);
+  }
+  .menu a[aria-current='page'] {
+    background: var(--accent-soft);
+    box-shadow: inset 2px 0 0 var(--accent);
+    font-weight: 600;
+  }
+  @media (max-width: 640px) {
+    li:not(.here) {
+      display: none;
+    }
+  }
+  @media (pointer: coarse) {
+    .stepper button {
+      min-height: 36px;
+      min-width: 36px;
+    }
+  }
+</style>

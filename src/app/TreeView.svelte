@@ -21,7 +21,7 @@
     isOpen,
     toggle,
     onactivate,
-    selected = null,
+    selected = () => false,
     row,
     dragData,
     canDrop,
@@ -32,7 +32,8 @@
     isOpen: (node: TreeNode<T>) => boolean;
     toggle: (node: TreeNode<T>) => void;
     onactivate: (node: TreeNode<T>) => void;
-    selected?: string | null;
+    /** Whether a row is the one open; the same page may stand in several places. */
+    selected?: (node: TreeNode<T>) => boolean;
     row: Snippet<[TreeNode<T>, { depth: number; open: boolean }]>;
     /** What a row carries when dragged, if it can be. */
     dragData?: (node: TreeNode<T>) => string | undefined;
@@ -63,7 +64,7 @@
 
   /** The row that takes the tab stop: the one last focused, else the selected one, else the first. */
   let active = $state<string | null>(null);
-  const stop = $derived(flat.some((f) => f.node.id === active) ? active : flat.some((f) => f.node.id === selected) ? selected : (flat[0]?.node.id ?? null));
+  const stop = $derived(flat.some((f) => f.node.id === active) ? active : ((flat.find((f) => selected(f.node)) ?? flat[0])?.node.id ?? null));
   let root = $state<HTMLElement>();
 
   const focus = (id: string | undefined) => {
@@ -71,6 +72,12 @@
     active = id;
     root?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)?.focus();
   };
+
+  // the open page's row is brought into sight when it changes, not while the person scrolls
+  const first = $derived(flat.find((f) => selected(f.node))?.node.id);
+  $effect(() => {
+    if (first) root?.querySelector(`[data-id="${CSS.escape(first)}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  });
 
   let typed = '';
   let typedAt = 0;
@@ -128,7 +135,7 @@
       data-id={f.node.id}
       aria-level={f.depth}
       aria-expanded={branch ? f.open : undefined}
-      aria-selected={selected === f.node.id}
+      aria-selected={selected(f.node)}
       tabindex={stop === f.node.id ? 0 : -1}
       style:--depth={f.depth - 1}
       draggable={drag ? 'true' : undefined}
