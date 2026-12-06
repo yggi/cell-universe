@@ -29,7 +29,7 @@
   const pageTitle = (name?: string) => (name ? (session.library?.pages.get(name)?.title ?? name) : '');
 
   async function stopRecording() {
-    const n = midiLog.recording?.messages.length ?? 0;
+    const n = midiLog.recording?.count ?? 0;
     if (!n) {
       await midiLog.stopRecording(null);
       return;
@@ -106,7 +106,7 @@
     {/if}
     <button onclick={() => midiLog.clear()} disabled={!midiLog.entries.length}>Clear</button>
     {#if midiLog.recording}
-      <button class="rec on" onclick={stopRecording}><span class="dot"></span>Stop · {midiLog.recording.messages.length}</button>
+      <button class="rec on" onclick={stopRecording}><span class="dot"></span>Stop · {midiLog.recording.count}</button>
     {:else}
       <button class="rec" onclick={() => midiLog.record()} disabled={!session.library}><span class="dot"></span>Record a trace</button>
     {/if}

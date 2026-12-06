@@ -85,4 +85,13 @@ describe('a MIDI file written', () => {
     });
     expect(f.notes.map(({ channel, key, velocity, tick, ticks }) => ({ channel, key, velocity, tick, ticks }))).toEqual([notes[2], notes[0], notes[1]]);
   });
+
+  it('writes a fractional division (a file read in SMPTE frames) at 960 a quarter, at the same times', async () => {
+    const { writeMidi } = await import('./smf');
+    // 29.97 fps at 40 ticks a frame: 1198.8 ticks a second, read as 599.4 a quarter at 120 BPM
+    const f = readMidi(writeMidi({ ppq: 599.4, notes: [{ channel: 0, key: 60, velocity: 100, tick: 599.4, ticks: 299.7 }] }));
+    if ('problem' in f) throw new Error(f.problem);
+    expect(f.ppq).toBe(960);
+    expect(f.notes[0]).toMatchObject({ tick: 960, ticks: 480 });
+  });
 });
