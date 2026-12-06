@@ -22,12 +22,23 @@ async function get(url: string): Promise<Response> {
   return res;
 }
 
-/** A space's listing, the files that are pages of the library. */
+/** A file's path in a space as a URL's path: each segment encoded. */
+const fsUrl = (space: string, path: string) => `${space}/.fs/${path.split('/').map(encodeURIComponent).join('/')}`;
+
+/** A space's listing: every file in it, the pages of the library and their attachments. */
 export async function spaceListing(space: string): Promise<SpaceFile[]> {
   const res = await get(`${space}/.fs`);
   const list: unknown = await res.json().catch(() => null);
   if (!Array.isArray(list)) throw new Error(`${space} answered with no listing: is it a SilverBullet space?`);
-  return (list as SpaceFile[]).filter((f) => f && typeof f.name === 'string' && isSpacePage(f));
+  return (list as SpaceFile[]).filter((f) => f && typeof f.name === 'string');
+}
+
+/** The listed files that are pages of the library. */
+export const spacePageFiles = (files: readonly SpaceFile[]): SpaceFile[] => files.filter(isSpacePage);
+
+/** One file of a space, as bytes: an attachment fetched when it is wanted (a recording heard, a score played). */
+export async function spaceFile(space: string, path: string): Promise<Uint8Array> {
+  return new Uint8Array(await (await get(fsUrl(space, path))).arrayBuffer());
 }
 
 /** Each listed page's text, fetched a few at a time, with progress. */
@@ -43,7 +54,7 @@ export async function spaceTexts(
     while (next < files.length) {
       const i = next++;
       const f = files[i]!;
-      const res = await get(`${space}/.fs/${f.name.split('/').map(encodeURIComponent).join('/')}`);
+      const res = await get(fsUrl(space, f.name));
       out[i] = { path: f.name, text: await res.text() };
       progress?.(++done, files.length);
     }

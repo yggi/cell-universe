@@ -10,8 +10,8 @@
   import { dialogs } from '../../dialogs.svelte';
   import { opened } from '../../opened.svelte';
   import { session } from '../../session.svelte';
-  import { readBytes } from '../../../web/store';
-  import { attachmentPath, readPatchSysex } from '../../../core';
+  import { fileOf } from '../../page-file';
+  import { readPatchSysex } from '../../../core';
   import { channelsFor, memory, type Synth } from './memory.svelte';
 
   let { page, compact = false }: { page: DevicePage; compact?: boolean } = $props();
@@ -58,7 +58,7 @@
     });
     const chosen = picked?.[0] && session.library?.pages.get(picked[0]);
     if (!chosen || !isItem(chosen) || !chosen.attachment || !session.store) return;
-    const bytes = opened.page === chosen && opened.file ? opened.file : await readBytes(session.store, attachmentPath(chosen.name, chosen.attachment));
+    const bytes = opened.page === chosen && opened.file ? opened.file : await fileOf(chosen);
     const patch = readPatchSysex(bytes);
     if ('problem' in patch) return void dialogs.ask({ title: 'Not a patch', body: patch.problem, confirm: 'OK' });
     await memory.load(page, synth, patch.body, chosen as ItemPage);

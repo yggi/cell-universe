@@ -1,9 +1,8 @@
 // A recording's features and the tags they suggest (decision 033), measured in a worker when first asked and kept for
 // the session by the file's hash, so a page opened again, or the batch pass after it, measures nothing twice.
-import { attachmentPath, isItem, isWav, suggestTags, type Features, type ItemPage, type LibraryPage, type Suggestion } from '../core';
+import { isItem, isWav, suggestTags, type Features, type ItemPage, type LibraryPage, type Suggestion } from '../core';
 import { measure } from '../web/features';
-import { readBytes } from '../web/store';
-import { session } from './session.svelte';
+import { fileOf } from './page-file';
 
 const kept = new Map<string, Promise<Features | undefined>>();
 
@@ -16,8 +15,8 @@ export function featuresFor(page: ItemPage): Promise<Features | undefined> {
   let got = kept.get(key);
   if (!got) {
     got = (async () => {
-      if (!session.store || !page.attachment) return undefined;
-      const r = await measure(await readBytes(session.store, attachmentPath(page.name, page.attachment)));
+      if (!page.attachment) return undefined;
+      const r = await measure(await fileOf(page));
       return 'problem' in r ? undefined : r;
     })().catch(() => {
       // a read or the worker failed, not the file: asked again next time

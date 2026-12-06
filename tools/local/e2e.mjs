@@ -6,6 +6,7 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,10 +21,31 @@ const dir = mkdtempSync(join(tmpdir(), 'local-'));
 const library = join(dir, 'library');
 const files = {
   'universe.md': '---\nformat: 4\n---\n',
-  'recordings/kick-01.md': '---\nkind: recording\ntitle: Kick 01\nfile: kick-01.wav\ntags: [drums, kick, industrial]\n---\n\nA hard kick.\n',
+  'recordings/kick-01.md': '---\nkind: recording\ntitle: Kick 01\nattachment: kick-01.wav\ntags: [drums, kick, industrial]\n---\n\nA hard kick.\n',
   'crates/office-chair.md': '---\nkind: crate\ntitle: Office chair\nmembers: ["[[recordings/kick-01]]"]\n---\n',
   'notes/plan.md': '---\ntitle: Plan\n---\n\nA note.\n',
 };
+// a quarter second of a 110 Hz sine, 16-bit mono at 44100 Hz: the recording's file, fetched when its page opens
+const frames = 11025;
+const wav = Buffer.alloc(44 + frames * 2);
+wav.write('RIFF', 0);
+wav.writeUInt32LE(36 + frames * 2, 4);
+wav.write('WAVEfmt ', 8);
+wav.writeUInt32LE(16, 16);
+wav.writeUInt16LE(1, 20);
+wav.writeUInt16LE(1, 22);
+wav.writeUInt32LE(44100, 24);
+wav.writeUInt32LE(88200, 28);
+wav.writeUInt16LE(2, 32);
+wav.writeUInt16LE(16, 34);
+wav.write('data', 36);
+wav.writeUInt32LE(frames * 2, 40);
+for (let i = 0; i < frames; i++) wav.writeInt16LE(Math.round(16000 * Math.sin((2 * Math.PI * 110 * i) / 44100)), 44 + i * 2);
+files['recordings/kick-01.wav'] = wav;
+files['recordings/kick-01.md'] = files['recordings/kick-01.md'].replace(
+  'attachment: kick-01.wav\n',
+  `attachment: kick-01.wav\nhash: sha256:${createHash('sha256').update(wav).digest('hex')}\n`,
+);
 for (const [path, text] of Object.entries(files)) {
   mkdirSync(join(library, path, '..'), { recursive: true });
   writeFileSync(join(library, path), text);
@@ -53,6 +75,8 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+  let fetched = 0;
+  page.on('request', (r) => r.url().endsWith('/sb/.fs/recordings/kick-01.wav') && fetched++);
   const signIn = await page.request.post(`${base}/sb/.auth`, { form: { username: 'me', password: 'secret123' } });
   check(signIn.ok(), 'signed in to SilverBullet in this browser');
 
@@ -69,6 +93,23 @@ try {
   await page.goto(`${base}/#/crates/repositories/silverbullet/crates/office-chair`);
   await page.getByText('Kick 01').first().waitFor({ timeout: 10000 });
   check(/1 page, kept in its repository/.test(await page.locator('main').innerText()), 'a crate there finds its member, named from the space’s root');
+
+  const heard = async () =>
+    page
+      .getByText('44100 Hz')
+      .first()
+      .waitFor({ timeout: 10000 })
+      .then(
+        () => true,
+        () => false,
+      );
+  await page.goto(`${base}/#/recordings/repositories/silverbullet/recordings/kick-01`);
+  check((await heard()) && fetched === 1, 'a recording of the space’s has its file fetched once, when first wanted, and drawn');
+  await page.route('**/sb/.fs/recordings/kick-01.wav', (r) => r.abort());
+  await page.goto(`${base}/#/overview`);
+  await page.goto(`${base}/#/recordings/repositories/silverbullet/recordings/kick-01`);
+  check((await heard()) && fetched === 1, 'opened again with the space unreachable, it is read from what the home kept');
+  await page.unroute('**/sb/.fs/recordings/kick-01.wav');
 
   const put = await page.request.put(`${base}/sb/.fs/notes/plan.md`, { headers: { 'X-Sync-Mode': 'true' }, data: '---\ntitle: Plan B\n---\n\nChanged in SilverBullet.\n' });
   check(put.ok(), 'a page changed in SilverBullet');

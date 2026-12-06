@@ -87,6 +87,16 @@ export async function removeFiles(store: Store, paths: readonly string[]): Promi
   return removed;
 }
 
+/** A folder and everything in it taken out of the library's home; one already gone is passed over. */
+export async function removeFolder(store: Store, path: string): Promise<void> {
+  try {
+    const [dir, name] = await dirOf(store.root, path, false);
+    await dir.removeEntry(name, { recursive: true });
+  } catch (e) {
+    if (!(e instanceof DOMException && e.name === 'NotFoundError')) throw e;
+  }
+}
+
 export async function readBytes(store: Store, path: string): Promise<Uint8Array> {
   const [dir, name] = await dirOf(store.root, path, false);
   return new Uint8Array(await (await (await dir.getFileHandle(name)).getFile()).arrayBuffer());

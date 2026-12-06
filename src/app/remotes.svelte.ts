@@ -4,6 +4,7 @@
 // dot folder. A page here is read-only; made the person's, it is copied home, its `source` its place here.
 import {
   adapterOf,
+  attachmentPath,
   cratedIn,
   isListed,
   type Library,
@@ -28,7 +29,8 @@ import {
 } from '../core';
 import { cellsAtTag } from '../web/cells/github';
 import { remotePages, type RemotePage } from '../web/cells/client';
-import { spaceListing, spaceTexts } from '../web/silverbullet';
+import { spaceFile, spaceListing, spacePageFiles, spaceTexts } from '../web/silverbullet';
+import { readBytes, removeFolder, writeFiles } from '../web/store';
 import { cells } from './cells.svelte';
 import { dialogs } from './dialogs.svelte';
 import { route, viewOf } from './route.svelte';
@@ -52,6 +54,9 @@ class Remotes {
   pages = $state.raw(new Map<string, RemotePage>());
   states = $state.raw(new Map<string, RemoteState>());
   private read = new Map<string, string>();
+  /** A space's files by path, with when each last changed: an attachment's place in the cache. */
+  private listed = new Map<string, Map<string, number>>();
+  private fetching = new Map<string, Promise<Uint8Array>>();
 
   /** A remote page, by name. */
   get(name: string): LibraryPage | undefined {
@@ -102,7 +107,40 @@ class Remotes {
     this.states = new Map(this.states).set(root, s);
   }
 
+  /**
+   * A remote page's attachment, fetched from its space when it is first wanted and kept in the home's hidden `.remote/`
+   * by the space and the time the space last changed it, so it is heard again with no network; read again, a space's
+   * kept files are let go.
+   */
+  file(name: string, attachment: string): Promise<Uint8Array> {
+    const root = this.rootOf(name);
+    const address = root && this.states.get(root)?.address;
+    if (!root || !address) return Promise.reject(new Error(`${name} keeps no file here: its repository has none to fetch`));
+    const path = attachmentPath(name, attachment).slice(root.length + 1);
+    const kept = `${cacheOf(address)}/${this.listed.get(root)?.get(path) ?? 0}/${path}`;
+    let got = this.fetching.get(kept);
+    if (!got) {
+      const store = session.store;
+      got = (async () => {
+        if (store)
+          try {
+            return await readBytes(store, kept);
+          } catch {
+            // not kept yet
+          }
+        const bytes = await spaceFile(address, path);
+        if (store) await writeFiles(store, [{ path: kept, data: bytes }]).catch(() => undefined);
+        return bytes;
+      })().finally(() => this.fetching.delete(kept));
+      this.fetching.set(kept, got);
+    }
+    return got;
+  }
+
   private drop(root: string): void {
+    const address = this.states.get(root)?.address;
+    if (address && session.store) void removeFolder(session.store, cacheOf(address)).catch(() => undefined);
+    this.listed.delete(root);
     this.read.delete(root);
     this.pages = new Map([...this.pages].filter(([name]) => !under(root, name)));
     const states = new Map(this.states);
@@ -139,9 +177,10 @@ class Remotes {
     this.set(root, { reading: true, address: space, count: 0, skipped: [] });
     try {
       const files = await spaceListing(space);
+      this.listed.set(root, new Map(files.map((f) => [f.name, f.lastModified])));
       const texts = await spaceTexts(
         space,
-        files,
+        spacePageFiles(files),
         (done, of) => this.read.get(root) === key && this.set(root, { reading: true, address: space, count: 0, skipped: [], fetched: [done, of] }),
       );
       if (this.read.get(root) !== key) return;
@@ -226,6 +265,13 @@ class Remotes {
       route.go(viewOf(page.kind), home);
     });
   }
+}
+
+/** Where a space's fetched files are kept in the home: a hidden folder named by its address's hash (FNV-1a). */
+function cacheOf(address: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < address.length; i++) h = Math.imul(h ^ address.charCodeAt(i), 0x01000193);
+  return `.remote/${(h >>> 0).toString(16).padStart(8, '0')}`;
 }
 
 export const remotes = new Remotes();
