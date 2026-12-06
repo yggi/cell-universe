@@ -4,7 +4,7 @@
  * `loop=` before `from` is the copy's register, so a bass plays the line as written, not two octaves down), and the
  * drums a kit of cells' (`gm_kit`). The instrument is named by a page's `from` line, read by cells (`references`); the
  * lines are written by cells (`fromLine`). Nothing of the language is parsed here: the import's voice and drum lines are
- * replaced as cells writes them (`&<line>Voice s=tri loop=C4 …`, `&<drum> note=<n> …`, its `midiimport.ts` @ v0.34.0),
+ * replaced as cells writes them (`&<line>Voice s=tri loop=C4 …`, `&<drum> note=<n> …`, its `midiimport.ts` @ v0.35.0),
  * and a test holds that shape. Pure.
  */
 import { cellsFromMidi, fromLine, readMidi as readCellsMidi, references } from '@yggi/cells';

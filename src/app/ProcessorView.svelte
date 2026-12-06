@@ -1,10 +1,10 @@
 <script lang="ts">
   // An event processor's page (decision 049): its engine and its parameters as the page sets them over the engine's
   // defaults; a score of the library run through it, the result drawn and played as a score is; saved as a score of its
-  // own, its `source` the processor.
+  // own, its `source` the processor. One written in cells (decision 059) runs its block in cells' worker.
   import { eventEngineOf, linkTo, madeScorePages, parametersOf, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
   import { sha256 } from '../web/codec';
-  import { defaultInput, midiOf, processed, scores } from './auditions.svelte';
+  import { defaultInput, isCellsProcessor, midiOf, processed, scores } from './auditions.svelte';
   import { pageNamed } from './remotes.svelte';
   import { route } from './route.svelte';
   import { now, session } from './session.svelte';
@@ -15,6 +15,7 @@
 
   const engine = $derived(eventEngineOf(page.engine));
   const values = $derived(engine ? parametersOf(engine, page.meta) : {});
+  const inCells = $derived(isCellsProcessor(page));
   const inputs = $derived(scores());
   let chosen = $state<string | undefined>();
   const input = $derived(chosen ?? defaultInput()?.name);
@@ -30,9 +31,9 @@
     const from = pageNamed(name);
     if (!from || from.kind !== 'score') return;
     void midiOf(from as ItemPage)
-      .then((m) => {
+      .then((m) => processed(p, m))
+      .then((file) => {
         if (gone) return;
-        const file = processed(p, m);
         const bytes = writeMidi({ ppq: file.ppq, name: p.title, micros: file.tempos[0]?.micros, meter: file.meters[0], notes: file.notes, end: file.end });
         result = { for: `${p.name} ${name}`, file, bytes };
       })
@@ -65,20 +66,24 @@
   }
 </script>
 
-{#if engine}
+{#if engine || inCells}
   <section class="processor">
-    <p class="soft">{engine.label}: {engine.about}</p>
-    <table>
-      <tbody>
-        {#each engine.parameters as p (p.name)}
-          <tr title={p.about}>
-            <th scope="row">{p.label}</th>
-            <td class="num">{show(values[p.name] ?? p.default)}</td>
-            <td class="soft">{p.about}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    {#if inCells}
+      <p class="soft">Written in cells: its piece plays over a stand-in <code>&amp;in</code>, and the score chosen takes its place, run in cells' worker.</p>
+    {:else if engine}
+      <p class="soft">{engine.label}: {engine.about}</p>
+      <table>
+        <tbody>
+          {#each engine.parameters as p (p.name)}
+            <tr title={p.about}>
+              <th scope="row">{p.label}</th>
+              <td class="num">{show(values[p.name] ?? p.default)}</td>
+              <td class="soft">{p.about}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
     <div class="controls">
       <label>
         Over <select value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>

@@ -135,7 +135,7 @@ try {
   const actions = page.getByRole('toolbar', { name: 'Actions' });
   await actions.getByRole('button', { name: 'Add cells…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
-  await page.getByText(/365 pages read by cells at/).waitFor({ timeout: 30000 });
+  await page.getByText(/367 pages read by cells at/).waitFor({ timeout: 30000 });
   await page.evaluate(() => (location.hash = '#/scores'));
   const more = page.getByRole('button', { name: /^And \d+ for reference$/ });
   await more.waitFor({ timeout: 10000 });

@@ -41,6 +41,12 @@ export async function throughOf(midi: Uint8Array, page: string, seconds?: number
   return m.type === 'render' ? m : fail(m);
 }
 
+/** A score's MIDI file run through a processor page's cells block (decision 059), in the worker: the notes it plays. */
+export async function eventsOf(midi: Uint8Array, page: string, title: string) {
+  const m = await ask({ type: 'events', midi, page, title });
+  return m.type === 'events' ? m.file : fail(m);
+}
+
 /** A cells repository's pages under `root`, read in the worker: the pinned tag's, or the files of another handed in. */
 export async function remotePages(root: string, files?: readonly { readonly path: string; readonly text: string }[]) {
   const m = await ask({ type: 'remote', root, ...(files ? { files } : {}) });

@@ -1,7 +1,8 @@
 // Auditions (decision 049): a sound heard over a bassline, chords, a melody, an arpeggio or a sequence, each a page of
 // the library tagged `audition`: a score plays as it is; an event processor plays over the first audition score tagged
 // `chords`. The seed brings five; a person's own page joins by its tag. The seed itself is added here too.
-import { eventEngineOf, isItem, parametersOf, processEvents, readMidi, seedToAdd, type ItemPage, type MidiFile } from '../core';
+import { eventEngineOf, isItem, parametersOf, processEvents, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
+import { eventsOf } from '../web/cells/client';
 import { sha256 } from '../web/codec';
 import { cells } from './cells.svelte';
 import { everyPage, pageNamed } from './remotes.svelte';
@@ -41,7 +42,9 @@ export function chosenFor(page: ItemPage, targets: readonly AuditionTarget[]): s
 
 /** Whether a page is an event processor this app runs. */
 export const isEventProcessor = (p: { kind: string }): p is ItemPage =>
-  isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).stream === 'events' && !!eventEngineOf((p as ItemPage).engine);
+  isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).stream === 'events' && (isCellsProcessor(p as ItemPage) || !!eventEngineOf((p as ItemPage).engine));
+/** An event processor written in cells (decision 059): `engine: cells`, its ```cells piece run over a score in cells' worker. */
+export const isCellsProcessor = (p: ItemPage): boolean => p.engine === 'cells' && !!p.cells;
 export const isMidiScore = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'score' && (p as ItemPage).format === 'midi' && !!(p as ItemPage).attachment;
 
 /** The order auditions are offered in, by a tag each may have; the rest after, by title. */
@@ -85,8 +88,12 @@ export async function midiOf(page: ItemPage): Promise<MidiFile> {
   return read;
 }
 
-/** A score run through an event processor page, with its parameters. */
-export function processed(processor: ItemPage, input: MidiFile): MidiFile {
+/** A score run through an event processor page: its engine's, with its parameters, or its cells block's in cells' worker. */
+export async function processed(processor: ItemPage, input: MidiFile): Promise<MidiFile> {
+  if (isCellsProcessor(processor)) {
+    const bytes = writeMidi({ ppq: input.ppq, name: processor.title, micros: input.tempos[0]?.micros, meter: input.meters[0], notes: input.notes, end: input.end });
+    return eventsOf(bytes, await cells.textOf(processor), processor.title);
+  }
   const engine = eventEngineOf(processor.engine);
   if (!engine) throw new Error(`no event engine ${processor.engine ?? ''}`);
   return processEvents(input, engine, parametersOf(engine, processor.meta));
