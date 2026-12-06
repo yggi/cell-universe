@@ -48,7 +48,7 @@
       const made = await patchPageFiles(renamedPatch(body, title), { title, source: page.name, taken: now(), sha256, tags: page.tags, says: `Edited from [[${page.name}]].` });
       await session.write(made.files);
       drafts.set(page.name, undefined);
-      session.status = `Saved ${made.name}.`;
+      session.said = `Saved ${made.name}.`;
       route.go('instruments', made.name);
     });
   }

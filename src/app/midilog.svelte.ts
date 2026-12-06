@@ -206,7 +206,7 @@ class MidiLog {
         ...(one ? { device: one.name } : {}),
       });
       await session.write(got.files);
-      session.status = `${keep.title}: ${r.messages.length} messages kept as a trace.`;
+      session.said = `${keep.title}: ${r.messages.length} messages kept as a trace.`;
       route.go('data', got.name);
     });
   }

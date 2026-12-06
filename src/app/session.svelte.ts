@@ -28,15 +28,64 @@ export interface MirrorView {
   readonly report?: SyncReport;
 }
 
+/** A running task's own words: what it is, how far it got, what it did. */
+export interface TaskWords {
+  readonly what: string;
+  progress: string;
+  said: string;
+}
+
 class Session {
   store = $state<Store | null>(null);
   library = $state<Library | null>(null);
   mirror = $state<MirrorView | null>(null);
   storage = $state<{ persisted: boolean; used?: number; quota?: number } | null>(null);
-  status = $state('');
+  /** What the latest action found wrong (an import's files it couldn't read), until dismissed or the next one says. */
   problems = $state<readonly string[]>([]);
-  busy = $state(false);
+  /** The tasks running, the latest last: each its own words, so one ending never clears another's. */
+  #tasks = $state<TaskWords[]>([]);
+  /** The library's own problems as last read, dismissed until it is read again. */
+  #dismissed = $state<Library | null>(null);
   readonly canMirror = canMirror();
+
+  /** Whether any task runs. */
+  get busy(): boolean {
+    return this.#tasks.length > 0;
+  }
+
+  /** What the latest running task is doing, for the bar: its progress, else what it is. */
+  get progress(): string {
+    const t = this.#tasks.at(-1);
+    return t ? t.progress || t.what : '';
+  }
+  /** The latest running task's progress, a line that changes as it goes (`Writing 3 of 9 files…`). */
+  set progress(text: string) {
+    const t = this.#tasks.at(-1);
+    if (t) t.progress = text;
+  }
+
+  /** What the latest running task did, told as a toast when it ends; '' says nothing. */
+  get said(): string {
+    return this.#tasks.at(-1)?.said ?? '';
+  }
+  set said(text: string) {
+    const t = this.#tasks.at(-1);
+    if (t) t.said = text;
+  }
+
+  /** What the library's pages have wrong, as read. */
+  readonly libraryProblems = $derived(this.library?.problems.map((p) => `${p.page}:${p.line} ${p.message}`) ?? []);
+
+  /** Every problem to show: the latest action's, then the library's unless dismissed since it was read. */
+  get shownProblems(): readonly string[] {
+    return [...this.problems, ...(this.#dismissed === this.library ? [] : this.libraryProblems)];
+  }
+
+  /** The problems shown put away: the action's for good, the library's until it is read again. */
+  dismissProblems(): void {
+    this.problems = [];
+    this.#dismissed = this.library;
+  }
 
   /** A page's text as kept at home. */
   async textOf(name: string): Promise<string> {
@@ -53,23 +102,26 @@ class Session {
   }
 
   /**
-   * Work the app does, one at a time: `what` shows in the bar while it runs; what it says it did (`status`, set by the run)
-   * is told as a toast when it ends, an error as one that stays (decision 023). Returns whether it went through.
+   * Work the app does: `what` shows in the bar while it runs, with its `progress`; what it did is what the run returns, or
+   * sets as `said`, told as a toast when it ends, an error as one that stays (decision 023). Tasks may overlap: each
+   * keeps its own words, and the app is busy while any runs. Returns whether it went through.
    */
-  async task(what: string, run: () => Promise<void>, action?: Notice['action']): Promise<boolean> {
-    this.busy = true;
+  async task(what: string, run: (own: TaskWords) => Promise<string | void>, action?: Notice['action']): Promise<boolean> {
+    // a new action's problems replace the last one's; the library's stay as long as it has them
     this.problems = [];
-    this.status = what;
+    this.#tasks.push({ what, progress: '', said: '' });
+    // the record as kept (proxied), so what the run sets on it, or as the latest task, is seen
+    const own = this.#tasks.at(-1)!;
     try {
-      await run();
-      if (this.status && this.status !== what && !this.status.endsWith('…')) notify(this.status, 'ok', action);
+      const returned = await run(own);
+      const said = typeof returned === 'string' ? returned : own.said;
+      if (said) notify(said, 'ok', action);
       return true;
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e), 'error');
       return false;
     } finally {
-      this.status = '';
-      this.busy = false;
+      this.#tasks = this.#tasks.filter((t) => t !== own);
     }
   }
 
@@ -92,19 +144,18 @@ class Session {
   keep(): Promise<boolean> {
     return this.task('Asking the browser to keep the library…', async () => {
       this.storage = await storageStanding(true);
-      this.status = this.storage.persisted ? 'The browser keeps the library.' : 'The browser declined; a mirror on the desktop keeps a copy.';
+      this.said = this.storage.persisted ? 'The browser keeps the library.' : 'The browser declined; a mirror on the desktop keeps a copy.';
     });
   }
 
   async reload(): Promise<void> {
     if (!this.store) return;
     this.library = await load(this.store);
-    this.problems = this.library.problems.map((p) => `${p.page}:${p.line} ${p.message}`);
   }
 
   async write(files: readonly LibraryFile[]): Promise<void> {
     if (!this.store) throw new Error('No library is open.');
-    await writeFiles(this.store, files, (done, of) => (this.status = `Writing ${done} of ${of} files…`));
+    await writeFiles(this.store, files, (done, of) => (this.progress = `Writing ${done} of ${of} files…`));
     await this.reload();
   }
 
@@ -180,7 +231,7 @@ class Session {
           this.mirror = null;
         }
         await this.reload();
-        this.status = `${page.title} is removed${mirror ? `; ${mirror.folder.name} keeps its files` : ''}.`;
+        this.said = `${page.title} is removed${mirror ? `; ${mirror.folder.name} keeps its files` : ''}.`;
       },
       {
         label: 'Undo',
@@ -192,7 +243,7 @@ class Session {
               if (record) await writeRecord(store, record);
               this.mirror = { folder: mirror.folder, granted: mirror.granted, ...(record ? { synced: record.synced } : {}) };
             }
-            this.status = `${page.title} is back.`;
+            this.said = `${page.title} is back.`;
           }),
       },
     );
@@ -202,7 +253,7 @@ class Session {
     return this.task('Forgetting the mirror…', async () => {
       if (this.store) await forgetMirror(this.store);
       this.mirror = null;
-      this.status = 'The mirror is forgotten; its folder keeps its files.';
+      this.said = 'The mirror is forgotten; its folder keeps its files.';
     });
   }
 
@@ -220,7 +271,7 @@ class Session {
         throw new Error(`The mirror's page, ${record.page}, was removed, so ${m.folder.name} is no longer synced: add the folder again under Repositories.`);
       }
       if (!m.granted && !(await regrant(m.folder))) throw new Error(`No permission to write ${m.folder.name}.`);
-      this.status = `Syncing with ${m.folder.name}…`;
+      this.progress = `Syncing with ${m.folder.name}…`;
       const confirm = (steps: readonly Step[]) => confirmDeletions(steps, m.folder.name);
       let synced = now();
       let r = await syncMirror(store, m.folder, confirm, synced, this.mirrorPage?.name);
@@ -235,7 +286,7 @@ class Session {
       }
       this.mirror = { folder: m.folder, granted: true, synced, report: r.report };
       const { toHome, toMirror, deleted, merged, conflicts } = r.report;
-      this.status = `Synced with ${m.folder.name}: ${toHome.length} in, ${toMirror.length} out, ${deleted.length} deleted, ${merged.length} merged${conflicts.length ? `, ${conflicts.length} left for you` : ''}.`;
+      this.said = `Synced with ${m.folder.name}: ${toHome.length} in, ${toMirror.length} out, ${deleted.length} deleted, ${merged.length} merged${conflicts.length ? `, ${conflicts.length} left for you` : ''}.`;
     };
     return asTask ? this.task('Syncing…', run) : run().then(() => true);
   }

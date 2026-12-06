@@ -88,7 +88,7 @@ export const makeCrate = (title: string, names: readonly string[], open = false)
   session.task('Making a crate…', async () => {
     const f = newCrate(title, names, taken, now());
     await session.write([f]);
-    session.status = names.length ? `The crate ${title} is made with ${plural(names.length, 'page')}.` : `The crate ${title} is made.`;
+    session.said = names.length ? `The crate ${title} is made with ${plural(names.length, 'page')}.` : `The crate ${title} is made.`;
     if (open) route.go('crates', f.path.slice(0, -3));
   });
 
@@ -178,7 +178,7 @@ export async function askNewBundle(names: readonly string[] = []): Promise<void>
       const r = withSlots(await text(made.name), slots);
       if (!('problem' in r)) await session.write([{ path: f.path, data: r.text }]);
     }
-    session.status = `The bundle ${title} is made.`;
+    session.said = `The bundle ${title} is made.`;
     route.go('bundles', f.path.slice(0, -3));
   });
 }
@@ -218,7 +218,7 @@ export async function move(page: LibraryPage, to: string): Promise<boolean> {
       await removeFiles(session.store!, plan.remove);
       await session.reload();
       if (route.page === page.name) route.go(viewOf(page.kind), there);
-      session.status = `${page.title} is now at ${there}${plan.relinked.length ? `; ${plural(plan.relinked.length, 'link')} followed it` : ''}.`;
+      session.said = `${page.title} is now at ${there}${plan.relinked.length ? `; ${plural(plan.relinked.length, 'link')} followed it` : ''}.`;
     },
     {
       label: 'Undo',

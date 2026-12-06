@@ -82,7 +82,7 @@ class Cells {
       `Saving ${page.title}…`,
       async () => {
         await write(after);
-        session.status = `${page.title} saved.`;
+        session.said = `${page.title} saved.`;
       },
       { label: 'Undo', run: () => void session.task(`Undoing the edit of ${page.title}…`, () => write(before)) },
     );
@@ -144,7 +144,7 @@ class Cells {
         await session.write(got.files);
         const peaks = peaksOfWav(r.wav);
         if (!('problem' in peaks) && peaks.block === PEAK_BLOCK) await keepPeaks(session.store!, got.hash, peaks);
-        session.status = `${title} rendered: ${r.seconds.toFixed(2)} s.`;
+        session.said = `${title} rendered: ${r.seconds.toFixed(2)} s.`;
         route.go('recordings', got.files[1]!.path.replace(/\.md$/, ''));
       })
       .finally(() => (this.busy = null));

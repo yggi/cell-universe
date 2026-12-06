@@ -113,7 +113,7 @@
     <a class="brand" href="#/overview"><span class="mark"></span><span class="word">cell<b>universe</b></span></a>
     <Crumbs />
     <p class="status" class:busy={session.busy} aria-live="polite">
-      {#if session.busy}<Spinner label="Working" /><span>{session.status}</span>{/if}
+      {#if session.busy}<Spinner label="Working" /><span>{session.progress}</span>{/if}
     </p>
     <button class="find" onclick={() => (palette = true)} title="Go to or do (Ctrl K)">
       <span><Icon name="search" size="1em" />Go to…</span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
@@ -135,13 +135,13 @@
   {/if}
 
   <main class="pane view" bind:this={main}>
-    {#if session.problems.length}
+    {#if session.shownProblems.length}
       <div class="problems" role="alert">
         <ul>
-          {#each session.problems.slice(0, 20) as p, i (i)}<li>{p}</li>{/each}
-          {#if session.problems.length > 20}<li>and {session.problems.length - 20} more</li>{/if}
+          {#each session.shownProblems.slice(0, 20) as p, i (i)}<li>{p}</li>{/each}
+          {#if session.shownProblems.length > 20}<li>and {session.shownProblems.length - 20} more</li>{/if}
         </ul>
-        <button class="ghost" aria-label="Dismiss" onclick={() => (session.problems = [])}><Icon name="close" /></button>
+        <button class="ghost" aria-label="Dismiss" onclick={() => session.dismissProblems()}><Icon name="close" /></button>
       </div>
     {/if}
     <div class="inner">

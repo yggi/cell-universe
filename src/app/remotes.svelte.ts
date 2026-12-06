@@ -131,7 +131,7 @@ class Remotes {
         session.taken,
       );
       await session.write([{ path: `${r.name}.md`, data: r.text }]);
-      session.status = `cells ${at} added.`;
+      session.said = `cells ${at} added.`;
       route.go('repositories', r.name);
     });
   }
@@ -158,7 +158,7 @@ class Remotes {
       let home = base;
       for (let i = 2; session.library?.pages.has(home); i++) home = `${base}-${i}`;
       await session.write([{ path: `${home}.md`, data: text }]);
-      session.status = `${page.title} is yours, in ${home}.`;
+      session.said = `${page.title} is yours, in ${home}.`;
       route.go(viewOf(page.kind), home);
     });
   }

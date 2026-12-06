@@ -24,7 +24,7 @@
       if (next !== undefined && stream) next = rewrite(next, 'stream', () => stream, 'stream', stream) ?? next;
       if (next === undefined) throw new Error(`${page.name}.md could not be rewritten`);
       await session.write([{ path: `${page.name}.md`, data: next }]);
-      session.status = `${page.title} is now a ${kind}.`;
+      session.said = `${page.title} is now a ${kind}.`;
       route.go(viewOf(kind), page.name);
     });
   const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => notify(`Copied ${t}`, 'info'));

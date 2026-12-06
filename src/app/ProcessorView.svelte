@@ -59,7 +59,7 @@
       });
       if ('problem' in made) throw new Error(made.problem);
       await session.write(made.files);
-      session.status = `Saved ${made.name}.`;
+      session.said = `Saved ${made.name}.`;
       route.go('scores', made.name);
     });
   }

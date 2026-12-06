@@ -108,11 +108,11 @@ export function addSeed(): Promise<boolean> {
     const has = (path: string) => !!pages?.has(path.replace(/\.[^./]+$/, ''));
     const files = await seedToAdd(sha256, has);
     if (!files.length) {
-      session.status = 'The library has the seed already.';
+      session.said = 'The library has the seed already.';
       return;
     }
     await session.write(files);
-    session.status = `Added the seed: ${files.filter((f) => f.path.endsWith('.md')).length} pages.`;
+    session.said = `Added the seed: ${files.filter((f) => f.path.endsWith('.md')).length} pages.`;
     route.go('crates', 'crates/seed');
   });
 }
