@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeWav, encodeWav16, readWavInfo } from '../wav';
-import { applyRecipe, fits, peaks, render, renditionKey, CIRCUIT_TRACKS } from './render';
+import { applyRecipe, fits, render, renditionKey, CIRCUIT_TRACKS } from './render';
 import { FILTER, resample, resampledLength } from './resample';
 import { signal } from './signals';
 
@@ -110,10 +110,5 @@ describe('a rendition', () => {
   it('is cached by a key that orders the recipe', () => {
     expect(renditionKey('sha256:ab', { gain: 1, start: 2 }, CIRCUIT_TRACKS)).toBe(renditionKey('sha256:ab', { start: 2, gain: 1 }, CIRCUIT_TRACKS));
     expect(renditionKey('sha256:ab', {}, CIRCUIT_TRACKS)).toBe('sha256:ab||48000/1/16|r1');
-  });
-
-  it("draws a waveform's outline", () => {
-    const p = peaks(new Float32Array([0, 1, -1, 0.5]), 2);
-    expect([...p.min, ...p.max]).toEqual([0, -1, 1, 0.5]);
   });
 });

@@ -9,7 +9,7 @@ Record needs a level meter with the trigger on it, a scope and a take's waveform
 
 ## Decision
 
-**`@yggi/cell-ui` at a tag** (`github:yggi/cell-ui#v0.1.0`), as `@yggi/ep133-sysex` is: `LevelMeter`, `Scope` and `Waveform` from `widgets`, `analyserTap` and `inputDevices` from `web`.
+**`@yggi/cell-ui` at a tag** (`github:yggi/cell-ui#v0.2.0`), as `@yggi/ep133-sysex` is: `LevelMeter`, `Scope` and `Waveform` from `widgets`, `analyserTap` and `inputDevices` from `web`.
 The app maps cell-ui's `--cell-ui-*` tokens to its own theme where it draws them (`--cell-ui-beam: var(--accent)`); a view of cell-ui's never reads the app's state.
 A view this app needs and cell-ui lacks is asked for there, not drawn here.
 
@@ -21,4 +21,4 @@ A view this app needs and cell-ui lacks is asked for there, not drawn here.
 ## Consequences
 
 - Moving the pin is a pull request here that reads cell-ui's changes first.
-- `RecordingView`'s own waveform (decision 023) moves to cell-ui's `Waveform` when a pull request has a reason to touch it.
+- The sample editor's own waveform moved to cell-ui's `Waveform` at v0.2.0 (decision 027).

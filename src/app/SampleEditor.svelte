@@ -1,10 +1,16 @@
 <script lang="ts">
-  import { dialogs } from './dialogs.svelte';
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles, fades, gain, reverse,
   // normalise), heard as it will sound, zoomed to the selection, chopped at cuts; then saved as a new recording beside
   // it, bounced to a file of its own, or chopped into several. Overwriting the original's recipe is a choice, asked.
-  import { decodeWav, peaks, render, type ItemPage, type Recipe } from '../core';
-  import { play, stop } from './audio';
+  // The pictures are cell-ui's Waveform and Spectrograph on one view, the edit drawn over both by TrimLayer (decision 027).
+  import type { Geometry } from '@yggi/cell-ui/web';
+  import { Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
+  import { onMount } from 'svelte';
+  import { decodeWav, render, type ItemPage, type Recipe } from '../core';
+  import { play, playbackTap, playhead, stop } from './audio';
+  import { dialogs } from './dialogs.svelte';
+  import { theme } from './theme.svelte';
+  import TrimLayer from './TrimLayer.svelte';
   import { bounce, chop, overwriteRecipe, saveEdit } from './edits.svelte';
   import { session } from './session.svelte';
 
@@ -16,7 +22,7 @@
     const n = d.channels[0]!.length;
     const mono = new Float32Array(n);
     for (const c of d.channels) for (let i = 0; i < n; i++) mono[i]! += c[i]! / d.channels.length;
-    return { rate: d.rate, frames: n, mono };
+    return { rate: d.rate, frames: n, mono, take: { channels: [mono], sampleRate: d.rate } };
   });
   const frames = $derived(decoded?.frames ?? 1);
   const rate = $derived(decoded?.rate ?? 48000);
@@ -25,12 +31,16 @@
   let draft = $state<Recipe>({});
   let cuts = $state<number[]>([]);
   let chopping = $state(false);
+  /** The seconds shown, shared by the waveform and the spectrogram. */
   let view = $state<[number, number]>([0, 1]);
+  /** The picture under the waveform: the take's spectrogram, or the spectrum of what plays. */
+  let under = $state<'spectrogram' | 'spectrum' | 'none'>('spectrogram');
+  let tap = $state.raw(playbackTap());
   let title = $state('');
   $effect.pre(() => {
     draft = { ...page.recipe };
     cuts = [];
-    view = [0, decoded?.frames ?? 1];
+    view = [0, (decoded?.frames ?? 1) / (decoded?.rate ?? 48000)];
     title = `${page.title} edit`;
   });
   const start = $derived(draft.start ?? 0);
@@ -49,48 +59,22 @@
   const dirty = $derived(!same(draft, page.recipe));
   const set = (patch: Partial<Recipe>) => (draft = { ...draft, ...patch });
 
-  // drawing
-  const W = 1000;
-  const H = 200;
-  const span = $derived(Math.max(1, view[1] - view[0]));
-  const x = (f: number) => ((f - view[0]) / span) * W;
-  const outline = $derived.by(() => {
-    if (!decoded) return '';
-    const p = peaks(decoded.mono.subarray(view[0], view[1]), W);
-    let d = '';
-    for (let i = 0; i < W; i++) d += `M${i + 0.5} ${(H / 2) * (1 - p.max[i]!)}V${(H / 2) * (1 - p.min[i]!) + 0.5}`;
-    return d;
-  });
+  // the edit in seconds, as the layer over the pictures takes it; kept in frames
+  const sec = (f: number) => f / rate;
+  const frameOf = (s: number) => Math.round(s * rate);
 
-  // pointer: a handle dragged, or a cut placed when chopping
-  let svg = $state<SVGSVGElement>();
-  let dragging = $state<'start' | 'end' | null>(null);
-  const frameAt = (e: PointerEvent) => {
-    const r = svg!.getBoundingClientRect();
-    return Math.round(view[0] + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * span);
-  };
-  function down(e: PointerEvent) {
-    if (!svg) return;
-    const f = frameAt(e);
-    const near = (g: number) => Math.abs(x(g) - x(f)) < W * 0.025;
-    if (near(start) || near(end)) {
-      dragging = Math.abs(f - start) <= Math.abs(f - end) ? 'start' : 'end';
-      svg.setPointerCapture(e.pointerId);
-    } else if (chopping && f > start && f < end) cuts = [...cuts, f].sort((a, b) => a - b);
-    else {
-      // a tap elsewhere moves the nearer edge there
-      dragging = Math.abs(f - start) <= Math.abs(f - end) ? 'start' : 'end';
-      move(e);
-      svg.setPointerCapture(e.pointerId);
-    }
-  }
-  function move(e: PointerEvent) {
-    if (!dragging) return;
-    const f = frameAt(e);
-    if (dragging === 'start') set({ start: Math.max(0, Math.min(f, end - 1)) });
-    else set({ end: Math.min(frames, Math.max(f, start + 1)) });
-  }
-  const up = () => (dragging = null);
+  // the playhead while something plays: where in this recording it is
+  let at = $state<number | undefined>(undefined);
+  onMount(() => {
+    let raf = 0;
+    const tick = () => {
+      at = playhead();
+      tap ??= playbackTap();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  });
 
   // numbers shown in ms, kept in frames
   const ms = (f: number | undefined) => Math.round(((f ?? 0) / rate) * 10000) / 10;
@@ -100,13 +84,13 @@
   async function hearDraft() {
     const r = render(wav, draft, { rate });
     if ('problem' in r) session.problems = [r.problem];
-    else await play(r.wav);
+    else await play(r.wav, draft.reverse ? Number.NaN : sec(start)); // reversed, it has no place in the recording's time
   }
   const zoomToSelection = () => {
     const pad = Math.round((end - start) * 0.05);
-    view = [Math.max(0, start - pad), Math.min(frames, end + pad)];
+    view = [sec(Math.max(0, start - pad)), sec(Math.min(frames, end + pad))];
   };
-  const fit = () => (view = [0, frames]);
+  const fit = () => (view = [0, sec(frames)]);
   async function overwrite() {
     const yes = await dialogs.ask({
       title: `Overwrite ${page.title}'s own recipe?`,
@@ -122,7 +106,7 @@
   <div class="editor">
     <div class="tools">
       <div class="seg" role="group" aria-label="Zoom">
-        <button class="ghost" onclick={fit} disabled={view[0] === 0 && view[1] === frames}>Fit</button>
+        <button class="ghost" onclick={fit} disabled={view[0] === 0 && view[1] === sec(frames)}>Fit</button>
         <button class="ghost" onclick={zoomToSelection}>Zoom to selection</button>
       </div>
       <div class="seg" role="group" aria-label="Mode">
@@ -130,43 +114,43 @@
         <button class="ghost" aria-pressed={chopping} onclick={() => (chopping = true)}>Chop{cuts.length ? ` · ${cuts.length}` : ''}</button>
       </div>
       {#if cuts.length}<button class="ghost" onclick={() => (cuts = [])}>Clear cuts</button>{/if}
+      <div class="seg" role="group" aria-label="Under the waveform">
+        <button class="ghost" aria-pressed={under === 'spectrogram'} onclick={() => (under = 'spectrogram')}>Spectrogram</button>
+        <button class="ghost" aria-pressed={under === 'spectrum'} onclick={() => (under = 'spectrum')}>Spectrum</button>
+        <button class="ghost" aria-pressed={under === 'none'} onclick={() => (under = 'none')}>None</button>
+      </div>
       <span class="spacer"></span>
       <span class="num soft">{length} s of {(frames / rate).toFixed(3)} s</span>
     </div>
 
-    <svg
-      bind:this={svg}
-      viewBox="0 0 {W} {H}"
-      preserveAspectRatio="none"
-      role="slider"
-      tabindex="0"
-      aria-label="The selection's start and end"
-      aria-valuemin={0}
-      aria-valuemax={frames}
-      aria-valuenow={start}
-      class:chopping
-      onpointerdown={down}
-      onpointermove={move}
-      onpointerup={up}
-      onpointercancel={up}
-      onkeydown={(e) => {
-        const step = Math.round(rate / 100) * (e.shiftKey ? 10 : 1);
-        if (e.key === 'ArrowLeft') set({ start: Math.max(0, start - step) });
-        else if (e.key === 'ArrowRight') set({ start: Math.min(end - 1, start + step) });
-        else return;
-        e.preventDefault();
-      }}
-    >
-      <line x1="0" x2={W} y1={H / 2} y2={H / 2} class="axis" />
-      <path d={outline} class="wave" />
-      <rect x="0" y="0" width={Math.max(0, x(start))} height={H} class="cut" />
-      <rect x={x(end)} y="0" width={Math.max(0, W - x(end))} height={H} class="cut" />
-      {#if draft.fadeIn}<polygon points="{x(start)},0 {x(start + draft.fadeIn)},0 {x(start)},{H}" class="fade" />{/if}
-      {#if draft.fadeOut}<polygon points="{x(end)},0 {x(end - draft.fadeOut)},0 {x(end)},{H}" class="fade" />{/if}
-      {#each cuts as c, i (i)}<line x1={x(c)} x2={x(c)} y1="0" y2={H} class="slice" />{/each}
-      <rect x={x(start) - 1.5} y="0" width="3" height={H} class="handle" />
-      <rect x={x(end) - 1.5} y="0" width="3" height={H} class="handle" />
-    </svg>
+    {#snippet edit(g: Geometry)}
+      <TrimLayer
+        {g}
+        start={sec(start)}
+        end={sec(end)}
+        fadeIn={sec(draft.fadeIn ?? 0)}
+        fadeOut={sec(draft.fadeOut ?? 0)}
+        cuts={cuts.map(sec)}
+        {chopping}
+        onstart={(s) => set({ start: Math.max(0, Math.min(frameOf(s), end - 1)) })}
+        onend={(s) => set({ end: Math.min(frames, Math.max(frameOf(s), start + 1)) })}
+        oncuts={(c) => (cuts = c.map(frameOf))}
+      />
+    {/snippet}
+    <div class="wave">
+      <Waveform take={decoded.take} playhead={at} bind:view look={theme.look} label="{page.title}'s waveform" overlay={edit} />
+    </div>
+    {#if under === 'spectrogram'}
+      <div class="graph">
+        <Spectrograph take={decoded.take} playhead={at} bind:view look={theme.look} label="{page.title}'s spectrogram" overlay={edit} />
+      </div>
+    {:else if under === 'spectrum'}
+      <div class="graph">
+        {#if tap}<Spectrum {tap} look={theme.tube} label="The spectrum of what plays" />{:else}<p class="blank soft">
+            The spectrum of what plays shows once something has played.
+          </p>{/if}
+      </div>
+    {/if}
 
     <div class="transport">
       <button class="primary" onclick={hearDraft}>▶ {dirty ? 'The edit' : 'Play'}</button>
@@ -267,42 +251,18 @@
   .spacer {
     flex: 1;
   }
-  svg {
-    display: block;
-    width: 100%;
-    height: 200px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    touch-action: none;
-    cursor: ew-resize;
-  }
-  svg.chopping {
-    cursor: crosshair;
-  }
   .wave {
-    stroke: var(--accent);
-    stroke-width: 1;
-    vector-effect: non-scaling-stroke;
+    height: 200px;
+    border: 1px solid var(--line);
   }
-  .axis {
-    stroke: var(--line);
-    vector-effect: non-scaling-stroke;
+  .graph {
+    height: 160px;
+    border: 1px solid var(--line);
+    margin-top: -0.5rem;
   }
-  .cut {
-    fill: var(--bg);
-    opacity: 0.75;
-  }
-  .fade {
-    fill: var(--bg);
-    opacity: 0.55;
-  }
-  .slice {
-    stroke: var(--k-static);
-    stroke-width: 2;
-    vector-effect: non-scaling-stroke;
-  }
-  .handle {
-    fill: var(--text);
+  .graph .blank {
+    margin: 0;
+    padding: 1rem;
   }
   .params {
     display: grid;
