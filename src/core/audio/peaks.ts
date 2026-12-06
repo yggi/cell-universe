@@ -92,3 +92,16 @@ export function peaksOfWav(wav: Uint8Array): Peaks | { readonly problem: string 
   }
   return peaksOf(mono, d.rate);
 }
+
+/**
+ * Kept peaks as a waveform view's own blocks (cell-ui's `TakePeaks`), so it draws the decoded take without a pass over
+ * it (#27); undefined when they were kept for another take: another length, rate or block.
+ */
+export function takePeaks(p: Peaks | undefined, frames: number, rate: number): { readonly block: number; readonly min: Float32Array; readonly max: Float32Array } | undefined {
+  if (!p || p.frames !== frames || p.rate !== rate || p.minmax.length !== Math.ceil(frames / p.block) * 2) return undefined;
+  const n = p.minmax.length / 2;
+  const min = new Float32Array(n);
+  const max = new Float32Array(n);
+  for (let b = 0; b < n; b++) ((min[b] = p.minmax[b * 2]!), (max[b] = p.minmax[b * 2 + 1]!));
+  return { block: p.block, min, max };
+}

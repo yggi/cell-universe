@@ -36,6 +36,8 @@ class Recorder {
   releaseOn = $state(false);
   length = $state(TAKE_DEFAULTS.length);
   armed = $state(false);
+  /** The page's arms and disarms, counted, so a state from before the last is not taken for its end. */
+  private arming = 0;
   state = $state<TakeState>('waiting');
   /** The last take's start and end, as the machine reported them, previewed or recorded. */
   last = $state.raw<{ start?: TakeEvent; end?: TakeEvent }>({});
@@ -63,7 +65,8 @@ class Recorder {
         settings: this.settings(),
         onstate: (m) => {
           this.state = m.state;
-          if (this.armed && !m.armed) this.armed = false; // the take ended: one take an arming
+          // the take ended: one take an arming; a state sent before the worker saw the last arm says nothing of it (#20)
+          if (m.arming === this.arming && this.armed && !m.armed) this.armed = false;
           for (const e of m.events) this.last = e.kind === 'start' ? { start: e } : { ...this.last, end: e };
         },
         ontake: (t) => void this.received(t),
@@ -88,7 +91,7 @@ class Recorder {
 
   arm(armed: boolean): void {
     this.armed = armed;
-    this.capture?.arm(armed, this.format);
+    this.capture?.arm(armed, this.format, ++this.arming);
   }
 
   private async received(t: TakeFile, recovered = false): Promise<void> {

@@ -14,7 +14,7 @@ export interface Capture {
   readonly channels: number;
   readonly label: string;
   set(settings: TakeSettings): void;
-  arm(armed: boolean, format: WavFormat): void;
+  arm(armed: boolean, format: WavFormat, arming: number): void;
   stop(): void;
 }
 
@@ -71,7 +71,7 @@ export async function openCapture(o: CaptureOptions): Promise<Capture> {
     channels,
     label: stream.getAudioTracks()[0]?.label ?? 'input',
     set: (settings) => send({ type: 'settings', settings }),
-    arm: (armed, format) => send({ type: 'arm', armed, format }),
+    arm: (armed, format, arming) => send({ type: 'arm', armed, format, arming }),
     stop() {
       send({ type: 'stop' });
       tap.stop();

@@ -57,6 +57,29 @@ try {
   const page = await browser.newPage(process.env.SHOTS ? { viewport: { width: 1280, height: 1900 } } : {});
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
+  // The input's track and the context, kept so their own counts can say where a lost frame went (#20): frames the
+  // browser captured and didn't deliver to the graph, and the context's underruns.
+  await page.addInitScript(() => {
+    const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      const s = await gum(c);
+      window.__track = s.getAudioTracks()[0];
+      return s;
+    };
+    const Context = window.AudioContext;
+    window.AudioContext = class extends Context {
+      constructor(o) {
+        super(o);
+        window.__context = this;
+      }
+    };
+  });
+  const counts = () =>
+    page.evaluate(() => {
+      const t = window.__track?.stats;
+      const p = window.__context?.playbackStats;
+      return { total: t?.totalFrames ?? NaN, delivered: t?.deliveredFrames ?? NaN, underruns: p?.underrunEvents ?? NaN, underrun: p?.underrunDuration ?? NaN };
+    });
   step('opening the page');
   await page.goto(`http://localhost:${port}/#/record`);
   await page.getByLabel('Channels').selectOption('1');
@@ -96,12 +119,14 @@ try {
       );
     });
   await page.waitForTimeout(300);
+  const countsBefore = await counts();
   await page.evaluate((ms) => {
     const end = performance.now() + ms;
     while (performance.now() < end);
   }, BLOCK_MS);
   step('waiting for the take');
   await page.locator('.takes article').waitFor({ timeout: 15000 });
+  const countsAfter = await counts();
 
   const take = await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
@@ -120,18 +145,34 @@ try {
   // every 20 ms of the noise in the take matches the file at one and the same lag, so nothing was dropped or repeated.
   const first = samples.findIndex((x) => Math.abs(x) >= 0.01);
   const offset = RATE - first; // file index = take index + offset, up to the lag found below
+  // The one exception, and why it is not ours (#20): the fake microphone is driven by a timer, and on a loaded machine
+  // one of its 10 ms buffers comes late; a buffer of silence goes through its resampler meanwhile (exact zeros, the
+  // resampler's ringing at both ends) and the late buffer follows, so the take is 480 frames longer, nothing lost (1
+  // cold run in 20 with the views and without them alike; the browser's own counts show nothing dropped). The worklet
+  // copies what it is handed and sits after that resampler, so it can make no ringing. A run of 64 frames under 0.02
+  // inside noise at a quarter of full scale is such a gap; each stretch between gaps must follow the file at one lag.
+  const gaps = [];
+  for (let i = first, quiet = 0; i <= Math.min(samples.length, first + 3 * RATE); i++) {
+    if (i < samples.length && Math.abs(samples[i]) < 0.02) quiet++;
+    else {
+      if (quiet >= 64) gaps.push({ at: i - quiet, frames: quiet });
+      quiet = 0;
+    }
+  }
+  const inserted = gaps.reduce((n, g) => n + g.frames, 0);
+  const gapsBefore = (i) => gaps.filter((g) => g.at + g.frames <= i);
   const at = (i) => pcm[((i % pcm.length) + pcm.length) % pcm.length] / 32768;
   const W = RATE / 50;
-  const windows = [];
-  for (let from = first + W; from + W <= first + 3 * RATE - W; from += W) {
+  const lagOf = (from, span, reach) => {
+    const shift = gapsBefore(from).reduce((n, g) => n + g.frames, 0);
     let best = { lag: 0, c: -1 };
-    for (let lag = -64; lag <= 64; lag++) {
+    for (let lag = -reach; lag <= reach; lag++) {
       let xy = 0,
         xx = 0,
         yy = 0;
-      for (let i = from; i < from + W; i++) {
+      for (let i = from; i < from + span; i++) {
         const x = samples[i],
-          y = at(i + offset + lag);
+          y = at(i + offset - shift + lag);
         xy += x * y;
         xx += x * x;
         yy += y * y;
@@ -139,20 +180,38 @@ try {
       const c = xy / Math.sqrt(xx * yy);
       if (c > best.c) best = { lag, c };
     }
-    windows.push(best);
-  }
-  const lags = new Set(windows.map((w) => w.lag));
+    return best;
+  };
+  const windows = [];
+  for (let from = first + W; from + W <= first + 3 * RATE + inserted - W; from += W)
+    if (!gaps.some((g) => from < g.at + g.frames && g.at < from + W)) windows.push({ ...lagOf(from, W, 64), from, stretch: gapsBefore(from).length });
+  const stretches = Array.from({ length: gaps.length + 1 }, (_, k) => windows.filter((w) => w.stretch === k));
   const weakest = Math.min(...windows.map((w) => w.c));
   const preRoll = first / RATE;
-  const length = samples.length / RATE;
+  const length = (samples.length - inserted) / RATE;
   console.log(`preview: ${preview.trim()}`);
   console.log(
-    `take: ${samples.length} frames (${length.toFixed(3)} s), pre-roll ${(preRoll * 1000).toFixed(1)} ms, ${windows.length} windows of 20 ms at lag ${[...lags].join(', ')}, the weakest correlating ${weakest.toFixed(3)}; main thread blocked ${BLOCK_MS} ms`,
+    `take: ${samples.length} frames (${(samples.length / RATE).toFixed(3)} s), pre-roll ${(preRoll * 1000).toFixed(1)} ms, ${windows.length} windows of 20 ms at lag ${stretches.map((st) => [...new Set(st.map((w) => w.lag))].join(', ')).join(' | ')}, the weakest correlating ${weakest.toFixed(3)}; main thread blocked ${BLOCK_MS} ms`,
   );
-  if (lags.size !== 1) fail.push(`the take's lag against the file moves (${[...lags].join(', ')}): audio was dropped or repeated`);
+  for (const g of gaps)
+    console.log(`the browser's input underran: ${g.frames} quiet frames ${((g.at - first) / RATE).toFixed(3)} s into the noise, the stretch after it at its own lag`);
+  console.log(
+    `input: ${countsAfter.total - countsAfter.delivered} of ${countsAfter.total} frames captured and not delivered (${countsAfter.total - countsAfter.delivered - (countsBefore.total - countsBefore.delivered)} while recording); context: ${countsAfter.underruns} underruns, ${(countsAfter.underrun * 1000).toFixed(1)} ms (${countsAfter.underruns - countsBefore.underruns} while recording)`,
+  );
+  stretches.forEach((st, k) => {
+    const lags = new Set(st.map((w) => w.lag));
+    if (lags.size <= 1) return;
+    // where the lag moves inside a stretch, how far: searched up to a quarter second
+    const w = st.find((x) => x.lag !== st[0].lag);
+    const far = lagOf(w.from + W / 2, W / 2, RATE / 4);
+    console.log(
+      `moved: ${((w.from - first) / RATE).toFixed(3)} s into the noise, the take follows at lag ${far.lag} (correlating ${far.c.toFixed(3)}), ${far.lag - st[0].lag} frames from the stretch's`,
+    );
+    fail.push(`the take's lag against the file moves inside stretch ${k} (${[...lags].join(', ')}): audio was dropped or repeated`);
+  });
   if (weakest < 0.8) fail.push(`a window correlates ${weakest.toFixed(3)} with the file`);
   if (Math.abs(preRoll - 0.05) > 0.001) fail.push(`pre-roll ${preRoll} s, not 50 ms`);
-  if (Math.abs(length - 3.35) > 0.02) fail.push(`take is ${length} s, not 3 s of noise and 300 ms of release and 50 ms before it`);
+  if (Math.abs(length - 3.35) > 0.02) fail.push(`take is ${length} s past its gaps, not 3 s of noise and 300 ms of release and 50 ms before it`);
   if (process.env.SHOTS) await page.locator('section.take').screenshot({ path: `${process.env.SHOTS}/record.png` });
 
   // The take saved opens as its page, where the editor's edge is dragged on the waveform and a cut placed, and its

@@ -1,7 +1,8 @@
 // A recording's page opened in headless Chromium (cell-universe#15): a 300 s take, 32-bit float mono at 48 kHz (57.6
 // MB), imported, then opened three times from another page; each time, from the route's change to the waveform's
-// first draw (the editor's `cell-universe:waveform` mark), under 100 ms; and while its spectrogram and scalogram
-// compute in cell-ui's worker, no long task over 50 ms. By hand, not in verify (about 40 s):
+// first draw (the editor's `cell-universe:waveform` mark), under 100 ms; then, as the file arrives and the editor mounts
+// over it (#27), and while its spectrogram and scalogram compute in cell-ui's worker, no long task over 50 ms. By hand,
+// not in verify (about 40 s):
 //   node tools/page/e2e.mjs        (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -91,10 +92,13 @@ try {
     console.log(`${ms < 100 ? 'ok  ' : 'FAIL'} open ${run}: the waveform drawn ${ms.toFixed(1)} ms after the route changed (under 100)`);
     if (ms >= 100) fail.push(`open ${run} took ${ms.toFixed(1)} ms`);
   }
-  // The file arriving after the peaks: read, decoded and the whole editor mounted, its long tasks reported, not bound.
+  // The file arriving after the peaks: read, decoded and the whole editor mounted, its waveform drawn from the kept peaks.
   await page.locator('.editor [role=status]', { hasText: 'Reading the file' }).waitFor({ state: 'detached', timeout: 30000 });
+  await page.waitForTimeout(200);
   const arriving = await longSince(lastOpen);
-  console.log(`     the file arriving: ${arriving.length} long tasks, the longest ${Math.max(0, ...arriving).toFixed(0)} ms (reported, not bound: #27)`);
+  const worstArriving = Math.max(0, ...arriving);
+  console.log(`${worstArriving <= 50 ? 'ok  ' : 'FAIL'} the file arriving: ${arriving.length} long tasks, the longest ${worstArriving.toFixed(0)} ms (at most 50)`);
+  if (worstArriving > 50) fail.push(`a long task of ${worstArriving.toFixed(0)} ms as the file arrived`);
   // The analysis: the spectrogram, then the scalogram, each to its end, counting long tasks on the page meanwhile.
   await page.waitForTimeout(200);
   const analysing = await now();

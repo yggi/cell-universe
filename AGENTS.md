@@ -12,7 +12,7 @@ The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md]
 - `npm run verify`: everything a push needs: `check` (the purity typecheck of `src/core/`, the full typecheck, svelte-check), `format:check`, the tests. Its first run in a clone points git at `.githooks/` (`tools/hooks.mjs`), whose pre-push hook runs it and blocks a push that fails; never bypass it with `--no-verify`.
 - `npm run dev`: the app; `npm run build`: the app as Pages serves it, in `dist/`; `npx vitest run src/core/format/library.test.ts`: one file while iterating.
 - `node tools/record/e2e.mjs`: Record end to end in headless Chromium, its fake microphone playing a known file, the page stalled 2000 ms mid-take (about 30 s, by hand, not in verify; decision 024).
-- `node tools/page/e2e.mjs`: a 300 s take imported and its page opened three times in headless Chromium, the waveform drawn under 100 ms and its analysis off the page (about 40 s, by hand; decision 030).
+- `node tools/page/e2e.mjs`: a 300 s take imported and its page opened three times in headless Chromium, the waveform drawn under 100 ms, then no long task over 50 ms as its file arrives or its analysis runs (about 40 s, by hand; decision 030).
 - `npm run vectors`: rewrites `fixtures/vectors/rendition.json` from `src/core/audio/vectors.ts`; a test fails when it is stale. Run it with any change to a rendition's steps, and bump `RENDITION` (decision 010).
 
 ## Layers

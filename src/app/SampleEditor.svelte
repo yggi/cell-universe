@@ -9,7 +9,7 @@
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Harmonograph, Markers, Ramps, Region, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
-  import { decodeWav, peaksOf, peaksTake, render, type Depth, type ItemPage, type Peaks, type Recipe } from '../core';
+  import { decodeWav, peaksOf, peaksTake, render, takePeaks, type Depth, type ItemPage, type Peaks, type Recipe } from '../core';
   import { keepPeaks } from '../web/peaks';
   import { play, playbackTap, playhead, stop } from './audio';
   import { dialogs } from './dialogs.svelte';
@@ -32,8 +32,10 @@
       mono = new Float32Array(n);
       for (const c of d.channels) for (let i = 0; i < n; i++) mono[i]! += c[i]! / d.channels.length;
     }
-    return { rate: d.rate, frames: n, mono, take: { channels: [mono], sampleRate: d.rate } };
+    return { rate: d.rate, frames: n, mono };
   });
+  /** The take the views draw, with the kept peaks as its waveform's blocks when they were kept for it (#27). */
+  const take = $derived(decoded ? { channels: [decoded.mono], sampleRate: decoded.rate, peaks: [takePeaks(peaks, decoded.frames, decoded.rate)] } : null);
   const frames = $derived(decoded?.frames ?? 1);
   const rate = $derived(decoded?.rate ?? 48000);
 
@@ -210,15 +212,15 @@
       />
     {/snippet}
     <div class="wave">
-      <Waveform take={decoded.take} playhead={at} bind:view look={theme.look} label="{page.title}'s waveform" overlay={edit} onframe={waveDrawn} />
+      <Waveform take={take!} playhead={at} bind:view look={theme.look} label="{page.title}'s waveform" overlay={edit} onframe={waveDrawn} />
     </div>
     {#if under === 'spectrogram'}
       <div class="graph">
-        <Spectrograph take={decoded.take} playhead={at} bind:view look={theme.look} label="{page.title}'s spectrogram" overlay={edit} />
+        <Spectrograph take={take!} playhead={at} bind:view look={theme.look} label="{page.title}'s spectrogram" overlay={edit} />
       </div>
     {:else if under === 'scalogram'}
       <div class="graph">
-        <Scalogram take={decoded.take} playhead={at} bind:view look={theme.look} label="{page.title}'s scalogram" overlay={edit} />
+        <Scalogram take={take!} playhead={at} bind:view look={theme.look} label="{page.title}'s scalogram" overlay={edit} />
       </div>
     {:else if under === 'spectrum'}
       <div class="graph">

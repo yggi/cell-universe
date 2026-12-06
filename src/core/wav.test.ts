@@ -54,6 +54,18 @@ describe('reading a WAV as a typed array', () => {
         }
       }
   });
+
+  it('reads a mono float file as a view of its bytes, aligned, and a copy of them, not', () => {
+    const file = encodeWavFloat32(signal(1), 48000);
+    const d = decodeWav(file);
+    if ('problem' in d) throw new Error(d.problem);
+    expect(d.channels[0]!.buffer).toBe(file.buffer);
+    const shifted = new Uint8Array(file.length + 1);
+    shifted.set(file, 1);
+    const s = decodeWav(shifted.subarray(1));
+    if ('problem' in s) throw new Error(s.problem);
+    expect(s.channels[0]!.buffer).not.toBe(shifted.buffer);
+  });
 });
 
 /** A 16-bit PCM file of `k` channels, written here so the test needs no writer it checks. */
