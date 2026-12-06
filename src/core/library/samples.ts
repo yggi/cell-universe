@@ -32,7 +32,11 @@ export async function samplePages(
   const info = readWavInfo(file.bytes);
   if ('problem' in info) return { problem: `${file.name}: ${info.problem}` };
   const title = options.title ?? file.name.replace(/\.[^.]*$/, '');
-  const base = options.taken ? freeName(`${options.dir}/${slug(title, 'sample')}`, options.taken).split('/').pop()! : slug(title, 'sample');
+  const base = options.taken
+    ? freeName(`${options.dir}/${slug(title, 'sample')}`, options.taken)
+        .split('/')
+        .pop()!
+    : slug(title, 'sample');
   const hash = `sha256:${await options.sha256(file.bytes)}`;
   const frontmatter: { [key: string]: YamlValue } = {
     kind: 'recording',
