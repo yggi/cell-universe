@@ -26,6 +26,7 @@ import {
   type LibraryPage,
   type Order,
   type SlotMap,
+  LIBRARY_PAGE,
 } from '../core';
 import { readBytes, removeFiles } from '../web/store';
 import { dialogs } from './dialogs.svelte';
@@ -223,7 +224,7 @@ export async function askMove(page: LibraryPage): Promise<void> {
       const n = normalName(t);
       if (!n) return 'A name needs a letter or a digit.';
       if (n === page.name) return null;
-      if (n === 'universe') return 'universe is the library’s own page.';
+      if (n === LIBRARY_PAGE) return `${LIBRARY_PAGE} is the library’s own page.`;
       return known.has(`${n}.md`) ? `${n} is taken.` : null;
     },
     shows: (t) => `${normalName(t)}.md`,

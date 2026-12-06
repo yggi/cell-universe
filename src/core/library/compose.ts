@@ -7,7 +7,8 @@
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { isItem, isWav, linked, slotted, type BundlePage, type ItemPage, type Library, type LibraryPage } from '../format/library';
-import { SLOTS, sampleTimeWarnings, slug, type LibraryFile } from '../circuit/pack';
+import { SLOTS, sampleTimeWarnings } from '../circuit/pack';
+import { slug, type LibraryFile } from '../format/names';
 
 export type SlotKind = keyof typeof SLOTS;
 export const SLOT_KINDS: readonly SlotKind[] = ['samples', 'patches', 'projects'];

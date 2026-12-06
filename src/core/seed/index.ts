@@ -7,7 +7,7 @@
 import { writePage } from '../format/page';
 import { embed, linkTo } from '../format/library';
 import type { YamlValue } from '../format/yaml';
-import type { LibraryFile, Sha256 } from '../circuit/pack';
+import type { LibraryFile, Sha256 } from '../format/names';
 import { encodeWav16 } from '../wav';
 import { midiFacts, readMidi, writeMidi } from '../midi/smf';
 import { ARPEGGIATOR, STEP_SEQUENCER, type EventEngine } from '../events/processors';
@@ -15,6 +15,7 @@ import * as sound from './sound';
 import { SEED_PPQ, SEED_SCORES } from './scores';
 import { writePiece } from '@yggi/cells';
 import { scoreThrough } from '../cells/through';
+import { pageHash } from '../format/names';
 
 export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
@@ -189,7 +190,7 @@ export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
       format: 'wav',
       ...common(r.title, r.tags),
       attachment: `${r.slug}.wav`,
-      hash: `sha256:${await sha256(bytes)}`,
+      hash: await pageHash(sha256, bytes),
       rate: sound.SEED_RATE,
       channels: 1,
       bits: 16,
@@ -210,7 +211,7 @@ export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
       ...common(s.title, s.tags),
       format: 'midi',
       attachment: `${s.slug}.mid`,
-      hash: `sha256:${await sha256(bytes)}`,
+      hash: await pageHash(sha256, bytes),
       ...midiFacts(read),
     };
     out.push({ path: `scores/seed/${s.slug}.mid`, data: bytes });

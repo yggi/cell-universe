@@ -30,6 +30,7 @@ import {
   withMembers,
   type BundlePage,
   type LibraryPage,
+  pageHash,
 } from '../core';
 import { sha256 } from '../web/codec';
 import { keepPeaks } from '../web/peaks';
@@ -147,7 +148,7 @@ export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: num
     const to = rate ?? info.rate;
     const r = bounced(source, recipe, to, depth);
     if ('problem' in r) throw new Error(r.problem);
-    const hash = `sha256:${await sha256(r.wav)}`;
+    const hash = await pageHash(sha256, r.wav);
     const files = bouncedPage(page, await text(page.name), { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] }, { title, taken: titleTaken, added: now() });
     if ('problem' in files) throw new Error(files.problem);
     await session.write(files);

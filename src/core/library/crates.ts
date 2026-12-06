@@ -7,7 +7,7 @@
 import { readPage, writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { linkTo, linkedPage } from '../format/library';
-import { slug, type LibraryFile } from '../circuit/pack';
+import { slug, type LibraryFile, freeName } from '../format/names';
 
 /** A crate page's text with its members replaced, in this order. */
 export function withMembers(text: string, members: readonly string[]): { readonly text: string } | { readonly problem: string } {
@@ -42,9 +42,7 @@ export function moving(members: readonly string[], from: number, by: number): re
 
 /** A new crate under `crates/`, named after its title, a name the library does not hold yet. */
 export function newCrate(title: string, members: readonly string[], taken: (name: string) => boolean, added?: string): LibraryFile {
-  const base = `crates/${slug(title, 'crate')}`;
-  let name = base;
-  for (let i = 2; taken(name); i++) name = `${base}-${i}`;
+  const name = freeName(`crates/${slug(title, 'crate')}`, taken);
   const frontmatter: { [key: string]: YamlValue } = { kind: 'crate', title, tags: [], ...(added ? { added } : {}), members: members.map(linkTo) };
   return { path: `${name}.md`, data: writePage({ frontmatter, body: '' }) };
 }

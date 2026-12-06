@@ -3,7 +3,7 @@
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { embed, isItem, linkTo, type BundlePage, type DevicePage, type LibraryPage } from '../format/library';
-import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
+import { slug, type LibraryFile, type Sha256, pageHash } from '../format/names';
 import { CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/driver';
 import type { DeviceState, Driver, Kept } from './driver';
 import { EP_133_DRIVER } from './ep-133/driver';
@@ -128,7 +128,7 @@ export async function snapshotFiles(
       placements.push({ slot: p.slot, ...(p.item ? { item: p.item } : {}), ...(p.name ? { name: p.name } : {}), ...(p.crc ? { crc: p.crc } : {}) });
       continue;
     }
-    const hash = `sha256:${await options.sha256(held.bytes)}`;
+    const hash = await pageHash(options.sha256, held.bytes);
     placements.push({ slot: p.slot, item: hash, name: held.name, ...(p.crc ? { crc: p.crc } : {}) });
     if (options.keep && !options.known.has(hash)) {
       const dir = `${held.kind === 'instrument' ? 'instruments' : `${held.kind}s`}/${device.driver}`;

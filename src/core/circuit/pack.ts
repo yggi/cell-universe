@@ -15,6 +15,7 @@ import type { YamlValue } from '../format/yaml';
 import { readWavInfo } from '../wav';
 import { readZip, writeZip, type Deflate, type Inflate, type ZipEntry } from '../zip';
 import { readPatchSysex, patchSysex, type CircuitPatch } from './patch';
+import { slug, pageHash, type LibraryFile, type Sha256 } from '../format/names';
 
 export const SLOTS = { projects: 64, samples: 64, patches: 128 } as const;
 export const PRODUCT = 'circuit-tracks';
@@ -182,22 +183,6 @@ export async function writePack(
 }
 
 /** A file to write into the library: a page's text or an attachment's bytes, by its path from the library's root. */
-export interface LibraryFile {
-  readonly path: string;
-  readonly data: Uint8Array | string;
-}
-
-export type Sha256 = (data: Uint8Array) => Promise<string>;
-
-/** A word for a path: lower case, letters and digits, dashes between. */
-export function slug(text: string, fallback: string): string {
-  const s = text
-    .normalize('NFKD')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  return s || fallback;
-}
 
 /**
  * A pack as pages of the library (docs/format.md, decision 012): a recording per sample, an instrument per patch (engine
@@ -226,7 +211,7 @@ export async function packPages(
     body: (attachment: string) => string,
   ) => {
     const file = `${base}.${ext}`;
-    const hash = `sha256:${await options.sha256(data)}`;
+    const hash = await pageHash(options.sha256, data);
     out.push({ path: `${dir}/${file}`, data });
     out.push({ path: `${dir}/${base}.md`, data: writePage({ frontmatter: frontmatter(file, hash), body: body(file) }) });
     return `${dir}/${base}`;

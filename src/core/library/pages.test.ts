@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readLibrary } from '../format/library';
-import { copyOf, filesOf, freeName, newNote, normalTag, normalTags, outline, referencesTo, tagCounts, withKey, withTags, withTitle } from './pages';
+import { copyOf, filesOf, newNote, normalTag, normalTags, outline, referencesTo, tagCounts, withKey, withTags, withTitle } from './pages';
+import { freeName } from '../format/names';
 
 const PAGE = `---
 kind: recording

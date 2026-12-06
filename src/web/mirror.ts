@@ -1,30 +1,18 @@
 // The library's mirror (decision 015): its home is this browser's storage (OPFS) and a folder the person picks on the
 // desktop is a mirror, synced both ways by core's plan (src/core/sync/mirror.ts). A directory handle, either side's, is a `Side`; the folder's
 // handle is kept in IndexedDB, so it is offered again after a reload, its permission asked for with a click.
-import { NEVER_SYNCED, syncSides, type Entry, type Side, type Step, type SyncReport, type SyncState } from '../core';
-import { FRESH_LIBRARY_PAGE, type Store } from './store';
+import { NEVER_SYNCED, syncSides, type Entry, type Side, type Step, type SyncReport, type SyncState, LIBRARY_PAGE } from '../core';
+import { dirOf, FRESH_LIBRARY_PAGE, walkFiles, type Store } from './store';
 
 /** A directory as one side of a mirror: a file's token is its size and its modification time. */
 export function directorySide(root: FileSystemDirectoryHandle, label: string): Side {
-  const at = async (path: string, create: boolean): Promise<[FileSystemDirectoryHandle, string]> => {
-    const parts = path.split('/');
-    let dir = root;
-    for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create });
-    return [dir, parts[parts.length - 1]!];
-  };
+  const at = (path: string, create: boolean) => dirOf(root, path, create);
   const token = (f: File) => `${f.size}:${f.lastModified}`;
   return {
     label,
     async list() {
       const out: Entry[] = [];
-      const walk = async (dir: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
-        for await (const [name, handle] of dir as unknown as AsyncIterable<[string, FileSystemHandle]>) {
-          if (name.startsWith('.')) continue;
-          if (handle.kind === 'directory') await walk(handle as FileSystemDirectoryHandle, `${prefix}${name}/`);
-          else out.push({ path: `${prefix}${name}`, token: token(await (handle as FileSystemFileHandle).getFile()) });
-        }
-      };
-      await walk(root, '');
+      await walkFiles(root, async (path, handle) => void out.push({ path, token: token(await handle.getFile()) }));
       return out;
     },
     async get(path) {
@@ -134,6 +122,8 @@ export interface MirrorRecord {
 }
 
 const SYNC_DIR = '.sync';
+/** The library's own page, as a file. */
+const ROOT_PAGE = `${LIBRARY_PAGE}.md`;
 const RECORD_FILE = 'mirror.json';
 
 /** The sync's record, or null when there is none; one that can't be read is said, not taken for none. */
@@ -180,9 +170,9 @@ export async function syncMirror(
   const homeSide = directorySide(home.root, home.label);
   if (state === NEVER_SYNCED) {
     const listed = await homeSide.list();
-    if (listed.length === 1 && listed[0]!.path === 'universe.md' && new TextDecoder().decode(await homeSide.get('universe.md')) === FRESH_LIBRARY_PAGE) {
-      const mirrorHas = (await directorySide(folder, folder.name).list()).some((e) => e.path === 'universe.md');
-      if (mirrorHas) await homeSide.remove('universe.md');
+    if (listed.length === 1 && listed[0]!.path === ROOT_PAGE && new TextDecoder().decode(await homeSide.get(ROOT_PAGE)) === FRESH_LIBRARY_PAGE) {
+      const mirrorHas = (await directorySide(folder, folder.name).list()).some((e) => e.path === ROOT_PAGE);
+      if (mirrorHas) await homeSide.remove(ROOT_PAGE);
     }
   }
   const r = await syncSides(homeSide, directorySide(folder, folder.name), state, confirm);

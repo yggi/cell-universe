@@ -3,8 +3,7 @@
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { embed } from '../format/library';
-import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
-import { freeName } from './pages';
+import { freeName, slug, type LibraryFile, type Sha256, pageHash } from '../format/names';
 import { readWavInfo } from '../wav';
 import type { Recipe } from '../format/library';
 import { recipeValue } from './editing';
@@ -35,7 +34,7 @@ export async function samplePages(
   const base = freeName(`${options.dir}/${slug(title, 'sample')}`, options.taken)
     .split('/')
     .pop()!;
-  const hash = `sha256:${await options.sha256(file.bytes)}`;
+  const hash = await pageHash(options.sha256, file.bytes);
   const frontmatter: { [key: string]: YamlValue } = {
     kind: 'recording',
     format: 'wav',

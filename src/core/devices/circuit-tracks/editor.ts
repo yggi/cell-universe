@@ -14,7 +14,7 @@
 import { messagesOf, type Parameter } from '../parameter-panel';
 import { macroAssignments, macroAt, modSlot, modSlotAt, PATCH_AT, SYNTH_SECTIONS } from './parameters';
 import { PATCH_BYTES, patchOf, patchSysex } from '../../circuit/patch';
-import { slug, type LibraryFile, type Sha256 } from '../../circuit/pack';
+import { slug, type LibraryFile, type Sha256, pageHash } from '../../format/names';
 import { linkTo } from '../../format/library';
 import { writePage } from '../../format/page';
 
@@ -377,7 +377,7 @@ export async function patchPageFiles(
   const patch = patchOf(body);
   if ('problem' in patch) throw new Error(patch.problem);
   const bytes = patchSysex(body);
-  const hash = `sha256:${await o.sha256(bytes)}`;
+  const hash = await pageHash(o.sha256, bytes);
   const title = o.title || patch.name || 'Patch';
   const base = `${slug(title, 'patch')}-${hash.slice(7, 15)}`;
   const name = `instruments/circuit-tracks/${base}`;

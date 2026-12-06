@@ -3,12 +3,12 @@
  * layout, docs/format.md) with lists of its own naming that grow as they fill; a crate's members sorted; a page moved
  * to another name with every link to it rewritten. Each gives whole pages' texts, the rest of each page kept.
  */
-import { SLOTS, slug, type LibraryFile } from '../circuit/pack';
-import { attachmentPath, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage } from '../format/library';
+import { SLOTS } from '../circuit/pack';
+import { freeName, slug, type LibraryFile } from '../format/names';
+import { attachmentPath, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage, LIBRARY_PAGE } from '../format/library';
 import { readPage, writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { fitsSlot, PACK_LAYOUT, SLOT_HOLDS, type SlotKind } from './compose';
-import { freeName } from './pages';
 
 /** One list of a bundle's slots as its layout has it. */
 export interface SlotList {
@@ -184,7 +184,7 @@ export function movePlan(
   const name = normalName(to);
   if (!name) return { problem: 'a page needs a name' };
   if (name === page.name) return { write: [], remove: [], relinked: [] };
-  if (name === 'universe') return { problem: 'universe is the library’s own page' };
+  if (name === LIBRARY_PAGE) return { problem: `${LIBRARY_PAGE} is the library’s own page` };
   if (exists(`${name}.md`)) return { problem: `${name} is taken` };
   const write: Move['write'][number][] = [{ path: `${name}.md`, data: relinked(texts.own, page.name, name) ?? texts.own }];
   const remove = [`${page.name}.md`];

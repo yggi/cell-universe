@@ -3,7 +3,7 @@
  * a delete takes and leaves behind. Every change rewrites only the lines of the key it sets, so the rest of the page reads
  * back as it was written (decision 005).
  */
-import { slug, type LibraryFile } from '../circuit/pack';
+import { slug, type LibraryFile, freeName } from '../format/names';
 import { attachmentPath, linksOf, type Library, type LibraryPage } from '../format/library';
 import { pageLines, readPage, writePage } from '../format/page';
 import { writeYaml, type YamlValue } from '../format/yaml';
@@ -58,13 +58,6 @@ export function tagCounts(pages: Iterable<LibraryPage>): [string, number][] {
   const count = new Map<string, number>();
   for (const p of pages) for (const t of p.tags) count.set(t, (count.get(t) ?? 0) + 1);
   return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-}
-
-/** A name the library does not hold yet: the one given, else it with `-2`, `-3`… */
-export function freeName(base: string, taken: (name: string) => boolean): string {
-  let name = base;
-  for (let i = 2; taken(name); i++) name = `${base}-${i}`;
-  return name;
 }
 
 /** A new note (a page of prose, decision 012) under `notes/`, named after its title, with a body when given. */

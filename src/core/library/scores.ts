@@ -2,9 +2,8 @@
 
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
-import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
+import { freeName, slug, type LibraryFile, type Sha256, pageHash } from '../format/names';
 import { midiFacts, readMidi } from '../midi/smf';
-import { freeName } from './pages';
 
 export async function scorePages(
   file: { readonly name: string; readonly bytes: Uint8Array },
@@ -23,7 +22,7 @@ export async function scorePages(
   const base = freeName(`${options.dir}/${slug(title, 'score')}`, options.taken)
     .split('/')
     .pop()!;
-  const hash = `sha256:${await options.sha256(file.bytes)}`;
+  const hash = await pageHash(options.sha256, file.bytes);
   const named = midi.tracks.map((t) => t.name).filter((n): n is string => !!n);
   const frontmatter: { [key: string]: YamlValue } = {
     kind: 'score',
@@ -72,7 +71,7 @@ export async function madeScorePages(o: {
     source: o.source,
     format: 'midi',
     attachment: `${base}.mid`,
-    hash: `sha256:${await o.sha256(o.bytes)}`,
+    hash: await pageHash(o.sha256, o.bytes),
     ...midiFacts(midi),
   };
   return {

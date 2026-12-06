@@ -25,16 +25,41 @@ async function ensureLibraryPage(root: FileSystemDirectoryHandle): Promise<void>
   }
 }
 
-async function dirOf(root: FileSystemDirectoryHandle, path: string, create: boolean): Promise<[FileSystemDirectoryHandle, string]> {
+/** The folder a path's file is in, made when `create` is given, and the file's name. */
+export async function dirOf(root: FileSystemDirectoryHandle, path: string, create: boolean): Promise<[FileSystemDirectoryHandle, string]> {
   const parts = path.split('/');
   let dir = root;
   for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create });
   return [dir, parts[parts.length - 1]!];
 }
 
+/** Every file under a folder, by its path, those under a name starting with `.` left out (`.sync/`, `.peaks/`). */
+export async function walkFiles(root: FileSystemDirectoryHandle, visit: (path: string, file: FileSystemFileHandle) => Promise<void>): Promise<void> {
+  const walk = async (dir: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
+    for await (const [name, handle] of dir as unknown as AsyncIterable<[string, FileSystemHandle]>) {
+      if (name.startsWith('.')) continue;
+      if (handle.kind === 'directory') await walk(handle as FileSystemDirectoryHandle, `${prefix}${name}/`);
+      else await visit(`${prefix}${name}`, handle as FileSystemFileHandle);
+    }
+  };
+  await walk(root, '');
+}
+
+/** Whether a file holds these bytes already. */
+async function holds(handle: FileSystemFileHandle, data: Uint8Array): Promise<boolean> {
+  const file = await handle.getFile();
+  if (file.size !== data.length) return false;
+  const have = new Uint8Array(await file.arrayBuffer());
+  for (let i = 0; i < have.length; i++) if (have[i] !== data[i]) return false;
+  return true;
+}
+
 async function write(root: FileSystemDirectoryHandle, path: string, data: Uint8Array | string): Promise<void> {
   const [dir, name] = await dirOf(root, path, true);
-  const file = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  const handle = await dir.getFileHandle(name, { create: true });
+  // an attachment with the same bytes is left as it is, so its time, the mirror's token, stays
+  if (typeof data !== 'string' && (await holds(handle, data))) return;
+  const file = await handle.createWritable();
   await file.write(data as FileSystemWriteChunkType);
   await file.close();
 }
@@ -71,14 +96,9 @@ export async function readBytes(store: Store, path: string): Promise<Uint8Array>
 export async function load(store: Store): Promise<Library> {
   const texts: Record<string, string> = {};
   const files: string[] = [];
-  const walk = async (dir: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
-    for await (const [name, handle] of dir as unknown as AsyncIterable<[string, FileSystemHandle]>) {
-      if (name.startsWith('.')) continue;
-      if (handle.kind === 'directory') await walk(handle as FileSystemDirectoryHandle, `${prefix}${name}/`);
-      else if (name.endsWith('.md')) texts[`${prefix}${name}`] = await (await (handle as FileSystemFileHandle).getFile()).text();
-      else files.push(`${prefix}${name}`);
-    }
-  };
-  await walk(store.root, '');
+  await walkFiles(store.root, async (path, handle) => {
+    if (path.endsWith('.md')) texts[path] = await (await handle.getFile()).text();
+    else files.push(path);
+  });
   return readLibrary(texts, files);
 }
