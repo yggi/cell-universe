@@ -142,6 +142,15 @@ describe('a page', () => {
     expect(Object.keys(p.meta)).toEqual(['kind', 'driver', 'mine', 'serial']);
   });
 
+  it('reads a crate’s kept order and a score’s MIDI facts, and sets aside what does not read without a problem', () => {
+    const crate = (order: string) => page('c', `---\nkind: crate\nmembers: []\norder: ${order}\n---\n`);
+    expect(crate('added')).toMatchObject({ order: 'added' });
+    expect(crate('reverse')).not.toHaveProperty('order');
+    const score = page('s', `---\nkind: score\ntracks: 1\nnotes: 12\nseconds: 4.5\ntempo: 120\nmeter: 4/4\nppq: 480\n---\n`);
+    expect(score).toMatchObject({ midi: { tracks: 1, notes: 12, seconds: 4.5, tempo: 120, meter: '4/4', ppq: 480 } });
+    expect(page('s', `---\nkind: score\nseconds: 4.5\n---\n`)).not.toHaveProperty('midi');
+  });
+
   it('names the line of a frontmatter never closed', () => expect(problems('---\nkind: recording\n')).toEqual([{ line: 1, message: expect.stringContaining('never closed') }]));
 });
 
