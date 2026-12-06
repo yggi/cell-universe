@@ -1,4 +1,4 @@
-// A page's prose as blocks and runs (decision 041), the markdown SilverBullet writes: headings, paragraphs (a line's
+// A page's prose as blocks and runs (decision 042), the markdown SilverBullet writes: headings, paragraphs (a line's
 // break inside one is a space, as CommonMark joins them), lists, quotes, rules and fenced code, and inline code,
 // strong, emphasis, wiki links and links. Read into data, never into HTML, so the view draws it with no markup injected.
 export type Run =

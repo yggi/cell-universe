@@ -4,7 +4,7 @@ import { isSnapshot, type LibraryPage } from '../core';
 
 export type PageKind = LibraryPage['kind'];
 
-export const KIND_ORDER: readonly PageKind[] = ['recording', 'score', 'instrument', 'processor', 'bundle', 'crate', 'device', 'data', 'prose'];
+export const KIND_ORDER: readonly PageKind[] = ['recording', 'score', 'instrument', 'processor', 'bundle', 'crate', 'device', 'repository', 'data', 'prose'];
 
 export const KIND_CODE: { readonly [K in PageKind]: string } = {
   recording: 'REC',
@@ -14,6 +14,7 @@ export const KIND_CODE: { readonly [K in PageKind]: string } = {
   bundle: 'BDL',
   crate: 'CRT',
   device: 'DEV',
+  repository: 'REP',
   data: 'DAT',
   prose: 'TXT',
 };
@@ -26,6 +27,7 @@ export const KIND_PLURAL: { readonly [K in PageKind]: string } = {
   bundle: 'Bundles',
   crate: 'Crates',
   device: 'Devices',
+  repository: 'Repositories',
   data: 'Data',
   prose: 'Notes',
 };
@@ -38,6 +40,7 @@ export const KIND_GROUP: { readonly [K in PageKind]: 'static' | 'transform' | 'h
   bundle: 'hold',
   crate: 'hold',
   device: 'hold',
+  repository: 'hold',
   data: 'other',
   prose: 'other',
 };

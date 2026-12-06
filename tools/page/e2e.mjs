@@ -2,10 +2,10 @@
 // MB), imported, then opened three times from another page; each time, from the route's change to the waveform's
 // first draw (the editor's `cell-universe:waveform` mark), under 100 ms; then, as the file arrives and the editor mounts
 // over it (#27), and while its spectrogram and scalogram compute in cell-ui's worker, no long task over 50 ms. By hand,
-// not in verify (about 40 s):
+// not in verify (about 45 s), against the app built as Pages serves it:
 //   node tools/page/e2e.mjs        (starts Vite on a free port, and stops it)
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -44,7 +44,11 @@ const file = join(mkdtempSync(join(tmpdir(), 'page-e2e-')), 'long-take.wav');
 writeFileSync(file, wav);
 
 const port = 5300 + Math.floor(Math.random() * 500);
-const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
+// The app as Pages serves it, built first and served as files: the dev server transforms modules on demand in the same
+// machine, and its work landed in the page's long tasks as the file arrived (about 1 run in 4), which the app doesn't do.
+step('building the app');
+execFileSync('npx', ['vite', 'build', '--logLevel', 'error'], { stdio: 'inherit' });
+const vite = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
 await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
 const browser = await chromium.launch();
 try {

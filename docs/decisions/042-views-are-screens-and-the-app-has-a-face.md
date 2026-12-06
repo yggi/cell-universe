@@ -1,11 +1,11 @@
-# 041 · Views are declared screens, and the app has a face of its own
+# 042 · Views are declared screens, and the app has a face of its own
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "check if it's solid and goes with the grain of the declarative ui. go ahead with a beautification round. glyphs/icons, typography, smart css layouts, smart default widgets").
 
 ## Context
 
 After decisions 034 to 038 everything drawn for a subject was declared except the views themselves: `App.svelte` chose a view's component in a chain of its own, and the tree knew Cells by hand.
-Decision 039's cells page drew its own buttons beside the page's declared actions, so a cells page had two rows of things to do.
+Decision 039's cells page, and decision 041's editor after it, drew their own buttons beside the page's declared actions, so a cells page had two rows of things to do.
 The app drew its glyphs as Unicode characters (☰ ✕ ▶ ⋯ ⇣), which each font drew differently, its type from whatever the system had, and its controls as each browser draws them.
 
 ## Decision
@@ -13,7 +13,7 @@ The app drew its glyphs as Unicode characters (☰ ✕ ▶ ⋯ ⇣), which each 
 **A view is a declared screen** (`Screen` in `src/app/contrib/types.ts`, `src/app/contrib/screens.ts`): the component a view draws, its props, whether it reads its address's page itself (`owns`) or is drawn before the library opens (`early`), and which pages it lists under its head in the tree (`holds`, with an `icon`).
 The shell asks `screenOf(view)` and the tree `holdingScreens()`; a provider adds a view as it adds an action (cells' in `src/app/contrib/cells.ts`).
 
-**A cells page's things to do are page actions**: hear, stop, render and its neighbours in Cells, declared by cells' provider; the cells block says only what cells read.
+**A cells page's things to do are page actions**: hear, stop, render and its neighbours in Cells, declared by cells' provider and offered on a remote repository's page too (they change nothing in it); the panel keeps only what belongs to its text being edited (decision 041): hear as edited, save and revert, shown while it differs from the page.
 
 **Icons are one set** (`src/app/icons.ts`, `src/app/Icon.svelte`): strokes on a 24-unit grid in the text's colour, named, so an action declares `icon: 'play'` and a typo fails the typecheck.
 

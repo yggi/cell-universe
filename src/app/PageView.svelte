@@ -16,9 +16,9 @@
   $effect(() => opened.follow(page));
 
   const item = $derived(isItem(page) ? page : null);
-  // the prose, without the embed of the page's own file (it is shown above)
+  // the prose, without the embed of the page's own file or its cells text (each is shown above)
   const notes = $derived(
-    page.body
+    (item?.cells ? page.body.replace(/^```cells[ \t]*\n[\s\S]*?^```[ \t]*$/m, '') : page.body)
       .split('\n')
       .filter((l) => !/^!\[[^\]]*\]\([^)]*\)\s*$/.test(l.trim()))
       .join('\n')

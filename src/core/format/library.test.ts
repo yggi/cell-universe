@@ -204,8 +204,9 @@ describe('a library', () => {
   const root = `---\nformat: ${FORMAT}\n---\n`;
 
   it("refuses a format it doesn't know, naming it", () => {
-    expect(readLibraryPage('---\nformat: cell-universe/3\n---\n')).toEqual({ problems: [{ line: 2, message: expect.stringContaining('"cell-universe/3"') }] });
+    expect(readLibraryPage('---\nformat: cell-universe/4\n---\n')).toEqual({ problems: [{ line: 2, message: expect.stringContaining('"cell-universe/4"') }] });
     expect(readLibraryPage('---\nformat: cell-universe/1\nname: Old\n---\n')).toEqual({ format: 'cell-universe/1', name: 'Old' });
+    expect(readLibraryPage('---\nformat: cell-universe/2\ntitle: Two\n---\n')).toEqual({ format: 'cell-universe/2', name: 'Two' });
     expect(readLibraryPage(`---\nformat: ${FORMAT}\ntitle: New\n---\n`)).toEqual({ format: FORMAT, name: 'New' });
   });
 
@@ -231,6 +232,16 @@ describe('a library', () => {
   it('names a slot that names no page', () => {
     const lib = readLibrary({ 'universe.md': root, 's.md': '---\nkind: bundle\nslots:\n  samples: ["[[gone]]", null]\n---\n' });
     expect(lib.problems.map((p) => p.message)).toEqual(['`slots` names gone, which is no page of the library']);
+  });
+
+  it('leaves a link into a remote repository to the repository (decision 040)', () => {
+    const lib = readLibrary({
+      'universe.md': root,
+      'repositories/cells.md': '---\nkind: repository\nadapter: cells\n---\n',
+      'cells/mine.md': '---\nid: mine\nsource: "[[repositories/cells/fragments/bass/01-root-bass]]"\n---\n\n```cells\n&a 0\n```\n',
+      'x.md': '---\nkind: crate\nmembers: ["[[repositories/other/a]]"]\n---\n',
+    });
+    expect(lib.problems.map((p) => p.message)).toEqual(['`members` names repositories/other/a, which is no page of the library']);
   });
 
   it('needs its own page', () => expect(readLibrary({}).problems[0]?.message).toContain('no universe.md'));

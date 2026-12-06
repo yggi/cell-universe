@@ -38,6 +38,8 @@ export interface Action<T extends SubjectType = SubjectType> {
   readonly idle?: boolean;
   /** A key that runs it, where the subject is (`F2`). */
   readonly key?: string;
+  /** Offered on a remote repository's page too, which is read-only (decision 040): it changes nothing in the page. */
+  readonly remote?: boolean;
   readonly run: (s: SubjectOf<T>) => unknown;
 }
 
@@ -52,6 +54,8 @@ export interface Section<T extends SubjectType = SubjectType> {
   readonly order?: number;
   readonly component?: Component<{ subject: SubjectOf<T> }>;
   readonly text?: readonly string[];
+  /** Shown for a remote repository's page too (decision 040): it edits nothing. */
+  readonly remote?: boolean;
 }
 
 /**
@@ -91,7 +95,7 @@ export interface Take<T extends SubjectType = SubjectType> {
 }
 
 /**
- * What a view shows (decision 041): the component the shell draws for it, and how it meets the address. A view whose
+ * What a view shows (decision 042): the component the shell draws for it, and how it meets the address. A view whose
  * screen `owns` its address's page reads it itself (a tag's name, the composer's); otherwise an open page is drawn as
  * a page. A screen `early` is drawn before the library opens (Import, Record). One that `holds` pages lists them under
  * its head in the tree.

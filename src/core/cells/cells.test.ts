@@ -2,7 +2,22 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cellsFileOf, entriesOf, facetFolders, facetOfPage, layerOf, neighboursOf, pointOf, readCells, renderCells, stylesNear } from './cells';
+import {
+  cellsFileOf,
+  entriesOf,
+  facetFolders,
+  facetOfPage,
+  layerOf,
+  neighboursOf,
+  pointOf,
+  readCells,
+  renderCells,
+  stylesNear,
+  cellsRepository,
+  checkCells,
+  pinnedFiles,
+  pinnedParts,
+} from './cells';
 
 // cells' own files at the pin: a seed fragment and an example piece, read as a person's library would hold them
 const root = dirname(createRequire(import.meta.url).resolve('@yggi/cells/package.json'));
@@ -132,5 +147,57 @@ describe('a render', () => {
 
   it('says why it can’t', () => {
     expect(renderCells({ role: 'piece', text: '&a step= [', seconds: 1 })).toHaveProperty('problem');
+  });
+});
+
+describe('the cells repository at the pinned tag (decision 040)', () => {
+  const { pages, problems } = cellsRepository('repositories/cells', pinnedFiles(), pinnedParts());
+  const named = (n: string) => pages.find((p) => p.page.name === `repositories/cells/${n}`);
+
+  it('lists every example and every fragment as a page, every folder as a crate, a bank as a bundle of its parts', () => {
+    expect(problems).toEqual([]);
+    const count = (kind: string) => pages.filter((p) => p.page.kind === kind).length;
+    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/examples/') && !p.made && p.page.name.split('/').length === 4)).toHaveLength(100);
+    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/fragments/') && p.page.kind !== 'crate')).toHaveLength(234);
+    expect(count('crate')).toBe(24);
+    expect(count('bundle')).toBe(1);
+    const bank = named('banks/kinderlied')!.page;
+    expect(bank.kind === 'bundle' && bank.slots.parts).toHaveLength(6);
+  });
+
+  it('tags a fragment with its folder’s facet and titles it by its id; an instrument’s folder an instrument', () => {
+    const root = named('fragments/bass/01-root-bass')!;
+    expect(root.page).toMatchObject({ kind: 'score', title: 'root_bass', tags: ['bass'], cells: { role: 'fragment', id: 'root_bass' } });
+    expect(root.made).toBe(false);
+    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/fragments/instruments/') && p.page.kind !== 'crate').every((p) => p.page.kind === 'instrument')).toBe(
+      true,
+    );
+    expect(named('fragments/bass')!.page).toMatchObject({ kind: 'crate', members: expect.arrayContaining(['repositories/cells/fragments/bass/01-root-bass']) });
+  });
+
+  it('keeps an example’s own title and tags', () => {
+    expect(named('examples/acid')!.page).toMatchObject({ kind: 'score', title: 'Acid-Cell: everybody needs a 303', tags: ['genre:electronic', 'chromatic', 'sound'] });
+  });
+});
+
+describe('a cells page checked as it is edited (decision 041)', () => {
+  const { pages } = cellsRepository('repositories/cells', pinnedFiles(), []);
+  const acid = pages.find((p) => p.page.name === 'repositories/cells/examples/acid')!.text;
+
+  it('finds nothing in a piece that compiles', () => {
+    expect(checkCells(acid).filter((d) => d.severity === 'error')).toEqual([]);
+  });
+
+  it('places what cells finds on the page’s own lines', () => {
+    const broken = acid.replace('&tempo step=free(126bpm, 100..150)', '&tempo step=fre(');
+    const at = broken.split('\n').findIndex((l) => l.startsWith('&tempo step=fre(')) + 1;
+    const first = checkCells(broken).find((d) => d.severity === 'error');
+    expect(first).toMatchObject({ line: at, message: expect.stringContaining('step=') });
+  });
+
+  it('says why a fragment doesn’t play in cells’ host', () => {
+    const root = pages.find((p) => p.page.name.endsWith('/01-root-bass'))!.text;
+    expect(checkCells(root)).toEqual([]);
+    expect(checkCells(root.replace('step=2n 0 0', 'step=2n 0 0 ((('))[0]).toMatchObject({ severity: 'error' });
   });
 });

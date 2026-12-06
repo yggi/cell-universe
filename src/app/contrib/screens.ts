@@ -1,4 +1,4 @@
-// The app's views as screens (decision 041): what each draws, and whether it reads its address's page itself or is
+// The app's views as screens (decision 042): what each draws, and whether it reads its address's page itself or is
 // drawn before the library opens. A kind's view is its kinds' table (decision 035); a provider adds a view of its own
 // beside these (cells' in `cells.ts`).
 import Composer from '../Composer.svelte';

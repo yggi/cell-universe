@@ -1,6 +1,6 @@
 // The person's cells pages (decision 039): the Cells view offered from the scores and the home, a line beside it in the
 // context, a cells page's body read by cells in place of the line that only named it, and its actions: heard, rendered,
-// opened among its neighbours (decision 041).
+// opened among its neighbours (decision 042).
 import { isItem } from '../../core';
 import CellsPage from '../CellsPage.svelte';
 import CellsView from '../CellsView.svelte';
@@ -24,6 +24,7 @@ export const cellsProvider: Provider = {
     action({
       id: 'cells-hear',
       on: 'page',
+      remote: true,
       label: 'Hear',
       icon: 'play',
       hint: `${HEAR_SECONDS} s, by cells`,
@@ -35,6 +36,7 @@ export const cellsProvider: Provider = {
     action({
       id: 'cells-stop',
       on: 'page',
+      remote: true,
       label: 'Stop',
       icon: 'stop',
       rank: 'primary',
@@ -45,6 +47,7 @@ export const cellsProvider: Provider = {
     action({
       id: 'cells-render',
       on: 'page',
+      remote: true,
       label: 'Render to a recording',
       icon: 'render',
       hint: 'up to 30 s, under recordings/rendered',
@@ -54,6 +57,7 @@ export const cellsProvider: Provider = {
     action({
       id: 'cells-near',
       on: 'page',
+      remote: true,
       label: 'Its neighbours in Cells',
       icon: 'cells',
       idle: true,

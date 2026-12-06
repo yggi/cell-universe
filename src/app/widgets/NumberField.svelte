@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A number to type or step (decision 041): figures right-aligned, a − and a + beside them that step it by its step
+  // A number to type or step (decision 042): figures right-aligned, a − and a + beside them that step it by its step
   // (ten steps with Shift), kept within its bounds; told of a change when one is made, never on each keystroke.
   import Icon from '../Icon.svelte';
 

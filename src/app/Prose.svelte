@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A page's prose, drawn (decision 041): its markdown read into blocks (markdown.ts) and drawn as the app's own type; a
+  // A page's prose, drawn (decision 042): its markdown read into blocks (markdown.ts) and drawn as the app's own type; a
   // wiki link opens its page when the library has it and says so when it doesn't; nothing is drawn as raw HTML.
   import { blocksOf, type Run } from './markdown';
   import { viewOf } from './route.svelte';

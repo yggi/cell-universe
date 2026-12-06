@@ -1,5 +1,5 @@
-// The app's icons (decision 041): drawn here on a 24-unit grid in one stroke, so every sign shares a weight and a
-// corner, and none is a font's guess at a glyph. A name is what a declaration says (`glyph: 'import'`); the shapes are
+// The app's icons (decision 042): drawn here on a 24-unit grid in one stroke, so every sign shares a weight and a
+// corner, and none is a font's guess at a glyph. A name is what a declaration says (`icon: 'import'`); the shapes are
 // SVG path data, filled where the name says so.
 export const ICONS = {
   import: 'M12 4v11M7 10l5 5 5-5M5 20h14',

@@ -1,9 +1,11 @@
 // Every provider, and the questions the shell asks of them (decision 034): the actions for a subject, in a view's head
 // and in the palette; the sections of the context. A new provider is one line here.
 import { route } from '../route.svelte';
+import { remotes } from '../remotes.svelte';
 import { DRIVER_PROVIDERS } from '../drivers';
 import { bodies } from './bodies';
 import { cellsProvider } from './cells';
+import { repositories } from './repositories';
 import { columns } from './columns';
 import { screens } from './screens';
 import { deviceProvider } from './devices';
@@ -19,7 +21,7 @@ import type { LibraryPage } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
 
-export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, cellsProvider, takes, screens, ...DRIVER_PROVIDERS];
+export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, cellsProvider, repositories, takes, screens, ...DRIVER_PROVIDERS];
 
 const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
 const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);
@@ -38,9 +40,12 @@ function fits(d: AnyAction | AnySection | AnyBlock, s: Subject): boolean {
   return !d.when || (d.when as (s: Subject) => boolean)(s);
 }
 
+/** A remote repository's page offers only what changes nothing in it (decision 040). */
+const readable = (d: AnyAction | AnySection, s: Subject) => !(s.type === 'page' && remotes.has(s.page.name)) || !!d.remote;
+
 /** The actions for where the person is: the subject's own, or for a view the library's offered in it; by rank. */
 export function actionsHere(s: Subject): AnyAction[] {
-  const own = ACTIONS.filter((a) => (s.type === 'view' ? a.on === 'view' || a.on === 'library' : a.on === s.type) && fits(a, s));
+  const own = ACTIONS.filter((a) => (s.type === 'view' ? a.on === 'view' || a.on === 'library' : a.on === s.type) && fits(a, s) && readable(a, s));
   return own.sort((a, b) => RANK[a.rank ?? 'shown'] - RANK[b.rank ?? 'shown']);
 }
 
@@ -53,7 +58,7 @@ export function actionsAnywhere(s: Subject): AnyAction[] {
 
 /** The context's sections for where the person is, in order. */
 export function sectionsHere(s: Subject): AnySection[] {
-  return SECTIONS.filter((d) => fits(d, s)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+  return SECTIONS.filter((d) => fits(d, s) && readable(d, s)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
 /** A subject's body: every block that fits it (in a card, those shown compact), less those another stands in for, in order. */
@@ -83,7 +88,7 @@ export function dropOn(s: Subject, names: readonly string[], get: (name: string)
 
 const SCREENS: readonly Screen[] = PROVIDERS.flatMap((p) => p.screens ?? []);
 
-/** What a view draws (decision 041). */
+/** What a view draws (decision 042). */
 export const screenOf = (view: string): Screen | undefined => SCREENS.find((s) => s.view === view);
 
 /** The views that list pages under their head in the tree, and which. */

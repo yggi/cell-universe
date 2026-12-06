@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A slider (decision 041): the platform's range, its track filled to its value in the accent, so where it stands reads
+  // A slider (decision 042): the platform's range, its track filled to its value in the accent, so where it stands reads
   // at a glance. Bound, or told of each change.
   import type { HTMLInputAttributes } from 'svelte/elements';
 

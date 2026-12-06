@@ -1,4 +1,4 @@
-/* The app's look (decisions 017 and 041): dark first, light kept; one accent, the kinds by their group's colour, numbers
+/* The app's look (decisions 017 and 042): dark first, light kept; one accent, the kinds by their group's colour, numbers
    in monospace; IBM Plex Sans for words and JetBrains Mono for figures, both bundled so the app looks the same offline.
    Every colour, size and step is a token here; the components use the tokens, and the native controls (a select, a
    slider, a number, a box) are drawn here once so every view gets them right without asking. */

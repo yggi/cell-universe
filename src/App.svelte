@@ -12,6 +12,7 @@
   import PageView from './app/PageView.svelte';
   import { route } from './app/route.svelte';
   import { session } from './app/session.svelte';
+  import { pageNamed, remotes } from './app/remotes.svelte';
   import { theme } from './app/theme.svelte';
   import Tree from './app/Tree.svelte';
   import Bell from './app/Bell.svelte';
@@ -26,7 +27,12 @@
   devices.connect(true);
 
   const screen = $derived(screenOf(route.view));
-  const page = $derived(route.page && route.view !== 'tags' ? (session.library?.pages.get(route.page) ?? null) : null);
+  const page = $derived(route.page && route.view !== 'tags' ? (pageNamed(route.page) ?? null) : null);
+  // a remote repository's pages are read when the library names it, and forgotten when it doesn't (decision 040)
+  $effect(() => {
+    void session.library;
+    remotes.sync();
+  });
   const online = $derived(devices.found.length);
   let treeDrawer = $state<HTMLDialogElement>();
   let contextDrawer = $state<HTMLDialogElement>();
@@ -130,7 +136,7 @@
       </div>
     {/if}
     <div class="inner">
-      <!-- the view's screen, as its provider declares it (decision 041) -->
+      <!-- the view's screen, as its provider declares it (decision 042) -->
       {#if screen?.early}
         <screen.component {...screen.props} />
       {:else if !session.library}

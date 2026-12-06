@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FORMAT, parseQuery, readLibrary, runQuery } from '../../core';
+import { FORMAT, parseQuery, readEntry, readLibrary, runQuery, type LibraryPage } from '../../core';
+import { remotes } from '../remotes.svelte';
 import { actionsAnywhere, actionsHere, blocksHere, columnsFor, holdingScreens, screenOf, takeFor, takesHere, FIELDS, PROVIDERS, sectionsHere } from './index';
 import { VIEWS } from '../route.svelte';
 
@@ -8,6 +9,7 @@ const lib = readLibrary({
   'devices/ct.md': '---\nkind: device\ntitle: Circuit Tracks\ndriver: circuit-tracks\n---\n',
   'packs/a.md': '---\nkind: bundle\ntitle: Pack A\nlayout: circuit-tracks/pack\nslots:\n  samples: ["[[s/kick]]"]\n---\n',
   's/kick.md': '---\nkind: recording\ntitle: Kick\nfile: kick.wav\n---\n',
+  'repositories/studio.md': '---\nkind: repository\ntitle: Studio\nadapter: folder\naddress: Studio\nmode: sync\naccess: write\n---\n',
   'cells/hum.md': '---\ntitle: hum\n---\n\n```cells\n&a loop=A3\n```\n',
   'cells/low.md': '---\nid: low\n---\n\n```cells\n&low saw\n```\n',
 });
@@ -72,7 +74,13 @@ describe('what the providers offer where', () => {
     expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths']);
     expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
     expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw
-    expect(ids(blocksHere(page('cells/hum')))).toEqual(['cells-page']); // cells reads it, in place of the line that named it
+    expect(ids(blocksHere(page('cells/hum')))).toEqual(['cells-page']);
+    expect(ids(blocksHere(page('repositories/studio')))).toEqual(['repository']); // cells reads it, in place of the line that named it
+  });
+
+  it('offers a repository its removal, and nothing a repository can’t be', () => {
+    expect(ids(actionsHere(page('repositories/studio')))).toContain('remove-repository');
+    expect(ids(actionsHere(page('packs/a')))).not.toContain('remove-repository');
   });
 
   it('offers a recording as each driver hears it', () => {
@@ -104,5 +112,25 @@ describe('what the providers offer where', () => {
     expect(holds.map((s) => s.view)).toEqual(['cells']);
     expect(holds[0]!.holds!(lib.pages.get('cells/hum')!)).toBe(true);
     expect(holds[0]!.holds!(lib.pages.get('s/kick')!)).toBe(false);
+  });
+});
+
+describe('a remote repository’s pages (decision 040)', () => {
+  const read = (name: string, text: string) => ({ page: (readEntry(name, text) as { page: LibraryPage }).page, text, made: !text.includes('```cells') });
+  const frag = read('repositories/cells/fragments/bass/root', '---\nid: root\n---\n\n```cells\n&bassline 0\n```\n');
+  const crate = read('repositories/cells/fragments/bass', '---\nkind: crate\ntitle: bass\nmembers: ["[[repositories/cells/fragments/bass/root]]"]\n---\n');
+  remotes.pages = new Map([frag, crate].map((p) => [p.page.name, p]));
+  const at = (p: { page: LibraryPage }) => ({ type: 'page', page: p.page }) as const;
+
+  it('offers only what changes nothing in them, and Make it mine on a page of cells’ own', () => {
+    expect(ids(actionsHere(at(frag)))).toEqual(['cells-hear', 'make-mine', 'cells-render', 'cells-near']); // hearing, rendering and its neighbours change nothing in it (decision 042)
+    expect(ids(actionsHere(at(crate)))).toEqual([]);
+    expect(ids(actionsHere(page('cells/hum')))).not.toContain('make-mine');
+  });
+
+  it('shows where they are from in place of the sections that edit, and a crate’s members read-only', () => {
+    expect(ids(sectionsHere(at(frag)))).toEqual(['remote']);
+    expect(ids(blocksHere(at(crate)))).toEqual(['remote-crate']);
+    expect(ids(blocksHere(at(frag)))).toContain('cells-page');
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Where the library lives: its home in this browser, whether the browser keeps it, and the folder that mirrors it
   // (decision 015).
+  import Icon from './Icon.svelte';
   import { session } from './session.svelte';
 
   const mb = (n?: number) => (n === undefined ? '?' : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(2)} GB`);
@@ -27,9 +28,13 @@
   <div class="block">
     {#if session.mirror}
       <p class="row"><strong>Mirror</strong><span class="mono">{session.mirror.folder.name}</span></p>
-      <p class="soft small">Last synced {when(session.mirror.synced)}</p>
+      <p class="soft small">
+        Last synced {when(session.mirror.synced)}{#if session.mirrorPage}
+          · <a href="#/repositories/{session.mirrorPage.name}">its repository page</a>{:else}
+          · its repository page comes with the next sync{/if}
+      </p>
       <div class="actions">
-        <button class="primary" disabled={session.busy} onclick={() => session.syncNow()}>{session.mirror.granted ? '⇄ Sync now' : '⇄ Allow and sync'}</button>
+        <button class="primary" disabled={session.busy} onclick={() => session.syncNow()}><Icon name="sync" />{session.mirror.granted ? 'Sync now' : 'Allow and sync'}</button>
         <button class="ghost" disabled={session.busy} onclick={() => session.forgetMirror()}>Forget</button>
       </div>
       {#if report?.conflicts.length}

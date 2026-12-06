@@ -1,6 +1,7 @@
 // Queries over the library's pages (decision 035), in the shape of SilverBullet's own:
 //   recordings where tags has "drums" and length < 1 order by length desc limit 20 select title, length
-// A source (`page` for all, or a kind, singular or plural), conditions joined by `and` and `or` (`and` binds tighter),
+// A source (`page` for all, or a kind, singular or plural; a folder or a repository's page, `repositories/cells`, for the
+// pages under it; or a kind `from` one: `scores from repositories/cells`), conditions joined by `and` and `or` (`and` binds tighter),
 // `not` before one, an order, a limit, and the fields to show. A field is what the caller names (a page's length, its
 // folder: the app's columns) or else a key of the page or of its frontmatter. A query is read, never written back:
 // it is text in a page's body, in a fenced `query` block, as SilverBullet keeps its own.
@@ -20,6 +21,8 @@ export interface Condition {
 export interface Query {
   /** The kinds it reads; empty for every page. */
   readonly kinds: readonly string[];
+  /** The folder or the repository it reads under (`repositories/cells`), its pages named under it; absent, everywhere. */
+  readonly from?: string;
   /** Conditions: any of the groups, each all of its conditions. */
   readonly where: readonly (readonly Condition[])[];
   readonly order: readonly { readonly field: string; readonly desc: boolean }[];
@@ -65,11 +68,21 @@ export function parseQuery(text: string): Query | { readonly problem: string } {
   const word = (w: string) => (peek(w) ? (i++, true) : false);
   const fail = (what: string): { problem: string } => ({ problem: ts[i] ? `${what}, not “${ts[i]!.v}”` : `${what} at the end` });
 
+  // `from repositories/cells …`: every page under it
+  if (peek('from') && ts[i + 1]) i++;
   const src = ts[i++];
-  if (!src || src.t !== 'word') return { problem: 'A query starts with what it reads: page, or a kind (recordings, crates…)' };
+  if (!src || (src.t !== 'word' && src.t !== 'link')) return { problem: 'A query starts with what it reads: page, or a kind (recordings, crates…)' };
   const s = src.v.toLowerCase();
-  const kinds = s === 'page' || s === 'pages' ? [] : KINDS.includes(s) ? [s] : PLURALS[s] ? [PLURALS[s]!] : null;
-  if (!kinds) return { problem: `No kind “${src.v}”: page, or one of ${KINDS.join(', ')}` };
+  const folder = (t: Token | undefined) => (t && (t.t === 'link' || t.t === 'str' || (t.t === 'word' && t.v.includes('/'))) ? t.v.replace(/\/+$/, '') : undefined);
+  let from = src.v.includes('/') || src.t === 'link' ? folder(src) : undefined;
+  const kinds = from ? [] : s === 'page' || s === 'pages' ? [] : KINDS.includes(s) ? [s] : PLURALS[s] ? [PLURALS[s]!] : null;
+  if (!kinds) return { problem: `No kind “${src.v}”: page, or one of ${KINDS.join(', ')}, or a folder (repositories/cells)` };
+  if (!from && peek('from')) {
+    i++;
+    from = folder(ts[i]) ?? (ts[i]?.t === 'word' ? ts[i]!.v : undefined);
+    if (!from) return fail('A folder or a repository after from');
+    i++;
+  }
 
   const value = (): Value | undefined => {
     const t = ts[i];
@@ -137,7 +150,7 @@ export function parseQuery(text: string): Query | { readonly problem: string } {
     } while (ts[i]?.t === 'comma' && ++i);
   }
   if (i < ts.length) return fail('where, order by, limit or select');
-  return { kinds, where, order, ...(limit !== undefined ? { limit } : {}), ...(select ? { select } : {}) };
+  return { kinds, ...(from ? { from } : {}), where, order, ...(limit !== undefined ? { limit } : {}), ...(select ? { select } : {}) };
 }
 
 /** A field of a page: the caller's, else the page's own key, else its frontmatter's. */
@@ -192,7 +205,10 @@ function test(c: Condition, page: LibraryPage, fields: Fields): boolean {
 
 /** The pages a query reads, in its order, to its limit. */
 export function runQuery(pages: Iterable<LibraryPage>, q: Query, fields: Fields = {}): LibraryPage[] {
-  const out = [...pages].filter((p) => (!q.kinds.length || q.kinds.includes(p.kind)) && (!q.where.length || q.where.some((g) => g.every((c) => test(c, p, fields)))));
+  const out = [...pages].filter(
+    (p) =>
+      (!q.from || p.name.startsWith(`${q.from}/`)) && (!q.kinds.length || q.kinds.includes(p.kind)) && (!q.where.length || q.where.some((g) => g.every((c) => test(c, p, fields)))),
+  );
   const order = q.order.length ? q.order : [{ field: 'title', desc: false }];
   out.sort((a, b) => {
     for (const o of order) {
