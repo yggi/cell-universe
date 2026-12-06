@@ -37,5 +37,5 @@ An agent's call takes seconds, so it can't time a step; and the bridge failed a 
 - `src/core/agent/sequence.test.ts`: a pad's note on and off at its length, a let-go before the next strike at the same time, a sweep of knob X asked once, a slot and a take planned, overlapping takes and each wrong step said.
 - `tools/mcp/bridge.test.ts`: a call the tab says it is working on waits past the bridge's wait, each step a progress notification.
 - `node tools/mcp/devices-e2e.mjs` (about 40 s, by hand; 2026-12-06: passes): a fake EP-133 and Chromium's fake microphone; a control set, a pad played 300 ms by its timestamps, an unknown control refused, a sweep of knob X asked once and held until yes, a no sending nothing, a slot played, a take kept, and a 13 s sequence outliving a 12 s wait, its take in a crate as the agent's change.
-- Keys mode's notes, an NRPN, a program change and the Circuit Tracks' patch parameters aren't offered yet: `device_controls` lists the cc and note controls a driver names.
+- Every kind a driver declares, a note on a part and the person's learned controls are decision 064's; the Circuit Tracks' patch parameters (sysex) aren't offered yet.
 - What the agent made isn't checked yet: a recording's features, a sweep checked as a cutoff moving, are decision 057's next step.

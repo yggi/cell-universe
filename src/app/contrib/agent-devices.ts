@@ -1,18 +1,31 @@
-// What an agent may do with the devices through the bridge (decision 063, decision 057's third step): read a device's
-// controls as its driver declares them, set one, play a pad or a slot, record a take, and a sequence of these on the
+// What an agent may do with the devices through the bridge (decisions 063 and 064, decision 057's third step): read a
+// device's parts and controls as its driver declares them or the person learned them, set one of any kind, play a pad, a
+// note on a part or a slot, record a take, and a sequence of these on the
 // app's clock, its takes put in a crate. Nothing is sent that a driver doesn't declare; what a driver's cautions match
 // is asked of the person once, first, for the whole sequence (decision 022); a take is a change in the library's history.
-import { MAX_SEQUENCE_MS, MAX_STEPS, NOTE_MS, TAKE_MS, controlsOn, driverOf, newCrate, said, channelsFor, type DevicePage, type Schema, type SequenceStep } from '../../core';
+import {
+  MAX_SEQUENCE_MS,
+  MAX_STEPS,
+  NOTE_MS,
+  TAKE_MS,
+  controlMessages,
+  driverOf,
+  newCrate,
+  said,
+  type DevicePage,
+  type NamedControl,
+  type Schema,
+  type SequenceStep,
+} from '../../core';
 import { devices } from '../devices.svelte';
-import { channelsSet } from '../drivers/channels';
-import { playPlan, planHere, type Played } from '../sequence.svelte';
+import { deviceNamed, infoOf, playPlan, planHere, type Played } from '../sequence.svelte';
 import { now, session } from '../session.svelte';
 import { agentChange, open } from './agent-changes';
 import type { AgentTool } from './types';
 
 const devicePage = (name: string): DevicePage => {
-  const p = session.library?.pages.get(String(name).replace(/\.md$/, ''));
-  if (p?.kind !== 'device') throw new Error(`No device ${name}: the devices tool lists them.`);
+  const p = deviceNamed(String(name));
+  if (!p) throw new Error(`No device ${name}: the devices tool lists them.`);
   return p;
 };
 
@@ -32,11 +45,23 @@ const report = (p: Played & { readonly length: number }, extra: Record<string, u
     { done: p.done, takes: p.takes, problems: p.problems, ...extra },
   );
 
+/** How a kind is used, as the agent reads it. */
+const USE: Record<string, string> = {
+  cc: 'set 0–127',
+  cc14: 'set 0–127, or value14 0–16383',
+  nrpn: 'set 0–127, or value14 0–16383',
+  rpn: 'set 0–127, or value14 0–16383',
+  program: 'set 0–127 (a program change)',
+  note: 'play it',
+  bend: 'not sent by the app',
+  pressure: 'not sent by the app',
+};
+
 const deviceControls: AgentTool = {
   name: 'device_controls',
   title: 'A device’s controls',
   description:
-    'A device’s controls as its driver declares them from the vendor’s documents, on the MIDI channels set in the app: each control’s name (what device_send and run_sequence take), part, kind (cc: set it 0–127; note: play it), number and channel; which of them the app asks the person about first, and why; whether it plays a slot on its own speaker, its slots; whether it has an audio input to record from; and whether it is plugged in.',
+    'A device’s parts and controls on the MIDI channels set in the app: its driver’s, from the vendor’s documents, and those the person learned on its page. Each control’s name (what device_send and run_sequence take), part, kind and how it is used (cc, cc14, nrpn, rpn and program are set; note is played), number, channel, and the meanings of its values where they are named; each part’s channel, on which a note is played by number; which controls the app asks the person about first, and why; whether it plays a slot on its own speaker, its slots; its audio input; whether it is plugged in.',
   input: {
     type: 'object',
     properties: { device: { type: 'string', description: 'The device’s page, as the devices tool names it' } },
@@ -47,60 +72,84 @@ const deviceControls: AgentTool = {
   run: (args) => {
     open();
     const page = devicePage(String(args.device));
+    const info = infoOf(page.name);
+    if (typeof info === 'string') throw new Error(`${info}.`);
     const driver = driverOf(page.driver);
-    if (!driver) throw new Error(`${page.title}'s driver ${page.driver} isn't in this app.`);
-    const channels = driver.remoteControl ? channelsSet(page) : channelsFor(driver);
-    const cautions = driver.remoteControl?.cautions?.(channels) ?? [];
-    const controls = controlsOn(driver, channels)
-      .filter((c) => c.kind === 'cc' || c.kind === 'note')
-      .map((c) => {
-        const status = (c.kind === 'cc' ? 0xb0 : 0x90) | (c.channel - 1);
-        const asked = cautions.find((x) => x.matches([status, c.number!, 64]));
-        return { name: c.name, part: c.part, kind: c.kind, number: c.number, channel: c.channel, ...(asked ? { asked: asked.says } : {}) };
-      });
-    const store = driver.samples;
+    const asked = (c: NamedControl) => {
+      const m = c.kind === 'note' ? { messages: [[0x90 | (c.channel - 1), c.number!, 100]] } : controlMessages(c, 64);
+      return typeof m === 'string' ? undefined : info.cautions.find((x) => m.messages.some((d) => x.matches(d)))?.says;
+    };
+    const controls = info.controls.map((c) => {
+      const says = asked(c);
+      return {
+        name: c.name,
+        ...(c.part ? { part: c.part } : {}),
+        kind: c.kind,
+        use: USE[c.kind] ?? c.kind,
+        ...(c.number !== undefined ? { number: c.number } : {}),
+        channel: c.channel,
+        ...(c.values?.length ? { values: c.values } : {}),
+        ...(c.source === 'learned' ? { learned: true } : {}),
+        ...(says ? { asked: says } : {}),
+      };
+    });
+    const store = driver?.samples;
     const input = devices.audioFor(page)?.input;
-    return said(`${page.title}: ${controls.length} controls; ${devices.online(page) ? 'plugged in' : 'not plugged in'}.`, {
+    return said(`${page.title}: ${info.parts?.length ?? 0} parts, ${controls.length} controls; ${devices.online(page) ? 'plugged in' : 'not plugged in'}.`, {
+      parts: info.parts ?? [],
       controls,
       ...(store?.audition ? { slots: { first: store.slots.first, last: store.slots.last } } : {}),
       ...(input ? { input: input.label } : {}),
-      sources: driver.remoteControl?.sources ?? [],
+      sources: driver?.remoteControl?.sources ?? [],
     });
   },
 };
 
+/** What set or play a step takes, beyond its time: as device_send and run_sequence's steps both say it. */
+const CONTROL_ARGS: { readonly [name: string]: Schema } = {
+  control: { type: 'string', description: 'The control’s name, as device_controls gives it, e.g. "Filter cutoff" or "Pad A 1"' },
+  value: { description: 'set: 0–127, or what the value means (a string) where device_controls names its values' },
+  value14: { type: 'integer', minimum: 0, maximum: 16383, description: 'set: a cc14’s, NRPN’s or RPN’s full value, in place of value' },
+  note: { type: 'integer', minimum: 0, maximum: 127, description: 'note: a note by number (60 is middle C), played on part’s channel' },
+  part: { type: 'string', description: 'note: the part a note by number is played on; the device’s first if not said' },
+  velocity: { type: 'integer', minimum: 1, maximum: 127, description: 'note: its velocity, 100 if not said' },
+};
+
+/** A set or a note from arguments: a set where a value is given, else a note. */
+function controlStep(s: Record<string, unknown>, at: number, device: string): SequenceStep {
+  const num = (k: string) => (s[k] !== undefined ? { [k]: Number(s[k]) } : {});
+  if (s.do === 'set' || (s.do === undefined && (s.value !== undefined || s.value14 !== undefined))) {
+    if (s.control === undefined) throw new Error('A set needs a control.');
+    const value = s.value === undefined ? {} : { value: typeof s.value === 'string' && !/^\d+$/.test(s.value) ? s.value : Number(s.value) };
+    return { at, do: 'set', device, control: String(s.control), ...value, ...num('value14') };
+  }
+  return {
+    at,
+    do: 'note',
+    device,
+    ...(s.control !== undefined ? { control: String(s.control) } : {}),
+    ...(s.part !== undefined ? { part: String(s.part) } : {}),
+    ...num('note'),
+    ...num('velocity'),
+    ...num('length'),
+  };
+}
+
 const deviceSend: AgentTool = {
   name: 'device_send',
-  title: 'Set a control or play a pad',
-  description: `Sets one of a device’s controls (kind cc) to a value 0–127, or plays one (kind note) at a velocity for a length (${NOTE_MS} ms if not said), as device_controls names them. A control the app asks about first is asked of the person in the app before it is sent.`,
+  title: 'Set a control or play a note',
+  description: `Sets one of a device’s controls as device_controls names it (a cc, cc14, NRPN, RPN or program change) to a value, by number or by what it means; or plays a note for a length (${NOTE_MS} ms if not said): a note control by name (a pad), or a note by number on a part. A control the app asks about first is asked of the person in the app before it is sent.`,
   input: {
     type: 'object',
     properties: {
       device: { type: 'string', description: 'The device’s page' },
-      control: { type: 'string', description: 'The control’s name, e.g. "FX knob X" or "Pad A 1"' },
-      value: { type: 'integer', minimum: 0, maximum: 127, description: 'A cc control’s value' },
-      velocity: { type: 'integer', minimum: 1, maximum: 127, description: 'A note’s velocity, 100 if not said' },
-      length: { type: 'integer', minimum: 1, maximum: MAX_SEQUENCE_MS, description: 'How long a note sounds, in ms' },
+      ...CONTROL_ARGS,
+      length: { type: 'integer', minimum: 1, maximum: MAX_SEQUENCE_MS, description: 'note: how long it sounds, in ms' },
     },
-    required: ['device', 'control'],
+    required: ['device'],
     additionalProperties: false,
   },
-  run: async (args, working) => {
-    const device = String(args.device);
-    const control = String(args.control);
-    const step: SequenceStep =
-      args.value !== undefined
-        ? { at: 0, do: 'set', device, control, value: Number(args.value) }
-        : {
-            at: 0,
-            do: 'note',
-            device,
-            control,
-            ...(args.velocity !== undefined ? { velocity: Number(args.velocity) } : {}),
-            ...(args.length !== undefined ? { length: Number(args.length) } : {}),
-          };
-    return report(await play([step], working));
-  },
+  run: async (args, working) => report(await play([controlStep(args, 0, String(args.device))], working)),
 };
 
 const playSlot: AgentTool = {
@@ -142,11 +191,9 @@ const step: Schema = {
   type: 'object',
   properties: {
     at: { type: 'integer', minimum: 0, maximum: MAX_SEQUENCE_MS, description: 'When, in ms from the sequence’s start' },
-    do: { type: 'string', enum: ['set', 'note', 'slot', 'record'], description: 'set a cc control, play a note control, play a slot, record a take' },
+    do: { type: 'string', enum: ['set', 'note', 'slot', 'record'], description: 'set a control, play a note, play a slot, record a take' },
     device: { type: 'string', description: 'The device’s page (set, note, slot)' },
-    control: { type: 'string', description: 'The control’s name (set, note)' },
-    value: { type: 'integer', minimum: 0, maximum: 127, description: 'set: the value' },
-    velocity: { type: 'integer', minimum: 1, maximum: 127, description: 'note: its velocity, 100 if not said' },
+    ...CONTROL_ARGS,
     length: { type: 'integer', minimum: 1, maximum: MAX_SEQUENCE_MS, description: `note: how long it sounds (${NOTE_MS} ms); record: how long the take is (${TAKE_MS} ms)` },
     slot: { type: 'string', description: 'slot: which' },
     input: { type: 'string', description: 'record: a device’s page whose input to record from; the default input if not said' },
@@ -162,16 +209,14 @@ function stepOf(s: Record<string, unknown>, i: number): SequenceStep {
     return s[k];
   };
   const at = Number(s.at);
-  const opt = (k: string) => (s[k] !== undefined ? { [k]: Number(s[k]) } : {});
   switch (s.do) {
     case 'set':
-      return { at, do: 'set', device: String(need('device')), control: String(need('control')), value: Number(need('value')) };
     case 'note':
-      return { at, do: 'note', device: String(need('device')), control: String(need('control')), ...opt('velocity'), ...opt('length') };
+      return controlStep(s, at, String(need('device')));
     case 'slot':
       return { at, do: 'slot', device: String(need('device')), slot: String(need('slot')) };
     default:
-      return { at, do: 'record', ...opt('length'), ...(s.input !== undefined ? { input: String(s.input) } : {}) };
+      return { at, do: 'record', ...(s.length !== undefined ? { length: Number(s.length) } : {}), ...(s.input !== undefined ? { input: String(s.input) } : {}) };
   }
 }
 
@@ -180,8 +225,8 @@ const runSequence: AgentTool = {
   title: 'Run a sequence on the app’s clock',
   description: [
     `Runs timed steps on the app’s own clock, each at its ms from the start: set a control, play a note, play a slot, record a take. At most ${MAX_STEPS} steps and ${MAX_SEQUENCE_MS / 60_000} minutes; one take at a time, from one input.`,
-    'The whole sequence is checked before anything is sent; whatever the app asks about first (the EP-133’s FX knobs X and Y) is asked of the person once, for all of it. The answer says what was done when, and the takes kept; `crate` puts the takes in a new crate of that title.',
-    'A sweep of knob X in 10 steps, a pad played and recorded at each: steps at 0, 2000, … each `set` FX knob X, then at +50 `note` Pad A 1 for 1500 ms, and at +0 `record` 1900 ms.',
+    'The whole sequence is checked before anything is sent; whatever the app asks about first (device_controls says which) is asked of the person once, for all of it. The answer says what was done when, and the takes kept; `crate` puts the takes in a new crate of that title.',
+    'A sweep of a control in 10 steps, a note played and recorded at each: steps at 0, 2000, … each `set` the control, then at +50 `note` (a pad by name, or note 48 on a part) for 1500 ms, and at +0 `record` 1900 ms.',
   ].join('\n'),
   input: {
     type: 'object',

@@ -2,7 +2,19 @@
 // once, first, for whatever a driver's cautions match (decision 022), then each MIDI message sent at its time by Web MIDI's
 // own timestamp, each slot played and each take started and stopped by a timer on the same clock. What a step needs that
 // isn't there (a device unplugged, an input refused) stops it before anything is sent.
-import { channelsFor, controlsOn, driverOf, isSlot, slotName, planSequence, type DevicePage, type SequenceDevice, type SequencePlan, type SequenceStep } from '../core';
+import {
+  controlsOn,
+  driverOf,
+  isSlot,
+  learnedControls,
+  midiPartsOf,
+  slotName,
+  planSequence,
+  type DevicePage,
+  type SequenceDevice,
+  type SequencePlan,
+  type SequenceStep,
+} from '../core';
 import type { By } from './changes.svelte';
 import { devices } from './devices.svelte';
 import { dialogs } from './dialogs.svelte';
@@ -25,24 +37,33 @@ export interface Played {
   readonly problems: readonly string[];
 }
 
-const deviceNamed = (name: string): DevicePage | undefined => {
-  const p = session.library?.pages.get(name.replace(/\.md$/, ''));
-  return p?.kind === 'device' ? p : undefined;
+/** A device's page by its name or its title, in any case. */
+export const deviceNamed = (name: string): DevicePage | undefined => {
+  const n = name.replace(/\.md$/, '');
+  const p = session.library?.pages.get(n);
+  if (p?.kind === 'device') return p;
+  const l = n.trim().toLowerCase();
+  return devices.pages().find((d) => d.name.toLowerCase() === l || d.title.toLowerCase() === l);
 };
 
-/** What core knows of a device for a plan, on the channels set here; or why it can't play now. */
-function infoOf(name: string): SequenceDevice | string {
+/**
+ * What core knows of a device for a plan, on the channels set here: its driver's parts and controls, and the controls the
+ * person learned on its page (decision 027), which a device with no driver here has alone; or why it can't play now.
+ */
+export function infoOf(name: string): SequenceDevice | string {
   const page = deviceNamed(name);
   if (!page) return `No device ${name} (the devices tool lists them)`;
   const driver = driverOf(page.driver);
-  if (!driver) return `${page.title}'s driver ${page.driver} isn't in this app`;
-  const channels = driver.remoteControl ? channelsSet(page) : channelsFor(driver);
-  const store = driver.samples;
+  const learned = learnedControls(page.meta);
+  if (!driver && !learned.length) return `${page.title}'s driver ${page.driver} isn't in this app, and no control was learned on its page`;
+  const channels = driver ? channelsSet(page) : {};
+  const store = driver?.samples;
   const input = devices.audioFor(page)?.input?.id;
   return {
     title: page.title,
-    controls: controlsOn(driver, channels),
-    cautions: driver.remoteControl?.cautions?.(channels) ?? [],
+    parts: driver ? midiPartsOf(driver).map((p) => ({ id: p.id, label: p.label, channel: channels[p.id] ?? p.channel })) : [],
+    controls: [...(driver ? controlsOn(driver, channels) : []), ...learned],
+    cautions: driver?.remoteControl?.cautions?.(channels) ?? [],
     ...(store?.audition
       ? {
           plays: (slot: string) => {

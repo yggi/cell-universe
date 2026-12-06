@@ -46,6 +46,7 @@ Agreed ([repositories.md](repositories.md), [decision 040](decisions/040-reposit
 - Done: the bridge, the link from Settings → Agent, and the tools that read: the library at a glance, a query, a page, the devices.
 - Done: the library's writes, each a change in one history (decision 062): tags, a note, a crate and its members, a pack composed.
 - Done: the devices' (decision 063): a device's controls read, one set or played, a slot played, a take recorded, a sequence of these on the app's clock, asked once up front.
+- Done: any device and a setup (decision 064): every kind of control declared, a note on a part; a setup read, its paths found and cables proposed, its wires checked, a device heard, a route added.
 - What lets an agent check what it made: a recording's features, a sweep of knob X with the filter chosen checked as a low-pass cutoff moving.
 
 ## 2 · Writing, by replay

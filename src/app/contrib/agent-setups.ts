@@ -1,0 +1,358 @@
+// What an agent may do with setups through the bridge (decision 064): read one, as its graph of devices, jacks and wires
+// with each wire's state; find the ways a signal can go from one device to another, what blocks them, and cables to add
+// where none works; check its wires as the Setups view does; listen to what a device sends while the person plays it;
+// and add a route it proposes to a saved setup, a change the person can undo. Nothing is sent to a device but what a
+// check already sends (decision 048): a driver's probe, its documented note.
+import {
+  COMPUTER,
+  LISTEN_MS,
+  MAX_LISTEN_MS,
+  SIGNALS,
+  driverOf,
+  heardFrom,
+  heardSays,
+  learnedControls,
+  midiPartsOf,
+  said,
+  signalPaths,
+  stateOf,
+  type Route,
+  type SetupPage,
+  type Signal,
+  type Wire,
+} from '../../core';
+import { devices } from '../devices.svelte';
+import { channelsSet } from '../drivers/channels';
+import { notify } from '../notify.svelte';
+import { deviceNamed, infoOf } from '../sequence.svelte';
+import { session } from '../session.svelte';
+import { setups, type Graph, type SetupShape } from '../setups.svelte';
+import { agentChange, open } from './agent-changes';
+import type { AgentTool } from './types';
+
+/** The most wires one setup_check checks, so a call stays within a minute or so. */
+export const MAX_CHECKS = 12;
+
+const savedSetups = (): SetupPage[] => (session.library ? [...session.library.pages.values()].filter((p): p is SetupPage => p.kind === 'setup') : []);
+
+/** A setup by its page's name or title, or the current one of what is plugged in now. */
+function setupOf(name: unknown): { readonly title: string; readonly shape: SetupShape; readonly page?: SetupPage } {
+  if (name === undefined || name === '' || name === 'current') return { title: 'the current setup', shape: setups.current() };
+  const n = String(name).replace(/\.md$/, '').toLowerCase();
+  const page = savedSetups().find((p) => p.name.toLowerCase() === n || p.title.toLowerCase() === n);
+  if (!page)
+    throw new Error(
+      `No setup ${String(name)}; saved: ${
+        savedSetups()
+          .map((p) => p.name)
+          .join(', ') || 'none'
+      } (or leave it out for the current one).`,
+    );
+  return { title: page.title, shape: page, page };
+}
+
+/** A node of a graph by its id (a device's page), its title, or "computer". */
+function nodeOf(graph: Graph, name: unknown): string {
+  const n = String(name ?? '')
+    .replace(/\.md$/, '')
+    .trim()
+    .toLowerCase();
+  if (n === COMPUTER || n === 'the computer' || n === 'this computer') return COMPUTER;
+  const hit = graph.nodes.find((x) => x.id.toLowerCase() === n || x.title.toLowerCase() === n || x.id.split('/').pop()!.toLowerCase() === n);
+  if (hit) return hit.id;
+  const page = devices.pages().find((p) => p.name.toLowerCase() === n || p.title.toLowerCase() === n);
+  if (page) return page.name;
+  throw new Error(`No device ${String(name)} in the setup; its devices: ${graph.nodes.map((x) => x.title).join(', ')}.`);
+}
+
+const signalOf = (v: unknown): Signal => {
+  const s = String(v ?? '').toLowerCase();
+  if (s === 'sync') return 'clock';
+  if (!(SIGNALS as readonly string[]).includes(s)) throw new Error(`A signal is one of ${SIGNALS.join(', ')}, not ${String(v)}.`);
+  return s as Signal;
+};
+
+const stateHere = (w: Wire) => stateOf(w, setups.plugged(), setups.checks[w.key]);
+
+const setupArg = { type: 'string', description: 'A saved setup’s page or title; the current one, of what is plugged in now, if not said' } as const;
+
+const setupRead: AgentTool = {
+  name: 'setup_read',
+  title: 'Read a setup',
+  description:
+    'A setup as a graph: each device (and the computer) with its driver, whether it is plugged in, its MIDI parts and their channels, its jacks as its driver declares them (connector, the streams each carries in its mode, its modes) and what it passes from a jack in to a jack out, where the driver says; each wire (a USB cable’s, or a route the person declared) with its state: absent (an end not plugged in), unverified, verified or failed, and the last check’s words. Also the saved setups.',
+  input: { type: 'object', properties: { setup: setupArg }, additionalProperties: false },
+  readOnly: true,
+  run: (args) => {
+    open();
+    const s = setupOf(args.setup);
+    const graph = setups.graph(s.shape);
+    const plugged = setups.plugged();
+    const nodes = graph.nodes.map((n) => {
+      const driver = n.device ? driverOf(n.device.driver) : undefined;
+      const channels = n.device && driver ? channelsSet(n.device) : {};
+      const through = [...(driver?.through ?? []), ...n.jacks.flatMap((j) => j.modes.find((m) => m.id === (n.modes[j.id] ?? j.modes[0]!.id))?.through ?? [])];
+      return {
+        id: n.id,
+        title: n.title,
+        ...(n.device ? { driver: n.device.driver, online: devices.online(n.device) } : {}),
+        ...(driver ? { parts: midiPartsOf(driver).map((p) => ({ id: p.id, label: p.label, channel: channels[p.id] ?? p.channel })) } : {}),
+        ...(n.device && learnedControls(n.device.meta).length ? { learned: learnedControls(n.device.meta).length } : {}),
+        jacks: n.jacks.map((j) => ({
+          id: j.id,
+          label: j.label,
+          connector: j.connector,
+          ...(j.usb ? { usb: true } : {}),
+          streams: n.anchors.filter((a) => a.jack.id === j.id).map((a) => a.key),
+          ...(j.modes.length > 1 ? { modes: j.modes.map((m) => m.id), mode: n.modes[j.id] ?? j.modes[0]!.id } : {}),
+        })),
+        through: driver?.through === undefined && !through.length ? 'not declared' : through.map((t) => ({ from: t.from, to: t.to, seen: t.seen })),
+      };
+    });
+    const wires = graph.wires.map((w) => {
+      const check = setups.checks[w.key];
+      return {
+        key: w.key,
+        from: w.from,
+        to: w.to,
+        signal: w.signal,
+        via: w.via,
+        ...(w.out ? { out: w.out } : {}),
+        ...(w.in ? { in: w.in } : {}),
+        state: stateOf(w, plugged, check),
+        ...(check ? { checked: check.detail } : {}),
+        ...(setups.findings[w.key] ? { finding: setups.findings[w.key] } : {}),
+        ...(w.route?.note ? { note: w.route.note } : {}),
+      };
+    });
+    const count = (st: string) => wires.filter((w) => w.state === st).length;
+    return said(
+      `${s.title}: ${nodes.length - 1} devices, ${wires.length} wires (${count('verified')} verified, ${count('failed')} failed, ${count('unverified')} unverified, ${count('absent')} absent).`,
+      { setup: s.page?.name ?? 'current', nodes, wires, saved: savedSetups().map((p) => ({ name: p.name, title: p.title })) },
+    );
+  },
+};
+
+const setupPaths: AgentTool = {
+  name: 'setup_paths',
+  title: 'Find how a signal gets from one device to another',
+  description: [
+    'The ways a signal (audio, midi, clock) can go from one device to another in a setup, `via` a device it must pass where asked (an effect on the way): each path of the routes declared, each wire’s state and the first that blocks it; where none is clear, up to three proposals of cables to add between free jacks the drivers declare (connectors named, so an adapter can be said), fewest first; what stands in the way, in words (a device with no such jack); and a way through the computer that isn’t live.',
+    'A device on a path passes the signal by what its driver declares, quoting where it was read (`passes[].seen`); one whose driver declares nothing is taken to, and has no `seen`: say so. Whether a device’s effect acts on what passes is not declared: read its guide.',
+    'For "why doesn’t X sound when I play Y": the MIDI paths Y → X, then X’s audio to where it is heard; midi_listen shows what Y sends, device_controls the channels X’s parts take.',
+  ].join('\n'),
+  input: {
+    type: 'object',
+    properties: {
+      from: { type: 'string', description: 'A device (page or title), or "computer"' },
+      to: { type: 'string', description: 'A device (page or title), or "computer"' },
+      signal: { type: 'string', enum: ['audio', 'midi', 'clock'] },
+      via: { type: 'string', description: 'A device the signal must pass on its way' },
+      setup: setupArg,
+    },
+    required: ['from', 'to', 'signal'],
+    additionalProperties: false,
+  },
+  readOnly: true,
+  run: (args) => {
+    open();
+    const s = setupOf(args.setup);
+    let shape = s.shape;
+    // a device named that isn't in the setup yet is taken in, so a cable to it can be proposed
+    const extra = [args.from, args.to, args.via]
+      .filter((x) => x !== undefined)
+      .map((x) => devices.pages().find((p) => p.name === String(x) || p.title.toLowerCase() === String(x).toLowerCase())?.name);
+    const missing = extra.filter((n): n is string => !!n && !shape.devices.includes(n));
+    if (missing.length) shape = { ...shape, devices: [...shape.devices, ...missing] };
+    const graph = setups.graph(shape);
+    const from = nodeOf(graph, args.from);
+    const to = nodeOf(graph, args.to);
+    const via = args.via !== undefined ? nodeOf(graph, args.via) : undefined;
+    const signal = signalOf(args.signal);
+    const p = signalPaths(graph, stateHere, { from, to, signal, ...(via ? { via } : {}) });
+    const title = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id;
+    const clear = p.paths.filter((x) => x.blocked === undefined);
+    const head = p.problems.length
+      ? p.problems.join('; ')
+      : clear.length
+        ? `${clear.length} clear path${clear.length === 1 ? '' : 's'} declared, ${clear[0]!.steps.every((x) => x.state === 'verified') ? 'verified' : 'not all verified'}`
+        : p.paths.length
+          ? `${p.paths.length} path${p.paths.length === 1 ? '' : 's'} declared, each blocked: ${p.paths.map((x) => x.steps[x.blocked!]!.says + ' is ' + x.steps[x.blocked!]!.state).join('; ')}`
+          : 'no path declared';
+    return said(
+      `${title(from)} to ${title(to)}, ${signal}${via ? ` through ${title(via)}` : ''}: ${head}${p.proposals.length ? `; ${p.proposals.length} proposal${p.proposals.length === 1 ? '' : 's'}` : ''}.`,
+      {
+        setup: s.page?.name ?? 'current',
+        ...(missing.length ? { added: missing } : {}),
+        ...p,
+      },
+    );
+  },
+};
+
+const setupCheck: AgentTool = {
+  name: 'setup_check',
+  title: 'Check a setup’s wires',
+  description: `Checks wires as the Setups view does: a MIDI wire over USB by its driver’s probe (a question the device answers), an audio wire by a documented note or a tone played and listened for where it enters the computer, a failure narrowed to the wire where it stops, in words. It sends only what those checks send. The wires by key (setup_read gives them), or every one that can be checked; at most ${MAX_CHECKS} a call.`,
+  input: {
+    type: 'object',
+    properties: { setup: setupArg, wires: { type: 'array', items: { type: 'string' }, description: 'Wire keys; every checkable wire if not said' } },
+    additionalProperties: false,
+  },
+  run: async (args, working) => {
+    open();
+    const s = setupOf(args.setup);
+    const graph = setups.graph(s.shape);
+    const keys = Array.isArray(args.wires) ? args.wires.map(String) : undefined;
+    const unknown = keys?.filter((k) => !graph.wires.some((w) => w.key === k)) ?? [];
+    if (unknown.length) throw new Error(`No wire ${unknown.join(', ')} in ${s.title}: setup_read gives their keys.`);
+    const chosen = (keys ? graph.wires.filter((w) => keys.includes(w.key)) : graph.wires.filter((w) => stateHere(w) !== 'absent' && setups.checkable(w, graph))).slice(
+      0,
+      MAX_CHECKS,
+    );
+    const results: { key: string; state: string; detail?: string; finding?: string; problem?: string }[] = [];
+    for (const w of chosen) {
+      working(`Checking ${setups.title(w.from)} to ${setups.title(w.to)} (${w.signal})…`);
+      let problem: string | undefined;
+      if (stateHere(w) === 'absent') problem = 'an end isn’t plugged in';
+      else if (!setups.checkable(w, graph)) problem = 'nothing here can check it: the person can, by ear, and mark it in the Setups view';
+      else
+        try {
+          await setups.run(w, graph);
+        } catch (e) {
+          problem = e instanceof Error ? e.message : String(e);
+        }
+      const check = setups.checks[w.key];
+      results.push({
+        key: w.key,
+        state: stateHere(w),
+        ...(check ? { detail: check.detail } : {}),
+        ...(setups.findings[w.key] ? { finding: setups.findings[w.key] } : {}),
+        ...(problem ? { problem } : {}),
+      });
+    }
+    const n = (st: string) => results.filter((r) => r.state === st).length;
+    return said(
+      `Checked ${results.length} wire${results.length === 1 ? '' : 's'} of ${s.title}: ${n('verified')} verified, ${n('failed')} failed${results.some((r) => r.problem) ? `, ${results.filter((r) => r.problem).length} not checked` : ''}.`,
+      {
+        results,
+      },
+    );
+  },
+};
+
+const midiListen: AgentTool = {
+  name: 'midi_listen',
+  title: 'Listen to what a device sends',
+  description: `Listens to a device’s MIDI for a while (${LISTEN_MS / 1000} s if not said, at most ${MAX_LISTEN_MS / 1000} s) while the person plays it, asked in the app with your words: what it sent, by channel (notes and their range, controllers named where its driver or the person names them, programs, the bend), its clock and transport. Sends nothing. What answers "it doesn’t sound": notes on a channel no part of the other device takes, or nothing at all.`,
+  input: {
+    type: 'object',
+    properties: {
+      device: { type: 'string', description: 'The device’s page or title' },
+      length: { type: 'integer', minimum: 500, maximum: MAX_LISTEN_MS, description: 'How long, in ms' },
+      ask: { type: 'string', description: 'What to ask the person to play, e.g. "Play a few keys on the Keystep"' },
+    },
+    required: ['device'],
+    additionalProperties: false,
+  },
+  readOnly: true,
+  run: async (args, working) => {
+    open();
+    const page = deviceNamed(String(args.device));
+    if (!page) throw new Error(`No device ${String(args.device)}: the devices tool lists them.`);
+    if (!devices.foundFor(page)) throw new Error(`${page.title} isn’t plugged in over MIDI, or MIDI isn’t allowed in this tab yet.`);
+    const length = Math.min(MAX_LISTEN_MS, Math.max(500, Number(args.length ?? LISTEN_MS)));
+    const heard: { data: number[]; at: number }[] = [];
+    const t0 = performance.now();
+    const stop = devices.listen(page, (data) => {
+      if (heard.length < 20_000) heard.push({ data: [...data], at: performance.now() - t0 });
+    });
+    notify(`${typeof args.ask === 'string' && args.ask.trim() ? args.ask.trim() : `Play ${page.title}`}: the agent listens for ${Math.round(length / 1000)} s.`, 'info');
+    working(`Listening to ${page.title} for ${Math.round(length / 1000)} s…`);
+    try {
+      await new Promise((r) => setTimeout(r, length));
+    } finally {
+      stop();
+    }
+    const info = infoOf(page.name);
+    const h = heardFrom(heard, typeof info === 'string' ? learnedControls(page.meta) : info.controls);
+    return said(heardSays(page.title, h), { ...h, ...(typeof info !== 'string' && info.parts?.length ? { parts: info.parts } : {}) });
+  },
+};
+
+const setupAddRoute: AgentTool = {
+  name: 'setup_add_route',
+  title: 'Add a route to a saved setup',
+  description:
+    'Adds a route to a saved setup’s page, as setup_paths proposes it: from a device’s jack out to another’s jack in, a signal, a note in words; a change the person can undo. It declares a cable the person plugs in, it doesn’t plug one: say what to plug, then setup_check it.',
+  input: {
+    type: 'object',
+    properties: {
+      setup: { type: 'string', description: 'A saved setup’s page or title' },
+      from: { type: 'string', description: 'A device (page or title), or "computer"' },
+      to: { type: 'string', description: 'A device (page or title), or "computer"' },
+      signal: { type: 'string', enum: ['audio', 'midi', 'clock'] },
+      out: { type: 'string', description: 'The jack it leaves on `from`, by its id or label; the first that carries the signal if not said' },
+      in: { type: 'string', description: 'The jack it enters on `to`' },
+      note: { type: 'string', description: 'What it is for, in words' },
+    },
+    required: ['setup', 'from', 'to', 'signal'],
+    additionalProperties: false,
+  },
+  run: async (args) => {
+    open();
+    if (args.setup === undefined || args.setup === 'current')
+      throw new Error('Routes are kept on a saved setup: save the current one in the Setups view, or name one setup_read lists.');
+    const s = setupOf(args.setup);
+    const page = s.page!;
+    const graph = setups.graph({
+      ...page,
+      devices: [
+        ...page.devices,
+        ...devices
+          .pages()
+          .map((p) => p.name)
+          .filter((n) => !page.devices.includes(n)),
+      ],
+    });
+    const signal = signalOf(args.signal);
+    const from = nodeOf(graph, args.from);
+    const to = nodeOf(graph, args.to);
+    if (from === to) throw new Error('A route goes from one device to another.');
+    const jackWord = (id: string, words: unknown, direction: 'in' | 'out') => {
+      if (words === undefined) return undefined;
+      const w = String(words).toLowerCase();
+      const a = graph.nodes
+        .find((n) => n.id === id)
+        ?.anchors.find(
+          (x) =>
+            x.stream.signal === signal &&
+            x.stream.direction === direction &&
+            (x.jack.id.toLowerCase() === w || x.jack.label.toLowerCase() === w || x.key.toLowerCase() === w || x.label.toLowerCase() === w),
+        );
+      if (!a) throw new Error(`${setups.title(id)} has no ${signal} ${direction === 'out' ? 'output' : 'input'} ${String(words)}.`);
+      return a.jack.id;
+    };
+    const route: Route = {
+      from,
+      to,
+      signal,
+      ...(args.out !== undefined ? { out: jackWord(from, args.out, 'out') } : {}),
+      ...(args.in !== undefined ? { in: jackWord(to, args.in, 'in') } : {}),
+      ...(typeof args.note === 'string' && args.note.trim() ? { note: args.note.trim() } : {}),
+    };
+    if (
+      page.routes.some((r) => r.from === route.from && r.to === route.to && r.signal === route.signal && (r.out ?? '') === (route.out ?? '') && (r.in ?? '') === (route.in ?? ''))
+    )
+      return said(`${page.title} has that route already.`, {});
+    const { rule, say } = setups.routeAdded(page, route);
+    const c = await agentChange('The agent is adding a route…', async () => {
+      const r = rule(await session.textOf(page.name));
+      if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
+      return { say, write: [{ path: `${page.name}.md`, data: r.text }] };
+    });
+    return said(c ? `${c.what} (change ${c.id}; undo it with undo_change).` : 'Nothing changed.', { ...(c ? { change: c.id } : {}), route });
+  },
+};
+
+export const agentSetups: readonly AgentTool[] = [setupRead, setupPaths, setupCheck, midiListen, setupAddRoute];

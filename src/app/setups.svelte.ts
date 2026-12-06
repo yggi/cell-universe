@@ -85,16 +85,22 @@ class Setups {
     this.checks = rest;
   }
 
-  /** Checks a wire as it can be: a MIDI round trip, or a sound played and listened for. */
+  /** Checks a wire as it can be: a MIDI round trip, or a sound played and listened for; what goes wrong a problem shown. */
   async check(wire: Wire, graph: Graph): Promise<void> {
-    const { wires } = graph;
-    if (this.checking) return;
-    this.checking = wire.key;
     try {
-      if (wire.signal === 'midi') await this.#probe(wire, wires);
-      else await this.#signal(wire, graph);
+      await this.run(wire, graph);
     } catch (e) {
       session.problems = [e instanceof Error ? e.message : String(e)];
+    }
+  }
+
+  /** A wire checked, as `check`, what goes wrong thrown: what an agent's call answers with (decision 064). */
+  async run(wire: Wire, graph: Graph): Promise<void> {
+    if (this.checking) throw new Error(`A wire is being checked already (${this.checking}).`);
+    this.checking = wire.key;
+    try {
+      if (wire.signal === 'midi') await this.#probe(wire, graph.wires);
+      else await this.#signal(wire, graph);
     } finally {
       this.checking = null;
     }
@@ -116,18 +122,21 @@ class Setups {
 
   /** A route added to a setup's page, its ends among its devices, with an Undo. */
   addRoute(page: SetupPage, route: Route) {
+    const { rule, say } = this.routeAdded(page, route);
+    return editPage('Adding a route…', page, rule, say);
+  }
+
+  /** What adding a route does to a setup's page's text, and says: the person's Undo and an agent's change share it. */
+  routeAdded(page: SetupPage, route: Route): { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string } {
     const next = { devices: [...new Set([...page.devices, ...[route.from, route.to].filter((n) => n !== COMPUTER)])], routes: [...page.routes, route] };
     const yaml = setupFrontmatter(page.title, '', next);
-    const say = `Added a route from ${this.title(route.from)} to ${this.title(route.to)}.`;
-    return editPage(
-      'Adding a route…',
-      page,
-      (t) => {
+    return {
+      rule: (t) => {
         const a = withKey(t, 'devices', yaml.devices);
         return 'problem' in a ? a : withKey(a.text, 'routes', yaml.routes);
       },
-      say,
-    );
+      say: `Added a route from ${this.title(route.from)} to ${this.title(route.to)} to ${page.title}.`,
+    };
   }
 
   /** Where the graph's nodes stand, kept on a setup's page, or (none) forgotten, with an Undo (decision 053). */
