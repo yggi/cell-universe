@@ -1,25 +1,10 @@
 // The page's way to the cells worker (decision 039): one worker, made when first asked, each request answered by id.
 import type { CellsDiagnostic, EntryView, FromCells, RemotePage, ToCells } from './messages';
-
-let worker: Worker | undefined;
-let next = 0;
-const waiting = new Map<number, (m: FromCells) => void>();
+import { workerRpc } from '../rpc';
 
 type Ask = ToCells extends infer T ? (T extends { id: number } ? Omit<T, 'id'> : never) : never;
-function ask(m: Ask): Promise<FromCells> {
-  if (!worker) {
-    worker = new Worker(new URL('./cells.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<FromCells>) => {
-      waiting.get(e.data.id)?.(e.data);
-      waiting.delete(e.data.id);
-    };
-  }
-  const id = next++;
-  return new Promise((resolve) => {
-    waiting.set(id, resolve);
-    worker!.postMessage({ ...m, id } as ToCells);
-  });
-}
+const rpc = workerRpc<ToCells, FromCells>(() => new Worker(new URL('./cells.worker.ts', import.meta.url), { type: 'module' }), 'The cells worker');
+const ask = (m: Ask): Promise<FromCells> => rpc(m as Omit<ToCells, 'id'>);
 const fail = (m: FromCells): never => {
   throw new Error(m.type === 'problem' ? m.problem : `cells answered ${m.type}`);
 };

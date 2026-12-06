@@ -51,12 +51,33 @@ export async function openCapture(o: CaptureOptions): Promise<Capture> {
     if (error instanceof DOMException && error.name === 'NotAllowedError') throw new MicRefused(refusalOf(error.message, await micState()), location.host);
     throw error;
   }
+  // what is opened so far, let go again when a later step fails: the microphone, its context, the worker
+  let context: AudioContext | undefined;
+  let worker: Worker | undefined;
+  try {
+    return await opened(
+      o,
+      stream,
+      (c) => (context = c),
+      (w) => (worker = w),
+    );
+  } catch (error) {
+    worker?.terminate();
+    for (const t of stream.getTracks()) t.stop();
+    void context?.close();
+    throw error;
+  }
+}
+
+async function opened(o: CaptureOptions, stream: MediaStream, made: (c: AudioContext) => void, hired: (w: Worker) => void): Promise<Capture> {
   const context = new AudioContext(o.rate ? { sampleRate: o.rate } : {});
+  made(context);
   const source = context.createMediaStreamSource(stream);
   const channels = Math.max(1, Math.min(o.channels ?? 2, stream.getAudioTracks()[0]?.getSettings().channelCount ?? 1));
   await context.audioWorklet.addModule(workletUrl);
   const node = new AudioWorkletNode(context, 'cell-universe-capture', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: channels, channelCountMode: 'explicit' });
   const worker = new Worker(new URL('./recorder.worker.ts', import.meta.url), { type: 'module' });
+  hired(worker);
   const pipe = new MessageChannel();
   node.port.postMessage({ audio: pipe.port1 }, [pipe.port1]);
   const send = (m: ToRecorder, transfer: Transferable[] = []) => worker.postMessage(m, transfer);
