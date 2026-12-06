@@ -1,0 +1,37 @@
+// A recording's features and the tags they suggest (decision 033), measured in a worker when first asked and kept for
+// the session by the file's hash, so a page opened again, or the batch pass after it, measures nothing twice.
+import { attachmentPath, isItem, isWav, suggestTags, type Features, type ItemPage, type LibraryPage, type Suggestion } from '../core';
+import { measure } from '../web/features';
+import { readBytes } from '../web/store';
+import { session } from './session.svelte';
+
+const kept = new Map<string, Promise<Features | undefined>>();
+
+/** Whether a page is a recording whose file can be measured. */
+export const measurable = (p: LibraryPage | undefined): p is ItemPage => !!p && isItem(p) && p.kind === 'recording' && !!p.attachment && isWav(p);
+
+/** A recording's features, or undefined when its file can't be read or measured. */
+export function featuresFor(page: ItemPage): Promise<Features | undefined> {
+  const key = page.hash ?? page.name;
+  let got = kept.get(key);
+  if (!got) {
+    got = (async () => {
+      if (!session.store || !page.attachment) return undefined;
+      const r = await measure(await readBytes(session.store, attachmentPath(page.name, page.attachment)));
+      return 'problem' in r ? undefined : r;
+    })().catch(() => undefined);
+    kept.set(key, got);
+  }
+  return got;
+}
+
+/** The suggestions a page doesn't already carry. */
+export const freshOf = (page: LibraryPage, s: readonly Suggestion[]) => s.filter((x) => !page.tags.includes(x.tag));
+
+/** A guess at what a sound is, rather than a measure of it: left unticked in the batch pass. */
+export const isGuess = (s: Suggestion) => s.why.startsWith('a guess');
+
+export { suggestTags };
+
+/** The batch pass over the recordings view, open or not. */
+export const suggester = $state({ open: false });

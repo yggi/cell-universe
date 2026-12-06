@@ -15,6 +15,8 @@
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
   import { carry } from './dnd';
+  import SuggestAll from './SuggestAll.svelte';
+  import { measurable, suggester } from './suggest.svelte';
 
   let { kinds }: { kinds: readonly PageKind[] } = $props();
 
@@ -115,6 +117,8 @@
     const t = await dialogs.text({ title: 'A new crate', label: 'Title', placeholder: 'Favourites', confirm: 'Make' });
     if (t) await makeCrate(t, []);
   }
+  // the batch pass takes the ticked recordings, or every one the filter shows
+  const toSuggest = $derived((ticked.length ? tickedPages : rows).filter(measurable));
   const total = $derived(pages.reduce((s, p) => s + (lengthOf(p) ?? 0), 0));
 </script>
 
@@ -130,12 +134,17 @@
 <div class="bar">
   <input type="search" placeholder="Filter {pages.length}" bind:value={filter} aria-label="Filter" />
   {#if kinds.includes('recording') || kinds.includes('score')}<button onclick={() => route.go('import')}>⇣ Import</button>{/if}
-  {#if kinds.includes('recording')}<button onclick={() => route.go('record')}>● Record</button>{/if}
+  {#if kinds.includes('recording')}<button onclick={() => route.go('record')}>● Record</button>
+    <button aria-pressed={suggester.open} onclick={() => (suggester.open = !suggester.open)} disabled={!toSuggest.length}>✦ Suggest tags</button>{/if}
   {#if kinds.includes('bundle')}<button onclick={() => askNewBundle()} disabled={session.busy}>+ Bundle</button>
     <button onclick={() => route.go('compose')}>▦ Compose a pack</button>{/if}
   {#if kinds.includes('crate')}<button onclick={newCrate} disabled={session.busy}>+ Crate</button>{/if}
   {#if kinds.includes('prose')}<button onclick={askNote} disabled={session.busy}> + Note </button>{/if}
 </div>
+
+{#if suggester.open && kinds.includes('recording') && toSuggest.length}
+  <SuggestAll pages={toSuggest} onclose={() => (suggester.open = false)} />
+{/if}
 
 {#if ticked.length}
   <div class="bulk" role="toolbar" aria-label="Ticked">

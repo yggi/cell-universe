@@ -8,6 +8,7 @@ export * from './audio/resample';
 export * from './audio/render';
 export * from './audio/peaks';
 export * from './audio/take';
+export * from './audio/features';
 export * from './circuit/patch';
 export * from './circuit/pack';
 export * from './library/compose';
