@@ -1,5 +1,5 @@
 /**
- * The seed's scores (decision 048): melodies, basslines, drum patterns, arpeggios and chords, all in A minor over one
+ * The seed's scores (decision 049): melodies, basslines, drum patterns, arpeggios and chords, all in A minor over one
  * progression (Am F C G, a bar each) at 120 BPM, so any two play together; written as notes here and as MIDI files by
  * `writeMidi`. Pure.
  */

@@ -1,5 +1,5 @@
 /**
- * The seed's recordings, made here (decision 048): drums, leads, pads, basses and effects synthesised by plain
+ * The seed's recordings, made here (decision 049): drums, leads, pads, basses and effects synthesised by plain
  * arithmetic, so they are the project's own (CC0) and the same bytes on every machine. Only `+ - * /`, `Math.floor`,
  * `Math.abs`, `Math.round` and bit operations are used, each exact in IEEE 754: no `Math.sin`, `Math.exp` or `**`,
  * whose last bits may differ between engines. Pure.

@@ -1,4 +1,4 @@
-// The seed and its tools end to end (decision 048), run by hand, not by verify: it needs Chromium and takes about 30 s.
+// The seed and its tools end to end (decision 049), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // The seed is added from the palette and its crate opened; a recording and a score of it open; the arpeggiator's page
 // runs it over the chords, and its result is saved as a score; then a fake Circuit Tracks (tools/circuit-tracks/
 // fake-device.mjs) is added, and its Synth 2 auditioned over the bassline and the arpeggio: notes on Synth 2's channel.
@@ -46,7 +46,8 @@ try {
   await shot(page, '2-kick');
   await page.goto(`http://localhost:${port}/#/scores/scores/seed/bassline-root-fifth`);
   await page
-    .getByRole('img', { name: 'Piano roll' })
+    .locator('.roll')
+    .first()
     .waitFor({ timeout: 10000 })
     .catch(() => fail.push('the bassline draws no roll'));
   await shot(page, '3-bassline');
@@ -54,7 +55,8 @@ try {
   step('the arpeggiator over the chords, saved as a score');
   await page.goto(`http://localhost:${port}/#/processors/processors/seed/arpeggiator-up`);
   await page
-    .getByRole('img', { name: 'Piano roll' })
+    .locator('.roll')
+    .first()
     .waitFor({ timeout: 10000 })
     .catch(() => fail.push('the arpeggiator’s result draws no roll'));
   const notes = await page

@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-  // A sound auditioned (decision 048): each page tagged `audition` a button, a score played as it is, an event processor
+  // A sound auditioned (decision 049): each page tagged `audition` a button, a score played as it is, an event processor
   // over the chords, through a target (a synth's channel on a device, or this browser), an octave up or down. Notes only,
   // as a remote control plays (decision 020).
   import type { ItemPage } from '../core';

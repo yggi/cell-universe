@@ -17,7 +17,7 @@ it('the rendition vectors are what the code makes', async () => {
 });
 
 // fixtures/vectors/seed.json: every file of the seed by its hash, so the same bytes are made on every machine and a
-// change to one is seen (decision 048); a change is a new SEED_VERSION.
+// change to one is seen (decision 049); a change is a new SEED_VERSION.
 
 const seedFile = new URL('../fixtures/vectors/seed.json', import.meta.url);
 

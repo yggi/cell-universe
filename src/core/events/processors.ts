@@ -1,5 +1,5 @@
 /**
- * Event processors of cell-universe's own (decision 048): an arpeggiator and a transposing step sequencer, each an engine
+ * Event processors of cell-universe's own (decision 049): an arpeggiator and a transposing step sequencer, each an engine
  * a processor page names (`engine: arpeggiator`, `stream: events`) with its parameters in the page's `parameters` map.
  * Each takes a MIDI file's notes and gives notes on the same clock, so a score run through one plays, draws and saves
  * as any score does. Each engine's parameters are declared as data (a name, a default, what it may be), the schema a

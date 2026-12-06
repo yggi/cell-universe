@@ -37,7 +37,7 @@ export async function scorePages(
 }
 
 /**
- * A score made here (a processor's result, decision 048): its MIDI file and page under `dir`, at a name free of those
+ * A score made here (a processor's result, decision 049): its MIDI file and page under `dir`, at a name free of those
  * taken, its `source` the page it came from.
  */
 export async function madeScorePages(o: {

@@ -223,6 +223,9 @@ export const EP_133_DRIVER: Driver = {
     { pattern: /k\.?o\.?\s*(ii|2)/i, seen: "its MIDI port's name, assumed for its audio ports; not yet seen" },
   ],
   read: readEp133,
+  probe: async (link) => !!(await link.request(INQUIRY, isIdentityReply, 1000)),
+  // group A's first pad on the basic channel, 1 by default (TE's EP-133 guide, 14.1 and 14.2); what it plays is the project's
+  trigger: { channel: 1, note: 36, velocity: 100, seen: "TE's EP-133 guide, 14.2 the MIDI note map: notes 36–47 group A on the basic channel, 1 by default" },
   samples: EP_133_SAMPLES,
   remoteControl: EP_133_CONTROL,
   capabilities: [

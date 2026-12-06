@@ -1,4 +1,4 @@
-// Auditions (decision 048): a sound heard over a bassline, chords, a melody, an arpeggio or a sequence, each a page of
+// Auditions (decision 049): a sound heard over a bassline, chords, a melody, an arpeggio or a sequence, each a page of
 // the library tagged `audition`: a score plays as it is; an event processor plays over the first audition score tagged
 // `chords`. The seed brings five; a person's own page joins by its tag. The seed itself is added here too.
 import { attachmentPath, eventEngineOf, isItem, parametersOf, processEvents, readMidi, seedToAdd, type ItemPage, type MidiFile } from '../core';

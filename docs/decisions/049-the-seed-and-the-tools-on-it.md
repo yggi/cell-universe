@@ -1,4 +1,4 @@
-# 048 · The seed: recordings, scores and processors made here, and the tools built on them
+# 049 · The seed: recordings, scores and processors made here, and the tools built on them
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "we should bring a bunch of seed items to the library, as a fixture set for tests, environment for immediate exploration for the user, foundation for a few basic tools (probably as seed processors)"; "circuit tracks patch editor (and other places) can then get nice helpers ('audition with baseline/arpeggio/melody/chords'), completely built from the seeds within the declarative layout architecture").
 

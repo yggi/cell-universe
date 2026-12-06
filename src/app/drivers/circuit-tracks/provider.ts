@@ -2,7 +2,7 @@
 // synths' working memory in place of the generic slots, its face as the device stands in place of the generic remote
 // control, and the patch editor over the synth chosen; on a patch's page, the patch loaded into a synth and edited; what a
 // project is; a recording heard as the device plays it; a new patch from the guide's defaults; the synths auditioned over
-// the library's auditions (decision 048).
+// the library's auditions (decision 049).
 import { CIRCUIT_TRACKS_CONTROL, initialPatch, isItem, patchPageFiles, readPatchSysex, type DevicePage, type ItemPage } from '../../../core';
 import { sha256 } from '../../../web/codec';
 import { action, block, type Provider } from '../../contrib/types';
@@ -96,7 +96,7 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-audition',
       on: 'page',
-      // the synths' patches heard over the pages tagged `audition` (decision 048), on the synth chosen
+      // the synths' patches heard over the pages tagged `audition` (decision 049), on the synth chosen
       when: (s) => isCircuit(s.page) && !!devices.foundFor(s.page),
       order: 45,
       component: Audition,

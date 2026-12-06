@@ -12,6 +12,7 @@ export const VIEWS = [
   { id: 'bundles', label: 'Bundles', group: 'Hold', kinds: ['bundle'] },
   { id: 'crates', label: 'Crates', group: 'Hold', kinds: ['crate'] },
   { id: 'devices', label: 'Devices', group: 'Hold' },
+  { id: 'setups', label: 'Setups', group: 'Hold' },
   { id: 'repositories', label: 'Repositories', group: 'Hold', kinds: ['repository'] },
   { id: 'data', label: 'Data & notes', group: 'Hold', kinds: ['data', 'prose'] },
   { id: 'tags', label: 'Tags', group: 'Hold' },
@@ -30,6 +31,7 @@ export const ABOUT: { readonly [K in LibraryPage['kind']]?: string } = {
   processor: 'Gives what it takes: audio to audio (a filter, a delay) or events to events (an arpeggiator, a sequencer).',
   bundle: 'Parts in slots, loaded or played as one: a pack, a project, a snapshot of a device.',
   crate: 'Pages by your choosing, in your order; a page may be in many crates.',
+  setup: 'What is plugged in and how it is wired: devices, the routes between them, each checked, absent or declared.',
   repository: 'Places outside the library that hold pages, added as a device is: a folder synced both ways, and later cells, SilverBullet, a shared library, the web.',
   data: 'A file of unknown use, kept as it is.',
 };
@@ -60,4 +62,5 @@ class Route {
 export const route = new Route();
 
 /** The view a page of a kind is shown in. */
-export const viewOf = (kind: string): View => VIEWS.find((v) => 'kinds' in v && (v.kinds as readonly string[]).includes(kind))?.id ?? (kind === 'device' ? 'devices' : 'overview');
+export const viewOf = (kind: string): View =>
+  VIEWS.find((v) => 'kinds' in v && (v.kinds as readonly string[]).includes(kind))?.id ?? (kind === 'device' ? 'devices' : kind === 'setup' ? 'setups' : 'overview');
