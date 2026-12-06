@@ -4,7 +4,7 @@ The full hierarchy of `docs/`. Start with [MEMORY.md](MEMORY.md).
 
 - [MEMORY.md](MEMORY.md) — entrypoint: the project, the family, the model in one breath, decisions
 - [shape.md](shape.md) — the architecture as argued: items and placements, drivers and engines, formats, samples, cells, storage and sync, surfaces
-- [format.md](format.md) — the library's format, version 1: a folder of pages, the kinds, identity, versions
+- [format.md](format.md) — the library's format, version 3: a folder of pages, the kinds (a repository among them), identity, versions
 - [repositories.md](repositories.md) — places outside the library, added as devices are: adapters, modes, permissions, cells first, SilverBullet, a shared universe, web sources (agreed, not yet built)
 - [devices.md](devices.md) — each target: what is known, from where, how it is recovered, its first capability
 - [roadmap.md](roadmap.md) — the order of work, each phase useful on its own

@@ -204,8 +204,9 @@ describe('a library', () => {
   const root = `---\nformat: ${FORMAT}\n---\n`;
 
   it("refuses a format it doesn't know, naming it", () => {
-    expect(readLibraryPage('---\nformat: cell-universe/3\n---\n')).toEqual({ problems: [{ line: 2, message: expect.stringContaining('"cell-universe/3"') }] });
+    expect(readLibraryPage('---\nformat: cell-universe/4\n---\n')).toEqual({ problems: [{ line: 2, message: expect.stringContaining('"cell-universe/4"') }] });
     expect(readLibraryPage('---\nformat: cell-universe/1\nname: Old\n---\n')).toEqual({ format: 'cell-universe/1', name: 'Old' });
+    expect(readLibraryPage('---\nformat: cell-universe/2\ntitle: Two\n---\n')).toEqual({ format: 'cell-universe/2', name: 'Two' });
     expect(readLibraryPage(`---\nformat: ${FORMAT}\ntitle: New\n---\n`)).toEqual({ format: FORMAT, name: 'New' });
   });
 

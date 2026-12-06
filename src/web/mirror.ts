@@ -98,6 +98,11 @@ export async function pickMirror(): Promise<FileSystemDirectoryHandle> {
   return folder;
 }
 
+/** A folder remembered as the mirror again, as when an Undo brings a removed mirror back. */
+export async function rememberMirror(folder: FileSystemDirectoryHandle): Promise<void> {
+  await handles('readwrite', (s) => s.put(folder, 'mirror'));
+}
+
 /** The mirror forgotten: the folder and its files stay as they are; the next mirror starts from no state. */
 export async function forgetMirror(home: Store): Promise<void> {
   await handles('readwrite', (s) => s.delete('mirror'));
@@ -115,6 +120,8 @@ export interface MirrorRecord {
   readonly folder: string;
   readonly synced: string;
   readonly state: SyncState;
+  /** The mirror's repository page when it was synced (decision 040): gone since, the mirror was removed. */
+  readonly page?: string;
 }
 
 export async function readRecord(home: Store): Promise<MirrorRecord | null> {
@@ -126,7 +133,7 @@ export async function readRecord(home: Store): Promise<MirrorRecord | null> {
   }
 }
 
-async function writeRecord(home: Store, record: MirrorRecord): Promise<void> {
+export async function writeRecord(home: Store, record: MirrorRecord): Promise<void> {
   const dir = await home.root.getDirectoryHandle('.sync', { create: true });
   const w = await (await dir.getFileHandle('mirror.json', { create: true })).createWritable();
   await w.write(JSON.stringify(record, null, 1));
@@ -142,6 +149,7 @@ export async function syncMirror(
   folder: FileSystemDirectoryHandle,
   confirm: (steps: readonly Step[]) => boolean | Promise<boolean>,
   now: string,
+  page?: string,
 ): Promise<{ readonly report: SyncReport } | { readonly problem: string }> {
   const record = await readRecord(home);
   const state = record && record.folder === folder.name ? record.state : NEVER_SYNCED;
@@ -155,7 +163,7 @@ export async function syncMirror(
   }
   const r = await syncSides(homeSide, directorySide(folder, folder.name), state, confirm);
   if ('problem' in r) return r;
-  await writeRecord(home, { folder: folder.name, synced: now, state: r.state });
+  await writeRecord(home, { folder: folder.name, synced: now, state: r.state, ...(page ? { page } : {}) });
   return { report: r.report };
 }
 

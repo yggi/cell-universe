@@ -1,7 +1,21 @@
 // The app's state: the open library, its mirror, what it is doing, and what went wrong. One per page.
-import type { Library, LibraryFile, Step, SyncReport } from '../core';
-import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, storageStanding, syncMirror } from '../web/mirror';
-import { browserStore, load, writeFiles, type Store } from '../web/store';
+import {
+  FOLDER,
+  FORMAT,
+  FORMATS,
+  LIBRARY_PAGE,
+  migrateLibrary,
+  mirrorPageOf,
+  repositoryPage,
+  rewrite,
+  type Library,
+  type LibraryFile,
+  type RepositoryPage,
+  type Step,
+  type SyncReport,
+} from '../core';
+import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, rememberMirror, storageStanding, syncMirror, writeRecord } from '../web/mirror';
+import { browserStore, load, readBytes, removeFiles, writeFiles, type Store } from '../web/store';
 import { dialogs } from './dialogs.svelte';
 import { notify, type Notice } from './notify.svelte';
 
@@ -78,13 +92,93 @@ class Session {
     await this.reload();
   }
 
-  /** A folder picked as the mirror, then synced. */
-  pickMirror(): Promise<boolean> {
+  /** The mirror's repository page (decision 040), when the library has one for its folder. */
+  get mirrorPage(): RepositoryPage | undefined {
+    return this.mirror && this.library ? mirrorPageOf(this.library.pages.values(), this.mirror.folder.name) : undefined;
+  }
+
+  /**
+   * A folder picked as the mirror, then synced; given a repository page of a folder this browser hasn't connected (one
+   * that came with the library, or brought back by an Undo), the folder picked is that page's.
+   */
+  pickMirror(page?: RepositoryPage): Promise<boolean> {
     return this.task('Picking a folder…', async () => {
       const folder = await pickMirror();
+      if (page && page.address !== folder.name && this.store) {
+        const text = rewrite(
+          new TextDecoder().decode(await readBytes(this.store, `${page.name}.md`)),
+          'address',
+          () => JSON.stringify(folder.name),
+          'address',
+          JSON.stringify(folder.name),
+        );
+        if (text) await this.write([{ path: `${page.name}.md`, data: text }]);
+      }
       this.mirror = { folder, granted: true };
       await this.syncNow(false);
     });
+  }
+
+  /**
+   * The mirror given its repository page, a folder synced both ways, where it has none (decision 040): a library of
+   * version 2 moves to 3 by its page's format line first. Whether a page was written.
+   */
+  private async adopt(folder: FileSystemDirectoryHandle): Promise<boolean> {
+    if (!this.store || !this.library || mirrorPageOf(this.library.pages.values(), folder.name)) return false;
+    if (this.library.format === FORMATS[0]) throw new Error(`The library is in ${FORMATS[0]}: upgrade it on the Library view first, then sync.`);
+    const files: LibraryFile[] = [];
+    if (this.library.format !== FORMAT) files.push(...migrateLibrary({ [`${LIBRARY_PAGE}.md`]: new TextDecoder().decode(await readBytes(this.store, `${LIBRARY_PAGE}.md`)) }));
+    const library = this.library;
+    const { name, text } = repositoryPage({ title: folder.name, adapter: FOLDER.id, address: folder.name, mode: 'sync', access: 'write', added: now() }, (n) =>
+      library.pages.has(n),
+    );
+    files.push({ path: `${name}.md`, data: text });
+    await this.write(files);
+    return true;
+  }
+
+  /**
+   * A repository removed: its page goes, with an Undo; the mirror's also stops this browser syncing with its folder,
+   * which keeps its files, and the Undo connects it again as it was.
+   */
+  async removeRepository(page: RepositoryPage): Promise<boolean> {
+    if (!this.store) return false;
+    const store = this.store;
+    const text = new TextDecoder().decode(await readBytes(store, `${page.name}.md`));
+    const mirror = this.mirrorPage?.name === page.name ? this.mirror : null;
+    const record = mirror ? await readRecord(store) : null;
+    const yes = await dialogs.ask({
+      title: `Remove ${page.title}?`,
+      body: mirror ? `Its page goes, and this browser stops syncing with ${mirror.folder.name}; the folder keeps its files.` : 'Its page goes; what it holds stays where it is.',
+      confirm: 'Remove',
+      danger: true,
+    });
+    if (!yes) return false;
+    return this.task(
+      `Removing ${page.title}…`,
+      async () => {
+        await removeFiles(store, [`${page.name}.md`]);
+        if (mirror) {
+          await forgetMirror(store);
+          this.mirror = null;
+        }
+        await this.reload();
+        this.status = `${page.title} is removed${mirror ? `; ${mirror.folder.name} keeps its files` : ''}.`;
+      },
+      {
+        label: 'Undo',
+        run: () =>
+          void this.task(`Bringing ${page.title} back…`, async () => {
+            await this.write([{ path: `${page.name}.md`, data: text }]);
+            if (mirror) {
+              await rememberMirror(mirror.folder);
+              if (record) await writeRecord(store, record);
+              this.mirror = { folder: mirror.folder, granted: mirror.granted, ...(record ? { synced: record.synced } : {}) };
+            }
+            this.status = `${page.title} is back.`;
+          }),
+      },
+    );
   }
 
   forgetMirror(): Promise<boolean> {
@@ -100,13 +194,29 @@ class Session {
     const run = async () => {
       const m = this.mirror;
       if (!this.store || !m) return;
+      const store = this.store;
+      // a mirror whose page was removed (in another tab, by SilverBullet) is no longer the library's
+      const record = await readRecord(store);
+      if (record?.page && record.folder === m.folder.name && this.library && !this.library.pages.has(record.page)) {
+        await forgetMirror(store);
+        this.mirror = null;
+        throw new Error(`The mirror's page, ${record.page}, was removed, so ${m.folder.name} is no longer synced: add the folder again under Repositories.`);
+      }
       if (!m.granted && !(await regrant(m.folder))) throw new Error(`No permission to write ${m.folder.name}.`);
       this.status = `Syncing with ${m.folder.name}…`;
-      const synced = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-      const r = await syncMirror(this.store, m.folder, (steps) => confirmDeletions(steps, m.folder.name), synced);
+      const confirm = (steps: readonly Step[]) => confirmDeletions(steps, m.folder.name);
+      let synced = now();
+      let r = await syncMirror(store, m.folder, confirm, synced, this.mirrorPage?.name);
       if ('problem' in r) throw new Error(`Not synced: ${r.problem}.`);
-      this.mirror = { folder: m.folder, granted: true, synced, report: r.report };
       await this.reload();
+      // a mirror with no page yet is given one (decision 040), and it goes to the folder at once
+      if (await this.adopt(m.folder)) {
+        synced = now();
+        r = await syncMirror(store, m.folder, confirm, synced, this.mirrorPage?.name);
+        if ('problem' in r) throw new Error(`Not synced: ${r.problem}.`);
+        await this.reload();
+      }
+      this.mirror = { folder: m.folder, granted: true, synced, report: r.report };
       const { toHome, toMirror, deleted, merged, conflicts } = r.report;
       this.status = `Synced with ${m.folder.name}: ${toHome.length} in, ${toMirror.length} out, ${deleted.length} deleted, ${merged.length} merged${conflicts.length ? `, ${conflicts.length} left for you` : ''}.`;
     };

@@ -1,15 +1,18 @@
 /**
- * The library's format, version 2 (docs/format.md, decision 012): what each page is, read from its frontmatter, and the library as a
- * whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
+ * The library's format, version 3 (docs/format.md, decisions 012 and 040): what each page is, read from its frontmatter, and the library
+ * as a whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
  */
 
 import { readPage, writePage, type Frontmatter, type Problem } from './page';
 import { writeYaml, type YamlValue } from './yaml';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/2';
-/** Every format this reader reads: version 1's pages are read as version 2 names them, and `migrateLibrary` writes them so. */
-export const FORMATS = ['cell-universe/1', FORMAT] as const;
+export const FORMAT = 'cell-universe/3';
+/**
+ * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
+ * repository's kind (decision 040); `migrateLibrary` writes either as version 3.
+ */
+export const FORMATS = ['cell-universe/1', 'cell-universe/2', FORMAT] as const;
 export type FormatVersion = (typeof FORMATS)[number];
 
 /** The library's own page. */
@@ -23,9 +26,24 @@ export const LIBRARY_PAGE = 'universe';
 export const ITEM_KINDS = ['recording', 'score', 'instrument', 'processor', 'data'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
-/** The kinds a page's `kind` may name: the items', the two that hold others (a bundle, a crate), and a device. */
-export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device'] as const;
+/** The kinds a page's `kind` may name: the items', the two that hold others (a bundle, a crate), a device, and a repository (version 3). */
+export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository'] as const;
 export type Kind = (typeof KINDS)[number];
+
+/**
+ * How a repository's pages come in (decision 040): read where they are (`remote`), copied home (`pull`), written there
+ * from home (`push`), or both ways by decision 015's plan (`sync`).
+ */
+export const REPOSITORY_MODES = ['remote', 'pull', 'push', 'sync'] as const;
+export type RepositoryMode = (typeof REPOSITORY_MODES)[number];
+/** What the person grants a repository: to read it, or to write it where its adapter can. */
+export const ACCESS = ['read', 'write'] as const;
+export type Access = (typeof ACCESS)[number];
+/**
+ * Keys a repository page never carries: credentials live in the browser, never in a page, so a library that syncs or is
+ * shared carries none (decision 040). Compared without case, `-` or `_`.
+ */
+export const CREDENTIAL_KEYS = ['token', 'password', 'secret', 'key', 'apikey', 'accesstoken', 'auth', 'authorization', 'credentials'] as const;
 
 /** What a processor takes and gives. */
 export const STREAMS = ['audio', 'events'] as const;
@@ -125,6 +143,21 @@ export interface DevicePage extends Common {
   readonly port?: string;
 }
 
+/**
+ * A repository (decision 040): a place outside the library that holds pages, spoken to by its `adapter`, at its
+ * `address`; its pages come in by its `mode`, written only with `write` access, and then only under the `editable`
+ * paths where it names any; `scope` the part of the library it takes, where it takes a part.
+ */
+export interface RepositoryPage extends Common {
+  readonly kind: 'repository';
+  readonly adapter: string;
+  readonly address?: string;
+  readonly mode: RepositoryMode;
+  readonly access: Access;
+  readonly editable: readonly string[];
+  readonly scope?: string;
+}
+
 /** A device's slot as read: its own address, the hash of what the library holds there, what the device calls it. */
 export interface Placement {
   readonly slot: string;
@@ -161,7 +194,7 @@ export interface ProsePage extends Common {
   readonly kind: 'prose';
 }
 
-export type LibraryPage = ItemPage | DevicePage | BundlePage | CratePage | ProsePage;
+export type LibraryPage = ItemPage | DevicePage | RepositoryPage | BundlePage | CratePage | ProsePage;
 
 export const isItem = (page: LibraryPage | undefined): page is ItemPage => !!page && (ITEM_KINDS as readonly string[]).includes(page.kind);
 
@@ -324,6 +357,30 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
   if (kind === undefined || kind === null) result = { ...common(), kind: 'prose' };
   else if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind)) {
     return { problems: [{ line: lineOf('kind'), message: `the kind ${JSON.stringify(fm.kind)} is none of ${KINDS.join(', ')}` }] };
+  } else if (kind === 'repository' && format !== FORMAT) {
+    return { problems: [{ line: lineOf('kind'), message: `a repository is a kind of ${FORMAT}; this library is in ${format}, upgrade it first` }] };
+  } else if (kind === 'repository') {
+    const mode = text('mode') ?? 'remote';
+    if (!(REPOSITORY_MODES as readonly string[]).includes(mode)) bad('mode', `\`mode\` is ${JSON.stringify(mode)}: one of ${REPOSITORY_MODES.join(', ')}`);
+    const access = text('access') ?? 'read';
+    if (!(ACCESS as readonly string[]).includes(access)) bad('access', `\`access\` is ${JSON.stringify(access)}: \`read\` or \`write\``);
+    const scope = text('scope');
+    const paths = [...words('editable'), ...(scope !== undefined ? [scope] : [])];
+    for (const w of paths)
+      if (w.startsWith('/') || w.split('/').some((s) => s === '..' || s === '.'))
+        bad(w === scope ? 'scope' : 'editable', `${JSON.stringify(w)} is not a path inside the library or the repository`);
+    for (const key of Object.keys(fm))
+      if ((CREDENTIAL_KEYS as readonly string[]).includes(key.toLowerCase().replace(/[-_]/g, '')))
+        bad(key, `\`${key}\` looks like a credential: those are kept in the browser, never in a page (decision 040)`);
+    result = {
+      ...common(),
+      kind,
+      adapter: text('adapter', true) ?? '',
+      mode: mode as RepositoryMode,
+      access: access as Access,
+      editable: words('editable'),
+      ...defined({ address: text('address'), scope }),
+    };
   } else if (kind === 'device') {
     result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port') }) };
   } else if (kind === 'crate') {
@@ -443,7 +500,7 @@ export interface LibraryProblem extends Problem {
 /** A library read: its name, its format, every page by name, the items kept more than once, and every problem. */
 export interface Library {
   readonly name?: string;
-  /** The format its page names: version 1 is read, and `migrateLibrary` writes it as version 2. */
+  /** The format its page names: versions 1 and 2 are read, and `migrateLibrary` writes either as version 3. */
   readonly format?: FormatVersion;
   readonly pages: ReadonlyMap<string, LibraryPage>;
   /** Items kept on more than one page, by their hash (and recipe, where they have one), with those pages' names: one item, kept twice. */
@@ -554,16 +611,21 @@ export function rewrite(text: string, key: string, value: (old: string) => strin
 const scalar = (v: string): string => writeYaml({ v }).slice(3, -1);
 
 /**
- * A library of version 1 written as version 2, each page by the fewest lines (decision 012, section 6): its page's format,
+ * A library of version 1 or 2 written as version 3, each page by the fewest lines (decision 012, section 6): its page's format,
  * and `name` its `title`; a kind of version 1's its name in version 2 (a set with slots a bundle, without a crate; a
  * project a bundle with its layout); a config's `scheme` its `format`; `created` `added`; a page's plain name where a link
- * belongs its wiki link. The files to write; none for a library already in version 2.
+ * belongs its wiki link. A library of version 2 changes only its page's `format`. The files to write; none for a library already in version 3.
  */
 export function migrateLibrary(texts: Readonly<Record<string, string>>): { path: string; data: string }[] {
   const root = texts[`${LIBRARY_PAGE}.md`];
   if (root !== undefined) {
     const read = readLibraryPage(root);
-    if (!('problems' in read) && read.format !== FORMATS[0]) return [];
+    if (!('problems' in read) && read.format === FORMAT) return [];
+    // version 2 is version 3 without the repository's kind: only the library's page changes
+    if (!('problems' in read) && read.format === FORMATS[1]) {
+      const data = rewrite(root, 'format', () => FORMAT);
+      return data === undefined ? [] : [{ path: `${LIBRARY_PAGE}.md`, data }];
+    }
   }
   const isPage = (name: string) => texts[`${name}.md`] !== undefined;
   const asLink = (v: string) => (linkedPage(v) !== undefined ? v : linkTo(v));

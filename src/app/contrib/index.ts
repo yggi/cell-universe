@@ -4,6 +4,7 @@ import { route } from '../route.svelte';
 import { DRIVER_PROVIDERS } from '../drivers';
 import { bodies } from './bodies';
 import { cellsProvider } from './cells';
+import { repositories } from './repositories';
 import { columns } from './columns';
 import { deviceProvider } from './devices';
 import { features } from './features';
@@ -18,7 +19,7 @@ import type { LibraryPage } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
 
-export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, cellsProvider, takes, ...DRIVER_PROVIDERS];
+export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, cellsProvider, repositories, takes, ...DRIVER_PROVIDERS];
 
 const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
 const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);

@@ -7,6 +7,7 @@ const lib = readLibrary({
   'devices/ct.md': '---\nkind: device\ntitle: Circuit Tracks\ndriver: circuit-tracks\n---\n',
   'packs/a.md': '---\nkind: bundle\ntitle: Pack A\nlayout: circuit-tracks/pack\nslots:\n  samples: ["[[s/kick]]"]\n---\n',
   's/kick.md': '---\nkind: recording\ntitle: Kick\nfile: kick.wav\n---\n',
+  'repositories/studio.md': '---\nkind: repository\ntitle: Studio\nadapter: folder\naddress: Studio\nmode: sync\naccess: write\n---\n',
   'cells/hum.md': '---\ntitle: hum\n---\n\n```cells\n&a loop=A3\n```\n',
 });
 const page = (n: string) => ({ type: 'page', page: lib.pages.get(n)! }) as const;
@@ -70,7 +71,13 @@ describe('what the providers offer where', () => {
     expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths']);
     expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
     expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw
-    expect(ids(blocksHere(page('cells/hum')))).toEqual(['cells-page']); // cells reads it, in place of the line that named it
+    expect(ids(blocksHere(page('cells/hum')))).toEqual(['cells-page']);
+    expect(ids(blocksHere(page('repositories/studio')))).toEqual(['repository']); // cells reads it, in place of the line that named it
+  });
+
+  it('offers a repository its removal, and nothing a repository can’t be', () => {
+    expect(ids(actionsHere(page('repositories/studio')))).toContain('remove-repository');
+    expect(ids(actionsHere(page('packs/a')))).not.toContain('remove-repository');
   });
 
   it('offers a recording as each driver hears it', () => {
