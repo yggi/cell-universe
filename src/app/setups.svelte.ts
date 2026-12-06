@@ -105,7 +105,7 @@ class Setups {
     for (let i = 2; session.library?.pages.has(unique); i++) unique = `${name}-${i}`;
     const ok = await session.task(`Saving the setup ${title}…`, async () => {
       await session.write([{ path: `${unique}.md`, data: writePage({ frontmatter: setupFrontmatter(title, now(), setup), body: 'What is plugged in, and how it is wired.\n' }) }]);
-      session.status = `Saved ${unique}.`;
+      session.said = `Saved ${unique}.`;
     });
     return ok ? unique : undefined;
   }

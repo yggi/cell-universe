@@ -29,7 +29,7 @@
       for (const name of library.pages.keys()) texts[`${name}.md`] = await session.textOf(name);
       const files = migrateLibrary(texts);
       await session.write(files);
-      session.status = `The library is in ${FORMAT} now: ${files.length} page${files.length === 1 ? '' : 's'} rewritten, a line or two each.`;
+      session.said = `The library is in ${FORMAT} now: ${files.length} page${files.length === 1 ? '' : 's'} rewritten, a line or two each.`;
     });
 </script>
 

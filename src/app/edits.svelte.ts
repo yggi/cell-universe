@@ -46,10 +46,10 @@ export const inPack = (pack: BundlePage, page: LibraryPage, put: boolean) =>
       const slot = firstEmpty(c, what);
       if (slot < 0) throw new Error(`${pack.title} has no empty ${what} slot.`);
       c = place(c, what, slot, page.name);
-      session.status = `${page.title} is in ${pack.title}, ${what} slot ${slot + 1}.`;
+      session.said = `${page.title} is in ${pack.title}, ${what} slot ${slot + 1}.`;
     } else {
       for (const what of SLOT_KINDS) c.slots[what].forEach((n, i) => n === page.name && (c = place(c, what, i, null)));
-      session.status = `${page.title} is out of ${pack.title}.`;
+      session.said = `${page.title} is out of ${pack.title}.`;
     }
     await session.write([compositionPage(c, { previous: pack })]);
   });
@@ -63,14 +63,14 @@ export const downloadFile = (page: LibraryPage) =>
       page.attachment,
       isItem(page) && page.format === 'wav' ? 'audio/wav' : 'application/octet-stream',
     );
-    session.status = '';
+    session.said = '';
   });
 
 /** The page itself, its markdown. */
 export const downloadPage = (page: LibraryPage) =>
   session.task('Reading the page…', async () => {
     download(await text(page.name), `${page.name.split('/').pop()}.md`, 'text/markdown');
-    session.status = '';
+    session.said = '';
   });
 
 // --- a recording edited (decision 019): on a clone by default, the original overwritten only by choice ---
@@ -83,7 +83,7 @@ export const saveEdit = (page: ItemPage, recipe: Recipe, title: string) =>
     const f = editPage(page, await text(page.name), recipe, { title, taken: titleTaken, added: now() });
     if ('problem' in f) throw new Error(f.problem);
     await session.write([f]);
-    session.status = `Saved ${title} beside ${page.title}, which is unchanged.`;
+    session.said = `Saved ${title} beside ${page.title}, which is unchanged.`;
     route.go('recordings', f.path.slice(0, -3));
   });
 
@@ -93,7 +93,7 @@ export const overwriteRecipe = (page: ItemPage, recipe: Recipe) =>
     const r = withRecipe(await text(page.name), recipe, page.frames);
     if ('problem' in r) throw new Error(r.problem);
     await session.write([{ path: `${page.name}.md`, data: r.text }]);
-    session.status = `${page.title}'s recipe is overwritten; its file is as it was.`;
+    session.said = `${page.title}'s recipe is overwritten; its file is as it was.`;
   });
 
 /** The recording chopped at the cuts: an edit per slice. */
@@ -103,7 +103,7 @@ export const chop = (page: ItemPage, recipe: Recipe, cuts: readonly number[], ti
     const files = slicePages(page, await text(page.name), parts, { title, taken: titleTaken, added: now() });
     if ('problem' in files) throw new Error(files.problem);
     await session.write(files);
-    session.status = `${page.title} chopped into ${files.length} recordings beside it; it is unchanged.`;
+    session.said = `${page.title} chopped into ${files.length} recordings beside it; it is unchanged.`;
   });
 
 /**
@@ -125,6 +125,6 @@ export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: num
     const peaks = peaksOfWav(r.wav);
     if (!('problem' in peaks)) await keepPeaks(session.store!, hash, peaks); // decision 030
     const resampled = to !== info.rate ? `, resampled from ${info.rate} to ${to} Hz` : '';
-    session.status = `Bounced ${title}: a file of its own${resampled}${r.clipped ? `, ${r.clipped} samples clipped` : ''}.`;
+    session.said = `Bounced ${title}: a file of its own${resampled}${r.clipped ? `, ${r.clipped} samples clipped` : ''}.`;
     route.go('recordings', files[1]!.path.slice(0, -3));
   });

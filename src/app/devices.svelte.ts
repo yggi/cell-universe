@@ -155,7 +155,7 @@ class Devices {
     return session.task(`Adding ${name} to the library…`, async () => {
       const file = devicePage(found, now());
       await session.write([file]);
-      session.status = `Added ${file.path.slice(0, -3)}.`;
+      session.said = `Added ${file.path.slice(0, -3)}.`;
     });
   }
 
@@ -186,7 +186,7 @@ class Devices {
             signal: stop,
             onProgress: (progress) => {
               this.pull = { device: page.name, download: options.download, progress };
-              session.status = `${page.title}: ${progress.phase} ${progress.done} of ${progress.total}${progress.current ? `, ${progress.current}` : ''}…`;
+              session.progress = `${page.title}: ${progress.phase} ${progress.done} of ${progress.total}${progress.current ? `, ${progress.current}` : ''}…`;
             },
           }),
       )
@@ -308,7 +308,7 @@ class Devices {
     const snap = await this.keep(page, state, at);
     const kept = snap.files.filter((f) => f.path.endsWith('.md')).length - 1;
     const slots = state.placements.length;
-    session.status = `Read ${page.title}: saved ${snap.name}${slots ? ` (${slots} slot${slots === 1 ? '' : 's'})` : ''}${kept ? `, and kept ${kept} new item${kept === 1 ? '' : 's'}` : ''}.`;
+    session.said = `Read ${page.title}: saved ${snap.name}${slots ? ` (${slots} slot${slots === 1 ? '' : 's'})` : ''}${kept ? `, and kept ${kept} new item${kept === 1 ? '' : 's'}` : ''}.`;
     session.problems = state.problems;
   }
 }

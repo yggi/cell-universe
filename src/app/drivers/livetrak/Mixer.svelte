@@ -57,7 +57,7 @@
       await session.write([
         { path: `${at}.md`, data: writePage({ frontmatter: presetFrontmatter(name, now(), keeping, page.name), body: `\nWhat ${page.title}'s mixer was heard set to.\n` }) },
       ]);
-      session.status = `Kept ${keepCount} controls as ${name}.`;
+      session.said = `Kept ${keepCount} controls as ${name}.`;
       title = '';
       route.go('processors', at);
     });

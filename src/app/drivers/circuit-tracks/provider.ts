@@ -161,7 +161,7 @@ export const circuitTracks: Provider = {
         session.task('Making a patch…', async () => {
           const made = await patchPageFiles(initialPatch('Initial'), { title: 'Initial', taken: now(), sha256, says: 'A patch from the guide’s defaults, to start from.' });
           await session.write(made.files);
-          session.status = `Made ${made.name}.`;
+          session.said = `Made ${made.name}.`;
           route.go('instruments', made.name);
         }),
     }),
