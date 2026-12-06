@@ -5,6 +5,7 @@
 import type { Component } from 'svelte';
 import type { LibraryPage } from '../../core';
 import type { View } from '../route.svelte';
+import type { PageKind } from '../kinds';
 
 export type Subject =
   | { readonly type: 'library' }
@@ -59,8 +60,24 @@ export interface Provider {
   readonly id: string;
   readonly actions?: readonly AnyAction[];
   readonly sections?: readonly AnySection[];
+  readonly columns?: readonly Column[];
 }
 
 /** Typed declarations: an action or a section for one kind of subject, its subject typed by `on`. */
 export const action = <T extends SubjectType>(a: Action<T>): AnyAction => a as unknown as AnyAction;
 export const section = <T extends SubjectType>(s: Section<T>): AnySection => s as unknown as AnySection;
+
+/** A column of a table of pages, and a field a query can name (decision 035): its value for a page, how it is shown. */
+export interface Column {
+  readonly id: string;
+  readonly label: string;
+  readonly value: (p: LibraryPage) => string | number | readonly string[] | undefined;
+  readonly show?: (p: LibraryPage) => string;
+  readonly num?: boolean;
+  /** Shown by default in the table of these kinds; `mixed` in a table of more than one. */
+  readonly for?: readonly (PageKind | 'mixed')[];
+  /** Left to right, lower first. */
+  readonly order?: number;
+  /** Drawn as more than text: a page's tags as links, its kind as its badge. */
+  readonly as?: 'tags' | 'kind';
+}

@@ -26,3 +26,4 @@ export * from './midi/trace';
 export * from './midi/controls';
 export * from './library/traces';
 export * from './library/relations';
+export * from './library/query';

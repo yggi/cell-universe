@@ -1,13 +1,18 @@
 // The library's own actions (decision 034): making pages and bringing them in, offered in the palette everywhere and in
 // the heads of the views they serve.
-import { askNote } from '../pages.svelte';
+import { askNote, askView } from '../pages.svelte';
 import { askNewBundle } from '../organize.svelte';
 import { dialogs } from '../dialogs.svelte';
 import { makeCrate } from '../edits.svelte';
-import { route } from '../route.svelte';
+import { route, VIEWS } from '../route.svelte';
 import { session } from '../session.svelte';
 import { theme } from '../theme.svelte';
 import { action, type Provider } from './types';
+
+const kindsOf = (view: string): readonly string[] | undefined => {
+  const v = VIEWS.find((x) => x.id === view);
+  return v && 'kinds' in v ? v.kinds : undefined;
+};
 
 export const library: Provider = {
   id: 'library',
@@ -25,6 +30,19 @@ export const library: Provider = {
     action({ id: 'record', on: 'library', label: 'Record', glyph: '●', views: ['overview', 'recordings'], idle: true, run: () => route.go('record') }),
     action({ id: 'compose', on: 'library', label: 'Compose a pack', glyph: '▦', views: ['overview', 'bundles'], idle: true, run: () => route.go('compose') }),
     action({ id: 'note', on: 'library', label: 'New note', glyph: '+', hint: 'a page of prose', views: ['overview', 'data'], run: () => askNote() }),
+    action({ id: 'view', on: 'library', label: 'New view…', glyph: '▤', hint: 'a note that lists what a query reads', views: ['data'], run: () => askView() }),
+    action({
+      id: 'save-view',
+      on: 'view',
+      label: 'Save as a view…',
+      hint: 'a note listing these pages, its query yours to change',
+      rank: 'more',
+      when: (s) => !!kindsOf(s.view),
+      run: (s) => {
+        const k = kindsOf(s.view)!;
+        return askView(k.length === 1 ? `${k[0]}s` : `page where ${k.map((x) => `kind = ${x}`).join(' or ')}`);
+      },
+    }),
     action({
       id: 'crate',
       on: 'library',

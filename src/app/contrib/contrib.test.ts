@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FORMAT, readLibrary } from '../../core';
-import { actionsAnywhere, actionsHere, PROVIDERS, sectionsHere } from './index';
+import { FORMAT, parseQuery, readLibrary, runQuery } from '../../core';
+import { actionsAnywhere, actionsHere, columnsFor, FIELDS, PROVIDERS, sectionsHere } from './index';
 
 const lib = readLibrary({
   'universe.md': `---\nformat: ${FORMAT}\n---\n`,
@@ -18,9 +18,10 @@ describe('what the providers offer where', () => {
   });
 
   it("puts a library action in the heads of the views it names, the primary first, and the palette's own nowhere", () => {
-    expect(ids(actionsHere({ type: 'view', view: 'recordings' }))).toEqual(['import', 'record']); // no measurable recording in an empty session
-    expect(ids(actionsHere({ type: 'view', view: 'bundles' }))).toEqual(['compose', 'bundle']);
-    expect(ids(actionsHere({ type: 'view', view: 'processors' }))).toEqual([]);
+    expect(ids(actionsHere({ type: 'view', view: 'recordings' }))).toEqual(['import', 'record', 'save-view']); // no measurable recording in an empty session
+    expect(ids(actionsHere({ type: 'view', view: 'bundles' }))).toEqual(['compose', 'bundle', 'save-view']);
+    expect(ids(actionsHere({ type: 'view', view: 'processors' }))).toEqual(['save-view']);
+    expect(ids(actionsHere({ type: 'view', view: 'tags' }))).toEqual([]);
     expect(ids(actionsAnywhere({ type: 'view', view: 'processors' }))).toContain('theme');
   });
 
@@ -38,5 +39,18 @@ describe('what the providers offer where', () => {
     expect(ids(sectionsHere(page('devices/ct')))).toEqual(['item', 'properties']);
     expect(ids(sectionsHere({ type: 'view', view: 'recordings' }))).toEqual([]);
     expect(ids(sectionsHere({ type: 'view', view: 'devices' }))).toEqual(['midi', 'drivers']);
+  });
+
+  it("gives a kind's table its columns in order, and a query's select its own", () => {
+    expect(ids(columnsFor(['recording']))).toEqual(['length', 'rate', 'ch', 'bits', 'folder', 'tags']);
+    expect(ids(columnsFor(['data', 'prose']))).toEqual(['kind', 'format', 'folder', 'tags']);
+    expect(ids(columnsFor(['crate']))).toEqual(['members', 'tags', 'added']);
+    expect(ids(columnsFor([], ['title', 'held', 'layout', 'whatever']))).toEqual(['held', 'layout', 'whatever']);
+  });
+
+  it("lets a query name a column's field", () => {
+    const q = parseQuery('bundles where held > 0');
+    if ('problem' in q) throw new Error(q.problem);
+    expect(runQuery(lib.pages.values(), q, FIELDS).map((p) => p.name)).toEqual(['packs/a']);
   });
 });

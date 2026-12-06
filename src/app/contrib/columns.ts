@@ -1,0 +1,41 @@
+// The columns of tables of pages (decision 035): each a field a query can name (`recordings where length < 1`), its
+// value for a page, and the kinds whose tables show it by default. A table is a query and these, never a list per view.
+import { categoryName, isItem, isSnapshot } from '../../core';
+import { folderOf, lengthOf, seconds } from '../kinds';
+import type { Column, Provider } from './types';
+
+const LOOSE = ['device', 'data', 'prose', 'mixed'] as const;
+
+export const COLUMN_LIST: readonly Column[] = [
+  { id: 'kind', label: 'Kind', value: (p) => p.kind, as: 'kind', for: ['mixed'], order: 0 },
+  { id: 'layout', label: 'Layout', value: (p) => (p.kind === 'bundle' ? (isSnapshot(p) ? 'snapshot' : p.layout) : undefined), for: ['bundle'], order: 5 },
+  {
+    id: 'held',
+    label: 'Holds',
+    value: (p) => (p.kind === 'bundle' ? (isSnapshot(p) ? p.placements.length : Object.values(p.slots).flat().filter(Boolean).length) : undefined),
+    num: true,
+    for: ['bundle'],
+    order: 6,
+  },
+  { id: 'taken', label: 'Taken', value: (p) => (isSnapshot(p) ? p.taken.slice(0, 16).replace('T', ' ') : undefined), num: true, for: ['bundle'], order: 7 },
+  { id: 'members', label: 'Members', value: (p) => (p.kind === 'crate' ? p.members.length : undefined), num: true, for: ['crate'], order: 8 },
+  { id: 'stream', label: 'Stream', value: (p) => (isItem(p) ? p.stream : undefined), for: ['processor'], order: 9 },
+  { id: 'length', label: 'Length', value: lengthOf, show: (p) => seconds(lengthOf(p)), num: true, for: ['recording', 'score'], order: 10 },
+  { id: 'engine', label: 'Engine', value: (p) => (isItem(p) ? p.engine : undefined), for: ['instrument', 'processor'], order: 11 },
+  {
+    id: 'category',
+    label: 'Category',
+    value: (p) => (typeof p.meta.category === 'number' ? (categoryName(p.meta.category) ?? String(p.meta.category)) : undefined),
+    for: ['instrument'],
+    order: 12,
+  },
+  { id: 'rate', label: 'Rate', value: (p) => (isItem(p) ? p.rate : undefined), num: true, for: ['recording'], order: 20 },
+  { id: 'ch', label: 'Ch', value: (p) => (isItem(p) ? p.channels : undefined), num: true, for: ['recording'], order: 21 },
+  { id: 'bits', label: 'Bits', value: (p) => (isItem(p) ? p.bits : undefined), num: true, for: ['recording'], order: 22 },
+  { id: 'format', label: 'Format', value: (p) => ('format' in p ? p.format : undefined), for: ['score', 'instrument', ...LOOSE], order: 30 },
+  { id: 'folder', label: 'Folder', value: (p) => folderOf(p.name), for: ['recording', 'score', 'instrument', 'processor', ...LOOSE], order: 40 },
+  { id: 'tags', label: 'Tags', value: (p) => p.tags, as: 'tags', for: ['recording', 'score', 'instrument', 'processor', 'bundle', 'crate', ...LOOSE], order: 50 },
+  { id: 'added', label: 'Added', value: (p) => p.added?.slice(0, 10), num: true, for: ['crate'], order: 60 },
+];
+
+export const columns: Provider = { id: 'columns', columns: COLUMN_LIST };

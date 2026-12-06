@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { FORMAT, readLibrary, type LibraryPage } from '../format/library';
+import { bodyParts, parseQuery, queriesIn, runQuery, type Fields, type Query } from './query';
+
+const lib = readLibrary({
+  'universe.md': `---\nformat: ${FORMAT}\n---\n`,
+  's/kick.md': '---\nkind: recording\ntitle: Kick\ntags: [drums, low]\nrate: 48000\nframes: 19200\nbpm: 120\n---\n',
+  's/hat.md': '---\nkind: recording\ntitle: Hat\ntags: [drums]\nrate: 44100\nframes: 4410\n---\n',
+  's/pad.md': '---\nkind: recording\ntitle: Pad Wash\ntags: [pads]\nrate: 48000\nframes: 480000\n---\n',
+  'crates/fav.md': '---\nkind: crate\ntitle: Fav\ntags: [drums]\nmembers: ["[[s/kick]]"]\n---\n',
+  'notes/n.md': '---\ntitle: Notes\n---\n',
+});
+const all = [...lib.pages.values()];
+const fields: Fields = { length: (p) => (p.kind === 'recording' && p.frames && p.rate ? p.frames / p.rate : undefined), folder: (p) => p.name.split('/').slice(0, -1).join('/') };
+const run = (text: string) => {
+  const q = parseQuery(text);
+  if ('problem' in q) throw new Error(q.problem);
+  return runQuery(all, q, fields).map((p: LibraryPage) => p.title);
+};
+const parsed = (text: string) => parseQuery(text) as Query;
+
+describe('queries over the pages', () => {
+  it('reads a source: every page, or a kind singular or plural', () => {
+    expect(run('page')).toEqual(['Fav', 'Hat', 'Kick', 'Notes', 'Pad Wash']);
+    expect(run('recordings')).toEqual(['Hat', 'Kick', 'Pad Wash']);
+    expect(run('crate')).toEqual(['Fav']);
+    expect(run('notes')).toEqual(['Notes']);
+  });
+
+  it('tests a list by what it holds, a number by its size, text by its words', () => {
+    expect(run('page where tags has drums')).toEqual(['Fav', 'Hat', 'Kick']);
+    expect(run('recordings where tags = "drums" and length < 0.3')).toEqual(['Hat']);
+    expect(run('recordings where rate >= 48000 order by length desc')).toEqual(['Pad Wash', 'Kick']);
+    expect(run("page where title ~ 'wash'")).toEqual(['Pad Wash']);
+    expect(run('recordings where not tags has drums')).toEqual(['Pad Wash']);
+  });
+
+  it('reads the frontmatter, the caller fields and a bare field as there or not', () => {
+    expect(run('recordings where bpm')).toEqual(['Kick']);
+    expect(run('page where folder = s and bpm = 120')).toEqual(['Kick']);
+    expect(run('page where members has [[s/kick]]')).toEqual(['Fav']);
+  });
+
+  it('binds and tighter than or, and keeps order and limit', () => {
+    expect(run('page where kind = crate or tags has low and rate = 48000')).toEqual(['Fav', 'Kick']);
+    expect(run('recordings order by rate, title desc limit 2')).toEqual(['Hat', 'Pad Wash']);
+  });
+
+  it('keeps the fields to show', () => {
+    expect(parsed('recordings select title, length, rate').select).toEqual(['title', 'length', 'rate']);
+  });
+
+  it('says what is wrong in words', () => {
+    expect(parseQuery('songs')).toEqual({ problem: expect.stringContaining('No kind “songs”') });
+    expect(parseQuery('page where')).toEqual({ problem: 'A field to test at the end' });
+    expect(parseQuery('page where length <')).toEqual({ problem: 'A value after < at the end' });
+    expect(parseQuery('page limit two')).toEqual({ problem: 'A whole number after limit, not “two”' });
+    expect(parseQuery('page sorted')).toEqual({ problem: 'where, order by, limit or select, not “sorted”' });
+  });
+
+  it("finds a page body's query blocks", () => {
+    expect(queriesIn('Intro\n\n```query\nrecordings where tags has drums\n```\n\ntext\n```query\npage limit 1\n```\n')).toEqual([
+      'recordings where tags has drums',
+      'page limit 1',
+    ]);
+  });
+
+  it('cuts a body at its query blocks', () => {
+    expect(bodyParts('Intro\n\n```query\nrecordings\n```\n\nOutro\n```query\ncrates\n```\n')).toEqual([
+      { prose: 'Intro' },
+      { query: 'recordings' },
+      { prose: 'Outro' },
+      { query: 'crates' },
+    ]);
+    expect(bodyParts('Just prose')).toEqual([{ prose: 'Just prose' }]);
+  });
+});

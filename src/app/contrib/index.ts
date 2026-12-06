@@ -1,18 +1,22 @@
 // Every provider, and the questions the shell asks of them (decision 034): the actions for a subject, in a view's head
 // and in the palette; the sections of the context. A new provider is one line here.
 import { route } from '../route.svelte';
+import { columns } from './columns';
 import { deviceProvider } from './devices';
 import { features } from './features';
 import { library } from './library';
 import { page } from './page';
 import { sections } from './sections';
 import { tags } from './tags';
-import type { AnyAction, AnySection, Rank, Subject } from './types';
+import type { AnyAction, AnySection, Column, Rank, Subject } from './types';
+import { fieldOf, type Fields } from '../../core';
+import type { PageKind } from '../kinds';
 
-export const PROVIDERS = [library, page, deviceProvider, tags, features, sections];
+export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns];
 
 const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
 const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);
+const COLUMNS: readonly Column[] = PROVIDERS.flatMap((p) => p.columns ?? []);
 const RANK: Record<Rank, number> = { primary: 0, shown: 1, more: 2 };
 
 /** Whether a declaration answers a subject: the same type, in its views if it names any, and its own `when`. */
@@ -43,4 +47,27 @@ export function sectionsHere(s: Subject): AnySection[] {
   return SECTIONS.filter((d) => fits(d, s)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-export type { AnyAction, AnySection, Subject };
+/** Every column as a query's field, by its id. */
+export const FIELDS: Fields = Object.fromEntries(COLUMNS.map((c) => [c.id, c.value]));
+
+/** The columns of a table: those a query selects (a field no provider declares read as it is), else its kinds' own. */
+export function columnsFor(kinds: readonly string[], select?: readonly string[]): Column[] {
+  if (select)
+    return select
+      .filter((f) => f !== 'title')
+      .map(
+        (f) =>
+          COLUMNS.find((c) => c.id === f) ?? {
+            id: f,
+            label: f,
+            value: (p) => {
+              const v = fieldOf(p, f);
+              return typeof v === 'number' || typeof v === 'string' ? v : Array.isArray(v) ? v.map(String) : v === undefined || v === null ? undefined : String(v);
+            },
+          },
+      );
+  const key = kinds.length === 1 ? (kinds[0] as PageKind) : 'mixed';
+  return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+}
+
+export type { AnyAction, AnySection, Column, Subject };

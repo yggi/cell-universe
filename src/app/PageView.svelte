@@ -3,6 +3,8 @@
   // snapshot's placements, a device's panel, and its notes. What it is and what it touches is the context pane's.
   import ViewHead from './ViewHead.svelte';
   import Related from './Related.svelte';
+  import QueryBlock from './QueryBlock.svelte';
+  import { bodyParts } from '../core';
   import {
     attachmentPath,
     categoryName,
@@ -189,7 +191,9 @@
 
   {#if notes}
     <h2 class="label">Notes</h2>
-    <div class="notes">{notes}</div>
+    {#each bodyParts(notes) as part, i (i)}
+      {#if 'query' in part}<QueryBlock text={part.query} />{:else}<div class="notes">{part.prose}</div>{/if}
+    {/each}
   {/if}
   <Related {page} />
 </article>

@@ -1,0 +1,53 @@
+<script lang="ts">
+  // A ```query block of a page's body, live (decision 035): the pages it reads as a table, as SilverBullet shows its own.
+  import { parseQuery, runQuery } from '../core';
+  import { columnsFor, FIELDS } from './contrib';
+  import PageTable from './PageTable.svelte';
+  import { session } from './session.svelte';
+
+  let { text }: { text: string } = $props();
+  const q = $derived(parseQuery(text));
+  const pages = $derived('problem' in q ? [] : runQuery(session.library?.pages.values() ?? [], q, FIELDS));
+</script>
+
+<figure>
+  <figcaption>
+    <code>{text}</code>{#if !('problem' in q)}<span class="num">{pages.length}</span>{/if}
+  </figcaption>
+  {#if 'problem' in q}
+    <p class="problem">{q.problem}</p>
+  {:else if !pages.length}
+    <p class="soft">No page answers it.</p>
+  {:else}
+    <PageTable {pages} columns={columnsFor(q.kinds, q.select)} filterable={false} tickable={false} />
+  {/if}
+</figure>
+
+<style>
+  figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  figcaption {
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+    font-size: 0.75rem;
+    color: var(--faint);
+  }
+  code {
+    font: 0.75rem var(--mono);
+    color: var(--soft);
+    white-space: pre-wrap;
+  }
+  .problem {
+    margin: 0;
+    color: var(--warn);
+    font-size: 0.85rem;
+  }
+  .soft {
+    margin: 0;
+  }
+</style>
