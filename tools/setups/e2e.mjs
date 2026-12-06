@@ -18,7 +18,12 @@ const port = 5300 + Math.floor(Math.random() * 500);
 const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
 await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }));
+const shot = async (page, name) => {
+  if (!process.env.SHOTS) return;
+  await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
+  const graph = page.locator('.graph').first();
+  if (await graph.count()) await graph.screenshot({ path: `${process.env.SHOTS}/${name}-graph.png` });
+};
 const expect = (ok, what) => ok || fail.push(what);
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -132,25 +137,35 @@ try {
   expect(notes >= 1, `Drum 1 played on channel 10: ${notes} notes`);
   await shot(page, '2-checked');
 
-  step('the graph: three nodes, a wire each, the route green with its signal moving, chosen to find it below');
+  step('the graph: four nodes, a wire each, the route green with its signal moving, chosen to find it below');
   const nodes = await page.locator('.svelte-flow__node').count();
-  expect(nodes === 3, `three nodes, the computer and both devices: ${nodes}`);
+  expect(nodes === 4, `four nodes, the computer as it plays and as it hears, and both devices: ${nodes}`);
   const drawnWires = await page.locator('g.wire').count();
   const listed = await page.locator('.wires li').count();
   expect(drawnWires === listed, `a wire drawn for each listed: ${drawnWires} drawn, ${listed} listed`);
-  const cable = page.locator('g.wire[data-wire="audio:cable:devices/circuit-tracks>devices/scarlett-2i2-usb"]');
+  const cable = page.locator('g.wire[data-wire="audio:cable:devices/circuit-tracks>devices/scarlett-2i2-usb:outputs.audio.out>inputs.audio.in"]');
   expect(await cable.evaluate((g) => g.classList.contains('verified') && !!g.querySelector('animateMotion')), 'the route drawn verified, its signal moving');
   await cable.locator('path').first().dispatchEvent('click');
   await page.waitForTimeout(300);
   expect(await route.evaluate((li) => li.classList.contains('selected')), 'the route chosen on the graph, marked in the list');
 
-  step('a route drawn on the graph: from the Circuit Tracks out to the computer in, taken by the form');
-  await page.locator('.svelte-flow__node[data-id="devices/circuit-tracks"] .svelte-flow__handle.source').click();
-  await page.locator('.svelte-flow__node[data-id="computer"] .svelte-flow__handle.target').click();
+  step("the graph's jacks: the Circuit Tracks' outputs anchor the route, a USB cable's wires chosen together");
+  const ctNode = page.locator('.svelte-flow__node[data-id="devices/circuit-tracks"]');
+  const rows = await ctNode.locator('.row').allInnerTexts();
+  expect(
+    ['Inputs 1 and 2', 'Outputs L/Mono and R', 'Headphones', 'MIDI Thru', 'Sync'].every((r) => rows.includes(r)),
+    `its jacks as rows: ${rows.join(' | ')}`,
+  );
+  const anchored = await cable.evaluate((g) => !!g.closest('.svelte-flow__edge'));
+  expect(anchored, 'the route drawn between its jacks');
+  const usbWire = page.locator('g.wire[data-wire="midi:usb:devices/circuit-tracks>computer"]');
+  await usbWire.locator('path').first().dispatchEvent('click');
   await page.waitForTimeout(200);
-  const ends = await page.evaluate(() => [...document.querySelectorAll('form.add select')].slice(0, 2).map((s) => s.value));
-  expect(ends.join(' ') === 'devices/circuit-tracks computer', `the form took the drawn route's ends: ${ends.join(' ')}`);
-  expect((await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Its output', 'the form asks for its output next');
+  expect(
+    await page.locator('g.wire[data-wire="midi:usb:computer>devices/circuit-tracks"]').evaluate((g) => g.classList.contains('kin')),
+    "the USB cable's other wire chosen with it",
+  );
+  await shot(page, '2b-jacks');
 
   step('the cable pulled: checked again, the failure in words');
   await page.evaluate(() => (window.__cable = false));
@@ -163,11 +178,41 @@ try {
   expect(await cable.evaluate((g) => g.classList.contains('failed')), 'the route drawn failed');
   await shot(page, '3-failed');
 
+  step("a route drawn from the Circuit Tracks' headphones to the Scarlett's inputs: added at once, its jacks named");
+  await ctNode.locator('.svelte-flow__handle[data-handleid="headphones.audio.out"]').click();
+  await page.locator('.svelte-flow__node[data-id="devices/scarlett-2i2-usb"] .svelte-flow__handle[data-handleid="inputs.audio.in"]').click();
+  const phones = page.locator('.wires li').filter({ hasText: 'Circuit Tracks (Headphones) → Scarlett 2i2 USB (Inputs)' });
+  await phones.waitFor({ timeout: 10000 });
+  expect((await page.locator('g.wire').count()) === (await page.locator('.wires li').count()), 'the drawn route drawn and listed');
+
+  step('the places kept on the page, then back to columns');
+  const box = await ctNode.locator('.head').boundingBox();
+  await page.mouse.move(box.x + 60, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y - 120, { steps: 8 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Keep these places' }).click();
+  await page.getByRole('button', { name: 'Back to columns' }).waitFor({ timeout: 10000 });
+  const studio = () =>
+    page.evaluate(async () => {
+      const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
+      return (await (await dir.getFileHandle('studio.md')).getFile()).text();
+    });
+  const kept = await studio();
+  expect(kept.includes('places:') && kept.includes('node: computer'), `the places kept:\n${kept}`);
+  await shot(page, '4-kept');
+  await page.getByRole('button', { name: 'Back to columns' }).click();
+  await page.waitForFunction(() => !document.body.innerText.includes('Back to columns'), null, { timeout: 10000 });
+  expect(!(await studio()).includes('places:'), 'the places forgotten');
+
   const text = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
     return (await (await dir.getFileHandle('studio.md')).getFile()).text();
   });
-  expect(text.includes('kind: setup') && text.includes('from: "[[devices/circuit-tracks]]"') && text.includes('in: inputs 1/2'), `the page as written:\n${text}`);
+  expect(
+    text.includes('kind: setup') && text.includes('from: "[[devices/circuit-tracks]]"') && text.includes('in: inputs 1/2') && text.includes('out: Headphones'),
+    `the page as written:\n${text}`,
+  );
   console.log(text);
 } finally {
   await browser.close();

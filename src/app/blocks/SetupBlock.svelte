@@ -3,7 +3,7 @@
   // computer and the routes the person declared, each absent, unverified, verified or failed, checked here where it can
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
   // sentence. On a setup's page, routes are added and removed, or drawn on the graph from one node to another.
-  import { COMPUTER, listenPath, stateOf, type Route, type SetupPage, type Signal, type Wire, type WireState } from '../../core';
+  import { COMPUTER, listenPath, stateOf, type Anchor, type Route, type SetupPage, type Signal, type Wire, type WireState } from '../../core';
   import { devices } from '../devices.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
 
@@ -26,7 +26,7 @@
   const SAY: Record<WireState, string> = { verified: 'checked', failed: 'failed', unverified: 'unverified', absent: 'absent' };
 
   async function checkAll() {
-    for (const w of graph.wires) if (stateOfWire(w) !== 'absent' && setups.checkable(w, graph.wires) && !setups.checks[w.key]) await setups.check(w, graph.wires);
+    for (const w of graph.wires) if (stateOfWire(w) !== 'absent' && setups.checkable(w, graph) && !setups.checks[w.key]) await setups.check(w, graph);
   }
 
   // the graph, and Svelte Flow with it, fetched when a setup is first shown
@@ -45,13 +45,21 @@
   let signal = $state<Signal>('audio');
   let out = $state('');
   let into = $state('');
-  let outField = $state<HTMLInputElement>();
-  /** A route drawn on the graph: the form takes its ends, for the person to say what it carries and add it. */
-  function drawn(a: string, b: string) {
-    from = a;
-    to = b;
-    outField?.focus();
+  /** A route drawn on the graph from an output to an input: its signal and its jacks are known, so it is added, with an Undo. */
+  function drawn(a: { node: string; anchor?: Anchor }, b: { node: string; anchor?: Anchor }) {
+    if (!page || !a.anchor || !b.anchor) return;
+    const words = (x: Anchor) => (x.stream.id ? x.label : x.jack.label);
+    void setups.addRoute(page, { from: a.node, to: b.node, signal: a.anchor.stream.signal as Signal, out: words(a.anchor), in: words(b.anchor) });
   }
+  // the jacks the form suggests: the from device's outputs and the to device's inputs that carry the signal
+  const jackWords = (node: string, direction: 'in' | 'out') => [
+    ...new Set(
+      (graph.nodes.find((n) => n.id === node)?.anchors ?? []).filter((a) => a.stream.signal === signal && a.stream.direction === direction && !a.jack.usb).map((a) => a.jack.label),
+    ),
+  ];
+  const outs = $derived(jackWords(from, 'out'));
+  const ins = $derived(jackWords(to, 'in'));
+  const listId = $props.id();
   const ends = $derived([COMPUTER, ...devices.pages().map((p) => p.name)]);
   function add() {
     if (!page || !to || from === to) return;
@@ -79,11 +87,13 @@
       {selected}
       onselect={(k) => (selected = k)}
       onconnect={page ? drawn : undefined}
+      kept={page?.places ?? []}
+      onkeep={page ? (places) => setups.keepPlaces(page, places) : undefined}
     />
   {:catch}
     <p class="soft small">The graph couldn't be fetched (offline before it was first shown here): the lists below say the same.</p>
   {/await}
-  {#if page}<p class="soft small tip">Draw a route from a device's right to another's left; choose a wire to find it below.</p>{/if}
+  {#if page}<p class="soft small tip">Draw a route from an output on a device's right to an input on another's left; choose a wire to find it below.</p>{/if}
 
   {#snippet row(w: Wire)}
     {@const s = stateOfWire(w)}
@@ -97,8 +107,8 @@
         {#if setups.findings[w.key]}<span class="finding">{setups.findings[w.key]}</span>{/if}
       </span>
       <span class="acts">
-        {#if s !== 'absent' && setups.checkable(w, graph.wires)}
-          <button class="ghost" disabled={!!setups.checking} onclick={() => setups.check(w, graph.wires)}>
+        {#if s !== 'absent' && setups.checkable(w, graph)}
+          <button class="ghost" disabled={!!setups.checking} onclick={() => setups.check(w, graph)}>
             {setups.checking === w.key ? 'Checking…' : w.signal === 'midi' ? 'Ask it' : 'Play and listen'}
           </button>
         {/if}
@@ -108,7 +118,7 @@
         {/if}
         {#if page && w.route}<button class="ghost" title="Take this route off the setup" onclick={() => setups.removeRoute(page, w.route!)}>Remove</button>{/if}
       </span>
-      {#if w.signal === 'audio' && s !== 'absent' && !listenPath(graph.wires, w)}<span class="soft small hint">
+      {#if w.signal === 'audio' && s !== 'absent' && !listenPath(graph.wires, w, graph.nodes)}<span class="soft small hint">
           Nothing hears it here: add a route from {setups.title(w.to)} on to an audio interface.
         </span>{/if}
     </li>
@@ -132,12 +142,18 @@
       <select bind:value={from} aria-label="Route from">
         {#each ends as n (n)}<option value={n}>{setups.title(n)}</option>{/each}
       </select>
-      <input bind:this={outField} bind:value={out} placeholder="its output (optional)" aria-label="Its output" />
+      <input bind:value={out} placeholder="its output (optional)" aria-label="Its output" list="{listId}-outs" />
+      <datalist id="{listId}-outs">
+        {#each outs as o (o)}<option value={o}></option>{/each}
+      </datalist>
       <span>→</span>
       <select bind:value={to} aria-label="Route to">
         <option value="" disabled>to…</option>{#each ends as n (n)}<option value={n}>{setups.title(n)}</option>{/each}
       </select>
-      <input bind:value={into} placeholder="its input (optional)" aria-label="Its input" />
+      <input bind:value={into} placeholder="its input (optional)" aria-label="Its input" list="{listId}-ins" />
+      <datalist id="{listId}-ins">
+        {#each ins as o (o)}<option value={o}></option>{/each}
+      </datalist>
       <select bind:value={signal} aria-label="What the route carries"><option value="audio">Audio</option><option value="midi">MIDI</option></select>
       <button class="primary" disabled={!to || from === to}>Add a route</button>
     </form>

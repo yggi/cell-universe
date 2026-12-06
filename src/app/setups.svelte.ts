@@ -16,6 +16,7 @@ import {
   writePage,
   type DevicePage,
   type Node,
+  type Place,
   type Route,
   type Plugged,
   type SetupPage,
@@ -28,7 +29,9 @@ import { editPage } from './pages.svelte';
 import { now, session } from './session.svelte';
 
 /** A setup's devices and routes: a page's, or the current one's. */
-export type SetupShape = Pick<SetupPage, 'devices' | 'routes'>;
+export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places'>;
+/** A setup's graph: its nodes and wires. */
+export type Graph = { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] };
 
 class Setups {
   /** Each wire's last check this session, by its key. */
@@ -63,9 +66,9 @@ class Setups {
   }
 
   /** Whether a wire can be checked here: a MIDI wire over USB by its driver's probe, an audio wire by listening where it ends. */
-  checkable(wire: Wire, wires: readonly Wire[]): boolean {
+  checkable(wire: Wire, { wires, nodes }: Graph): boolean {
     if (wire.signal === 'midi') return wire.via === 'usb' && !!driverOf(this.#page(wire.from === COMPUTER ? wire.to : wire.from)?.driver ?? '')?.probe;
-    const path = listenPath(wires, wire);
+    const path = listenPath(wires, wire, nodes);
     return !!path && path.some((_, i) => !!this.#player(path, i));
   }
 
@@ -80,12 +83,13 @@ class Setups {
   }
 
   /** Checks a wire as it can be: a MIDI round trip, or a sound played and listened for. */
-  async check(wire: Wire, wires: readonly Wire[]): Promise<void> {
+  async check(wire: Wire, graph: Graph): Promise<void> {
+    const { wires } = graph;
     if (this.checking) return;
     this.checking = wire.key;
     try {
       if (wire.signal === 'midi') await this.#probe(wire, wires);
-      else await this.#signal(wire, wires);
+      else await this.#signal(wire, graph);
     } catch (e) {
       session.problems = [e instanceof Error ? e.message : String(e)];
     } finally {
@@ -118,6 +122,17 @@ class Setups {
         return 'problem' in a ? a : withKey(a.text, 'routes', yaml.routes);
       },
       say,
+    );
+  }
+
+  /** Where the graph's nodes stand, kept on a setup's page, or (none) forgotten, with an Undo (decision 053). */
+  keepPlaces(page: SetupPage, places: readonly Place[] | undefined) {
+    const yaml = places && setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, places }).places;
+    return editPage(
+      places ? 'Keeping the places…' : 'Back to columns…',
+      page,
+      (t) => withKey(t, 'places', yaml),
+      places ? `Kept where ${page.title}'s devices stand.` : `${page.title}'s devices stand in their columns again.`,
     );
   }
 
@@ -174,8 +189,8 @@ class Setups {
    * A sound played at the wire's start and listened for where the route enters the computer; not heard, each source
    * further on is played in turn, so the first heard shows where the signal stops (`narrow`).
    */
-  async #signal(wire: Wire, wires: readonly Wire[]): Promise<void> {
-    const path = listenPath(wires, wire);
+  async #signal(wire: Wire, { wires, nodes }: Graph): Promise<void> {
+    const path = listenPath(wires, wire, nodes);
     if (!path) throw new Error(`Nothing hears ${this.title(wire.to)}: no route from it reaches an audio interface's input.`);
     const at = this.#page(path[path.length - 1]!.from);
     const input = at && devices.audioFor(at)?.input;

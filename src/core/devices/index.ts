@@ -11,6 +11,7 @@ import { SOUNDCARD_DRIVER, type AudioFound } from './audio';
 import { PLANNED } from './planned';
 
 export * from './driver';
+export * from './jacks';
 export * from './audio';
 export * from './identity';
 export * from './remote-control';

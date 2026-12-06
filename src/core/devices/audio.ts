@@ -7,6 +7,7 @@
 
 import type { DevicePage, LibraryPage } from '../format/library';
 import type { Driver } from './driver';
+import { inp, jack, outp } from './jacks';
 
 /** An audio input or output as the browser lists it (`MediaDeviceInfo`). */
 export interface AudioPort {
@@ -79,6 +80,16 @@ export const SOUNDCARD_DRIVER: Driver = {
   recovery: 'none needed: nothing is stored on it',
   ports: [],
   audio: [{ pattern: /./, seen: 'any audio interface the browser lists that no other driver claims' }],
+  // what any interface does, its own jacks unknown: what comes in goes to the computer, what the computer plays comes out
+  jacks: [
+    jack('usb', 'USB', 'USB', [outp('audio'), inp('audio')], 'the browser lists its input and output (decision 046)', { usb: true }),
+    jack('inputs', 'Inputs', 'its own', [inp('audio')], 'any audio interface: its jacks are its own, not yet named'),
+    jack('outputs', 'Outputs', 'its own', [outp('audio')], 'any audio interface: its jacks are its own, not yet named'),
+  ],
+  through: [
+    { from: 'inputs.audio.in', to: 'usb.audio.out', seen: 'what an audio interface is: its inputs recorded by the computer' },
+    { from: 'usb.audio.in', to: 'outputs.audio.out', seen: 'what an audio interface is: the computer played through its outputs' },
+  ],
   capabilities: [
     { what: 'Plays what the app plays', tier: 'read', standing: 'done', via: 'Web Audio, AudioContext.setSinkId (decision 046)' },
     { what: 'Records takes', tier: 'read', standing: 'done', via: 'getUserMedia and the recorder worker (decision 024)' },

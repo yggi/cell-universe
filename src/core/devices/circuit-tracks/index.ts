@@ -6,3 +6,4 @@ export * from './face';
 export { CIRCUIT_TRACKS_CONTROL } from './remote';
 export { currentPatch, currentPatches, dumpRequest, loadCurrentPatch, readNotice, TRACK_ORDER, type Loaded, type Notice, type TrackId } from './sysex';
 export { patchMessages } from './parameters';
+export * from './jacks';

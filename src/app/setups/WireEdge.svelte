@@ -1,32 +1,25 @@
 <script lang="ts">
-  // A wire of a setup's graph (decision 051), drawn between its nodes' edges in its lane: its colour its state, its
-  // weight its signal, its arrow its way; a signal moving along it while it is verified or being checked.
-  import { BaseEdge, useInternalNode, type Edge, type EdgeProps } from '@xyflow/svelte';
-  import { wirePath, type Box } from '../../core';
+  // A wire of a setup's graph (decisions 051 and 053), from an output on one node's right to an input on another's left:
+  // its colour its state, its weight its signal, its arrow its way; a signal moving along it while it is verified or
+  // being checked. The wires of one USB cable are a bundle: named once, and chosen together.
+  import { BaseEdge, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
 
-  type Data = { state: string; signal: string; lane: number; label: string; flowing: boolean; selected: boolean; marker: string; still: boolean };
-  let { id, source, target, data }: EdgeProps<Edge<Data, 'wire'>> = $props();
+  type Data = { state: string; signal: string; label: string; flowing: boolean; selected: boolean; kin: boolean; bundle: boolean; marker: string; still: boolean };
+  let { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<Data, 'wire'>> = $props();
 
-  const from = useInternalNode(() => ({ id: source }));
-  const to = useInternalNode(() => ({ id: target }));
-  const box = (n: typeof from.current): Box | undefined =>
-    n && { x: n.internals.positionAbsolute.x, y: n.internals.positionAbsolute.y, width: n.measured.width ?? 160, height: n.measured.height ?? 44 };
-  const drawn = $derived.by(() => {
-    const a = box(from.current);
-    const b = box(to.current);
-    return a && b && data ? wirePath(a, b, data.lane) : undefined;
-  });
+  // a wire back to the left of where it starts (the computer playing to a device beside it) loops out wide
+  const drawn = $derived(getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, curvature: targetX < sourceX ? 0.6 : 0.3 }));
 </script>
 
-{#if drawn && data}
-  <g class="wire {data.state} {data.signal}" class:selected={data.selected} data-wire={id}>
-    <BaseEdge path={drawn.path} markerEnd="url(#{data.marker}-{data.state})" interactionWidth={14} />
+{#if data}
+  <g class="wire {data.state} {data.signal}" class:selected={data.selected} class:kin={data.kin} class:bundle={data.bundle} data-wire={id}>
+    <BaseEdge path={drawn[0]} markerEnd="url(#{data.marker}-{data.state})" interactionWidth={14} />
     {#if data.flowing && !data.still}
       <circle r={data.signal === 'audio' ? 3.5 : 2.5} class="pulse">
-        <animateMotion dur={data.signal === 'audio' ? '1.4s' : '1s'} repeatCount="indefinite" path={drawn.path} />
+        <animateMotion dur={data.signal === 'audio' ? '1.4s' : '1s'} repeatCount="indefinite" path={drawn[0]} />
       </circle>
     {/if}
-    <text x={drawn.x} y={drawn.y - 4} text-anchor="middle">{data.label}</text>
+    {#if data.label}<text x={drawn[1]} y={drawn[2] - 5} text-anchor="middle">{data.label}</text>{/if}
   </g>
 {/if}
 
@@ -52,7 +45,8 @@
     stroke-dasharray: 1 5;
     opacity: 0.7;
   }
-  .wire.selected :global(.svelte-flow__edge-path) {
+  .wire.selected :global(.svelte-flow__edge-path),
+  .wire.kin :global(.svelte-flow__edge-path) {
     filter: drop-shadow(0 0 3px var(--accent));
   }
   .pulse {

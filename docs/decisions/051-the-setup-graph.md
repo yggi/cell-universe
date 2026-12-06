@@ -30,20 +30,18 @@ From a node's right handle to another's left, by dragging or by tapping one then
 
 A wire chosen on the graph is marked in the lists below, where it is checked and marked by the person; the lists are what a screen reader and the tests read.
 
-### 5. Where a node is moved is the session's
+### 5. Where a node is moved
 
-A node dragged keeps its place while the setup is open; nothing is written, since a place on the page would be a key the format doesn't have (decision 048's version 4).
+A node dragged keeps its place while the setup is open; kept on the setup's page when the person asks, as `places` ([decision 053](053-jacks-bundles-and-modes.md)).
 
 ## Why
 
 - **One graph, two drawings**: the lists and the graph read `graphOf` and the same session's checks, so they never disagree.
 - **Columns, not a force layout**: a studio's signal runs from instruments through interfaces to the computer; drawn that way it reads at once, and stays where it was when a check changes a colour.
 - **The form finishes a drawn route**: what a cable carries and its jacks are words the graph can't guess; the handles only say from where to where.
-- **No positions on the page**: a format change for a convenience; the columns place a studio of a few devices well enough until a person asks to keep theirs.
 
 ## Consequences
 
 - `@xyflow/svelte` is the app's third runtime dependency, after the two fonts.
 - The graph is its own chunk (57 KB gzipped at 2.0.3), fetched when a setup is first shown; offline before that, the lists stand alone and say so.
-- Keeping a node's place would add an optional key to a setup's page, a change of format to be decided first.
 - `node tools/setups/e2e.mjs` checks the graph: three nodes, a wire drawn for each listed, the route verified with its signal moving, chosen and marked in the list, a route drawn by tapping two handles and taken by the form.

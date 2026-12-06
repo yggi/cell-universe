@@ -1,30 +1,42 @@
 <script lang="ts">
-  // A node of a setup's graph (decision 051): a device, or the computer, plugged in or not; its handles take a route
-  // drawn out of it (the right) into another (the left), when the setup is a page to add it to.
+  // A node of a setup's graph (decisions 051 and 053): a device, or the computer, plugged in or not, with its jacks'
+  // streams as anchors: what goes in on its left, what comes out on its right, each in its signal's colour. On a setup's
+  // page a route is drawn from an output to an input that carries the same.
   import { Handle, Position, type Node, type NodeProps } from '@xyflow/svelte';
+  import { HEAD, ROW } from '../../core';
 
-  type Data = { title: string; sub: string; online: boolean; href?: string };
-  let { data, isConnectable }: NodeProps<Node<Data, 'device'>> = $props();
+  type Row = { key: string; label: string; signal: string; title: string; connectable: boolean };
+  type Data = { title: string; sub: string; online: boolean; href?: string; ins: Row[]; outs: Row[] };
+  let { data }: NodeProps<Node<Data, 'device'>> = $props();
+  const height = $derived(HEAD + ROW * Math.max(data.ins.length, data.outs.length));
+  const top = (i: number) => HEAD + ROW * i + ROW / 2;
 </script>
 
-<div class="node" class:on={data.online}>
-  <Handle type="target" position={Position.Left} {isConnectable} title="Into {data.title}" />
-  <span class="led" title={data.online ? 'plugged in' : 'not plugged in'}></span>
-  <span class="text">
-    {#if data.href}<a class="title nodrag" href={data.href}>{data.title}</a>{:else}<span class="title">{data.title}</span>{/if}
-    {#if data.sub}<span class="sub">{data.sub}</span>{/if}
-  </span>
-  <Handle type="source" position={Position.Right} {isConnectable} title="Out of {data.title}" />
+<div class="node" class:on={data.online} style="height: {height}px">
+  <div class="head">
+    <span class="led" title={data.online ? 'plugged in' : 'not plugged in'}></span>
+    <span class="text">
+      {#if data.href}<a class="title nodrag" href={data.href}>{data.title}</a>{:else}<span class="title">{data.title}</span>{/if}
+      {#if data.sub}<span class="sub">{data.sub}</span>{/if}
+    </span>
+  </div>
+  {#each data.ins as r, i (r.key)}
+    <Handle type="target" id={r.key} position={Position.Left} isConnectable={r.connectable} class="sig-{r.signal}" style="top: {top(i)}px" title={r.title} />
+    <span class="row in" style="top: {top(i)}px" title={r.title}>{r.label}</span>
+  {/each}
+  {#each data.outs as r, i (r.key)}
+    <Handle type="source" id={r.key} position={Position.Right} isConnectable={r.connectable} class="sig-{r.signal}" style="top: {top(i)}px" title={r.title} />
+    <span class="row out" style="top: {top(i)}px" title={r.title}>{r.label}</span>
+  {/each}
+  <!-- where a wire with no jack of its own ends: hidden, never drawn from -->
+  <Handle type="target" position={Position.Left} isConnectable={false} class="bare" style="top: {HEAD / 2}px" />
+  <Handle type="source" position={Position.Right} isConnectable={false} class="bare" style="top: {HEAD / 2}px" />
 </div>
 
 <style>
   .node {
-    display: flex;
-    gap: 0.55rem;
-    align-items: center;
-    min-width: 10rem;
-    max-width: 14rem;
-    padding: 0.55rem 0.8rem;
+    position: relative;
+    width: 250px;
     background: var(--panel);
     border: 1px solid var(--line-strong);
     border-radius: 8px;
@@ -33,6 +45,14 @@
   .node:not(.on) {
     border-style: dashed;
     color: var(--soft);
+  }
+  .head {
+    display: flex;
+    gap: 0.55rem;
+    align-items: center;
+    height: 44px;
+    padding: 0 0.8rem;
+    border-bottom: 1px solid var(--line);
   }
   .led {
     flex: none;
@@ -60,5 +80,45 @@
   .sub {
     font-size: var(--fs-xs);
     color: var(--soft);
+  }
+  .row {
+    position: absolute;
+    max-width: 118px;
+    transform: translateY(-50%);
+    font-size: 10.5px;
+    line-height: 1;
+    color: var(--soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row.in {
+    left: 10px;
+  }
+  .row.out {
+    right: 10px;
+    text-align: right;
+  }
+  .node :global(.svelte-flow__handle) {
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--panel);
+  }
+  .node :global(.svelte-flow__handle.bare) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .node :global(.sig-audio) {
+    background: var(--accent);
+  }
+  .node :global(.sig-midi) {
+    background: var(--k-static);
+  }
+  .node :global(.sig-clock) {
+    background: var(--k-transform);
+  }
+  .node :global(.sig-storage),
+  .node :global(.sig-network) {
+    background: var(--faint);
   }
 </style>

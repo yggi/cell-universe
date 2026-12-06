@@ -9,6 +9,7 @@
  * Its ports' names lifted from yggi/KO-Multitool `src/lib/transport/midi.ts` @ 8b4b49e (`guessPort`).
  */
 
+import { EP_133_JACKS } from './jacks';
 import {
   audition,
   downloadSlot,
@@ -226,6 +227,7 @@ export const EP_133_DRIVER: Driver = {
   probe: async (link) => !!(await link.request(INQUIRY, isIdentityReply, 1000)),
   // group A's first pad on the basic channel, 1 by default (TE's EP-133 guide, 14.1 and 14.2); what it plays is the project's
   trigger: { channel: 1, note: 36, velocity: 100, seen: "TE's EP-133 guide, 14.2 the MIDI note map: notes 36–47 group A on the basic channel, 1 by default" },
+  jacks: EP_133_JACKS,
   samples: EP_133_SAMPLES,
   remoteControl: EP_133_CONTROL,
   capabilities: [
