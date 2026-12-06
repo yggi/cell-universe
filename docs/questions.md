@@ -60,6 +60,11 @@ To file on cells as a handshake when cell-universe needs them, not before:
 - **The words** _agent_ (a model acting through tools) and _tool_ (MCP's sense, where `tools/` is this repository's scripts), for the hub's glossary before more files carry them: the owner's to propose at yggi/music-commons ([decision 057](decisions/057-an-agent-reaches-the-app-through-a-bridge.md)).
 - **Two agents at once** (Claude Desktop and Claude Code each starting a bridge): the second finds the port taken and links no tab; whether a second bridge should hand its calls to the first is open until it is wanted.
 
+## The local stack
+
+- **A space's sync replacing the mirror**: once a SilverBullet space syncs both ways, every device's library could sync to it, the desktop's File System Access mirror (decision 015) then one way among two; the owner's, when sync is built ([decision 058](decisions/058-a-local-stack-and-silverbullet-as-a-repository.md)).
+- **SilverBullet's own MCP endpoint** beside the bridge: for an agent that only reads and writes notes, whether to point it there too.
+
 ## Platform
 
 - Whether Chrome on Android offers a directory picker; if not, the tablet's library lives in OPFS alone and reaches the desktop only by sync.

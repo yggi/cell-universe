@@ -28,7 +28,8 @@ A score of the library plays through them: cells reads the MIDI file (`cellsFrom
 
 ## What follows here
 
-- A processor of events may be written in cells since v0.35.0 (decision 058): the seed brings an arpeggio and a sequence so, beside its two engines (`src/core/events/`), which stay while pages name them.
+- A processor of events may be written in cells since v0.35.0 (decision 059): the seed brings an arpeggio and a sequence so, beside its two engines (`src/core/events/`).
+- The engines retire once cells' replacements are at least feature-equivalent (the owner, 2026-12-06); four of their behaviours have no cells form at v0.35.0 (a new chord starting the order again, the order as played, a held note's velocity, silence where nothing is held), listed in decision 059, asked as yggi/cells#1066, and checked by the test.
 - Instruments needed nothing of cells: the seed has cells' kit, bass, pad, lead and keys as instrument pages, and a score is auditioned through each in the worker (decision 052).
 - Audio effects on recordings wait for gap 2, a compressor now in cells; a filter or compressor written here instead would be a second language of effects beside cells', which decision 003 rules out.
 - Once they exist, the owner has placed them in four places (decision 052): a step in a recording's recipe, applied as a bounce, in a rendition for a device (a Circuit Tracks pack's samples bounced through one as it is built), and an insert node in a setup; the current setup is where the whole routing is viewed and edited, saved with the setup.

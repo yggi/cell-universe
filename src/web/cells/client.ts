@@ -41,7 +41,7 @@ export async function throughOf(midi: Uint8Array, page: string, seconds?: number
   return m.type === 'render' ? m : fail(m);
 }
 
-/** A score's MIDI file run through a processor page's cells block (decision 058), in the worker: the notes it plays. */
+/** A score's MIDI file run through a processor page's cells block (decision 059), in the worker: the notes it plays. */
 export async function eventsOf(midi: Uint8Array, page: string, title: string) {
   const m = await ask({ type: 'events', midi, page, title });
   return m.type === 'events' ? m.file : fail(m);

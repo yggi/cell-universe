@@ -146,7 +146,7 @@ export const SEED_PROCESSORS: readonly SeedProcessor[] = [
 ];
 
 /**
- * A seed processor written in cells (decision 058): a piece that plays on its own over a stand-in `&in`, the seed's
+ * A seed processor written in cells (decision 059): a piece that plays on its own over a stand-in `&in`, the seed's
  * chords, and in place of it over the score it is run over. Not auditions: the engines' pages above are.
  */
 export interface SeedCellsProcessor {

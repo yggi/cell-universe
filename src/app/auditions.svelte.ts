@@ -43,7 +43,7 @@ export function chosenFor(page: ItemPage, targets: readonly AuditionTarget[]): s
 /** Whether a page is an event processor this app runs. */
 export const isEventProcessor = (p: { kind: string }): p is ItemPage =>
   isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).stream === 'events' && (isCellsProcessor(p as ItemPage) || !!eventEngineOf((p as ItemPage).engine));
-/** An event processor written in cells (decision 058): `engine: cells`, its ```cells piece run over a score in cells' worker. */
+/** An event processor written in cells (decision 059): `engine: cells`, its ```cells piece run over a score in cells' worker. */
 export const isCellsProcessor = (p: ItemPage): boolean => p.engine === 'cells' && !!p.cells;
 export const isMidiScore = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'score' && (p as ItemPage).format === 'midi' && !!(p as ItemPage).attachment;
 

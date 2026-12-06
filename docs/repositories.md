@@ -1,7 +1,7 @@
 # Repositories
 
 A **repository** is a place outside the library that holds what the library holds (scores, instruments, recordings, bundles, cells pages), added and removed as a device is, spoken to by an **adapter** as a device is by its driver.
-This page works the idea out ([decision 040](decisions/040-repositories.md)); the format's third version, the mirror as a repository, the cells repository and editing cells pages are built (cell-universe#37, rungs 1 to 4), the rest is not yet; its open points are in [questions.md](questions.md#repositories).
+This page works the idea out ([decision 040](decisions/040-repositories.md)); the format's third version, the mirror as a repository, the cells repository, editing cells pages and a SilverBullet space read where it is are built (cell-universe#37, rungs 1 to 4 and the first of 5), the rest is not yet; its open points are in [questions.md](questions.md#repositories).
 The owner, 2026-12-06: "repositories (like devices). they hold scores, instruments, recordings, bundles etc. they can be read-only or editable, per-page permissions. they have a 'driver' or 'adapter' like a device that connects universe to the repository."
 
 ## A place, as a device is
@@ -95,8 +95,9 @@ Three steps, each its own decision, from least to most; the owner chose the seco
 ## SilverBullet: sync and backup
 
 A SilverBullet space is a repository of adapter `silverbullet` over its HTTP API, as decision 005 and decision 015 foresaw (a remote "a folder first, SilverBullet's HTTP API second").
+Built against SilverBullet 3.0.1 ([decision 058](decisions/058-a-local-stack-and-silverbullet-as-a-repository.md)): the local stack serves the app and the space on one origin, so the app reads it with the person's own sign-in; remote and read-only so far.
 
-- In mode **remote**, its pages are read where they are, nothing copied: a library kept on a server and browsed from the tablet.
+- Done: in mode **remote**, its pages are read where they are, nothing copied: a library kept on a server and browsed from the tablet.
 - In **pull**, **push** and **sync**, decision 015's plan as it is: a change wins over a deletion, a page merged key by key, any other file changed on both sides a conflict left named; an empty listing refused, a plan that deletes shown first.
 - Its per-page permission is SilverBullet's own.
 - Its API is tested against a pinned version before a byte is written to a space (decision 005).
@@ -128,6 +129,6 @@ Each step is useful alone:
 2. **Done:** the mirror as a repository: decision 015's folder, nothing changed for the person but where it is shown and that it is added and removed in Repositories.
 3. **Done: the cells repository, remote, read-only**, at the pinned tag or another: cells' examples and fragments in the tree, its page's table and queries, a seed page made the person's by copying.
 4. **Done: editing cells pages**, the text edited here, cells reading each change ([decision 041](decisions/041-cells-text-edited-here.md)).
-5. **SilverBullet**, remote first, then pull, push and sync.
+5. **SilverBullet**: done remote and read-only (decision 058); then pull, push and sync, with the API's conditional writes.
 6. **A universe shared**, and read as a repository.
 7. **Web sources**, Strudel's sample maps first.

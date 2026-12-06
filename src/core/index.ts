@@ -34,6 +34,7 @@ export * from './library/views';
 export * from './library/settings';
 export * from './repositories/repository';
 export * from './repositories/cells';
+export * from './repositories/silverbullet';
 export * from './events/processors';
 export * from './seed';
 export * from './agent/tools';

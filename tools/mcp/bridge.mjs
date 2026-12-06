@@ -22,7 +22,7 @@ const PORT = Number(process.env.CELL_UNIVERSE_PORT ?? 47133);
 const WAIT_MS = Number(process.env.CELL_UNIVERSE_WAIT_MS ?? 30_000);
 const CONFIG = process.env.CELL_UNIVERSE_CONFIG ?? join(homedir(), '.config', 'cell-universe', 'bridge.json');
 const ORIGINS = new Set(['https://yggi.github.io', ...(process.env.CELL_UNIVERSE_ORIGINS ?? '').split(',').filter(Boolean)]);
-const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 /** MCP's versions this speaks, newest first: only tools, which each of them has. */
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const BODY_LIMIT = 8 << 20;

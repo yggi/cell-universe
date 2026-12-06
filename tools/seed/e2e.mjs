@@ -1,6 +1,6 @@
 // The seed and its tools end to end (decision 049), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // The seed is added from the palette and its crate opened; a recording and a score of it open; the arpeggiator's page
-// runs it over the chords, and its result is saved as a score; the arpeggio written in cells runs over them in cells' worker (decision 058); then a fake Circuit Tracks (tools/circuit-tracks/
+// runs it over the chords, and its result is saved as a score; the arpeggio written in cells runs over them in cells' worker (decision 059); then a fake Circuit Tracks (tools/circuit-tracks/
 // fake-device.mjs) is added, and its Synth 2 auditioned over the bassline and the arpeggio: notes on Synth 2's channel.
 // Before that, the bassline's page heard through cells' bass with no synth offered, and cells' bass and kit (decision 052): the bassline and a drum score rendered through each in cells' worker,
 // and a buffer of sound started.

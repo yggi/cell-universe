@@ -1,7 +1,7 @@
 <script lang="ts">
   // An event processor's page (decision 049): its engine and its parameters as the page sets them over the engine's
   // defaults; a score of the library run through it, the result drawn and played as a score is; saved as a score of its
-  // own, its `source` the processor. One written in cells (decision 058) runs its block in cells' worker.
+  // own, its `source` the processor. One written in cells (decision 059) runs its block in cells' worker.
   import { eventEngineOf, linkTo, madeScorePages, parametersOf, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
   import { sha256 } from '../web/codec';
   import { defaultInput, isCellsProcessor, midiOf, processed, scores } from './auditions.svelte';

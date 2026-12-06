@@ -14,7 +14,12 @@ import {
   homeOf,
   isItem,
   linkTo,
+  LOCAL_SPACE,
   repositoryPage,
+  SILVERBULLET,
+  SILVERBULLET_VERSION,
+  spacePages,
+  spaceUrl,
   rewrite,
   tagOf,
   under,
@@ -23,6 +28,7 @@ import {
 } from '../core';
 import { cellsAtTag } from '../web/cells/github';
 import { remotePages, type RemotePage } from '../web/cells/client';
+import { spaceListing, spaceTexts } from '../web/silverbullet';
 import { cells } from './cells.svelte';
 import { dialogs } from './dialogs.svelte';
 import { route, viewOf } from './route.svelte';
@@ -32,6 +38,8 @@ import { now, session } from './session.svelte';
 export interface RemoteState {
   readonly reading: boolean;
   readonly tag?: string;
+  /** A space's URL, for a SilverBullet repository. */
+  readonly address?: string;
   readonly count: number;
   readonly problem?: string;
   /** Files of cells' the library can't read, named. */
@@ -72,12 +80,22 @@ class Remotes {
     return [...this.pages.values()].map((p) => p.page);
   }
 
-  /** Read the library's remote cells repositories that aren't read yet, and forget those removed. */
+  /** Read the library's remote repositories (cells, SilverBullet) that aren't read yet, and forget those removed. */
   sync(): void {
-    const repos = session.pages.filter((p): p is RepositoryPage => p.kind === 'repository' && p.adapter === CELLS.id && p.mode === 'remote');
-    const want = new Map(repos.map((r) => [r.name, r.address ?? cellsAddress(CELLS_TAG)]));
+    const repos = session.pages.filter((p): p is RepositoryPage => p.kind === 'repository' && (p.adapter === CELLS.id || p.adapter === SILVERBULLET.id) && p.mode === 'remote');
+    const want = new Map(repos.map((r) => [r.name, `${r.adapter} ${r.address ?? (r.adapter === CELLS.id ? cellsAddress(CELLS_TAG) : LOCAL_SPACE)}`]));
     for (const root of [...this.read.keys()]) if (want.get(root) !== this.read.get(root)) this.drop(root);
-    for (const [root, address] of want) if (!this.read.has(root)) void this.load(root, address);
+    for (const [root, key] of want) {
+      if (this.read.has(root)) continue;
+      const [adapter, address] = [key.slice(0, key.indexOf(' ')), key.slice(key.indexOf(' ') + 1)];
+      void (adapter === SILVERBULLET.id ? this.loadSpace(root, key, address) : this.load(root, key, address));
+    }
+  }
+
+  /** Read a remote repository again: its pages forgotten, then read as it is now. */
+  reread(root: string): void {
+    this.drop(root);
+    this.sync();
   }
 
   private set(root: string, s: RemoteState): void {
@@ -92,8 +110,8 @@ class Remotes {
     this.states = states;
   }
 
-  private async load(root: string, address: string): Promise<void> {
-    this.read.set(root, address);
+  private async load(root: string, key: string, address: string): Promise<void> {
+    this.read.set(root, key);
     const tag = tagOf(address);
     if (!tag) return this.set(root, { reading: false, count: 0, skipped: [], problem: `cells is added by a tag, github:yggi/cells#v0.35.0, not ${address}` });
     this.set(root, { reading: true, tag, count: 0, skipped: [] });
@@ -103,7 +121,7 @@ class Remotes {
           ? undefined
           : await cellsAtTag(session.store, tag, (done, of) => this.set(root, { reading: true, tag, count: 0, skipped: [], fetched: [done, of] }));
       const got = await remotePages(root, files);
-      if (this.read.get(root) !== address) return;
+      if (this.read.get(root) !== key) return;
       const pages = new Map(this.pages);
       for (const p of got.pages) pages.set(p.page.name, p);
       this.pages = pages;
@@ -111,6 +129,52 @@ class Remotes {
     } catch (e) {
       this.set(root, { reading: false, tag, count: 0, skipped: [], problem: e instanceof Error ? e.message : String(e) });
     }
+  }
+
+  /** A SilverBullet space read where it is (decision 058): its listing, then its pages, read as the library reads a page. */
+  private async loadSpace(root: string, key: string, address: string): Promise<void> {
+    this.read.set(root, key);
+    const space = spaceUrl(address, location.origin);
+    if (typeof space !== 'string') return this.set(root, { reading: false, count: 0, skipped: [], problem: space.problem });
+    this.set(root, { reading: true, address: space, count: 0, skipped: [] });
+    try {
+      const files = await spaceListing(space);
+      const texts = await spaceTexts(
+        space,
+        files,
+        (done, of) => this.read.get(root) === key && this.set(root, { reading: true, address: space, count: 0, skipped: [], fetched: [done, of] }),
+      );
+      if (this.read.get(root) !== key) return;
+      const got = spacePages(root, texts);
+      const pages = new Map(this.pages);
+      for (const p of got.pages) pages.set(p.page.name, p);
+      this.pages = pages;
+      this.set(root, { reading: false, address: space, count: got.pages.length, skipped: got.problems });
+    } catch (e) {
+      if (this.read.get(root) === key) this.set(root, { reading: false, address: space, count: 0, skipped: [], problem: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  /** A SilverBullet space added, remote and read-only: its page written, its address `/sb` where the local stack serves the app beside it. */
+  async addSpace(): Promise<boolean> {
+    const address = await dialogs.text({
+      title: 'Add a SilverBullet space',
+      body: `A SilverBullet ${SILVERBULLET_VERSION} space, read where it is, never copied. ${LOCAL_SPACE} is the space the local stack serves beside this app; a space on another origin can't be read from here, since SilverBullet allows no other site. Sign in to SilverBullet in this browser first.`,
+      label: 'Address',
+      value: LOCAL_SPACE,
+      confirm: 'Add',
+      check: (t) => {
+        const u = spaceUrl(t, location.origin);
+        return typeof u === 'string' ? null : u.problem;
+      },
+    });
+    if (address === null) return false;
+    return session.task('Adding the space…', async () => {
+      const r = repositoryPage({ title: 'SilverBullet', adapter: SILVERBULLET.id, address: address.trim(), mode: 'remote', access: 'read', added: now() }, session.taken);
+      await session.write([{ path: `${r.name}.md`, data: r.text }]);
+      session.said = `The space at ${address.trim()} added.`;
+      route.go('repositories', r.name);
+    });
   }
 
   /** The cells repository added: its page written, at the tag this app pins, or another the person names. */

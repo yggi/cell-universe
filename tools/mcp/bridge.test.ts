@@ -138,6 +138,8 @@ describe('the bridge', () => {
     expect(pre.headers['access-control-allow-origin']).toBe(APP);
     expect(pre.headers['access-control-allow-private-network']).toBe('true');
     expect((await send('OPTIONS', '/tools', undefined, { origin: 'http://localhost:5173' })).headers['access-control-allow-origin']).toBe('http://localhost:5173');
+    expect((await send('OPTIONS', '/tools', undefined, { origin: 'https://localhost' })).headers['access-control-allow-origin']).toBe('https://localhost');
+    expect((await send('OPTIONS', '/tools', undefined, { origin: 'http://localhost.example.com' })).status).toBe(403);
   });
 
   it('relays a call to the linked tab and its answer back, and fails one left unanswered', async () => {

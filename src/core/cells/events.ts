@@ -1,5 +1,5 @@
 /**
- * An event processor written in cells (decision 058): a processor page of `engine: cells` whose ```cells block is a whole
+ * An event processor written in cells (decision 059): a processor page of `engine: cells` whose ```cells block is a whole
  * piece that plays on its own over a stand-in score, `&in` (`&in step=1m [-3,0,4] [-7,-3,0] …`), and plays what its card
  * plays (`&arp over=&in step=16n 0 1 2 3 4 5`, `&out map=sample [&arp * &lead * .3]`). Run over a score of the library,
  * the score is read by cells (`cellsFromMidi`), its first line of notes renamed `&in`, its voices, drums and card left

@@ -1,4 +1,4 @@
-// An event processor written in cells (decision 058): a piece over a stand-in &in, the score run through it in its place.
+// An event processor written in cells (decision 059): a piece over a stand-in &in, the score run through it in its place.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { codeShifts, compileSource, pieceMidi, readPiece, writeMidi as writeCellsMidi } from '@yggi/cells';
@@ -21,7 +21,7 @@ const chords = async () => {
   return { midi, input };
 };
 
-describe('an event processor written in cells (decision 058)', () => {
+describe('an event processor written in cells (decision 059)', () => {
   it('is a piece of its own: it plays over its stand-in &in', () => {
     const r = compileSource(ARP, undefined, { resolve: resolverOf(EMPTY_LAYER) });
     expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
@@ -66,7 +66,7 @@ describe('an event processor written in cells (decision 058)', () => {
   });
 });
 
-describe('the seed’s processors in cells (decision 058)', () => {
+describe('the seed’s processors in cells (decision 059)', () => {
   it('are pages of engine cells, a piece each, running over the seed’s chords', async () => {
     const files = await seedFiles(sha256);
     const { midi, input } = await chords();
