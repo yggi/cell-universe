@@ -25,6 +25,7 @@ import {
   type WireCheck,
 } from '../core';
 import { listen, tone } from '../web/listen';
+import { hold } from './player';
 import { devices } from './devices.svelte';
 import { editPage } from './pages.svelte';
 import { now, session } from './session.svelte';
@@ -188,10 +189,9 @@ class Setups {
     const page = this.#page(from);
     const trigger = page && driverOf(page.driver)?.trigger;
     if (!page || !trigger || !devices.foundFor(page)) return undefined;
-    const ch = trigger.channel - 1;
     return () => {
-      devices.play(page, [0x90 | ch, trigger.note, trigger.velocity]);
-      setTimeout(() => devices.play(page, [0x80 | ch, trigger.note, 0]), 400);
+      const release = hold(trigger.note, trigger.velocity, { send: (data) => void devices.play(page, data) }, trigger.channel);
+      setTimeout(release, 400);
     };
   }
 

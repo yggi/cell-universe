@@ -58,7 +58,7 @@
     playing = p;
     cancelAnimationFrame(frame);
     follow();
-    setTimeout(() => playing === p && stop(), p.seconds * 1000 + 500);
+    void p.ended.then(() => playing === p && stop());
   }
   function stop() {
     playing?.stop();

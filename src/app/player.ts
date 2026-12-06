@@ -6,6 +6,8 @@ import { output as audioOutput } from './audio';
 export interface Playing {
   stop(): void;
   readonly seconds: number;
+  /** Settles once its last note has ended, or once it is stopped. */
+  readonly ended: Promise<void>;
   /** Where the score is now, seconds from its start (negative while the first lookahead waits). */
   at(): number;
 }
@@ -24,30 +26,49 @@ export function timed(file: MidiFile, tempo: number, swingAmount: number): Note[
   return file.notes.map((n) => ({ at: at(n.tick), length: Math.max(0.02, at(n.tick + n.ticks) - at(n.tick)), key: n.key, velocity: n.velocity, channel: n.channel }));
 }
 
-function browserVoice(ctx: AudioContext, bus: AudioNode, n: Note, t: number): void {
+/** Where notes go other than the browser's synth: a MIDI output, or anything that sends a message (a device's page). */
+export interface Sender {
+  send(data: number[]): void;
+}
+
+const LEVEL = 0.18;
+
+/**
+ * The browser's synth: one voice of a triangle at a key, its attack 5 ms, from `t`; a function that releases it at a time
+ * (30 ms to fall), now when none is given. A score's notes and a held key are both this voice.
+ */
+function voice(ctx: AudioContext, bus: AudioNode, key: number, velocity: number, t: number): (end?: number) => void {
   const out = ctx.createGain();
-  out.connect(bus);
-  const level = (n.velocity / 127) * 0.18;
-  if (n.channel === 9) {
-    const noise = ctx.createBufferSource();
-    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.15), ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
-    noise.buffer = buf;
-    noise.connect(out);
-    out.gain.setValueAtTime(level * 2, t);
-    noise.start(t);
-    return;
-  }
   const osc = ctx.createOscillator();
   osc.type = 'triangle';
-  osc.frequency.value = 440 * 2 ** ((n.key - 69) / 12);
-  osc.connect(out);
+  osc.frequency.value = 440 * 2 ** ((key - 69) / 12);
+  osc.connect(out).connect(bus);
   out.gain.setValueAtTime(0, t);
-  out.gain.linearRampToValueAtTime(level, t + 0.005);
-  out.gain.setTargetAtTime(0, t + n.length, 0.03);
+  out.gain.linearRampToValueAtTime((velocity / 127) * LEVEL, t + 0.005);
   osc.start(t);
-  osc.stop(t + n.length + 0.2);
+  return (end = ctx.currentTime) => {
+    out.gain.setTargetAtTime(0, end, 0.03);
+    osc.stop(end + 0.2);
+  };
+}
+
+/** General MIDI's drums (channel 10) as a burst of noise falling away in 150 ms. */
+function drum(ctx: AudioContext, bus: AudioNode, velocity: number, t: number): void {
+  const out = ctx.createGain();
+  out.connect(bus);
+  const noise = ctx.createBufferSource();
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.15), ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+  noise.buffer = buf;
+  noise.connect(out);
+  out.gain.setValueAtTime((velocity / 127) * LEVEL * 2, t);
+  noise.start(t);
+}
+
+function browserVoice(ctx: AudioContext, bus: AudioNode, n: Note, t: number): void {
+  if (n.channel === 9) drum(ctx, bus, n.velocity, t);
+  else voice(ctx, bus, n.key, n.velocity, t)(t + n.length);
 }
 
 /** Plays the notes through the browser's synth, or through `output` when one is given. */
@@ -89,10 +110,17 @@ export function play(notes: readonly Note[], output?: MIDIOutput): Playing {
     tick();
     if (next >= sorted.length) clearInterval(timer);
   }, 100);
+  let end: () => void = () => {};
+  const ended = new Promise<void>((resolve) => (end = resolve));
+  // the last note's end, after the first lookahead's 100 ms and its release
+  const done = setTimeout(end, seconds * 1000 + 400);
   return {
     seconds,
     at,
+    ended,
     stop() {
+      clearTimeout(done);
+      end();
       clearInterval(timer);
       next = sorted.length;
       // All Notes Off (CC 123) on each channel the score used: what was already sent stops sounding.
@@ -106,28 +134,16 @@ export function play(notes: readonly Note[], output?: MIDIOutput): Playing {
 }
 
 /**
- * One note held, as a key is: through the browser's synth, or `output` on channel 1, until it is released. The note on
- * and off are the same messages a score sends through that output.
+ * One note held, as a key is: through the browser's synth, or sent through `to` on its channel (1–16, 1 when none),
+ * until it is released. The note on and off are the same messages a score sends through a MIDI output.
  */
-export function hold(key: number, velocity: number, output?: MIDIOutput): () => void {
-  if (output) {
-    output.send([0x90, key, velocity]);
-    return () => output.send([0x80, key, 0]);
+export function hold(key: number, velocity: number, to?: Sender, channel = 1): () => void {
+  if (to) {
+    const ch = (channel - 1) & 0x0f;
+    to.send([0x90 | ch, key, velocity]);
+    return () => to.send([0x80 | ch, key, 0]);
   }
   const { context: ctx, node } = audioOutput();
   void ctx.resume();
-  const osc = ctx.createOscillator();
-  const out = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.value = 440 * 2 ** ((key - 69) / 12);
-  osc.connect(out).connect(node);
-  const t = ctx.currentTime;
-  out.gain.setValueAtTime(0, t);
-  out.gain.linearRampToValueAtTime((velocity / 127) * 0.18, t + 0.005);
-  osc.start(t);
-  return () => {
-    const end = ctx.currentTime;
-    out.gain.setTargetAtTime(0, end, 0.03);
-    osc.stop(end + 0.2);
-  };
+  return voice(ctx, node, key, velocity, ctx.currentTime);
 }
