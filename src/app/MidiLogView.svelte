@@ -61,11 +61,11 @@
       body: `Kept on ${page.title}'s page (controls:), and shown in the log wherever it is heard. A name the driver gives is overridden here.`,
       label: 'Name',
       value: '',
-      placeholder: h.message === 'note' ? 'Kick' : 'Filter cutoff',
+      placeholder: h.kind === 'note' ? 'Kick' : 'Filter cutoff',
       confirm: 'Name it',
     });
     if (!given?.trim()) return;
-    await midiLog.keep(page, { name: given.trim(), channel: h.channel, message: h.message, ...(h.number !== undefined ? { number: h.number } : {}), source: 'learned' });
+    await midiLog.keep(page, { name: given.trim(), channel: h.channel, kind: h.kind, ...(h.number !== undefined ? { number: h.number } : {}), source: 'learned' });
   }
 
   let copied = $state(false);
@@ -127,14 +127,14 @@
         <p class="soft small">Nothing heard yet.</p>
       {:else}
         <ul>
-          {#each midiLog.heard as h (`${h.port}|${h.channel}:${h.message}:${h.number}`)}
+          {#each midiLog.heard as h (`${h.port}|${h.channel}:${h.kind}:${h.number}`)}
             {@const page = h.port ? midiLog.deviceOf(h.port) : undefined}
             <li>
               <span class="addr mono">{addressText(h)}</span>
               <span class="soft small">{page?.title ?? h.port ?? ''}</span>
               <span class="range small">
                 <span class="num">{h.count}×</span>
-                {#if h.message !== 'program'}{h.low}–{h.high}, now {h.last}{:else}program {h.last + 1}{/if}
+                {#if h.kind !== 'program'}{h.low}–{h.high}, now {h.last}{:else}program {h.last + 1}{/if}
               </span>
               <button onclick={() => name(h)} disabled={session.busy}>Name…</button>
             </li>

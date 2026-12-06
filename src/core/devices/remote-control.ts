@@ -111,8 +111,8 @@ export function parameterControls(part: string, channel: number, sections: reado
     s.parameters.flatMap((p): NamedControl[] => {
       const name = `${s.label} · ${p.name}`;
       const values = p.values ? { values: p.values } : {};
-      if (p.cc !== undefined) return [{ name, part, channel, message: 'cc', number: p.cc, source: 'driver', ...values }];
-      if (p.nrpn) return [{ name, part, channel, message: 'nrpn', number: nrpnNumber(p.nrpn[0], p.nrpn[1]), source: 'driver', ...values }];
+      if (p.cc !== undefined) return [{ name, part, channel, kind: 'cc', number: p.cc, source: 'driver', ...values }];
+      if (p.nrpn) return [{ name, part, channel, kind: 'nrpn', number: nrpnNumber(p.nrpn[0], p.nrpn[1]), source: 'driver', ...values }];
       return [];
     }),
   );

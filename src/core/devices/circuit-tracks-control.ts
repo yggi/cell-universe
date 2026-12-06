@@ -207,18 +207,18 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
   controls(given) {
     const ch = channelsOf(CIRCUIT_TRACKS_CONTROL, given);
     const macros = (part: string, channel: number) =>
-      CIRCUIT_MACRO_CCS.map((cc, i): NamedControl => ({ name: `Macro ${i + 1} · ${MACRO_LEGENDS[i]}`, part, channel, message: 'cc', number: cc, source: 'driver' }));
+      CIRCUIT_MACRO_CCS.map((cc, i): NamedControl => ({ name: `Macro ${i + 1} · ${MACRO_LEGENDS[i]}`, part, channel, kind: 'cc', number: cc, source: 'driver' }));
     return [
       ...macros('Synth 1', ch.synth1!),
       ...macros('Synth 2', ch.synth2!),
       ...parameterControls('Synth 1', ch.synth1!, SYNTH_SECTIONS),
       ...parameterControls('Synth 2', ch.synth2!, SYNTH_SECTIONS),
       ...parameterControls('Drums', ch.drums!, DRUM_SECTIONS),
-      ...CIRCUIT_DRUM_NOTES.map((n, i): NamedControl => ({ name: `Drum ${i + 1}`, part: 'Drums', channel: ch.drums!, message: 'note', number: n, source: 'driver' })),
+      ...CIRCUIT_DRUM_NOTES.map((n, i): NamedControl => ({ name: `Drum ${i + 1}`, part: 'Drums', channel: ch.drums!, kind: 'note', number: n, source: 'driver' })),
       ...parameterControls('Project', CIRCUIT_PROJECT_CHANNEL, PROJECT_SECTIONS),
-      { name: 'Patch select', part: 'Synth 1', channel: ch.synth1!, message: 'program', source: 'driver' },
-      { name: 'Patch select', part: 'Synth 2', channel: ch.synth2!, message: 'program', source: 'driver' },
-      { name: 'Project select', part: 'Project', channel: CIRCUIT_PROJECT_CHANNEL, message: 'program', source: 'driver' },
+      { name: 'Patch select', part: 'Synth 1', channel: ch.synth1!, kind: 'program', source: 'driver' },
+      { name: 'Patch select', part: 'Synth 2', channel: ch.synth2!, kind: 'program', source: 'driver' },
+      { name: 'Project select', part: 'Project', channel: CIRCUIT_PROJECT_CHANNEL, kind: 'program', source: 'driver' },
     ];
   },
   panel(given): Panel {

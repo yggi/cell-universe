@@ -29,7 +29,7 @@
   </div>
   {#if learned.length}
     <ul>
-      {#each learned as c (`${c.channel}:${c.message}:${c.number}`)}
+      {#each learned as c (`${c.channel}:${c.kind}:${c.number}`)}
         <li>
           <span class="n">{c.name}</span><span class="mono soft small">{addressText(c)}</span>
           <span class="acts">
