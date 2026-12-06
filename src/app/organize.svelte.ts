@@ -19,6 +19,7 @@ import {
   withMembers,
   withKey,
   orderOf,
+  takenOut,
   withSlots,
   type BundlePage,
   type CratePage,
@@ -150,6 +151,10 @@ export async function addToBundle(bundle: BundlePage, names: readonly string[]):
     await dialogs.ask({ title: 'Some found no slot', body: `${bundle.title} has no empty slot that takes these:`, list: left, confirm: 'OK', cancel: 'Close' });
   return ok;
 }
+
+/** Pages taken out of a bundle. */
+export const takeOutOfBundle = (bundle: BundlePage, names: readonly string[]) =>
+  setSlots(bundle, takenOut(bundle, names), `${names.length === 1 ? (get(names[0]!)?.title ?? names[0]) : plural(names.length, 'page')} taken out of ${bundle.title}.`);
 
 /** Bundles a person makes (not snapshots, not a project's own file). */
 export const editableBundles = () => session.pages.filter(isEditableBundle).sort((a, b) => a.title.localeCompare(b.title));

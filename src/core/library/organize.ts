@@ -90,6 +90,18 @@ export function swapSlots(slots: SlotMap, a: { key: string; at: number }, b: { k
   return putIn(putIn(slots, a.key, a.at, y), b.key, b.at, x);
 }
 
+/** The list of a bundle's that takes a page first, if one does. */
+export const listFor = (bundle: BundlePage, page: LibraryPage): SlotList | undefined => layoutOf(bundle).lists.find((l) => l.fits(page));
+
+/** A bundle's slots with pages taken out: a fixed list's slots emptied, a growing list closing up. */
+export function takenOut(bundle: BundlePage, names: readonly string[]): SlotMap {
+  const out = new Set(names);
+  const fixed = new Map(layoutOf(bundle).lists.map((l) => [l.key, l.count !== undefined]));
+  return Object.fromEntries(
+    Object.entries(slotsOf(bundle)).map(([k, list]) => [k, fixed.get(k) ? list.map((n) => (n !== null && out.has(n) ? null : n)) : list.filter((n) => n === null || !out.has(n))]),
+  );
+}
+
 /** A growing list with a page inserted at a place (the rest moving down), or put at its end. */
 export function insertAt(slots: SlotMap, key: string, at: number, page: string): SlotMap {
   const list = [...(slots[key] ?? [])];

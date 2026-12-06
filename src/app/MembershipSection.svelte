@@ -1,18 +1,21 @@
 <script lang="ts">
-  // Where a page is put (decision 034): each crate and each pack it may go in, ticked when it is there; a new crate
-  // with it.
-  import { PACK_LAYOUT, type BundlePage, type CratePage } from '../core';
+  // Where a page is put (decision 034): each crate and each bundle whose layout takes it, ticked when it is there; a new
+  // crate with it.
+  import { listFor, type BundlePage, type CratePage } from '../core';
   import type { SubjectOf } from './contrib/types';
-  import { inPack, packSlotsFor } from './edits.svelte';
-  import { addToCrate, makeCrate, takeOutOfCrate } from './organize.svelte';
+  import { addToBundle, addToCrate, editableBundles, makeCrate, takeOutOfBundle, takeOutOfCrate } from './organize.svelte';
   import { session } from './session.svelte';
 
   let { subject }: { subject: SubjectOf<'page'> } = $props();
   const page = $derived(subject.page);
   const all = $derived(session.pages);
   const crates = $derived(all.filter((p): p is CratePage => p.kind === 'crate' && p.name !== page.name).sort((a, b) => a.title.localeCompare(b.title)));
-  const fits = $derived(packSlotsFor(page));
-  const packs = $derived(fits.length ? all.filter((p): p is BundlePage => p.kind === 'bundle' && p.layout === PACK_LAYOUT) : []);
+  const bundles = $derived(
+    editableBundles()
+      .filter((b) => b.name !== page.name)
+      .map((b) => ({ b, list: listFor(b, page)?.key }))
+      .filter((x): x is { b: BundlePage; list: string } => x.list !== undefined),
+  );
   let crateName = $state('');
 </script>
 
@@ -25,11 +28,11 @@
       </button>
     </li>
   {/each}
-  {#each packs as b (b.name)}
+  {#each bundles as { b, list } (b.name)}
     {@const on = Object.values(b.slots).some((l) => l.includes(page.name))}
     <li>
-      <button class="toggle" aria-pressed={on} disabled={session.busy} onclick={() => inPack(b, page, !on)}>
-        <span class="box">{on ? '■' : ''}</span><span class="t">{b.title}</span><span class="n">pack · {fits[0]}</span>
+      <button class="toggle" aria-pressed={on} disabled={session.busy} onclick={() => (on ? takeOutOfBundle(b, [page.name]) : addToBundle(b, [page.name]))}>
+        <span class="box">{on ? '■' : ''}</span><span class="t">{b.title}</span><span class="n">bundle · {list}</span>
       </button>
     </li>
   {/each}
