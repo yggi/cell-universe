@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hrefOf } from './route.svelte';
   // The Cells view (decision 039): the person's cells fragments listed beside cells' seed, as cells' catalogue lists them,
   // filtered by source and facet; one opened shows its signature, its place in style space and the presets nearest it,
   // its neighbours by cells' repository, what it takes from, and its text; it is heard alone in cells' host or rendered
@@ -81,7 +82,7 @@
     <ul>
       {#each pieces as p (p.name)}
         <li>
-          <a href="#/scores/{p.name}">{p.title}</a>
+          <a href={hrefOf('scores', p.name)}>{p.title}</a>
           <span class="soft">{p.name}</span>
           <span class="ops">
             <button class="ghost" disabled={!!cells.busy && cells.busy !== p.name} onclick={() => hearPiece(p.name)}>{@render hearing(p.name)}</button>
@@ -132,7 +133,7 @@
       </header>
       <p class="soft">
         {entry.path === null ? 'yours' : `cells' seed, ${entry.path}`}{entry.source ? ` · by ${entry.source}` : ''}{#if entry.page}
-          · <a href="#/scores/{entry.page}">its page</a>{/if}
+          · <a href={hrefOf('scores', entry.page)}>its page</a>{/if}
       </p>
       <div class="ops">
         <button class="primary" disabled={!!cells.busy && cells.busy !== entry.id} onclick={() => cells.hear(entry.id, 'fragment', entry.text)}>{@render hearing(entry.id)}</button>

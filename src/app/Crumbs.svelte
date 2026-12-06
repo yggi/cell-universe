@@ -7,7 +7,7 @@
   import { folderOf } from './kinds';
   import KindTag from './KindTag.svelte';
   import { ownerOf } from './relations.svelte';
-  import { route, VIEWS, viewOf } from './route.svelte';
+  import { route, VIEWS, viewOf, hrefOf, pageHref } from './route.svelte';
   import { session } from './session.svelte';
   import { find } from './find.svelte';
 
@@ -29,12 +29,12 @@
     if (page && owner) {
       // a page with an owner (a snapshot's device) is where its owner is
       const v = viewOf(owner.kind);
-      out.push({ label: VIEWS.find((x) => x.id === v)?.label ?? v, href: `#/${v}` });
-      out.push({ label: owner.title, href: `#/${v}/${owner.name}` });
+      out.push({ label: VIEWS.find((x) => x.id === v)?.label ?? v, href: hrefOf(v) });
+      out.push({ label: owner.title, href: hrefOf(v, owner.name) });
       return out;
     }
     if (!route.page) return out;
-    out.push({ label: view.label, href: `#/${view.id}` });
+    out.push({ label: view.label, href: hrefOf(view.id) });
     if (page) {
       const dir = folderOf(page.name);
       // a folder named as its view (recordings/ under Recordings) says nothing the view's crumb did not
@@ -110,7 +110,7 @@
           <ul class="menu" role="listbox" aria-label="The pages beside it">
             {#each siblings as s (s.name)}
               <li role="option" aria-selected={s.name === page?.name}>
-                <a href="#/{viewOf(s.kind)}/{s.name}" aria-current={s.name === page?.name ? 'page' : undefined} onclick={() => (open = false)}>{s.title}</a>
+                <a href={pageHref(s)} aria-current={s.name === page?.name ? 'page' : undefined} onclick={() => (open = false)}>{s.title}</a>
               </li>
             {/each}
           </ul>

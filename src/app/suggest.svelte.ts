@@ -19,7 +19,11 @@ export function featuresFor(page: ItemPage): Promise<Features | undefined> {
       if (!session.store || !page.attachment) return undefined;
       const r = await measure(await readBytes(session.store, attachmentPath(page.name, page.attachment)));
       return 'problem' in r ? undefined : r;
-    })().catch(() => undefined);
+    })().catch(() => {
+      // a read or the worker failed, not the file: asked again next time
+      kept.delete(key);
+      return undefined;
+    });
     kept.set(key, got);
   }
   return got;

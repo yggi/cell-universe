@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hrefOf } from '../../route.svelte';
   // The Circuit Tracks' two synths as they play (decision 045): each one's patch in its working memory, where it came
   // from, whether it was edited since, and what can be done with it: edited below, a patch from the library loaded in
   // (asked first, what it played kept before), the one before brought back, kept as a page, read again. Without the
@@ -73,7 +74,7 @@
       </p>
       {#if x.name}
         <p class="patch">
-          {#if x.item}<a href="#/instruments/{x.item.name}">{x.name}</a>{:else}{x.name}{/if}
+          {#if x.item}<a href={hrefOf('instruments', x.item.name)}>{x.name}</a>{:else}{x.name}{/if}
         </p>
         <p class="sub">{x.category ?? 'patch'} · {x.s.body ? x.s.from : 'as last read'}</p>
       {:else}

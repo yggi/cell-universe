@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hrefOf } from './route.svelte';
   // A device's state (decision 017): online or not, its driver, when it was last read and the facts it said; in a card on
   // the devices view, its name and the actions it offers first. What it holds is its driver's block (decision 037).
   import { driverOf, speaksMidi, type DevicePage } from '../core';
@@ -22,7 +23,7 @@
   <header>
     <span class="led" class:on={online} title={online ? 'online' : 'offline'}></span>
     <div class="name">
-      <h3><a href="#/devices/{page.name}">{page.title}</a></h3>
+      <h3><a href={hrefOf('devices', page.name)}>{page.title}</a></h3>
       <p class="soft">{driver ? `${driver.maker} ${driver.name}` : `driver ${page.driver} (unknown)`}</p>
     </div>
     <ActionBar subject={{ type: 'page', page }} only={['primary']} keys={false} />

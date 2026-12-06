@@ -10,7 +10,7 @@
   import { KIND_ORDER, KIND_PLURAL, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
   import { addToCrate, crateable, setMembers, sortCrate } from './organize.svelte';
-  import { viewOf } from './route.svelte';
+  import { viewOf, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
   import { selection } from './selection.svelte';
   import SelectionBar from './SelectionBar.svelte';
@@ -187,7 +187,7 @@
         {#if mode === 'list'}<span class="grip" aria-hidden="true"><Icon name="grip" /></span><span class="i num">{String(r.i + 1).padStart(2, '0')}</span>{/if}
         {#if r.p}<KindTag page={r.p} />{/if}
         {#if r.p}<Waveicon page={r.p} width={mode === 'tiles' ? 96 : 28} height={mode === 'tiles' ? 28 : 14} />{/if}
-        <a class="t" href="#/{viewOf(r.p?.kind ?? '')}/{r.name}" class:gone={!r.p}>{r.p?.title ?? `${r.name} (gone)`}</a>
+        <a class="t" href={hrefOf(viewOf(r.p?.kind ?? ''), r.name)} class:gone={!r.p}>{r.p?.title ?? `${r.name} (gone)`}</a>
         {#if r.p && lengthOf(r.p) !== undefined}<span class="num soft len">{seconds(lengthOf(r.p))}</span>{/if}
         <span class="row-tools">
           {#if audible(r.p)}<button class="ghost" aria-label="Play {r.p!.title}" onclick={() => hear(r.p!)}><Icon name="play" /></button>{/if}

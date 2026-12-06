@@ -49,18 +49,32 @@ class Route {
   }
 
   private read(): void {
-    const [view, ...rest] = decodeURIComponent(globalThis.location?.hash.replace(/^#\/?/, '') ?? '').split('/');
+    // each segment decoded on its own, a malformed one kept as written rather than thrown
+    const decoded = (s: string) => {
+      try {
+        return decodeURIComponent(s);
+      } catch {
+        return s;
+      }
+    };
+    const [view, ...rest] = (globalThis.location?.hash.replace(/^#\/?/, '') ?? '').split('/').map(decoded);
     this.view = VIEWS.some((v) => v.id === view) ? (view as View) : 'overview';
     this.page = rest.length ? rest.join('/') : null;
     if (this.page && this.view !== 'tags') this.recent = [this.page, ...this.recent.filter((p) => p !== this.page)].slice(0, 8);
   }
 
   go(view: View, page: string | null = null): void {
-    location.hash = `/${view}${page ? `/${page.split('/').map(encodeURIComponent).join('/')}` : ''}`;
+    location.hash = hrefOf(view, page).slice(1);
   }
 }
 
 export const route = new Route();
+
+/** The address of a view, and of a page (or a tag) in it: each segment of the name encoded, its `/` kept. */
+export const hrefOf = (view: View, page?: string | null): string => `#/${view}${page ? `/${page.split('/').map(encodeURIComponent).join('/')}` : ''}`;
+
+/** The address of a page, in the view of its kind. */
+export const pageHref = (p: { readonly kind: string; readonly name: string }): string => hrefOf(viewOf(p.kind), p.name);
 
 /** The view a page of a kind is shown in. */
 export const viewOf = (kind: string): View =>

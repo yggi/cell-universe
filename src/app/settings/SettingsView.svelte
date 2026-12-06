@@ -3,7 +3,7 @@
   // (`#/settings/tuner`, a picture's own link) scrolled to. What the library's page sets aside is said at the top.
   import { SETTINGS_PAGE } from '../../core';
   import { declaredSettings, settingGroups } from '../contrib';
-  import { route } from '../route.svelte';
+  import { route, hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
   import { settings } from '../settings.svelte';
   import ViewHead from '../ViewHead.svelte';
@@ -28,8 +28,8 @@
 {#if session.library}
   <p class="soft">
     {#if settings.page}
-      <a href="#/data/{SETTINGS_PAGE}">{SETTINGS_PAGE}.md</a> sets {Object.keys(lib.values).filter((k) => !settings.isDefault(k)).length} of {Object.keys(lib.values).length}; the
-      rest are at their defaults.
+      <a href={hrefOf('data', SETTINGS_PAGE)}>{SETTINGS_PAGE}.md</a> sets {Object.keys(lib.values).filter((k) => !settings.isDefault(k)).length} of {Object.keys(lib.values)
+        .length}; the rest are at their defaults.
       {#if lib.unknown.length}It also keeps {lib.unknown.join(', ')}, which this app doesn’t read.{/if}
     {:else}
       Everything is at its default; the library’s {SETTINGS_PAGE}.md is written on the first change.

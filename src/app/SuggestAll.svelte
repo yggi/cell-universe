@@ -3,7 +3,7 @@
   // with the measures ticked and the guesses not, then all the ticked added at once with one Undo.
   import type { ItemPage, Suggestion } from '../core';
   import { addTags } from './pages.svelte';
-  import { route } from './route.svelte';
+  import { hrefOf } from './route.svelte';
   import { session } from './session.svelte';
   import { featuresFor, freshOf, isGuess, suggestTags } from './suggest.svelte';
 
@@ -62,7 +62,7 @@
   <ul>
     {#each shown as r (r.page.name)}
       <li>
-        <a href="#/recordings/{r.page.name}" onclick={(e) => (e.preventDefault(), route.go('recordings', r.page.name))}>{r.page.title}</a>
+        <a href={hrefOf('recordings', r.page.name)}>{r.page.title}</a>
         {#if r.failed}
           <span class="soft">couldn't be measured</span>
         {:else}

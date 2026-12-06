@@ -5,7 +5,7 @@
   import type { SubjectOf } from './contrib/types';
   import KindTag from './KindTag.svelte';
   import { remotes } from './remotes.svelte';
-  import { route } from './route.svelte';
+  import { route, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
 
   let { subject }: { subject: SubjectOf<'page'> } = $props();
@@ -23,8 +23,8 @@
   </div>
 </div>
 <p class="soft">
-  Read-only, from <a href="#/repositories/{root}">{session.library?.pages.get(root ?? '')?.title ?? root}</a>{#if state?.tag}&nbsp;at <code>{state.tag}</code>{/if}: read where it
-  is, never copied.{#if mine}&nbsp;Make it yours to change it: it is copied home, its source this page.{/if}
+  Read-only, from <a href={hrefOf('repositories', root)}>{session.library?.pages.get(root ?? '')?.title ?? root}</a>{#if state?.tag}&nbsp;at <code>{state.tag}</code>{/if}: read
+  where it is, never copied.{#if mine}&nbsp;Make it yours to change it: it is copied home, its source this page.{/if}
 </p>
 {#if page.tags.length}<p class="tags">
     {#each page.tags as t (t)}<span class="tag">{t}</span>{/each}

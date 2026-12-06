@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hrefOf } from '../route.svelte';
   // A setup as a graph (decisions 051 and 053): its devices and the computer as nodes, each with its jacks as anchors, its
   // wires between them, each in the colour of its state and with the signal moving along it while it is verified or being
   // checked. Nodes are placed by column (what only plays, the interfaces, the computer), or where the person kept them on
@@ -100,7 +101,7 @@
                   ? ''
                   : 'no such device page',
         online: online(n.id),
-        href: n.device ? `#/devices/${n.id}` : undefined,
+        href: n.device ? hrefOf('devices', n.id) : undefined,
         ins: id === PLAYS ? [] : rows(n, 'in'),
         outs: n.id === COMPUTER && id !== PLAYS ? [] : rows(n, 'out'),
       },

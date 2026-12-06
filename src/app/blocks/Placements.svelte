@@ -2,7 +2,7 @@
   // What sits in a bundle's or a device's slots, by slot, each linked to the page kept for it (its hash) when there is one.
   import { isItem, type Placement } from '../../core';
   import KindTag from '../KindTag.svelte';
-  import { viewOf } from '../route.svelte';
+  import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
 
   let { placements, compact = false }: { placements: readonly Placement[]; compact?: boolean } = $props();
@@ -15,7 +15,7 @@
       {@const held = p.item ? items.find((x) => x.hash === p.item) : undefined}
       <li>
         <span class="slot num">{p.slot}</span>
-        {#if held}<KindTag page={held} /><a class="t" href="#/{viewOf(held.kind)}/{held.name}">{p.name ?? held.title}</a>{:else}<span class="t soft">{p.name ?? '—'}</span>{/if}
+        {#if held}<KindTag page={held} /><a class="t" href={pageHref(held)}>{p.name ?? held.title}</a>{:else}<span class="t soft">{p.name ?? '—'}</span>{/if}
       </li>
     {/each}
   </ol>

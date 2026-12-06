@@ -4,7 +4,7 @@
   import { stateOf, type SetupPage } from '../core';
   import SetupBlock from './blocks/SetupBlock.svelte';
   import { devices } from './devices.svelte';
-  import { route } from './route.svelte';
+  import { route, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
   import { setups } from './setups.svelte';
   import ViewHead from './ViewHead.svelte';
@@ -48,7 +48,7 @@
 <h2 class="label">Saved</h2>
 {#if saved.length}
   <ul class="saved">
-    {#each saved as s (s.name)}<li><a href="#/setups/{s.name}">{s.title}</a> <span class="soft small">{summary(s)}</span></li>{/each}
+    {#each saved as s (s.name)}<li><a href={hrefOf('setups', s.name)}>{s.title}</a> <span class="soft small">{summary(s)}</span></li>{/each}
   </ul>
 {:else}
   <p class="soft">None yet.</p>

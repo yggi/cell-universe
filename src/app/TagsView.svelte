@@ -5,7 +5,7 @@
   import { runQuery, tagCounts } from '../core';
   import { columnsFor, FIELDS } from './contrib';
   import PageTable from './PageTable.svelte';
-  import { route } from './route.svelte';
+  import { route, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
 
   const all = $derived([...(session.library?.pages.values() ?? [])]);
@@ -46,7 +46,7 @@
   {:else}
     <ul class="cloud">
       {#each sorted as [t, n] (t)}
-        <li><a class="chip big" href="#/tags/{encodeURIComponent(t)}" style:--w={0.25 + (0.75 * n) / most}>{t}<span class="num">{n}</span></a></li>
+        <li><a class="chip big" href={hrefOf('tags', t)} style:--w={0.25 + (0.75 * n) / most}>{t}<span class="num">{n}</span></a></li>
       {/each}
     </ul>
   {/if}

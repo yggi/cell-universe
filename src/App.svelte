@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Icon from './app/Icon.svelte';
   import Spinner from './app/widgets/Spinner.svelte';
   // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and its
@@ -40,13 +41,20 @@
   let contextDrawer = $state<HTMLDialogElement>();
   let main = $state<HTMLElement>();
 
-  // a drawer closes when the view changes, and when the screen grows room for its pane
+  // a new view or page: nothing ticked (decision 036), the tree's drawer closed, the top of the view; resizing the
+  // window is none of these, so it reads only the route
   $effect(() => {
     void route.view;
     void route.page;
-    selection.clear();
-    if (treeFixed.current || treeDrawer?.open) treeDrawer?.close();
-    main?.scrollTo?.({ top: 0 });
+    untrack(() => {
+      selection.clear();
+      treeDrawer?.close();
+      main?.scrollTo?.({ top: 0 });
+    });
+  });
+  // the tree's drawer closes when the screen grows room for its pane
+  $effect(() => {
+    if (treeFixed.current) untrack(() => treeDrawer?.close());
   });
   $effect(() => {
     if (contextFixed.current) contextDrawer?.close();

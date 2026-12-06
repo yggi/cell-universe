@@ -7,7 +7,7 @@
   import { devices } from './devices.svelte';
   import { KIND_ORDER, KIND_PLURAL, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
-  import { route, viewOf } from './route.svelte';
+  import { route, viewOf, hrefOf, pageHref } from './route.svelte';
   import { session } from './session.svelte';
 
   const library = $derived(session.library);
@@ -83,7 +83,7 @@
             {@const last = devices.lastSnapshot(d)}
             <li>
               <span class="led" class:on></span>
-              <a href="#/devices/{d.name}">{d.title}</a>
+              <a href={hrefOf('devices', d.name)}>{d.title}</a>
               <span class="soft num right">{last ? `read ${last.taken.slice(0, 10)}` : 'never read'}</span>
             </li>
           {/each}
@@ -100,7 +100,7 @@
           {#each recent as p (p.name)}
             <li>
               <KindTag page={p} />
-              <a href="#/{viewOf(p.kind)}/{p.name}">{p.title}</a>
+              <a href={pageHref(p)}>{p.title}</a>
               <span class="soft num right">{p.added!.slice(0, 10)}</span>
             </li>
           {/each}
