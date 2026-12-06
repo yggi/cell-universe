@@ -44,8 +44,8 @@ Agreed ([repositories.md](repositories.md), [decision 040](decisions/040-reposit
 [Decision 057](decisions/057-an-agent-reaches-the-app-through-a-bridge.md): an agent works the app through a bridge, the tools declared by providers.
 
 - Done: the bridge, the link from Settings → Agent, and the tools that read: the library at a glance, a query, a page, the devices.
-- The library's writes: tags, a note, a crate and its members, a pack composed and built.
-- The devices': a slot played, a documented CC sent (the EP-133's knob X asked first), a take recorded, a sequence of these on the app's clock.
+- Done: the library's writes, each a change in one history (decision 062): tags, a note, a crate and its members, a pack composed.
+- Done: the devices' (decision 063): a device's controls read, one set or played, a slot played, a take recorded, a sequence of these on the app's clock, asked once up front.
 - What lets an agent check what it made: a recording's features, a sweep of knob X with the filter chosen checked as a low-pass cutoff moving.
 
 ## 2 · Writing, by replay

@@ -1,0 +1,240 @@
+// The agent's device tools end to end (decision 063), by hand, not by verify (about 40 s): Vite serves the app, the
+// bridge is started as a client starts it (its wait cut to 12 s), a fake EP-133 on Web MIDI (`tools/ep-133/sounds-device.ts`)
+// and Chromium's fake microphone playing a sine. The tab is linked and the EP-133 added; then over stdio its controls
+// are read, a control set and a pad played (timed by Web MIDI's own timestamps), a sweep of knob X asked of the person
+// once and its messages held until yes, a no sending nothing, a slot played on its speaker, a take recorded, and a 13 s
+// sequence of a pad and a take outliving the bridge's wait by saying it is working, its take put in a crate.
+//   node tools/mcp/devices-e2e.mjs
+
+import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const fail = [];
+const check = (ok, what) => (console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`), ok || fail.push(what));
+
+// the microphone: 20 s of a 220 Hz sine, 16-bit mono at 48 kHz
+const dir = mkdtempSync(join(tmpdir(), 'devices-e2e-'));
+const RATE = 48000;
+const pcm = new Int16Array(20 * RATE).map((_, i) => Math.round(8000 * Math.sin((2 * Math.PI * 220 * i) / RATE)));
+const header = Buffer.alloc(44);
+header.write('RIFF', 0);
+header.writeUInt32LE(36 + pcm.byteLength, 4);
+header.write('WAVEfmt ', 8);
+header.writeUInt32LE(16, 16);
+header.writeUInt16LE(1, 20);
+header.writeUInt16LE(1, 22);
+header.writeUInt32LE(RATE, 24);
+header.writeUInt32LE(RATE * 2, 28);
+header.writeUInt16LE(2, 32);
+header.writeUInt16LE(16, 34);
+header.write('data', 36);
+header.writeUInt32LE(pcm.byteLength, 40);
+const mic = join(dir, 'sine.wav');
+writeFileSync(mic, Buffer.concat([header, Buffer.from(pcm.buffer)]));
+
+// the bridge, as a client starts it, waiting 12 s for an answer
+const bridgePort = 47200 + Math.floor(Math.random() * 500);
+const bridge = spawn(process.execPath, ['tools/mcp/bridge.mjs'], {
+  env: { ...process.env, CELL_UNIVERSE_PORT: String(bridgePort), CELL_UNIVERSE_CONFIG: join(dir, 'bridge.json'), CELL_UNIVERSE_WAIT_MS: '12000' },
+  stdio: ['pipe', 'pipe', 'pipe'],
+});
+const got = [];
+let out = '';
+bridge.stdout.setEncoding('utf8').on('data', (c) => {
+  out += c;
+  for (let at; (at = out.indexOf('\n')) >= 0; out = out.slice(at + 1)) got.push(JSON.parse(out.slice(0, at)));
+});
+let err = '';
+bridge.stderr.setEncoding('utf8').on('data', (c) => (err += c));
+const waitFor = async (find, what, ms = 15000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 25))) {
+    const v = await find();
+    if (v !== undefined) return v;
+  }
+  throw new Error(`no ${what}`);
+};
+let nextId = 1;
+const rpc = (method, params, ms) => {
+  const id = nextId++;
+  bridge.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, ...(params ? { params } : {}) }) + '\n');
+  return waitFor(() => got.find((m) => m.id === id), `answer to ${method}`, ms);
+};
+/** A tool called; the promise of its result, so the page can be driven meanwhile. */
+const call = (name, args = {}, meta) => rpc('tools/call', { name, arguments: args, ...(meta ? { _meta: meta } : {}) }, 60000).then((m) => m.result);
+const text = (r) => r.content[0].text;
+const field = (r, key) => new RegExp(`"${key}": ?"?([^",\\n]+)"?`).exec(text(r))?.[1];
+
+const code = (await waitFor(() => /the code is (\S+)/.exec(err) ?? undefined, 'the bridge listening'))[1];
+await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '0' } });
+bridge.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+
+const port = 5300 + Math.floor(Math.random() * 500);
+const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
+await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
+const browser = await chromium.launch({
+  args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${mic}`, '--autoplay-policy=no-user-gesture-required'],
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+  page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+  // a fake EP-133: what the app sends it kept with the time it was to go out
+  await page.addInitScript(() => {
+    const listeners = new Set();
+    const ops = [];
+    const sent = [];
+    const ready = import('/tools/ep-133/sounds-device.ts').then(({ SoundsDevice, ramp }) => {
+      const device = new SoundsDevice([{ node: 7, name: 'hat', pcm: ramp(300, 7), crc: 33 }]);
+      device.onMessage((b) => listeners.forEach((l) => l({ data: new Uint8Array(b) })));
+      return device;
+    });
+    const port = (type) => ({
+      id: type,
+      name: 'EP-133 KO II MIDI 1',
+      manufacturer: 'teenage engineering',
+      type,
+      state: 'connected',
+      connection: 'open',
+      open: async () => {},
+      close: async () => {},
+    });
+    const input = { ...port('input'), addEventListener: (_t, l) => listeners.add(l), removeEventListener: (_t, l) => listeners.delete(l) };
+    const output = {
+      ...port('output'),
+      clear() {},
+      async send(data, at) {
+        const b = Uint8Array.from(data);
+        if (b[0] === 0xf0) {
+          if (b[1] === 0 && b[2] === 0x20 && b[3] === 0x76 && b[8] === 5) ops.push(b);
+        } else sent.push({ data: [...b], at: at ?? performance.now() });
+        (await ready).send(b);
+      },
+    };
+    window.__ep = { ops, sent };
+    const access = {
+      inputs: new Map([['input', input]]),
+      outputs: new Map([['output', output]]),
+      sysexEnabled: true,
+      onstatechange: null,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    navigator.requestMIDIAccess = async () => access;
+    const query = navigator.permissions.query.bind(navigator.permissions);
+    navigator.permissions.query = (d) => (d.name === 'midi' ? Promise.resolve({ state: 'granted' }) : query(d));
+  });
+  const sent = (from = 0) => page.evaluate((from) => window.__ep.sent.slice(from), from);
+
+  // the EP-133 added as a page, the tab linked
+  await page.goto(`http://localhost:${port}/#/devices`);
+  await page
+    .getByText(/EP-133/)
+    .first()
+    .waitFor({ timeout: 30000 });
+  const add = page.getByRole('button', { name: /^Add/ }).first();
+  if (await add.isVisible().catch(() => false)) await add.click();
+  await page.waitForTimeout(800);
+  await page.goto(`http://localhost:${port}/#/settings/agent`);
+  const group = page.locator('#settings-agent');
+  await group.getByLabel('Port').fill(String(bridgePort));
+  await group.getByLabel('Code').fill(code);
+  await group.getByRole('button', { name: 'Link', exact: true }).click();
+  await group.getByText('Linked: the agent can use this tab’s tools.').waitFor({ timeout: 10000 });
+  await waitFor(async () => ((await rpc('tools/list')).result.tools.some((t) => t.name === 'run_sequence') ? true : undefined), 'the device tools listed');
+
+  const devs = await call('devices');
+  const ep = /"name": ?"(devices\/[^"]*ep-133[^"]*)"/i.exec(text(devs))?.[1];
+  check(!!ep, `the EP-133 is a device page: ${ep}`);
+
+  // ── what it offers ────────────────────────────────────────────────────────────────────────────────────────────────
+  const controls = await call('device_controls', { device: ep });
+  check(
+    !controls.isError && /"name": ?"FX knob X"[^}]*"asked"/.test(text(controls)) && /"slots"/.test(text(controls)),
+    'device_controls names its controls, knob X asked first, and its slots',
+  );
+
+  // ── a control set, a pad played, on Web MIDI's clock ──────────────────────────────────────────────────────────────
+  let from = (await sent()).length;
+  const vib = await call('device_send', { device: ep, control: 'Vibrato', value: 64 });
+  check(!vib.isError && JSON.stringify((await sent(from)).map((m) => m.data)) === '[[176,1,64]]', 'device_send sets Vibrato: CC 1 to 64 on channel 1');
+  from = (await sent()).length;
+  const pad = await call('device_send', { device: ep, control: 'pad a 1', length: 300 });
+  const padSent = await sent(from);
+  check(
+    !pad.isError && JSON.stringify(padSent.map((m) => m.data)) === '[[144,39,100],[128,39,0]]' && Math.abs(padSent[1].at - padSent[0].at - 300) < 1,
+    'and plays Pad A 1: note 39 on, and off 300 ms later by its timestamp',
+  );
+  const wrong = await call('device_send', { device: ep, control: 'Filter', value: 3 });
+  check(wrong.isError && /no control Filter/.test(text(wrong)), 'a control the driver doesn’t declare is refused, nothing sent');
+
+  // ── a sweep of knob X: asked once, held until yes ─────────────────────────────────────────────────────────────────
+  from = (await sent()).length;
+  const sweep = [0, 1, 2].map((i) => ({ at: i * 400, do: 'set', device: ep, control: 'FX knob X', value: 20 + i * 40 }));
+  const swept = call('run_sequence', { steps: sweep });
+  const ask = page.getByRole('dialog').filter({ hasText: 'The agent asks to play a sequence' });
+  await ask.waitFor({ timeout: 10000 });
+  check((await sent(from)).length === 0 && /asks this once for all of it/.test(await ask.innerText()), 'a sweep of knob X is asked of the person once, nothing sent yet');
+  await ask.getByRole('button', { name: 'Play it' }).click();
+  const sweptR = await swept;
+  const sweepSent = await sent(from);
+  check(
+    !sweptR.isError &&
+      JSON.stringify(sweepSent.map((m) => m.data)) === '[[176,12,20],[176,12,60],[176,12,100]]' &&
+      Math.abs(sweepSent[2].at - sweepSent[0].at - 800) < 1 &&
+      (await page.getByRole('dialog').filter({ hasText: 'The agent asks' }).count()) === 0,
+    'yes, and its three CC 12s go out 400 ms apart, asked no more',
+  );
+  from = (await sent()).length;
+  const nope = call('run_sequence', { steps: sweep.slice(0, 1) });
+  await ask.waitFor({ timeout: 10000 });
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  const nopeR = await nope;
+  check(nopeR.isError && /said no/.test(text(nopeR)) && (await sent(from)).length === 0, 'no, and nothing is sent');
+
+  // ── a slot on its speaker, a take ─────────────────────────────────────────────────────────────────────────────────
+  const opsFrom = await page.evaluate(() => window.__ep.ops.length);
+  const slot = await call('device_play_slot', { device: ep, slot: '7' });
+  check(!slot.isError && (await page.evaluate((f) => window.__ep.ops.length - f, opsFrom)) > 0, 'device_play_slot plays slot 007 on its speaker');
+  const take = await call('record_take', { length: 1000 });
+  const takeName = /"takes": ?\[\s*"([^"]+)"/.exec(text(take))?.[1];
+  check(!take.isError && /^recordings\/takes\//.test(takeName ?? ''), `record_take keeps a take: ${takeName}`);
+
+  // ── longer than the bridge waits: it says it is working ───────────────────────────────────────────────────────────
+  from = (await sent()).length;
+  const progressBefore = got.filter((m) => m.method === 'notifications/progress').length;
+  const long = await call(
+    'run_sequence',
+    {
+      steps: [
+        { at: 0, do: 'record', length: 13000 },
+        { at: 200, do: 'note', device: ep, control: 'Pad A 2', length: 500 },
+      ],
+      crate: 'office-chair-filterama',
+    },
+    { progressToken: 'p1' },
+  );
+  check(!long.isError && field(long, 'crate') === 'crates/office-chair-filterama', 'a 13 s sequence outlives the bridge’s 12 s wait, its take put in a crate');
+  check(got.filter((m) => m.method === 'notifications/progress' && m.params.progressToken === 'p1').length > progressBefore, 'and the client is told its progress');
+  const crate = await call('library_page', { name: 'crates/office-chair-filterama' });
+  check(/recordings\/takes\//.test(text(crate)), 'the crate holds the take');
+  const history = await call('library_changes', { limit: 3 });
+  const rows = JSON.parse(text(history).split('\n\n')[1]);
+  check(
+    rows.some((c) => c.by === 'agent' && / recorded\.$/.test(c.what) && c.files.some((f) => f.startsWith('recordings/takes/'))),
+    'the takes are the agent’s changes in the history',
+  );
+} finally {
+  await browser.close();
+  bridge.kill();
+  process.kill(-vite.pid);
+}
+if (fail.length) {
+  console.error(`\n${fail.length} failed:\n  ${fail.join('\n  ')}`);
+  process.exit(1);
+}
+console.log('\nall passed');

@@ -8,6 +8,7 @@ import { devices } from '../devices.svelte';
 import { everyPage, pageNamed, remotes } from '../remotes.svelte';
 import { session } from '../session.svelte';
 import { agentChanges } from './agent-changes';
+import { agentDevices } from './agent-devices';
 import { FIELDS } from './index';
 import type { AgentTool, Provider } from './types';
 
@@ -127,5 +128,5 @@ export const agentProvider: Provider = {
       component: AgentSettings,
     },
   ],
-  agentTools: [overview, query, page, deviceList, ...agentChanges],
+  agentTools: [overview, query, page, deviceList, ...agentChanges, ...agentDevices],
 };

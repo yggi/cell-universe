@@ -19,6 +19,9 @@ function kept(): Kept {
   return { on: !!k.on, port: Number.isInteger(k.port) ? (k.port as number) : BRIDGE_PORT, code: typeof k.code === 'string' ? k.code : '' };
 }
 
+/** How often a call still running tells the bridge so, well inside the bridge's 30 s wait. */
+const WORKING_MS = 10_000;
+
 class AgentLink {
   on = $state(false);
   port = $state(BRIDGE_PORT);
@@ -119,7 +122,18 @@ class AgentLink {
     }
     this.calls++;
     this.last = call.name;
-    await this.#post('answer', await runCall(call));
+    // a call that takes a while says so, so the bridge waits on (a sequence on the app's clock, a question asked first)
+    let said = '';
+    const working = (text = said) => {
+      said = text;
+      void this.#post('answer', { id: call.id, working: true, text });
+    };
+    const beat = setInterval(working, WORKING_MS);
+    try {
+      await this.#post('answer', await runCall(call, working));
+    } finally {
+      clearInterval(beat);
+    }
   }
 }
 
@@ -128,13 +142,13 @@ const specs = (): ToolSpec[] =>
   agentTools().map((t) => ({ name: t.name, ...(t.title ? { title: t.title } : {}), description: t.description, inputSchema: t.input, readOnly: !!t.readOnly }));
 
 /** Runs a call: its arguments checked first, what went wrong said to the agent. */
-export async function runCall(call: ToolCall): Promise<ToolAnswer> {
+export async function runCall(call: ToolCall, working: (text: string) => void = () => {}): Promise<ToolAnswer> {
   const tool = agentTools().find((t) => t.name === call.name);
   if (!tool) return { id: call.id, text: `This app has no tool ${call.name}.`, error: true };
   const problem = checkArgs(tool.input, call.arguments);
   if (problem) return { id: call.id, text: `${call.name}: ${problem}.`, error: true };
   try {
-    return { id: call.id, text: await tool.run(call.arguments ?? {}) };
+    return { id: call.id, text: await tool.run(call.arguments ?? {}, working) };
   } catch (e) {
     return { id: call.id, text: e instanceof Error ? e.message : String(e), error: true };
   }

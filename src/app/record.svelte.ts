@@ -29,7 +29,7 @@ import { devices } from './devices.svelte';
 import { play, stop } from './audio';
 import { chop } from './edits.svelte';
 import { remove, retitle } from './pages.svelte';
-import { changes } from './changes.svelte';
+import { changes, type By } from './changes.svelte';
 import { now, session } from './session.svelte';
 import { fileOf } from './page-file';
 
@@ -169,6 +169,45 @@ class Recorder {
     this.capture?.arm(armed, this.format, ++this.arming);
   }
 
+  /** Who the takes now under way are kept for: the agent's sequence marks its own (decision 063). */
+  #by: By = 'person';
+
+  /** Opened on an input by its id ('' the default), unless it is open there already; why not, thrown. */
+  async openOn(deviceId: string): Promise<void> {
+    if (this.capture && this.deviceId === deviceId) return;
+    this.deviceId = deviceId;
+    await this.open();
+    if (!this.capture) throw new Error(this.error || 'The input could not be opened.');
+  }
+
+  /**
+   * A direct take for the agent (decision 063), its length set long enough for `ms`; what it returns stops it and gives
+   * the page it was kept as, once it is.
+   */
+  takeFor(ms: number, by: By): () => Promise<string | undefined> {
+    const known = new Set(this.takes.map((t) => t.page));
+    const length = this.length;
+    this.length = Math.min(600, Math.ceil(ms / 1000) + 1);
+    this.apply();
+    this.#by = by;
+    this.record(true);
+    return async () => {
+      this.record(false);
+      this.length = length;
+      this.apply();
+      try {
+        for (const end = performance.now() + 15_000; performance.now() < end; await new Promise((r) => setTimeout(r, 50))) {
+          await this.chain;
+          const t = this.takes.find((x) => !known.has(x.page));
+          if (t) return t.page;
+        }
+        return undefined;
+      } finally {
+        this.#by = 'person';
+      }
+    };
+  }
+
   /** A take now, whatever the trigger and the release, until stopped or its length. */
   record(on: boolean): void {
     this.mode = on ? 'direct' : 'preview';
@@ -230,7 +269,7 @@ class Recorder {
           },
         );
         if ('problem' in got) throw new Error(got.problem);
-        await changes.apply({ say: `${title} recorded.`, write: got.files }, 'person');
+        await changes.apply({ say: `${title} recorded.`, write: got.files }, this.#by);
         const peaks: Peaks | undefined = t.minmax.length && t.rate ? { block: PEAK_BLOCK, rate: t.rate, frames: t.frames, minmax: t.minmax } : undefined;
         if (peaks) await keepPeaks(session.store!, got.hash, peaks); // decision 030
         await dropTake(t.path);

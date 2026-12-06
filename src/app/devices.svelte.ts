@@ -198,13 +198,14 @@ class Devices {
 
   /**
    * A remote's message sent to a device's output (decision 020): a note or a control change, and nothing else, so a
-   * panel can never send SysEx or a program change through here. Returns whether it went out.
+   * panel can never send SysEx or a program change through here. `at` sends it then, on `performance.now()`'s clock (a
+   * sequence's step, decision 063). Returns whether it went out.
    */
-  play(page: DevicePage, data: readonly number[]): boolean {
+  play(page: DevicePage, data: readonly number[], at?: number): boolean {
     const found = this.foundFor(page);
     const output = found?.output && this.midi?.output(found.output.id);
     if (!output || !isLive(data)) return false;
-    output.send([...data]);
+    output.send([...data], at);
     return true;
   }
 

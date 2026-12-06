@@ -39,3 +39,4 @@ export * from './repositories/silverbullet';
 export * from './events/processors';
 export * from './seed';
 export * from './agent/tools';
+export * from './agent/sequence';
