@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A node of a setup's graph (decision 049): a device, or the computer, plugged in or not; its handles take a route
+  // A node of a setup's graph (decision 050): a device, or the computer, plugged in or not; its handles take a route
   // drawn out of it (the right) into another (the left), when the setup is a page to add it to.
   import { Handle, Position, type Node, type NodeProps } from '@xyflow/svelte';
 

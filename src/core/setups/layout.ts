@@ -1,4 +1,4 @@
-// Where a setup's graph draws its nodes, and how its wires between the same two nodes keep apart (decision 049): the
+// Where a setup's graph draws its nodes, and how its wires between the same two nodes keep apart (decision 050): the
 // signal runs left to right, from the devices that only play, through the audio interfaces, to the computer; parallel
 // wires take lanes either side of the line between their nodes. What only plays stands below the interfaces' line, so
 // its own wires to the computer pass them by.

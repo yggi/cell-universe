@@ -42,7 +42,7 @@ webmidi's setup says where the browser sends MIDI; this one says what is plugged
 
 ### 6. The node graph
 
-Devices as nodes, routes as wires and the signal on them, drawn from the same graph (`graphOf`) with Svelte Flow (decision 014), above the lists: [decision 049](049-the-setup-graph.md).
+Devices as nodes, routes as wires and the signal on them, drawn from the same graph (`graphOf`) with Svelte Flow (decision 014), above the lists: [decision 050](050-the-setup-graph.md).
 
 ## Why
 
