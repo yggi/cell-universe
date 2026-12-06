@@ -27,7 +27,7 @@ import {
   regionFor,
   stat,
   toWav,
-  type Session,
+  Session,
 } from '@yggi/ep133-sysex';
 import type { Placement } from '../../format/library';
 import { emptyState, type Driver, type DeviceState, type Fact, type Held, type Kept, type Link, type ReadOptions } from '../driver';
@@ -41,14 +41,21 @@ const TE = [0x00, 0x20, 0x76];
 /** A slot's address as the device shows it: `001` to `999`. */
 export const ep133Slot = (node: number): string => slotName(EP_133_SAMPLES, node);
 
+/** The protocol its link's session speaks: yggi/ep133-sysex's `Session`, the name the web opens it by. */
+export const EP_133_PROTOCOL = 'ep133-sysex';
+
+/** Its link's session, where the host opened one. */
+const sessionOf = (link: Link): Session | undefined => (link.session instanceof Session ? link.session : undefined);
+
 export async function readEp133(link: Link, options: ReadOptions = {}): Promise<DeviceState> {
   const reply = await link.request(INQUIRY, isIdentityReply, 1000);
   const id = reply ? readIdentity(reply) : null;
   if (!id) return { ...emptyState(), problems: ['no answer to the device inquiry within a second'] };
   const te = id.manufacturer.length === 3 && id.manufacturer.every((b, i) => b === TE[i]);
   if (!te) return { ...emptyState(), facts: identityFacts(id), problems: ['the device that answered is not Teenage Engineering'] };
-  if (!link.ep133) return { ...emptyState(), facts: identityFacts(id) };
-  return readSounds(link.ep133, identityFacts(id), options);
+  const session = sessionOf(link);
+  if (!session) return { ...emptyState(), facts: identityFacts(id) };
+  return readSounds(session, identityFacts(id), options);
 }
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
@@ -170,7 +177,7 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
  * (PLAYBACK does not bounds-check, ep133-sysex `docs/firmware/read-path-audit.md` @ v0.3.0). Safe tier: nothing written.
  */
 export async function auditionSlot(link: Link, slot: string): Promise<string | null> {
-  const session = link.ep133;
+  const session = sessionOf(link);
   if (!session) return 'this connection does not speak the EP-133’s protocol';
   if (!isSlot(EP_133_SAMPLES, slot)) return `${slot} is not a slot (001–999)`;
   const node = Number(slot);
@@ -185,8 +192,9 @@ export async function auditionSlot(link: Link, slot: string): Promise<string | n
  * `docs/protocol/commands.md` @ v0.3.0, safe tier); no other node is named, since the docs say nothing of STOP's node.
  */
 export async function silenceEp133(link: Link, slot: string): Promise<void> {
-  if (!link.ep133 || !isSlot(EP_133_SAMPLES, slot)) return;
-  await link.ep133.request((rid) => filePlayback(rid, nodeId(Number(slot)), 2));
+  const session = sessionOf(link);
+  if (!session || !isSlot(EP_133_SAMPLES, slot)) return;
+  await session.request((rid) => filePlayback(rid, nodeId(Number(slot)), 2));
 }
 
 /** Its samples (decision 047): 999 slots, pulled over its link; sent with TE's own tool, until a write tier stands here. */
@@ -223,6 +231,7 @@ export const EP_133_DRIVER: Driver = {
     { pattern: /ep[-\s]?133/i, seen: "its MIDI port's name, assumed for its audio ports; not yet seen" },
     { pattern: /k\.?o\.?\s*(ii|2)/i, seen: "its MIDI port's name, assumed for its audio ports; not yet seen" },
   ],
+  protocol: EP_133_PROTOCOL,
   read: readEp133,
   probe: async (link) => !!(await link.request(INQUIRY, isIdentityReply, 1000)),
   // group A's first pad on the basic channel, 1 by default (TE's EP-133 guide, 14.1 and 14.2); what it plays is the project's

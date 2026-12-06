@@ -6,7 +6,6 @@
  * sending (decision 004): reads too.
  */
 
-import type { Session } from '@yggi/ep133-sysex';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
 import type { Jack, Through } from './jacks';
@@ -34,10 +33,10 @@ export interface Link {
   /** Waits, for a device that needs time between messages. */
   pause(ms: number): Promise<void>;
   /**
-   * The EP-133's protocol session over the same wire (yggi/ep133-sysex's `Session`), opened by the web for a device whose
-   * driver speaks it: the session keeps its timeouts with the host's timers, so core never constructs one.
+   * The session of the protocol its driver's `protocol` names, over the same wire, opened by the host: a session keeps
+   * its timeouts with the host's timers, so core never constructs one; the driver narrows it to its own type.
    */
-  readonly ep133?: Session;
+  readonly session?: unknown;
 }
 
 /** How far a read has come: its phase, and n of m. */
@@ -154,6 +153,11 @@ export interface Driver {
   readonly audio?: readonly PortPattern[];
   /** It claims only what no other driver does, whatever the order of `DRIVERS` (the soundcard). */
   readonly fallback?: boolean;
+  /**
+   * A protocol it speaks over its link beyond a request and its reply (`ep133-sysex`), whose session the host opens as
+   * the link's `session`; absent: requests are all it needs.
+   */
+  readonly protocol?: string;
   /** Reads its state over a link; absent when nothing may be asked of it yet. */
   readonly read?: (link: Link, options?: ReadOptions) => Promise<DeviceState>;
   /**
