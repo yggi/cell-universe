@@ -2,16 +2,17 @@
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles, fades, gain, reverse,
   // normalise), heard as it will sound, zoomed to the selection, chopped at cuts; then saved as a new recording beside
   // it, bounced to a file of its own, or chopped into several. Overwriting the original's recipe is a choice, asked.
-  // The pictures are cell-ui's Waveform and Spectrograph on one view, the edit drawn over both by TrimLayer (decision 028).
+  // The pictures are cell-ui's Waveform and Spectrograph on one view, the edit drawn over both by cell-ui's edit layers
+  // (decision 028); under them, the spectrum of what plays, or a harmonograph tuned to the selection's pitch and a fifth.
   import type { Geometry } from '@yggi/cell-ui/web';
-  import { Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
+  import { Harmonograph, Markers, Ramps, Region, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
   import { decodeWav, render, type ItemPage, type Recipe } from '../core';
   import { play, playbackTap, playhead, stop } from './audio';
   import { dialogs } from './dialogs.svelte';
   import { theme } from './theme.svelte';
-  import TrimLayer from './TrimLayer.svelte';
   import { bounce, chop, overwriteRecipe, saveEdit } from './edits.svelte';
+  import { selectionPitch } from './selection-pitch';
   import { session } from './session.svelte';
 
   let { page, wav }: { page: ItemPage; wav: Uint8Array } = $props();
@@ -33,8 +34,8 @@
   let chopping = $state(false);
   /** The seconds shown, shared by the waveform and the spectrogram. */
   let view = $state<[number, number]>([0, 1]);
-  /** The picture under the waveform: the take's spectrogram, or the spectrum of what plays. */
-  let under = $state<'spectrogram' | 'spectrum' | 'none'>('spectrogram');
+  /** The picture under the waveform: the take's spectrogram, the spectrum of what plays, or the harmonograph. */
+  let under = $state<'spectrogram' | 'spectrum' | 'harmonograph' | 'none'>('spectrogram');
   let tap = $state.raw(playbackTap());
   let title = $state('');
   $effect.pre(() => {
@@ -57,6 +58,8 @@
         .sort(),
     );
   const dirty = $derived(!same(draft, page.recipe));
+  // The selection's pitch, for the harmonograph's fork across; worked out only while the harmonograph shows.
+  const pitch = $derived(under === 'harmonograph' && decoded ? selectionPitch(decoded.mono, rate, start, end) : undefined);
   const set = (patch: Partial<Recipe>) => (draft = { ...draft, ...patch });
 
   // the edit in seconds, as the layer over the pictures takes it; kept in frames
@@ -117,6 +120,7 @@
       <div class="seg" role="group" aria-label="Under the waveform">
         <button class="ghost" aria-pressed={under === 'spectrogram'} onclick={() => (under = 'spectrogram')}>Spectrogram</button>
         <button class="ghost" aria-pressed={under === 'spectrum'} onclick={() => (under = 'spectrum')}>Spectrum</button>
+        <button class="ghost" aria-pressed={under === 'harmonograph'} onclick={() => (under = 'harmonograph')}>Harmonograph</button>
         <button class="ghost" aria-pressed={under === 'none'} onclick={() => (under = 'none')}>None</button>
       </div>
       <span class="spacer"></span>
@@ -124,17 +128,27 @@
     </div>
 
     {#snippet edit(g: Geometry)}
-      <TrimLayer
+      <Ramps {g} from={sec(start)} to={sec(end)} rampIn={sec(draft.fadeIn ?? 0)} rampOut={sec(draft.fadeOut ?? 0)} />
+      <Region
         {g}
-        start={sec(start)}
-        end={sec(end)}
-        fadeIn={sec(draft.fadeIn ?? 0)}
-        fadeOut={sec(draft.fadeOut ?? 0)}
-        cuts={cuts.map(sec)}
-        {chopping}
-        onstart={(s) => set({ start: Math.max(0, Math.min(frameOf(s), end - 1)) })}
-        onend={(s) => set({ end: Math.min(frames, Math.max(frameOf(s), start + 1)) })}
-        oncuts={(c) => (cuts = c.map(frameOf))}
+        from={sec(start)}
+        to={sec(end)}
+        bounds={[0, sec(frames)]}
+        label="Selection"
+        format={(s) => `${(s * 1000).toFixed(1)} ms`}
+        onchange={(a, b) => {
+          const from = Math.min(frameOf(a), frames - 1);
+          set({ start: from, end: Math.max(frameOf(b), from + 1) });
+        }}
+      />
+      <Markers
+        {g}
+        at={cuts.map(sec)}
+        bounds={[sec(start), sec(end)]}
+        placing={chopping}
+        label="Cut"
+        format={(s) => `${(s * 1000).toFixed(1)} ms`}
+        onchange={(c) => (cuts = c.map(frameOf))}
       />
     {/snippet}
     <div class="wave">
@@ -149,6 +163,17 @@
         {#if tap}<Spectrum {tap} look={theme.tube} label="The spectrum of what plays" />{:else}<p class="blank soft">
             The spectrum of what plays shows once something has played.
           </p>{/if}
+      </div>
+    {:else if under === 'harmonograph'}
+      <div class="figure">
+        {#if tap}<Harmonograph {tap} fx={pitch ?? 261.63} ratio={[3, 2]} look={theme.tube} label="A harmonograph of what plays" />{:else}<p class="blank soft">
+            The harmonograph shows once something has played.
+          </p>{/if}
+        <p class="soft">
+          {pitch
+            ? `Its forks tuned to the selection's pitch, ${pitch.toFixed(1)} Hz, and a fifth above: play the edit.`
+            : 'No clear pitch in the selection: its forks are on C4 and G4.'}
+        </p>
       </div>
     {/if}
 
@@ -259,6 +284,15 @@
     height: 160px;
     border: 1px solid var(--line);
     margin-top: -0.5rem;
+  }
+  .figure {
+    display: grid;
+    gap: 0.4rem;
+    width: min(100%, 360px);
+  }
+  .figure > :global(:first-child) {
+    aspect-ratio: 1;
+    border: 1px solid var(--line);
   }
   .graph .blank {
     margin: 0;

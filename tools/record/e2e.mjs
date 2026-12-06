@@ -21,7 +21,8 @@ const BLOCK_MS = 2000;
 const pcm = new Int16Array(6 * RATE);
 let seed = 1;
 for (let i = RATE; i < 4 * RATE; i++) {
-  seed = (seed * 1103515245 + 12345) >>> 0;
+  // Math.imul: a plain product passes 2^53, loses its low bits and repeats, so the "noise" had a pitch (114.6 Hz).
+  seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
   pcm[i] = ((seed >>> 16) % 16384) - 8192 || 1;
 }
 const dir = mkdtempSync(join(tmpdir(), 'record-e2e-'));
@@ -84,7 +85,15 @@ try {
   // Armed: wait for silence, arm, block the main thread once the take is recording.
   await status.filter({ hasText: /Preview: waiting/ }).waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Arm' }).click();
-  await status.filter({ hasText: /Armed: recording/ }).waitFor({ timeout: 15000 });
+  await status
+    .filter({ hasText: /Armed: recording/ })
+    .waitFor({ timeout: 15000 })
+    .catch(async (e) => {
+      throw new Error(
+        `no recording 15 s after arming; the status reads: ${await status.allTextContents()}; bloom ${await page.locator('[data-bloom]').evaluateAll((els) => els.map((el) => el.dataset.bloom).join(' '))}`,
+        { cause: e },
+      );
+    });
   await page.waitForTimeout(300);
   await page.evaluate((ms) => {
     const end = performance.now() + ms;
@@ -145,7 +154,8 @@ try {
   if (Math.abs(length - 3.35) > 0.02) fail.push(`take is ${length} s, not 3 s of noise and 300 ms of release and 50 ms before it`);
   if (process.env.SHOTS) await page.locator('section.take').screenshot({ path: `${process.env.SHOTS}/record.png` });
 
-  // The take saved opens as its page, where the editor's edge is dragged on the waveform and a cut placed (decision 028).
+  // The take saved opens as its page, where the editor's edge is dragged on the waveform and a cut placed, and its
+  // harmonograph drawn as it plays (decision 028).
   step('editing the take');
   await page.locator('.takes article').getByRole('button', { name: 'Save' }).click();
   const wave = page.locator('.editor .wave');
@@ -167,6 +177,18 @@ try {
   if (!(await page.getByRole('button', { name: 'Chop into 2' }).isVisible())) fail.push('a tap in Chop placed no cut');
   if (!(await page.locator('.editor .graph canvas').isVisible())) fail.push('the editor shows no spectrogram');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/editor.png`, fullPage: true });
+  // The harmonograph under the waveform: the take is noise, so its forks stay on C4 and G4, and it draws what plays.
+  await page.getByRole('button', { name: 'Harmonograph' }).click();
+  await page.getByRole('button', { name: /^▶ (The edit|Play)$/ }).click();
+  await page.locator('.editor .figure canvas').first().waitFor();
+  const tuned = await page.locator('.editor .figure p.soft').last().textContent();
+  if (!/No clear pitch/.test(tuned)) fail.push(`the harmonograph found a pitch in noise: ${tuned}`);
+  if (!(await page.locator('.editor .figure').getByText(/^3:2/).first().isVisible())) fail.push("the harmonograph's ratio readout is missing");
+  step('harmonograph: noise, its forks on C4 and G4');
+  if (process.env.SHOTS) {
+    await page.waitForTimeout(1500);
+    await page.locator('.editor .figure').screenshot({ path: `${process.env.SHOTS}/harmonograph.png` });
+  }
 } catch (e) {
   fail.push(String(e));
 } finally {
