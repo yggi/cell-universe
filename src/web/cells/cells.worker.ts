@@ -19,6 +19,9 @@ import {
   type LearnedLayer,
 } from '../../core/cells/cells';
 import { instrumentOf, scoreThrough } from '../../core/cells/through';
+import { runCellsProcessor } from '../../core/cells/events';
+import { readPiece } from '@yggi/cells';
+import { readMidi } from '../../core/midi/smf';
 import type { EntryView, FromCells, ToCells } from './messages';
 
 let layer: LearnedLayer | undefined;
@@ -66,6 +69,14 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
     } else if (m.type === 'near') {
       const entry = entries.find((x) => x.id === m.entry);
       post({ type: 'near', id: m.id, near: entry && layer ? neighboursOf(entry, layer, m.k) : [] });
+    } else if (m.type === 'events') {
+      // a score run through a processor's cells block (decision 058)
+      const piece = readPiece(m.page);
+      if ('problems' in piece) return post({ type: 'problem', id: m.id, problem: piece.problems.map((p) => `line ${p.line}: ${p.message}`).join('; ') });
+      const input = readMidi(m.midi);
+      if ('problem' in input) return post({ type: 'problem', id: m.id, problem: input.problem });
+      const r = runCellsProcessor(m.midi, piece.text, input, m.title);
+      post('problem' in r ? { type: 'problem', id: m.id, problem: r.problem } : { type: 'events', id: m.id, file: r });
     } else {
       let text: string;
       if (m.type === 'through') {

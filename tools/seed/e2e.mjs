@@ -1,6 +1,6 @@
 // The seed and its tools end to end (decision 049), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // The seed is added from the palette and its crate opened; a recording and a score of it open; the arpeggiator's page
-// runs it over the chords, and its result is saved as a score; then a fake Circuit Tracks (tools/circuit-tracks/
+// runs it over the chords, and its result is saved as a score; the arpeggio written in cells runs over them in cells' worker (decision 058); then a fake Circuit Tracks (tools/circuit-tracks/
 // fake-device.mjs) is added, and its Synth 2 auditioned over the bassline and the arpeggio: notes on Synth 2's channel.
 // Before that, the bassline's page heard through cells' bass with no synth offered, and cells' bass and kit (decision 052): the bassline and a drum score rendered through each in cells' worker,
 // and a buffer of sound started.
@@ -91,6 +91,27 @@ try {
   await page.getByRole('button', { name: 'Save as a score' }).click();
   await page.waitForURL(/#\/scores\/scores\/arpeggio-over-chords/, { timeout: 10000 }).catch(() => fail.push(`the result not opened as a score: ${page.url()}`));
   await shot(page, '5-saved');
+
+  step('the arpeggio written in cells over the chords, run in cells’ worker');
+  await page.goto(`http://localhost:${port}/#/processors/processors/seed/arpeggio-in-cells`);
+  await page
+    .locator('section.processor .roll')
+    .first()
+    .waitFor({ timeout: 15000 })
+    .catch(() => fail.push('the cells arpeggio’s result draws no roll'));
+  const warned = await page
+    .locator('section.processor .warn')
+    .textContent({ timeout: 500 })
+    .catch(() => '');
+  if (warned) fail.push(`the cells arpeggio said: ${warned}`);
+  const inCells = await page
+    .locator('section.processor')
+    .getByText(/\d+ notes/)
+    .first()
+    .textContent()
+    .catch(() => '');
+  if (!/\b(1[0-9]{2}|[4-9][0-9]) notes/.test(inCells ?? '')) fail.push(`the cells arpeggio gave few notes: ${inCells}`);
+  await shot(page, '5b-arpeggio-in-cells');
 
   step('cells’ bass and kit auditioned');
   for (const [name, play] of [

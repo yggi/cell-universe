@@ -21,7 +21,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 3;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -146,6 +146,38 @@ export const SEED_PROCESSORS: readonly SeedProcessor[] = [
 ];
 
 /**
+ * A seed processor written in cells (decision 058): a piece that plays on its own over a stand-in `&in`, the seed's
+ * chords, and in place of it over the score it is run over. Not auditions: the engines' pages above are.
+ */
+export interface SeedCellsProcessor {
+  readonly slug: string;
+  readonly title: string;
+  readonly tags: readonly string[];
+  readonly text: string;
+  readonly about: string;
+}
+
+const STAND_IN = `&bar meter("4/4") step=120bpm laps=4
+&in step=1m [-3,0,4] [-7,-3,0] [-5,0,4] [-5,-1,2]`;
+
+export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
+  {
+    slug: 'arpeggio-in-cells',
+    title: 'Arpeggio, in cells',
+    tags: ['arpeggiator', 'cells'],
+    text: `${STAND_IN}\n&arp over=&in step=16n 0 1 2 3 4 5\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .3]`,
+    about: 'The chord in force, up over two octaves in sixteenths, written in cells: `&arp over=&in` reads the score run through it.',
+  },
+  {
+    slug: 'sequence-in-cells',
+    title: 'Sequence, in cells',
+    tags: ['step-sequencer', 'cells'],
+    text: `${STAND_IN}\n&root over=&in step=&in 0\n&steps step=16n 0 0 12 0 3 ~ 7 0 0 12 ~ 10 0 7 12 3\n&bass s=saw loop=C2\n&out map=sample [(&root + &steps) * &bass * .3]`,
+    about: 'Sixteen sixteenths over the root of the chord in force, two octaves down, written in cells: the chords transpose it.',
+  },
+];
+
+/**
  * A seed instrument (decision 052): one of cells' library (`id`), a page of `kind: instrument` and `engine: cells` whose
  * cells block is a seed score played through it, as cells imports the score and writes the `from` line; heard as any
  * cells piece is, and offered where a score is auditioned.
@@ -221,6 +253,11 @@ export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
     const frontmatter: { [key: string]: YamlValue } = { kind: 'processor', ...common(p.title, p.tags), engine: p.engine.id, stream: 'events', parameters: p.parameters };
     out.push({ path: `processors/seed/${p.slug}.md`, data: writePage({ frontmatter, body: `\n${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) });
   }
+  for (const p of SEED_CELLS_PROCESSORS) {
+    const frontmatter = { kind: 'processor', ...common(p.title, p.tags), engine: 'cells', stream: 'events' };
+    const prose = `${p.about} Its piece plays on its own over the seed’s chords as \`&in\`; run over a score, the score takes their place. Made by cell-universe’s seed, free to use (CC0).\n`;
+    out.push({ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose }) });
+  }
   for (const i of SEED_INSTRUMENTS) {
     const s = SEED_SCORES.find((x) => x.slug === i.plays)!;
     const through = scoreThrough(writeMidi({ ppq: SEED_PPQ, name: s.title, meter: { numerator: 4, denominator: 4 }, notes: s.notes, end: s.end }), i.id, undefined, s.title);
@@ -234,7 +271,7 @@ export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
     path: 'crates/seed.md',
     data: writePage({
       frontmatter: { kind: 'crate', title: 'The seed', added: SEED_TIME, source: SEED_SOURCE, members: items },
-      body: `\nWhat cell-universe’s seed brought: drums, leads, pads, basses and effects; melodies, basslines, drums, arpeggios and chords in A minor at 120 BPM; arpeggiators and step sequencers; cells’ kit, bass, pad, lead and keys as instruments. A page tagged \`audition\` is offered where a sound is auditioned.\n`,
+      body: `\nWhat cell-universe’s seed brought: drums, leads, pads, basses and effects; melodies, basslines, drums, arpeggios and chords in A minor at 120 BPM; arpeggiators and step sequencers, two of them written in cells; cells’ kit, bass, pad, lead and keys as instruments. A page tagged \`audition\` is offered where a sound is auditioned.\n`,
     }),
   });
   return out;

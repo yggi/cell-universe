@@ -53,10 +53,7 @@ describe('cells expresses, over an outside score', () => {
     const text = `&bar meter("4/4") step=free(120bpm, 72..180) laps=4\n${line}\n&arp over=&chords step=16n 0 1 2 3 4 5\n` + out('&arp * &lead');
     expect(play(text, 8)).toEqual([57, 60, 64, 69, 72, 76, 57, 60]);
   });
-});
-
-describe('what cells lacks', () => {
-  it('reads chords held short of their bar as a line with rests, not a harmony: index 3 is the next chord’s (yggi/cells#1052)', () => {
+  it('an arpeggiator over chords held short of their bar: the chord struck before a rest stays in force (yggi/cells#1052, v0.35.0)', () => {
     // the seed's chords, each a sixteenth short of its bar, as stabs or a staccato part are
     const CH = [
       [57, 60, 64],
@@ -71,13 +68,17 @@ describe('what cells lacks', () => {
     const line = /^&chords .*$/m.exec(imported.source)![0];
     expect(line).toBe('&chords step=16n [-3,0,4]@15 ~ [-7,-3,0]@15 ~ [-5,0,4]@15 ~ [-5,-1,2]@15 ~');
     const text = `&bar meter("4/4") step=free(120bpm, 72..180) laps=4\n${line}\n&arp over=&chords step=16n 0 1 2 3\n` + out('&arp * &lead');
-    expect(play(text, 4)).toEqual([57, 60, 64, 53]); // 53 is F3, the next chord's root; an arpeggiator wants 69
+    expect(play(text, 4)).toEqual([57, 60, 64, 69]);
   });
+});
 
-  it('has no compressor', () => {
-    expect(play(out('&v', '&v s=saw loop=C3 compressor=.5'))).toMatch(/Unknown attribute compressor=/);
+describe('cells expresses, of audio', () => {
+  it('a compressor on a voice, a threshold and a ratio (yggi/cells#1055, v0.35.0)', () => {
+    expect(play(out('&v', '&v s=saw loop=C3 compressor=-30:4'), 1)).toEqual([48]);
   });
+});
 
+describe('what cells lacks', () => {
   it('plays no recording: a voice is a built-in wave', () => {
     expect(play(out('&v', '&v s=kick.wav loop=C3'))).toMatch(/Unknown sound 'kick.wav'/);
   });
