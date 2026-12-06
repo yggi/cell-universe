@@ -7,6 +7,7 @@ The full hierarchy of `docs/`. Start with [MEMORY.md](MEMORY.md).
 - [format.md](format.md) — the library's format, version 3: a folder of pages, the kinds (a repository among them), identity, versions
 - [repositories.md](repositories.md) — places outside the library, added as devices are: adapters, modes, permissions, cells first, SilverBullet, a shared universe, web sources (agreed; the mirror and cells built)
 - [lists.md](lists.md) — which pages stand in the app's lists and which are for reference, views as queries with smart defaults, long lists grouped and drawn near the screen
+- [cells-processors.md](cells-processors.md) — whether the seed's processors, audio effects and instruments can be cells fragments: what cells expresses at v0.34.0, what is missing (checked by a test)
 - [devices.md](devices.md) — each target: what is known, from where, how it is recovered, its first capability
 - [roadmap.md](roadmap.md) — the order of work, each phase useful on its own
 - [questions.md](questions.md) — what is open, and whose question it is
