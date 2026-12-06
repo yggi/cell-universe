@@ -14,6 +14,7 @@
   import { normalTag } from '../core';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
+  import { carry } from './dnd';
 
   let { kinds }: { kinds: readonly PageKind[] } = $props();
 
@@ -161,12 +162,7 @@
       </thead>
       <tbody>
         {#each rows as p, i (p.name)}
-          <tr
-            class:ticked={ticked.includes(p.name)}
-            draggable="true"
-            ondragstart={(e) => e.dataTransfer?.setData('text/x-cell-universe-page', p.name)}
-            onclick={() => route.go(viewOf(p.kind), p.name)}
-          >
+          <tr class:ticked={ticked.includes(p.name)} draggable="true" ondragstart={(e) => carry(e, { page: p.name })} onclick={() => route.go(viewOf(p.kind), p.name)}>
             <td class="tick"><input type="checkbox" checked={ticked.includes(p.name)} onclick={(e) => tick(p, i, e)} aria-label="Tick {p.title}" /></td>
             {#if kinds.includes('recording')}
               <td class="play">

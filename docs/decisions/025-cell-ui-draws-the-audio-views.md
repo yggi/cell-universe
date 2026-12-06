@@ -21,4 +21,4 @@ A view this app needs and cell-ui lacks is asked for there, not drawn here.
 ## Consequences
 
 - Moving the pin is a pull request here that reads cell-ui's changes first.
-- The sample editor's own waveform moved to cell-ui's `Waveform` at v0.2.0 (decision 027).
+- The sample editor's own waveform moved to cell-ui's `Waveform` at v0.2.0 (decision 028).

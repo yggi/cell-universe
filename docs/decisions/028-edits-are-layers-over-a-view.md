@@ -1,4 +1,4 @@
-# 027 · Edits are layers over a view
+# 028 · Edits are layers over a view
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "the situation is similar to pianoroll, putting an edit/interaction layer on top of the view-widget"; cell-ui holds all shared views and components).
 

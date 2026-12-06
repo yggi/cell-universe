@@ -13,6 +13,7 @@
   // End, Enter or Space to choose, a letter typed to jump to the next row it starts. The rows are the caller's (a snippet);
   // what is open is the caller's too, so a filter can open everything and the open page keep its branch open.
   import type { Snippet } from 'svelte';
+  import { carries, carry, taken } from './dnd';
 
   let {
     nodes,
@@ -132,16 +133,16 @@
       style:--depth={f.depth - 1}
       draggable={drag ? 'true' : undefined}
       class:over={over === f.node.id}
-      ondragstart={(e) => drag && e.dataTransfer?.setData('text/x-cell-universe-page', drag)}
+      ondragstart={(e) => drag && carry(e, { page: drag })}
       ondragover={(e) => {
-        if (canDrop?.(f.node) && e.dataTransfer?.types.includes('text/x-cell-universe-page')) {
+        if (canDrop?.(f.node) && carries(e, 'page')) {
           e.preventDefault();
           over = f.node.id;
         }
       }}
       ondragleave={() => over === f.node.id && (over = null)}
       ondrop={(e) => {
-        const data = e.dataTransfer?.getData('text/x-cell-universe-page');
+        const data = taken(e, 'page');
         over = null;
         if (data && canDrop?.(f.node)) {
           e.preventDefault();

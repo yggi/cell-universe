@@ -1,0 +1,125 @@
+import { describe as group, expect, it } from 'vitest';
+import { CIRCUIT_TRACKS_CONTROL } from '../devices/circuit-tracks-control';
+import { EP_133_CONTROL } from '../devices/ep-133-control';
+import { readPage } from '../format/page';
+import { addressOfMessage, controlsValue, indexControls, learnedControls, Learner, type NamedControl } from './controls';
+import { describe, fromHex, hex, makerOf, noteName } from './describe';
+import { newTrace, readTrace, traced, writeTrace } from './trace';
+
+group('describe', () => {
+  it('tells channel messages as a manual counts them', () => {
+    expect(describe([0x90, 60, 100])).toMatchObject({ kind: 'note-on', channel: 1, number: 60, value: 100, text: 'Note on C4 (60) velocity 100' });
+    expect(describe([0x99, 36, 0])).toMatchObject({ kind: 'note-off', channel: 10, number: 36 });
+    expect(describe([0xb1, 74, 12])).toMatchObject({ kind: 'cc', channel: 2, number: 74, value: 12, text: 'CC 74 = 12' });
+    expect(describe([0xcf, 0])).toMatchObject({ kind: 'program', channel: 16, number: 0, text: 'Program 1' });
+    expect(describe([0xe0, 0, 64]).text).toBe('Bend +0');
+  });
+  it('tells system messages and a SysEx by its maker', () => {
+    expect(describe([0xf8]).kind).toBe('clock');
+    expect(describe([0xfa]).text).toBe('Start');
+    expect(describe([0xf0, 0x00, 0x20, 0x29, 0x01, 0xf7])).toMatchObject({ kind: 'sysex', maker: 'Novation' });
+    expect(makerOf([0xf0, 0x00, 0x20, 0x76, 0xf7])).toBe('Teenage Engineering');
+    expect(makerOf([0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7])).toBe('Universal non-real-time');
+  });
+  it('names notes with 60 as C4, and reads hex both ways', () => {
+    expect(noteName(36)).toBe('C2');
+    expect(noteName(61)).toBe('C#4');
+    expect(hex(fromHex('f0 7e 7f f7'))).toBe('F0 7E 7F F7');
+  });
+});
+
+group('traces', () => {
+  it('round-trip a midi-trace/1', () => {
+    const t = newTrace('cell-universe', '2026-12-05T10:00:00Z', [traced('tx', [0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7], 0, 'Circuit Tracks'), traced('rx', [0xb0, 1, 2], 12.345)]);
+    const text = writeTrace(t);
+    expect(JSON.parse(text).messageCount).toBe(2);
+    const back = readTrace(text);
+    expect(back).toMatchObject({
+      schema: 'midi-trace/1',
+      app: 'cell-universe',
+      messages: [
+        { dir: 'tx', port: 'Circuit Tracks', hex: 'F0 7E 7F 06 01 F7' },
+        { t: 12.3, dir: 'rx', hex: 'B0 01 02' },
+      ],
+    });
+  });
+  it('read a ko133.trace/1 capture as it is', () => {
+    const ko = JSON.stringify({
+      schema: 'ko133.trace/1',
+      capturedAt: '2026-01-01T00:00:00Z',
+      app: 'ko-multitool',
+      transport: 'webmidi',
+      messageCount: 1,
+      messages: [{ t: 0, dir: 'tx', events: [], hex: 'f0 00 20 76 33 40 f7' }],
+    });
+    expect(readTrace(ko)).toMatchObject({ schema: 'ko133.trace/1', messages: [{ t: 0, dir: 'tx', hex: 'F0 00 20 76 33 40 F7' }] });
+  });
+  it('say what is wrong with a file that is not one', () => {
+    expect(readTrace('nope')).toEqual({ problem: 'it is not JSON' });
+    expect(readTrace('{"schema":"x/1","messages":[]}')).toHaveProperty('problem');
+    expect(readTrace('{"schema":"midi-trace/1","messages":[{"t":0,"dir":"tx","hex":"zz"}]}')).toEqual({ problem: 'message 1 is not { t, dir, hex }' });
+  });
+});
+
+group('named controls', () => {
+  it('are kept on a device page and read back', () => {
+    const mine: NamedControl[] = [
+      { name: 'Filter', part: 'Synth 1', channel: 1, message: 'cc', number: 74, source: 'learned' },
+      { name: 'Reverb send', channel: 16, message: 'nrpn', number: 2 * 128 + 5, source: 'learned' },
+      { name: 'Pad', channel: 10, message: 'note', number: 60, source: 'learned' },
+      { name: 'Patch', channel: 1, message: 'program', source: 'learned' },
+    ];
+    const value = controlsValue(mine);
+    expect(value).toContainEqual({ name: 'Reverb send', channel: 16, nrpn: '2:5' });
+    expect(learnedControls({ controls: value })).toEqual(mine);
+    expect(learnedControls({ controls: [{ name: 'x', channel: 17, cc: 1 }, { name: 'y', channel: 1, cc: 200 }, 'z'] })).toEqual([]);
+    const page = readPage(`---\nkind: device\ncontrols:\n  - name: Filter\n    channel: 1\n    cc: 74\n---\n`);
+    expect('problems' in page ? [] : learnedControls(page.frontmatter)).toEqual([{ name: 'Filter', channel: 1, message: 'cc', number: 74, source: 'learned' }]);
+  });
+  it('label a message, a learned name over a driver’s', () => {
+    const driver = CIRCUIT_TRACKS_CONTROL.controls!({});
+    const index = indexControls(driver);
+    const cutoff = index.controls.get(addressOfMessage(describe([0xb0, 74, 64]))!);
+    expect(cutoff?.part).toBe('Synth 1');
+    expect(cutoff?.source).toBe('driver');
+    const over = indexControls([...driver, { name: 'My cutoff', channel: 1, message: 'cc', number: 74, source: 'learned' }]);
+    expect(over.controls.get('1:cc:74')?.name).toBe('My cutoff');
+  });
+  it('come from the EP-133’s driver: its CCs and every pad', () => {
+    const c = EP_133_CONTROL.controls!({});
+    expect(c.find((x) => x.message === 'cc' && x.number === 64)?.name).toBe('Sustain');
+    expect(c.filter((x) => x.message === 'note')).toHaveLength(48);
+    expect(indexControls(CIRCUIT_TRACKS_CONTROL.controls!({})).controls.get('1:cc:80')?.name).toBe('Macro 1 · Osc');
+  });
+  it('are learned: a knob as one CC with its range, an NRPN folded', () => {
+    const l = new Learner();
+    for (const v of [10, 40, 20]) l.take(describe([0xb0, 74, v]), 'A');
+    for (const b of [
+      [0xbf, 99, 2],
+      [0xbf, 98, 5],
+      [0xbf, 6, 100],
+    ])
+      l.take(describe(b), 'A');
+    l.take(describe([0x90, 60, 90]), 'A');
+    const heard = l.heard();
+    expect(heard.map((h) => h.message)).toEqual(['note', 'nrpn', 'cc']);
+    expect(heard[1]).toMatchObject({ channel: 16, number: 2 * 128 + 5, last: 100 });
+    expect(heard[2]).toMatchObject({ number: 74, count: 3, low: 10, high: 40, last: 20 });
+    l.clear();
+    expect(l.heard()).toEqual([]);
+  });
+});
+
+group('trace pages', () => {
+  it('keep a trace as a data page beside its file, linked to its device, a name never taken twice', async () => {
+    const { tracePages } = await import('../library/traces');
+    const trace = newTrace('cell-universe', '2026-12-05T10:00:00Z', [traced('tx', [0xf0, 0x00, 0x20, 0x29, 0x01, 0xf7], 0), traced('rx', [0xb0, 1, 2], 1500)]);
+    const got = await tracePages(trace, { title: 'Identity', dir: 'traces', sha256: async () => 'ab', taken: (n) => n === 'traces/identity', device: 'devices/circuit-tracks' });
+    expect(got.name).toBe('traces/identity-2');
+    expect(got.files.map((f) => f.path)).toEqual(['traces/identity-2.midi-trace.json', 'traces/identity-2.md']);
+    const page = got.files[1]!.data as string;
+    expect(page).toContain('format: midi-trace');
+    expect(page).toContain('source: "[[devices/circuit-tracks]]"');
+    expect(page).toContain('SysEx 1 from Novation');
+  });
+});

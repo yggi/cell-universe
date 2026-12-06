@@ -145,7 +145,7 @@ try {
   if (Math.abs(length - 3.35) > 0.02) fail.push(`take is ${length} s, not 3 s of noise and 300 ms of release and 50 ms before it`);
   if (process.env.SHOTS) await page.locator('section.take').screenshot({ path: `${process.env.SHOTS}/record.png` });
 
-  // The take saved opens as its page, where the editor's edge is dragged on the waveform and a cut placed (decision 027).
+  // The take saved opens as its page, where the editor's edge is dragged on the waveform and a cut placed (decision 028).
   step('editing the take');
   await page.locator('.takes article').getByRole('button', { name: 'Save' }).click();
   const wave = page.locator('.editor .wave');

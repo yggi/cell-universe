@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An edit layer over a view of a take (decision 027): what lies outside the selection shaded, its fades drawn,
+  // An edit layer over a view of a take (decision 028): what lies outside the selection shaded, its fades drawn,
   // its cuts marked, its two edges and its cuts dragged; given the view's geometry by the cell-ui widget it lies
   // over (`overlay`), and every value in seconds. It knows nothing of pages or recipes, so it can move to cell-ui
   // as its edit layer (yggi/cell-ui#25). Panning stays the widget's: only the handles stop it (`data-handle`).

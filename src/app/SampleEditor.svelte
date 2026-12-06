@@ -2,7 +2,7 @@
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles, fades, gain, reverse,
   // normalise), heard as it will sound, zoomed to the selection, chopped at cuts; then saved as a new recording beside
   // it, bounced to a file of its own, or chopped into several. Overwriting the original's recipe is a choice, asked.
-  // The pictures are cell-ui's Waveform and Spectrograph on one view, the edit drawn over both by TrimLayer (decision 027).
+  // The pictures are cell-ui's Waveform and Spectrograph on one view, the edit drawn over both by TrimLayer (decision 028).
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';

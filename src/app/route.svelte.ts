@@ -16,6 +16,7 @@ export const VIEWS = [
   { id: 'compose', label: 'Compose a pack', group: 'Do' },
   { id: 'import', label: 'Import', group: 'Do' },
   { id: 'record', label: 'Record', group: 'Do' },
+  { id: 'midi', label: 'MIDI log', group: 'Do' },
 ] as const satisfies readonly { id: string; label: string; group: string; kinds?: readonly LibraryPage['kind'][] }[];
 export type View = (typeof VIEWS)[number]['id'];
 
