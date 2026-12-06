@@ -466,8 +466,9 @@ button[aria-busy='true']::before {
   background: var(--accent-soft);
 }
 
-/* figures in cells, ruled between them; a short last row leaves the panel's own face, not a grey block */
-.cells {
+/* figures in cells, ruled between them; a short last row leaves the panel's own face, not a grey block. Named `ruled`,
+   not `cells`: webmidi's panels name their own rows `cells`, and a global rule of that name painted them */
+.ruled {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
   margin: 0;
@@ -477,12 +478,12 @@ button[aria-busy='true']::before {
 }
 /* each cell rules its own top and left edge, inside it, so a cell with a face of its own keeps its rules; the first
    row's and column's fall under the frame, and the last cell closes the row */
-.cells > * {
+.ruled > * {
   margin: -1px 0 0 -1px;
   box-shadow: inset 1px 1px 0 var(--line);
   min-width: 0;
 }
-.cells > :last-child {
+.ruled > :last-child {
   box-shadow:
     inset 1px 1px 0 var(--line),
     1px 0 0 var(--line);

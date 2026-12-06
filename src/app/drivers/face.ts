@@ -1,11 +1,12 @@
-// What a driver's own face is given by the remote control (decision 045): the device, the channels set, each part's
-// runtime by name (`RemoteControl.faces`), and where a touch goes, past the questions asked first (decision 022).
+// What a driver's screen line on its face is given (decision 047): the device, the channels set, the choice made, each
+// part's runtime by name (`DeviceFace.parts`), so a driver may write the screen and feed its parts what the device holds.
 import type { PanelRuntime } from '@yggi/webmidi/panels';
-import type { DevicePage } from '../../core';
+import type { DeviceFace, DevicePage } from '../../core';
 
-export interface FaceProps {
-  page: DevicePage;
-  channels: Readonly<Record<string, number>>;
-  runtimes: Readonly<Record<string, PanelRuntime>>;
-  onsend: (data: readonly number[]) => void;
+export interface ScreenProps {
+  readonly page: DevicePage;
+  readonly face: DeviceFace;
+  readonly channels: Readonly<Record<string, number>>;
+  readonly choice: string;
+  readonly runtimes: Readonly<Record<string, PanelRuntime>>;
 }

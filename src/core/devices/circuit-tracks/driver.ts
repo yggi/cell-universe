@@ -54,6 +54,11 @@ export const CIRCUIT_TRACKS_DRIVER: Driver = {
   ],
   read: readCircuitTracks,
   remoteControl: CIRCUIT_TRACKS_CONTROL,
+  samples: {
+    slots: { first: 1, last: 64, digits: 2 },
+    pull: { via: 'file', how: 'a .circuittrackspack read into the library, its 64 samples each a recording (decision 009)', standing: 'done' },
+    send: { via: 'file', how: 'a pack composed here, every sample rendered at 48 kHz, sent with Novation Components (decision 009)', standing: 'done' },
+  },
   capabilities: [
     { what: 'Packs read into the library', tier: 'read', standing: 'done', via: '.circuittrackspack files' },
     { what: 'Packs composed and built', tier: 'read', standing: 'done', via: 'a file, sent with Novation Components (decision 009)', issue: '#4' },

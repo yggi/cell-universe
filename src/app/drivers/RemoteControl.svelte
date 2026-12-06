@@ -5,16 +5,18 @@
   // being asked (decision 022). It follows the device
   // too: what the device's input sends moves the controls bound to it (a knob turned there turns here), the blocks below
   // included while they are closed, and nothing heard is sent back. Each part's MIDI channel is a setting here, the
-  // vendor's default until changed, kept in this browser per device. A driver that lays its device out itself gives its
-  // `Face`, drawn in place of the whole panel with the runtimes of the face's parts (`RemoteControl.faces`, decision 045).
+  // vendor's default until changed, kept in this browser per device. A remote control that declares its face as the
+  // device stands (`RemoteControl.face`, decision 047) is drawn so, each of its parts a runtime kept here; a driver may
+  // give the face its screen line (`Screen`).
   import { PanelRuntime } from '@yggi/webmidi/panels';
   import { PanelView } from '@yggi/webmidi/ui/panels';
   import { untrack, type Component } from 'svelte';
-  import type { FaceProps } from './face';
+  import type { ScreenProps } from './face';
+  import DeviceFace from './DeviceFace.svelte';
   import { channelsOf, programChange, type Caution, type DevicePage, type RemoteControl } from '../../core';
   import { devices } from '../devices.svelte';
 
-  let { page, control, Face }: { page: DevicePage; control: RemoteControl; Face?: Component<FaceProps> } = $props();
+  let { page, control, Screen }: { page: DevicePage; control: RemoteControl; Screen?: Component<ScreenProps> } = $props();
 
   const key = $derived(`cell-universe.remote-control.${page.name}`);
   const stored = (k: string): Record<string, unknown> => {
@@ -26,7 +28,8 @@
   };
   let picked = $derived(channelsOf(control, stored(key)));
   const channels = $derived(channelsOf(control, picked));
-  const parts = $derived(Face ? control.faces?.(channels) : undefined);
+  const laid = $derived(control.face?.(channels));
+  const parts = $derived(laid?.parts);
   const panel = $derived(control.panel(channels));
   const more = $derived(control.more?.(channels) ?? []);
   // a folded block is drawn only once opened, and stays drawn after: closing it again leaves its notes to release as any
@@ -207,8 +210,8 @@
       <button type="button" onclick={askAgain}>Ask again</button>
     </p>
   {/if}
-  {#if Face && parts}
-    <Face {page} {channels} runtimes={faceParts} onsend={send} />
+  {#if laid}
+    <DeviceFace {page} face={laid} {channels} runtimes={faceParts} onsend={send} {Screen} />
   {:else}
     <PanelView runtime={face} bar={false} onsend={send} />
   {/if}

@@ -45,7 +45,7 @@
       const item = s.item ? items.find((i) => i.name === s.item) : placedItem;
       const name = read?.name ?? placed?.name;
       const category = read ? categoryName(read.category) : typeof placedItem?.meta.category === 'number' ? categoryName(placedItem.meta.category) : undefined;
-      return { n, s, name, category, item, chosen: mem.track === `synth${n + 1}` };
+      return { n, s, name, category, item, chosen: memory.track(page) === `synth${n + 1}` };
     }),
   );
 

@@ -250,7 +250,7 @@
       <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
     </div>
 
-    <div class="params cells">
+    <div class="params ruled">
       <div>
         <span class="label">Start ms</span>
         <NumberField label="Start ms" min={0} step={0.1} value={ms(start)} onchange={(v) => set({ start: Math.min(toFrames(String(v)), end - 1) })} />

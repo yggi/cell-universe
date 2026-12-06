@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { PATCH_AT, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks/parameters';
 import { parameterPanel } from './parameter-panel';
 import { fieldById, liveMessages } from './circuit-tracks/editor';
+import { faceProblems, partsOf } from './device-face';
 import { channelsOf, CIRCUIT_TRACKS_CONTROL, DRIVERS, EP_133_CONTROL, isLive, programChange, type RemoteControl } from './index';
 
 const hex = (s: string) => s.split(/\s+/).map((h) => parseInt(h, 16));
@@ -66,8 +67,12 @@ describe('the Circuit Tracks remote control', () => {
     expect(r.move('tracks/midi1/macro1', { x: 1 })).toEqual([]);
   });
 
-  it('gives its face in parts for a view that lays the device out: each track’s knobs and pads, on its channel', () => {
-    const faces = CIRCUIT_TRACKS_CONTROL.faces!({ synth2: 6 });
+  it('stands its face as the device does: eight track buttons choosing each track’s knobs and pads, on its channel', () => {
+    const face = CIRCUIT_TRACKS_CONTROL.face!({ synth2: 6 });
+    expect(faceProblems(face)).toEqual([]);
+    expect(face.choices.map((c) => c.label)).toEqual(['Synth 1', 'Synth 2', 'MIDI 1', 'MIDI 2', 'Drum 1', 'Drum 2', 'Drum 3', 'Drum 4']);
+    expect(partsOf(face, 'drum2')).toEqual(['drum2-knobs', 'drum2-pads']);
+    const faces = face.parts;
     expect(Object.keys(faces)).toHaveLength(16);
     const knobs = new PanelRuntime(faces['synth2-knobs']!);
     expect(knobs.move('macro1', { x: 1 })).toEqual([hex('B5 50 7F')]);
@@ -86,6 +91,17 @@ describe('the Circuit Tracks remote control', () => {
 });
 
 describe('the EP-133 remote control', () => {
+  it('stands its face as the device does: the group buttons A–D in their column choosing the pads beside them (decision 047)', () => {
+    const face = EP_133_CONTROL.face!({ ep133: 3 });
+    expect(faceProblems(face)).toEqual([]);
+    expect(face.areas).toEqual(['top top top top', 'left groups pads right']);
+    expect(face.choices.map((c) => c.id)).toEqual(['A', 'B', 'C', 'D']);
+    expect(partsOf(face, 'C')).toEqual(['C-pads']);
+    expect(new PanelRuntime(face.parts['C-pads']!).strike('pads', 60, 100)).toEqual([hex('92 3C 64')]);
+    expect(new PanelRuntime(face.parts['top']!).move('x', { x: 1 })).toEqual([hex('B2 0C 7F')]);
+    for (const p of Object.values(face.parts)) expect(new PanelRuntime(p).panel.errors).toEqual([]);
+  });
+
   it('lays each group’s pads as the device does, three to a row: 7 8 9 / 4 5 6 / 1 2 3 / . 0 ENTER, a group at a time', () => {
     const r = play(EP_133_CONTROL);
     const a = r.panel.controls.find((c) => c.key === 'main/pads/A/pads')!;

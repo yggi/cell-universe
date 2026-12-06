@@ -10,9 +10,11 @@
  */
 
 import {
+  audition,
   downloadSlot,
   enumerate,
   fileInit,
+  filePlayback,
   formatBytes,
   greet,
   NATIVE_RATE,
@@ -21,14 +23,16 @@ import {
   parseDeviceInfo,
   parseStat,
   readMetadata,
+  regionFor,
   stat,
   toWav,
   type Session,
 } from '@yggi/ep133-sysex';
-import type { Placement } from '../format/library';
-import type { Driver, DeviceState, Fact, Held, Kept, Link, ReadOptions } from './driver';
-import { EP_133_CONTROL } from './ep-133-control';
-import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from './identity';
+import type { Placement } from '../../format/library';
+import type { Driver, DeviceState, Fact, Held, Kept, Link, ReadOptions } from '../driver';
+import { isSlot, mergePlacements, type SampleStore } from '../samples';
+import { EP_133_CONTROL } from './remote';
+import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from '../identity';
 
 /** TE's manufacturer id. */
 const TE = [0x00, 0x20, 0x76];
@@ -82,9 +86,13 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
   const entries = listing.entries.filter((e) => !e.isDir);
   out.push({ label: 'Sounds', value: `${entries.length} (${formatBytes(entries.reduce((a, e) => a + e.size, 0))})` });
 
+  // with `only`, the slots asked for are named and pulled, and every other keeps its last placement
+  const only = options.only ? new Set(options.only) : null;
+  const toName = only ? entries.filter((e) => only.has(ep133Slot(e.node))) : entries;
+  if (only) for (const slot of only) if (!entries.some((e) => ep133Slot(e.node) === slot)) problems.push(`slot ${slot} holds nothing`);
   const named: Named[] = [];
   const unread: string[] = [];
-  for (const [i, e] of entries.entries()) {
+  for (const [i, e] of toName.entries()) {
     if (signal?.aborted) break;
     const md = await readMetadata(session, nodeId(e.node));
     const raw = md.fields?.['name'];
@@ -100,7 +108,7 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
       rate: rate && Number.isInteger(rate) && rate > 0 ? rate : NATIVE_RATE,
       channels: num(md.fields?.['channels']) === 2 ? 2 : 1,
     });
-    onProgress?.({ phase: 'naming', done: i + 1, total: entries.length, current: label(e.node, name) });
+    onProgress?.({ phase: 'naming', done: i + 1, total: toName.length, current: label(e.node, name) });
   }
   if (unread.length) problems.push(`no metadata for slot${unread.length === 1 ? '' : 's'} ${unread.join(', ')}`);
 
@@ -143,16 +151,56 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
       onProgress?.({ phase: 'pulling', done: i + 1, total: toPull.length, current: label(s.node, s.name) });
     }
   }
-  if (signal?.aborted) problems.push(`stopped when asked: ${named.length} of ${entries.length} slots named, ${held.length} pulled`);
+  if (signal?.aborted) problems.push(`stopped when asked: ${named.length} of ${toName.length} slots named, ${held.length} pulled`);
 
   const byNode = new Map(named.map((s) => [s.node, s]));
-  const placements: Placement[] = entries.map((e) => {
+  const read: Placement[] = entries.map((e) => {
     const s = byNode.get(e.node);
     const k = s && unchanged(s);
     return { slot: ep133Slot(e.node), ...(s?.name ? { name: s.name } : {}), ...(k ? { item: k.item } : {}), ...(s?.crc ? { crc: s.crc } : {}) };
   });
+  const placements = only ? mergePlacements(read, only, options.placed ?? []) : read;
   return { facts: out, held, placements, problems };
 }
+
+/**
+ * A slot played on the device's own speaker (decision 047), by ep133-sysex's `audition`: a clean `STAT` of its node first
+ * (its `SAFETY.md`, rule 2), then `PLAYBACK` START of the whole file, the region clamped inside it by `regionFor`
+ * (PLAYBACK does not bounds-check, ep133-sysex `docs/firmware/read-path-audit.md` @ v0.3.0). Safe tier: nothing written.
+ */
+export async function auditionSlot(link: Link, slot: string): Promise<string | null> {
+  const session = link.ep133;
+  if (!session) return 'this connection does not speak the EP-133’s protocol';
+  if (!isSlot(EP_133_SAMPLES, slot)) return `${slot} is not a slot (001–999)`;
+  const node = Number(slot);
+  const st = await session.request((rid) => stat(rid, nodeId(node)));
+  const found = st.parsed?.status === 0 ? parseStat(st.parsed.payload) : null;
+  if (!found || found.node !== node || found.isDir) return `slot ${slot}: no clean STAT of its node, so it is not played`;
+  return (await audition(session, node, regionFor(found.size))) ? null : `slot ${slot}: the device refused to play it`;
+}
+
+/**
+ * What `auditionSlot` started, stopped: PLAYBACK STOP of the same slot's node, action 2 (ep133-sysex
+ * `docs/protocol/commands.md` @ v0.3.0, safe tier); no other node is named, since the docs say nothing of STOP's node.
+ */
+export async function silenceEp133(link: Link, slot: string): Promise<void> {
+  if (!link.ep133 || !isSlot(EP_133_SAMPLES, slot)) return;
+  await link.ep133.request((rid) => filePlayback(rid, nodeId(Number(slot)), 2));
+}
+
+/** Its samples (decision 047): 999 slots, pulled over its link; sent with TE's own tool, until a write tier stands here. */
+export const EP_133_SAMPLES: SampleStore = {
+  slots: { first: 1, last: 999, digits: 3 },
+  pull: { via: 'link', how: 'ep133-sysex v0.3.0: LIST, METADATA GET, STAT, GET', standing: 'done' },
+  send: {
+    via: 'vendor',
+    how: 'TE’s EP Sample Tool in a browser, from a WAV saved for the EP-133 here; sent from here only once ep133-sysex’s write tier replays the Sample Tool’s traces (decision 004)',
+    standing: 'done',
+  },
+
+  audition: auditionSlot,
+  silence: silenceEp133,
+};
 
 const label = (node: number, name?: string) => `${ep133Slot(node)}${name ? ` ${name}` : ''}`;
 
@@ -175,11 +223,14 @@ export const EP_133_DRIVER: Driver = {
     { pattern: /k\.?o\.?\s*(ii|2)/i, seen: "its MIDI port's name, assumed for its audio ports; not yet seen" },
   ],
   read: readEp133,
+  samples: EP_133_SAMPLES,
   remoteControl: EP_133_CONTROL,
   capabilities: [
     { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
     { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: LIST, METADATA GET, STAT, GET', issue: '#3' },
     { what: "Played live: the pads' notes, vibrato and sustain (a remote control)", tier: 'spec', standing: 'done', via: "TE's EP-133 guide, 14.1, 14.2 and 14.5 (decision 020)" },
+    { what: 'A slot heard on its own speaker', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: STAT, PLAYBACK (its audition)' },
+    { what: 'One slot pulled, the rest left as they were', tier: 'read', standing: 'done', via: 'the same reads, named and pulled for that slot alone' },
     {
       what: 'An audio interface: stereo in and out over USB, from OS 2.5',
       tier: 'read',

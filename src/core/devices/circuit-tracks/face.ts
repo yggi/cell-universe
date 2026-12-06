@@ -6,11 +6,12 @@
  * 4×8 pads between Note, Velocity, Gate, Pattern Settings and Mixer, FX, Record, Play. A control MIDI doesn't reach (no
  * CC, NRPN or note in the Programmer's Reference Guide) is drawn idle: there, dimmed, sending nothing.
  *
- * A track's knobs and pads are each a panel of its own (`knobsPanel`, `padsPanel`), so a driver's view stands them where
- * the device has them, its track buttons between; `wholePanel` is the same face in one panel, the tracks as tabs, for
- * anything that draws webmidi's panels as they come.
+ * A track's knobs and pads are each a panel of its own (`knobsPanel`, `padsPanel`), stood where the device has them by
+ * `circuitFace` (decision 047), the track buttons between; `wholePanel` is the same face in one panel, the tracks as
+ * tabs, for anything that draws webmidi's panels as they come.
  */
 import type { Panel, PanelNode } from '@yggi/webmidi/panels';
+import type { DeviceFace, FaceKey } from '../device-face';
 import { bindingOf } from '../parameter-panel';
 import { DRUM_SECTIONS } from './parameters';
 import type { TrackId } from './sysex';
@@ -48,10 +49,7 @@ export const TRACKS: readonly Track[] = [
 export const trackOf = (id: string): Track | undefined => TRACKS.find((t) => t.id === id);
 
 /** A button of the face MIDI doesn't reach: its name, and its second function printed small over it. */
-export interface FaceButton {
-  readonly label: string;
-  readonly legend?: string;
-}
+export type FaceButton = FaceKey;
 /**
  * The second functions, as webtracks.namirsab.dev draws the device (seen 2026-12-05) and the owner's photograph of it
  * shows (2026-12-06): Tap over Tempo, Click over Clear, Mutate over Duplicate, Setup over Save, Packs over Projects.
@@ -208,4 +206,29 @@ export function wholePanel(channels: Readonly<Record<string, number>>): Panel {
     ],
   });
   return { id: 'circuit-tracks-control', name: 'Circuit Tracks', children: [{ group: 'tracks', tabs: true, tint: '#2a2b2e', children: TRACKS.map(track) }] };
+}
+
+/**
+ * The face as the device stands (decision 047): the screen, the chosen track's knobs, the row of buttons, Preset, the
+ * eight track buttons and Patterns, then the chosen track's pads between the side columns. Its colours are the device's
+ * dark grey face and black keys, as it looks.
+ */
+export function circuitFace(channels: Readonly<Record<string, number>>): DeviceFace {
+  return {
+    choices: TRACKS.map((t) => ({ id: t.id, label: t.label, tint: t.tint, title: `${t.label}, channel ${channels[t.part]}` })),
+    chosen: 'synth1',
+    columns: [1, 'auto', 1],
+    areas: ['screen screen screen', 'knobs knobs knobs', 'row row row', 'tracks tracks tracks', 'left pads right'],
+    cells: {
+      screen: { kind: 'screen' },
+      knobs: { kind: 'part', part: '{choice}-knobs' },
+      row: { kind: 'keys', keys: FUNCTION_ROW, columns: 10 },
+      tracks: { kind: 'keys', keys: [PRESET, ...TRACKS.map((t) => ({ choice: t.id })), PATTERNS], columns: 10 },
+      left: { kind: 'keys', keys: LEFT_COLUMN, columns: 1, tall: true },
+      pads: { kind: 'part', part: '{choice}-pads' },
+      right: { kind: 'keys', keys: RIGHT_COLUMN, columns: 1, tall: true },
+    },
+    parts: Object.fromEntries(TRACKS.flatMap((t) => [[`${t.id}-knobs`, knobsPanel(t, channels[t.part]!)] as const, [`${t.id}-pads`, padsPanel(t, channels[t.part]!)] as const])),
+    look: { face: '#1f2023', key: '#141517', ink: '#e9e9ec', line: '#3a3c42' },
+  };
 }
