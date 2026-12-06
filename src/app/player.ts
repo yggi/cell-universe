@@ -1,6 +1,7 @@
 // A score played: its notes scheduled a little ahead of time (a lookahead of 300 ms, looked at every 100 ms), through a
 // plain synth in the browser or a MIDI output, at a tempo and a swing the person chooses (decision 012's play freedom).
 import { secondsAt, swing, type MidiFile } from '../core';
+import { output as audioOutput } from './audio';
 
 export interface Playing {
   stop(): void;
@@ -21,11 +22,9 @@ export function timed(file: MidiFile, tempo: number, swingAmount: number): Note[
   return file.notes.map((n) => ({ at: at(n.tick), length: Math.max(0.02, at(n.tick + n.ticks) - at(n.tick)), key: n.key, velocity: n.velocity, channel: n.channel }));
 }
 
-let context: AudioContext | null = null;
-
-function browserVoice(ctx: AudioContext, n: Note, t: number): void {
+function browserVoice(ctx: AudioContext, bus: AudioNode, n: Note, t: number): void {
   const out = ctx.createGain();
-  out.connect(ctx.destination);
+  out.connect(bus);
   const level = (n.velocity / 127) * 0.18;
   if (n.channel === 9) {
     const noise = ctx.createBufferSource();
@@ -56,6 +55,7 @@ export function play(notes: readonly Note[], output?: MIDIOutput): Playing {
   let next = 0;
   const channels = new Set(sorted.map((n) => n.channel));
   let tick: () => void;
+  let bus: GainNode | null = null;
   if (output) {
     const t0 = performance.now() + 100;
     tick = () => {
@@ -67,13 +67,16 @@ export function play(notes: readonly Note[], output?: MIDIOutput): Playing {
       }
     };
   } else {
-    context ??= new AudioContext();
-    const ctx = context;
+    // The app's one output (audio.ts), through a bus of this play's own, so stopping silences only this score.
+    const { context: ctx, node } = audioOutput();
+    const b = ctx.createGain();
+    b.connect(node);
+    bus = b;
     void ctx.resume();
     const t0 = ctx.currentTime + 0.1;
     tick = () => {
       const until = ctx.currentTime - t0 + 0.3;
-      for (; next < sorted.length && sorted[next]!.at <= until; next++) browserVoice(ctx, sorted[next]!, t0 + sorted[next]!.at);
+      for (; next < sorted.length && sorted[next]!.at <= until; next++) browserVoice(ctx, b, sorted[next]!, t0 + sorted[next]!.at);
     };
   }
   tick();
@@ -91,10 +94,7 @@ export function play(notes: readonly Note[], output?: MIDIOutput): Playing {
         const off = () => channels.forEach((c) => output.send([0xb0 | c, 123, 0]));
         off();
         setTimeout(off, 400); // again, after what the lookahead had already queued
-      } else if (context) {
-        void context.close();
-        context = null;
-      }
+      } else bus?.disconnect(); // what was already scheduled plays on into nothing and ends
     },
   };
 }
