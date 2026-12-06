@@ -99,15 +99,58 @@ describe('the take machine', () => {
     expect(m.arm(false)).toEqual([{ kind: 'end', to: 1500, why: 'disarm', armed: true }]);
   });
 
-  it('disarms itself after a kept take: one take an arming', () => {
+  it('keeps a take each time the trigger fires, until disarmed', () => {
     const twice = [Float32Array.from([...burst(200, 100, 400)[0]!, ...burst(200, 100, 400)[0]!])];
-    const { events } = run(twice, settings, { armAt: 0 });
+    const { events, machine } = run(twice, settings, { armAt: 0 });
     expect(events.map((e) => [e.kind, e.armed])).toEqual([
       ['start', true],
       ['end', true],
-      ['start', false],
-      ['end', false],
+      ['start', true],
+      ['end', true],
     ]);
+    expect(machine.keepsTakes).toBe(true);
+    expect(machine.arm(false)).toEqual([]);
+    expect(machine.keepsTakes).toBe(false);
+  });
+
+  it('starts the next take in the next block when one ends in a block, its attack in the pre-roll', () => {
+    // a take released, and loud again 60 ms later: in one block of 48000 the next waits for the next block
+    const input = burst(0, 100, 0);
+    const gap = burst(0, 0, 260);
+    const again = burst(0, 100, 300);
+    const m = new TakeMachine(RATE, 1, { ...TAKE_DEFAULTS, trigger: -20, release: 200 });
+    m.arm(true);
+    const one = m.push([Float32Array.from([...input[0]!, ...gap[0]!, ...again[0]!.subarray(0, ms(50))])]);
+    expect(one.events.map((e) => e.kind)).toEqual(['start', 'end']);
+    const two = m.push([again[0]!.subarray(ms(50))]);
+    expect(two.events[0]).toMatchObject({ kind: 'start', armed: true });
+    // the pre-roll: the 50 ms before the block, loud, the attack the block boundary would have cut
+    expect(two.keep[0]![0]!.length).toBe(ms(50));
+    expect(Math.max(...two.keep[0]![0]!)).toBeGreaterThan(0.4);
+  });
+
+  it('records a direct take whatever the trigger and the release, until stopped, then is disarmed', () => {
+    const m = new TakeMachine(RATE, 1, { ...TAKE_DEFAULTS, trigger: -20, release: 200 });
+    m.push([new Float32Array(1000)]);
+    expect(m.arm(true, true)).toEqual([{ kind: 'start', trigger: 1000, from: 1000, armed: true, direct: true }]);
+    // silence far past the release, then a burst over the trigger: one take, kept throughout
+    const a = m.push([new Float32Array(ms(500))]);
+    const b = m.push(burst(0, 100, 0));
+    expect(a.events).toEqual([]);
+    expect(b.events).toEqual([]);
+    expect(b.state).toBe('recording');
+    expect(m.arm(false)).toEqual([{ kind: 'end', to: 1000 + ms(600), why: 'disarm', armed: true }]);
+    expect(m.keepsTakes).toBe(false);
+  });
+
+  it('ends a direct take at its length, and is disarmed after it', () => {
+    const m = new TakeMachine(RATE, 1, { ...TAKE_DEFAULTS, trigger: -20, length: 1 });
+    m.arm(true, true);
+    const step = m.push([new Float32Array(RATE + 100)]);
+    expect(step.events).toEqual([{ kind: 'end', to: RATE, why: 'length', armed: true }]);
+    expect(m.keepsTakes).toBe(false);
+    // the trigger previews again after it
+    expect(m.push(burst(0, 50, 0)).events[0]).toMatchObject({ kind: 'start', armed: false });
   });
 
   it('reports releasing while below the trigger, and back when loud again', () => {
@@ -115,6 +158,17 @@ describe('the take machine', () => {
     expect(m.push([Float32Array.of(0, 0.5)]).state).toBe('triggered');
     expect(m.push([Float32Array.of(0, 0)]).state).toBe('releasing');
     expect(m.push([Float32Array.of(0.5)]).state).toBe('triggered');
+  });
+
+  it('keeps the pre-roll set when the take starts, changed while the input is open', () => {
+    const m = new TakeMachine(RATE, 1, { ...TAKE_DEFAULTS, trigger: -20, preRoll: 50 });
+    m.arm(true);
+    m.push([new Float32Array(RATE)]); // a second of silence: the ring full
+    m.set({ ...TAKE_DEFAULTS, trigger: -20, preRoll: 400 });
+    const step = m.push(burst(0, 100, 0));
+    const start = step.events[0] as { trigger: number; from: number };
+    expect(start.trigger - start.from).toBe(ms(400));
+    expect(step.keep[0]![0]!.length).toBe(ms(400));
   });
 
   it('refuses settings outside its bounds', () => {

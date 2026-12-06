@@ -1,26 +1,61 @@
-// The Record view's state (issue #14, decision 024): the input open or not, the take's settings, armed or previewing,
-// the state the recorder worker reports, and the takes waiting to be saved or let go.
+// The Record view's state (decision 024, #31): the input open or not, its monitoring, the take's settings, armed to keep
+// a take each time the trigger fires, or recording directly; the state the recorder worker reports, the take under way
+// drawn from the peaks it posts, and the session's takes, each saved as a recording page as soon as it ends (decision
+// 031), newest first: renamed, played, chopped or dropped here.
 
-import { decodeWav, peaksOfWav, samplePages, TAKE_DEFAULTS, type TakeEvent, type TakeSettings, type TakeState, type WavFormat } from '../core';
+import type { Clip } from '@yggi/cell-ui/widgets';
+import {
+  attachmentPath,
+  isItem,
+  PEAK_BLOCK,
+  samplePages,
+  TAKE_DEFAULTS,
+  type ItemPage,
+  type Peaks,
+  type TakeEvent,
+  type TakeSettings,
+  type TakeState,
+  type WavFormat,
+} from '../core';
 import { sha256 } from '../web/codec';
 import { keepPeaks } from '../web/peaks';
 import { dropTake, leftTakes, openCapture, readTake, type Capture } from '../web/recorder/capture';
-import type { TakeFile } from '../web/recorder/messages';
-import { route } from './route.svelte';
+import type { LivePeaks, TakeFile } from '../web/recorder/messages';
+import { MicRefused, type Refusal } from '../web/recorder/refused';
+import { readBytes } from '../web/store';
+import { play, stop } from './audio';
+import { chop } from './edits.svelte';
+import { remove, retitle } from './pages.svelte';
 import { now, session } from './session.svelte';
 
-/** A take on disk, read back for a look before it is saved. */
-export interface Pending {
-  readonly path: string;
-  readonly bytes: Uint8Array;
-  readonly channels: readonly Float32Array[];
-  readonly rate: number;
-  /** The gain it was recorded at, dB: the page's recipe. */
-  readonly gain: number;
-  readonly why?: TakeFile['why'];
-  readonly source: string;
+/** A take of this session, saved: its page, and what drew it before its file was read. */
+export interface SessionTake {
+  readonly page: string;
   readonly at: string;
+  readonly why: TakeFile['why'] | 'recovered';
+  readonly direct: boolean;
+  readonly peaks?: Peaks;
 }
+
+/** The take under way: its peaks as they come, a min and a max a block. */
+export interface LiveTake {
+  readonly id: number;
+  readonly rate: number;
+  readonly minmax: Float32Array;
+  readonly direct: boolean;
+}
+
+/** How the recorder stands: previewing, armed to keep a take on each trigger, or recording directly. */
+export type Mode = 'preview' | 'armed' | 'direct';
+
+const KEPT = 'cell-universe:record:takes';
+
+/** A take's title: its time, to the second, as a name. */
+export const takeTitle = (at: string) =>
+  `Take ${at
+    .replace('T', ' ')
+    .replace(/(\.\d+)?Z$/, '')
+    .replace(/:/g, '.')}`;
 
 class Recorder {
   capture = $state.raw<Capture | undefined>();
@@ -33,23 +68,44 @@ class Recorder {
   trigger = $state<number>(-40);
   triggerOn = $state(true);
   release = $state(600);
-  releaseOn = $state(false);
+  releaseOn = $state(true);
   length = $state(TAKE_DEFAULTS.length);
-  armed = $state(false);
-  /** The page's arms and disarms, counted, so a state from before the last is not taken for its end. */
+  preRoll = $state(TAKE_DEFAULTS.preRoll);
+  monitoring = $state(false);
+  /** The monitor's volume, 0 to 1. */
+  volume = $state(0.7);
+  mode = $state<Mode>('preview');
+  /** The page's arms and disarms, counted, so a state from before the last is not taken for its end (#20). */
   private arming = 0;
   state = $state<TakeState>('waiting');
+  /** A clip the meter latched. */
+  clip = $state<Clip>(null);
   /** The last take's start and end, as the machine reported them, previewed or recorded. */
   last = $state.raw<{ start?: TakeEvent; end?: TakeEvent }>({});
-  pending = $state.raw<readonly Pending[]>([]);
+  live = $state.raw<LiveTake | null>(null);
+  takes = $state.raw<readonly SessionTake[]>(readKept());
+  /** Takes on their way to the library. */
+  saving = $state(0);
   error = $state('');
+  /** Why the microphone was refused, for the help beside the error. */
+  refusal = $state<Refusal | null>(null);
+  /** The take playing, by page. */
+  playing = $state<string | null>(null);
+
+  private grow = new Float32Array(0);
+  private liveId = -1;
+  private chain: Promise<unknown> = Promise.resolve();
+
+  get armed(): boolean {
+    return this.mode !== 'preview';
+  }
 
   settings(): TakeSettings {
     return {
       gain: this.gain,
       trigger: this.triggerOn ? this.trigger : null,
       release: this.releaseOn ? this.release : null,
-      preRoll: TAKE_DEFAULTS.preRoll,
+      preRoll: this.preRoll,
       length: this.length,
     };
   }
@@ -57,6 +113,7 @@ class Recorder {
   async open(): Promise<void> {
     this.close();
     this.error = '';
+    this.refusal = null;
     try {
       this.capture = await openCapture({
         deviceId: this.deviceId || undefined,
@@ -65,22 +122,25 @@ class Recorder {
         settings: this.settings(),
         onstate: (m) => {
           this.state = m.state;
-          // the take ended: one take an arming; a state sent before the worker saw the last arm says nothing of it (#20)
-          if (m.arming === this.arming && this.armed && !m.armed) this.armed = false;
+          // a take ended a direct recording, or a length a triggerless one; a state from before the last arm says nothing (#20)
+          if (m.arming === this.arming && this.armed && !m.armed) this.mode = 'preview';
           for (const e of m.events) this.last = e.kind === 'start' ? { start: e } : { ...this.last, end: e };
+          if (m.live) this.grow_(m.live, m.events);
         },
-        ontake: (t) => void this.received(t),
+        ontake: (t) => void this.keep(t),
         onerror: (message) => (this.error = message),
       });
+      this.capture.monitor(this.monitoring, this.volume);
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
+      if (e instanceof MicRefused) this.refusal = e.refusal;
     }
   }
 
   close(): void {
     this.capture?.stop();
     this.capture = undefined;
-    this.armed = false;
+    this.mode = 'preview';
     this.state = 'waiting';
   }
 
@@ -89,69 +149,148 @@ class Recorder {
     this.capture?.set(this.settings());
   }
 
+  /** The monitor as set: after any change. */
+  monitor(): void {
+    this.capture?.monitor(this.monitoring, this.volume);
+  }
+
+  /** Armed, a take is kept each time the trigger fires (or one, at once, with no trigger); disarmed, previewed. */
   arm(armed: boolean): void {
-    this.armed = armed;
+    this.mode = armed ? 'armed' : 'preview';
     this.capture?.arm(armed, this.format, ++this.arming);
   }
 
-  private async received(t: TakeFile, recovered = false): Promise<void> {
-    const bytes = await readTake(t.path);
-    const decoded = decodeWav(bytes);
-    if ('problem' in decoded) {
-      this.error = `${t.path}: ${decoded.problem}`;
-      return;
+  /** A take now, whatever the trigger and the release, until stopped or its length. */
+  record(on: boolean): void {
+    this.mode = on ? 'direct' : 'preview';
+    this.capture?.arm(on, this.format, ++this.arming, on);
+  }
+
+  /** The take under way's peaks, appended as the worker posts them. */
+  private grow_(p: LivePeaks, events: readonly TakeEvent[]): void {
+    if (p.take !== this.liveId) {
+      this.liveId = p.take;
+      this.grow = new Float32Array(Math.max(4096, p.minmax.length * 2));
     }
-    const p: Pending = {
-      path: t.path,
-      bytes,
-      channels: decoded.channels,
-      rate: decoded.rate,
-      gain: recovered ? 0 : this.gain,
-      ...(recovered ? {} : { why: t.why }),
-      source: `input: ${this.capture?.label ?? 'an audio input'}`,
-      at: now(),
+    const need = (p.from + p.minmax.length / 2) * 2;
+    if (need > this.grow.length) {
+      const more = new Float32Array(Math.max(need, this.grow.length * 2));
+      more.set(this.grow);
+      this.grow = more;
+    }
+    this.grow.set(p.minmax, p.from * 2);
+    const direct = events.some((e) => e.kind === 'start' && e.direct) || (this.live?.id === p.take && this.live.direct);
+    this.live = { id: p.take, rate: this.capture?.rate ?? 48000, minmax: this.grow.subarray(0, need), direct };
+  }
+
+  /** A take ended: saved as a recording page at once, its file in OPFS let go once the page holds it (decision 031). */
+  private keep(t: TakeFile, recovered = false): Promise<unknown> {
+    this.saving++;
+    const source = recovered ? 'input: a take left by a closed tab' : `input: ${this.capture?.label ?? 'an audio input'}`;
+    const gain = recovered ? 0 : this.gain;
+    const at = now();
+    const run = async () => {
+      try {
+        const bytes = await readTake(t.path);
+        const title = takeTitle(at);
+        const got = await samplePages(
+          { name: `${title}.wav`, bytes },
+          {
+            dir: 'recordings/takes',
+            sha256,
+            added: at,
+            tags: ['recorded'],
+            title,
+            ...(gain ? { recipe: { gain } } : {}),
+            source,
+            note: recovered ? 'Recorded, and found again after the tab that recorded it closed.' : `Recorded from ${source.replace(/^input: /, '')}.`,
+            taken: (n) => !!session.library?.pages.has(n),
+          },
+        );
+        if ('problem' in got) throw new Error(got.problem);
+        await session.write(got.files);
+        const peaks: Peaks | undefined = t.minmax.length && t.rate ? { block: PEAK_BLOCK, rate: t.rate, frames: t.frames, minmax: t.minmax } : undefined;
+        if (peaks) await keepPeaks(session.store!, got.hash, peaks); // decision 030
+        await dropTake(t.path);
+        const page = got.files[1]!.path.replace(/\.md$/, '');
+        this.takes = [{ page, at, why: recovered ? 'recovered' : t.why, direct: t.direct, ...(peaks ? { peaks } : {}) }, ...this.takes];
+        writeKept(this.takes);
+        if (this.live?.id === t.id) this.live = null; // the take under way is now the newest in the list
+      } catch (e) {
+        this.error = `The take ${t.path} stays in the browser's storage, unsaved: ${e instanceof Error ? e.message : String(e)}`;
+      } finally {
+        this.saving--;
+      }
     };
-    this.pending = [p, ...this.pending];
+    return (this.chain = this.chain.then(run));
   }
 
-  /** Takes a closed or crashed tab left on disk. */
+  /** Takes a closed or crashed tab left on disk, saved as any other. */
   async recover(): Promise<void> {
-    const known = new Set(this.pending.map((p) => p.path));
     for (const path of await leftTakes())
-      if (!known.has(path)) await this.received({ path, frames: 0, rate: 0, channels: 0, format: 'float32', trigger: 0, from: 0, why: 'disarm' }, true);
+      await this.keep({ path, frames: 0, rate: 0, channels: 0, format: 'float32', trigger: 0, from: 0, why: 'disarm', direct: false, minmax: new Float32Array(0), id: 0 }, true);
   }
 
-  /** A take saved as a recording page (file raw, gain in the recipe), its file in OPFS let go, and the page opened. */
-  save(p: Pending, title: string): Promise<boolean> {
-    return session.task('Saving the take…', async () => {
-      const got = await samplePages(
-        { name: `${title}.wav`, bytes: p.bytes },
-        {
-          dir: 'recordings/takes',
-          sha256,
-          added: p.at,
-          tags: ['recorded'],
-          title,
-          ...(p.gain ? { recipe: { gain: p.gain } } : {}),
-          source: p.source,
-          note: `Recorded from ${p.source.replace(/^input: /, '')}.`,
-        },
-      );
-      if ('problem' in got) throw new Error(got.problem);
-      await session.write(got.files);
-      const peaks = peaksOfWav(p.bytes);
-      if (!('problem' in peaks)) await keepPeaks(session.store!, got.hash, peaks); // decision 030
-      await dropTake(p.path);
-      this.pending = this.pending.filter((x) => x !== p);
-      session.status = `Saved ${title}.`;
-      const page = got.files[1]!.path.replace(/\.md$/, '');
-      route.go('recordings', page);
-    });
+  /** The session's takes whose pages are still in the library. */
+  pageOf(t: SessionTake): ItemPage | undefined {
+    const p = session.library?.pages.get(t.page);
+    return isItem(p) ? p : undefined;
   }
 
-  async discard(p: Pending): Promise<void> {
-    await dropTake(p.path);
-    this.pending = this.pending.filter((x) => x !== p);
+  rename(t: SessionTake, title: string): Promise<boolean> {
+    const page = this.pageOf(t);
+    return page ? retitle(page, title) : Promise.resolve(false);
+  }
+
+  /** The take's page and file deleted, with the toast's Undo; it leaves the session's list. */
+  async drop(t: SessionTake): Promise<void> {
+    const page = this.pageOf(t);
+    if (this.playing === t.page) this.stop();
+    if (page && !(await remove(page))) return;
+    this.takes = this.takes.filter((x) => x !== t);
+    writeKept(this.takes);
+  }
+
+  async play(t: SessionTake): Promise<void> {
+    const page = this.pageOf(t);
+    if (!page?.attachment || !session.store) return;
+    this.playing = t.page;
+    await play(await readBytes(session.store, attachmentPath(page.name, page.attachment)));
+  }
+
+  stop(): void {
+    stop();
+    this.playing = null;
+  }
+
+  /** The take chopped at the cuts (frames): an edit a slice beside it, the take unchanged (decision 019). */
+  chop(t: SessionTake, cuts: readonly number[]): Promise<boolean> {
+    const page = this.pageOf(t);
+    return page ? chop(page, page.recipe ?? {}, cuts, page.title) : Promise.resolve(false);
+  }
+
+  /** Let the session's list go; the pages stay in the library. */
+  clearList(): void {
+    this.takes = [];
+    writeKept(this.takes);
+  }
+}
+
+// The session's list survives a reload of the tab: its pages are the library's, so only their names and peaks' absence.
+function readKept(): SessionTake[] {
+  try {
+    const raw = sessionStorage.getItem(KEPT);
+    return raw ? (JSON.parse(raw) as SessionTake[]).map(({ page, at, why, direct }) => ({ page, at, why, direct })) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeKept(takes: readonly SessionTake[]): void {
+  try {
+    sessionStorage.setItem(KEPT, JSON.stringify(takes.map(({ page, at, why, direct }) => ({ page, at, why, direct }))));
+  } catch {
+    // a private window: the list lives as long as the page
   }
 }
 

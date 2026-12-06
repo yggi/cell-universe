@@ -15,7 +15,7 @@ A browser page's main thread stalls (a layout, a garbage collection, a tab in th
 - **Gain**, ±24 dB, applied to what the meter shows and what the trigger hears; the file keeps the input as it came, the gain goes in the page's recipe (`gain:`), so a take can be made quieter or louder again without loss.
 - **Trigger**, −60 to 0 dBFS, or off: a take starts on the first sample at or over it after the gain, with 50 ms of what came before; off, a take starts on arming.
 - **Release**, 50 to 5000 ms, or off: a take ends that long after the last sample over the trigger; off, it ends on disarming or at its length (1 to 600 s, 30 by default).
-- The machine runs whether armed or not: **unarmed it previews**, reporting the start and the end it would record and keeping nothing; **armed it records** the same take, sample for sample, then disarms itself: one take an arming.
+- The machine runs whether armed or not: **unarmed it previews**, reporting the start and the end it would record and keeping nothing; **armed it records** the same take, sample for sample; it stays armed for the next take until disarmed, and a direct take ignores the trigger and the release ([decision 031](031-takes-are-saved-as-they-end.md)).
 - The page counts its arms and disarms and the worker echoes the last it applied in each state, so a state sent before the worker saw an arm is not taken for its take's end (#20: it disarmed the page in 2 cold runs of 60 while the worker recorded).
 
 **Audio never passes the page** (cell-ui's decision 004): an AudioWorklet batches the input into 512-frame blocks and posts them on a port of their own to a recorder worker (`src/web/recorder/`), which runs the machine and, armed, writes the take as a WAV into OPFS (`takes/`) through a synchronous handle: the header first, the samples as they come, flushed each second, the header rewritten at the end.
@@ -26,7 +26,7 @@ A take a tab closed on is found in `takes/` the next time Record opens, its head
 
 **The file is 32-bit float** by default and 24-bit on request (rounded, what clips counted); it is recorded at the input's rate, 44.1, 48 or 96 kHz, and another rate is an edit, not a setting.
 
-**A take kept is a recording page** under `recordings/takes/`, tagged `recorded`, its source the input's name, opened at once so the sample editor trims it (decision 019).
+**A take kept is a recording page** under `recordings/takes/`, tagged `recorded`, its source the input's name, saved as it ends and listed in the view ([decision 031](031-takes-are-saved-as-they-end.md)).
 
 ## Why not the others
 

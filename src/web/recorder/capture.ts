@@ -15,7 +15,10 @@ export interface Capture {
   readonly channels: number;
   readonly label: string;
   set(settings: TakeSettings): void;
-  arm(armed: boolean, format: WavFormat, arming: number): void;
+  /** Arm or disarm; `direct`, a take starts now whatever the trigger and runs until disarmed. */
+  arm(armed: boolean, format: WavFormat, arming: number, direct?: boolean): void;
+  /** The input heard on the output at `volume` (0 to 1), or not: through the audio graph, never the page. */
+  monitor(on: boolean, volume: number): void;
   stop(): void;
 }
 
@@ -65,6 +68,10 @@ export async function openCapture(o: CaptureOptions): Promise<Capture> {
   worker.onerror = (e) => o.onerror(e.message);
   source.connect(node);
   const tap = analyserTap(source, channels);
+  // Monitoring: the input to the output through a gain, silent until asked (headphones: a speaker feeds back).
+  const monitor = context.createGain();
+  monitor.gain.value = 0;
+  source.connect(monitor).connect(context.destination);
   await context.resume();
   return {
     tap,
@@ -72,10 +79,15 @@ export async function openCapture(o: CaptureOptions): Promise<Capture> {
     channels,
     label: stream.getAudioTracks()[0]?.label ?? 'input',
     set: (settings) => send({ type: 'settings', settings }),
-    arm: (armed, format, arming) => send({ type: 'arm', armed, format, arming }),
+    arm: (armed, format, arming, direct = false) => send({ type: 'arm', armed, format, arming, direct }),
+    monitor(on, volume) {
+      // a short glide, so switching it makes no click
+      monitor.gain.setTargetAtTime(on ? volume : 0, context.currentTime, 0.015);
+    },
     stop() {
       send({ type: 'stop' });
       tap.stop();
+      monitor.disconnect();
       source.disconnect();
       for (const t of stream.getTracks()) t.stop();
       void context.close();

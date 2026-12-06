@@ -31,4 +31,14 @@ describe('a take as a recording page', () => {
     expect(item).toMatchObject({ kind: 'recording', recipe: { gain: 6 }, source: { text: 'input: USB Audio' }, bits: 32, channels: 2, frames: 4 });
     expect(page!.data).toContain('Recorded from USB Audio.');
   });
+
+  it('takes a free name when given what is taken: two takes in one second', async () => {
+    const bytes = encodeWavFloat32([Float32Array.of(0, 0.25)], 48000);
+    const options = { dir: 'recordings/takes', sha256, title: 'Take 2026-12-06 14.03.22' };
+    const first = await samplePages({ name: 't.wav', bytes }, options);
+    const second = await samplePages({ name: 't.wav', bytes }, { ...options, taken: (n) => n === 'recordings/takes/take-2026-12-06-14-03-22' });
+    if ('problem' in first || 'problem' in second) throw new Error('no page');
+    expect(first.files.map((f) => f.path)).toEqual(['recordings/takes/take-2026-12-06-14-03-22.wav', 'recordings/takes/take-2026-12-06-14-03-22.md']);
+    expect(second.files.map((f) => f.path)).toEqual(['recordings/takes/take-2026-12-06-14-03-22-2.wav', 'recordings/takes/take-2026-12-06-14-03-22-2.md']);
+  });
 });
