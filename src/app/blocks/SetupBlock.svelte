@@ -1,8 +1,8 @@
 <script lang="ts">
-  // A setup (decision 048): its devices, each plugged in or not, then its wires, the USB ones each device has to the
+  // A setup (decisions 048 and 049): its graph, its devices as nodes and its wires between them, then its wires as lists, the USB ones each device has to the
   // computer and the routes the person declared, each absent, unverified, verified or failed, checked here where it can
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
-  // sentence. On a setup's page, routes are added and removed.
+  // sentence. On a setup's page, routes are added and removed, or drawn on the graph from one node to another.
   import { COMPUTER, listenPath, stateOf, type Route, type SetupPage, type Signal, type Wire, type WireState } from '../../core';
   import { devices } from '../devices.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
@@ -29,12 +29,29 @@
     for (const w of graph.wires) if (stateOfWire(w) !== 'absent' && setups.checkable(w, graph.wires) && !setups.checks[w.key]) await setups.check(w, graph.wires);
   }
 
+  // the graph, and Svelte Flow with it, fetched when a setup is first shown
+  const graphView = import('../setups/SetupGraph.svelte');
+
+  // the wire chosen on the graph, shown in the lists
+  let selected = $state<string | null>(null);
+  let lists = $state<HTMLElement>();
+  $effect(() => {
+    if (selected) lists?.querySelector(`[data-wire="${CSS.escape(selected)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+
   // a route being added: from, to, what it carries, its jacks
   let from = $state(COMPUTER);
   let to = $state('');
   let signal = $state<Signal>('audio');
   let out = $state('');
   let into = $state('');
+  let outField = $state<HTMLInputElement>();
+  /** A route drawn on the graph: the form takes its ends, for the person to say what it carries and add it. */
+  function drawn(a: string, b: string) {
+    from = a;
+    to = b;
+    outField?.focus();
+  }
   const ends = $derived([COMPUTER, ...devices.pages().map((p) => p.name)]);
   function add() {
     if (!page || !to || from === to) return;
@@ -51,21 +68,27 @@
     <button class="ghost" disabled={!!setups.checking} onclick={checkAll}>{setups.checking ? 'Checking…' : 'Check all'}</button>
   </p>
 
-  <h3 class="label">Devices</h3>
-  <ul class="nodes">
-    {#each graph.nodes as n (n.id)}
-      <li>
-        <span class="led" class:on={online(n.id)} title={online(n.id) ? 'plugged in' : 'not plugged in'}></span>
-        {#if n.device}<a href="#/devices/{n.id}">{n.title}</a>{:else}<span>{n.title}</span>{/if}
-        <span class="soft small">{n.id === COMPUTER ? 'where the app runs' : n.driver ? `${n.driver.maker} ${n.driver.name}` : n.device ? '' : 'no such device page'}</span>
-      </li>
-    {/each}
-  </ul>
+  {#await graphView then { default: SetupGraph }}
+    <SetupGraph
+      nodes={graph.nodes}
+      wires={graph.wires}
+      stateOf={stateOfWire}
+      {online}
+      title={(n) => setups.title(n)}
+      checking={setups.checking}
+      {selected}
+      onselect={(k) => (selected = k)}
+      onconnect={page ? drawn : undefined}
+    />
+  {:catch}
+    <p class="soft small">The graph couldn't be fetched (offline before it was first shown here): the lists below say the same.</p>
+  {/await}
+  {#if page}<p class="soft small tip">Draw a route from a device's right to another's left; choose a wire to find it below.</p>{/if}
 
   {#snippet row(w: Wire)}
     {@const s = stateOfWire(w)}
     {@const check = setups.checks[w.key]}
-    <li data-state={s}>
+    <li data-state={s} data-wire={w.key} class:selected={selected === w.key}>
       <span class="state {s}">{SAY[s]}</span>
       <span class="what">
         <span class="sig">{w.signal === 'midi' ? 'MIDI' : 'Audio'}</span>
@@ -91,23 +114,25 @@
     </li>
   {/snippet}
 
-  <h3 class="label">Over USB</h3>
-  {#if usb.length}<ul class="wires">
-      {#each usb as w (w.key)}{@render row(w)}{/each}
-    </ul>{:else}<p class="soft">No device in it reaches the computer over USB.</p>{/if}
+  <div bind:this={lists}>
+    <h3 class="label">Over USB</h3>
+    {#if usb.length}<ul class="wires">
+        {#each usb as w (w.key)}{@render row(w)}{/each}
+      </ul>{:else}<p class="soft">No device in it reaches the computer over USB.</p>{/if}
 
-  <h3 class="label">Routes</h3>
-  {#if cables.length}<ul class="wires">
-      {#each cables as w (w.key)}{@render row(w)}{/each}
-    </ul>
-  {:else}<p class="soft">{page ? 'None declared yet: add how the devices are cabled below.' : 'Save this setup as a page to declare how the devices are cabled.'}</p>{/if}
+    <h3 class="label">Routes</h3>
+    {#if cables.length}<ul class="wires">
+        {#each cables as w (w.key)}{@render row(w)}{/each}
+      </ul>
+    {:else}<p class="soft">{page ? 'None declared yet: add how the devices are cabled below.' : 'Save this setup as a page to declare how the devices are cabled.'}</p>{/if}
+  </div>
 
   {#if page}
     <form class="add" onsubmit={(e) => (e.preventDefault(), add())}>
       <select bind:value={from} aria-label="Route from">
         {#each ends as n (n)}<option value={n}>{setups.title(n)}</option>{/each}
       </select>
-      <input bind:value={out} placeholder="its output (optional)" aria-label="Its output" />
+      <input bind:this={outField} bind:value={out} placeholder="its output (optional)" aria-label="Its output" />
       <span>→</span>
       <select bind:value={to} aria-label="Route to">
         <option value="" disabled>to…</option>{#each ends as n (n)}<option value={n}>{setups.title(n)}</option>{/each}
@@ -128,7 +153,7 @@
     gap: 0.4rem;
     align-items: center;
     flex-wrap: wrap;
-    margin: 0;
+    margin: 0 0 0.75rem;
   }
   .sum button {
     margin-left: auto;
@@ -139,14 +164,12 @@
   .bad {
     color: var(--warn);
   }
-  .nodes,
   .wires {
     list-style: none;
     margin: 0;
     padding: 0;
     border-top: 1px solid var(--line);
   }
-  .nodes li,
   .wires li {
     display: flex;
     gap: 0.6rem;
@@ -156,18 +179,11 @@
     padding: 0.3rem 0.25rem;
     border-bottom: 1px solid var(--line);
   }
-  .nodes a {
-    color: var(--text);
+  .wires li.selected {
+    background: var(--accent-soft);
   }
-  .led {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--faint);
-  }
-  .led.on {
-    background: var(--ok);
-    box-shadow: 0 0 6px var(--ok);
+  .tip {
+    margin: 0.4rem 0 0;
   }
   .state {
     font-size: var(--fs-xs);

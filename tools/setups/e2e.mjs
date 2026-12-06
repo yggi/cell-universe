@@ -132,6 +132,26 @@ try {
   expect(notes >= 1, `Drum 1 played on channel 10: ${notes} notes`);
   await shot(page, '2-checked');
 
+  step('the graph: three nodes, a wire each, the route green with its signal moving, chosen to find it below');
+  const nodes = await page.locator('.svelte-flow__node').count();
+  expect(nodes === 3, `three nodes, the computer and both devices: ${nodes}`);
+  const drawnWires = await page.locator('g.wire').count();
+  const listed = await page.locator('.wires li').count();
+  expect(drawnWires === listed, `a wire drawn for each listed: ${drawnWires} drawn, ${listed} listed`);
+  const cable = page.locator('g.wire[data-wire="audio:cable:devices/circuit-tracks>devices/scarlett-2i2-usb"]');
+  expect(await cable.evaluate((g) => g.classList.contains('verified') && !!g.querySelector('animateMotion')), 'the route drawn verified, its signal moving');
+  await cable.locator('path').first().dispatchEvent('click');
+  await page.waitForTimeout(300);
+  expect(await route.evaluate((li) => li.classList.contains('selected')), 'the route chosen on the graph, marked in the list');
+
+  step('a route drawn on the graph: from the Circuit Tracks out to the computer in, taken by the form');
+  await page.locator('.svelte-flow__node[data-id="devices/circuit-tracks"] .svelte-flow__handle.source').click();
+  await page.locator('.svelte-flow__node[data-id="computer"] .svelte-flow__handle.target').click();
+  await page.waitForTimeout(200);
+  const ends = await page.evaluate(() => [...document.querySelectorAll('form.add select')].slice(0, 2).map((s) => s.value));
+  expect(ends.join(' ') === 'devices/circuit-tracks computer', `the form took the drawn route's ends: ${ends.join(' ')}`);
+  expect((await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Its output', 'the form asks for its output next');
+
   step('the cable pulled: checked again, the failure in words');
   await page.evaluate(() => (window.__cable = false));
   await route.getByRole('button', { name: 'Play and listen' }).click();
@@ -140,6 +160,7 @@ try {
   expect(/^FAILED/i.test(said), `the route failed: ${said}`);
   expect(said.includes('Circuit Tracks answers MIDI and was played, but no sound from Circuit Tracks reached Scarlett 2i2 USB'), `the finding: ${said}`);
   expect(said.includes('the signal stops between Circuit Tracks and Scarlett 2i2 USB'), `narrowed to the cable, the Scarlett's way on checked before: ${said}`);
+  expect(await cable.evaluate((g) => g.classList.contains('failed')), 'the route drawn failed');
   await shot(page, '3-failed');
 
   const text = await page.evaluate(async () => {
