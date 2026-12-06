@@ -30,8 +30,8 @@ import {
   type Session,
 } from '@yggi/ep133-sysex';
 import type { Placement } from '../../format/library';
-import type { Driver, DeviceState, Fact, Held, Kept, Link, ReadOptions } from '../driver';
-import { isSlot, mergePlacements, type SampleStore } from '../samples';
+import { emptyState, type Driver, type DeviceState, type Fact, type Held, type Kept, type Link, type ReadOptions } from '../driver';
+import { isSlot, mergePlacements, slotName, type SampleStore } from '../samples';
 import { EP_133_CONTROL } from './remote';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from '../identity';
 
@@ -39,15 +39,15 @@ import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from '../identi
 const TE = [0x00, 0x20, 0x76];
 
 /** A slot's address as the device shows it: `001` to `999`. */
-export const ep133Slot = (node: number): string => String(node).padStart(3, '0');
+export const ep133Slot = (node: number): string => slotName(EP_133_SAMPLES, node);
 
 export async function readEp133(link: Link, options: ReadOptions = {}): Promise<DeviceState> {
   const reply = await link.request(INQUIRY, isIdentityReply, 1000);
   const id = reply ? readIdentity(reply) : null;
-  if (!id) return { facts: [], held: [], placements: [], problems: ['no answer to the device inquiry within a second'] };
+  if (!id) return { ...emptyState(), problems: ['no answer to the device inquiry within a second'] };
   const te = id.manufacturer.length === 3 && id.manufacturer.every((b, i) => b === TE[i]);
-  if (!te) return { facts: identityFacts(id), held: [], placements: [], problems: ['the device that answered is not Teenage Engineering'] };
-  if (!link.ep133) return { facts: identityFacts(id), held: [], placements: [], problems: [] };
+  if (!te) return { ...emptyState(), facts: identityFacts(id), problems: ['the device that answered is not Teenage Engineering'] };
+  if (!link.ep133) return { ...emptyState(), facts: identityFacts(id) };
   return readSounds(link.ep133, identityFacts(id), options);
 }
 
@@ -210,7 +210,7 @@ export const EP_133_DRIVER: Driver = {
   name: 'EP-133 K.O. II',
   maker: 'Teenage Engineering',
   engines: [],
-  sampleRate: 46875,
+  sampleRate: NATIVE_RATE,
   recovery: "TE's web firmware updater (to be checked)",
   ports: [
     { pattern: /ep[-\s]?133/i, seen: '"EP-133 KO II MIDI 1" on desktop, KO-Multitool @ 8b4b49e' },

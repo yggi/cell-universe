@@ -24,6 +24,7 @@ import {
   type Parameter,
   type PatchField,
   type TrackId,
+  CIRCUIT_TRACKS_DRIVER,
 } from '../../../core';
 import { sha256 } from '../../../web/codec';
 import { chosen } from '../chosen.svelte';
@@ -312,7 +313,7 @@ class CircuitMemory {
 export const memory = new CircuitMemory();
 
 /** The Circuit Tracks' device pages that are plugged in: where a patch can be loaded. */
-export const onlineCircuits = (): DevicePage[] => devices.pages().filter((p) => p.driver === 'circuit-tracks' && !!devices.foundFor(p));
+export const onlineCircuits = (): DevicePage[] => devices.pages().filter((p) => p.driver === CIRCUIT_TRACKS_DRIVER.id && !!devices.foundFor(p));
 
 /**
  * A patch page's edits, by page, while it is open and after: what its editor shows and what Load sends, until saved as a

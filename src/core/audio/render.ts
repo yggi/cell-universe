@@ -8,14 +8,15 @@
 import type { Recipe } from '../format/library';
 import { decodeWav, encodeWav16, encodeWav24, encodeWavFloat32 } from '../wav';
 import { FILTER, resample } from './resample';
+import { SAMPLE_RATE } from '../circuit/pack';
 
 /** A device's sample format: mono 16-bit PCM at `rate`. */
 export interface Target {
   readonly rate: number;
 }
 
-export const CIRCUIT_TRACKS: Target = { rate: 48000 };
-export const EP_133: Target = { rate: 46875 };
+/** The Circuit Tracks' sample format, as its packs hold it. */
+export const CIRCUIT_TRACKS: Target = { rate: SAMPLE_RATE };
 
 /** Which version of the rendition's steps made a file: a cached rendition from another is made again. */
 export const RENDITION = 1;

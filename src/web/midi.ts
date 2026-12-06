@@ -3,6 +3,7 @@
 import { Session, type Transport } from '@yggi/ep133-sysex';
 import { listPorts, MidiAccess, MidiTransport } from '@yggi/webmidi/web';
 import type { Found, Link, Port } from '../core';
+import { EP_133_DRIVER } from '../core';
 
 export interface Midi {
   readonly access: MidiAccess;
@@ -132,7 +133,7 @@ export async function connectMidi(onChange: () => void): Promise<Midi | string> 
       const input = found.input && raw.inputs.get(found.input.id);
       const output = found.output && out(found.output.id);
       if (!input || !output) return `${found.name} needs an input and an output to be read`;
-      return linkOver(new MidiTransport(input, output), { ep133: found.driver.id === 'ep-133' });
+      return linkOver(new MidiTransport(input, output), { ep133: found.driver.id === EP_133_DRIVER.id });
     },
   };
 }

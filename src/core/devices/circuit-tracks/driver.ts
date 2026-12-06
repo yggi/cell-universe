@@ -10,6 +10,7 @@
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_THROUGH } from './jacks';
 import type { Driver, DeviceState, Held, Link } from '../driver';
 import { readPatchSysex } from '../../circuit/patch';
+import { SAMPLE_RATE } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
 
@@ -43,7 +44,7 @@ export const CIRCUIT_TRACKS_DRIVER: Driver = {
   name: 'Circuit Tracks',
   maker: 'Novation',
   engines: ['circuit'],
-  sampleRate: 48000,
+  sampleRate: SAMPLE_RATE,
   recovery: 'the previous pack kept as a backup by Components; a bootloader at power-on with Scales + Preset + Note',
   ports: [
     {
