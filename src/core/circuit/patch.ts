@@ -19,7 +19,8 @@ export const CATEGORIES = ['None', 'Arp', 'Bass', 'Bell', 'Classic', 'Drum', 'Ke
 export const categoryName = (category: number): string | undefined => CATEGORIES[category];
 
 export const PATCH_BYTES = 340;
-const NOVATION = [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64] as const;
+/** The start of every Circuit Tracks SysEx message: F0, Novation's id 00 20 29, the product type 01 64. */
+export const NOVATION = [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64] as const;
 
 /** A patch read: its 340 bytes, and what they say of themselves. */
 export interface CircuitPatch {

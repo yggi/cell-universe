@@ -49,12 +49,3 @@ export async function cellsAtTag(home: Store, tag: string, progress?: (done: num
   await keep(home, tag, files);
   return files;
 }
-
-/** Forget a tag's kept files. */
-export async function forgetTag(home: Store, tag: string): Promise<void> {
-  try {
-    await (await home.root.getDirectoryHandle(CACHE)).removeEntry(`cells-${tag}.json`);
-  } catch {
-    // nothing kept
-  }
-}

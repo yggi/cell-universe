@@ -3,7 +3,8 @@
   // with it.
   import { PACK_LAYOUT, type BundlePage, type CratePage } from '../core';
   import type { SubjectOf } from './contrib/types';
-  import { inCrate, inPack, makeCrate, packSlotsFor } from './edits.svelte';
+  import { inPack, packSlotsFor } from './edits.svelte';
+  import { addToCrate, makeCrate, takeOutOfCrate } from './organize.svelte';
   import { session } from './session.svelte';
 
   let { subject }: { subject: SubjectOf<'page'> } = $props();
@@ -19,7 +20,7 @@
   {#each crates as c (c.name)}
     {@const on = c.members.includes(page.name)}
     <li>
-      <button class="toggle" aria-pressed={on} disabled={session.busy} onclick={() => inCrate(c.name, page.name, !on)}>
+      <button class="toggle" aria-pressed={on} disabled={session.busy} onclick={() => (on ? takeOutOfCrate(c, [page.name]) : addToCrate(c, [page.name]))}>
         <span class="box">{on ? '■' : ''}</span><span class="t">{c.title}</span><span class="n num">crate · {c.members.length}</span>
       </button>
     </li>

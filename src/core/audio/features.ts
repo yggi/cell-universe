@@ -7,7 +7,7 @@
  * The measures read cell-ui's pure dsp (its FFT and McLeod's pitch estimator), the mono mix at the file's rate.
  */
 import { dbOf, estimatePitch, Spectra } from '@yggi/cell-ui/dsp';
-import { decodeWav } from '../wav';
+import { decodeWav, monoOf } from '../wav';
 
 export interface Features {
   readonly seconds: number;
@@ -212,10 +212,5 @@ export function featuresOfWav(wav: Uint8Array): Features | { readonly problem: s
   if ('problem' in d) return d;
   if (!d.channels.length) return { problem: 'no channels' };
   const n = Math.min(d.channels[0]!.length, FEATURES_SPAN * d.rate);
-  let mono = d.channels[0]!.subarray(0, n);
-  if (d.channels.length > 1) {
-    mono = new Float32Array(n);
-    for (const c of d.channels) for (let i = 0; i < n; i++) mono[i]! += c[i]! / d.channels.length;
-  }
-  return featuresOf(mono, d.rate);
+  return featuresOf(monoOf(d.channels, 0, n), d.rate);
 }

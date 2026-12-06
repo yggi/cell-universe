@@ -4,7 +4,7 @@ import { editView, queryOf } from '../views.svelte';
 import { askNote, askView } from '../pages.svelte';
 import { askNewBundle } from '../organize.svelte';
 import { dialogs } from '../dialogs.svelte';
-import { makeCrate } from '../edits.svelte';
+import { makeCrate } from '../organize.svelte';
 import { route, VIEWS } from '../route.svelte';
 import { session } from '../session.svelte';
 import { theme } from '../theme.svelte';

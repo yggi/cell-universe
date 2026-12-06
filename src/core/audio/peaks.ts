@@ -7,7 +7,7 @@
  * (24 bytes in all), then a min and a max for each block, little-endian float 32.
  */
 
-import { decodeWav } from '../wav';
+import { decodeWav, monoOf } from '../wav';
 
 /** Frames a block: 256, so a 300 s take at 48 kHz is 56,250 blocks, 450 KB, and a screen's column holds several. */
 export const PEAK_BLOCK = 256;
@@ -92,12 +92,7 @@ export function peaksOfWav(wav: Uint8Array): Peaks | { readonly problem: string 
   const d = decodeWav(wav);
   if ('problem' in d) return d;
   if (!d.channels.length) return { problem: 'no channels' };
-  let mono = d.channels[0]!;
-  if (d.channels.length > 1) {
-    mono = new Float32Array(mono.length);
-    for (const c of d.channels) for (let i = 0; i < mono.length; i++) mono[i]! += c[i]! / d.channels.length;
-  }
-  return peaksOf(mono, d.rate);
+  return peaksOf(monoOf(d.channels), d.rate);
 }
 
 /**

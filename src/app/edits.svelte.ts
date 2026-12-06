@@ -2,7 +2,6 @@
 // made, a file downloaded. Each is a write of whole pages through the session, so the tree and the views follow.
 import { download } from './files';
 import {
-  adding,
   attachmentPath,
   bouncedPage,
   compositionOf,
@@ -21,13 +20,8 @@ import {
   firstEmpty,
   fitsSlot,
   isItem,
-  membersOf,
-  moving,
-  newCrate,
   place,
-  removing,
   SLOT_KINDS,
-  withMembers,
   type BundlePage,
   type LibraryPage,
   pageHash,
@@ -39,30 +33,6 @@ import { route } from './route.svelte';
 import { now, session } from './session.svelte';
 
 const text = async (name: string) => new TextDecoder().decode(await readBytes(session.store!, `${name}.md`));
-
-async function rewriteCrate(crate: string, change: (members: readonly string[]) => readonly string[]): Promise<void> {
-  const t = await text(crate);
-  const r = withMembers(t, change(membersOf(t)));
-  if ('problem' in r) throw new Error(`${crate}: ${r.problem}`);
-  await session.write([{ path: `${crate}.md`, data: r.text }]);
-}
-
-const titleOf = (name: string) => session.library?.pages.get(name)?.title ?? name;
-
-export const inCrate = (crate: string, page: string, put: boolean) =>
-  session.task(put ? 'Adding to the crate…' : 'Taking out of the crate…', async () => {
-    await rewriteCrate(crate, (m) => (put ? adding(m, page) : removing(m, page)));
-    session.status = `${titleOf(page)} ${put ? 'is in' : 'is out of'} ${titleOf(crate)}.`;
-  });
-
-export const moveInCrate = (crate: string, from: number, by: number) => session.task('Moving…', () => rewriteCrate(crate, (m) => moving(m, from, by)));
-
-export const makeCrate = (title: string, members: readonly string[]) =>
-  session.task('Making a crate…', async () => {
-    const f = newCrate(title, members, (n) => !!session.library?.pages.has(n), now());
-    await session.write([f]);
-    session.status = `The crate ${title} is made.`;
-  });
 
 /** The pack slot lists a page fits: a WAV recording a sample, a Circuit instrument a patch, a project a project. */
 export const packSlotsFor = (page: LibraryPage) => SLOT_KINDS.filter((what) => fitsSlot(page, what));

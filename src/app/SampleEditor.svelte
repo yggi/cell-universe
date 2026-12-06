@@ -12,7 +12,7 @@
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Harmonograph, Markers, Ramps, Region, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
-  import { DRIVERS, decodeWav, peaksOf, peaksTake, render, takePeaks, type Depth, type ItemPage, type Peaks, type Recipe } from '../core';
+  import { DRIVERS, monoOf, decodeWav, peaksOf, peaksTake, render, takePeaks, type Depth, type ItemPage, type Peaks, type Recipe } from '../core';
   import { keepPeaks } from '../web/peaks';
   import { play, playbackTap, playhead, stop } from './audio';
   import { dialogs } from './dialogs.svelte';
@@ -31,12 +31,7 @@
     if ('problem' in d || !d.channels.length) return null;
     const n = d.channels[0]!.length;
     // a mono file is its own mix: no copy, as a take's is (a 300 s take opens without one, #15)
-    let mono = d.channels[0]!;
-    if (d.channels.length > 1) {
-      mono = new Float32Array(n);
-      for (const c of d.channels) for (let i = 0; i < n; i++) mono[i]! += c[i]! / d.channels.length;
-    }
-    return { rate: d.rate, frames: n, mono };
+    return { rate: d.rate, frames: n, mono: monoOf(d.channels) };
   });
   /** The take the views draw, with the kept peaks as its waveform's blocks when they were kept for it (#27). */
   const take = $derived(decoded ? { channels: [decoded.mono], sampleRate: decoded.rate, peaks: [takePeaks(peaks, decoded.frames, decoded.rate)] } : null);

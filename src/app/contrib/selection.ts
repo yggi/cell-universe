@@ -1,7 +1,7 @@
 // What can be done to ticked pages (decision 036), wherever they were ticked: a kind's table, a tag's, a crate's members.
 import { normalTag } from '../../core';
 import { dialogs } from '../dialogs.svelte';
-import { askBundle, askCrate, setMembers } from '../organize.svelte';
+import { askBundle, askCrate, takeOutOfCrate } from '../organize.svelte';
 import { removeAll, tagAll } from '../pages.svelte';
 import { selection } from '../selection.svelte';
 import { measurable, suggester } from '../suggest.svelte';
@@ -23,11 +23,7 @@ export const ticked: Provider = {
       run: async (s) => {
         if (s.in?.kind !== 'crate') return;
         const out = names(s);
-        await setMembers(
-          s.in,
-          s.in.members.filter((m) => !out.includes(m)),
-          `${out.length === 1 ? s.pages[0]!.title : many(out.length)} taken out of ${s.in.title}.`,
-        );
+        await takeOutOfCrate(s.in, out, `${out.length === 1 ? s.pages[0]!.title : many(out.length)} taken out of ${s.in.title}.`);
         selection.drop(out);
       },
     }),

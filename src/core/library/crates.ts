@@ -30,16 +30,6 @@ export const adding = (members: readonly string[], page: string): readonly strin
 /** The members without a page. */
 export const removing = (members: readonly string[], page: string): readonly string[] => members.filter((m) => m !== page);
 
-/** The members with the one at `from` moved by `by` places, kept within the list. */
-export function moving(members: readonly string[], from: number, by: number): readonly string[] {
-  const to = Math.max(0, Math.min(members.length - 1, from + by));
-  if (from < 0 || from >= members.length || to === from) return members;
-  const out = [...members];
-  const [m] = out.splice(from, 1);
-  out.splice(to, 0, m!);
-  return out;
-}
-
 /** A new crate under `crates/`, named after its title, a name the library does not hold yet. */
 export function newCrate(title: string, members: readonly string[], taken: (name: string) => boolean, added?: string): LibraryFile {
   const name = freeName(`crates/${slug(title, 'crate')}`, taken);

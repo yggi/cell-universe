@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readLibrary } from '../format/library';
-import { adding, membersOf, moving, newCrate, removing, withMembers } from './crates';
+import { adding, membersOf, newCrate, removing, withMembers } from './crates';
 
 const CRATE = '---\nkind: crate\ntitle: Kicks\ntags: [drums]\nmembers: ["[[recordings/a]]", "[[recordings/b]]"]\n---\n\nThe heavy ones.\n';
 
@@ -17,12 +17,9 @@ describe('a crate', () => {
     expect(r.text).toContain('The heavy ones.');
   });
 
-  it('adds a page once, removes it, and moves one within its bounds', () => {
+  it('adds a page once, and removes it', () => {
     expect(adding(['a', 'b'], 'a')).toEqual(['a', 'b']);
     expect(removing(['a', 'b', 'a'], 'a')).toEqual(['b']);
-    expect(moving(['a', 'b', 'c'], 0, 1)).toEqual(['b', 'a', 'c']);
-    expect(moving(['a', 'b', 'c'], 2, 5)).toEqual(['a', 'b', 'c']);
-    expect(moving(['a', 'b', 'c'], 2, -2)).toEqual(['c', 'a', 'b']);
   });
 
   it('is made new at a name the library does not hold', () => {

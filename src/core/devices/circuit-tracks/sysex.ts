@@ -19,9 +19,9 @@
  * `F0 00 20 29 01 64 01 <pack> 00 <slot 0–127> 00 <340> F7`. docs/devices.md keeps them.
  */
 import type { Link } from '../driver';
-import { patchSysex, PATCH_BYTES } from '../../circuit/patch';
+import { NOVATION, patchSysex, PATCH_BYTES } from '../../circuit/patch';
 
-const HEADER = [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64] as const;
+const HEADER = NOVATION;
 const fromTracks = (b: ArrayLike<number>) => HEADER.every((x, i) => b[i] === x);
 
 export const dumpRequest = (synth: 0 | 1) => Uint8Array.from([...HEADER, 0x40, synth, 0xf7]);

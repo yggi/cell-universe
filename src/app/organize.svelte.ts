@@ -66,6 +66,32 @@ export async function addToCrate(crate: CratePage, names: readonly string[]): Pr
   return editPage('Saving the crate…', crate, (t) => withMembers(t, next), `${plural(fresh.length, 'page')} added to ${crate.title}.`);
 }
 
+/** Pages taken out of a crate; the order it keeps, if any, stays, since what is left is still in it. */
+export async function takeOutOfCrate(crate: CratePage, names: readonly string[], say?: string): Promise<boolean> {
+  const out = new Set(names);
+  const members = membersOf(await text(crate.name));
+  if (!members.some((m) => out.has(m))) return true;
+  return editPage(
+    'Saving the crate…',
+    crate,
+    (t) =>
+      withMembers(
+        t,
+        members.filter((m) => !out.has(m)),
+      ),
+    say ?? `${names.length === 1 ? (get(names[0]!)?.title ?? names[0]) : plural(names.length, 'page')} taken out of ${crate.title}.`,
+  );
+}
+
+/** A new crate under `crates/` holding the pages given, opened when `open` is said. */
+export const makeCrate = (title: string, names: readonly string[], open = false) =>
+  session.task('Making a crate…', async () => {
+    const f = newCrate(title, names, taken, now());
+    await session.write([f]);
+    session.status = names.length ? `The crate ${title} is made with ${plural(names.length, 'page')}.` : `The crate ${title} is made.`;
+    if (open) route.go('crates', f.path.slice(0, -3));
+  });
+
 /** A crate put in an order once, or kept in it (`order:` on its page) as pages join. */
 export const sortCrate = (crate: CratePage, by: Order, keep = false) =>
   editPage(
@@ -93,12 +119,7 @@ export async function askCrate(names: readonly string[]): Promise<void> {
   }
   const title = await dialogs.text({ title: 'A new crate', label: 'Title', value: '', placeholder: 'Favourites', confirm: 'Make' });
   if (!title) return;
-  await session.task('Making a crate…', async () => {
-    const f = newCrate(title, names, taken, now());
-    await session.write([f]);
-    session.status = `The crate ${title} is made with ${plural(names.length, 'page')}.`;
-    route.go('crates', f.path.slice(0, -3));
-  });
+  await makeCrate(title, names, true);
 }
 
 /** A bundle's slots set as given. */
