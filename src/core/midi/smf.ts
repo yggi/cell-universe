@@ -3,6 +3,7 @@
  * status, meta and SysEx events skipped by their lengths): its notes with their times, its tempo and meter changes, its
  * tracks' names. Pure. What a score page records and the app plays.
  */
+import type { MidiFacts } from '../format/library';
 
 export interface MidiNote {
   readonly track: number;
@@ -169,7 +170,7 @@ export function swing(tick: number, ppq: number, amount: number): number {
 }
 
 /** What a score page records of a MIDI file. */
-export function midiFacts(file: MidiFile): { tracks: number; notes: number; seconds: number; tempo: number; meter?: string; ppq: number } {
+export function midiFacts(file: MidiFile): MidiFacts {
   const m = file.meters[0];
   return {
     tracks: file.tracks.length,

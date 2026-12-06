@@ -5,7 +5,7 @@
  */
 import { PROJECT_FORMAT, SLOTS } from '../circuit/pack';
 import { freeName, slug, type LibraryFile } from '../format/names';
-import { attachmentPath, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage, LIBRARY_PAGE } from '../format/library';
+import { attachmentPath, CRATE_ORDERS, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage, LIBRARY_PAGE } from '../format/library';
 import { readPage, writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { fitsSlot, PACK_LAYOUT, SLOT_HOLDS, type SlotKind } from './compose';
@@ -142,10 +142,10 @@ export function ordered(members: readonly string[], by: Order, page: (name: stri
 }
 
 /** The orders a crate can keep (`order:` on its page): put in it again whenever a page joins it. */
-export const KEPT_ORDERS: readonly Order[] = ['title', 'kind', 'length', 'added'];
+export const KEPT_ORDERS: readonly Order[] = CRATE_ORDERS;
 
 /** The order a crate keeps, if it keeps one. */
-export const orderOf = (crate: LibraryPage): Order | undefined => ((KEPT_ORDERS as readonly unknown[]).includes(crate.meta.order) ? (crate.meta.order as Order) : undefined);
+export const orderOf = (crate: LibraryPage): Order | undefined => (crate.kind === 'crate' ? crate.order : undefined);
 
 /** A frontmatter value with every link to `from` made a link to `to`, at any depth. */
 function relink(v: YamlValue, from: string, to: string): YamlValue {

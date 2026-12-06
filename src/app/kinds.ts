@@ -67,7 +67,7 @@ export const seconds = (s: number | undefined): string =>
 /** A recording's or a score's length in seconds, when the page says. */
 export function lengthOf(page: LibraryPage): number | undefined {
   if (page.kind === 'recording' && page.frames && page.rate) return page.frames / page.rate;
-  if (typeof page.meta.seconds === 'number') return page.meta.seconds;
+  if (page.kind === 'score' && page.midi) return page.midi.seconds;
   return undefined;
 }
 

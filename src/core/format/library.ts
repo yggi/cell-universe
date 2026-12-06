@@ -164,6 +164,20 @@ export interface ItemPage extends Common, Filed {
   readonly recipe: Recipe;
   /** A cells text in the body, when there is one. */
   readonly cells?: CellsText;
+  /** A score's facts as its MIDI file was read (`tracks`, `notes`, `seconds`, `tempo`, `meter`, `ppq`), where all are kept. */
+  readonly midi?: MidiFacts;
+}
+
+/** What a MIDI file holds, kept on its score's page as keys of their own. */
+export interface MidiFacts {
+  readonly tracks: number;
+  readonly notes: number;
+  readonly seconds: number;
+  /** Its first tempo, in BPM. */
+  readonly tempo: number;
+  /** Its first meter (`4/4`), where it has one. */
+  readonly meter?: string;
+  readonly ppq: number;
 }
 
 export interface DevicePage extends Common {
@@ -261,7 +275,13 @@ export interface BundlePage extends Common, Filed {
 export interface CratePage extends Common {
   readonly kind: 'crate';
   readonly members: readonly string[];
+  /** The order it keeps as pages join (decision 026); absent, its order is the owner's by hand. */
+  readonly order?: CrateOrder;
 }
+
+/** The orders a crate may keep: `added` the newest first. */
+export const CRATE_ORDERS = ['title', 'kind', 'length', 'added'] as const;
+export type CrateOrder = (typeof CRATE_ORDERS)[number];
 
 /** Any other page: kept, linked, shown, never an item. */
 export interface ProsePage extends Common {
@@ -502,7 +522,8 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
   } else if (kind === 'device') {
     result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port'), audio: text('audio') }) };
   } else if (kind === 'crate') {
-    result = { ...common(), kind, members: links('members', true) };
+    const order = (CRATE_ORDERS as readonly unknown[]).includes(fm.order) ? (fm.order as CrateOrder) : undefined;
+    result = { ...common(), kind, members: links('members', true), ...defined({ order }) };
   } else if (kind === 'bundle') {
     const device = link('device');
     const taken = time('taken', fm.kind === 'snapshot');
@@ -531,11 +552,20 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
         bits: whole('bits'),
         frames: whole('frames'),
         cells,
+        midi: kind === 'score' ? midiFacts(fm) : undefined,
       }),
       recipe: recipe(fm.recipe, lineOf('recipe'), problems),
     };
   }
   return problems.length ? { problems: problems.sort((a, b) => a.line - b.line) } : { page: result };
+}
+
+/** A score's MIDI facts as its keys hold them, where all are numbers (the meter a text); else none, and no problem. */
+function midiFacts(fm: Frontmatter): MidiFacts | undefined {
+  const n = (k: string) => (typeof fm[k] === 'number' && Number.isFinite(fm[k]) && (fm[k] as number) >= 0 ? (fm[k] as number) : undefined);
+  const [tracks, notes, seconds, tempo, ppq] = [n('tracks'), n('notes'), n('seconds'), n('tempo'), n('ppq')];
+  if (tracks === undefined || notes === undefined || seconds === undefined || tempo === undefined || ppq === undefined) return undefined;
+  return { tracks, notes, seconds, tempo, ppq, ...(typeof fm.meter === 'string' ? { meter: fm.meter } : {}) };
 }
 
 function defined<T extends object>(o: T): Partial<T> {
