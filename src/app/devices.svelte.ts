@@ -14,6 +14,7 @@ import {
   type DevicePage,
   type DeviceState,
   type Found,
+  type Link,
   type Placement,
   type Progress,
   type RemoteControl,
@@ -158,13 +159,21 @@ class Devices {
    * showing it, for a panel to take in. A string says why nothing was read.
    */
   async recall(page: DevicePage, control: RemoteControl, channels: Readonly<Record<string, number>>): Promise<{ messages: number[][]; problems: readonly string[] } | string> {
-    const found = this.foundFor(page);
     if (!control.recall) return 'its remote control reads nothing back';
+    return this.withLink(page, (link) => control.recall!(link, channels));
+  }
+
+  /**
+   * A link to a plugged-in device for the time `run` takes (a driver's documented request and its reply, or a write a
+   * decision allows: decision 004), closed after. A string says why there is none.
+   */
+  async withLink<T>(page: DevicePage, run: (link: Link) => Promise<T>): Promise<T | string> {
+    const found = this.foundFor(page);
     if (!this.midi || !found) return `${page.title} is not plugged in`;
     const link = this.midi.linkTo(found);
     if (typeof link === 'string') return link;
     try {
-      return await control.recall(link, channels);
+      return await run(link);
     } finally {
       link.close();
     }
@@ -173,6 +182,17 @@ class Devices {
   /** Stops the pull under way after the request in flight. */
   cancelPull(): void {
     if (this.#stop) this.#stop.aborted = true;
+  }
+
+  /**
+   * A device's state saved as a snapshot, what it held that the library lacks kept beside it: after a read, and before a
+   * write of what the write overwrites (decision 004).
+   */
+  async keep(page: DevicePage, state: DeviceState, at = now()): Promise<{ readonly files: readonly { path: string }[]; readonly name: string }> {
+    const known = new Set([...(session.library?.pages.values() ?? [])].flatMap((p) => (isItem(p) && p.hash ? [p.hash] : [])));
+    const snap = await snapshotFiles(page, state, { taken: at, sha256, known, keep: true });
+    await session.write(snap.files);
+    return snap;
   }
 
   async #read(page: DevicePage, options: ReadOptions): Promise<void> {
@@ -191,9 +211,7 @@ class Devices {
     }
     const at = now();
     this.live = { ...this.live, [page.name]: { state, at } };
-    const known = new Set([...(session.library?.pages.values() ?? [])].flatMap((p) => (isItem(p) && p.hash ? [p.hash] : [])));
-    const snap = await snapshotFiles(page, state, { taken: at, sha256, known, keep: true });
-    await session.write(snap.files);
+    const snap = await this.keep(page, state, at);
     const kept = snap.files.filter((f) => f.path.endsWith('.md')).length - 1;
     const slots = state.placements.length;
     session.status = `Read ${page.title}: saved ${snap.name}${slots ? ` (${slots} slot${slots === 1 ? '' : 's'})` : ''}${kept ? `, and kept ${kept} new item${kept === 1 ? '' : 's'}` : ''}.`;

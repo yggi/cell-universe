@@ -7,37 +7,35 @@
  * it (Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html:2654 @ a79a2df, read).
  */
 
-import type { Driver, DeviceState, Held, Link } from './driver';
-import { readPatchSysex } from '../circuit/patch';
-import { CIRCUIT_TRACKS_CONTROL } from './circuit-tracks-control';
-import { currentPatch } from './circuit-tracks-patch';
+import type { Driver, DeviceState, Held, Link } from '../driver';
+import { readPatchSysex } from '../../circuit/patch';
+import { CIRCUIT_TRACKS_CONTROL } from './remote';
+import { currentPatches } from './sysex';
 
 export async function readCircuitTracks(link: Link): Promise<DeviceState> {
   const held: Held[] = [];
-  const problems: string[] = [];
-  for (const synth of [0, 1] as const) {
-    if (synth) await link.pause(20);
-    const reply = await currentPatch(link, synth);
-    if (!reply) {
-      problems.push(`synth ${synth + 1}: no patch came back within a second`);
-      continue;
-    }
+  const read = await currentPatches(link);
+  const problems = [...read.problems];
+  read.replies.forEach((reply, synth) => {
+    if (!reply) return;
     const patch = readPatchSysex(reply);
     if ('problem' in patch) problems.push(`synth ${synth + 1}: ${patch.problem}`);
-    else
-      held.push({
-        slot: `synth-${synth + 1}`,
-        name: patch.name || `Synth ${synth + 1}`,
-        kind: 'instrument',
-        engine: 'circuit',
-        category: patch.category,
-        format: 'syx',
-        ext: 'syx',
-        bytes: reply,
-      });
-  }
+    else held.push(heldPatch(synth as 0 | 1, reply, patch.name, patch.category));
+  });
   return { facts: [], held, placements: held.map((h) => ({ slot: h.slot, name: h.name })), problems };
 }
+
+/** A synth's patch as something the device holds, to be kept: its slot `synth-1` or `synth-2`, its 350-byte message. */
+export const heldPatch = (synth: 0 | 1, bytes: Uint8Array, name: string, category: number): Held => ({
+  slot: `synth-${synth + 1}`,
+  name: name || `Synth ${synth + 1}`,
+  kind: 'instrument',
+  engine: 'circuit',
+  category,
+  format: 'syx',
+  ext: 'syx',
+  bytes,
+});
 
 export const CIRCUIT_TRACKS_DRIVER: Driver = {
   id: 'circuit-tracks',
@@ -61,12 +59,19 @@ export const CIRCUIT_TRACKS_DRIVER: Driver = {
     { what: 'Packs composed and built', tier: 'read', standing: 'done', via: 'a file, sent with Novation Components (decision 009)', issue: '#4' },
     { what: "Synth 1's and 2's current patches read", tier: 'read', standing: 'done', via: "the Programmer's Reference Guide, p. 14" },
     {
-      what: "Played live: the synths' notes and macros, the drums' notes (a remote control)",
+      what: "Played live: the eight tracks' pads and macros as the face stands, the drums' and project's parameters (a remote control)",
       tier: 'spec',
       standing: 'done',
       via: "the Programmer's Reference Guide, pp. 3–11 (decision 020)",
     },
-    { what: 'A patch sent to synth 1 or 2 (RAM)', tier: 'spec', standing: 'next', via: "the Programmer's Reference Guide, p. 13", issue: '#5' },
+    {
+      what: 'A patch loaded into synth 1 or 2 (working memory, no flash), what it held kept first, read back to check',
+      tier: 'spec',
+      standing: 'done',
+      via: "the Programmer's Reference Guide, pp. 13–14 (decision 043)",
+      issue: '#5',
+    },
+    { what: 'A patch edited, live on a synth or as a page', tier: 'spec', standing: 'done', via: "the Programmer's Reference Guide, pp. 3–8 (decision 043)" },
     { what: "The pack's slots listed", tier: 'replay', standing: 'planned', via: "Components' file session, as namirsab recorded it" },
     { what: 'Packs sent', tier: 'replay', standing: 'planned', via: "Components' traffic recorded and replayed", issue: '#5' },
   ],

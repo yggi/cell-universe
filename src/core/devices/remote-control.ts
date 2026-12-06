@@ -59,6 +59,11 @@ export interface RemoteControl {
   /** The panel, its parts on the channels given (each 1–16, by part id; one missing or out of range takes its default). */
   panel(channels: Readonly<Record<string, number>>): Panel;
   /**
+   * The face in parts, for a driver whose view lays its device out itself (decision 043): each part a panel by name, on
+   * the channels given, played and followed as `panel` is. `panel` stays the whole face, for anything else.
+   */
+  faces?(channels: Readonly<Record<string, number>>): Readonly<Record<string, Panel>>;
+  /**
    * What the device's MIDI offers beyond its front panel (decision 021), each a panel of its own shown folded below the
    * device's face: a patch's parameters, the drums', the project's. On the channels given, as `panel`.
    */

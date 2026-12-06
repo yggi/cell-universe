@@ -3,7 +3,9 @@
 // section 14 (docs/devices.md has the pages). A status byte is the kind's high nibble and the channel less one.
 import { PanelRuntime, type GroupInstance } from '@yggi/webmidi/panels';
 import { describe, expect, it } from 'vitest';
-import { PATCH_AT, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks-parameters';
+import { PATCH_AT, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './circuit-tracks/parameters';
+import { parameterPanel } from './parameter-panel';
+import { fieldById, liveMessages } from './circuit-tracks/editor';
 import { channelsOf, CIRCUIT_TRACKS_CONTROL, DRIVERS, EP_133_CONTROL, isLive, programChange, type RemoteControl } from './index';
 
 const hex = (s: string) => s.split(/\s+/).map((h) => parseInt(h, 16));
@@ -39,21 +41,47 @@ describe('the Circuit Tracks remote control', () => {
       { column: 4, row: 2 },
       { column: 5, row: 1 },
     ]);
-    expect(r.move('tracks/synth2/synth2_filter', { x: 0 })).toEqual([hex('BF 4A 00')]);
+    expect(r.move('tracks/synth2/filter', { x: 0 })).toEqual([hex('BF 4A 00')]);
   });
 
-  it('strikes drums 1–4 as notes 60, 62, 64 and 65 on channel 10 (p. 11)', () => {
+  it('strikes drums 1–4 as notes 60, 62, 64 and 65 on channel 10 (p. 11), from every drum track', () => {
     const r = play(CIRCUIT_TRACKS_CONTROL);
-    expect([60, 62, 64, 65].flatMap((n, i) => r.strike(`tracks/drums/drum${i + 1}`, n, 100))).toEqual([hex('99 3C 64'), hex('99 3E 64'), hex('99 40 64'), hex('99 41 64')]);
-    expect(r.strike('tracks/drums/drum1', 61, 100)).toEqual([]);
+    expect([60, 62, 64, 65].flatMap((n, i) => r.strike(`tracks/drum2/drum${i + 1}`, n, 100))).toEqual([hex('99 3C 64'), hex('99 3E 64'), hex('99 40 64'), hex('99 41 64')]);
+    expect(r.strike('tracks/drum1/drum1', 61, 100)).toEqual([]);
+  });
+
+  it('turns a drum’s documented parameters on its knobs, on the drums’ channel: drum 3 decay CC 47, drum 1 sample CC 8 over 0–63 (p. 11)', () => {
+    const r = play(CIRCUIT_TRACKS_CONTROL);
+    expect(r.move('tracks/drum3/macro4', { x: 1 })).toEqual([hex('B9 2F 7F')]);
+    expect(r.move('tracks/drum1/macro1', { x: 1 })).toEqual([hex('B9 08 3F')]);
+  });
+
+  it('has eight tracks as the device’s buttons do, the MIDI tracks’ notes on 3 and 4 and their macros idle (User Guide p. 103)', () => {
+    const r = play(CIRCUIT_TRACKS_CONTROL);
+    const tracks = r.panel.children[0]!;
+    expect(tracks.kind === 'group' && tracks.children.map((c) => c.key)).toEqual(
+      ['synth1', 'synth2', 'midi1', 'midi2', 'drum1', 'drum2', 'drum3', 'drum4'].map((t) => `tracks/${t}`),
+    );
+    expect(r.strike('tracks/midi2/lower', 60, 100)).toEqual([hex('93 3C 64')]);
+    expect(r.move('tracks/midi1/macro1', { x: 1 })).toEqual([]);
+  });
+
+  it('gives its face in parts for a view that lays the device out: each track’s knobs and pads, on its channel', () => {
+    const faces = CIRCUIT_TRACKS_CONTROL.faces!({ synth2: 6 });
+    expect(Object.keys(faces)).toHaveLength(16);
+    const knobs = new PanelRuntime(faces['synth2-knobs']!);
+    expect(knobs.move('macro1', { x: 1 })).toEqual([hex('B5 50 7F')]);
+    expect(knobs.move('filter', { x: 0 })).toEqual([hex('BF 4A 00')]);
+    expect(new PanelRuntime(faces['drum4-pads']!).strike('drum4', 65, 100)).toEqual([hex('99 41 64')]);
+    for (const p of Object.values(faces)) expect(new PanelRuntime(p).panel.errors).toEqual([]);
   });
 
   it('takes the channels set, 1–15, each part its default otherwise (User Guide p. 103)', () => {
-    expect(channelsOf(CIRCUIT_TRACKS_CONTROL)).toEqual({ synth1: 1, synth2: 2, drums: 10 });
-    expect(channelsOf(CIRCUIT_TRACKS_CONTROL, { synth1: 5, synth2: 16, drums: 0.5 })).toEqual({ synth1: 5, synth2: 2, drums: 10 });
+    expect(channelsOf(CIRCUIT_TRACKS_CONTROL)).toEqual({ synth1: 1, synth2: 2, midi1: 3, midi2: 4, drums: 10 });
+    expect(channelsOf(CIRCUIT_TRACKS_CONTROL, { synth1: 5, synth2: 16, drums: 0.5 })).toEqual({ synth1: 5, synth2: 2, midi1: 3, midi2: 4, drums: 10 });
     const r = play(CIRCUIT_TRACKS_CONTROL, { synth1: 5, drums: 11 });
     expect(r.move('tracks/synth1/macro1', { x: 1 })).toEqual([hex('B4 50 7F')]);
-    expect(r.strike('tracks/drums/drum1', 60, 100)).toEqual([hex('9A 3C 64')]);
+    expect(r.strike('tracks/drum1/drum1', 60, 100)).toEqual([hex('9A 3C 64')]);
   });
 });
 
@@ -127,26 +155,29 @@ describe('live control (decision 020)', () => {
   });
 });
 
-describe('the Circuit Tracks beyond its front panel (decision 021, Programmer’s Reference Guide pp. 3–12)', () => {
+describe('the Circuit Tracks beyond its front panel (decisions 021 and 043, Programmer’s Reference Guide pp. 3–12)', () => {
   const block = (id: string, channels: Record<string, number> = {}) => new PanelRuntime(CIRCUIT_TRACKS_CONTROL.more!(channels).find((m) => m.id === id)!.panel);
+  const field = (id: string) => fieldById(id)!;
 
-  it('sends a synth’s CC parameter as itself on the synth’s channel: filter frequency CC 74, polyphony CC 3 over 0–2', () => {
-    const r = block('synth1');
-    expect(r.move('sections/filter/Frequency', { x: 0 })).toEqual([hex('B0 4A 00')]);
-    expect(r.move('sections/voice/Polyphony', { x: 0 })).toEqual([hex('B0 03 00')]);
-    expect(r.move('sections/voice/Polyphony', { x: 0.5 })).toEqual([hex('B0 03 01')]);
-    expect(block('synth2').move('sections/osc2/Wave', { x: 1 })).toEqual([hex('B1 1D 1D')]);
+  it('keeps below the face what it doesn’t show: the drums and the project; a synth’s patch is the editor’s', () => {
+    expect(CIRCUIT_TRACKS_CONTROL.more!({}).map((m) => m.id)).toEqual(['drums', 'project']);
   });
 
-  it('sends an NRPN as CC 99, 98, then its 7-bit value in Data Entry: env 2 attack 0:1, mod 12’s depth 2:12, M8’s D depth 3:127', () => {
-    const r = block('synth1');
-    expect(r.move('sections/env2/Attack', { x: 1 })).toEqual([hex('B0 63 00'), hex('B0 62 01'), hex('B0 06 7F'), hex('B0 26 00')]);
-    expect(r.move('sections/mod12/Depth', { x: 0 })).toEqual([hex('B0 63 02'), hex('B0 62 0C'), hex('B0 06 00'), hex('B0 26 00')]);
-    expect(r.move('sections/macro8/D_depth', { x: 1 })).toEqual([hex('B0 63 03'), hex('B0 62 7F'), hex('B0 06 7F'), hex('B0 26 00')]);
+  it('sends a synth’s CC parameter as itself on the synth’s channel: filter frequency CC 74, polyphony CC 3 over 0–2', () => {
+    expect(liveMessages(field('filter.Frequency'), 0, 1)).toEqual([hex('B0 4A 00')]);
+    expect(liveMessages(field('voice.Polyphony'), 1, 1)).toEqual([hex('B0 03 01')]);
+    expect(liveMessages(field('osc2.Wave'), 29, 2)).toEqual([hex('B1 1D 1D')]);
+  });
+
+  it('sends an NRPN as CC 99, 98, then its 7-bit value in Data Entry, as NC Editor does: env 2 attack 0:1, mod 12’s depth 2:12, M8’s D depth 3:127', () => {
+    expect(liveMessages(field('env2.Attack'), 127, 1)).toEqual([hex('B0 63 00'), hex('B0 62 01'), hex('B0 06 7F')]);
+    expect(liveMessages(field('mod12.depth'), 0, 1)).toEqual([hex('B0 63 02'), hex('B0 62 0C'), hex('B0 06 00')]);
+    expect(liveMessages(field('macro8.d.depth'), 127, 1)).toEqual([hex('B0 63 03'), hex('B0 62 7F'), hex('B0 06 7F')]);
+    expect(liveMessages(field('mod13.depth'), 0, 1)).toEqual([]);
   });
 
   it('flips an LFO’s flag between its two values: LFO 2 key sync 0:122, 24 off and 25 on', () => {
-    const r = block('synth1');
+    const r = new PanelRuntime(parameterPanel('lfo', 'LFO', 1, SYNTH_SECTIONS));
     expect(r.move('sections/lfo2/Key_sync', { x: 1 })).toEqual([hex('B0 63 00'), hex('B0 62 7A'), hex('B0 06 19'), hex('B0 26 00')]);
   });
 
@@ -179,52 +210,16 @@ describe('the Circuit Tracks beyond its front panel (decision 021, Programmer’
     ]);
   });
 
-  it('shows a patch read from the device, sending nothing: filter frequency byte 64, env 2 attack 75, mod 12’s depth 170, macro 1 at 204', () => {
+  it('stands a synth’s macros on the face where its patch has them, sending nothing: macro 1 at byte 204', () => {
     const body = new Uint8Array(340);
-    body[32] = 1;
-    body[64] = 100;
-    body[75] = 30;
-    body[124 + 11 * 4 + 2] = 90;
     body[204] = 127;
-    body[204 + 1 + 4 * 3 + 3] = 20;
-    const r = block('synth2', { synth2: 3 });
+    body[204 + 17 * 2] = 64;
     const messages = patchMessages(body, 3);
     expect(messages.every((m) => m[0] === 0xb2)).toBe(true);
-    for (const m of messages) r.receive(m);
-    const at = (key: string) => Math.round(r.value(key).x * 127);
-    expect([at('sections/voice/Polyphony') / 127, at('sections/filter/Frequency'), at('sections/env2/Attack'), at('sections/mod12/Depth'), at('sections/macro1/D_depth')]).toEqual([
-      64 / 127,
-      100,
-      30,
-      90,
-      20,
-    ]);
     const face = new PanelRuntime(CIRCUIT_TRACKS_CONTROL.panel({ synth2: 3 }));
     for (const m of messages) face.receive(m);
     expect(face.value('tracks/synth2/macro1').x).toBe(1);
-  });
-
-  it('recalls both synths’ current patches by the dump request, 20 ms apart, and says which didn’t come back', async () => {
-    const asked: string[] = [];
-    const body = new Uint8Array(340);
-    body[64] = 100;
-    const link = {
-      send() {},
-      pause: async () => void asked.push('pause'),
-      request: async (bytes: Uint8Array) => {
-        asked.push([...bytes].map((b) => b.toString(16).padStart(2, '0')).join(' '));
-        if (bytes[7] === 1) return null;
-        const reply = new Uint8Array(350);
-        reply.set([0xf0, 0x00, 0x20, 0x29, 0x01, 0x64, 0x00, 0x00, 0x00]);
-        reply.set(body, 9);
-        reply[349] = 0xf7;
-        return reply;
-      },
-    };
-    const { messages, problems } = await CIRCUIT_TRACKS_CONTROL.recall!(link, {});
-    expect(asked).toEqual(['f0 00 20 29 01 64 40 00 f7', 'pause', 'f0 00 20 29 01 64 40 01 f7']);
-    expect(problems).toEqual(['synth 2: no patch came back within a second']);
-    expect(messages).toContainEqual(hex('B0 4A 64'));
+    expect(Math.round(face.value('tracks/synth2/macro3').x * 127)).toBe(64);
   });
 });
 
