@@ -66,7 +66,8 @@ class Session {
       this.storage = await storageStanding(false);
       const remembered = this.canMirror ? await rememberedMirror() : null;
       if (remembered) {
-        const record = await readRecord(this.store);
+        // a record that can't be read is said when the mirror syncs, not here as the library opens
+        const record = await readRecord(this.store).catch(() => null);
         this.mirror = { ...remembered, ...(record && record.folder === remembered.folder.name ? { synced: record.synced } : {}) };
       }
     });
@@ -103,7 +104,8 @@ class Session {
    */
   pickMirror(page?: RepositoryPage): Promise<boolean> {
     return this.task('Picking a folder…', async () => {
-      const folder = await pickMirror();
+      if (!this.store) return;
+      const folder = await pickMirror(this.store);
       if (page && page.address !== folder.name && this.store) {
         const text = rewrite(
           new TextDecoder().decode(await readBytes(this.store, `${page.name}.md`)),

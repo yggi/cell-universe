@@ -1,7 +1,7 @@
 // Repositories end to end (decision 040, cell-universe#37 rungs 1 and 2), run by hand, not by verify: it needs Chromium
 // and takes about 20 s. The folder picker is stubbed with a folder in the browser's own storage (OPFS), a directory
 // handle like a desktop folder's. A library of version 2 with a remembered mirror is opened: it reads as it is; its first
-// sync gives the mirror its repository page, moves the library to version 3 by its format line, and sends both to the
+// sync gives the mirror its repository page, moves the library to the current version by its format line, and sends both to the
 // folder. The page shows the mirror connected; Remove takes the page and the mirror away, the folder keeping its files;
 // Undo brings both back; removed again, the folder is added from the repositories' view, its page coming home from it.
 // SHOTS=<dir> keeps pictures.
@@ -41,7 +41,7 @@ try {
   step('a library of version 2, mirrored to a folder, as before repositories');
   await page.goto(`http://localhost:${port}/#/overview`);
   await page
-    .getByText(/cell-universe\/3/)
+    .getByText(/cell-universe\/4/)
     .first()
     .waitFor({ timeout: 30000 });
   await page.evaluate(async () => {
@@ -81,7 +81,7 @@ try {
     .first()
     .waitFor({ timeout: 20000 });
   const home = await opfs('library/universe.md');
-  if (!home?.includes('format: cell-universe/3')) fail.push(`the library's page is not version 3: ${home}`);
+  if (!home?.includes('format: cell-universe/4')) fail.push(`the library's page is not version 4: ${home}`);
   const homePage = await opfs('library/repositories/studio.md');
   const folderPage = await opfs('Studio/repositories/studio.md');
   console.log(homePage?.split('\n').slice(0, 8).join(' | '));

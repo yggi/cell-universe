@@ -91,9 +91,14 @@ export async function regrant(folder: FileSystemDirectoryHandle): Promise<boolea
   return ((await (folder as Permissioned).requestPermission?.({ mode: 'readwrite' })) ?? 'granted') === 'granted';
 }
 
-/** A folder picked as the mirror, and remembered. */
-export async function pickMirror(): Promise<FileSystemDirectoryHandle> {
+/**
+ * A folder picked as the mirror, and remembered. A folder other than the one remembered starts from no sync state, even
+ * under the same name: the record is by name, and another folder's state would read its missing files as deleted.
+ */
+export async function pickMirror(home: Store): Promise<FileSystemDirectoryHandle> {
   const folder = await (globalThis as Picker).showDirectoryPicker!({ mode: 'readwrite', id: 'cell-universe-mirror' });
+  const before = (await handles('readonly', (s) => s.get('mirror'))) as FileSystemDirectoryHandle | undefined;
+  if (!before || !(await before.isSameEntry(folder))) await forgetRecord(home);
   await handles('readwrite', (s) => s.put(folder, 'mirror'));
   return folder;
 }
@@ -106,9 +111,13 @@ export async function rememberMirror(folder: FileSystemDirectoryHandle): Promise
 /** The mirror forgotten: the folder and its files stay as they are; the next mirror starts from no state. */
 export async function forgetMirror(home: Store): Promise<void> {
   await handles('readwrite', (s) => s.delete('mirror'));
+  await forgetRecord(home);
+}
+
+async function forgetRecord(home: Store): Promise<void> {
   try {
-    const dir = await home.root.getDirectoryHandle('.sync');
-    await dir.removeEntry('mirror.json');
+    const dir = await home.root.getDirectoryHandle(SYNC_DIR);
+    await dir.removeEntry(RECORD_FILE);
   } catch {
     // never synced
   }
@@ -124,18 +133,33 @@ export interface MirrorRecord {
   readonly page?: string;
 }
 
+const SYNC_DIR = '.sync';
+const RECORD_FILE = 'mirror.json';
+
+/** The sync's record, or null when there is none; one that can't be read is said, not taken for none. */
 export async function readRecord(home: Store): Promise<MirrorRecord | null> {
+  let text: string;
   try {
-    const dir = await home.root.getDirectoryHandle('.sync');
-    return JSON.parse(await (await (await dir.getFileHandle('mirror.json')).getFile()).text()) as MirrorRecord;
-  } catch {
-    return null;
+    const dir = await home.root.getDirectoryHandle(SYNC_DIR);
+    text = await (await (await dir.getFileHandle(RECORD_FILE)).getFile()).text();
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'NotFoundError') return null;
+    throw e;
   }
+  let r: Partial<MirrorRecord> | null = null;
+  try {
+    r = JSON.parse(text) as Partial<MirrorRecord> | null;
+  } catch {
+    // said below
+  }
+  if (!r || typeof r.folder !== 'string' || typeof r.synced !== 'string' || !r.state || typeof r.state.entries !== 'object' || r.state.entries === null)
+    throw new Error(`The mirror's record (${SYNC_DIR}/${RECORD_FILE}) can't be read; forget the mirror and connect it again.`);
+  return r as MirrorRecord;
 }
 
 export async function writeRecord(home: Store, record: MirrorRecord): Promise<void> {
-  const dir = await home.root.getDirectoryHandle('.sync', { create: true });
-  const w = await (await dir.getFileHandle('mirror.json', { create: true })).createWritable();
+  const dir = await home.root.getDirectoryHandle(SYNC_DIR, { create: true });
+  const w = await (await dir.getFileHandle(RECORD_FILE, { create: true })).createWritable();
   await w.write(JSON.stringify(record, null, 1));
   await w.close();
 }
