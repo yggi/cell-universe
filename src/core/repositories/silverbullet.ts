@@ -4,7 +4,7 @@
  * library's own format (decision 005), so each is read as the library reads a page, named under its repository's page.
  * SilverBullet's own `Library/` (its scripts, styles and bundled docs) and dot paths are no pages of the library. Pure.
  */
-import { readEntry, type LibraryPage } from '../format/library';
+import { readEntry } from '../format/library';
 import type { RemotePage } from '../cells/cells';
 import type { Adapter } from './repository';
 
@@ -58,7 +58,7 @@ export function spacePage(root: string, path: string, text: string): RemotePage 
   const name = `${root}/${path.replace(/\.md$/, '')}`;
   const r = readEntry(name, text);
   if ('problems' in r) return { problem: `${path}: ${r.problems.map((p) => `line ${p.line}, ${p.message}`).join('; ')}` };
-  return { page: r.page as LibraryPage, text, made: false };
+  return { page: r.page, text, made: false };
 }
 
 /** A space's pages read: each page, and each file that isn't one the library can read, named. */

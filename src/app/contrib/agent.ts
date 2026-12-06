@@ -26,7 +26,8 @@ const overview: AgentTool = {
   run: () => {
     open();
     const o = overviewOf(everyPage(), placeOf);
-    return said(`${o.pages} pages; ${Object.keys(o.places).length - (o.places.home ? 1 : 0)} repositories beside home.`, o);
+    const repositories = session.pages.filter((p) => p.kind === 'repository').length;
+    return said(`${o.pages} pages; ${repositories} ${repositories === 1 ? 'repository' : 'repositories'} beside home.`, o);
   },
 };
 

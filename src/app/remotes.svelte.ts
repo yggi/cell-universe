@@ -47,11 +47,21 @@ export interface RemoteState {
   readonly fetched?: readonly [number, number];
 }
 
+/** Where a remote repository is read from. */
+interface Source {
+  readonly adapter: string;
+  readonly address: string;
+}
+
+/** One read of a repository: an object of its own, so a read overtaken by a later one of the same source is told apart. */
+type Reading = Source;
+
 class Remotes {
   /** Every remote repository's pages, by name. */
   pages = $state.raw(new Map<string, RemotePage>());
   states = $state.raw(new Map<string, RemoteState>());
-  private read = new Map<string, string>();
+  /** Each repository being read or read: by what (its adapter and address), and this read of it, so a read overtaken by a later one lets go. */
+  private read = new Map<string, Reading>();
 
   /** A remote page, by name. */
   get(name: string): LibraryPage | undefined {
@@ -83,12 +93,14 @@ class Remotes {
   /** Read the library's remote repositories (cells, SilverBullet) that aren't read yet, and forget those removed. */
   sync(): void {
     const repos = session.pages.filter((p): p is RepositoryPage => p.kind === 'repository' && (p.adapter === CELLS.id || p.adapter === SILVERBULLET.id) && p.mode === 'remote');
-    const want = new Map(repos.map((r) => [r.name, `${r.adapter} ${r.address ?? (r.adapter === CELLS.id ? cellsAddress(CELLS_TAG) : LOCAL_SPACE)}`]));
-    for (const root of [...this.read.keys()]) if (want.get(root) !== this.read.get(root)) this.drop(root);
-    for (const [root, key] of want) {
+    const want = new Map(repos.map((r) => [r.name, { adapter: r.adapter, address: r.address ?? (r.adapter === CELLS.id ? cellsAddress(CELLS_TAG) : LOCAL_SPACE) }]));
+    const same = (a: Source | undefined, b: Source | undefined) => !!a && !!b && a.adapter === b.adapter && a.address === b.address;
+    for (const root of [...this.read.keys()]) if (!same(want.get(root), this.read.get(root))) this.drop(root);
+    for (const [root, source] of want) {
       if (this.read.has(root)) continue;
-      const [adapter, address] = [key.slice(0, key.indexOf(' ')), key.slice(key.indexOf(' ') + 1)];
-      void (adapter === SILVERBULLET.id ? this.loadSpace(root, key, address) : this.load(root, key, address));
+      const reading: Reading = { ...source };
+      this.read.set(root, reading);
+      void (source.adapter === SILVERBULLET.id ? this.loadSpace(root, reading) : this.load(root, reading));
     }
   }
 
@@ -110,8 +122,20 @@ class Remotes {
     this.states = states;
   }
 
-  private async load(root: string, key: string, address: string): Promise<void> {
-    this.read.set(root, key);
+  /** Whether this read is still the root's: neither dropped nor overtaken by a later one. */
+  private current(root: string, reading: Reading): boolean {
+    return this.read.get(root) === reading;
+  }
+
+  /** A root's pages replaced by what was read now: one gone from the repository is gone here. */
+  private replace(root: string, got: readonly RemotePage[]): void {
+    const pages = new Map([...this.pages].filter(([name]) => !under(root, name)));
+    for (const p of got) pages.set(p.page.name, p);
+    this.pages = pages;
+  }
+
+  private async load(root: string, reading: Reading): Promise<void> {
+    const { address } = reading;
     const tag = tagOf(address);
     if (!tag) return this.set(root, { reading: false, count: 0, skipped: [], problem: `cells is added by a tag, github:yggi/cells#v0.34.0, not ${address}` });
     this.set(root, { reading: true, tag, count: 0, skipped: [] });
@@ -121,37 +145,32 @@ class Remotes {
           ? undefined
           : await cellsAtTag(session.store, tag, (done, of) => this.set(root, { reading: true, tag, count: 0, skipped: [], fetched: [done, of] }));
       const got = await remotePages(root, files);
-      if (this.read.get(root) !== key) return;
-      const pages = new Map(this.pages);
-      for (const p of got.pages) pages.set(p.page.name, p);
-      this.pages = pages;
+      if (!this.current(root, reading)) return;
+      this.replace(root, got.pages);
       this.set(root, { reading: false, tag, count: got.pages.length, skipped: got.problems });
     } catch (e) {
-      this.set(root, { reading: false, tag, count: 0, skipped: [], problem: e instanceof Error ? e.message : String(e) });
+      if (this.current(root, reading)) this.set(root, { reading: false, tag, count: 0, skipped: [], problem: e instanceof Error ? e.message : String(e) });
     }
   }
 
   /** A SilverBullet space read where it is (decision 058): its listing, then its pages, read as the library reads a page. */
-  private async loadSpace(root: string, key: string, address: string): Promise<void> {
-    this.read.set(root, key);
-    const space = spaceUrl(address, location.origin);
+  private async loadSpace(root: string, reading: Reading): Promise<void> {
+    const space = spaceUrl(reading.address, location.origin);
     if (typeof space !== 'string') return this.set(root, { reading: false, count: 0, skipped: [], problem: space.problem });
     this.set(root, { reading: true, address: space, count: 0, skipped: [] });
     try {
       const files = await spaceListing(space);
-      const texts = await spaceTexts(
+      const { texts, skipped } = await spaceTexts(
         space,
         files,
-        (done, of) => this.read.get(root) === key && this.set(root, { reading: true, address: space, count: 0, skipped: [], fetched: [done, of] }),
+        (done, of) => this.current(root, reading) && this.set(root, { reading: true, address: space, count: 0, skipped: [], fetched: [done, of] }),
       );
-      if (this.read.get(root) !== key) return;
+      if (!this.current(root, reading)) return;
       const got = spacePages(root, texts);
-      const pages = new Map(this.pages);
-      for (const p of got.pages) pages.set(p.page.name, p);
-      this.pages = pages;
-      this.set(root, { reading: false, address: space, count: got.pages.length, skipped: got.problems });
+      this.replace(root, got.pages);
+      this.set(root, { reading: false, address: space, count: got.pages.length, skipped: [...skipped, ...got.problems] });
     } catch (e) {
-      if (this.read.get(root) === key) this.set(root, { reading: false, address: space, count: 0, skipped: [], problem: e instanceof Error ? e.message : String(e) });
+      if (this.current(root, reading)) this.set(root, { reading: false, address: space, count: 0, skipped: [], problem: e instanceof Error ? e.message : String(e) });
     }
   }
 
