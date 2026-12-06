@@ -3,7 +3,6 @@
 import { Session, type Transport } from '@yggi/ep133-sysex';
 import { listPorts, MidiAccess, MidiTransport } from '@yggi/webmidi/web';
 import type { Found, Link, Port } from '../core';
-import { EP_133_DRIVER } from '../core';
 
 export interface Midi {
   readonly access: MidiAccess;
@@ -50,12 +49,21 @@ function tapped(output: MIDIOutput, taps: ReadonlySet<(m: Tapped) => void>): MID
 }
 
 /**
- * A driver's link over a transport (webmidi's MidiTransport, or ep133-sysex's FakeDevice in a test): a request is the
- * first reply that fits, or none in time. For the EP-133 it opens ep133-sysex's `Session` over the same transport, which
+ * The protocols a driver may name (`Driver.protocol`), each opened over a link's transport: ep133-sysex's `Session`, which
  * webmidi's transport meets by shape (`send`, `onMessage`), so the session's timers stay here and core stays pure.
  */
-export function linkOver(transport: Transport & { close?(): void }, options: { readonly ep133?: boolean } = {}): Link & { close(): void } {
-  const session = options.ep133 ? new Session(transport) : undefined;
+const PROTOCOLS: Readonly<Record<string, (transport: Transport) => { close(): void }>> = {
+  'ep133-sysex': (transport) => new Session(transport),
+};
+
+/**
+ * A driver's link over a transport (webmidi's MidiTransport, or ep133-sysex's FakeDevice in a test): a request is the
+ * first reply that fits, or none in time; the session of the protocol its driver names, opened over the same transport.
+ */
+export function linkOver(transport: Transport & { close?(): void }, protocol?: string): (Link & { close(): void }) | string {
+  const open = protocol === undefined ? undefined : PROTOCOLS[protocol];
+  if (protocol !== undefined && !open) return `this app does not speak ${protocol}`;
+  const session = open?.(transport);
   return {
     send: (b) => transport.send(b),
     pause: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -74,7 +82,7 @@ export function linkOver(transport: Transport & { close?(): void }, options: { r
         transport.send(bytes);
       });
     },
-    ...(session ? { ep133: session } : {}),
+    ...(session ? { session } : {}),
     close: () => {
       session?.close();
       transport.close?.();
@@ -133,7 +141,7 @@ export async function connectMidi(onChange: () => void): Promise<Midi | string> 
       const input = found.input && raw.inputs.get(found.input.id);
       const output = found.output && out(found.output.id);
       if (!input || !output) return `${found.name} needs an input and an output to be read`;
-      return linkOver(new MidiTransport(input, output), { ep133: found.driver.id === EP_133_DRIVER.id });
+      return linkOver(new MidiTransport(input, output), found.driver.protocol);
     },
   };
 }

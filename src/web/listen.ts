@@ -3,9 +3,7 @@
 // person's choosing, as a source the computer itself is.
 
 import { AFTER_MS, BEFORE_MS, peakDb } from '../core';
-
-/** A context as Chrome has it (110 and later): sent to an output of its choice. */
-type Sinkable = AudioContext & { setSinkId?(id: string): Promise<void> };
+import { sendTo } from './sink';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -46,9 +44,9 @@ export async function listen(inputId: string, play: () => void | Promise<void>):
 
 /** A tone of 440 Hz at −18 dBFS for `ms`, played to the output of this id (the system's default for ''). */
 export async function tone(outputId: string, ms = 600): Promise<void> {
-  const context: Sinkable = new AudioContext();
+  const context = new AudioContext();
   try {
-    if (outputId && context.setSinkId) await context.setSinkId(outputId);
+    await sendTo(context, outputId);
     await context.resume();
     const osc = context.createOscillator();
     const gain = context.createGain();

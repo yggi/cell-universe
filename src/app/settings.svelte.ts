@@ -67,7 +67,7 @@ class Settings {
       'Saving the setting…',
       async () => {
         await session.write([made]);
-        session.status = `${say} Kept in the library's ${SETTINGS_PAGE}.md.`;
+        session.said = `${say} Kept in the library's ${SETTINGS_PAGE}.md.`;
       },
       'text' in empty ? undoTo([{ path: made.path, data: empty.text }], say) : undefined,
     );

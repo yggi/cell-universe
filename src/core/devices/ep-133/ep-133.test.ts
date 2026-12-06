@@ -11,7 +11,7 @@ const sha256 = async (b: Uint8Array) => Buffer.from(await crypto.subtle.digest('
 function linkOver(transport: Transport): Link & { close(): void } {
   const ep133 = new Session(transport);
   return {
-    ep133,
+    session: ep133,
     send: (b) => transport.send(b),
     pause: async () => undefined,
     request: (bytes, fits, ms) =>

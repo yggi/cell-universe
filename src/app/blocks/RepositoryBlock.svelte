@@ -3,7 +3,7 @@
   // mirrors the library its state here: connected or not, its last sync, what it left for the person to settle.
   import Icon from '../Icon.svelte';
   import { adapterOf, CELLS, mayWrite, type RepositoryPage } from '../../core';
-  import { KIND_ORDER, KIND_PLURAL, type PageKind } from '../kinds';
+  import { KIND_ORDER, pluralOf, type PageKind } from '../kinds';
   import { relist } from '../pages.svelte';
   import { columnsFor } from '../contrib';
   import PageTable from '../PageTable.svelte';
@@ -29,7 +29,7 @@
     relist(
       page,
       KIND_ORDER.filter((k) => (k === kind ? on : lists.includes(k))),
-      `${page.title}: its ${KIND_PLURAL[kind].toLowerCase()} ${on ? 'in the lists' : 'for reference'}.`,
+      `${page.title}: its ${pluralOf(kind).toLowerCase()} ${on ? 'in the lists' : 'for reference'}.`,
     );
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : 'never');
   const MODES = {
@@ -94,9 +94,9 @@
         <p class="soft">What you only read is for reference: shown here and where a query asks. A kind ticked stands in its view beside your own pages.</p>
         {#each held as h (h.kind)}
           <label>
-            <input type="checkbox" checked={lists.includes(h.kind)} disabled={session.busy} onchange={(e) => toggle(h.kind, e.currentTarget.checked)} /> Show in {KIND_PLURAL[
-              h.kind
-            ].toLowerCase()} <span class="num soft">{h.count}</span>
+            <input type="checkbox" checked={lists.includes(h.kind)} disabled={session.busy} onchange={(e) => toggle(h.kind, e.currentTarget.checked)} /> Show in {pluralOf(
+              h.kind,
+            ).toLowerCase()} <span class="num soft">{h.count}</span>
           </label>
         {/each}
         {#each lists.filter((k) => !held.some((h) => h.kind === k)) as k (k)}<p class="warn">It lists {k}, but holds none.</p>{/each}

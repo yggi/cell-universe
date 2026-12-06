@@ -4,7 +4,6 @@
 // working memory (Replace Current Patch, p. 13; decision 009), asks first once a visit (decision 022), keeps what it
 // overwrites as a snapshot before (decision 004), and reads the synth back to check it took.
 import {
-  CIRCUIT_TRACKS_CONTROL,
   currentPatch,
   fieldValue,
   heldPatch,
@@ -68,7 +67,7 @@ const nameOf = (body: Uint8Array | null) => {
 
 /** The channels set for a device's remote control, as `RemoteControl.svelte` keeps them in this browser. */
 export function channelsFor(page: DevicePage): Record<string, number> {
-  return channelsSet(page, CIRCUIT_TRACKS_CONTROL);
+  return channelsSet(page);
 }
 
 class CircuitMemory {
@@ -202,7 +201,7 @@ class CircuitMemory {
         ...(from && !revert ? { item: from.name } : {}),
         ...(revert ? {} : { before: got.was }),
       }));
-      session.status = `${revert ? 'Reverted' : `Loaded “${name}” into`} Synth ${synth + 1}; what it played is kept in ${kept}.`;
+      session.said = `${revert ? 'Reverted' : `Loaded “${name}” into`} Synth ${synth + 1}; what it played is kept in ${kept}.`;
     });
     this.#set(page, () => ({ busy: '' }));
     return ok;
@@ -262,7 +261,7 @@ class CircuitMemory {
       const made = await patchPageFiles(body, { title, source: page.name, taken: at, sha256, tags: page.tags, says: `Kept from [[${page.name}]]'s synth ${synth + 1} at ${at}.` });
       await session.write(made.files);
       this.#synth(page, synth, (s) => ({ ...s, base: body, item: made.name, edited: false, from: `kept as ${title}` }));
-      session.status = `Kept Synth ${synth + 1}’s patch as ${made.name}.`;
+      session.said = `Kept Synth ${synth + 1}’s patch as ${made.name}.`;
     });
   }
 

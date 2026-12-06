@@ -99,7 +99,7 @@
       const file = compositionPage(c, { added: now(), ...(previous?.kind === 'bundle' ? { previous } : {}) });
       await session.write([file]);
       composer.set({ ...c, bundle: file.path.slice(0, -3) }, false);
-      session.status = `Saved ${file.path}.`;
+      session.said = `Saved ${file.path}.`;
     });
 
   const build = () =>
@@ -110,21 +110,21 @@
         return;
       }
       if (composer.dirty || !c.bundle) await save();
-      const spec = await specOf(session.store, session.library!, composer.current, (s) => (session.status = `Making renditions… ${s}`));
+      const spec = await specOf(session.store, session.library!, composer.current, (s) => (session.progress = `Making renditions… ${s}`));
       if ('problems' in spec) {
         session.problems = spec.problems;
-        session.status = '';
+        session.said = '';
         return;
       }
       const built = await writePack(spec, deflate);
       if ('problems' in built) {
         session.problems = built.problems;
-        session.status = '';
+        session.said = '';
         return;
       }
       const name = `${slug(c.title, 'pack')}.circuittrackspack`;
       download(built.bytes, name, 'application/zip');
-      session.status = `Built ${name}: load it into Novation Components to send it to the Circuit Tracks.`;
+      session.said = `Built ${name}: load it into Novation Components to send it to the Circuit Tracks.`;
       session.problems = [...check.warnings, ...built.warnings];
     });
 </script>

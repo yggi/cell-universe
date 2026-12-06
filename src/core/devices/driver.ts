@@ -6,11 +6,10 @@
  * sending (decision 004): reads too.
  */
 
-import type { Session } from '@yggi/ep133-sysex';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
 import type { Jack, Through } from './jacks';
-import type { RemoteControl } from './remote-control';
+import { channelsOf, type ControlPart, type RemoteControl } from './remote-control';
 import type { SampleStore } from './samples';
 
 /** Decision 004's tiers: reading; writing what a vendor documents; writing what a vendor's tool was recorded doing. */
@@ -34,10 +33,10 @@ export interface Link {
   /** Waits, for a device that needs time between messages. */
   pause(ms: number): Promise<void>;
   /**
-   * The EP-133's protocol session over the same wire (yggi/ep133-sysex's `Session`), opened by the web for a device whose
-   * driver speaks it: the session keeps its timeouts with the host's timers, so core never constructs one.
+   * The session of the protocol its driver's `protocol` names, over the same wire, opened by the host: a session keeps
+   * its timeouts with the host's timers, so core never constructs one; the driver narrows it to its own type.
    */
-  readonly ep133?: Session;
+  readonly session?: unknown;
 }
 
 /** How far a read has come: its phase, and n of m. */
@@ -154,6 +153,11 @@ export interface Driver {
   readonly audio?: readonly PortPattern[];
   /** It claims only what no other driver does, whatever the order of `DRIVERS` (the soundcard). */
   readonly fallback?: boolean;
+  /**
+   * A protocol it speaks over its link beyond a request and its reply (`ep133-sysex`), whose session the host opens as
+   * the link's `session`; absent: requests are all it needs.
+   */
+  readonly protocol?: string;
   /** Reads its state over a link; absent when nothing may be asked of it yet. */
   readonly read?: (link: Link, options?: ReadOptions) => Promise<DeviceState>;
   /**
@@ -176,12 +180,27 @@ export interface Driver {
   /** Its samples, when it is a sampler: its slots, how they come and go, heard on it (decision 047). */
   readonly samples?: SampleStore;
   /**
-   * Its controls by name on the channel the person set on it (decision 027), where it has no remote control to name
-   * them: what the MIDI log calls what it hears, and what a driver's blocks follow (decision 055).
+   * The parts it plays on MIDI channels, each with its default and range, where it has no remote control to declare them
+   * (the L6max's mixer): the person sets each one's channel as on a remote control's parts.
    */
-  readonly controls?: (channel: number) => readonly NamedControl[];
+  readonly parts?: readonly ControlPart[];
+  /**
+   * Its controls by name on the channels the person set for its parts (decision 027), where it has no remote control to
+   * name them: what the MIDI log calls what it hears, and what a driver's blocks follow (decision 055).
+   */
+  readonly controls?: (channels: Readonly<Record<string, number>>) => readonly NamedControl[];
   /** A panel that plays and controls it live (decision 020); absent when it has none yet. */
   readonly remoteControl?: RemoteControl;
 }
 
 export const emptyState = (): DeviceState => ({ facts: [], held: [], placements: [], problems: [] });
+
+/** The parts a driver plays on MIDI channels: its remote control's, else its own. */
+export const midiPartsOf = (driver: Driver): readonly ControlPart[] => driver.remoteControl?.parts ?? driver.parts ?? [];
+
+/** Each of a driver's parts on its channel: the one given where the part takes it, else its default. */
+export const channelsFor = (driver: Driver, given: Readonly<Record<string, unknown>> = {}): Record<string, number> => channelsOf({ parts: midiPartsOf(driver) }, given);
+
+/** A driver's controls by name on the channels given, its remote control's or its own. */
+export const controlsOn = (driver: Driver, channels: Readonly<Record<string, number>>): readonly NamedControl[] =>
+  driver.remoteControl?.controls?.(channels) ?? driver.controls?.(channels) ?? [];

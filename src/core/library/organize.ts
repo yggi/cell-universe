@@ -5,7 +5,7 @@
  */
 import { PROJECT_FORMAT, SLOTS } from '../circuit/pack';
 import { freeName, slug, type LibraryFile } from '../format/names';
-import { attachmentPath, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage, LIBRARY_PAGE } from '../format/library';
+import { attachmentPath, CRATE_ORDERS, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage, LIBRARY_PAGE } from '../format/library';
 import { readPage, writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { fitsSlot, PACK_LAYOUT, SLOT_HOLDS, type SlotKind } from './compose';
@@ -90,6 +90,18 @@ export function swapSlots(slots: SlotMap, a: { key: string; at: number }, b: { k
   return putIn(putIn(slots, a.key, a.at, y), b.key, b.at, x);
 }
 
+/** The list of a bundle's that takes a page first, if one does. */
+export const listFor = (bundle: BundlePage, page: LibraryPage): SlotList | undefined => layoutOf(bundle).lists.find((l) => l.fits(page));
+
+/** A bundle's slots with pages taken out: a fixed list's slots emptied, a growing list closing up. */
+export function takenOut(bundle: BundlePage, names: readonly string[]): SlotMap {
+  const out = new Set(names);
+  const fixed = new Map(layoutOf(bundle).lists.map((l) => [l.key, l.count !== undefined]));
+  return Object.fromEntries(
+    Object.entries(slotsOf(bundle)).map(([k, list]) => [k, fixed.get(k) ? list.map((n) => (n !== null && out.has(n) ? null : n)) : list.filter((n) => n === null || !out.has(n))]),
+  );
+}
+
 /** A growing list with a page inserted at a place (the rest moving down), or put at its end. */
 export function insertAt(slots: SlotMap, key: string, at: number, page: string): SlotMap {
   const list = [...(slots[key] ?? [])];
@@ -130,10 +142,10 @@ export function ordered(members: readonly string[], by: Order, page: (name: stri
 }
 
 /** The orders a crate can keep (`order:` on its page): put in it again whenever a page joins it. */
-export const KEPT_ORDERS: readonly Order[] = ['title', 'kind', 'length', 'added'];
+export const KEPT_ORDERS: readonly Order[] = CRATE_ORDERS;
 
 /** The order a crate keeps, if it keeps one. */
-export const orderOf = (crate: LibraryPage): Order | undefined => ((KEPT_ORDERS as readonly unknown[]).includes(crate.meta.order) ? (crate.meta.order as Order) : undefined);
+export const orderOf = (crate: LibraryPage): Order | undefined => (crate.kind === 'crate' ? crate.order : undefined);
 
 /** A frontmatter value with every link to `from` made a link to `to`, at any depth. */
 function relink(v: YamlValue, from: string, to: string): YamlValue {

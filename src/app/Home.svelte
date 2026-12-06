@@ -4,7 +4,7 @@
   import ViewHead from './ViewHead.svelte';
   import { migrateLibrary, FORMAT, type DevicePage, LIBRARY_PAGE } from '../core';
   import { devices } from './devices.svelte';
-  import { KIND_ORDER, KIND_PLURAL, lengthOf, seconds } from './kinds';
+  import { KIND_ORDER, pluralOf, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
   import { route, viewOf, hrefOf, pageHref } from './route.svelte';
   import { session } from './session.svelte';
@@ -29,7 +29,7 @@
       for (const name of library.pages.keys()) texts[`${name}.md`] = await session.textOf(name);
       const files = migrateLibrary(texts);
       await session.write(files);
-      session.status = `The library is in ${FORMAT} now: ${files.length} page${files.length === 1 ? '' : 's'} rewritten, a line or two each.`;
+      session.said = `The library is in ${FORMAT} now: ${files.length} page${files.length === 1 ? '' : 's'} rewritten, a line or two each.`;
     });
 </script>
 
@@ -66,7 +66,7 @@
     </button>
     {#each counts as [kind, n] (kind)}
       <button class="meter" class:zero={!n} onclick={() => route.go(viewOf(kind))}>
-        <span class="head"><KindTag {kind} /><span class="label">{KIND_PLURAL[kind]}</span></span>
+        <span class="head"><KindTag {kind} /><span class="label">{pluralOf(kind)}</span></span>
         <span class="big num">{n}</span>
       </button>
     {/each}

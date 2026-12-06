@@ -34,7 +34,7 @@ export function undoTo(before: readonly LibraryFile[], what: string): NonNullabl
     run: () =>
       void session.task('Undoing…', async () => {
         await session.write(before);
-        session.status = `Undone: ${what}`;
+        session.said = `Undone: ${what}`;
       }),
   };
 }
@@ -57,12 +57,12 @@ export function editPage(
       const r = change(was);
       if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
       if (r.text === was) {
-        session.status = '';
+        session.said = '';
         return;
       }
       before.push({ path: `${page.name}.md`, data: was });
       await session.write([{ path: `${page.name}.md`, data: r.text }]);
-      session.status = say;
+      session.said = say;
     },
     undoTo(before, say),
   );
@@ -112,7 +112,7 @@ export const tagAll = (pages: readonly LibraryPage[], tag: string, put: boolean)
         files.push({ path: `${p.name}.md`, data: r.text });
       }
       await session.write(files);
-      session.status = say;
+      session.said = say;
     },
     undoTo(before, say),
   );
@@ -136,7 +136,7 @@ export const addTags = (changes: readonly { readonly page: LibraryPage; readonly
         files.push({ path: `${page.name}.md`, data: r.text });
       }
       await session.write(files);
-      session.status = say;
+      session.said = say;
     },
     undoTo(before, say),
   );
@@ -146,7 +146,7 @@ export const makeNote = (title: string, body?: string) =>
   session.task('Making a note…', async () => {
     const f = newNote(title || 'Untitled', taken, now(), body);
     await session.write([f]);
-    session.status = `The note ${title || 'Untitled'} is made.`;
+    session.said = `The note ${title || 'Untitled'} is made.`;
     route.go('data', f.path.slice(0, -3));
   });
 
@@ -155,7 +155,7 @@ export const duplicate = (page: LibraryPage) =>
     const f = copyOf(page, await text(page.name), taken, now());
     if ('problem' in f) throw new Error(f.problem);
     await session.write([f]);
-    session.status = `Copied ${page.title}.`;
+    session.said = `Copied ${page.title}.`;
     route.go(viewOf(page.kind), f.path.slice(0, -3));
   });
 
@@ -233,14 +233,14 @@ export async function removeAll(pages: readonly LibraryPage[]): Promise<boolean>
       await removeFiles(session.store!, paths);
       await session.reload();
       if (route.page && names.has(route.page)) route.go(route.view);
-      session.status = `Deleted ${pages.length} page${pages.length === 1 ? '' : 's'}.`;
+      session.said = `Deleted ${pages.length} page${pages.length === 1 ? '' : 's'}.`;
     },
     {
       label: 'Undo',
       run: () =>
         void session.task('Restoring…', async () => {
           await session.write(kept);
-          session.status = `${pages.length} page${pages.length === 1 ? ' is' : 's are'} back.`;
+          session.said = `${pages.length} page${pages.length === 1 ? ' is' : 's are'} back.`;
         }),
     },
   );
@@ -257,14 +257,14 @@ export function remove(page: LibraryPage): Promise<boolean> {
       await removeFiles(session.store!, paths);
       await session.reload();
       if (route.page === page.name) route.go(route.view);
-      session.status = `Deleted ${page.title}${paths.length > 1 ? ' and its file' : ''}.`;
+      session.said = `Deleted ${page.title}${paths.length > 1 ? ' and its file' : ''}.`;
     },
     {
       label: 'Undo',
       run: () =>
         void session.task('Restoring…', async () => {
           await session.write(kept);
-          session.status = `${page.title} is back.`;
+          session.said = `${page.title} is back.`;
         }),
     },
   );
@@ -284,7 +284,7 @@ export const renameTag = (from: string, to: string) =>
       files.push({ path: `${p.name}.md`, data: r.text });
     }
     await session.write(files);
-    session.status = `${from} is now ${to} on ${pages.length} page${pages.length === 1 ? '' : 's'}.`;
+    session.said = `${from} is now ${to} on ${pages.length} page${pages.length === 1 ? '' : 's'}.`;
   });
 
 /** The keys the format gives meaning to, which only their own controls change (docs/format.md). */

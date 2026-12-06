@@ -7,7 +7,7 @@
   import { sourceOf } from '../web/renditions';
   import { play } from './audio';
   import { dialogs } from './dialogs.svelte';
-  import { KIND_ORDER, KIND_PLURAL, lengthOf, seconds } from './kinds';
+  import { KIND_ORDER, pluralOf, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
   import { addToCrate, crateable, setMembers, sortCrate } from './organize.svelte';
   import { viewOf, hrefOf } from './route.svelte';
@@ -136,7 +136,7 @@
     {#each present as k (k)}
       <button role="tab" aria-selected={only === k} onclick={() => (only = k)}>
         <KindTag kind={k} />
-        {KIND_PLURAL[k]} <span class="num">{members.filter((m) => get(m)?.kind === k).length}</span>
+        {pluralOf(k)} <span class="num">{members.filter((m) => get(m)?.kind === k).length}</span>
       </button>
     {/each}
   </div>

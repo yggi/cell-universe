@@ -105,7 +105,7 @@ Any other key is kept as it is written: a person's or another tool's metadata.
 | `recipe`                             | a recording's edits, applied when a rendition is made, never to the file: `start` and `end` (frames), `gain` (dB), `fadeIn` and `fadeOut` (frames), `reverse` and `normalise` (true or false)             |
 
 A recording's body embeds its file (`![Kick]` and the file's name in parentheses), so SilverBullet plays it.
-A score read from a MIDI file keeps its facts as keys: `tracks`, `notes`, `seconds`, `tempo`, `meter`, `ppq`.
+A score read from a MIDI file keeps its facts as keys: `tracks`, `notes`, `seconds`, `tempo`, `meter`, `ppq`; read together where all are numbers (the meter a text), and set aside without a problem where one isn't.
 The seed's pages (decision 050) are pages of these kinds under `seed/` in their folders, their `source` the words `cell-universe seed 1`.
 
 ### `bundle`
@@ -150,7 +150,7 @@ A place outside the library that holds pages, spoken to by an adapter as a devic
 | `mode`     | how its pages come in: `remote` (read where they are, the default), `pull` (copied home), `push` (written there from home) or `sync` (both ways) |
 | `access`   | what the person grants: `read` (the default) or `write`                                                                                          |
 | `editable` | optional: the paths under which it may be written, where the rest may not (`[pieces/]`)                                                          |
-| `scope`    | optional: the part of the library it takes (`cells/`)                                                                                            |
+| `scope`    | optional: the part of the library it takes (`cells/`); read and shown on its page, nothing acts on it yet                                        |
 | `lists`    | optional: the kinds of its pages that stand in the app's lists though only read (`[instrument]`), over its adapter's; `[]` none (decision 044)   |
 
 A page may be written only where all three allow it: the adapter (it writes at all, and the store's own word on the page), the grant (`access`, `editable`), and what the page is (one an adapter made from what is no page is read-only).

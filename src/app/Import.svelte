@@ -28,12 +28,12 @@
       if ('problems' in read) {
         pack = null;
         session.problems = read.problems;
-        session.status = '';
+        session.said = '';
         return;
       }
       pack = read;
       packFile = file.name;
-      session.status = `${file.name}: ${count(read.samples)} samples, ${count(read.patches)} patches, ${count(read.projects)} projects.`;
+      session.said = `${file.name}: ${count(read.samples)} samples, ${count(read.patches)} patches, ${count(read.projects)} projects.`;
       session.problems = read.warnings;
     });
 
@@ -46,7 +46,7 @@
       const s = freeName(`packs/${slug(pack.name, 'pack')}`, takenBy([])).slice('packs/'.length);
       const files = await packPages(pack, { slug: s, sha256, added: now(), source: packFile });
       await session.write(files);
-      session.status = `Added ${pack.name}: ${files.length} files.`;
+      session.said = `Added ${pack.name}: ${files.length} files.`;
       pack = null;
       route.go('bundles', `packs/${s}`);
     });
@@ -81,7 +81,7 @@
         if (!('problem' in got)) await keepPeaks(session.store!, p.hash, got);
       }
       input.value = '';
-      session.status = `Imported ${files.length / 2} recording${files.length === 2 ? '' : 's'}${skipped.length ? `; ${skipped.length} already in the library` : ''}.`;
+      session.said = `Imported ${files.length / 2} recording${files.length === 2 ? '' : 's'}${skipped.length ? `; ${skipped.length} already in the library` : ''}.`;
       session.problems = problems;
     });
 
@@ -107,7 +107,7 @@
       }
       if (files.length) await session.write(files);
       input.value = '';
-      session.status = `Imported ${files.length / 2} MIDI file${files.length === 2 ? '' : 's'} as scores${skipped ? `; ${skipped} already in the library` : ''}.`;
+      session.said = `Imported ${files.length / 2} MIDI file${files.length === 2 ? '' : 's'} as scores${skipped ? `; ${skipped} already in the library` : ''}.`;
       session.problems = problems;
     });
 
@@ -133,7 +133,7 @@
       }
       if (files.length) await session.write(files);
       input.value = '';
-      session.status = `Imported ${roles.fragment} fragment${roles.fragment === 1 ? '' : 's'} and ${roles.piece} piece${roles.piece === 1 ? '' : 's'}${problems.length ? `; not cells: ${problems.join(' ')}` : ''}.`;
+      session.said = `Imported ${roles.fragment} fragment${roles.fragment === 1 ? '' : 's'} and ${roles.piece} piece${roles.piece === 1 ? '' : 's'}${problems.length ? `; not cells: ${problems.join(' ')}` : ''}.`;
     });
 
   const addTraces = (e: Event) =>
@@ -162,7 +162,7 @@
       }
       if (files.length) await session.write(files);
       input.value = '';
-      session.status = `Imported ${files.length / 2} trace${files.length === 2 ? '' : 's'}${skipped ? `; ${skipped} already in the library` : ''}.`;
+      session.said = `Imported ${files.length / 2} trace${files.length === 2 ? '' : 's'}${skipped ? `; ${skipped} already in the library` : ''}.`;
       session.problems = problems;
     });
 </script>

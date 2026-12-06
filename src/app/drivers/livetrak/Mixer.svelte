@@ -6,6 +6,7 @@
   import {
     L6MAX_CONTROLS,
     L6MAX_ENGINE,
+    L6MAX_MIXER,
     L6MAX_SCENES,
     controlById,
     freeName,
@@ -19,16 +20,16 @@
     type MixerPart,
   } from '../../../core';
   import { devices } from '../../devices.svelte';
-  import { channelOf, setChannelOf } from '../../midilog.svelte';
+  import { keepChannels } from '../channels';
   import { route } from '../../route.svelte';
   import { now, session } from '../../session.svelte';
-  import { mixers } from './mixer.svelte';
+  import { mixerChannel, mixers } from './mixer.svelte';
   import Strips from './Strips.svelte';
 
   let { page }: { page: DevicePage } = $props();
   let channel = $state(1);
   $effect.pre(() => {
-    channel = channelOf(page);
+    channel = mixerChannel(page);
   });
   const online = $derived(!!devices.foundFor(page));
   $effect(() => (online ? mixers.follow(page, channel) : undefined));
@@ -79,7 +80,7 @@
       await session.write([
         { path: `${at}.md`, data: writePage({ frontmatter: presetFrontmatter(name, now(), keeping, page.name), body: `\nWhat ${page.title}'s mixer was heard set to.\n` }) },
       ]);
-      session.status = `Kept ${keepCount} controls as ${name}.`;
+      session.said = `Kept ${keepCount} controls as ${name}.`;
       title = '';
       route.go('processors', at);
     });
@@ -98,7 +99,7 @@
       Channel <select
         bind:value={channel}
         onchange={() => {
-          setChannelOf(page, channel);
+          keepChannels(page, { [L6MAX_MIXER.id]: channel });
           mixers.forget(page);
         }}
         aria-label="The MIDI channel set in L6 Editor"

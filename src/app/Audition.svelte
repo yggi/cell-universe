@@ -54,7 +54,7 @@
       const notes = timed(file, 1, 0.5).map((n) => ({ ...n, key: Math.max(0, Math.min(127, n.key + 12 * octave)), ...(channel ? { channel: channel - 1 } : {}) }));
       const p = play(notes, output);
       playing = { page: page.name, p };
-      setTimeout(() => playing?.p === p && (playing = null), p.seconds * 1000 + 500);
+      void p.ended.then(() => playing?.p === p && (playing = null));
     } catch (e) {
       rendering = null;
       problem = e instanceof Error ? e.message : String(e);

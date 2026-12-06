@@ -3,14 +3,12 @@
 // browser by the output's label, never in the library: an output's id is per site and per machine and changes when the
 // site's data is cleared, while its label is what the system calls it, as a MIDI port's name is (decision 013).
 
-/** An audio context as Chrome has it (110 and later): it can be sent to an output of its choice. */
-type Sinkable = AudioContext & { setSinkId?(id: string): Promise<void>; readonly sinkId?: string };
-
 export interface OutputDevice {
   readonly id: string;
   readonly label: string;
 }
 
+import { sendTo, sinkable } from '../web/sink';
 import { keepText, keptText } from './kept';
 
 const KEY = 'audio-output';
@@ -30,8 +28,8 @@ class Output {
   /** What went wrong sending sound to the chosen output, in words; '' when nothing did. */
   problem = $state('');
   /** Whether this browser can send an audio context to an output of its choice. */
-  readonly choosable = typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
-  #contexts = new Set<Sinkable>();
+  readonly choosable = sinkable();
+  #contexts = new Set<AudioContext>();
   #watching = false;
 
   /** Lists the outputs, and from then on follows the system's as interfaces come and go. */
@@ -68,14 +66,13 @@ class Output {
     await Promise.all([...this.#contexts].map((c) => this.#apply(c)));
   }
 
-  async #apply(context: Sinkable): Promise<void> {
-    if (!context.setSinkId || context.state === 'closed') return;
+  async #apply(context: AudioContext): Promise<void> {
+    if (!this.choosable || context.state === 'closed') return;
     const device = this.label ? this.devices.find((d) => d.label === this.label) : undefined;
     const id = device?.id ?? '';
     this.problem = this.label && !device && !this.unnamed ? `${this.label} is not connected; the default output plays.` : '';
-    if ((context.sinkId ?? '') === id) return;
     try {
-      await context.setSinkId(id);
+      await sendTo(context, id);
     } catch (error) {
       this.problem = `${this.label || 'The default output'} could not be used: ${error instanceof Error ? error.message : String(error)}`;
     }

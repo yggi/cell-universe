@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readLibrary, type BundlePage } from '../format/library';
-import { insertAt, layoutOf, movePlan, newBundle, normalName, ordered, putIn, relinked, slotsOf, swapSlots, withSlots } from './organize';
+import { insertAt, layoutOf, listFor, movePlan, newBundle, normalName, ordered, putIn, relinked, slotsOf, swapSlots, takenOut, withSlots } from './organize';
 
 const HASH = `sha256:${'0'.repeat(64)}`;
 const KICK = `---\nkind: recording\ntitle: Kick\ntags: []\nformat: wav\nattachment: kick.wav\nhash: ${HASH}\n---\n`;
@@ -51,6 +51,15 @@ describe('a bundle’s slots by its layout (decision 026)', () => {
     expect(ok(withSlots(BUNDLE, s))).toBe(
       `---\nkind: bundle\ntitle: Set\ntags: []\nslots:\n  items: ["[[recordings/kick]]", "[[recordings/snare]]", "[[recordings/hat]]", "[[recordings/kick]]"]\n---\n`,
     );
+  });
+
+  it('names the list that takes a page, and takes pages out: a fixed slot emptied, a growing list closing up', () => {
+    const lib = library();
+    expect(listFor(bundle('packs/pack'), lib.pages.get('recordings/kick')!)?.key).toBe('samples');
+    expect(listFor(bundle('packs/pack'), lib.pages.get('recordings/snare')!)).toBeUndefined();
+    expect(listFor(bundle('bundles/set'), lib.pages.get('recordings/snare')!)?.key).toBe('items');
+    expect(takenOut(bundle('packs/pack'), ['recordings/kick']).samples![0]).toBeNull();
+    expect(takenOut(bundle('bundles/set'), ['recordings/kick']).items).toEqual([null, 'recordings/snare']);
   });
 
   it('makes a plain bundle under bundles/, at a free name', () => {

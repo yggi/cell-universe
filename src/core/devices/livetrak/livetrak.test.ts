@@ -109,7 +109,7 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
     expect(L6MAX_CONTROLS.every((c) => (c.cc >= 1 && c.cc <= 31) || (c.cc >= 33 && c.cc <= 95) || (c.cc >= 102 && c.cc <= 119))).toBe(true);
     expect(L6MAX_CONTROLS.find((c) => c.id === 'level-1')!.cc).toBe(81);
     expect(L6MAX_CONTROLS.find((c) => c.id === 'mute-4')!.cc).toBe(102);
-    expect(L6MAX.controls!(3).find((c) => c.number === 81)).toEqual({ name: 'LEVEL CH 1', part: 'CH 1', channel: 3, kind: 'cc', number: 81, source: 'driver' });
+    expect(L6MAX.controls!({ mixer: 3 }).find((c) => c.number === 81)).toEqual({ name: 'LEVEL CH 1', part: 'CH 1', channel: 3, kind: 'cc', number: 81, source: 'driver' });
     expect(mixerControls(1)).toHaveLength(95);
     expect(mixerControls(1).at(-1)).toMatchObject({ name: 'SCENE', kind: 'program', values: ['A', 'B', 'C', 'D'] });
     expect(L6.controls).toBeUndefined();
