@@ -50,6 +50,12 @@ export async function renderOf(role: 'fragment' | 'piece', text: string, seconds
   return m.type === 'render' ? m : fail(m);
 }
 
+/** A MIDI file heard through the instrument a cells page takes (`&bassV from bass`), rendered by cells to a WAV (decision 052). */
+export async function throughOf(midi: Uint8Array, page: string, seconds?: number) {
+  const m = await ask({ type: 'through', midi, page, ...(seconds ? { seconds } : {}) });
+  return m.type === 'render' ? m : fail(m);
+}
+
 /** A cells repository's pages under `root`, read in the worker: the pinned tag's, or the files of another handed in. */
 export async function remotePages(root: string, files?: readonly { readonly path: string; readonly text: string }[]) {
   const m = await ask({ type: 'remote', root, ...(files ? { files } : {}) });

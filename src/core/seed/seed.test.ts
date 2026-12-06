@@ -5,7 +5,9 @@ import { decodeWav } from '../wav';
 import { readMidi } from '../midi/smf';
 import { eventEngineOf, parametersOf, processEvents } from '../events/processors';
 import { featuresOf, suggestTags } from '../audio/features';
-import { SEED_PROCESSORS, SEED_RECORDINGS, SEED_SCORES, SEED_SOURCE, isSeed, seedFiles, seedToAdd } from '.';
+import { readCells } from '../cells/cells';
+import { instrumentOf } from '../cells/through';
+import { SEED_INSTRUMENTS, SEED_PROCESSORS, SEED_RECORDINGS, SEED_SCORES, SEED_SOURCE, isSeed, seedFiles, seedToAdd } from '.';
 
 const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
@@ -32,9 +34,22 @@ describe('the seed', () => {
     expect(kinds('recording')).toHaveLength(SEED_RECORDINGS.length);
     expect(kinds('score')).toHaveLength(SEED_SCORES.length);
     expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length);
+    expect(kinds('instrument')).toHaveLength(SEED_INSTRUMENTS.length);
     const crate = library.pages.get('crates/seed');
-    expect(crate?.kind === 'crate' && crate.members.length).toBe(SEED_RECORDINGS.length + SEED_SCORES.length + SEED_PROCESSORS.length);
+    expect(crate?.kind === 'crate' && crate.members.length).toBe(SEED_RECORDINGS.length + SEED_SCORES.length + SEED_PROCESSORS.length + SEED_INSTRUMENTS.length);
     expect(pages.every((p) => isSeed(p) && p.meta.source === SEED_SOURCE)).toBe(true);
+  });
+
+  it('its instruments are cells pieces of cells’ library: each read by cells, an instrument of engine cells, taking its id', async () => {
+    const { files, library } = await seedLibrary();
+    for (const i of SEED_INSTRUMENTS) {
+      const text = files.find((f) => f.path === `instruments/seed/${i.slug}.md`)!.data as string;
+      const read = readCells(text);
+      expect('problems' in read ? read.problems : [], i.slug).toEqual([]);
+      expect(instrumentOf(text)).toBe(i.id);
+      const page = library.pages.get(`instruments/seed/${i.slug}`);
+      expect(page && isItem(page) && [page.kind, page.engine, page.cells?.role]).toEqual(['instrument', 'cells', 'piece']);
+    }
   });
 
   it('has drums and a few of each other kind of sound, and each kind of score', () => {

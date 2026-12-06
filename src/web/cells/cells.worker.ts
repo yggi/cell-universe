@@ -18,6 +18,7 @@ import {
   type CatalogueEntry,
   type LearnedLayer,
 } from '../../core/cells/cells';
+import { instrumentOf, scoreThrough } from '../../core/cells/through';
 import type { EntryView, FromCells, ToCells } from './messages';
 
 let layer: LearnedLayer | undefined;
@@ -72,7 +73,16 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
       const entry = entries.find((x) => x.id === m.entry);
       post({ type: 'near', id: m.id, near: entry && layer ? neighboursOf(entry, layer, m.k) : [] });
     } else {
-      const r = renderCells({ role: m.role, text: m.text, ...(m.seconds ? { seconds: m.seconds } : {}), ...(layer ? { layer } : {}) });
+      let text: string;
+      if (m.type === 'through') {
+        const instrument = instrumentOf(m.page);
+        if (!instrument) return post({ type: 'problem', id: m.id, problem: 'the page takes no instrument of cells (a from line)' });
+        const t = scoreThrough(m.midi, instrument);
+        if ('problem' in t) return post({ type: 'problem', id: m.id, problem: t.problem });
+        text = t.text;
+      } else text = m.text;
+      const role = m.type === 'through' ? 'piece' : m.role;
+      const r = renderCells({ role, text, ...(m.seconds ? { seconds: m.seconds } : {}), ...(layer ? { layer } : {}) });
       if ('problem' in r) return post({ type: 'problem', id: m.id, problem: r.problem });
       const wav = writeWav(r.channels, r.rate, 'float32');
       post({ type: 'render', id: m.id, wav, seconds: r.channels[0].length / r.rate, peakDb: r.peakDb, diagnostics: r.diagnostics }, [wav.buffer]);

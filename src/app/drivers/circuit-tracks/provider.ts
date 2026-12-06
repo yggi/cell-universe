@@ -11,6 +11,8 @@ import { opened } from '../../opened.svelte';
 import { route } from '../../route.svelte';
 import { now, session } from '../../session.svelte';
 import Audition from '../../Audition.svelte';
+import type { AuditionTarget } from '../../auditions.svelte';
+import { auditionTargets } from '../../contrib/index';
 import RemoteControl from '../RemoteControl.svelte';
 import Screen from './Screen.svelte';
 import { channelsFor, drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
@@ -46,24 +48,27 @@ const loadInto = (synth: Synth) =>
     },
   });
 
-/** A Circuit Tracks' synths as where an audition plays: its output, each synth's channel, the synth chosen first. */
-function auditionOn(page: DevicePage) {
+/** A Circuit Tracks' synths as where an audition plays: its output, each synth's channel; offered only while it is online. */
+function synthTargets(page: DevicePage): AuditionTarget[] {
   const output = () => {
     const id = devices.foundFor(page)?.output?.id;
     return id ? devices.midi?.output(id) : undefined;
   };
   const ch = channelsFor(page);
-  return {
-    targets: [
-      { id: 'synth1', label: 'Synth 1', output, channel: ch.synth1 },
-      { id: 'synth2', label: 'Synth 2', output, channel: ch.synth2 },
-    ],
-    chosen: memory.track(page) === 'synth2' ? 'synth2' : 'synth1',
-  };
+  const one = onlineCircuits().length === 1;
+  const name = (n: number) => (one ? `Synth ${n}` : `${page.title} Synth ${n}`);
+  return [
+    { id: `${page.name}#synth1`, label: name(1), output, channel: ch.synth1 },
+    { id: `${page.name}#synth2`, label: name(2), output, channel: ch.synth2 },
+  ];
 }
+
+/** Every target declared now (decision 052), the synth chosen on this Circuit Tracks first. */
+const auditionOn = (page: DevicePage) => ({ targets: auditionTargets(), chosen: `${page.name}#${memory.track(page) === 'synth2' ? 'synth2' : 'synth1'}` });
 
 export const circuitTracks: Provider = {
   id: 'circuit-tracks',
+  auditionTargets: () => onlineCircuits().flatMap(synthTargets),
   blocks: [
     block({
       id: 'ct-synths',
