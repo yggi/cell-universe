@@ -1,0 +1,137 @@
+<script lang="ts">
+  // An event processor's page (decision 048): its engine and its parameters as the page sets them over the engine's
+  // defaults; a score of the library run through it, the result drawn and played as a score is; saved as a score of its
+  // own, its `source` the processor.
+  import { eventEngineOf, linkTo, madeScorePages, parametersOf, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
+  import { sha256 } from '../web/codec';
+  import { defaultInput, midiOf, processed, scores } from './auditions.svelte';
+  import { pageNamed } from './remotes.svelte';
+  import { route } from './route.svelte';
+  import { now, session } from './session.svelte';
+  import ScoreView from './ScoreView.svelte';
+  import Icon from './Icon.svelte';
+
+  let { page }: { page: ItemPage } = $props();
+
+  const engine = $derived(eventEngineOf(page.engine));
+  const values = $derived(engine ? parametersOf(engine, page.meta) : {});
+  const inputs = $derived(scores());
+  let chosen = $state<string | undefined>();
+  const input = $derived(chosen ?? defaultInput()?.name);
+  let result = $state.raw<{ for: string; file: MidiFile; bytes: Uint8Array } | null>(null);
+  let problem = $state('');
+
+  $effect(() => {
+    const name = input;
+    const p = page;
+    let gone = false;
+    problem = '';
+    if (!name) return;
+    const from = pageNamed(name);
+    if (!from || from.kind !== 'score') return;
+    void midiOf(from as ItemPage)
+      .then((m) => {
+        if (gone) return;
+        const file = processed(p, m);
+        const bytes = writeMidi({ ppq: file.ppq, name: p.title, micros: file.tempos[0]?.micros, meter: file.meters[0], notes: file.notes, end: file.end });
+        result = { for: `${p.name} ${name}`, file, bytes };
+      })
+      .catch((e: unknown) => !gone && (problem = e instanceof Error ? e.message : String(e)));
+    return () => (gone = true);
+  });
+
+  const show = (v: YamlValue): string => (Array.isArray(v) ? v.map((x) => (x === null ? '·' : String(x))).join(' ') : v === null ? '–' : String(v));
+
+  function save() {
+    const r = result;
+    const from = input ? pageNamed(input) : undefined;
+    if (!r || !from) return;
+    void session.task('Saving the result…', async () => {
+      const made = await madeScorePages({
+        dir: 'scores',
+        title: `${page.title} over ${from.title}`,
+        bytes: r.bytes,
+        sha256,
+        source: linkTo(page.name),
+        about: `[[${from.name}]] run through [[${page.name}]].`,
+        taken: (n) => !!session.library?.pages.has(n),
+        added: now(),
+      });
+      if ('problem' in made) throw new Error(made.problem);
+      await session.write(made.files);
+      session.status = `Saved ${made.name}.`;
+      route.go('scores', made.name);
+    });
+  }
+</script>
+
+{#if engine}
+  <section class="processor">
+    <p class="soft">{engine.label}: {engine.about}</p>
+    <table>
+      <tbody>
+        {#each engine.parameters as p (p.name)}
+          <tr title={p.about}>
+            <th scope="row">{p.label}</th>
+            <td class="num">{show(values[p.name] ?? p.default)}</td>
+            <td class="soft">{p.about}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    <div class="controls">
+      <label>
+        Over <select value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>
+          {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
+        </select>
+      </label>
+      <button type="button" disabled={!result || !!session.busy} onclick={save}><Icon name="plus" />Save as a score</button>
+    </div>
+    {#if !inputs.length}<p class="soft">No score to run it over: import a MIDI file, or add the seed (in the palette, Ctrl K).</p>{/if}
+    {#if problem}<p class="warn">{problem}</p>{/if}
+    {#if result}
+      {#key result.for}<ScoreView bytes={result.bytes} />{/key}
+    {/if}
+  </section>
+{/if}
+
+<style>
+  .processor {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  table {
+    border-collapse: collapse;
+    font-size: 0.92em;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 0.2rem 0.8rem 0.2rem 0;
+    vertical-align: baseline;
+  }
+  .num {
+    font-family: var(--mono, monospace);
+    white-space: nowrap;
+  }
+  .soft {
+    color: var(--soft);
+    margin: 0;
+  }
+  .warn {
+    color: var(--warn);
+    margin: 0;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+  }
+  label {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+</style>

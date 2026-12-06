@@ -79,13 +79,15 @@ Any other key is kept as it is written: a person's or another tool's metadata.
 | `format`                             | the file's form, a word: `wav`, `midi`, `syx`, `cc-map`, `midi-trace` (decision 027)                                                                                                          |
 | `attachment`                         | the file beside the page                                                                                                                                                                      |
 | `hash`                               | `sha256:` and the hex digest of the attachment's bytes, required with an attachment                                                                                                           |
-| `engine`                             | an instrument's or a processor's: what reads its parameters, a name the code knows (`circuit`, `dx7`, `cells`)                                                                                |
+| `engine`                             | an instrument's or a processor's: what reads its parameters, a name the code knows (`circuit`, `dx7`, `cells`, `arpeggiator`, `step-sequencer`)                                               |
 | `stream`                             | a processor's, required: `audio` or `events`                                                                                                                                                  |
+| `parameters`                         | an event processor's: its engine's parameters by name, over the engine's defaults (`arpeggiator`, `step-sequencer`, decision 048)                                                             |
 | `rate`, `channels`, `bits`, `frames` | a recording's file's own format, numbers, as read when imported                                                                                                                               |
 | `recipe`                             | a recording's edits, applied when a rendition is made, never to the file: `start` and `end` (frames), `gain` (dB), `fadeIn` and `fadeOut` (frames), `reverse` and `normalise` (true or false) |
 
 A recording's body embeds its file (`![Kick]` and the file's name in parentheses), so SilverBullet plays it.
 A score read from a MIDI file keeps its facts as keys: `tracks`, `notes`, `seconds`, `tempo`, `meter`, `ppq`.
+The seed's pages (decision 048) are pages of these kinds under `seed/` in their folders, their `source` the words `cell-universe seed 1`.
 
 ### `bundle`
 

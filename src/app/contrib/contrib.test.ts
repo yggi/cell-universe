@@ -23,9 +23,9 @@ describe('what the providers offer where', () => {
   });
 
   it("puts a library action in the heads of the views it names, the primary first, and the palette's own nowhere", () => {
-    expect(ids(actionsHere({ type: 'view', view: 'recordings' }))).toEqual(['import', 'record', 'edit-view', 'save-view']); // no measurable recording in an empty session
+    expect(ids(actionsHere({ type: 'view', view: 'recordings' }))).toEqual(['import', 'record', 'edit-view', 'save-view', 'add-seed']); // no measurable recording in an empty session
     expect(ids(actionsHere({ type: 'view', view: 'bundles' }))).toEqual(['compose', 'bundle', 'edit-view', 'save-view']);
-    expect(ids(actionsHere({ type: 'view', view: 'processors' }))).toEqual(['edit-view', 'save-view']);
+    expect(ids(actionsHere({ type: 'view', view: 'processors' }))).toEqual(['edit-view', 'save-view', 'add-seed']);
     expect(ids(actionsHere({ type: 'view', view: 'tags' }))).toEqual([]);
     expect(ids(actionsAnywhere({ type: 'view', view: 'processors' }))).toContain('theme');
   });

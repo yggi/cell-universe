@@ -1,7 +1,8 @@
 // What the Circuit Tracks' driver brings to the app (decisions 037 and 045), each its own block: on a device's page, its
 // synths' working memory in place of the generic slots, its face as the device stands in place of the generic remote
 // control, and the patch editor over the synth chosen; on a patch's page, the patch loaded into a synth and edited; what a
-// project is; a recording heard as the device plays it; a new patch from the guide's defaults.
+// project is; a recording heard as the device plays it; a new patch from the guide's defaults; the synths auditioned over
+// the library's auditions (decision 048).
 import { CIRCUIT_TRACKS_CONTROL, initialPatch, isItem, patchPageFiles, readPatchSysex, type DevicePage, type ItemPage } from '../../../core';
 import { sha256 } from '../../../web/codec';
 import { action, block, type Provider } from '../../contrib/types';
@@ -9,9 +10,10 @@ import { devices } from '../../devices.svelte';
 import { opened } from '../../opened.svelte';
 import { route } from '../../route.svelte';
 import { now, session } from '../../session.svelte';
+import Audition from '../../Audition.svelte';
 import RemoteControl from '../RemoteControl.svelte';
 import Screen from './Screen.svelte';
-import { drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
+import { channelsFor, drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
 import PatchPage from './PatchPage.svelte';
 import SynthEditor from './SynthEditor.svelte';
 import WorkingMemory from './WorkingMemory.svelte';
@@ -44,6 +46,22 @@ const loadInto = (synth: Synth) =>
     },
   });
 
+/** A Circuit Tracks' synths as where an audition plays: its output, each synth's channel, the synth chosen first. */
+function auditionOn(page: DevicePage) {
+  const output = () => {
+    const id = devices.foundFor(page)?.output?.id;
+    return id ? devices.midi?.output(id) : undefined;
+  };
+  const ch = channelsFor(page);
+  return {
+    targets: [
+      { id: 'synth1', label: 'Synth 1', output, channel: ch.synth1 },
+      { id: 'synth2', label: 'Synth 2', output, channel: ch.synth2 },
+    ],
+    chosen: memory.track(page) === 'synth2' ? 'synth2' : 'synth1',
+  };
+}
+
 export const circuitTracks: Provider = {
   id: 'circuit-tracks',
   blocks: [
@@ -74,6 +92,24 @@ export const circuitTracks: Provider = {
       order: 40,
       component: SynthEditor,
       props: (s) => ({ page: s.page }),
+    }),
+    block({
+      id: 'ct-audition',
+      on: 'page',
+      // the synths' patches heard over the pages tagged `audition` (decision 048), on the synth chosen
+      when: (s) => isCircuit(s.page) && !!devices.foundFor(s.page),
+      order: 45,
+      component: Audition,
+      props: (s) => auditionOn(s.page as DevicePage),
+    }),
+    block({
+      id: 'ct-patch-audition',
+      on: 'page',
+      // a patch page's: heard on the synth it is loaded into
+      when: (s) => isPatch(s.page) && onlineCircuits().length > 0,
+      order: 20,
+      component: Audition,
+      props: () => auditionOn(onlineCircuits()[0]!),
     }),
     block({ id: 'ct-patch', on: 'page', when: (s) => isPatch(s.page), order: 10, component: PatchPage, props: (s) => ({ page: s.page }) }),
     block({

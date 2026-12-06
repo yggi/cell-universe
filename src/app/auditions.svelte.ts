@@ -1,0 +1,80 @@
+// Auditions (decision 048): a sound heard over a bassline, chords, a melody, an arpeggio or a sequence, each a page of
+// the library tagged `audition`: a score plays as it is; an event processor plays over the first audition score tagged
+// `chords`. The seed brings five; a person's own page joins by its tag. The seed itself is added here too.
+import { attachmentPath, eventEngineOf, isItem, parametersOf, processEvents, readMidi, seedToAdd, type ItemPage, type MidiFile } from '../core';
+import { sha256 } from '../web/codec';
+import { readBytes } from '../web/store';
+import { everyPage, pageNamed } from './remotes.svelte';
+import { session } from './session.svelte';
+import { route } from './route.svelte';
+
+/** Whether a page is an event processor this app runs. */
+export const isEventProcessor = (p: { kind: string }): p is ItemPage =>
+  isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).stream === 'events' && !!eventEngineOf((p as ItemPage).engine);
+const isMidiScore = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'score' && (p as ItemPage).format === 'midi' && !!(p as ItemPage).attachment;
+
+/** The order auditions are offered in, by a tag each may have; the rest after, by title. */
+const ORDER = ['bassline', 'chords', 'melody', 'arpeggiator', 'step-sequencer'];
+const rank = (p: ItemPage) => {
+  const i = ORDER.findIndex((t) => p.tags.includes(t));
+  return i < 0 ? ORDER.length : i;
+};
+
+/** The pages offered as auditions: scores and event processors tagged `audition`. */
+export function auditions(): ItemPage[] {
+  return everyPage()
+    .filter((p): p is ItemPage => p.tags.includes('audition') && (isMidiScore(p) || isEventProcessor(p)))
+    .sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
+}
+
+/** Scores a processor may run over: every MIDI score, the auditions' first. */
+export function scores(): ItemPage[] {
+  return everyPage()
+    .filter(isMidiScore)
+    .sort((a, b) => Number(b.tags.includes('audition')) - Number(a.tags.includes('audition')) || a.title.localeCompare(b.title));
+}
+
+/** What a processor plays over when nothing is chosen: the first audition score tagged `chords`, else any score tagged so. */
+export function defaultInput(): ItemPage | undefined {
+  const all = scores();
+  return all.find((p) => p.tags.includes('chords') && p.tags.includes('audition')) ?? all.find((p) => p.tags.includes('chords')) ?? all[0];
+}
+
+/** A score page's MIDI file, read. */
+export async function midiOf(page: ItemPage): Promise<MidiFile> {
+  if (!session.store || !page.attachment) throw new Error(`${page.title} has no file here`);
+  const read = readMidi(await readBytes(session.store, attachmentPath(page.name, page.attachment)));
+  if ('problem' in read) throw new Error(`${page.title}: ${read.problem}`);
+  return read;
+}
+
+/** A score run through an event processor page, with its parameters. */
+export function processed(processor: ItemPage, input: MidiFile): MidiFile {
+  const engine = eventEngineOf(processor.engine);
+  if (!engine) throw new Error(`no event engine ${processor.engine ?? ''}`);
+  return processEvents(input, engine, parametersOf(engine, processor.meta));
+}
+
+/** What an audition plays: a score's notes, or a processor's over its input (the default's when none is named). */
+export async function auditionFile(page: ItemPage, input?: string): Promise<MidiFile> {
+  if (isMidiScore(page)) return midiOf(page);
+  const from = (input ? pageNamed(input) : undefined) ?? defaultInput();
+  if (!from || !isMidiScore(from)) throw new Error('no score tagged chords to play it over: add the seed, or tag one `chords` and `audition`');
+  return processed(page, await midiOf(from));
+}
+
+/** The seed's files the library lacks, written: nothing of the person's is overwritten, a page kept is kept with its file. */
+export function addSeed(): Promise<boolean> {
+  return session.task('Adding the seed…', async () => {
+    const pages = session.library?.pages;
+    const has = (path: string) => !!pages?.has(path.replace(/\.[^./]+$/, ''));
+    const files = await seedToAdd(sha256, has);
+    if (!files.length) {
+      session.status = 'The library has the seed already.';
+      return;
+    }
+    await session.write(files);
+    session.status = `Added the seed: ${files.filter((f) => f.path.endsWith('.md')).length} pages.`;
+    route.go('crates', 'crates/seed');
+  });
+}

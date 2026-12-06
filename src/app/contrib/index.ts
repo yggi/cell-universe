@@ -13,6 +13,7 @@ import { features } from './features';
 import { library } from './library';
 import { page } from './page';
 import { sections } from './sections';
+import { seed } from './seed';
 import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
@@ -21,7 +22,7 @@ import type { LibraryPage } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
 
-export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, cellsProvider, repositories, takes, screens, ...DRIVER_PROVIDERS];
+export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, cellsProvider, repositories, takes, screens, seed, ...DRIVER_PROVIDERS];
 
 const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
 const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);

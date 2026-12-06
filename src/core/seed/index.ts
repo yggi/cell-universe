@@ -1,0 +1,205 @@
+/**
+ * cell-universe's seed (decision 048): recordings, scores and processors the app makes itself and offers to put in a
+ * library, for a person to start from, for the tests to read, and for the tools built on them (an audition over a
+ * bassline or chords). Each is an ordinary page of the format, its `source` the seed and its version, so a page of the
+ * seed is known as one and a later seed can tell what it would change. Pure: its files are the same bytes everywhere.
+ */
+import { writePage } from '../format/page';
+import { embed, linkTo } from '../format/library';
+import type { YamlValue } from '../format/yaml';
+import type { LibraryFile, Sha256 } from '../circuit/pack';
+import { encodeWav16 } from '../wav';
+import { midiFacts, readMidi, writeMidi } from '../midi/smf';
+import { ARPEGGIATOR, STEP_SEQUENCER, type EventEngine } from '../events/processors';
+import * as sound from './sound';
+import { SEED_PPQ, SEED_SCORES } from './scores';
+
+export { SEED_SCORES, SEED_PPQ } from './scores';
+export { SEED_RATE } from './sound';
+
+/** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
+export const SEED_VERSION = 1;
+export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
+/** Whether a page came from a seed, any version. */
+export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
+
+/** A seed recording: its folder under `recordings/seed/`, its file's name, title, tags, a line on it, and how it is made. */
+export interface SeedRecording {
+  readonly folder: 'drums' | 'leads' | 'pads' | 'basses' | 'fx';
+  readonly slug: string;
+  readonly title: string;
+  readonly tags: readonly string[];
+  readonly about: string;
+  readonly make: () => Float32Array;
+}
+
+export const SEED_RECORDINGS: readonly SeedRecording[] = [
+  { folder: 'drums', slug: 'kick', title: 'Kick', tags: ['drum', 'kick'], about: 'A sine dropping from 165 Hz to 45 Hz with a click, half a second.', make: sound.kick },
+  { folder: 'drums', slug: 'snare', title: 'Snare', tags: ['drum', 'snare'], about: 'Two tones at 185 Hz and 330 Hz under noise band-passed at 2.5 kHz.', make: sound.snare },
+  {
+    folder: 'drums',
+    slug: 'closed-hat',
+    title: 'Closed hat',
+    tags: ['drum', 'hat'],
+    about: 'Noise and six inharmonic squares, high-passed at 3 kHz, 80 ms.',
+    make: sound.closedHat,
+  },
+  { folder: 'drums', slug: 'open-hat', title: 'Open hat', tags: ['drum', 'hat'], about: 'The closed hat’s metal, let ring for 450 ms.', make: sound.openHat },
+  { folder: 'drums', slug: 'clap', title: 'Clap', tags: ['drum', 'clap'], about: 'Three bursts of noise 10 ms apart around 1.2 kHz, then the room.', make: sound.clap },
+  { folder: 'drums', slug: 'low-tom', title: 'Low tom', tags: ['drum', 'tom'], about: 'A sine falling from 130 Hz to 85 Hz.', make: sound.lowTom },
+  { folder: 'drums', slug: 'high-tom', title: 'High tom', tags: ['drum', 'tom'], about: 'A sine falling from 220 Hz to 150 Hz.', make: sound.highTom },
+  { folder: 'drums', slug: 'rim', title: 'Rim', tags: ['drum', 'rim'], about: 'A 1.7 kHz click with a little noise, 80 ms.', make: sound.rim },
+  { folder: 'drums', slug: 'cowbell', title: 'Cowbell', tags: ['drum', 'cowbell'], about: 'Two squares at 540 Hz and 800 Hz, band-passed.', make: sound.cowbell },
+  {
+    folder: 'leads',
+    slug: 'saw-lead-c4',
+    title: 'Saw lead (C4)',
+    tags: ['lead'],
+    about: 'Two detuned saws through a low-pass closing from 4.9 kHz, at C4.',
+    make: () => sound.sawLead(60),
+  },
+  { folder: 'leads', slug: 'square-lead-c5', title: 'Square lead (C5)', tags: ['lead'], about: 'A 35% pulse with a late vibrato, at C5.', make: () => sound.squareLead(72) },
+  {
+    folder: 'pads',
+    slug: 'warm-pad-a3',
+    title: 'Warm pad (A3)',
+    tags: ['pad'],
+    about: 'Six detuned saws, an octave among them, through a slowly swaying low-pass, at A3.',
+    make: () => sound.warmPad(57),
+  },
+  {
+    folder: 'pads',
+    slug: 'glass-pad-a4',
+    title: 'Glass pad (A4)',
+    tags: ['pad'],
+    about: 'A sine bent by another at 3.5 times its pitch, the bend fading, its octave above, at A4.',
+    make: () => sound.glassPad(69),
+  },
+  { folder: 'basses', slug: 'sub-bass-a1', title: 'Sub bass (A1)', tags: ['bass'], about: 'A sine and its octave, gently clipped, at A1.', make: () => sound.subBass(33) },
+  {
+    folder: 'basses',
+    slug: 'acid-bass-a1',
+    title: 'Acid bass (A1)',
+    tags: ['bass'],
+    about: 'A saw through a resonant low-pass snapping shut, driven, at A1.',
+    make: () => sound.acidBass(33),
+  },
+  { folder: 'fx', slug: 'riser', title: 'Riser', tags: ['fx'], about: 'Noise and a sine sweeping up over two seconds.', make: sound.riser },
+  { folder: 'fx', slug: 'zap', title: 'Zap', tags: ['fx'], about: 'A saw falling from 3 kHz in a few milliseconds.', make: sound.zap },
+  { folder: 'fx', slug: 'impact', title: 'Impact', tags: ['fx'], about: 'A deep falling boom with a crack of noise.', make: sound.impact },
+];
+
+/** A seed processor: its file's name, title, tags, engine and parameters. */
+export interface SeedProcessor {
+  readonly slug: string;
+  readonly title: string;
+  readonly tags: readonly string[];
+  readonly engine: EventEngine;
+  readonly parameters: { readonly [name: string]: YamlValue };
+  readonly about: string;
+}
+
+export const SEED_PROCESSORS: readonly SeedProcessor[] = [
+  {
+    slug: 'arpeggiator-up',
+    title: 'Arpeggio',
+    tags: ['arpeggiator', 'audition'],
+    engine: ARPEGGIATOR,
+    parameters: { mode: 'up', rate: '1/16', octaves: 2, gate: 0.5 },
+    about: 'The chords held, one note at a time in sixteenths, up over two octaves.',
+  },
+  {
+    slug: 'arpeggiator-up-down-triplets',
+    title: 'Arpeggiator, up and down in triplets',
+    tags: ['arpeggiator'],
+    engine: ARPEGGIATOR,
+    parameters: { mode: 'updown', rate: '1/8t', octaves: 1, gate: 0.8 },
+    about: 'The chords held, up and down again in eighth triplets, over one octave.',
+  },
+  {
+    slug: 'arpeggiator-random',
+    title: 'Arpeggiator, random',
+    tags: ['arpeggiator'],
+    engine: ARPEGGIATOR,
+    parameters: { mode: 'random', rate: '1/16', octaves: 2, gate: 0.35, seed: 7 },
+    about: 'The chords held, in a seeded random order over two octaves: the same order every time.',
+  },
+  {
+    slug: 'step-sequencer-acid',
+    title: 'Sequence',
+    tags: ['step-sequencer', 'audition'],
+    engine: STEP_SEQUENCER,
+    parameters: { steps: [0, 0, 12, 0, 3, null, 7, 0, 0, 12, null, 10, 0, 7, 12, 3], rate: '1/16', octave: -2, gate: 0.5, accents: [1, 3, 9, 15], velocity: 90 },
+    about: 'Sixteen sixteenths, a line in the manner of an acid bass, two octaves under the lowest note held: the chords transpose it.',
+  },
+  {
+    slug: 'step-sequencer-pulse',
+    title: 'Step sequencer, an octave pulse',
+    tags: ['step-sequencer'],
+    engine: STEP_SEQUENCER,
+    parameters: { steps: [0, 12, 0, 12, 0, 12, 7, 12], rate: '1/8', octave: -1, gate: 0.6, latch: true },
+    about: 'Eighths jumping an octave over the lowest note held, latched so it plays on between chords.',
+  },
+];
+
+const SEED_TIME = '2026-12-06T00:00:00Z';
+
+/** Every file of the seed: each recording's WAV (44.1 kHz, 16-bit, mono) and page, each score's MIDI file and page, each processor's page. */
+export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
+  const out: LibraryFile[] = [];
+  const common = (title: string, tags: readonly string[]) => ({ title, tags: [...tags], added: SEED_TIME, source: SEED_SOURCE });
+  for (const r of SEED_RECORDINGS) {
+    const samples = r.make();
+    const { bytes } = encodeWav16(samples, sound.SEED_RATE);
+    const dir = `recordings/seed/${r.folder}`;
+    const frontmatter: { [key: string]: YamlValue } = {
+      kind: 'recording',
+      format: 'wav',
+      ...common(r.title, r.tags),
+      attachment: `${r.slug}.wav`,
+      hash: `sha256:${await sha256(bytes)}`,
+      rate: sound.SEED_RATE,
+      channels: 1,
+      bits: 16,
+      frames: samples.length,
+    };
+    out.push({ path: `${dir}/${r.slug}.wav`, data: bytes });
+    out.push({
+      path: `${dir}/${r.slug}.md`,
+      data: writePage({ frontmatter, body: `${embed(r.title, `${r.slug}.wav`)}\n\n${r.about} Made by cell-universe’s seed, free to use (CC0).\n` }),
+    });
+  }
+  for (const s of SEED_SCORES) {
+    const bytes = writeMidi({ ppq: SEED_PPQ, name: s.title, meter: { numerator: 4, denominator: 4 }, notes: s.notes, end: s.end });
+    const read = readMidi(bytes);
+    if ('problem' in read) throw new Error(`the seed's ${s.slug}: ${read.problem}`);
+    const frontmatter: { [key: string]: YamlValue } = {
+      kind: 'score',
+      ...common(s.title, s.tags),
+      format: 'midi',
+      attachment: `${s.slug}.mid`,
+      hash: `sha256:${await sha256(bytes)}`,
+      ...midiFacts(read),
+    };
+    out.push({ path: `scores/seed/${s.slug}.mid`, data: bytes });
+    out.push({ path: `scores/seed/${s.slug}.md`, data: writePage({ frontmatter, body: `\n${s.about} Made by cell-universe’s seed, free to use (CC0).\n` }) });
+  }
+  for (const p of SEED_PROCESSORS) {
+    const frontmatter: { [key: string]: YamlValue } = { kind: 'processor', ...common(p.title, p.tags), engine: p.engine.id, stream: 'events', parameters: p.parameters };
+    out.push({ path: `processors/seed/${p.slug}.md`, data: writePage({ frontmatter, body: `\n${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) });
+  }
+  const items = out.filter((f) => f.path.endsWith('.md')).map((f) => linkTo(f.path.replace(/\.md$/, '')));
+  out.push({
+    path: 'crates/seed.md',
+    data: writePage({
+      frontmatter: { kind: 'crate', title: 'The seed', added: SEED_TIME, source: SEED_SOURCE, members: items },
+      body: `\nWhat cell-universe’s seed brought: drums, leads, pads, basses and effects; melodies, basslines, drums, arpeggios and chords in A minor at 120 BPM; arpeggiators and step sequencers. A page tagged \`audition\` is offered where a sound is auditioned.\n`,
+    }),
+  });
+  return out;
+}
+
+/** The seed's files a library lacks, by path: what adding the seed writes; nothing of the person's is overwritten. */
+export async function seedToAdd(sha256: Sha256, has: (path: string) => boolean): Promise<LibraryFile[]> {
+  return (await seedFiles(sha256)).filter((f) => !has(f.path));
+}
