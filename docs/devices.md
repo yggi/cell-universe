@@ -71,7 +71,11 @@ A device's recovery story decides when it may be written ([decision 004](decisio
 - **MIDI OUT mode:** Out (what the mixer or the computer sends) or Thru ("MIDI signals input through the MIDI IN are output as is") [read].
 - **File transfer mode:** from ZOOM L6 Editor, the L6max from its menu too; the card reader "Mass storage class USB 2.0 High Speed"; recording blocked and the Editor unusable meanwhile; whether the audio interface keeps working not stated [read].
 - **Scenes:** L6 three, L6max four, saved and recalled on their buttons, where and in what format not stated [read].
-- **Sent here:** nothing (decision 054). Not yet seen on hardware.
+- **The owner's:** the L6max (decision 055).
+- **Default CC map (L6max):** EQ HI 1–8, EQ MID FREQ 11–18, EQ MID 21–28, EQ LO 33–40, SUB MIX SEND 41–48, AUX1 SEND 49–56, AUX2 SEND 57–64, EFX SEND 65–72, PAN 73–80 (centred), LEVEL 81–88, MUTE 93–95 and 102–106, MONO x2 CH 5/6 109–110, USB 1/2 and 3/4 113–114, EFX TYPE 117 (0 AI Noise Reduction, 21 Hall, 43 Room, 64 Spring, 85 Delay, 107 Echo), COMPRESSOR 119, each 0–127 [read: midi.guide, pencilresearch/midi `Zoom/LiveTrak L6max.csv`, contributed by benjaminfox, no source named; the same numbers as the CC map in L6 Editor's dump recorded from an L6max, philmillman/zoom-l6-companion `editor-captures.json` @ d97fb14]; midi.guide's L6 map differs (AUX1 43–48, LEVEL 83–88, no SUB MIX or COMPRESSOR) [read, same].
+- **State:** not readable: no request in Zoom's chart; L6 Editor's port (Zoom: "Do not use it") opens a session by `F0 52 00 00 2B F7`, kept by a heartbeat, and answers with the editor's settings (the CC map, the channel, the pads, the effects), not the mixer's faders, mutes, EQ or pans [read: philmillman/zoom-l6-companion `docs/PROTOCOL.md` @ d97fb14, "reconstructed from captures"]; the mixer sends a CC as a control is operated and a program change as a scene is switched [read: Zoom, "MIDI capabilities of the LiveTrak L6"], so it is followed (decision 055).
+- **Supplementary manuals:** L6max 1.1 (USB output level, effects on SUB-MIX and MIX MINUS), L6 1.1 (USB audio channels) and 1.2 (a microSD write test): none changes MIDI [read: zoomcorp.com/documents/3869, 3580, 4009].
+- **Sent here:** nothing (decisions 054 and 055). Not yet seen on hardware.
 
 ## Extensions
 

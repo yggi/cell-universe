@@ -198,6 +198,15 @@ export interface SetupPage extends Common {
   readonly routes: readonly Route[];
   /** Where its graph's nodes stand, when the person kept them (decision 053): a reader that doesn't know the key passes it by. */
   readonly places?: readonly Place[];
+  /** The mode each jack is used in where it isn't its first (decision 055): a reader that doesn't know the key passes it by. */
+  readonly modes?: readonly JackMode[];
+}
+
+/** A device's jack used in one of its modes in a setup: the device's page, the jack and the mode by their driver's ids. */
+export interface JackMode {
+  readonly device: string;
+  readonly jack: string;
+  readonly mode: string;
 }
 
 /** Where a node of a setup's graph stands: a device's page or `COMPUTER`, and its place in the graph's units. */
@@ -441,7 +450,14 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       const node = p.node === COMPUTER ? COMPUTER : typeof p.node === 'string' ? linkedPage(p.node) : undefined;
       if (node !== undefined) places.push({ node, x: p.x, y: p.y });
     }
-    result = { ...common(), kind, devices: links('devices'), routes, ...(places.length ? { places } : {}) };
+    // the mode each jack is used in: chosen by the person, so one that can't be read is passed by, as a place is
+    const modes: JackMode[] = [];
+    for (const m of Array.isArray(fm.modes) ? fm.modes : []) {
+      if (typeof m !== 'object' || m === null || Array.isArray(m) || typeof m.jack !== 'string' || typeof m.mode !== 'string') continue;
+      const device = typeof m.device === 'string' ? linkedPage(m.device) : undefined;
+      if (device !== undefined) modes.push({ device, jack: m.jack, mode: m.mode });
+    }
+    result = { ...common(), kind, devices: links('devices'), routes, ...(places.length ? { places } : {}), ...(modes.length ? { modes } : {}) };
   } else if (kind === 'repository') {
     const mode = text('mode') ?? 'remote';
     if (!(REPOSITORY_MODES as readonly string[]).includes(mode)) bad('mode', `\`mode\` is ${JSON.stringify(mode)}: one of ${REPOSITORY_MODES.join(', ')}`);

@@ -34,8 +34,8 @@ Zoom's operation manuals for the L6 and the L6max are the only MIDI documentatio
 
 ### 5. Left for the owner
 
-- **A jack's mode in a setup** (`modes` on a setup's page, each jack's chosen mode by its device): the L6max's USB in stereo mix or file transfer, its MIDI OUT in Thru; recommended as an optional key a reader passes by, as `places` is, written from the graph.
-- **Which model is the owner's**: both are declared; the owner's first words named the L6max.
+- **A jack's mode in a setup** (`modes` on a setup's page, each jack's chosen mode by its device): the L6max's USB in stereo mix or file transfer, its MIDI OUT in Thru; recommended as an optional key a reader passes by, as `places` is (the owner said yes: decision 055).
+- **Which model is the owner's**: both are declared; the owner's first words named the L6max (it is: decision 055).
 - **A scene recalled**: allowed after asking, though the mixer's unsaved settings are lost and can't be kept first; or not at all.
 - **The mixer as a processor** (#7's engine): its state can't be read, so a processor's page of its own waits for a way to read it.
 

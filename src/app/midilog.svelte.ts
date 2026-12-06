@@ -61,11 +61,25 @@ const stored = (k: string): Record<string, unknown> => {
   }
 };
 
+/** The MIDI channel a device without a remote control was set to on it (L6 Editor's for the L6max), in this browser: 1 until said otherwise. */
+export function channelOf(page: DevicePage): number {
+  const c = stored(`cell-universe.channel.${page.name}`).channel;
+  return typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= 16 ? c : 1;
+}
+export function setChannelOf(page: DevicePage, channel: number): void {
+  try {
+    globalThis.localStorage?.setItem(`cell-universe.channel.${page.name}`, JSON.stringify({ channel }));
+  } catch {
+    // a browser that keeps nothing: the channel lasts this visit
+  }
+}
+
 /** A device page's controls, its driver's on the channels its remote control was set to, and the ones learned on it. */
 export function controlsOf(page: DevicePage): { all: NamedControl[]; index: ControlIndex } {
   const control = driverOf(page.driver)?.remoteControl;
   const channels = control ? channelsOf(control, stored(`cell-universe.remote-control.${page.name}`)) : {};
-  const all = [...(control?.controls?.(channels) ?? []), ...learnedControls(page.meta)];
+  const driver = driverOf(page.driver);
+  const all = [...(control?.controls?.(channels) ?? driver?.controls?.(channelOf(page)) ?? []), ...learnedControls(page.meta)];
   const parts = control ? control.parts.map((p) => ({ part: p.label, channel: channels[p.id] ?? p.channel })) : [];
   return { all, index: indexControls(all, parts) };
 }

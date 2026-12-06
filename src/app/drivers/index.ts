@@ -3,6 +3,7 @@
 // its driver declares, written once (`samples.ts`). Keyed by the driver's id in core, so core stays pure. A driver with
 // none gets the generic device blocks.
 import { circuitTracks } from './circuit-tracks/provider';
+import { liveTrak } from './livetrak/provider';
 import { samplers } from './samples';
 
-export const DRIVER_PROVIDERS = [circuitTracks, samplers];
+export const DRIVER_PROVIDERS = [circuitTracks, liveTrak, samplers];

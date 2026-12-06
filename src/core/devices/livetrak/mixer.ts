@@ -1,0 +1,92 @@
+/**
+ * The L6max's mixer as it stands, followed (decision 055): its state can't be read, since Zoom documents no request it
+ * answers and the editor's own dump holds its settings, not its faders, so each control is known from when it is first
+ * heard moving. The mixer sends "Control change output when operating the mixer" and a program change when a scene is
+ * switched [read: Zoom's MIDI chart in the L6max operation manual, and "MIDI capabilities of the LiveTrak L6",
+ * zoomcorp.com, 2026-12-06]. Its default CC numbers are midi.guide's (`Zoom/LiveTrak L6max.csv`, pencilresearch/midi,
+ * contributed by benjaminfox, CC BY-SA 4.0, read 2026-12-06), the same as the CC map in the dump Zoom's L6 Editor was
+ * recorded reading from an L6max (philmillman/zoom-l6-companion `editor-captures.json`, `maxA-connect`, @ d97fb14); the
+ * person may map them otherwise in L6 Editor. Nothing here is sent: it listens.
+ */
+import type { NamedControl } from '../../midi/controls';
+
+/** What a control of a channel's strip sets. */
+export type StripParam = 'level' | 'pan' | 'mute' | 'eq-hi' | 'eq-mid-freq' | 'eq-mid' | 'eq-lo' | 'aux-1' | 'aux-2' | 'efx' | 'sub-mix';
+
+export interface MixerControl {
+  readonly id: string;
+  readonly name: string;
+  /** The channel strip it belongs to, 1–8; none for the mixer's own. */
+  readonly strip?: number;
+  readonly param: StripParam | 'mono' | 'usb-1-2' | 'usb-3-4' | 'efx-type' | 'compressor';
+  readonly cc: number;
+  /** A switch: off below 64, on from it (inferred: midi.guide gives every row 0–127). */
+  readonly toggle?: boolean;
+}
+
+const STRIP: readonly { readonly param: StripParam; readonly name: string; readonly ccs: readonly number[]; readonly toggle?: boolean }[] = [
+  { param: 'eq-hi', name: 'EQ HI LEVEL', ccs: [1, 2, 3, 4, 5, 6, 7, 8] },
+  { param: 'eq-mid-freq', name: 'EQ MID FREQ', ccs: [11, 12, 13, 14, 15, 16, 17, 18] },
+  { param: 'eq-mid', name: 'EQ MID LEVEL', ccs: [21, 22, 23, 24, 25, 26, 27, 28] },
+  { param: 'eq-lo', name: 'EQ LO LEVEL', ccs: [33, 34, 35, 36, 37, 38, 39, 40] },
+  { param: 'sub-mix', name: 'SUB MIX SEND', ccs: [41, 42, 43, 44, 45, 46, 47, 48] },
+  { param: 'aux-1', name: 'AUX1 SEND', ccs: [49, 50, 51, 52, 53, 54, 55, 56] },
+  { param: 'aux-2', name: 'AUX2 SEND', ccs: [57, 58, 59, 60, 61, 62, 63, 64] },
+  { param: 'efx', name: 'EFX SEND', ccs: [65, 66, 67, 68, 69, 70, 71, 72] },
+  { param: 'pan', name: 'PAN', ccs: [73, 74, 75, 76, 77, 78, 79, 80] },
+  { param: 'level', name: 'LEVEL', ccs: [81, 82, 83, 84, 85, 86, 87, 88] },
+  { param: 'mute', name: 'MUTE', ccs: [93, 94, 95, 102, 103, 104, 105, 106], toggle: true },
+];
+
+/** The L6max's controls by their default CC numbers. */
+export const L6MAX_CONTROLS: readonly MixerControl[] = [
+  ...STRIP.flatMap((p) =>
+    p.ccs.map((cc, i) => ({ id: `${p.param}-${i + 1}`, name: `${p.name} CH ${i + 1}`, strip: i + 1, param: p.param, cc, ...(p.toggle ? { toggle: true } : {}) })),
+  ),
+  { id: 'mono-5', name: 'MONO x2 CH 5', strip: 5, param: 'mono', cc: 109, toggle: true },
+  { id: 'mono-6', name: 'MONO x2 CH 6', strip: 6, param: 'mono', cc: 110, toggle: true },
+  { id: 'usb-1-2', name: 'USB 1/2', strip: 7, param: 'usb-1-2', cc: 113, toggle: true },
+  { id: 'usb-3-4', name: 'USB 3/4', strip: 8, param: 'usb-3-4', cc: 114, toggle: true },
+  { id: 'efx-type', name: 'EFX TYPE', param: 'efx-type', cc: 117 },
+  { id: 'compressor', name: 'COMPRESSOR', param: 'compressor', cc: 119, toggle: true },
+];
+
+/** EFX TYPE's values, by midi.guide's usage: each type's lowest value. */
+export const L6MAX_EFFECTS: readonly { readonly from: number; readonly name: string }[] = [
+  { from: 0, name: 'AI Noise Reduction' },
+  { from: 21, name: 'Hall' },
+  { from: 43, name: 'Room' },
+  { from: 64, name: 'Spring' },
+  { from: 85, name: 'Delay' },
+  { from: 107, name: 'Echo' },
+];
+export const effectOf = (value: number): string => [...L6MAX_EFFECTS].reverse().find((e) => value >= e.from)?.name ?? '';
+
+/** The controls as the MIDI log names them (decision 027), on the channel set in L6 Editor. */
+export const mixerControls = (channel: number): NamedControl[] =>
+  L6MAX_CONTROLS.map((c) => ({ name: c.name, part: c.strip ? `CH ${c.strip}` : 'Mixer', channel, kind: 'cc', number: c.cc, source: 'driver' }));
+
+/** What is known of the mixer: each control's value since it was heard, and the scene last switched to (0 is A). */
+export interface MixerState {
+  readonly values: Readonly<Record<string, number>>;
+  readonly scene?: number;
+}
+
+export const UNHEARD: MixerState = { values: {} };
+
+const BY_CC = new Map(L6MAX_CONTROLS.map((c) => [c.cc, c]));
+
+/**
+ * The state after a message from the mixer's control port: a control change of one of its controls sets it; a program
+ * change, a scene switched, sets every control anew, so nothing is known again until heard; anything else leaves it.
+ */
+export function followMixer(state: MixerState, data: ArrayLike<number>, channel: number): MixerState {
+  const status = data[0] ?? 0;
+  if ((status & 0x0f) !== channel - 1) return state;
+  if ((status & 0xf0) === 0xb0 && data.length >= 3) {
+    const c = BY_CC.get(data[1]!);
+    return c ? { ...state, values: { ...state.values, [c.id]: data[2]! } } : state;
+  }
+  if ((status & 0xf0) === 0xc0 && data.length >= 2) return { values: {}, scene: data[1]! };
+  return state;
+}
