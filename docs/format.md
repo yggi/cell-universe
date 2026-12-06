@@ -25,6 +25,7 @@ repositories/      the repositories, one page each: places outside the library t
 snapshots/         bundles of what a device held when it was read
 crates/            crates: pages by the owner's choosing
 traces/            recordings of the wire, each a page beside its .midi-trace.json
+views/             the kinds' views, each a note whose first query the view runs (decision 044)
 ```
 
 ## The library's page
@@ -128,6 +129,7 @@ A place outside the library that holds pages, spoken to by an adapter as a devic
 | `access`   | what the person grants: `read` (the default) or `write`                                                                                          |
 | `editable` | optional: the paths under which it may be written, where the rest may not (`[pieces/]`)                                                          |
 | `scope`    | optional: the part of the library it takes (`cells/`)                                                                                            |
+| `lists`    | optional: the kinds of its pages that stand in the app's lists though only read (`[instrument]`), over its adapter's; `[]` none (decision 044)   |
 
 A page may be written only where all three allow it: the adapter (it writes at all, and the store's own word on the page), the grant (`access`, `editable`), and what the page is (one an adapter made from what is no page is read-only).
 **No credential is ever a key**: a key named like one (`token`, `password`, `secret`, `key`, `apiKey` and the like) is a problem, since a credential is kept in the browser and a library that syncs or is shared must carry none.

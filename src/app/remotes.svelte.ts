@@ -172,7 +172,8 @@ export const remotes = new Remotes();
 const crated = new WeakMap<Library, Set<string>>();
 /**
  * Whether a page stands in the app's lists or is for reference (decision 043): at home, listed; in a remote repository,
- * listed where the person may write it, its adapter lists its kind, or a crate of theirs holds it.
+ * listed where the person may write it, its repository lists its kind (its page's `lists`, else its adapter's, decision
+ * 044), or a crate of theirs holds it.
  */
 export function listed(page: LibraryPage): boolean {
   const lib = session.library;

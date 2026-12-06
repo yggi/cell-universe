@@ -1,8 +1,10 @@
-// Long lists and what is for reference (decision 043), run by hand, not by verify: it needs Chromium and takes about
-// 40 s. A library of 2000 recordings in one folder (a device's factory samples, imported) and 30 in another is opened:
+// Long lists, what is for reference, and the views as pages (decisions 043 and 044), run by hand, not by verify: it
+// needs Chromium and takes about 50 s. A fresh library is given its 8 views' pages, once. A library of 2000 recordings in one folder (a device's factory samples, imported) and 30 in another is opened:
 // the recordings' view opens with its two folders folded with no long task over 100 ms, the large one opened draws at most 120 rows of its 2000, and
 // it is scrolled to its end with no long task over 50 ms. Then cells is added: the scores' view lists none of its seed
-// and offers its 302 scores for reference, which one click shows, grouped by folder. SHOTS=<dir> keeps pictures.
+// and offers its 302 scores for reference, which one click shows, grouped by folder; ticked "Show in scores" on its
+// page, they stand in the view, and the Undo takes them back. The recordings' view's query is changed on its page, and
+// the view follows. SHOTS=<dir> keeps pictures.
 //   node tools/lists/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -17,6 +19,8 @@ const TAKES = 30;
 const DRAWN_AT_MOST = 120;
 /** Opening a view draws the shell's view afresh: 0 to 65 ms with 30 recordings (2026-12-06), so its bound is wider than a scroll's. */
 const OPEN_AT_MOST = 100;
+/** The kinds' views, each a page in `views/` (decision 044). */
+const VIEWS = ['bundles', 'crates', 'data', 'instruments', 'processors', 'recordings', 'repositories', 'scores'];
 
 const fail = [];
 const step = (what) => console.log(`… ${what}`);
@@ -40,10 +44,42 @@ try {
     if (longest > most) fail.push(`a long task of ${longest.toFixed(0)} ms ${what}, over ${most}`);
   };
   const rows = () => page.locator('main tbody tr.item:not(.group)').count();
+  const views = () =>
+    page.evaluate(async () => {
+      try {
+        const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('views');
+        const out = [];
+        for await (const [name] of dir.entries()) out.push(name.replace(/\.md$/, ''));
+        return out.sort();
+      } catch {
+        return [];
+      }
+    });
+  const opfs = (path) =>
+    page.evaluate(async (path) => {
+      let dir = await navigator.storage.getDirectory();
+      const parts = path.split('/');
+      for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p);
+      return (await (await dir.getFileHandle(parts.at(-1))).getFile()).text();
+    }, path);
 
   step(`a library of ${FACTORY + TAKES} recordings`);
   await page.goto(`http://localhost:${port}/#/overview`);
   await page.getByRole('toolbar', { name: 'Actions' }).first().waitFor({ timeout: 30000 });
+  await page.waitForFunction(
+    async () =>
+      (await navigator.storage.getDirectory())
+        .getDirectoryHandle('library')
+        .then((l) => l.getDirectoryHandle('views'))
+        .then(
+          () => true,
+          () => false,
+        ),
+    null,
+    { timeout: 10000 },
+  );
+  await page.waitForTimeout(500);
+  if ((await views()).join() !== VIEWS.join()) fail.push(`the views' pages: ${(await views()).join(', ')}`);
   await page.evaluate(
     async ({ FACTORY, TAKES }) => {
       const lib = await (await navigator.storage.getDirectory()).getDirectoryHandle('library', { create: true });
@@ -63,9 +99,13 @@ try {
     },
     { FACTORY, TAKES },
   );
+  // a view's page deleted is not written again: the person had views already
+  await page.evaluate(async () => (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('views')).removeEntry('crates.md'));
   await page.reload();
   await page.getByRole('toolbar', { name: 'Actions' }).first().waitFor({ timeout: 30000 });
   await page.waitForTimeout(1000);
+  if ((await views()).includes('crates')) fail.push('the deleted view was written again');
+  await longSince(0, 'the app’s start, its views read', Infinity);
 
   step('the recordings’ view, its folders folded');
   let t = await now();
@@ -107,6 +147,43 @@ try {
   await page.getByRole('row', { name: 'repositories/cells/examples 100' }).waitFor({ timeout: 10000 });
   await longSince(t, 'showing 302 for reference');
   await shot(page, 'lists-reference');
+
+  step('cells’ scores shown in the lists, from its page');
+  await page.evaluate(() => (location.hash = '#/repositories/repositories/cells'));
+  const show = page.getByRole('checkbox', { name: /Show in scores/ });
+  await show.waitFor({ timeout: 10000 });
+  if (await show.isChecked()) fail.push('cells’ scores are ticked before the person ticks them');
+  await show.check();
+  await page.getByText('cells: its scores in the lists.').first().waitFor({ timeout: 10000 });
+  if (!/^lists: \[score\]$/m.test(await opfs('library/repositories/cells.md'))) fail.push(`its page: ${await opfs('library/repositories/cells.md')}`);
+  await shot(page, 'lists-repository');
+  await page.evaluate(() => (location.hash = '#/scores'));
+  await page.getByRole('row', { name: 'repositories/cells/examples 100' }).waitFor({ timeout: 10000 });
+  if (await page.getByText(/Nothing of yours yet/).count()) fail.push('the scores’ view lists none of cells’ once ticked');
+  if (await page.getByRole('button', { name: /for reference$/ }).count()) fail.push('the scores’ view still offers some for reference');
+  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await page.getByText(/Nothing of yours yet/).waitFor({ timeout: 10000 });
+  if (/^lists:/m.test(await opfs('library/repositories/cells.md'))) fail.push('the Undo left `lists` on cells’ page');
+
+  step('the recordings’ view changed on its page');
+  await page.evaluate(() => (location.hash = '#/recordings'));
+  await page.locator('main .query button', { hasText: 'recordings where listed group by folder' }).click();
+  await page.getByRole('heading', { name: 'Recordings' }).waitFor({ timeout: 10000 });
+  if (!(await page.evaluate(() => location.hash)).endsWith('views/recordings')) fail.push(`the query opened ${await page.evaluate(() => location.hash)}`);
+  await page.getByRole('button', { name: 'Change…' }).click();
+  const box = page.getByRole('dialog').getByRole('textbox');
+  await box.fill('recordings where listed and folder = recordings/takes order by title desc');
+  await page.getByRole('dialog').getByRole('button', { name: 'Change' }).click();
+  await page.getByText('Recordings now reads').first().waitFor({ timeout: 10000 });
+  if (!(await opfs('library/views/recordings.md')).includes('```query\nrecordings where listed and folder = recordings/takes order by title desc\n```'))
+    fail.push('the view’s page was not changed');
+  await page.evaluate(() => (location.hash = '#/recordings'));
+  await page.locator('main .query button', { hasText: 'folder = recordings/takes' }).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(300);
+  const first = (await page.locator('main tbody tr.item').first().textContent())?.trim();
+  console.log(`the changed view: ${await rows()} rows, the first ${first}`);
+  if ((await rows()) !== TAKES || !first?.startsWith('take 29')) fail.push(`the changed view shows ${await rows()} rows, the first ${first}`);
+  await shot(page, 'lists-view');
 } catch (e) {
   fail.push(String(e));
 } finally {

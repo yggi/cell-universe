@@ -22,6 +22,6 @@ export const screens: Provider = {
     { view: 'tags', component: TagsView, owns: true },
     { view: 'compose', component: Composer, owns: true },
     { view: 'devices', component: Devices },
-    ...VIEWS.flatMap((v): Screen[] => ('kinds' in v ? [{ view: v.id, component: KindView, props: { kinds: v.kinds } }] : [])),
+    ...VIEWS.flatMap((v): Screen[] => ('kinds' in v ? [{ view: v.id, component: KindView, props: { kinds: v.kinds, view: v.id } }] : [])),
   ],
 };

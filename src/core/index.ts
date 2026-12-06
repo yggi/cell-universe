@@ -28,5 +28,6 @@ export * from './library/traces';
 export * from './library/relations';
 export * from './library/query';
 export * from './library/listed';
+export * from './library/views';
 export * from './repositories/repository';
 export * from './repositories/cells';

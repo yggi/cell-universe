@@ -3,6 +3,8 @@
   // mirrors the library its state here: connected or not, its last sync, what it left for the person to settle.
   import Icon from '../Icon.svelte';
   import { adapterOf, CELLS, mayWrite, type RepositoryPage } from '../../core';
+  import { KIND_ORDER, KIND_PLURAL, type PageKind } from '../kinds';
+  import { relist } from '../pages.svelte';
   import { columnsFor } from '../contrib';
   import PageTable from '../PageTable.svelte';
   import { remotes } from '../remotes.svelte';
@@ -16,6 +18,19 @@
   const writes = $derived(mayWrite(page, '', adapter));
   const remote = $derived(remotes.states.get(page.name));
   const heads = $derived(remotes.of(page.name).filter((p) => p.kind === 'crate' || p.kind === 'bundle'));
+  // the kinds it holds, each listed or for reference by its page's `lists`, else its adapter's (decision 044)
+  const held = $derived.by(() => {
+    const n = new Map<string, number>();
+    for (const p of remotes.of(page.name)) n.set(p.kind, (n.get(p.kind) ?? 0) + 1);
+    return KIND_ORDER.filter((k) => n.has(k)).map((k) => ({ kind: k, count: n.get(k)! }));
+  });
+  const lists = $derived(page.lists ?? adapter?.lists ?? []);
+  const toggle = (kind: PageKind, on: boolean) =>
+    relist(
+      page,
+      KIND_ORDER.filter((k) => (k === kind ? on : lists.includes(k))),
+      `${page.title}: its ${KIND_PLURAL[kind].toLowerCase()} ${on ? 'in the lists' : 'for reference'}.`,
+    );
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : 'never');
   const MODES = {
     remote: 'read where it is, never copied',
@@ -73,6 +88,20 @@
     {#if remote.skipped.length}<p class="warn">
         Not read: {remote.skipped.slice(0, 5).join('; ')}{remote.skipped.length > 5 ? `; and ${remote.skipped.length - 5} more` : ''}
       </p>{/if}
+    {#if held.length && !writes}
+      <fieldset class="lists">
+        <legend>In the lists</legend>
+        <p class="soft">What you only read is for reference: shown here and where a query asks. A kind ticked stands in its view beside your own pages.</p>
+        {#each held as h (h.kind)}
+          <label>
+            <input type="checkbox" checked={lists.includes(h.kind)} disabled={session.busy} onchange={(e) => toggle(h.kind, e.currentTarget.checked)} /> Show in {KIND_PLURAL[
+              h.kind
+            ].toLowerCase()} <span class="num soft">{h.count}</span>
+          </label>
+        {/each}
+        {#each lists.filter((k) => !held.some((h) => h.kind === k)) as k (k)}<p class="warn">It lists {k}, but holds none.</p>{/each}
+      </fieldset>
+    {/if}
     <PageTable pages={heads} columns={columnsFor(['crate'])} tickable={false} />
   {/if}
 {:else if !adapter}
@@ -87,6 +116,23 @@
   }
   .warn {
     color: var(--warn);
+  }
+  .lists {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin: 0.75rem 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius, 4px);
+  }
+  .lists p {
+    margin: 0 0 0.25rem;
+  }
+  .lists label {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
   }
   .led {
     display: inline-block;
