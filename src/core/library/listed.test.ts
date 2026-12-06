@@ -26,6 +26,12 @@ describe('a page listed or for reference (decision 043)', () => {
     expect(isListed(seed, at(cells, [seed.name]))).toBe(true);
   });
 
+  it('takes the repository’s own lists over its adapter’s (decision 044)', () => {
+    expect(isListed(seed, at({ repository: { ...repository, lists: ['score'] }, adapter: { writes: false, lists: [] } }))).toBe(true);
+    expect(isListed(seed, at({ repository: { ...repository, lists: [] }, adapter: { writes: false, lists: ['score'] } }))).toBe(false);
+    expect(isListed(seed, at({ repository: { ...repository, lists: ['instrument'] }, adapter: { writes: false } }))).toBe(false);
+  });
+
   it('takes a crate’s members as chosen', () => {
     const crate = page('crates/fav', '---\nkind: crate\nmembers: ["[[repositories/cells/fragments/bass/root]]"]\n---\n');
     expect([...cratedIn([crate, mine])]).toEqual([seed.name]);

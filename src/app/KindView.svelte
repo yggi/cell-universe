@@ -1,12 +1,14 @@
 <script lang="ts">
-  // A kind's pages (decisions 017, 035 and 043): the query `<kind>s where listed group by folder`, its table with the
-  // columns that kind's providers declare; the pages a repository holds for reference shown when asked.
+  // A kind's pages (decisions 017, 035, 043 and 044): the query its page `views/<view>.md` holds, by default
+  // `<kind>s where listed group by folder`, its table with the columns that kind's providers declare; the pages a
+  // repository holds for reference shown when asked, the query run with every page taken as listed.
   import ViewHead from './ViewHead.svelte';
-  import { parseQuery, runQuery, type LibraryPage, type Query } from '../core';
-  import { KIND_PLURAL, kindQuery, lengthOf, seconds, type PageKind } from './kinds';
+  import { answers, runQuery, type LibraryPage } from '../core';
+  import { KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
   import { everyPage, listed } from './remotes.svelte';
   import KindTag from './KindTag.svelte';
   import { ABOUT } from './route.svelte';
+  import { editView, queryOf } from './views.svelte';
   import { session } from './session.svelte';
   import { columnsFor, FIELDS } from './contrib';
   import PageTable from './PageTable.svelte';
@@ -14,19 +16,21 @@
   import { measurable, suggester } from './suggest.svelte';
   import { selection } from './selection.svelte';
 
-  let { kinds }: { kinds: readonly PageKind[] } = $props();
+  let { kinds, view }: { kinds: readonly PageKind[]; view: string } = $props();
 
-  /** Whether the pages for reference are shown too. */
+  /** Whether the pages for reference are shown too: the view's query with every page taken as listed. */
   let every = $state(false);
-  const text = $derived(kindQuery(kinds, every));
-  const query = $derived(parseQuery(text) as Query);
+  const EVERY = { ...FIELDS, listed: () => true };
+  const ran = $derived((void session.library, queryOf(view)));
+  const query = $derived(ran.query);
   const known = $derived.by(() => {
     void session.library;
     return everyPage();
   });
-  const pages = $derived(runQuery(known, query, FIELDS));
-  // counted, not sorted: what the view would add with `every`
-  const reference = $derived(every ? 0 : known.filter((p) => kinds.includes(p.kind as PageKind) && !listed(p)).length);
+  const pages = $derived(runQuery(known, query, every ? EVERY : FIELDS));
+  // counted, not sorted: what the view would add with `every`, where its query asks `listed` at all
+  const asksListed = $derived(/\blisted\b/.test(ran.text));
+  const reference = $derived(every || !asksListed ? 0 : known.filter((p) => !listed(p) && answers(p, query, EVERY)).length);
   const columns = $derived(columnsFor(kinds));
   let shown = $state<LibraryPage[]>([]);
   // the batch pass takes the ticked recordings, or every one the filter shows
@@ -39,14 +43,17 @@
   <span class="num">{pages.length}</span> page{pages.length === 1 ? '' : 's'}{#if total}<span class="sep">·</span><span class="num">{seconds(total)}</span>{/if}
 </ViewHead>
 
-{#if reference || every}
-  <p class="query soft">
-    <code>{text}</code>
+<p class="query soft">
+  <button class="ghost text" title={ran.own ? 'This view’s page: change its query there' : 'This view’s default: made a page of yours to change'} onclick={() => editView(view)}>
+    <code>{ran.text}</code>
+  </button>
+  {#if reference || every}
     <button class="ghost" aria-pressed={every} onclick={() => (every = !every)}>
       {every ? 'Only what is listed' : `And ${reference} for reference`}
     </button>
-  </p>
-{/if}
+  {/if}
+</p>
+{#if ran.problem}<p class="warn">{ran.problem}; showing the default.</p>{/if}
 {#if !pages.length}
   <p class="soft">
     {reference
@@ -72,6 +79,16 @@
     flex-wrap: wrap;
     margin: 0.75rem 0 0;
     font-size: var(--fs-xs);
+  }
+  .warn {
+    color: var(--warn);
+    font-size: var(--fs-xs);
+  }
+  .query button.text {
+    padding: 0;
+    min-height: 0;
+    border: 0;
+    background: none;
   }
   .query code {
     font-family: var(--mono);

@@ -222,12 +222,13 @@ function test(c: Condition, page: LibraryPage, fields: Fields): boolean {
   return c.not ? !ok : ok;
 }
 
+/** Whether a page answers a query's `from`, kinds and `where`, its order and limit aside. */
+export const answers = (p: LibraryPage, q: Query, fields: Fields = {}): boolean =>
+  (!q.from || p.name.startsWith(`${q.from}/`)) && (!q.kinds.length || q.kinds.includes(p.kind)) && (!q.where.length || q.where.some((g) => g.every((c) => test(c, p, fields))));
+
 /** The pages a query reads, in its order, to its limit. */
 export function runQuery(pages: Iterable<LibraryPage>, q: Query, fields: Fields = {}): LibraryPage[] {
-  const out = [...pages].filter(
-    (p) =>
-      (!q.from || p.name.startsWith(`${q.from}/`)) && (!q.kinds.length || q.kinds.includes(p.kind)) && (!q.where.length || q.where.some((g) => g.every((c) => test(c, p, fields)))),
-  );
+  const out = [...pages].filter((p) => answers(p, q, fields));
   const order = q.order.length ? q.order : [{ field: 'title', desc: false }];
   out.sort((a, b) => {
     for (const o of order) {
@@ -255,6 +256,20 @@ export function groupsOf(pages: readonly LibraryPage[], field: string, fields: F
 /** The `query` blocks of a page's body, as SilverBullet fences them: each its text, in order. */
 export function queriesIn(body: string): string[] {
   return [...body.matchAll(/^```query[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)].map((m) => m[1]!.trim());
+}
+
+/** A page's text with its `k`th `query` block's text replaced (decision 044: a view changed in the app), or why not. */
+export function withQuery(text: string, k: number, query: string): { readonly text: string } | { readonly problem: string } {
+  const q = parseQuery(query);
+  if ('problem' in q) return q;
+  let i = 0;
+  let found = false;
+  const out = text.replace(/^(```query[ \t]*\n)([\s\S]*?)(^```[ \t]*$)/gm, (all, open: string, _old: string, close: string) => {
+    if (i++ !== k) return all;
+    found = true;
+    return `${open}${query.trim()}\n${close}`;
+  });
+  return found ? { text: out } : { problem: `it has no query block ${k + 1}` };
 }
 
 /** A body cut at its `query` blocks: prose and queries, in order, the blank prose between them dropped. */

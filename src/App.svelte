@@ -13,6 +13,7 @@
   import { route } from './app/route.svelte';
   import { session } from './app/session.svelte';
   import { pageNamed, remotes } from './app/remotes.svelte';
+  import { writeViews } from './app/views.svelte';
   import { theme } from './app/theme.svelte';
   import Tree from './app/Tree.svelte';
   import Bell from './app/Bell.svelte';
@@ -23,7 +24,7 @@
   import Dialogs from './app/Dialogs.svelte';
   import Toaster from './app/Toaster.svelte';
 
-  session.start();
+  void session.start().then(writeViews);
   devices.connect(true);
 
   const screen = $derived(screenOf(route.view));

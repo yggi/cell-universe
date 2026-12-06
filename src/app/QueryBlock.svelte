@@ -6,7 +6,7 @@
   import { session } from './session.svelte';
   import { everyPage } from './remotes.svelte';
 
-  let { text }: { text: string } = $props();
+  let { text, onchange }: { text: string; onchange?: () => void } = $props();
   const q = $derived(parseQuery(text));
   // a query reads every page known, the library's and its repositories' (decisions 040 and 043)
   const pages = $derived('problem' in q ? [] : runQuery((void session.library, everyPage()), q, FIELDS));
@@ -15,6 +15,7 @@
 <figure>
   <figcaption>
     <code>{text}</code>{#if !('problem' in q)}<span class="num">{pages.length}</span>{/if}
+    {#if onchange}<button class="ghost" onclick={onchange}>Change…</button>{/if}
   </figcaption>
   {#if 'problem' in q}
     <p class="problem">{q.problem}</p>

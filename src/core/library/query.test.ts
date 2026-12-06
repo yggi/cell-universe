@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORMAT, readLibrary, type LibraryPage } from '../format/library';
-import { bodyParts, groupsOf, parseQuery, queriesIn, runQuery, type Fields, type Query } from './query';
+import { bodyParts, groupsOf, parseQuery, queriesIn, runQuery, withQuery, type Fields, type Query } from './query';
 
 const lib = readLibrary({
   'universe.md': `---\nformat: ${FORMAT}\n---\n`,
@@ -111,5 +111,18 @@ describe('a query grouped by a field (decision 043)', () => {
       ['120', 1],
       ['', 4],
     ]);
+  });
+});
+
+describe('a query block changed', () => {
+  const page = '---\ntitle: Scores\n---\n\nWhat it shows.\n\n```query\nscores\n```\n\n```query\nrecordings\n```\n';
+  it('replaces the block asked for, and only its text', () => {
+    expect(withQuery(page, 1, 'recordings where listed group by folder ')).toEqual({
+      text: page.replace('```query\nrecordings\n```', '```query\nrecordings where listed group by folder\n```'),
+    });
+  });
+  it('refuses a query that doesn’t read, or a block the page lacks', () => {
+    expect(withQuery(page, 0, 'scores sorted')).toHaveProperty('problem');
+    expect(withQuery(page, 2, 'scores')).toEqual({ problem: 'it has no query block 3' });
   });
 });
