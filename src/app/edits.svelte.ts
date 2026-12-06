@@ -24,6 +24,7 @@ import { keepPeaks } from '../web/peaks';
 import { readBytes } from '../web/store';
 import { route } from './route.svelte';
 import { now, session } from './session.svelte';
+import { fileOf } from './page-file';
 
 const text = (name: string) => session.textOf(name);
 
@@ -31,11 +32,7 @@ const text = (name: string) => session.textOf(name);
 export const downloadFile = (page: LibraryPage) =>
   session.task('Reading the file…', async () => {
     if (!('attachment' in page) || !page.attachment) return;
-    download(
-      await readBytes(session.store!, attachmentPath(page.name, page.attachment)),
-      page.attachment,
-      isItem(page) && page.format === 'wav' ? 'audio/wav' : 'application/octet-stream',
-    );
+    download(await fileOf(page), page.attachment, isItem(page) && page.format === 'wav' ? 'audio/wav' : 'application/octet-stream');
     session.said = '';
   });
 

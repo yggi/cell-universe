@@ -4,6 +4,7 @@
 // dot folder. A page here is read-only; made the person's, it is copied home, its `source` its place here.
 import {
   adapterOf,
+  attachmentPath,
   cratedIn,
   isListed,
   type Library,
@@ -28,7 +29,8 @@ import {
 } from '../core';
 import { cellsAtTag } from '../web/cells/github';
 import { remotePages, type RemotePage } from '../web/cells/client';
-import { spaceListing, spaceTexts } from '../web/silverbullet';
+import { keptFolderOf, keptSpaceFile, spaceListing, spacePageFiles, spaceTexts } from '../web/silverbullet';
+import { removeFolder } from '../web/store';
 import { cells } from './cells.svelte';
 import { dialogs } from './dialogs.svelte';
 import { route, viewOf } from './route.svelte';
@@ -62,6 +64,8 @@ class Remotes {
   states = $state.raw(new Map<string, RemoteState>());
   /** Each repository being read or read: by what (its adapter and address), and this read of it, so a read overtaken by a later one lets go. */
   private read = new Map<string, Reading>();
+  /** A space's files by path, with when each last changed: an attachment's place in the cache. */
+  private listed = new Map<string, Map<string, number>>();
 
   /** A remote page, by name. */
   get(name: string): LibraryPage | undefined {
@@ -114,7 +118,24 @@ class Remotes {
     this.states = new Map(this.states).set(root, s);
   }
 
+  /**
+   * A remote page's attachment, fetched from its space when it is first wanted and kept in the home's hidden `.remote/`
+   * by the space and the time the space last changed it, so it is heard again with no network; read again, a space's
+   * kept files are let go.
+   */
+  file(name: string, attachment: string): Promise<Uint8Array> {
+    const root = this.rootOf(name);
+    const address = root && this.states.get(root)?.address;
+    if (!root || !address) return Promise.reject(new Error(`${name} keeps no file here: its repository has none to fetch`));
+    const path = attachmentPath(name, attachment).slice(root.length + 1);
+    const version = String(this.listed.get(root)?.get(path) ?? 0);
+    return keptSpaceFile(session.store, keptFolderOf(address), address, path, version);
+  }
+
   private drop(root: string): void {
+    const address = this.states.get(root)?.address;
+    if (address && session.store) void removeFolder(session.store, keptFolderOf(address)).catch(() => undefined);
+    this.listed.delete(root);
     this.read.delete(root);
     this.pages = new Map([...this.pages].filter(([name]) => !under(root, name)));
     const states = new Map(this.states);
@@ -143,7 +164,7 @@ class Remotes {
       const files =
         tag === CELLS_TAG || !session.store
           ? undefined
-          : await cellsAtTag(session.store, tag, (done, of) => this.set(root, { reading: true, tag, count: 0, skipped: [], fetched: [done, of] }));
+          : await cellsAtTag(session.store, tag, (done, of) => this.current(root, reading) && this.set(root, { reading: true, tag, count: 0, skipped: [], fetched: [done, of] }));
       const got = await remotePages(root, files);
       if (!this.current(root, reading)) return;
       this.replace(root, got.pages);
@@ -160,9 +181,11 @@ class Remotes {
     this.set(root, { reading: true, address: space, count: 0, skipped: [] });
     try {
       const files = await spaceListing(space);
+      if (!this.current(root, reading)) return;
+      this.listed.set(root, new Map(files.map((f) => [f.name, f.lastModified])));
       const { texts, skipped } = await spaceTexts(
         space,
-        files,
+        spacePageFiles(files),
         (done, of) => this.current(root, reading) && this.set(root, { reading: true, address: space, count: 0, skipped: [], fetched: [done, of] }),
       );
       if (!this.current(root, reading)) return;
@@ -178,13 +201,14 @@ class Remotes {
   async addSpace(): Promise<boolean> {
     const address = await dialogs.text({
       title: 'Add a SilverBullet space',
-      body: `A SilverBullet ${SILVERBULLET_VERSION} space, read where it is, never copied. ${LOCAL_SPACE} is the space the local stack serves beside this app; a space on another origin can't be read from here, since SilverBullet allows no other site. Sign in to SilverBullet in this browser first.`,
+      body: `A SilverBullet ${SILVERBULLET_VERSION} space, read where it is, never copied: another space of the server this app is served beside, made in its Dashboard at /spaces/<name>${session.backend ? '' : `, or ${LOCAL_SPACE}, the space the local stack serves`}. A space on another origin can't be read from here, since SilverBullet allows no other site. Sign in to SilverBullet in this browser first.`,
       label: 'Address',
-      value: LOCAL_SPACE,
+      value: session.backend ? '' : LOCAL_SPACE,
       confirm: 'Add',
       check: (t) => {
         const u = spaceUrl(t, location.origin);
-        return typeof u === 'string' ? null : u.problem;
+        if (typeof u !== 'string') return u.problem;
+        return u === session.backend?.space ? 'This space keeps the library itself: its pages are already here' : null;
       },
     });
     if (address === null) return false;

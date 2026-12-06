@@ -95,10 +95,11 @@ Three steps, each its own decision, from least to most; the owner chose the seco
 ## SilverBullet: sync and backup
 
 A SilverBullet space is a repository of adapter `silverbullet` over its HTTP API, as decision 005 and decision 015 foresaw (a remote "a folder first, SilverBullet's HTTP API second").
-Built against SilverBullet 3.0.1 ([decision 058](decisions/058-a-local-stack-and-silverbullet-as-a-repository.md)): the local stack serves the app and the space on one origin, so the app reads it with the person's own sign-in; remote and read-only so far.
+Built against SilverBullet 3.0.1 ([decision 058](decisions/058-a-local-stack-and-silverbullet-as-a-repository.md)): the local stack serves the app and the space on one origin, so the app reads it with the person's own sign-in.
 
-- Done: in mode **remote**, its pages are read where they are, nothing copied: a library kept on a server and browsed from the tablet.
-- In **pull**, **push** and **sync**, decision 015's plan as it is: a change wins over a deletion, a page merged key by key, any other file changed on both sides a conflict left named; an empty listing refused, a plan that deletes shown first.
+- Done: in mode **remote**, its pages are read where they are, nothing copied, a page's file fetched when wanted and kept: another space of the server, at `/spaces/<name>`.
+- Done: the space the app is served beside is the library's **backend**, synced both ways by decision 015's plan, attachments left there until wanted ([decision 060](decisions/060-silverbullet-keeps-the-library-where-the-app-is-served-beside-it.md)).
+- A repository space in **pull**, **push** and **sync**, decision 015's plan as it is: a change wins over a deletion, a page merged key by key, any other file changed on both sides a conflict left named; an empty listing refused, a plan that deletes shown first.
 - Its per-page permission is SilverBullet's own.
 - Its API is tested against a pinned version before a byte is written to a space (decision 005).
 

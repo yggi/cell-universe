@@ -1,4 +1,4 @@
-# 060 · A ui layer, staged here for cell-ui
+# 061 · A ui layer, staged here for cell-ui
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "attach cells-ui, look for the 'move stuff from universe' issue, check for staleness and give all movement candidates a senior treatment, so we avoid release churn for small fixes later").
 

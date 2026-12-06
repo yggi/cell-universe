@@ -1,9 +1,8 @@
 // A recording's outline for its icon (decision 023): read from its WAV once, when the icon is first seen, two at a time,
 // and kept in this browser by the file's hash, so a list of a thousand samples draws without reading them again.
 import { SvelteMap } from 'svelte/reactivity';
-import { attachmentPath, decodeWav, isItem, outline, type LibraryPage } from '../core';
-import { readBytes } from '../web/store';
-import { session } from './session.svelte';
+import { decodeWav, isItem, outline, type LibraryPage } from '../core';
+import { fileOf } from './page-file';
 import { keepJson, keptRecord } from './kept';
 
 const COLUMNS = 24;
@@ -40,10 +39,10 @@ let running = 0;
 async function next(): Promise<void> {
   if (running >= 2) return;
   const page = queue.shift();
-  if (!page || !isItem(page) || !session.store) return;
+  if (!page || !isItem(page)) return;
   running++;
   try {
-    const decoded = decodeWav(await readBytes(session.store, attachmentPath(page.name, page.attachment!)));
+    const decoded = decodeWav(await fileOf(page, false));
     const o = 'problem' in decoded ? null : outline(decoded.channels, COLUMNS);
     outlines.set(page.hash!, o);
     if (o) keep(page.hash!, o);

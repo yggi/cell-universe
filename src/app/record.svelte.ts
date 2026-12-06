@@ -5,7 +5,6 @@
 
 import type { Clip } from '@yggi/cell-ui/widgets';
 import {
-  attachmentPath,
   audioName,
   isItem,
   linkTo,
@@ -25,13 +24,13 @@ import { keepPeaks } from '../web/peaks';
 import { dropTake, leftTakes, openCapture, readTake, type Capture } from '../web/recorder/capture';
 import type { LivePeaks, TakeFile } from '../web/recorder/messages';
 import { MicRefused, type Refusal } from '../web/recorder/refused';
-import { readBytes } from '../web/store';
 import { output } from './output.svelte';
 import { devices } from './devices.svelte';
 import { play, stop } from './audio';
 import { chop } from './edits.svelte';
 import { remove, retitle } from './pages.svelte';
 import { now, session } from './session.svelte';
+import { fileOf } from './page-file';
 
 /** A take of this session, saved: its page, and what drew it before its file was read. */
 export interface SessionTake {
@@ -277,7 +276,7 @@ class Recorder {
     const page = this.pageOf(t);
     if (!page?.attachment || !session.store) return;
     this.playing = t.page;
-    const p = await play(await readBytes(session.store, attachmentPath(page.name, page.attachment)));
+    const p = await play(await fileOf(page));
     void p?.ended.then(() => this.playing === t.page && (this.playing = null));
   }
 

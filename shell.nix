@@ -42,7 +42,8 @@ pkgs.mkShell {
   ];
   shellHook = ''
     echo "cell-universe: node $(node --version), caddy $(caddy version | cut -d' ' -f1), silverbullet ${sbVersion}"
-    echo "  node tools/local/up.mjs [library folder]   the app and SilverBullet on http://localhost:8133"
+    echo "  node tools/local/up.mjs [library folder]   the app and SilverBullet keeping the library, http://localhost:8133"
+    echo "  node tools/local/up.mjs --backend <url>    the app here, its library in another machine's stack"
     echo "  node tools/mcp/bridge.mjs                  the agent's bridge, started by the agent itself"
   '';
 }
