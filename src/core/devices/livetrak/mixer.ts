@@ -10,6 +10,7 @@
  * asked first in the app (decision 056).
  */
 import type { NamedControl } from '../../midi/controls';
+import type { ControlPart } from '../remote-control';
 import type { YamlValue } from '../../format/yaml';
 
 /** What a control of a channel's strip sets. */
@@ -63,6 +64,15 @@ export const L6MAX_EFFECTS: readonly { readonly from: number; readonly name: str
   { from: 107, name: 'Echo' },
 ];
 export const effectOf = (value: number): string => [...L6MAX_EFFECTS].reverse().find((e) => value >= e.from)?.name ?? '';
+
+/** The mixer as a part on one MIDI channel, set in L6 Editor: 1 until said otherwise (decision 055). */
+export const L6MAX_MIXER: ControlPart = {
+  id: 'mixer',
+  label: 'Mixer',
+  channel: 1,
+  channels: [1, 16],
+  seen: 'the MIDI channel ZOOM L6 Editor sets; its default not stated, 1 assumed (decision 055)',
+};
 
 /** The controls as the MIDI log names them (decision 027), on the channel set in L6 Editor. */
 export const mixerControls = (channel: number): NamedControl[] =>

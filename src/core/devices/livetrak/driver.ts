@@ -9,7 +9,7 @@
  */
 import type { Driver } from '../driver';
 import { L6, L6MAX, liveTrakJacks, liveTrakThrough, type LiveTrak } from './jacks';
-import { mixerControls } from './mixer';
+import { L6MAX_MIXER, mixerControls } from './mixer';
 
 function liveTrak(m: LiveTrak): Driver {
   const M = `${m.manual} @ zoomcorp.com/manuals/${m.model.toLowerCase()}-en, read 2026-12-06`;
@@ -27,7 +27,7 @@ function liveTrak(m: LiveTrak): Driver {
     ],
     // "In Audio Devices, select “ZOOM L6max”" (macOS); Windows' and other systems' labels not stated
     audio: [{ pattern: new RegExp(`^(?:ZOOM )?${m.model}${m.model === 'L6' ? '(?!max)' : ''}\\b`, 'i'), seen: `${M}: "Using with Mac computers", "ZOOM ${m.model}"` }],
-    ...(m.model === 'L6max' ? { controls: mixerControls } : {}),
+    ...(m.model === 'L6max' ? { parts: [L6MAX_MIXER], controls: (channels) => mixerControls(channels[L6MAX_MIXER.id] ?? L6MAX_MIXER.channel) } : {}),
     jacks: liveTrakJacks(m),
     through: liveTrakThrough(m),
     capabilities: [

@@ -20,7 +20,7 @@
 
   let { page, control, Screen }: { page: DevicePage; control: RemoteControl; Screen?: Component<ScreenProps> } = $props();
 
-  let picked = $derived(channelsSet(page, control));
+  let picked = $derived(channelsSet(page));
   const channels = $derived(channelsOf(control, picked));
   const laid = $derived(control.face?.(channels));
   const parts = $derived(laid?.parts);
