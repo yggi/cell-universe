@@ -13,6 +13,7 @@ import {
   type RepositoryPage,
   type Step,
   type SyncReport,
+  type LibraryPage,
 } from '../core';
 import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, rememberMirror, storageStanding, syncMirror, writeRecord } from '../web/mirror';
 import { browserStore, load, readBytes, removeFiles, writeFiles, type Store } from '../web/store';
@@ -36,6 +37,20 @@ class Session {
   problems = $state<readonly string[]>([]);
   busy = $state(false);
   readonly canMirror = canMirror();
+
+  /** A page's text as kept at home. */
+  async textOf(name: string): Promise<string> {
+    if (!this.store) throw new Error('The library is not open.');
+    return new TextDecoder().decode(await readBytes(this.store, `${name}.md`));
+  }
+
+  /** Whether the library has a page of this name: what a new page's name must not be. */
+  readonly taken = (name: string): boolean => !!this.library?.pages.has(name);
+
+  /** Every page of the library, in no order. */
+  get pages(): LibraryPage[] {
+    return [...(this.library?.pages.values() ?? [])];
+  }
 
   /**
    * Work the app does, one at a time: `what` shows in the bar while it runs; what it says it did (`status`, set by the run)
@@ -66,7 +81,8 @@ class Session {
       this.storage = await storageStanding(false);
       const remembered = this.canMirror ? await rememberedMirror() : null;
       if (remembered) {
-        const record = await readRecord(this.store);
+        // a record that can't be read is said when the mirror syncs, not here as the library opens
+        const record = await readRecord(this.store).catch(() => null);
         this.mirror = { ...remembered, ...(record && record.folder === remembered.folder.name ? { synced: record.synced } : {}) };
       }
     });
@@ -103,7 +119,8 @@ class Session {
    */
   pickMirror(page?: RepositoryPage): Promise<boolean> {
     return this.task('Picking a folder…', async () => {
-      const folder = await pickMirror();
+      if (!this.store) return;
+      const folder = await pickMirror(this.store);
       if (page && page.address !== folder.name && this.store) {
         const text = rewrite(
           new TextDecoder().decode(await readBytes(this.store, `${page.name}.md`)),

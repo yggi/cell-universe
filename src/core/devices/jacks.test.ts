@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_THROUGH, EP_133_JACKS, SOUNDCARD_DRIVER } from './index';
-import { anchorFor, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Jack, type Through } from './jacks';
+import { anchorFor, anchorsOf, modeOf, passes } from './jacks';
 
 describe("a device's jacks (decision 053)", () => {
   it('anchors each stream: a jack carrying one thing by its name, a bundle by its name and signal', () => {

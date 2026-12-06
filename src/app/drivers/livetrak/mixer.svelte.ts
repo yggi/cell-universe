@@ -6,17 +6,12 @@ import { SvelteMap } from 'svelte/reactivity';
 import { L6MAX_CONTROLS, UNHEARD, controlById, followMixer, overwrites, recallMessage, sent, setMessages, type DevicePage, type MixerState } from '../../../core';
 import { devices } from '../../devices.svelte';
 import { dialogs } from '../../dialogs.svelte';
+import { keepText, keptText } from '../../kept';
 import { channelOf } from '../../midilog.svelte';
 import { notify } from '../../notify.svelte';
 
-const QUIET = 'cell-universe.mixer.unasked';
-const readQuiet = (): boolean => {
-  try {
-    return globalThis.localStorage?.getItem(QUIET) === 'yes';
-  } catch {
-    return false;
-  }
-};
+const QUIET = 'mixer.unasked';
+const readQuiet = (): boolean => keptText(QUIET) === 'yes';
 
 const nameOf = (id: string) => controlById(id)?.name ?? id;
 
@@ -52,21 +47,13 @@ class Mixers {
     this.#allowed.set(page.name, true);
     if (!always) return;
     this.quiet = true;
-    try {
-      globalThis.localStorage?.setItem(QUIET, 'yes');
-    } catch {
-      // asked again on the next visit
-    }
+    keepText(QUIET, 'yes');
   }
 
   askAgain(): void {
     this.quiet = false;
     this.#allowed.clear();
-    try {
-      globalThis.localStorage?.removeItem(QUIET);
-    } catch {
-      // nothing kept
-    }
+    keepText(QUIET, undefined);
   }
 
   /** The values sent as control changes, each then known as sent; false when the device is not there. */

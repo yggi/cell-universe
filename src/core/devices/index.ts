@@ -3,9 +3,9 @@
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { embed, isItem, linkTo, type BundlePage, type DevicePage, type LibraryPage } from '../format/library';
-import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
+import { slug, type LibraryFile, type Sha256, pageHash } from '../format/names';
 import { CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/driver';
-import type { DeviceState, Driver, Kept } from './driver';
+import { driverWords, fitsPort, pageFor, type DeviceState, type Driver, type Kept, type PortPattern } from './driver';
 import { EP_133_DRIVER } from './ep-133/driver';
 import { LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER } from './livetrak/driver';
 import { SOUNDCARD_DRIVER, type AudioFound } from './audio';
@@ -56,18 +56,18 @@ export const baseName = (name: string): string =>
 export function discover(ports: { readonly inputs: readonly Port[]; readonly outputs: readonly Port[] }, drivers: readonly Driver[] = DRIVERS): Found[] {
   const found: Found[] = [];
   const taken = new Set<string>();
-  const matches = (p: Port, re: RegExp, except?: RegExp) => !except?.test(p.name) && (re.test(p.name) || (!!p.manufacturer && re.test(p.manufacturer)));
+  const matches = (p: Port, pattern: PortPattern) => fitsPort(pattern, p.name, p.manufacturer);
   for (const driver of drivers)
-    for (const { pattern, except } of driver.ports) {
+    for (const pattern of driver.ports) {
       for (const output of ports.outputs) {
-        if (taken.has(`o${output.id}`) || !matches(output, pattern, except)) continue;
+        if (taken.has(`o${output.id}`) || !matches(output, pattern)) continue;
         const input = ports.inputs.find((i) => !taken.has(`i${i.id}`) && baseName(i.name) === baseName(output.name));
         taken.add(`o${output.id}`);
         if (input) taken.add(`i${input.id}`);
         found.push({ driver, name: baseName(output.name), output, ...(input ? { input } : {}) });
       }
       for (const input of ports.inputs) {
-        if (taken.has(`i${input.id}`) || !matches(input, pattern, except)) continue;
+        if (taken.has(`i${input.id}`) || !matches(input, pattern)) continue;
         taken.add(`i${input.id}`);
         found.push({ driver, name: baseName(input.name), input });
       }
@@ -76,10 +76,7 @@ export function discover(ports: { readonly inputs: readonly Port[]; readonly out
 }
 
 /** The library's device page a found device is: its driver's, with its port's name, else its driver's only one with no port named. */
-export function pageOf(found: Found, pages: Iterable<LibraryPage>): DevicePage | undefined {
-  const mine = [...pages].filter((p): p is DevicePage => p.kind === 'device' && p.driver === found.driver.id);
-  return mine.find((p) => p.port === found.name) ?? (mine.length === 1 && !mine[0]!.port ? mine[0] : undefined);
-}
+export const pageOf = (found: Found, pages: Iterable<LibraryPage>): DevicePage | undefined => pageFor(found.driver, 'port', found.name, pages);
 
 /**
  * A device page for a found device: found on MIDI ports, on audio ports (decision 046), or both, its `port` and its
@@ -91,7 +88,7 @@ export function devicePage(found: { readonly midi?: Found; readonly audio?: Audi
   const title = driver.title ?? first.name;
   const name = `devices/${slug(title, driver.id)}`;
   const on = [found.midi && `the MIDI port ${found.midi.name}`, found.audio && `the audio ports ${found.audio.name}`].filter(Boolean).join(' and ');
-  const what = driver.id === 'soundcard' ? 'An audio interface' : `A ${driver.maker} ${driver.name}`;
+  const what = driver.fallback ? 'An audio interface' : `A ${driverWords(driver)}`;
   return {
     path: `${name}.md`,
     data: writePage({
@@ -128,7 +125,7 @@ export async function snapshotFiles(
       placements.push({ slot: p.slot, ...(p.item ? { item: p.item } : {}), ...(p.name ? { name: p.name } : {}), ...(p.crc ? { crc: p.crc } : {}) });
       continue;
     }
-    const hash = `sha256:${await options.sha256(held.bytes)}`;
+    const hash = await pageHash(options.sha256, held.bytes);
     placements.push({ slot: p.slot, item: hash, name: held.name, ...(p.crc ? { crc: p.crc } : {}) });
     if (options.keep && !options.known.has(hash)) {
       const dir = `${held.kind === 'instrument' ? 'instruments' : `${held.kind}s`}/${device.driver}`;

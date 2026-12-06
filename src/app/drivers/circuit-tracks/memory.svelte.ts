@@ -5,7 +5,6 @@
 // overwrites as a snapshot before (decision 004), and reads the synth back to check it took.
 import {
   CIRCUIT_TRACKS_CONTROL,
-  channelsOf,
   currentPatch,
   fieldValue,
   heldPatch,
@@ -25,11 +24,13 @@ import {
   type Parameter,
   type PatchField,
   type TrackId,
+  CIRCUIT_TRACKS_DRIVER,
 } from '../../../core';
 import { sha256 } from '../../../web/codec';
 import { chosen } from '../chosen.svelte';
 import { devices } from '../../devices.svelte';
 import { dialogs } from '../../dialogs.svelte';
+import { channelsSet } from '../channels';
 import { now, session } from '../../session.svelte';
 
 export type Synth = 0 | 1;
@@ -67,11 +68,7 @@ const nameOf = (body: Uint8Array | null) => {
 
 /** The channels set for a device's remote control, as `RemoteControl.svelte` keeps them in this browser. */
 export function channelsFor(page: DevicePage): Record<string, number> {
-  try {
-    return channelsOf(CIRCUIT_TRACKS_CONTROL, JSON.parse(globalThis.localStorage?.getItem(`cell-universe.remote-control.${page.name}`) ?? '{}') ?? {});
-  } catch {
-    return channelsOf(CIRCUIT_TRACKS_CONTROL);
-  }
+  return channelsSet(page, CIRCUIT_TRACKS_CONTROL);
 }
 
 class CircuitMemory {
@@ -110,7 +107,7 @@ class CircuitMemory {
 
   /** A library page's patch, found by the hash of its file, if the library holds one. */
   #itemFor(bytes: Uint8Array): Promise<string | undefined> {
-    return sha256(bytes).then((h) => [...(session.library?.pages.values() ?? [])].find((p) => isItem(p) && p.hash === `sha256:${h}`)?.name);
+    return sha256(bytes).then((h) => session.pages.find((p) => isItem(p) && p.hash === `sha256:${h}`)?.name);
   }
 
   /** Both synths' current patches, or one's, read by the dump request (p. 14): no snapshot, only a look (Read saves one). */
@@ -316,7 +313,7 @@ class CircuitMemory {
 export const memory = new CircuitMemory();
 
 /** The Circuit Tracks' device pages that are plugged in: where a patch can be loaded. */
-export const onlineCircuits = (): DevicePage[] => devices.pages().filter((p) => p.driver === 'circuit-tracks' && !!devices.foundFor(p));
+export const onlineCircuits = (): DevicePage[] => devices.pages().filter((p) => p.driver === CIRCUIT_TRACKS_DRIVER.id && !!devices.foundFor(p));
 
 /**
  * A patch page's edits, by page, while it is open and after: what its editor shows and what Load sends, until saved as a

@@ -205,12 +205,16 @@ export function writeMidi(m: MidiToWrite): Uint8Array {
   const micros = m.micros ?? 500000;
   events.push({ tick: 0, order: 0, data: [0xff, 0x51, 3, (micros >> 16) & 0xff, (micros >> 8) & 0xff, micros & 0xff] });
   if (m.meter) events.push({ tick: 0, order: 0, data: [0xff, 0x58, 4, m.meter.numerator, Math.round(Math.log2(m.meter.denominator)), 24, 8] });
-  let end = m.end ?? 0;
+  // a division a file's header can hold: a whole number of ticks a quarter below 2^15; a file read in SMPTE frames has a
+  // fractional one (its ticks a second, halved), so its ticks are scaled to 960 a quarter, the same times
+  const ppq = Number.isInteger(m.ppq) && m.ppq >= 1 && m.ppq <= 0x7fff ? m.ppq : 960;
+  const scale = ppq / m.ppq;
+  let end = Math.round((m.end ?? 0) * scale);
   for (const n of m.notes) {
     const ch = n.channel & 0x0f;
     const key = Math.max(0, Math.min(127, Math.round(n.key)));
-    const on = Math.max(0, Math.round(n.tick));
-    const off = on + Math.max(1, Math.round(n.ticks));
+    const on = Math.max(0, Math.round(n.tick * scale));
+    const off = on + Math.max(1, Math.round(n.ticks * scale));
     events.push({ tick: on, order: 2, data: [0x90 | ch, key, Math.max(1, Math.min(127, Math.round(n.velocity)))] });
     events.push({ tick: off, order: 1, data: [0x80 | ch, key, 0] });
     end = Math.max(end, off);
@@ -229,7 +233,7 @@ export function writeMidi(m: MidiToWrite): Uint8Array {
   view.setUint32(4, 6);
   view.setUint16(8, 0);
   view.setUint16(10, 1);
-  view.setUint16(12, m.ppq);
+  view.setUint16(12, ppq);
   out.set([0x4d, 0x54, 0x72, 0x6b], 14);
   view.setUint32(18, body.length);
   out.set(body, 22);

@@ -3,8 +3,9 @@
  * as a whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
  */
 
-import { readPage, writePage, type Frontmatter, type Problem } from './page';
+import { pageLines, readPage, writePage, type Frontmatter, type Problem } from './page';
 import { writeYaml, type YamlValue } from './yaml';
+import { folderOf } from './names';
 
 /** The format this reader writes, as the library's page names it. */
 export const FORMAT = 'cell-universe/4';
@@ -84,7 +85,22 @@ export const linked = (page: string | null): string | null => (page === null ? n
 /** A page body's embed of its attachment, relative to the page, which SilverBullet shows or plays (decision 012). */
 export const embed = (title: string, file: string): string => `![${title.replace(/[[\]\\]/g, '')}](${encodeURI(file)})`;
 
-/** The page a wiki link names, or undefined when the text is no single wiki link. */
+/**
+ * What a wiki link's inside names, as SilverBullet writes one: the page, before a `#` heading, an `@` position or a `|`
+ * label; the label, when it has one.
+ */
+export function wikiTarget(inside: string): { readonly page: string; readonly label?: string } {
+  const page = inside.split(/[|#@]/, 1)[0]!.trim();
+  const bar = inside.indexOf('|');
+  return bar < 0 ? { page } : { page, label: inside.slice(bar + 1).trim() };
+}
+
+/** Every wiki link in a text, by what it names, in order. */
+export function wikiLinks(text: string): { readonly page: string; readonly label?: string }[] {
+  return [...text.matchAll(/\[\[([^[\]]+)\]\]/g)].map((m) => wikiTarget(m[1]!)).filter((l) => l.page !== '');
+}
+
+/** The page a wiki link names, or undefined when the text is no single wiki link to a page alone (a frontmatter value). */
 export function linkedPage(text: string): string | undefined {
   const m = /^\[\[([^\[\]|#@]+)\]\]$/.exec(text.trim());
   return m ? m[1]!.trim() : undefined;
@@ -280,7 +296,7 @@ const RECIPE: { readonly [key: string]: 'frames' | 'number' | 'boolean' } = {
 };
 
 /** Where a page's attachment is, from the library's root: beside the page. */
-export const attachmentPath = (page: string, attachment: string): string => (page.includes('/') ? `${page.slice(0, page.lastIndexOf('/') + 1)}${attachment}` : attachment);
+export const attachmentPath = (page: string, attachment: string): string => `${folderOf(page)}${attachment}`;
 
 /** A page's name from its path: the path from the library's root without `.md`, or why it can't be one. */
 export function pageName(path: string): string | { readonly problem: string } {
@@ -602,7 +618,7 @@ export interface LibraryProblem extends Problem {
 /** A library read: its name, its format, every page by name, the items kept more than once, and every problem. */
 export interface Library {
   readonly name?: string;
-  /** The format its page names: versions 1 and 2 are read, and `migrateLibrary` writes either as version 3. */
+  /** The format its page names: every version in `FORMATS` is read, and `migrateLibrary` writes any as the current one. */
   readonly format?: FormatVersion;
   readonly pages: ReadonlyMap<string, LibraryPage>;
   /** Items kept on more than one page, by their hash (and recipe, where they have one), with those pages' names: one item, kept twice. */
@@ -661,13 +677,12 @@ export function readLibrary(texts: Readonly<Record<string, string>>, files: read
   }
 
   const fileSet = new Set(files.map((f) => f.replace(/\\/g, '/')));
-  const dir = (name: string) => (name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : '');
   const byHash = new Map<string, string[]>();
   // a page of a remote repository is the repository's to hold, named under its page (decision 040)
   const remote = [...pages.values()].filter((p) => p.kind === 'repository' && p.mode === 'remote').map((p) => `${p.name}/`);
   for (const page of pages.values()) {
     if ((isItem(page) || page.kind === 'bundle') && page.attachment) {
-      if (!fileSet.has(dir(page.name) + page.attachment))
+      if (!fileSet.has(folderOf(page.name) + page.attachment))
         problems.push({ page: page.name, line: lineOfKey(texts, page.name, 'attachment'), message: `the attachment ${page.attachment} is not beside the page` });
       // one file with one recipe is one item: an edit, the same file with a recipe of its own, is another (decision 019)
       const key = page.hash && isItem(page) && Object.keys(page.recipe).length ? `${page.hash} ${recipeKey(page.recipe)}` : page.hash;
@@ -701,28 +716,27 @@ export function rewrite(text: string, key: string, value: (old: string) => strin
   if ('problems' in page) return undefined;
   const line = page.lines[key];
   const old = page.frontmatter[key];
-  const lines = text.split('\n');
+  const { lines, close, join } = pageLines(text);
   if (line === undefined && add !== undefined && lines[0] === '---') {
-    const close = lines.indexOf('---', 1);
     if (close < 0) return undefined;
     lines.splice(close, 0, `${to}: ${add}`);
-    return lines.join('\n');
+    return join(lines);
   }
   if (line === undefined || typeof old !== 'string') return undefined;
   const next = value(old);
   if (next === undefined) return undefined;
   lines[line - 1] = `${to}: ${next}`;
-  return lines.join('\n');
+  return join(lines);
 }
 
 /** A YAML scalar written as the subset writes it: plain when it reads back the same, else quoted. */
 const scalar = (v: string): string => writeYaml({ v }).slice(3, -1);
 
 /**
- * A library of version 1 or 2 written as version 3, each page by the fewest lines (decision 012, section 6): its page's format,
+ * A library of an earlier version written as the current one (`FORMAT`), each page by the fewest lines (decision 012, section 6): its page's format,
  * and `name` its `title`; a kind of version 1's its name in version 2 (a set with slots a bundle, without a crate; a
  * project a bundle with its layout); a config's `scheme` its `format`; `created` `added`; a page's plain name where a link
- * belongs its wiki link. A library of version 2 changes only its page's `format`. The files to write; none for a library already in version 3.
+ * belongs its wiki link. A library of version 2 or 3 changes only its page's `format`. The files to write; none for a library already current.
  */
 export function migrateLibrary(texts: Readonly<Record<string, string>>): { path: string; data: string }[] {
   const root = texts[`${LIBRARY_PAGE}.md`];

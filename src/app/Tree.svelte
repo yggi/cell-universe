@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { typing } from './keys';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
   import { dropOn, holdingScreens, takesHere, type Subject } from './contrib';
@@ -7,7 +8,7 @@
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
   // every page by kind and folder, a crate or a bundle opening onto what it holds, and the tags as a folder. A head opens
   // its view, a page opens in the view, a page can be dragged onto a crate, a bundle or the composer's slots.
-  import { isItem, slotted, type ItemPage, type LibraryPage } from '../core';
+  import { slotted, type LibraryPage, tagCounts } from '../core';
   import { listed, pageNamed, remotes } from './remotes.svelte';
   import { devices } from './devices.svelte';
   import { folderOf, KIND_ORDER, KIND_PLURAL, lengthOf, seconds, type PageKind } from './kinds';
@@ -33,11 +34,7 @@
   /** A repository's pages that stand in the lists (decision 043), under their kinds' heads beside the person's. */
   const listedRemote = $derived(remotes.all.filter(listed));
   const present = $derived(KIND_ORDER.filter((k) => all.some((p) => p.kind === k)));
-  const tagCounts = $derived.by(() => {
-    const count = new Map<string, number>();
-    for (const p of all) for (const t of p.tags) count.set(t, (count.get(t) ?? 0) + 1);
-    return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  });
+  const tagsCounted = $derived(tagCounts(all));
   const q = $derived(find.query.trim().toLowerCase());
   const filtering = $derived(find.active);
   const filters = $derived(find.kinds.length + (find.tag ? 1 : 0));
@@ -164,7 +161,7 @@
       if (kids.length) out.push({ id: sc.view, label, data: { t: 'group', view: sc.view, label, icon: sc.icon, count: kids.length }, children: capped(kids, sc.view, sc.view) });
     }
 
-    const tags = tagCounts
+    const tags = tagsCounted
       .map(([t]): Node | null => {
         const pages = all.filter((p) => p.tags.includes(t) && (!filtering || matches(p) || t.includes(q)));
         if (filtering && !pages.length) return null;
@@ -177,7 +174,7 @@
         return { id: `tags/${t}`, label: t, data: { t: 'tag', tag: t, count: pages.length }, children: kids };
       })
       .filter((x): x is Node => !!x);
-    if (tags.length || (!filtering && tagCounts.length))
+    if (tags.length || (!filtering && tagsCounted.length))
       out.push({ id: 'tags', label: 'Tags', data: { t: 'group', view: 'tags', label: 'Tags', icon: 'tag', count: tags.length }, children: tags });
     return out;
   });
@@ -247,7 +244,7 @@
 
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
-    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) && !t.isContentEditable) {
+    if (e.key === '/' && !typing(t)) {
       e.preventDefault();
       search?.focus();
     }
@@ -297,9 +294,9 @@
             {/each}
           </div>
         {/if}
-        {#if tagCounts.length}
+        {#if tagsCounted.length}
           <div class="chips" role="group" aria-label="Tags">
-            {#each tagCounts.slice(0, 16) as [t, n] (t)}
+            {#each tagsCounted.slice(0, 16) as [t, n] (t)}
               <button class="chip" aria-pressed={find.tag === t} onclick={() => (find.tag = find.tag === t ? null : t)}>{t}<span class="n">{n}</span></button>
             {/each}
           </div>

@@ -2,12 +2,11 @@
   // Home (decision 017): the library at a glance. What it holds by kind, its devices and how they stand, what came in
   // last, what needs a look (an old format, pages that do not read, files kept twice).
   import ViewHead from './ViewHead.svelte';
-  import { migrateLibrary, FORMAT, type DevicePage } from '../core';
-  import { readBytes } from '../web/store';
+  import { migrateLibrary, FORMAT, type DevicePage, LIBRARY_PAGE } from '../core';
   import { devices } from './devices.svelte';
   import { KIND_ORDER, KIND_PLURAL, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
-  import { route, viewOf } from './route.svelte';
+  import { route, viewOf, hrefOf, pageHref } from './route.svelte';
   import { session } from './session.svelte';
 
   const library = $derived(session.library);
@@ -26,8 +25,8 @@
   const upgrade = () =>
     session.task('Upgrading the library…', async () => {
       if (!session.store || !library) return;
-      const texts: Record<string, string> = { 'universe.md': new TextDecoder().decode(await readBytes(session.store, 'universe.md')) };
-      for (const name of library.pages.keys()) texts[`${name}.md`] = new TextDecoder().decode(await readBytes(session.store, `${name}.md`));
+      const texts: Record<string, string> = { [`${LIBRARY_PAGE}.md`]: await session.textOf(LIBRARY_PAGE) };
+      for (const name of library.pages.keys()) texts[`${name}.md`] = await session.textOf(name);
       const files = migrateLibrary(texts);
       await session.write(files);
       session.status = `The library is in ${FORMAT} now: ${files.length} page${files.length === 1 ? '' : 's'} rewritten, a line or two each.`;
@@ -83,7 +82,7 @@
             {@const last = devices.lastSnapshot(d)}
             <li>
               <span class="led" class:on></span>
-              <a href="#/devices/{d.name}">{d.title}</a>
+              <a href={hrefOf('devices', d.name)}>{d.title}</a>
               <span class="soft num right">{last ? `read ${last.taken.slice(0, 10)}` : 'never read'}</span>
             </li>
           {/each}
@@ -100,7 +99,7 @@
           {#each recent as p (p.name)}
             <li>
               <KindTag page={p} />
-              <a href="#/{viewOf(p.kind)}/{p.name}">{p.title}</a>
+              <a href={pageHref(p)}>{p.title}</a>
               <span class="soft num right">{p.added!.slice(0, 10)}</span>
             </li>
           {/each}

@@ -85,10 +85,16 @@ export function cellsFileOf(name: string, text: string): { readonly text: string
  * The person's fragments as cells' learned layer: every fragment page cells reads, filed; one whose id is the seed's
  * or another's is left out, named in `left`, since cells refuses a layer that files a seed's id or one id twice.
  */
-export function layerOf(pages: readonly { readonly name: string; readonly text: string }[]): { readonly layer: LearnedLayer; readonly left: readonly string[] } {
+export function layerOf(pages: readonly { readonly name: string; readonly text: string }[]): {
+  readonly layer: LearnedLayer;
+  readonly left: readonly string[];
+  /** The page each filed fragment came from, by the fragment's id. */
+  readonly pageOf: ReadonlyMap<string, string>;
+} {
   const filed: FragmentFile[] = [];
   const left: string[] = [];
   const ids = new Set<string>();
+  const pageOf = new Map<string, string>();
   for (const p of pages) {
     const r = readCells(p.text, facetOfPage(p.name));
     if (r.role !== 'fragment' || 'problems' in r) continue;
@@ -99,10 +105,11 @@ export function layerOf(pages: readonly { readonly name: string; readonly text: 
     }
     ids.add(id);
     filed.push(r.file);
+    pageOf.set(id, p.name);
   }
   const layer: LearnedLayer = { ...EMPTY_LAYER, filed };
   const problems = layerProblems(layer);
-  return problems.length ? { layer: EMPTY_LAYER, left: [...left, ...problems] } : { layer, left };
+  return problems.length ? { layer: EMPTY_LAYER, left: [...left, ...problems], pageOf: new Map() } : { layer, left, pageOf };
 }
 
 /** Every fragment cells knows: the seed's, a document's parts, then the person's, as cells lists them. */

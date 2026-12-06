@@ -3,9 +3,9 @@
  * a delete takes and leaves behind. Every change rewrites only the lines of the key it sets, so the rest of the page reads
  * back as it was written (decision 005).
  */
-import { slug, type LibraryFile } from '../circuit/pack';
+import { slug, type LibraryFile, freeName } from '../format/names';
 import { attachmentPath, linksOf, type Library, type LibraryPage } from '../format/library';
-import { readPage, writePage } from '../format/page';
+import { pageLines, readPage, writePage } from '../format/page';
 import { writeYaml, type YamlValue } from '../format/yaml';
 
 /**
@@ -22,19 +22,18 @@ export function withKey(text: string, key: string, value: YamlValue | undefined)
           .replace(/\n$/, '')
           .split('\n');
   if (!page.fenced) return value === undefined ? { text } : { text: `---\n${written.join('\n')}\n---\n${text}` };
-  const lines = text.split('\n');
-  const close = lines.indexOf('---', 1);
+  const { lines, close, join } = pageLines(text);
   const at = page.lines[key];
   if (at === undefined) {
     if (value === undefined) return { text };
     lines.splice(close, 0, ...written);
-    return { text: lines.join('\n') };
+    return { text: join(lines) };
   }
   // the key's block: its line, then every line indented under it, up to the next key or the closing line
   let end = at;
   while (end < close && end < lines.length && (lines[end]!.startsWith(' ') || lines[end]!.startsWith('-') || lines[end] === '')) end++;
   lines.splice(at - 1, end - at + 1, ...written);
-  return { text: lines.join('\n') };
+  return { text: join(lines) };
 }
 
 /** A tag as the library keeps it: lower case, its words joined by `-`, nothing but letters, digits, `-`, `_` and `/`. */
@@ -54,18 +53,19 @@ export const normalTags = (tags: readonly string[]): string[] => [...new Set(tag
 export const withTitle = (text: string, title: string) => withKey(text, 'title', title.trim());
 export const withTags = (text: string, tags: readonly string[]) => withKey(text, 'tags', normalTags(tags));
 
+/** Whether a page answers words typed to find it: each word somewhere in its title, its name or its tags, any case. */
+export function matchesText(page: LibraryPage, query: string): boolean {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = `${page.title} ${page.name} ${page.tags.join(' ')}`.toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
 /** Every tag of the library, with how many pages carry it, the most used first. */
 export function tagCounts(pages: Iterable<LibraryPage>): [string, number][] {
   const count = new Map<string, number>();
   for (const p of pages) for (const t of p.tags) count.set(t, (count.get(t) ?? 0) + 1);
   return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-}
-
-/** A name the library does not hold yet: the one given, else it with `-2`, `-3`… */
-export function freeName(base: string, taken: (name: string) => boolean): string {
-  let name = base;
-  for (let i = 2; taken(name); i++) name = `${base}-${i}`;
-  return name;
 }
 
 /** A new note (a page of prose, decision 012) under `notes/`, named after its title, with a body when given. */

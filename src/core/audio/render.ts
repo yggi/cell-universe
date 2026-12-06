@@ -6,16 +6,17 @@
  */
 
 import type { Recipe } from '../format/library';
-import { decodeWav, encodeWav16, encodeWav24, encodeWavFloat32 } from '../wav';
+import { decodeWav, encodeWav16, encodeWav24, encodeWavFloat32, monoOf } from '../wav';
 import { FILTER, resample } from './resample';
+import { SAMPLE_RATE } from '../circuit/pack';
 
 /** A device's sample format: mono 16-bit PCM at `rate`. */
 export interface Target {
   readonly rate: number;
 }
 
-export const CIRCUIT_TRACKS: Target = { rate: 48000 };
-export const EP_133: Target = { rate: 46875 };
+/** The Circuit Tracks' sample format, as its packs hold it. */
+export const CIRCUIT_TRACKS: Target = { rate: SAMPLE_RATE };
 
 /** Which version of the rendition's steps made a file: a cached rendition from another is made again. */
 export const RENDITION = 1;
@@ -34,8 +35,8 @@ export function applyRecipe(channels: readonly Float32Array[], recipe: Recipe): 
   const end = Math.min(recipe.end ?? frames, frames);
   if (start >= end) return { problem: `the recipe keeps frames ${start} to ${end} of ${frames}: nothing` };
   const n = end - start;
-  const mono = new Float32Array(n);
-  for (const c of channels) for (let i = 0; i < n; i++) mono[i]! += c[start + i]! / channels.length;
+  // a copy, as the steps below change it in place
+  const mono = channels.length === 1 ? channels[0]!.slice(start, end) : monoOf(channels, start, n);
   if (recipe.reverse) mono.reverse();
   const fadeIn = Math.min(recipe.fadeIn ?? 0, n);
   for (let i = 0; i < fadeIn; i++) mono[i]! *= i / fadeIn;

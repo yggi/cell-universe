@@ -25,6 +25,11 @@ describe('queries over the pages', () => {
     expect(run('recordings')).toEqual(['Hat', 'Kick', 'Pad Wash']);
     expect(run('crate')).toEqual(['Fav']);
     expect(run('notes')).toEqual(['Notes']);
+    expect(parsed('setups').kinds).toEqual(['setup']);
+  });
+
+  it('reads an unquoted date as text', () => {
+    expect(parsed('page where added > 2026-01-01').where).toEqual([[{ field: 'added', op: '>', value: '2026-01-01' }]]);
   });
 
   it('tests a list by what it holds, a number by its size, text by its words', () => {
@@ -124,5 +129,13 @@ describe('a query block changed', () => {
   it('refuses a query that doesn’t read, or a block the page lacks', () => {
     expect(withQuery(page, 0, 'scores sorted')).toHaveProperty('problem');
     expect(withQuery(page, 2, 'scores')).toEqual({ problem: 'it has no query block 3' });
+  });
+});
+
+describe('wiki links as SilverBullet writes them', () => {
+  it('names the page before a heading, a position or a label, and the label after a bar', async () => {
+    const { wikiLinks, wikiTarget } = await import('../format/library');
+    expect(wikiTarget('drums#kick|Kick')).toEqual({ page: 'drums', label: 'Kick' });
+    expect(wikiLinks('See [[a/b@12]], [[c|C]] and [[ ]].')).toEqual([{ page: 'a/b' }, { page: 'c', label: 'C' }]);
   });
 });

@@ -1,11 +1,11 @@
 // What the LiveTrak L6max's driver brings to the app (decisions 055 and 056): its mixer, heard and set, on its device's
 // page; a mixer preset's values, and sending them, on the preset's page.
-import { L6MAX_ENGINE, type DevicePage, type ItemPage } from '../../../core';
+import { L6MAX_ENGINE, type DevicePage, type ItemPage, LIVETRAK_L6MAX_DRIVER } from '../../../core';
 import { block, type Provider } from '../../contrib/types';
 import Mixer from './Mixer.svelte';
 import Preset from './Preset.svelte';
 
-const isL6max = (p: { kind: string; driver?: string }): p is DevicePage => p.kind === 'device' && p.driver === 'zoom-livetrak-l6max';
+const isL6max = (p: { kind: string; driver?: string }): p is DevicePage => p.kind === 'device' && p.driver === LIVETRAK_L6MAX_DRIVER.id;
 const isPreset = (p: { kind: string; engine?: string }): p is ItemPage => p.kind === 'processor' && p.engine === L6MAX_ENGINE;
 
 export const liveTrak: Provider = {

@@ -60,8 +60,8 @@ function fits(d: AnyAction | AnySection | AnyBlock, s: Subject): boolean {
   return !d.when || (d.when as (s: Subject) => boolean)(s);
 }
 
-/** A remote repository's page offers only what changes nothing in it (decision 040). */
-const readable = (d: AnyAction | AnySection, s: Subject) => !(s.type === 'page' && remotes.has(s.page.name)) || !!d.remote;
+/** A remote repository's page offers only what changes nothing in it (decision 040); it takes no drops, which write. */
+const readable = (d: { readonly remote?: boolean }, s: Subject) => !(s.type === 'page' && remotes.has(s.page.name)) || !!d.remote;
 
 /** The actions for where the person is: the subject's own, or for a view the library's offered in it; by rank. */
 export function actionsHere(s: Subject): AnyAction[] {
@@ -90,7 +90,7 @@ export function blocksHere(s: Subject, compact = false): AnyBlock[] {
 
 /** What a subject takes when pages are dropped on it, asked while dragging (decision 038). */
 export function takesHere(s: Subject): AnyTake[] {
-  return TAKES.filter((t) => t.on === s.type && (!t.when || (t.when as (s: Subject) => boolean)(s)));
+  return TAKES.filter((t) => t.on === s.type && readable({}, s) && (!t.when || (t.when as (s: Subject) => boolean)(s)));
 }
 
 /** The first take of a subject that takes these pages. */

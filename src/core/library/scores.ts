@@ -2,19 +2,27 @@
 
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
-import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
+import { freeName, slug, type LibraryFile, type Sha256, pageHash } from '../format/names';
 import { midiFacts, readMidi } from '../midi/smf';
-import { freeName } from './pages';
 
 export async function scorePages(
   file: { readonly name: string; readonly bytes: Uint8Array },
-  options: { readonly dir: string; readonly sha256: Sha256; readonly added?: string; readonly tags?: readonly string[] },
+  options: {
+    readonly dir: string;
+    readonly sha256: Sha256;
+    /** Whether a page name is taken: a name in use gets `-2`, `-3`… */
+    readonly taken: (name: string) => boolean;
+    readonly added?: string;
+    readonly tags?: readonly string[];
+  },
 ): Promise<{ readonly files: readonly LibraryFile[]; readonly hash: string } | { readonly problem: string }> {
   const midi = readMidi(file.bytes);
   if ('problem' in midi) return { problem: `${file.name}: ${midi.problem}` };
   const title = file.name.replace(/\.[^.]*$/, '');
-  const base = slug(title, 'score');
-  const hash = `sha256:${await options.sha256(file.bytes)}`;
+  const base = freeName(`${options.dir}/${slug(title, 'score')}`, options.taken)
+    .split('/')
+    .pop()!;
+  const hash = await pageHash(options.sha256, file.bytes);
   const named = midi.tracks.map((t) => t.name).filter((n): n is string => !!n);
   const frontmatter: { [key: string]: YamlValue } = {
     kind: 'score',
@@ -63,7 +71,7 @@ export async function madeScorePages(o: {
     source: o.source,
     format: 'midi',
     attachment: `${base}.mid`,
-    hash: `sha256:${await o.sha256(o.bytes)}`,
+    hash: await pageHash(o.sha256, o.bytes),
     ...midiFacts(midi),
   };
   return {

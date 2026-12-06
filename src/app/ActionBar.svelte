@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { typing } from './keys';
   // The actions for where the person is (decision 034), as providers declared them: the primary filled and first,
   // those shown beside it, the rest behind ⋯, the dangerous last. A key an action names runs it here.
   import { actionsHere, type AnyAction as Action, type Subject } from './contrib';
@@ -37,7 +38,6 @@
     else return;
     e.preventDefault();
   }
-  const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
 </script>
 
 <svelte:window

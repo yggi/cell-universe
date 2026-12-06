@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { driverWords } from '../core';
   // The person's devices (decision 013): found on the MIDI ports or their audio ports (decision 046) and not yet added, then those in the library, each as a
   // card of the blocks its providers show compact, its driver's among them (decisions 017 and 037). The MIDI connection and the drivers are in the context pane.
   import ViewHead from './ViewHead.svelte';
@@ -7,7 +8,7 @@
   import { devices } from './devices.svelte';
   import { session } from './session.svelte';
 
-  const mine = $derived([...(session.library?.pages.values() ?? [])].filter((p): p is DevicePage => p.kind === 'device'));
+  const mine = $derived(session.pages.filter((p): p is DevicePage => p.kind === 'device'));
   // each found on MIDI with the audio ports it has too, then the audio interfaces found alone
   const fresh = $derived.by(() => {
     const midi = devices.found.filter((f) => !devices.pageFor(f)).map((f) => ({ midi: f, audio: devices.companion(f) }));
@@ -46,7 +47,7 @@
         <span class="led"></span>
         <span class="what">
           <strong>{first.name}</strong>
-          <span class="soft">{first.driver.id === 'soundcard' ? 'An audio interface' : `${first.driver.maker} ${first.driver.name}`} · {ports(f)}</span>
+          <span class="soft">{first.driver.fallback ? 'An audio interface' : driverWords(first.driver)} · {ports(f)}</span>
         </span>
         <button class="primary" disabled={session.busy || !session.library} onclick={() => devices.add(f)}>Add to the library</button>
       </li>

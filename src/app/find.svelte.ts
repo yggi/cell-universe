@@ -2,6 +2,7 @@
 // trail can narrow it to a folder it names.
 import type { LibraryPage } from '../core';
 import type { PageKind } from './kinds';
+import { matchesText } from '../core';
 
 class Find {
   query = $state('');
@@ -14,12 +15,11 @@ class Find {
     return !!this.query.trim() || !!this.tag || !!this.folder || this.kinds.length > 0;
   }
   matches(p: LibraryPage): boolean {
-    const q = this.query.trim().toLowerCase();
     return (
       (!this.kinds.length || this.kinds.includes(p.kind)) &&
       (!this.tag || p.tags.includes(this.tag)) &&
       (!this.folder || p.name.startsWith(`${this.folder}/`)) &&
-      (!q || `${p.title} ${p.name} ${p.tags.join(' ')}`.toLowerCase().includes(q))
+      matchesText(p, this.query)
     );
   }
   clear(): void {

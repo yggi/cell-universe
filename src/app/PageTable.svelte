@@ -4,11 +4,11 @@
   // ticked with shift for ranges, a recording heard from its row, a row carried by dragging. Every list of pages is one.
   // Grouped by a field, each group a heading that folds; a long table draws only the rows near the screen (decision 043).
   import type { Snippet } from 'svelte';
-  import { groupsOf, isItem, isWav, runQuery, type LibraryPage } from '../core';
+  import { groupsOf, isItem, isWav, runQuery, type LibraryPage, matchesText } from '../core';
   import { sourceOf } from '../web/renditions';
   import { play } from './audio';
   import { FIELDS, type Column } from './contrib';
-  import { route, viewOf } from './route.svelte';
+  import { route, viewOf, hrefOf, pageHref } from './route.svelte';
   import { selection } from './selection.svelte';
   import SelectionBar from './SelectionBar.svelte';
   import { session } from './session.svelte';
@@ -48,8 +48,7 @@
   let sort = $state<{ id: string; down: boolean } | null>(null);
   let filter = $state('');
   const rows = $derived.by(() => {
-    const q = filter.trim().toLowerCase();
-    const kept = pages.filter((p) => !q || `${p.title} ${p.name} ${p.tags.join(' ')}`.toLowerCase().includes(q));
+    const kept = pages.filter((p) => matchesText(p, filter));
     return sort ? runQuery(kept, { kinds: [], where: [], order: [{ field: sort.id, desc: sort.down }] }, FIELDS) : kept;
   });
   $effect(() => {
@@ -201,13 +200,13 @@
                   </button>{/if}
               </td>
             {/if}
-            <td class="title"><span class="tcell"><Waveicon page={p} /><a href="#/{viewOf(p.kind)}/{p.name}" onclick={(e) => e.stopPropagation()}>{p.title}</a></span></td>
+            <td class="title"><span class="tcell"><Waveicon page={p} /><a href={pageHref(p)} onclick={(e) => e.stopPropagation()}>{p.title}</a></span></td>
             {#each columns as c (c.id)}
               {#if c.as === 'kind'}
                 <td class:y2={c.yields === 2} class:y3={c.yields === 3}><KindTag page={p} /></td>
               {:else if c.as === 'tags'}
                 <td class="dim" class:y2={c.yields === 2} class:y3={c.yields === 3}>
-                  {#each [c.value(p) ?? []].flat() as t (t)}<a class="tag" href="#/tags/{encodeURIComponent(String(t))}" onclick={(e) => e.stopPropagation()}>{t}</a>{/each}
+                  {#each [c.value(p) ?? []].flat() as t (t)}<a class="tag" href={hrefOf('tags', String(t))} onclick={(e) => e.stopPropagation()}>{t}</a>{/each}
                 </td>
               {:else}
                 <td class:r={c.num} class:num={c.num} class:dim={c.id === 'folder'} class:y2={c.yields === 2} class:y3={c.yields === 3}>{cell(c, p)}</td>

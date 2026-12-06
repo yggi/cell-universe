@@ -140,6 +140,7 @@ async function block(data: Float32Array[]): Promise<void> {
 
 // One block at a time, in order, whatever a file's opening costs.
 let chain = Promise.resolve();
+const failed = (err: unknown) => post({ type: 'error', message: String(err) });
 
 onmessage = (e: MessageEvent<ToRecorder>) => {
   const m = e.data;
@@ -149,26 +150,31 @@ onmessage = (e: MessageEvent<ToRecorder>) => {
       channels = m.channels;
       machine = new TakeMachine(rate, channels, m.settings);
       m.audio.onmessage = (a: MessageEvent<Float32Array[]>) => {
-        chain = chain.then(() => block(a.data)).catch((err: unknown) => post({ type: 'error', message: String(err) }));
+        chain = chain.then(() => block(a.data)).catch(failed);
       };
     } else if (m.type === 'settings') machine?.set(m.settings);
     else if (m.type === 'arm') {
       format = m.format;
       armed = m.armed;
       arming = m.arming;
-      chain = chain.then(async () => {
-        const events = machine?.arm(m.armed, m.direct ?? false) ?? [];
-        for (const ev of events) {
-          pending.push(ev);
-          if (ev.kind === 'start' && ev.armed) await open(ev);
-          if (ev.kind === 'end' && ev.armed && writing) close(ev.why);
-        }
-      });
+      chain = chain
+        .then(async () => {
+          const events = machine?.arm(m.armed, m.direct ?? false) ?? [];
+          for (const ev of events) {
+            pending.push(ev);
+            if (ev.kind === 'start' && ev.armed) await open(ev);
+            if (ev.kind === 'end' && ev.armed && writing) close(ev.why);
+          }
+        })
+        .catch(failed);
     } else if (m.type === 'stop') {
-      chain = chain.then(() => {
-        if (writing) close('disarm');
-        close_();
-      });
+      // the worker closes even when a step before failed, so it never outlives its capture
+      chain = chain
+        .then(() => {
+          if (writing) close('disarm');
+        })
+        .catch(failed)
+        .finally(close_);
     }
   } catch (err) {
     post({ type: 'error', message: String(err) });

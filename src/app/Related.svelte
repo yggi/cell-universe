@@ -5,7 +5,7 @@
   import type { LibraryPage } from '../core';
   import KindTag from './KindTag.svelte';
   import { groupsOf } from './relations.svelte';
-  import { viewOf } from './route.svelte';
+  import { pageHref } from './route.svelte';
 
   let { page, skip = [] }: { page: LibraryPage; skip?: readonly string[] } = $props();
   const groups = $derived(groupsOf(page).filter((g) => !skip.includes(`${g.dir}:${g.key}`)));
@@ -24,7 +24,7 @@
           <h3><span class="dir" aria-hidden="true">{g.dir === 'out' ? '→' : '←'}</span>{g.label}<span class="num n">{g.pages.length}</span></h3>
           <ul>
             {#each list as p (p.name)}
-              <li><KindTag page={p} /><a href="#/{viewOf(p.kind)}/{p.name}">{p.title}</a></li>
+              <li><KindTag page={p} /><a href={pageHref(p)}>{p.title}</a></li>
             {/each}
           </ul>
           {#if g.pages.length > LIMIT && !opened[id]}<button class="ghost all" onclick={() => (opened = { ...opened, [id]: true })}>All {g.pages.length}</button>{/if}

@@ -7,7 +7,7 @@
 import { readPage, writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { embed, linkTo, type ItemPage, type Recipe } from '../format/library';
-import { slug, type LibraryFile } from '../circuit/pack';
+import { slug, type LibraryFile, freeName, folderOf } from '../format/names';
 
 /** A recipe as a page writes it: its edits that change something, in a fixed order; none when it changes nothing. */
 export function recipeValue(recipe: Recipe, frames?: number): { readonly [key: string]: YamlValue } | undefined {
@@ -21,15 +21,6 @@ export function recipeValue(recipe: Recipe, frames?: number): { readonly [key: s
   if (recipe.normalise) out.normalise = true;
   return Object.keys(out).length ? out : undefined;
 }
-
-/** A free name beside `base`: itself, else `-2`, `-3`… */
-function free(base: string, taken: (name: string) => boolean): string {
-  let name = base;
-  for (let i = 2; taken(name); i++) name = `${base}-${i}`;
-  return name;
-}
-
-const folder = (name: string) => (name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : '');
 
 export interface EditOptions {
   readonly title: string;
@@ -46,7 +37,7 @@ export function editPage(original: ItemPage, text: string, recipe: Recipe, optio
   const page = readPage(text);
   if ('problems' in page) return { problem: `${original.name}'s frontmatter does not read` };
   if (!original.attachment) return { problem: `${original.name} has no file to edit` };
-  const name = free(`${folder(original.name)}${slug(options.title, 'edit')}`, options.taken);
+  const name = freeName(`${folderOf(original.name)}${slug(options.title, 'edit')}`, options.taken);
   const fm: { [key: string]: YamlValue } = { ...page.frontmatter, title: options.title, source: linkTo(original.name) };
   delete fm.created;
   if (options.added) fm.added = options.added;
@@ -116,7 +107,7 @@ export function bouncedPage(
 ): LibraryFile[] | { readonly problem: string } {
   const page = readPage(text);
   if ('problems' in page) return { problem: `${original.name}'s frontmatter does not read` };
-  const name = free(`${folder(original.name)}${slug(options.title, 'bounce')}`, options.taken);
+  const name = freeName(`${folderOf(original.name)}${slug(options.title, 'bounce')}`, options.taken);
   const file = `${name.split('/').pop()}.wav`;
   const fm: { [key: string]: YamlValue } = {
     ...page.frontmatter,
@@ -136,7 +127,7 @@ export function bouncedPage(
   const at = typeof page.frontmatter.rate === 'number' && page.frontmatter.rate !== wav.rate ? `, resampled to ${wav.rate} Hz` : '';
   const body = `${embed(options.title, file)}\n\nBounced from [[${original.name}]]: its recipe made into the file${at}.\n`;
   return [
-    { path: `${folder(original.name)}${file}`, data: wav.bytes },
+    { path: `${folderOf(original.name)}${file}`, data: wav.bytes },
     { path: `${name}.md`, data: writePage({ frontmatter: fm, body, fenced: true }) },
   ];
 }

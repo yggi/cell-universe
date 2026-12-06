@@ -2,7 +2,7 @@
   // A page's prose, drawn (decision 042): its markdown read into blocks (markdown.ts) and drawn as the app's own type; a
   // wiki link opens its page when the library has it and says so when it doesn't; nothing is drawn as raw HTML.
   import { blocksOf, type Run } from './markdown';
-  import { viewOf } from './route.svelte';
+  import { pageHref } from './route.svelte';
   import { session } from './session.svelte';
 
   let { text }: { text: string } = $props();
@@ -14,7 +14,7 @@
   {#each list as r, i (i)}
     {#if r.t === 'text'}{r.v}{:else if r.t === 'code'}<code>{r.v}</code>{:else if r.t === 'strong'}<strong>{@render runs(r.runs)}</strong>{:else if r.t === 'em'}<em>
         {@render runs(r.runs)}
-      </em>{:else if r.t === 'wiki'}{@const p = target(r.page)}{#if p}<a class="wiki" href="#/{viewOf(p.kind)}/{p.name}">{r.label}</a>{:else}<span
+      </em>{:else if r.t === 'wiki'}{@const p = target(r.page)}{#if p}<a class="wiki" href={pageHref(p)}>{r.label}</a>{:else}<span
           class="wiki missing"
           title="No page {r.page} in the library"
         >

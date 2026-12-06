@@ -119,7 +119,7 @@ class Devices {
   }
 
   pages(): DevicePage[] {
-    return [...(session.library?.pages.values() ?? [])].filter((p): p is DevicePage => p.kind === 'device');
+    return session.pages.filter((p): p is DevicePage => p.kind === 'device');
   }
 
   /** The device found on the ports that a page is, if it is plugged in. */
@@ -135,7 +135,7 @@ class Devices {
 
   /** The latest snapshot of a device in the library. */
   lastSnapshot(page: DevicePage): (BundlePage & { readonly taken: string }) | undefined {
-    return [...(session.library?.pages.values() ?? [])]
+    return session.pages
       .filter((p): p is BundlePage & { readonly device: string; readonly taken: string } => isSnapshot(p) && p.device === page.name)
       .sort((a, b) => b.taken.localeCompare(a.taken))[0];
   }
@@ -283,7 +283,7 @@ class Devices {
    * write of what the write overwrites (decision 004).
    */
   async keep(page: DevicePage, state: DeviceState, at = now()): Promise<{ readonly files: readonly { path: string }[]; readonly name: string }> {
-    const known = new Set([...(session.library?.pages.values() ?? [])].flatMap((p) => (isItem(p) && p.hash ? [p.hash] : [])));
+    const known = new Set(session.pages.flatMap((p) => (isItem(p) && p.hash ? [p.hash] : [])));
     const snap = await snapshotFiles(page, state, { taken: at, sha256, known, keep: true });
     await session.write(snap.files);
     return snap;

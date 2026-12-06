@@ -4,7 +4,7 @@
  * never over one the person changed. A view whose page is gone, or whose query doesn't read, runs its built-in default.
  * Pure.
  */
-import type { LibraryFile } from '../circuit/pack';
+import type { LibraryFile } from '../format/names';
 import type { LibraryPage } from '../format/library';
 import { writePage } from '../format/page';
 import { parseQuery, queriesIn, type Query } from './query';

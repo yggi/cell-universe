@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { packPages, readPack, writePack, type LibraryFile } from '../circuit/pack';
+import { packPages, readPack, writePack } from '../circuit/pack';
+import { type LibraryFile } from '../format/names';
 import { readPatchSysex } from '../circuit/patch';
 import { readEntry, readLibrary, FORMAT, type BundlePage } from '../format/library';
 import { render, CIRCUIT_TRACKS } from '../audio/render';
@@ -22,7 +23,7 @@ async function twoPacks() {
   if ('problems' in pack) throw new Error(pack.problems.join('; '));
   const ep = await samplePages(
     { name: 'EP Snare.wav', bytes: encodeWav16(signal({ shape: 'sine', hz: 200, amplitude: 0.5, rate: 46875, frames: 4688 }), 46875).bytes },
-    { dir: 'recordings/ep-133', sha256, tags: ['ep-133'] },
+    { dir: 'recordings/ep-133', sha256, tags: ['ep-133'], taken: () => false },
   );
   if ('problem' in ep) throw new Error(ep.problem);
   const files: LibraryFile[] = [...(await packPages(pack, { slug: 'a', sha256 })), ...(await packPages(pack, { slug: 'b', sha256 })), ...ep.files];

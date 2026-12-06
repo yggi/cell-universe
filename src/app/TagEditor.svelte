@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hrefOf } from './route.svelte';
   import Icon from './Icon.svelte';
   // A page's tags edited where they show (decision 023): each a chip that opens the tag's view, ✕ to take it off; typed in
   // the field and Enter (or a comma) to add one, the library's tags offered as you type; Backspace in an empty field
@@ -32,7 +33,7 @@
 <div class="tags" role="group" aria-label="Tags">
   {#each page.tags as t (t)}
     <span class="chip">
-      <a href="#/tags/{encodeURIComponent(t)}" title="Every page tagged {t}">{t}</a>
+      <a href={hrefOf('tags', t)} title="Every page tagged {t}">{t}</a>
       <button class="x" aria-label="Take off {t}" disabled={session.busy} onclick={() => set(page.tags.filter((x) => x !== t))}><Icon name="close" /></button>
     </span>
   {/each}

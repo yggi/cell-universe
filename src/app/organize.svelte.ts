@@ -2,7 +2,6 @@
 // slots set, a bundle made in a layout, a page moved to another name. Each a write of whole pages through the session.
 import {
   filesOf,
-  isSnapshot,
   layoutOf,
   LAYOUTS,
   membersOf,
@@ -26,6 +25,8 @@ import {
   type LibraryPage,
   type Order,
   type SlotMap,
+  LIBRARY_PAGE,
+  isEditableBundle,
 } from '../core';
 import { readBytes, removeFiles } from '../web/store';
 import { dialogs } from './dialogs.svelte';
@@ -34,7 +35,7 @@ import { lengthOf } from './kinds';
 import { route, viewOf } from './route.svelte';
 import { now, session } from './session.svelte';
 
-const text = async (name: string) => new TextDecoder().decode(await readBytes(session.store!, `${name}.md`));
+const text = (name: string) => session.textOf(name);
 const get = (name: string) => session.library?.pages.get(name);
 const taken = (n: string) => !!session.library?.pages.has(n);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -65,6 +66,32 @@ export async function addToCrate(crate: CratePage, names: readonly string[]): Pr
   return editPage('Saving the crate…', crate, (t) => withMembers(t, next), `${plural(fresh.length, 'page')} added to ${crate.title}.`);
 }
 
+/** Pages taken out of a crate; the order it keeps, if any, stays, since what is left is still in it. */
+export async function takeOutOfCrate(crate: CratePage, names: readonly string[], say?: string): Promise<boolean> {
+  const out = new Set(names);
+  const members = membersOf(await text(crate.name));
+  if (!members.some((m) => out.has(m))) return true;
+  return editPage(
+    'Saving the crate…',
+    crate,
+    (t) =>
+      withMembers(
+        t,
+        members.filter((m) => !out.has(m)),
+      ),
+    say ?? `${names.length === 1 ? (get(names[0]!)?.title ?? names[0]) : plural(names.length, 'page')} taken out of ${crate.title}.`,
+  );
+}
+
+/** A new crate under `crates/` holding the pages given, opened when `open` is said. */
+export const makeCrate = (title: string, names: readonly string[], open = false) =>
+  session.task('Making a crate…', async () => {
+    const f = newCrate(title, names, taken, now());
+    await session.write([f]);
+    session.status = names.length ? `The crate ${title} is made with ${plural(names.length, 'page')}.` : `The crate ${title} is made.`;
+    if (open) route.go('crates', f.path.slice(0, -3));
+  });
+
 /** A crate put in an order once, or kept in it (`order:` on its page) as pages join. */
 export const sortCrate = (crate: CratePage, by: Order, keep = false) =>
   editPage(
@@ -79,7 +106,7 @@ export const sortCrate = (crate: CratePage, by: Order, keep = false) =>
 
 /** A crate asked for (one of the library's, or a new one), then the pages put in it. */
 export async function askCrate(names: readonly string[]): Promise<void> {
-  const crates = [...(session.library?.pages.values() ?? [])].filter((p): p is CratePage => p.kind === 'crate').sort((a, b) => a.title.localeCompare(b.title));
+  const crates = session.pages.filter((p): p is CratePage => p.kind === 'crate').sort((a, b) => a.title.localeCompare(b.title));
   const id = await dialogs.choose({
     title: `Put ${names.length === 1 ? (get(names[0]!)?.title ?? names[0]) : plural(names.length, 'page')} in a crate`,
     choices: [...crates.map((c) => ({ id: c.name, label: c.title, hint: plural(c.members.length, 'page') })), { id: '', label: 'A new crate…', hint: 'named next' }],
@@ -92,12 +119,7 @@ export async function askCrate(names: readonly string[]): Promise<void> {
   }
   const title = await dialogs.text({ title: 'A new crate', label: 'Title', value: '', placeholder: 'Favourites', confirm: 'Make' });
   if (!title) return;
-  await session.task('Making a crate…', async () => {
-    const f = newCrate(title, names, taken, now());
-    await session.write([f]);
-    session.status = `The crate ${title} is made with ${plural(names.length, 'page')}.`;
-    route.go('crates', f.path.slice(0, -3));
-  });
+  await makeCrate(title, names, true);
 }
 
 /** A bundle's slots set as given. */
@@ -130,10 +152,7 @@ export async function addToBundle(bundle: BundlePage, names: readonly string[]):
 }
 
 /** Bundles a person makes (not snapshots, not a project's own file). */
-export const editableBundles = () =>
-  [...(session.library?.pages.values() ?? [])]
-    .filter((p): p is BundlePage => p.kind === 'bundle' && !isSnapshot(p) && p.format !== 'circuit-tracks-ncs')
-    .sort((a, b) => a.title.localeCompare(b.title));
+export const editableBundles = () => session.pages.filter(isEditableBundle).sort((a, b) => a.title.localeCompare(b.title));
 
 /** A bundle made: its layout and title asked; the pages given placed in it. */
 export async function askNewBundle(names: readonly string[] = []): Promise<void> {
@@ -179,7 +198,7 @@ export async function askBundle(names: readonly string[]): Promise<void> {
 }
 
 /** Every file the library keeps, to tell a free name from a taken one. */
-const files = () => new Set([...(session.library?.pages.values() ?? [])].flatMap(filesOf));
+const files = () => new Set(session.pages.flatMap(filesOf));
 
 /** A page moved to a new name: its file renamed or put in another folder, and every link to it rewritten. Undo moves it back. */
 export async function move(page: LibraryPage, to: string): Promise<boolean> {
@@ -223,7 +242,7 @@ export async function askMove(page: LibraryPage): Promise<void> {
       const n = normalName(t);
       if (!n) return 'A name needs a letter or a digit.';
       if (n === page.name) return null;
-      if (n === 'universe') return 'universe is the library’s own page.';
+      if (n === LIBRARY_PAGE) return `${LIBRARY_PAGE} is the library’s own page.`;
       return known.has(`${n}.md`) ? `${n} is taken.` : null;
     },
     shows: (t) => `${normalName(t)}.md`,

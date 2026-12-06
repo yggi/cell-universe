@@ -2,8 +2,8 @@
  * Traces brought into the library (decision 027): a recording of the wire kept as it is, `kind: data` and
  * `format: midi-trace` beside a page that records what it holds, so a fact about a device can link the trace it came from.
  */
-import { slug, type LibraryFile, type Sha256 } from '../circuit/pack';
-import { linkTo } from '../format/library';
+import { slug, type LibraryFile, type Sha256, pageHash, freeName } from '../format/names';
+import { linkTo, attachmentPath } from '../format/library';
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { summarize, writeTrace, type Trace } from '../midi/trace';
@@ -27,10 +27,8 @@ export async function tracePages(
   },
 ): Promise<{ readonly files: readonly LibraryFile[]; readonly hash: string; readonly name: string }> {
   const data = new TextEncoder().encode(options.text ?? writeTrace(trace));
-  const hash = `sha256:${await options.sha256(data)}`;
-  const base = slug(options.title, 'trace');
-  let name = `${options.dir}/${base}`;
-  for (let i = 2; options.taken(name); i++) name = `${options.dir}/${base}-${i}`;
+  const hash = await pageHash(options.sha256, data);
+  const name = freeName(`${options.dir}/${slug(options.title, 'trace')}`, options.taken);
   const file = `${name.split('/').pop()}${TRACE_EXTENSION}`;
   const s = summarize(trace);
   const frontmatter: { [key: string]: YamlValue } = {
@@ -53,7 +51,7 @@ export async function tracePages(
     hash,
     name,
     files: [
-      { path: `${name.split('/').slice(0, -1).join('/')}/${file}`, data },
+      { path: attachmentPath(name, file), data },
       { path: `${name}.md`, data: writePage({ frontmatter, body }) },
     ],
   };

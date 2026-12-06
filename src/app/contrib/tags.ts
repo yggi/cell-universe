@@ -6,7 +6,7 @@ import { route } from '../route.svelte';
 import { session } from '../session.svelte';
 import { action, section, type Provider } from './types';
 
-const tagged = (t: string) => [...(session.library?.pages.values() ?? [])].filter((p) => p.tags.includes(t));
+const tagged = (t: string) => session.pages.filter((p) => p.tags.includes(t));
 
 export const tags: Provider = {
   id: 'tags',

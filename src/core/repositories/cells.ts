@@ -7,6 +7,7 @@
 import { writePage } from '../format/page';
 import { linkTo } from '../format/library';
 import type { Adapter } from './repository';
+import { freeName } from '../format/names';
 
 /** cells at a tag: its seed and its examples, read where they are, never copied (decision 040). */
 export const CELLS: Adapter = {
@@ -132,10 +133,7 @@ export function homeOf(root: string, name: string): string {
 
 /** A fresh id for a seed fragment made the person's: its id with `_mine`, then a number, none of those taken. */
 export function freshId(id: string, taken: (id: string) => boolean): string {
-  const base = `${id.replace(/[^A-Za-z0-9_]/g, '_')}_mine`;
-  let out = base;
-  for (let i = 2; taken(out); i++) out = `${base}${i}`;
-  return out;
+  return freeName(`${id.replace(/[^A-Za-z0-9_]/g, '_')}_mine`, taken, '');
 }
 
 /** The repository's file listing from GitHub's git trees API (`?recursive=1`): the paths of its cells pages. */

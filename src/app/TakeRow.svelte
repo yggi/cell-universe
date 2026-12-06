@@ -5,7 +5,6 @@
   import Icon from './Icon.svelte';
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Markers, Waveform } from '@yggi/cell-ui/widgets';
-  import { onMount } from 'svelte';
   import { peaksTake, type Peaks } from '../core';
   import { keptPeaks } from '../web/peaks';
   import { playhead } from './audio';
@@ -13,7 +12,6 @@
   import { route, viewOf } from './route.svelte';
   import { session } from './session.svelte';
   import { pictures } from './pictures.svelte';
-  import { theme } from './theme.svelte';
 
   let { take: t, fresh = false }: { take: SessionTake; fresh?: boolean } = $props();
 
@@ -50,15 +48,11 @@
 
   // the playhead while this take plays
   let at = $state<number | undefined>(undefined);
-  onMount(() => {
+  $effect(() => {
+    if (r.playing !== t.page) return void (at = undefined);
     let raf = 0;
-    let seen = false;
     const tick = () => {
-      if (r.playing === t.page) {
-        at = playhead();
-        if (at !== undefined) seen = true;
-        else if (seen) ((seen = false), (r.playing = null)); // it played to its end
-      } else ((at = undefined), (seen = false));
+      at = playhead();
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

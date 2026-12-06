@@ -9,20 +9,32 @@
  * (Novation's Components guide); a project is 160,780 bytes and plays the pack's patches and samples by slot.
  */
 
-import { embed, linked, linkTo } from '../format/library';
+import { embed, isItem, linked, linkTo, type ItemPage, type LibraryPage } from '../format/library';
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { readWavInfo } from '../wav';
 import { readZip, writeZip, type Deflate, type Inflate, type ZipEntry } from '../zip';
 import { readPatchSysex, patchSysex, type CircuitPatch } from './patch';
+import { slug, pageHash, type LibraryFile, type Sha256 } from '../format/names';
 
 export const SLOTS = { projects: 64, samples: 64, patches: 128 } as const;
 export const PRODUCT = 'circuit-tracks';
+/** The engine a Circuit Tracks patch's page names: Novation's Circuit synth. */
+export const CIRCUIT_ENGINE = 'circuit';
+/** A Circuit Tracks project's format, its page a bundle with the project's layout. */
+export const PROJECT_FORMAT = 'circuit-tracks-ncs';
+
+/** Whether a page is a Circuit Tracks patch: an instrument of the Circuit engine kept as SysEx. */
+export const isCircuitPatch = (p: LibraryPage): p is ItemPage => isItem(p) && p.engine === CIRCUIT_ENGINE && p.format === 'syx';
 export const VERSION = '2.0';
 export const SAMPLE_RATE = 48000;
 export const PROJECT_BYTES = 160780;
 /** Sample time a pack holds, as RosettaGM's notes record it (a claim, not measured here): warned past, never refused. */
 export const SAMPLE_SECONDS = 196.6;
+
+/** What a pack's sample time says when it is over what a pack holds: one warning, or none. */
+export const sampleTimeWarnings = (seconds: number): string[] =>
+  seconds > SAMPLE_SECONDS ? [`${seconds.toFixed(1)} s of samples; a pack is said to hold ${SAMPLE_SECONDS} s`] : [];
 
 export interface PackSample {
   readonly name: string;
@@ -138,7 +150,7 @@ export async function writePack(
       problems.push(`sample ${i} "${s.name}": ${info.rate} Hz, ${info.channels} channels, ${info.bits} bits; a pack takes 48 kHz mono 16-bit PCM (make a rendition first)`);
     else seconds += info.frames / SAMPLE_RATE;
   });
-  if (seconds > SAMPLE_SECONDS) warnings.push(`${seconds.toFixed(1)} s of samples; a pack is said to hold ${SAMPLE_SECONDS} s`);
+  warnings.push(...sampleTimeWarnings(seconds));
   const patchNames = patches.map((p, i) => {
     if (!p) return 'Initial Patch';
     const read = readPatchSysex(patchSysex(p));
@@ -178,22 +190,6 @@ export async function writePack(
 }
 
 /** A file to write into the library: a page's text or an attachment's bytes, by its path from the library's root. */
-export interface LibraryFile {
-  readonly path: string;
-  readonly data: Uint8Array | string;
-}
-
-export type Sha256 = (data: Uint8Array) => Promise<string>;
-
-/** A word for a path: lower case, letters and digits, dashes between. */
-export function slug(text: string, fallback: string): string {
-  const s = text
-    .normalize('NFKD')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  return s || fallback;
-}
 
 /**
  * A pack as pages of the library (docs/format.md, decision 012): a recording per sample, an instrument per patch (engine
@@ -222,7 +218,7 @@ export async function packPages(
     body: (attachment: string) => string,
   ) => {
     const file = `${base}.${ext}`;
-    const hash = `sha256:${await options.sha256(data)}`;
+    const hash = await pageHash(options.sha256, data);
     out.push({ path: `${dir}/${file}`, data });
     out.push({ path: `${dir}/${base}.md`, data: writePage({ frontmatter: frontmatter(file, hash), body: body(file) }) });
     return `${dir}/${base}`;
@@ -262,7 +258,7 @@ export async function packPages(
         (attachment, hash) => ({
           kind: 'instrument',
           ...common(p.name || `Patch ${i + 1}`, ['circuit-tracks']),
-          engine: 'circuit',
+          engine: CIRCUIT_ENGINE,
           format: 'syx',
           attachment,
           hash,
@@ -289,7 +285,7 @@ export async function packPages(
           kind: 'bundle',
           ...common(p.name || `Project ${i + 1}`, ['circuit-tracks']),
           layout: 'circuit-tracks/project',
-          format: 'circuit-tracks-ncs',
+          format: PROJECT_FORMAT,
           attachment,
           hash,
         }),

@@ -11,26 +11,14 @@ export interface OutputDevice {
   readonly label: string;
 }
 
-const KEY = 'cell-universe:audio-output';
+import { keepText, keptText } from './kept';
+
+const KEY = 'audio-output';
 /** The browser's own entries for whatever the system's default is, not outputs of their own. */
 const PSEUDO = new Set(['default', 'communications']);
 
-function load(): string {
-  try {
-    return localStorage.getItem(KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function save(label: string): void {
-  try {
-    if (label) localStorage.setItem(KEY, label);
-    else localStorage.removeItem(KEY);
-  } catch {
-    // a private window or blocked storage: the choice lasts this visit
-  }
-}
+const load = (): string => keptText(KEY, 'cell-universe:audio-output') ?? '';
+const save = (label: string): void => keepText(KEY, label || undefined);
 
 class Output {
   /** The output chosen, by its label; '' is the system's default. */

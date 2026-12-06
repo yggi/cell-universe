@@ -32,7 +32,7 @@ class Cells {
 
   /** The library's cells pages: fragments and pieces as cells writes them. */
   get pages(): ItemPage[] {
-    return [...(session.library?.pages.values() ?? [])].filter((p): p is ItemPage => isItem(p) && !!p.cells);
+    return session.pages.filter((p): p is ItemPage => isItem(p) && !!p.cells);
   }
 
   /** Read again when the library's cells pages change (or when asked). */
@@ -72,7 +72,7 @@ class Cells {
   async textOf(page: ItemPage): Promise<string> {
     const remote = remotes.text(page.name);
     if (remote !== undefined) return remote;
-    return new TextDecoder().decode(await readBytes(session.store!, `${page.name}.md`));
+    return await session.textOf(page.name);
   }
 
   /** A page of the person's written with its text edited (decision 041), with an Undo that writes it back. */
@@ -96,7 +96,9 @@ class Cells {
     try {
       const r = await renderOf(role, text, HEAR_SECONDS);
       this.heard = key;
-      await play(r.wav);
+      const p = await play(r.wav);
+      // the item heard no longer once its sound ends, so its button says Hear again
+      void p?.ended.then(() => this.heard === key && (this.heard = null));
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -135,7 +137,7 @@ class Cells {
             title,
             source,
             note: `Rendered by cells from ${source}: ${r.seconds.toFixed(2)} s, peak ${r.peakDb.toFixed(1)} dBFS.${r.diagnostics.length ? ` cells said: ${r.diagnostics.slice(0, 5).join('; ')}.` : ''}`,
-            taken: (n) => !!session.library?.pages.has(n),
+            taken: session.taken,
           },
         );
         if ('problem' in got) throw new Error(got.problem);

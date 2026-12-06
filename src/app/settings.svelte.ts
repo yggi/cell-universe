@@ -5,17 +5,11 @@ import { readSettings, SETTINGS_PAGE, settingsOf, settingsPage, withSetting, typ
 import { declaredSettings } from './contrib';
 import { editPage, undoTo } from './pages.svelte';
 import { session } from './session.svelte';
+import { keepJson, keptRecord } from './kept';
 
-const KEY = 'cell-universe.settings';
+const KEY = 'settings';
 
-function load(): { [key: string]: SettingValue } {
-  try {
-    const v = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? '{}');
-    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
-  } catch {
-    return {};
-  }
-}
+const load = (): { [key: string]: SettingValue } => keptRecord(KEY) as { [key: string]: SettingValue };
 
 class Settings {
   private kept = $state<{ [key: string]: SettingValue }>(load());
@@ -55,11 +49,7 @@ class Settings {
       if (value === undefined || value === s.shape.default) delete next[s.key];
       else next[s.key] = value;
       this.kept = next;
-      try {
-        globalThis.localStorage?.setItem(KEY, JSON.stringify(next));
-      } catch {
-        // a private window or blocked storage: kept for this visit
-      }
+      keepJson(KEY, next);
       return;
     }
     if (!session.library) return;

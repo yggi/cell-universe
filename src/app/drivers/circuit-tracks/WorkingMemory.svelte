@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { hrefOf } from '../../route.svelte';
   // The Circuit Tracks' two synths as they play (decision 045): each one's patch in its working memory, where it came
   // from, whether it was edited since, and what can be done with it: edited below, a patch from the library loaded in
   // (asked first, what it played kept before), the one before brought back, kept as a page, read again. Without the
   // device, what it was last read holding (its latest snapshot).
-  import { categoryName, isItem, patchOf, type DevicePage, type ItemPage } from '../../../core';
+  import { categoryName, isItem, patchOf, type DevicePage, type ItemPage, isCircuitPatch } from '../../../core';
   import Icon from '../../Icon.svelte';
   import { devices } from '../../devices.svelte';
   import { dialogs } from '../../dialogs.svelte';
@@ -18,7 +19,7 @@
   const online = $derived(!!devices.foundFor(page));
   const mem = $derived(memory.of(page));
   const holding = $derived(devices.holdingOf(page));
-  const items = $derived([...(session.library?.pages.values() ?? [])].filter(isItem));
+  const items = $derived(session.pages.filter(isItem));
   const channels = $derived(channelsFor(page));
   const live = $derived(devices.live[page.name]);
 
@@ -53,7 +54,7 @@
     const picked = await dialogs.pick({
       title: `Load a patch into Synth ${synth + 1}`,
       body: 'A Circuit Tracks patch from the library, into the synth’s working memory.',
-      fits: (p) => isItem(p) && p.engine === 'circuit' && p.format === 'syx',
+      fits: isCircuitPatch,
     });
     const chosen = picked?.[0] && session.library?.pages.get(picked[0]);
     if (!chosen || !isItem(chosen) || !chosen.attachment || !session.store) return;
@@ -73,7 +74,7 @@
       </p>
       {#if x.name}
         <p class="patch">
-          {#if x.item}<a href="#/instruments/{x.item.name}">{x.name}</a>{:else}{x.name}{/if}
+          {#if x.item}<a href={hrefOf('instruments', x.item.name)}>{x.name}</a>{:else}{x.name}{/if}
         </p>
         <p class="sub">{x.category ?? 'patch'} · {x.s.body ? x.s.from : 'as last read'}</p>
       {:else}

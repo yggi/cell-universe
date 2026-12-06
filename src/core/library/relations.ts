@@ -4,7 +4,7 @@
 // driver; an instrument for an engine a device's driver hosts is `for` that device). Everything the app shows of how
 // pages belong together is a question asked of these edges, never a list kept by hand.
 import { driverOf } from '../devices';
-import { isItem, linksOf, type Library, type LibraryPage } from '../format/library';
+import { isItem, linksOf, type Library, type LibraryPage, wikiLinks } from '../format/library';
 
 /** One page pointing at another, under a key. `derived` marks an edge a rule made, not a link written on the page. */
 export interface Edge {
@@ -39,11 +39,9 @@ export const RULES: readonly Rule[] = [
   },
 ];
 
-const MENTION = /\[\[([^[\]|#@]+)(?:[|#@][^\]]*)?\]\]/g;
-
 /** The pages a page's body names in wiki links, each once. */
 export function mentionsOf(page: LibraryPage): string[] {
-  return [...new Set([...page.body.matchAll(MENTION)].map((m) => m[1]!.trim()))];
+  return [...new Set(wikiLinks(page.body).map((l) => l.page))];
 }
 
 /** Every edge of a library: its pages' links, their bodies' mentions, and what the rules derive; only between pages it has. */

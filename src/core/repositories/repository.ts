@@ -5,7 +5,7 @@
  */
 import { writePage } from '../format/page';
 import { FORMAT, type Access, type LibraryPage, type RepositoryMode, type RepositoryPage } from '../format/library';
-import { slug } from '../circuit/pack';
+import { slug, freeName } from '../format/names';
 import { CELLS } from './cells';
 
 /** An adapter as data: its id (a repository page's `adapter`), what it speaks to, the modes it offers, whether it writes. */
@@ -52,9 +52,7 @@ export const REPOSITORIES = 'repositories';
 
 /** A repository's page, its name under `repositories/` free of the names given, and its text. */
 export function repositoryPage(r: NewRepository, taken: (name: string) => boolean): { readonly name: string; readonly text: string } {
-  const base = `${REPOSITORIES}/${slug(r.title, 'repository')}`;
-  let name = base;
-  for (let i = 2; taken(name); i++) name = `${base}-${i}`;
+  const name = freeName(`${REPOSITORIES}/${slug(r.title, 'repository')}`, taken);
   const adapter = adapterOf(r.adapter);
   const text = writePage({
     frontmatter: {

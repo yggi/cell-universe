@@ -1,6 +1,6 @@
 // What pages dropped on a subject do (decision 038): a crate takes them as members, a bundle one may edit puts them in
 // the slots that take them, a tag puts itself on them. The tree's rows and a view's head ask these as targets.
-import { isSnapshot } from '../../core';
+import { isEditableBundle } from '../../core';
 import { addToBundle, addToCrate, crateable } from '../organize.svelte';
 import { tagAll } from '../pages.svelte';
 import { take, type Provider } from './types';
@@ -26,7 +26,7 @@ export const takes: Provider = {
     take({
       id: 'bundle',
       on: 'page',
-      when: (s) => s.page.kind === 'bundle' && !isSnapshot(s.page) && s.page.format !== 'circuit-tracks-ncs',
+      when: (s) => isEditableBundle(s.page),
       takes: others,
       label: (s) => `Put in ${s.page.title}`,
       run: (s, pages) =>

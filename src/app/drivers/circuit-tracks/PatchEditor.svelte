@@ -5,6 +5,7 @@
   // change goes to `onset`, which keeps it and, for a synth, sends it. `from` marks the fields changed since a patch.
   import { LIVE_ONLY, PATCH_EDITOR, fieldValue, shownValue, type Parameter, type PatchField, type PatchFieldGroup } from '../../../core';
   import Slider from '../../widgets/Slider.svelte';
+  import { keepText, keptText } from '../../kept';
 
   let {
     body,
@@ -29,23 +30,13 @@
     onlive?.(p, v);
   };
 
-  const KEY = 'cell-universe.circuit-tracks.editor-page';
-  const stored = () => {
-    try {
-      return globalThis.localStorage?.getItem(KEY) ?? 'basic';
-    } catch {
-      return 'basic';
-    }
-  };
+  const KEY = 'circuit-tracks.editor-page';
+  const stored = () => keptText(KEY) ?? 'basic';
   let tab = $state(stored());
   const page = $derived(PATCH_EDITOR.find((p) => p.id === tab) ?? PATCH_EDITOR[0]!);
   function show(id: string): void {
     tab = id;
-    try {
-      globalThis.localStorage?.setItem(KEY, id);
-    } catch {
-      // kept for this visit
-    }
+    keepText(KEY, id);
   }
   const differs = (f: PatchField) => !!from && from[f.at] !== body[f.at];
   const changedOn = (p: (typeof PATCH_EDITOR)[number]) => (from ? p.groups.reduce((n, g) => n + g.fields.filter(differs).length, 0) : 0);

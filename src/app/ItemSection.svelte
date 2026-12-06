@@ -2,7 +2,6 @@
   // A page's identity in the context (decision 034): its kind's code, its title (a click renames it), its path (a click
   // copies it), its kind and what its kind says of it, its tags.
   import { isItem, isSnapshot, ITEM_KINDS, rewrite, STREAMS } from '../core';
-  import { readBytes } from '../web/store';
   import type { SubjectOf } from './contrib/types';
   import KindTag from './KindTag.svelte';
   import { notify } from './notify.svelte';
@@ -20,7 +19,7 @@
     session.task('Changing its kind…', async () => {
       const [kind, stream] = (e.currentTarget as HTMLSelectElement).value.split(' ') as [string, string | undefined];
       if (!session.store) return;
-      const text = new TextDecoder().decode(await readBytes(session.store, `${page.name}.md`));
+      const text = await session.textOf(page.name);
       let next = rewrite(text, 'kind', () => kind, 'kind', kind);
       if (next !== undefined && stream) next = rewrite(next, 'stream', () => stream, 'stream', stream) ?? next;
       if (next === undefined) throw new Error(`${page.name}.md could not be rewritten`);

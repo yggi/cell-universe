@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hrefOf } from './route.svelte';
   // Where the library lives: its home in this browser, whether the browser keeps it, and the folder that mirrors it
   // (decision 015).
   import Icon from './Icon.svelte';
@@ -30,7 +31,7 @@
       <p class="row"><strong>Mirror</strong><span class="mono">{session.mirror.folder.name}</span></p>
       <p class="soft small">
         Last synced {when(session.mirror.synced)}{#if session.mirrorPage}
-          · <a href="#/repositories/{session.mirrorPage.name}">its repository page</a>{:else}
+          · <a href={hrefOf('repositories', session.mirrorPage.name)}>its repository page</a>{:else}
           · its repository page comes with the next sync{/if}
       </p>
       <div class="actions">

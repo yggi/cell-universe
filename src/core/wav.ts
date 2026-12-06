@@ -219,3 +219,14 @@ function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
   out.set(b, a.length);
   return out;
 }
+
+/**
+ * The mono mix of channels, frames `start` to `start + n`: each channel's sample over their count, summed in channel
+ * order (a rendition's bytes rest on that order). A single channel is its own mix, given back without a copy.
+ */
+export function monoOf(channels: readonly Float32Array[], start = 0, n = (channels[0]?.length ?? 0) - start): Float32Array {
+  if (channels.length === 1) return channels[0]!.subarray(start, start + n);
+  const mono = new Float32Array(n);
+  for (const c of channels) for (let i = 0; i < n; i++) mono[i]! += c[start + i]! / channels.length;
+  return mono;
+}

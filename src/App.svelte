@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { typing } from './app/keys';
+  import { untrack } from 'svelte';
   import Icon from './app/Icon.svelte';
   import Spinner from './app/widgets/Spinner.svelte';
   // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and its
@@ -12,7 +14,7 @@
   import PageView from './app/PageView.svelte';
   import { route } from './app/route.svelte';
   import { session } from './app/session.svelte';
-  import { pageNamed, remotes } from './app/remotes.svelte';
+  import { remotes } from './app/remotes.svelte';
   import { writeViews } from './app/views.svelte';
   import { theme } from './app/theme.svelte';
   import Tree from './app/Tree.svelte';
@@ -29,7 +31,7 @@
   void devices.scanAudio();
 
   const screen = $derived(screenOf(route.view));
-  const page = $derived(route.page && route.view !== 'tags' ? (pageNamed(route.page) ?? null) : null);
+  const page = $derived(here.page ?? null);
   // a remote repository's pages are read when the library names it, and forgotten when it doesn't (decision 040)
   $effect(() => {
     void session.library;
@@ -40,13 +42,20 @@
   let contextDrawer = $state<HTMLDialogElement>();
   let main = $state<HTMLElement>();
 
-  // a drawer closes when the view changes, and when the screen grows room for its pane
+  // a new view or page: nothing ticked (decision 036), the tree's drawer closed, the top of the view; resizing the
+  // window is none of these, so it reads only the route
   $effect(() => {
     void route.view;
     void route.page;
-    selection.clear();
-    if (treeFixed.current || treeDrawer?.open) treeDrawer?.close();
-    main?.scrollTo?.({ top: 0 });
+    untrack(() => {
+      selection.clear();
+      treeDrawer?.close();
+      main?.scrollTo?.({ top: 0 });
+    });
+  });
+  // the tree's drawer closes when the screen grows room for its pane
+  $effect(() => {
+    if (treeFixed.current) untrack(() => treeDrawer?.close());
   });
   $effect(() => {
     if (contextFixed.current) contextDrawer?.close();
@@ -74,8 +83,6 @@
     })),
     { id: 'keys', label: 'Keyboard shortcuts', group: 'Actions', hint: '?', run: () => keysSheet?.showModal() },
   ]);
-  const typing = (t: EventTarget | null) =>
-    t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
   function shortcuts(e: KeyboardEvent): void {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();

@@ -127,7 +127,7 @@
   {#if online}
     <div class="scenes">
       <span class="small soft">Recall a scene on the mixer:</span>
-      {#each L6MAX_SCENES as s, i (s.label)}
+      {#each L6MAX_SCENES as s (s.label)}
         <button
           type="button"
           class="ghost"

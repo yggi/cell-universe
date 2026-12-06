@@ -22,7 +22,7 @@ import { route, viewOf } from './route.svelte';
 import { now, session } from './session.svelte';
 
 const taken = (n: string) => !!session.library?.pages.has(n);
-const text = async (name: string) => new TextDecoder().decode(await readBytes(session.store!, `${name}.md`));
+const text = (name: string) => session.textOf(name);
 
 /**
  * Pages' texts written back as they were before an edit: an Undo's work (decision 023). Every edit of a page's own text
@@ -273,7 +273,7 @@ export function remove(page: LibraryPage): Promise<boolean> {
 /** A tag renamed on every page that carries it (merged into the new one where a page has both). */
 export const renameTag = (from: string, to: string) =>
   session.task('Renaming the tag…', async () => {
-    const pages = [...(session.library?.pages.values() ?? [])].filter((p) => p.tags.includes(from));
+    const pages = session.pages.filter((p) => p.tags.includes(from));
     const files: LibraryFile[] = [];
     for (const p of pages) {
       const r = withTags(

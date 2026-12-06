@@ -6,7 +6,7 @@
  */
 
 import type { DevicePage, LibraryPage } from '../format/library';
-import type { Driver } from './driver';
+import { fitsPort, pageFor, type Driver } from './driver';
 import { inp, jack, outp } from './jacks';
 
 /** An audio input or output as the browser lists it (`MediaDeviceInfo`). */
@@ -53,20 +53,17 @@ export function discoverAudio(ports: readonly AudioPort[], drivers: readonly Dri
     if (!pair[p.kind]) pair[p.kind] = p;
     named.set(name, pair);
   }
-  const ordered = [...drivers.filter((d) => d.id !== 'soundcard'), ...drivers.filter((d) => d.id === 'soundcard')];
+  const ordered = [...drivers.filter((d) => !d.fallback), ...drivers.filter((d) => d.fallback)];
   const found: AudioFound[] = [];
   for (const [name, pair] of named) {
-    const driver = ordered.find((d) => d.audio?.some(({ pattern, except }) => pattern.test(name) && !except?.test(name)));
+    const driver = ordered.find((d) => d.audio?.some((p) => fitsPort(p, name)));
     if (driver) found.push({ driver, name, ...pair });
   }
   return found;
 }
 
 /** The library's device page an audio interface is: its driver's with its audio name, else its driver's only one with none named. */
-export function pageOfAudio(found: AudioFound, pages: Iterable<LibraryPage>): DevicePage | undefined {
-  const mine = [...pages].filter((p): p is DevicePage => p.kind === 'device' && p.driver === found.driver.id);
-  return mine.find((p) => p.audio === found.name) ?? (mine.length === 1 && !mine[0]!.audio ? mine[0] : undefined);
-}
+export const pageOfAudio = (found: AudioFound, pages: Iterable<LibraryPage>): DevicePage | undefined => pageFor(found.driver, 'audio', found.name, pages);
 
 /** Whether a device is reached over MIDI: every driver's but one that is an audio interface alone, as the soundcard is. */
 export const speaksMidi = (driver: Driver | undefined): boolean => !driver || !(driver.audio && !driver.ports.length);
@@ -79,6 +76,7 @@ export const SOUNDCARD_DRIVER: Driver = {
   engines: [],
   recovery: 'none needed: nothing is stored on it',
   ports: [],
+  fallback: true,
   audio: [{ pattern: /./, seen: 'any audio interface the browser lists that no other driver claims' }],
   // what any interface does, its own jacks unknown: what comes in goes to the computer, what the computer plays comes out
   jacks: [

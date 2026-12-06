@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readLibrary } from '../format/library';
-import { copyOf, filesOf, freeName, newNote, normalTag, normalTags, outline, referencesTo, tagCounts, withKey, withTags, withTitle } from './pages';
+import { copyOf, filesOf, newNote, normalTag, normalTags, outline, referencesTo, tagCounts, withKey, withTags, withTitle } from './pages';
+import { freeName } from '../format/names';
 
 const PAGE = `---
 kind: recording
@@ -39,6 +40,16 @@ describe('a page’s keys set in place (decision 023)', () => {
     );
     expect(ok(withKey(PAGE, 'format', undefined))).toBe(PAGE.replace('format: wav\n', ''));
     expect(ok(withTitle('Just words.\n', 'Words'))).toBe('---\ntitle: Words\n---\nJust words.\n');
+  });
+
+  it('keeps a page written with Windows line endings in them, a list replaced whole', () => {
+    const crlf = PAGE.replace(/\n/g, '\r\n');
+    expect(ok(withTags(crlf, ['bass']))).toBe(PAGE.replace('tags:\n  - drums\n  - one-shot', 'tags: [bass]').replace(/\n/g, '\r\n'));
+    expect(ok(withKey(crlf, 'added', 'x'))).toBe(
+      PAGE.replace('format: wav\n', 'format: wav\n')
+        .replace(/\n---\n/, '\nadded: x\n---\n')
+        .replace(/\n/g, '\r\n'),
+    );
   });
 
   it('refuses a page whose frontmatter can’t be read', () => {

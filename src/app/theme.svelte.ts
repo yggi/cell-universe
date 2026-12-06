@@ -1,14 +1,10 @@
 // Dark or light (decision 017): dark unless the person picked light; the pick is kept in this browser.
-type Mode = 'dark' | 'light';
-const KEY = 'cell-universe.theme';
+import { keepText, keptText } from './kept';
 
-function stored(): Mode {
-  try {
-    return globalThis.localStorage?.getItem(KEY) === 'light' ? 'light' : 'dark';
-  } catch {
-    return 'dark';
-  }
-}
+type Mode = 'dark' | 'light';
+const KEY = 'theme';
+
+const stored = (): Mode => (keptText(KEY) === 'light' ? 'light' : 'dark');
 
 class Theme {
   mode = $state<Mode>(stored());
@@ -29,11 +25,7 @@ class Theme {
 
   toggle(): void {
     this.mode = this.mode === 'dark' ? 'light' : 'dark';
-    try {
-      globalThis.localStorage?.setItem(KEY, this.mode);
-    } catch {
-      // kept for this visit only
-    }
+    keepText(KEY, this.mode);
     this.apply();
   }
 

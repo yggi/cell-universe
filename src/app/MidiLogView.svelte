@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notify } from './notify.svelte';
   // The MIDI log (decision 027): every message both ways, told in words and by the names the devices give their controls;
   // recorded as a trace; a control learned and named on its device's page; and a tap for a vendor's own tool.
   import ViewHead from './ViewHead.svelte';
@@ -28,7 +29,7 @@
   const pageTitle = (name?: string) => (name ? (session.library?.pages.get(name)?.title ?? name) : '');
 
   async function stopRecording() {
-    const n = midiLog.recording?.messages.length ?? 0;
+    const n = midiLog.recording?.count ?? 0;
     if (!n) {
       await midiLog.stopRecording(null);
       return;
@@ -76,7 +77,7 @@
       copied = true;
       setTimeout(() => (copied = false), 2000);
     } catch {
-      session.status = 'The clipboard is closed to this page; select the script and copy it.';
+      notify('The clipboard is closed to this page; select the script and copy it.', 'warn');
     }
   }
 
@@ -105,7 +106,7 @@
     {/if}
     <button onclick={() => midiLog.clear()} disabled={!midiLog.entries.length}>Clear</button>
     {#if midiLog.recording}
-      <button class="rec on" onclick={stopRecording}><span class="dot"></span>Stop · {midiLog.recording.messages.length}</button>
+      <button class="rec on" onclick={stopRecording}><span class="dot"></span>Stop · {midiLog.recording.count}</button>
     {:else}
       <button class="rec" onclick={() => midiLog.record()} disabled={!session.library}><span class="dot"></span>Record a trace</button>
     {/if}

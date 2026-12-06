@@ -7,7 +7,7 @@
  */
 
 import type { Session } from '@yggi/ep133-sysex';
-import type { Placement } from '../format/library';
+import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
 import type { Jack, Through } from './jacks';
 import type { RemoteControl } from './remote-control';
@@ -23,7 +23,8 @@ export interface Capability {
   readonly standing: Standing;
   /** How: a file, a protocol, a core at a tag. */
   readonly via: string;
-  readonly issue?: string;
+  /** Its issue: `#n` in this repository, `owner/repo#n` in another. */
+  readonly issue?: `#${number}` | `${string}/${string}#${number}`;
 }
 
 /** A connection to a device, as a driver's reads need it: bytes out, and the first reply that fits, or none in time. */
@@ -108,6 +109,29 @@ export interface DeviceState {
   readonly problems: readonly string[];
 }
 
+/** A port's name a driver knows its device by, with where it was seen; one it fits but `except` does not. */
+export interface PortPattern {
+  readonly pattern: RegExp;
+  readonly seen: string;
+  readonly except?: RegExp;
+}
+
+/** Whether a port's name (or its maker's, for MIDI) fits a driver's pattern. */
+export const fitsPort = (p: PortPattern, name: string, manufacturer?: string): boolean =>
+  !p.except?.test(name) && (p.pattern.test(name) || (!!manufacturer && p.pattern.test(manufacturer)));
+
+/** How a device of a driver is called in a sentence: its maker's and its name, or what any device of a fallback is. */
+export const driverWords = (d: Driver): string => (d.fallback ? 'an audio interface' : `${d.maker} ${d.name}`);
+
+/**
+ * The library's device page a device found by name is: its driver's page that names it under `key` (`port` for MIDI,
+ * `audio` for audio ports), else its driver's only page, when that names none.
+ */
+export function pageFor(driver: Driver, key: 'port' | 'audio', name: string, pages: Iterable<LibraryPage>): DevicePage | undefined {
+  const mine = [...pages].filter((p): p is DevicePage => p.kind === 'device' && p.driver === driver.id);
+  return mine.find((p) => p[key] === name) ?? (mine.length === 1 && !mine[0]![key] ? mine[0] : undefined);
+}
+
 export interface Driver {
   readonly id: string;
   readonly name: string;
@@ -122,12 +146,14 @@ export interface Driver {
   readonly recovery: string;
   readonly capabilities: readonly Capability[];
   /** Its MIDI ports' names, most certain first, each with where it was seen. Empty: it is no MIDI device. */
-  readonly ports: readonly { readonly pattern: RegExp; readonly seen: string; readonly except?: RegExp }[];
+  readonly ports: readonly PortPattern[];
   /**
    * Its audio ports' labels, when it is an audio interface (decision 046): the name its input and output share, each
    * pattern with where it was seen or read. Absent: it is no audio interface.
    */
-  readonly audio?: readonly { readonly pattern: RegExp; readonly seen: string; readonly except?: RegExp }[];
+  readonly audio?: readonly PortPattern[];
+  /** It claims only what no other driver does, whatever the order of `DRIVERS` (the soundcard). */
+  readonly fallback?: boolean;
   /** Reads its state over a link; absent when nothing may be asked of it yet. */
   readonly read?: (link: Link, options?: ReadOptions) => Promise<DeviceState>;
   /**

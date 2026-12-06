@@ -58,8 +58,9 @@ export async function readZip(bytes: Uint8Array, inflate: Inflate): Promise<{ re
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
     at += 46 + nameLength + extraLength + commentLength;
     if (flags & 1) return { problem: `${name}: encrypted` };
-    if (view.getUint32(local, true) !== 0x04034b50) return { problem: `${name}: no local header where the directory says` };
+    if (local + 30 > bytes.length || view.getUint32(local, true) !== 0x04034b50) return { problem: `${name}: no local header where the directory says` };
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    if (start + packedSize > bytes.length) return { problem: `${name}: its data runs past the end of the archive` };
     const raw = bytes.subarray(start, start + packedSize);
     let data: Uint8Array;
     if (method === 0) data = raw.slice();

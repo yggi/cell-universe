@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { matchesText } from '../core';
   // The open dialog (decision 026): modal, its first field or its safe button focused, Escape to cancel, Enter to answer.
   // A pick lists the library's pages that fit, searched and filtered by kind, ticked one by one or a range with Shift.
   import { tick } from 'svelte';
@@ -42,12 +43,11 @@
     });
   });
 
-  const pages = $derived(d?.kind === 'pick' ? [...(session.library?.pages.values() ?? [])].filter((p) => (d.o.fits ? d.o.fits(p) : true)) : []);
+  const pages = $derived(d?.kind === 'pick' ? session.pages.filter((p) => (d.o.fits ? d.o.fits(p) : true)) : []);
   const present = $derived(KIND_ORDER.filter((k) => pages.some((p) => p.kind === k)));
   const shown = $derived.by(() => {
-    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return pages
-      .filter((p) => (!kinds.length || kinds.includes(p.kind)) && words.every((w) => `${p.title} ${p.name} ${p.tags.join(' ')}`.toLowerCase().includes(w)))
+      .filter((p) => (!kinds.length || kinds.includes(p.kind)) && matchesText(p, query))
       .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }))
       .slice(0, 300);
   });

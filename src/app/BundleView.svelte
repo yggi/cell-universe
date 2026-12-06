@@ -9,7 +9,7 @@
   import { lengthOf, seconds } from './kinds';
   import { notify } from './notify.svelte';
   import { setSlots } from './organize.svelte';
-  import { viewOf } from './route.svelte';
+  import { viewOf, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
   import { carries, carry, taken, takenPages } from './dnd';
@@ -190,7 +190,7 @@
         <span class="i num">{i + 1}</span>
         {#if name}
           {#if p}<KindTag page={p} /><Waveicon page={p} width={mode === 'tiles' ? 64 : 28} height={mode === 'tiles' ? 18 : 14} />{/if}
-          <a class="t" class:gone={!p} href="#/{viewOf(p?.kind ?? '')}/{name}">{p?.title ?? `${name} (gone)`}</a>
+          <a class="t" class:gone={!p} href={hrefOf(viewOf(p?.kind ?? ''), name)}>{p?.title ?? `${name} (gone)`}</a>
           {#if mode === 'rows'}<span class="num soft len">{label(p)}</span>{/if}
           <button class="ghost x" aria-label="Empty slot {i + 1}" disabled={session.busy} onclick={() => clear(i)}><Icon name="close" /></button>
         {:else}

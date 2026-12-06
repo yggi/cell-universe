@@ -12,13 +12,12 @@
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Harmonograph, Markers, Ramps, Region, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
-  import { decodeWav, peaksOf, peaksTake, render, takePeaks, type Depth, type ItemPage, type Peaks, type Recipe } from '../core';
+  import { DRIVERS, monoOf, decodeWav, peaksOf, peaksTake, render, takePeaks, type Depth, type ItemPage, type Peaks, type Recipe } from '../core';
   import { keepPeaks } from '../web/peaks';
   import { play, playbackTap, playhead, stop } from './audio';
   import { dialogs } from './dialogs.svelte';
   import { pictures } from './pictures.svelte';
   import { settings } from './settings.svelte';
-  import { theme } from './theme.svelte';
   import { bounce, chop, overwriteRecipe, saveEdit } from './edits.svelte';
   import { selectionPitch } from './selection-pitch';
   import { session } from './session.svelte';
@@ -32,12 +31,7 @@
     if ('problem' in d || !d.channels.length) return null;
     const n = d.channels[0]!.length;
     // a mono file is its own mix: no copy, as a take's is (a 300 s take opens without one, #15)
-    let mono = d.channels[0]!;
-    if (d.channels.length > 1) {
-      mono = new Float32Array(n);
-      for (const c of d.channels) for (let i = 0; i < n; i++) mono[i]! += c[i]! / d.channels.length;
-    }
-    return { rate: d.rate, frames: n, mono };
+    return { rate: d.rate, frames: n, mono: monoOf(d.channels) };
   });
   /** The take the views draw, with the kept peaks as its waveform's blocks when they were kept for it (#27). */
   const take = $derived(decoded ? { channels: [decoded.mono], sampleRate: decoded.rate, peaks: [takePeaks(peaks, decoded.frames, decoded.rate)] } : null);
@@ -58,14 +52,12 @@
   let resampleTo = $state(0);
   /** A bounce's depth: 32-bit float by default, as a take is. */
   let depth = $state<Depth>('float32');
-  /** Rates a bounce resamples to: the devices' first. */
-  const RATES = [
-    [48000, '48 kHz · Circuit Tracks'],
-    [46875, '46.875 kHz · EP-133'],
-    [44100, '44.1 kHz'],
-    [32000, '32 kHz'],
-    [22050, '22.05 kHz'],
-  ] as const;
+  /** Rates a bounce resamples to: the drivers' own first, by name, then the common ones. */
+  const kHz = (r: number) => `${r / 1000} kHz`;
+  const RATES: readonly (readonly [number, string])[] = [
+    ...DRIVERS.flatMap((d) => (d.sampleRate ? [[d.sampleRate, `${kHz(d.sampleRate)} · ${d.name}`] as const] : [])),
+    ...[44100, 32000, 22050].map((r) => [r, kHz(r)] as const),
+  ];
   // A recording opened with no peaks kept keeps them now, once its file is decoded, for the next time (decision 030).
   $effect(() => {
     if (!decoded || peaks || !page.hash || !session.store) return;
@@ -131,7 +123,6 @@
   const toFrames = (v: string) => Math.max(0, Math.round((Number(v) / 1000) * rate));
   const length = $derived(((end - start) / rate).toFixed(3));
 
-  const kHz = (r: number) => `${r / 1000} kHz`;
   function resampling(to: number) {
     // the title follows the rate while it is still the one suggested
     if (title === `${page.title} edit` || (resampleTo && title === `${page.title} at ${kHz(resampleTo)}`)) title = to ? `${page.title} at ${kHz(to)}` : `${page.title} edit`;

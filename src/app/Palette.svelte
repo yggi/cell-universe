@@ -33,7 +33,7 @@
     } else if (!open && dialog?.open) dialog.close();
   });
 
-  const pages = $derived([...(session.library?.pages.values() ?? [])]);
+  const pages = $derived(session.pages);
   const page = (name: string): Command | null => {
     const p = session.library?.pages.get(name);
     return p

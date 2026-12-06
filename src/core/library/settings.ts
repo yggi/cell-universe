@@ -4,7 +4,7 @@
  * library and its mirror and SilverBullet reads it; one about this machine is kept in the browser. Only what differs
  * from a default is written; a key the app doesn't know is kept as it is. Pure.
  */
-import type { LibraryFile } from '../circuit/pack';
+import type { LibraryFile } from '../format/names';
 import type { LibraryPage } from '../format/library';
 import { readPage, writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';

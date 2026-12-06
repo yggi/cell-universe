@@ -3,7 +3,6 @@
 // named, kept on its device's page. It only listens: nothing here sends, so the log never changes what goes on the wire.
 import {
   addressOfMessage,
-  channelsOf,
   controlsValue,
   describe,
   driverOf,
@@ -28,6 +27,8 @@ import { ParameterReader, readChannelMessage } from '@yggi/webmidi/core';
 import { sha256 } from '../web/codec';
 import type { Tapped } from '../web/midi';
 import { devices } from './devices.svelte';
+import { keepJson, keptRecord } from './kept';
+import { channelsSet } from './drivers/channels';
 import { editPage } from './pages.svelte';
 import { route } from './route.svelte';
 import { now, session } from './session.svelte';
@@ -53,31 +54,19 @@ export interface Entry {
 /** How many messages the log keeps; older ones leave as new ones come. */
 export const KEEP = 2000;
 
-const stored = (k: string): Record<string, unknown> => {
-  try {
-    return JSON.parse(globalThis.localStorage?.getItem(k) ?? '{}') ?? {};
-  } catch {
-    return {};
-  }
-};
-
 /** The MIDI channel a device without a remote control was set to on it (L6 Editor's for the L6max), in this browser: 1 until said otherwise. */
 export function channelOf(page: DevicePage): number {
-  const c = stored(`cell-universe.channel.${page.name}`).channel;
+  const c = keptRecord(`channel.${page.name}`).channel;
   return typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= 16 ? c : 1;
 }
 export function setChannelOf(page: DevicePage, channel: number): void {
-  try {
-    globalThis.localStorage?.setItem(`cell-universe.channel.${page.name}`, JSON.stringify({ channel }));
-  } catch {
-    // a browser that keeps nothing: the channel lasts this visit
-  }
+  keepJson(`channel.${page.name}`, { channel });
 }
 
 /** A device page's controls, its driver's on the channels its remote control was set to, and the ones learned on it. */
 export function controlsOf(page: DevicePage): { all: NamedControl[]; index: ControlIndex } {
   const control = driverOf(page.driver)?.remoteControl;
-  const channels = control ? channelsOf(control, stored(`cell-universe.remote-control.${page.name}`)) : {};
+  const channels = control ? channelsSet(page, control) : {};
   const driver = driverOf(page.driver);
   const all = [...(control?.controls?.(channels) ?? driver?.controls?.(channelOf(page)) ?? []), ...learnedControls(page.meta)];
   const parts = control ? control.parts.map((p) => ({ part: p.label, channel: channels[p.id] ?? p.channel })) : [];
@@ -89,8 +78,10 @@ class MidiLog {
   paused = $state(false);
   /** Whether the log is listening. */
   on = $state(false);
-  /** A recording under way: when it began, what it holds so far. */
-  recording = $state.raw<{ readonly start: number; readonly messages: readonly TraceMessage[] } | null>(null);
+  /** A recording under way: when it began, how many messages it holds so far (counted once a frame). */
+  recording = $state.raw<{ readonly start: number; readonly count: number } | null>(null);
+  /** What the recording holds, appended to as messages come. */
+  #recorded: TraceMessage[] = [];
   learning = $state(false);
   heard = $state.raw<readonly Heard[]>([]);
   /** Messages seen, kept or not. */
@@ -143,7 +134,10 @@ class MidiLog {
     const d = describe(m.data);
     const t = m.time - this.#start;
     this.seen++;
-    if (this.recording) this.recording = { ...this.recording, messages: [...this.recording.messages, traced(m.dir, m.data, t - this.recording.start, m.port)] };
+    if (this.recording) {
+      this.#recorded.push(traced(m.dir, m.data, t - this.recording.start, m.port));
+      this.#soon();
+    }
     const page = this.deviceOf(m.port);
     if (this.learning && m.dir === 'rx') {
       this.#learner.take(m.data, m.port);
@@ -170,12 +164,17 @@ class MidiLog {
       ...(part ? { part } : {}),
       ...(nrpn !== undefined ? { nrpn } : {}),
     });
-    // a knob turned sends a hundred messages a second: the list takes them once a frame
+    this.#soon();
+  }
+
+  /** A knob turned sends a hundred messages a second: the list and the recording's count take them once a frame. */
+  #soon(): void {
     if (!this.#frame) this.#frame = requestAnimationFrame(() => this.#flush());
   }
 
   #flush(): void {
     this.#frame = 0;
+    if (this.recording && this.recording.count !== this.#recorded.length) this.recording = { ...this.recording, count: this.#recorded.length };
     const next = [...this.entries, ...this.#pending];
     this.#pending = [];
     this.entries = next.length > KEEP ? next.slice(next.length - KEEP) : next;
@@ -183,13 +182,15 @@ class MidiLog {
 
   record(): void {
     this.start();
-    this.recording = { start: performance.now() - this.#start, messages: [] };
+    this.#recorded = [];
+    this.recording = { start: performance.now() - this.#start, count: 0 };
   }
 
   /** The recording stopped, and kept in the library as a trace page, or dropped. */
   async stopRecording(keep: { title: string; note?: string } | null): Promise<void> {
-    const r = this.recording;
+    const r = this.recording && { messages: this.#recorded };
     this.recording = null;
+    this.#recorded = [];
     if (!keep || !r || !r.messages.length) return;
     const ports = new Set(r.messages.map((m) => m.port));
     const one = ports.size === 1 ? this.deviceOf([...ports][0]!) : undefined;
@@ -199,7 +200,7 @@ class MidiLog {
         title: keep.title,
         dir: 'traces',
         sha256,
-        taken: (n) => !!session.library?.pages.has(n),
+        taken: session.taken,
         added: now(),
         tags: ['trace'],
         ...(one ? { device: one.name } : {}),
