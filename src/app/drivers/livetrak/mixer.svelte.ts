@@ -3,17 +3,20 @@
 // back, so sending to one is asked first (decision 022, as the EP-133's X and Y are), once a visit, or never again in
 // this browser; a preset sent or a scene recalled is told with an Undo that sends back what was heard before.
 import { SvelteMap } from 'svelte/reactivity';
-import { L6MAX_CONTROLS, UNHEARD, controlById, followMixer, overwrites, recallMessage, sent, setMessages, type DevicePage, type MixerState } from '../../../core';
+import { L6MAX_CONTROLS, L6MAX_MIXER, UNHEARD, controlById, followMixer, overwrites, recallMessage, sent, setMessages, type DevicePage, type MixerState } from '../../../core';
 import { devices } from '../../devices.svelte';
 import { dialogs } from '../../dialogs.svelte';
 import { keepText, keptText } from '../../kept';
-import { channelOf } from '../../midilog.svelte';
+import { channelsSet } from '../channels';
 import { notify } from '../../notify.svelte';
 
 const QUIET = 'mixer.unasked';
 const readQuiet = (): boolean => keptText(QUIET) === 'yes';
 
 const nameOf = (id: string) => controlById(id)?.name ?? id;
+
+/** The channel the mixer was set to in L6 Editor, as its page keeps it. */
+export const mixerChannel = (page: DevicePage): number => channelsSet(page)[L6MAX_MIXER.id] ?? L6MAX_MIXER.channel;
 
 class Mixers {
   #states = new SvelteMap<string, MixerState>();
@@ -57,7 +60,7 @@ class Mixers {
   }
 
   /** The values sent as control changes, each then known as sent; false when the device is not there. */
-  send(page: DevicePage, values: Readonly<Record<string, number>>, channel = channelOf(page)): boolean {
+  send(page: DevicePage, values: Readonly<Record<string, number>>, channel = mixerChannel(page)): boolean {
     const messages = setMessages(values, channel);
     if (!messages.length) return true;
     for (const m of messages) if (!devices.play(page, m)) return false;
@@ -108,7 +111,7 @@ class Mixers {
       danger: true,
     });
     if (!yes) return false;
-    const channel = channelOf(page);
+    const channel = mixerChannel(page);
     if (!devices.play(page, recallMessage(program, channel))) {
       notify(`${page.title} is not plugged in.`, 'error');
       return false;

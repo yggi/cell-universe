@@ -91,7 +91,7 @@ export interface RemoteControl {
 }
 
 /** Each part's channel: the one given when the device takes it, else the vendor's default. */
-export function channelsOf(control: RemoteControl, given: Readonly<Record<string, unknown>> = {}): Record<string, number> {
+export function channelsOf(control: Pick<RemoteControl, 'parts'>, given: Readonly<Record<string, unknown>> = {}): Record<string, number> {
   return Object.fromEntries(
     control.parts.map((p) => {
       const c = given[p.id];

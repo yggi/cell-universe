@@ -68,7 +68,7 @@ const nameOf = (body: Uint8Array | null) => {
 
 /** The channels set for a device's remote control, as `RemoteControl.svelte` keeps them in this browser. */
 export function channelsFor(page: DevicePage): Record<string, number> {
-  return channelsSet(page, CIRCUIT_TRACKS_CONTROL);
+  return channelsSet(page);
 }
 
 class CircuitMemory {
