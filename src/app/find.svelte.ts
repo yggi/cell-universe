@@ -1,4 +1,4 @@
-// What the tree is narrowed to (decision 032, a folder since 033): words, kinds, a tag, a folder. Kept here so the bar's
+// What the tree is narrowed to (decision 032, a folder since 034): words, kinds, a tag, a folder. Kept here so the bar's
 // trail can narrow it to a folder it names.
 import type { LibraryPage } from '../core';
 import type { PageKind } from './kinds';

@@ -47,12 +47,12 @@
   $effect(() => {
     if (contextFixed.current) contextDrawer?.close();
   });
-  /** The context pane stands only when a provider has something to show in it (decision 033). */
+  /** The context pane stands only when a provider has something to show in it (decision 034). */
   const hasContext = $derived(sectionsHere(here.subject).length > 0);
   const MAC = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '');
   let palette = $state(false);
   let keysSheet = $state<HTMLDialogElement>();
-  // the palette offers what the providers offer here, then every library action (decision 033), and the keys' sheet
+  // the palette offers what the providers offer here, then every library action (decision 034), and the keys' sheet
   const actions: Command[] = $derived([
     ...actionsAnywhere(here.subject).map((a): Command => ({
       id: `${a.on}:${a.id}`,

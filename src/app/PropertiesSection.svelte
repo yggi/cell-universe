@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A page's frontmatter in the context (decision 033).
+  // A page's frontmatter in the context (decision 034).
   import type { SubjectOf } from './contrib/types';
   import Properties from './Properties.svelte';
 

@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The MIDI connection, in the context of the devices (decision 033): connected or not, and why not.
+  // The MIDI connection, in the context of the devices (decision 034): connected or not, and why not.
   import { devices } from './devices.svelte';
-  // a section of the context, given its subject (decision 033), which it does not need
+  // a section of the context, given its subject (decision 034), which it does not need
   let {}: { subject?: unknown } = $props();
 </script>
 

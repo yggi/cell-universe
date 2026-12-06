@@ -1,4 +1,4 @@
-// The context's blocks that are the library's own (decision 033): a page's identity, where it is put, its properties;
+// The context's blocks that are the library's own (decision 034): a page's identity, where it is put, its properties;
 // where the library lives; and the few lines a tool's view needs beside it.
 import { isSnapshot } from '../../core';
 import ItemSection from '../ItemSection.svelte';

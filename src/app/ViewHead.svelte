@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A view's head (decision 033): its title, its label beside it, the actions for where the person is at its end, and
+  // A view's head (decision 034): its title, its label beside it, the actions for where the person is at its end, and
   // what the view is in a line under them. Every view has this one head.
   import type { Snippet } from 'svelte';
   import ActionBar from './ActionBar.svelte';

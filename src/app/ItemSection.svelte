@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A page's identity in the context (decision 033): its kind's code, its title (a click renames it), its path (a click
+  // A page's identity in the context (decision 034): its kind's code, its title (a click renames it), its path (a click
   // copies it), its kind and what its kind says of it, its tags.
   import { isItem, isSnapshot, ITEM_KINDS, rewrite, STREAMS } from '../core';
   import { readBytes } from '../web/store';

@@ -1,14 +1,15 @@
-// Every provider, and the questions the shell asks of them (decision 033): the actions for a subject, in a view's head
+// Every provider, and the questions the shell asks of them (decision 034): the actions for a subject, in a view's head
 // and in the palette; the sections of the context. A new provider is one line here.
 import { route } from '../route.svelte';
 import { deviceProvider } from './devices';
+import { features } from './features';
 import { library } from './library';
 import { page } from './page';
 import { sections } from './sections';
 import { tags } from './tags';
 import type { AnyAction, AnySection, Rank, Subject } from './types';
 
-export const PROVIDERS = [library, page, deviceProvider, tags, sections];
+export const PROVIDERS = [library, page, deviceProvider, tags, features, sections];
 
 const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
 const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);

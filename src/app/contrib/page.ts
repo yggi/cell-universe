@@ -1,4 +1,4 @@
-// What any page offers (decision 033): its file and its page to download, a new title, a new place, a copy, a bundle
+// What any page offers (decision 034): its file and its page to download, a new title, a new place, a copy, a bundle
 // to go in, and its deletion; a pack opened in the composer.
 import { compositionOf, isSnapshot, PACK_LAYOUT, slotted } from '../../core';
 import { composer } from '../composer.svelte';

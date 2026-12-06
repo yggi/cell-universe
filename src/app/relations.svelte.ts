@@ -1,4 +1,4 @@
-// How the app shows the library's relations (decision 033, over `relationsOf` in core): a name each way for each key,
+// How the app shows the library's relations (decision 034, over `relationsOf` in core): a name each way for each key,
 // whether a page holds the pages at its other end (a crate its members, a device the snapshots read from it), and
 // whether a key gives a page its owner (a snapshot is shown under its device). The tree's branches, the trail's
 // parents and every page's Related block ask these, and nothing else.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Where a page is put (decision 033): each crate and each pack it may go in, ticked when it is there; a new crate
+  // Where a page is put (decision 034): each crate and each pack it may go in, ticked when it is there; a new crate
   // with it.
   import { PACK_LAYOUT, type BundlePage, type CratePage } from '../core';
   import type { SubjectOf } from './contrib/types';

@@ -1,4 +1,4 @@
-// Where the person is, as subjects (decision 033): the library always; the open view, or the open tag, or the open
+// Where the person is, as subjects (decision 034): the library always; the open view, or the open tag, or the open
 // page. What a provider offers is asked of these.
 import type { LibraryPage } from '../core';
 import type { Subject } from './contrib/types';

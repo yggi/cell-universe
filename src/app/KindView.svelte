@@ -15,6 +15,8 @@
   import { session } from './session.svelte';
   import Waveicon from './Waveicon.svelte';
   import { carry } from './dnd';
+  import SuggestAll from './SuggestAll.svelte';
+  import { measurable, suggester } from './suggest.svelte';
 
   let { kinds }: { kinds: readonly PageKind[] } = $props();
 
@@ -111,6 +113,8 @@
     });
     if (t) await tagAll(tickedPages, normalTag(t), true);
   }
+  // the batch pass takes the ticked recordings, or every one the filter shows
+  const toSuggest = $derived((ticked.length ? tickedPages : rows).filter(measurable));
   const total = $derived(pages.reduce((s, p) => s + (lengthOf(p) ?? 0), 0));
 </script>
 
@@ -122,6 +126,10 @@
 <div class="bar">
   <input type="search" placeholder="Filter {pages.length}" bind:value={filter} aria-label="Filter" />
 </div>
+
+{#if suggester.open && kinds.includes('recording') && toSuggest.length}
+  <SuggestAll pages={toSuggest} onclose={() => (suggester.open = false)} />
+{/if}
 
 {#if ticked.length}
   <div class="bulk" role="toolbar" aria-label="Ticked">

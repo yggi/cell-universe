@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A page's relations at its foot (decision 033), as SilverBullet shows linked mentions: every edge both ways, a group
+  // A page's relations at its foot (decision 034), as SilverBullet shows linked mentions: every edge both ways, a group
   // per key and way, each page with its kind's code. Nothing here is particular to a kind: a device's snapshots, a
   // crate's members and a note's mentions are the same question.
   import type { LibraryPage } from '../core';

@@ -1,7 +1,7 @@
 <script lang="ts">
   // One of the person's devices as a panel (decision 017): online or not, its driver, a read, what it holds, shown by its
   // driver's own view where it has one (drivers/index.ts), else as its slots; on its page, its remote control while online
-  // (decision 020); its snapshots and what is for it are its relations, at the page's foot (decision 033).
+  // (decision 020); its snapshots and what is for it are its relations, at the page's foot (decision 034).
   import { driverOf, isItem, type DevicePage } from '../core';
   import { devices } from './devices.svelte';
   import { DRIVER_VIEWS, type Holding } from './drivers';

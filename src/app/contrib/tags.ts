@@ -1,4 +1,4 @@
-// What a tag offers (decision 033): a new name on every page, or taken off them all.
+// What a tag offers (decision 034): a new name on every page, or taken off them all.
 import { normalTag } from '../../core';
 import { dialogs } from '../dialogs.svelte';
 import { renameTag, tagAll } from '../pages.svelte';

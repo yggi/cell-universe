@@ -1,7 +1,7 @@
 <script lang="ts">
   // A bundle's slots by its layout (decision 026): a list of slots at a time, as tiles or as rows; an empty slot filled
   // from a picker of what it takes, or by a page dropped from the tree; a slot dragged onto another to move or swap; a
-  // plain bundle's lists named, added, emptied of gaps and taken away. A pack opens in the composer to be built, from its actions (decision 033).
+  // plain bundle's lists named, added, emptied of gaps and taken away. A pack opens in the composer to be built, from its actions (decision 034).
   import { layoutOf, putIn, slotsOf, swapSlots, type BundlePage, type LibraryPage, type SlotMap } from '../core';
   import { dialogs } from './dialogs.svelte';
   import KindTag from './KindTag.svelte';

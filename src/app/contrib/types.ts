@@ -1,4 +1,4 @@
-// What the app is made of (decision 033): subjects, and what providers offer for them. A subject is what the person is
+// What the app is made of (decision 034): subjects, and what providers offer for them. A subject is what the person is
 // at (the library, a view, a page, a tag); a provider declares the actions it offers and the sections it shows for a
 // kind of subject, and when; the shell asks for all of them where they go (the view's head, the context, the palette)
 // and places each where its rank says. Nothing in the shell names a provider.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The right pane (decisions 017 and 033): what the providers show for where the person is, a section each, in order.
+  // The right pane (decisions 017 and 034): what the providers show for where the person is, a section each, in order.
   // What can be done is in the view's head; how a page belongs with others is at its foot.
   import { sectionsHere } from './contrib';
   import { here } from './here.svelte';

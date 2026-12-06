@@ -1,4 +1,4 @@
-// The library's own actions (decision 033): making pages and bringing them in, offered in the palette everywhere and in
+// The library's own actions (decision 034): making pages and bringing them in, offered in the palette everywhere and in
 // the heads of the views they serve.
 import { askNote } from '../pages.svelte';
 import { askNewBundle } from '../organize.svelte';

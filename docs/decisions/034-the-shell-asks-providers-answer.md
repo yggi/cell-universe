@@ -1,4 +1,4 @@
-# 033 · The shell asks, providers answer: relations derived in core, actions and sections declared for a subject
+# 034 · The shell asks, providers answer: relations derived in core, actions and sections declared for a subject
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "generalize, remove clutter, make it consistent and generic, less special cases (e.g. devices)"; "a declarative system in the shape of 'this component provides 2 actions for this context' - 'all actions for the current context go here' than hand- and hardwiring things"; "stay close to silverbullet philosophy and relational architecture when in doubt").
 

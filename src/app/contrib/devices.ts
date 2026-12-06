@@ -1,4 +1,4 @@
-// What the devices offer (decision 033): MIDI connected or looked at again, a device read, the wire's log; the MIDI
+// What the devices offer (decision 034): MIDI connected or looked at again, a device read, the wire's log; the MIDI
 // connection and the drivers in the context of the devices' view.
 import { driverOf } from '../../core';
 import { devices } from '../devices.svelte';

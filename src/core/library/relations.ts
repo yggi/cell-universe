@@ -1,4 +1,4 @@
-// The library as relations (decision 033): every page's links as edges, keyed as the page keys them (`members`,
+// The library as relations (decision 034): every page's links as edges, keyed as the page keys them (`members`,
 // `slots`, `device`, `source`), its body's wiki links as `mentions` (SilverBullet's linked mentions), and the edges
 // derived by rules from what pages say of themselves (a bundle laid out for a driver is `for` each device of that
 // driver; an instrument for an engine a device's driver hosts is `for` that device). Everything the app shows of how
