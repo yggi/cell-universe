@@ -23,6 +23,7 @@ import { dropTake, leftTakes, openCapture, readTake, type Capture } from '../web
 import type { LivePeaks, TakeFile } from '../web/recorder/messages';
 import { MicRefused, type Refusal } from '../web/recorder/refused';
 import { readBytes } from '../web/store';
+import { output } from './output.svelte';
 import { play, stop } from './audio';
 import { chop } from './edits.svelte';
 import { remove, retitle } from './pages.svelte';
@@ -131,6 +132,8 @@ class Recorder {
         onerror: (message) => (this.error = message),
       });
       this.capture.monitor(this.monitoring, this.volume);
+      void output.attach(this.capture.context); // the monitor plays where everything else does
+      void output.list(); // the outputs are named once an input is allowed
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
       if (e instanceof MicRefused) this.refusal = e.refusal;
@@ -138,6 +141,7 @@ class Recorder {
   }
 
   close(): void {
+    if (this.capture) output.detach(this.capture.context);
     this.capture?.stop();
     this.capture = undefined;
     this.mode = 'preview';

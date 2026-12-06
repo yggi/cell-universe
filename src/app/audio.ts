@@ -2,6 +2,7 @@
 // view can show what plays (yggi/cell-universe#15). Everything the app plays goes out through this context and its
 // output, a score's browser voices too, so there is one place that chooses where sound goes.
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
+import { output as chosen } from './output.svelte';
 
 let context: AudioContext | null = null;
 let out: { node: GainNode; tap: Tap } | null = null;
@@ -37,7 +38,10 @@ export function playhead(): number | undefined {
 
 /** The app's one audio context and the output everything it plays connects to, made on first use. */
 export function output(): { readonly context: AudioContext; readonly node: AudioNode } {
-  context ??= new AudioContext();
+  if (!context) {
+    context = new AudioContext();
+    void chosen.attach(context); // to the output chosen in this browser (#46)
+  }
   return { context, node: outputOf(context).node };
 }
 

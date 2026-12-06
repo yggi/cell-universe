@@ -14,6 +14,8 @@ export interface Capture {
   readonly rate: number;
   readonly channels: number;
   readonly label: string;
+  /** The context the input is read in, and the monitor plays from, so the app can choose where that goes. */
+  readonly context: AudioContext;
   set(settings: TakeSettings): void;
   /** Arm or disarm; `direct`, a take starts now whatever the trigger and runs until disarmed. */
   arm(armed: boolean, format: WavFormat, arming: number, direct?: boolean): void;
@@ -78,6 +80,7 @@ export async function openCapture(o: CaptureOptions): Promise<Capture> {
     rate: context.sampleRate,
     channels,
     label: stream.getAudioTracks()[0]?.label ?? 'input',
+    context,
     set: (settings) => send({ type: 'settings', settings }),
     arm: (armed, format, arming, direct = false) => send({ type: 'arm', armed, format, arming, direct }),
     monitor(on, volume) {

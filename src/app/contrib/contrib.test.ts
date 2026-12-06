@@ -43,7 +43,8 @@ describe('what the providers offer where', () => {
     expect(ids(sectionsHere(page('s/kick')))).toEqual(['item', 'put', 'properties']);
     expect(ids(sectionsHere(page('devices/ct')))).toEqual(['item', 'properties']);
     expect(ids(sectionsHere({ type: 'view', view: 'recordings' }))).toEqual([]);
-    expect(ids(sectionsHere({ type: 'view', view: 'devices' }))).toEqual(['midi', 'drivers']);
+    expect(ids(sectionsHere({ type: 'view', view: 'devices' }))).toEqual(['midi', 'audio-output', 'drivers']);
+    expect(ids(sectionsHere({ type: 'view', view: 'record' }))).toContain('audio-output');
   });
 
   it("gives a kind's table its columns in order, and a query's select its own", () => {
