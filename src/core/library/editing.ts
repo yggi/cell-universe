@@ -111,7 +111,7 @@ export function slicePages(original: ItemPage, text: string, parts: readonly Rec
 export function bouncedPage(
   original: ItemPage,
   text: string,
-  wav: { readonly bytes: Uint8Array; readonly hash: string; readonly rate: number; readonly frames: number },
+  wav: { readonly bytes: Uint8Array; readonly hash: string; readonly rate: number; readonly frames: number; readonly bits?: number },
   options: EditOptions,
 ): LibraryFile[] | { readonly problem: string } {
   const page = readPage(text);
@@ -127,13 +127,14 @@ export function bouncedPage(
     hash: wav.hash,
     rate: wav.rate,
     channels: 1,
-    bits: 16,
+    bits: wav.bits ?? 16,
     frames: wav.frames,
   };
   delete fm.recipe;
   delete fm.created;
   if (options.added) fm.added = options.added;
-  const body = `${embed(options.title, file)}\n\nBounced from [[${original.name}]]: its recipe made into the file.\n`;
+  const at = typeof page.frontmatter.rate === 'number' && page.frontmatter.rate !== wav.rate ? `, resampled to ${wav.rate} Hz` : '';
+  const body = `${embed(options.title, file)}\n\nBounced from [[${original.name}]]: its recipe made into the file${at}.\n`;
   return [
     { path: `${folder(original.name)}${file}`, data: wav.bytes },
     { path: `${name}.md`, data: writePage({ frontmatter: fm, body, fenced: true }) },

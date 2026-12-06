@@ -55,10 +55,48 @@ export function readWavInfo(bytes: Uint8Array): WavInfo | { readonly problem: st
   return { encoding: l.encoding, rate: l.rate, channels: l.channels, bits: l.bits, frames: l.frames };
 }
 
+/** Whether this host stores numbers little-endian, as a WAV file does: then its samples can be read as a typed array. */
+const LITTLE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
+/**
+ * Float 32 and PCM 16, the two formats a take and a device's sample are, read as a typed array over the data (copied
+ * first when it does not start on its own alignment) rather than a sample at a time: a 300 s take in a tenth of the
+ * time (yggi/cell-universe#15). Undefined for any other format, or a big-endian host, which the general reader takes.
+ */
+function typed(bytes: Uint8Array, l: { encoding: number; bits: number; channels: number; frames: number; dataAt: number }): Float32Array[] | undefined {
+  const float = l.encoding === 3 && l.bits === 32;
+  if (!LITTLE || !(float || (l.encoding === 1 && l.bits === 16))) return undefined;
+  const size = (l.frames * l.channels * l.bits) / 8;
+  const at = bytes.byteOffset + l.dataAt;
+  const aligned = at % (l.bits / 8) === 0 ? bytes.buffer : bytes.slice(l.dataAt, l.dataAt + size).buffer;
+  const offset = aligned === bytes.buffer ? at : 0;
+  const n = l.frames * l.channels;
+  const k = l.channels;
+  if (float) {
+    const data = new Float32Array(aligned, offset, n);
+    if (k === 1) return [data.slice()];
+    const channels = Array.from({ length: k }, () => new Float32Array(l.frames));
+    for (let c = 0; c < k; c++) {
+      const out = channels[c]!;
+      for (let f = 0, i = c; f < l.frames; f++, i += k) out[f] = data[i]!;
+    }
+    return channels;
+  }
+  const data = new Int16Array(aligned, offset, n);
+  const channels = Array.from({ length: k }, () => new Float32Array(l.frames));
+  for (let c = 0; c < k; c++) {
+    const out = channels[c]!;
+    for (let f = 0, i = c; f < l.frames; f++, i += k) out[f] = data[i]! / 32768;
+  }
+  return channels;
+}
+
 /** A WAV file's samples as numbers from -1 to 1, one array per channel: PCM of 8, 16, 24 or 32 bits, or float of 32 or 64. */
 export function decodeWav(bytes: Uint8Array): { readonly rate: number; readonly channels: readonly Float32Array[] } | { readonly problem: string } {
   const l = readWavLayout(bytes);
   if ('problem' in l) return l;
+  const fast = typed(bytes, l);
+  if (fast) return { rate: l.rate, channels: fast };
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const step = l.bits / 8;
   let read: (at: number) => number;

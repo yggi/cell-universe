@@ -6,7 +6,7 @@
  */
 
 import type { Recipe } from '../format/library';
-import { decodeWav, encodeWav16 } from '../wav';
+import { decodeWav, encodeWav16, encodeWav24, encodeWavFloat32 } from '../wav';
 import { FILTER, resample } from './resample';
 
 /** A device's sample format: mono 16-bit PCM at `rate`. */
@@ -45,11 +45,37 @@ export function applyRecipe(channels: readonly Float32Array[], recipe: Recipe): 
 }
 
 export function render(wav: Uint8Array, recipe: Recipe, target: Target): Rendition | { readonly problem: string } {
+  const out = rendered(wav, recipe, target.rate);
+  if ('problem' in out) return out;
+  const { bytes, clipped } = encodeWav16(out.samples, target.rate);
+  return { wav: bytes, frames: out.samples.length, clipped };
+}
+
+/** A bounce's depth: 32-bit float (the library's own, and a take's), 24-bit or 16-bit PCM. */
+export type Depth = 'float32' | 'pcm24' | 'pcm16';
+
+/** A bounce's bits, as a page records them. */
+export const BITS: Record<Depth, number> = { float32: 32, pcm24: 24, pcm16: 16 };
+
+/**
+ * A bounce (decision 029): the rendition's steps to `rate`, the same mono samples a rendition rounds, written at `depth`
+ * rather than 16 bits: 32-bit float keeps every sample as it came, a gain past full scale too, with nothing clipped.
+ */
+export function bounced(wav: Uint8Array, recipe: Recipe, rate: number, depth: Depth): Rendition | { readonly problem: string } {
+  const out = rendered(wav, recipe, rate);
+  if ('problem' in out) return out;
+  if (depth === 'float32') return { wav: encodeWavFloat32([out.samples], rate), frames: out.samples.length, clipped: 0 };
+  const { bytes, clipped } = depth === 'pcm24' ? encodeWav24([out.samples], rate) : encodeWav16(out.samples, rate);
+  return { wav: bytes, frames: out.samples.length, clipped };
+}
+
+/** The rendition's steps before its samples are written: mono, the recipe, resampled to `rate`, normalised, its gain. */
+function rendered(wav: Uint8Array, recipe: Recipe, rate: number): { readonly samples: Float32Array } | { readonly problem: string } {
   const decoded = decodeWav(wav);
   if ('problem' in decoded) return decoded;
   const mono = applyRecipe(decoded.channels, recipe);
   if ('problem' in mono) return mono;
-  const out = resample(mono, decoded.rate, target.rate, FILTER);
+  const out = resample(mono, decoded.rate, rate, FILTER);
   if (recipe.normalise) {
     let peak = 0;
     for (const v of out) peak = Math.max(peak, Math.abs(v));
@@ -62,8 +88,7 @@ export function render(wav: Uint8Array, recipe: Recipe, target: Target): Renditi
     const k = 10 ** (recipe.gain / 20);
     for (let i = 0; i < out.length; i++) out[i]! *= k;
   }
-  const { bytes, clipped } = encodeWav16(out, target.rate);
-  return { wav: bytes, frames: out.length, clipped };
+  return { samples: out };
 }
 
 /** Whether a file needs no rendition for a target: already mono 16-bit PCM at its rate, with no recipe to apply. */

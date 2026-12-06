@@ -10,7 +10,7 @@ The piano roll (yggi/cell-ui#11) has the same shape: a view that draws and an ed
 ## Decision
 
 **A view draws, a layer edits, the app owns the values.**
-The sample editor draws with cell-ui's `Waveform` and, under it, its `Spectrograph` (one view, zoomed and panned together), the `Spectrum` of what plays, or a `Harmonograph` of what plays, its forks tuned to the selection's pitch and a fifth above.
+The sample editor draws with cell-ui's `Waveform` and, under it, its `Spectrograph` or its `Scalogram` (v0.4.0; one view, zoomed and panned together), the `Spectrum` of what plays, or a `Harmonograph` of what plays, its forks tuned to the selection's pitch and a fifth above.
 Its edit is cell-ui's edit layers in each view's `overlay` (cell-ui's decision 005, v0.3.0; at v0.3.1 a plot's labels keep clear of a handle at its edge and of each other, cell-ui#30, #31): `Region` for the selection, `Ramps` for the fades, `Markers` for the cuts, each a slider the keyboard steps; the values stay the editor's, in frames, given the layers in seconds.
 They began here as `TrimLayer`, which took only the geometry, seconds and callbacks, so it moved to cell-ui as it was ([yggi/cell-ui#25](https://github.com/yggi/cell-ui/issues/25)); panning stays the widget's, and only the layers' handles stop it (`data-handle`).
 Record shows the input's `Spectrum` and `Waterfall` under its scope, and each take's `Waveform` and `Spectrograph`.

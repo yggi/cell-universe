@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeWav, encodeWav16, readWavInfo } from '../wav';
-import { applyRecipe, fits, render, renditionKey, CIRCUIT_TRACKS } from './render';
+import { applyRecipe, bounced, fits, render, renditionKey, CIRCUIT_TRACKS } from './render';
 import { FILTER, resample, resampledLength } from './resample';
 import { signal } from './signals';
 
@@ -110,5 +110,39 @@ describe('a rendition', () => {
   it('is cached by a key that orders the recipe', () => {
     expect(renditionKey('sha256:ab', { gain: 1, start: 2 }, CIRCUIT_TRACKS)).toBe(renditionKey('sha256:ab', { start: 2, gain: 1 }, CIRCUIT_TRACKS));
     expect(renditionKey('sha256:ab', {}, CIRCUIT_TRACKS)).toBe('sha256:ab||48000/1/16|r1');
+  });
+});
+
+describe('a bounce', () => {
+  const source = encodeWav16(signal({ shape: 'sine', hz: 1000, amplitude: 0.5, rate: 44100, frames: 4410 }), 44100).bytes;
+
+  it("writes the rendition's samples at a rate and depth of its own: float 32 unrounded, 16-bit as a rendition", () => {
+    const recipe = { gain: 3, fadeIn: 400 };
+    const r16 = render(source, recipe, { rate: 46875 });
+    const f32 = bounced(source, recipe, 46875, 'float32');
+    const p24 = bounced(source, recipe, 46875, 'pcm24');
+    const p16 = bounced(source, recipe, 46875, 'pcm16');
+    if ('problem' in r16 || 'problem' in f32 || 'problem' in p24 || 'problem' in p16) throw new Error('did not render');
+    expect(p16.wav).toEqual(r16.wav);
+    expect([readWavInfo(f32.wav), readWavInfo(p24.wav)]).toMatchObject([
+      { encoding: 3, bits: 32, rate: 46875, channels: 1, frames: r16.frames },
+      { encoding: 1, bits: 24, rate: 46875, channels: 1, frames: r16.frames },
+    ]);
+    const a = decodeWav(f32.wav);
+    const b = decodeWav(r16.wav);
+    if ('problem' in a || 'problem' in b) throw new Error('did not read');
+    // the 16-bit one is the float one rounded: within half a step
+    expect(Math.max(...a.channels[0]!.map((v, i) => Math.abs(v - b.channels[0]![i]!)))).toBeLessThanOrEqual(0.5 / 32768 + 1e-9);
+  });
+
+  it('keeps a gain past full scale in float 32, where 16-bit holds and counts it', () => {
+    const f32 = bounced(source, { gain: 12 }, 44100, 'float32');
+    const p16 = bounced(source, { gain: 12 }, 44100, 'pcm16');
+    if ('problem' in f32 || 'problem' in p16) throw new Error('did not render');
+    expect(f32.clipped).toBe(0);
+    expect(p16.clipped).toBeGreaterThan(0);
+    const a = decodeWav(f32.wav);
+    if ('problem' in a) throw new Error(a.problem);
+    expect(Math.max(...a.channels[0]!)).toBeGreaterThan(1);
   });
 });

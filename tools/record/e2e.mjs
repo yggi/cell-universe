@@ -2,7 +2,8 @@
 // Chromium's fake microphone plays a known file in a loop; the check records one take with the page's main thread
 // blocked for 2000 ms in the middle of it, then requires the take to follow the file at one lag throughout, nothing
 // dropped or repeated, its pre-roll and length as set; and before that, that previewing keeps nothing on disk;
-// after it, the take saved and its edge dragged and a cut placed in the sample editor. SHOTS=<dir> keeps pictures.
+// after it, the take saved and its edge dragged and a cut placed in the sample editor, its harmonograph and scalogram
+// drawn, and the edit resampled to the EP-133's rate. SHOTS=<dir> keeps pictures.
 //   node tools/record/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -189,6 +190,19 @@ try {
     await page.waitForTimeout(1500);
     await page.locator('.editor .figure').screenshot({ path: `${process.env.SHOTS}/harmonograph.png` });
   }
+  // The scalogram under the waveform, computed in cell-ui's worker (cell-universe#15).
+  await page.getByRole('button', { name: 'Scalogram' }).click();
+  await page.locator('.editor .graph canvas').first().waitFor();
+  await page.locator('.editor .graph [role=status]').waitFor({ state: 'detached', timeout: 15000 });
+  step('scalogram: drawn');
+  if (process.env.SHOTS) await page.locator('.editor').screenshot({ path: `${process.env.SHOTS}/scalogram-take.png` });
+  // Resampled to the EP-133's rate: a new page beside the take, its file 46,875 Hz and 32-bit float (decision 029).
+  await page.getByLabel('Resample to').selectOption('46875');
+  await page.getByRole('button', { name: 'Resample to 46.875 kHz' }).click();
+  await page.locator('h1', { hasText: 'at 46.875 kHz' }).waitFor({ timeout: 15000 });
+  const readout = (await page.locator('.readout').first().textContent()).replace(/\s+/g, ' ');
+  if (!/46875 Hz/.test(readout) || !/32-bit/.test(readout)) fail.push(`the resample reads ${readout}`);
+  step(`resampled: ${readout.trim()}`);
 } catch (e) {
   fail.push(String(e));
 } finally {

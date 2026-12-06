@@ -1,8 +1,9 @@
 // The Record view's state (issue #14, decision 024): the input open or not, the take's settings, armed or previewing,
 // the state the recorder worker reports, and the takes waiting to be saved or let go.
 
-import { decodeWav, samplePages, TAKE_DEFAULTS, type TakeEvent, type TakeSettings, type TakeState, type WavFormat } from '../core';
+import { decodeWav, peaksOfWav, samplePages, TAKE_DEFAULTS, type TakeEvent, type TakeSettings, type TakeState, type WavFormat } from '../core';
 import { sha256 } from '../web/codec';
+import { keepPeaks } from '../web/peaks';
 import { dropTake, leftTakes, openCapture, readTake, type Capture } from '../web/recorder/capture';
 import type { TakeFile } from '../web/recorder/messages';
 import { route } from './route.svelte';
@@ -135,6 +136,8 @@ class Recorder {
       );
       if ('problem' in got) throw new Error(got.problem);
       await session.write(got.files);
+      const peaks = peaksOfWav(p.bytes);
+      if (!('problem' in peaks)) await keepPeaks(session.store!, got.hash, peaks); // decision 030
       await dropTake(p.path);
       this.pending = this.pending.filter((x) => x !== p);
       session.status = `Saved ${title}.`;

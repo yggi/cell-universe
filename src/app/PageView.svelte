@@ -14,8 +14,10 @@
     EP_133,
     PACK_LAYOUT,
     type LibraryPage,
+    type Peaks,
   } from '../core';
   import { readBytes } from '../web/store';
+  import { keptPeaks } from '../web/peaks';
   import { renditionOf, sourceOf } from '../web/renditions';
   import { play, stop } from './audio';
   import { composer } from './composer.svelte';
@@ -39,12 +41,19 @@
   const href = (name: string) => `#/${viewOf(get(name)?.kind ?? '')}/${name}`;
 
   let file = $state<Uint8Array | null>(null);
+  /** A recording's kept peaks (decision 030): its waveform drawn from them while its file is read. */
+  let peaks = $state.raw<Peaks | undefined>();
   let note = $state('');
   $effect(() => {
     const p = page;
     file = null;
+    peaks = undefined;
     note = '';
     if (!session.store || !isItem(p) || !p.attachment) return;
+    if (isWav(p) && p.hash)
+      void keptPeaks(session.store, p.hash).then((k) => {
+        if (p === page && !file) peaks = k;
+      });
     readBytes(session.store, attachmentPath(p.name, p.attachment))
       .then((b) => {
         if (p === page) file = b;
@@ -97,7 +106,7 @@
   </header>
 
   {#if item && wav}
-    {#if file}<SampleEditor page={item} wav={file} />{:else}<div class="blank"></div>{/if}
+    {#if file || peaks}<SampleEditor page={item} wav={file} {peaks} />{:else}<div class="blank"></div>{/if}
     <div class="transport">
       <span class="label">Hear as</span>
       <button onclick={() => hear(CIRCUIT_TRACKS)}>▶ Circuit Tracks</button>
