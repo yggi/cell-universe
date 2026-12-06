@@ -234,10 +234,10 @@ try {
 
   // A direct take: Record now, whatever the trigger, until stopped; a second row, marked direct.
   step('a direct take');
-  await page.locator('.transport').getByRole('button', { name: '● Record' }).click();
+  await page.locator('.transport').getByRole('button', { name: 'Record', exact: true }).click();
   await status.filter({ hasText: /^Recording directly$/ }).waitFor({ timeout: 5000 });
   await page.waitForTimeout(800);
-  await page.locator('.transport').getByRole('button', { name: '■ Stop' }).click();
+  await page.locator('.transport').getByRole('button', { name: 'Stop', exact: true }).click();
   await page.locator('.takes article.take').nth(1).waitFor({ timeout: 15000 });
   if (!(await page.locator('.takes article.take').first().getByText('direct').isVisible())) fail.push('the newest take is not the direct one');
   // renamed in place: its page's title
@@ -256,7 +256,7 @@ try {
   await wave.waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
   const box = await wave.boundingBox();
-  const startField = page.getByLabel('Start ms');
+  const startField = page.getByLabel('Start ms', { exact: true });
   const before = Number(await startField.inputValue());
   await page.mouse.move(box.x + 1, box.y + box.height / 2);
   await page.mouse.down();
@@ -273,7 +273,7 @@ try {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/editor.png`, fullPage: true });
   // The harmonograph under the waveform: the take is noise, so its forks stay on C4 and G4, and it draws what plays.
   await page.getByRole('button', { name: 'Harmonograph' }).click();
-  await page.getByRole('button', { name: /^▶ (The edit|Play)$/ }).click();
+  await page.getByRole('button', { name: /^(The edit|Play)$/ }).click();
   await page.locator('.editor .figure canvas').first().waitFor();
   const tuned = await page.locator('.editor .figure p.soft').last().textContent();
   if (!/No clear pitch/.test(tuned)) fail.push(`the harmonograph found a pitch in noise: ${tuned}`);

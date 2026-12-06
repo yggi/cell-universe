@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FORMAT, parseQuery, readLibrary, runQuery } from '../../core';
-import { actionsAnywhere, actionsHere, blocksHere, columnsFor, takeFor, takesHere, FIELDS, PROVIDERS, sectionsHere } from './index';
+import { actionsAnywhere, actionsHere, blocksHere, columnsFor, holdingScreens, screenOf, takeFor, takesHere, FIELDS, PROVIDERS, sectionsHere } from './index';
+import { VIEWS } from '../route.svelte';
 
 const lib = readLibrary({
   'universe.md': `---\nformat: ${FORMAT}\n---\n`,
@@ -8,6 +9,7 @@ const lib = readLibrary({
   'packs/a.md': '---\nkind: bundle\ntitle: Pack A\nlayout: circuit-tracks/pack\nslots:\n  samples: ["[[s/kick]]"]\n---\n',
   's/kick.md': '---\nkind: recording\ntitle: Kick\nfile: kick.wav\n---\n',
   'cells/hum.md': '---\ntitle: hum\n---\n\n```cells\n&a loop=A3\n```\n',
+  'cells/low.md': '---\nid: low\n---\n\n```cells\n&low saw\n```\n',
 });
 const page = (n: string) => ({ type: 'page', page: lib.pages.get(n)! }) as const;
 const ids = (list: readonly { id: string }[]) => list.map((a) => a.id);
@@ -85,5 +87,22 @@ describe('what the providers offer where', () => {
     expect(takeFor({ type: 'tag', tag: 'drums' }, [kick])?.id).toBe('tag');
     expect(takesHere(page('s/kick'))).toEqual([]);
     expect(takesHere(page('devices/ct'))).toEqual([]);
+  });
+
+  it("offers a cells page cells' own actions: a piece heard and rendered, a fragment also its neighbours", () => {
+    expect(ids(actionsHere(page('cells/hum')))).toEqual(expect.arrayContaining(['cells-hear', 'cells-render']));
+    expect(ids(actionsHere(page('cells/hum')))).not.toContain('cells-near');
+    expect(ids(actionsHere(page('cells/low')))).toEqual(expect.arrayContaining(['cells-hear', 'cells-render', 'cells-near']));
+    expect(ids(actionsHere(page('s/kick')))).not.toContain('cells-hear');
+  });
+
+  it('draws every view by a screen of its own, and lists cells pages under the Cells head', () => {
+    for (const v of VIEWS) expect(screenOf(v.id), v.id).toBeDefined();
+    expect(screenOf('import')).toMatchObject({ early: true, owns: true });
+    expect(screenOf('nowhere')).toBeUndefined();
+    const holds = holdingScreens();
+    expect(holds.map((s) => s.view)).toEqual(['cells']);
+    expect(holds[0]!.holds!(lib.pages.get('cells/hum')!)).toBe(true);
+    expect(holds[0]!.holds!(lib.pages.get('s/kick')!)).toBe(false);
   });
 });

@@ -2,6 +2,7 @@
   // A take of this session in the Record view (#31, decision 031): already a recording page, so its title renames it,
   // and it plays, is chopped at markers placed on its waveform (each slice an edit beside it, decision 019), opens as
   // its page, or is dropped with the toast's Undo. Its waveform is drawn from peaks, never from its file (decision 030).
+  import Icon from './Icon.svelte';
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Markers, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
@@ -82,7 +83,9 @@
       {seconds.toFixed(2)} s · {time} · {WHY[t.why]}{#if t.direct}<span class="tag">direct</span>{/if}
     </span>
     <div class="ops">
-      <button class="play" aria-pressed={playing} disabled={!page} onclick={() => (playing ? r.stop() : r.play(t))}>{playing ? '■ Stop' : '▶ Play'}</button>
+      <button class="play" aria-pressed={playing} disabled={!page} onclick={() => (playing ? r.stop() : r.play(t))}>
+        {#if playing}<Icon name="stop" />Stop{:else}<Icon name="play" />Play{/if}
+      </button>
       <button class="ghost" aria-pressed={chopping} disabled={!page || !peaks} onclick={() => ((chopping = !chopping), chopping || (cuts = []))}>
         Chop{cuts.length ? ` · ${cuts.length}` : ''}
       </button>

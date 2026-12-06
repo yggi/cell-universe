@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // A device's named controls (decision 027): what its driver names from the vendor's document, and what was learned
   // and named in the MIDI log, kept on its page; a learned one renamed or let go here.
   import { addressText, type DevicePage, type NamedControl } from '../core';
@@ -52,7 +53,7 @@
           <span class="acts">
             <button class="ghost" onclick={() => rename(c)} disabled={session.busy}>Rename…</button>
             <button class="ghost" onclick={() => setPart(c)} disabled={session.busy}>Part…</button>
-            <button class="ghost" onclick={() => drop(c)} disabled={session.busy} aria-label="Let {c.name} go">✕</button>
+            <button class="ghost" onclick={() => drop(c)} disabled={session.busy} aria-label="Let {c.name} go"><Icon name="close" /></button>
           </span>
         </li>
       {/each}

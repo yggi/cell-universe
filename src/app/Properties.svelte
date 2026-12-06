@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // A page's frontmatter (decision 026): the format's own keys shown as they are, each changed by its own control; the
   // rest, a person's own (a colour, a BPM, a key, a note), edited in place, added and taken out. A value keeps its type:
   // a number stays a number, true or false a switch.
@@ -58,7 +59,7 @@
           <input type="checkbox" checked={v} disabled={session.busy} onchange={(e) => setProperty(page, k, e.currentTarget.checked)} />
           {v ? 'yes' : 'no'}
         </label>
-        <button class="ghost x" aria-label="Take out {k}" onclick={() => drop(k)}>✕</button>
+        <button class="ghost x" aria-label="Take out {k}" onclick={() => drop(k)}><Icon name="close" /></button>
       {:else}
         <input
           value={String(v)}
@@ -75,7 +76,7 @@
           }}
           onblur={(e) => commit(k, v, e.currentTarget.value)}
         />
-        <button class="ghost x" aria-label="Take out {k}" onclick={() => drop(k)}>✕</button>
+        <button class="ghost x" aria-label="Take out {k}" onclick={() => drop(k)}><Icon name="close" /></button>
       {/if}
     </dd>
   {/each}

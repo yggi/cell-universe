@@ -34,7 +34,7 @@ export const circuitTracks: Provider = {
       id: 'hear-ct',
       on: 'page',
       label: 'Hear as Circuit Tracks',
-      glyph: '▶',
+      icon: 'play',
       hint: '48 kHz mono 16-bit',
       idle: true,
       when: (s) => isItem(s.page) && s.page.kind === 'recording' && isWav(s.page),

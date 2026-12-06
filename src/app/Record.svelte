@@ -1,8 +1,10 @@
 <script lang="ts">
+  import Slider from './widgets/Slider.svelte';
   // Recording from an audio input (decisions 024 and 031, #31): the transport at the top (the input, Arm, a direct
   // Record, the monitor), the deck below it (the meter with gain, trigger and release on it and as the three main
   // sliders, the rest folded, the input's live pictures), then the take under way drawn as it comes, then the session's
   // takes, newest first, each already a page in the library. The views are cell-ui's (decision 025).
+  import Icon from './Icon.svelte';
   import ViewHead from './ViewHead.svelte';
   import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
   import { LevelMeter, Scope, Spectrum, Waterfall, Waveform } from '@yggi/cell-ui/widgets';
@@ -115,11 +117,11 @@
       <span class="lamp"></span>{r.mode === 'armed' ? 'Armed' : 'Arm'}
     </button>
     <button class="rec" aria-pressed={r.mode === 'direct'} onclick={record} title="Record (R): now, whatever the trigger and the release">
-      {#if r.mode === 'direct'}■ Stop{:else}● Record{/if}
+      {#if r.mode === 'direct'}<Icon name="stop" />Stop{:else}<Icon name="record" />Record{/if}
     </button>
     <div class="monitor">
       <button class="ghost" aria-pressed={r.monitoring} onclick={monitor} title="Monitor (M): the input to the speakers; use headphones">Monitor</button>
-      <input type="range" min="0" max="1" step="0.01" bind:value={r.volume} disabled={!r.monitoring} aria-label="Monitor volume" />
+      <Slider min="0" max="1" step="0.01" bind:value={r.volume} disabled={!r.monitoring} aria-label="Monitor volume" />
     </div>
   </div>
 
@@ -153,29 +155,29 @@
       <label class="main">
         <span class="name">Gain</span>
         <output>{db(r.gain)}</output>
-        <input type="range" min={TAKE_BOUNDS.gain[0]} max={TAKE_BOUNDS.gain[1]} step="0.5" bind:value={r.gain} />
+        <Slider min={TAKE_BOUNDS.gain[0]} max={TAKE_BOUNDS.gain[1]} step="0.5" bind:value={r.gain} />
       </label>
       <label class="main">
         <span class="name"><input type="checkbox" bind:checked={r.triggerOn} aria-label="Trigger on" /> Trigger</span>
         <output>{r.triggerOn ? `${r.trigger} dBFS` : 'off: a take on arming'}</output>
-        <input type="range" min={TAKE_BOUNDS.trigger[0]} max={TAKE_BOUNDS.trigger[1]} step="1" bind:value={r.trigger} disabled={!r.triggerOn} />
+        <Slider min={TAKE_BOUNDS.trigger[0]} max={TAKE_BOUNDS.trigger[1]} step="1" bind:value={r.trigger} disabled={!r.triggerOn} />
       </label>
       <label class="main">
         <span class="name"><input type="checkbox" bind:checked={r.releaseOn} disabled={!r.triggerOn} aria-label="Release on" /> Release</span>
         <output>{r.releaseOn && r.triggerOn ? `${r.release} ms` : 'off: a take ends at its length'}</output>
-        <input type="range" min={TAKE_BOUNDS.release[0]} max={TAKE_BOUNDS.release[1]} step="50" bind:value={r.release} disabled={!r.releaseOn || !r.triggerOn} />
+        <Slider min={TAKE_BOUNDS.release[0]} max={TAKE_BOUNDS.release[1]} step="50" bind:value={r.release} disabled={!r.releaseOn || !r.triggerOn} />
       </label>
       <details class="more">
         <summary>Length {r.length} s · pre-roll {r.preRoll} ms</summary>
         <label class="sub">
           <span class="name">Length at most</span>
           <output>{r.length} s</output>
-          <input type="range" min={TAKE_BOUNDS.length[0]} max={TAKE_BOUNDS.length[1]} step="1" bind:value={r.length} />
+          <Slider min={TAKE_BOUNDS.length[0]} max={TAKE_BOUNDS.length[1]} step="1" bind:value={r.length} />
         </label>
         <label class="sub">
           <span class="name">Pre-roll</span>
           <output>{r.preRoll} ms</output>
-          <input type="range" min={TAKE_BOUNDS.preRoll[0]} max={TAKE_BOUNDS.preRoll[1]} step="10" bind:value={r.preRoll} />
+          <Slider min={TAKE_BOUNDS.preRoll[0]} max={TAKE_BOUNDS.preRoll[1]} step="10" bind:value={r.preRoll} />
         </label>
       </details>
       <p class="soft hint">
@@ -309,7 +311,7 @@
     border-color: var(--ok);
     color: var(--ok);
   }
-  .monitor input {
+  .monitor :global(input) {
     width: 6rem;
   }
   .status {
@@ -349,7 +351,7 @@
     gap: 0.2rem 0.5rem;
     align-items: center;
   }
-  .controls label input[type='range'] {
+  .controls label :global(input[type='range']) {
     grid-column: 1 / -1;
     width: 100%;
   }
@@ -366,7 +368,7 @@
     color: var(--soft);
     font-size: 0.9em;
   }
-  .main input[type='range'] {
+  .main :global(input[type='range']) {
     height: 1.6rem;
   }
   .more {

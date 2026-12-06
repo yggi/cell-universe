@@ -13,6 +13,7 @@
   // End, Enter or Space to choose, a letter typed to jump to the next row it starts. The rows are the caller's (a snippet);
   // what is open is the caller's too, so a filter can open everything and the open page keep its branch open.
   import type { Snippet } from 'svelte';
+  import Icon from './Icon.svelte';
   import { carries, carry, taken } from './dnd';
 
   let {
@@ -163,13 +164,14 @@
       {#if branch}
         <span
           class="caret"
+          class:open={f.open}
           role="presentation"
           onclick={(e) => {
             e.stopPropagation();
             toggle(f.node);
           }}
         >
-          {f.open ? '▾' : '▸'}
+          <Icon name="chevron" size="0.9em" />
         </span>
       {:else}
         <span class="caret" aria-hidden="true"></span>
@@ -215,9 +217,18 @@
   .caret {
     flex: none;
     width: 1rem;
-    text-align: center;
+    display: inline-grid;
+    place-items: center;
     color: var(--faint);
-    font-size: 0.75rem;
+    transition: transform 120ms ease;
+  }
+  .caret.open {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .caret {
+      transition: none;
+    }
   }
   @media (pointer: coarse) {
     .row {

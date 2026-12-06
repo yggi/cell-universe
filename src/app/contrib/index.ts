@@ -5,6 +5,7 @@ import { DRIVER_PROVIDERS } from '../drivers';
 import { bodies } from './bodies';
 import { cellsProvider } from './cells';
 import { columns } from './columns';
+import { screens } from './screens';
 import { deviceProvider } from './devices';
 import { features } from './features';
 import { library } from './library';
@@ -13,12 +14,12 @@ import { sections } from './sections';
 import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
-import type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Subject } from './types';
+import type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Screen, Subject } from './types';
 import type { LibraryPage } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
 
-export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, cellsProvider, takes, ...DRIVER_PROVIDERS];
+export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, cellsProvider, takes, screens, ...DRIVER_PROVIDERS];
 
 const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
 const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);
@@ -80,6 +81,14 @@ export function dropOn(s: Subject, names: readonly string[], get: (name: string)
   return !!t;
 }
 
+const SCREENS: readonly Screen[] = PROVIDERS.flatMap((p) => p.screens ?? []);
+
+/** What a view draws (decision 041). */
+export const screenOf = (view: string): Screen | undefined => SCREENS.find((s) => s.view === view);
+
+/** The views that list pages under their head in the tree, and which. */
+export const holdingScreens = (): readonly Screen[] => SCREENS.filter((s) => s.holds);
+
 /** Every column as a query's field, by its id. */
 export const FIELDS: Fields = Object.fromEntries(COLUMNS.map((c) => [c.id, c.value]));
 
@@ -103,4 +112,4 @@ export function columnsFor(kinds: readonly string[], select?: readonly string[])
   return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-export type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Subject };
+export type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Screen, Subject };

@@ -6,6 +6,7 @@ import type { Component } from 'svelte';
 import type { LibraryPage } from '../../core';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
+import type { IconName } from '../icons';
 
 export type Subject =
   | { readonly type: 'library' }
@@ -23,8 +24,8 @@ export type Rank = 'primary' | 'shown' | 'more';
 export interface Action<T extends SubjectType = SubjectType> {
   readonly id: string;
   readonly label: string;
-  /** A sign before the label: ⇣, ●, ▦, +. */
-  readonly glyph?: string;
+  /** Its icon, before the label (icons.ts). */
+  readonly icon?: IconName;
   readonly hint?: string;
   readonly on: T;
   /** Whether it is offered for this subject; absent: always. */
@@ -89,6 +90,23 @@ export interface Take<T extends SubjectType = SubjectType> {
   readonly run: (s: SubjectOf<T>, pages: readonly LibraryPage[]) => unknown;
 }
 
+/**
+ * What a view shows (decision 041): the component the shell draws for it, and how it meets the address. A view whose
+ * screen `owns` its address's page reads it itself (a tag's name, the composer's); otherwise an open page is drawn as
+ * a page. A screen `early` is drawn before the library opens (Import, Record). One that `holds` pages lists them under
+ * its head in the tree.
+ */
+export interface Screen {
+  readonly view: View;
+  readonly component: Component<any>;
+  readonly props?: Record<string, unknown>;
+  readonly owns?: boolean;
+  readonly early?: boolean;
+  readonly holds?: (p: LibraryPage) => boolean;
+  /** Its sign in the tree, an icon's name. */
+  readonly icon?: IconName;
+}
+
 /** An action or a section for one kind of subject or another. */
 export type AnyAction = { [T in SubjectType]: Action<T> }[SubjectType];
 export type AnySection = { [T in SubjectType]: Section<T> }[SubjectType];
@@ -103,6 +121,7 @@ export interface Provider {
   readonly columns?: readonly Column[];
   readonly blocks?: readonly AnyBlock[];
   readonly takes?: readonly AnyTake[];
+  readonly screens?: readonly Screen[];
 }
 
 /** Typed declarations: an action or a section for one kind of subject, its subject typed by `on`. */
@@ -122,6 +141,8 @@ export interface Column {
   readonly for?: readonly (PageKind | 'mixed')[];
   /** Left to right, lower first. */
   readonly order?: number;
+  /** What gives way when the table is narrow: 2 goes first under 44rem, 3 under 60rem; absent, it stays. */
+  readonly yields?: 2 | 3;
   /** Drawn as more than text: a page's tags as links, its kind as its badge. */
   readonly as?: 'tags' | 'kind';
 }

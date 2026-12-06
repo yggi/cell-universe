@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Slider from './widgets/Slider.svelte';
+  import NumberField from './widgets/NumberField.svelte';
+  import Icon from './Icon.svelte';
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles, fades, gain, reverse,
   // normalise), heard as it will sound, zoomed to the selection, chopped at cuts; then saved as a new recording beside
   // it, bounced to a file of its own at its rate or resampled to another, 32-bit float by default (decision 029), or
@@ -242,45 +245,31 @@
     {/if}
 
     <div class="transport">
-      <button class="primary" onclick={hearDraft}>▶ {dirty ? 'The edit' : 'Play'}</button>
-      {#if dirty && wav}<button onclick={() => play(wav)}>▶ The original</button>{/if}
-      <button onclick={stop} aria-label="Stop">■</button>
+      <button class="primary" onclick={hearDraft}><Icon name="play" />{dirty ? 'The edit' : 'Play'}</button>
+      {#if dirty && wav}<button onclick={() => play(wav)}><Icon name="play" />The original</button>{/if}
+      <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
     </div>
 
     <div class="params cells">
-      <label>
-        <span class="label">Start ms</span><input
-          type="number"
-          min="0"
-          step="0.1"
-          value={ms(start)}
-          onchange={(e) => set({ start: Math.min(toFrames(e.currentTarget.value), end - 1) })}
-        />
-      </label>
-      <label>
-        <span class="label">End ms</span><input
-          type="number"
-          min="0"
-          step="0.1"
-          value={ms(end)}
-          onchange={(e) => set({ end: Math.min(frames, Math.max(toFrames(e.currentTarget.value), start + 1)) })}
-        />
-      </label>
-      <label>
-        <span class="label">Fade in ms</span><input type="number" min="0" step="0.1" value={ms(draft.fadeIn)} onchange={(e) => set({ fadeIn: toFrames(e.currentTarget.value) })} />
-      </label>
-      <label>
-        <span class="label">Fade out ms</span><input
-          type="number"
-          min="0"
-          step="0.1"
-          value={ms(draft.fadeOut)}
-          onchange={(e) => set({ fadeOut: toFrames(e.currentTarget.value) })}
-        />
-      </label>
+      <div>
+        <span class="label">Start ms</span>
+        <NumberField label="Start ms" min={0} step={0.1} value={ms(start)} onchange={(v) => set({ start: Math.min(toFrames(String(v)), end - 1) })} />
+      </div>
+      <div>
+        <span class="label">End ms</span>
+        <NumberField label="End ms" min={0} step={0.1} value={ms(end)} onchange={(v) => set({ end: Math.min(frames, Math.max(toFrames(String(v)), start + 1)) })} />
+      </div>
+      <div>
+        <span class="label">Fade in ms</span>
+        <NumberField label="Fade in ms" min={0} step={0.1} value={ms(draft.fadeIn)} onchange={(v) => set({ fadeIn: toFrames(String(v)) })} />
+      </div>
+      <div>
+        <span class="label">Fade out ms</span>
+        <NumberField label="Fade out ms" min={0} step={0.1} value={ms(draft.fadeOut)} onchange={(v) => set({ fadeOut: toFrames(String(v)) })} />
+      </div>
       <label class="gain">
         <span class="label">Gain <span class="num">{(draft.gain ?? 0) > 0 ? '+' : ''}{(draft.gain ?? 0).toFixed(1)} dB</span></span>
-        <input type="range" min="-24" max="12" step="0.5" value={draft.gain ?? 0} oninput={(e) => set({ gain: Number(e.currentTarget.value) })} />
+        <Slider min={-24} max={12} step="0.5" value={draft.gain ?? 0} oninput={(v) => set({ gain: v })} aria-label="Gain" />
       </label>
       <label>
         <span class="label">Resample to</span>
@@ -346,19 +335,6 @@
     gap: 0.4rem;
     align-items: center;
   }
-  .seg {
-    display: flex;
-    border: 1px solid var(--line-strong);
-  }
-  .seg button {
-    border-radius: 0;
-    min-height: 30px;
-    font-size: 0.8rem;
-  }
-  .seg button[aria-pressed='true'] {
-    background: var(--raise);
-    box-shadow: inset 0 -2px 0 var(--accent);
-  }
   .spacer {
     flex: 1;
   }
@@ -391,14 +367,10 @@
     gap: 0.35rem;
     min-width: 0;
   }
-  .params input[type='number'] {
-    font-family: var(--mono);
-    width: 100%;
-  }
   .gain {
     grid-column: span 2;
   }
-  .gain input {
+  .gain :global(input) {
     width: 100%;
     margin: auto 0;
   }
@@ -438,12 +410,5 @@
   .small {
     font-size: 0.8rem;
     margin: 0;
-  }
-  @media (pointer: coarse) {
-    .seg button,
-    .flag,
-    .params input {
-      min-height: 44px;
-    }
   }
 </style>

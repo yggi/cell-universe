@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Where the app is, as a trail across the bar: the library, the view or the device a page belongs under, its folders,
   // then the page, whose ▾ lists the pages beside it to step to. A folder's crumb filters nothing: it says where the page
   // is kept, and its whole path is its title.
@@ -100,7 +101,8 @@
             onclick={() => (open = !open)}
             onkeydown={(e) => e.key === 'Escape' && (open = false)}
           >
-            {at + 1}/{siblings.length} ▾
+            {at + 1}/{siblings.length}
+            <Icon name="down" size="0.85em" />
           </button>
           <button class="ghost" aria-label="The page after" title="The page after" disabled={at >= siblings.length - 1} onclick={() => step(1)}>›</button>
         </span>

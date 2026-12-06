@@ -93,9 +93,6 @@
   .chip .num {
     color: var(--faint);
   }
-  .seg {
-    display: flex;
-  }
   [aria-pressed='true'] {
     border-color: var(--accent);
     color: var(--accent);
