@@ -1,0 +1,30 @@
+# The seed's processors and instruments in cells
+
+Whether the seed's processors (decision 049), audio processors and instruments can be cells fragments (decision 003), read at cells v0.34.0 and run by `src/core/cells/expressible.test.ts`, which fails when a new tag closes a gap.
+The owner asked, 2026-12-06: "check if we can express the processors purely as cells-files. if not report what is missing"; audio processors (a filter, a compressor) and instruments (a GM kit, bass, pad, lead) "ideally purely as cells-code".
+
+## What cells expresses today
+
+**An arpeggiator**, over a harmony written in cells: a line read through the chord in force, its indices past the chord climbing octaves (`&arp over=&harm step=16n 0 1 2 3 4 5` plays A3 C4 E4 A4 C5 E5 over Am).
+Its order is its steps (up, down, up and down written out), its rate `step=`, its gate `legato=`, a random order `[0|1|2]` with `seed=`.
+
+**A transposing step sequencer**, the same way: the root of the chord in force at the harmony's rate (`&root over=&harm step=&harm 0`) plus semitones a step (`&steps step=16n 0 0 12 0 3 ~ 7 0`), played as `(&root + &steps) * &bass`; a rest is `~`, an accent a level.
+
+**Filters**: cells' seed has them as modules (`lowpass`, `lowpass24`, `highpass`, `bandpass`, decision 067 of cells), each `from (&cutoff, &res, &eg) &in`, acting on cells' own voices.
+
+**Instruments**: cells' seed has the four asked for: `gm_kit` (General MIDI's 47 drums, each writing its `note=`), `bass`, `pad` and `lead`, each `from (&style)`; they are pages of the cells repository here already (decision 040).
+A score of the library plays through them: cells reads the MIDI file (`cellsFromMidi`), its line is put on `from bass` two octaves down (the import writes melodies from C4), its drums on `from gm_kit`, and cells renders it (`pieceAudio`, as decision 039 renders a piece).
+
+## What is missing
+
+1. **An outside score as a harmony.** `cellsFromMidi` writes chords as a line at the grid's rate (`&chords step=16n [-3,0,4]@15 ~ …`), and a line read `over=` it doesn't see the chord in force: index 3 is the next chord's root (F3), not the octave (A4), and a root read at its rate starts notes at the steps' rate, an error. The seed's processors take any score; cells' take only a harmony written in cells. Missing: an import that writes the chords as a harmony at their own rate (`&harm step=1m [-3,0,4] [-7,-3,0] …`), or `over=` reading the chord sounding at a time. cells' question.
+2. **Live events.** A fragment plays its own lines; nothing transforms notes arriving live (`free()` holds a take, it doesn't process a stream). An arpeggiator between a device's keys and its synth is no cells fragment. cells' question, and Cell studio's.
+3. **A recording as input.** A voice is a built-in wave (`s=` sine to brown; `s=kick.wav` is "Unknown sound"), and a tape records only the piece's own mix, so cells' filters can't filter a recording of the library. Missing: a sample voice, a recording handed in by the host (a buffer, by name or hash), or an input to a piece. cells' question; with it, an effect is a module fragment over `&in`, and the sample editor's recipe could name one.
+4. **A compressor.** cells has no dynamics: `compressor=` is "Unknown attribute" (Strudel's superdough has one), and there is no envelope follower to build one from. cells' question.
+5. **Small, for the import**: velocities are dropped, each line at one level, so an arpeggiator keeps no held note's velocity; melodies come on a triangle at C4, so an instrument wants its octave added by hand.
+
+## What follows here
+
+- The seed's two event engines stay this app's (`src/core/events/`) until gap 1 closes; then each is a fragment (`&arp from &harm`), and the score an audition plays is imported and handed to it, cells computing.
+- Instruments need nothing of cells: a score heard through cells' `bass`, `pad`, `lead` or `gm_kit` is a host text of cells' own output and `from` lines, rendered in the worker; an audition could offer them beside a device's synths.
+- Audio effects on recordings wait for gaps 3 and 4; a filter or compressor written here instead would be a second language of effects beside cells', which decision 003 rules out unless the owner decides otherwise. Where they go once they exist (a recipe step, an applied bounce, a setup's insert) is the owner's.
