@@ -1,7 +1,7 @@
 # Repositories
 
 A **repository** is a place outside the library that holds what the library holds (scores, instruments, recordings, bundles, cells pages), added and removed as a device is, spoken to by an **adapter** as a device is by its driver.
-This page works the idea out; it is agreed and not yet built ([decision 040](decisions/040-repositories.md)), and its open points are in [questions.md](questions.md#repositories).
+This page works the idea out ([decision 040](decisions/040-repositories.md)); the format's third version and the mirror as a repository are built (cell-universe#37, rungs 1 and 2), the rest is not yet; its open points are in [questions.md](questions.md#repositories).
 The owner, 2026-12-06: "repositories (like devices). they hold scores, instruments, recordings, bundles etc. they can be read-only or editable, per-page permissions. they have a 'driver' or 'adapter' like a device that connects universe to the repository."
 
 ## A place, as a device is
@@ -123,8 +123,8 @@ What a web source holds is untrusted: an adapter reads data and runs none of it,
 
 Each step is useful alone:
 
-1. **The concept agreed**, the word written in the hub's glossary, and the format's third version proposed: `kind: repository`, its keys.
-2. **The mirror as a repository**: decision 015's folder, nothing changed for the person but where it is shown.
+1. **Done:** the concept agreed, the words in the hub's glossary, and the format's third version: `kind: repository`, its keys ([format.md](format.md#repository)).
+2. **Done:** the mirror as a repository: decision 015's folder, nothing changed for the person but where it is shown and that it is added and removed in Repositories.
 3. **The cells repository, remote, read-only**, at the pinned tag: cells' examples and fragments in the tree and the views beside the person's own, a seed page made theirs by copying.
 4. **Editing cells pages**, by the step the owner chooses of the three above.
 5. **SilverBullet**, remote first, then pull, push and sync.

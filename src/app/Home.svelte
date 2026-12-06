@@ -43,11 +43,18 @@
 
   {#if old}
     <section class="alert">
-      <p>
-        <strong>This library is in {library.format}.</strong> It reads as it is. Upgrading writes {FORMAT}: a sample becomes a recording, a patch an instrument, a config data, a
-        project, a set with slots or a snapshot a bundle, a set without slots a crate; `created` becomes `added`, and a page named in a link becomes its wiki link, so SilverBullet
-        sees it (decision 012). A page changes by a line or two.
-      </p>
+      {#if library.format === 'cell-universe/2'}
+        <p>
+          <strong>This library is in {library.format}.</strong> It reads as it is. Upgrading writes {FORMAT}, which adds repositories (decision 040): only the library's own page
+          changes, its format line. A mirrored library is upgraded at its next sync, when the mirror is given its repository page.
+        </p>
+      {:else}
+        <p>
+          <strong>This library is in {library.format}.</strong> It reads as it is. Upgrading writes {FORMAT}: a sample becomes a recording, a patch an instrument, a config data, a
+          project, a set with slots or a snapshot a bundle, a set without slots a crate; `created` becomes `added`, and a page named in a link becomes its wiki link, so
+          SilverBullet sees it (decision 012). A page changes by a line or two.
+        </p>
+      {/if}
       <button class="primary" disabled={session.busy} onclick={upgrade}>Upgrade the library</button>
     </section>
   {/if}
