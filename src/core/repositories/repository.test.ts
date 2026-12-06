@@ -33,6 +33,14 @@ describe('a repository page', () => {
     ]);
   });
 
+  it('reads the kinds it lists, absent when it says none, and names a kind the format lacks (decision 044)', () => {
+    const at = (lists: string) => readEntry('repositories/cells', `---\nkind: repository\nadapter: cells\n${lists}---\n`);
+    expect((at('') as { page: RepositoryPage }).page.lists).toBeUndefined();
+    expect((at('lists: []\n') as { page: RepositoryPage }).page.lists).toEqual([]);
+    expect((at('lists: [instrument, score]\n') as { page: RepositoryPage }).page.lists).toEqual(['instrument', 'score']);
+    expect(at('lists: [sample]\n')).toEqual({ problems: [expect.objectContaining({ line: 4, message: expect.stringContaining('`lists` names "sample"') })] });
+  });
+
   it('refuses a key that looks like a credential, which is kept in the browser', () => {
     for (const key of ['token', 'apiKey', 'api_key', 'Password', 'secret'])
       expect(readEntry('repositories/sb', `---\nkind: repository\nadapter: silverbullet\n${key}: abc\n---\n`)).toEqual({

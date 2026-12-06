@@ -19,6 +19,7 @@ A repository adds no fourth: it is one more **place** an item can be, beside the
 | a write            | by the tier its driver's capability has reached | by the permission its adapter reports and the person grants |
 | a write's way back | a snapshot before it (decision 004)             | the repository's own history, or a snapshot before it       |
 
+Whether a repository's pages stand in the app's lists or are there for reference is [lists.md](lists.md)'s rule: what the person may write is listed, what they only read is for reference until they crate it, make it theirs, or tick its kind on the repository's page (`lists`, decision 044).
 So "where is this kick?" is answered across the home, the devices and the repositories with one question over placements, and a repository's listing is a snapshot like a device's: what it held when it was read, its placements by path.
 
 ## The adapter

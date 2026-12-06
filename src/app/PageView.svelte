@@ -10,6 +10,8 @@
   import { bodyParts, isItem, isSnapshot, type LibraryPage } from '../core';
   import KindTag from './KindTag.svelte';
   import { opened } from './opened.svelte';
+  import { changeQuery } from './pages.svelte';
+  import { session } from './session.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
@@ -24,6 +26,12 @@
       .join('\n')
       .trim(),
   );
+  // each query numbered as the page's text holds it, to be changed there; a page at home only, a repository's read-only
+  const parts = $derived.by(() => {
+    let k = 0;
+    return bodyParts(notes).map((p) => ('query' in p ? { ...p, k: k++ } : p));
+  });
+  const mine = $derived((void session.library, !!session.library?.pages.has(page.name)));
   const sub = $derived(
     [
       item?.kind === 'processor' && item.stream ? `${item.stream} → ${item.stream}` : '',
@@ -45,8 +53,8 @@
 
   {#if notes}
     <h2 class="label">Notes</h2>
-    {#each bodyParts(notes) as part, i (i)}
-      {#if 'query' in part}<QueryBlock text={part.query} />{:else}<Prose text={part.prose} />{/if}
+    {#each parts as part, i (i)}
+      {#if 'query' in part}<QueryBlock text={part.query} onchange={mine ? () => changeQuery(page, part.k, part.query) : undefined} />{:else}<Prose text={part.prose} />{/if}
     {/each}
   {/if}
   <Related {page} />

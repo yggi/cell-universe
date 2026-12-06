@@ -1,5 +1,6 @@
 // The library's own actions (decision 034): making pages and bringing them in, offered in the palette everywhere and in
 // the heads of the views they serve.
+import { editView, queryOf } from '../views.svelte';
 import { askNote, askView } from '../pages.svelte';
 import { askNewBundle } from '../organize.svelte';
 import { dialogs } from '../dialogs.svelte';
@@ -32,16 +33,23 @@ export const library: Provider = {
     action({ id: 'note', on: 'library', label: 'New note', icon: 'plus', hint: 'a page of prose', views: ['overview', 'data'], run: () => askNote() }),
     action({ id: 'view', on: 'library', label: 'New view…', icon: 'view', hint: 'a note that lists what a query reads', views: ['data'], run: () => askView() }),
     action({
+      id: 'edit-view',
+      on: 'view',
+      label: 'Edit this view',
+      icon: 'edit',
+      hint: 'its query, a note of yours',
+      rank: 'more',
+      when: (s) => !!kindsOf(s.view),
+      run: (s) => editView(s.view),
+    }),
+    action({
       id: 'save-view',
       on: 'view',
       label: 'Save as a view…',
       hint: 'a note listing these pages, its query yours to change',
       rank: 'more',
       when: (s) => !!kindsOf(s.view),
-      run: (s) => {
-        const k = kindsOf(s.view)!;
-        return askView(k.length === 1 ? `${k[0]}s` : `page where ${k.map((x) => `kind = ${x}`).join(' or ')}`);
-      },
+      run: (s) => askView(queryOf(s.view).text),
     }),
     action({
       id: 'crate',

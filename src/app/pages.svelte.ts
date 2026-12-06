@@ -1,7 +1,21 @@
 // A page made, renamed, retagged, copied or deleted (decision 023): each a write of whole files through the session, so
 // the tree and the views follow; a delete keeps what it took until the toast's Undo is gone, and asks first when other
 // pages link to what it takes (decision 022: a loss is told before it happens).
-import { copyOf, filesOf, newNote, parseQuery, normalTags, referencesTo, withKey, withTags, withTitle, type LibraryFile, type LibraryPage } from '../core';
+import {
+  copyOf,
+  filesOf,
+  newNote,
+  parseQuery,
+  normalTags,
+  referencesTo,
+  withKey,
+  withQuery,
+  withTags,
+  withTitle,
+  type LibraryFile,
+  type LibraryPage,
+  type RepositoryPage,
+} from '../core';
 import { readBytes, removeFiles } from '../web/store';
 import { dialogs } from './dialogs.svelte';
 import { route, viewOf } from './route.svelte';
@@ -56,6 +70,26 @@ export function editPage(
 
 export const retitle = (page: LibraryPage, title: string) =>
   !title.trim() || title.trim() === page.title ? Promise.resolve(true) : editPage('Renaming…', page, (t) => withTitle(t, title), `${page.title} is now ${title.trim()}.`);
+
+/** A note's `k`th query changed, asked for in a dialog and written with an Undo (decision 044: a view is a page). */
+export async function changeQuery(page: LibraryPage, k: number, was: string): Promise<void> {
+  const q = await dialogs.text({
+    title: `${page.title}: its query`,
+    body: 'What it reads, then where, order by, group by, limit, select; `listed` is what stands in the lists, `place` where a page is.',
+    label: 'Query',
+    value: was,
+    check: (x) => {
+      const r = parseQuery(x);
+      return 'problem' in r ? r.problem : null;
+    },
+    confirm: 'Change',
+  });
+  if (q === null || q.trim() === was.trim()) return;
+  await editPage('Changing the query…', page, (t) => withQuery(t, k, q), `${page.title} now reads ${q.trim()}.`);
+}
+
+/** The kinds a repository's pages stand in the lists by, its page's `lists` (decision 044). */
+export const relist = (page: RepositoryPage, kinds: readonly string[], say: string) => editPage('Listing…', page, (t) => withKey(t, 'lists', [...kinds]), say);
 
 /** The page's tags set as given (normal, each once). */
 export const retag = (page: LibraryPage, tags: readonly string[]) =>

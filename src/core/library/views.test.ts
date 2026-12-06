@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { readEntry, type LibraryPage } from '../format/library';
+import { viewPage, viewPagesToWrite, viewQuery } from './views';
+
+const page = (name: string, text: string) => (readEntry(name, text) as { page: LibraryPage }).page;
+const VIEWS = [
+  { view: 'scores', title: 'Scores', query: 'scores where listed group by folder' },
+  { view: 'recordings', title: 'Recordings', query: 'recordings where listed group by folder' },
+];
+
+describe('the views as pages', () => {
+  it('writes each view once, as a note with its query', () => {
+    const files = viewPagesToWrite([], VIEWS);
+    expect(files.map((f) => f.path)).toEqual(['views/scores.md', 'views/recordings.md']);
+    const p = page('views/scores', files[0]!.data as string);
+    expect(p.kind).toBe('prose');
+    expect(p.title).toBe('Scores');
+    expect(viewQuery(p, 'scores').text).toBe('scores where listed group by folder');
+  });
+  it('writes none once the library has any view of the person’s', () => {
+    const mine = page('views/scores', viewPage('scores', 'Scores', 'scores').data as string);
+    expect(viewPagesToWrite([mine], VIEWS)).toEqual([]);
+  });
+  it('runs the page’s query, or the default where it is gone or does not read', () => {
+    const mine = page('views/scores', viewPage('scores', 'Scores', 'scores where tags = bass').data as string);
+    expect(viewQuery(mine, 'scores where listed')).toMatchObject({ text: 'scores where tags = bass', own: true });
+    expect(viewQuery(undefined, 'scores where listed')).toMatchObject({ text: 'scores where listed', own: false });
+    const bad = page('views/scores', viewPage('scores', 'Scores', 'scores sorted').data as string);
+    const r = viewQuery(bad, 'scores where listed');
+    expect(r).toMatchObject({ text: 'scores where listed', own: false });
+    expect(r.problem).toMatch(/^views\/scores: /);
+  });
+});

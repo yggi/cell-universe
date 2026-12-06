@@ -2,7 +2,25 @@
 // never copied, so its pages live here, beside the library's, not in it. The cells repository at the pinned tag is read
 // by cells in its worker from the files the app is built with; another tag is fetched from GitHub once and kept in a
 // dot folder. A page here is read-only; made the person's, it is copied home, its `source` its place here.
-import { CELLS, CELLS_TAG, cellsAddress, freshId, homeOf, isItem, linkTo, repositoryPage, rewrite, tagOf, under, type LibraryPage, type RepositoryPage } from '../core';
+import {
+  adapterOf,
+  cratedIn,
+  isListed,
+  type Library,
+  CELLS,
+  CELLS_TAG,
+  cellsAddress,
+  freshId,
+  homeOf,
+  isItem,
+  linkTo,
+  repositoryPage,
+  rewrite,
+  tagOf,
+  under,
+  type LibraryPage,
+  type RepositoryPage,
+} from '../core';
 import { cellsAtTag } from '../web/cells/github';
 import { remotePages, type RemotePage } from '../web/cells/client';
 import { cells } from './cells.svelte';
@@ -150,6 +168,30 @@ class Remotes {
 }
 
 export const remotes = new Remotes();
+
+const crated = new WeakMap<Library, Set<string>>();
+/**
+ * Whether a page stands in the app's lists or is for reference (decision 043): at home, listed; in a remote repository,
+ * listed where the person may write it, its repository lists its kind (its page's `lists`, else its adapter's, decision
+ * 044), or a crate of theirs holds it.
+ */
+export function listed(page: LibraryPage): boolean {
+  const lib = session.library;
+  if (!lib || lib.pages.has(page.name)) return true;
+  let inCrates = crated.get(lib);
+  if (!inCrates) crated.set(lib, (inCrates = cratedIn(lib.pages.values())));
+  return isListed(page, {
+    crated: inCrates,
+    remote: (name) => {
+      const root = remotes.rootOf(name);
+      const repository = root ? lib.pages.get(root) : undefined;
+      return repository?.kind === 'repository' ? { repository, adapter: adapterOf(repository.adapter), made: remotes.made(name) } : undefined;
+    },
+  });
+}
+
+/** Every page a query may read: the library's, then every remote repository's (decision 043). */
+export const everyPage = (): LibraryPage[] => [...(session.library?.pages.values() ?? []), ...remotes.all];
 
 /** A page by name: the library's, else a remote repository's. */
 export const pageNamed = (name: string): LibraryPage | undefined => session.library?.pages.get(name) ?? remotes.get(name);
