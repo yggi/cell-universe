@@ -1,4 +1,4 @@
-/* The controls' look (cell-universe decision 042, staged for cell-ui's ui layer, decision 059): a button, a field, a
+/* The controls' look (cell-universe decision 042, staged for cell-ui's ui layer, decision 060): a button, a field, a
    select, a box, a dot, a slider, a file picker, a busy mark and a segmented choice, drawn once for every view inside
    `.cell-ui` (an app puts the class on its root). Every rule is under `:where(.cell-ui)`, so it weighs no more than the
    bare element and an app's own rule wins. Every colour, size and step is a `--cell-ui-*` token (`tokens.ts`), its dark

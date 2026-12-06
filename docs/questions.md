@@ -45,7 +45,7 @@ Whose: the owner's, when cell-universe has a surface a studio would sit in.
 To file on cells as a handshake when cell-universe needs them, not before:
 
 - **A MIDI card sends no control change and no program change** (cells `docs/language/midi.md` @ 0db98db): a cells arpeggiator can play a device but not recall its patch or move its knobs.
-- **An outside score isn't a harmony, nothing transforms live events, no recording is a voice, and no compressor** ([cells-processors.md](cells-processors.md), checked at v0.34.0; yggi/cells#1052 to #1055): what keeps the seed's processors and any effect on a recording out of cells.
+- **Nothing transforms live events and no recording is a voice** ([cells-processors.md](cells-processors.md), checked at v0.35.0; yggi/cells#1053 and #1054): what keeps a live arpeggiator and any effect on a recording out of cells.
 - **FM has no feedback and no loops between operators** (cells `docs/language/physics.md` @ 0db98db): a DX7 patch can't be written exactly in cells, so the DX7 engine is its own.
 
 ## Devices

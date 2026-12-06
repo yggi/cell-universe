@@ -29,7 +29,7 @@
   --shadow: 0 12px 40px rgb(0 0 0 / 55%);
 }
 /* cell-ui's tokens (its decision 003), mapped to the app's for both themes (decision 025); the controls' and the ui
-   layer's (src/ui/controls.css, decision 059) the same way. */
+   layer's (src/ui/controls.css, decision 060) the same way. */
 :root {
   --cell-ui-field: var(--bg);
   --cell-ui-panel: var(--panel);

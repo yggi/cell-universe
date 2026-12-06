@@ -1,4 +1,4 @@
-// The ui layer's boundary (decision 059): what `src/ui/` holds moves to cell-ui as it is, so it imports nothing but
+// The ui layer's boundary (decision 060): what `src/ui/` holds moves to cell-ui as it is, so it imports nothing but
 // itself and Svelte, reads no colour but its own tokens, names every token once, and every token has its default in
 // `controls.css` and the app's mapping in theme.css.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ const UI = join(ROOT, 'src/ui');
 const files = readdirSync(UI).filter((f) => /\.(ts|svelte|css)$/.test(f) && !f.endsWith('.test.ts'));
 const read = (f: string) => readFileSync(join(UI, f), 'utf8');
 
-describe('the ui layer, staged for cell-ui (decision 059)', () => {
+describe('the ui layer, staged for cell-ui (decision 060)', () => {
   it('imports nothing but itself and Svelte', () => {
     for (const f of files) {
       const from = [...read(f).matchAll(/(?:^|\n)\s*import\s[^'"]*?['"]([^'"]+)['"]/g)].map((m) => m[1]!);

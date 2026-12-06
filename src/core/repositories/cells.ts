@@ -21,9 +21,9 @@ export const CELLS: Adapter = {
 };
 
 /** The tag of cells this app is built with (package.json's pin): its files are here with no network. */
-export const CELLS_TAG = 'v0.34.0';
+export const CELLS_TAG = 'v0.35.0';
 
-/** A cells repository's address, `github:yggi/cells#v0.34.0`, and back. */
+/** A cells repository's address, `github:yggi/cells#v0.35.0`, and back. */
 export const cellsAddress = (tag: string): string => `github:yggi/cells#${tag}`;
 export function tagOf(address: string | undefined): string | undefined {
   if (address === undefined) return CELLS_TAG;
