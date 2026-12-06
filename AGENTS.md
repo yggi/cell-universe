@@ -9,7 +9,7 @@ The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md]
 
 ## Tools
 
-- `npm run verify`: everything a push needs: `check` (the purity typecheck of `src/core/`, the full typecheck, svelte-check), `format:check`, the tests. Its first run in a clone points git at `.githooks/` (`tools/hooks.mjs`), whose pre-push hook runs it and blocks a push that fails; never bypass it with `--no-verify`.
+- `npm run verify`: everything a push needs: `check` (the purity typecheck of `src/core/`, the full typecheck, svelte-check with unused locals and imports refused, `tools/check.mjs`), `format:check`, the tests. Its first run in a clone points git at `.githooks/` (`tools/hooks.mjs`), whose pre-push hook runs it and blocks a push that fails; never bypass it with `--no-verify`.
 - `npm run dev`: the app; `npm run build`: the app as Pages serves it, in `dist/`; `npx vitest run src/core/format/library.test.ts`: one file while iterating.
 - `node tools/record/e2e.mjs`: Record end to end in headless Chromium, its fake microphone playing a known file, the page stalled 2000 ms mid-take, then a direct take and the first opened in the editor (about 30 s, by hand, not in verify; decisions 024 and 031).
 - `node tools/page/e2e.mjs`: a 300 s take imported and its page opened three times in headless Chromium, the app built and served as files, the waveform drawn under 100 ms, then no long task over 50 ms as its file arrives or its analysis runs (about 45 s, by hand; decision 030).
@@ -36,7 +36,7 @@ The shape is [docs/shape.md](docs/shape.md); the order of work [docs/roadmap.md]
 
 ## Rules
 
-Enforced: the purity of `src/core/`; Prettier owns whitespace; `tools/docs.test.ts` holds every docs page in `docs/INDEX.md`, every relative link resolving, every decision in `docs/MEMORY.md`.
+Enforced: the purity of `src/core/`; no unused local or import outside `node_modules/`; Prettier owns whitespace; `tools/docs.test.ts` holds every docs page in `docs/INDEX.md`, every relative link resolving, every decision in `docs/MEMORY.md`.
 
 Judgment (nothing checks these; you do):
 
