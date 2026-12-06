@@ -158,7 +158,7 @@
       <button onclick={stop} aria-label="Stop">■</button>
     </div>
 
-    <div class="params">
+    <div class="params cells">
       <label>
         <span class="label">Start ms</span><input
           type="number"
@@ -264,15 +264,7 @@
     margin: 0;
     padding: 1rem;
   }
-  .params {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-    gap: 1px;
-    background: var(--line);
-    border: 1px solid var(--line);
-  }
   .params > * {
-    background: var(--panel);
     padding: 0.55rem 0.7rem;
     display: flex;
     flex-direction: column;
@@ -282,21 +274,19 @@
   .params input[type='number'] {
     font-family: var(--mono);
     width: 100%;
-    min-height: 32px;
   }
   .gain {
     grid-column: span 2;
   }
   .gain input {
-    accent-color: var(--accent);
-    min-height: 32px;
+    width: 100%;
+    margin: auto 0;
   }
   .flags {
+    grid-column: span 2;
     flex-direction: row;
     align-items: center;
-  }
-  .flag {
-    min-height: 32px;
+    align-content: center;
   }
   .flag[aria-pressed='true'] {
     background: var(--accent);

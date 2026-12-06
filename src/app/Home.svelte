@@ -52,7 +52,7 @@
     </section>
   {/if}
 
-  <div class="meters">
+  <div class="meters cells">
     <button class="meter total" onclick={() => route.go('recordings')}>
       <span class="label">Pages</span>
       <span class="big num">{pages.length}</span>
@@ -141,11 +141,7 @@
     margin: 0 0 0.75rem;
   }
   .meters {
-    display: grid;
     grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-    gap: 1px;
-    background: var(--line);
-    border: 1px solid var(--line);
   }
   .meter {
     display: flex;

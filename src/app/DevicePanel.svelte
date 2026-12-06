@@ -51,7 +51,7 @@
   </p>
 
   {#if holding?.facts.length}
-    <dl class="readout">
+    <dl class="readout cells">
       {#each holding.facts as [k, v] (k)}<div>
           <dt class="label">{k}</dt>
           <dd class="num">{v}</dd>
@@ -140,16 +140,7 @@
   .right {
     margin-left: auto;
   }
-  .readout {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-    gap: 1px;
-    margin: 0;
-    background: var(--line);
-    border: 1px solid var(--line);
-  }
   .readout div {
-    background: var(--bg);
     padding: 0.5rem 0.7rem;
   }
   dd {

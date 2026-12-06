@@ -266,6 +266,12 @@
         A recording of the wire, both ways, kept as a <code>.midi-trace.json</code> under <code>traces/</code>: what a fact about a device can name as its source.
       </p>
     </section>
+  {:else if route.view === 'record'}
+    <section>
+      <h2 class="label">Record</h2>
+      <p class="soft small">Open an input, set the gain and the trigger on the meter, and watch a take start and end in preview; arm it, and the next take is kept.</p>
+      <p class="soft small">A take is kept raw, as the input gave it; its gain goes in the page's recipe, and the sample editor trims it on a clone.</p>
+    </section>
   {:else if route.view === 'tags'}
     <section>
       <h2 class="label">Tags</h2>
