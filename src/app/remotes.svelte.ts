@@ -208,6 +208,7 @@ class Remotes {
       check: (t) => {
         const u = spaceUrl(t, location.origin);
         if (typeof u !== 'string') return u.problem;
+        if (new URL(u).origin !== location.origin) return `A space on another origin than ${location.origin} can't be read from here: SilverBullet allows no other site`;
         return u === session.backend?.space ? 'This space keeps the library itself: its pages are already here' : null;
       },
     });
