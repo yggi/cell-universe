@@ -1,17 +1,5 @@
 <script lang="ts" module>
-  /**
-   * Where an audition plays: a device's output on a channel (1–16); an instrument of cells', the text of the cells page
-   * that takes it, rendered in cells' worker (decision 052), with drum scores offered when it is a kit; or this
-   * browser's synth when it has neither.
-   */
-  export interface AuditionTarget {
-    readonly id: string;
-    readonly label: string;
-    readonly output?: () => MIDIOutput | undefined;
-    readonly channel?: number;
-    readonly cells?: () => Promise<string>;
-    readonly drums?: boolean;
-  }
+  export type { AuditionTarget } from './auditions.svelte';
 </script>
 
 <script lang="ts">
@@ -21,15 +9,16 @@
   import { writeMidi, type ItemPage, type MidiFile } from '../core';
   import { throughOf } from '../web/cells/client';
   import { play as playWav, stop as stopWav } from './audio';
-  import { auditionFile, auditions, drumAuditions } from './auditions.svelte';
+  import { auditionFile, auditions, drumAuditions, type AuditionTarget } from './auditions.svelte';
   import { play, timed, type Playing } from './player';
   import Icon from './Icon.svelte';
 
-  let { targets, chosen }: { targets: readonly AuditionTarget[]; chosen?: string } = $props();
+  // `plays`: the pages offered, in place of the library's auditions (a score's or a processor's own page)
+  let { targets, chosen, plays }: { targets: readonly AuditionTarget[]; chosen?: string; plays?: readonly ItemPage[] } = $props();
 
   let picked = $state<string | undefined>();
   const target = $derived(targets.find((t) => t.id === (picked ?? chosen)) ?? targets[0]);
-  const list = $derived(target?.drums ? drumAuditions() : auditions());
+  const list = $derived(plays ?? (target?.drums ? drumAuditions() : auditions()));
   let octave = $state(0);
   let playing = $state<{ page: string; p: Pick<Playing, 'stop'> } | null>(null);
   let rendering = $state<string | null>(null);
@@ -95,7 +84,9 @@
       <button type="button" class="icon" aria-label="An octave up" onclick={() => (octave = Math.min(3, octave + 1))}><Icon name="plus" /></button>
     </span>
   </header>
-  {#if list.length}
+  {#if !targets.length}
+    <p class="soft">Nowhere to hear it: add the seed for cells’ instruments (in the palette, Ctrl K), or connect a Circuit Tracks.</p>
+  {:else if list.length}
     <div class="plays">
       {#each list as a (a.name)}
         {#if rendering === a.name}

@@ -2,7 +2,7 @@
 // The seed is added from the palette and its crate opened; a recording and a score of it open; the arpeggiator's page
 // runs it over the chords, and its result is saved as a score; then a fake Circuit Tracks (tools/circuit-tracks/
 // fake-device.mjs) is added, and its Synth 2 auditioned over the bassline and the arpeggio: notes on Synth 2's channel.
-// Before that, cells' bass and kit (decision 052): the bassline and a drum score rendered through each in cells' worker,
+// Before that, the bassline's page heard through cells' bass with no synth offered, and cells' bass and kit (decision 052): the bassline and a drum score rendered through each in cells' worker,
 // and a buffer of sound started.
 // SHOTS=<dir> keeps pictures.
 //   node tools/seed/e2e.mjs            (starts Vite on a free port, and stops it)
@@ -61,6 +61,18 @@ try {
     .waitFor({ timeout: 10000 })
     .catch(() => fail.push('the bassline draws no roll'));
   await shot(page, '3-bassline');
+  {
+    // a score's own page heard through cells' instruments, and no synth offered with no Circuit Tracks connected (decision 052)
+    const section = page.locator('section.audition');
+    await section.waitFor({ timeout: 10000 }).catch(() => fail.push('the bassline’s page has no audition'));
+    const through = await section.getByRole('radio').allTextContents();
+    if (!through.includes('Bass (cells)') || through.some((t) => /Synth/.test(t))) fail.push(`the bassline is offered through ${JSON.stringify(through)}`);
+    await section.getByRole('radio', { name: 'Bass (cells)' }).click();
+    const before = await page.evaluate(() => window.__buffers);
+    await section.getByRole('button', { name: 'Bassline', exact: true }).click();
+    await page.waitForFunction((n) => window.__buffers > n, before, { timeout: 30000 }).catch(() => fail.push('the bassline’s page: not heard through cells’ bass'));
+    await section.getByRole('button', { name: 'Bassline', exact: true }).click(); // stop
+  }
 
   step('the arpeggiator over the chords, saved as a score');
   await page.goto(`http://localhost:${port}/#/processors/processors/seed/arpeggiator-up`);
@@ -116,7 +128,9 @@ try {
   await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks`);
   const audition = page.locator('section.audition');
   await audition.waitFor({ timeout: 10000 });
-  await audition.getByRole('radio', { name: 'Synth 2' }).click();
+  const through = await audition.getByRole('radio').allTextContents();
+  if (!through.includes('Synth 1') || !through.includes('Pad (cells)')) fail.push(`the Circuit Tracks’ audition is offered through ${JSON.stringify(through)}`);
+  await audition.getByRole('radio', { name: 'Synth 2', exact: true }).click();
   for (const name of ['Bassline', 'Arpeggio']) {
     const before = await page.evaluate(() => window.__sent.length);
     await audition.getByRole('button', { name, exact: true }).click();

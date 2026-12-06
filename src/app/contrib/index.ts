@@ -18,6 +18,7 @@ import { seed } from './seed';
 import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
+import type { AuditionTarget } from '../auditions.svelte';
 import type { AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Screen, SettingGroup, Subject } from './types';
 import type { LibraryPage, Setting } from '../../core';
 import { fieldOf, type Fields } from '../../core';
@@ -108,6 +109,10 @@ export function dropOn(s: Subject, names: readonly string[], get: (name: string)
 const SCREENS: readonly Screen[] = PROVIDERS.flatMap((p) => p.screens ?? []);
 
 /** Every declared setting (decision 050); asked when read, so a store that imports this module may be imported by a provider. */
+/** Every audition target the providers declare now, in their order: a device's synths, then cells' instruments (decision 052). */
+export const auditionTargets = (): readonly AuditionTarget[] =>
+  [...DRIVER_PROVIDERS, ...PROVIDERS.filter((p) => !DRIVER_PROVIDERS.includes(p))].flatMap((p) => p.auditionTargets?.() ?? []);
+
 export const declaredSettings = (): readonly Setting[] => PROVIDERS.flatMap((p) => p.settings ?? []);
 
 /** The Settings view's groups, in order. */

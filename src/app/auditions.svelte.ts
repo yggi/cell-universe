@@ -4,14 +4,45 @@
 import { attachmentPath, eventEngineOf, isItem, parametersOf, processEvents, readMidi, seedToAdd, type ItemPage, type MidiFile } from '../core';
 import { sha256 } from '../web/codec';
 import { readBytes } from '../web/store';
+import { cells } from './cells.svelte';
 import { everyPage, pageNamed } from './remotes.svelte';
 import { session } from './session.svelte';
 import { route } from './route.svelte';
 
+/**
+ * Where an audition plays, as a provider declares it (decision 052): a device's output on a channel (1–16); an instrument
+ * of cells', the text of the cells page that takes it, rendered in cells' worker, offering drum scores when it is a kit;
+ * or this browser's synth when it has neither.
+ */
+export interface AuditionTarget {
+  readonly id: string;
+  readonly label: string;
+  readonly output?: () => MIDIOutput | undefined;
+  readonly channel?: number;
+  readonly cells?: () => Promise<string>;
+  readonly drums?: boolean;
+}
+
+const isCellsInstrument = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'instrument' && !!(p as ItemPage).cells;
+
+/** Every instrument of cells in the library as where an audition plays (decision 052): always offered, rendered here. */
+export function cellsTargets(): AuditionTarget[] {
+  return everyPage()
+    .filter(isCellsInstrument)
+    .sort((a, b) => a.title.localeCompare(b.title))
+    .map((p) => ({ id: p.name, label: p.title, cells: () => cells.textOf(p), drums: p.tags.includes('drums') }));
+}
+
+/** The target a page is first heard through: a kit for a drum score, else the first that isn't one. */
+export function chosenFor(page: ItemPage, targets: readonly AuditionTarget[]): string | undefined {
+  const drums = page.tags.includes('drums');
+  return (targets.find((t) => !!t.drums === drums) ?? targets[0])?.id;
+}
+
 /** Whether a page is an event processor this app runs. */
 export const isEventProcessor = (p: { kind: string }): p is ItemPage =>
   isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).stream === 'events' && !!eventEngineOf((p as ItemPage).engine);
-const isMidiScore = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'score' && (p as ItemPage).format === 'midi' && !!(p as ItemPage).attachment;
+export const isMidiScore = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'score' && (p as ItemPage).format === 'midi' && !!(p as ItemPage).attachment;
 
 /** The order auditions are offered in, by a tag each may have; the rest after, by title. */
 const ORDER = ['bassline', 'chords', 'melody', 'arpeggiator', 'step-sequencer'];

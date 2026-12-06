@@ -2,6 +2,7 @@
 // at (the library, a view, a page, a tag); a provider declares the actions it offers and the sections it shows for a
 // kind of subject, and when; the shell asks for all of them where they go (the view's head, the context, the palette)
 // and places each where its rank says. Nothing in the shell names a provider.
+import type { AuditionTarget } from '../auditions.svelte';
 import type { Component } from 'svelte';
 import type { LibraryPage, Setting } from '../../core';
 import type { View } from '../route.svelte';
@@ -142,6 +143,8 @@ export interface Provider {
   /** Settings, each shown in its group of the Settings view (decision 050). */
   readonly settings?: readonly Setting[];
   readonly settingGroups?: readonly SettingGroup[];
+  /** Where an audition may play, now (decision 052): cells' instruments always, a device's synths while it is online. */
+  readonly auditionTargets?: () => readonly AuditionTarget[];
 }
 
 /** Typed declarations: an action or a section for one kind of subject, its subject typed by `on`. */
