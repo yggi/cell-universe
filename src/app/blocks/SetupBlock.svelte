@@ -22,6 +22,8 @@
     return c;
   });
   const usb = $derived(graph.wires.filter((w) => w.via === 'usb'));
+  // the jacks used one way or another (decision 055): each in its mode in this setup, chosen on its page
+  const moded = $derived(graph.nodes.flatMap((n) => n.jacks.filter((j) => j.modes.length > 1).map((j) => ({ node: n, jack: j }))));
   const cables = $derived(graph.wires.filter((w) => w.via === 'cable'));
   const SAY: Record<WireState, string> = { verified: 'checked', failed: 'failed', unverified: 'unverified', absent: 'absent' };
 
@@ -136,6 +138,28 @@
       </ul>
     {:else}<p class="soft">{page ? 'None declared yet: add how the devices are cabled below.' : 'Save this setup as a page to declare how the devices are cabled.'}</p>{/if}
   </div>
+
+  {#if moded.length}
+    <h3 class="label">Modes</h3>
+    <ul class="modes">
+      {#each moded as { node, jack } (`${node.id}:${jack.id}`)}
+        {@const chosen = node.modes[jack.id] ?? jack.modes[0]!.id}
+        <li>
+          <span class="what">{node.title} · {jack.label}</span>
+          {#if page}
+            <select
+              value={chosen}
+              aria-label="{node.title}'s {jack.label} used as"
+              onchange={(e) => setups.setMode(page, node, jack, (e.currentTarget as HTMLSelectElement).value)}
+            >
+              {#each jack.modes as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
+            </select>
+          {:else}<span class="soft">{jack.modes.find((m) => m.id === chosen)?.label}</span>{/if}
+        </li>
+      {/each}
+    </ul>
+    {#if !page}<p class="soft small">Save this setup as a page to choose how its jacks are used.</p>{/if}
+  {/if}
 
   {#if page}
     <form class="add" onsubmit={(e) => (e.preventDefault(), add())}>
@@ -252,6 +276,20 @@
   }
   .small {
     font-size: 0.8rem;
+  }
+  .modes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  .modes li {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    min-height: 40px;
+    padding: 0.3rem 0.25rem;
+    border-bottom: 1px solid var(--line);
   }
   .add {
     display: flex;

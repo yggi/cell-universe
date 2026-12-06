@@ -11,8 +11,9 @@ const device = (name: string, driver: string, extra = ''): DevicePage =>
 const ct = device('ct', 'circuit-tracks', 'port: Circuit Tracks\n');
 const ep = device('ep', 'ep-133', 'port: EP-133 KO II\n');
 const card = device('card', 'soundcard', 'audio: Scarlett 2i2 USB\n');
-const pages = new Map([ct, ep, card].map((d) => [d.name, d]));
-const graph = (s: Pick<SetupPage, 'devices' | 'routes'>) => graphOf(s, (n) => pages.get(n), driverOf);
+const mixer = device('l6max', 'zoom-livetrak-l6max', 'port: L6max Mixer Control Port\naudio: ZOOM L6max\n');
+const pages = new Map([ct, ep, card, mixer].map((d) => [d.name, d]));
+const graph = (s: Pick<SetupPage, 'devices' | 'routes' | 'modes'>) => graphOf(s, (n) => pages.get(n), driverOf);
 const title = (n: string) => (n === COMPUTER ? 'the computer' : (pages.get(n)?.title ?? n));
 
 const EPCT = 'audio:cable:devices/ep>devices/ct:output.audio.out>inputs.audio.in';
@@ -48,6 +49,30 @@ describe('a setup (decision 048)', () => {
     expect((page('setups/studio', text) as SetupPage).places).toEqual([places[0], { node: 'devices/ct', x: 0, y: 120 }]);
     const odd = page('setups/odd', '---\nkind: setup\nplaces:\n  - node: "[[devices/ct]]"\n    x: 1\n  - nowhere\n  - node: computer\n    x: 1\n    y: 2\n---\n') as SetupPage;
     expect(odd.places).toEqual([{ node: COMPUTER, x: 1, y: 2 }]);
+  });
+
+  it('uses a jack in the mode the setup names, its first where none, passing by a mode it can’t read (decision 055)', () => {
+    const modes = [
+      { device: 'devices/l6max', jack: 'usb', mode: 'stereo-mix' },
+      { device: 'devices/l6max', jack: 'midi-out', mode: 'thru' },
+    ];
+    const text = writePage({ frontmatter: setupFrontmatter('Mix', '2026-12-06T12:00:00Z', { devices: ['devices/l6max'], routes: [], modes }), body: '' });
+    const read = page('setups/mix', text) as SetupPage;
+    expect(read.modes).toEqual(modes);
+    const odd = page(
+      'setups/odd',
+      '---\nkind: setup\nmodes:\n  - device: "[[devices/l6max]]"\n    jack: usb\n  - nothing\n  - device: "[[devices/l6max]]"\n    jack: usb\n    mode: files\n---\n',
+    ) as SetupPage;
+    expect(odd.modes).toEqual([{ device: 'devices/l6max', jack: 'usb', mode: 'files' }]);
+
+    const usbOut = (g: ReturnType<typeof graph>) => g.nodes.find((n) => n.id === 'devices/l6max')!.anchors.find((a) => a.key === 'usb.audio.out')?.stream.channels;
+    expect(usbOut(graph({ devices: ['devices/l6max'], routes: [] }))).toBe(14);
+    expect(usbOut(graph({ devices: ['devices/l6max'], routes: [], modes }))).toBe(2);
+    // a mode its jack doesn't have is passed by
+    expect(usbOut(graph({ devices: ['devices/l6max'], routes: [], modes: [{ device: 'devices/l6max', jack: 'usb', mode: 'loud' }] }))).toBe(14);
+    // in file transfer, its USB cable carries no audio or MIDI to the computer
+    const files = graph({ devices: ['devices/l6max'], routes: [], modes: [{ device: 'devices/l6max', jack: 'usb', mode: 'files' }] });
+    expect(files.wires.filter((w) => w.via === 'usb')).toEqual([]);
   });
 
   it('names what is wrong with a route, passes by a signal it doesn’t know, and is refused in a library of version 3', () => {

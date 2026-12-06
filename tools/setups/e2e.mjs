@@ -208,6 +208,19 @@ try {
   await page.waitForFunction(() => !document.body.innerText.includes('Back to columns'), null, { timeout: 10000 });
   expect(!(await studio()).includes('places:'), 'the places forgotten');
 
+  step("the Circuit Tracks' MIDI Thru used as a duplicate of its Out: written on the page, its anchor's way changed");
+  await page.getByLabel("Circuit Tracks's MIDI Thru used as").selectOption('duplicate');
+  await page.waitForFunction(
+    async () => {
+      const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
+      return (await (await dir.getFileHandle('studio.md')).getFile()).text().then((t) => t.includes('mode: duplicate'));
+    },
+    null,
+    { timeout: 10000 },
+  );
+  const moded = await studio();
+  expect(moded.includes('jack: midi-thru') && moded.includes('device: "[[devices/circuit-tracks]]"'), `the mode written:\n${moded}`);
+
   const text = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
     return (await (await dir.getFileHandle('studio.md')).getFile()).text();

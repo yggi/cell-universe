@@ -15,6 +15,7 @@ import {
   withKey,
   writePage,
   type DevicePage,
+  type Jack,
   type Node,
   type Place,
   type Route,
@@ -29,7 +30,7 @@ import { editPage } from './pages.svelte';
 import { now, session } from './session.svelte';
 
 /** A setup's devices and routes: a page's, or the current one's. */
-export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places'>;
+export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes'>;
 /** A setup's graph: its nodes and wires. */
 export type Graph = { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] };
 
@@ -134,6 +135,15 @@ class Setups {
       (t) => withKey(t, 'places', yaml),
       places ? `Kept where ${page.title}'s devices stand.` : `${page.title}'s devices stand in their columns again.`,
     );
+  }
+
+  /** A jack used in another of its modes on a setup's page, with an Undo (decision 055); its first mode is written as no entry. */
+  setMode(page: SetupPage, node: Node, jack: Jack, mode: string) {
+    const rest = (page.modes ?? []).filter((m) => !(m.device === node.id && m.jack === jack.id));
+    const modes = jack.modes[0]?.id === mode ? rest : [...rest, { device: node.id, jack: jack.id, mode }];
+    const label = jack.modes.find((m) => m.id === mode)?.label ?? mode;
+    const yaml = modes.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, modes }).modes : undefined;
+    return editPage('Changing a jack’s mode…', page, (t) => withKey(t, 'modes', yaml), `${node.title}'s ${jack.label} is used as ${label} in ${page.title}.`);
   }
 
   /** A route taken off a setup's page, with an Undo. */

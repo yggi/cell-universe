@@ -38,6 +38,15 @@ export interface Node {
   readonly driver?: Driver;
   readonly jacks: readonly Jack[];
   readonly anchors: readonly Anchor[];
+  /** Its jacks' modes in this setup, by jack id, where not their first (decision 055). */
+  readonly modes: Readonly<Record<string, string>>;
+}
+
+/** A device's jacks' modes in a setup, by jack id: the setup's `modes` for it, each naming a mode its jack has. */
+export function modesIn(setup: Pick<SetupPage, 'modes'>, device: string, jacks: readonly Jack[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of setup.modes ?? []) if (m.device === device && jacks.some((j) => j.id === m.jack && j.modes.some((x) => x.id === m.mode))) out[m.jack] = m.mode;
+  return out;
 }
 
 /** What is plugged in now, by device page: its MIDI ports, its audio interface's input (heard here) and output (played to). */
@@ -105,19 +114,28 @@ export function usbWires(device: DevicePage, driver: Driver | undefined, modes: 
 
 /** A setup's nodes and wires: the computer, its devices (its page's and the routes' ends), their USB wires, its routes. */
 export function graphOf(
-  setup: Pick<SetupPage, 'devices' | 'routes'>,
+  setup: Pick<SetupPage, 'devices' | 'routes' | 'modes'>,
   pageOf: (name: string) => DevicePage | undefined,
   driverOf: (id: string) => Driver | undefined,
 ): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {
   const names = [...new Set([...setup.devices, ...setup.routes.flatMap((r) => [r.from, r.to])])].filter((n) => n !== COMPUTER);
-  const nodes: Node[] = [{ id: COMPUTER, title: 'This computer', jacks: COMPUTER_JACKS, anchors: anchorsOf(COMPUTER_JACKS) }];
+  const nodes: Node[] = [{ id: COMPUTER, title: 'This computer', jacks: COMPUTER_JACKS, anchors: anchorsOf(COMPUTER_JACKS), modes: {} }];
   const wires: Wire[] = [];
   for (const name of names) {
     const device = pageOf(name);
     const driver = device ? driverOf(device.driver) : undefined;
     const jacks = device ? jacksOf(device, driver) : [];
-    nodes.push({ id: name, title: device?.title ?? name.split('/').pop()!, ...(device ? { device } : {}), ...(driver ? { driver } : {}), jacks, anchors: anchorsOf(jacks) });
-    if (device) wires.push(...usbWires(device, driver));
+    const modes = modesIn(setup, name, jacks);
+    nodes.push({
+      id: name,
+      title: device?.title ?? name.split('/').pop()!,
+      ...(device ? { device } : {}),
+      ...(driver ? { driver } : {}),
+      jacks,
+      anchors: anchorsOf(jacks, modes),
+      modes,
+    });
+    if (device) wires.push(...usbWires(device, driver, modes));
   }
   const anchors = (n: string) => nodes.find((x) => x.id === n)?.anchors ?? [];
   for (const route of setup.routes) {
@@ -158,7 +176,7 @@ export function listenPath(wires: readonly Wire[], wire: Wire, nodes: readonly N
     const node = nodes.find((n) => n.id === at);
     const declared = node?.driver?.through !== undefined || !!node?.jacks.some((j) => j.modes.some((m) => m.through));
     if (!node || !declared || !from.in || !next.out) return !(from.from === COMPUTER && from.via === 'usb' && next.via === 'usb');
-    return passes(node.driver?.through, node.jacks, {}, from.in, next.out);
+    return passes(node.driver?.through, node.jacks, node.modes, from.in, next.out);
   };
   if (wire.signal !== 'audio') return undefined;
   const audio = wires.filter((w) => w.signal === 'audio' && w.from !== COMPUTER);
@@ -229,7 +247,7 @@ export function narrow(
 }
 
 /** A setup's page, written from its devices and routes (decision 048). */
-export function setupFrontmatter(title: string, added: string, setup: Pick<SetupPage, 'devices' | 'routes' | 'places'>): { [key: string]: YamlValue } {
+export function setupFrontmatter(title: string, added: string, setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes'>): { [key: string]: YamlValue } {
   const end = (n: string) => (n === COMPUTER ? COMPUTER : linkTo(n));
   return {
     kind: 'setup',
@@ -245,5 +263,6 @@ export function setupFrontmatter(title: string, added: string, setup: Pick<Setup
       ...(r.note ? { note: r.note } : {}),
     })),
     ...(setup.places?.length ? { places: setup.places.map((p) => ({ node: end(p.node), x: Math.round(p.x), y: Math.round(p.y) })) } : {}),
+    ...(setup.modes?.length ? { modes: setup.modes.map((m) => ({ device: linkTo(m.device), jack: m.jack, mode: m.mode })) } : {}),
   };
 }
