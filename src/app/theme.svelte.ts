@@ -17,6 +17,16 @@ class Theme {
     this.apply();
   }
 
+  /** cell-ui's look for a plain view (a waveform, a spectrogram): `flat` on dark, `ink` on light, whose blend multiplies. */
+  get look(): string {
+    return this.mode === 'dark' ? 'flat' : 'ink';
+  }
+
+  /** cell-ui's look for a live trace (a scope, a spectrum): the glowing `amber` on dark. */
+  get tube(): string {
+    return this.mode === 'dark' ? 'amber' : 'ink';
+  }
+
   toggle(): void {
     this.mode = this.mode === 'dark' ? 'light' : 'dark';
     try {

@@ -1,7 +1,8 @@
 // Record's end-to-end check (issue #14, decision 024), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // Chromium's fake microphone plays a known file in a loop; the check records one take with the page's main thread
 // blocked for 2000 ms in the middle of it, then requires the take to follow the file at one lag throughout, nothing
-// dropped or repeated, its pre-roll and length as set; and before that, that previewing keeps nothing on disk.
+// dropped or repeated, its pre-roll and length as set; and before that, that previewing keeps nothing on disk;
+// after it, the take saved and its edge dragged and a cut placed in the sample editor. SHOTS=<dir> keeps pictures.
 //   node tools/record/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -51,7 +52,7 @@ const browser = await chromium.launch({
   args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}`, '--autoplay-policy=no-user-gesture-required'],
 });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage(process.env.SHOTS ? { viewport: { width: 1280, height: 1900 } } : {});
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   step('opening the page');
@@ -142,6 +143,30 @@ try {
   if (weakest < 0.8) fail.push(`a window correlates ${weakest.toFixed(3)} with the file`);
   if (Math.abs(preRoll - 0.05) > 0.001) fail.push(`pre-roll ${preRoll} s, not 50 ms`);
   if (Math.abs(length - 3.35) > 0.02) fail.push(`take is ${length} s, not 3 s of noise and 300 ms of release and 50 ms before it`);
+  if (process.env.SHOTS) await page.locator('section.take').screenshot({ path: `${process.env.SHOTS}/record.png` });
+
+  // The take saved opens as its page, where the editor's edge is dragged on the waveform and a cut placed (decision 028).
+  step('editing the take');
+  await page.locator('.takes article').getByRole('button', { name: 'Save' }).click();
+  const wave = page.locator('.editor .wave');
+  await wave.waitFor({ timeout: 15000 });
+  await page.waitForTimeout(500);
+  const box = await wave.boundingBox();
+  const startField = page.getByLabel('Start ms');
+  const before = Number(await startField.inputValue());
+  await page.mouse.move(box.x + 1, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const after = Number(await startField.inputValue());
+  const want = 0.25 * length * 1000;
+  console.log(`edit: the start edge dragged from ${before} ms to ${after} ms (a quarter of the view is ${want.toFixed(0)} ms)`);
+  if (Math.abs(after - want) > length * 1000 * 0.02) fail.push(`the start edge landed at ${after} ms, not about ${want.toFixed(0)} ms`);
+  await page.getByRole('button', { name: /^Chop/ }).click();
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
+  if (!(await page.getByRole('button', { name: 'Chop into 2' }).isVisible())) fail.push('a tap in Chop placed no cut');
+  if (!(await page.locator('.editor .graph canvas').isVisible())) fail.push('the editor shows no spectrogram');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/editor.png`, fullPage: true });
 } catch (e) {
   fail.push(String(e));
 } finally {

@@ -79,23 +79,3 @@ export function renditionKey(hash: string, recipe: Recipe, target: Target): stri
     .join(',');
   return `${hash}|${r}|${target.rate}/1/16|r${RENDITION}`;
 }
-
-/** A waveform's outline: for each of `n` columns the lowest and highest sample in it. */
-export function peaks(samples: Float32Array, n: number): { readonly min: Float32Array; readonly max: Float32Array } {
-  const min = new Float32Array(n);
-  const max = new Float32Array(n);
-  for (let c = 0; c < n; c++) {
-    const a = Math.floor((c * samples.length) / n);
-    const b = Math.max(a + 1, Math.floor(((c + 1) * samples.length) / n));
-    let lo = 0;
-    let hi = 0;
-    for (let i = a; i < b && i < samples.length; i++) {
-      const v = samples[i]!;
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
-    }
-    min[c] = lo;
-    max[c] = hi;
-  }
-  return { min, max };
-}

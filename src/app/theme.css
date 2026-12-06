@@ -25,6 +25,15 @@
   --k-other: #a0a8b4;
   --shadow: 0 12px 40px rgb(0 0 0 / 55%);
 }
+/* cell-ui's tokens (its decision 003), mapped to the app's for both themes (decision 025). */
+:root {
+  --cell-ui-face: var(--bg);
+  --cell-ui-grid: color-mix(in srgb, var(--text) 8%, transparent);
+  --cell-ui-ink: var(--faint);
+  --cell-ui-beam: var(--accent);
+  --cell-ui-warn: var(--accent);
+  --cell-ui-hot: var(--warn);
+}
 :root[data-theme='light'] {
   color-scheme: light;
   --bg: #f4f5f7;

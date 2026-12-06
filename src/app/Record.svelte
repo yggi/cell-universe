@@ -3,13 +3,16 @@
   // set on the meter, the take's state previewed on the live input until the record toggle is armed, and then
   // recorded; a take kept raw, its gain in the page's recipe. The views are cell-ui's (decision 025).
   import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
-  import { LevelMeter, Scope, Waveform } from '@yggi/cell-ui/widgets';
+  import { LevelMeter, Scope, Spectrograph, Spectrum, Waterfall, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
   import { TAKE_BOUNDS } from '../core';
   import { recorder as r, type Pending } from './record.svelte';
+  import { theme } from './theme.svelte';
 
   let devices = $state.raw<InputDevice[]>([]);
   const titles = $state<Record<string, string>>({});
+  /** Each take's view, seconds, shared by its waveform and its spectrogram. */
+  const views = $state<Record<string, [number, number]>>({});
   // The title a take is saved under when none is typed: its time, as a name.
   const titleOf = (p: Pending) =>
     `Take ${p.at
@@ -117,7 +120,9 @@
             )}{#if r.last.end && r.last.end.kind === 'end'}, ended at {since(r.last.end.to)} ({r.last.end.why}){/if}{/if}.
         </p>
       </div>
-      <div class="scope"><Scope tap={r.capture.tap} look="amber" ms={20} label="The input, as a scope" /></div>
+      <div class="scope"><Scope tap={r.capture.tap} look={theme.tube} ms={20} label="The input, as a scope" /></div>
+      <div class="spectrum"><Spectrum tap={r.capture.tap} look={theme.tube} pitch label="The input's spectrum" /></div>
+      <div class="waterfall"><Waterfall tap={r.capture.tap} look={theme.look} seconds={6} label="The input's last 6 seconds, as a waterfall" /></div>
     </section>
   {/if}
 </div>
@@ -127,7 +132,8 @@
     <h2>Takes to keep</h2>
     {#each r.pending as p (p.path)}
       <article>
-        <div class="wave"><Waveform take={{ channels: p.channels, sampleRate: p.rate }} label="The take" /></div>
+        <div class="wave"><Waveform take={{ channels: p.channels, sampleRate: p.rate }} bind:view={views[p.path]} look={theme.look} label="The take" /></div>
+        <div class="graph"><Spectrograph take={{ channels: p.channels, sampleRate: p.rate }} bind:view={views[p.path]} look={theme.look} label="The take's spectrogram" /></div>
         <div class="row">
           <input class="text" bind:value={titles[p.path]} placeholder={titleOf(p)} aria-label="Title" />
           <span class="soft">
@@ -160,13 +166,6 @@
     background: var(--panel);
     padding: 0 var(--gap) var(--gap);
     min-width: 0;
-    /* cell-ui's tokens, mapped to the app's (cell-ui decision 003) */
-    --cell-ui-face: var(--bg);
-    --cell-ui-grid: color-mix(in srgb, var(--text) 8%, transparent);
-    --cell-ui-ink: var(--faint);
-    --cell-ui-beam: var(--accent);
-    --cell-ui-warn: var(--accent);
-    --cell-ui-hot: var(--warn);
   }
   .take {
     display: grid;
@@ -174,16 +173,23 @@
     gap: 0 var(--gap);
   }
   .take h2,
-  .take .scope {
+  .take .scope,
+  .take .spectrum,
+  .take .waterfall {
     grid-column: 1 / -1;
   }
   .meter {
     height: 18rem;
     padding-bottom: 1.5rem;
   }
-  .scope {
+  .scope,
+  .spectrum,
+  .waterfall {
     height: 10rem;
     margin-top: var(--gap);
+  }
+  .waterfall {
+    height: 12rem;
   }
   .takes {
     margin-top: var(--gap);
@@ -194,7 +200,10 @@
   }
   .wave {
     height: 7rem;
-    margin-bottom: 0.5rem;
+  }
+  .graph {
+    height: 7rem;
+    margin: 2px 0 0.5rem;
   }
   .row {
     display: flex;
