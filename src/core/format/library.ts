@@ -3,7 +3,7 @@
  * as a whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
  */
 
-import { readPage, writePage, type Frontmatter, type Problem } from './page';
+import { pageLines, readPage, writePage, type Frontmatter, type Problem } from './page';
 import { writeYaml, type YamlValue } from './yaml';
 
 /** The format this reader writes, as the library's page names it. */
@@ -701,18 +701,17 @@ export function rewrite(text: string, key: string, value: (old: string) => strin
   if ('problems' in page) return undefined;
   const line = page.lines[key];
   const old = page.frontmatter[key];
-  const lines = text.split('\n');
+  const { lines, close, join } = pageLines(text);
   if (line === undefined && add !== undefined && lines[0] === '---') {
-    const close = lines.indexOf('---', 1);
     if (close < 0) return undefined;
     lines.splice(close, 0, `${to}: ${add}`);
-    return lines.join('\n');
+    return join(lines);
   }
   if (line === undefined || typeof old !== 'string') return undefined;
   const next = value(old);
   if (next === undefined) return undefined;
   lines[line - 1] = `${to}: ${next}`;
-  return lines.join('\n');
+  return join(lines);
 }
 
 /** A YAML scalar written as the subset writes it: plain when it reads back the same, else quoted. */

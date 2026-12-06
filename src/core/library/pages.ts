@@ -5,7 +5,7 @@
  */
 import { slug, type LibraryFile } from '../circuit/pack';
 import { attachmentPath, linksOf, type Library, type LibraryPage } from '../format/library';
-import { readPage, writePage } from '../format/page';
+import { pageLines, readPage, writePage } from '../format/page';
 import { writeYaml, type YamlValue } from '../format/yaml';
 
 /**
@@ -22,19 +22,18 @@ export function withKey(text: string, key: string, value: YamlValue | undefined)
           .replace(/\n$/, '')
           .split('\n');
   if (!page.fenced) return value === undefined ? { text } : { text: `---\n${written.join('\n')}\n---\n${text}` };
-  const lines = text.split('\n');
-  const close = lines.indexOf('---', 1);
+  const { lines, close, join } = pageLines(text);
   const at = page.lines[key];
   if (at === undefined) {
     if (value === undefined) return { text };
     lines.splice(close, 0, ...written);
-    return { text: lines.join('\n') };
+    return { text: join(lines) };
   }
   // the key's block: its line, then every line indented under it, up to the next key or the closing line
   let end = at;
   while (end < close && end < lines.length && (lines[end]!.startsWith(' ') || lines[end]!.startsWith('-') || lines[end] === '')) end++;
   lines.splice(at - 1, end - at + 1, ...written);
-  return { text: lines.join('\n') };
+  return { text: join(lines) };
 }
 
 /** A tag as the library keeps it: lower case, its words joined by `-`, nothing but letters, digits, `-`, `_` and `/`. */

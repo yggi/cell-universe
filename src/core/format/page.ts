@@ -24,6 +24,17 @@ export interface Page {
   readonly lines: { readonly [key: string]: number };
 }
 
+/**
+ * A page's text as lines, for an edit that rewrites a few of them: the line ending it was written with (`\r\n` from a
+ * Windows folder, else `\n`), and the index of the line closing its frontmatter, -1 when it has none. `join` writes the
+ * lines back with the page's own ending.
+ */
+export function pageLines(text: string): { readonly lines: string[]; readonly close: number; readonly join: (lines: readonly string[]) => string } {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(/\r?\n/);
+  return { lines, close: lines[0] === '---' ? lines.indexOf('---', 1) : -1, join: (l) => l.join(eol) };
+}
+
 /** A page's text read into its frontmatter and prose, or what is wrong with its frontmatter. */
 export function readPage(markdown: string): Page | { readonly problems: readonly Problem[] } {
   const lines = markdown.split(/\r?\n/);
