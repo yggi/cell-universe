@@ -5,8 +5,11 @@
   import { here } from './here.svelte';
   import { session } from './session.svelte';
 
-  let { subject = here.subject }: { subject?: Subject } = $props();
-  const all = $derived(actionsHere(subject));
+  import type { Rank } from './contrib/types';
+
+  /** `only` the actions of these ranks (a card's primary); `keys`: whether a key an action names runs it from here. */
+  let { subject = here.subject, only, keys = true }: { subject?: Subject; only?: readonly Rank[]; keys?: boolean } = $props();
+  const all = $derived(actionsHere(subject).filter((a) => !only || only.includes(a.rank ?? 'shown')));
   const bar = $derived(all.filter((a) => (a.rank ?? 'shown') !== 'more'));
   const more = $derived(all.filter((a) => a.rank === 'more').sort((a, b) => Number(!!a.danger) - Number(!!b.danger)));
   const off = (a: Action) => session.busy && !a.idle;
@@ -38,7 +41,7 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!keys || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     const a = all.find((x) => x.key === e.key);
     if (a && !off(a)) {
       e.preventDefault();

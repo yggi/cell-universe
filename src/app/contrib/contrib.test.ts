@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORMAT, parseQuery, readLibrary, runQuery } from '../../core';
-import { actionsAnywhere, actionsHere, columnsFor, FIELDS, PROVIDERS, sectionsHere } from './index';
+import { actionsAnywhere, actionsHere, blocksHere, columnsFor, FIELDS, PROVIDERS, sectionsHere } from './index';
 
 const lib = readLibrary({
   'universe.md': `---\nformat: ${FORMAT}\n---\n`,
@@ -62,5 +62,17 @@ describe('what the providers offer where', () => {
       'c.md': '---\nkind: crate\ntitle: C\nmembers: ["[[s/kick]]"]\n---\n',
     }).pages.get('c')!;
     expect(ids(actionsHere({ type: 'pages', pages, in: crate }))[0]).toBe('take-out');
+  });
+
+  it("draws a page's body from its blocks, a driver's standing in for the generic, a card only the compact", () => {
+    expect(ids(blocksHere(page('devices/ct')))).toEqual(['device', 'ct-synths', 'controls']);
+    expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths']);
+    expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
+    expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw
+  });
+
+  it('offers a recording as each driver hears it', () => {
+    const wav = readLibrary({ 'universe.md': `---\nformat: ${FORMAT}\n---\n`, 'k.md': '---\nkind: recording\ntitle: K\nfile: k.wav\nformat: wav\n---\n' }).pages.get('k')!;
+    expect(ids(actionsHere({ type: 'page', page: wav }))).toEqual(expect.arrayContaining(['hear-ct', 'hear-ep']));
   });
 });

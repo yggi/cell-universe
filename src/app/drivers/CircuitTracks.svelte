@@ -1,10 +1,11 @@
 <script lang="ts">
   // The Circuit Tracks' panel: its two synths, each with the patch in its working memory (CIRCUIT-HACKS-RC, read).
-  import { categoryName, isItem } from '../../core';
+  import { categoryName, isItem, type DevicePage } from '../../core';
+  import { devices } from '../devices.svelte';
   import { session } from '../session.svelte';
-  import type { DriverViewProps } from './index';
 
-  let { holding, compact }: DriverViewProps = $props();
+  let { page, compact = false }: { page: DevicePage; compact?: boolean } = $props();
+  const holding = $derived(devices.holdingOf(page));
   const items = $derived([...(session.library?.pages.values() ?? [])].filter(isItem));
   const synths = $derived(
     [1, 2].map((n) => {

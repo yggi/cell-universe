@@ -1,6 +1,8 @@
 // Every provider, and the questions the shell asks of them (decision 034): the actions for a subject, in a view's head
 // and in the palette; the sections of the context. A new provider is one line here.
 import { route } from '../route.svelte';
+import { DRIVER_PROVIDERS } from '../drivers';
+import { bodies } from './bodies';
 import { columns } from './columns';
 import { deviceProvider } from './devices';
 import { features } from './features';
@@ -9,24 +11,25 @@ import { page } from './page';
 import { sections } from './sections';
 import { ticked } from './selection';
 import { tags } from './tags';
-import type { AnyAction, AnySection, Column, Rank, Subject } from './types';
+import type { AnyAction, AnyBlock, AnySection, Column, Rank, Subject } from './types';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
 
-export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked];
+export const PROVIDERS = [library, page, deviceProvider, tags, features, sections, columns, ticked, bodies, ...DRIVER_PROVIDERS];
 
 const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
 const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);
+const BLOCKS: readonly AnyBlock[] = PROVIDERS.flatMap((p) => p.blocks ?? []);
 const COLUMNS: readonly Column[] = PROVIDERS.flatMap((p) => p.columns ?? []);
 const RANK: Record<Rank, number> = { primary: 0, shown: 1, more: 2 };
 
 /** Whether a declaration answers a subject: the same type, in its views if it names any, and its own `when`. */
-function fits(d: AnyAction | AnySection, s: Subject): boolean {
+function fits(d: AnyAction | AnySection | AnyBlock, s: Subject): boolean {
   const view = s.type === 'view' ? s.view : route.view;
   // a library action stands in the heads of the views it names; one that names none is the palette's only
-  if (d.on === 'library') return !!d.views?.includes(view) && (!d.when || (d.when as (s: Subject) => boolean)(s));
+  if (d.on === 'library') return 'views' in d && !!d.views?.includes(view) && (!d.when || (d.when as (s: Subject) => boolean)(s));
   if (d.on !== s.type) return false;
-  if (d.views && !d.views.includes(view)) return false;
+  if ('views' in d && d.views && !d.views.includes(view)) return false;
   return !d.when || (d.when as (s: Subject) => boolean)(s);
 }
 
@@ -46,6 +49,13 @@ export function actionsAnywhere(s: Subject): AnyAction[] {
 /** The context's sections for where the person is, in order. */
 export function sectionsHere(s: Subject): AnySection[] {
   return SECTIONS.filter((d) => fits(d, s)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+}
+
+/** A subject's body: every block that fits it (in a card, those shown compact), less those another stands in for, in order. */
+export function blocksHere(s: Subject, compact = false): AnyBlock[] {
+  const fit = BLOCKS.filter((b) => fits(b, s) && (!compact || b.compact));
+  const replaced = new Set(fit.map((b) => b.replaces).filter(Boolean));
+  return fit.filter((b) => !replaced.has(b.id)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
 /** Every column as a query's field, by its id. */
@@ -71,4 +81,4 @@ export function columnsFor(kinds: readonly string[], select?: readonly string[])
   return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-export type { AnyAction, AnySection, Column, Subject };
+export type { AnyAction, AnyBlock, AnySection, Column, Subject };

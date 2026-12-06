@@ -1,9 +1,9 @@
 <script lang="ts">
   // The person's devices (decision 013): found on the MIDI ports and not yet added, then those in the library, each as a
-  // panel its driver fills (decision 017). The MIDI connection and the drivers are in the context pane.
+  // card of the blocks its providers show compact, its driver's among them (decisions 017 and 037). The MIDI connection and the drivers are in the context pane.
   import ViewHead from './ViewHead.svelte';
   import type { DevicePage } from '../core';
-  import DevicePanel from './DevicePanel.svelte';
+  import Blocks from './Blocks.svelte';
   import { devices } from './devices.svelte';
   import { session } from './session.svelte';
 
@@ -41,7 +41,7 @@
 <h2 class="label">In the library</h2>
 {#if mine.length}
   <div class="panels">
-    {#each mine as page (page.name)}<DevicePanel {page} compact />{/each}
+    {#each mine as page (page.name)}<section class="card"><Blocks subject={{ type: 'page', page }} compact /></section>{/each}
   </div>
 {:else}
   <p class="soft">None yet: plug one in, connect MIDI, and add it when it is found.</p>
@@ -89,5 +89,14 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .card {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    min-width: 0;
   }
 </style>

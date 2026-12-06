@@ -53,9 +53,29 @@ export interface Section<T extends SubjectType = SubjectType> {
   readonly text?: readonly string[];
 }
 
+/**
+ * A block of a subject's body (decision 037), as SilverBullet's widgets: what a page shows in the centre, declared for
+ * the pages it fits. All that fit are shown, in order; one that `replaces` another stands in for it (a driver's panel for
+ * the generic slots). A component is given the subject, or what `props` makes of it; or a line of text.
+ */
+export interface Block<T extends SubjectType = SubjectType> {
+  readonly id: string;
+  readonly on: T;
+  readonly when?: (s: SubjectOf<T>) => boolean;
+  /** Lower first. */
+  readonly order?: number;
+  readonly replaces?: string;
+  /** Shown in a subject's card too (a device on the devices view), told it is compact. */
+  readonly compact?: boolean;
+  readonly component?: Component<any>;
+  readonly props?: (s: SubjectOf<T>, compact: boolean) => Record<string, unknown>;
+  readonly text?: string | ((s: SubjectOf<T>) => string);
+}
+
 /** An action or a section for one kind of subject or another. */
 export type AnyAction = { [T in SubjectType]: Action<T> }[SubjectType];
 export type AnySection = { [T in SubjectType]: Section<T> }[SubjectType];
+export type AnyBlock = { [T in SubjectType]: Block<T> }[SubjectType];
 
 /** What one provider offers. */
 export interface Provider {
@@ -63,11 +83,13 @@ export interface Provider {
   readonly actions?: readonly AnyAction[];
   readonly sections?: readonly AnySection[];
   readonly columns?: readonly Column[];
+  readonly blocks?: readonly AnyBlock[];
 }
 
 /** Typed declarations: an action or a section for one kind of subject, its subject typed by `on`. */
 export const action = <T extends SubjectType>(a: Action<T>): AnyAction => a as unknown as AnyAction;
 export const section = <T extends SubjectType>(s: Section<T>): AnySection => s as unknown as AnySection;
+export const block = <T extends SubjectType>(b: Block<T>): AnyBlock => b as unknown as AnyBlock;
 
 /** A column of a table of pages, and a field a query can name (decision 035): its value for a page, how it is shown. */
 export interface Column {
