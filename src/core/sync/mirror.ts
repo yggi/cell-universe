@@ -8,6 +8,7 @@
 
 import { readPage, writePage, type Page } from '../format/page';
 import type { YamlValue } from '../format/yaml';
+import type { Sha256 } from '../format/names';
 
 /** A file on one side: its path from the library's root, and a token that changes when its bytes do. */
 export interface Entry {
@@ -15,21 +16,42 @@ export interface Entry {
   readonly token: string;
 }
 
+/**
+ * What a write or a deletion expects a side to hold of a path, so a change made there since the sync listed it is never
+ * overwritten (cell-universe#104): nothing, or the file as listed, with its bytes' SHA-256 where the sync knows them.
+ */
+export type Expect = { readonly absent: true } | { readonly token: string; readonly hash?: string };
+
+/** A side's refusal of a write or a deletion: the path isn't as the sync listed it, changed there since. */
+export class ChangedSince extends Error {
+  constructor(
+    readonly path: string,
+    readonly on: string,
+  ) {
+    super(`${path} changed on ${on} since the sync listed it`);
+  }
+}
+
 /** One side of a mirror. Paths under a folder that starts with a dot (`.sync/`, `.renditions/`) are never listed. */
 export interface Side {
   readonly label: string;
   list(): Promise<readonly Entry[]>;
   get(path: string): Promise<Uint8Array>;
-  /** Writes a file, its folders made as needed, and gives its new token. */
-  put(path: string, data: Uint8Array): Promise<string>;
-  remove(path: string): Promise<void>;
+  /**
+   * Writes a file, its folders made as needed, and gives its new token; with `expect`, only where the side holds what it
+   * says, else it throws `ChangedSince` and writes nothing.
+   */
+  put(path: string, data: Uint8Array, expect?: Expect): Promise<string>;
+  /** Removes a file; with `expect`, only where the side holds what it says, else it throws `ChangedSince`. */
+  remove(path: string, expect?: Expect): Promise<void>;
 }
 
-/** What both sides held of a path at the last sync: their tokens, and a page's text, the base of a later merge. */
+/** What both sides held of a path at the last sync: their tokens, a page's text (the base of a later merge) and the bytes' SHA-256 where known. */
 export interface Synced {
   readonly home: string;
   readonly mirror: string;
   readonly text?: string;
+  readonly hash?: string;
 }
 
 export interface SyncState {
@@ -148,8 +170,10 @@ export interface SyncReport {
   readonly toHome: readonly string[];
   readonly deleted: readonly { readonly path: string; readonly on: Where }[];
   readonly merged: readonly string[];
-  /** Paths left as they are on both sides, with why. */
+  /** Paths left as they are on both sides, with why, for a person to settle. */
   readonly conflicts: readonly { readonly path: string; readonly why: string }[];
+  /** Paths a side changed while the sync ran, so their write or deletion was refused: left as both have them, for the next sync (cell-universe#104). */
+  readonly later: readonly { readonly path: string; readonly why: string }[];
 }
 
 const isPage = (path: string) => path.endsWith('.md');
@@ -157,7 +181,9 @@ const equalBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.
 
 /**
  * Both sides brought level by the plan, and the state to keep for the next sync. `confirm` sees the plan first and may
- * refuse it (a person asked before deletions); a refused plan does nothing.
+ * refuse it (a person asked before deletions); a refused plan does nothing. Every write and deletion says what it expects
+ * the side to hold, as listed and, with `hash`, by its bytes; a side that holds otherwise refuses, and that path is left
+ * as both sides have it, a conflict the next sync takes up (cell-universe#104).
  */
 export async function syncSides(
   home: Side,
@@ -165,6 +191,7 @@ export async function syncSides(
   state: SyncState,
   confirm: (steps: readonly Step[]) => boolean | Promise<boolean> = () => true,
   laziness?: Laziness,
+  hash?: Sha256,
 ): Promise<{ readonly state: SyncState; readonly report: SyncReport } | { readonly problem: string }> {
   const [listed, ml] = await Promise.all([home.list(), mirror.list()]);
   // a lazy file stands at home as it was synced while a page holds it; let go, it reads as deleted at home
@@ -184,8 +211,23 @@ export async function syncSides(
     deleted: [] as { path: string; on: Where }[],
     merged: [] as string[],
     conflicts: [] as { path: string; why: string }[],
+    later: [] as { path: string; why: string }[],
   };
   const text = (path: string, data: Uint8Array) => (isPage(path) ? { text: new TextDecoder().decode(data) } : {});
+  const hashOf = async (data: Uint8Array) => (hash ? { hash: await hash(data) } : {});
+  // what a side holds of a path, as listed: nothing (a lazy place at home is nothing there), or its token, with the bytes'
+  // hash where it is as the last sync left it
+  const expect = (on: Where, path: string): Expect => {
+    const token = tokens[on].get(path);
+    if (token === undefined || token.startsWith(LAZY)) return { absent: true };
+    const s = state.entries[path];
+    return { token, ...(s?.hash && s[on] === token ? { hash: s.hash } : {}) };
+  };
+  const refused = (path: string, e: unknown): boolean => {
+    if (!(e instanceof ChangedSince)) return false;
+    report.later.push({ path, why: `changed on ${e.on} since the sync listed it: left as both sides have it, for the next sync` });
+    return true;
+  };
   // a path neither side changed keeps its state; each step below replaces or drops its path's, and a conflict keeps the
   // old one, so the next sync finds it again
   for (const step of planned.steps) {
@@ -198,19 +240,30 @@ export async function syncSides(
     } else if (step.do === 'copy') {
       const data = await side[step.from].get(path);
       const to = other(step.from);
-      const written = await side[to].put(path, data);
+      let written: string;
+      try {
+        written = await side[to].put(path, data, expect(to, path));
+      } catch (e) {
+        if (refused(path, e)) continue;
+        throw e;
+      }
       const from = tokens[step.from].get(path)!;
-      entries[path] = { home: step.from === 'home' ? from : written, mirror: step.from === 'mirror' ? from : written, ...text(path, data) };
+      entries[path] = { home: step.from === 'home' ? from : written, mirror: step.from === 'mirror' ? from : written, ...text(path, data), ...(await hashOf(data)) };
       (to === 'mirror' ? report.toMirror : report.toHome).push(path);
     } else if (step.do === 'delete') {
-      if (!(step.on === 'home' && lazy.has(path))) await side[step.on].remove(path);
+      try {
+        if (!(step.on === 'home' && lazy.has(path))) await side[step.on].remove(path, expect(step.on, path));
+      } catch (e) {
+        if (refused(path, e)) continue;
+        throw e;
+      }
       delete entries[path];
       report.deleted.push({ path, on: step.on });
     } else if (step.do === 'forget') delete entries[path];
     else {
       const [hd, md] = await Promise.all([home.get(path), mirror.get(path)]);
       if (equalBytes(hd, md)) {
-        entries[path] = { home: tokens.home.get(path)!, mirror: tokens.mirror.get(path)!, ...text(path, hd) };
+        entries[path] = { home: tokens.home.get(path)!, mirror: tokens.mirror.get(path)!, ...text(path, hd), ...(await hashOf(hd)) };
         continue;
       }
       if (!isPage(path)) {
@@ -223,8 +276,16 @@ export async function syncSides(
         continue;
       }
       const bytes = new TextEncoder().encode(merged.text);
-      const [ht, mt] = await Promise.all([home.put(path, bytes), mirror.put(path, bytes)]);
-      entries[path] = { home: ht, mirror: mt, text: merged.text };
+      // each side expected to hold what was just read from it
+      const held = async (on: Where, data: Uint8Array): Promise<Expect> => ({ token: tokens[on].get(path)!, ...(await hashOf(data)) });
+      const [eh, em] = await Promise.all([held('home', hd), held('mirror', md)]);
+      const put = (on: Where, e: Expect) => side[on].put(path, bytes, e).catch((err: unknown) => (refused(path, err) ? null : Promise.reject(err)));
+      // the mirror first: a refusal there leaves home as it was, and both are taken up again by the next sync
+      const mt = await put('mirror', em);
+      if (mt === null) continue;
+      const ht = await put('home', eh);
+      if (ht === null) continue;
+      entries[path] = { home: ht, mirror: mt, text: merged.text, ...(await hashOf(bytes)) };
       report.merged.push(path);
     }
   }

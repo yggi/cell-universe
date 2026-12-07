@@ -46,6 +46,7 @@
           {#each report.conflicts as c (c.path)}<li><code>{c.path}</code>: {c.why}</li>{/each}
         </ul>
       {/if}
+      {#if report?.later.length}<p class="soft small">Changed there while the sync ran, so left for the next: {report.later.map((c) => c.path).join(', ')}.</p>{/if}
       {#if remotes.states.size}<p class="soft small">Other spaces are repositories of their own, under Repositories.</p>{/if}
     {:else if session.mirror}
       <p class="row"><strong>Mirror</strong><span class="mono">{session.mirror.folder.name}</span></p>
@@ -64,6 +65,7 @@
           {#each report.conflicts as c (c.path)}<li><code>{c.path}</code>: {c.why}</li>{/each}
         </ul>
       {/if}
+      {#if report?.later.length}<p class="soft small">Changed there while the sync ran, so left for the next: {report.later.map((c) => c.path).join(', ')}.</p>{/if}
     {:else if session.canMirror}
       <p class="row"><strong>Mirror</strong><span class="soft">none</span></p>
       <p class="soft small">

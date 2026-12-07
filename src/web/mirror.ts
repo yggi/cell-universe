@@ -1,13 +1,29 @@
 // The library's mirror (decision 015): its home is this browser's storage (OPFS) and a folder the person picks on the
 // desktop is a mirror, synced both ways by core's plan (src/core/sync/mirror.ts). A directory handle, either side's, is a `Side`; the folder's
 // handle is kept in IndexedDB, so it is offered again after a reload, its permission asked for with a click.
-import { NEVER_SYNCED, syncSides, type Entry, type Side, type Step, type SyncReport, type SyncState, LIBRARY_PAGE } from '../core';
+import { ChangedSince, NEVER_SYNCED, syncSides, type Entry, type Expect, type Side, type Step, type SyncReport, type SyncState, LIBRARY_PAGE } from '../core';
+import { sha256 } from './codec';
 import { dirOf, FRESH_LIBRARY_PAGE, walkFiles, type Store } from './store';
 
-/** A directory as one side of a mirror: a file's token is its size and its modification time. */
+/**
+ * A directory as one side of a mirror: a file's token is its size and its modification time. A write or a deletion with
+ * an expectation checks the file's token first (cell-universe#104), so a file another program changed since the sync
+ * listed it is left; the gap left is the check's own.
+ */
 export function directorySide(root: FileSystemDirectoryHandle, label: string): Side {
   const at = (path: string, create: boolean) => dirOf(root, path, create);
   const token = (f: File) => `${f.size}:${f.lastModified}`;
+  const check = async (path: string, expect: Expect | undefined) => {
+    if (!expect) return;
+    let now: string | undefined;
+    try {
+      const [dir, name] = await at(path, false);
+      now = token(await (await dir.getFileHandle(name)).getFile());
+    } catch {
+      now = undefined;
+    }
+    if ('absent' in expect ? now !== undefined : now !== expect.token) throw new ChangedSince(path, label);
+  };
   return {
     label,
     async list() {
@@ -19,7 +35,8 @@ export function directorySide(root: FileSystemDirectoryHandle, label: string): S
       const [dir, name] = await at(path, false);
       return new Uint8Array(await (await (await dir.getFileHandle(name)).getFile()).arrayBuffer());
     },
-    async put(path, data) {
+    async put(path, data, expect) {
+      await check(path, expect);
       const [dir, name] = await at(path, true);
       const handle = await dir.getFileHandle(name, { create: true });
       const w = await handle.createWritable();
@@ -27,7 +44,8 @@ export function directorySide(root: FileSystemDirectoryHandle, label: string): S
       await w.close();
       return token(await handle.getFile());
     },
-    async remove(path) {
+    async remove(path, expect) {
+      await check(path, expect);
       const [dir, name] = await at(path, false);
       await dir.removeEntry(name);
     },
@@ -175,7 +193,7 @@ export async function syncMirror(
       if (mirrorHas) await homeSide.remove(ROOT_PAGE);
     }
   }
-  const r = await syncSides(homeSide, directorySide(folder, folder.name), state, confirm);
+  const r = await syncSides(homeSide, directorySide(folder, folder.name), state, confirm, undefined, sha256);
   if ('problem' in r) return r;
   await writeRecord(home, { folder: folder.name, synced: now, state: r.state, ...(page ? { page } : {}) });
   return { report: r.report };

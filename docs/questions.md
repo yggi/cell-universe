@@ -64,7 +64,6 @@ To file on cells as a handshake when cell-universe needs them, not before:
 
 ## The local stack
 
-- **A library from GitHub Pages moved to a space**: each origin keeps its own browser storage, so a library kept only at the Pages address comes to the stack by its mirror's folder becoming the space's; a step in the app that sends it is open ([decision 060](decisions/060-silverbullet-keeps-the-library-where-the-app-is-served-beside-it.md)).
 - **SilverBullet's search and revisions in the app**: `/.search/query` (words, phrases, meaning) and `/.revisions/` beside our queries and the Undo, where and how.
 - **SilverBullet's own MCP endpoint** beside the bridge: for an agent that only reads and writes notes, whether to point it there too.
 

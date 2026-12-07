@@ -61,6 +61,9 @@ export interface TaskWords {
   offer?: Notice['action'];
 }
 
+/** Files changed on the other side while a sync ran, their writes refused and left for the next (cell-universe#104), in words. */
+const laterWords = (n: number) => (n ? `, ${n} changed there meanwhile, for the next sync` : '');
+
 class Session {
   store = $state<Store | null>(null);
   library = $state<Library | null>(null);
@@ -266,11 +269,11 @@ class Session {
         );
         if ('problem' in r) throw new Error(`Not synced: ${r.problem}.`);
         this.lazy = lazyFiles(r.state);
-        const { toHome, toMirror, deleted, merged, conflicts } = r.report;
+        const { toHome, toMirror, deleted, merged, conflicts, later } = r.report;
         if (toHome.length || merged.length || deleted.some((d) => d.on === 'home')) await this.#load();
         this.backend = { space: b.space, synced, report: r.report };
-        return toHome.length + toMirror.length + deleted.length + merged.length + conflicts.length
-          ? `Synced with SilverBullet: ${toHome.length} in, ${toMirror.length} out, ${deleted.length} deleted, ${merged.length} merged${conflicts.length ? `, ${conflicts.length} left for you` : ''}.`
+        return toHome.length + toMirror.length + deleted.length + merged.length + conflicts.length + later.length
+          ? `Synced with SilverBullet: ${toHome.length} in, ${toMirror.length} out, ${deleted.length} deleted, ${merged.length} merged${conflicts.length ? `, ${conflicts.length} left for you` : ''}${laterWords(later.length)}.`
           : '';
       } catch (e) {
         const problem = e instanceof Error ? e.message : String(e);
@@ -381,8 +384,8 @@ class Session {
         await this.reload();
       }
       this.mirror = { folder: m.folder, granted: true, synced, report: r.report };
-      const { toHome, toMirror, deleted, merged, conflicts } = r.report;
-      this.said = `Synced with ${m.folder.name}: ${toHome.length} in, ${toMirror.length} out, ${deleted.length} deleted, ${merged.length} merged${conflicts.length ? `, ${conflicts.length} left for you` : ''}.`;
+      const { toHome, toMirror, deleted, merged, conflicts, later } = r.report;
+      this.said = `Synced with ${m.folder.name}: ${toHome.length} in, ${toMirror.length} out, ${deleted.length} deleted, ${merged.length} merged${conflicts.length ? `, ${conflicts.length} left for you` : ''}${laterWords(later.length)}.`;
     };
     return asTask ? this.task('Syncing…', run) : run().then(() => true);
   }
