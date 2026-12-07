@@ -1,13 +1,15 @@
 <script lang="ts">
   // The MIDI tab (decision 076): the connection, the devices on MIDI with their pages, the clocks they
-  // send, followed, and the MIDI log's last messages, listened to, paused and recorded from here. Everything here only
-  // listens: nothing sends a clock, a Start or a Stop.
-  import { isStream, positionText } from '../../core';
-  import { clocks } from '../clock.svelte';
+  // send, followed, and the MIDI log's last messages, listened to, paused and recorded from here. The clock the app runs
+  // on (decision 077): who leads, a device heard sending one offered to lead, and the run the app sends while it leads.
+  import { COMPUTER, isStream, positionText } from '../../core';
+  import { clocks, DEFAULT_BPM } from '../clock.svelte';
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
   import { keepRecording } from '../keep-trace';
   import { midiLog } from '../midilog.svelte';
+  import { playback } from '../playback.svelte';
+  import { playClock } from '../player';
   import { hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
   import Section from './Section.svelte';
@@ -25,6 +27,13 @@
     void devices.midi;
     return clocks.watch();
   });
+  const clockRuns = $derived(playback.playing('clock'));
+  let bpmText = $state('');
+  function runClock() {
+    const bpm = Number(bpmText) || clocks.chosen?.tempo || DEFAULT_BPM;
+    if (bpmText) clocks.setTempo(bpm);
+    playClock(bpm);
+  }
   let adding = $state('');
   async function add(f: (typeof devices.found)[number]) {
     adding = f.name;
@@ -68,6 +77,29 @@
 </Section>
 
 <Section title="Clock">
+  {#snippet actions()}{#if clocks.chosen}<button class="ghost" onclick={() => void clocks.choose(undefined)} title="Nobody leads: the app follows no clock and sends none">
+        Let nobody lead
+      </button>{/if}{/snippet}
+  <p class="small" aria-label="The app's clock">
+    {#if !clocks.chosen}
+      Nobody leads: the app follows no clock and sends none. A device heard sending one can lead; a setup's page chooses one too.
+    {:else if clocks.chosen.leader === COMPUTER}
+      This computer leads{clocks.chosen.followers.length ? `, sending to ${clocks.chosen.followers.map(titleOf).join(', ')}` : ''}{clocks.run
+        ? `: running at ${clocks.run.bpm} BPM`
+        : ' while a performance plays'}.
+    {:else}
+      {titleOf(clocks.chosen.leader)} leads; a performance follows its tempo, and its Start and Stop where armed.
+    {/if}
+  </p>
+  {#if clocks.leads()}
+    <p class="run">
+      <input type="number" min="20" max="300" step="0.1" placeholder={String(clocks.chosen?.tempo ?? DEFAULT_BPM)} bind:value={bpmText} aria-label="The clock's tempo" /> BPM
+      {#if clockRuns}<button onclick={() => playback.stop()}><Icon name="stop" size="0.9em" /> Stop the clock</button>
+      {:else}<button disabled={!clocks.plugged().length} title="Send the followers Start and a clock until stopped" onclick={runClock}>
+          <Icon name="play" size="0.9em" /> Run the clock
+        </button>{/if}
+    </p>
+  {/if}
   {#if clocks.heard.length}
     <ul class="rows" aria-label="Clocks heard">
       {#each clocks.heard as c (c.port)}
@@ -77,6 +109,13 @@
           <span class="grow" title={c.port}>{page?.title ?? c.port}</span>
           <span class="num">{c.bpm !== undefined ? `${c.bpm.toFixed(1)} BPM` : 'no clock'}</span>
           {#if c.position !== undefined}<span class="num soft" title="Bar, beat and sixteenth">{positionText(c.position)}</span>{/if}
+          {#if page && clocks.chosen?.leader !== page.name}<button
+              class="ghost"
+              title="Follow its clock: its tempo a performance's, its Start and Stop"
+              onclick={() => void clocks.choose({ leader: page.name, followers: [] })}
+            >
+              Lead
+            </button>{/if}
         </li>
       {/each}
     </ul>
@@ -122,6 +161,14 @@
     text-align: center;
     color: var(--accent);
     flex: none;
+  }
+  .run {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .run input {
+    width: 5rem;
   }
   .rec {
     color: var(--warn);

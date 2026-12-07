@@ -9,7 +9,8 @@
   import Transpose from '../ui/Transpose.svelte';
   import Icon from './Icon.svelte';
   import OutputPicker from './OutputPicker.svelte';
-  import { keepPerformance, lastPerformance, openPerformance, perform, performancesOf, savePerformance, updatePerformance, voiceFor } from './perform.svelte';
+  import { clocks } from './clock.svelte';
+  import { armed, keepPerformance, lastPerformance, openPerformance, perform, performancesOf, savePerformance, updatePerformance, voiceFor } from './perform.svelte';
   import { playback } from './playback.svelte';
   import Readhead from './Readhead.svelte';
   import TargetPicker from './TargetPicker.svelte';
@@ -106,6 +107,24 @@
   }
   const rendered = $derived(perf.voicings.some((v) => targetOf(v.to)?.kind !== 'midi' && !!targetOf(v.to)));
   const pick = (t: AuditionTarget) => chosen.choose(t);
+  // the clock it runs on (decision 077): a device leading, its tempo and its Start; or this computer sending one
+  const leader = $derived(clocks.leader());
+  const led = $derived(clocks.leading());
+  const sendsTo = $derived(clocks.leads() ? (clocks.chosen?.followers ?? []).map((f) => f.split('/').pop()).join(', ') : '');
+  const isArmed = $derived(armed.key === key);
+  function arm(on: boolean) {
+    if (!on) return armed.disarm();
+    problem = '';
+    armed.arm(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, (why) => (problem = why));
+  }
+  $effect(() => {
+    // re-armed as changed, so its Start plays it as it stands now
+    if (armed.key === key) arm(true);
+    void perf;
+  });
+  $effect(() => () => {
+    if (armed.key === key) armed.disarm();
+  });
 </script>
 
 <section class="performer" aria-label="Perform">
@@ -126,6 +145,15 @@
       Swing <Slider min="0.5" max="0.75" step="0.01" value={perf.swing} oninput={(v) => set({ ...perf, swing: v })} /> <span class="num">{Math.round(perf.swing * 100)} %</span>
     </label>
   </div>
+  {#if leader}
+    <p class="clock">
+      <Icon name="clock" />
+      {led?.bpm ? `Follows ${leader.title} at ${led.bpm} BPM` : `${leader.title} leads; no clock heard from it yet`}
+      <label><input type="checkbox" checked={isArmed} onchange={(e) => arm(e.currentTarget.checked)} /> Play on its Start, stop on its Stop</label>
+    </p>
+  {:else if sendsTo}
+    <p class="clock"><Icon name="clock" /> Sends a clock and Start to {sendsTo} as it plays</p>
+  {/if}
   <div class="row">
     <span class="label">Transpose</span>
     <Transpose value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => set({ ...perf, transpose: v })} />
@@ -200,6 +228,15 @@
 </section>
 
 <style>
+  .clock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--soft);
+    font-size: 0.9em;
+  }
   .performer {
     display: flex;
     flex-direction: column;

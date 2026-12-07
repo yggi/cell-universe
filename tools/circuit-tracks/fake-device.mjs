@@ -5,7 +5,7 @@
 export function fakeCircuit() {
   const sent = (window.__sent = []);
   const listeners = new Set();
-  const deliver = (bytes) => setTimeout(() => listeners.forEach((l) => l({ data: new Uint8Array(bytes) })), 5);
+  const deliver = (bytes) => setTimeout(() => listeners.forEach((l) => l({ data: new Uint8Array(bytes), timeStamp: performance.now() })), 5);
   const held = [null, null];
   const core = () => import('/src/core/index.ts');
   const input = {

@@ -46,6 +46,7 @@ export const ICONS = {
   move: 'M5 12h14M15 8l4 4-4 4M9.5 3.5h-5v17h5',
   copy: 'M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4',
   plug: 'M9 3.5v5M15 3.5v5M6.5 8.5h11V12a5.5 5.5 0 0 1-11 0zM12 17.5V21',
+  clock: 'circle:12,13,8|M12 9v4l2.5 2.5|M9 2.5h6',
   midi: 'circle:12,12,8.5|circle:8,11,1:fill|circle:16,11,1:fill|circle:12,8,1:fill|circle:9.5,15,1:fill|circle:14.5,15,1:fill',
   keyboard: 'M3.5 6.5h17v11h-17zM7 10v.1M10.5 10v.1M14 10v.1M17.5 10v.1M8 14h8',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',

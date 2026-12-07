@@ -21,6 +21,11 @@ export interface ClockState {
   readonly position?: number;
   /** When it last sent anything this follows, in ms. */
   readonly at: number;
+  /**
+   * Its grid while it runs and its tempo is known (decision 077): when its tick 0 fell, in ms, so a note can be placed
+   * on its beat; tick 0 is where it last started, or where its last Song Position put it.
+   */
+  readonly origin?: number;
 }
 
 export class ClockFollower {
@@ -29,12 +34,19 @@ export class ClockFollower {
   #position: number | undefined;
   #ticks = 0;
   #at = 0;
+  /** Ticks since tick 0 of the place (a Start, or a Song Position's), and when the last one came. */
+  #count = 0;
+  #lastTick: number | undefined;
 
   /** A message heard at a time: whether it was one this follows (a clock, Start, Continue, Stop, Song Position). */
   take(data: ArrayLike<number>, time: number): boolean {
     const status = data[0];
     if (status === 0xf8) {
       this.#times.push(time);
+      if (this.#running) {
+        this.#count++;
+        this.#lastTick = time;
+      }
       if (this.#times.length > WINDOW + 1) this.#times.shift();
       if (this.#running && this.#position !== undefined && ++this.#ticks === 6) {
         this.#ticks = 0;
@@ -44,6 +56,8 @@ export class ClockFollower {
       this.#running = true;
       this.#position = 0;
       this.#ticks = 0;
+      this.#count = -1;
+      this.#lastTick = undefined;
     } else if (status === 0xfb) {
       this.#running = true;
     } else if (status === 0xfc) {
@@ -51,6 +65,8 @@ export class ClockFollower {
     } else if (status === 0xf2 && data.length >= 3) {
       this.#position = (data[1]! & 0x7f) | ((data[2]! & 0x7f) << 7);
       this.#ticks = 0;
+      this.#count = this.#position * 6 - 1;
+      this.#lastTick = undefined;
     } else return false;
     this.#at = time;
     return true;
@@ -62,7 +78,10 @@ export class ClockFollower {
     if (lastClock !== undefined && now - lastClock > CLOCK_GONE_MS) this.#times = [];
     const base = { running: this.#running, at: this.#at, ...(this.#position !== undefined ? { position: this.#position } : {}) };
     const bpm = tempoOf(this.#times);
-    return bpm === undefined ? base : { ...base, bpm };
+    if (bpm === undefined) return base;
+    // the first clock after a Start is tick 0 (MIDI's), so its time less the ticks counted since is where tick 0 fell
+    const origin = this.#running && this.#lastTick !== undefined && this.#count >= 0 ? this.#lastTick - (this.#count * 60_000) / (24 * bpm) : undefined;
+    return { ...base, bpm, ...(origin !== undefined ? { origin } : {}) };
   }
 }
 

@@ -25,6 +25,7 @@ import {
 } from '../core';
 import { throughOf } from '../web/cells/client';
 import { output as audioOutput } from './audio';
+import { clocks, scoreBpm } from './clock.svelte';
 import { keep, type Plan } from './changes.svelte';
 import { soundsFor } from './cells-sounds';
 import { keepJson, keptJson } from './kept';
@@ -141,7 +142,8 @@ function where(used: readonly AuditionTarget[]): string {
 }
 
 /** Plays a score as performed, every voice together; settles once it has begun, or throws why not. */
-export async function perform(file: MidiFile, p: Performance, said: { key: string; title: string; page?: string }): Promise<void> {
+export async function perform(file: MidiFile, performed: Performance, said: { key: string; title: string; page?: string }): Promise<void> {
+  const p = followed(file, performed);
   const list = declared();
   const parts = scorePartsOf(file);
   const out: Part[] = [];
@@ -176,8 +178,43 @@ export async function perform(file: MidiFile, p: Performance, said: { key: strin
     const wavs = await Promise.all(renders);
     const buffers = await Promise.all(wavs.map((w) => context.decodeAudioData(w.slice().buffer as ArrayBuffer)));
     if (playback.preparing !== said.key) return; // stopped while it rendered
-    playParts(out, { ...said, kind: 'performance', through: where(used) }, lengthOf(file, p.tempo), buffers);
+    playParts(out, { ...said, kind: 'performance', through: where(used) }, lengthOf(file, p.tempo), buffers, scoreBpm(file.tempos[0]?.micros, p.tempo));
   } finally {
     if (playback.preparing === said.key) playback.prepare(null);
   }
 }
+
+/** A performance at the leader's tempo while a device leads and is heard with one (decision 077), else as it is. */
+export function followed(file: MidiFile, p: Performance): Performance {
+  const bpm = clocks.leading()?.bpm;
+  return bpm ? { ...p, tempo: bpm / scoreBpm(file.tempos[0]?.micros) } : p;
+}
+
+/**
+ * A performance armed to start on the leader's Start (or Continue) and stop on its Stop, while a device leads
+ * (decision 077): one at a time, by its key; arming another disarms it.
+ */
+class Armed {
+  key = $state<string | null>(null);
+  #off: (() => void) | null = null;
+
+  arm(file: MidiFile, p: Performance, said: { key: string; title: string; page?: string }, failed: (why: string) => void): void {
+    this.disarm();
+    this.key = said.key;
+    this.#off = clocks.onRun((what) => {
+      if (what === 'stop') {
+        if (playback.playing(said.key)) playback.stop();
+        return;
+      }
+      if (!playback.playing(said.key)) perform(file, p, said).catch((e: unknown) => failed(e instanceof Error ? e.message : String(e)));
+    });
+  }
+
+  disarm(): void {
+    this.#off?.();
+    this.#off = null;
+    this.key = null;
+  }
+}
+
+export const armed = new Armed();

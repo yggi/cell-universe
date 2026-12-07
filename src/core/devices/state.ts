@@ -49,6 +49,8 @@ export interface DeviceParameter {
    * the set holds. What they were set to is not known until heard or read again.
    */
   readonly recalls?: boolean;
+  /** Its value as the device leaves the factory, where its source says one (decision 077): what is assumed until known. */
+  readonly initial?: number;
   readonly seen: string;
 }
 

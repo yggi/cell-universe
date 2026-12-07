@@ -26,6 +26,8 @@
     onconnect,
     kept = [],
     onkeep,
+    clocked = [],
+    ticking = false,
   }: {
     nodes: readonly Node[];
     wires: readonly Wire[];
@@ -41,6 +43,9 @@
     kept?: readonly Place[];
     /** Keeps the nodes where they stand now, or (none) forgets where they were kept; absent, nothing is kept. */
     onkeep?: (places: readonly Place[] | undefined) => void;
+    /** The wires that carry the setup's clock, by key (decision 077), and whether it runs now. */
+    clocked?: readonly string[];
+    ticking?: boolean;
   } = $props();
 
   const marker = $props.id();
@@ -120,13 +125,14 @@
         sourceHandle: w.out ?? null,
         targetHandle: w.in ?? null,
         type: 'wire',
-        ariaLabel: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}${bundle ? ' over USB' : ''}, ${state}`,
+        ariaLabel: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}${bundle ? ' over USB' : ''}, ${state}${clocked.includes(w.key) ? ', carrying the clock' : ''}`,
         data: {
           state,
           signal: w.signal,
           // a USB cable named once, on its first wire; a cable's jacks are its anchors
           label: bundle && wires.findIndex((x) => x.cable === w.cable) === i ? 'USB' : '',
-          flowing: state === 'verified' || checking === w.key,
+          flowing: state === 'verified' || checking === w.key || (ticking && clocked.includes(w.key)),
+          clock: clocked.includes(w.key),
           selected: selected === w.key,
           kin: !!chosenCable && chosenCable === w.cable && selected !== w.key,
           bundle,

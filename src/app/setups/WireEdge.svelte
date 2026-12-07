@@ -1,10 +1,11 @@
 <script lang="ts">
   // A wire of a setup's graph (decisions 051 and 053), from an output on one node's right to an input on another's left:
   // its colour its state, its weight its signal, its arrow its way; a signal moving along it while it is verified or
-  // being checked. The wires of one USB cable are a bundle: named once, and chosen together.
+  // being checked. The wires of one USB cable are a bundle: named once, and chosen together. A wire that carries the
+  // setup's clock is drawn with a second, accent line (decision 077).
   import { BaseEdge, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
 
-  type Data = { state: string; signal: string; label: string; flowing: boolean; selected: boolean; kin: boolean; bundle: boolean; marker: string; still: boolean };
+  type Data = { state: string; signal: string; label: string; flowing: boolean; clock?: boolean; selected: boolean; kin: boolean; bundle: boolean; marker: string; still: boolean };
   let { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<Data, 'wire'>> = $props();
 
   // a wire back to the left of where it starts (the computer playing to a device beside it) loops out wide
@@ -12,7 +13,7 @@
 </script>
 
 {#if data}
-  <g class="wire {data.state} {data.signal}" class:selected={data.selected} class:kin={data.kin} class:bundle={data.bundle} data-wire={id}>
+  <g class="wire {data.state} {data.signal}" class:selected={data.selected} class:kin={data.kin} class:bundle={data.bundle} class:clock={data.clock} data-wire={id}>
     <BaseEdge path={drawn[0]} markerEnd="url(#{data.marker}-{data.state})" interactionWidth={14} />
     {#if data.flowing && !data.still}
       <circle r={data.signal === 'audio' ? 3.5 : 2.5} class="pulse">
@@ -24,6 +25,9 @@
 {/if}
 
 <style>
+  .clock :global(.svelte-flow__edge-path) {
+    filter: drop-shadow(0 0 2px var(--accent));
+  }
   .wire :global(.svelte-flow__edge-path) {
     stroke: var(--soft);
     stroke-width: 1.5;

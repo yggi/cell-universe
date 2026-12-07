@@ -26,6 +26,7 @@ export * from './livetrak/index';
 export * from './device-face';
 export * from './samples';
 export * from './state';
+export * from './clock';
 
 export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6MAX_DRIVER, LIVETRAK_L6_DRIVER, SOUNDCARD_DRIVER, ...PLANNED];
 

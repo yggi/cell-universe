@@ -9,6 +9,7 @@
   import SideTabs from './app/side/SideTabs.svelte';
   import { sidebar } from './app/sidebar.svelte';
   import { devices } from './app/devices.svelte';
+  import { clocks } from './app/clock.svelte';
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
   import Transport from './app/Transport.svelte';
   import Crumbs from './app/Crumbs.svelte';
@@ -52,6 +53,12 @@
 
   // a new view or page: nothing ticked (decision 036), the tree's drawer closed, the top of the view; resizing the
   // window is none of these, so it reads only the route
+  // a device that leads is followed (decision 077), again as MIDI connects or the choice changes
+  $effect(() => {
+    void devices.midi;
+    void clocks.chosen;
+    return untrack(() => clocks.followLeader());
+  });
   $effect(() => {
     void route.view;
     void route.page;

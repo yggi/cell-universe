@@ -9,6 +9,7 @@
 import type { PadHeld } from './drums';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
+import type { DeviceClock } from './clock';
 import type { Jack, Through } from './jacks';
 import { channelsOf, type ControlPart, type RemoteControl } from './remote-control';
 import type { SampleStore } from './samples';
@@ -211,6 +212,11 @@ export interface Driver {
    * selects (cell-universe#62): what a device's one state is kept by. Absent: none declared yet.
    */
   readonly parameters?: readonly DeviceParameter[];
+  /**
+   * How it takes and sends a clock (decision 077): MIDI clock on which jacks and when (a parameter's values), whether it
+   * passes on a clock it follows, and its pulse jacks' rates. Absent: nothing known, so a setup's check says so.
+   */
+  readonly clock?: DeviceClock;
 }
 
 export const emptyState = (): DeviceState => ({ facts: [], held: [], placements: [], problems: [] });

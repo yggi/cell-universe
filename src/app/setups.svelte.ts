@@ -4,6 +4,7 @@
 // session by the wire's key, so a cable checked in one setup is checked in every setup that has it.
 import {
   type Actor,
+  clockPaths,
   COMPUTER,
   currentSetup,
   driverOf,
@@ -21,19 +22,21 @@ import {
   type Place,
   type Route,
   type Plugged,
+  type SetupClock,
   type SetupPage,
   type Wire,
   type WireCheck,
 } from '../core';
 import { listen, tone } from '../web/listen';
 import { hold } from './player';
+import { clocks } from './clock.svelte';
 import { devices } from './devices.svelte';
 import { editPage } from './pages.svelte';
 import { now, session } from './session.svelte';
 import { keep } from './changes.svelte';
 
 /** A setup's devices and routes: a page's, or the current one's. */
-export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes'>;
+export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'clock'>;
 /** A change to a setup's page: its text's rule, and what it says. */
 export type Edit = { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string };
 /** A setup's graph: its nodes and wires. */
@@ -47,9 +50,30 @@ class Setups {
   /** The wire being checked now, by key. */
   checking = $state<string | null>(null);
 
-  /** The setup of what is plugged in now: every device page online. */
+  /** The setup of what is plugged in now: every device page online, on the clock the app runs on (decision 077). */
   current(): SetupShape {
-    return currentSetup(devices.pages().filter((p) => devices.online(p)));
+    const c = clocks.chosen;
+    return { ...currentSetup(devices.pages().filter((p) => devices.online(p))), ...(c ? { clock: c } : {}) };
+  }
+
+  /** Where a setup's clock goes and what stands in its way (decision 077), each device's clock settings as assumed until known. */
+  clock(setup: SetupShape, graph: Graph) {
+    return clockPaths(setup.clock, graph);
+  }
+
+  /** A setup's clock changed on its page, or (none) taken off, with an Undo (decision 077). */
+  setClock(page: SetupPage, clock: SetupClock | undefined) {
+    const { rule, say } = this.clockChanged(page, clock);
+    return editPage('Changing the clock…', page, rule, say);
+  }
+
+  /** What a clock does to a setup's page's text, and says: the person's change and an agent's share it. */
+  clockChanged(page: SetupPage, clock: SetupClock | undefined): Edit {
+    const yaml = clock ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, clock }).clock : undefined;
+    const say = clock
+      ? `${page.title} runs on ${clock.leader === COMPUTER ? 'this computer' : this.title(clock.leader)}'s clock${clock.followers.length ? `, ${clock.followers.map((f) => this.title(f)).join(', ')} following` : ''}.`
+      : `${page.title} names no clock.`;
+    return { rule: (t) => withKey(t, 'clock', yaml), say };
   }
 
   graph(setup: SetupShape): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {
