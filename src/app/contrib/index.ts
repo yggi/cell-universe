@@ -23,7 +23,9 @@ import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
-import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Fence, Lamp, Layout, Rank, Screen, SettingGroup, Side, Subject } from './types';
+import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, DoGroup, Fence, Lamp, Layout, Rank, Screen, SettingGroup, Side, Subject } from './types';
+import { DO_GROUPS } from './types';
+import type { IconName } from '../icons';
 import type { LibraryPage, Setting } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
@@ -94,6 +96,44 @@ export function blocksHere(s: Subject, compact = false): AnyBlock[] {
   const fit = BLOCKS.filter((b) => fits(b, s) && (!compact || b.compact));
   const replaced = new Set(fit.map((b) => b.replaces).filter(Boolean));
   return fit.filter((b) => !replaced.has(b.id)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+}
+
+/**
+ * One thing done with a page, on its Do side (decision 091): a block with a page of its own (`do/<id>`), or an action run
+ * from there; each in its group.
+ */
+export interface Activity {
+  readonly id: string;
+  readonly group: DoGroup;
+  readonly label: string;
+  readonly icon?: IconName;
+  readonly brief?: string;
+  readonly block?: AnyBlock;
+  readonly action?: AnyAction;
+}
+
+/** What is done with a page, by group and in their order: its Do blocks, then the actions offered there. */
+export function activitiesHere(s: Subject): Activity[] {
+  const blocks = blocksHere(s).flatMap((b): Activity[] =>
+    b.side === 'do' && b.do ? [{ id: b.id, group: b.do.group, label: b.do.label, ...(b.do.icon ? { icon: b.do.icon } : {}), ...briefOf(b.do.brief, s), block: b }] : [],
+  );
+  const actions = actionsHere(s).flatMap((a): Activity[] =>
+    a.do ? [{ id: a.id, group: a.do, label: a.label, ...(a.icon ? { icon: a.icon } : {}), ...(a.hint ? { brief: a.hint } : {}), action: a }] : [],
+  );
+  const rank = (g: DoGroup) => DO_GROUPS.findIndex((x) => x.id === g);
+  return [...blocks, ...actions].sort((a, b) => rank(a.group) - rank(b.group));
+}
+
+const briefOf = (brief: ((s: never) => string | undefined) | undefined, s: Subject): { brief?: string } => {
+  const b = brief?.(s as never);
+  return b ? { brief: b } : {};
+};
+
+/** The sides a page has (decision 087): those its blocks name, Do too where something is done with it. */
+export function sidesHere(s: Subject): Side[] {
+  const named = new Set(blocksHere(s).flatMap((b) => (b.side ? [b.side] : [])));
+  if (activitiesHere(s).length) named.add('do');
+  return (['on', 'for', 'do'] as const).filter((x) => named.has(x));
 }
 
 /** What a subject takes when pages are dropped on it, asked while dragging (decision 038). */
@@ -180,4 +220,5 @@ export function columnsFor(kinds: readonly string[], select?: readonly string[])
   return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-export type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Fence, Lamp, Layout, Screen, SettingGroup, Side, Subject };
+export type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, DoGroup, Fence, Lamp, Layout, Screen, SettingGroup, Side, Subject };
+export { DO_GROUPS };

@@ -164,7 +164,7 @@ try {
   await page.waitForTimeout(1100);
   await page.getByRole('button', { name: /^Read/ }).first().click();
   await page
-    .getByText(/unchanged since/)
+    .getByText(/^Read .*: unchanged since/)
     .first()
     .waitFor({ timeout: 10000 });
   const spans = await page.evaluate(async () => {
@@ -174,13 +174,15 @@ try {
     return out;
   });
   expect(spans.length === 1 && /\nuntil: /.test(spans[0]), `one snapshot, its until moved: ${spans.length} written`);
-  await page.getByRole('tab', { name: 'On it' }).click();
+  // its history On it, its keys under Do, how it is spoken to on its own page: each part a page (decision 091)
+  const at = (part) => page.goto(`http://localhost:${port}/#/devices/devices/${name}${part ? `/~${part}` : ''}`);
+  await at('on');
   await page
     .getByText(/^until \d{4}-/)
     .first()
     .waitFor({ timeout: 5000 });
   await shot(page, '2c-history');
-  await page.getByRole('tab', { name: 'Do' }).click();
+  await at('do/remote');
 
   const play = async () => {
     const key = page.locator('[data-note], .key, [role="button"][aria-label*="C"]').first();
@@ -204,10 +206,13 @@ try {
   await shot(page, '3-played');
 
   step('spoken to by its first port instead, as the person chooses, kept across a reload');
+  await at('');
   await page.locator('label', { hasText: 'speaks by' }).locator('select').selectOption('1');
   await page.waitForTimeout(300);
   await page.reload();
   await page.locator('label', { hasText: 'speaks by' }).locator('select').waitFor({ timeout: 30000 });
+  await at('do/remote');
+  await page.waitForTimeout(500);
   await play();
   expect((await notes('out-nts')).length >= 1, 'a note by its first port once chosen');
   const elsewhere = await page.evaluate(() => window.__sent.filter((m) => m[0] !== 'out-nts' && m[0] !== 'out-nts2'));

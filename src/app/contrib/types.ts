@@ -41,6 +41,8 @@ export interface Action<T extends SubjectType = SubjectType> {
   readonly key?: string;
   /** Offered on a remote repository's page too, which is read-only (decision 040): it changes nothing in the page. */
   readonly remote?: boolean;
+  /** Offered on a device's Do page too, in this group (decision 091). */
+  readonly do?: DoGroup;
   readonly run: (s: SubjectOf<T>) => unknown;
 }
 
@@ -59,8 +61,33 @@ export interface Section<T extends SubjectType = SubjectType> {
   readonly remote?: boolean;
 }
 
-/** A page's sides (decision 087): on it, for it, done with it. */
+/** A page's sides (decision 087): on it, for it, done with it; each a page of its own under the page (decision 091). */
 export type Side = 'on' | 'for' | 'do';
+
+/**
+ * What is done with a device, grouped (decision 091): played or set live, a sound edited, something made for it, what it
+ * holds kept and given back, its firmware, and how it is reached and named.
+ */
+export type DoGroup = 'control' | 'edit' | 'manage';
+
+/**
+ * The Do side's groups (decision 091), by when they are safe: Control while performing, Edit while preparing, Manage
+ * never in front of an audience.
+ */
+export const DO_GROUPS: readonly { readonly id: DoGroup; readonly label: string; readonly hint: string; readonly when: string }[] = [
+  { id: 'control', label: 'Control', hint: 'play it, mix it, its effects', when: 'performance tools, while it is connected' },
+  { id: 'edit', label: 'Edit', hint: 'its samples and voices, packs and patches', when: 'preparation, offline too; careful while performing' },
+  { id: 'manage', label: 'Manage', hint: 'backup and restore, firmware, its modes', when: 'not in front of an audience' },
+];
+
+/** What a block of a device's Do side is (decision 091): a page of its own under the device's Do, in its group. */
+export interface Doing<T extends SubjectType = SubjectType> {
+  readonly group: DoGroup;
+  readonly label: string;
+  readonly icon?: IconName;
+  /** A line on the Do page: how it stands now. */
+  readonly brief?: (s: SubjectOf<T>) => string | undefined;
+}
 
 /**
  * A block of a subject's body (decision 037), as SilverBullet's widgets: what a page shows in the centre, declared for
@@ -79,6 +106,8 @@ export interface Block<T extends SubjectType = SubjectType> {
    * A page whose blocks name sides shows one side at a time under those that name none.
    */
   readonly side?: Side;
+  /** On the Do side, what it is: each such block a page of its own (decision 091). */
+  readonly do?: Doing<T>;
   /** Shown in a subject's card too (a device on the devices view), told it is compact. */
   readonly compact?: boolean;
   readonly component?: Component<any>;

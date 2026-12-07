@@ -291,6 +291,8 @@ export const EP_133_HARDWARE: Hardware = {
   id: 'ep-133',
   name: 'EP-133 K.O. II',
   maker: 'Teenage Engineering',
+  // its downloads by TE, the OS and its updater among them, seen 2026-12-07
+  support: 'https://teenage.engineering/downloads/ep-133',
   documents: [
     {
       id: 'guide',

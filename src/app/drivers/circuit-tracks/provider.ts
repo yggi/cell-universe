@@ -91,6 +91,7 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-face',
       side: 'do',
+      do: { group: 'control', label: 'Remote control', icon: 'play' },
       on: 'page',
       when: (s) => isCircuit(s.page) && !!devices.foundFor(s.page),
       replaces: 'remote',
@@ -101,6 +102,7 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-editor',
       side: 'do',
+      do: { group: 'edit', label: 'Patch editor', icon: 'edit' },
       on: 'page',
       // with the device, or what it was last heard playing this visit
       when: (s) => isCircuit(s.page) && (!!devices.foundFor(s.page) || memory.of(s.page).synths.some((x) => !!x.body)),
@@ -111,6 +113,7 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-audition',
       side: 'do',
+      do: { group: 'control', label: 'Audition', icon: 'play' },
       on: 'page',
       replaces: 'audition',
       // the synths' patches heard over the pages tagged `audition` (decision 049), on the synth chosen
@@ -143,6 +146,7 @@ export const circuitTracks: Provider = {
     loadInto(1),
     action({
       id: 'ct-read-synths',
+      do: 'edit',
       on: 'page',
       label: 'Read the synths',
       icon: 'sync',
@@ -165,6 +169,33 @@ export const circuitTracks: Provider = {
           await keep({ say: `Made ${made.name}.`, write: made.files });
           route.go('instruments', made.name);
         }),
+    }),
+    // on a Circuit Tracks' Do page (decision 091): a patch made for it, a pack composed for it
+    action({
+      id: 'ct-new-patch-for',
+      do: 'edit',
+      on: 'page',
+      label: 'New patch',
+      icon: 'plus',
+      hint: 'every parameter at the guide’s default',
+      when: (s) => isCircuit(s.page),
+      run: () =>
+        session.task('Making a patch…', async () => {
+          const made = await patchPageFiles(initialPatch('Initial'), { title: 'Initial', taken: now(), sha256, says: 'A patch from the guide’s defaults, to start from.' });
+          await keep({ say: `Made ${made.name}.`, write: made.files });
+          route.go('instruments', made.name);
+        }),
+    }),
+    action({
+      id: 'ct-compose-for',
+      do: 'edit',
+      on: 'page',
+      label: 'Compose a pack',
+      icon: 'compose',
+      hint: 'samples and patches in its slots',
+      idle: true,
+      when: (s) => isCircuit(s.page),
+      run: () => route.go('compose'),
     }),
   ],
 };

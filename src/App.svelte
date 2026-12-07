@@ -443,6 +443,12 @@
     padding: 1rem clamp(12px, 2vw, 1.75rem) 3rem;
     max-width: 78rem;
   }
+  /* a page that fills the pane (a device's part, decision 091): the pane does not scroll, its panels do */
+  .inner:has(:global(article.fit)) {
+    height: 100%;
+    box-sizing: border-box;
+    padding-bottom: 1rem;
+  }
   /* a screen that fills the view (decision 089): all of it in sight, its parts scrolling inside themselves */
   .inner.full {
     height: 100%;

@@ -48,6 +48,8 @@ export const CIRCUIT_TRACKS_HARDWARE: Hardware = {
   id: 'circuit-tracks',
   name: 'Circuit Tracks',
   maker: 'Novation',
+  // its downloads by Novation, firmware and Components among them, seen 2026-12-07
+  support: 'https://downloads.novationmusic.com/novation/circuit/circuit-tracks',
   documents: [
     {
       id: 'user-guide',

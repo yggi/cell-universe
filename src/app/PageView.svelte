@@ -9,7 +9,11 @@
   import { isItem, type LibraryPage } from '../core';
   import { opened } from './opened.svelte';
   import { session } from './session.svelte';
-  import { devices } from './devices.svelte';
+  import { activitiesHere, sidesHere, type Side } from './contrib';
+  import DeviceOverview from './device/DeviceOverview.svelte';
+  import DoPage from './device/DoPage.svelte';
+  import SideNav from './device/SideNav.svelte';
+  import { route } from './route.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
@@ -26,22 +30,52 @@
   );
   // its fenced blocks each drawn by its provider (decision 089), a query changed there on a page at home only
   const mine = $derived((void session.library, !!session.library?.pages.has(page.name)));
+
+  // a device's parts (decision 091): its own page, each side a page of its own, each thing done with it a page under Do
+  const device = $derived(page.kind === 'device' ? page : null);
+  const sides = $derived(device ? sidesHere({ type: 'page', page }) : []);
+  const part = $derived(sides.length ? route.part : null);
+  const side = $derived(part ? (part.split('/')[0] as Side) : null);
+  const doing = $derived(part?.startsWith('do/') ? part.slice(3) : null);
+  const activity = $derived(doing ? activitiesHere({ type: 'page', page }).find((a) => a.id === doing && a.block) : undefined);
 </script>
 
-<article>
-  <PageHead {page} />
-
-  <Blocks subject={{ type: 'page', page }} live={page.kind === 'device' && devices.online(page)} />
-
+{#snippet notesOf()}
   {#if opened.note}<p class="note">{opened.note}</p>{/if}
-
   {#if notes}
     <h2 class="label">Notes</h2>
     <Laid body={notes} {page} {mine} />
   {/if}
-  <!-- a device's snapshots are its History, and what is for it its For it side (decision 087) -->
-  <Related {page} skip={page.kind === 'device' ? ['in:device', 'in:for'] : []} />
-</article>
+{/snippet}
+
+{#if device && sides.length}
+  <article class:fit={!!part}>
+    <PageHead {page} />
+    <SideNav {page} />
+    {#if !part}
+      <Blocks subject={{ type: 'page', page }} side={null} />
+      <DeviceOverview page={device} />
+      {@render notesOf()}
+    {:else if activity}
+      <Blocks subject={{ type: 'page', page }} only={activity.id} panels />
+    {:else if side === 'do'}
+      <div class="scroll"><DoPage page={device} /></div>
+    {:else if side === 'on' || side === 'for'}
+      <Blocks subject={{ type: 'page', page }} {side} panels />
+      <!-- what relates to it, past what For it already lists (decision 087) -->
+      {#if side === 'for'}<Related {page} skip={['in:device', 'in:for']} />{/if}
+    {:else}
+      <p class="soft">{page.title} has no part {part}.</p>
+    {/if}
+  </article>
+{:else}
+  <article>
+    <PageHead {page} />
+    <Blocks subject={{ type: 'page', page }} />
+    {@render notesOf()}
+    <Related {page} />
+  </article>
+{/if}
 
 <style>
   article {
@@ -49,6 +83,21 @@
     flex-direction: column;
     gap: 1rem;
     min-width: 0;
+  }
+  /* a device's part fills the pane and never scrolls; its panels scroll within themselves (decision 091) */
+  article.fit {
+    height: 100%;
+    min-height: 0;
+  }
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  @media (max-width: 40rem) {
+    article.fit {
+      height: auto;
+    }
   }
   h2 {
     margin: 0.75rem 0 0;

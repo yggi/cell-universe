@@ -53,6 +53,11 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
     maker: 'Zoom',
     recovery: 'none needed: nothing is written to it',
     documents: [m.model === 'L6max' ? L6MAX_MANUAL : L6_MANUAL],
+    // its support page by Zoom, firmware and manuals, seen 2026-12-07
+    support:
+      m.model === 'L6max'
+        ? 'https://zoomcorp.com/en/us/digital-mixer-multi-track-recorders/digital-mixer-recorder/livetrak-l6max/l6max-support/'
+        : 'https://zoomcorp.com/en/us/digital-mixer-multi-track-recorders/digital-mixer-recorder/livetrak-l6-final/l6-support/',
     // the port that controls the mixer, by its name on each system; its MIDI I/O port is its jacks', and the third is ZOOM L6 Editor's
     ports: [
       { pattern: new RegExp(`^${m.model} Mixer Control Port\\b`), system: 'macos', seen: `${M}: "USB MIDI port overview", macOS` },
