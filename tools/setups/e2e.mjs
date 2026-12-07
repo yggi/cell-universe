@@ -137,7 +137,7 @@ try {
   expect(notes >= 1, `Drum 1 played on channel 10: ${notes} notes`);
   await shot(page, '2-checked');
 
-  step('the graph: two nodes, the computer once, a USB cable one line, the route green with its signal moving, chosen to find it below');
+  step('the graph: two nodes, the computer once, a USB cable one line, the route solid with its signal moving, chosen to find it below');
   const nodes = await page.locator('.svelte-flow__node').count();
   expect(nodes === 2, `two nodes, the computer once and the Circuit Tracks: ${nodes}`);
   // the USB cable's two wires drawn as one line; each route a line of its own

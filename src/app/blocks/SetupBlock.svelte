@@ -399,7 +399,7 @@
     margin-left: auto;
   }
   .ok {
-    color: var(--ok);
+    color: var(--text);
   }
   .bad {
     color: var(--warn);
@@ -433,7 +433,7 @@
     color: var(--soft);
   }
   .state.verified {
-    color: var(--ok);
+    color: var(--text);
   }
   .state.failed {
     color: var(--warn);
@@ -461,7 +461,7 @@
     margin-top: 0.2rem;
   }
   [data-state='verified'] .finding {
-    color: var(--ok);
+    color: var(--soft);
   }
   .acts {
     display: flex;

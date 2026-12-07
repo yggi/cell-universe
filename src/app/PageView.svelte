@@ -1,15 +1,13 @@
 <script lang="ts">
   // The open page in the centre (decisions 017 and 037): its head (the page's largest face, `item/PageHead.svelte`), the blocks its providers declare for what it is (a
   // recording's editor, a crate's members, a device's state and its driver's panel), its notes with their live queries
-  // (decision 035), and what it is related to (decision 034). What it is and what it touches is the context pane's.
+  // (decision 035) and its other fenced blocks in its layout (decision 089), and what it is related to (decision 034). What it is and what it touches is the context pane's.
   import PageHead from './item/PageHead.svelte';
   import Related from './Related.svelte';
-  import QueryBlock from './QueryBlock.svelte';
   import Blocks from './Blocks.svelte';
-  import Prose from './Prose.svelte';
-  import { bodyParts, isItem, type LibraryPage } from '../core';
+  import Laid from './Laid.svelte';
+  import { isItem, type LibraryPage } from '../core';
   import { opened } from './opened.svelte';
-  import { changeQuery } from './pages.svelte';
   import { session } from './session.svelte';
   import { activitiesHere, sidesHere, type Side } from './contrib';
   import DeviceOverview from './device/DeviceOverview.svelte';
@@ -30,14 +28,10 @@
       .join('\n')
       .trim(),
   );
-  // each query numbered as the page's text holds it, to be changed there; a page at home only, a repository's read-only
-  const parts = $derived.by(() => {
-    let k = 0;
-    return bodyParts(notes).map((p) => ('query' in p ? { ...p, k: k++ } : p));
-  });
+  // its fenced blocks each drawn by its provider (decision 089), a query changed there on a page at home only
   const mine = $derived((void session.library, !!session.library?.pages.has(page.name)));
 
-  // a device's parts (decision 088): its own page, each side a page of its own, each thing done with it a page under Do
+  // a device's parts (decision 090): its own page, each side a page of its own, each thing done with it a page under Do
   const device = $derived(page.kind === 'device' ? page : null);
   const sides = $derived(device ? sidesHere({ type: 'page', page }) : []);
   const part = $derived(sides.length ? route.part : null);
@@ -50,9 +44,7 @@
   {#if opened.note}<p class="note">{opened.note}</p>{/if}
   {#if notes}
     <h2 class="label">Notes</h2>
-    {#each parts as part, i (i)}
-      {#if 'query' in part}<QueryBlock text={part.query} onchange={mine ? () => changeQuery(page, part.k, part.query) : undefined} />{:else}<Prose text={part.prose} />{/if}
-    {/each}
+    <Laid body={notes} {page} {mine} />
   {/if}
 {/snippet}
 
@@ -92,7 +84,7 @@
     gap: 1rem;
     min-width: 0;
   }
-  /* a device's part fills the pane and never scrolls; its panels scroll within themselves (decision 088) */
+  /* a device's part fills the pane and never scrolls; its panels scroll within themselves (decision 090) */
   article.fit {
     height: 100%;
     min-height: 0;

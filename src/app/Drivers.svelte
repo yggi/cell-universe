@@ -82,7 +82,7 @@
     color: var(--faint);
   }
   .done {
-    color: var(--ok);
+    color: var(--soft);
   }
   .next {
     color: var(--accent);

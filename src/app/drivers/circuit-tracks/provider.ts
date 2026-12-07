@@ -170,7 +170,7 @@ export const circuitTracks: Provider = {
           route.go('instruments', made.name);
         }),
     }),
-    // on a Circuit Tracks' Do page (decision 088): a patch made for it, a pack composed for it
+    // on a Circuit Tracks' Do page (decision 090): a patch made for it, a pack composed for it
     action({
       id: 'ct-new-patch-for',
       do: 'create',

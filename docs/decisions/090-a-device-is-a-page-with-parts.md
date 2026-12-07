@@ -1,4 +1,4 @@
-# 088 · A device is a page with parts
+# 090 · A device is a page with parts
 
 **Date:** 2026-12-07 · **Status:** proposed · Builds on [034](034-the-shell-asks-providers-answer.md), [037](037-a-page-is-its-blocks-a-driver-is-a-provider.md), [072](072-an-item-has-one-face-in-three-sizes.md), [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md) and [087](087-a-devices-history-its-page-by-sides-and-its-documents.md); its hardware round is cell-universe#60
 

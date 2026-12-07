@@ -71,7 +71,7 @@
     color: var(--cell-ui-soft);
   }
   .warn .glyph {
-    color: var(--cell-ui-accent);
+    color: var(--cell-ui-look);
   }
   .error .glyph {
     color: var(--cell-ui-danger);

@@ -138,7 +138,7 @@
 
 {#if r.capture}
   <section class="deck" aria-label="The input">
-    <div class="meter" style:--cell-ui-beam="var(--ok)" style:--cell-ui-warn="var(--accent)">
+    <div class="meter" style:--cell-ui-warn="var(--look)">
       <LevelMeter
         tap={r.capture.tap}
         bind:gain={r.gain}
@@ -314,8 +314,8 @@
     color: var(--accent-ink);
   }
   .monitor button[aria-pressed='true'] {
-    border-color: var(--ok);
-    color: var(--ok);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .monitor :global(input) {
     width: 6rem;

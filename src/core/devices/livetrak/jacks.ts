@@ -3,6 +3,7 @@
 // [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06]; read in docs, not yet seen on hardware. The two models
 // differ in their channels (six, eight), their SUB OUT (the L6max's alone) and their USB audio (12 out, or the L6max's
 // 14 or a stereo mix by its menu); the rest is one.
+import type { TrackSpec } from '../../audio/tracks';
 import { inp, jack, outp, type Jack, type JackStream, type Through } from '../jacks';
 
 export type LiveTrakModel = 'L6' | 'L6max';
@@ -110,4 +111,19 @@ export function liveTrakThrough(m: LiveTrak): Through[] {
     { from: 'midi-in.midi.in', to: 'usb.midi.out', seen: `${M}: the MIDI I/O port uses "the MIDI IN/OUT jacks as a USB MIDI interface"` },
     { from: 'usb.midi.in', to: 'midi-out.midi.out', seen: `${M}: the MIDI I/O port uses "the MIDI IN/OUT jacks as a USB MIDI interface"` },
   ];
+}
+
+/**
+ * Its USB audio's channels to the computer as tracks (decision 088): each mono input its own, each stereo input a pair,
+ * then the master's pair, as its manual lists them ("CH1 … CH8 L, CH8 R, MASTER L and MASTER R" on the L6max; the L6's
+ * 12 by the same order) [read: Zoom's L6 and L6max operation manuals, "Using as an audio interface", 2026-12-06; not
+ * yet seen on hardware]. Its stereo-mix mode sends 2, which are a plain stereo pair; any other count is not its.
+ */
+export function liveTrakTracks(m: LiveTrak, channels: number): TrackSpec[] | undefined {
+  if (channels !== m.usbOut) return undefined;
+  const out: TrackSpec[] = [];
+  for (let i = 0; i < m.mono; i++) out.push({ name: `Input ${i + 1}`, channels: [i] });
+  for (let i = 0; i < m.stereo; i++) out.push({ name: `Input ${m.mono + i + 1}`, channels: [m.mono + 2 * i, m.mono + 2 * i + 1] });
+  out.push({ name: 'Master', channels: [m.mono + 2 * m.stereo, m.mono + 2 * m.stereo + 1] });
+  return out;
 }

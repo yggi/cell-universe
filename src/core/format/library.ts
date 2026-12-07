@@ -1,5 +1,5 @@
 /**
- * The library's format, version 6 (docs/format.md, decisions 012, 040, 048, 075 and 084): what each page is, read from its frontmatter, and the library
+ * The library's format, version 7 (docs/format.md, decisions 012, 040, 048, 075, 084 and 088): what each page is, read from its frontmatter, and the library
  * as a whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
  */
 
@@ -8,14 +8,15 @@ import { writeYaml, type YamlValue } from './yaml';
 import { folderOf } from './names';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/6';
+export const FORMAT = 'cell-universe/7';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
  * recipe's effect (decision 075), version 6 version 5 with a recipe's curves and gain envelope and a bundle's mix
- * (decision 084); `migrateLibrary` writes any as version 6.
+ * (decision 084), version 7 version 6 with a recipe's channels and their pan (decision 088); `migrateLibrary` writes any
+ * as version 7.
  */
-export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', 'cell-universe/4', 'cell-universe/5', FORMAT] as const;
+export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', 'cell-universe/4', 'cell-universe/5', 'cell-universe/6', FORMAT] as const;
 /** Whether a library's format is `at` or later. */
 export const formatAtLeast = (format: FormatVersion, at: FormatVersion): boolean => FORMATS.indexOf(format) >= FORMATS.indexOf(at);
 export type FormatVersion = (typeof FORMATS)[number];
@@ -142,7 +143,20 @@ export interface Recipe {
   readonly fadeOutCurve?: Curve;
   /** The gain drawn over the recording's time (decision 084): points in order, the gain between them shaped by each one's curve. */
   readonly envelope?: readonly EnvelopePoint[];
+  /**
+   * Which of the recording's channels it plays (decision 088): all of them when none; `mono` every one folded into one
+   * (two by `pan`, more by their mean); `left` or `right` one side; or channels by number from 1, in order (`[3]` one,
+   * `[5, 6]` a pair as left and right), for a multichannel take.
+   */
+  readonly channels?: ChannelPick;
+  /** Where a fold to `mono` listens between two channels: −1 the left alone, 0 both equally, 1 the right alone. */
+  readonly pan?: number;
 }
+
+/** A recipe's choice of channels (decision 088). */
+export type ChannelPick = 'mono' | 'left' | 'right' | readonly number[];
+/** The most channels a recording's recipe names: a pick names channels 1 to this. */
+export const MOST_CHANNELS = 64;
 
 /**
  * How a fade or a stretch of an envelope moves from where it starts to where it ends (decision 084): straight, by an
@@ -410,20 +424,25 @@ export const isWav = (page: ItemPage): boolean => page.format === 'wav' || (page
 const HASH = /^sha256:[0-9a-f]{64}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 const CELLS_FENCE = /^```cells\s*$/m;
-const RECIPE: { readonly [key: string]: 'frames' | 'number' | 'boolean' | 'effect' | 'curve' | 'envelope' } = {
-  start: 'frames',
-  end: 'frames',
-  gain: 'number',
-  fadeIn: 'frames',
-  fadeOut: 'frames',
-  reverse: 'boolean',
-  normalise: 'boolean',
-  effect: 'effect',
-  fadeInCurve: 'curve',
-  fadeOutCurve: 'curve',
-  envelope: 'envelope',
+/**
+ * Every key a recipe may have: what its value is, and the format that brought it (decision 088), so a key is one row
+ * here and its step in `src/core/audio/render.ts`, and a library older than its format is told to upgrade.
+ */
+const RECIPE: { readonly [key: string]: { readonly is: 'frames' | 'number' | 'boolean' | 'effect' | 'curve' | 'envelope' | 'channels' | 'pan'; readonly since: FormatVersion } } = {
+  start: { is: 'frames', since: 'cell-universe/1' },
+  end: { is: 'frames', since: 'cell-universe/1' },
+  gain: { is: 'number', since: 'cell-universe/1' },
+  fadeIn: { is: 'frames', since: 'cell-universe/1' },
+  fadeOut: { is: 'frames', since: 'cell-universe/1' },
+  reverse: { is: 'boolean', since: 'cell-universe/1' },
+  normalise: { is: 'boolean', since: 'cell-universe/1' },
+  effect: { is: 'effect', since: 'cell-universe/5' },
+  fadeInCurve: { is: 'curve', since: 'cell-universe/6' },
+  fadeOutCurve: { is: 'curve', since: 'cell-universe/6' },
+  envelope: { is: 'envelope', since: 'cell-universe/6' },
+  channels: { is: 'channels', since: 'cell-universe/7' },
+  pan: { is: 'pan', since: 'cell-universe/7' },
 };
-const V6_RECIPE = new Set(['fadeInCurve', 'fadeOutCurve', 'envelope']);
 
 /** Where a page's attachment is, from the library's root: beside the page. */
 export const attachmentPath = (page: string, attachment: string): string => `${folderOf(page)}${attachment}`;
@@ -717,31 +736,56 @@ function recipe(v: YamlValue | undefined, line: number, problems: Problem[], for
     problems.push({ line, message: '`recipe` is a map of edits (`start: 1200`, `gain: -3`)' });
     return {};
   }
-  const out: { [key: string]: number | boolean | Effect | Curve | EnvelopePoint[] } = {};
+  const out: { [key: string]: number | boolean | Effect | Curve | EnvelopePoint[] | ChannelPick } = {};
   for (const [key, value] of Object.entries(v as { readonly [key: string]: YamlValue })) {
-    const want = RECIPE[key];
-    if (!want) problems.push({ line, message: `the recipe's \`${key}\` is no edit: ${Object.keys(RECIPE).join(', ')}` });
-    else if (V6_RECIPE.has(key) && !formatAtLeast(format, 'cell-universe/6'))
-      problems.push({ line, message: `a recipe's \`${key}\` is cell-universe/6's; this library is in ${format}, upgrade it first` });
-    else if (want === 'curve') {
+    const row = RECIPE[key];
+    const want = row?.is;
+    if (!row) problems.push({ line, message: `the recipe's \`${key}\` is no edit: ${Object.keys(RECIPE).join(', ')}` });
+    else if (!formatAtLeast(format, row.since))
+      problems.push({
+        line,
+        message:
+          key === 'effect'
+            ? `a recipe's effect is ${row.since}'s; this library is in ${format}, upgrade it first`
+            : `a recipe's \`${key}\` is ${row.since}'s; this library is in ${format}, upgrade it first`,
+      });
+    else if (want === 'channels') {
+      const c = channelPick(value);
+      if (c) out.channels = c;
+      else
+        problems.push({
+          line,
+          message: `the recipe's \`channels\` is ${JSON.stringify(value)}: \`mono\`, \`left\`, \`right\`, or a list of channels by number from 1 to ${MOST_CHANNELS} (\`[5, 6]\`)`,
+        });
+    } else if (want === 'pan') {
+      if (typeof value === 'number' && value >= -1 && value <= 1) out.pan = value;
+      else problems.push({ line, message: `the recipe's \`pan\` is ${JSON.stringify(value)}, not a number from -1 (left) to 1 (right)` });
+    } else if (want === 'curve') {
       if (typeof value === 'string' && (CURVES as readonly string[]).includes(value)) out[key] = value as Curve;
       else problems.push({ line, message: `the recipe's \`${key}\` is ${JSON.stringify(value)}, not one of ${CURVES.join(', ')}` });
     } else if (want === 'envelope') {
       const e = envelope(value, line, problems);
       if (e) out.envelope = e;
     } else if (want === 'effect') {
-      if (!formatAtLeast(format, 'cell-universe/5')) problems.push({ line, message: `a recipe's effect is cell-universe/5's; this library is in ${format}, upgrade it first` });
-      else {
-        const e = effect(value, line, problems);
-        if (e) out.effect = e;
-      }
+      const e = effect(value, line, problems);
+      if (e) out.effect = e;
     } else if (want === 'boolean' ? typeof value !== 'boolean' : typeof value !== 'number' || (want === 'frames' && (!Number.isInteger(value) || value < 0)))
       problems.push({ line, message: `the recipe's \`${key}\` is ${JSON.stringify(value)}, not ${want === 'frames' ? 'a whole number of frames' : `a ${want}`}` });
     else out[key] = value as number | boolean;
   }
   if (typeof out.start === 'number' && typeof out.end === 'number' && out.end <= out.start)
     problems.push({ line, message: `the recipe ends at frame ${out.end}, not after its start, ${out.start}` });
+  if (out.pan !== undefined && out.channels !== 'mono') problems.push({ line, message: "the recipe's `pan` is where a fold listens: it goes with `channels: mono`" });
   return out;
+}
+
+/** A recipe's `channels` read: a word, or channels by number from 1, none twice. */
+function channelPick(v: YamlValue): ChannelPick | undefined {
+  if (v === 'mono' || v === 'left' || v === 'right') return v;
+  if (!Array.isArray(v) || !v.length || v.length > MOST_CHANNELS) return undefined;
+  const ns = v as readonly YamlValue[];
+  if (!ns.every((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= MOST_CHANNELS)) return undefined;
+  return new Set(ns).size === ns.length ? ns : undefined;
 }
 
 function slots(v: YamlValue | undefined, line: number, problems: Problem[], ref: (w: string) => string | undefined): Slots {
@@ -799,7 +843,7 @@ export const recipeKey = (recipe: Recipe): string =>
     .sort()
     .map(
       (k) =>
-        `${k}=${k === 'effect' ? effectKey(recipe.effect ?? {}) : k === 'envelope' ? (recipe.envelope ?? []).map((p) => `${p.at}:${p.db}:${p.curve ?? 'linear'}`).join(';') : String(recipe[k as keyof Recipe])}`,
+        `${k}=${k === 'effect' ? effectKey(recipe.effect ?? {}) : k === 'envelope' ? (recipe.envelope ?? []).map((p) => `${p.at}:${p.db}:${p.curve ?? 'linear'}`).join(';') : k === 'channels' ? JSON.stringify(recipe.channels).replace(/,/g, ' ') : String(recipe[k as keyof Recipe])}`,
     )
     .join(',');
 
@@ -997,7 +1041,7 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
   if (root !== undefined) {
     const read = readLibraryPage(root);
     if (!('problems' in read) && read.format === FORMAT) return [];
-    // versions 2 to 5 are version 6 without the repository's kind, the setup's, a recipe's effect, its curves and envelope or a mix: only the library's page changes
+    // versions 2 to 6 are version 7 without the repository's kind, the setup's, a recipe's effect, its curves and envelope, a mix, or a recipe's channels: only the library's page changes
     if (!('problems' in read) && read.format !== FORMATS[0]) {
       const data = rewrite(root, 'format', () => FORMAT);
       return data === undefined ? [] : [{ path: `${LIBRARY_PAGE}.md`, data }];

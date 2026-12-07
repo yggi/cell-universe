@@ -174,7 +174,7 @@ try {
     return out;
   });
   expect(spans.length === 1 && /\nuntil: /.test(spans[0]), `one snapshot, its until moved: ${spans.length} written`);
-  // its history On it, its keys under Do, how it is spoken to on its own page: each part a page (decision 088)
+  // its history On it, its keys under Do, how it is spoken to on its own page: each part a page (decision 090)
   const at = (part) => page.goto(`http://localhost:${port}/#/devices/devices/${name}${part ? `/~${part}` : ''}`);
   await at('on');
   await page

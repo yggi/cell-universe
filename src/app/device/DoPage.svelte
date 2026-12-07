@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's Do side (decision 088): what can be done with it, a card for each group (Control, Edit, Create, Backup &
+  // A device's Do side (decision 090): what can be done with it, a card for each group (Control, Edit, Create, Backup &
   // restore, Firmware, Manage), each thing in it with how it stands; a thing with a page of its own opens there, an
   // action runs from here. A group with nothing in it for this device is left out.
   import type { DevicePage } from '../../core';

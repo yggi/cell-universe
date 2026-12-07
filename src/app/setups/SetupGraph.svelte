@@ -275,7 +275,7 @@
     fill: var(--soft);
   }
   marker.verified path {
-    fill: var(--ok);
+    fill: var(--text);
   }
   marker.failed path {
     fill: var(--warn);

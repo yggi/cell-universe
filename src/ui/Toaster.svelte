@@ -70,7 +70,7 @@
     --tone: var(--cell-ui-soft);
   }
   .warn {
-    --tone: var(--cell-ui-accent);
+    --tone: var(--cell-ui-look);
   }
   .error {
     --tone: var(--cell-ui-danger);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Where a device's parts are (decision 088): its own page and each of its sides, as links, the one open marked; under
+  // Where a device's parts are (decision 090): its own page and each of its sides, as links, the one open marked; under
   // its head on each, so the parts are a tap away where the tree is a drawer away.
   import type { LibraryPage } from '../../core';
   import { sidesHere, type Side } from '../contrib';

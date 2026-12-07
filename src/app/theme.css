@@ -1,5 +1,7 @@
-/* The app's look (decisions 017 and 042): dark first, light kept; one accent, the kinds by their group's colour, numbers
-   in monospace; IBM Plex Sans for words and JetBrains Mono for figures, both bundled so the app looks the same offline.
+/* The app's look (decisions 017, 042 and 089): dark first, light kept; grey while all is as it should be, the accent
+   neutral (what is chosen or on is drawn solid), the chromatic hairline (`--spectrum`, the twelve pitch classes by the
+   hub's pitch-colour contract) where something is chosen, working or live, and colour otherwise only for a verdict:
+   red to warn, amber to look, green a moment for clear; the kinds by their group's colour, numbers in monospace; IBM Plex Sans for words and JetBrains Mono for figures, both bundled so the app looks the same offline.
    Every colour, size and step is a token here; the components use the tokens, and the native controls (a select, a
    slider, a number, a box) are drawn once in src/ui/controls.css, from these tokens mapped below, so every view gets
    them right without asking. */
@@ -15,16 +17,34 @@
   --text: #f3f5f8;
   --soft: #a0a8b4;
   --faint: #6c7480;
-  --accent: #ffb224;
+  --accent: #f3f5f8;
   --accent-ink: #0a0b0d;
-  --accent-soft: color-mix(in srgb, #ffb224 15%, transparent);
+  --accent-soft: color-mix(in srgb, #f3f5f8 9%, transparent);
+  --look: #ffb224;
+  --look-soft: color-mix(in srgb, #ffb224 15%, transparent);
+  --spectrum: linear-gradient(
+    90deg,
+    hsl(0 85% 62%),
+    hsl(15 85% 62%),
+    hsl(30 85% 62%),
+    hsl(42.5 85% 62%),
+    hsl(55 85% 62%),
+    hsl(120 85% 62%),
+    hsl(157.5 85% 62%),
+    hsl(195 85% 62%),
+    hsl(232.5 85% 62%),
+    hsl(270 85% 62%),
+    hsl(295 85% 62%),
+    hsl(320 85% 62%),
+    hsl(360 85% 62%)
+  );
   --ok: #3ddc84;
   --ok-soft: color-mix(in srgb, #3ddc84 16%, transparent);
   --warn: #ff6b5b;
   --warn-soft: color-mix(in srgb, #ff6b5b 16%, transparent);
   --k-static: #5cc8ff;
   --k-transform: #c49bff;
-  --k-hold: #ffb224;
+  --k-hold: #ff7ac8;
   --k-other: #a0a8b4;
   --shadow: 0 12px 40px rgb(0 0 0 / 55%);
 }
@@ -44,6 +64,8 @@
   --cell-ui-accent-ink: var(--accent-ink);
   --cell-ui-accent-soft: var(--accent-soft);
   --cell-ui-ok: var(--ok);
+  --cell-ui-look: var(--look);
+  --cell-ui-spectrum: var(--spectrum);
   --cell-ui-danger: var(--warn);
   --cell-ui-shadow: var(--shadow);
   --cell-ui-radius: var(--radius);
@@ -57,7 +79,7 @@
   --cell-ui-grid: color-mix(in srgb, var(--text) 8%, transparent);
   --cell-ui-ink: var(--faint);
   --cell-ui-beam: var(--accent);
-  --cell-ui-warn: var(--accent);
+  --cell-ui-warn: var(--look);
   --cell-ui-hot: var(--warn);
 }
 :root[data-theme='light'] {
@@ -71,16 +93,34 @@
   --text: #0a0b0d;
   --soft: #474f5b;
   --faint: #6b7280;
-  --accent: #a85f00;
+  --accent: #0a0b0d;
   --accent-ink: #ffffff;
-  --accent-soft: color-mix(in srgb, #c77700 14%, transparent);
+  --accent-soft: color-mix(in srgb, #0a0b0d 7%, transparent);
+  --look: #a85f00;
+  --look-soft: color-mix(in srgb, #c77700 14%, transparent);
+  --spectrum: linear-gradient(
+    90deg,
+    hsl(0 80% 44%),
+    hsl(15 80% 44%),
+    hsl(30 80% 44%),
+    hsl(42.5 80% 44%),
+    hsl(55 80% 44%),
+    hsl(120 80% 44%),
+    hsl(157.5 80% 44%),
+    hsl(195 80% 44%),
+    hsl(232.5 80% 44%),
+    hsl(270 80% 44%),
+    hsl(295 80% 44%),
+    hsl(320 80% 44%),
+    hsl(360 80% 44%)
+  );
   --ok: #11804a;
   --ok-soft: color-mix(in srgb, #11804a 14%, transparent);
   --warn: #c22f1d;
   --warn-soft: color-mix(in srgb, #c22f1d 12%, transparent);
   --k-static: #0a6fa8;
   --k-transform: #7442c8;
-  --k-hold: #a85f00;
+  --k-hold: #b8327f;
   --k-other: #5b6472;
   --shadow: 0 12px 40px rgb(10 11 13 / 18%);
 }

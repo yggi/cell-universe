@@ -12,7 +12,7 @@ import type { DeviceLook } from '../look';
 import type { Driver } from '../driver';
 import { foldFirmware, type Firmware, type Hardware } from '../firmware';
 import { MIDI_1_0 } from '../generic';
-import { L6, L6MAX, liveTrakJacks, liveTrakThrough, type LiveTrak } from './jacks';
+import { L6, L6MAX, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
 import { L6MAX_MIXER, mixerControls } from './mixer';
 import { L6MAX_PARAMETERS } from './parameters';
 
@@ -115,6 +115,7 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
     audio: [{ pattern: new RegExp(`^(?:ZOOM )?${m.model}${m.model === 'L6' ? '(?!max)' : ''}\\b`, 'i'), seen: `${M}: "Using with Mac computers", "ZOOM ${m.model}"` }],
     jacks: liveTrakJacks(m),
     through: liveTrakThrough(m),
+    recordTracks: (channels) => liveTrakTracks(m, channels),
     look: liveTrakLook(m),
   };
 }

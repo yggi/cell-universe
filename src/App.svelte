@@ -3,6 +3,8 @@
   import { untrack } from 'svelte';
   import Icon from './app/Icon.svelte';
   import Spinner from './ui/Spinner.svelte';
+  import Hairline from './ui/Hairline.svelte';
+  import { playback } from './app/playback.svelte';
   // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and the side
   // pane, its tabs the bar's icons (decision 076). A pane the screen has no room for is a drawer, opened from the bar.
   import Side from './app/side/Side.svelte';
@@ -37,8 +39,14 @@
   import Toaster from './ui/Toaster.svelte';
   import { notices } from './app/notify.svelte';
   import { agent } from './app/agent.svelte';
+  // last: it reaches the devices, which the app's own imports load first (the states read them as they start)
+  import { background } from './app/background.svelte';
 
-  void session.start().then(writeViews);
+  // what a closed tab recorded in the background offered again once the library is open (decision 088)
+  void session
+    .start()
+    .then(writeViews)
+    .then(() => background.look());
   devices.connect(true);
   void devices.scanAudio();
   // the agent's bridge linked again when it was as the app was last left (decision 057)
@@ -154,6 +162,11 @@
       <span><Icon name="search" size="1em" /><span class="wide">Go to…</span></span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
     <SideTabs />
+    <!-- the bar's hairline (decision 089): the beat while the clock runs, steady while something plays, turning while
+         the app works, and nothing while all rests -->
+    {#if clocks.run}<Hairline motion="throbbing" intensity="bright" beat={60_000 / clocks.run.bpm} />
+    {:else if playback.now}<Hairline intensity="bright" />
+    {:else if session.busy}<Hairline motion="rotating" />{/if}
   </header>
 
   {#if treeFixed.current}
@@ -171,7 +184,7 @@
         <button class="ghost" aria-label="Dismiss" onclick={() => session.dismissProblems()}><Icon name="close" /></button>
       </div>
     {/if}
-    <div class="inner">
+    <div class="inner" class:full={screen?.full && !page && !route.page}>
       <!-- a view that fails says so and the rest of the app goes on; its error among the problems, to be retried -->
       <svelte:boundary onerror={report('This view')}>
         <!-- the view's screen, as its provider declares it (decision 042) -->
@@ -290,6 +303,7 @@
   }
   .bar {
     grid-area: bar;
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -314,10 +328,11 @@
     font-weight: 800;
     margin-left: 0.45em;
   }
+  /* the mark: the spectrum, the app's signature, in a square */
   .mark {
     width: 10px;
     height: 10px;
-    background: var(--accent);
+    background: var(--spectrum);
   }
   .status {
     flex: 1;
@@ -336,7 +351,7 @@
     white-space: nowrap;
   }
   .status.busy {
-    color: var(--accent);
+    color: var(--text);
   }
   .find {
     display: flex;
@@ -421,11 +436,22 @@
     padding: 1rem clamp(12px, 2vw, 1.75rem) 3rem;
     max-width: 78rem;
   }
-  /* a page that fills the pane (a device's part, decision 088): the pane does not scroll, its panels do */
+  /* a page that fills the pane (a device's part, decision 090): the pane does not scroll, its panels do */
   .inner:has(:global(article.fit)) {
     height: 100%;
     box-sizing: border-box;
     padding-bottom: 1rem;
+  }
+  /* a screen that fills the view (decision 089): all of it in sight, its parts scrolling inside themselves */
+  .inner.full {
+    height: 100%;
+    max-width: none;
+    padding: 10px clamp(10px, 1.2vw, 16px);
+  }
+  @media (max-width: 760px) {
+    .inner.full {
+      height: auto;
+    }
   }
   .failed {
     border: 1px solid var(--warn);

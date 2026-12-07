@@ -46,7 +46,7 @@
       // a long path shows its first and last folder; the rest is in the title of the dots
       const shown = folders.length > 3 ? [folders[0]!, { label: '…', folder: folders.at(-2)!.folder }, folders.at(-1)!] : folders;
       for (const f of shown) out.push({ ...f, title: `${f.folder}/: narrow the tree to it` });
-      // a part of the page (decision 088): the page, then the side a thing done with it is under
+      // a part of the page (decision 090): the page, then the side a thing done with it is under
       if (partLabel) {
         out.push({ label: page.title, href: pageHref(page) });
         if (route.part!.startsWith('do/')) out.push({ label: 'Do', href: partHref(page, 'do') });

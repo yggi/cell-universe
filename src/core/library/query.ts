@@ -6,6 +6,7 @@
 // `not` before one, an order, a limit, and the fields to show. A field is what the caller names (a page's length, its
 // folder: the app's columns) or else a key of the page or of its frontmatter. A query is read, never written back:
 // it is text in a page's body, in a fenced `query` block, as SilverBullet keeps its own.
+import { fencedParts } from './fences';
 import { KINDS as PAGE_KINDS, type LibraryPage, wikiTarget } from '../format/library';
 
 export type Value = string | number | boolean | null | readonly Value[];
@@ -255,7 +256,7 @@ export function groupsOf(pages: readonly LibraryPage[], field: string, fields: F
 
 /** The `query` blocks of a page's body, as SilverBullet fences them: each its text, in order. */
 export function queriesIn(body: string): string[] {
-  return [...body.matchAll(/^```query[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)].map((m) => m[1]!.trim());
+  return fencedParts(body, ['query']).flatMap((p) => ('fence' in p ? [p.text] : []));
 }
 
 /** A page's text with its `k`th `query` block's text replaced (decision 044: a view changed in the app), or why not. */
@@ -264,7 +265,7 @@ export function withQuery(text: string, k: number, query: string): { readonly te
   if ('problem' in q) return q;
   let i = 0;
   let found = false;
-  const out = text.replace(/^(```query[ \t]*\n)([\s\S]*?)(^```[ \t]*$)/gm, (all, open: string, _old: string, close: string) => {
+  const out = text.replace(/^(```query(?:[ \t][^\n]*)?\n)([\s\S]*?)(^```[ \t]*$)/gm, (all, open: string, _old: string, close: string) => {
     if (i++ !== k) return all;
     found = true;
     return `${open}${query.trim()}\n${close}`;
@@ -274,14 +275,5 @@ export function withQuery(text: string, k: number, query: string): { readonly te
 
 /** A body cut at its `query` blocks: prose and queries, in order, the blank prose between them dropped. */
 export function bodyParts(body: string): ({ readonly prose: string } | { readonly query: string })[] {
-  const out: ({ prose: string } | { query: string })[] = [];
-  let at = 0;
-  const push = (t: string) => t.trim() && out.push({ prose: t.trim() });
-  for (const m of body.matchAll(/^```query[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)) {
-    push(body.slice(at, m.index));
-    out.push({ query: m[1]!.trim() });
-    at = m.index! + m[0].length;
-  }
-  push(body.slice(at));
-  return out;
+  return fencedParts(body, ['query']).map((p) => ('fence' in p ? { query: p.text } : p));
 }

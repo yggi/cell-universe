@@ -13,10 +13,27 @@
   --cell-ui-text: #f3f5f8;
   --cell-ui-soft: #a0a8b4;
   --cell-ui-faint: #6c7480;
-  --cell-ui-accent: #ffb224;
+  --cell-ui-accent: #f3f5f8;
   --cell-ui-accent-ink: #0a0b0d;
-  --cell-ui-accent-soft: color-mix(in srgb, #ffb224 15%, transparent);
+  --cell-ui-accent-soft: color-mix(in srgb, #f3f5f8 9%, transparent);
   --cell-ui-ok: #3ddc84;
+  --cell-ui-look: #ffb224;
+  --cell-ui-spectrum: linear-gradient(
+    90deg,
+    hsl(0 85% 62%),
+    hsl(15 85% 62%),
+    hsl(30 85% 62%),
+    hsl(42.5 85% 62%),
+    hsl(55 85% 62%),
+    hsl(120 85% 62%),
+    hsl(157.5 85% 62%),
+    hsl(195 85% 62%),
+    hsl(232.5 85% 62%),
+    hsl(270 85% 62%),
+    hsl(295 85% 62%),
+    hsl(320 85% 62%),
+    hsl(360 85% 62%)
+  );
   --cell-ui-danger: #ff6b5b;
   --cell-ui-shadow: 0 12px 40px rgb(0 0 0 / 55%);
   --cell-ui-radius: 4px;

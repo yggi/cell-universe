@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { channelsOut, downmix, readStereo } from './stereo';
+import { downmix, pickChannels, pickedCount, readStereo } from './stereo';
 
 const rate = 8000;
 const sine = (hz: number, n: number, a = 0.5, from = 0, to = n) =>
@@ -23,12 +23,16 @@ describe('a downmix (decision 086)', () => {
     expect([...downmix([l])]).toEqual([1, 0.5]);
     expect([...downmix([l, r, Float32Array.of(0.5, 0)])].map((v) => +v.toFixed(4))).toEqual([0.5, 0]);
   });
-  it('writes what a bounce asks', () => {
-    expect(channelsOut([l, r], { to: 'keep' })).toEqual([l, r]);
-    expect(channelsOut([l, r], { to: 'left' })).toEqual([l]);
-    expect(channelsOut([l, r], { to: 'right' })).toEqual([r]);
-    expect(channelsOut([l], { to: 'right' })).toEqual([l]);
-    expect(channelsOut([l, r], { to: 'mono', pan: -1 })[0]).toEqual(l);
+  it('picks what a recipe asks (decision 088)', () => {
+    expect(pickChannels([l, r], undefined)).toEqual([l, r]);
+    expect(pickChannels([l, r], 'left')).toEqual([l]);
+    expect(pickChannels([l, r], 'right')).toEqual([r]);
+    expect(pickChannels([l], 'right')).toEqual([l]);
+    expect(pickChannels([l, r], 'mono', -1)).toEqual([l]);
+    expect(pickChannels([l, r], [2, 1])).toEqual([r, l]);
+    expect(pickChannels([l, r], [2, 3])).toEqual([r]);
+    expect(pickChannels([l], [3])).toEqual({ problem: 'the recipe plays channel 3; the recording has 1' });
+    expect([pickedCount(2, undefined), pickedCount(2, 'mono'), pickedCount(8, [5, 6]), pickedCount(2, [5, 6])]).toEqual([2, 1, 2, 1]);
   });
 });
 

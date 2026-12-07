@@ -41,7 +41,7 @@ export interface Action<T extends SubjectType = SubjectType> {
   readonly key?: string;
   /** Offered on a remote repository's page too, which is read-only (decision 040): it changes nothing in the page. */
   readonly remote?: boolean;
-  /** Offered on a device's Do page too, in this group (decision 088). */
+  /** Offered on a device's Do page too, in this group (decision 090). */
   readonly do?: DoGroup;
   readonly run: (s: SubjectOf<T>) => unknown;
 }
@@ -61,11 +61,11 @@ export interface Section<T extends SubjectType = SubjectType> {
   readonly remote?: boolean;
 }
 
-/** A page's sides (decision 087): on it, for it, done with it; each a page of its own under the page (decision 088). */
+/** A page's sides (decision 087): on it, for it, done with it; each a page of its own under the page (decision 090). */
 export type Side = 'on' | 'for' | 'do';
 
 /**
- * What is done with a device, grouped (decision 088): played or set live, a sound edited, something made for it, what it
+ * What is done with a device, grouped (decision 090): played or set live, a sound edited, something made for it, what it
  * holds kept and given back, its firmware, and how it is reached and named.
  */
 export type DoGroup = 'control' | 'edit' | 'create' | 'keep' | 'firmware' | 'manage';
@@ -79,7 +79,7 @@ export const DO_GROUPS: readonly { readonly id: DoGroup; readonly label: string;
   { id: 'manage', label: 'Manage', hint: 'how it is reached and named' },
 ];
 
-/** What a block of a device's Do side is (decision 088): a page of its own under the device's Do, in its group. */
+/** What a block of a device's Do side is (decision 090): a page of its own under the device's Do, in its group. */
 export interface Doing<T extends SubjectType = SubjectType> {
   readonly group: DoGroup;
   readonly label: string;
@@ -105,7 +105,7 @@ export interface Block<T extends SubjectType = SubjectType> {
    * A page whose blocks name sides shows one side at a time under those that name none.
    */
   readonly side?: Side;
-  /** On the Do side, what it is: each such block a page of its own (decision 088). */
+  /** On the Do side, what it is: each such block a page of its own (decision 090). */
   readonly do?: Doing<T>;
   /** Shown in a subject's card too (a device on the devices view), told it is compact. */
   readonly compact?: boolean;
@@ -146,6 +146,8 @@ export interface Screen {
   readonly holds?: (p: LibraryPage) => boolean;
   /** Its sign in the tree, an icon's name. */
   readonly icon?: IconName;
+  /** It fills the view, the whole of it on one screen, scrolling nowhere but inside its parts (decision 089). */
+  readonly full?: boolean;
 }
 
 /**
@@ -183,6 +185,68 @@ export interface Provider {
   readonly auditionTargets?: () => readonly AuditionTarget[];
   /** What an agent may do here, through the bridge (decision 057). */
   readonly agentTools?: readonly AgentTool[];
+  /** The fenced blocks a page's notes draw (decision 089): ` ```query `, ` ```setup `, … */
+  readonly fences?: readonly Fence[];
+  /** How things stand, now (decision 089): each a lamp of the annunciator, a gauge, a line of the system tab. */
+  readonly lamps?: () => readonly Lamp[];
+  /** The layouts a page names in its frontmatter's `layout:` (decision 089). */
+  readonly layouts?: readonly Layout[];
+}
+
+/**
+ * A fenced block of a page's notes (decision 089), drawn by its component, given the block's text, its arguments (the
+ * words after the fence's name), which of its name's blocks it is, the page and whether the page is the person's. A
+ * block drawn in a layout's area is told so (`fill`), and fills the box it is given rather than its own height.
+ */
+export interface Fence {
+  readonly name: string;
+  readonly component: Component<FenceProps>;
+}
+export interface FenceProps {
+  readonly text: string;
+  readonly args: Readonly<Record<string, string>>;
+  readonly k: number;
+  readonly page?: LibraryPage | undefined;
+  readonly mine?: boolean;
+  readonly fill?: boolean;
+}
+
+/**
+ * How one thing stands (decision 089), as a lamp says it: grey while all is as it should be, the hairline while it is
+ * working or live, amber to look at, red to warn; off while there is nothing to say. Its label is a word or two in
+ * capitals, its value a few characters, `says` the sentence a reader (and the agent) is given; a gauge draws the same
+ * reading larger, with its unit, its detail and its level from 0 to 1.
+ */
+export type LampState = 'off' | 'normal' | 'working' | 'live' | 'look' | 'warn';
+export interface Lamp {
+  readonly id: string;
+  readonly label: string;
+  readonly state: LampState;
+  readonly says: string;
+  readonly value?: string;
+  readonly unit?: string;
+  readonly detail?: string;
+  readonly level?: number;
+  /** Where to go about it: an address in the app. */
+  readonly href?: string;
+  /** Or what opens it: a tab of the side pane. */
+  readonly open?: () => void;
+  /** A beat's length in milliseconds, while it is live on one. */
+  readonly beat?: number;
+  /** Lower first. */
+  readonly order?: number;
+}
+
+/**
+ * A layout (decision 089): a page's blocks placed in named areas of a grid, as CSS names them; on a narrow screen the
+ * areas stacked in `stack`'s order. A block names its area by its fence's `area=` argument.
+ */
+export interface Layout {
+  readonly name: string;
+  readonly areas: readonly string[];
+  readonly columns: string;
+  readonly rows: string;
+  readonly stack: readonly string[];
 }
 
 /**

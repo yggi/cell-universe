@@ -74,7 +74,7 @@ try {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
     for await (const [n] of dir.entries()) if (n.endsWith('.md')) return n.slice(0, -3);
   });
-  // the mixer is a thing done with it, a page of its own under its Do (decision 088)
+  // the mixer is a thing done with it, a page of its own under its Do (decision 090)
   await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~do/livetrak-mixer`);
   const mixer = page.locator('section.mixer');
   await mixer.getByText(/Listening: move a fader/).waitFor({ timeout: 10000 });
@@ -95,7 +95,7 @@ try {
   expect(fader === '100', `CH 1's fader at 100: ${fader}`);
   await shot(page, '2-heard');
 
-  step('what it was heard set to kept as its history once it has stayed still 30 s, read on its On it (decisions 087 and 088)');
+  step('what it was heard set to kept as its history once it has stayed still 30 s, read on its On it (decisions 087 and 090)');
   await page.waitForTimeout(31500);
   const kept = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('snapshots');

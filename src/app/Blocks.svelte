@@ -1,7 +1,7 @@
 <script lang="ts">
   // A subject's body as its providers declare it (decision 037): every block that fits, in order, each given the subject
   // or what its declaration makes of it; in a card, only those shown compact. A page with sides (a device's, decisions 087
-  // and 088) is drawn a part at a time: `side` null for the blocks that name none (its own page), a side for that side's,
+  // and 090) is drawn a part at a time: `side` null for the blocks that name none (its own page), a side for that side's,
   // `only` for one block alone (one thing done with it); `panels` draws each in a panel that scrolls within itself.
   import { blocksHere, type AnyBlock, type Side, type Subject } from './contrib';
 

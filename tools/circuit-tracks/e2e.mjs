@@ -42,7 +42,7 @@ try {
   await shot(page, '2-added');
 
   step('its page: the face, the synths read, the editor');
-  // each part of it a page of its own (decision 088): what its synths hold On it, its face and its editor under Do
+  // each part of it a page of its own (decision 090): what its synths hold On it, its face and its editor under Do
   const at = (part) => page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks${part ? `/~${part}` : ''}`);
   await at('on');
   await page.getByText('Wobble Bass').first().waitFor({ timeout: 20000 });
