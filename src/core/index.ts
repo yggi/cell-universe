@@ -40,3 +40,4 @@ export * from './events/processors';
 export * from './seed';
 export * from './agent/tools';
 export * from './agent/sequence';
+export * from './agent/heard';

@@ -1,3 +1,4 @@
 export * from './setup';
 export * from './listen';
 export * from './layout';
+export * from './paths';

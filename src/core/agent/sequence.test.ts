@@ -9,8 +9,25 @@ const ep133: SequenceDevice = {
   cautions: EP_133_CONTROL.cautions!(channels),
   plays: (slot) => (/^\d{1,3}$/.test(slot) ? slot.padStart(3, '0') : undefined),
 };
+// a synth no driver here knows, its controls as a vendor might document them or the person learned them
+const synth: SequenceDevice = {
+  title: 'Synth',
+  parts: [
+    { id: 'lower', label: 'Lower', channel: 2 },
+    { id: 'upper', label: 'Upper', channel: 3 },
+  ],
+  controls: [
+    { name: 'Cutoff', channel: 2, kind: 'cc14', number: 19, source: 'learned' },
+    { name: 'Delay time', channel: 2, kind: 'nrpn', number: 0x01 * 128 + 0x22, source: 'a guide' },
+    { name: 'Bend range', channel: 2, kind: 'rpn', number: 0, source: 'a guide' },
+    { name: 'Patch', channel: 2, kind: 'program', source: 'a guide' },
+    { name: 'FX type', channel: 2, kind: 'cc', number: 80, values: ['Off', 'Delay', 'Reverb'], source: 'a guide' },
+    { name: 'Wheel', channel: 2, kind: 'bend', source: 'a guide' },
+  ],
+  cautions: [],
+};
 const soundcard: SequenceDevice = { title: 'Soundcard', controls: [], cautions: [], input: 'in-1' };
-const info = (name: string) => (name === 'devices/ep-133' ? ep133 : name === 'devices/soundcard' ? soundcard : `No device ${name}`);
+const info = (name: string) => (name === 'devices/ep-133' ? ep133 : name === 'devices/synth' ? synth : name === 'devices/soundcard' ? soundcard : `No device ${name}`);
 const plan = (steps: SequenceStep[]) => planSequence(steps, info);
 
 describe('a sequence planned', () => {
@@ -56,7 +73,49 @@ describe('a sequence planned', () => {
     ).toEqual({ problem: 'step 2: a take while another is under way; one input records one take at a time' });
   });
 
+  it('sets every kind a device declares, a value by its meaning, and a note by number on a part', () => {
+    const at = (steps: SequenceStep[]) => {
+      const p = plan(steps);
+      if ('problem' in p) throw new Error(p.problem);
+      return p.events.map((e) => (e.kind === 'midi' ? e.data : e.kind));
+    };
+    expect(at([{ at: 0, do: 'set', device: 'devices/synth', control: 'cutoff', value14: 0x2000 + 5 }])).toEqual([
+      [0xb1, 19, 0x40],
+      [0xb1, 51, 5],
+    ]);
+    expect(at([{ at: 0, do: 'set', device: 'devices/synth', control: 'Delay time', value: 100 }])).toEqual([
+      [0xb1, 99, 0x01],
+      [0xb1, 98, 0x22],
+      [0xb1, 6, 100],
+      [0xb1, 38, 0],
+    ]);
+    expect(at([{ at: 0, do: 'set', device: 'devices/synth', control: 'Bend range', value14: 12 * 128 }])).toEqual([
+      [0xb1, 101, 0],
+      [0xb1, 100, 0],
+      [0xb1, 6, 12],
+      [0xb1, 38, 0],
+    ]);
+    expect(at([{ at: 0, do: 'set', device: 'devices/synth', control: 'Patch', value: 7 }])).toEqual([[0xc1, 7]]);
+    expect(at([{ at: 0, do: 'set', device: 'devices/synth', control: 'FX type', value: 'delay' }])).toEqual([[0xb1, 80, 1]]);
+    expect(at([{ at: 0, do: 'note', device: 'devices/synth', note: 60, part: 'upper', length: 100 }])).toEqual([
+      [0x92, 60, 100],
+      [0x82, 60, 0],
+    ]);
+    expect(at([{ at: 0, do: 'note', device: 'devices/synth', note: 48 }])).toEqual([
+      [0x91, 48, 100],
+      [0x81, 48, 0],
+    ]);
+  });
+
   it('says what is wrong, by step', () => {
+    expect(plan([{ at: 0, do: 'set', device: 'devices/synth', control: 'FX type', value: 'Chorus' }])).toMatchObject({
+      problem: 'step 1: FX type has no value Chorus; its values: Off, Delay, Reverb',
+    });
+    expect(plan([{ at: 0, do: 'set', device: 'devices/synth', control: 'Wheel', value: 1 }])).toMatchObject({ problem: "step 1: Wheel is a bend, which the app doesn't send" });
+    expect(plan([{ at: 0, do: 'set', device: 'devices/synth', control: 'Patch', value14: 1 }])).toMatchObject({ problem: expect.stringContaining('value14 is for') });
+    expect(plan([{ at: 0, do: 'note', device: 'devices/synth', note: 60, part: 'drums' }])).toMatchObject({ problem: 'step 1: Synth has no part drums; its parts: Lower, Upper' });
+    expect(plan([{ at: 0, do: 'note', device: 'devices/soundcard', note: 60 }])).toMatchObject({ problem: 'step 1: Soundcard has no MIDI part' });
+    expect(plan([{ at: 0, do: 'note', device: 'devices/synth' }])).toMatchObject({ problem: 'step 1: a note needs a control, or a note 0–127' });
     expect(plan([])).toEqual({ problem: 'the sequence has no steps' });
     expect(plan(Array.from({ length: MAX_STEPS + 1 }, () => ({ at: 0, do: 'record' as const })))).toMatchObject({ problem: `${MAX_STEPS + 1} steps: at most ${MAX_STEPS}` });
     expect(plan([{ at: 0, do: 'set', device: 'devices/ep-133', control: 'Filter', value: 1 }])).toMatchObject({
