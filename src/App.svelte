@@ -10,6 +10,8 @@
   import { sidebar } from './app/sidebar.svelte';
   import { devices } from './app/devices.svelte';
   import { clocks } from './app/clock.svelte';
+  // each device's state follows the wire from the start, whatever view is open (decision 074)
+  import './app/states.svelte';
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
   import Transport from './app/Transport.svelte';
   import Crumbs from './app/Crumbs.svelte';

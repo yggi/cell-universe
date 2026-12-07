@@ -117,8 +117,11 @@ export function usbWires(device: DevicePage, driver: Driver | undefined, modes: 
       const [from, to] = s.direction === 'out' ? [device.name, COMPUTER] : [COMPUTER, device.name];
       const here = streamKey(j.id, s);
       const there = streamKey('usb', { signal: s.signal, direction: s.direction === 'out' ? 'in' : 'out' });
+      const key = wireKey({ from, to, signal: s.signal, via: 'usb' });
+      // one wire each way a signal goes over the cable, however many ports carry it (the L6max's three MIDI ports)
+      if (out.some((w) => w.key === key)) continue;
       out.push({
-        key: wireKey({ from, to, signal: s.signal, via: 'usb' }),
+        key,
         from,
         to,
         signal: s.signal,

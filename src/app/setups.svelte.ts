@@ -30,6 +30,7 @@ import {
 import { listen, tone } from '../web/local/listen';
 import { hold } from './player';
 import { clocks } from './clock.svelte';
+import { states } from './states.svelte';
 import { devices } from './devices.svelte';
 import { editPage } from './pages.svelte';
 import { now, session } from './session.svelte';
@@ -56,9 +57,9 @@ class Setups {
     return { ...currentSetup(devices.pages().filter((p) => devices.online(p))), ...(c ? { clock: c } : {}) };
   }
 
-  /** Where a setup's clock goes and what stands in its way (decision 079), each device's clock settings as assumed until known. */
+  /** Where a setup's clock goes and what stands in its way (decision 079), each device's clock settings as its state knows them (decision 074), else as it leaves the factory. */
   clock(setup: SetupShape, graph: Graph) {
-    return clockPaths(setup.clock, graph);
+    return clockPaths(setup.clock, graph, (node) => (node === COMPUTER ? undefined : states.of({ name: node })));
   }
 
   /** A setup's clock changed on its page, or (none) taken off, with an Undo (decision 079). */

@@ -36,7 +36,7 @@ function switched(node: Node, sw: ClockSwitch | undefined, state: ParameterState
   if (on) return { on: true };
   const p = params.find((x) => x.id === sw?.parameter);
   const name = p?.name ?? sw?.parameter ?? what;
-  if (on === undefined) return { on: false, why: `${node.title} ${what} only with ${name} set, and what it is set to isn't known: say it on its page` };
+  if (on === undefined) return { on: false, why: `${node.title} ${what} only with ${name} set, and what it is set to isn't known: check it on the device` };
   const v = valueOf(params, state, sw!.parameter)!;
   const words = p ? valueWords(p, v.value) : String(v.value);
   return { on: false, why: `${node.title}'s ${name} is ${words}${v.how === 'assumed' ? ', as it leaves the factory' : ''}, so it ${what} no clock` };
@@ -112,7 +112,7 @@ export function clockPaths(
       if (!mine) return { follows: false, why: `${to.title}'s driver says nothing of clock pulses on ${jackOf(w.in) ?? 'that jack'}` };
       const a = theirs ? pulseRate(theirs.rate, from.driver?.parameters ?? [], stateOf(from.id)) : undefined;
       const b = pulseRate(mine.rate, to.driver.parameters ?? [], stateOf(to.id));
-      if (a === undefined || b === undefined) return { follows: false, why: `The pulses from ${from.title} to ${to.title}: a rate isn't known, say it on its page` };
+      if (a === undefined || b === undefined) return { follows: false, why: `The pulses from ${from.title} to ${to.title}: a rate isn't known: check it on the device` };
       if (a !== b) return { follows: false, why: `${from.title} sends ${a} pulses a quarter note and ${to.title} takes ${b}, so it would run at ${a}/${b} of the tempo` };
       return { follows: true };
     }

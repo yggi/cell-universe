@@ -36,6 +36,6 @@ Decided in [decision 079](decisions/079-the-clock-followed-led-sent-and-kept-on-
 ## Left
 
 - **A check that hears the clock**: a MIDI clock wire checked by sending and hearing it come back where a device's clock out follows its clock in; a pulse wire by listening on an audio input; for now a setup's clock is checked against what is declared and the person's word.
-- **The state known**: the devices' clock switches are assumed as they leave the factory until the app keeps a device's state (decision 074, cell-universe#62).
+- **The state said**: a setup's clock is checked against each device's state (decision 074), but its clock switches are menus nothing hears, and the app has no way yet for the person to say them, so they stay assumed as the device leaves the factory (cell-universe#62).
 - **Pulses**: heard on an audio input; sent on an output when a device needs it, its own decision.
 - **A running playback retempoed** when the leader's tempo moves, a sequence's steps on the leader's grid, a take armed to start on Start, and the offset measured rather than said.
