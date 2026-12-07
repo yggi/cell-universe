@@ -41,6 +41,7 @@
   import { agent } from './app/agent.svelte';
   // last: it reaches the devices, which the app's own imports load first (the states read them as they start)
   import { background } from './app/background.svelte';
+  import { recorder } from './app/record.svelte';
 
   // what a closed tab recorded in the background offered again once the library is open (decision 088)
   void session
@@ -120,6 +121,7 @@
       ? [{ id: 'undo', label: `Undo: ${changes.latest.what}`, group: 'Actions', hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => void undoChange() } satisfies Command]
       : []),
     { id: 'keys', label: 'Keyboard shortcuts', group: 'Actions', hint: '?', run: () => keysSheet?.showModal() },
+    { id: 'sampler', label: 'Sample recorder', group: 'Actions', run: openSampler },
   ]);
   function shortcuts(e: KeyboardEvent): void {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -135,6 +137,11 @@
         keysSheet?.showModal();
       }
     }
+  }
+  /** The sample recorder's sheet, from anywhere (decision 090): on the Record view, open. */
+  function openSampler(): void {
+    route.go('record');
+    recorder.sheet = true;
   }
   const outside = (d: HTMLDialogElement | undefined) => (e: MouseEvent) => {
     if (e.target === d) d?.close();

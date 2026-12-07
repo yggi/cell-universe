@@ -3,6 +3,7 @@
   // and it plays, is chopped at markers placed on its waveform (each slice an edit beside it, decision 019), opens as
   // its page, or is dropped with the toast's Undo. Its waveform is drawn from peaks, never from its file (decision 030).
   import Icon from './Icon.svelte';
+  import { untrack } from 'svelte';
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Markers, Waveform } from '@yggi/cell-ui/widgets';
   import { peaksTake, type Peaks } from '../core';
@@ -39,8 +40,9 @@
     if (!(await r.rename(t, next))) title = page.title;
   }
 
-  let chopping = $state(false);
-  let cuts = $state<number[]>([]);
+  // a direct take opens with its slices as cuts, ready to chop (decision 090)
+  let chopping = $state(untrack(() => !!t.cuts?.length));
+  let cuts = $state<number[]>(untrack(() => [...(t.cuts ?? [])]));
   let view = $state<[number, number] | undefined>(undefined);
   async function chopNow() {
     if (await r.chop(t, cuts)) ((cuts = []), (chopping = false));
@@ -60,7 +62,7 @@
   });
 
   const time = $derived(new Date(t.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-  const WHY = { release: 'released', length: 'at its length', disarm: 'stopped', recovered: 'recovered' } as const;
+  const WHY = { release: 'released', length: 'at its length', disarm: 'stopped', recovered: 'recovered', hand: 'kept by hand' } as const;
   const playing = $derived(r.playing === t.page);
 </script>
 
@@ -84,7 +86,7 @@
       <button class="ghost" aria-pressed={chopping} disabled={!page || !peaks} onclick={() => ((chopping = !chopping), chopping || (cuts = []))}>
         Chop{cuts.length ? ` · ${cuts.length}` : ''}
       </button>
-      <button class="ghost" disabled={!page} onclick={() => page && route.go(viewOf(page.kind), page.name)}>Open</button>
+      <button class="ghost" disabled={!page} onclick={() => page && ((r.sheet = false), route.go(viewOf(page.kind), page.name))}>Open</button>
       <button class="ghost drop" onclick={() => r.drop(t)}>Drop</button>
     </div>
   </div>

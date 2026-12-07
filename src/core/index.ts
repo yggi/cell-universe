@@ -13,6 +13,7 @@ export * from './audio/rolling';
 export * from './audio/tracks';
 export * from './audio/peaks';
 export * from './audio/take';
+export * from './audio/sampler';
 export * from './audio/features';
 export * from './audio/slicing';
 export * from './audio/markers';
