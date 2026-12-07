@@ -110,7 +110,7 @@ export interface Screen {
   readonly holds?: (p: LibraryPage) => boolean;
   /** Its sign in the tree, an icon's name. */
   readonly icon?: IconName;
-  /** It fills the view, the whole of it on one screen, scrolling nowhere but inside its parts (decision 087). */
+  /** It fills the view, the whole of it on one screen, scrolling nowhere but inside its parts (decision 088). */
   readonly full?: boolean;
 }
 
@@ -149,16 +149,16 @@ export interface Provider {
   readonly auditionTargets?: () => readonly AuditionTarget[];
   /** What an agent may do here, through the bridge (decision 057). */
   readonly agentTools?: readonly AgentTool[];
-  /** The fenced blocks a page's notes draw (decision 087): ` ```query `, ` ```setup `, … */
+  /** The fenced blocks a page's notes draw (decision 088): ` ```query `, ` ```setup `, … */
   readonly fences?: readonly Fence[];
-  /** How things stand, now (decision 087): each a lamp of the annunciator, a gauge, a line of the system tab. */
+  /** How things stand, now (decision 088): each a lamp of the annunciator, a gauge, a line of the system tab. */
   readonly lamps?: () => readonly Lamp[];
-  /** The layouts a page names in its frontmatter's `layout:` (decision 087). */
+  /** The layouts a page names in its frontmatter's `layout:` (decision 088). */
   readonly layouts?: readonly Layout[];
 }
 
 /**
- * A fenced block of a page's notes (decision 087), drawn by its component, given the block's text, its arguments (the
+ * A fenced block of a page's notes (decision 088), drawn by its component, given the block's text, its arguments (the
  * words after the fence's name), which of its name's blocks it is, the page and whether the page is the person's. A
  * block drawn in a layout's area is told so (`fill`), and fills the box it is given rather than its own height.
  */
@@ -176,7 +176,7 @@ export interface FenceProps {
 }
 
 /**
- * How one thing stands (decision 087), as a lamp says it: grey while all is as it should be, the hairline while it is
+ * How one thing stands (decision 088), as a lamp says it: grey while all is as it should be, the hairline while it is
  * working or live, amber to look at, red to warn; off while there is nothing to say. Its label is a word or two in
  * capitals, its value a few characters, `says` the sentence a reader (and the agent) is given; a gauge draws the same
  * reading larger, with its unit, its detail and its level from 0 to 1.
@@ -202,7 +202,7 @@ export interface Lamp {
 }
 
 /**
- * A layout (decision 087): a page's blocks placed in named areas of a grid, as CSS names them; on a narrow screen the
+ * A layout (decision 088): a page's blocks placed in named areas of a grid, as CSS names them; on a narrow screen the
  * areas stacked in `stack`'s order. A block names its area by its fence's `area=` argument.
  */
 export interface Layout {

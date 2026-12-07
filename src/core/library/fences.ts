@@ -1,4 +1,4 @@
-// A page's body cut at its fenced blocks (decision 087): prose, and each block a provider declares by its fence's name
+// A page's body cut at its fenced blocks (decision 088): prose, and each block a provider declares by its fence's name
 // (` ```query `, ` ```setup `, ` ```lamps `, …), with the words after the name as its arguments (`area=mimic`), as
 // SilverBullet fences its own. A fence no one declares is prose, drawn as code.
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A ```lamps block (decision 087): the annunciator, every lamp the providers declare in a window of its own, in fixed
+  // A ```lamps block (decision 088): the annunciator, every lamp the providers declare in a window of its own, in fixed
   // places, so a lamp is found where it was; the ids in the block's text choose and order them, none means all. Amber
   // pulses until acknowledged; red stays until fixed; the lines below say in words what asks for a look.
   import Lamp from '../../ui/Lamp.svelte';

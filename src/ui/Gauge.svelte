@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A gauge (cell-universe decision 087, staged for cell-ui's ui layer, decision 061): one reading large, its unit, a
+  // A gauge (cell-universe decision 088, staged for cell-ui's ui layer, decision 061): one reading large, its unit, a
   // line under it and, where it has one, its level from 0 to 1 as a bar. Grey while all is well; its figure amber to
   // look at and red to warn; on the hairline while it works or is live, as a lamp is.
   import Hairline from './Hairline.svelte';

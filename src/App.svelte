@@ -156,7 +156,7 @@
       <span><Icon name="search" size="1em" /><span class="wide">Go to…</span></span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
     <SideTabs />
-    <!-- the bar's hairline (decision 087): the beat while the clock runs, steady while something plays, turning while
+    <!-- the bar's hairline (decision 088): the beat while the clock runs, steady while something plays, turning while
          the app works, and nothing while all rests -->
     {#if clocks.run}<Hairline motion="throbbing" intensity="bright" beat={60_000 / clocks.run.bpm} />
     {:else if playback.now}<Hairline intensity="bright" />
@@ -430,7 +430,7 @@
     padding: 1rem clamp(12px, 2vw, 1.75rem) 3rem;
     max-width: 78rem;
   }
-  /* a screen that fills the view (decision 087): all of it in sight, its parts scrolling inside themselves */
+  /* a screen that fills the view (decision 088): all of it in sight, its parts scrolling inside themselves */
   .inner.full {
     height: 100%;
     max-width: none;

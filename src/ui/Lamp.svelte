@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A lamp (cell-universe decision 087, staged for cell-ui's ui layer, decision 061): one window of an annunciator, a
+  // A lamp (cell-universe decision 088, staged for cell-ui's ui layer, decision 061): one window of an annunciator, a
   // word or two and a reading, grey while all is well and dark while there is nothing to say. Working, it stands on a
   // turning hairline, and live on one that throbs to the beat; amber asks the person to look and pulses until they have,
   // red warns and stays until what it says is fixed; when either clears, the hairline shows green a moment. It is a

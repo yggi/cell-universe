@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A ```setup block (decision 087): a setup as a mimic, the current one (`current`, the default) or a saved one by its
+  // A ```setup block (decision 088): a setup as a mimic, the current one (`current`, the default) or a saved one by its
   // page's name, with the saved setups beside Now to look at instead; its wires checked from here, its page a link. A
   // device chosen on it brings its actions, as its providers declare them, into the strip below, beside its page.
   import { COMPUTER, stateOf, type SetupPage } from '../../core';

@@ -27,7 +27,7 @@ export async function editView(view: string): Promise<void> {
   route.go('data', name);
 }
 
-/** The home's page opened, to change its blocks (decision 087): written first as it was first written where it is gone. */
+/** The home's page opened, to change its blocks (decision 088): written first as it was first written where it is gone. */
 export async function editHome(): Promise<void> {
   const name = screenPageName('home');
   if (!session.library?.pages.has(name) && !(await session.task('Writing the home…', () => session.write([homePage()])))) return;

@@ -1,7 +1,7 @@
 <script lang="ts">
   // The right pane's tabs (decision 076), each one of the bar's icons: the context, the audio (lit while something plays),
   // the MIDI (its light solid while its devices answer, grey with none, red while the log records, how many in its
-  // title) and the system, grey while all is well and coloured only when it isn't (decision 087, amending 085): red with
+  // title) and the system, grey while all is well and coloured only when it isn't (decision 088, amending 085): red with
   // a problem or an error not yet read, amber with a warning to look at. The tab showing stands on the hairline. In the
   // bar they are icons over the pane; in a drawer, with their names.
   import { devices } from '../devices.svelte';
@@ -19,7 +19,7 @@
   let { named = false }: { named?: boolean } = $props();
   const ICONS: Record<Tab, IconName> = { context: 'info', audio: 'speaker', midi: 'midi', system: 'settings' };
   const online = $derived(devices.found.length);
-  // how things stand, as the lamps say it (decision 087): red where one warns, amber where one asks to be looked at
+  // how things stand, as the lamps say it (decision 088): red where one warns, amber where one asks to be looked at
   const asking = $derived(lamps().filter((l) => l.state === 'warn' || (l.state === 'look' && !seenLamps.seen(l))));
   const problems = $derived(session.shownProblems.length + (devices.error ? 1 : 0));
   const health = $derived(asking.some((l) => l.state === 'warn') ? 'bad' : asking.length ? 'warned' : 'well');

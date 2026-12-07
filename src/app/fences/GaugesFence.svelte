@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A ```gauges block (decision 087): the lamps named in its text, each as a gauge, its reading large, side by side in
+  // A ```gauges block (decision 088): the lamps named in its text, each as a gauge, its reading large, side by side in
   // one ruled row; none named, the ones with a reading worth a figure.
   import Gauge from '../../ui/Gauge.svelte';
   import { lamps } from '../contrib';

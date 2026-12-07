@@ -130,12 +130,12 @@ export const declaredSettings = (): readonly Setting[] => PROVIDERS.flatMap((p) 
 export const agentTools = (): readonly AgentTool[] => PROVIDERS.flatMap((p) => p.agentTools ?? []);
 
 const FENCES: readonly Fence[] = PROVIDERS.flatMap((p) => p.fences ?? []);
-/** The fences the providers declare (decision 087), by name. */
+/** The fences the providers declare (decision 088), by name. */
 export const fenceOf = (name: string): Fence | undefined => FENCES.find((f) => f.name === name);
 export const FENCE_NAMES: readonly string[] = FENCES.map((f) => f.name);
 const LAYOUTS: readonly Layout[] = PROVIDERS.flatMap((p) => p.layouts ?? []);
 export const layoutOf = (name: unknown): Layout | undefined => LAYOUTS.find((l) => l.name === name);
-/** How everything stands now (decision 087): every provider's lamps, in order, those with nothing to say left off. */
+/** How everything stands now (decision 088): every provider's lamps, in order, those with nothing to say left off. */
 export const lamps = (all = false): readonly Lamp[] =>
   PROVIDERS.flatMap((p) => p.lamps?.() ?? [])
     .filter((l) => all || l.state !== 'off')
