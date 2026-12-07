@@ -1,15 +1,11 @@
 /**
- * Two channels kept, folded or parted (decision 086): an edit of a stereo recording keeps it stereo; a bounce may fold it
- * to mono with a pan (−1 the left alone, 0 both equally, 1 the right alone) or take one side; a split makes each side a
- * mono recording of its own. Which of these a pair of channels asks for is read from them: the same sound in both (a
- * mono recording in two channels: folding loses nothing), one side all but silent, two separate voices (two
- * microphones, two instruments: a split), or a stereo picture of one sound (kept). A reading is a suggestion.
+ * A recording's channels as its recipe picks them (decisions 086 and 088): kept, folded to mono with a pan (−1 the left
+ * alone, 0 both equally, 1 the right alone), one side taken, or channels by number from a multichannel take; and what
+ * a pair of channels is, read from them: the same sound in both (a mono recording in two channels: folding loses
+ * nothing), one side all but silent, two separate voices (two microphones, two instruments: a split), or a stereo
+ * picture of one sound (kept). A reading is a suggestion.
  */
-
-/** What a bounce writes of a recording's channels. */
-export type ChannelsOut = { readonly to: 'keep' } | { readonly to: 'mono'; readonly pan?: number } | { readonly to: 'left' } | { readonly to: 'right' };
-
-export const KEEP: ChannelsOut = { to: 'keep' };
+import type { ChannelPick } from '../format/library';
 
 /** Two channels folded into one: `pan` −1 the left alone, 0 their mean, 1 the right alone; one channel as it is. */
 export function downmix(channels: readonly Float32Array[], pan = 0): Float32Array {
@@ -29,19 +25,22 @@ export function downmix(channels: readonly Float32Array[], pan = 0): Float32Arra
   return out;
 }
 
-/** The channels a bounce writes. */
-export function channelsOut(channels: readonly Float32Array[], out: ChannelsOut): Float32Array[] {
-  switch (out.to) {
-    case 'keep':
-      return [...channels];
-    case 'mono':
-      return [downmix(channels, out.pan)];
-    case 'left':
-      return [channels[0]!];
-    case 'right':
-      return [channels[Math.min(1, channels.length - 1)]!];
-  }
+/**
+ * The channels a recipe plays: all when it picks none; one folded from all (`mono`, by `pan` when there are two); one
+ * side (`right` the left of a mono recording); or the channels it names from 1, those past the recording's left out.
+ */
+export function pickChannels(channels: readonly Float32Array[], pick: ChannelPick | undefined, pan = 0): Float32Array[] | { readonly problem: string } {
+  if (pick === undefined) return [...channels];
+  if (pick === 'mono') return [downmix(channels, pan)];
+  if (pick === 'left') return [channels[0]!];
+  if (pick === 'right') return [channels[Math.min(1, channels.length - 1)]!];
+  const kept = pick.filter((n) => n <= channels.length).map((n) => channels[n - 1]!);
+  return kept.length ? kept : { problem: `the recipe plays channel${pick.length === 1 ? '' : 's'} ${pick.join(', ')}; the recording has ${channels.length}` };
 }
+
+/** How many channels a recipe's pick makes of a recording's `n`. */
+export const pickedCount = (n: number, pick: ChannelPick | undefined): number =>
+  pick === undefined ? n : pick === 'mono' || pick === 'left' || pick === 'right' ? 1 : Math.max(1, pick.filter((c) => c <= n).length);
 
 /** What a pair of channels is. */
 export type StereoKind = 'mono' | 'one-sided' | 'dual' | 'stereo';

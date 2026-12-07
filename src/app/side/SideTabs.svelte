@@ -1,8 +1,10 @@
 <script lang="ts">
-  // The right pane's tabs (decision 076), each one of the bar's icons: the context, the audio (lit while something plays),
+  // The right pane's tabs (decision 076), each one of the bar's icons: the context, the audio (lit while something plays,
+  // a red light and its clock while it records in the background, decision 088),
   // the MIDI (green while its devices answer, grey with none, red while the log records, how many in its title) and the
   // system, coloured by how things stand (cell-universe#60): red with a problem or an error not yet read, amber with a
   // warning, green when all is well. In the bar they are icons over the pane; in a drawer, with their names.
+  import { background, clock } from '../background.svelte';
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
   import type { IconName } from '../icons';
@@ -22,6 +24,7 @@
     if (t === 'midi') return devices.midi ? `MIDI, ${online} online${midiLog.recording ? ', recording' : ''}` : 'MIDI, not connected';
     if (t === 'system')
       return `System, ${health === 'bad' && problems ? `${problems} problem${problems === 1 ? '' : 's'}` : HEALTH[health]}${notices.unread ? `, ${notices.unread} new` : ''}`;
+    if (t === 'audio' && background.running) return `Audio, recording ${clock(background.seconds)}`;
     if (t === 'audio' && playback.now) return `Audio, playing ${playback.now.title}`;
     return TAB_NAMES[t];
   };
@@ -44,7 +47,9 @@
     >
       <Icon name={ICONS[t]} />
       {#if named}<span class="name">{TAB_NAMES[t]}</span>{/if}
-      {#if t === 'midi'}
+      {#if t === 'audio' && background.running}
+        <span class="led rec"></span>
+      {:else if t === 'midi'}
         <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online} class:rec={!!midiLog.recording}></span>
       {:else if t === 'system'}
         <span class="led {health}" class:busy={session.busy}></span>

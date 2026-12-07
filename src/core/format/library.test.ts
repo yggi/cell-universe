@@ -233,6 +233,22 @@ describe('what a page may not say', () => {
     expect(problems('---\nkind: bundle\nmix:\n  tracks:\n    - pan: 3\n---\n')[0]?.message).toContain('from -1 (left) to 1 (right)');
   });
 
+  it("version 7's channels and their pan, and none of them before it", () => {
+    const read = (r: string, format?: (typeof FORMATS)[number]) => readEntry('a', `---\nkind: recording\nattachment: a.wav\nhash: ${HASH}\nrecipe:\n${r}---\n`, format);
+    const recipeOf = (r: ReturnType<typeof read>) => 'page' in r && r.page.kind === 'recording' && r.page.recipe;
+    expect(recipeOf(read('  channels: mono\n  pan: -0.4\n'))).toEqual({ channels: 'mono', pan: -0.4 });
+    expect(recipeOf(read('  channels: right\n'))).toEqual({ channels: 'right' });
+    expect(recipeOf(read('  channels: [5, 6]\n'))).toEqual({ channels: [5, 6] });
+    const old = read('  channels: left\n', FORMATS[5]);
+    expect('problems' in old && old.problems[0]?.message).toContain("cell-universe/7's");
+    const bad = (r: string) => problems(`---\nkind: recording\nattachment: a.wav\nhash: ${HASH}\nrecipe:\n${r}---\n`).map((x) => x.message);
+    expect(bad('  channels: [0]\n')).toEqual([expect.stringContaining('from 1 to 64')]);
+    expect(bad('  channels: [2, 2]\n')).toEqual([expect.stringContaining('from 1 to 64')]);
+    expect(bad('  channels: middle\n')).toEqual([expect.stringContaining('`mono`, `left`, `right`')]);
+    expect(bad('  pan: 0.5\n')).toEqual([expect.stringContaining('goes with `channels: mono`')]);
+    expect(bad('  channels: mono\n  pan: 2\n')).toEqual([expect.stringContaining('from -1 (left) to 1 (right)')]);
+  });
+
   it('a time not ISO 8601', () => expect(problems('---\nkind: bundle\ndevice: "[[d]]"\ntaken: yesterday\n---\n')[0]?.message).toContain('ISO 8601'));
 
   it('a placement with no slot', () =>
@@ -253,7 +269,7 @@ describe('a library', () => {
   const root = `---\nformat: ${FORMAT}\n---\n`;
 
   it("refuses a format it doesn't know, naming it", () => {
-    expect(readLibraryPage('---\nformat: cell-universe/7\n---\n')).toEqual({ problems: [{ line: 2, message: expect.stringContaining('"cell-universe/7"') }] });
+    expect(readLibraryPage('---\nformat: cell-universe/8\n---\n')).toEqual({ problems: [{ line: 2, message: expect.stringContaining('"cell-universe/8"') }] });
     expect(readLibraryPage('---\nformat: cell-universe/3\ntitle: Three\n---\n')).toEqual({ format: 'cell-universe/3', name: 'Three' });
     expect(readLibraryPage('---\nformat: cell-universe/1\nname: Old\n---\n')).toEqual({ format: 'cell-universe/1', name: 'Old' });
     expect(readLibraryPage('---\nformat: cell-universe/2\ntitle: Two\n---\n')).toEqual({ format: 'cell-universe/2', name: 'Two' });

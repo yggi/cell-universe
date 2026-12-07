@@ -81,7 +81,7 @@ try {
     .first()
     .waitFor({ timeout: 20000 });
   const home = await opfs('library/universe.md');
-  if (!home?.includes('format: cell-universe/6')) fail.push(`the library's page is not version 6: ${home}`);
+  if (!home?.includes('format: cell-universe/7')) fail.push(`the library's page is not version 7: ${home}`);
   const homePage = await opfs('library/repositories/studio.md');
   const folderPage = await opfs('Studio/repositories/studio.md');
   console.log(homePage?.split('\n').slice(0, 8).join(' | '));

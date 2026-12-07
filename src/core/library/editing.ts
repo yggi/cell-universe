@@ -27,6 +27,8 @@ export function recipeValue(recipe: Recipe, frames?: number): { readonly [key: s
     out.envelope = [...recipe.envelope]
       .sort((a, b) => a.at - b.at)
       .map((p) => ({ at: Math.round(p.at), db: Math.round(p.db * 10) / 10, ...(p.curve && p.curve !== 'linear' ? { curve: p.curve } : {}) }));
+  if (recipe.channels !== undefined) out.channels = typeof recipe.channels === 'string' ? recipe.channels : [...recipe.channels];
+  if (recipe.channels === 'mono' && recipe.pan) out.pan = Math.round(recipe.pan * 100) / 100;
   if (recipe.effect && Object.keys(recipe.effect).length)
     out.effect = Object.fromEntries(
       Object.keys(recipe.effect)
