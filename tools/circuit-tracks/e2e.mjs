@@ -43,8 +43,11 @@ try {
 
   step('its page: the face, the synths read, the editor');
   await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks`);
+  // what its synths hold is on its On it side, its face and editor on Do (decision 087)
+  await page.getByRole('tab', { name: 'On it' }).click();
   await page.getByText('Wobble Bass').first().waitFor({ timeout: 20000 });
   await page.getByText('Glass Pad').first().waitFor({ timeout: 5000 });
+  await page.getByRole('tab', { name: 'Do' }).click();
   await page.waitForTimeout(500);
   await shot(page, '3-page');
   const dumps = await page.evaluate(() => window.__sent.filter((b) => b[6] === 64).length);

@@ -16,6 +16,8 @@ import {
   readIdentity,
   snapshotFiles,
   DRIVERS,
+  EP_133_DRIVER,
+  pageFor,
   type Link,
 } from './index';
 
@@ -52,6 +54,12 @@ describe('the device framework', () => {
 
   it('pairs an input and an output of one device, and finds each driver by its ports', () => {
     expect(baseName('EP-133 KO II MIDI 1')).toBe('EP-133 KO II');
+    // a name ending in its model's number keeps it (cell-universe#60: the owner's EP-133 was named `ep-`)
+    expect(baseName('EP-133')).toBe('EP-133');
+    expect(baseName('NTS-1 digital kit mkII')).toBe('NTS-1 digital kit mkII');
+    // and its page, added while the name was cut, is still found for it
+    const cut = { kind: 'device', name: 'devices/ep', driver: 'ep-133', port: 'EP-' } as unknown as LibraryPage;
+    expect(pageFor(EP_133_DRIVER, 'port', 'EP-133', [cut])?.name).toBe('devices/ep');
     expect(baseName('Circuit Tracks MIDI')).toBe('Circuit Tracks');
     expect(baseName('2- Circuit Tracks')).toBe('Circuit Tracks');
     expect(baseName('Circuit Tracks:Circuit Tracks MIDI 1 24:0')).toBe('Circuit Tracks:Circuit Tracks');

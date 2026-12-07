@@ -116,6 +116,14 @@ describe('the generic driver: a MIDI device no driver knows yet (decision 081)',
     expect(link.sent).toEqual([[0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7]]);
     expect(state.facts[0]).toEqual({ label: 'Maker', value: 'Korg' });
     expect(state.facts.find((f) => f.label === 'Family · model')?.value).toBe('215 · 3');
+    expect(state.facts.some((f) => f.label === 'Product')).toBe(false);
+    // the NTS-1 mkII's reply as Korg's MIDI implementation 1.00 documents it: family 73 01, model 01 00
+    const nts = Uint8Array.from([0xf0, 0x7e, 0x04, 0x06, 0x02, 0x42, 0x73, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0xf7]);
+    const named = await GENERIC_MIDI_DRIVER.read!(fake((b) => (b[1] === 0x7e ? nts : null)));
+    expect(named.facts.slice(0, 2)).toEqual([
+      { label: 'Maker', value: 'Korg' },
+      { label: 'Product', value: 'NTS-1 digital kit mkII' },
+    ]);
     const silent = await GENERIC_MIDI_DRIVER.read!(fake(() => null));
     expect(silent.facts).toEqual([{ label: 'Identity', value: 'no reply to the Universal Device Inquiry in a second' }]);
     expect(manufacturerOf([0x00, 0x20, 0x29])).toBe('Focusrite / Novation');

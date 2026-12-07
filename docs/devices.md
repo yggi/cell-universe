@@ -3,6 +3,7 @@
 What is known of each target, from where, and how sure.
 Markers as ep133-sysex uses them: **[verified]** run on hardware, **[read]** in a document or a sibling's file, **[searched]** a search result not yet opened, **[memory]** recalled and to be checked.
 A device's recovery story decides when it may be written ([decision 004](decisions/004-writes-follow-others-and-need-a-way-back.md)).
+Each driver declares its maker's documents (`documents`, [decision 087](decisions/087-a-devices-history-its-page-by-sides-and-its-documents.md)): the NTS-1 mkII's Owner's Manual E2 and MIDI Implementation 1.00, the Circuit Tracks' User Guide v3 and Programmer's Reference Guide v3 (the only one served to another page, `Access-Control-Allow-Origin: *`), the EP-133's guide 2.5 (a web page), the L6max's and the L6's operation manuals [read: each at its maker's address, 2026-12-07].
 
 ## The first targets
 
@@ -103,7 +104,8 @@ A device's recovery story decides when it may be written ([decision 004](decisio
 - **Driver:** `nts-1-mk2` (`src/core/devices/nts-1/driver.ts`, decision 081): its hardware on Korg's stock line, read so far as nothing but its base, `midi@1.0`; so it has the generic driver's features until Korg's MIDI implementation is read.
 - **Ports:** two, each named `NTS-1 digital kit mkII`, on Chrome for Android; its keys' notes arrive on the second (`#2`) [seen on the owner's unit, 2026-12-07, cell-universe#60], so it is spoken to by the second until the person chooses otherwise on its page; what the first is for, and other systems' names, not yet seen.
 - **Seen on the owner's unit** (Chrome for Android, 2026-12-07, cell-universe#60): notes sent by its second port play it; it sends and listens on channel 5, as set on the unit; it answers the Universal Device Inquiry, read into a snapshot.
-- **MIDI:** Korg's MIDI implementation, 2024-04-02 [searched: [Korg's download](https://www.korg.com/us/support/download/manual/0/933/5210/)].
+- **The first port:** Korg documents no second USB MIDI port: its MIDI implementation (1.00, 2024.03.18) and its Owner's Manual (E2) name USB MIDI once, with no port, cable or name [read: both, 2026-12-07]; what `#1` carries is to be seen on the unit, by a Read by each port or by the names macOS or Windows give them (cell-universe#60).
+- **MIDI:** Korg's MIDI implementation 1.00, 2024.03.18: global channel 1 by default; MIDI Route (global 14) 0 = USB+MIDI, the default, or 1 = USB only, USB taking and sending in both; it answers the Universal Device Inquiry as family `73 01`, member `01 00` (`0x0173`, `0x0001`, LSB first); its SysEx header `F0 42 3g 00 01 73`, a search `F0 42 50 00 dd F7`, dump requests for the current program (`10`) and the global settings (`0E`) [read: [Korg's download](https://www.korg.com/us/support/download/manual/0/933/5210/), 2026-12-07]; nothing of it sent yet (decision 004).
 - **Units:** oscillators and effects as user units, open C through the logue SDK, sent with KORG KONTROL Editor; not compatible with the first NTS-1's [searched: [editor page](https://www.korg.com/us/products/synthesizers/nts_1_mk2/editor.php), [logue-sdk](https://github.com/korginc/logue-sdk)].
 - **Open:** whether units can be sent over SysEx; units compiled to WASM as a simulation.
 - **First capability:** `Reference` and `ControlSurface` (L0).

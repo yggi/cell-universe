@@ -2,7 +2,9 @@
 // a bundle's slots, a snapshot; a device's state, what is on it unless its driver shows it, what is for it, its remote control while it is
 // online, its named controls. A driver adds its own (`src/app/drivers/`).
 import { driverOf, isItem, isMultitrack, isSnapshot, isWav, speaksMidi, type ItemPage } from '../../core';
+import Documents from '../blocks/Documents.svelte';
 import ForIt from '../blocks/ForIt.svelte';
+import History from '../blocks/History.svelte';
 import Placements from '../blocks/Placements.svelte';
 import RecordingBlock from '../blocks/RecordingBlock.svelte';
 import SetupBlock from '../blocks/SetupBlock.svelte';
@@ -55,6 +57,7 @@ export const bodies: Provider = {
     block({ id: 'device', on: 'page', order: 0, compact: true, when: (s) => s.page.kind === 'device', component: DevicePanel, props: (s, compact) => ({ page: s.page, compact }) }),
     block({
       id: 'slots',
+      side: 'on',
       on: 'page',
       order: 20,
       compact: true,
@@ -69,9 +72,20 @@ export const bodies: Provider = {
         };
       },
     }),
-    block({ id: 'for-it', on: 'page', order: 21, when: (s) => s.page.kind === 'device', component: ForIt, props: page }),
+    block({ id: 'history', side: 'on', on: 'page', order: 26, when: (s) => s.page.kind === 'device', component: History, props: page }),
+    block({
+      id: 'documents',
+      side: 'for',
+      on: 'page',
+      order: 22,
+      when: (s) => s.page.kind === 'device' && !!driverOf(s.page.driver)?.documents?.length,
+      component: Documents,
+      props: page,
+    }),
+    block({ id: 'for-it', side: 'for', on: 'page', order: 21, when: (s) => s.page.kind === 'device', component: ForIt, props: page }),
     block({
       id: 'remote',
+      side: 'do',
       on: 'page',
       order: 30,
       when: (s) => s.page.kind === 'device' && !!devices.foundFor(s.page) && !!driverOf(s.page.driver)?.remoteControl,
@@ -86,6 +100,14 @@ export const bodies: Provider = {
       component: SetupBlock,
       props: (s) => (s.page.kind === 'setup' ? { setup: s.page, page: s.page } : { setup: { devices: [], routes: [] } }),
     }),
-    block({ id: 'controls', on: 'page', order: 80, when: (s) => s.page.kind === 'device' && speaksMidi(driverOf(s.page.driver)), component: DeviceControls, props: page }),
+    block({
+      id: 'controls',
+      side: 'do',
+      on: 'page',
+      order: 80,
+      when: (s) => s.page.kind === 'device' && speaksMidi(driverOf(s.page.driver)),
+      component: DeviceControls,
+      props: page,
+    }),
   ],
 };

@@ -1,13 +1,15 @@
 <script lang="ts">
   // What the library keeps for a device (decision 034's `for`): recordings saved for it, its patches, its packs; each a
   // pill, heard from where it is listed. The other side of what is on it (the slots block).
-  import type { LibraryPage } from '../../core';
+  import { documentOf, type LibraryPage } from '../../core';
   import ItemPill from '../item/ItemPill.svelte';
   import { groupsOf } from '../relations.svelte';
 
   let { page }: { page: LibraryPage } = $props();
   const pages = $derived(
-    [...(groupsOf(page).find((g) => g.key === 'for' && g.dir === 'in')?.pages ?? [])].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })),
+    [...(groupsOf(page).find((g) => g.key === 'for' && g.dir === 'in')?.pages ?? [])]
+      .filter((p) => !documentOf(p))
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })),
   );
 </script>
 

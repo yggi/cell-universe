@@ -106,6 +106,7 @@ Any other key is kept as it is written: a person's or another tool's metadata.
 
 A recording's body embeds its file (`![Kick]` and the file's name in parentheses), so SilverBullet plays it.
 A score read from a MIDI file keeps its facts as keys: `tracks`, `notes`, `seconds`, `tempo`, `meter`, `ppq`; read together where all are numbers (the meter a text), and set aside without a problem where one isn't.
+A driver's document kept (decision 087) is a `data` page under `documents/<driver>/`, its `format` `pdf`, `txt` or `html`, its `source` the maker's address, with `driver` and `document` (the driver's id and the document's among its) and its `version`; it is for each device of that driver.
 The seed's pages (decision 050) are pages of these kinds under `seed/` in their folders, their `source` the words `cell-universe seed 1`.
 
 ### `bundle`
@@ -119,9 +120,12 @@ The seed's pages (decision 050) are pages of these kinds under `seed/` in their 
 | `device`                       | a snapshot's: a link to the device it was read from                                                                                                                                                                                                                                                            |
 | `taken`                        | a snapshot's: when it was read, a quoted ISO 8601 time                                                                                                                                                                                                                                                         |
 | `placements`                   | a snapshot's slots by the device's own address: a list, each a map: `slot` (as text, required), `item` (the hash of what was read), `name` (the device's), `crc` (the device's own checksum of what the slot holds, as text, where the device reports one: a slot whose `crc` is unchanged holds what it held) |
+| `until`                        | a snapshot's (decision 087): when its device was last seen holding the same, a quoted ISO 8601 time; absent, only at `taken`                                                                                                                                                                                   |
+| `parameters`                   | a snapshot's (decision 087): its device's parameters' values as its state knew them, read, heard, sent or said (decision 074), a map from a parameter's id to a number                                                                                                                                         |
 
-A bundle with a `device` and a `taken` is a **snapshot**: what the device held then, including what the library doesn't hold yet (a placement with no `item` is a slot whose contents weren't pulled).
-What a device holds now is its latest snapshot.
+A bundle with a `device` and a `taken` is a **snapshot**: what the device held from `taken` until `until`, including what the library doesn't hold yet (a placement with no `item` is a slot whose contents weren't pulled).
+What a device holds now is its latest snapshot; its snapshots in order are its history, each what changed from the one before (decision 087).
+`until` and `parameters` are keys a reader keeps without reading, so they are version 6's, not a new version.
 Slots matter where a device refers by number: a Circuit Tracks project plays the pack's patches and samples by their slots.
 
 ### `crate`
