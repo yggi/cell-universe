@@ -5,6 +5,7 @@
 import {
   controlsOn,
   driverOf,
+  IMPACT_WORDS,
   isSlot,
   learnedControls,
   midiPartsOf,
@@ -20,6 +21,7 @@ import { devices } from './devices.svelte';
 import { dialogs } from './dialogs.svelte';
 import { channelsSet } from './drivers/channels';
 import { unasked } from './kept';
+import { allowanceOf } from './impacts.svelte';
 import { notify } from './notify.svelte';
 import { recorder } from './record.svelte';
 import { session } from './session.svelte';
@@ -68,7 +70,7 @@ export function infoOf(name: string): SequenceDevice | string {
     title: page.title,
     parts: driver ? midiPartsOf(driver).map((p) => ({ id: p.id, label: p.label, channel: channels[p.id] ?? p.channel })) : [],
     controls: [...(driver ? controlsOn(driver, channels) : []), ...learned],
-    cautions: driver?.remoteControl?.cautions?.(channels) ?? [],
+    classes: devices.classesOf(page),
     ...(store?.audition
       ? {
           plays: (slot: string) => {
@@ -82,9 +84,9 @@ export function infoOf(name: string): SequenceDevice | string {
 }
 
 /** A sequence checked against the devices here: planned, or what is wrong with it. */
-export function planHere(steps: readonly SequenceStep[]): SequencePlan | { readonly problem: string } {
+export function planHere(steps: readonly SequenceStep[], by: By): SequencePlan | { readonly problem: string } {
   if (!session.library) return { problem: 'The library isn’t open in the app yet' };
-  const plan = planSequence(steps, infoOf);
+  const plan = planSequence(steps, infoOf, allowanceOf(by));
   if ('problem' in plan) return plan;
   for (const e of plan.events) {
     if (e.kind === 'record') continue;
@@ -95,25 +97,24 @@ export function planHere(steps: readonly SequenceStep[]): SequencePlan | { reado
 }
 
 /**
- * A plan played: asked first where a caution matches (once, for the whole), then run to its end. `working` is told each
+ * A plan played: asked first where an impact is past the actor's free ones (once, for the whole; decision 067), then run to its end. `working` is told each
  * step as it happens. Throws when the person says no or something it needs isn't there; what was done is said.
  */
 export async function playPlan(plan: SequencePlan, by: By, working: (text: string) => void = () => {}): Promise<Played> {
-  const quiet = unasked();
+  // what the person said never to be asked again stands for the person alone; an agent's questions follow its allowance
+  const quiet = by === 'person' ? unasked() : [];
   // one input for every take, said before anything is asked
   const records = plan.events.filter((e) => e.kind === 'record');
   const input = records.find((e) => e.input)?.input;
   if (records.some((e) => (e.input ?? '') !== (input ?? ''))) throw new Error('One sequence records from one input.');
   if (records.length && recorder.mode !== 'preview') throw new Error('The person is recording in Record (armed or taking a take): a sequence’s take waits until they stop.');
-  const asks = plan.asks.filter((a) => !quiet.includes(a.caution.id));
+  const asks = plan.asks.filter((a) => !quiet.includes(a.id));
   if (asks.length) {
     working('Waiting for the person to answer in the app…');
     const yes = await dialogs.ask({
       title: by === 'agent' ? 'The agent asks to play a sequence' : 'Play the sequence?',
-      body: `${asks.map((a) => `${deviceNamed(a.device)?.title ?? a.device}: ${a.caution.says}`).join(' ')} It runs ${(plan.length / 1000).toFixed(1)} s, and asks this once for all of it.`,
-      list: plan.events
-        .filter((e) => asks.some((a) => e.kind === 'midi' && e.device === a.device && a.caution.matches(e.data)))
-        .map((e) => `${(e.at / 1000).toFixed(2)} s · ${e.what}`),
+      body: `${asks.map((a) => `${deviceNamed(a.device)?.title ?? a.device}, ${IMPACT_WORDS[a.impact].label.toLowerCase()}: ${a.says}`).join(' ')} It runs ${(plan.length / 1000).toFixed(1)} s, and asks this once for all of it.`,
+      list: plan.events.filter((e) => e.asked).map((e) => `${(e.at / 1000).toFixed(2)} s · ${e.what}`),
       confirm: 'Play it',
       danger: true,
     });
@@ -133,15 +134,15 @@ export async function playPlan(plan: SequencePlan, by: By, working: (text: strin
   for (const e of plan.events) {
     if (e.kind === 'midi') {
       const page = deviceNamed(e.device)!;
-      if (devices.play(page, e.data, t0 + e.at)) done.push({ at: e.at, what: e.what });
-      else problems.push(`${(e.at / 1000).toFixed(2)} s: ${e.what} wasn’t sent: ${page.title} went away`);
+      if (devices.play(page, e.data, t0 + e.at, by, true)) done.push({ at: e.at, what: e.what });
+      else problems.push(`${(e.at / 1000).toFixed(2)} s: ${e.what} wasn’t sent: ${page.title} went away, or its allowance changed`);
       later(e.at, () => working(`${(e.at / 1000).toFixed(1)} s: ${e.what}`));
     } else if (e.kind === 'slot') {
       const page = deviceNamed(e.device)!;
       waits.push(
         new Promise((resolve) =>
           later(e.at, () =>
-            settled(devices.audition(page, e.slot)).then((r) => {
+            settled(devices.audition(page, e.slot, by)).then((r) => {
               const problem = 'error' in r ? r.error : r.value;
               if (problem) problems.push(`${(e.at / 1000).toFixed(2)} s: ${e.what}: ${problem}`);
               else done.push({ at: e.at, what: e.what });

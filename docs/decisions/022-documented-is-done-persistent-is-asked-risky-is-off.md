@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-05 · **Status:** accepted (the owner's words, 2026-12-05: "changing FX settings is acceptable, enable the x/y knobs, one (disable-able) warning on use. rough rule: we do everything that is documented behavior, we warn when deleting / editing / overwriting something persistent across reboots. we disable and safeguard all experimental/risky behavior until verified or with an explicit and informed user consent (like browser SSL warnings) / same for program change, warn when we lose something.")
 
+Amended by [067](067-every-action-has-an-impact-and-each-actor-an-allowance.md) (2026-12-07): a caution is an impact class now, and what is asked follows the person's allowance; by default the EP-133's X and Y and a Circuit Tracks project are still asked, a Circuit Tracks patch no longer.
+
 ## Context
 
 [Decision 020](020-live-control.md) sent nothing that stores and no program change, so the EP-133's knobs X and Y (which change an FX setting the device keeps) and the Circuit Tracks' patch and project select (which load over what is playing) were left out.

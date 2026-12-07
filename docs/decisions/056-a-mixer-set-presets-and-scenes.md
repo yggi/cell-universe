@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "warn when sending to a unheard channel, like x/y knobs on the ep133. enable saving presets (as snapshots?) of a full or partial configuration and applying/sending them. check if we can access the 4 on-device presets somehow. create a tracking issue for things to verify / try on hardware."; and "discuss the name preset, 'scene' may be better. discuss how it relates to 'mode'").
 
+Amended by [067](067-every-action-has-an-impact-and-each-actor-an-allowance.md) (2026-12-07): the mixer's controls and scenes are parameters, done at once by default; an unheard control is no longer asked about, its preset's toast saying Undo can't set it back.
+
 ## Context
 
 Decision 055 followed the L6max's mixer from the CCs it sends and sent it nothing, since nothing reads what a CC would overwrite.

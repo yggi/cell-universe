@@ -118,19 +118,35 @@ try {
   let out = await sentSince(0);
   expect(JSON.stringify(out) === JSON.stringify([['out2', 0xb2, 81, 100]]), `CH 1's level sent: ${JSON.stringify(out)}`);
 
-  step('CH 2 EQ hi, never heard, set here: asked first, then sent');
+  step('CH 2 EQ hi, never heard, set here: a parameter, sent at once by default (decision 067)');
   await mixer.getByLabel('EQ HI LEVEL CH 2', { exact: true }).fill('90');
+  await page.waitForTimeout(200);
+  expect((await mixer.getByRole('alertdialog').count()) === 0, 'nothing asked');
+  out = await sentSince(1);
+  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xb2, 2, 90]]), `CH 2's EQ hi sent: ${JSON.stringify(out)}`);
+
+  step('with the person asked before parameters (Settings → Acting on devices), CH 3 EQ hi held until yes');
+  const allow = async (free) => {
+    await page.goto(`http://localhost:${port}/#/settings`);
+    await page.getByLabel('You: done at once, up to').selectOption(free);
+    await page.waitForTimeout(100);
+    await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
+    await mixer.getByLabel('EQ HI LEVEL CH 3', { exact: true }).waitFor({ timeout: 10000 });
+  };
+  await allow('toggle');
+  await mixer.getByLabel('EQ HI LEVEL CH 3', { exact: true }).fill('80');
   await mixer.getByRole('alertdialog').waitFor({ timeout: 5000 });
-  expect((await sentSince(1)).length === 0, 'nothing sent before the answer');
+  expect((await sentSince(2)).length === 0, 'nothing sent before the answer');
   await shot(page, '4-asked');
   await mixer.getByRole('alertdialog').getByRole('button', { name: 'Send', exact: true }).click();
   await page.waitForTimeout(200);
-  out = await sentSince(1);
-  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xb2, 2, 90]]), `CH 2's EQ hi sent once answered: ${JSON.stringify(out)}`);
+  out = await sentSince(2);
+  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xb2, 3, 80]]), `CH 3's EQ hi sent once answered: ${JSON.stringify(out)}`);
+  await allow('parameter');
 
   step('what is heard kept as a preset page, then sent from it');
   await mixer.getByLabel("The preset's name").fill('Podcast');
-  await mixer.getByRole('button', { name: 'Keep 2 controls' }).click();
+  await mixer.getByRole('button', { name: 'Keep 3 controls' }).click();
   await page.getByRole('button', { name: 'Send to LiveTrak L6max' }).waitFor({ timeout: 10000 });
   const preset = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('processors');
@@ -143,26 +159,26 @@ try {
   await shot(page, '5-preset');
   await page.getByRole('button', { name: 'Send to LiveTrak L6max' }).click();
   await page.waitForTimeout(300);
-  out = await sentSince(2);
+  out = await sentSince(3);
   expect(
     JSON.stringify(out) ===
       JSON.stringify([
         ['out2', 0xb2, 2, 90],
+        ['out2', 0xb2, 3, 80],
         ['out2', 0xb2, 81, 100],
       ]),
     `the preset sent in the map's order: ${JSON.stringify(out)}`,
   );
   await page
-    .getByText(/^Sent Podcast to LiveTrak L6max: 2 controls/)
+    .getByText(/^Sent Podcast to LiveTrak L6max: 3 controls/)
     .first()
     .waitFor({ timeout: 5000 });
 
-  step('scene B recalled on the mixer, asked first');
+  step('scene B recalled on the mixer: a parameter, at once by default (decision 067)');
   await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
   await mixer.getByRole('button', { name: 'B', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Recall B' }).click();
   await mixer.getByText('Scene B').waitFor({ timeout: 5000 });
-  out = await sentSince(4);
+  out = await sentSince(6);
   expect(JSON.stringify(out) === JSON.stringify([['out2', 0xc2, 1]]), `scene B recalled by Program Change 1: ${JSON.stringify(out)}`);
   expect(await mixer.getByRole('button', { name: 'D', exact: true }).isDisabled(), "scene D not offered: its number isn't stated");
   await shot(page, '6-scene-b');
@@ -171,13 +187,14 @@ try {
   await mixer.getByRole('list', { name: 'Mixer presets' }).getByText('Podcast').waitFor({ timeout: 5000 });
   const before = (await sentSince(0)).length;
   await mixer.getByRole('button', { name: 'Send Podcast' }).click();
-  // nothing is heard since the recall, but sending to unheard controls was said yes to this visit: not asked again
+  // nothing is heard since the recall: parameters all the same, sent at once; the toast says Undo can't set them back
   await page.waitForTimeout(300);
   out = await sentSince(before);
   expect(
     JSON.stringify(out) ===
       JSON.stringify([
         ['out2', 0xb2, 2, 90],
+        ['out2', 0xb2, 3, 80],
         ['out2', 0xb2, 81, 100],
       ]),
     `the preset sent from the device's page: ${JSON.stringify(out)}`,

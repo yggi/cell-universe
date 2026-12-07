@@ -3,6 +3,7 @@
 // a sound played and listened for where it enters the computer, or the person's word. A check's outcome is kept for the
 // session by the wire's key, so a cable checked in one setup is checked in every setup that has it.
 import {
+  type Actor,
   COMPUTER,
   currentSetup,
   driverOf,
@@ -96,13 +97,13 @@ class Setups {
     }
   }
 
-  /** A wire checked, as `check`, what goes wrong thrown: what an agent's call answers with (decision 064). */
-  async run(wire: Wire, graph: Graph): Promise<void> {
+  /** A wire checked, as `check`, what goes wrong thrown: what an agent's call answers with (decision 064), its note played as `by`'s (decision 067). */
+  async run(wire: Wire, graph: Graph, by: Actor = 'person'): Promise<void> {
     if (this.checking) throw new Error(`A wire is being checked already (${this.checking}).`);
     this.checking = wire.key;
     try {
       if (wire.signal === 'midi') await this.#probe(wire, graph.wires);
-      else await this.#signal(wire, graph);
+      else await this.#signal(wire, graph, by);
     } finally {
       this.checking = null;
     }
@@ -207,7 +208,7 @@ class Setups {
   }
 
   /** Whether a source can be played: a device's documented note over MIDI, or the computer's tone to an interface's output. */
-  #player(path: readonly Wire[], i: number): (() => void) | undefined {
+  #player(path: readonly Wire[], i: number, by: Actor = 'person'): (() => void) | undefined {
     const from = path[i]!.from;
     if (from === COMPUTER) {
       const out = this.#page(path[i]!.to) && devices.audioFor(this.#page(path[i]!.to)!)?.output;
@@ -217,7 +218,7 @@ class Setups {
     const trigger = page && driverOf(page.driver)?.trigger;
     if (!page || !trigger || !devices.foundFor(page)) return undefined;
     return () => {
-      const release = hold(trigger.note, trigger.velocity, { send: (data) => void devices.play(page, data) }, trigger.channel);
+      const release = hold(trigger.note, trigger.velocity, { send: (data) => void devices.play(page, data, undefined, by) }, trigger.channel);
       setTimeout(release, 400);
     };
   }
@@ -226,7 +227,7 @@ class Setups {
    * A sound played at the wire's start and listened for where the route enters the computer; not heard, each source
    * further on is played in turn, so the first heard shows where the signal stops (`narrow`).
    */
-  async #signal(wire: Wire, { wires, nodes }: Graph): Promise<void> {
+  async #signal(wire: Wire, { wires, nodes }: Graph, by: Actor): Promise<void> {
     const path = listenPath(wires, wire, nodes);
     if (!path) throw new Error(`Nothing hears ${this.title(wire.to)}: no route from it reaches an audio interface's input.`);
     const at = this.#page(path[path.length - 1]!.from);
@@ -243,7 +244,7 @@ class Setups {
     const before = (i: number) => path.slice(i).every((w) => this.checks[w.key]?.ok);
     const results: (boolean | 'earlier' | undefined)[] = [];
     for (let i = 0; i < path.length; i++) {
-      const play = this.#player(path, i);
+      const play = this.#player(path, i, by);
       if (!play) {
         results.push(i > 0 && before(i) ? 'earlier' : undefined);
         if (results[i]) break;

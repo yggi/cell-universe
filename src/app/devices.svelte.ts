@@ -10,6 +10,15 @@ import {
   isItem,
   isLive,
   isSnapshot,
+  learnedClasses,
+  learnedControls,
+  messageImpact,
+  mostOf,
+  impactRank,
+  IMPACT_WORDS,
+  type Actor,
+  type Impact,
+  type ImpactClass,
   keptFrom,
   pageOf,
   pageOfAudio,
@@ -31,6 +40,10 @@ import { sha256 } from '../web/codec';
 import { connectMidi, midiGranted, type Midi } from '../web/midi';
 import { now, session } from './session.svelte';
 import { change } from './changes.svelte';
+import { channelsSet } from './drivers/channels';
+import { verdictFor } from './impacts.svelte';
+import { notify } from './notify.svelte';
+import { dialogs } from './dialogs.svelte';
 
 /** What a device holds, as its driver read it: the facts it says of itself and its slots, when, and whether it is kept. */
 export interface Holding {
@@ -209,14 +222,55 @@ class Devices {
   }
 
   /**
-   * A remote's message sent to a device's output (decision 020): a note, a control change or a program change, as
-   * `isLive` holds, so a panel can never send SysEx through here. `at` sends it then, on `performance.now()`'s clock (a
-   * sequence's step, decision 063). Returns whether it went out.
+   * What the messages sent to a device do there (decision 067): its driver's classes on the channels set, then the
+   * controls the person learned on its page, each of the impact they gave it.
    */
-  play(page: DevicePage, data: readonly number[], at?: number): boolean {
+  classesOf(page: DevicePage): ImpactClass[] {
+    const driver = driverOf(page.driver);
+    return [...(driver?.remoteControl?.impacts?.(channelsSet(page)) ?? []), ...learnedClasses(learnedControls(page.meta))];
+  }
+
+  /** A message's impact on a device, with the classes that say so. */
+  impactOf(page: DevicePage, data: readonly number[]): { readonly impact: Impact; readonly classes: readonly ImpactClass[] } {
+    return messageImpact(data, this.classesOf(page));
+  }
+
+  /**
+   * Whether messages may go to a device as `by`'s (decision 067), judged by their greatest impact: at once, once the
+   * person says yes to a question saying what they do (`context` first), or not at all, said. Then `play` them with
+   * `asked` true.
+   */
+  async allows(page: DevicePage, messages: readonly (readonly number[])[], by: Actor = 'person', context = ''): Promise<boolean> {
+    const judged = messages.map((m) => this.impactOf(page, m));
+    const impact = mostOf(judged.map((j) => j.impact));
+    const verdict = verdictFor(by, impact);
+    if (verdict === 'do') return true;
+    const word = IMPACT_WORDS[impact].label.toLowerCase();
+    if (verdict === 'never') {
+      notify(`Not sent to ${page.title}: ${word} is past what Settings → Acting on devices allows ${by === 'agent' ? 'an agent' : 'you'} here.`, 'warn');
+      return false;
+    }
+    const says = [...new Set(judged.flatMap((j) => j.classes.filter((c) => c.impact === impact).map((c) => c.says)))].join(' ') || `It ${IMPACT_WORDS[impact].says}.`;
+    return dialogs.ask({
+      title: `Send to ${page.title}? It is ${word}.`,
+      body: `${context ? `${context} ` : ''}${says}`,
+      confirm: 'Send',
+      danger: impactRank(impact) >= impactRank('destructive'),
+    });
+  }
+
+  /**
+   * A message sent to a device's output (decisions 020 and 067): a note, a control change or a program change, as
+   * `isLive` holds, so nothing sends SysEx through here; and only as far as the actor's allowance goes, an impact that
+   * must be asked about sent only once `asked` says the person said yes. `at` sends it then, on `performance.now()`'s
+   * clock (a sequence's step, decision 063). Returns whether it went out.
+   */
+  play(page: DevicePage, data: readonly number[], at?: number, by: Actor = 'person', asked = false): boolean {
     const found = this.foundFor(page);
     const output = found?.output && this.midi?.output(found.output.id);
     if (!output || !isLive(data)) return false;
+    const verdict = verdictFor(by, this.impactOf(page, data).impact);
+    if (verdict === 'never' || (verdict === 'ask' && !asked)) return false;
     output.send([...data], at);
     return true;
   }
@@ -262,9 +316,11 @@ class Devices {
    * A slot played on a sampler's own speaker (decision 047), by its driver's `audition`, a read that writes nothing; what
    * was sounding there stopped first. Says why not, in words, or nothing.
    */
-  async audition(page: DevicePage, slot: string): Promise<string | null> {
+  async audition(page: DevicePage, slot: string, by: Actor = 'person'): Promise<string | null> {
     const store = driverOf(page.driver)?.samples;
     if (!store?.audition) return `${page.title} can't play a slot on its own speaker`;
+    // a slot played is a trigger (decision 067): heard, nothing changed; an allowance may still hold it back
+    if (verdictFor(by, 'trigger') === 'never') return `playing a slot is a trigger, past what ${by === 'agent' ? 'an agent' : 'you'} may do here (Settings → Acting on devices)`;
     if (this.reading || this.pull) return `${page.title} is busy being read`;
     const was = this.sounding[page.name];
     const got = await this.withLink(page, async (link) => {

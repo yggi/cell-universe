@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "improve and disentangle the circuit tracks device. separate patch editor and frontend/remote control. improve the frontend, buttons at the correction position for synth1,2 instead of tabs, add midi 1,2 etc. align it with the new architecture. bring forward loading a circuit tracks instrument to working memory").
 
+Amended by [067](067-every-action-has-an-impact-and-each-actor-an-allowance.md) (2026-12-07): a patch loaded into working memory is a parameter, done at once by default; asked only where the person's allowance says.
+
 ## Context
 
 The Circuit Tracks' code was five files side by side in `src/core/devices/` and two in `src/app/drivers/`, and its remote control did three jobs at once: the face, a block per synth with every patch parameter, and reading both synths back.

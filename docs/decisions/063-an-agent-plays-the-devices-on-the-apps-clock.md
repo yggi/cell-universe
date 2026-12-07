@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-06 · **Status:** accepted (the owner, 2026-12-06: "yes, go ahead. change on wire accepted. one question up front is fine").
 
+Amended by [067](067-every-action-has-an-impact-and-each-actor-an-allowance.md) (2026-12-07): a sequence's steps are judged by the agent's allowance, not by a driver's cautions alone; a learned control is experimental until the person classifies it, so it is refused by default.
+
 ## Context
 
 Decision 057's third step gives the agent the devices: a slot played, a documented CC sent (the EP-133's knob X asked first), a take recorded, and a sequence of these on the app's clock.

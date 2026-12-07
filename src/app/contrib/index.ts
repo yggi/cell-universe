@@ -10,6 +10,7 @@ import { columns } from './columns';
 import { screens } from './screens';
 import { settingsProvider } from './settings';
 import { agentProvider } from './agent';
+import { impactsProvider } from './impacts';
 import { deviceProvider } from './devices';
 import { features } from './features';
 import { library } from './library';
@@ -42,6 +43,7 @@ export const PROVIDERS = [
   seed,
   settingsProvider,
   agentProvider,
+  impactsProvider,
   ...DRIVER_PROVIDERS,
 ];
 

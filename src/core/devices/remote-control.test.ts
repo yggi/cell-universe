@@ -7,7 +7,7 @@ import { PATCH_AT, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './cir
 import { parameterPanel } from './parameter-panel';
 import { fieldById, liveMessages } from './circuit-tracks/editor';
 import { faceProblems, partsOf } from './device-face';
-import { channelsOf, CIRCUIT_TRACKS_CONTROL, DRIVERS, EP_133_CONTROL, isLive, programChange, type RemoteControl } from './index';
+import { channelsOf, CIRCUIT_TRACKS_CONTROL, DRIVERS, EP_133_CONTROL, isLive, messageImpact, programChange, type RemoteControl } from './index';
 
 const hex = (s: string) => s.split(/\s+/).map((h) => parseInt(h, 16));
 const play = (control: RemoteControl, channels: Record<string, number> = {}) => new PanelRuntime(control.panel(channels));
@@ -239,8 +239,9 @@ describe('the Circuit Tracks beyond its front panel (decisions 021 and 043, Prog
   });
 });
 
-describe('what is asked before it is sent (decision 022)', () => {
-  const caution = (c: RemoteControl, data: number[], channels: Record<string, number> = {}) => c.cautions?.(channels).find((k) => k.matches(data))?.id;
+describe('what a message does, as its driver says (decisions 022 and 067)', () => {
+  const caution = (c: RemoteControl, data: number[], channels: Record<string, number> = {}) => c.impacts?.(channels).find((k) => k.matches(data))?.id;
+  const impact = (c: RemoteControl, data: number[], channels: Record<string, number> = {}) => messageImpact(data, c.impacts?.(channels) ?? []).impact;
 
   it('turns the EP-133’s knobs X and Y with CC 12 and 13, 1–127 (14.5), and asks before the first', () => {
     const r = new PanelRuntime(EP_133_CONTROL.panel({ ep133: 3 }));
@@ -249,6 +250,8 @@ describe('what is asked before it is sent (decision 022)', () => {
     expect(caution(EP_133_CONTROL, hex('B2 0C 7F'), { ep133: 3 })).toBe('ep-133-fx');
     expect(caution(EP_133_CONTROL, hex('B2 01 7F'), { ep133: 3 })).toBeUndefined();
     expect(caution(EP_133_CONTROL, hex('B0 0C 7F'), { ep133: 3 })).toBeUndefined();
+    expect(impact(EP_133_CONTROL, hex('B2 0C 7F'), { ep133: 3 })).toBe('persistent');
+    expect(impact(EP_133_CONTROL, hex('B2 01 7F'), { ep133: 3 })).toBe('parameter');
   });
 
   it('offers the Circuit Tracks’ patches on the synths’ channels and its projects on 16, 1–64 (p. 10), and asks before loading', () => {
@@ -261,9 +264,14 @@ describe('what is asked before it is sent (decision 022)', () => {
     expect(caution(CIRCUIT_TRACKS_CONTROL, programChange(5, 1), { synth2: 5 })).toBe('circuit-patch');
     expect(caution(CIRCUIT_TRACKS_CONTROL, programChange(16, 3))).toBe('circuit-project');
     expect(caution(CIRCUIT_TRACKS_CONTROL, hex('B0 50 7F'))).toBeUndefined();
+    // a patch is values; a project is more, loaded over the one playing
+    expect(impact(CIRCUIT_TRACKS_CONTROL, programChange(5, 1), { synth2: 5 })).toBe('parameter');
+    expect(impact(CIRCUIT_TRACKS_CONTROL, programChange(16, 3))).toBe('destructive');
   });
 
   it('does not ask before a Circuit Tracks patch edit: it is lost on a restart unless saved on the device', () => {
     expect(caution(CIRCUIT_TRACKS_CONTROL, hex('B0 4A 00'))).toBeUndefined();
+    expect(impact(CIRCUIT_TRACKS_CONTROL, hex('B0 4A 00'))).toBe('parameter');
+    expect(impact(CIRCUIT_TRACKS_CONTROL, hex('90 3C 64'))).toBe('toggle');
   });
 });
