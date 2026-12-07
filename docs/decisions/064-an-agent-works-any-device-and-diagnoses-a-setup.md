@@ -1,6 +1,6 @@
 # 064 · An agent works any device, and diagnoses a setup
 
-**Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "try to keep device control general, not specific to our reference hardware. idea: let the agent help debugging setup problems and provide proposals").
+**Date:** 2026-12-06 · **Status:** accepted (merged as #75, 2026-12-07; the owner, 2026-12-06: "try to keep device control general, not specific to our reference hardware. idea: let the agent help debugging setup problems and provide proposals").
 
 ## Context
 
@@ -40,4 +40,4 @@ A setup already knows its devices' jacks, what each passes through, its routes a
 - `src/core/agent/heard.test.ts`: notes, named controls, programs and a clock by channel, and its sentence.
 - `node tools/mcp/setups-e2e.mjs` (about 40 s, by hand; 2026-12-06: passes): a fake Circuit Tracks and Scarlett; a note on Synth 2's channel, the setup read and checked, a channel heard, the missing way to the computer proposed, added as a route, checked, failed with the cable pulled and narrowed, blocked there, and undone.
 - The owner's two questions, answered from the drivers here: the keyboard's MIDI path, its channel heard against the synth's parts' channels, then the synth's audio on to where it is heard; and the EP-133's output into the Circuit Tracks' Inputs 1 and 2, which its guide says are mixed with its own sounds, whether its delay acts on them a question for the guide.
-- Learned controls are sent to their device: they were heard from it, but no vendor documents them, so this needs the owner's word (decision 004 covers what a device keeps, and a channel message keeps nothing).
+- Learned controls are sent to their device: they were heard from it, but no vendor documents them; the owner merged it so (decision 004 covers what a device keeps, and a channel message keeps nothing).

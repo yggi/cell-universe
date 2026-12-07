@@ -1,4 +1,4 @@
-# 065 · An item has one face in three sizes, and the tree shows what is big
+# 066 · An item has one face in three sizes, and the tree shows what is big
 
 **Date:** 2026-12-07 · **Status:** accepted (the owner, 2026-12-07: "samples in pack-view (and elsewhere) should have a play-button and show the waveform and other relevant info at a glance. consider a reusable pill-view as compact smart display element for items … also a larger card-view same idea … leading to a (refactored) page-view as consolidation"; "current setup (and saved setups?) … should appear there and on the homepage"; "devices should have a 'for it' and a 'on it' substructure").
 

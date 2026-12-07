@@ -4,7 +4,8 @@
 // tools/setups/e2e.mjs). Both added, the tab linked; then over stdio: a note played by number on a part, the current
 // setup read and checked, what the Circuit Tracks sends heard by channel while "the person" plays it, the setup saved,
 // the way for its audio to the computer found missing and a cable proposed, the proposal added as a route, checked,
-// failed with the cable pulled and narrowed in words, the path then blocked there, and the route undone.
+// failed with the cable pulled and narrowed in words, the path then blocked there, a jack's mode set, the route taken
+// off, and each undone (decisions 064 and 065).
 //   node tools/mcp/setups-e2e.mjs
 
 import { spawn } from 'node:child_process';
@@ -179,10 +180,8 @@ try {
   check(!heard.isError && /channel 5: 3 notes \(.+\), controls CC 74/.test(text(heard)), `midi_listen hears 3 notes and a CC on channel 5: ${text(heard).split('\n')[0]}`);
 
   // ── saved; the way to the computer found missing and proposed ─────────────────────────────────────────────────────
-  await page.goto(`http://localhost:${port}/#/setups`);
-  await page.locator('form.save input').fill('Studio');
-  await page.getByRole('button', { name: 'Save as a setup' }).click();
-  await page.waitForURL(/#\/setups\/setups\/studio/, { timeout: 10000 });
+  const saved = await call('setup_save', { title: 'Studio' });
+  check(!saved.isError && json(saved).setup === 'setups/studio', `setup_save saves the current setup: ${text(saved).split('\n')[0]}`);
   const ways = await call('setup_paths', { from: 'Circuit Tracks', to: 'computer', signal: 'audio', setup: 'Studio' });
   const w = json(ways);
   const first = w.proposals?.[0];
@@ -222,6 +221,19 @@ try {
   check(blocked.paths[0]?.blocked === 0 && blocked.paths[0].steps[0].state === 'failed', 'the path is there, blocked at the failed cable');
   const none = await call('setup_paths', { from: 'Scarlett 2i2 USB', to: 'Circuit Tracks', signal: 'midi' });
   check(none.isError === undefined || none.isError === false ? /no MIDI output/.test(text(none)) : false, `a device with no such jack is said: ${text(none).split('\n')[0]}`);
+
+  // ── a jack's mode, a route taken off ───────────────────────────────────────────────────────────────────────────
+  const mode = await call('setup_set_mode', { setup: 'Studio', device: 'Circuit Tracks', jack: 'MIDI Thru', mode: 'duplicate' });
+  check(
+    !mode.isError && json(await call('library_page', { name: 'setups/studio' })).frontmatter.modes?.[0]?.mode === 'duplicate',
+    'setup_set_mode uses its MIDI Thru as a duplicate',
+  );
+  const wrongMode = await call('setup_set_mode', { setup: 'Studio', device: 'Circuit Tracks', jack: 'MIDI Thru', mode: 'merge' });
+  check(wrongMode.isError && /its modes: Thru, Duplicate/.test(text(wrongMode)), 'a mode the driver doesn’t declare is refused');
+  const removed = await call('setup_remove_route', { setup: 'Studio', wire: key });
+  check(!removed.isError && !json(await call('library_page', { name: 'setups/studio' })).frontmatter.routes?.length, 'setup_remove_route takes the route off');
+  await call('undo_change', { id: json(removed).change });
+  await call('undo_change', { id: json(mode).change });
 
   // ── undone ────────────────────────────────────────────────────────────────────────────────────────────────────────
   const undone = await call('undo_change', { id: change });

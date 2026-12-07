@@ -3,7 +3,8 @@
 // and Chromium's fake microphone playing a sine. The tab is linked and the EP-133 added; then over stdio its controls
 // are read, a control set and a pad played (timed by Web MIDI's own timestamps), a sweep of knob X asked of the person
 // once and its messages held until yes, a no sending nothing, a slot played on its speaker, a take recorded, and a 13 s
-// sequence of a pad and a take outliving the bridge's wait by saying it is working, its take put in a crate.
+// sequence of a pad and a take outliving the bridge's wait by saying it is working, its take put in a crate; then three
+// takes measured, the sine's centroid flat across them (decision 065).
 //   node tools/mcp/devices-e2e.mjs
 
 import { spawn } from 'node:child_process';
@@ -228,6 +229,17 @@ try {
     rows.some((c) => c.by === 'agent' && / recorded\.$/.test(c.what) && c.files.some((f) => f.startsWith('recordings/takes/'))),
     'the takes are the agent’s changes in the history',
   );
+
+  // ── what it made, measured: three takes of a steady sine, its centroid flat ───────────────────────────────────────
+  const three = await call('run_sequence', { steps: [0, 1, 2].map((i) => ({ at: i * 800, do: 'record', length: 600 })), crate: 'three-takes' });
+  check(!three.isError && field(three, 'crate') === 'crates/three-takes', 'three takes in a crate');
+  const measured = await call('recording_features', { crate: 'crates/three-takes', measure: 'centroidHz' });
+  check(
+    !measured.isError && /centroidHz is flat in their order/.test(text(measured)),
+    `recording_features measures them, the sine's centroid flat: ${text(measured).split('\n')[0]}`,
+  );
+  const kick = await call('recording_features', { pages: ['crates/three-takes'] });
+  check(kick.isError && /isn’t a recording/.test(text(kick)), 'a page that isn’t a recording is refused');
 } finally {
   await browser.close();
   bridge.kill();
