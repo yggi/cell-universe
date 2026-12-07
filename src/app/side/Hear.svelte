@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What is heard, seen (decision 067, in the audio tab since 074): a picture (a level, a scope, a spectrum, a waterfall,
+  // What is heard, seen (decision 067, in the audio tab since 075): a picture (a level, a scope, a spectrum, a waterfall,
   // a tuner) of the app's output or of a device's audio input, where a device's own sound comes back. Listened to only
   // while it is shown: opened with the tab, let go when the tab closes.
   import { LevelMeter, Scope, Spectrum, Tuner, Waterfall } from '@yggi/cell-ui/widgets';

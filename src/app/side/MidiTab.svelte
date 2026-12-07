@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The MIDI tab (decision 074): the connection, the devices on MIDI with their pages, the clocks and transports they
+  // The MIDI tab (decision 075): the connection, the devices on MIDI with their pages, the clocks and transports they
   // send, followed, and the MIDI log's last messages, listened to, paused and recorded from here. Everything here only
   // listens: nothing sends a clock, a Start or a Stop.
   import { isStream, positionText } from '../../core';

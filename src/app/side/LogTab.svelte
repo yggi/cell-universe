@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The log tab (decision 074): what the app is doing now (its tasks, a device read or pulled, a render, the agent's
+  // The log tab (decision 075): what the app is doing now (its tasks, a device read or pulled, a render, the agent's
   // link), what went wrong, what it said, the library's changes with their Undo, and how it is doing (long tasks, how
   // long its tasks took, memory and storage).
   import NoticeList from '../../ui/NoticeList.svelte';

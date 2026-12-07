@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What an app said, to read again (cell-universe decisions 023 and 074): the last notices kept, the newest first, each
+  // What an app said, to read again (cell-universe decisions 023 and 075): the last notices kept, the newest first, each
   // with its time and its tone. Shown, they count as read.
   import Glyph from './Glyph.svelte';
   import type { Notices } from './notices.svelte';

@@ -4,7 +4,7 @@
   import Icon from './app/Icon.svelte';
   import Spinner from './ui/Spinner.svelte';
   // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and the side
-  // pane, its tabs the bar's icons (decision 074). A pane the screen has no room for is a drawer, opened from the bar.
+  // pane, its tabs the bar's icons (decision 075). A pane the screen has no room for is a drawer, opened from the bar.
   import Side from './app/side/Side.svelte';
   import SideTabs from './app/side/SideTabs.svelte';
   import { sidebar } from './app/sidebar.svelte';

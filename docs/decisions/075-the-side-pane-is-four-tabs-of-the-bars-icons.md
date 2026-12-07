@@ -1,4 +1,4 @@
-# 074 · The side pane is four tabs of the bar's icons
+# 075 · The side pane is four tabs of the bar's icons
 
 **Date:** 2026-12-07 · **Status:** proposed (the owner, 2026-12-07: "a frontend ui / ux round on the right sidebar: we join it up with the header icons. it gets a tab for each of them: context, audio (device audio and connected audio in/out settings, visualizer), midi (devices and midilog, midi-clock, midi-transport etc), log (notifications, task progress, errors, performance report, ...)") · Amends [017](017-three-panes-and-a-dark-instrument.md)'s context pane, [023](023-the-library-is-worked-in-place.md)'s bell and [067](067-one-playback.md)'s speaker
 

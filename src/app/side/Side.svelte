@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The right pane (decision 074): the tab the bar's icons chose, beside the view or in a drawer. A drawer covers the
+  // The right pane (decision 075): the tab the bar's icons chose, beside the view or in a drawer. A drawer covers the
   // bar, so it carries the tabs itself, with their names.
   import Context from '../Context.svelte';
   import Icon from '../Icon.svelte';

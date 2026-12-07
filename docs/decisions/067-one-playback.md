@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-07 · **Status:** proposed (the owner, 2026-12-07: "unify the 'play' and 'audition' mechanisms", "looping playback, readhead"; "I want to be able to see what I hear: … device audio icon in header, with popup with switchable audio widget of system default out").
 
-Amended by [074](074-the-side-pane-is-four-tabs-of-the-bars-icons.md) (2026-12-07): the output and the picture of what is heard are in the side pane's audio tab, opened by the bar's speaker, rather than a popover.
+Amended by [075](075-the-side-pane-is-four-tabs-of-the-bars-icons.md) (2026-12-07): the output and the picture of what is heard are in the side pane's audio tab, opened by the bar's speaker, rather than a popover.
 
 ## Context
 

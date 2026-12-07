@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-06 · **Status:** proposed (the owner, 2026-12-06: "attach cells-ui, look for the 'move stuff from universe' issue, check for staleness and give all movement candidates a senior treatment, so we avoid release churn for small fixes later").
 
-Amended by [074](074-the-side-pane-is-four-tabs-of-the-bars-icons.md) (2026-12-07): `NoticeBell` gave way to `NoticeList`, the notices drawn in the side pane's log tab.
+Amended by [075](075-the-side-pane-is-four-tabs-of-the-bars-icons.md) (2026-12-07): `NoticeBell` gave way to `NoticeList`, the notices drawn in the side pane's log tab.
 
 ## Context
 

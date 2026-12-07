@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The audio tab (decision 074): what plays and where it is heard, the output everything the app plays goes to, the
+  // The audio tab (decision 075): what plays and where it is heard, the output everything the app plays goes to, the
   // audio interfaces plugged in with the devices they are, and a picture of what is heard.
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
