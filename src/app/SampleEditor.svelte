@@ -21,7 +21,7 @@
   import { pictures } from './pictures.svelte';
   import { settings } from './settings.svelte';
   import { declaredSettings } from './contrib';
-  import { bounce, chop, overwriteFile, overwriteRecipe, saveEdit } from './edits.svelte';
+  import { bounce, chop, chopBounced, overwriteFile, overwriteRecipe, saveEdit } from './edits.svelte';
   import { pinch } from './pinch';
   import TrimGrips from './TrimGrips.svelte';
   import { selectionPitch } from './selection-pitch';
@@ -170,7 +170,8 @@
   /** What New makes: the edit chopped at its cuts, saved as a recipe beside it, or bounced into a file beside it. */
   function makeNew() {
     const t = title.trim();
-    if (cuts.length) chop(page, draft, cuts, t);
+    if (cuts.length && keep === 'recipe') chop(page, draft, cuts, t);
+    else if (cuts.length) chopBounced(page, draft, cuts, t, resampleTo || undefined, depth);
     else if (keep === 'recipe') saveEdit(page, draft, t);
     else bounce(page, draft, t, resampleTo || undefined, depth);
   }
@@ -392,11 +393,13 @@
         </button>
       </div>
       <p class="soft small">
-        {cuts.length
+        {cuts.length && keep === 'recipe'
           ? `New chops it into ${cuts.length + 1} recordings, each its own recipe over this file.`
-          : keep === 'recipe'
-            ? `New keeps this file and its own recipe beside ${page.title}; Overwrite replaces ${page.title}'s recipe, its file as it is.`
-            : `New writes the edit as a file of its own${resampleTo ? ` at ${kHz(resampleTo)}` : ''}; Overwrite replaces ${page.title}'s file with it.`}
+          : cuts.length
+            ? `New chops it into ${cuts.length + 1} files of their own${resampleTo ? ` at ${kHz(resampleTo)}` : ''}, each a recording.`
+            : keep === 'recipe'
+              ? `New keeps this file and its own recipe beside ${page.title}; Overwrite replaces ${page.title}'s recipe, its file as it is.`
+              : `New writes the edit as a file of its own${resampleTo ? ` at ${kHz(resampleTo)}` : ''}; Overwrite replaces ${page.title}'s file with it.`}
         Undo takes any of them back.
       </p>
     </div>

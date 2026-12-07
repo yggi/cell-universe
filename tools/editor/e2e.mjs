@@ -3,7 +3,8 @@
 // moves the trim; a low-pass switched on and the edit heard, rendered by cells; New in Recipe keeps a page beside it
 // whose recipe has the effect; Overwrite in Recipe replaces the take's recipe, the file as it was; Bounce's red
 // Overwrite asks first, No sends nothing, Yes with "Don't ask again" writes the file shorter and turns the question off;
-// Ctrl Z brings the file back; a second overwrite goes without asking. SHOTS=<dir> keeps pictures.
+// Ctrl Z brings the file back; a second overwrite goes without asking; undone, two cuts in Bounce make three files of
+// their own. SHOTS=<dir> keeps pictures.
 //   node tools/editor/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -183,6 +184,27 @@ try {
   await page.waitForTimeout(300);
   check((await dialog.count()) === 0 || !(await dialog.isVisible()), 'the second overwrite asks nothing');
   check(await until(async () => (await sizeOf()) < before * 0.75, 20000), 'and writes the file');
+
+  // chopped in Bounce: a file of its own per slice
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+z');
+  check(await until(async () => (await sizeOf()) === before), 'Ctrl Z brings the file back again');
+  await page.getByRole('button', { name: 'Chop' }).click();
+  for (const f of [0.4, 0.7]) await page.mouse.click(box.x + box.width * f, box.y + box.height * 0.3);
+  check(await page.getByRole('button', { name: /^Chop · 2/ }).isVisible(), 'two cuts placed');
+  await page.getByRole('button', { name: 'Bounce', exact: true }).click();
+  await page.getByRole('textbox', { name: 'New title' }).fill('take slice');
+  await page.getByRole('button', { name: /^New · 3 slices/ }).click();
+  const slice = (n) => `${folder ? `${folder}/` : ''}take-slice-${n}`;
+  check(await until(async () => !!(await text(`${slice(3)}.md`)), 20000), 'New in Bounce chops it into three pages');
+  const sizes = await Promise.all([1, 2, 3].map((n) => text(`${slice(n)}.wav`).then(Number)));
+  check(
+    sizes.every((b) => b > 44),
+    `each slice a file of its own: ${sizes.join(', ')} bytes`,
+  );
+  const sliceMd = (await text(`${slice(1)}.md`)) ?? '';
+  check(!sliceMd.includes('recipe:') && sliceMd.includes('attachment: take-slice-1.wav'), 'a slice has no recipe and its own attachment');
+  check((await sizeOf()) === before, 'and the take is as it was');
 } catch (e) {
   fail.push(String(e));
   console.error(e);
