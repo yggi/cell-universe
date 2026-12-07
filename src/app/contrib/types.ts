@@ -41,6 +41,8 @@ export interface Action<T extends SubjectType = SubjectType> {
   readonly key?: string;
   /** Offered on a remote repository's page too, which is read-only (decision 040): it changes nothing in the page. */
   readonly remote?: boolean;
+  /** Offered on a device's Do page too, in this group (decision 088). */
+  readonly do?: DoGroup;
   readonly run: (s: SubjectOf<T>) => unknown;
 }
 
@@ -59,8 +61,32 @@ export interface Section<T extends SubjectType = SubjectType> {
   readonly remote?: boolean;
 }
 
-/** A page's sides (decision 087): on it, for it, done with it. */
+/** A page's sides (decision 087): on it, for it, done with it; each a page of its own under the page (decision 088). */
 export type Side = 'on' | 'for' | 'do';
+
+/**
+ * What is done with a device, grouped (decision 088): played or set live, a sound edited, something made for it, what it
+ * holds kept and given back, its firmware, and how it is reached and named.
+ */
+export type DoGroup = 'control' | 'edit' | 'create' | 'keep' | 'firmware' | 'manage';
+
+export const DO_GROUPS: readonly { readonly id: DoGroup; readonly label: string; readonly hint: string }[] = [
+  { id: 'control', label: 'Control', hint: 'play it and set it live' },
+  { id: 'edit', label: 'Edit', hint: 'a sound on it, changed' },
+  { id: 'create', label: 'Create', hint: 'something made for it' },
+  { id: 'keep', label: 'Backup & restore', hint: 'what it holds, kept and given back' },
+  { id: 'firmware', label: 'Firmware', hint: 'what it runs' },
+  { id: 'manage', label: 'Manage', hint: 'how it is reached and named' },
+];
+
+/** What a block of a device's Do side is (decision 088): a page of its own under the device's Do, in its group. */
+export interface Doing<T extends SubjectType = SubjectType> {
+  readonly group: DoGroup;
+  readonly label: string;
+  readonly icon?: IconName;
+  /** A line on the Do page: how it stands now. */
+  readonly brief?: (s: SubjectOf<T>) => string | undefined;
+}
 
 /**
  * A block of a subject's body (decision 037), as SilverBullet's widgets: what a page shows in the centre, declared for
@@ -79,6 +105,8 @@ export interface Block<T extends SubjectType = SubjectType> {
    * A page whose blocks name sides shows one side at a time under those that name none.
    */
   readonly side?: Side;
+  /** On the Do side, what it is: each such block a page of its own (decision 088). */
+  readonly do?: Doing<T>;
   /** Shown in a subject's card too (a device on the devices view), told it is compact. */
   readonly compact?: boolean;
   readonly component?: Component<any>;

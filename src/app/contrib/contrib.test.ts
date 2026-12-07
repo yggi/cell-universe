@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { FORMAT, parseQuery, readEntry, readLibrary, runQuery, type LibraryPage } from '../../core';
 import { remotes } from '../remotes.svelte';
-import { actionsAnywhere, actionsHere, blocksHere, columnsFor, holdingScreens, screenOf, takeFor, takesHere, FIELDS, PROVIDERS, sectionsHere } from './index';
-import { VIEWS } from '../route.svelte';
+import {
+  actionsAnywhere,
+  actionsHere,
+  activitiesHere,
+  blocksHere,
+  sidesHere,
+  columnsFor,
+  holdingScreens,
+  screenOf,
+  takeFor,
+  takesHere,
+  FIELDS,
+  PROVIDERS,
+  sectionsHere,
+} from './index';
+import { hrefOf, VIEWS } from '../route.svelte';
 
 const lib = readLibrary({
   'universe.md': `---\nformat: ${FORMAT}\n---\n`,
@@ -71,12 +85,27 @@ describe('what the providers offer where', () => {
   });
 
   it("draws a page's body from its blocks, a driver's standing in for the generic, a card only the compact", () => {
-    expect(ids(blocksHere(page('devices/ct')))).toEqual(['device', 'ct-synths', 'for-it', 'documents', 'sample-routes', 'history', 'drums', 'controls']);
+    expect(ids(blocksHere(page('devices/ct')))).toEqual(['device', 'ct-synths', 'for-it', 'documents', 'sample-routes', 'history', 'drums', 'firmware', 'controls']);
     expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths']);
     expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
     expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw
     expect(ids(blocksHere(page('cells/hum')))).toEqual(['cells-page']);
     expect(ids(blocksHere(page('repositories/studio')))).toEqual(['repository']); // cells reads it, in place of the line that named it
+  });
+
+  it('gives a device its sides, and what is done with it by group, each a page or an action (decision 088)', () => {
+    const ct = page('devices/ct');
+    expect(sidesHere(ct)).toEqual(['on', 'for', 'do']);
+    expect(activitiesHere(ct).map((a) => [a.group, a.id, a.block ? 'page' : 'action'])).toEqual([
+      ['create', 'ct-new-patch-for', 'action'],
+      ['create', 'ct-compose-for', 'action'],
+      ['firmware', 'firmware', 'page'],
+      ['manage', 'controls', 'page'],
+      ['manage', 'device-log', 'action'],
+    ]);
+    expect(sidesHere(page('packs/a'))).toEqual([]);
+    expect(hrefOf('devices', 'devices/ct', 'do/ct-editor')).toBe('#/devices/devices/ct/~do/ct-editor');
+    expect(hrefOf('devices', 'devices/ct')).toBe('#/devices/devices/ct');
   });
 
   it('offers a repository its removal, and nothing a repository can’t be', () => {

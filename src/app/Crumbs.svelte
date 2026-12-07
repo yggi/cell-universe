@@ -9,7 +9,8 @@
   import { folderOf } from './kinds';
   import KindTag from './KindTag.svelte';
   import { ownerOf } from './relations.svelte';
-  import { route, VIEWS, viewOf, hrefOf, pageHref } from './route.svelte';
+  import { route, VIEWS, viewOf, hrefOf, pageHref, partHref } from './route.svelte';
+  import { activitiesHere } from './contrib';
   import { session } from './session.svelte';
   import { find } from './find.svelte';
 
@@ -45,10 +46,34 @@
       // a long path shows its first and last folder; the rest is in the title of the dots
       const shown = folders.length > 3 ? [folders[0]!, { label: '…', folder: folders.at(-2)!.folder }, folders.at(-1)!] : folders;
       for (const f of shown) out.push({ ...f, title: `${f.folder}/: narrow the tree to it` });
+      // a part of the page (decision 088): the page, then the side a thing done with it is under
+      if (partLabel) {
+        out.push({ label: page.title, href: pageHref(page) });
+        if (route.part!.startsWith('do/')) out.push({ label: 'Do', href: partHref(page, 'do') });
+      }
     }
     return out;
   });
-  const here = $derived(page ? page.title : route.view === 'tags' && route.page ? `#${route.page}` : route.page ? route.page : route.view === 'overview' ? 'Library' : view.label);
+  const SIDES: Readonly<Record<string, string>> = { on: 'On it', for: 'For it', do: 'Do' };
+  const partLabel = $derived.by(() => {
+    if (!page || !route.part) return undefined;
+    if (!route.part.startsWith('do/')) return SIDES[route.part];
+    const id = route.part.slice(3);
+    return activitiesHere({ type: 'page', page }).find((a) => a.id === id)?.label ?? id;
+  });
+  const here = $derived(
+    partLabel
+      ? partLabel
+      : page
+        ? page.title
+        : route.view === 'tags' && route.page
+          ? `#${route.page}`
+          : route.page
+            ? route.page
+            : route.view === 'overview'
+              ? 'Library'
+              : view.label,
+  );
   const siblings = $derived.by(() => {
     if (!page) return [];
     const dir = folderOf(page.name);

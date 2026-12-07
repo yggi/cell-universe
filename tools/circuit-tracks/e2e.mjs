@@ -42,12 +42,12 @@ try {
   await shot(page, '2-added');
 
   step('its page: the face, the synths read, the editor');
-  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks`);
-  // what its synths hold is on its On it side, its face and editor on Do (decision 087)
-  await page.getByRole('tab', { name: 'On it' }).click();
+  // each part of it a page of its own (decision 088): what its synths hold On it, its face and its editor under Do
+  const at = (part) => page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks${part ? `/~${part}` : ''}`);
+  await at('on');
   await page.getByText('Wobble Bass').first().waitFor({ timeout: 20000 });
   await page.getByText('Glass Pad').first().waitFor({ timeout: 5000 });
-  await page.getByRole('tab', { name: 'Do' }).click();
+  await at('do/ct-face');
   await page.waitForTimeout(500);
   await shot(page, '3-page');
   const dumps = await page.evaluate(() => window.__sent.filter((b) => b[6] === 64).length);
@@ -67,7 +67,9 @@ try {
     .click();
   await page.waitForTimeout(300);
   await shot(page, '5-synth2');
+  await at('do/ct-editor');
   const editor = page.locator('section.synth-editor');
+  await editor.waitFor({ timeout: 10000 });
   const before = await page.evaluate(() => window.__sent.length);
   const slider = editor.getByRole('slider').first();
   await slider.focus();

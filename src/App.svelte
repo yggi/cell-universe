@@ -421,6 +421,12 @@
     padding: 1rem clamp(12px, 2vw, 1.75rem) 3rem;
     max-width: 78rem;
   }
+  /* a page that fills the pane (a device's part, decision 088): the pane does not scroll, its panels do */
+  .inner:has(:global(article.fit)) {
+    height: 100%;
+    box-sizing: border-box;
+    padding-bottom: 1rem;
+  }
   .failed {
     border: 1px solid var(--warn);
     padding: 0.75rem 1rem;

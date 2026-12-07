@@ -105,7 +105,9 @@ try {
   await add.waitFor({ state: 'detached', timeout: 15000 });
   const name = await page.evaluate(() => [...document.querySelectorAll('a[href*="#/devices/"]')].map((a) => a.getAttribute('href')).find((h) => /ep-133/.test(h)));
   if (!name) throw new Error('no page for the EP-133');
-  await page.goto(`http://localhost:${port}/${name}`);
+  // each part of it a page of its own (decision 088): its face under Do, its drum map For it, its samples On it
+  const at = (part) => page.goto(`http://localhost:${port}/${name}${part ? `/~${part}` : ''}`);
+  await at('do/remote');
 
   step('its face: the groups A–D as buttons, the pads following the group chosen');
   const groups = page.getByRole('radiogroup', { name: 'Choose' }).getByRole('radio');
@@ -119,6 +121,7 @@ try {
   await shot(page, '2-group-c');
 
   step('its voices offered where notes are heard: the groups’ pads and its keys (decision 068)');
+  await at('do/audition');
   {
     const through = await page.locator('section.audition').getByLabel('Through').locator('option').allTextContents();
     for (const want of ['Group A · drums', 'Group D · drums', 'Keys', 'Synth'])
@@ -127,8 +130,8 @@ try {
 
   step('where its drums land: the pads read, the map guessed from their sounds, a kick heard where it lands (decision 070)');
   {
-    // where its drums land is on its For it side (decision 087)
-    await page.getByRole('tab', { name: 'For it' }).click();
+    // where its drums land is For it (decisions 087 and 088)
+    await at('for');
     const drums = page.getByRole('region', { name: 'Drums' });
     let from = (await fileOps(page)).length;
     await drums.getByRole('button', { name: 'Read the pads' }).click();
@@ -160,13 +163,12 @@ try {
     await shot(page, '2b-drums');
     // kept in this browser: the page again, the map as it was
     await page.reload();
-    await page.getByRole('tab', { name: 'For it' }).click();
     await page.getByRole('region', { name: 'Drums' }).getByLabel('Kick plays', { exact: true }).waitFor({ timeout: 15000 });
     if ((await page.getByRole('region', { name: 'Drums' }).getByLabel('Kick plays', { exact: true }).inputValue()) !== '37') fail.push('the map was not kept');
   }
 
   step('its samples listed');
-  await page.getByRole('tab', { name: 'On it' }).click();
+  await at('on');
   await page
     .getByRole('button', { name: 'More' })
     .first()
@@ -176,11 +178,13 @@ try {
   await list.first().click();
   await page.getByText('snare').first().waitFor({ timeout: 10000 });
   await page.waitForTimeout(500);
-  // what it runs read by GREET and kept on its page (decision 077)
+  // what it runs read by GREET and kept on its page (decision 077), said on its own page
+  await at('');
   const firmware = page.locator('dd.firmware').first();
   await firmware.getByText('te-ep-133@2.5.1', { exact: true }).waitFor({ timeout: 10000 });
   if (!/\bread\b/.test(await firmware.innerText())) fail.push(`its firmware not said read: ${await firmware.innerText()}`);
   await shot(page, '3-listed');
+  await at('on');
 
   step('one slot pulled alone');
   let from = (await fileOps(page)).length;

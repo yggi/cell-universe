@@ -74,7 +74,8 @@ try {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
     for await (const [n] of dir.entries()) if (n.endsWith('.md')) return n.slice(0, -3);
   });
-  await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
+  // the mixer is a thing done with it, a page of its own under its Do (decision 088)
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~do/livetrak-mixer`);
   const mixer = page.locator('section.mixer');
   await mixer.getByText(/Listening: move a fader/).waitFor({ timeout: 10000 });
 
@@ -93,6 +94,22 @@ try {
   const fader = await mixer.getByLabel('LEVEL CH 1', { exact: true }).inputValue();
   expect(fader === '100', `CH 1's fader at 100: ${fader}`);
   await shot(page, '2-heard');
+
+  step('what it was heard set to kept as its history once it has stayed still 30 s, read on its On it (decisions 087 and 088)');
+  await page.waitForTimeout(31500);
+  const kept = await page.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('snapshots');
+    const out = [];
+    for await (const [n, h] of dir.entries()) if (n.endsWith('.md')) out.push(await (await h.getFile()).text());
+    return out;
+  });
+  expect(kept.length === 1 && /\nparameters:/.test(kept[0]), `one snapshot with its parameters: ${kept.length}`);
+  await page.getByRole('link', { name: 'On it' }).first().click();
+  await page.getByText(/Began with 0 slots and 4 parameters known/).waitFor({ timeout: 5000 });
+  await shot(page, '2b-history');
+  await page.getByRole('link', { name: 'Do', exact: true }).first().click();
+  await page.getByRole('link', { name: /Mixer/ }).first().click();
+  await mixer.getByText(/Heard 4 of 94 controls/).waitFor({ timeout: 5000 });
 
   step('a scene switched on the mixer: Scene C, every control unknown again');
   await page.evaluate(() => window.__mixer([0xc0, 2]));
@@ -130,7 +147,7 @@ try {
     await page.goto(`http://localhost:${port}/#/settings`);
     await page.getByLabel('You: done at once, up to').selectOption(free);
     await page.waitForTimeout(100);
-    await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
+    await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~do/livetrak-mixer`);
     await mixer.getByLabel('EQ HI LEVEL CH 3', { exact: true }).waitFor({ timeout: 10000 });
   };
   await allow('toggle');
@@ -175,7 +192,7 @@ try {
     .waitFor({ timeout: 5000 });
 
   step('scene B recalled on the mixer: a parameter, at once by default (decision 073)');
-  await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~do/livetrak-mixer`);
   await mixer.getByRole('button', { name: 'B', exact: true }).click();
   await mixer.getByText('Scene B').waitFor({ timeout: 5000 });
   out = await sentSince(6);

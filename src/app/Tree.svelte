@@ -2,7 +2,7 @@
   import { typing } from '../ui/typing';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
-  import { dropOn, holdingScreens, takesHere, type Subject } from './contrib';
+  import { activitiesHere, dropOn, holdingScreens, sidesHere, takesHere, type Subject } from './contrib';
   import { selection } from './selection.svelte';
   // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
@@ -45,6 +45,8 @@
   type Row =
     | { readonly t: 'group'; readonly view: View; readonly label: string; readonly kind?: PageKind; readonly icon?: IconName; readonly count: number }
     | { readonly t: 'sub'; readonly label: string; readonly count: number }
+    /** A part of a page, a page of its own (decision 088): a device's side, or a thing done with it. */
+    | { readonly t: 'part'; readonly page: LibraryPage; readonly part: string; readonly label: string; readonly count?: number; readonly icon?: IconName }
     | { readonly t: 'folder'; readonly path: string; readonly count: number }
     | { readonly t: 'tag'; readonly tag: string; readonly count: number }
     /** The rows past a head's first few, as one row that opens its view (decision 043). */
@@ -98,8 +100,9 @@
       return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
     };
     /**
-     * A device's two sides: on it, what it holds as last read (the library's pages kept for its slots, in their order); for
-     * it, the pages made or kept for it. Its snapshots are its history, on its page alone (decision 087). Each a branch of its own, so the person always finds them where they are.
+     * A device's parts, each a page of its own under it (decision 088): On it, what it holds as last read (the library's
+     * pages kept for its slots, in their order) and its history; For it, the pages made or kept for it; Do, each thing done
+     * with it that has a page. Each part is there while its side is, even with nothing under it. Each a branch of its own, so the person always finds them where they are.
      */
     const deviceKids = (p: LibraryPage, id: string, within: ReadonlySet<string>): Node[] => {
       const groups = heldGroups(p);
@@ -108,10 +111,25 @@
       const kids = (list: readonly LibraryPage[], at: string) => list.map((x) => node(x, at)).filter((x): x is Node => !!x);
       const out: Node[] = [];
       const held = p.kind === 'device' ? devices.onIt(p).flatMap((x) => (x.page && !within.has(x.page.name) ? [x.page] : [])) : [];
-      const on = kids(held, `${id}/on`);
-      if (on.length) out.push({ id: `${id}/on`, label: 'On it', data: { t: 'sub', label: 'On it', count: held.length }, children: on });
-      const fors = kids(forIt, `${id}/for`);
-      if (fors.length) out.push({ id: `${id}/for`, label: 'For it', data: { t: 'sub', label: 'For it', count: fors.length }, children: fors });
+      const sides = sidesHere({ type: 'page', page: p });
+      const part = (side: string, label: string, count: number, children: Node[]): Node => ({
+        id: `${id}/${side}`,
+        label,
+        data: { t: 'part', page: p, part: side, label, count },
+        ...(children.length ? { children } : {}),
+      });
+      const slots = p.kind === 'device' ? devices.onIt(p).length : 0;
+      if (sides.includes('on')) out.push(part('on', 'On it', slots, kids(held, `${id}/on`)));
+      if (sides.includes('for')) out.push(part('for', 'For it', forIt.length, kids(forIt, `${id}/for`)));
+      if (sides.includes('do')) {
+        const pages = activitiesHere({ type: 'page', page: p }).filter((a) => a.block);
+        const things = pages.map((a): Node => ({
+          id: `${id}/do/${a.id}`,
+          label: a.label,
+          data: { t: 'part', page: p, part: `do/${a.id}`, label: a.label, ...(a.icon ? { icon: a.icon } : {}) },
+        }));
+        out.push(part('do', 'Do', activitiesHere({ type: 'page', page: p }).length, things));
+      }
       return out;
     };
     /** A remote repository's pages (decision 040): its crates and bundles, each with its pages; pruned to what matches. */
@@ -260,6 +278,9 @@
   const current = $derived.by(() => {
     if (route.view === 'tags') return route.page ? `tags/${route.page}` : null;
     if (!route.page) return null;
+    if (route.part) {
+      for (const n of nodes.values()) if (n.data.t === 'part' && n.data.page.name === route.page && n.data.part === route.part) return n.id;
+    }
     const c = chosen && nodes.get(chosen);
     if (c && c.data.t === 'page' && c.data.page.name === route.page) return c.id;
     for (const n of nodes.values()) if (n.data.t === 'page' && n.data.home && n.data.page.name === route.page) return n.id;
@@ -284,7 +305,8 @@
     if (d.t === 'page') {
       chosen = n.id;
       route.go(viewOf(d.page.kind), d.page.name);
-    } else if (d.t === 'group' || d.t === 'view') route.go(d.view);
+    } else if (d.t === 'part') route.go(viewOf(d.page.kind), d.page.name, d.part);
+    else if (d.t === 'group' || d.t === 'view') route.go(d.view);
     else if (d.t === 'tag') route.go('tags', d.tag);
     else if (d.t === 'more') route.go(d.view, d.page);
     else {
@@ -410,6 +432,10 @@
                   {d.count}
                 </span>{/if}
             </span>
+          {:else if d.t === 'part'}
+            <span class="sub part" class:thing={d.part.includes('/')}>
+              {#if d.icon}<Icon name={d.icon} size="0.85em" />{/if}{d.label}
+            </span>{#if d.count !== undefined}<span class="n num">{d.count}</span>{/if}
           {:else if d.t === 'sub'}
             <span class="sub">{d.label}</span><span class="n num">{d.count}</span>
           {:else if d.t === 'folder'}
@@ -614,6 +640,17 @@
     border-radius: 2px;
     border: 1px solid currentColor;
     color: var(--k-other);
+  }
+  .part {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .part.thing {
+    font: 0.85rem var(--sans);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text);
   }
   .sub {
     font: 700 0.68rem var(--sans);

@@ -44,6 +44,7 @@ export const deviceProvider: Provider = {
     action({ id: 'log', on: 'library', label: 'MIDI log', icon: 'log', hint: 'the wire, both ways', views: ['devices'], idle: true, run: () => route.go('midi') }),
     action({
       id: 'read',
+      do: 'keep',
       on: 'page',
       label: 'Read',
       hint: 'what it holds, as a snapshot',
@@ -54,6 +55,7 @@ export const deviceProvider: Provider = {
     // a device that is an audio interface (decision 046): everything the app plays sent to it, or a take recorded from it
     action({
       id: 'play-through',
+      do: 'manage',
       on: 'page',
       label: 'Play through it',
       icon: 'play',
@@ -67,6 +69,7 @@ export const deviceProvider: Provider = {
     }),
     action({
       id: 'record-from',
+      do: 'create',
       on: 'page',
       label: 'Record from it',
       icon: 'record',
@@ -83,6 +86,7 @@ export const deviceProvider: Provider = {
     }),
     action({
       id: 'device-log',
+      do: 'manage',
       on: 'page',
       label: 'MIDI log',
       icon: 'log',
@@ -100,6 +104,7 @@ export const deviceProvider: Provider = {
     block({
       id: 'audition',
       side: 'do',
+      do: { group: 'control', label: 'Audition', icon: 'play' },
       on: 'page',
       // a device's voices heard over the library's auditions (decision 068): the voice last chosen on it, else its first
       when: (s) => s.page.kind === 'device' && voiceTargets(s.page).length > 0,

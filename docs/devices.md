@@ -4,6 +4,7 @@ What is known of each target, from where, and how sure.
 Markers as ep133-sysex uses them: **[verified]** run on hardware, **[read]** in a document or a sibling's file, **[searched]** a search result not yet opened, **[memory]** recalled and to be checked.
 A device's recovery story decides when it may be written ([decision 004](decisions/004-writes-follow-others-and-need-a-way-back.md)).
 Each driver declares its maker's documents (`documents`, [decision 087](decisions/087-a-devices-history-its-page-by-sides-and-its-documents.md)): the NTS-1 mkII's Owner's Manual E2 and MIDI Implementation 1.00, the Circuit Tracks' User Guide v3 and Programmer's Reference Guide v3 (the only one served to another page, `Access-Control-Allow-Origin: *`), the EP-133's guide 2.5 (a web page), the L6max's and the L6's operation manuals [read: each at its maker's address, 2026-12-07].
+Each driver names its maker's page for the device (`support`): Korg's downloads for the NTS-1 mkII, Novation's for the Circuit Tracks, TE's for the EP-133, Zoom's support pages for the L6max and the L6 [seen at each address, 2026-12-07].
 
 ## The first targets
 
