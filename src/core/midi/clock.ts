@@ -1,5 +1,5 @@
 /**
- * A MIDI clock followed (the sidebar's MIDI tab, decision 075): what a device sends as its clock and transport, read and
+ * A MIDI clock followed (the sidebar's MIDI tab, decision 075): what a device sends as its clock, its Start and Stop and where it is, read and
  * never sent. Twenty-four clocks a quarter note give a tempo, Start, Continue and Stop say whether it runs, Song Position
  * where it is, in sixteenths (six clocks each). Times are handed in, in milliseconds, so nothing here keeps time itself.
  */
@@ -8,14 +8,14 @@
 const WINDOW = 48;
 /** A tempo is said once this many intervals came, so a first jittery few don't show. */
 const ENOUGH = 12;
-/** A clock silent this long has stopped sending, whatever its transport said. */
+/** A clock silent this long has stopped sending, whatever its Start said. */
 export const CLOCK_GONE_MS = 1000;
 
 /** A clock as followed, at a moment. */
 export interface ClockState {
   /** Quarter notes a minute, to a tenth, while clocks come; undefined before enough have, or once they stopped. */
   readonly bpm?: number;
-  /** Whether its transport runs: a Start or a Continue since its last Stop. */
+  /** Whether it runs: a Start or a Continue since its last Stop. */
   readonly running: boolean;
   /** Where it is, in sixteenths from the song's start, once a Start or a Song Position said; counted on by clocks while it runs. */
   readonly position?: number;

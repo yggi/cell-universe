@@ -44,7 +44,7 @@ describe('a MIDI clock followed (decision 075)', () => {
     expect(f.state(902).running).toBe(true);
   });
 
-  it('ignores what is not clock or transport', () => {
+  it('ignores what is not the clock, Start, Stop or a position', () => {
     expect(new ClockFollower().take([0x90, 60, 100], 0)).toBe(false);
     expect(new ClockFollower().take([0xfe], 0)).toBe(false);
   });

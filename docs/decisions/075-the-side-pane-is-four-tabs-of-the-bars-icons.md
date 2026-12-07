@@ -13,7 +13,7 @@ What the app was doing (its tasks, a pull, the agent's link), what went wrong, a
 1. **The right pane has four tabs, and the bar's icons are them** (`src/app/sidebar.svelte.ts`, `src/app/side/`):
    - **context** (info): the providers' sections for where the person is, as decision 034 has them;
    - **audio** (speaker, lit while something plays): what plays and where it is heard, with its readhead and Stop; the output chosen (decision 046); the audio interfaces plugged in, each with its device's page or an Add; and the picture of what is heard (decision 067), listened to only while the tab shows;
-   - **MIDI** (the DIN socket, its light and how many are online, amber while the log records): the connection; the devices on MIDI with their pages or an Add; each input's **clock and transport followed**, its tempo, whether it runs and where it is in bars, beats and sixteenths (`src/core/midi/clock.ts`); the MIDI log's last messages, listened to, paused and recorded from here, the whole log a link away;
+   - **MIDI** (the DIN socket, its light and how many are online, amber while the log records): the connection; the devices on MIDI with their pages or an Add; each input's **clock followed, with its Start, Stop and place**, its tempo, whether it runs and where it is in bars, beats and sixteenths (`src/core/midi/clock.ts`); the MIDI log's last messages, listened to, paused and recorded from here, the whole log a link away;
    - **log** (a list, how many notices came since it was read): what is running (the tasks, a device read or pulled with its Stop, a render, the agent's link and its calls); the problems, dismissed from here; the notices; the library's changes with their Undo (decision 062); and a performance report: the long tasks the browser saw, the library's pages, storage and memory where the browser says, and how long each of the last tasks took (`src/app/perf.svelte.ts`).
 2. **An icon opens its tab, or closes the pane when its tab already shows**; the tab and whether the pane is open are kept in this browser, the pane open by default.
 3. **A screen without room for the pane (below 1360 px) opens it as a drawer**, which carries the four tabs with their names, since it covers the bar.
@@ -25,7 +25,7 @@ What the app was doing (its tasks, a pull, the agent's link), what went wrong, a
 - **One place per concern**: what you hear, what goes over MIDI and what the app did each had a corner of the bar and a popover that closed as soon as the view was touched; as tabs they stay beside the work.
 - **The icons are the tabs**: nothing new to learn in the bar, and the pane's state is said where it is chosen.
 - **Kept open**: a pane that came and went with a page's context moved the view under the person's hand.
-- **Clock followed, not sent**: sending a clock or a transport is new traffic on the wire, a decision of its own (the follow-up below).
+- **Clock followed, not sent**: sending a clock, a Start or a Stop is new traffic on the wire, a decision of its own (the follow-up below).
 
 ## Why not the others
 
@@ -36,4 +36,4 @@ What the app was doing (its tasks, a pull, the agent's link), what went wrong, a
 
 - `src/core/midi/clock.test.ts` holds a tempo read from 24 clocks a quarter, a late clock not swinging it, a clock gone forgotten, Start, Stop, Continue and Song Position followed, and a position said in bars.
 - `node tools/seed/e2e.mjs` opens the audio tab from the bar while the band plays, chooses its picture and sees what plays; `node tools/mcp/e2e.mjs` finds the agent's changes in the log tab.
-- Sending a MIDI clock and a transport from the app (a tempo for the devices to follow, Start and Stop) is a follow-up needing its own decision, with its impact under decision 073.
+- Sending a MIDI clock from the app, with Start and Stop (a tempo for the devices to follow), is a follow-up needing its own decision, with its impact under decision 073.
