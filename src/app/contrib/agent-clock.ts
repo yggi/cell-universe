@@ -1,4 +1,4 @@
-// What an agent may do with the clock (decision 079): read the clock the app runs on and each clock heard; choose who
+// What an agent may do with the clock (decision 080): read the clock the app runs on and each clock heard; choose who
 // leads, who follows and the tempo, judged by its allowance as a clock sent is (a parameter: done at once by default,
 // refused where the person lowered it, never asked of the person on the agent's behalf); and run the clock alone or
 // stop it, as the app's one playback the person sees in the bar and stops there.

@@ -1,5 +1,5 @@
 /**
- * The clock's grid (decision 079): a tempo, and when its tick 0 falls, 24 ticks a quarter note as MIDI's clock has them.
+ * The clock's grid (decision 080): a tempo, and when its tick 0 falls, 24 ticks a quarter note as MIDI's clock has them.
  * What the app sends is a window of its ticks (`ticksIn`, in the shape webmidi's `ClockOut.play` takes); a tempo changed
  * while it runs keeps the tick it is on (`retempo`). Times are seconds on whatever clock the caller keeps.
  */

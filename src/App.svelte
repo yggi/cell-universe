@@ -56,7 +56,7 @@
 
   // a new view or page: nothing ticked (decision 036), the tree's drawer closed, the top of the view; resizing the
   // window is none of these, so it reads only the route
-  // a device that leads is followed (decision 079), again as MIDI connects or the choice changes
+  // a device that leads is followed (decision 080), again as MIDI connects or the choice changes
   $effect(() => {
     void devices.midi;
     void clocks.chosen;

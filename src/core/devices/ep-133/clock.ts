@@ -1,5 +1,5 @@
 /**
- * The EP-133's clock (decision 079), as Teenage Engineering's EP-133 K.O. II guide (version 2.5,
+ * The EP-133's clock (decision 080), as Teenage Engineering's EP-133 K.O. II guide (version 2.5,
  * teenage.engineering/guides/ep-133, fetched 2026-12-07) says: read in docs, not yet seen on hardware.
  * - System settings, 14: "100 mid clk off — MIDI Clock Off (default)", "101 … in — MIDI Clock in (receive only)", "102 …
  *   out — MIDI Clock Out (send only)"; one setting, no port of its own named (the how-to, 12.9, says "off, on or out").

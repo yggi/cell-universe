@@ -252,6 +252,7 @@ try {
   // harmonograph drawn as it plays (decision 028).
   step('editing the take');
   await page.locator('.takes article.take').nth(1).getByRole('button', { name: 'Open' }).click();
+  await page.getByRole('button', { name: /^Open .* large$/ }).click({ timeout: 15000 }); // the editor's sheet (decision 079)
   const wave = page.locator('.editor .wave');
   await wave.waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);

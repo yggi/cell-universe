@@ -19,7 +19,7 @@ const said = (values: Record<string, number>): ParameterState => {
   return assign(UNKNOWN_STATE, d.parameters ?? [], values, 'said', '2026-12-07T12:00:00Z');
 };
 
-describe("a setup's clock (decision 079)", () => {
+describe("a setup's clock (decision 080)", () => {
   it('is kept on its page: a leader, its followers and a tempo, passing by what it can’t read', () => {
     const clock = { leader: COMPUTER, followers: ['devices/ct', 'devices/ep'], tempo: 96 };
     const text = writePage({ frontmatter: setupFrontmatter('Jam', '2026-12-07T12:00:00Z', { devices: ['devices/ct', 'devices/ep'], routes: [], clock }), body: '' });

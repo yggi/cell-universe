@@ -44,7 +44,7 @@
     kept?: readonly Place[];
     /** Keeps the nodes where they stand now, or (none) forgets where they were kept; absent, nothing is kept. */
     onkeep?: (places: readonly Place[] | undefined) => void;
-    /** The wires that carry the setup's clock, by key (decision 079), and whether it runs now. */
+    /** The wires that carry the setup's clock, by key (decision 080), and whether it runs now. */
     clocked?: readonly string[];
     ticking?: boolean;
   } = $props();

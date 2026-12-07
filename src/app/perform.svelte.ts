@@ -184,7 +184,7 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
   }
 }
 
-/** A performance at the leader's tempo while a device leads and is heard with one (decision 079), else as it is. */
+/** A performance at the leader's tempo while a device leads and is heard with one (decision 080), else as it is. */
 export function followed(file: MidiFile, p: Performance): Performance {
   const bpm = clocks.leading()?.bpm;
   return bpm ? { ...p, tempo: bpm / scoreBpm(file.tempos[0]?.micros) } : p;
@@ -192,7 +192,7 @@ export function followed(file: MidiFile, p: Performance): Performance {
 
 /**
  * A performance armed to start on the leader's Start (or Continue) and stop on its Stop, while a device leads
- * (decision 079): one at a time, by its key; arming another disarms it.
+ * (decision 080): one at a time, by its key; arming another disarms it.
  */
 class Armed {
   key = $state<string | null>(null);

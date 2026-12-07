@@ -37,7 +37,7 @@ describe("every driver's parameters", () => {
   });
 });
 
-describe("every driver's clock (decision 079)", () => {
+describe("every driver's clock (decision 080)", () => {
   for (const d of DRIVERS.filter((x) => x.clock)) {
     it(`${d.id}: its jacks and switches are ones it declares, each with a source`, () => {
       const c = d.clock!;

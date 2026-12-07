@@ -1,4 +1,4 @@
-// The MIDI clocks (decisions 076 and 079): each input's clock, Start, Stop and place followed by core's `ClockFollower`
+// The MIDI clocks (decisions 076 and 080): each input's clock, Start, Stop and place followed by core's `ClockFollower`
 // while something watches (the MIDI tab) or a device leads; and the clock the app runs on, kept in this browser: nobody
 // leading until chosen, a device followed (its tempo a performance's while it leads, its Start and Stop the
 // performance's), or this computer leading the devices that follow it, sent through webmidi's `ClockOut` while

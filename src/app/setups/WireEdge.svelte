@@ -2,7 +2,7 @@
   // A wire of a setup's graph (decisions 051 and 053), from an output on one node's right to an input on another's left:
   // its colour its state, its weight its signal, its arrow its way; a signal moving along it while it is verified or
   // being checked. A USB cable is one line with no arrow, its streams going both ways (cell-universe#80). A wire that
-  // carries the setup's clock glows (decision 079).
+  // carries the setup's clock glows (decision 080).
   import { BaseEdge, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
 
   type Data = { state: string; signal: string; label: string; flowing: boolean; clock?: boolean; selected: boolean; kin: boolean; bundle: boolean; marker: string; still: boolean };

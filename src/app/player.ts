@@ -143,7 +143,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
       out.send([0x80 | n.channel, n.key, 0], tp0 + (t + n.length) * 1000);
     } else if (ctx && bus) browserVoice(ctx, bus, n, tc0 + t);
   };
-  // the clock the app leads its followers with (decision 079), while what plays is in musical time: tick 0 at time 0
+  // the clock the app leads its followers with (decision 080), while what plays is in musical time: tick 0 at time 0
   const clock = bpm ? clocks.start(bpm, (s) => tp0 + s * 1000) : undefined;
   let clocked = 0;
   // the clock alone, with nothing to play: it runs until stopped
@@ -213,7 +213,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   return handle;
 }
 
-/** The clock alone sent to the devices that follow it, at a tempo, until stopped (decision 079); undefined where this computer leads none plugged in. */
+/** The clock alone sent to the devices that follow it, at a tempo, until stopped (decision 080); undefined where this computer leads none plugged in. */
 export function playClock(bpm: number): Playing | undefined {
   if (!clocks.plugged().length) return undefined;
   return playParts([], { key: 'clock', title: `The clock, ${Math.round(bpm * 10) / 10} BPM`, kind: 'notes' }, undefined, [], bpm);

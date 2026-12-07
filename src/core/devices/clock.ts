@@ -1,5 +1,5 @@
 /**
- * How a device takes and sends a clock (decision 079): MIDI clock on its MIDI jacks, switched by a parameter of its state
+ * How a device takes and sends a clock (decision 080): MIDI clock on its MIDI jacks, switched by a parameter of its state
  * (decision 074, a menu on both devices so far), passed on or not when it follows, and clock pulses on its pulse jacks at
  * a rate a parameter chooses. Each with its source. Pure: the declarations and the values known come in, words go out.
  */

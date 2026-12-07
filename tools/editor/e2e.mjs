@@ -78,8 +78,16 @@ try {
     .waitFor({ timeout: 15000 });
   await page.goto(`http://localhost:${port}/#/recordings`);
   await page.getByRole('link', { name: 'take' }).first().click({ timeout: 15000 });
-  const wave = page.locator('.editor .wave');
-  await wave.locator('canvas').first().waitFor({ timeout: 15000 });
+  // small on the page, the whole editor in its sheet on a tap (decision 079)
+  const peek = page.getByRole('button', { name: /^Open .* large$/ });
+  await peek.locator('canvas').first().waitFor({ timeout: 15000 });
+  const wave = page.locator('dialog .editor .wave');
+  const sheet = async () => {
+    if (!(await wave.isVisible())) await peek.click();
+    await wave.locator('canvas').first().waitFor({ timeout: 15000 });
+  };
+  await shot('small');
+  await sheet();
   const md = (await page.evaluate(() => location.hash)).replace(/^#\/recordings\//, '');
   const pagePath = `${decodeURIComponent(md)}.md`;
   const folder = pagePath.split('/').slice(0, -1).join('/');
@@ -116,6 +124,22 @@ try {
   await start.fill('500');
   await start.press('Enter');
 
+  // the harmonograph, levelled and sized in the sheet: a 220 Hz tone at a third of full scale fills its frame (decision 079)
+  await page.getByRole('button', { name: 'Harmonograph' }).click();
+  check(await page.getByRole('slider', { name: "The figure's size" }).isVisible(), 'the harmonograph has its size');
+  check((await page.getByRole('button', { name: 'Level' }).getAttribute('aria-pressed')) === 'true', 'and levels by default');
+  const tuned = (await page.locator('dialog .figure > p.soft').last().textContent()) ?? '';
+  check(/pitch, 2(19|20|21)\.\d Hz/.test(tuned), `its forks tuned to the take's 220 Hz through its noise: ${tuned.trim()}`);
+  await page.getByRole('button', { name: 'The edit' }).click();
+  await page.waitForTimeout(1200);
+  if (shots) await page.locator('dialog .figure').screenshot({ path: join(shots, 'harmonograph.png') });
+  await page.getByRole('button', { name: 'Level' }).click();
+  await page.getByRole('button', { name: 'The edit' }).click();
+  await page.waitForTimeout(1200);
+  if (shots) await page.locator('dialog .figure').screenshot({ path: join(shots, 'harmonograph-unlevelled.png') });
+  await page.getByRole('button', { name: 'Level' }).click();
+  await page.getByRole('button', { name: 'Spectrogram' }).click();
+
   // a low-pass, heard
   await page.getByRole('button', { name: 'Low-pass' }).click();
   check(await page.getByRole('slider', { name: 'Low-pass' }).isVisible(), 'the low-pass has its slider');
@@ -135,8 +159,9 @@ try {
   await page.getByRole('button', { name: 'New', exact: true }).click();
   const darkPath = `${folder ? `${folder}/` : ''}take-dark.md`;
   check(await until(async () => /effect:\n\s+lpf: \d+/.test((await text(darkPath)) ?? '')), 'New keeps a page beside it, its recipe with the effect');
+  check(!(await wave.isVisible()), 'New puts the sheet away');
   await page.goBack();
-  await wave.locator('canvas').first().waitFor({ timeout: 15000 });
+  await sheet();
   await start.fill('500');
   await start.press('Enter');
   await page.getByRole('button', { name: 'Low-pass' }).click();
@@ -147,10 +172,11 @@ try {
   check((await sizeOf()) === before, 'and leaves its file alone');
 
   // Bounce: the red Overwrite asks; No sends nothing
+  await sheet();
   await page.getByRole('button', { name: 'Bounce', exact: true }).click();
   const red = page.getByRole('button', { name: 'Overwrite the file' });
   await red.click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('dialog.dialog');
   await dialog.waitFor();
   check(await dialog.getByText('Don’t ask again').isVisible(), 'the red Overwrite asks, with a box to tick');
   await shot('ask');
@@ -177,6 +203,7 @@ try {
   check(await until(async () => (await sizeOf()) === before), 'Ctrl Z brings the file back');
 
   // a second overwrite goes without asking
+  await sheet();
   await page.getByRole('button', { name: 'Bounce', exact: true }).click();
   await start.fill('1500');
   await start.press('Enter');
@@ -189,6 +216,7 @@ try {
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+z');
   check(await until(async () => (await sizeOf()) === before), 'Ctrl Z brings the file back again');
+  await sheet();
   await page.getByRole('button', { name: 'Chop' }).click();
   for (const f of [0.4, 0.7]) await page.mouse.click(box.x + box.width * f, box.y + box.height * 0.3);
   check(await page.getByRole('button', { name: /^Chop · 2/ }).isVisible(), 'two cuts placed');

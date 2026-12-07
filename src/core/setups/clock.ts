@@ -1,5 +1,5 @@
 /**
- * Where a setup's clock goes (decision 079): from its leader over the wires that carry it to each device that follows,
+ * Where a setup's clock goes (decision 080): from its leader over the wires that carry it to each device that follows,
  * a MIDI wire carrying it where its sender sends a clock from that jack (its own as leader, the one it follows where it
  * passes it on) or passes MIDI through from where it came in, a pulse wire where both ends agree on a rate. What stands
  * in the way said in words: a switch off or not known, a rate that differs, a tempo out of range, a second clock, a loop.
@@ -75,7 +75,7 @@ export function clockPaths(
   const sendFrom = (node: Node, following: boolean, came?: string): Wire[] => {
     const out: Wire[] = [];
     const leaving = graph.wires.filter((w) => w.from === node.id);
-    // the computer sends a clock only as it leads: following, it sends none on (decision 079)
+    // the computer sends a clock only as it leads: following, it sends none on (decision 080)
     if (node.id === COMPUTER) return node.id === leader.id ? leaving.filter((w) => w.signal === 'midi') : [];
     const c = node.driver?.clock;
     if (!following) return passedThrough(node, leaving, came);

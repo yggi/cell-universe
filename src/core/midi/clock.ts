@@ -22,7 +22,7 @@ export interface ClockState {
   /** When it last sent anything this follows, in ms. */
   readonly at: number;
   /**
-   * Its grid while it runs and its tempo is known (decision 079): when its tick 0 fell, in ms, so a note can be placed
+   * Its grid while it runs and its tempo is known (decision 080): when its tick 0 fell, in ms, so a note can be placed
    * on its beat; tick 0 is where it last started, or where its last Song Position put it.
    */
   readonly origin?: number;

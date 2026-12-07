@@ -1,7 +1,7 @@
 # The clock
 
 MIDI clock and its run (Start, Continue, Stop, Song Position) followed and sent by the app, carried through a setup over MIDI wires and sync jacks, each device's clock settings as parameters.
-Decided in [decision 079](decisions/079-the-clock-followed-led-sent-and-kept-on-a-setup.md) (the owner, 2026-12-07: "for midi clock: all as suggested, add clock to setup pages"); this page says what is built and what is left.
+Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-a-setup.md) (the owner, 2026-12-07: "for midi clock: all as suggested, add clock to setup pages"); this page says what is built and what is left.
 
 ## Words first
 
@@ -22,7 +22,7 @@ Decided in [decision 079](decisions/079-the-clock-followed-led-sent-and-kept-on-
 - MIDI Time Code, Ableton Link (UDP, which a browser can't speak; the local stack's bridge could, later), MIDI 2.0's timestamps.
 - A device's own tempo set by a message, where a vendor documents one: a parameter of the device's state (decision 074), not the clock.
 
-## Built (decision 079)
+## Built (decision 080)
 
 - **The words**, and the glossary's rows proposed.
 - **The model**: a grid and a window's ticks (`src/core/midi/grid.ts`), the follower saying where its leader's tick 0 fell (`ClockState.origin`), `clockPaths` with its problems in words (`src/core/setups/clock.ts`), all pure and tested.

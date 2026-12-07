@@ -1,4 +1,4 @@
-// The clock end to end (decision 079), run by hand, not by verify: it needs Chromium and takes about 25 s. A fake Circuit
+// The clock end to end (decision 080), run by hand, not by verify: it needs Chromium and takes about 25 s. A fake Circuit
 // Tracks on Web MIDI (tools/circuit-tracks/fake-device.mjs), every message sent to it kept with its timestamp. The device
 // is added; on the current setup this computer is made the leader and the Circuit Tracks follows; the clock is run from
 // the MIDI tab: Start first, then ticks 24 a quarter note at 150 BPM by their timestamps, Stop when stopped. Then the

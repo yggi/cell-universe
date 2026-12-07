@@ -1,5 +1,5 @@
 /**
- * The Circuit Tracks' clock (decision 079), as Novation's Circuit Tracks User Guide v3 (fael-downloads.focusrite.com,
+ * The Circuit Tracks' clock (decision 080), as Novation's Circuit Tracks User Guide v3 (fael-downloads.focusrite.com,
  * fetched 2026-12-07) says: read in docs, not yet seen on hardware.
  * - Setup View's pads 31 and 32, "MIDI Clock Rx on/off" and "MIDI Clock Tx on/off"; "By default, both MIDI Rx and MIDI
  *   Tx are ON" (p. 104).

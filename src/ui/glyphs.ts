@@ -9,6 +9,7 @@ export const GLYPHS = {
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
+  expand: 'M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6',
 } as const;
 
 export type GlyphName = keyof typeof GLYPHS;

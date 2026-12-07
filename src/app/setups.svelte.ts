@@ -51,18 +51,18 @@ class Setups {
   /** The wire being checked now, by key. */
   checking = $state<string | null>(null);
 
-  /** The setup of what is plugged in now: every device page online, on the clock the app runs on (decision 079). */
+  /** The setup of what is plugged in now: every device page online, on the clock the app runs on (decision 080). */
   current(): SetupShape {
     const c = clocks.chosen;
     return { ...currentSetup(devices.pages().filter((p) => devices.online(p))), ...(c ? { clock: c } : {}) };
   }
 
-  /** Where a setup's clock goes and what stands in its way (decision 079), each device's clock settings as its state knows them (decision 074), else as it leaves the factory. */
+  /** Where a setup's clock goes and what stands in its way (decision 080), each device's clock settings as its state knows them (decision 074), else as it leaves the factory. */
   clock(setup: SetupShape, graph: Graph) {
     return clockPaths(setup.clock, graph, (node) => (node === COMPUTER ? undefined : states.of({ name: node })));
   }
 
-  /** A setup's clock changed on its page, or (none) taken off, with an Undo (decision 079). */
+  /** A setup's clock changed on its page, or (none) taken off, with an Undo (decision 080). */
   setClock(page: SetupPage, clock: SetupClock | undefined) {
     const { rule, say } = this.clockChanged(page, clock);
     return editPage('Changing the clock…', page, rule, say);

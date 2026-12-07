@@ -3,7 +3,7 @@
   // computer and the routes the person declared, each absent, unverified, verified or failed, checked here where it can
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
   // sentence. On a setup's page, routes are added and removed, or drawn on the graph from one node to another. Its
-  // clock (decision 079): who leads and who follows, the wires that carry it lit, what stands in its way in words, and
+  // clock (decision 080): who leads and who follows, the wires that carry it lit, what stands in its way in words, and
   // the app run on it; on the current setup, the app's own clock.
   import {
     COMPUTER,
