@@ -103,9 +103,11 @@ try {
   const worstArriving = Math.max(0, ...arriving);
   console.log(`${worstArriving <= 50 ? 'ok  ' : 'FAIL'} the file arriving: ${arriving.length} long tasks, the longest ${worstArriving.toFixed(0)} ms (at most 50)`);
   if (worstArriving > 50) fail.push(`a long task of ${worstArriving.toFixed(0)} ms as the file arrived`);
-  // The analysis: the spectrogram, then the scalogram, each to its end, counting long tasks on the page meanwhile.
+  // The analysis in the editor's sheet (decision 077): the spectrogram, then the scalogram, each to its end, counting
+  // long tasks on the page meanwhile.
   await page.waitForTimeout(200);
   const analysing = await now();
+  await page.getByRole('button', { name: /^Open .* large$/ }).click();
   const analysed = async (what) => {
     const t0 = Date.now();
     await page.locator('.editor .graph canvas').first().waitFor();

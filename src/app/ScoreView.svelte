@@ -1,8 +1,10 @@
 <script lang="ts">
   // A MIDI score: its notes drawn as cell-ui's roll in seconds as they play (decision 025), its readhead the one
   // playback's (decision 067), and performed in one place (decision 069): each part on its voices, moved, looped, kept.
-  // A key or a tapped note is heard on the first voice, moved as it is.
+  // A key or a tapped note is heard on the first voice, moved as it is. Small on the page, large in a sheet on a tap,
+  // where its keys play and it zooms (decision 077).
   import { Roll } from '@yggi/cell-ui/widgets';
+  import Expand from '../ui/Expand.svelte';
   import { onDestroy } from 'svelte';
   import { bpm, readMidi, type ItemPage, type Performance } from '../core';
   import { hold, timed } from './player';
@@ -82,21 +84,30 @@
   <p class="warn">{file.problem}</p>
 {:else}
   {#if notes.length}
-    <div class="roll">
-      <Roll
-        {notes}
-        {duration}
-        {playhead}
-        bind:view
-        bind:pitches={rows}
-        onpress={press}
-        onrelease={release}
-        onpick={(p) => p.note && (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250))}
-        look={pictures.look}
-        colour={pictures.byPitch ? 'pitch' : 'beam'}
-        label="The score's notes"
-      />
-    </div>
+    <Expand label="{title}, its notes">
+      {#snippet peek()}
+        <div class="peek">
+          <Roll {notes} {duration} {playhead} keys={false} look={pictures.look} colour={pictures.byPitch ? 'pitch' : 'beam'} label="The score's notes" />
+        </div>
+      {/snippet}
+      {#snippet large()}
+        <div class="roll">
+          <Roll
+            {notes}
+            {duration}
+            {playhead}
+            bind:view
+            bind:pitches={rows}
+            onpress={press}
+            onrelease={release}
+            onpick={(p) => p.note && (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250))}
+            look={pictures.look}
+            colour={pictures.byPitch ? 'pitch' : 'beam'}
+            label="The score's notes"
+          />
+        </div>
+      {/snippet}
+    </Expand>
   {/if}
   <p class="soft">
     {file.tracks.length} track{file.tracks.length === 1 ? '' : 's'}{file.tracks.some((t) => t.name)
@@ -114,8 +125,12 @@
 {/if}
 
 <style>
+  .peek {
+    height: 96px;
+  }
   .roll {
-    height: 220px;
+    height: 100%;
+    min-height: 240px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     overflow: hidden;
