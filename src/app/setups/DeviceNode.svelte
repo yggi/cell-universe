@@ -2,9 +2,10 @@
   // A node of a setup's graph (decisions 051 and 053, cell-universe#80): a device, or the computer, plugged in or not,
   // with its jacks' streams as anchors, each in its signal's colour: a device's inputs on its left, its USB cable and
   // its outputs on its right; the computer's USB and its own audio interfaces all on its left, the side its devices
-  // stand on. On a setup's page a route is drawn from an output to an input that carries the same.
+  // stand on. On a setup's page a route is drawn from an output to an input that carries the same. Its part in the
+  // setup's clock is a badge under its head (decision 095), the leader's beating while the clock runs.
   import { Handle, Position, type Node, type NodeProps } from '@xyflow/svelte';
-  import { HEAD, ROW, type DevicePage, type Driver, type Found } from '../../core';
+  import { HEAD, ROW, type ClockRole, type DevicePage, type Driver, type Found } from '../../core';
   import DeviceIcon from '../item/DeviceIcon.svelte';
 
   type Row = { key: string; label: string; signal: string; title: string; connectable: boolean; source: boolean };
@@ -18,6 +19,8 @@
     href?: string | undefined;
     left: Row[];
     right: Row[];
+    clock?: ClockRole | undefined;
+    beat?: number | undefined;
   };
   let { data }: NodeProps<Node<Data, 'device'>> = $props();
   const height = $derived(HEAD + ROW * Math.max(data.left.length, data.right.length));
@@ -31,6 +34,14 @@
       {#if data.href}<a class="title nodrag" href={data.href}>{data.title}</a>{:else}<span class="title">{data.title}</span>{/if}
       {#if data.sub}<span class="sub">{data.sub}</span>{/if}
     </span>
+    {#if data.clock}<span
+        class="role {data.clock.role}"
+        class:ticking={!!data.beat && data.clock.role !== 'waits'}
+        style={data.beat ? `animation-duration: ${data.beat}ms` : undefined}
+        title="Its part in the setup's clock"
+      >
+        {data.clock.words}
+      </span>{/if}
   </div>
   {#each data.left as r, i (r.key)}
     <Handle
@@ -62,6 +73,43 @@
 </div>
 
 <style>
+  .role {
+    position: absolute;
+    top: -0.65rem;
+    right: 0.5rem;
+    font: var(--fs-xs) var(--mono);
+    padding: 0 0.35rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--soft);
+    white-space: nowrap;
+  }
+  .role.leads,
+  .role.follows {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .role.waits {
+    color: var(--warn);
+    border-color: var(--warn);
+  }
+  .role.ticking {
+    animation: beat 500ms ease-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .role.ticking {
+      animation: none;
+    }
+  }
+  @keyframes beat {
+    from {
+      background: var(--accent-soft);
+    }
+    to {
+      background: var(--panel);
+    }
+  }
   .node {
     position: relative;
     width: 250px;

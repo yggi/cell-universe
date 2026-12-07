@@ -1,4 +1,4 @@
-// A soundcheck in the app (decision 096): a device's voice played note by note and listened to where the setup says it is
+// A soundcheck in the app (decision 097): a device's voice played note by note and listened to where the setup says it is
 // heard (the track of the interface's input its route enters, or the device's own USB audio), each note measured against
 // the targets kept in Settings, the run summed up in words; the notes then kept, if the person wants them, as recordings
 // and a crate of them (a sampled instrument's raw material). Nothing is written to a device: notes only (decision 020),

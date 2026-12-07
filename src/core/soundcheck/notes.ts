@@ -1,5 +1,5 @@
 /**
- * Which notes a run plays and when (decision 096): a range of keys every so many semitones, or a drum voice's pads; each
+ * Which notes a run plays and when (decision 097): a range of keys every so many semitones, or a drum voice's pads; each
  * note listened to for `BEFORE_MS` of silence first (its floor and hum), then held, let ring, and `LATENCY_MS` more. And where a voice is
  * heard: the track of an interface's input its signal enters, followed along the setup's path to the computer. Pure.
  */

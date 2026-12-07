@@ -1,4 +1,4 @@
-// A soundcheck end to end (decision 096), run by hand, not by verify: it needs Chromium and takes about 30 s. The fakes
+// A soundcheck end to end (decision 097), run by hand, not by verify: it needs Chromium and takes about 30 s. The fakes
 // are the setups e2e's (tools/setups/e2e.mjs): a "Circuit Tracks MIDI" on Web MIDI and a "Scarlett 2i2 USB" whose input
 // sounds each note the Circuit Tracks is sent, here at its pitch 20 cents sharp and at −26 dBFS, from note on to note off.
 // Both added, a setup saved with a route from the Circuit Tracks to the Scarlett; its Soundcheck plays Synth 1 over four

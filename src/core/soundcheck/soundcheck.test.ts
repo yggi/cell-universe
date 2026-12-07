@@ -39,7 +39,7 @@ const plus = (a: Float32Array, b: Float32Array) => a.map((v, i) => v + (b[i] ?? 
 const ms = (n: number) => Math.round((n / 1000) * RATE);
 const amp = (db: number) => 10 ** (db / 20);
 
-describe('a soundcheck’s targets (decision 096)', () => {
+describe('a soundcheck’s targets (decision 097)', () => {
   it('are settings by key, falling back to their defaults, a window never upside down', () => {
     expect(targetsOf(() => undefined)).toEqual(SOUNDCHECK_DEFAULTS);
     const kept: Record<string, unknown> = { [SOUNDCHECK_KEYS.cents]: 5, [SOUNDCHECK_KEYS.floor]: 'loud' };

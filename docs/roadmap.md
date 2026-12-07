@@ -54,6 +54,7 @@ Agreed ([repositories.md](repositories.md), [decision 040](decisions/040-reposit
 
 - Followed: each input's clock, its run and its place, shown in the side pane's MIDI tab (decision 076).
 - Done (decision 080): a leader chosen, a device followed (its tempo a performance's, its Start and Stop), this computer sending its followers a clock while something plays, the drivers' clock settings, a setup page's `clock` drawn and its way checked in words, the agent's clock tools.
+- Done (decision 095): this computer's own run, Start, Stop, Continue with Song Position, its tempo moved while it runs; the MIDI tab's clock one deck; each node's part badged on the setup graph.
 - Next, as [clock.md](clock.md) keeps them: a clock check that sends and hears it back, pulse jacks heard through an audio input, a playback retempoed while it runs, a sequence on the leader's grid.
 
 ## 2 · Writing, by replay

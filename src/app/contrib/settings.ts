@@ -74,7 +74,7 @@ export const SETTINGS: readonly Setting[] = [
     shape: { type: 'number', min: 415, max: 466, step: 1, unit: 'Hz', default: 440 },
   },
   { key: 'in-tune', group: 'tuner', label: 'In tune within', where: 'library', shape: { type: 'number', min: 1, max: 10, step: 1, unit: 'cents', default: 3 } },
-  // a soundcheck's targets (decision 096)
+  // a soundcheck's targets (decision 097)
   {
     key: SK.peakLow,
     group: 'soundcheck',

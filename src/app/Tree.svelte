@@ -7,8 +7,16 @@
   // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
   // every page by kind and folder, a crate or a bundle opening onto what it holds, and the tags as a folder. A head opens
-  // its view, a page opens in the view, a page can be dragged onto a crate, a bundle or the composer's slots.
-  import { slotted, type LibraryPage, tagCounts } from '../core';
+  // its view, a page opens in the view, a page can be dragged onto a crate, a bundle or the composer's slots. Each row
+  // reads as decision 096 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
+  // setup expects them, then warned; a recording or a score heard from its row; a setup's devices counted, the loaded one marked.
+  import { slotted, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
+  import TreeEntry from '../ui/TreeEntry.svelte';
+  import DeviceIcon from './item/DeviceIcon.svelte';
+  import { deviceAtAGlance } from './item/device';
+  import { audible, hearing } from './item/hearing.svelte';
+  import PlayButton from './item/PlayButton.svelte';
+  import { setups } from './setups.svelte';
   import { listed, pageNamed, remotes } from './remotes.svelte';
   import { devices } from './devices.svelte';
   import { folderOf, KIND_ORDER, pluralOf, lengthOf, seconds, type PageKind } from './kinds';
@@ -20,6 +28,7 @@
   import { route, viewOf, VIEWS, type View } from './route.svelte';
   import { session } from './session.svelte';
   import { find } from './find.svelte';
+  import { clocks } from './clock.svelte';
 
   let { onpicked }: { onpicked?: () => void } = $props();
 
@@ -68,6 +77,25 @@
   const DEPTH = 3;
   /** A head or a folder shows this many pages, the rest one row that opens its view: a list of thousands is the view's (decision 043). */
   const TREE_SHOWS = 30;
+
+  /** The devices the loaded setup and the clock expect (decision 096), and those of them away. */
+  const expected = $derived(setups.expected());
+  const missing = $derived(all.filter((p): p is DevicePage => p.kind === 'device' && expected.has(p.name) && !devices.online(p as DevicePage)));
+  const loadedSetup = $derived(setups.loadedPage());
+  /** Why a device is expected, in words. */
+  const expectedBy = (name: string): string =>
+    loadedSetup?.devices.includes(name)
+      ? `${loadedSetup.title} expects it`
+      : clocks.chosen?.leader === name
+        ? 'it leads the clock'
+        : clocks.chosen?.followers.includes(name)
+          ? 'it follows the clock'
+          : 'the app’s patch passes its MIDI';
+  /** A setup's devices, and how many of them are here. */
+  const setupHere = (p: SetupPage) => {
+    const named = p.devices.filter((n) => map.get(n)?.kind === 'device');
+    return { all: named.length, here: named.filter((n) => devices.online(map.get(n) as DevicePage)).length };
+  };
 
   const tree = $derived.by((): Node[] => {
     if (!session.library) return [];
@@ -183,8 +211,13 @@
 
     // the home first (decision 089), the way back from anywhere in the library
     const out: Node[] = filtering ? [] : [{ id: 'home', label: 'Home', data: { t: 'view', view: 'overview', label: 'Home', icon: 'home' } }];
+    // the devices here (or expected and missed) first, the others folded under Offline (decision 096)
     const mine = all.filter((p) => p.kind === 'device').sort(byTitle);
-    const devs = mine.map((d) => pageNode(d, 'devices', true, false)).filter((x): x is Node => !!x);
+    const here = mine.filter((p) => devices.online(p as DevicePage) || expected.has(p.name));
+    const away = mine.filter((p) => !here.includes(p));
+    const devs = here.map((d) => pageNode(d, 'devices', true, false)).filter((x): x is Node => !!x);
+    const awayKids = away.map((d) => pageNode(d, 'devices/offline', true, false)).filter((x): x is Node => !!x);
+    if (awayKids.length) devs.push({ id: 'devices/offline', label: 'Offline', data: { t: 'sub', label: 'Offline', count: awayKids.length }, children: awayKids });
     if (devs.length || !filtering)
       out.push({ id: 'devices', label: 'Devices', data: { t: 'group', view: 'devices', label: 'Devices', kind: 'device', count: mine.length }, children: devs });
 
@@ -297,7 +330,9 @@
   });
   /** A head's few folders open by default. */
   const few = (n: Node) => n.data.t === 'folder' && (tree.find((t) => n.id.startsWith(`${t.id}/`))?.children?.length ?? 0) <= 3;
-  const isOpen = (n: Node) => (filtering ? true : (toggled[n.id] ?? (holding.has(n.id) || few(n))));
+  /** Offline is open by itself only while nothing is here, so the devices aren't all hidden. */
+  const offlineOpen = (n: Node) => n.id === 'devices/offline' && !devices.onlineCount() && !missing.length;
+  const isOpen = (n: Node) => (filtering ? true : (toggled[n.id] ?? (holding.has(n.id) || few(n) || offlineOpen(n))));
   const flip = (n: Node) => (toggled = { ...toggled, [n.id]: !isOpen(n) });
 
   function activate(n: Node): void {
@@ -414,13 +449,23 @@
         {#snippet row(n)}
           {@const d = n.data}
           {#if d.t === 'group'}
+            {@const devs = d.view === 'devices'}
             <span class="head" class:here={route.view === d.view && !route.page}>
-              {#if d.kind}<KindTag kind={d.kind} />{:else if d.icon}<span class="glyph"><Icon name={d.icon} size="0.95em" /></span>{/if}
-              <span class="t">{d.label}</span>
-              {#if d.view === 'devices' && devices.onlineCount()}<span class="live" title="{devices.onlineCount()} online">
+              <TreeEntry
+                title={d.label}
+                strong
+                count={devs ? undefined : d.count}
+                tone={devs && missing.length ? 'warn' : 'normal'}
+                alert={devs && missing.length ? `${missing.map((m) => m.title).join(', ')} expected and not here` : undefined}
+              >
+                {#snippet icon()}
+                  {#if d.kind}<KindTag kind={d.kind} />{:else if d.icon}<span class="glyph"><Icon name={d.icon} size="0.95em" /></span>{/if}
+                {/snippet}
+              </TreeEntry>
+              {#if devs && devices.onlineCount()}<span class="live" title="{devices.onlineCount()} online">
                   <span class="dot"></span>{devices.onlineCount()}
                 </span>{/if}
-              <span class="n num">{d.count}</span>
+              {#if devs}<span class="n num">{d.count}</span>{/if}
             </span>
           {:else if d.t === 'view'}
             <span class="head doing" class:here={route.view === d.view && !route.page}>
@@ -447,15 +492,57 @@
           {:else}
             {@const p = d.page}
             {#if p.kind === 'device'}
-              <span class="led" class:on={devices.online(p)} title={devices.online(p) ? 'Online' : 'Offline'}></span>
-            {:else if d.mixed}
-              <KindTag page={p} />
+              {@const g = deviceAtAGlance(p as DevicePage)}
+              {@const miss = !g.online && expected.has(p.name)}
+              <TreeEntry
+                title={p.title}
+                subtitle={g.reading
+                  ? 'being read…'
+                  : miss
+                    ? `not here · ${expectedBy(p.name)}`
+                    : g.online
+                      ? `${g.what} · ${g.where}`
+                      : [g.what, g.read].filter(Boolean).join(' · ')}
+                tone={miss ? 'warn' : g.online ? 'normal' : 'quiet'}
+                alert={miss ? `${p.title} is not plugged in: ${expectedBy(p.name)}` : undefined}
+              >
+                {#snippet icon()}<DeviceIcon driver={g.driver} page={p as DevicePage} found={g.midi} online={g.online} reading={g.reading} height={20} />{/snippet}
+              </TreeEntry>
+            {:else if p.kind === 'setup'}
+              {@const s = setupHere(p as SetupPage)}
+              {@const loaded = setups.loaded === p.name}
+              <TreeEntry
+                title={p.title}
+                subtitle={`${loaded ? 'loaded · ' : ''}${s.all ? `${s.here} of ${s.all} here` : 'no devices'}`}
+                tone={loaded && s.here < s.all ? 'look' : 'normal'}
+                alert={loaded && s.here < s.all ? `${s.all - s.here} of its devices not here` : undefined}
+                pinned={loaded}
+              >
+                {#snippet icon()}{#if d.mixed}<KindTag page={p} />{/if}{/snippet}
+                {#snippet action()}
+                  <button
+                    class="quick"
+                    class:on={loaded}
+                    tabindex="-1"
+                    aria-pressed={loaded}
+                    title={loaded ? 'Expect its devices no longer' : 'Expect its devices: one away is warned of in the tree. Nothing is sent.'}
+                    onclick={() => setups.setLoaded(loaded ? undefined : p.name)}
+                  >
+                    <Icon name="plug" size="0.85em" />
+                  </button>
+                {/snippet}
+              </TreeEntry>
+            {:else}
+              <TreeEntry
+                title={d.as ?? p.title}
+                measure={lengthOf(p) !== undefined ? seconds(lengthOf(p)) : undefined}
+                count={lengthOf(p) === undefined && n.children?.length ? n.children.length : undefined}
+                pinned={hearing.playing(p)}
+              >
+                {#snippet icon()}{#if d.mixed}<KindTag page={p} />{/if}<Waveicon page={p} />{/snippet}
+                {#snippet action()}{#if audible(p)}<PlayButton page={p} />{/if}{/snippet}
+              </TreeEntry>
             {/if}
-            <Waveicon page={p} />
-            <span class="title" class:num={!!d.as}>{d.as ?? p.title}</span>
-            {#if lengthOf(p) !== undefined}<span class="meta num">{seconds(lengthOf(p))}</span>{:else if n.children?.length && p.kind !== 'device'}<span class="n num">
-                {n.children.length}
-              </span>{/if}
           {/if}
         {/snippet}
       </TreeView>
@@ -616,17 +703,31 @@
     align-items: center;
     gap: 0.55rem;
     min-width: 0;
-    font-weight: 700;
-    font-size: 0.85rem;
   }
-  .head .t {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .head.here .t,
+  .head.here :global(.title),
   .tag.here {
     color: var(--accent);
+  }
+  .quick {
+    width: 24px;
+    height: 24px;
+    min-height: 0;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--soft);
+    background: var(--raise);
+    border: 1px solid var(--line-strong);
+  }
+  .quick:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .quick.on {
+    color: var(--accent-ink);
+    background: var(--accent);
+    border-color: var(--accent);
   }
   .glyph {
     display: inline-flex;
@@ -691,17 +792,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    flex: 1;
-  }
-  .meta {
-    color: var(--faint);
-    font-size: 0.72rem;
-    flex: none;
-  }
   .live {
     display: inline-flex;
     align-items: center;
@@ -723,20 +813,12 @@
   .doing.here .t {
     color: var(--text);
   }
-  .dot,
-  .led {
+  .dot {
     width: 7px;
     height: 7px;
     border-radius: 50%;
     background: var(--text);
     flex: none;
-  }
-  .led {
-    background: var(--faint);
-    box-shadow: none;
-  }
-  .led.on {
-    background: var(--text);
   }
   @media (pointer: coarse) {
     .chip,

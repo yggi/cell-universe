@@ -30,7 +30,7 @@ export const screens: Provider = {
     ...VIEWS.flatMap((v): Screen[] => (kindsOf(v.id).length ? [{ view: v.id, component: KindView, props: { kinds: kindsOf(v.id), view: v.id } }] : [])),
   ],
   actions: [
-    // a soundcheck in a setup (decision 096): its voices played where its routes are heard
+    // a soundcheck in a setup (decision 097): its voices played where its routes are heard
     action({
       id: 'soundcheck',
       on: 'page',

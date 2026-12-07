@@ -1,15 +1,14 @@
 # The clock
 
 MIDI clock and its run (Start, Continue, Stop, Song Position) followed and sent by the app, carried through a setup over MIDI wires and sync jacks, each device's clock settings as parameters.
-Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-a-setup.md) (the owner, 2026-12-07: "for midi clock: all as suggested, add clock to setup pages"); this page says what is built and what is left.
+Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-a-setup.md) (the owner, 2026-12-07: "for midi clock: all as suggested, add clock to setup pages") and [decision 095](decisions/095-this-computer-leads-a-run-and-routes-midi-through-webmidis-matrix.md) (this computer's own run); this page says what is built and what is left.
 
 ## Words first
 
-- **"transport"** is decision 007's here (bytes in and out, webmidi's SysEx transport) and the shell's playback bar (`Transport.svelte`, decision 067); the hub's glossary has no row for MIDI's sense of it.
-  Until a row is written there (the charter's rule 11), this project says **the clock** and **its run** (Start, Continue, Stop, Song Position), never "transport" in MIDI's sense.
+- **"transport"** is decision 007's here (bytes in and out, webmidi's SysEx transport) and the shell's playback bar (`Transport.svelte`, decision 067); the hub's glossary now has a row for MIDI's sense of it, which says this project calls it **the clock** and **its run** (Start, Continue, Stop, Song Position), never "transport".
 - **"sync"** is the library's syncing here (decision 015) and jambot's syncopation axis in the glossary; the jacks marked Sync carry **clock pulses**, and this page calls them **pulse jacks** and their signal `clock` (`PORT_SIGNALS`).
-- **Leader** and **follower**: the one clock a setup runs on and those that take it; neither word is in the glossary, and none collides.
-- A glossary row for each of "transport" (MIDI's run) and "clock pulses" is proposed to yggi/music-commons; until it lands, the words above hold.
+- **Leader** and **follower**: the one clock a setup runs on and those that take it; the session contract's follower collides, and cell-universe#141 proposes always saying "the clock's leader" and "follows the clock".
+- The glossary's rows for "transport" and "clock pulses" are in yggi/music-commons (read at its main on 2026-12-07).
 
 ## The pulse jacks, when they are wanted
 
@@ -33,9 +32,16 @@ Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-
 - **A setup's clock**: `clock:` on its page, chosen on its block, its wires lit on the graph and moving while it runs, what stands in its way said.
 - `node tools/clock/e2e.mjs` holds it end to end.
 
+## Built (decision 095)
+
+- **This computer's run**: a value in core (`src/core/midi/run.ts`), Start from the top, Stop where its followers stand, Continue there with Song Position, its tempo moved while it runs with no tick doubled, its place set while stopped; the app's one playback; a follower plugged in mid-run picked up on the next sixteenth.
+- **The MIDI tab's clock** one deck: who leads, where it is, its tempo typed, nudged or tapped, Start, Continue, Stop and back to the top, the followers and their offsets; a leading device's clock as heard; every clock heard.
+- **The setup graph** badges each node's part: it leads at a tempo, follows, or waits for a clock that doesn't reach it, beating while it runs.
+- **The agent's `clock_run`** continues from the place, and moves the tempo of a run under way.
+
 ## Left
 
 - **A check that hears the clock**: a MIDI clock wire checked by sending and hearing it come back where a device's clock out follows its clock in; a pulse wire by listening on an audio input; for now a setup's clock is checked against what is declared and the person's word.
 - **The state said**: a setup's clock is checked against each device's state (decision 074), but its clock switches are menus nothing hears, and the app has no way yet for the person to say them, so they stay assumed as the device leaves the factory (cell-universe#62).
 - **Pulses**: heard on an audio input; sent on an output when a device needs it, its own decision.
-- **A running playback retempoed** when the leader's tempo moves, a sequence's steps on the leader's grid, a take armed to start on Start, and the offset measured rather than said.
+- **A performance retempoed** while it plays (the clock's own run moves already), a sequence's steps on the leader's grid, a take armed to start on Start, and the offset measured rather than said.

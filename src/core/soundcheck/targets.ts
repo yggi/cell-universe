@@ -1,5 +1,5 @@
 /**
- * What a soundcheck holds a sound to (decision 096): where a track's loudest note should peak, how far a note may be off
+ * What a soundcheck holds a sound to (decision 097): where a track's loudest note should peak, how far a note may be off
  * its pitch, how loud the silence between notes may be and how far mains hum may stand over it. Each a setting kept with
  * the library (`soundcheck-*`), these its defaults. Pure.
  */

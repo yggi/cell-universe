@@ -1,4 +1,4 @@
-# 096 · A soundcheck plays a voice where a setup hears it
+# 097 · A soundcheck plays a voice where a setup hears it
 
 **Date:** 2026-12-07 · **Status:** proposed (the owner, 2026-12-07: "soundcheck - an advanced feature for setups … play notes on the tracks and listen on the L6max, checking first if we get any signal at all … check the volume, suggest gain-staging improvements … check tuning, loudness, clipping, noisefloor, ground loop noise … create an 'expected' fingerprint of the sound … a general feature, working for all playable devices"; then "separate page for fingerprints. targets sound ok, let's start with that and expose them in the settings … we might go for the simpler step goal 'take a sample from the instrument for all notes in a given range'") · Builds on [033](033-tags-suggested-from-features.md), [048](048-setups.md), [068](068-where-notes-are-heard-by-device.md), [074](074-a-devices-state-is-its-parameters-with-provenance.md) and [088](088-a-recipes-channels-and-recording-in-the-background.md)
 

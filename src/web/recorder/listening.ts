@@ -1,4 +1,4 @@
-// An input listened to for a soundcheck (decision 096): opened as Record opens one (the browser's processing off, every
+// An input listened to for a soundcheck (decision 097): opened as Record opens one (the browser's processing off, every
 // channel it gives up to those asked), its blocks kept on the page in a rolling buffer of a few seconds, only of the
 // channels wanted, so a note's span can be cut out by its frames once they have all arrived. Short spans, read on the
 // page; a take of its own goes through the recorder's worker instead (decision 024).

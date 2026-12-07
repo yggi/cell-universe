@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A soundcheck (decision 096): a device's voice chosen, a range of notes (or its pads), where it is heard as the setup
+  // A soundcheck (decision 097): a device's voice chosen, a range of notes (or its pads), where it is heard as the setup
   // routes it (an interface's input and the track its route enters) or as chosen here; the notes played and measured
   // one by one against the targets in Settings, the run said in words, and the notes kept as recordings and a crate.
   import { keyOf, keysOf, NOTE_DEFAULTS, noteName, planProblem, runMs, type SetupPage } from '../core';

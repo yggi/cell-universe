@@ -1,5 +1,5 @@
 /**
- * What a soundcheck finds (decision 096): each note's measures held to the targets, a finding a line in words and a
+ * What a soundcheck finds (decision 097): each note's measures held to the targets, a finding a line in words and a
  * verdict (`warn` red, `look` amber, decision 089), then the run's: how far to move the gain so its loudest note peaks
  * in the middle of the window, how its tuning stands, the worst silence and any hum. A finding says what to do where the
  * app can't do it; changing a device's level is the app's, by a parameter its driver declares, asked first. Pure.

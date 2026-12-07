@@ -1,5 +1,5 @@
 /**
- * A note measured as a soundcheck hears it (decision 096): the silence before it (its noise floor and any mains hum)
+ * A note measured as a soundcheck hears it (decision 097): the silence before it (its noise floor and any mains hum)
  * and the note itself (whether it was heard at all, its peak and loudness, clipping, DC, and how far it is off the
  * pitch played). The note's sound is `featuresOf`'s (decision 033); its pitch is looked for only near the note played,
  * by McLeod's estimator as the tuner reads it, so a harmonic is not taken for it. Pure: samples in, numbers out.

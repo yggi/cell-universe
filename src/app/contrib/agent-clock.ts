@@ -3,11 +3,10 @@
 // refused where the person lowered it, never asked of the person on the agent's behalf); and run the clock alone or
 // stop it, as the app's one playback the person sees in the bar and stops there.
 import { COMPUTER, TEMPO_RANGE, said, setupClockOf } from '../../core';
-import { CLOCK_IMPACT, clocks, DEFAULT_BPM } from '../clock.svelte';
+import { CLOCK_IMPACT, clocks } from '../clock.svelte';
 import { devices } from '../devices.svelte';
 import { verdictFor } from '../impacts.svelte';
 import { playback } from '../playback.svelte';
-import { playClock } from '../player';
 import { open } from './agent-changes';
 import type { AgentTool } from './types';
 
@@ -80,12 +79,13 @@ const clockRun: AgentTool = {
   name: 'clock_run',
   title: 'Run or stop the clock',
   description:
-    'Runs this computer’s clock alone, sending its followers Start and a clock at the tempo until stopped, as the app’s one playback the person sees in the bar (`run: true`); or stops what plays, the clock with it, sending Stop (`run: false`). This computer must lead, with a follower plugged in.',
+    'Runs this computer’s own clock, as the app’s one playback the person sees in the bar (`run: true`): from the top, sending its followers Start (`from: "top"`, the default), or from where it last stopped, sending Song Position and Continue (`from: "place"`); a follower plugged in while it runs picks up on the next sixteenth. `tempo` moves it, at once where it runs. `run: false` stops what plays, sending Stop, its place kept. This computer must lead, with a follower plugged in.',
   input: {
     type: 'object',
     properties: {
       run: { type: 'boolean', description: 'true runs the clock, false stops it' },
-      tempo: { type: 'number', description: `Quarter notes a minute for this run, ${TEMPO_RANGE.lo} to ${TEMPO_RANGE.hi}; else the clock's` },
+      from: { type: 'string', enum: ['top', 'place'], description: 'Where a run begins: the top (Start) or where it stopped (Song Position and Continue)' },
+      tempo: { type: 'number', description: `Quarter notes a minute, ${TEMPO_RANGE.lo} to ${TEMPO_RANGE.hi}; else the clock's` },
     },
     required: ['run'],
     additionalProperties: false,
@@ -93,14 +93,20 @@ const clockRun: AgentTool = {
   run: (args) => {
     open();
     if (!args.run) {
+      clocks.halt();
       playback.stop();
-      return said('Stopped: Stop sent to the clock’s followers.', {});
+      return said(`Stopped: Stop sent to the clock’s followers, its place kept at sixteenth ${clocks.own.place}.`, { place: clocks.own.place });
     }
     if (verdictFor('agent', CLOCK_IMPACT) !== 'do') throw new Error('Not sent: the person’s allowance for an agent doesn’t reach a clock sent to a device (Settings → Devices).');
-    const bpm = typeof args.tempo === 'number' ? args.tempo : (clocks.chosen?.tempo ?? DEFAULT_BPM);
-    if (bpm < TEMPO_RANGE.lo || bpm > TEMPO_RANGE.hi) throw new Error(`tempo is a number from ${TEMPO_RANGE.lo} to ${TEMPO_RANGE.hi}.`);
-    if (!playClock(bpm)) throw new Error('Nothing to send to: clock_set this computer as leader, with a follower that is plugged in.');
-    return said(`The clock runs at ${clocks.run?.bpm ?? bpm} BPM, sent to ${clocks.run?.to.length ?? 0} device${clocks.run?.to.length === 1 ? '' : 's'}.`, { run: clocks.run });
+    if (typeof args.tempo === 'number') {
+      if (args.tempo < TEMPO_RANGE.lo || args.tempo > TEMPO_RANGE.hi) throw new Error(`tempo is a number from ${TEMPO_RANGE.lo} to ${TEMPO_RANGE.hi}.`);
+      clocks.setTempo(args.tempo);
+    }
+    if (!clocks.runs() && !clocks.begin(args.from === 'place' ? 'place' : 'top', 'agent'))
+      throw new Error('Nothing to send to: clock_set this computer as leader, with a follower that is plugged in.');
+    return said(`The clock runs at ${clocks.run?.bpm ?? clocks.own.bpm} BPM, sent to ${clocks.run?.to.length ?? 0} device${clocks.run?.to.length === 1 ? '' : 's'}.`, {
+      run: clocks.run,
+    });
   },
 };
 

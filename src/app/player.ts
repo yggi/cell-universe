@@ -146,13 +146,11 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   // the clock the app leads its followers with (decision 080), while what plays is in musical time: tick 0 at time 0
   const clock = bpm ? clocks.start(bpm, (s) => tp0 + s * 1000) : undefined;
   let clocked = 0;
-  // the clock alone, with nothing to play: it runs until stopped
-  const endless = !!clock && !sorted.length && !recordings.length;
   // what is due within the lookahead, lap after lap while it loops
   const tick = () => {
     const until = now() + 0.3;
-    if (clock && (endless || loop || clocked < seconds)) {
-      clock.tick(clocked, Math.min(until, endless || loop ? Infinity : seconds));
+    if (clock && (loop || clocked < seconds)) {
+      clock.tick(clocked, Math.min(until, loop ? Infinity : seconds));
       clocked = Math.max(clocked, until);
     }
     for (;;) {
@@ -174,7 +172,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   // (each 100 ms: what is due, and its end once its last lap has sounded, after its release)
   const timer = setInterval(() => {
     tick();
-    if (!endless && !loop && next >= sorted.length && now() > laps * seconds + last + 0.3) finish();
+    if (!loop && next >= sorted.length && now() > laps * seconds + last + 0.3) finish();
   }, 100);
   let done = false;
   function finish() {
@@ -211,12 +209,6 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   };
   playback.begin({ key: said.key ?? `notes:${Math.random()}`, title: said.title ?? 'A score', kind: said.kind ?? 'notes', seconds, ...pickSaid(said) }, handle);
   return handle;
-}
-
-/** The clock alone sent to the devices that follow it, at a tempo, until stopped (decision 080); undefined where this computer leads none plugged in. */
-export function playClock(bpm: number): Playing | undefined {
-  if (!clocks.plugged().length) return undefined;
-  return playParts([], { key: 'clock', title: `The clock, ${Math.round(bpm * 10) / 10} BPM`, kind: 'notes' }, undefined, [], bpm);
 }
 
 const pickSaid = (s: Said) => ({ ...(s.through ? { through: s.through } : {}), ...(s.page ? { page: s.page } : {}) });
