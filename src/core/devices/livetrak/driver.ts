@@ -13,7 +13,7 @@ import type { Driver } from '../driver';
 import { foldFirmware, type Firmware, type Hardware } from '../firmware';
 import { MIDI_1_0 } from '../generic';
 import { L6, L6MAX, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
-import { L6MAX_MIXER, mixerControls } from './mixer';
+import { L6MAX_MIXER, L6MAX_MIXER_SPEC, mixerControls } from './mixer';
 import { L6MAX_PARAMETERS } from './parameters';
 
 const L6MAX_MANUAL: DeviceDocument = {
@@ -209,7 +209,7 @@ export function liveTrakStock(m: LiveTrak): Firmware {
           standing: max ? 'done' : 'blocked',
           via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
         },
-        gives: {},
+        gives: max ? { mixer: L6MAX_MIXER_SPEC } : {},
       },
       {
         id: 'scenes',

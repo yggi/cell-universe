@@ -12,6 +12,7 @@
 import type { NamedControl } from '../../midi/controls';
 import type { ControlPart } from '../remote-control';
 import type { YamlValue } from '../../format/yaml';
+import type { MixerSpec } from '../mixer';
 
 /** What a control of a channel's strip sets. */
 export type StripParam = 'level' | 'pan' | 'mute' | 'eq-hi' | 'eq-mid-freq' | 'eq-mid' | 'eq-lo' | 'aux-1' | 'aux-2' | 'efx' | 'sub-mix';
@@ -181,3 +182,37 @@ export const L6MAX_SCENES: readonly { readonly label: string; readonly program: 
   { label: 'D', program: 3, stated: false },
 ];
 export const recallMessage = (program: number, channel: number): number[] => [0xc0 | (channel - 1), program];
+
+/**
+ * The L6max's mixer as a probe sees it (decision 099): its eight strips, each heard on the USB track of its input jack
+ * (`liveTrakTracks`), its level, mute and three sends by the default CC map; its scenes recalled by program change. Its
+ * master, its sends' masters, its monitor, its GAIN and its sends' pre or post are reached on the unit alone. The values'
+ * curve in dB is undocumented: `hear` (100) and `probe` (90) are chosen to be heard well under full scale, and its EQ
+ * centred at 64, as its pans are [read: the map, as above; EQ centred at 64 inferred].
+ */
+export const L6MAX_MIXER_SPEC: MixerSpec = {
+  part: L6MAX_MIXER.id,
+  strips: Array.from({ length: 8 }, (_, i) => {
+    const n = i + 1;
+    return { n, label: `CH ${n}`, jack: `input-${n}`, level: `level-${n}`, mute: `mute-${n}`, sends: { 'aux-1': `aux-1-${n}`, 'aux-2': `aux-2-${n}`, 'sub-mix': `sub-mix-${n}` } };
+  }),
+  sends: [
+    { id: 'aux-1', label: 'AUX 1', jack: 'aux-1' },
+    { id: 'aux-2', label: 'AUX 2', jack: 'aux-2' },
+    { id: 'sub-mix', label: 'SUB MIX', jack: 'sub-out' },
+  ],
+  // the CC curve of a level and a send is not documented: 100 taken as about unity (a fader's mark), 64 as well under it,
+  // decision 098's −20 dB at most until a send's level is measured on the unit (cell-universe#60)
+  off: 0,
+  hear: 100,
+  probe: 64,
+  neutral: Object.fromEntries(
+    L6MAX_CONTROLS.flatMap((c) =>
+      c.param === 'eq-hi' || c.param === 'eq-mid' || c.param === 'eq-lo' || c.param === 'pan' ? [[c.id, 64]] : c.param === 'mute' || c.param === 'efx' ? [[c.id, 0]] : [],
+    ),
+  ),
+  messages: (values, channel) => setMessages(values, channel),
+  recall: (scene, channel) => recallMessage(scene, channel),
+  scenes: ['A', 'B', 'C', 'D'],
+  seen: "midi.guide's default CC map, the same as L6 Editor's recorded dump (decision 055); its channels on USB by its manual (decision 088)",
+};

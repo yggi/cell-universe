@@ -216,16 +216,28 @@ class Setups {
     return editPage('Adding a route…', page, rule, say);
   }
 
+  /** Routes added at once, as one change with one Undo (a probe's proposals, decision 099). */
+  addRoutes(page: SetupPage, routes: readonly Route[]) {
+    const { rule, say } = this.routesAdded(page, routes);
+    return editPage(routes.length === 1 ? 'Adding a route…' : 'Adding routes…', page, rule, say);
+  }
+
   /** What adding a route does to a setup's page's text, and says: the person's Undo and an agent's change share it. */
   routeAdded(page: SetupPage, route: Route): Edit {
-    const next = { devices: [...new Set([...page.devices, ...[route.from, route.to].filter((n) => n !== COMPUTER)])], routes: [...page.routes, route] };
+    return this.routesAdded(page, [route]);
+  }
+
+  routesAdded(page: SetupPage, routes: readonly Route[]): Edit {
+    const ends = routes.flatMap((r) => [r.from, r.to]).filter((n) => n !== COMPUTER);
+    const next = { devices: [...new Set([...page.devices, ...ends])], routes: [...page.routes, ...routes] };
     const yaml = setupFrontmatter(page.title, '', next);
+    const one = routes.length === 1 ? routes[0]! : undefined;
     return {
       rule: (t) => {
         const a = withKey(t, 'devices', yaml.devices);
         return 'problem' in a ? a : withKey(a.text, 'routes', yaml.routes);
       },
-      say: `Added a route from ${this.title(route.from)} to ${this.title(route.to)} to ${page.title}.`,
+      say: one ? `Added a route from ${this.title(one.from)} to ${this.title(one.to)} to ${page.title}.` : `Added ${routes.length} routes to ${page.title}.`,
     };
   }
 

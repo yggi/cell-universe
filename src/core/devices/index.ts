@@ -31,6 +31,7 @@ export * from './livetrak/index';
 export * from './device-face';
 export * from './samples';
 export * from './state';
+export * from './mixer';
 export * from './clock';
 export * from './local';
 export * from './host';

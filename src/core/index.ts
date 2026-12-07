@@ -36,6 +36,7 @@ export * from './perform/performance';
 export * from './devices';
 export * from './setups';
 export * from './soundcheck';
+export * from './checks';
 export * from './sync/mirror';
 export * from './sync/kept';
 export * from './library/organize';

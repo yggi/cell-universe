@@ -1,0 +1,400 @@
+// The probe in the app (decisions 098 and 099): a setup's audio routing found by playing each device online and listening
+// on every track of every input the computer has; where a mixer's driver declares its controls (`Driver.mixer`), the
+// mixer set too, its strips heard one by one, its sends raised one at a time and its faders pulled under them. The steps
+// are core's (`src/core/checks/probe.ts`); here they are sent, played and heard. The mixer's settings are asked for once,
+// as every device's are (decision 073); a send the probe raised that runs away is lowered at once by the feedback guard.
+// What it finds is kept in this browser by setup, for a later verify, and proposed as the setup's routes.
+import {
+  BEFORE_MS,
+  driverOf,
+  FeedbackGuard,
+  hearingValues,
+  inputSteps,
+  LATENCY_MS,
+  peakDb,
+  pointSteps,
+  PROBE_BOUNDS,
+  probeMs,
+  proposedRoutes,
+  resultOf,
+  routingEvaluated,
+  routingMapOf,
+  routingVerified,
+  sendSteps,
+  silenceOf,
+  silentValues,
+  tracksOf,
+  type CheckLine,
+  type CheckResult,
+  type DevicePage,
+  type MixerSpec,
+  type Observation,
+  type ProbeSource,
+  type ProbeStep,
+  type ProbeTap,
+  type Route,
+  type RoutingMap,
+  type SetupPage,
+  type TapHeard,
+} from '../core';
+import { dialogs } from './dialogs.svelte';
+import { openListening, type Listening } from '../web/recorder/listening';
+import { deviceTargets } from './device-targets';
+import { devices } from './devices.svelte';
+import { channelsSet } from './drivers/channels';
+import { keepJson, keptJson } from './kept';
+import { hold } from './player';
+import { setups, type SetupShape } from './setups.svelte';
+import type { AuditionTarget } from './targets.svelte';
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** How long a note rings after it is let go, the guard watching, ms; and how often the guard looks. */
+const RING_MS = 700;
+const GUARD_EVERY_MS = 100;
+/** ms a mixer's settings are given to land before a note is played. */
+const SETTLE_MS = 150;
+/** A tap this loud while a send is raised is feeding back, whatever the guard has seen, dBFS. */
+const CEILING_DB = -1;
+
+/** A device the probe can play: its source, and how it is played. */
+export interface Playable extends ProbeSource {
+  readonly target: AuditionTarget;
+  readonly key: number;
+  readonly velocity: number;
+  readonly channel: number;
+}
+
+/** A mixer the probe can set: its page, its spec, the channel its controls are on. */
+export interface Mixer {
+  readonly page: DevicePage;
+  readonly spec: MixerSpec;
+  readonly channel: number;
+}
+
+/** A probe kept for a setup: its map, the taps it heard on, when. */
+export interface KeptProbe {
+  readonly map: RoutingMap;
+  readonly taps: readonly ProbeTap[];
+  readonly at: string;
+}
+
+/** Whether audio can pass through a device: a jack of its, not its USB, that takes audio in. */
+function takesInput(page: DevicePage): boolean | undefined {
+  const jacks = driverOf(page.driver)?.jacks;
+  if (!jacks) return undefined;
+  return jacks.some((j) => !j.usb && j.modes.some((m) => m.streams.some((s) => s.signal === 'audio' && s.direction === 'in')));
+}
+
+/** The note a device is probed with: its driver's trigger, else its drums' first pad, else middle C. */
+function playable(page: DevicePage, target: AuditionTarget): Playable {
+  const trigger = driverOf(page.driver)?.trigger;
+  const pad = target.role === 'drums' ? target.voice?.pads?.[0]?.key : undefined;
+  return {
+    id: page.name,
+    label: page.title,
+    ...(takesInput(page) !== undefined ? { takesInput: takesInput(page)! } : {}),
+    target,
+    key: trigger?.note ?? pad ?? 60,
+    velocity: trigger?.velocity ?? 100,
+    channel: trigger?.channel ?? target.channel ?? 1,
+  };
+}
+
+const keyOf = (setup: SetupPage | undefined) => `probe.${setup?.name ?? 'plugged'}`;
+
+class Probe {
+  running = $state(false);
+  /** The step being taken, how far along. */
+  at = $state<{ readonly says: string; readonly n: number; readonly of: number } | null>(null);
+  map = $state.raw<RoutingMap | null>(null);
+  taps = $state.raw<readonly ProbeTap[]>([]);
+  result = $state.raw<CheckResult | null>(null);
+  /** The routes the last probe shows that its setup lacks. */
+  proposals = $state.raw<readonly Route[]>([]);
+  /** What the guard did, in words. */
+  guarded = $state.raw<readonly string[]>([]);
+  error = $state('');
+  #stop = false;
+
+  /** Every device online the probe can play, one voice each: the first that sounds. */
+  sources(): Playable[] {
+    const out: Playable[] = [];
+    for (const t of deviceTargets()) {
+      if (t.role === 'passed' || !t.device || out.some((p) => p.id === t.device)) continue;
+      const page = devices.pages().find((p) => p.name === t.device);
+      if (page) out.push(playable(page, t));
+    }
+    return out.slice(0, PROBE_BOUNDS.sources);
+  }
+
+  /** Every device online whose input the computer hears. */
+  inputs(): DevicePage[] {
+    return devices.pages().filter((p) => devices.audioFor(p)?.input);
+  }
+
+  /** The mixer online the probe can set: a driver that declares one, on a MIDI output. */
+  mixer(): Mixer | undefined {
+    for (const page of devices.pages()) {
+      const spec = driverOf(page.driver)?.mixer;
+      if (spec && devices.foundFor(page)?.output) return { page, spec, channel: channelsSet(page)[spec.part] ?? 1 };
+    }
+    return undefined;
+  }
+
+  /** What a probe would take, ms: the inputs phase, and with a mixer each send twice at most. */
+  estimateMs(withMixer: boolean): number {
+    const sources = this.sources();
+    const m = withMixer ? this.mixer() : undefined;
+    const play = BEFORE_MS + PROBE_BOUNDS.noteMs + RING_MS + LATENCY_MS;
+    return probeMs(inputSteps(m?.spec, sources), play) + (m ? m.spec.sends.length * 2 * (play + SETTLE_MS) : 0);
+  }
+
+  /** The probe kept for a setup (or for what is plugged in), if any. */
+  kept(setup?: SetupPage): KeptProbe | undefined {
+    const v = keptJson(keyOf(setup));
+    return v && typeof v === 'object' && 'map' in v && 'taps' in v ? (v as KeptProbe) : undefined;
+  }
+
+  stop() {
+    this.#stop = true;
+  }
+
+  /**
+   * A probe run: `evaluate` every phase the mixer allows, `verify` its inputs only, compared with the probe kept. With a
+   * mixer, the person's word first that the room is safe, and their allowance for its settings; `scene` recalled after.
+   */
+  async run(o: { readonly mode: 'evaluate' | 'verify'; readonly setup?: SetupPage; readonly useMixer: boolean; readonly scene?: number }): Promise<void> {
+    if (this.running) return;
+    this.error = '';
+    const was = o.mode === 'verify' ? this.kept(o.setup) : undefined;
+    if (o.mode === 'verify' && !was) {
+      this.error = 'Nothing kept to verify against: probe and capture first.';
+      return;
+    }
+    const sources = this.sources();
+    const inputs = this.inputs();
+    const mixer = o.useMixer ? this.mixer() : undefined;
+    if (!sources.length) this.error = 'No device with voices is plugged in on MIDI: nothing to play.';
+    else if (!inputs.length) this.error = 'No input the computer hears is plugged in, or allowed yet: allow one in Record.';
+    if (this.error) return;
+    if (mixer && !(await this.#safe(mixer, o.scene))) return;
+
+    this.running = true;
+    this.#stop = false;
+    this.map = null;
+    this.result = null;
+    this.proposals = [];
+    this.guarded = [];
+    const listenings: { page: DevicePage; listening: Listening; tracks: { name: string; channels: readonly number[]; jack?: string }[] }[] = [];
+    const lines: CheckLine[] = [];
+    try {
+      for (const page of inputs) {
+        try {
+          const driver = driverOf(page.driver);
+          let count = 0;
+          const listening = await openListening({
+            deviceId: devices.audioFor(page)!.input!.id,
+            seconds: 15,
+            keep: (channels) => ((count = channels), Array.from({ length: channels }, (_, i) => i)),
+          });
+          const tracks = (driver?.recordTracks?.(count) ?? tracksOf(count)).map((t) => ({ name: t.name, channels: t.channels, ...(t.jack ? { jack: t.jack } : {}) }));
+          listenings.push({ page, listening, tracks });
+        } catch (e) {
+          lines.push({ verdict: 'look', says: `${page.title} was not listened to: ${e instanceof Error ? e.message : String(e)}` });
+        }
+      }
+      if (!listenings.length) throw new Error('No input could be opened.');
+      const taps: ProbeTap[] = listenings.flatMap(({ page, tracks }) =>
+        tracks.map((t) => {
+          const strip = mixer && page === mixer.page ? mixer.spec.strips.find((s) => s.jack === t.jack)?.n : undefined;
+          return { id: `${page.name}#${t.name}`, device: page.name, label: t.name, ...(t.jack ? { jack: t.jack } : {}), ...(strip !== undefined ? { strip } : {}) };
+        }),
+      );
+      this.taps = taps;
+
+      const observations: Observation[] = [];
+      const exec = async (steps: readonly ProbeStep[]) => {
+        for (let i = 0; i < steps.length && !this.#stop; i++) {
+          const step = steps[i]!;
+          this.at = { says: step.says, n: i + 1, of: steps.length };
+          if (step.kind === 'set') {
+            this.#set(mixer!, step.values);
+            await wait(SETTLE_MS);
+          } else {
+            const source = sources.find((s) => s.id === step.source)!;
+            observations.push(await this.#play(source, step, listenings, mixer));
+          }
+        }
+      };
+      const mapNow = () => routingMapOf({ taps, sources, observations });
+
+      await exec(inputSteps(mixer?.spec, sources));
+      if (mixer && o.mode === 'evaluate' && !this.#stop) {
+        await exec(sendSteps(mixer.spec, mapNow(), sources));
+        await exec(pointSteps(mixer.spec, mapNow(), sources));
+      }
+      const map = mapNow();
+      this.map = map;
+      const title = (id: string) => setups.title(id);
+      const checked = o.mode === 'verify' ? routingVerified(was!.map, map, { taps, title }) : routingEvaluated(map, { taps, title, ...(mixer ? { mixer: mixer.spec } : {}) });
+      const stopped: CheckLine[] = this.#stop ? [{ verdict: 'look', says: 'Stopped before the end: what it found so far.' }] : [];
+      this.result = resultOf('routing', o.mode, [...checked.lines, ...lines, ...stopped, ...this.guarded.map((g) => ({ verdict: 'warn' as const, says: g }))]);
+      const has = (o.setup ?? setups.current()).routes;
+      this.proposals = proposedRoutes(map, { taps, ...(mixer ? { mixer: { device: mixer.page.name, spec: mixer.spec } } : {}), has });
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      for (const l of listenings) l.listening.close();
+      if (mixer) this.#close(mixer, o.scene);
+      this.running = false;
+      this.at = null;
+    }
+  }
+
+  /** The person's word that a probe through the mixer is safe, and their allowance for its settings. */
+  async #safe(mixer: Mixer, scene: number | undefined): Promise<boolean> {
+    const sceneWord = scene !== undefined ? `scene ${mixer.spec.scenes?.[scene] ?? scene + 1} recalled after` : 'every level and send left off after';
+    const ok = await dialogs.ask({
+      title: `Probe through ${mixer.page.title}?`,
+      body: `The probe sets ${mixer.page.title}'s levels and sends from here and plays each device in turn; its mix as it stands is lost unless saved to a scene on it. ${sceneWord[0]!.toUpperCase()}${sceneWord.slice(1)}.`,
+      list: [
+        'Master, monitor and phones down: a send that returns to itself feeds back.',
+        'A send the probe raised that runs away is lowered at once; one it did not raise is yours to pull down.',
+        "What it can't set (gain, the master, the pre/post switch) stays as you left it.",
+      ],
+      confirm: 'Probe',
+    });
+    if (!ok) return false;
+    const probing = { ...hearingValues(mixer.spec) };
+    for (const s of mixer.spec.strips) for (const id of Object.values(s.sends)) probing[id] = mixer.spec.probe;
+    const recall = scene !== undefined && mixer.spec.recall ? [mixer.spec.recall(scene, mixer.channel)] : [];
+    return devices.allows(
+      mixer.page,
+      [...mixer.spec.messages(probing, mixer.channel), ...recall],
+      'person',
+      `The probe sets ${mixer.page.title}'s levels and sends, one at a time.`,
+    );
+  }
+
+  #set(mixer: Mixer, values: Readonly<Record<string, number>>): void {
+    for (const m of mixer.spec.messages(values, mixer.channel))
+      if (!devices.play(mixer.page, m, undefined, 'person', true)) throw new Error(`${mixer.page.title} is not plugged in, or its settings may not be sent.`);
+  }
+
+  /** The mixer left as the person chose: a scene recalled, else every level and send off. */
+  #close(mixer: Mixer, scene: number | undefined): void {
+    try {
+      if (scene !== undefined && mixer.spec.recall) devices.play(mixer.page, mixer.spec.recall(scene, mixer.channel), undefined, 'person', true);
+      else this.#set(mixer, silentValues(mixer.spec));
+    } catch {
+      // unplugged mid-probe: nothing to leave
+    }
+  }
+
+  /** A tap in words: its device's title and its track. */
+  #tapWords(id: string): string {
+    const t = this.taps.find((x) => x.id === id);
+    return t ? `${setups.title(t.device)} ${t.label}` : id;
+  }
+
+  /** Each tap's peak, dBFS, over a listening's channels `[from, to)`. */
+  #levels(
+    spans: readonly { page: DevicePage; tracks: readonly { name: string; channels: readonly number[] }[]; span?: Float32Array[]; from: number; to: number }[],
+  ): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const s of spans)
+      for (const t of s.tracks)
+        out[`${s.page.name}#${t.name}`] = Math.max(-Infinity, ...t.channels.map((c) => (s.span?.[c] ? peakDb(s.span[c]!.subarray(s.from, s.to)) : -Infinity)));
+    return out;
+  }
+
+  /** A source played once and heard on every tap: before it, while it sounds, the guard watching after it is let go. */
+  async #play(
+    source: Playable,
+    step: Extract<ProbeStep, { kind: 'play' }>,
+    listenings: readonly { page: DevicePage; listening: Listening; tracks: readonly { name: string; channels: readonly number[] }[] }[],
+    mixer: Mixer | undefined,
+  ): Promise<Observation> {
+    const send = source.target.output?.();
+    if (!send) throw new Error(`${source.label} is not plugged in on MIDI.`);
+    const from = listenings.map((l) => l.listening.now());
+    await wait(BEFORE_MS);
+    const on = listenings.map((l) => l.listening.now());
+    const release = hold(source.key, source.velocity, send, source.channel);
+    try {
+      await wait(PROBE_BOUNDS.noteMs);
+    } finally {
+      release();
+    }
+    // the guard, while it rings: a send this play raised lowered at once if a tap runs away
+    const guard = new FeedbackGuard();
+    const recent = async () => {
+      const spans = await Promise.all(
+        listenings.map(async (l) => {
+          const to = l.listening.now();
+          const n = Math.round((GUARD_EVERY_MS / 1000) * l.listening.rate);
+          return { page: l.page, tracks: l.tracks, span: await l.listening.read(to - n, to), from: 0, to: n };
+        }),
+      );
+      return this.#levels(spans);
+    };
+    const t0 = performance.now();
+    if (step.raised && mixer) guard.released(0, await recent());
+    let lowered = false;
+    for (let t = 0; t < RING_MS + LATENCY_MS; t += GUARD_EVERY_MS) {
+      await wait(GUARD_EVERY_MS);
+      if (!step.raised || !mixer || lowered) continue;
+      const levels = await recent();
+      const loud = Object.entries(levels)
+        .filter(([, db]) => db >= CEILING_DB)
+        .map(([tap]) => tap);
+      const tripped = [...new Set([...guard.feed(performance.now() - t0, levels), ...loud])];
+      if (!tripped.length) continue;
+      const strip = mixer.spec.strips.find((s) => s.n === step.raised!.strip);
+      const id = strip?.sends[step.raised.send];
+      if (id) this.#set(mixer, { [id]: mixer.spec.off });
+      lowered = true;
+      const label = mixer.spec.sends.find((s) => s.id === step.raised!.send)?.label ?? step.raised.send;
+      this.guarded = [
+        ...this.guarded,
+        `${label} on ${strip?.label ?? `CH ${step.raised.strip}`} ran away on ${tripped.map((t) => this.#tapWords(t)).join(', ')}: lowered at once.`,
+      ];
+    }
+    const heard: TapHeard[] = [];
+    for (let i = 0; i < listenings.length; i++) {
+      const l = listenings[i]!;
+      const span = await l.listening.read(from[i]!, l.listening.now());
+      if (!span) throw new Error(`${l.page.title}'s input fell behind: the probe stopped.`);
+      const cut = Math.min(on[i]! - from[i]!, span[0]!.length);
+      const quiet = silenceOf(cut, l.listening.rate);
+      for (const t of l.tracks) {
+        const level = (a: number, b: number) => Math.max(-Infinity, ...t.channels.map((c) => (span[c] ? peakDb(span[c]!.subarray(a, b)) : -Infinity)));
+        heard.push({ tap: `${l.page.name}#${t.name}`, before: level(quiet.from, quiet.to), peak: level(cut, span[0]!.length) });
+      }
+    }
+    return { tag: step.tag, source: source.id, heard };
+  }
+
+  /** The last probe kept for its setup, for a verify, and its routes added to the setup's page (one change, one Undo), or a new setup saved with them. */
+  async capture(setup: SetupPage | undefined, title?: string): Promise<string | undefined> {
+    if (!this.map) return undefined;
+    keepJson(keyOf(setup), { map: this.map, taps: this.taps, at: new Date().toISOString() } satisfies KeptProbe);
+    if (setup) {
+      if (this.proposals.length) await setups.addRoutes(setup, this.proposals);
+      this.proposals = [];
+      return setup.name;
+    }
+    const now: SetupShape = setups.current();
+    const shape = { ...now, routes: [...now.routes, ...this.proposals] };
+    const name = await setups.save(title ?? 'Probed', shape);
+    if (name) {
+      // kept under the new page's name too, so its verify finds it
+      keepJson(`probe.${name}`, keptJson(keyOf(undefined)));
+      this.proposals = [];
+    }
+    return name;
+  }
+}
+
+export const probe = new Probe();

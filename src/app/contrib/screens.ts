@@ -1,6 +1,7 @@
 // The app's views as screens (decision 042): what each draws, and whether it reads its address's page itself or is
 // drawn before the library opens. A kind's view is its kinds' table (decision 035); a provider adds a view of its own
 // beside these (cells' in `cells.ts`).
+import Checks from '../Checks.svelte';
 import Composer from '../Composer.svelte';
 import Devices from '../Devices.svelte';
 import HomeScreen from '../HomeScreen.svelte';
@@ -26,10 +27,23 @@ export const screens: Provider = {
     { view: 'compose', component: Composer, owns: true },
     { view: 'devices', component: Devices },
     { view: 'setups', component: Setups },
+    { view: 'checks', component: Checks, owns: true },
     { view: 'soundcheck', component: Soundcheck, owns: true },
     ...VIEWS.flatMap((v): Screen[] => (kindsOf(v.id).length ? [{ view: v.id, component: KindView, props: { kinds: kindsOf(v.id), view: v.id } }] : [])),
   ],
   actions: [
+    // a setup's checks (decisions 098 and 099): its connections, its routing probed, its sound
+    action({
+      id: 'checks',
+      on: 'page',
+      label: 'Checks…',
+      icon: 'check',
+      hint: 'Check this setup in three tiers: its connections, its routing probed through its mixer, its sound',
+      when: (s) => s.page.kind === 'setup' && route.view !== 'checks',
+      idle: true,
+      rank: 'shown',
+      run: (s) => route.go('checks', s.page.name),
+    }),
     // a soundcheck in a setup (decision 097): its voices played where its routes are heard
     action({
       id: 'soundcheck',
