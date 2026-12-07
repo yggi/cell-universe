@@ -334,7 +334,7 @@ export function narrow(
 export function setupFrontmatter(
   title: string,
   added: string,
-  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock'>,
+  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch'>,
 ): { [key: string]: YamlValue } {
   const end = (n: string) => (n === COMPUTER ? COMPUTER : linkTo(n));
   return {
@@ -364,6 +364,9 @@ export function setupFrontmatter(
       : {}),
     ...(setup.clock
       ? { clock: { leader: end(setup.clock.leader), followers: setup.clock.followers.map(end), ...(setup.clock.tempo !== undefined ? { tempo: setup.clock.tempo } : {}) } }
+      : {}),
+    ...(setup.patch?.length
+      ? { patch: setup.patch.map((r) => ({ from: linkTo(r.from), to: linkTo(r.to), channel: typeof r.channel === 'number' ? r.channel : [...r.channel] })) }
       : {}),
   };
 }

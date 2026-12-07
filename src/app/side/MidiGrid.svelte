@@ -1,8 +1,10 @@
 <script lang="ts">
-  // The MIDI tab's overview (decision 095): a row for each device on MIDI, drawn as its icon, and a column each for its
-  // clock, its transport, the channels it is heard and spoken on, its notes and its last control change, each in (what
+  // The MIDI tab's overview (decision 096): a row for each device on MIDI, drawn as its icon, and a column each for its
+  // clock, its run, the channels it is heard and spoken on, its notes and its last control change, each in (what
   // it sends) and out (what this app sends it), lit as it passes and fading as it ages. It only listens.
-  import { addressOf, noteName, positionText, type DevicePage, type Found, type WayTally } from '../../core';
+  import { addressOf, COMPUTER, noteName, positionText, type DevicePage, type Found, type WayTally } from '../../core';
+  import { clocks } from '../clock.svelte';
+  import { patchbay } from '../patch.svelte';
   import { pitchHex } from '@yggi/cell-ui/dsp';
   import { devices } from '../devices.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';
@@ -47,6 +49,51 @@
     if (!index) names.set(page.name, (index = controlsOf(page).index));
     return index.controls.get(addressOf({ channel: cc.channel, kind: 'cc', number: cc.number }))?.name;
   }
+  const titleOf = (name: string) => (name === COMPUTER ? 'this computer' : (session.library?.pages.get(name)?.title ?? name.split('/').pop() ?? name));
+  interface Part {
+    readonly words: string;
+    readonly tone: 'normal' | 'quiet' | 'look' | 'warn';
+    readonly title: string;
+  }
+  /**
+   * A device's part in the clock and the patch the app runs on (decision 095), checked against what passes: a leader not
+   * heard wants a look; a follower the run sends no clock to while it runs warns, as the setup graph's "no clock reaches it".
+   */
+  function partsOf(page: DevicePage | undefined, t: { rx: WayTally; tx: WayTally }): Part[] {
+    if (!page) return [];
+    const out: Part[] = [];
+    const c = clocks.chosen;
+    const sounding = (at: number | undefined) => heat(at) === 'hot' || heat(at) === 'warm';
+    if (c?.leader === page.name)
+      out.push(
+        sounding(t.rx.clockAt)
+          ? { words: 'leads', tone: 'normal', title: 'It leads the app’s clock, and its clock is heard' }
+          : { words: 'leads', tone: 'look', title: 'It leads the app’s clock, and no clock is heard from it: let it send one' },
+      );
+    else if (c?.leader === COMPUTER && c.followers.includes(page.name)) {
+      const runs = clocks.runs();
+      out.push(
+        !runs
+          ? { words: 'follows', tone: 'quiet', title: 'It follows this computer’s clock, which is stopped' }
+          : sounding(t.tx.clockAt)
+            ? { words: 'follows', tone: 'normal', title: 'It follows this computer’s clock, which runs' }
+            : { words: 'waits', tone: 'warn', title: 'This computer’s clock runs and none reaches it' },
+      );
+    }
+    const from = patchbay.chosen.filter((r) => r.from === page.name);
+    const to = patchbay.chosen.filter((r) => r.to === page.name);
+    if (from.length || to.length) {
+      const ch = (c: number | readonly number[]) => (typeof c === 'number' ? (c ? `channel ${c}` : 'as played') : `channels ${c.join(', ')}`);
+      out.push({
+        words: `patch ${from.length ? '→' : ''}${to.length ? '←' : ''}`,
+        tone: 'normal',
+        title: [...from.map((r) => `Its playing passed on to ${titleOf(r.to)}, ${ch(r.channel)}`), ...to.map((r) => `Passed ${titleOf(r.from)}’s playing, ${ch(r.channel)}`)].join(
+          '\n',
+        ),
+      });
+    }
+    return out;
+  }
   const rows = $derived(devices.found.map((f) => ({ f, page: devices.pageFor(f) })));
 </script>
 
@@ -55,7 +102,7 @@
     <div class="head" role="row">
       <span role="columnheader" class="dir"><span class="sr">Way</span></span>
       <span role="columnheader" title="Its clock's tempo, pulsing on the beat">Clock</span>
-      <span role="columnheader" title="Transport: Start, Continue or Stop, and where it is">Run</span>
+      <span role="columnheader" title="Its run: Start, Continue or Stop, and where it is">Run</span>
       <span role="columnheader" title="The 16 channels, lit as they pass">Ch</span>
       <span role="columnheader" title="The last note, and how many are held">Note</span>
       <span role="columnheader" title="The last control change">CC</span>
@@ -71,6 +118,7 @@
               {#if page}<a class="t" href={hrefOf('devices', page.name)}>{d.title}</a>{:else}<span class="t">{d.title}</span>{/if}
               <span class="port num" title={d.ports.map((p) => `${p.role}: ${p.label} (${p.ways})`).join('\n')}>{d.where}</span>
             </span>
+            {#each partsOf(page, t) as part (part.words)}<span class="part {part.tone}" title={part.title}>{part.words}</span>{/each}
             {#if !page}<button class="ghost add" disabled={adding === f.name || !session.library} onclick={() => void add(f)}>Add</button>{/if}
           </span>
         </div>
@@ -95,13 +143,13 @@
                 {:else if clockHeat === 'hot'}<i class="beat"></i><span class="soft">…</span>
                 {:else}<span class="nil">–</span>{/if}
               </span>
-              {@const running = ck ? ck.running : w.transport?.what !== undefined && w.transport.what !== 'stop'}
+              {@const running = ck ? ck.running : w.run?.what !== undefined && w.run.what !== 'stop'}
               <span
                 role="cell"
-                class="transport {heat(w.transport?.at)}"
-                title={w.transport ? `${w.transport.what === 'stop' ? 'Stop' : w.transport.what === 'start' ? 'Start' : 'Continue'} ${ago(w.transport.at)}` : 'No Start or Stop'}
+                class="go {heat(w.run?.at)}"
+                title={w.run ? `${w.run.what === 'stop' ? 'Stop' : w.run.what === 'start' ? 'Start' : 'Continue'} ${ago(w.run.at)}` : 'No Start or Stop'}
               >
-                {#if w.transport || ck?.position !== undefined}
+                {#if w.run || ck?.position !== undefined}
                   <span class="sym" class:running>{running ? '▶' : '■'}</span>
                   {#if ck?.position !== undefined}<span class="num">{positionText(ck.position)}</span>{/if}
                 {:else}<span class="nil">–</span>{/if}
@@ -210,6 +258,28 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .part {
+    flex: none;
+    padding: 0 0.4rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    font: 600 0.62rem/1.5 var(--sans);
+    letter-spacing: 0.04em;
+    color: var(--soft);
+    white-space: nowrap;
+  }
+  .part.quiet {
+    border-color: var(--line);
+    color: var(--faint);
+  }
+  .part.look {
+    border-color: var(--look);
+    color: var(--look);
+  }
+  .part.warn {
+    border-color: var(--warn);
+    color: var(--warn);
   }
   .add {
     flex: none;

@@ -1,8 +1,8 @@
-// The tree's rows and the MIDI tab's grid end to end (decision 095), run by hand, not by verify: it needs Chromium and
+// The tree's rows and the MIDI tab's grid end to end (decision 096), run by hand, not by verify: it needs Chromium and
 // takes about 30 s. The seed is added and its kick heard from its row in the tree, without opening it. A fake Circuit
 // Tracks on Web MIDI (tools/circuit-tracks/fake-device.mjs) is added: its row drawn as its icon, with where it is under
-// its title. It sends a note, a control change and a clock with Start: the MIDI tab's grid shows each on its in row. The
-// current setup is saved and expected from its row; the Circuit Tracks unplugged stays at the top of the devices, warned;
+// its title. It sends a note, a control change and a clock with Start: the MIDI tab's grid shows each on its in row. This
+// computer made to lead it (decision 095): it follows, and the run shows on its out row. The current setup is saved and expected from its row; the Circuit Tracks unplugged stays at the top of the devices, warned;
 // let go of, it folds under Offline. SHOTS=<dir> keeps pictures.
 //   node tools/overview/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -98,11 +98,26 @@ try {
   const inRow = grid.getByRole('row').filter({ hasText: /^in/i }).first();
   const cells = await inRow.getByRole('cell').allInnerTexts();
   check(/\d+\.\d/.test(cells[1] ?? ''), `its clock's tempo (${cells[1]})`);
-  check((cells[2] ?? '').includes('▶'), `its transport running (${cells[2]})`);
+  check((cells[2] ?? '').includes('▶'), `its run running (${cells[2]})`);
   check((cells[4] ?? '').includes('C4') && (cells[4] ?? '').includes('×1'), `its note, held (${cells[4]})`);
   check((await inRow.getByRole('cell').nth(5).getAttribute('title'))?.includes('CC 74 = 64') ?? false, 'its control change');
   check((await inRow.getByRole('cell').nth(3).getAttribute('title'))?.startsWith('1:') ?? false, 'channel 1 lit');
   await shot(page, '2b-grid', grid);
+
+  step('this computer leads, the Circuit Tracks follows: its part said, and the run on its out row (decision 095)');
+  await pane.getByRole('combobox', { name: "Who leads the app's clock" }).selectOption({ label: 'This computer' });
+  const part = grid.locator('.part').first();
+  await part.waitFor({ timeout: 5000 });
+  check((await part.innerText()).trim() === 'follows' && (await part.getAttribute('class')).includes('quiet'), `it follows, quiet while stopped (${await part.innerText()})`);
+  await pane.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.waitForTimeout(1500);
+  const outCells = await grid.getByRole('row').filter({ hasText: /^out/i }).first().getByRole('cell').allInnerTexts();
+  check(/\d+\.\d/.test(outCells[1] ?? ''), `this computer's tempo on its out row (${outCells[1]})`);
+  check((outCells[2] ?? '').includes('▶'), `the run going on its out row (${outCells[2]})`);
+  check((await part.getAttribute('class')).includes('normal'), 'it follows, the clock reaching its port');
+  await shot(page, '2c-follows', grid);
+  await pane.getByRole('button', { name: 'Stop', exact: true }).click();
+  await pane.getByRole('combobox', { name: "Who leads the app's clock" }).selectOption({ label: 'Nobody' });
 
   step('the current setup saved and expected from its row');
   await page.goto(`http://localhost:${port}/#/setups`);

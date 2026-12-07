@@ -316,6 +316,18 @@ export interface SetupPage extends Common {
   readonly clock?: SetupClock;
   /** What each device loads when the setup is applied (decision 074): a reader that doesn't know the key passes it by. */
   readonly loads?: readonly Load[];
+  /** Where this computer passes what each device plays (decision 095): a reader that doesn't know the key passes it by. */
+  readonly patch?: readonly PatchRoute[];
+}
+
+/**
+ * A crossing of a setup's patch (decision 095, webmidi's `Crossing`): what a device plays into this computer (`from`)
+ * passed on to a device (`to`), on a channel 1–16, as played (0), or on several channels at once (a sorted list).
+ */
+export interface PatchRoute {
+  readonly from: string;
+  readonly to: string;
+  readonly channel: number | readonly number[];
 }
 
 /**
@@ -634,6 +646,8 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     }
     // whose clock it runs on: the person's choice, so a clock that can't be read is passed by, as a mode is
     const clock = setupClockOf(fm.clock, linkedPage);
+    // where this computer passes what is played: a crossing that can't be read is passed by, as a mode is
+    const patch = setupPatchOf(fm.patch, linkedPage);
     result = {
       ...common(),
       kind,
@@ -643,6 +657,7 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       ...(modes.length ? { modes } : {}),
       ...(loads.length ? { loads } : {}),
       ...(clock ? { clock } : {}),
+      ...(patch.length ? { patch } : {}),
     };
   } else if (kind === 'repository') {
     const mode = text('mode') ?? 'remote';
@@ -1099,4 +1114,29 @@ export function setupClockOf(v: unknown, linked: (text: string) => string | unde
   const followers = [...new Set((Array.isArray(o.followers) ? o.followers : []).map(end).filter((f): f is string => f !== undefined && f !== leader))];
   const tempo = typeof o.tempo === 'number' && o.tempo >= TEMPO_RANGE.lo && o.tempo <= TEMPO_RANGE.hi ? Math.round(o.tempo * 10) / 10 : undefined;
   return { leader, followers, ...(tempo !== undefined ? { tempo } : {}) };
+}
+
+/** A crossing's channel as written: 0 to 16, or a list of 1 to 16 (one is the bare number); undefined where it can't be read. */
+export function crossingOf(v: unknown): number | readonly number[] | undefined {
+  const ch = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= 16 ? x : undefined);
+  if (v === 0) return 0;
+  if (typeof v === 'number') return ch(v);
+  if (!Array.isArray(v)) return undefined;
+  const set = [...new Set(v.map(ch).filter((x): x is number => x !== undefined))].sort((a, b) => a - b);
+  return set.length === 0 ? undefined : set.length === 1 ? set[0] : set;
+}
+
+/** A setup's `patch` as written (decision 095): its crossings that can be read, each from and to a device once. */
+export function setupPatchOf(v: unknown, linked: (text: string) => string | undefined): PatchRoute[] {
+  const out: PatchRoute[] = [];
+  for (const r of Array.isArray(v) ? v : []) {
+    if (typeof r !== 'object' || r === null || Array.isArray(r)) continue;
+    const o = r as Record<string, unknown>;
+    const from = typeof o.from === 'string' ? linked(o.from) : undefined;
+    const to = typeof o.to === 'string' ? linked(o.to) : undefined;
+    const channel = crossingOf(o.channel);
+    if (from === undefined || to === undefined || channel === undefined || out.some((x) => x.from === from && x.to === to)) continue;
+    out.push({ from, to, channel });
+  }
+  return out;
 }

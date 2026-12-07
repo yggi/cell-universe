@@ -3,7 +3,7 @@ import { driverOf } from '../devices';
 import { assign, UNKNOWN_STATE, type ParameterState } from '../devices/state';
 import { writePage } from '../format/page';
 import { COMPUTER, readEntry, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
-import { clockPaths, graphOf, setupFrontmatter } from './index';
+import { clockPaths, clockRoles, graphOf, setupFrontmatter } from './index';
 
 const page = (name: string, text: string) => (readEntry(name, text) as { page: LibraryPage }).page;
 const device = (name: string, driver: string, extra = ''): DevicePage =>
@@ -76,5 +76,17 @@ describe("a setup's clock (decision 080)", () => {
   it('says a follower that is the computer’s own interface (decision 078), and one outside the setup', () => {
     const r = clockPaths({ leader: COMPUTER, followers: ['devices/card', 'devices/gone'] }, graph({ devices: ['devices/card'], routes: [] }));
     expect(r.problems).toEqual(["card is one of this computer's own interfaces: it takes no clock apart from it", "gone follows the clock but isn't in this setup"]);
+  });
+});
+
+describe("each node's part in the clock (decision 095)", () => {
+  it('says who leads at what tempo, who follows, and who waits', () => {
+    const paths = { carries: ['w1'], follows: [{ node: 'devices/a', wire: 'w1' }], problems: [] };
+    const roles = clockRoles({ leader: COMPUTER, followers: ['devices/a', 'devices/b'], tempo: 96 }, paths);
+    expect(roles[COMPUTER]).toEqual({ role: 'leads', words: 'leads · 96 BPM' });
+    expect(roles['devices/a']).toEqual({ role: 'follows', words: 'follows' });
+    expect(roles['devices/b']).toEqual({ role: 'waits', words: 'no clock reaches it' });
+    expect(clockRoles({ leader: 'devices/a', followers: [] }, paths, 101.25)['devices/a']!.words).toBe('leads · 101.3 BPM');
+    expect(clockRoles(undefined, paths)).toEqual({});
   });
 });

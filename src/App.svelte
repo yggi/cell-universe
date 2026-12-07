@@ -12,6 +12,7 @@
   import { sidebar } from './app/sidebar.svelte';
   import { devices } from './app/devices.svelte';
   import { clocks } from './app/clock.svelte';
+  import { patchbay } from './app/patch.svelte';
   // each device's state follows the wire from the start, whatever view is open (decision 074)
   import './app/states.svelte';
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
@@ -71,6 +72,11 @@
     void devices.midi;
     void clocks.chosen;
     return untrack(() => clocks.followLeader());
+  });
+  // the patch the app runs on passes what is played on (decision 095), again as MIDI connects, devices come and go, or it changes
+  $effect(() => {
+    void [devices.midi, devices.found, patchbay.chosen, session.library];
+    return untrack(() => patchbay.run());
   });
   $effect(() => {
     void route.view;

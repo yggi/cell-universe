@@ -31,6 +31,7 @@ import {
   type Jack,
   type Node,
   type Place,
+  type PatchRoute,
   type Route,
   type Plugged,
   type SetupClock,
@@ -41,6 +42,7 @@ import {
 import { listen, tone } from '../web/local/listen';
 import { hold } from './player';
 import { clocks } from './clock.svelte';
+import { patchbay } from './patch.svelte';
 import { states } from './states.svelte';
 import { devices } from './devices.svelte';
 import { editPage } from './pages.svelte';
@@ -54,7 +56,7 @@ import { wholeLoaderOf } from './drivers/wholes';
 import { keepText, keptText } from './kept';
 
 /** A setup's devices and routes: a page's, or the current one's. */
-export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock'>;
+export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch'>;
 /** A change to a setup's page: its text's rule, and what it says. */
 export type Edit = { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string };
 /** A setup's graph: its nodes and wires. */
@@ -67,7 +69,7 @@ class Setups {
   findings = $state.raw<Readonly<Record<string, string>>>({});
   /** The wire being checked now, by key. */
   checking = $state<string | null>(null);
-  /** The setup last loaded in this browser, by page name (decision 095): its devices are expected, and missed when away. */
+  /** The setup last loaded in this browser, by page name (decision 096): its devices are expected, and missed when away. */
   loaded = $state<string | undefined>(keptText('setup-loaded'));
 
   /** The loaded setup's page, while it is in the library. */
@@ -76,10 +78,11 @@ class Setups {
     return p?.kind === 'setup' ? (p as SetupPage) : undefined;
   }
 
-  /** The device pages expected now (decision 095): the loaded setup's, and the clock's leader and followers. */
+  /** The device pages expected now (decision 096): the loaded setup's, the clock's leader and followers, and the ends of the patch the app runs on (decision 095). */
   expected(): ReadonlySet<string> {
     const c = clocks.chosen;
-    return new Set([...(this.loadedPage()?.devices ?? []), ...(c ? [c.leader, ...c.followers] : [])].filter((n) => n !== COMPUTER));
+    const patch = patchbay.chosen.flatMap((r) => [r.from, r.to]);
+    return new Set([...(this.loadedPage()?.devices ?? []), ...(c ? [c.leader, ...c.followers] : []), ...patch].filter((n) => n !== COMPUTER));
   }
 
   /** The loaded setup let go of, or another taken as loaded. */
@@ -88,10 +91,23 @@ class Setups {
     keepText('setup-loaded', name);
   }
 
-  /** The setup of what is plugged in now: every device page online, on the clock the app runs on (decision 080). */
+  /** The setup of what is plugged in now: every device page online, on the clock and the patch the app runs on (decisions 080 and 095). */
   current(): SetupShape {
     const c = clocks.chosen;
-    return { ...currentSetup(devices.pages().filter((p) => devices.online(p))), ...(c ? { clock: c } : {}) };
+    const patch = patchbay.chosen;
+    return { ...currentSetup(devices.pages().filter((p) => devices.online(p))), ...(c ? { clock: c } : {}), ...(patch.length ? { patch } : {}) };
+  }
+
+  /** A setup's patch changed on its page, with an Undo (decision 096). */
+  setPatch(page: SetupPage, patch: readonly PatchRoute[]) {
+    const yaml = patch.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, patch }).patch : undefined;
+    const n = patch.length;
+    return editPage(
+      'Changing the patch…',
+      page,
+      (t) => withKey(t, 'patch', yaml),
+      n ? `${page.title} passes on ${n} crossing${n === 1 ? '' : 's'}.` : `${page.title} passes nothing on.`,
+    );
   }
 
   /** Where a setup's clock goes and what stands in its way (decision 080), each device's clock settings as its state knows them (decision 074), else as it leaves the factory. */

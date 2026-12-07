@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mergeWays, WayTallier } from './tally';
 
-describe("a port's traffic tallied (decision 095)", () => {
+describe("a port's traffic tallied (decision 096)", () => {
   it('counts what passes, active sensing left out', () => {
     const t = new WayTallier();
     t.take([0xfe], 1);
@@ -28,7 +28,7 @@ describe("a port's traffic tallied (decision 095)", () => {
     t.take([0xb0, 123, 0], 2);
     expect(t.state(2)).toMatchObject({ held: 1, cc: { number: 123, value: 0, channel: 1 } });
     t.take([0xfc], 3);
-    expect(t.state(3)).toMatchObject({ held: 0, transport: { what: 'stop', at: 3 } });
+    expect(t.state(3)).toMatchObject({ held: 0, run: { what: 'stop', at: 3 } });
   });
 
   it('says when each channel was last heard on', () => {
@@ -39,12 +39,12 @@ describe("a port's traffic tallied (decision 095)", () => {
     expect(s.channels.filter((x) => x !== undefined)).toHaveLength(1);
   });
 
-  it('follows a clock and its transport', () => {
+  it('follows a clock and its run', () => {
     const t = new WayTallier();
     t.take([0xfa], 0);
     for (let i = 0; i < 48; i++) t.take([0xf8], i * (60_000 / (24 * 120)));
     const s = t.state(1000);
-    expect(s.transport?.what).toBe('start');
+    expect(s.run?.what).toBe('start');
     expect(s.clock).toMatchObject({ running: true, bpm: 120 });
     expect(s.clockAt).toBeGreaterThan(900);
   });

@@ -1,11 +1,12 @@
 /**
- * What passes on a MIDI port one way, tallied for the MIDI tab's overview (decision 095): its clock followed (as
- * `clock.ts` does), its transport, the channels heard on, the notes held and the last one, the last control change. Read
+ * What passes on a MIDI port one way, tallied for the MIDI tab's overview (decision 096): its clock followed (as
+ * `clock.ts` does), its run, the channels heard on, the notes held and the last one, the last control change. Read
  * from the log's tap, never sent; times are handed in, in milliseconds, so nothing here keeps time itself.
  */
 import { ClockFollower, type ClockState } from './clock';
 
-export type Transport = 'start' | 'continue' | 'stop';
+/** A run's message: Start, Continue or Stop (MIDI's transport, which this project calls the clock's run, decision 095). */
+export type RunSaid = 'start' | 'continue' | 'stop';
 
 /** One way of one port (or of a device's ports, merged), at a moment. */
 export interface WayTally {
@@ -17,8 +18,8 @@ export interface WayTally {
   readonly clock?: ClockState;
   /** When a clock last ticked. */
   readonly clockAt?: number;
-  /** The transport last said (Start, Continue, Stop) and when. */
-  readonly transport?: { readonly what: Transport; readonly at: number };
+  /** Its run's last word (Start, Continue, Stop) and when. */
+  readonly run?: { readonly what: RunSaid; readonly at: number };
   /** When each channel (1 to 16, at 0 to 15) was last heard on, or undefined. */
   readonly channels: readonly (number | undefined)[];
   /** The last note played, and when. */
@@ -40,7 +41,7 @@ export class WayTallier {
   #count = 0;
   #at: number | undefined;
   #clockAt: number | undefined;
-  #transport: WayTally['transport'];
+  #run: WayTally['run'];
   #channels: (number | undefined)[] = Array.from({ length: 16 }, () => undefined);
   #note: WayTally['note'];
   #held = new Set<number>();
@@ -55,10 +56,10 @@ export class WayTallier {
     if (status >= 0xf0) {
       if (this.#clock.take(data, time)) this.#clocked = true;
       if (status === 0xf8) this.#clockAt = time;
-      else if (status === 0xfa) this.#transport = { what: 'start', at: time };
-      else if (status === 0xfb) this.#transport = { what: 'continue', at: time };
+      else if (status === 0xfa) this.#run = { what: 'start', at: time };
+      else if (status === 0xfb) this.#run = { what: 'continue', at: time };
       else if (status === 0xfc) {
-        this.#transport = { what: 'stop', at: time };
+        this.#run = { what: 'stop', at: time };
         this.#held.clear();
       }
       return;
@@ -86,7 +87,7 @@ export class WayTallier {
       ...(this.#at !== undefined ? { at: this.#at } : {}),
       ...(this.#clocked ? { clock: this.#clock.state(now) } : {}),
       ...(this.#clockAt !== undefined ? { clockAt: this.#clockAt } : {}),
-      ...(this.#transport ? { transport: this.#transport } : {}),
+      ...(this.#run ? { run: this.#run } : {}),
       channels: [...this.#channels],
       ...(this.#note ? { note: this.#note } : {}),
       held: this.#held.size,
@@ -103,7 +104,7 @@ export function mergeWays(a: WayTally, b: WayTally): WayTally {
   const at = max(a.at, b.at);
   const clockAt = max(a.clockAt, b.clockAt);
   const clock = !a.clock ? b.clock : !b.clock ? a.clock : (b.clockAt ?? 0) > (a.clockAt ?? 0) ? b.clock : a.clock;
-  const transport = later(a.transport, b.transport);
+  const run = later(a.run, b.run);
   const note = later(a.note, b.note);
   const cc = later(a.cc, b.cc);
   return {
@@ -111,7 +112,7 @@ export function mergeWays(a: WayTally, b: WayTally): WayTally {
     ...(at !== undefined ? { at } : {}),
     ...(clock ? { clock } : {}),
     ...(clockAt !== undefined ? { clockAt } : {}),
-    ...(transport ? { transport } : {}),
+    ...(run ? { run } : {}),
     channels: a.channels.map((t, i) => max(t, b.channels[i])),
     ...(note ? { note } : {}),
     held: a.held + b.held,

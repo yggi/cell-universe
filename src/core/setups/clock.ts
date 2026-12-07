@@ -178,3 +178,22 @@ export function clockPaths(
 
   return { carries: [...carries], follows, problems };
 }
+
+/** A node's part in a setup's clock, as its graph draws it (decision 095). */
+export interface ClockRole {
+  /** It leads; it follows, the clock reaching it; or it is chosen to follow and nothing reaches it. */
+  readonly role: 'leads' | 'follows' | 'waits';
+  /** Said on the node: `leads · 120 BPM`, `follows`, `no clock reaches it`. */
+  readonly words: string;
+}
+
+/** Each node's part in a setup's clock, by id: the leader at a tempo where one is known, those it reaches, those it doesn't. */
+export function clockRoles(clock: SetupClock | undefined, paths: ClockPaths, bpm?: number): Readonly<Record<string, ClockRole>> {
+  if (!clock) return {};
+  const roles: Record<string, ClockRole> = {};
+  const tempo = bpm ?? clock.tempo;
+  roles[clock.leader] = { role: 'leads', words: `leads${tempo !== undefined ? ` · ${Math.round(tempo * 10) / 10} BPM` : ''}` };
+  for (const f of paths.follows) if (f.node !== clock.leader) roles[f.node] = { role: 'follows', words: 'follows' };
+  for (const f of clock.followers) if (!roles[f]) roles[f] = { role: 'waits', words: 'no clock reaches it' };
+  return roles;
+}
