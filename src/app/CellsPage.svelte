@@ -142,7 +142,7 @@
     color: var(--warn);
   }
   .ok {
-    color: var(--ok);
+    color: var(--soft);
   }
   .code {
     font: 0.8rem/1.45 var(--mono);

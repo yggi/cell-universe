@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readEntry, type LibraryPage } from '../format/library';
+import { fencedParts } from './fences';
 import { viewPage, viewPagesToWrite, viewQuery } from './views';
 
 const page = (name: string, text: string) => (readEntry(name, text) as { page: LibraryPage }).page;
@@ -11,11 +12,18 @@ const VIEWS = [
 describe('the views as pages', () => {
   it('writes each view once, as a note with its query', () => {
     const files = viewPagesToWrite([], VIEWS);
-    expect(files.map((f) => f.path)).toEqual(['views/scores.md', 'views/recordings.md']);
+    expect(files.map((f) => f.path)).toEqual(['views/scores.md', 'views/recordings.md', 'views/screens/home.md']);
     const p = page('views/scores', files[0]!.data as string);
     expect(p.kind).toBe('prose');
     expect(p.title).toBe('Scores');
     expect(viewQuery(p, 'scores').text).toBe('scores where listed group by folder');
+  });
+  it('writes the home as a screen in its layout, its blocks each in an area (decision 087)', () => {
+    const home = page('views/screens/home', viewPagesToWrite([], VIEWS).at(-1)!.data as string);
+    expect(home.title).toBe('Home');
+    expect(home.meta.layout).toBe('control-room');
+    const blocks = fencedParts(home.body, ['setup', 'lamps', 'journal', 'gauges']).flatMap((p) => ('fence' in p ? [`${p.fence}@${p.args.area}`] : []));
+    expect(blocks).toEqual(['setup@mimic', 'lamps@annunciator', 'journal@journal', 'gauges@gauges']);
   });
   it('writes none once the library has any view of the person’s', () => {
     const mine = page('views/scores', viewPage('scores', 'Scores', 'scores').data as string);

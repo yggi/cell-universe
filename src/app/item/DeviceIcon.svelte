@@ -1,9 +1,10 @@
 <script lang="ts">
   // A device's icon (cell-universe#60): its look as its driver declares it (`src/core/devices/look.ts`), drawn with what
   // is known of it now: dim while it isn't there, a light while it is, a ring while it is read; a knob turned and a fader
-  // set where its parameter is known (decision 074), a button lit while its switch is on, a pad or a key lit as a note
-  // passes on its ports. One drawing in every size: a card's, a pill's, a setup's node.
+  // set where its parameter is known (decision 074), a button lit while its switch is on, a pad or a key lit in the
+  // note's pitch colour as it passes on its ports (decision 087: no green for online, the device itself drawn solid). One drawing in every size: a card's, a pill's, a setup's node.
   import { lookHeight, lookOf, spread, type DevicePage, type Driver, type Found, type LookPart, type ParameterDomain } from '../../core';
+  import { pitchHex } from '@yggi/cell-ui/dsp';
   import { activity } from '../activity.svelte';
   import { states } from '../states.svelte';
 
@@ -60,7 +61,17 @@
   const what = $derived(`${driver ? `${driver.maker} ${driver.name}` : 'A device'}, ${reading ? 'being read' : online ? 'online' : 'offline'}`);
 </script>
 
-<svg class="icon" class:online class:reading viewBox="-2 -2 104 {H + 4}" style:height="{height}px" style:width="{(height * 104) / (H + 4)}px" role="img" aria-label={what}>
+<svg
+  class="icon"
+  class:online
+  class:reading
+  style:--hit={passing?.note !== undefined ? pitchHex(60 + (passing.note % 12)) : 'var(--accent)'}
+  viewBox="-2 -2 104 {H + 4}"
+  style:height="{height}px"
+  style:width="{(height * 104) / (H + 4)}px"
+  role="img"
+  aria-label={what}
+>
   <title>{what}</title>
   {#if look.body !== 'none'}<rect class="body" x="0" y="0" width="100" height={H} rx="4" fill={look.body} />{/if}
   {#each look.parts as p, n (n)}
@@ -89,21 +100,13 @@
       {/each}
     {:else if p.kind === 'buttons'}
       {#each grid(p) as c (c.i)}
-        <rect
-          x={c.x}
-          y={c.y}
-          width={c.w}
-          height={c.h}
-          rx="0.8"
-          fill={on(p.bind?.[c.i]) ? (p.lit ?? 'var(--accent)') : (p.fill ?? look.ink)}
-          opacity={on(p.bind?.[c.i]) ? 1 : 0.55}
-        />
+        <rect x={c.x} y={c.y} width={c.w} height={c.h} rx="0.8" fill={on(p.bind?.[c.i]) ? (p.lit ?? 'var(--hit)') : (p.fill ?? look.ink)} opacity={on(p.bind?.[c.i]) ? 1 : 0.55} />
       {/each}
     {:else if p.kind === 'pads'}
       {@const cells = grid(p)}
       {@const lit = passing?.note !== undefined ? passing.note % cells.length : -1}
       {#each cells as c (c.i)}
-        <rect x={c.x} y={c.y} width={c.w} height={c.h} rx="1" fill={c.i === lit ? (p.lit ?? 'var(--accent)') : (p.fill ?? look.ink)} class:hit={c.i === lit} />
+        <rect x={c.x} y={c.y} width={c.w} height={c.h} rx="1" fill={c.i === lit ? (p.lit ?? 'var(--hit)') : (p.fill ?? look.ink)} class:hit={c.i === lit} />
       {/each}
     {:else if p.kind === 'keys'}
       {@const kw = p.w / p.count}
@@ -135,8 +138,8 @@
     overflow: visible;
   }
   .icon:not(.online) {
-    opacity: 0.45;
-    filter: grayscale(0.7);
+    opacity: 0.4;
+    filter: grayscale(1);
   }
   .body {
     stroke: color-mix(in srgb, var(--text) 18%, transparent);
@@ -156,8 +159,8 @@
     fill: #0d1512;
   }
   .glow {
-    fill: #49d69a;
-    opacity: 0.6;
+    fill: #dfe5ec;
+    opacity: 0.55;
   }
   .pointer {
     stroke: #fff;
@@ -189,7 +192,7 @@
   }
   .white.hit,
   .black.hit {
-    fill: var(--accent);
+    fill: var(--hit);
   }
   .socket {
     fill: #0f1013;
@@ -198,10 +201,10 @@
     fill: var(--faint);
   }
   .online .led {
-    fill: var(--ok);
+    fill: var(--soft);
   }
   .online .led.rx,
   .online .led.tx {
-    fill: var(--accent);
+    fill: var(--text);
   }
 </style>

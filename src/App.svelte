@@ -3,6 +3,8 @@
   import { untrack } from 'svelte';
   import Icon from './app/Icon.svelte';
   import Spinner from './ui/Spinner.svelte';
+  import Hairline from './ui/Hairline.svelte';
+  import { playback } from './app/playback.svelte';
   // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and the side
   // pane, its tabs the bar's icons (decision 076). A pane the screen has no room for is a drawer, opened from the bar.
   import Side from './app/side/Side.svelte';
@@ -154,6 +156,11 @@
       <span><Icon name="search" size="1em" /><span class="wide">Go to…</span></span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
     <SideTabs />
+    <!-- the bar's hairline (decision 087): the beat while the clock runs, steady while something plays, turning while
+         the app works, and nothing while all rests -->
+    {#if clocks.run}<Hairline motion="throbbing" intensity="bright" beat={60_000 / clocks.run.bpm} />
+    {:else if playback.now}<Hairline intensity="bright" />
+    {:else if session.busy}<Hairline motion="rotating" />{/if}
   </header>
 
   {#if treeFixed.current}
@@ -171,7 +178,7 @@
         <button class="ghost" aria-label="Dismiss" onclick={() => session.dismissProblems()}><Icon name="close" /></button>
       </div>
     {/if}
-    <div class="inner">
+    <div class="inner" class:full={screen?.full && !page && !route.page}>
       <!-- a view that fails says so and the rest of the app goes on; its error among the problems, to be retried -->
       <svelte:boundary onerror={report('This view')}>
         <!-- the view's screen, as its provider declares it (decision 042) -->
@@ -290,6 +297,7 @@
   }
   .bar {
     grid-area: bar;
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -314,10 +322,11 @@
     font-weight: 800;
     margin-left: 0.45em;
   }
+  /* the mark: the spectrum, the app's signature, in a square */
   .mark {
     width: 10px;
     height: 10px;
-    background: var(--accent);
+    background: var(--spectrum);
   }
   .status {
     flex: 1;
@@ -336,7 +345,7 @@
     white-space: nowrap;
   }
   .status.busy {
-    color: var(--accent);
+    color: var(--text);
   }
   .find {
     display: flex;
@@ -420,6 +429,17 @@
   .inner {
     padding: 1rem clamp(12px, 2vw, 1.75rem) 3rem;
     max-width: 78rem;
+  }
+  /* a screen that fills the view (decision 087): all of it in sight, its parts scrolling inside themselves */
+  .inner.full {
+    height: 100%;
+    max-width: none;
+    padding: 10px clamp(10px, 1.2vw, 16px);
+  }
+  @media (max-width: 760px) {
+    .inner.full {
+      height: auto;
+    }
   }
   .failed {
     border: 1px solid var(--warn);

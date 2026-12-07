@@ -76,6 +76,7 @@ try {
   check(
     [
       'library_overview',
+      'status_read',
       'library_query',
       'library_page',
       'devices',
@@ -97,6 +98,8 @@ try {
     `the tab's tools are listed: ${names.join(', ')}`,
   );
 
+  const lamps = await call('status_read');
+  check(!lamps.isError && /"id": ?"midi"/.test(lamps.content[0].text) && /"state"/.test(lamps.content[0].text), 'status_read reads the lamps');
   const overview = await call('library_overview');
   check(!overview.isError && /"places"/.test(overview.content[0].text), 'library_overview reads the library');
   const views = await call('library_query', { query: 'page where name ~ "views/" order by name limit 3 select folder' });
@@ -111,7 +114,7 @@ try {
   check(near.isError && /Nearest: .*views\/recordings/.test(near.content[0].text), 'a page that isn’t there is answered with the nearest');
   const devs = await call('devices');
   check(!devs.isError && /devices are plugged in/.test(devs.content[0].text), 'devices reads the devices');
-  check(/answered 7 calls, the last devices/.test(await group.innerText()), 'the tab shows what it answered');
+  check(/answered 8 calls, the last devices/.test(await group.innerText()), 'the tab shows what it answered');
 
   // ── what changes the library, each change in its one history (decision 062) ─────────────────────────────────────
   const field = (r, key) => new RegExp(`"${key}": ?"?([^",\n]+)"?`).exec(r.content[0].text)?.[1];

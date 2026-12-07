@@ -19,8 +19,8 @@ const TAKES = 30;
 const DRAWN_AT_MOST = 120;
 /** Opening a view draws the shell's view afresh: 0 to 65 ms with 30 recordings (2026-12-06), so its bound is wider than a scroll's. */
 const OPEN_AT_MOST = 100;
-/** The kinds' views, each a page in `views/` (decision 044). */
-const VIEWS = ['bundles', 'crates', 'data', 'instruments', 'processors', 'recordings', 'repositories', 'scores'];
+/** The kinds' views, each a page in `views/` (decision 044), and the screens' folder, the home in it (decision 087). */
+const VIEWS = ['bundles', 'crates', 'data', 'instruments', 'processors', 'recordings', 'repositories', 'scores', 'screens'];
 
 const fail = [];
 const step = (what) => console.log(`… ${what}`);

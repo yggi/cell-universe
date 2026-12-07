@@ -28,6 +28,7 @@ snapshots/         bundles of what a device held when it was read
 crates/            crates: pages by the owner's choosing
 traces/            recordings of the wire, each a page beside its .midi-trace.json
 views/             the kinds' views, each a note whose first query the view runs (decision 044)
+views/screens/     the screens, the home among them: notes in a layout, their blocks in its areas (decision 087)
 ```
 
 ## The library's page
@@ -77,6 +78,7 @@ A page's `kind` is one of ten: five **items**, by what flows in and out, two tha
 A page with no `kind` and a ` ```cells ` block is a **cells page**, read as a score: a **fragment** when its frontmatter has an `id`, else a **piece** (cells decisions 047 and 082); a person may tell it it is an instrument or a processor.
 A cells page is stored exactly as cells writes it; cell-universe reads keys cells already keeps (`title`, `tags`) and adds none cells would need ([decision 008](decisions/008-the-users-fragments-live-here.md)).
 Any other page is **prose**: kept, linked, shown, and never an item.
+Its fenced blocks are drawn by the app where it knows their name (` ```query `, ` ```setup `, ` ```lamps `, ` ```journal `, ` ```gauges `), the words after the name their arguments (`area=mimic`), and its `layout:` names how they are placed ([decision 087](decisions/087-grey-a-chromatic-hairline-and-the-home-a-control-room.md)); SilverBullet shows them as code, and no version is added, since a reader that doesn't know them reads a note.
 
 ### Keys every kind may have
 

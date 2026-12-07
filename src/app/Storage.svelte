@@ -118,7 +118,7 @@
     font-size: 0.8rem;
   }
   .ok {
-    color: var(--ok);
+    color: var(--soft);
   }
   .warn {
     color: var(--warn);

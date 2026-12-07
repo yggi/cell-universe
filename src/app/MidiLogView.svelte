@@ -319,8 +319,8 @@
     padding: 0 0.35rem;
   }
   .tag.learned {
-    border-color: var(--ok);
-    color: var(--ok);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .part {
     color: var(--faint);
