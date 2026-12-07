@@ -84,6 +84,8 @@ function controlNamed(info: SequenceDevice, name: string): NamedControl | string
 
 const byte = (v: number) => Math.max(0, Math.min(127, Math.round(v)));
 const status = (kind: number, channel: number) => kind | ((channel - 1) & 0x0f);
+/** A note-on on a channel (1–16): what a note control plays, as a sequence sends it and an agent is told it is asked first. */
+export const noteOn = (channel: number, note: number, velocity = 100): number[] => [status(0x90, channel), note & 0x7f, byte(velocity)];
 const FULL = 16383;
 
 /**
@@ -193,7 +195,7 @@ export function planSequence(steps: readonly SequenceStep[], info: (device: stri
       const length = s.length ?? NOTE_MS;
       if (!(velocity >= 1 && velocity <= 127)) return { problem: `${at}: a velocity of ${velocity}, not within 1–127` };
       if (!(length >= 1 && s.at + length <= MAX_SEQUENCE_MS)) return { problem: `${at}: a note of ${length} ms, past the sequence’s ${MAX_SEQUENCE_MS / 60_000} minutes` };
-      push(s.at, [status(0x90, channel), note, byte(velocity)], `${name} played`);
+      push(s.at, noteOn(channel, note, velocity), `${name} played`);
       events.push({ at: s.at + length, kind: 'midi', device: s.device, data: [status(0x80, channel), note, 0], what: `${name} let go` });
     }
     for (const caution of d.cautions) if (sent.some((m) => caution.matches(m))) asks.set(`${s.device} ${caution.id}`, { device: s.device, caution });

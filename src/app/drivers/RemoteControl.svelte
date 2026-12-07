@@ -15,7 +15,7 @@
   import DeviceFace from './DeviceFace.svelte';
   import { channelsOf, programChange, type Caution, type DevicePage, type RemoteControl } from '../../core';
   import { devices } from '../devices.svelte';
-  import { keepJson, keepText, keptJson } from '../kept';
+  import { keepUnasked, unasked } from '../kept';
   import { channelsSet, keepChannels } from './channels';
 
   let { page, control, Screen }: { page: DevicePage; control: RemoteControl; Screen?: Component<ScreenProps> } = $props();
@@ -41,12 +41,7 @@
   const cautions = $derived(control.cautions?.(channels) ?? []);
 
   // Asking first (decision 022): a caution said yes to this visit, or never to be asked again (kept in this browser).
-  const QUIET = 'remote-control.unasked';
-  const readQuiet = (): string[] => {
-    const v = keptJson(QUIET);
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
-  };
-  let quiet = $state(readQuiet());
+  let quiet = $state(unasked());
   let allowed = $state<Record<string, boolean>>({});
   /** What waits for an answer: the caution, and the last message of each kind touched meanwhile (a knob's last value). */
   let pending = $state<{ caution: Caution; messages: Record<string, readonly number[]> } | null>(null);
@@ -72,14 +67,14 @@
     allowed = { ...allowed, [caution.id]: true };
     if (always) {
       quiet = [...new Set([...quiet, caution.id])];
-      keepJson(QUIET, quiet);
+      keepUnasked(quiet);
     }
     Object.values(messages).forEach(out);
   }
   function askAgain(): void {
     quiet = [];
     allowed = {};
-    keepText(QUIET, undefined);
+    keepUnasked([]);
   }
   const quietHere = $derived(cautions.filter((c) => quiet.includes(c.id)).length);
   $effect(() => {

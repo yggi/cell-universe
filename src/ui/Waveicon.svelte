@@ -30,7 +30,18 @@
   });
 </script>
 
-<svg class="wave" class:pending={!path} bind:this={el} {width} {height} viewBox="0 0 {width} {height}" aria-hidden="true">
+<!-- a wide icon's bars as wide as its columns allow, so a card's waveform reads as one -->
+<svg
+  class="wave"
+  class:pending={!path}
+  bind:this={el}
+  {width}
+  {height}
+  viewBox="0 0 {width} {height}"
+  preserveAspectRatio="none"
+  style:stroke-width={outline?.length ? Math.max(1.4, (width / outline.length) * 0.6) : undefined}
+  aria-hidden="true"
+>
   {#if path}<path d={path} />{:else}<line x1="0" x2={width} y1={height / 2} y2={height / 2} />{/if}
 </svg>
 

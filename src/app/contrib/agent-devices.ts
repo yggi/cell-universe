@@ -11,6 +11,7 @@ import {
   controlMessages,
   driverOf,
   newCrate,
+  noteOn,
   said,
   type DevicePage,
   type NamedControl,
@@ -76,7 +77,7 @@ const deviceControls: AgentTool = {
     if (typeof info === 'string') throw new Error(`${info}.`);
     const driver = driverOf(page.driver);
     const asked = (c: NamedControl) => {
-      const m = c.kind === 'note' ? { messages: [[0x90 | (c.channel - 1), c.number!, 100]] } : controlMessages(c, 64);
+      const m = c.kind === 'note' ? { messages: [noteOn(c.channel, c.number!)] } : controlMessages(c, 64);
       return typeof m === 'string' ? undefined : info.cautions.find((x) => m.messages.some((d) => x.matches(d)))?.says;
     };
     const controls = info.controls.map((c) => {

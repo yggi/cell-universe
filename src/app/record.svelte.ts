@@ -172,12 +172,28 @@ class Recorder {
   /** Who the takes now under way are kept for: the agent's sequence marks its own (decision 063). */
   #by: By = 'person';
 
-  /** Opened on an input by its id ('' the default), unless it is open there already; why not, thrown. */
-  async openOn(deviceId: string): Promise<void> {
-    if (this.capture && this.deviceId === deviceId) return;
+  /**
+   * Opened for a sequence's takes on an input by its id ('' the default), unless it is open there already; why not,
+   * thrown, and refused while the person is armed or taking a take of their own. What it returns puts Record back as the
+   * person left it: the input they had open, or none.
+   */
+  async openOn(deviceId: string): Promise<() => Promise<void>> {
+    if (this.mode !== 'preview') throw new Error('The person is recording in Record (armed or taking a take): a sequence’s take waits until they stop.');
+    const was = { deviceId: this.deviceId, open: !!this.capture };
+    const back = async () => {
+      if (this.mode !== 'preview' || (was.open && this.deviceId === was.deviceId)) return;
+      this.deviceId = was.deviceId;
+      if (was.open) await this.open();
+      else this.close();
+    };
+    if (this.capture && this.deviceId === deviceId) return back;
     this.deviceId = deviceId;
     await this.open();
-    if (!this.capture) throw new Error(this.error || 'The input could not be opened.');
+    if (!this.capture) {
+      await back();
+      throw new Error(this.error || 'The input could not be opened.');
+    }
+    return back;
   }
 
   /**

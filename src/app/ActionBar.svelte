@@ -1,5 +1,6 @@
 <script lang="ts">
   import { typing } from '../ui/typing';
+  import { inView } from '../ui/inView';
   // The actions for where the person is (decision 034), as providers declared them: the primary filled and first,
   // those shown beside it, the rest behind ⋯, the dangerous last. A key an action names runs it here.
   import { actionsHere, type AnyAction as Action, type Subject } from './contrib';
@@ -63,7 +64,7 @@
         <button class="dots" aria-haspopup="menu" aria-expanded={open} aria-label="More actions" title="More" onclick={() => (open = !open)}><Icon name="more" /></button>
         {#if open}
           <!-- svelte-ignore a11y_interactive_supports_focus -->
-          <div class="menu" role="menu" tabindex="-1" onkeydown={menuKeys}>
+          <div class="menu" role="menu" tabindex="-1" onkeydown={menuKeys} use:inView>
             {#each more as a (a.id)}
               <button role="menuitem" class:danger={a.danger} disabled={off(a)} onclick={() => run(a)}>
                 <span>{a.label}</span>{#if a.key}<kbd>{a.key}</kbd>{:else if a.hint}<span class="hint">{a.hint}</span>{/if}

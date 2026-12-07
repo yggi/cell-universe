@@ -60,7 +60,7 @@ function nodeOf(graph: Graph, name: unknown): string {
   if (n === COMPUTER || n === 'the computer' || n === 'this computer') return COMPUTER;
   const hit = graph.nodes.find((x) => x.id.toLowerCase() === n || x.title.toLowerCase() === n || x.id.split('/').pop()!.toLowerCase() === n);
   if (hit) return hit.id;
-  const page = devices.pages().find((p) => p.name.toLowerCase() === n || p.title.toLowerCase() === n);
+  const page = deviceNamed(n);
   if (page) return page.name;
   throw new Error(`No device ${String(name)} in the setup; its devices: ${graph.nodes.map((x) => x.title).join(', ')}.`);
 }
@@ -159,9 +159,7 @@ const setupPaths: AgentTool = {
     const s = setupOf(args.setup);
     let shape = s.shape;
     // a device named that isn't in the setup yet is taken in, so a cable to it can be proposed
-    const extra = [args.from, args.to, args.via]
-      .filter((x) => x !== undefined)
-      .map((x) => devices.pages().find((p) => p.name === String(x) || p.title.toLowerCase() === String(x).toLowerCase())?.name);
+    const extra = [args.from, args.to, args.via].filter((x) => x !== undefined).map((x) => deviceNamed(String(x))?.name);
     const missing = extra.filter((n): n is string => !!n && !shape.devices.includes(n));
     if (missing.length) shape = { ...shape, devices: [...shape.devices, ...missing] };
     const graph = setups.graph(shape);
@@ -260,7 +258,7 @@ const midiListen: AgentTool = {
     open();
     const page = deviceNamed(String(args.device));
     if (!page) throw new Error(`No device ${String(args.device)}: the devices tool lists them.`);
-    if (!devices.foundFor(page)) throw new Error(`${page.title} isn’t plugged in over MIDI, or MIDI isn’t allowed in this tab yet.`);
+    if (!devices.foundFor(page)?.input) throw new Error(`${page.title} isn’t plugged in over MIDI, or MIDI isn’t allowed in this tab yet.`);
     const length = Math.min(MAX_LISTEN_MS, Math.max(500, Number(args.length ?? LISTEN_MS)));
     const heard: { data: number[]; at: number }[] = [];
     const t0 = performance.now();

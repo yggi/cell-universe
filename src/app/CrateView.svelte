@@ -3,18 +3,16 @@
   // A crate's members (decision 026): in its order, as a list or as tiles, narrowed to one kind; dragged into a new
   // order or moved with Alt and the arrows; put in order once by title, kind, length or when added; pages added from a
   // picker or dropped from the tree; some ticked and taken out, or put in a bundle or another crate.
-  import { isItem, KEPT_ORDERS, orderOf, ORDERS, type CratePage, type LibraryPage, type Order } from '../core';
-  import { sourceOf } from '../web/renditions';
-  import { play } from './audio';
+  import { KEPT_ORDERS, orderOf, ORDERS, type CratePage, type Order } from '../core';
   import { dialogs } from './dialogs.svelte';
   import { KIND_ORDER, pluralOf, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
   import { addToCrate, crateable, setMembers, sortCrate } from './organize.svelte';
-  import { viewOf, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
   import { selection } from './selection.svelte';
   import SelectionBar from './SelectionBar.svelte';
-  import Waveicon from './Waveicon.svelte';
+  import ItemCard from './item/ItemCard.svelte';
+  import ItemPill from './item/ItemPill.svelte';
   import { carries, carry, taken, takenPages } from './dnd';
   import { keepText, keptText } from './kept';
 
@@ -92,10 +90,6 @@
       `${names.length === 1 ? (get(names[0]!)?.title ?? names[0]) : `${names.length} pages`} taken out of ${page.title}.`,
     ).then(() => selection.drop(names));
   const tick = (name: string) => selection.toggle(name);
-  const audible = (p: LibraryPage | undefined) => !!p && p.kind === 'recording' && 'attachment' in p && !!p.attachment;
-  const hear = async (p: LibraryPage) => {
-    if (session.store && isItem(p)) play(await sourceOf(session.store, p));
-  };
   const LABEL: Record<Order, string> = { title: 'By title', kind: 'By kind', length: 'By length', added: 'Newest first', reverse: 'Turned round' };
 </script>
 
@@ -183,20 +177,23 @@
           }
         }}
       >
-        <input type="checkbox" checked={selection.has(r.name)} onchange={() => tick(r.name)} aria-label="Tick {r.p?.title ?? r.name}" />
-        {#if mode === 'list'}<span class="grip" aria-hidden="true"><Icon name="grip" /></span><span class="i num">{String(r.i + 1).padStart(2, '0')}</span>{/if}
-        {#if r.p}<KindTag page={r.p} />{/if}
-        {#if r.p}<Waveicon page={r.p} width={mode === 'tiles' ? 96 : 28} height={mode === 'tiles' ? 28 : 14} />{/if}
-        <a class="t" href={hrefOf(viewOf(r.p?.kind ?? ''), r.name)} class:gone={!r.p}>{r.p?.title ?? `${r.name} (gone)`}</a>
-        {#if r.p && lengthOf(r.p) !== undefined}<span class="num soft len">{seconds(lengthOf(r.p))}</span>{/if}
-        <span class="row-tools">
-          {#if audible(r.p)}<button class="ghost" aria-label="Play {r.p!.title}" onclick={() => hear(r.p!)}><Icon name="play" /></button>{/if}
-          {#if mode === 'list' && !only}
-            <button class="ghost" aria-label="Up" disabled={session.busy || r.i === 0} onclick={() => moveBy(r.i, -1)}>↑</button>
-            <button class="ghost" aria-label="Down" disabled={session.busy || r.i === members.length - 1} onclick={() => moveBy(r.i, 1)}>↓</button>
-          {/if}
-          <button class="ghost" aria-label="Take out {r.p?.title ?? r.name}" disabled={session.busy} onclick={() => takeOut([r.name])}><Icon name="close" /></button>
-        </span>
+        {#snippet tick_()}<input type="checkbox" checked={selection.has(r.name)} onchange={() => tick(r.name)} aria-label="Tick {r.p?.title ?? r.name}" />{/snippet}
+        {#snippet tools()}
+          <span class="row-tools">
+            {#if mode === 'list' && !only}
+              <button class="ghost updown" aria-label="Up" disabled={session.busy || r.i === 0} onclick={() => moveBy(r.i, -1)}>↑</button>
+              <button class="ghost updown" aria-label="Down" disabled={session.busy || r.i === members.length - 1} onclick={() => moveBy(r.i, 1)}>↓</button>
+            {/if}
+            <button class="ghost" aria-label="Take out {r.p?.title ?? r.name}" disabled={session.busy} onclick={() => takeOut([r.name])}><Icon name="close" /></button>
+          </span>
+        {/snippet}
+        {#if mode === 'tiles'}
+          <ItemCard page={r.p} name={r.name} lead={tick_} trail={tools} />
+        {:else}
+          {@render tick_()}
+          <span class="grip" aria-hidden="true"><Icon name="grip" /></span><span class="i num">{String(r.i + 1).padStart(2, '0')}</span>
+          <ItemPill page={r.p} name={r.name} kind={!only} trail={tools} />
+        {/if}
       </li>
     {/each}
     {#if !only}
@@ -299,13 +296,8 @@
     border: 1px solid var(--line-strong);
     min-width: 0;
   }
-  ol.tiles li input {
-    position: absolute;
-    right: 0.5rem;
-    top: 0.5rem;
-  }
-  ol.tiles .row-tools {
-    margin-left: 0;
+  ol.tiles li:not(.end) {
+    align-items: stretch;
   }
   ol.tiles li.end {
     justify-content: center;
@@ -337,26 +329,6 @@
     font-size: 0.8rem;
     min-width: 1.6rem;
   }
-  .t {
-    flex: 1;
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text);
-    text-decoration: none;
-    font-weight: 500;
-  }
-  .t:hover {
-    color: var(--accent);
-  }
-  .t.gone {
-    color: var(--warn);
-  }
-  .len {
-    font-size: 0.8rem;
-  }
   .row-tools {
     display: flex;
     gap: 2px;
@@ -370,6 +342,13 @@
   .hint {
     font-size: 0.78rem;
     margin: 0;
+  }
+  /* a phone moves a member by dragging it; its title before the arrows */
+  @media (max-width: 640px) {
+    .updown,
+    .grip {
+      display: none;
+    }
   }
   @media (pointer: coarse) {
     .row-tools button {

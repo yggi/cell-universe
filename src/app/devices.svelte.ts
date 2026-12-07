@@ -20,6 +20,7 @@ import {
   type DevicePage,
   type DeviceState,
   type Found,
+  type ItemPage,
   type Link,
   type Placement,
   type Progress,
@@ -150,6 +151,17 @@ class Devices {
     return live ? { facts: live.state.facts.map((f) => [f.label, f.value] as const), placements: live.state.placements, at: live.at, saved: false } : null;
   }
 
+  /**
+   * What is on a device, slot by slot, as it was last read or is held live: each slot's name and the library's page kept
+   * for it (by its hash) when there is one. The tree's "On it" and the device page's both read this.
+   */
+  onIt(page: DevicePage): { readonly placement: Placement; readonly page?: ItemPage }[] {
+    const placements = this.holdingOf(page)?.placements ?? [];
+    if (!placements.length) return [];
+    const byHash = new Map(session.pages.filter(isItem).flatMap((x) => (x.hash ? [[x.hash, x] as const] : [])));
+    return placements.map((placement) => ({ placement, page: placement.item ? byHash.get(placement.item) : undefined }));
+  }
+
   /** Adds a device found on MIDI ports, on audio ports, or both, as a page. */
   add(found: { readonly midi?: Found; readonly audio?: AudioFound }): Promise<boolean> {
     const name = (found.midi ?? found.audio)?.name ?? 'a device';
@@ -197,8 +209,8 @@ class Devices {
   }
 
   /**
-   * A remote's message sent to a device's output (decision 020): a note or a control change, and nothing else, so a
-   * panel can never send SysEx or a program change through here. `at` sends it then, on `performance.now()`'s clock (a
+   * A remote's message sent to a device's output (decision 020): a note, a control change or a program change, as
+   * `isLive` holds, so a panel can never send SysEx through here. `at` sends it then, on `performance.now()`'s clock (a
    * sequence's step, decision 063). Returns whether it went out.
    */
   play(page: DevicePage, data: readonly number[], at?: number): boolean {
