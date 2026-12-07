@@ -3,7 +3,7 @@
   // computer and the routes the person declared, each absent, unverified, verified or failed, checked here where it can
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
   // sentence. On a setup's page, routes are added and removed, or drawn on the graph from one node to another. Its
-  // clock (decision 077): who leads and who follows, the wires that carry it lit, what stands in its way in words, and
+  // clock (decision 079): who leads and who follows, the wires that carry it lit, what stands in its way in words, and
   // the app run on it; on the current setup, the app's own clock.
   import {
     COMPUTER,
@@ -11,8 +11,10 @@
     SIGNALS,
     TEMPO_RANGE,
     listenPath,
+    routeEnd,
     stateOf,
     type Anchor,
+    type Node,
     type Route,
     type SetupClock,
     type SetupPage,
@@ -67,6 +69,8 @@
     const { tempo: _, ...rest } = c;
     changeClock(v >= TEMPO_RANGE.lo && v <= TEMPO_RANGE.hi ? { ...rest, tempo: Math.round(v * 10) / 10 } : rest);
   }
+  /** A wire's end in words: at the computer's own interface, that interface (cell-universe#80). */
+  const end = (w: Wire, n: string) => setups.title(n === COMPUTER && w.port ? w.port : n);
   const SAY: Record<WireState, string> = { verified: 'checked', failed: 'failed', unverified: 'unverified', absent: 'absent' };
 
   async function checkAll() {
@@ -90,17 +94,24 @@
   let out = $state('');
   let into = $state('');
   /** A route drawn on the graph from an output to an input: its signal and its jacks are known, so it is added, with an Undo. */
-  function drawn(a: { node: string; anchor?: Anchor }, b: { node: string; anchor?: Anchor }) {
-    if (!page || !a.anchor || !b.anchor) return;
-    const words = (x: Anchor) => (x.stream.id ? x.label : x.jack.label);
-    void setups.addRoute(page, { from: a.node, to: b.node, signal: a.anchor.stream.signal as Signal, out: words(a.anchor), in: words(b.anchor) });
+  function drawn(a: { node: Node; anchor: Anchor }, b: { node: Node; anchor: Anchor }) {
+    if (!page) return;
+    // an end at the computer's own interface is written as that interface's page and its jack (cell-universe#80)
+    const x = routeEnd(a.node, a.anchor);
+    const y = routeEnd(b.node, b.anchor);
+    void setups.addRoute(page, { from: x.node, to: y.node, signal: a.anchor.stream.signal as Signal, out: x.words, in: y.words });
   }
   // the jacks the form suggests: the from device's outputs and the to device's inputs that carry the signal
-  const jackWords = (node: string, direction: 'in' | 'out') => [
-    ...new Set(
-      (graph.nodes.find((n) => n.id === node)?.anchors ?? []).filter((a) => a.stream.signal === signal && a.stream.direction === direction && !a.jack.usb).map((a) => a.jack.label),
-    ),
-  ];
+  // (one of the computer's own interfaces has its jacks on the computer, said in its own words: cell-universe#80)
+  const jackWords = (node: string, direction: 'in' | 'out') => {
+    const computer = graph.nodes.find((n) => n.id === COMPUTER)!;
+    const own = !graph.nodes.some((n) => n.id === node) && Object.values(computer.ports ?? {}).some((p) => p.device === node);
+    const at = own ? computer : graph.nodes.find((n) => n.id === node);
+    const fits = (at?.anchors ?? []).filter(
+      (a) => a.stream.signal === signal && a.stream.direction === direction && !a.jack.usb && (!own || at!.ports?.[a.jack.id]?.device === node),
+    );
+    return [...new Set(fits.map((a) => routeEnd(at!, a).words))];
+  };
   const outs = $derived(jackWords(from, 'out'));
   const ins = $derived(jackWords(to, 'in'));
   const listId = $props.id();
@@ -149,7 +160,7 @@
       <span class="what">
         <span class="sig">{SIGNAL_NAMES[w.signal]}</span>
         {#if clock.carries.includes(w.key)}<span class="sig" title="It carries the setup's clock">clock</span>{/if}
-        {setups.title(w.from)}{w.route?.out ? ` (${w.route.out})` : ''} → {setups.title(w.to)}{w.route?.in ? ` (${w.route.in})` : ''}
+        {end(w, w.from)}{w.route?.out ? ` (${w.route.out})` : ''} → {end(w, w.to)}{w.route?.in ? ` (${w.route.in})` : ''}
         {#if check && check.detail !== setups.findings[w.key]}<span class="soft small" title={check.at}> · {check.detail}</span>{/if}
         {#if setups.findings[w.key]}<span class="finding">{setups.findings[w.key]}</span>{/if}
       </span>

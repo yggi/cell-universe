@@ -107,7 +107,7 @@
   }
   const rendered = $derived(perf.voicings.some((v) => targetOf(v.to)?.kind !== 'midi' && !!targetOf(v.to)));
   const pick = (t: AuditionTarget) => chosen.choose(t);
-  // the clock it runs on (decision 077): a device leading, its tempo and its Start; or this computer sending one
+  // the clock it runs on (decision 079): a device leading, its tempo and its Start; or this computer sending one
   const leader = $derived(clocks.leader());
   const led = $derived(clocks.leading());
   const sendsTo = $derived(clocks.leads() ? (clocks.chosen?.followers ?? []).map((f) => f.split('/').pop()).join(', ') : '');

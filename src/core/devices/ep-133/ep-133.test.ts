@@ -7,7 +7,7 @@ import { devicePage, discover, EP_133_DRIVER, keptFrom, readEp133, snapshotFiles
 
 const sha256 = async (b: Uint8Array) => Buffer.from(await crypto.subtle.digest('SHA-256', b as BufferSource)).toString('hex');
 
-/** A link as the web builds one (src/web/midi.ts `linkOver`), with ep133-sysex's session over the same transport. */
+/** A link as the web builds one (src/web/local/midi.ts `linkOver`), with ep133-sysex's session over the same transport. */
 function linkOver(transport: Transport): Link & { close(): void } {
   const ep133 = new Session(transport);
   return {

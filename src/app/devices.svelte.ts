@@ -24,7 +24,6 @@ import {
   pageOfAudio,
   snapshotFiles,
   type AudioFound,
-  type AudioPort,
   type BundlePage,
   type DevicePage,
   type DeviceState,
@@ -37,7 +36,8 @@ import {
   type ReadOptions,
 } from '../core';
 import { sha256 } from '../web/codec';
-import { connectMidi, midiGranted, type Midi } from '../web/midi';
+import { connectMidi, midiGranted, type Midi } from '../web/local/midi';
+import { audioPorts, listsAudio, onAudioChange } from '../web/local/audio';
 import { now, session } from './session.svelte';
 import { change } from './changes.svelte';
 import { channelsSet } from './drivers/channels';
@@ -88,15 +88,12 @@ class Devices {
 
   /** Lists the audio interfaces, and from then on follows them as they come and go. */
   async scanAudio(): Promise<void> {
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+    if (!listsAudio()) return;
     if (!this.#watchingAudio) {
       this.#watchingAudio = true;
-      navigator.mediaDevices.addEventListener?.('devicechange', () => void this.scanAudio());
+      onAudioChange(() => void this.scanAudio());
     }
-    const ports: AudioPort[] = (await navigator.mediaDevices.enumerateDevices())
-      .filter((d) => d.kind === 'audioinput' || d.kind === 'audiooutput')
-      .map((d) => ({ id: d.deviceId, label: d.label, kind: d.kind === 'audioinput' ? 'input' : 'output' }));
-    this.audio = discoverAudio(ports, DRIVERS);
+    this.audio = discoverAudio(await audioPorts(), DRIVERS);
   }
 
   /** The audio interface a page is, if it is plugged in. */

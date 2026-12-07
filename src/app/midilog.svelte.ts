@@ -28,7 +28,7 @@ import {
 } from '../core';
 import { ParameterReader, readChannelMessage } from '@yggi/webmidi/core';
 import { sha256 } from '../web/codec';
-import type { Tapped } from '../web/midi';
+import type { Tapped } from '../web/local/midi';
 import { devices } from './devices.svelte';
 import { channelsSet } from './drivers/channels';
 import { editPage } from './pages.svelte';

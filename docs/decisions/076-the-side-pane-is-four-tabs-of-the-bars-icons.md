@@ -17,7 +17,7 @@ What the app was doing (its tasks, a pull, the agent's link), what went wrong, a
    - **log** (a list, how many notices came since it was read): what is running (the tasks, a device read or pulled with its Stop, a render, the agent's link and its calls); the problems, dismissed from here; the notices; the library's changes with their Undo (decision 062); and a performance report: the long tasks the browser saw, the library's pages, storage and memory where the browser says, and how long each of the last tasks took (`src/app/perf.svelte.ts`).
 2. **An icon opens its tab, or closes the pane when its tab already shows**; the tab and whether the pane is open are kept in this browser, the pane open by default.
 3. **A screen without room for the pane (below 1360 px) opens it as a drawer**, which carries the four tabs with their names, since it covers the bar.
-4. **The popovers go**: the speaker's, the bell's (`NoticeBell` gives way to `NoticeList` in `src/ui/`) and the MIDI chip's link; the theme switch stays in the bar.
+4. **The popovers go**: the speaker's, the bell's (`NoticeBell` gives way to `NoticeList` in `src/ui/`) and the MIDI chip's link; the theme switch goes from the bar too (the owner, 2026-12-07), light or dark switched in Settings and the palette.
 5. **Everything in the MIDI tab only listens**: the clock is read from what devices send; nothing sends a clock, a Start or a Stop.
 
 ## Why

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ClockFollower } from './clock';
 import { gridFrom, retempo, tickAt, tickOf, ticksIn } from './grid';
 
-describe('the clock’s grid (decision 077)', () => {
+describe('the clock’s grid (decision 079)', () => {
   it('gives a window’s ticks as ClockOut takes them, 24 a quarter note, none before tick 0', () => {
     const g = gridFrom(120, 1); // a tick each 1/48 s
     const w = ticksIn(g, 0.9, 1 + 2.5 / 48)!;
@@ -24,7 +24,7 @@ describe('the clock’s grid (decision 077)', () => {
   });
 });
 
-describe('a clock followed and locked (decision 077)', () => {
+describe('a clock followed and locked (decision 079)', () => {
   it('says where its tick 0 fell, from a Start or a Song Position', () => {
     const f = new ClockFollower();
     const tick = 1000 / 48; // 120 BPM in ms

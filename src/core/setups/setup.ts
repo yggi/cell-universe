@@ -9,6 +9,7 @@ import { COMPUTER, linkTo, type DevicePage, type Route, type SetupPage, type Sig
 import { speaksMidi } from '../devices/audio';
 import type { Driver } from '../devices/driver';
 import { COMPUTER_JACKS, anchorFor, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Anchor, type Jack } from '../devices/jacks';
+import { LOCAL_DRIVER, isOwnInterface } from '../devices/local';
 import type { YamlValue } from '../format/yaml';
 
 /** How a wire is carried: over USB between the computer and a device, else a cable the person declared. */
@@ -28,6 +29,8 @@ export interface Wire {
   readonly cable: string;
   /** The route on the setup's page this wire is, when the person declared it; a USB wire is derived. */
   readonly route?: Route;
+  /** Where an end is one of the computer's own audio interfaces: its device page (cell-universe#80). */
+  readonly port?: string;
 }
 
 /** A node: the computer, or a device by its page; its jacks, and their streams as anchors for its wires. */
@@ -40,7 +43,24 @@ export interface Node {
   readonly anchors: readonly Anchor[];
   /** Its jacks' modes in this setup, by jack id, where not their first (decision 055). */
   readonly modes: Readonly<Record<string, string>>;
+  /** The computer's jacks that are its own audio interfaces', by jack id: the interface's device page and its jack there (cell-universe#80). */
+  readonly ports?: Readonly<Record<string, InterfacePort>>;
 }
+
+/** One of the computer's jacks that is an audio interface's: its device page, and the jack as the interface's driver names it. */
+export interface InterfacePort {
+  readonly device: string;
+  /** The interface's title, as its page has it. */
+  readonly title: string;
+  readonly jack: string;
+  readonly label: string;
+}
+
+/** Which sides an audio interface has now (its input, its output), where known; unknown, both are drawn. */
+export type Sides = (device: string) => { readonly input: boolean; readonly output: boolean } | undefined;
+
+/** The computer's jack an interface's jack becomes: its id and its streams' keys prefixed by the interface's page. */
+const portJack = (device: string, j: Jack): string => `${device}#${j.id}`;
 
 /** A device's jacks' modes in a setup, by jack id: the setup's `modes` for it, each naming a mode its jack has. */
 export function modesIn(setup: Pick<SetupPage, 'modes'>, device: string, jacks: readonly Jack[]): Record<string, string> {
@@ -112,16 +132,49 @@ export function usbWires(device: DevicePage, driver: Driver | undefined, modes: 
   return out;
 }
 
-/** A setup's nodes and wires: the computer, its devices (its page's and the routes' ends), their USB wires, its routes. */
+/**
+ * A setup's nodes and wires: the computer, its devices (its page's and the routes' ends), their USB wires, its routes.
+ * A device that is one of the computer's own audio interfaces (the soundcard's, cell-universe#80) is no node: its jacks
+ * are the computer's, as `sides` says it has them now, and a route to or from it ends at the computer there.
+ */
 export function graphOf(
   setup: Pick<SetupPage, 'devices' | 'routes' | 'modes'>,
   pageOf: (name: string) => DevicePage | undefined,
   driverOf: (id: string) => Driver | undefined,
+  sides: Sides = () => undefined,
 ): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {
   const names = [...new Set([...setup.devices, ...setup.routes.flatMap((r) => [r.from, r.to])])].filter((n) => n !== COMPUTER);
-  const nodes: Node[] = [{ id: COMPUTER, title: 'This computer', jacks: COMPUTER_JACKS, anchors: anchorsOf(COMPUTER_JACKS), modes: {} }];
+  const nodes: Node[] = [];
   const wires: Wire[] = [];
+  // the computer's own interfaces, by device page: their jacks as the soundcard declares them, without its USB
+  const own = new Map<string, readonly Jack[]>();
   for (const name of names) {
+    const device = pageOf(name);
+    const driver = device ? driverOf(device.driver) : undefined;
+    if (!device || !isOwnInterface(driver)) continue;
+    const has = sides(name);
+    own.set(
+      name,
+      jacksOf(device, driver).filter((j) => {
+        if (j.usb) return false;
+        const streams = j.modes[0]!.streams;
+        return !has || streams.some((x) => (x.direction === 'in' ? has.input : has.output));
+      }),
+    );
+  }
+  const ports: Record<string, InterfacePort> = {};
+  const computerJacks: Jack[] = [...COMPUTER_JACKS];
+  for (const [name, jacks] of own) {
+    const title = pageOf(name)!.title;
+    for (const j of jacks) {
+      const id = portJack(name, j);
+      ports[id] = { device: name, title, jack: j.id, label: j.label };
+      computerJacks.push({ ...j, id, label: `${title} ${j.label.toLowerCase()}` });
+    }
+  }
+  nodes.push({ id: COMPUTER, title: 'This computer', driver: LOCAL_DRIVER, jacks: computerJacks, anchors: anchorsOf(computerJacks), modes: {}, ...(own.size ? { ports } : {}) });
+  for (const name of names) {
+    if (own.has(name)) continue;
     const device = pageOf(name);
     const driver = device ? driverOf(device.driver) : undefined;
     const jacks = device ? jacksOf(device, driver) : [];
@@ -138,14 +191,38 @@ export function graphOf(
     if (device) wires.push(...usbWires(device, driver, modes));
   }
   const anchors = (n: string) => nodes.find((x) => x.id === n)?.anchors ?? [];
+  // where a route's end anchors: a device's jack; the computer's own (its USB), named as `computer`; an interface's, by its own words
+  const endOf = (n: string, signal: Signal, direction: 'in' | 'out', words: string | undefined): { node: string; key?: string; port?: string } => {
+    const jacks = own.get(n);
+    if (jacks) {
+      const a = anchorFor(anchorsOf(jacks), signal, direction, words);
+      return { node: COMPUTER, port: n, ...(a ? { key: `${n}#${a.key}` } : {}) };
+    }
+    const fits = n === COMPUTER ? anchorsOf(COMPUTER_JACKS) : anchors(n);
+    const a = anchorFor(fits, signal, direction, words);
+    return { node: n, ...(a ? { key: a.key } : {}) };
+  };
   for (const route of setup.routes) {
-    const out = anchorFor(anchors(route.from), route.signal, 'out', route.out)?.key;
-    const into = anchorFor(anchors(route.to), route.signal, 'in', route.in)?.key;
-    const wire = { from: route.from, to: route.to, signal: route.signal, via: 'cable' as const };
-    const key = `${wireKey(wire)}:${out ?? '?'}>${into ?? '?'}`;
-    if (!wires.some((w) => w.key === key)) wires.push({ ...wire, key, route, cable: key, ...(out ? { out } : {}), ...(into ? { in: into } : {}) });
+    const a = endOf(route.from, route.signal, 'out', route.out);
+    const b = endOf(route.to, route.signal, 'in', route.in);
+    if (a.node === b.node) continue;
+    const wire = { from: a.node, to: b.node, signal: route.signal, via: 'cable' as const };
+    const key = `${wireKey(wire)}:${a.key ?? '?'}>${b.key ?? '?'}`;
+    const port = a.port ?? b.port;
+    if (!wires.some((w) => w.key === key))
+      wires.push({ ...wire, key, route, cable: key, ...(a.key ? { out: a.key } : {}), ...(b.key ? { in: b.key } : {}), ...(port ? { port } : {}) });
   }
   return { nodes, wires };
+}
+
+/**
+ * A route's end as a setup's page writes it, from where it was drawn on the graph: a device's jack in its own words; the
+ * computer's own interface's as that interface's device page and its jack there (cell-universe#80).
+ */
+export function routeEnd(node: Node, anchor: Anchor): { readonly node: string; readonly words: string } {
+  const port = node.ports?.[anchor.jack.id];
+  if (port) return { node: port.device, words: port.label };
+  return { node: node.id, words: anchor.stream.id ? anchor.label : anchor.jack.label };
 }
 
 /** The setup of what is plugged in now: the devices online, with no routes but their USB wires (decision 048). */
@@ -153,6 +230,8 @@ export const currentSetup = (online: readonly DevicePage[]): Pick<SetupPage, 'de
 
 /** Whether a wire's ends are plugged in: a USB wire by the device's ports, a cable by both devices being online. */
 export function present(wire: Wire, plugged: Plugged): boolean {
+  // at one of the computer's own interfaces: that interface's side plugged in too
+  if (wire.port && !(wire.to === COMPUTER ? plugged.audioIn(wire.port) : plugged.audioOut(wire.port))) return false;
   const device = wire.from === COMPUTER ? wire.to : wire.from;
   if (wire.via === 'usb') return wire.signal === 'midi' ? plugged.midi(device) : wire.from === COMPUTER ? plugged.audioOut(device) : plugged.audioIn(device);
   const online = (n: string) => n === COMPUTER || plugged.midi(n) || plugged.audioIn(n) || plugged.audioOut(n);
@@ -208,7 +287,9 @@ export function narrow(
   title: (node: string) => string,
   answers?: boolean,
 ): { readonly verified: readonly Wire[]; readonly failed?: Wire; readonly unknown: readonly Wire[]; readonly sentence: string } {
-  const at = title(path[path.length - 1]!.from);
+  // heard where the last wire enters the computer: one of its own interfaces, or the device whose USB carries it
+  const last = path[path.length - 1]!;
+  const at = title(last.port ?? last.from);
   const source = title(path[0]!.from);
   const of = (name: string) => (/s$/.test(name) ? `${name}'` : `${name}'s`);
   if (heard[0] === true) return { verified: path, unknown: [], sentence: `${of(source)} sound reaches the computer through ${at}.` };

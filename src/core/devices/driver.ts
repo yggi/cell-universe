@@ -213,7 +213,7 @@ export interface Driver {
    */
   readonly parameters?: readonly DeviceParameter[];
   /**
-   * How it takes and sends a clock (decision 077): MIDI clock on which jacks and when (a parameter's values), whether it
+   * How it takes and sends a clock (decision 079): MIDI clock on which jacks and when (a parameter's values), whether it
    * passes on a clock it follows, and its pulse jacks' rates. Absent: nothing known, so a setup's check says so.
    */
   readonly clock?: DeviceClock;

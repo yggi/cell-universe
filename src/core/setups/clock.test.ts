@@ -19,7 +19,7 @@ const said = (values: Record<string, number>): ParameterState => {
   return assign(UNKNOWN_STATE, d.parameters ?? [], values, 'said', '2026-12-07T12:00:00Z');
 };
 
-describe("a setup's clock (decision 077)", () => {
+describe("a setup's clock (decision 079)", () => {
   it('is kept on its page: a leader, its followers and a tempo, passing by what it can’t read', () => {
     const clock = { leader: COMPUTER, followers: ['devices/ct', 'devices/ep'], tempo: 96 };
     const text = writePage({ frontmatter: setupFrontmatter('Jam', '2026-12-07T12:00:00Z', { devices: ['devices/ct', 'devices/ep'], routes: [], clock }), body: '' });
@@ -73,8 +73,8 @@ describe("a setup's clock (decision 077)", () => {
     expect(agree.follows.map((f) => f.node)).toEqual([COMPUTER, 'devices/ep']);
   });
 
-  it('says a follower no wire reaches, and one outside the setup', () => {
+  it('says a follower that is the computer’s own interface (decision 078), and one outside the setup', () => {
     const r = clockPaths({ leader: COMPUTER, followers: ['devices/card', 'devices/gone'] }, graph({ devices: ['devices/card'], routes: [] }));
-    expect(r.problems).toEqual(['No wire carries the clock from This computer to card', "gone follows the clock but isn't in this setup"]);
+    expect(r.problems).toEqual(["card is one of this computer's own interfaces: it takes no clock apart from it", "gone follows the clock but isn't in this setup"]);
   });
 });

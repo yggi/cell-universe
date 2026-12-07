@@ -1,7 +1,7 @@
 <script lang="ts">
   // The MIDI tab (decision 076): the connection, the devices on MIDI with their pages, the clocks they
   // send, followed, and the MIDI log's last messages, listened to, paused and recorded from here. The clock the app runs
-  // on (decision 077): who leads, a device heard sending one offered to lead, and the run the app sends while it leads.
+  // on (decision 079): who leads, a device heard sending one offered to lead, and the run the app sends while it leads.
   import { COMPUTER, isStream, positionText } from '../../core';
   import { clocks, DEFAULT_BPM } from '../clock.svelte';
   import { devices } from '../devices.svelte';

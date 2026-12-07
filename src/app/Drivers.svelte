@@ -1,12 +1,15 @@
 <script lang="ts">
   // Every driver, each capability with its write tier (decision 004) and where it stands.
-  import { DRIVERS, type Driver } from '../core';
+  import { DRIVERS, LOCAL_DRIVER, hostFacts, type Driver } from '../core';
+  import { readHost } from '../web/local/host';
 
   const TIER = { read: 'read only', spec: "vendor's spec", replay: 'replays vendor traces' } as const;
   const facts = (d: Driver) =>
     [d.engines.length ? `Engines: ${d.engines.join(', ')}` : '', d.sampleRate ? `Samples: mono 16-bit, ${d.sampleRate.toLocaleString('en')} Hz` : '', `Way back: ${d.recovery}`]
       .filter(Boolean)
       .join(' · ');
+  // this computer's browser, read once: what it offers the drivers (decision 076)
+  const host = hostFacts(readHost());
   const issue = (ref: string) => {
     const [repo, n] = ref.includes('#') && !ref.startsWith('#') ? ref.split('#') : ['yggi/cell-universe', ref.slice(1)];
     return `https://github.com/${repo}/issues/${n}`;
@@ -19,6 +22,7 @@
   <details>
     <summary><strong>{d.name}</strong> <span class="soft">{d.maker}</span></summary>
     <p class="soft small">{facts(d)}</p>
+    {#if d.id === LOCAL_DRIVER.id}<p class="soft small">{host.map((f) => `${f.label}: ${f.value}`).join(' · ')}</p>{/if}
     {#if d.ports.length}<p class="soft small">Found by its port: {d.ports.map((p) => p.seen).join('; ')}</p>{/if}
     <ul>
       {#each d.capabilities as c (c.what)}

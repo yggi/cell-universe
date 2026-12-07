@@ -1,5 +1,5 @@
 /**
- * Where a setup's clock goes (decision 077): from its leader over the wires that carry it to each device that follows,
+ * Where a setup's clock goes (decision 079): from its leader over the wires that carry it to each device that follows,
  * a MIDI wire carrying it where its sender sends a clock from that jack (its own as leader, the one it follows where it
  * passes it on) or passes MIDI through from where it came in, a pulse wire where both ends agree on a rate. What stands
  * in the way said in words: a switch off or not known, a rate that differs, a tempo out of range, a second clock, a loop.
@@ -75,7 +75,7 @@ export function clockPaths(
   const sendFrom = (node: Node, following: boolean, came?: string): Wire[] => {
     const out: Wire[] = [];
     const leaving = graph.wires.filter((w) => w.from === node.id);
-    // the computer sends a clock only as it leads: following, it sends none on (decision 077)
+    // the computer sends a clock only as it leads: following, it sends none on (decision 079)
     if (node.id === COMPUTER) return node.id === leader.id ? leaving.filter((w) => w.signal === 'midi') : [];
     const c = node.driver?.clock;
     if (!following) return passedThrough(node, leaving, came);
@@ -160,6 +160,12 @@ export function clockPaths(
     if (isFollowing(id)) continue;
     const n = nodeOf(id);
     const title = n?.title ?? id.split('/').pop()!;
+    // one of the computer's own interfaces is a port of its node, not a node (decision 078)
+    const port = Object.values(nodeOf(COMPUTER)?.ports ?? {}).find((p) => p.device === id);
+    if (port) {
+      say(`${port.title} is one of this computer's own interfaces: it takes no clock apart from it`);
+      continue;
+    }
     say(why.get(id) ?? (n ? `No wire carries the clock from ${leader.title} to ${title}` : `${title} follows the clock but isn't in this setup`));
   }
 

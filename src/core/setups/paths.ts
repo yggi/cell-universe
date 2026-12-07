@@ -83,7 +83,8 @@ function seenFor(n: Node, from: string, to: string): string | undefined {
 /**
  * The paths a signal can take from one node to another, `via` a node where it must pass one: those of the routes there
  * now, each wire's state from `state`; and, where none is clear, cables proposed between jacks the drivers declare,
- * never to a jack a route already takes, nor over USB (the computer is what a USB cable reaches).
+ * never to a jack a route already takes, nor over USB (the computer is what a USB cable reaches); the computer's own
+ * interfaces' jacks are its, and take a cable (cell-universe#80).
  */
 export function signalPaths(
   graph: { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] },
@@ -92,28 +93,41 @@ export function signalPaths(
 ): Paths {
   const { nodes, wires } = graph;
   const node = (id: string) => nodes.find((n) => n.id === id);
+  // one of the computer's own interfaces asked by its page is the computer, by that interface's jacks alone (cell-universe#80)
+  const ports = node(COMPUTER)?.ports ?? {};
+  const isOwn = (id: string) => !node(id) && Object.values(ports).some((p) => p.device === id);
+  const asked = { from: ask.from, to: ask.to, via: ask.via };
+  const own = (id: string) => (isOwn(id) ? COMPUTER : id);
+  ask = { ...ask, from: own(ask.from), to: own(ask.to), ...(ask.via ? { via: own(ask.via) } : {}) };
   const title = (id: string) => node(id)?.title ?? id;
   const word = WORD[ask.signal];
   const problems: string[] = [];
-  const has = (n: Node, direction: 'in' | 'out') => n.anchors.some((a) => a.stream.signal === ask.signal && a.stream.direction === direction);
-  const jacksSaid = (n: Node) => (n.jacks.length ? `its jacks: ${n.jacks.map((j) => j.label).join(', ')}` : 'its driver declares no jacks');
-  const ends: [string, 'in' | 'out'][] = [
-    [ask.from, 'out'],
-    [ask.to, 'in'],
+  const has = (n: Node, direction: 'in' | 'out', of?: string) =>
+    n.anchors.some((a) => a.stream.signal === ask.signal && a.stream.direction === direction && (!of || ports[a.jack.id]?.device === of));
+  const jacksSaid = (n: Node, of?: string) => {
+    const jacks = of ? Object.values(ports).filter((p) => p.device === of) : n.jacks;
+    return jacks.length ? `its jacks: ${jacks.map((j) => j.label).join(', ')}` : 'its driver declares no jacks';
+  };
+  // each end as asked: a device, or one of the computer's own interfaces, which answers by its own jacks
+  const ends: [string, 'in' | 'out', string | undefined][] = [
+    [ask.from, 'out', asked.from],
+    [ask.to, 'in', asked.to],
     ...(ask.via
       ? ([
-          [ask.via, 'in'],
-          [ask.via, 'out'],
-        ] as [string, 'in' | 'out'][])
+          [ask.via, 'in', asked.via],
+          [ask.via, 'out', asked.via],
+        ] as [string, 'in' | 'out', string | undefined][])
       : []),
   ];
-  for (const [id, direction] of ends) {
+  for (const [id, direction, as] of ends) {
     const n = node(id);
     if (!n) {
       if (!problems.some((p) => p.startsWith(`${id} `))) problems.push(`${id} isn’t in the setup`);
       continue;
     }
-    if (!has(n, direction)) problems.push(`${n.title} has no ${word} ${direction === 'out' ? 'output' : 'input'} (${jacksSaid(n)})`);
+    const of = as && isOwn(as) ? as : undefined;
+    const name = of ? Object.values(ports).find((p) => p.device === of)!.title : n.title;
+    if (!has(n, direction, of)) problems.push(`${name} has no ${word} ${direction === 'out' ? 'output' : 'input'} (${jacksSaid(n, of)})`);
   }
   if (problems.length) return { paths: [], proposals: [], problems };
 
@@ -124,10 +138,10 @@ export function signalPaths(
     .map((w) => ({ from: w.from, to: w.to, ...(w.out ? { out: w.out } : {}), ...(w.in ? { in: w.in } : {}), wire: w }));
   const free = (n: Node, direction: 'in' | 'out') =>
     n.anchors.filter((a) => a.stream.signal === ask.signal && a.stream.direction === direction && !a.jack.usb && !taken.has(`${n.id}|${a.key}`));
+  // the computer's own interfaces' jacks take a cable as a device's do (cell-universe#80); its USB is no jack for one
   for (const a of nodes) {
-    if (a.id === COMPUTER) continue;
     for (const b of nodes) {
-      if (b.id === COMPUTER || b.id === a.id) continue;
+      if (b.id === a.id) continue;
       for (const o of free(a, 'out')) for (const i of free(b, 'in')) edges.push({ from: a.id, to: b.id, out: o.key, in: i.key });
     }
   }
@@ -163,6 +177,9 @@ export function signalPaths(
   const anchorOf = (id: string, key: string | undefined): Anchor | undefined => (key ? node(id)?.anchors.find((a) => a.key === key) : undefined);
   const end = (id: string, key: string | undefined) => {
     const a = anchorOf(id, key);
+    // one of the computer's own interfaces is said as itself, as its page names it
+    const port = a && node(id)?.ports?.[a.jack.id];
+    if (a && port) return `${port.title} ${port.label} (${a.jack.connector})`;
     return a ? `${title(id)} ${a.label}${a.jack.usb ? '' : ` (${a.jack.connector})`}` : title(id);
   };
   const pathOf = (edges: readonly Edge[]): SignalPath => {

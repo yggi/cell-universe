@@ -259,12 +259,12 @@ export interface SetupPage extends Common {
   readonly places?: readonly Place[];
   /** The mode each jack is used in where it isn't its first (decision 055): a reader that doesn't know the key passes it by. */
   readonly modes?: readonly JackMode[];
-  /** Whose clock it runs on and who follows it (decision 077): a reader that doesn't know the key passes it by. */
+  /** Whose clock it runs on and who follows it (decision 079): a reader that doesn't know the key passes it by. */
   readonly clock?: SetupClock;
 }
 
 /**
- * A setup's clock (decision 077): its leader, a device's page or `COMPUTER` (the app's own clock), and who follows it.
+ * A setup's clock (decision 079): its leader, a device's page or `COMPUTER` (the app's own clock), and who follows it.
  * Where the computer leads, it sends its clock to each follower's MIDI; where a device leads, its followers take it over
  * the setup's wires, and `COMPUTER` among them is the app following. `tempo` is the computer's, in quarter notes a
  * minute, where it leads.
@@ -908,7 +908,7 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
   return out;
 }
 
-/** A setup's `clock` as written (decision 077), or undefined where it can't be read: a leader is needed, followers it can't read are passed by. */
+/** A setup's `clock` as written (decision 079), or undefined where it can't be read: a leader is needed, followers it can't read are passed by. */
 export function setupClockOf(v: unknown, linked: (text: string) => string | undefined): SetupClock | undefined {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
   const o = v as Record<string, unknown>;

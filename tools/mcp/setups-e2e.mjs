@@ -186,7 +186,13 @@ try {
   const w = json(ways);
   const first = w.proposals?.[0];
   check(
-    !ways.isError && w.paths.length === 0 && first && first.adds === 1 && first.steps[0].out === 'outputs.audio.out' && first.steps[0].in === 'inputs.audio.in',
+    !ways.isError &&
+      w.paths.length === 0 &&
+      first &&
+      first.adds === 1 &&
+      first.steps[0].out === 'outputs.audio.out' &&
+      first.steps[0].to === 'computer' &&
+      first.steps[0].in === 'devices/scarlett-2i2-usb#inputs.audio.in',
     `setup_paths finds no path and proposes the Circuit Tracks’ outputs to the Scarlett’s inputs: ${text(ways).split('\n')[0]}`,
   );
   const added = await call('setup_add_route', {
@@ -207,14 +213,15 @@ try {
   );
 
   // ── checked, pulled, narrowed ─────────────────────────────────────────────────────────────────────────────────────
-  const key = 'audio:cable:devices/circuit-tracks>devices/scarlett-2i2-usb:outputs.audio.out>inputs.audio.in';
+  // the Scarlett is the computer's own interface (cell-universe#80): the route ends at the computer, at its port
+  const key = 'audio:cable:devices/circuit-tracks>computer:outputs.audio.out>devices/scarlett-2i2-usb#inputs.audio.in';
   const ok = await call('setup_check', { setup: 'Studio', wires: [key] });
   check(!ok.isError && json(ok).results[0]?.state === 'verified', `the route checked by a drum played and heard: ${text(ok).split('\n')[0]}`);
   await page.evaluate(() => (window.__cable = false));
   const bad = await call('setup_check', { setup: 'Studio', wires: [key] });
   const res = json(bad).results[0];
   check(
-    res?.state === 'failed' && /stops between Circuit Tracks and Scarlett 2i2 USB/.test(res.finding ?? res.detail ?? ''),
+    res?.state === 'failed' && /Circuit Tracks' output, its level, or Scarlett 2i2 USB's input/.test(res.finding ?? res.detail ?? ''),
     `pulled, it fails and says where: ${res?.finding ?? res?.detail}`,
   );
   const blocked = json(await call('setup_paths', { from: 'devices/circuit-tracks', to: 'computer', signal: 'audio', setup: 'Studio' }));

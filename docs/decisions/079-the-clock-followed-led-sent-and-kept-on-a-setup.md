@@ -1,4 +1,4 @@
-# 077 · The clock: followed, led, sent, and kept on a setup
+# 079 · The clock: followed, led, sent, and kept on a setup
 
 **Date:** 2026-12-07 · **Status:** accepted (the owner, 2026-12-07, on [clock.md](../clock.md)'s questions: "for midi clock: all as suggested, add clock to setup pages") · Builds on [048](048-setups.md), [053](053-jacks-bundles-and-modes.md), [067](067-one-playback.md), [069](069-a-score-performed-part-by-part.md), [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md), [074](074-a-devices-state-is-its-parameters-with-provenance.md) and [076](076-the-side-pane-is-four-tabs-of-the-bars-icons.md); changes what goes on the wire and the library's format
 

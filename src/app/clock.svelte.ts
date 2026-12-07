@@ -1,11 +1,11 @@
-// The MIDI clocks (decisions 076 and 077): each input's clock, Start, Stop and place followed by core's `ClockFollower`
+// The MIDI clocks (decisions 076 and 079): each input's clock, Start, Stop and place followed by core's `ClockFollower`
 // while something watches (the MIDI tab) or a device leads; and the clock the app runs on, kept in this browser: nobody
 // leading until chosen, a device followed (its tempo a performance's while it leads, its Start and Stop the
 // performance's), or this computer leading the devices that follow it, sent through webmidi's `ClockOut` while
 // something plays in musical time, each device's offset in milliseconds this machine's.
 import { ClockOut } from '@yggi/webmidi/core';
 import { ClockFollower, COMPUTER, gridFrom, mostOf, setupClockOf, ticksIn, TEMPO_RANGE, type Actor, type ClockState, type DevicePage, type Grid, type SetupClock } from '../core';
-import type { Tapped } from '../web/midi';
+import type { Tapped } from '../web/local/midi';
 import { devices } from './devices.svelte';
 import { dialogs } from './dialogs.svelte';
 import { verdictFor } from './impacts.svelte';
