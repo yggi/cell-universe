@@ -244,7 +244,7 @@ try {
   await page.locator('.foot').getByRole('button', { name: 'Record', exact: true }).click();
   await status.filter({ hasText: /^Recording directly$/ }).waitFor({ timeout: 5000 });
   await page.waitForTimeout(800);
-  await page.locator('.foot').getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.locator('.foot').getByRole('button', { name: 'Stop recording', exact: true }).click();
   await page.locator('.takes article.take').nth(1).waitFor({ timeout: 15000 });
   // the sheet put back: the takes are the Record view's below it
   await page.keyboard.press('Escape');
@@ -278,7 +278,7 @@ try {
   if (Math.abs(after - want) > length * 1000 * 0.02) fail.push(`the start edge landed at ${after} ms, not about ${want.toFixed(0)} ms`);
   await page.getByRole('button', { name: 'Place' }).click();
   await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
-  if ((await page.locator('.editor .legend .card').count()) !== 2) fail.push('a tap with Place on placed no cut');
+  if ((await page.locator('.editor .cards .card').count()) !== 2) fail.push('a tap with Place on placed no cut');
   await page.getByRole('button', { name: 'Place' }).click();
   if (!(await page.locator('.editor .graph canvas').isVisible())) fail.push('the editor shows no spectrogram');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/editor.png`, fullPage: true });

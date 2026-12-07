@@ -4,13 +4,19 @@
   /** The tags a slice's sound suggests that are ticked before the person says: what it is, not how it was made. */
   const TICKED = new Set(['drum', 'kick', 'snare', 'hat', 'one-shot']);
   const ticked = (tag: string) => TICKED.has(tag) || tag.startsWith('note/');
-  type Tab = 'edit' | 'slices' | 'effect' | 'changes';
 </script>
 
 <script lang="ts">
   import Expand from '../ui/Expand.svelte';
   import Slider from '../ui/Slider.svelte';
   import NumberField from '../ui/NumberField.svelte';
+  import Field from '../ui/Field.svelte';
+  import KeepButton from '../ui/KeepButton.svelte';
+  import KeyList from '../ui/KeyList.svelte';
+  import Pill from '../ui/Pill.svelte';
+  import Popover from '../ui/Popover.svelte';
+  import Tabs from '../ui/Tabs.svelte';
+  import Workbench from '../ui/Workbench.svelte';
   import Icon from './Icon.svelte';
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles or a finger's grips,
   // fades, gain, reverse, normalise, an effect rendered by cells), heard as it will sound, zoomed by wheel or two
@@ -24,7 +30,7 @@
   // slices' legend, a panel of tabs (the edit, the slices, the effect, what changed) and the keeping always at its foot.
   // Trim and chop are one: cuts are placed, moved and widened into dead bands on the picture at any time, each slice
   // named from its sound, its tags suggested, and what saving makes said before it is made. Its commands are named
-  // (`editor/commands.ts`), so keys drive it now and a MIDI binding can later.
+  // (`commands.ts`, decision 092), so keys drive it now and a MIDI binding can later.
   import { qOf } from '@yggi/cell-ui/dsp';
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Harmonograph, Region, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
@@ -78,11 +84,11 @@
   import { pinch } from './pinch';
   import TrimGrips from './TrimGrips.svelte';
   import CutLayer from './editor/CutLayer.svelte';
-  import SliceLegend from './editor/SliceLegend.svelte';
+  import SliceCards from './SliceCards.svelte';
   import ShapeLayer, { type ShapePoint } from './editor/ShapeLayer.svelte';
   import MarkLayer from './editor/MarkLayer.svelte';
   import HueLayer from './editor/HueLayer.svelte';
-  import { EDITOR_COMMANDS, commandOfKey, editorControl, type EditorCommandId } from './editor/commands';
+  import { EDITOR_COMMANDS, keysOf, listen, type EditorCommandId } from './commands';
   import { selectionPitch } from './selection-pitch';
   import { featuresFor } from './suggest.svelte';
   import { session } from './session.svelte';
@@ -159,7 +165,7 @@
   let sensitivity = $state(0.5);
   /** The person's own word on each slice: its title, its tags, whether it is left out; forgotten when the count changes. */
   let sliceEdits = $state<{ count: number; list: { name?: string; tags?: Set<string>; off?: boolean }[] }>({ count: 0, list: [] });
-  let tab = $state<Tab>('edit');
+  let tab = $state<string>('edit');
   /** The gain envelope's points placed and dragged on the waveform (decision 084), instead of the trim and the cuts. */
   let shaping = $state(false);
   /** The gain point chosen: its curve and level in the Edit tab. */
@@ -377,6 +383,7 @@
       const info = sliceInfos[i];
       const e = edits[i];
       return {
+        key: i,
         seconds: (b - a) / rate,
         made,
         name: e?.name?.trim() || made,
@@ -601,30 +608,12 @@
         return set({ end: Math.max(Math.round(v * frames), start + 1) });
     }
   }
-  // While the sheet is open, its keys are the editor's, and so is a binding's command.
+  // While the sheet is open, its keys are the editor's, and so is a binding's command (decision 092).
   $effect(() => {
-    if (!open) return;
-    const keys = (e: KeyboardEvent) => {
-      const c = commandOfKey(e);
-      if (!c) return;
-      e.preventDefault();
-      run(c.id, c.value);
-    };
-    window.addEventListener('keydown', keys);
-    editorControl.run = run;
-    return () => {
-      window.removeEventListener('keydown', keys);
-      if (editorControl.run === run) editorControl.run = undefined;
-    };
+    if (open) return listen('editor', EDITOR_COMMANDS, run);
   });
-  /** One of the small menus at the foot or the top, open; closed by a tap elsewhere. */
-  let menu = $state<'keep' | 'keys' | 'marks' | 'channels' | undefined>(undefined);
-  $effect(() => {
-    if (!menu) return;
-    const away = (e: PointerEvent) => !(e.target as Element).closest('.pop') && (menu = undefined);
-    window.addEventListener('pointerdown', away);
-    return () => window.removeEventListener('pointerdown', away);
-  });
+  /** The channels' menu, open: closed by the suggestion it acts on. */
+  let channelsOpen = $state(false);
 </script>
 
 {#if !decoded && peaks}
@@ -698,17 +687,15 @@
   {#snippet underEdit(g: Geometry)}{@render edit(g, false)}{/snippet}
   {#snippet peekEdit(g: Geometry)}{@render hull(g, false)}{/snippet}
   {#snippet outChoice()}
-    <label>
-      <span class="label">Channels</span>
+    <Field name="Channels">
       <select value={outKey} onchange={(e) => setOut(e.currentTarget.value)} aria-label="Channels">
         {#each outs as [o, name] (o)}<option value={o}>{name}</option>{/each}
       </select>
-    </label>
+    </Field>
     {#if outKey === 'mono' && channels === 2}
-      <label>
-        <span class="label">Pan <span class="num">{panWord(draft.pan ?? 0)}</span></span>
+      <Field name="Pan" value={panWord(draft.pan ?? 0)}>
         <Slider min={-1} max={1} step="0.01" value={draft.pan ?? 0} oninput={(v) => setOut('mono', v)} aria-label="The fold's pan" />
-      </label>
+      </Field>
     {/if}
   {/snippet}
   <Expand bind:open label="{page.title}, edited" fill>
@@ -736,52 +723,44 @@
     {#snippet head()}
       <span class="num soft head-len">{length} s of {(frames / rate).toFixed(3)} s</span>
       {#if changes.length || cuts.length}
-        <button class="pill" onclick={() => (tab = 'changes')} title="What would be saved">
-          <i></i>{changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'}` : ''}{changes.length && cuts.length ? ' · ' : ''}{cuts.length
+        <Pill onclick={() => (tab = 'changes')} title="What would be saved">
+          {changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'}` : ''}{changes.length && cuts.length ? ' · ' : ''}{cuts.length
             ? `${parts.length} slice${parts.length === 1 ? '' : 's'}`
             : ''}
-        </button>
+        </Pill>
       {:else}
-        <span class="pill quiet">Unchanged</span>
+        <Pill tone="quiet">Unchanged</Pill>
       {/if}
     {/snippet}
     {#snippet large()}
-      <div class="sheet-editor editor">
-        <div class="tools">
-          <div class="seg" role="group" aria-label="Zoom">
-            <button class="ghost" onclick={fit} disabled={fitted} title="The whole recording (F)"><Icon name="fit" /><span class="wide">Fit</span></button>
-            <button class="ghost" onclick={zoomToSelection} title="Zoom to the selection, or the slice chosen (Z)">
-              <Icon name="zoom" /><span class="wide">Zoom to selection</span>
-            </button>
-          </div>
-          <div class="seg" role="group" aria-label="Cuts">
-            <button class="ghost" onclick={cutHere} title="A cut at the playhead, or mid-view (C); or double-click the picture">
-              <Icon name="cut" /><span class="wide">Cut</span>
-            </button>
-            <button class="ghost" aria-pressed={placing} onclick={() => (placing = !placing)} title="Each tap on the picture places a cut (P)">Place</button>
-            {#if cuts.length}<button class="ghost wide" onclick={() => ((cuts = []), (selected = undefined))} title="Every cut taken off">Clear</button>{/if}
-          </div>
-          <button
-            class="ghost"
-            aria-pressed={shaping}
-            aria-label="Gain points"
-            onclick={() => ((shaping = !shaping), (placing = false), shaping && (tab = 'edit'))}
-            title="Gain points: tap the waveform to place one, drag it, double-click to take it off (G)"
-          >
-            <Icon name="gain" /><span class="wide">Gain</span>
-          </button>
-          <div class="pop">
+      <div class="editor sheet-editor">
+        <Workbench live={at !== undefined ? 'live' : 'rest'} label="The sample editor">
+          {#snippet tools()}
+            <div class="seg" role="group" aria-label="Zoom">
+              <button class="ghost" onclick={fit} disabled={fitted} title="The whole recording (F)"><Icon name="fit" /><span class="wide">Fit</span></button>
+              <button class="ghost" onclick={zoomToSelection} title="Zoom to the selection, or the slice chosen (Z)">
+                <Icon name="zoom" /><span class="wide">Zoom to selection</span>
+              </button>
+            </div>
+            <div class="seg" role="group" aria-label="Cuts">
+              <button class="ghost" onclick={cutHere} title="A cut at the playhead, or mid-view (C); or double-click the picture">
+                <Icon name="cut" /><span class="wide">Cut</span>
+              </button>
+              <button class="ghost" aria-pressed={placing} onclick={() => (placing = !placing)} title="Each tap on the picture places a cut (P)">Place</button>
+              {#if cuts.length}<button class="ghost wide" onclick={() => ((cuts = []), (selected = undefined))} title="Every cut taken off">Clear</button>{/if}
+            </div>
             <button
               class="ghost"
-              aria-label="Marks"
-              aria-expanded={menu === 'marks'}
-              onclick={() => (menu = menu === 'marks' ? undefined : 'marks')}
-              title="What the waveform marks and how it is coloured"
+              aria-pressed={shaping}
+              aria-label="Gain points"
+              onclick={() => ((shaping = !shaping), (placing = false), shaping && (tab = 'edit'))}
+              title="Gain points: tap the waveform to place one, drag it, double-click to take it off (G)"
             >
-              <Icon name="flag" /><span class="wide">Marks</span>{#if marks.length}<span class="count">{marks.length}</span>{/if}
+              <Icon name="gain" /><span class="wide">Gain</span>
             </button>
-            {#if menu === 'marks'}
-              <div class="menu down marks-menu" role="dialog" aria-label="Marks">
+            <Popover label="Marks" width="16rem" title="What the waveform marks and how it is coloured">
+              {#snippet button()}<Icon name="flag" /><span class="wide">Marks</span>{#if marks.length}<span class="count">{marks.length}</span>{/if}{/snippet}
+              <div class="checks">
                 {#each MARKER_KINDS as k (k)}
                   <label class="check {k}">
                     <input
@@ -797,476 +776,452 @@
                   </label>
                 {/each}
                 <label class="check"><input type="checkbox" bind:checked={shade} />Shade by pitch</label>
-                <p class="soft note">Tap a mark: a span or a peak is zoomed to, a hit cut at. Pitches cast their hue; noise stays grey.</p>
               </div>
+              <p class="soft note">Tap a mark: a span or a peak is zoomed to, a hit cut at. Pitches cast their hue; noise stays grey.</p>
+            </Popover>
+            {#if channels > 1}
+              <Popover label="Channels" width="18rem" title={reading ? `Stereo: ${reading.why}` : 'Stereo'} bind:open={channelsOpen}>
+                {#snippet button()}
+                  <Icon name="stereo" /><span class="wide">
+                    {outKey === 'keep'
+                      ? channels === 2
+                        ? 'Stereo'
+                        : `${channels} ch`
+                      : outKey === 'mono'
+                        ? 'Mono'
+                        : outKey === 'left'
+                          ? 'Left'
+                          : outKey === 'right'
+                            ? 'Right'
+                            : `Ch ${(draft.channels as readonly number[]).join('+')}`}
+                  </span>{#if suggestion}<i class="dot"></i>{/if}
+                {/snippet}
+                {#if reading}<p class="soft note">{reading.why[0]!.toUpperCase() + reading.why.slice(1)}.</p>{/if}
+                {#if suggestion}<button class="suggest" onclick={() => (suggestion.act(), suggestion.act !== split || (channelsOpen = false))}>
+                    <Icon name="sparkle" />{suggestion.say}
+                  </button>{/if}
+                {@render outChoice()}
+                {#if channels === 2}
+                  <button class="ghost" onclick={split} disabled={session.busy} title="Two recordings beside this one, the left and the right each a mono file">
+                    Split into left and right
+                  </button>
+                  <label class="check">
+                    <input type="checkbox" checked={under === 'sides'} onchange={(e) => (under = e.currentTarget.checked ? 'sides' : 'spectrogram')} />Show each side
+                  </label>
+                {/if}
+              </Popover>
             {/if}
-          </div>
-          {#if channels > 1}
-            <div class="pop">
-              <button
-                class="ghost"
-                class:hint={!!suggestion}
-                aria-label="Channels"
-                aria-expanded={menu === 'channels'}
-                onclick={() => (menu = menu === 'channels' ? undefined : 'channels')}
-                title={reading ? `Stereo: ${reading.why}` : 'Stereo'}
-              >
-                <Icon name="stereo" /><span class="wide">
-                  {outKey === 'keep'
-                    ? channels === 2
-                      ? 'Stereo'
-                      : `${channels} ch`
-                    : outKey === 'mono'
-                      ? 'Mono'
-                      : outKey === 'left'
-                        ? 'Left'
-                        : outKey === 'right'
-                          ? 'Right'
-                          : `Ch ${(draft.channels as readonly number[]).join('+')}`}
-                </span>{#if suggestion}<i class="dot"></i>{/if}
-              </button>
-              {#if menu === 'channels'}
-                <div class="menu down channels-menu" role="dialog" aria-label="Channels">
-                  {#if reading}<p class="soft note reading">{reading.why[0]!.toUpperCase() + reading.why.slice(1)}.</p>{/if}
-                  {#if suggestion}<button class="suggest" onclick={() => (suggestion.act(), suggestion.act !== split || (menu = undefined))}>
-                      <Icon name="sparkle" />{suggestion.say}
-                    </button>{/if}
-                  {@render outChoice()}
-                  {#if channels === 2}
-                    <button class="ghost" onclick={split} disabled={session.busy} title="Two recordings beside this one, the left and the right each a mono file">
-                      Split into left and right
+            <select
+              class="workflow"
+              aria-label="Workflow"
+              value=""
+              title="Ready-made ways to chop"
+              onchange={(e) => {
+                WORKFLOWS.find((w) => w.id === e.currentTarget.value)?.run();
+                e.currentTarget.value = '';
+                tab = 'slices';
+              }}
+            >
+              <option value="" disabled>Chop…</option>
+              {#each WORKFLOWS as w (w.id)}<option value={w.id}>{w.label}</option>{/each}
+            </select>
+            <span class="spacer"></span>
+            <label class="under">
+              <span class="sr">Under the waveform</span>
+              <select bind:value={under} aria-label="Under the waveform">
+                <option value="spectrogram">Spectrogram</option>
+                <option value="scalogram">Scalogram</option>
+                <option value="spectrum">Spectrum</option>
+                <option value="harmonograph">Harmonograph</option>
+                {#if channels === 2}<option value="sides">Left and right</option>{/if}
+                <option value="none">Waveform alone</option>
+              </select>
+            </label>
+            <span class="keys">
+              <Popover label="Keys" class="ghost icon" title="Keys">
+                {#snippet button()}<Icon name="keyboard" />{/snippet}
+                <KeyList keys={keysOf(EDITOR_COMMANDS)}>
+                  On the picture: double-click cuts; drag a cut's foot to widen it into a dead band; Delete takes a focused cut off, Alt and the arrows widen it.
+                </KeyList>
+              </Popover>
+            </span>
+            <a class="tune" href="#/settings/editor" title="What a page opens with, and how pictures look" aria-label="The editor's settings"><Icon name="settings" /></a>
+          {/snippet}
+
+          {#snippet stage()}
+            <div class="pics" class:alone={under === 'none'} class:figure-row={under === 'harmonograph'}>
+              <!-- svelte-ignore a11y_no_static_element_interactions (a pointer's shortcut: C cuts by keyboard) -->
+              <div class="wave" use:pinch={pinching} ondblclick={cutAtPointer}>
+                {#if under === 'sides' && sidesTake}
+                  <Waveform take={sidesTake} channel={0} playhead={at} bind:view look={pictures.look} label="{page.title}'s left" overlay={waveEdit} onframe={waveDrawn} />
+                  <span class="side-name" aria-hidden="true">L</span>
+                {:else}
+                  <Waveform take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={waveEdit} onframe={waveDrawn} />
+                {/if}
+              </div>
+              {#if under === 'sides' && sidesTake}
+                <div class="graph" use:pinch={pinching}>
+                  <Waveform take={sidesTake} channel={1} playhead={at} bind:view look={pictures.look} label="{page.title}'s right" overlay={underEdit} />
+                  <span class="side-name" aria-hidden="true">R</span>
+                </div>
+              {:else if under === 'spectrogram'}
+                <div class="graph" use:pinch={pinching}>
+                  <Spectrograph
+                    take={take!}
+                    playhead={at}
+                    bind:view
+                    look={pictures.look}
+                    colour={pictures.byPitch ? 'pitch' : 'ramp'}
+                    label="{page.title}'s spectrogram"
+                    overlay={underEdit}
+                  />
+                </div>
+              {:else if under === 'scalogram'}
+                <div class="graph" use:pinch={pinching}>
+                  <Scalogram take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s scalogram" overlay={underEdit} />
+                </div>
+              {:else if under === 'spectrum'}
+                <div class="graph">
+                  {#if tap}<Spectrum {tap} look={pictures.tube} label="The spectrum of what plays" />{:else}<p class="blank soft">
+                      The spectrum of what plays shows once something has played.
+                    </p>{/if}
+                </div>
+              {:else if under === 'harmonograph'}
+                <div class="figure">
+                  <div class="square">
+                    {#if tap}<Harmonograph
+                        {tap}
+                        fx={pitch ?? 261.63}
+                        ratio={[3, 2]}
+                        gain={figureGain}
+                        level={figureLevel}
+                        q={qOf(resonance)}
+                        look={pictures.tube}
+                        label="A harmonograph of what plays"
+                      />{:else}<p class="blank soft">The harmonograph shows once something has played.</p>{/if}
+                  </div>
+                  <div class="figure-controls">
+                    <Field name="Size" value="×{figureGain.toFixed(2)}">
+                      <Slider min={-1} max={2} step="0.05" value={Math.log2(figureGain)} oninput={(v) => (figureGain = 2 ** v)} aria-label="The figure's size" />
+                    </Field>
+                    <Field name="Resonance" value="Q {Math.round(qOf(resonance))}">
+                      <Slider min={0} max={100} step="1" value={resonance} oninput={(v) => (resonance = v)} aria-label="How sharply the forks ring" />
+                    </Field>
+                    <button
+                      class="flag"
+                      aria-pressed={figureLevel}
+                      onclick={() => (figureLevel = !figureLevel)}
+                      title="A quiet sound framed as large as a loud one, with a soft knee"
+                    >
+                      Level
                     </button>
-                    <label class="check">
-                      <input type="checkbox" checked={under === 'sides'} onchange={(e) => (under = e.currentTarget.checked ? 'sides' : 'spectrogram')} />Show each side
-                    </label>
-                  {/if}
+                    <p class="soft note tuned">
+                      {pitch
+                        ? `Its forks tuned to the selection's pitch, ${pitch.toFixed(1)} Hz, and a fifth above: play the edit.`
+                        : 'No clear pitch in the selection: its forks are on C4 and G4.'}
+                    </p>
+                  </div>
                 </div>
               {/if}
             </div>
-          {/if}
-          <select
-            class="workflow"
-            aria-label="Workflow"
-            value=""
-            title="Ready-made ways to chop"
-            onchange={(e) => {
-              WORKFLOWS.find((w) => w.id === e.currentTarget.value)?.run();
-              e.currentTarget.value = '';
-              tab = 'slices';
-            }}
-          >
-            <option value="" disabled>Chop…</option>
-            {#each WORKFLOWS as w (w.id)}<option value={w.id}>{w.label}</option>{/each}
-          </select>
-          <span class="spacer"></span>
-          <label class="under">
-            <span class="sr">Under the waveform</span>
-            <select bind:value={under} aria-label="Under the waveform">
-              <option value="spectrogram">Spectrogram</option>
-              <option value="scalogram">Scalogram</option>
-              <option value="spectrum">Spectrum</option>
-              <option value="harmonograph">Harmonograph</option>
-              {#if channels === 2}<option value="sides">Left and right</option>{/if}
-              <option value="none">Waveform alone</option>
-            </select>
-          </label>
-          <div class="pop keys">
-            <button class="ghost icon" aria-expanded={menu === 'keys'} onclick={() => (menu = menu === 'keys' ? undefined : 'keys')} aria-label="Keys" title="Keys">
-              <Icon name="keyboard" />
-            </button>
-            {#if menu === 'keys'}
-              <div class="menu down" role="dialog" aria-label="Keys">
-                <dl>
-                  {#each EDITOR_COMMANDS.filter((c) => c.keys) as c (c.id)}<dt><kbd>{c.keys}</kbd></dt>
-                    <dd>{c.label}</dd>{/each}
-                </dl>
-                <p class="soft note">
-                  On the picture: double-click cuts; drag a cut's foot to widen it into a dead band; Delete takes a focused cut off, Alt and the arrows widen it.
-                </p>
-              </div>
-            {/if}
-          </div>
-          <a class="tune" href="#/settings/editor" title="What a page opens with, and how pictures look" aria-label="The editor's settings"><Icon name="settings" /></a>
-        </div>
+          {/snippet}
 
-        <div class="pics" class:alone={under === 'none'} class:figure-row={under === 'harmonograph'}>
-          <!-- svelte-ignore a11y_no_static_element_interactions (a pointer's shortcut: C cuts by keyboard) -->
-          <div class="wave" use:pinch={pinching} ondblclick={cutAtPointer}>
-            {#if under === 'sides' && sidesTake}
-              <Waveform take={sidesTake} channel={0} playhead={at} bind:view look={pictures.look} label="{page.title}'s left" overlay={waveEdit} onframe={waveDrawn} />
-              <span class="side-name" aria-hidden="true">L</span>
-            {:else}
-              <Waveform take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={waveEdit} onframe={waveDrawn} />
-            {/if}
-          </div>
-          {#if under === 'sides' && sidesTake}
-            <div class="graph" use:pinch={pinching}>
-              <Waveform take={sidesTake} channel={1} playhead={at} bind:view look={pictures.look} label="{page.title}'s right" overlay={underEdit} />
-              <span class="side-name" aria-hidden="true">R</span>
-            </div>
-          {:else if under === 'spectrogram'}
-            <div class="graph" use:pinch={pinching}>
-              <Spectrograph
-                take={take!}
-                playhead={at}
-                bind:view
-                look={pictures.look}
-                colour={pictures.byPitch ? 'pitch' : 'ramp'}
-                label="{page.title}'s spectrogram"
-                overlay={underEdit}
+          {#snippet strip()}
+            {#if ranges.length}
+              <SliceCards
+                slices={legend}
+                {selected}
+                onplay={hearSlice}
+                onname={(i, name) => editSlice(i, { name })}
+                ontag={(i, t) => {
+                  const tags = new Set(legend[i]!.tags);
+                  if (!tags.delete(t)) tags.add(t);
+                  editSlice(i, { tags });
+                }}
+                onoff={(i) => editSlice(i, { off: !legend[i]!.off })}
               />
-            </div>
-          {:else if under === 'scalogram'}
-            <div class="graph" use:pinch={pinching}>
-              <Scalogram take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s scalogram" overlay={underEdit} />
-            </div>
-          {:else if under === 'spectrum'}
-            <div class="graph">
-              {#if tap}<Spectrum {tap} look={pictures.tube} label="The spectrum of what plays" />{:else}<p class="blank soft">
-                  The spectrum of what plays shows once something has played.
-                </p>{/if}
-            </div>
-          {:else if under === 'harmonograph'}
-            <div class="figure">
-              <div class="square">
-                {#if tap}<Harmonograph
-                    {tap}
-                    fx={pitch ?? 261.63}
-                    ratio={[3, 2]}
-                    gain={figureGain}
-                    level={figureLevel}
-                    q={qOf(resonance)}
-                    look={pictures.tube}
-                    label="A harmonograph of what plays"
-                  />{:else}<p class="blank soft">The harmonograph shows once something has played.</p>{/if}
-              </div>
-              <div class="figure-controls">
-                <label>
-                  <span class="label">Size <span class="num">×{figureGain.toFixed(2)}</span></span>
-                  <Slider min={-1} max={2} step="0.05" value={Math.log2(figureGain)} oninput={(v) => (figureGain = 2 ** v)} aria-label="The figure's size" />
-                </label>
-                <label>
-                  <span class="label">Resonance <span class="num">Q {Math.round(qOf(resonance))}</span></span>
-                  <Slider min={0} max={100} step="1" value={resonance} oninput={(v) => (resonance = v)} aria-label="How sharply the forks ring" />
-                </label>
-                <button class="flag" aria-pressed={figureLevel} onclick={() => (figureLevel = !figureLevel)} title="A quiet sound framed as large as a loud one, with a soft knee">
-                  Level
-                </button>
-                <p class="soft note tuned">
-                  {pitch
-                    ? `Its forks tuned to the selection's pitch, ${pitch.toFixed(1)} Hz, and a fifth above: play the edit.`
-                    : 'No clear pitch in the selection: its forks are on C4 and G4.'}
-                </p>
-              </div>
-            </div>
-          {/if}
-        </div>
+            {/if}
+          {/snippet}
 
-        {#if ranges.length}
-          <SliceLegend
-            slices={legend}
-            {selected}
-            onplay={hearSlice}
-            onname={(i, name) => editSlice(i, { name })}
-            ontag={(i, t) => {
-              const tags = new Set(legend[i]!.tags);
-              if (!tags.delete(t)) tags.add(t);
-              editSlice(i, { tags });
-            }}
-            onoff={(i) => editSlice(i, { off: !legend[i]!.off })}
-          />
-        {/if}
-
-        <div class="panel">
-          <div class="tabs" role="tablist" aria-label="The editor's panels">
-            {#each [['edit', 'Edit'], ['slices', 'Slices'], ['effect', 'Effect'], ['changes', 'Changes']] as [id, name] (id)}
-              <button role="tab" class="tab" aria-selected={tab === id} onclick={() => (tab = id as Tab)}>
-                {name}
-                {#if id === 'slices' && ranges.length}<span class="count">{ranges.length}</span>{/if}
-                {#if id === 'effect' && draft.effect}<span class="count">{Object.keys(draft.effect).length}</span>{/if}
-                {#if id === 'changes' && changes.length}<span class="count hot">{changes.length}</span>{/if}
-              </button>
-            {/each}
-          </div>
-          <div class="pane" role="tabpanel">
-            {#if tab === 'edit'}
-              <div class="params">
-                <div class="field" class:changed={changed.has('start')}>
-                  <span class="label">Start ms</span>
-                  <NumberField label="Start ms" min={0} step={0.1} value={ms(start)} onchange={(v) => set({ start: Math.min(toFrames(String(v)), end - 1) })} />
-                </div>
-                <div class="field" class:changed={changed.has('end')}>
-                  <span class="label">End ms</span>
-                  <NumberField label="End ms" min={0} step={0.1} value={ms(end)} onchange={(v) => set({ end: Math.min(frames, Math.max(toFrames(String(v)), start + 1)) })} />
-                </div>
-                <div class="field" class:changed={changed.has('fadeIn')}>
-                  <span class="label">Fade in ms</span>
-                  <NumberField label="Fade in ms" min={0} step={0.1} value={ms(draft.fadeIn)} onchange={(v) => set({ fadeIn: toFrames(String(v)) })} />
-                </div>
-                <div class="field" class:changed={changed.has('fadeOut')}>
-                  <span class="label">Fade out ms</span>
-                  <NumberField label="Fade out ms" min={0} step={0.1} value={ms(draft.fadeOut)} onchange={(v) => set({ fadeOut: toFrames(String(v)) })} />
-                </div>
-                <div class="field curves" class:changed={changed.has('fadeInCurve') || changed.has('fadeOutCurve')}>
-                  <span class="label">Fade curves</span>
-                  <div class="row">
-                    <select
-                      aria-label="Fade in curve"
-                      value={draft.fadeInCurve ?? 'linear'}
-                      disabled={!draft.fadeIn}
-                      onchange={(e) => set({ fadeInCurve: e.currentTarget.value as Curve })}
-                    >
-                      {#each CURVES as c (c)}<option value={c}>In: {CURVE_NAMES[c]}</option>{/each}
-                    </select>
-                    <select
-                      aria-label="Fade out curve"
-                      value={draft.fadeOutCurve ?? 'linear'}
-                      disabled={!draft.fadeOut}
-                      onchange={(e) => set({ fadeOutCurve: e.currentTarget.value as Curve })}
-                    >
-                      {#each CURVES as c (c)}<option value={c}>Out: {CURVE_NAMES[c]}</option>{/each}
-                    </select>
-                  </div>
-                </div>
-                <div class="field points" class:changed={changed.has('envelope')}>
-                  <span class="label">Gain points <span class="num">{shapePoints.length || ''}</span></span>
-                  <div class="row">
-                    {#if point !== undefined && shapePoints[point]}
-                      {@const p = shapePoints[point]!}
-                      <NumberField label="Point dB" min={-48} max={12} step={0.5} value={p.db} onchange={(v) => setPoint(point!, { db: v })} />
-                      <select aria-label="The curve to this point" value={p.curve ?? 'linear'} onchange={(e) => setPoint(point!, { curve: e.currentTarget.value as Curve })}>
-                        {#each CURVES as c (c)}<option value={c}>{CURVE_NAMES[c]}</option>{/each}
-                      </select>
-                      <button class="ghost" onclick={() => ((point = undefined), setPoints(shapePoints.filter((_, k) => k !== point)))} aria-label="Take the point off">
-                        <Icon name="close" />
-                      </button>
-                    {:else}
-                      <button class="flag" aria-pressed={shaping} onclick={() => ((shaping = !shaping), (placing = false))}>
-                        {shaping ? 'Adding on the waveform' : 'Add on the waveform'}
-                      </button>
-                    {/if}
-                    {#if shapePoints.length}<button class="ghost" onclick={() => ((point = undefined), setPoints([]))} title="Every gain point taken off">Clear</button>{/if}
-                  </div>
-                </div>
-                <label class="field gain" class:changed={changed.has('gain')}>
-                  <span class="label">Gain <span class="num">{(draft.gain ?? 0) > 0 ? '+' : ''}{(draft.gain ?? 0).toFixed(1)} dB</span></span>
-                  <Slider min={-24} max={12} step="0.5" value={draft.gain ?? 0} oninput={(v) => set({ gain: v })} ondblclick={() => set({ gain: 0 })} aria-label="Gain" />
-                </label>
-                <div class="field flags">
-                  <span class="label">Shape</span>
-                  <div class="row">
-                    <button class="flag" class:changed={changed.has('reverse')} aria-pressed={!!draft.reverse} onclick={() => set({ reverse: !draft.reverse })} title="R">
-                      Reverse
-                    </button>
-                    <button class="flag" class:changed={changed.has('normalise')} aria-pressed={!!draft.normalise} onclick={() => set({ normalise: !draft.normalise })} title="N">
-                      Normalise
-                    </button>
-                    <button onclick={trimSilence} title="The trim set to where it sounds: from its first to its last moment within 50 dB of its loudest">Trim silence</button>
-                  </div>
-                </div>
-              </div>
-            {:else if tab === 'slices'}
-              <div class="slicing">
-                <div class="group">
-                  <span class="label">Cut</span>
-                  <div class="row">
-                    <button onclick={atHits} title="A cut ahead of each hit">At hits</button>
-                    <label class="sens" title="Sensitivity: how small a rise counts as a hit">
-                      <Slider min={0} max={1} step="0.05" bind:value={sensitivity} aria-label="Sensitivity" />
-                    </label>
-                    <div class="seg" role="group" aria-label="Equal slices">
-                      {#each [2, 4, 8, 16] as n (n)}<button onclick={() => evenly(n)} title="{n} equal slices">÷{n}</button>{/each}
-                    </div>
-                  </div>
-                </div>
-                <div class="group">
-                  <span class="label">Cuts</span>
-                  <div class="row">
-                    <button disabled={!cuts.length} onclick={snapped} title="Each cut's edges moved to the nearest zero crossing, so no slice clicks">Snap to zero</button>
-                    <button
-                      disabled={!cuts.length}
-                      onclick={tightened}
-                      title="The silence after each slice's sound left out as a dead band, the first's lead and the last's tail trimmed"
-                    >
-                      Leave out silence
-                    </button>
-                    <button disabled={!cuts.length} onclick={() => setCuts(cuts.map(([a]) => [a, a]))} title="Every dead band made a cut again">Bands to cuts</button>
-                    <button disabled={!cuts.length} onclick={() => ((cuts = []), (selected = undefined))} title="Every cut taken off">Clear</button>
-                  </div>
-                </div>
-                <div class="group">
-                  <span class="label">Each slice</span>
-                  <div class="row">
-                    <button class="flag" aria-pressed={eachNormalise} onclick={() => (eachNormalise = !eachNormalise)} title="Each slice normalised on its own">
-                      Normalise each
-                    </button>
-                    <button
-                      class="flag"
-                      aria-pressed={eachDeclick}
-                      onclick={() => (eachDeclick = !eachDeclick)}
-                      title="A 2 ms fade in and an 8 ms fade out on each, so none clicks"
-                    >
-                      De-click
-                    </button>
-                    <button
-                      class="flag"
-                      aria-pressed={smartNames}
-                      onclick={() => (smartNames = !smartNames)}
-                      title="Each named from its sound (kick, hat, a note), or numbered alone"
-                    >
-                      Name by sound
-                    </button>
-                  </div>
-                </div>
-                <div class="group narrow-only">
-                  <span class="label">Workflow</span>
-                  <select
-                    aria-label="Workflow, in one step"
-                    value=""
-                    onchange={(e) => {
-                      WORKFLOWS.find((w) => w.id === e.currentTarget.value)?.run();
-                      e.currentTarget.value = '';
-                    }}
-                  >
-                    <option value="" disabled>Chop…</option>
-                    {#each WORKFLOWS as w (w.id)}<option value={w.id}>{w.label}</option>{/each}
-                  </select>
-                </div>
-                {#if !cuts.length}
-                  <p class="soft note hint">No cuts yet. Cut at hits or in equal slices here; or press C, double-click the picture, or turn on Place and tap it.</p>
-                {/if}
-              </div>
-            {:else if tab === 'effect'}
-              <div class="fx" aria-label="Effect, rendered by cells">
-                <div class="row chips">
-                  {#each EFFECTS as p (p.key)}
-                    {@const v = draft.effect?.[p.key]}
-                    <button
-                      class="flag chip"
-                      class:changed={changed.has(`effect.${p.key}`)}
-                      aria-pressed={v !== undefined}
-                      onclick={() => setEffect(p.key, v === undefined ? p.start : undefined)}
-                    >
-                      {p.label}
-                    </button>
-                  {/each}
-                  <span class="soft note by">rendered by cells</span>
-                </div>
-                {#if draft.effect}
-                  <div class="fx-on">
-                    {#each EFFECTS.filter((p) => draft.effect?.[p.key] !== undefined) as p (p.key)}
-                      {@const v = draft.effect![p.key]!}
-                      <label class="fx-control">
-                        <span class="label">{p.label}</span>
-                        {#if p.unit === 'Hz'}
-                          <Slider min={0} max={1000} step="1" value={logOf(p, v)} oninput={(x) => setEffect(p.key, ofLog(p, x))} aria-label={p.label} />
+          {#snippet panel()}
+            <Tabs
+              label="The editor's panels"
+              bind:value={tab}
+              height="var(--pane)"
+              tabs={[
+                { id: 'edit', label: 'Edit' },
+                { id: 'slices', label: 'Slices', count: ranges.length },
+                { id: 'effect', label: 'Effect', count: draft.effect ? Object.keys(draft.effect).length : 0 },
+                { id: 'changes', label: 'Changes', count: changes.length, hot: true },
+              ]}
+            >
+              {#snippet children(t)}
+                {#if t === 'edit'}
+                  <div class="params">
+                    <Field name="Start ms" changed={changed.has('start')}>
+                      <NumberField label="Start ms" min={0} step={0.1} value={ms(start)} onchange={(v) => set({ start: Math.min(toFrames(String(v)), end - 1) })} />
+                    </Field>
+                    <Field name="End ms" changed={changed.has('end')}>
+                      <NumberField label="End ms" min={0} step={0.1} value={ms(end)} onchange={(v) => set({ end: Math.min(frames, Math.max(toFrames(String(v)), start + 1)) })} />
+                    </Field>
+                    <Field name="Fade in ms" changed={changed.has('fadeIn')}>
+                      <NumberField label="Fade in ms" min={0} step={0.1} value={ms(draft.fadeIn)} onchange={(v) => set({ fadeIn: toFrames(String(v)) })} />
+                    </Field>
+                    <Field name="Fade out ms" changed={changed.has('fadeOut')}>
+                      <NumberField label="Fade out ms" min={0} step={0.1} value={ms(draft.fadeOut)} onchange={(v) => set({ fadeOut: toFrames(String(v)) })} />
+                    </Field>
+                    <Field name="Fade curves" group span={2} changed={changed.has('fadeInCurve') || changed.has('fadeOutCurve')}>
+                      <div class="row curves">
+                        <select
+                          aria-label="Fade in curve"
+                          value={draft.fadeInCurve ?? 'linear'}
+                          disabled={!draft.fadeIn}
+                          onchange={(e) => set({ fadeInCurve: e.currentTarget.value as Curve })}
+                        >
+                          {#each CURVES as c (c)}<option value={c}>In: {CURVE_NAMES[c]}</option>{/each}
+                        </select>
+                        <select
+                          aria-label="Fade out curve"
+                          value={draft.fadeOutCurve ?? 'linear'}
+                          disabled={!draft.fadeOut}
+                          onchange={(e) => set({ fadeOutCurve: e.currentTarget.value as Curve })}
+                        >
+                          {#each CURVES as c (c)}<option value={c}>Out: {CURVE_NAMES[c]}</option>{/each}
+                        </select>
+                      </div>
+                    </Field>
+                    <Field name="Gain points" value={shapePoints.length ? String(shapePoints.length) : undefined} group span={2} changed={changed.has('envelope')}>
+                      <div class="row points">
+                        {#if point !== undefined && shapePoints[point]}
+                          {@const p = shapePoints[point]!}
+                          <NumberField label="Point dB" min={-48} max={12} step={0.5} value={p.db} onchange={(v) => setPoint(point!, { db: v })} />
+                          <select aria-label="The curve to this point" value={p.curve ?? 'linear'} onchange={(e) => setPoint(point!, { curve: e.currentTarget.value as Curve })}>
+                            {#each CURVES as c (c)}<option value={c}>{CURVE_NAMES[c]}</option>{/each}
+                          </select>
+                          <button class="ghost" onclick={() => ((point = undefined), setPoints(shapePoints.filter((_, k) => k !== point)))} aria-label="Take the point off">
+                            <Icon name="close" />
+                          </button>
                         {:else}
-                          <Slider min={p.min} max={p.max} step={String(p.step)} value={v} oninput={(x) => setEffect(p.key, x)} aria-label={p.label} />
+                          <button class="flag" aria-pressed={shaping} onclick={() => ((shaping = !shaping), (placing = false))}>
+                            {shaping ? 'Adding on the waveform' : 'Add on the waveform'}
+                          </button>
                         {/if}
-                        <span class="num soft">{shown(p, v)}</span>
-                      </label>
-                    {/each}
+                        {#if shapePoints.length}<button class="ghost" onclick={() => ((point = undefined), setPoints([]))} title="Every gain point taken off">Clear</button>{/if}
+                      </div>
+                    </Field>
+                    <Field name="Gain" value="{(draft.gain ?? 0) > 0 ? '+' : ''}{(draft.gain ?? 0).toFixed(1)} dB" span={2} changed={changed.has('gain')}>
+                      <Slider min={-24} max={12} step="0.5" value={draft.gain ?? 0} oninput={(v) => set({ gain: v })} ondblclick={() => set({ gain: 0 })} aria-label="Gain" />
+                    </Field>
+                    <Field name="Shape" group span={2}>
+                      <div class="row">
+                        <button class="flag" class:changed={changed.has('reverse')} aria-pressed={!!draft.reverse} onclick={() => set({ reverse: !draft.reverse })} title="R">
+                          Reverse
+                        </button>
+                        <button
+                          class="flag"
+                          class:changed={changed.has('normalise')}
+                          aria-pressed={!!draft.normalise}
+                          onclick={() => set({ normalise: !draft.normalise })}
+                          title="N"
+                        >
+                          Normalise
+                        </button>
+                        <button onclick={trimSilence} title="The trim set to where it sounds: from its first to its last moment within 50 dB of its loudest">Trim silence</button>
+                      </div>
+                    </Field>
+                  </div>
+                {:else if t === 'slices'}
+                  <div class="params">
+                    <Field name="Cut" group span={2}>
+                      <div class="row">
+                        <button onclick={atHits} title="A cut ahead of each hit">At hits</button>
+                        <span class="sens" title="Sensitivity: how small a rise counts as a hit">
+                          <Slider min={0} max={1} step="0.05" bind:value={sensitivity} aria-label="Sensitivity" />
+                        </span>
+                        <div class="seg" role="group" aria-label="Equal slices">
+                          {#each [2, 4, 8, 16] as n (n)}<button onclick={() => evenly(n)} title="{n} equal slices">÷{n}</button>{/each}
+                        </div>
+                      </div>
+                    </Field>
+                    <Field name="Cuts" group span={2}>
+                      <div class="row">
+                        <button disabled={!cuts.length} onclick={snapped} title="Each cut's edges moved to the nearest zero crossing, so no slice clicks">Snap to zero</button>
+                        <button
+                          disabled={!cuts.length}
+                          onclick={tightened}
+                          title="The silence after each slice's sound left out as a dead band, the first's lead and the last's tail trimmed"
+                        >
+                          Leave out silence
+                        </button>
+                        <button disabled={!cuts.length} onclick={() => setCuts(cuts.map(([a]) => [a, a]))} title="Every dead band made a cut again">Bands to cuts</button>
+                        <button disabled={!cuts.length} onclick={() => ((cuts = []), (selected = undefined))} title="Every cut taken off">Clear</button>
+                      </div>
+                    </Field>
+                    <Field name="Each slice" group span={2}>
+                      <div class="row">
+                        <button class="flag" aria-pressed={eachNormalise} onclick={() => (eachNormalise = !eachNormalise)} title="Each slice normalised on its own">
+                          Normalise each
+                        </button>
+                        <button
+                          class="flag"
+                          aria-pressed={eachDeclick}
+                          onclick={() => (eachDeclick = !eachDeclick)}
+                          title="A 2 ms fade in and an 8 ms fade out on each, so none clicks"
+                        >
+                          De-click
+                        </button>
+                        <button
+                          class="flag"
+                          aria-pressed={smartNames}
+                          onclick={() => (smartNames = !smartNames)}
+                          title="Each named from its sound (kick, hat, a note), or numbered alone"
+                        >
+                          Name by sound
+                        </button>
+                      </div>
+                    </Field>
+                    <span class="narrow-only">
+                      <Field name="Workflow">
+                        <select
+                          aria-label="Workflow, in one step"
+                          value=""
+                          onchange={(e) => {
+                            WORKFLOWS.find((w) => w.id === e.currentTarget.value)?.run();
+                            e.currentTarget.value = '';
+                          }}
+                        >
+                          <option value="" disabled>Chop…</option>
+                          {#each WORKFLOWS as w (w.id)}<option value={w.id}>{w.label}</option>{/each}
+                        </select>
+                      </Field>
+                    </span>
+                    {#if !cuts.length}
+                      <p class="soft note hint">No cuts yet. Cut at hits or in equal slices here; or press C, double-click the picture, or turn on Place and tap it.</p>
+                    {/if}
+                  </div>
+                {:else if t === 'effect'}
+                  <div class="fx" aria-label="Effect, rendered by cells">
+                    <div class="row chips">
+                      {#each EFFECTS as p (p.key)}
+                        {@const v = draft.effect?.[p.key]}
+                        <button
+                          class="flag chip"
+                          class:changed={changed.has(`effect.${p.key}`)}
+                          aria-pressed={v !== undefined}
+                          onclick={() => setEffect(p.key, v === undefined ? p.start : undefined)}
+                        >
+                          {p.label}
+                        </button>
+                      {/each}
+                      <span class="soft note by">rendered by cells</span>
+                    </div>
+                    {#if draft.effect}
+                      <div class="params">
+                        {#each EFFECTS.filter((p) => draft.effect?.[p.key] !== undefined) as p (p.key)}
+                          {@const v = draft.effect![p.key]!}
+                          <Field name={p.label} value={shown(p, v)} changed={changed.has(`effect.${p.key}`)}>
+                            {#if p.unit === 'Hz'}
+                              <Slider min={0} max={1000} step="1" value={logOf(p, v)} oninput={(x) => setEffect(p.key, ofLog(p, x))} aria-label={p.label} />
+                            {:else}
+                              <Slider min={p.min} max={p.max} step={String(p.step)} value={v} oninput={(x) => setEffect(p.key, x)} aria-label={p.label} />
+                            {/if}
+                          </Field>
+                        {/each}
+                      </div>
+                    {:else}
+                      <p class="soft note">Switch one on to shape the sound after the edit; it is heard as cells renders it.</p>
+                    {/if}
                   </div>
                 {:else}
-                  <p class="soft note">Switch one on to shape the sound after the edit; it is heard as cells renders it.</p>
+                  <div class="changes">
+                    <div class="was-now">
+                      {#if changes.length}
+                        <table>
+                          <tbody>
+                            {#each changes as c (c.key)}
+                              <tr>
+                                <th>{c.label}</th>
+                                <td class="num was">{c.from}</td>
+                                <td class="arrow" aria-hidden="true">→</td>
+                                <td class="num now">{c.to}</td>
+                                <td>
+                                  <button
+                                    class="ghost undo"
+                                    onclick={() => (draft = revertChange(draft, page.recipe, c.key))}
+                                    aria-label="Put {c.label} back"
+                                    title="Put it back as kept"
+                                  >
+                                    <Icon name="undo" />
+                                  </button>
+                                </td>
+                              </tr>
+                            {/each}
+                          </tbody>
+                        </table>
+                      {:else}
+                        <p class="soft note">The recipe is as {page.title} keeps it.</p>
+                      {/if}
+                      {#if changes.length > 1}<button class="ghost reset" onclick={() => (draft = { ...page.recipe })}><Icon name="undo" />Reset every change</button>{/if}
+                    </div>
+                    <div class="saves">
+                      <p><b class="new-word">New</b> makes {makes}.</p>
+                      {#if cuts.length}
+                        <ol class="names">
+                          {#each legend as s, i (i)}<li class:off={s.off} title={[...s.tags].join(', ')}>
+                              {s.name}{#if s.tags.size}<span class="soft">{' · '}{[...s.tags].join(', ')}</span>{/if}
+                            </li>{/each}
+                        </ol>
+                      {/if}
+                      <p>
+                        <b class="over-word" class:file={keep === 'bounce'}>Overwrite</b>
+                        {cuts.length
+                          ? 'is off while there are cuts.'
+                          : keep === 'recipe'
+                            ? `replaces ${page.title}'s recipe; its file is as it is.`
+                            : `replaces ${page.title}'s file with the edit.`} Undo takes any of them back.
+                      </p>
+                    </div>
+                  </div>
                 {/if}
-              </div>
-            {:else}
-              <div class="changes">
-                <div class="was-now">
-                  {#if changes.length}
-                    <table>
-                      <tbody>
-                        {#each changes as c (c.key)}
-                          <tr>
-                            <th>{c.label}</th>
-                            <td class="num was">{c.from}</td>
-                            <td class="arrow" aria-hidden="true">→</td>
-                            <td class="num now">{c.to}</td>
-                            <td>
-                              <button
-                                class="ghost undo"
-                                onclick={() => (draft = revertChange(draft, page.recipe, c.key))}
-                                aria-label="Put {c.label} back"
-                                title="Put it back as kept"
-                              >
-                                <Icon name="undo" />
-                              </button>
-                            </td>
-                          </tr>
-                        {/each}
-                      </tbody>
-                    </table>
-                  {:else}
-                    <p class="soft note">The recipe is as {page.title} keeps it.</p>
-                  {/if}
-                  {#if changes.length > 1}<button class="ghost reset" onclick={() => (draft = { ...page.recipe })}><Icon name="undo" />Reset every change</button>{/if}
-                </div>
-                <div class="saves">
-                  <p><b class="new-word">New</b> makes {makes}.</p>
-                  {#if cuts.length}
-                    <ol class="names">
-                      {#each legend as s, i (i)}<li class:off={s.off} title={[...s.tags].join(', ')}>
-                          {s.name}{#if s.tags.size}<span class="soft">{' · '}{[...s.tags].join(', ')}</span>{/if}
-                        </li>{/each}
-                    </ol>
-                  {/if}
-                  <p>
-                    <b class="over-word" class:file={keep === 'bounce'}>Overwrite</b>
-                    {cuts.length
-                      ? 'is off while there are cuts.'
-                      : keep === 'recipe'
-                        ? `replaces ${page.title}'s recipe; its file is as it is.`
-                        : `replaces ${page.title}'s file with the edit.`} Undo takes any of them back.
-                  </p>
-                </div>
-              </div>
-            {/if}
-          </div>
-        </div>
+              {/snippet}
+            </Tabs>
+          {/snippet}
 
-        <footer class="hero" class:bounce={keep === 'bounce'}>
-          <div class="transport">
+          {#snippet transport()}
             <button class="primary" onclick={hearDraft} disabled={rendering} aria-busy={rendering} title="Space">
               <Icon name="play" />{rendering ? 'Rendering…' : dirty ? 'The edit' : 'Play'}
             </button>
             {#if wav}<button class="orig" onclick={() => play(wav)} disabled={!dirty} title="The original, as kept (O)">Original</button>{/if}
             <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
             <span class="says soft" title={doing.join(', ')}>{doing.length ? doing.join(' · ') : 'No changes yet'}</span>
-          </div>
-          <div class="keeping">
-            <div class="seg" role="group" aria-label="Kept as">
+          {/snippet}
+          {#snippet actions()}
+            <div class="seg kept-as" role="group" aria-label="Kept as">
               <button aria-pressed={keep === 'recipe'} onclick={() => (keep = 'recipe')} title="Kept as a recipe over this file">Recipe</button>
               <button aria-pressed={keep === 'bounce'} onclick={() => (keep = 'bounce')} title="Made into a file">Bounce</button>
             </div>
             {#if keep === 'bounce'}
-              <div class="pop">
-                <button class="opts" aria-expanded={menu === 'keep'} onclick={() => (menu = menu === 'keep' ? undefined : 'keep')} title="The bounce's rate, depth and channels">
+              <Popover label="The bounce" place="up" width="15rem" class="opts" title="The bounce's rate, depth and channels">
+                {#snippet button()}
                   <span class="num">
                     {kHz(resampleTo || rate)} · {depth === 'float32' ? '32f' : depth === 'pcm24' ? '24' : '16'}{channels > 1
                       ? ` · ${outKey === 'keep' ? (channels === 2 ? 'st' : `${channels}ch`) : outKey === 'mono' ? 'mono' : outKey === 'left' ? 'L' : outKey === 'right' ? 'R' : `ch${(draft.channels as readonly number[]).join('+')}`}`
                       : ''}
                   </span><Icon name="down" />
-                </button>
-                {#if menu === 'keep'}
-                  <div class="menu up" role="dialog" aria-label="The bounce">
-                    <label>
-                      <span class="label">Rate</span>
-                      <select value={resampleTo} onchange={(e) => resampling(Number(e.currentTarget.value))} aria-label="Resample to">
-                        <option value={0}>Its own, {kHz(rate)}</option>
-                        {#each RATES.filter(([r]) => r !== rate) as [r, name] (r)}<option value={r}>{name}</option>{/each}
-                      </select>
-                    </label>
-                    <label>
-                      <span class="label">As</span>
-                      <select bind:value={depth} aria-label="Depth">
-                        {#each Object.entries(DEPTHS) as [d, name] (d)}<option value={d}>{name}</option>{/each}
-                      </select>
-                    </label>
-                    {#if channels > 1}{@render outChoice()}{/if}
-                  </div>
-                {/if}
-              </div>
+                {/snippet}
+                <Field name="Rate">
+                  <select value={resampleTo} onchange={(e) => resampling(Number(e.currentTarget.value))} aria-label="Resample to">
+                    <option value={0}>Its own, {kHz(rate)}</option>
+                    {#each RATES.filter(([r]) => r !== rate) as [r, name] (r)}<option value={r}>{name}</option>{/each}
+                  </select>
+                </Field>
+                <Field name="As">
+                  <select bind:value={depth} aria-label="Depth">
+                    {#each Object.entries(DEPTHS) as [d, name] (d)}<option value={d}>{name}</option>{/each}
+                  </select>
+                </Field>
+                {#if channels > 1}{@render outChoice()}{/if}
+              </Popover>
             {/if}
             <input
               class="title"
@@ -1279,14 +1234,14 @@
             <datalist id="edit-titles">
               {#each [`${page.title} edit`, ...titles] as t (t)}<option value={t}></option>{/each}
             </datalist>
-            <button class="new" disabled={!canNew} onclick={makeNew} title="New: {makes} (Ctrl Enter)">
-              {cuts.length ? `New · ${parts.length}` : 'New'}
-            </button>
-            <button class="overwrite" class:file={keep === 'bounce'} disabled={session.busy || !overwrites} onclick={overwrite} title={overwriteSays}>
-              {keep === 'recipe' ? 'Overwrite' : 'Overwrite the file'}
-            </button>
-          </div>
-        </footer>
+            <span class="new"><KeepButton disabled={!canNew} onclick={makeNew} title="New: {makes} (Ctrl Enter)">{cuts.length ? `New · ${parts.length}` : 'New'}</KeepButton></span>
+            <span class="overwrite">
+              <KeepButton tone={keep === 'recipe' ? 'change' : 'danger'} disabled={session.busy || !overwrites} onclick={overwrite} title={overwriteSays}>
+                {keep === 'recipe' ? 'Overwrite' : 'Overwrite the file'}
+              </KeepButton>
+            </span>
+          {/snippet}
+        </Workbench>
       </div>
     {/snippet}
   </Expand>
@@ -1335,59 +1290,24 @@
     font-size: 0.85rem;
     min-width: 0;
   }
-
-  /* the sheet's head: what changed, a tap from the list of it */
   .head-len {
     font-size: 0.8rem;
   }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-height: 0;
-    height: 1.6rem;
-    padding: 0 0.6rem;
-    border-radius: 999px;
-    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-    background: var(--accent-soft);
-    color: var(--accent);
-    font: 600 0.75rem var(--sans);
-    white-space: nowrap;
-  }
-  .pill i {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-  }
-  .pill.quiet {
-    border-color: var(--line);
-    background: transparent;
-    color: var(--faint);
-  }
 
-  /* large in its sheet: nothing scrolls, the pictures take what the rest leaves (decision 082) */
+  /* large in its sheet: the workbench (decisions 082 and 092), its panel's pane this tall */
   .sheet-editor {
+    --pane: 8.4rem;
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    padding: 0.6rem 1rem 0;
   }
-  .tools {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    flex: none;
-    min-width: 0;
-  }
-  .tools .seg > button {
-    padding: 0 0.65rem;
-  }
-  .tools .icon {
+  .sheet-editor :global(.trigger.icon) {
     padding: 0;
     min-width: var(--ctl);
+  }
+  .seg > button {
+    padding: 0 0.65rem;
   }
   .workflow {
     min-height: var(--ctl);
@@ -1401,6 +1321,16 @@
     min-width: var(--ctl);
     min-height: var(--ctl);
     color: var(--soft);
+  }
+  .count {
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--hover);
+    color: var(--soft);
+    font: 600 0.68rem/1.15rem var(--mono);
+    text-align: center;
   }
   .pics {
     flex: 1;
@@ -1463,80 +1393,11 @@
     gap: 0.6rem;
     overflow: auto;
   }
-  .figure-controls label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-  }
   .figure-controls .flag {
     align-self: flex-start;
   }
 
-  /* the panel: a few tabs, each a short row of controls, never taller than its box */
-  .panel {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-  }
-  .tabs {
-    display: flex;
-    gap: 0.1rem;
-    padding: 0 0.4rem;
-    border-bottom: 1px solid var(--line);
-  }
-  .tab {
-    position: relative;
-    min-height: 2.1rem;
-    padding: 0 0.75rem;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--soft);
-    gap: 0.35rem;
-  }
-  .tab:hover:not(:disabled) {
-    background: transparent;
-    color: var(--text);
-  }
-  .tab[aria-selected='true'] {
-    color: var(--text);
-  }
-  .tab[aria-selected='true']::after {
-    content: '';
-    position: absolute;
-    left: 0.5rem;
-    right: 0.5rem;
-    bottom: -1px;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--accent);
-  }
-  .count {
-    min-width: 1.15rem;
-    height: 1.15rem;
-    padding: 0 0.3rem;
-    border-radius: 999px;
-    background: var(--hover);
-    color: var(--soft);
-    font: 600 0.68rem/1.15rem var(--mono);
-    text-align: center;
-  }
-  .count.hot {
-    background: var(--accent);
-    color: var(--accent-ink);
-  }
-  .pane {
-    height: 8.4rem;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: 0.55rem 0.7rem;
-  }
-  .label {
-    font-size: 0.68rem;
-  }
+  /* the panel's panes: fields in a grid, as the recorder's are */
   .row {
     display: flex;
     flex-wrap: wrap;
@@ -1545,18 +1406,22 @@
   }
   .params {
     display: grid;
-    grid-template-columns: repeat(4, minmax(7.5rem, 1fr)) minmax(11rem, 1.6fr) auto;
-    gap: 0.5rem 0.7rem;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 0.5rem 0.9rem;
     align-items: start;
   }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
+  .curves select {
+    flex: 1;
     min-width: 0;
-    position: relative;
   }
-  .field.changed > .label::after,
+  .points :global(input) {
+    width: 5.5rem;
+  }
+  .flag[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
   .flag.changed::after {
     content: '';
     display: inline-block;
@@ -1567,58 +1432,26 @@
     background: var(--accent);
     vertical-align: middle;
   }
-  .curves {
-    grid-column: span 2;
-  }
-  .points {
-    grid-column: span 4;
-  }
-  .curves select {
-    flex: 1;
-    min-width: 0;
-  }
-  .points :global(input) {
-    width: 5.5rem;
-  }
-  .gain :global(input) {
-    width: 100%;
-    margin: 0.55rem 0 0;
-  }
-  .flag[aria-pressed='true'] {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: var(--accent);
-  }
   .flag.changed[aria-pressed='true']::after {
     background: var(--accent-ink);
-  }
-  .slicing {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem 1.4rem;
-    align-items: flex-start;
-  }
-  .group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
   }
   .sens {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    font-size: 0.75rem;
   }
   .sens :global(input) {
     width: 6rem;
   }
   .hint {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
   }
   .fx {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+  }
+  .fx .params {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
   }
   .chip {
     min-height: var(--ctl-s);
@@ -1627,27 +1460,6 @@
   }
   .by {
     margin-left: auto;
-  }
-  .fx-on {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-    gap: 0.35rem 1.2rem;
-  }
-  .fx-control {
-    display: grid;
-    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
-    gap: 0.5rem;
-    align-items: center;
-  }
-  .fx-control :global(input) {
-    flex: 1;
-    min-width: 0;
-  }
-  .fx-control .num {
-    font-size: 0.75rem;
-    white-space: nowrap;
-    min-width: 4.2em;
-    text-align: right;
   }
   .changes {
     display: grid;
@@ -1686,7 +1498,7 @@
     text-decoration: line-through;
   }
   .now {
-    color: var(--accent);
+    color: var(--text);
     font-weight: 600;
   }
   .arrow {
@@ -1711,7 +1523,7 @@
     color: var(--ok);
   }
   .over-word {
-    color: var(--accent);
+    color: var(--text);
   }
   .over-word.file {
     color: var(--warn);
@@ -1735,40 +1547,7 @@
     color: var(--faint);
   }
 
-  /* the foot: the hero actions, always in view */
-  .hero {
-    flex: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    align-items: center;
-    justify-content: space-between;
-    margin: 0 -1rem;
-    padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--line);
-    background: var(--raise);
-  }
-  .hero.bounce {
-    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--warn) 70%, transparent);
-  }
-  .hero button {
-    white-space: nowrap;
-  }
-  .transport,
-  .keeping {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    min-width: 0;
-  }
-  .transport {
-    flex: 1 1 18rem;
-  }
-  .keeping {
-    flex: 0 1 auto;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
+  /* the foot */
   .says {
     font-size: 0.78rem;
     min-width: 0;
@@ -1782,111 +1561,20 @@
     width: 14rem;
     min-width: 7rem;
   }
-  .new,
-  .overwrite {
-    font-weight: 700;
-    color: var(--accent-ink);
-    padding: 0 1rem;
-  }
-  .new {
-    background: var(--ok);
-    border-color: var(--ok);
-  }
-  .overwrite {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-  .overwrite.file {
-    background: var(--accent);
-    border-color: var(--warn);
-  }
-  .new:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--ok) 85%, var(--text));
-  }
-  .overwrite:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 85%, var(--text));
-  }
-  .overwrite.file:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--warn) 85%, var(--text));
-  }
-  /* off, they keep their colour as an outline, so the bar reads the same, quieter */
-  .new:disabled,
-  .overwrite:disabled {
-    opacity: 1;
-    background: transparent;
-    border-color: color-mix(in srgb, var(--ok) 35%, transparent);
-    color: color-mix(in srgb, var(--ok) 50%, transparent);
-  }
-  .overwrite:disabled {
-    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-    color: color-mix(in srgb, var(--accent) 50%, transparent);
-  }
-  .overwrite.file:disabled {
-    border-color: color-mix(in srgb, var(--warn) 35%, transparent);
-    color: color-mix(in srgb, var(--warn) 50%, transparent);
-  }
-  .opts {
+  .sheet-editor :global(.trigger.opts) {
     gap: 0.3rem;
     padding: 0 0.5rem 0 0.65rem;
     font-size: 0.78rem;
   }
 
-  /* a small menu, over what is near it */
-  .pop {
-    position: relative;
-  }
-  .menu {
-    position: absolute;
-    right: 0;
-    z-index: 5;
+  /* the menus' insides */
+  .checks {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    min-width: 15rem;
-    padding: 0.75rem;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
-    background: var(--panel);
-    box-shadow: var(--shadow);
-  }
-  .menu.up {
-    bottom: calc(100% + 6px);
-  }
-  .menu.down {
-    top: calc(100% + 6px);
-    width: 21rem;
-    max-width: calc(100vw - 2rem);
-  }
-  .menu label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-  }
-  .marks-menu {
-    width: 16rem;
     gap: 0.35rem;
   }
-  .channels-menu {
-    width: 18rem;
-    gap: 0.5rem;
-  }
-  .channels-menu .reading {
-    line-height: 1.35;
-  }
-  .suggest {
-    justify-content: flex-start;
-    gap: 0.4rem;
-    border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
-    color: var(--accent);
-  }
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-    align-self: flex-start;
-  }
-  .menu label.check {
+  label.check {
+    display: flex;
     flex-direction: row;
     align-items: center;
     gap: 0.45rem;
@@ -1925,45 +1613,22 @@
   .check.dc i {
     background: color-mix(in srgb, var(--accent) 40%, transparent);
   }
-  dl {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.3rem 0.8rem;
-    margin: 0;
-    font-size: 0.8rem;
+  .suggest {
+    justify-content: flex-start;
+    gap: 0.4rem;
+    border-color: var(--line-strong);
   }
-  dt {
-    text-align: right;
-  }
-  dd {
-    margin: 0;
-    color: var(--soft);
-  }
-  kbd {
-    font: 600 0.72rem var(--mono);
-    padding: 0.1rem 0.35rem;
-    border: 1px solid var(--line-strong);
-    border-bottom-width: 2px;
-    border-radius: 3px;
-    background: var(--raise);
-    white-space: nowrap;
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--look);
+    align-self: flex-start;
   }
 
   @media (max-width: 900px) {
-    .params {
-      grid-template-columns: repeat(4, minmax(6.5rem, 1fr));
-    }
-    .gain {
-      grid-column: span 2;
-    }
-    .flags {
-      grid-column: span 2;
-    }
-    .pane {
-      height: 10rem;
-    }
-    .points {
-      grid-column: span 2;
+    .sheet-editor {
+      --pane: 10rem;
     }
   }
   .narrow-only {
@@ -1971,7 +1636,7 @@
   }
   @media (max-width: 640px) {
     .narrow-only {
-      display: flex;
+      display: contents;
     }
     .workflow,
     .orig,
@@ -1979,62 +1644,17 @@
     .keys {
       display: none;
     }
-    .tools {
-      gap: 0.15rem;
-    }
-    .tools .ghost,
-    .tools .seg > button {
+    .seg > button {
       padding: 0 0.45rem;
     }
-    .tools .count {
+    .count {
       display: none;
     }
     .under select {
       width: 7.2rem;
     }
-    /* the marks' menu across the sheet, whatever button it hangs from */
-    .menu.marks-menu,
-    .menu.channels-menu {
-      position: fixed;
-      left: 16px;
-      right: 16px;
-      top: 7.5rem;
-      width: auto;
-    }
-    /* the foot in two rows: play, stop and the title; then how it is kept and the two that keep it */
-    .transport,
-    .keeping {
-      display: contents;
-    }
-    .hero {
-      gap: 0.45rem;
-    }
-    .title {
-      order: 1;
-      flex: 1 1 6rem;
-    }
-    .keeping > .seg {
-      order: 2;
-    }
-    .keeping > .pop {
-      order: 3;
-    }
-    .new {
-      order: 4;
-      flex: 1;
-    }
-    .overwrite {
-      order: 5;
-      flex: 1;
-    }
     .sheet-editor {
-      padding: 0.5rem 0.6rem 0;
-      gap: 0.45rem;
-    }
-    .hero {
-      margin: 0 -0.6rem;
-      padding-left: 0.6rem;
-      padding-right: 0.6rem;
+      --pane: 9rem;
     }
     .wide,
     .head-len {
@@ -2043,19 +1663,25 @@
     .params {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .pane {
-      height: 9rem;
-    }
     .changes {
       grid-template-columns: minmax(0, 1fr);
     }
+    /* the foot in two rows: play, stop and the title; then how it is kept and the two that keep it */
     .title {
+      order: 1;
+      flex: 1 1 6rem;
       width: auto;
       min-width: 0;
     }
-    .new,
-    .overwrite {
-      padding: 0 0.7rem;
+    .kept-as {
+      order: 2;
+    }
+    .sheet-editor :global(.foot .pop) {
+      order: 3;
+    }
+    .sheet-editor :global(.foot .keep) {
+      order: 4;
+      flex: 1;
     }
     .figure-controls {
       min-width: 0;
