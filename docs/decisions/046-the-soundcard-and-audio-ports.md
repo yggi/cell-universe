@@ -22,6 +22,8 @@ Record's capture keeps its own context, since it opens at the rate the person ch
 - The choice is kept in this browser's storage by the output's **label**, never in the library: an output's id is per site and per machine and changes when the site's data is cleared, while its label is what the system calls it, as a MIDI port's name is (decision 013); a library synced to another computer carries no choice that means nothing there.
 - With no choice, or the chosen output not connected, the system's default plays, and the person is told; the choice is kept and applies again when the output returns.
 - A browser without `setSinkId` plays to the default and says so; the browser names its outputs only once an input has been allowed (Chrome), and the section says that too.
+- **Who chooses is this computer's driver's to say** (`outputRouting`, `src/core/devices/local.ts`): the app where the browser lists outputs by name, the system where it can't send elsewhere or lists none of its own, unknown while names are held back; where the system chooses, no list is offered and the devices online that play from USB (by their drivers' USB jacks) are named as where the sound may be going (`src/app/OutputRouting.svelte`).
+- **Chrome for Android lists only its `default` output**, so Android chooses, and plays through one USB interface at a time: with the EP-133 and the L6max both plugged in, the EP-133 had it, and with the EP-133 off, the L6max did (the owner's tablet, 2026-12-07). Which one Android picks is its audio policy's (AOSP's "Combined audio device routing"), not seen; finding it by a note played and listened for is cell-universe#121.
 
 ### 3. Audio ports on a device
 
@@ -35,7 +37,7 @@ Record's capture keeps its own context, since it opens at the rate the person ch
 - **The setup's cables (#6) join audio ports**, and the soundcard's are the computer's end of each; a score played on a device and its sound taken back by an input is then a setup's route, recorded as a take whose `source` is the device.
 - **The words** _soundcard_ and _audio interface_ are for the hub's glossary (the charter's rule 11); proposed there by the owner, since this session reaches cell-universe alone.
 
-Checked (`docs/devices.md`): the EP-133 is a class-compliant USB audio interface from OS 2.5, stereo in and audio out (TE's guide, read); the Circuit Tracks' USB carries MIDI only (a dealer's guide, searched). Open: the names a host gives the EP-133's audio ports, its USB rate and channels, `setSinkId` on Chrome for Android (decision 002), and how many channels an interface gets in and out per platform.
+Checked (`docs/devices.md`): the EP-133 is a class-compliant USB audio interface from OS 2.5, stereo in and audio out (TE's guide, read); the Circuit Tracks' USB carries MIDI only (a dealer's guide, searched). Open: the names a host gives the EP-133's audio ports, its USB rate and channels, and how many channels an interface gets in and out per platform.
 
 ## Why
 

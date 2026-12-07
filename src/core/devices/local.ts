@@ -6,6 +6,7 @@
  * knows is this machine's, kept in this browser.
  */
 import type { Driver } from './driver';
+import type { Host } from './host';
 import { COMPUTER_JACKS } from './jacks';
 
 export const LOCAL_DRIVER: Driver = {
@@ -31,9 +32,68 @@ export const LOCAL_DRIVER: Driver = {
   capabilities: [
     { what: 'Its own audio interfaces as its ports', tier: 'read', standing: 'done', via: 'the soundcard’s device pages folded into it (cell-universe#80)' },
     { what: 'Plays what the app plays, on the output chosen in this browser', tier: 'read', standing: 'done', via: 'Web Audio, AudioContext.setSinkId (decision 046)' },
+    {
+      what: 'Says who chooses its output, the app or the system, and which devices online may be playing it',
+      tier: 'read',
+      standing: 'done',
+      via: 'the outputs the browser lists, and the drivers’ USB jacks (decision 046)',
+    },
     { what: 'Records takes from its inputs', tier: 'read', standing: 'done', via: 'getUserMedia and the recorder worker (decision 024)' },
   ],
 };
 
 /** Whether a device is one of this computer's own audio interfaces: its driver claims only what no other driver does (the soundcard). */
 export const isOwnInterface = (driver: Driver | undefined): boolean => !!driver?.fallback;
+
+/** Whether a device of this driver can play what the computer sends it over USB: a USB jack taking audio, in any mode. */
+export const playsFromUsb = (driver: Driver): boolean =>
+  (driver.jacks ?? []).some((j) => j.usb && j.modes.some((m) => m.streams.some((s) => s.signal === 'audio' && s.direction === 'in')));
+
+/**
+ * Who chooses where the app's sound goes (decision 046): the app, from the outputs the browser lists by name; the
+ * system, where the browser can't send a context elsewhere or lists none of its own (Chrome for Android lists only its
+ * `default`, seen on the owner's tablet, 2026-12-07); unknown while the browser keeps their names back.
+ */
+export interface OutputRouting {
+  readonly by: 'app' | 'system' | 'unknown';
+  /** The devices online that could be playing it, the system's choice among them unseen: those that play from USB. */
+  readonly candidates: readonly string[];
+  /** The state in words, one sentence each, for where the output is chosen. */
+  readonly words: readonly string[];
+}
+
+const list = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+/**
+ * The routing of the app's output, from this browser, what it lists (its outputs named, or listed unnamed) and the
+ * devices online by their titles and drivers. Android plays through one USB interface at a time where they are alike
+ * (AOSP's "Combined audio device routing"); on the owner's tablet the EP-133 took it from the L6max (2026-12-07).
+ */
+export function outputRouting(
+  host: Pick<Host, 'apis' | 'platform'>,
+  listed: { readonly outputs: number; readonly unnamed: boolean },
+  online: readonly { readonly title: string; readonly driver: Driver }[],
+): OutputRouting {
+  const candidates = [...new Set(online.filter((d) => d.driver.id !== LOCAL_DRIVER.id && playsFromUsb(d.driver)).map((d) => d.title))];
+  const by = !host.apis['audio-out-choice'] ? 'system' : listed.unnamed ? 'unknown' : listed.outputs ? 'app' : 'system';
+  if (by !== 'system') return { by, candidates, words: [] };
+  const android = /android/i.test(host.platform);
+  const words = [
+    !host.apis['audio-out-choice']
+      ? 'The system chooses the output, not the app: this browser can’t send its sound elsewhere.'
+      : android
+        ? 'Android chooses the output, not the app: Chrome there lists only the system’s default.'
+        : 'The system chooses the output, not the app: this browser lists none of its own.',
+  ];
+  if (candidates.length > 1) {
+    words.push(`${list(candidates)} each take audio over USB; the system plays through one of them, and the app can’t see which.`);
+    words.push(
+      android
+        ? 'Android plays through one USB interface at a time: to hear another, switch off or unplug the one playing.'
+        : 'To hear another, choose it as the system’s output, or unplug the one playing.',
+    );
+  } else if (candidates.length === 1) {
+    words.push(`${candidates[0]} takes audio over USB, so the system may play through it, or through its own speaker.`);
+  }
+  return { by, candidates, words };
+}
