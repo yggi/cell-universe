@@ -89,8 +89,17 @@ A device's recovery story decides when it may be written ([decision 004](decisio
 - **Engine:** Zoom MS effects, shared across the models.
 - **First capability:** `PatchBank`, by what the editors already do.
 
+### Generic: any MIDI device
+
+- **Driver:** `midi-device` (`src/core/devices/generic.ts`, [decision 081](decisions/081-a-generic-driver-and-a-devices-ports-told-apart.md)), any MIDI port no other driver claims and no known driver's name fits; Linux's `Midi Through` is none. Its page is named for its port.
+- **Firmware:** `midi@1.0`, the root line every stock line is based on (decision 077): asked who it is on Read (the Universal Device Inquiry, its maker named from a short table of SysEx ids), played by notes on one channel set on its page (1 until set), a voice for scores and auditions, what it sends heard in the MIDI log and its controls learned there.
+- **Never:** a probe, a CC, a program change or SysEx beyond the inquiry; nothing it keeps is touched.
+- **Run** against fakes (`tools/generic/e2e.mjs`), not yet on hardware (cell-universe#60).
+
 ### Korg NTS-1 digital kit mkII
 
+- **Driver:** `nts-1-mk2` (`src/core/devices/nts-1/driver.ts`, decision 081): its hardware on Korg's stock line, read so far as nothing but its base, `midi@1.0`; so it has the generic driver's features until Korg's MIDI implementation is read.
+- **Ports:** `NTS-1 digital kit mkII` on Chrome for Android [seen on the owner's unit, 2026-12-07, cell-universe#60]; how many ports, and other systems' names, not yet seen.
 - **MIDI:** Korg's MIDI implementation, 2024-04-02 [searched: [Korg's download](https://www.korg.com/us/support/download/manual/0/933/5210/)].
 - **Units:** oscillators and effects as user units, open C through the logue SDK, sent with KORG KONTROL Editor; not compatible with the first NTS-1's [searched: [editor page](https://www.korg.com/us/products/synthesizers/nts_1_mk2/editor.php), [logue-sdk](https://github.com/korginc/logue-sdk)].
 - **Open:** whether units can be sent over SysEx; units compiled to WASM as a simulation.

@@ -13,15 +13,6 @@ export const PLANNED: readonly Driver[] = [
     capabilities: [{ what: 'Patch banks read and written', tier: 'replay', standing: 'planned', via: "what g200kg's zoom-ms-utility does" }],
   },
   {
-    id: 'nts-1-mk2',
-    name: 'NTS-1 digital kit mkII',
-    maker: 'Korg',
-    engines: ['logue'],
-    recovery: 'to be found before any write',
-    ports: [],
-    capabilities: [{ what: 'A MIDI reference and a control surface', tier: 'read', standing: 'planned', via: "Korg's MIDI implementation, webmidi's panels" }],
-  },
-  {
     id: 'fm-1',
     name: 'FM-1',
     maker: 'M-VAVE',

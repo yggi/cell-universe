@@ -1,0 +1,124 @@
+/**
+ * The generic driver (decision 081): any MIDI device no driver knows yet, found by its port, added as a page and offered
+ * what MIDI 1.0 itself allows, before a driver of its own is written. Its features are the root firmware line, `midi@1.0`
+ * (decision 077): every vendor's stock line is based on it, so a device's own driver starts as its hardware on this
+ * line and grows by deltas. Nothing here is kept by a device: notes played, what it sends heard, and on Read alone the
+ * MIDI 1.0 Universal Device Inquiry, which asks and changes nothing. Pure.
+ */
+import type { Panel } from '@yggi/webmidi/panels';
+import type { DeviceState, Link } from './driver';
+import { foldFirmware, type Feature, type Firmware, type Hardware } from './firmware';
+import { identityFacts, INQUIRY, isIdentityReply, readIdentity, type Identity } from './identity';
+import { channelsOf, type RemoteControl } from './remote-control';
+
+/**
+ * Manufacturers by their SysEx id, as upper-case hex (`42`, `00 20 29`): the MIDI Association's assignments for the makers whose
+ * devices are in this family, to name a reply; one not here is said by its bytes.
+ */
+export const MANUFACTURERS: Readonly<Record<string, string>> = {
+  '01': 'Sequential',
+  '40': 'Kawai',
+  '41': 'Roland',
+  '42': 'Korg',
+  '43': 'Yamaha',
+  '44': 'Casio',
+  '47': 'Akai',
+  '52': 'Zoom',
+  '00 20 29': 'Focusrite / Novation',
+  '00 20 32': 'Behringer',
+  '00 20 76': 'Teenage Engineering',
+};
+
+const hex = (bytes: readonly number[]) => bytes.map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+
+/** A manufacturer's name by its id, else its bytes. */
+export const manufacturerOf = (id: readonly number[]): string => MANUFACTURERS[hex(id)] ?? `id ${hex(id)}`;
+
+/** What a device's identity reply says, named: its maker, family, model and version, as facts. */
+export function namedIdentity(id: Identity): { label: string; value: string }[] {
+  return [{ label: 'Maker', value: manufacturerOf(id.manufacturer) }, ...identityFacts(id)];
+}
+
+/** The Universal Device Inquiry, on Read: who it says it is, or that it said nothing in a second. */
+async function askIdentity(link: Link): Promise<DeviceState> {
+  const reply = await link.request(INQUIRY, isIdentityReply, 1000);
+  const id = reply ? readIdentity(reply) : null;
+  if (!id)
+    return {
+      facts: [{ label: 'Identity', value: 'no reply to the Universal Device Inquiry in a second' }],
+      held: [],
+      placements: [],
+      problems: [],
+    };
+  return { facts: namedIdentity(id), held: [], placements: [], problems: [] };
+}
+
+/** Its one part: the channel it listens on, 1 until set on its page, since MIDI 1.0 leaves a device's channel its own. */
+const PART = { id: 'midi', label: 'MIDI', channel: 1, channels: [1, 16] as const, seen: 'MIDI 1.0: a device listens on a channel of its own; 1 assumed until set on its page' };
+
+/** Keys on its channel, and its voice: notes only, which a device keeps nothing of (decision 020). */
+export const GENERIC_CONTROL: RemoteControl = {
+  parts: [PART],
+  panel: (given): Panel => ({
+    id: 'midi-device',
+    name: 'Keys',
+    channel: channelsOf(GENERIC_CONTROL, given).midi!,
+    children: [{ type: 'keyboard', id: 'keys', label: 'Keys', low: 36, high: 84 }],
+  }),
+  voices: (ch) => [
+    {
+      id: 'midi',
+      label: `Channel ${ch.midi}`,
+      part: 'midi',
+      channel: ch.midi!,
+      role: 'pitched',
+      about: 'notes on the channel set on its page; what sounds is whatever the device makes of them',
+      seen: 'MIDI 1.0: Note On and Note Off',
+    },
+  ],
+  leftOut: [{ what: 'Its controls, programs and SysEx', why: 'nothing documents them here yet: learned on its page (decision 027), or its own driver' }],
+  sources: ['MIDI 1.0 Detailed Specification (the MIDI Association)'],
+};
+
+const MIDI_FEATURES: readonly Feature[] = [
+  {
+    id: 'identity',
+    capability: { what: 'Asked who it is on Read', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry (F0 7E 7F 06 01 F7), sent only when the person reads it' },
+    gives: { read: (link) => askIdentity(link) },
+  },
+  {
+    id: 'notes',
+    capability: {
+      what: 'Played by notes on a channel set on its page, a voice for scores and auditions',
+      tier: 'spec',
+      standing: 'done',
+      via: 'Note On and Note Off (decisions 020 and 068)',
+    },
+    gives: { remoteControl: GENERIC_CONTROL },
+  },
+  {
+    id: 'listened',
+    capability: {
+      what: 'What it sends heard in the MIDI log, its controls learned on its page',
+      tier: 'read',
+      standing: 'done',
+      via: 'the MIDI log and learned controls (decision 027)',
+    },
+    gives: {},
+  },
+];
+
+/** The root line: what MIDI 1.0 lets any device be asked and played, every stock line's base (decision 077). */
+export const MIDI_1_0: Firmware = { id: 'midi@1.0', line: 'midi', version: '1.0', seen: 'MIDI 1.0 Detailed Specification', adds: MIDI_FEATURES };
+
+/** Any MIDI port no driver claims; Linux's own loopback is none. */
+export const GENERIC_HARDWARE: Hardware = {
+  id: 'midi-device',
+  name: 'MIDI device',
+  maker: 'any maker',
+  recovery: 'none needed: it is played notes and asked who it is, nothing it keeps',
+  ports: [{ pattern: /./, except: /^Midi Through\b/i, seen: 'any MIDI port no other driver claims (decision 081)' }],
+  generic: true,
+};
+
+export const GENERIC_MIDI_DRIVER = foldFirmware(GENERIC_HARDWARE, MIDI_1_0);

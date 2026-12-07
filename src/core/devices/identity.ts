@@ -1,7 +1,7 @@
 /**
  * The MIDI 1.0 Universal Device Inquiry (non-real-time, sub-ID 06 01) and its reply (06 02): the manufacturer's id
  * (one byte, or three when the first is 00), a family and a model (two bytes each, LSB first) and four bytes of version.
- * Sent only to a device whose driver has seen it answered (decision 012).
+ * Sent automatically only to a device whose driver has seen it answered (decision 013); the generic driver sends it on the person's Read alone (decision 081).
  */
 
 export const INQUIRY = Uint8Array.from([0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7]);
