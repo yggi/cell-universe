@@ -8,6 +8,7 @@ import { readPage, writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { embed, linkTo, type ItemPage, type Recipe } from '../format/library';
 import { slug, type LibraryFile, freeName, folderOf } from '../format/names';
+import { normalTags } from './pages';
 
 /** A recipe as a page writes it: its edits that change something, in a fixed order; none when it changes nothing. */
 export function recipeValue(recipe: Recipe, frames?: number): { readonly [key: string]: YamlValue } | undefined {
@@ -33,6 +34,15 @@ export interface EditOptions {
   /** Whether a page of the library has a name. */
   readonly taken: (name: string) => boolean;
   readonly added?: string;
+  /** Tags the new page takes beside the original's, the ones a person ticked among those suggested. */
+  readonly tags?: readonly string[];
+}
+
+/** The original's tags with `more` added, or the frontmatter as it was when none are added. */
+function tagged(fm: { [key: string]: YamlValue }, more: readonly string[] | undefined) {
+  if (!more?.length) return;
+  const had = Array.isArray(fm.tags) ? fm.tags.filter((t): t is string => typeof t === 'string') : typeof fm.tags === 'string' ? [fm.tags] : [];
+  fm.tags = normalTags([...had, ...more]);
 }
 
 /**
@@ -47,6 +57,7 @@ export function editPage(original: ItemPage, text: string, recipe: Recipe, optio
   const fm: { [key: string]: YamlValue } = { ...page.frontmatter, title: options.title, source: linkTo(original.name) };
   delete fm.created;
   if (options.added) fm.added = options.added;
+  tagged(fm, options.tags);
   const r = recipeValue(recipe, original.frames);
   if (r) fm.recipe = r;
   else delete fm.recipe;
@@ -65,35 +76,73 @@ export function withRecipe(text: string, recipe: Recipe, frames?: number): { rea
   return { text: writePage({ frontmatter: fm, body: page.body, fenced: true }) };
 }
 
-/**
- * A recording cut at frames into slices, each the recipe trimmed to its stretch (fades kept within it, reverse and
- * gain kept): the stretch between the recipe's start and end, cut where the cuts fall inside it.
- */
-export function slices(recipe: Recipe, frames: number, cuts: readonly number[]): Recipe[] {
-  const start = recipe.start ?? 0;
-  const end = Math.min(recipe.end ?? frames, frames);
-  const at = [...new Set(cuts.map(Math.round))].filter((c) => c > start && c < end).sort((a, b) => a - b);
-  const edges = [start, ...at, end];
-  const out: Recipe[] = [];
-  for (let i = 0; i + 1 < edges.length; i++) {
-    const n = edges[i + 1]! - edges[i]!;
-    out.push({
-      ...recipe,
-      start: edges[i]!,
-      end: edges[i + 1]!,
-      ...(recipe.fadeIn ? { fadeIn: Math.min(recipe.fadeIn, n) } : {}),
-      ...(recipe.fadeOut ? { fadeOut: Math.min(recipe.fadeOut, n) } : {}),
-    });
+/** Where a recording is cut: at one frame, or a stretch of frames `[from, to]` left out between the slices either side (a dead band). */
+export type Cut = number | readonly [number, number];
+
+/** Cuts as stretches inside `[start, end]`, in order, the ones that touch or overlap made one. */
+export function cutSpans(cuts: readonly Cut[], start: number, end: number): [number, number][] {
+  const spans = cuts
+    .map((c): [number, number] => (typeof c === 'number' ? [Math.round(c), Math.round(c)] : [Math.round(Math.min(c[0], c[1])), Math.round(Math.max(c[0], c[1]))]))
+    .filter(([a, b]) => (a === b ? a > start && a < end : b > start && a < end))
+    .map(([a, b]): [number, number] => [Math.max(a, start), Math.min(b, end)])
+    .sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  const out: [number, number][] = [];
+  for (const s of spans) {
+    const last = out[out.length - 1];
+    if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+    else out.push(s);
   }
   return out;
 }
 
-/** The pages of a recording chopped: one edit per slice, titled `<title> 1`, `<title> 2`…, none named twice. */
-export function slicePages(original: ItemPage, text: string, parts: readonly Recipe[], options: EditOptions): LibraryFile[] | { readonly problem: string } {
+/**
+ * A recording cut at frames into slices, each the recipe trimmed to its stretch (fades kept within it, reverse and
+ * gain kept): the stretch between the recipe's start and end, cut where the cuts fall inside it, a cut's dead band
+ * belonging to no slice. `each` is laid over every slice's recipe (each normalised, each faded).
+ */
+export function slices(recipe: Recipe, frames: number, cuts: readonly Cut[], each: Recipe = {}): Recipe[] {
+  const start = recipe.start ?? 0;
+  const end = Math.min(recipe.end ?? frames, frames);
+  const spans = cutSpans(cuts, start, end);
+  const edges: [number, number][] = [];
+  let from = start;
+  for (const [a, b] of spans) {
+    edges.push([from, a]);
+    from = b;
+  }
+  edges.push([from, end]);
+  const out: Recipe[] = [];
+  for (const [a, b] of edges) {
+    const n = b - a;
+    if (n <= 0) continue;
+    const r: Recipe = { ...recipe, ...each, start: a, end: b };
+    const fadeIn = r.fadeIn ? Math.min(r.fadeIn, n) : 0;
+    const fadeOut = r.fadeOut ? Math.min(r.fadeOut, n) : 0;
+    const { fadeIn: _i, fadeOut: _o, ...rest } = r;
+    out.push({ ...rest, ...(fadeIn ? { fadeIn } : {}), ...(fadeOut ? { fadeOut } : {}) });
+  }
+  return out;
+}
+
+/** A slice as the person named it, with the tags they took for it. */
+export interface NamedSlice {
+  readonly recipe: Recipe;
+  readonly title: string;
+  readonly tags?: readonly string[];
+}
+const isNamed = (p: Recipe | NamedSlice): p is NamedSlice => 'recipe' in p && 'title' in p;
+
+/**
+ * The pages of a recording chopped: one edit per slice, titled as named or `<title> 1`, `<title> 2`…, none named twice.
+ */
+export function slicePages(original: ItemPage, text: string, parts: readonly (Recipe | NamedSlice)[], options: EditOptions): LibraryFile[] | { readonly problem: string } {
   const made = new Set<string>();
   const out: LibraryFile[] = [];
-  for (const [i, r] of parts.entries()) {
-    const f = editPage(original, text, r, { ...options, title: `${options.title} ${i + 1}`, taken: (n) => options.taken(n) || made.has(n) });
+  for (const [i, p] of parts.entries()) {
+    const r = isNamed(p) ? p.recipe : p;
+    const title = isNamed(p) ? p.title : `${options.title} ${i + 1}`;
+    const tags = isNamed(p) ? p.tags : options.tags;
+    const f = editPage(original, text, r, { ...options, title, tags, taken: (n) => options.taken(n) || made.has(n) });
     if ('problem' in f) return f;
     made.add(f.path.slice(0, -3));
     out.push(f);
@@ -130,6 +179,7 @@ export function bouncedPage(
   delete fm.recipe;
   delete fm.created;
   if (options.added) fm.added = options.added;
+  tagged(fm, options.tags);
   const at = typeof page.frontmatter.rate === 'number' && page.frontmatter.rate !== wav.rate ? `, resampled to ${wav.rate} Hz` : '';
   const body = `${embed(options.title, file)}\n\nBounced from [[${original.name}]]: its recipe made into the file${at}.\n`;
   return [

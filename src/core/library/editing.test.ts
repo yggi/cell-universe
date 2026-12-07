@@ -110,6 +110,27 @@ describe('a recording chopped', () => {
     expect(slices({}, 1000, [])).toEqual([{ start: 0, end: 1000 }]);
   });
 
+  it('leaves a dead band out, its edges the slices either side, and lays `each` over every slice', () => {
+    expect(slices({ start: 100, end: 900 }, 1000, [[300, 400], 600, [550, 650], [50, 150]], { normalise: true, fadeIn: 30 })).toEqual([
+      { start: 150, end: 300, normalise: true, fadeIn: 30 },
+      { start: 400, end: 550, normalise: true, fadeIn: 30 },
+      { start: 650, end: 900, normalise: true, fadeIn: 30 },
+    ]);
+    expect(
+      slices({}, 1000, [
+        [0, 200],
+        [800, 1000],
+      ]),
+    ).toEqual([{ start: 200, end: 800 }]);
+  });
+
+  it("takes each slice's own title and tags", () => {
+    const files = slicePages(kick(), KICK, [{ recipe: { end: 500 }, title: 'Kick 1 kick', tags: ['drum', 'kick'] }], { title: 'Kick', taken: () => false });
+    if ('problem' in files) throw new Error(files.problem);
+    expect(files[0]!.path).toBe('recordings/kick-1-kick.md');
+    expect(text(files[0]!)).toMatch(/tags:[\s\S]*drum[\s\S]*kick/);
+  });
+
   it('becomes an edit per slice, numbered, none named twice', () => {
     const files = slicePages(kick(), KICK, slices({}, 1000, [500]), { title: 'Kick', taken: (n) => n === 'recordings/kick' });
     if ('problem' in files) throw new Error(files.problem);

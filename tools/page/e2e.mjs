@@ -115,7 +115,7 @@ try {
     step(`${what} ready in about ${Date.now() - t0} ms`);
   };
   await analysed('the spectrogram');
-  await page.getByRole('button', { name: 'Scalogram' }).click();
+  await page.getByRole('combobox', { name: 'Under the waveform' }).selectOption('scalogram');
   await analysed('the scalogram');
   const long = await longSince(analysing);
   const worst = Math.max(0, ...long);

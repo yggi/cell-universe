@@ -12,7 +12,7 @@ import {
   overwrittenPage,
   slicePages,
   type Depth,
-  slices,
+  type NamedSlice,
   withRecipe,
   type ItemPage,
   type Recipe,
@@ -73,11 +73,10 @@ export const overwriteRecipe = (page: ItemPage, recipe: Recipe) =>
     return { say: `${page.title}'s recipe is overwritten; its file is as it was.`, write: [{ path: `${page.name}.md`, data: r.text }] };
   });
 
-/** The recording chopped at the cuts: an edit per slice. */
-export const chop = (page: ItemPage, recipe: Recipe, cuts: readonly number[], title: string) =>
+/** The recording chopped (decision 082): an edit per slice, each its own title and tags. */
+export const chop = (page: ItemPage, parts: readonly NamedSlice[]) =>
   change('Chopping…', async () => {
-    const parts = slices(recipe, page.frames ?? Infinity, cuts);
-    const files = slicePages(page, await text(page.name), parts, { title, taken: titleTaken, added: now() });
+    const files = slicePages(page, await text(page.name), parts, { title: page.title, taken: titleTaken, added: now() });
     if ('problem' in files) throw new Error(files.problem);
     return { say: `${page.title} chopped into ${files.length} recordings beside it; it is unchanged.`, write: files };
   });
@@ -116,9 +115,9 @@ export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: num
 /**
  * The recording chopped into files of their own (decision 075): each slice's recipe (the edit trimmed to its stretch,
  * the effect over each) bounced at `rate` (the source's own by default) and `depth`, a page and a file per slice,
- * titled `<title> 1`, `<title> 2`…; one change in the history, the original as it was.
+ * each its own title and tags (decision 082); one change in the history, the original as it was.
  */
-export const chopBounced = (page: ItemPage, recipe: Recipe, cuts: readonly number[], title: string, rate?: number, depth: Depth = 'float32') => {
+export const chopBounced = (page: ItemPage, parts: readonly NamedSlice[], rate?: number, depth: Depth = 'float32') => {
   let after = () => {};
   return change(
     'Chopping into files…',
@@ -128,13 +127,12 @@ export const chopBounced = (page: ItemPage, recipe: Recipe, cuts: readonly numbe
       if ('problem' in info) throw new Error(info.problem);
       const to = rate ?? info.rate;
       const original = await text(page.name);
-      const parts = slices(recipe, page.frames ?? info.frames, cuts);
       const made = new Set<string>();
       const write: { path: string; data: string | Uint8Array }[] = [];
       const kept: { hash: string; wav: Uint8Array }[] = [];
       let clipped = 0;
       for (const [i, part] of parts.entries()) {
-        const r = await bouncedThrough(source, part, to, depth);
+        const r = await bouncedThrough(source, part.recipe, to, depth);
         if ('problem' in r) throw new Error(`slice ${i + 1}: ${r.problem}`);
         clipped += r.clipped;
         const hash = await pageHash(sha256, r.wav);
@@ -142,7 +140,7 @@ export const chopBounced = (page: ItemPage, recipe: Recipe, cuts: readonly numbe
           page,
           original,
           { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] },
-          { title: `${title} ${i + 1}`, taken: (n) => titleTaken(n) || made.has(n), added: now() },
+          { title: part.title, tags: part.tags, taken: (n) => titleTaken(n) || made.has(n), added: now() },
         );
         if ('problem' in files) throw new Error(files.problem);
         made.add(files[1]!.path.slice(0, -3));

@@ -81,7 +81,7 @@ try {
   // small on the page, the whole editor in its sheet on a tap (decision 079)
   const peek = page.getByRole('button', { name: /^Open .* large$/ });
   await peek.locator('canvas').first().waitFor({ timeout: 15000 });
-  const wave = page.locator('dialog .editor .wave');
+  const wave = page.locator('dialog .sheet-editor .wave');
   const sheet = async () => {
     if (!(await wave.isVisible())) await peek.click();
     await wave.locator('canvas').first().waitFor({ timeout: 15000 });
@@ -125,10 +125,10 @@ try {
   await start.press('Enter');
 
   // the harmonograph, levelled and sized in the sheet: a 220 Hz tone at a third of full scale fills its frame (decision 079)
-  await page.getByRole('button', { name: 'Harmonograph' }).click();
+  await page.getByRole('combobox', { name: 'Under the waveform' }).selectOption('harmonograph');
   check(await page.getByRole('slider', { name: "The figure's size" }).isVisible(), 'the harmonograph has its size');
   check((await page.getByRole('button', { name: 'Level' }).getAttribute('aria-pressed')) === 'true', 'and levels by default');
-  const tuned = (await page.locator('dialog .figure > p.soft').last().textContent()) ?? '';
+  const tuned = (await page.locator('dialog .figure p.tuned').last().textContent()) ?? '';
   check(/pitch, 2(19|20|21)\.\d Hz/.test(tuned), `its forks tuned to the take's 220 Hz through its noise: ${tuned.trim()}`);
   await page.getByRole('button', { name: 'The edit' }).click();
   await page.waitForTimeout(1200);
@@ -138,9 +138,15 @@ try {
   await page.waitForTimeout(1200);
   if (shots) await page.locator('dialog .figure').screenshot({ path: join(shots, 'harmonograph-unlevelled.png') });
   await page.getByRole('button', { name: 'Level' }).click();
-  await page.getByRole('button', { name: 'Spectrogram' }).click();
+  await page.getByRole('combobox', { name: 'Under the waveform' }).selectOption('spectrogram');
+
+  // nothing scrolls in the sheet, and its keeping is in view (decision 082)
+  check(await page.locator('dialog .body').evaluate((b) => b.scrollHeight <= b.clientHeight + 1), 'the sheet does not scroll');
+  check(await page.getByRole('button', { name: 'New', exact: true }).isVisible(), 'New is in view');
+  check(/1 change/.test((await page.locator('dialog header .pill').textContent()) ?? ''), 'the head says one change');
 
   // a low-pass, heard
+  await page.getByRole('tab', { name: /Effect/ }).click();
   await page.getByRole('button', { name: 'Low-pass' }).click();
   check(await page.getByRole('slider', { name: 'Low-pass' }).isVisible(), 'the low-pass has its slider');
   await page.getByRole('button', { name: 'The edit' }).click();
@@ -164,6 +170,7 @@ try {
   await sheet();
   await start.fill('500');
   await start.press('Enter');
+  await page.getByRole('tab', { name: /Effect/ }).click();
   await page.getByRole('button', { name: 'Low-pass' }).click();
 
   // Overwrite in Recipe: amber, the recipe replaced, the file as it was
@@ -217,12 +224,26 @@ try {
   await page.keyboard.press('Control+z');
   check(await until(async () => (await sizeOf()) === before), 'Ctrl Z brings the file back again');
   await sheet();
-  await page.getByRole('button', { name: 'Chop' }).click();
+  await page.getByRole('button', { name: 'Place' }).click();
   for (const f of [0.4, 0.7]) await page.mouse.click(box.x + box.width * f, box.y + box.height * 0.3);
-  check(await page.getByRole('button', { name: /^Chop · 2/ }).isVisible(), 'two cuts placed');
+  check((await page.locator('dialog .legend .card').count()) === 3, 'two cuts placed, three slices in the legend');
+  const name1 = page.getByRole('textbox', { name: "Slice 1's title" });
+  // a tone under noise has no clear word: it is numbered, from the recording's title while the title is the one suggested
+  check(await until(async () => (await page.locator('dialog .legend .card').first().getByText(/dB$/).count()) > 0, 3000), 'each slice measured');
+  const named = await name1.inputValue();
+  check(/^take 1( \S+)?$/.test(named), `a slice named from the recording and its sound: ${named}`);
+  // the second cut widened into a dead band by its foot
+  const foot = await page.locator('dialog .wave .widen').nth(1).boundingBox();
+  await page.mouse.move(foot.x + foot.width / 2, foot.y + foot.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(foot.x + 80, foot.y + foot.height / 2, { steps: 6 });
+  await page.mouse.up();
+  check((await page.locator('dialog .wave .band').count()) === 1, 'a cut widened into a dead band');
+  await page.getByRole('tab', { name: /Slices/ }).click();
+  await page.getByRole('button', { name: 'Name by sound' }).click();
   await page.getByRole('button', { name: 'Bounce', exact: true }).click();
   await page.getByRole('textbox', { name: 'New title' }).fill('take slice');
-  await page.getByRole('button', { name: /^New · 3 slices/ }).click();
+  await page.getByRole('button', { name: /^New · 3/ }).click();
   const slice = (n) => `${folder ? `${folder}/` : ''}take-slice-${n}`;
   check(await until(async () => !!(await text(`${slice(3)}.md`)), 20000), 'New in Bounce chops it into three pages');
   const sizes = await Promise.all([1, 2, 3].map((n) => text(`${slice(n)}.wav`).then(Number)));
