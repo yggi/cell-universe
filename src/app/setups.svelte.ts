@@ -10,6 +10,7 @@ import {
   driverOf,
   graphOf,
   heard,
+  isItem,
   IMPACT_WORDS,
   listenPath,
   loadWords,
@@ -49,6 +50,7 @@ import { channelsSet } from './drivers/channels';
 import { dialogs } from './dialogs.svelte';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
+import { wholeLoaderOf } from './drivers/wholes';
 
 /** A setup's devices and routes: a page's, or the current one's. */
 export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock'>;
@@ -223,10 +225,14 @@ class Setups {
     const blocked = plans.filter((p) => p.problems.length);
     if (blocked.length) return `Not loaded: ${blocked.map((p) => loadWords(p, this.title(p.device))).join(' ')}`;
     const pageOf = (p: LoadPlan) => this.#page(p.device)!;
-    const away = plans.filter((p) => p.messages.length && !devices.foundFor(pageOf(p)));
+    const away = plans.filter((p) => (p.messages.length || p.whole) && !devices.foundFor(pageOf(p)));
     if (away.length) return `Not loaded: ${away.map((p) => this.title(p.device)).join(', ')} not plugged in.`;
-    const impact = mostOf(plans.flatMap((p) => p.messages.map((m) => devices.impactOf(pageOf(p), [...m]).impact)));
-    if (plans.some((p) => p.messages.length) && verdictFor(by, impact) === 'never')
+    // a page loaded whole is a parameter set (decision 073), as the working memory's Load judges it
+    const wholes = plans.filter((p) => p.whole);
+    const unable = wholes.filter((p) => !wholeLoaderOf(pageOf(p).driver));
+    if (unable.length) return `Not loaded: nothing here loads a page whole into ${unable.map((p) => this.title(p.device)).join(', ')}.`;
+    const impact = mostOf([...plans.flatMap((p) => p.messages.map((m) => devices.impactOf(pageOf(p), [...m]).impact)), ...(wholes.length ? (['parameter'] as const) : [])]);
+    if (plans.some((p) => p.messages.length || p.whole) && verdictFor(by, impact) === 'never')
       return `Not loaded: ${IMPACT_WORDS[impact].label.toLowerCase()} is past what Settings → Acting on devices allows ${by === 'agent' ? 'an agent' : 'you'} here.`;
     const yes = await dialogs.ask({
       title: `Load ${page.title}?`,
@@ -236,10 +242,25 @@ class Setups {
     });
     if (!yes) return 'Not loaded: the person said no.';
     for (const p of plans) for (const m of p.messages) if (!devices.play(pageOf(p), m, undefined, by, true)) return `Stopped: ${this.title(p.device)} refused or went away.`;
+    // then each page loaded whole, after its part's recall, what the part held kept first by its loader
+    const loaded: LoadPlan[] = [];
+    for (const p of wholes) {
+      const preset = session.library?.pages.get(p.whole!.preset);
+      const ok = preset && isItem(preset) && (await wholeLoaderOf(pageOf(p).driver)!.load(pageOf(p), p.whole!.part, preset));
+      if (!ok) return `Stopped: ${p.whole!.title} didn’t load into ${this.title(p.device)}’s ${p.whole!.label}${loaded.length ? '; what loaded before it stays' : ''}.`;
+      loaded.push(p);
+    }
     const menus = plans.flatMap((p) => p.unsendable.map((id) => `${this.title(p.device)}’s ${p.changes.find((c) => c.parameter.id === id)?.parameter.name ?? id}`));
     const said = `Loaded ${page.title}.${menus.length ? ` To set by hand on the device: ${menus.join(', ')}.` : ''}`;
     const backs = plans.filter((p) => Object.keys(p.back).length);
-    const c = backs.length ? changes.device(said, () => this.#back(backs.map((p) => ({ device: pageOf(p), back: p.back }))), by === 'agent' ? 'agent' : 'person') : null;
+    const undo = async () => {
+      // what each part held before is loaded back first, then the values known before are sent over it
+      for (const p of [...loaded].reverse())
+        if (!(await wholeLoaderOf(pageOf(p).driver)!.back(pageOf(p), p.whole!.part)))
+          throw new Error(`${this.title(p.device)}’s ${p.whole!.label} could not be given back what it held.`);
+      this.#back(backs.map((p) => ({ device: pageOf(p), back: p.back })));
+    };
+    const c = backs.length || loaded.length ? changes.device(said, undo, by === 'agent' ? 'agent' : 'person') : null;
     notify(said, 'ok', c ? undoAction(() => c.id) : undefined);
     return said;
   }
