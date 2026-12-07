@@ -9,7 +9,7 @@ import { readEntry, readLibrary, FORMAT, type BundlePage } from '../format/libra
 import { render, CIRCUIT_TRACKS } from '../audio/render';
 import { signal } from '../audio/signals';
 import { encodeWav16, readWavInfo } from '../wav';
-import { checkComposition, compositionOf, compositionPage, firstEmpty, newComposition, place, swap, usages } from './compose';
+import { addTo, checkComposition, compositionOf, compositionPage, firstEmpty, newComposition, place, slotOf, swap, usages } from './compose';
 import { samplePages } from './samples';
 
 const inflate = async (b: Uint8Array) => new Uint8Array(inflateRawSync(b));
@@ -47,6 +47,22 @@ describe('a composition', () => {
     c = swap(c, 'samples', 0, 5);
     expect(c.slots.samples.slice(0, 6)).toEqual([null, null, null, null, null, 'recordings/a/00-fixture-kick']);
     expect(() => place(c, 'patches', 128, null)).toThrow('128');
+  });
+
+  it('takes pages each into the next empty slot of its kind, leaving out what fits nowhere or is in it already', async () => {
+    const { read } = await twoPacks();
+    const library = read();
+    const pages = ['recordings/a/00-fixture-kick', 'instruments/a/000-fixture-bass', 'packs/a', 'recordings/b/02-fixture-hat', 'recordings/a/00-fixture-kick'].map((n) =>
+      library.pages.get(n)!,
+    );
+    expect(slotOf(pages[0])).toBe('samples');
+    expect(slotOf(pages[1])).toBe('patches');
+    expect(slotOf(pages[2])).toBeUndefined();
+    const start = place(newComposition('Kit'), 'samples', 0, 'recordings/ep-133/ep-snare');
+    const { composition, placed, left } = addTo(start, pages);
+    expect([placed, left]).toEqual([3, 2]);
+    expect(composition.slots.samples.slice(0, 4)).toEqual(['recordings/ep-133/ep-snare', 'recordings/a/00-fixture-kick', 'recordings/b/02-fixture-hat', null]);
+    expect(composition.slots.patches[0]).toBe('instruments/a/000-fixture-bass');
   });
 
   it('of an EP-133 sample and two packs is saved as a set, rendered, built and read back with no problem', async () => {
