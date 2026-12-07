@@ -1,118 +1,173 @@
-// The recorder worker (decision 024): the take's state machine (core/audio/take.ts) over the worklet's blocks, and,
-// armed, the take written to OPFS as it is recorded (a sync access handle, header first and again at the end), so a
-// stalled page loses nothing and a crashed tab leaves its take on disk. The page gets the state at most 30 times a
-// second, latest wins, and each event at once.
+// The recorder worker (decisions 024 and 089): the sample recorder's session (core/audio/sampler.ts) over the worklet's
+// blocks, its rolling buffer previewed as peaks, and each take it writes to OPFS as it is recorded (one writer,
+// `wavfile.ts`), so a stalled page loses nothing and a crashed tab leaves its take on disk. The page gets the state at
+// most 30 times a second, latest wins, and a slice's change at once.
 
-import { PEAK_BLOCK, TakeMachine, type TakeEvent, type WavFormat } from '../../core';
+import { PEAK_BLOCK, Sampler, type SamplerWrite, type WavFormat } from '../../core';
 import { WavFile } from './wavfile';
 import { TAKES_DIR, type Block, type FromRecorder, type LivePeaks, type ToRecorder } from './messages';
+
+/** The min and max of each block of `PEAK_BLOCK` frames of a mono mix, made as frames come. */
+class PeakMaker {
+  fresh: number[] = [];
+  all: number[] | undefined;
+  postedFrom: number;
+  private lo = Infinity;
+  private hi = -Infinity;
+  private n = 0;
+  constructor(from: number, keepAll: boolean) {
+    this.postedFrom = from;
+    if (keepAll) this.all = [];
+  }
+  add(chunk: readonly Float32Array[]): void {
+    const len = chunk[0]?.length ?? 0;
+    for (let i = 0; i < len; i++) {
+      let v = 0;
+      for (const ch of chunk) v += ch[i]!;
+      v /= chunk.length;
+      if (v < this.lo) this.lo = v;
+      if (v > this.hi) this.hi = v;
+      if (++this.n === PEAK_BLOCK) this.end();
+    }
+  }
+  private end(): void {
+    this.fresh.push(this.lo, this.hi);
+    this.all?.push(this.lo, this.hi);
+    this.lo = Infinity;
+    this.hi = -Infinity;
+    this.n = 0;
+  }
+  /** The last, short block, for a take's whole peaks. */
+  last(): void {
+    if (this.n) this.all?.push(this.lo, this.hi);
+  }
+  take(id: number): LivePeaks {
+    const minmax = Float32Array.from(this.fresh);
+    const out = { take: id, from: this.postedFrom, minmax };
+    this.postedFrom += this.fresh.length / 2;
+    this.fresh = [];
+    return out;
+  }
+}
 
 interface Writing {
   file: WavFile;
   trigger: number;
   from: number;
-  /** The take's number, for the page's live waveform. */
-  id: number;
-  /** Peaks made and not yet posted, from block `postedFrom`; every peak made; the open block's min, max and frames. */
-  fresh: number[];
-  all: number[];
   direct: boolean;
-  postedFrom: number;
-  lo: number;
-  hi: number;
-  inBlock: number;
+  peaks: PeakMaker;
 }
 
-const post = (m: FromRecorder) => postMessage(m);
-let machine: TakeMachine | undefined;
+const post = (m: FromRecorder, transfer: Transferable[] = []) => postMessage(m, { transfer });
+let sampler: Sampler | undefined;
 let format: WavFormat = 'float32';
 let rate = 48000;
 let channels = 1;
-let writing: Writing | undefined;
-let pending: TakeEvent[] = [];
+const writing = new Map<number, Writing>();
+/** The take whose peaks the page draws as it records. */
+let drawn: number | undefined;
+let input = new PeakMaker(0, false);
 let lastPost = 0;
-let takes = 0;
-let armed = false;
-/** The last arm or disarm of the page's this worker has applied, echoed in each state. */
 let arming = 0;
+let slicesChanged = true;
 
-async function open(e: Extract<TakeEvent, { kind: 'start' }>): Promise<void> {
-  const name = `take-${new Date().toISOString().replace(/[:.]/g, '-')}.wav`;
-  writing = {
-    file: await WavFile.open(TAKES_DIR, name, format, channels, rate),
-    trigger: e.trigger,
-    from: e.from,
-    id: ++takes,
-    fresh: [],
-    all: [],
-    direct: !!e.direct,
-    postedFrom: 0,
-    lo: Infinity,
-    hi: -Infinity,
-    inBlock: 0,
-  };
-}
+const fileName = () => `take-${new Date().toISOString().replace(/[:.]/g, '-')}.wav`;
 
-function append(chunk: readonly Float32Array[]): void {
-  const w = writing!;
-  w.file.append(chunk);
-  // the peaks of the mono mix, a block at a time, for the page's live waveform
-  const n = chunk[0]!.length;
-  for (let i = 0; i < n; i++) {
-    let v = 0;
-    for (const ch of chunk) v += ch[i]!;
-    v /= chunk.length;
-    if (v < w.lo) w.lo = v;
-    if (v > w.hi) w.hi = v;
-    if (++w.inBlock === PEAK_BLOCK) (w.fresh.push(w.lo, w.hi), w.all.push(w.lo, w.hi), (w.lo = Infinity), (w.hi = -Infinity), (w.inBlock = 0));
+async function write(ws: readonly SamplerWrite[]): Promise<void> {
+  for (const w of ws) {
+    if (w.op === 'open') {
+      writing.set(w.take, {
+        file: await WavFile.open(TAKES_DIR, fileName(), format, channels, rate),
+        trigger: w.trigger,
+        from: w.from,
+        direct: w.direct,
+        peaks: new PeakMaker(0, true),
+      });
+      drawn = w.take;
+      slicesChanged = true;
+    } else if (w.op === 'append') {
+      const t = writing.get(w.take);
+      if (t) (t.file.append(w.data), t.peaks.add(w.data));
+    } else {
+      const t = writing.get(w.take);
+      if (!t) continue;
+      writing.delete(w.take);
+      closeTake(w.take, t, w.why, w.cuts);
+      slicesChanged = true;
+    }
   }
 }
 
-/** The peaks made since the last post, taken. */
-function livePeaks(w: Writing): LivePeaks {
-  const minmax = Float32Array.from(w.fresh);
-  const out = { take: w.id, from: w.postedFrom, minmax };
-  w.postedFrom += w.fresh.length / 2;
-  w.fresh = [];
-  return out;
-}
-
-function close(why: 'release' | 'length' | 'disarm'): void {
-  const w = writing!;
-  writing = undefined;
-  w.file.close();
-  if (w.inBlock) w.all.push(w.lo, w.hi); // the last block, short
-  const minmax = Float32Array.from(w.all);
-  postMessage(
+function closeTake(id: number, t: Writing, why: 'release' | 'length' | 'disarm' | 'hand', cuts: readonly number[]): void {
+  t.file.close();
+  t.peaks.last();
+  const minmax = Float32Array.from(t.peaks.all ?? []);
+  post(
     {
       type: 'take',
-      take: { path: w.file.path, frames: w.file.frames, rate, channels, format: w.file.format, trigger: w.trigger, from: w.from, why, direct: w.direct, minmax, id: w.id },
-    } satisfies FromRecorder,
-    { transfer: [minmax.buffer] },
+      take: { path: t.file.path, frames: t.file.frames, rate, channels, format: t.file.format, trigger: t.trigger, from: t.from, why, direct: t.direct, cuts, minmax, id },
+    },
+    [minmax.buffer],
   );
+  if (drawn === id) drawn = undefined;
+}
+
+function state(): void {
+  const s = sampler!;
+  const current = s.current;
+  const live = drawn !== undefined ? writing.get(drawn) : undefined;
+  post({
+    type: 'state',
+    state: s.state,
+    mode: s.mode,
+    frame: s.ring.end,
+    arming,
+    ring: { start: s.ring.start, end: s.ring.end, capacity: s.ring.capacity },
+    peaks: input.take(0),
+    ...(slicesChanged ? { slices: [...s.slices] } : {}),
+    ...(current ? { current } : {}),
+    ...(live && drawn !== undefined ? { live: live.peaks.take(drawn) } : {}),
+  });
+  slicesChanged = false;
 }
 
 async function block(data: Float32Array[]): Promise<void> {
-  if (!machine) return;
-  const step = machine.push(data);
-  pending.push(...step.events);
-  // Blocks run one at a time (the chain below), so a take's file is open before its first samples are written.
-  for (const e of step.events) if (e.kind === 'start' && e.armed) await open(e);
-  for (const k of step.keep) if (writing) append(k);
-  const ended = step.events.find((e): e is Extract<TakeEvent, { kind: 'end' }> => e.kind === 'end' && e.armed);
-  if (ended && writing) close(ended.why); // a block holds no start after an end (the machine's rule), so files never overlap
-  armed = machine.keepsTakes;
+  if (!sampler) return;
+  input.add(data);
+  const step = sampler.push(data);
+  slicesChanged ||= step.changed;
+  await write(step.writes);
   const now = performance.now();
-  if (pending.length || now - lastPost > 33) {
-    lastPost = now;
-    post({ type: 'state', state: step.state, frame: machine.frame, armed, arming, events: pending, ...(writing ? { live: livePeaks(writing) } : {}) });
-    pending = [];
-  }
+  if (slicesChanged || now - lastPost > 33) ((lastPost = now), state());
 }
 
-// One block at a time, in order, whatever a file's opening costs.
+/** A slice kept by hand: its frames, its margin with them, from the ring into a take's file of its own. */
+async function keep(id: number): Promise<void> {
+  const s = sampler!;
+  const slice = s.slices.find((x) => x.id === id);
+  if (!slice) return post({ type: 'error', message: 'That slice is no longer remembered.' });
+  const got = s.hand(slice.from, slice.to);
+  if ('problem' in got) return post({ type: 'error', message: `The slice was not kept: ${got.problem}.` });
+  const take = s.nextTake();
+  const t: Writing = {
+    file: await WavFile.open(TAKES_DIR, fileName(), format, channels, rate),
+    trigger: slice.trigger,
+    from: got.from,
+    direct: false,
+    peaks: new PeakMaker(0, true),
+  };
+  t.file.append(got.data);
+  t.peaks.add(got.data);
+  s.keptByHand(id, take);
+  closeTake(take, t, 'hand', []);
+  slicesChanged = true;
+  state();
+}
+
+// One step at a time, in order, whatever a file's opening costs.
 let chain = Promise.resolve();
 const failed = (err: unknown) => post({ type: 'error', message: String(err) });
+const then = (f: () => unknown) => (chain = chain.then(f as () => void).catch(failed));
 
 onmessage = (e: MessageEvent<ToRecorder>) => {
   const m = e.data;
@@ -120,40 +175,49 @@ onmessage = (e: MessageEvent<ToRecorder>) => {
     if (m.type === 'init') {
       rate = m.rate;
       channels = m.channels;
-      machine = new TakeMachine(rate, channels, m.settings);
-      m.audio.onmessage = (a: MessageEvent<Block>) => {
-        chain = chain.then(() => block(a.data.data)).catch(failed);
-      };
-    } else if (m.type === 'settings') machine?.set(m.settings);
-    else if (m.type === 'arm') {
-      format = m.format;
-      armed = m.armed;
-      arming = m.arming;
-      chain = chain
-        .then(async () => {
-          const events = machine?.arm(m.armed, m.direct ?? false) ?? [];
-          for (const ev of events) {
-            pending.push(ev);
-            if (ev.kind === 'start' && ev.armed) await open(ev);
-            if (ev.kind === 'end' && ev.armed && writing) close(ev.why);
-          }
-        })
-        .catch(failed);
-    } else if (m.type === 'stop') {
+      sampler = new Sampler(rate, channels, m.settings, { seconds: m.seconds, marginMs: m.margin });
+      input = new PeakMaker(0, false);
+      m.audio.onmessage = (a: MessageEvent<Block>) => then(() => block(a.data.data));
+    } else if (m.type === 'settings')
+      then(() => {
+        sampler?.set(m.settings);
+        sampler?.setMargin(m.margin);
+      });
+    else if (m.type === 'mode')
+      then(async () => {
+        format = m.format;
+        arming = m.arming;
+        if (!sampler) return;
+        await write(sampler.setMode(m.mode));
+        slicesChanged = true;
+        state();
+      });
+    else if (m.type === 'keep')
+      then(() => {
+        format = m.format;
+        return keep(m.slice);
+      });
+    else if (m.type === 'hear')
+      then(() => {
+        const s = sampler;
+        const slice = s?.slices.find((x) => x.id === m.slice);
+        const got = s && slice ? s.hand(slice.from, slice.to) : { problem: 'it is no longer remembered' };
+        if ('problem' in got) post({ type: 'heard', ask: m.ask, problem: got.problem });
+        else
+          post(
+            { type: 'heard', ask: m.ask, data: got.data },
+            got.data.map((d) => d.buffer),
+          );
+      });
+    else if (m.type === 'stop')
       // the worker closes even when a step before failed, so it never outlives its capture
-      chain = chain
-        .then(() => {
-          if (writing) close('disarm');
-        })
-        .catch(failed)
-        .finally(close_);
-    }
+      then(async () => {
+        if (sampler) await write(sampler.setMode('preview'));
+      }).finally(() => {
+        sampler = undefined;
+        self.close();
+      });
   } catch (err) {
-    post({ type: 'error', message: String(err) });
+    failed(err);
   }
 };
-
-function close_(): void {
-  machine = undefined;
-  self.close();
-}

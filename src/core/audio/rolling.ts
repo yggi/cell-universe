@@ -1,5 +1,5 @@
 /**
- * The sample recorder's rolling buffer (decision 086): the input's newest seconds kept in a ring while nothing is armed,
+ * The sample recorder's rolling buffer (decisions 086 and 089, used by `sampler.ts`): the input's newest seconds kept in a ring,
  * so the waveform previews them, the take machine's triggers mark slices over them, and a slice still in the ring can
  * be kept by hand. Every frame is named by its place since the input opened, so a slice keeps its name as the ring
  * moves; `dropsIn` says how long a frame has before the ring lets it go (the gentle warning). Armed, each triggered

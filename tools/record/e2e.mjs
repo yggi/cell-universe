@@ -1,4 +1,4 @@
-// Record's end-to-end check (issue #14, decision 024), run by hand, not by verify: it needs Chromium and takes about 30 s.
+// Record's end-to-end check (issue #14, decisions 024 and 089), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // Chromium's fake microphone plays a known file in a loop; the check records one take with the page's main thread
 // blocked for 2000 ms in the middle of it, then requires the take to follow the file at one lag throughout, nothing
 // dropped or repeated, its pre-roll and length as set, saved as a page as it ended (decision 031) and the take under
@@ -83,11 +83,17 @@ try {
     });
   step('opening the page');
   await page.goto(`http://localhost:${port}/#/record`);
+  // the sample recorder's sheet (decision 089): the input in its Input tab, the trigger in its Trigger tab, no margin,
+  // so an armed take is the slice the trigger and the release make, as before
+  await page.getByRole('button', { name: 'Open the sample recorder' }).click();
+  await page.getByRole('tab', { name: 'Input' }).click();
   await page.getByLabel('Channels').selectOption('1');
-  await page.getByRole('button', { name: 'Open the input' }).click();
+  await page.getByRole('button', { name: 'Open the input' }).first().click();
+  await page.getByRole('tab', { name: 'Trigger' }).click();
   await page.getByRole('checkbox', { name: 'Release on' }).check();
-  await page.locator('.controls .main input[type=range]').nth(2).fill('300');
-  const status = page.locator('.transport .status strong');
+  await page.getByRole('slider', { name: 'Release', exact: true }).fill('300');
+  await page.getByRole('slider', { name: 'Margin', exact: true }).fill('0');
+  const status = page.locator('.pill');
 
   step('previewing');
   // Previewing: a take starts and ends, and nothing is written.
@@ -112,13 +118,14 @@ try {
   // Armed: wait for silence, arm, block the main thread once the take is recording; the take under way is drawn.
   await page.getByRole('button', { name: 'Arm', exact: true }).click();
   await status
-    .filter({ hasText: /^Recording$/ })
+    .filter({ hasText: /^Armed: recording$/ })
     .waitFor({ timeout: 15000 })
     .catch(async (e) => {
       throw new Error(`no recording 15 s after arming; the status reads: ${await status.allTextContents()}`, { cause: e });
     });
   await page
-    .locator('.now.on canvas')
+    .locator('.layer .writing')
+    .first()
     .waitFor({ timeout: 5000 })
     .catch(() => fail.push('the take under way is not drawn'));
   await page.waitForTimeout(300);
@@ -234,11 +241,13 @@ try {
 
   // A direct take: Record now, whatever the trigger, until stopped; a second row, marked direct.
   step('a direct take');
-  await page.locator('.transport').getByRole('button', { name: 'Record', exact: true }).click();
+  await page.locator('.foot').getByRole('button', { name: 'Record', exact: true }).click();
   await status.filter({ hasText: /^Recording directly$/ }).waitFor({ timeout: 5000 });
   await page.waitForTimeout(800);
-  await page.locator('.transport').getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.locator('.foot').getByRole('button', { name: 'Stop', exact: true }).click();
   await page.locator('.takes article.take').nth(1).waitFor({ timeout: 15000 });
+  // the sheet put back: the takes are the Record view's below it
+  await page.keyboard.press('Escape');
   if (!(await page.locator('.takes article.take').first().getByText('direct').isVisible())) fail.push('the newest take is not the direct one');
   // renamed in place: its page's title
   const titleField = page.locator('.takes article.take').first().getByLabel("The take's title");

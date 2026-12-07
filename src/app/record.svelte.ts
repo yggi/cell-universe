@@ -1,21 +1,25 @@
-// The Record view's state (decision 024, #31): the input open or not, its monitoring, the take's settings, armed to keep
-// a take each time the trigger fires, or recording directly; the state the recorder worker reports, the take under way
-// drawn from the peaks it posts, and the session's takes, each saved as a recording page as soon as it ends (decision
-// 031), newest first: renamed, played, chopped or dropped here.
+// The sample recorder's state (decisions 024, 031 and 089, #31, #115): the input open or not, its monitoring, the
+// take's settings, the rolling buffer's length and the margin; previewing, armed to keep each slice with its margin, or
+// recording directly; the rolling buffer's picture and the slices the worker reports, one kept by hand or heard; the
+// take under way drawn from the peaks it posts, and the session's takes, each saved as a recording page as soon as it
+// ends (decision 031), newest first: renamed, played, chopped or dropped here, a direct take's cuts made its slices.
 
 import type { Clip } from '@yggi/cell-ui/widgets';
 import {
   audioName,
   isItem,
   linkTo,
+  encodeWavFloat32,
   PEAK_BLOCK,
+  ROLLING_DEFAULTS,
   samplePages,
   slices,
   TAKE_DEFAULTS,
   type DevicePage,
   type ItemPage,
   type Peaks,
-  type TakeEvent,
+  type SamplerMode,
+  type SliceSeen,
   type TakeSettings,
   type TakeState,
   type WavFormat,
@@ -23,7 +27,8 @@ import {
 import { sha256 } from '../web/codec';
 import { keepPeaks } from '../web/peaks';
 import { dropTake, leftTakes, openCapture, readTake, type Capture } from '../web/recorder/capture';
-import type { LivePeaks, TakeFile } from '../web/recorder/messages';
+import type { LivePeaks, RingPlace, TakeFile } from '../web/recorder/messages';
+import { seedCuts } from './editor/seeds';
 import { MicRefused, type Refusal } from '../web/recorder/refused';
 import { output } from './output.svelte';
 import { devices } from './devices.svelte';
@@ -41,6 +46,8 @@ export interface SessionTake {
   readonly why: TakeFile['why'] | 'recovered';
   readonly direct: boolean;
   readonly peaks?: Peaks;
+  /** A direct take's cuts, frames: the slices the trigger found in it. */
+  readonly cuts?: readonly number[];
 }
 
 /** The take under way: its peaks as they come, a min and a max a block. */
@@ -52,7 +59,10 @@ export interface LiveTake {
 }
 
 /** How the recorder stands: previewing, armed to keep a take on each trigger, or recording directly. */
-export type Mode = 'preview' | 'armed' | 'direct';
+export type Mode = SamplerMode;
+
+/** How a slice stands in the rolling buffer (decision 089): held, soon let go, gone, or kept in a take. */
+export type SliceStanding = 'held' | 'soon' | 'gone' | 'kept';
 
 const KEPT = 'cell-universe:record:takes';
 
@@ -86,8 +96,19 @@ class Recorder {
   state = $state<TakeState>('waiting');
   /** A clip the meter latched. */
   clip = $state<Clip>(null);
-  /** The last take's start and end, as the machine reported them, previewed or recorded. */
-  last = $state.raw<{ start?: TakeEvent; end?: TakeEvent }>({});
+  /** The rolling buffer's seconds (5 to 300) and the margin kept around a slice, ms (0 to 2000); from the next opening, and at once. */
+  seconds = $state<number>(ROLLING_DEFAULTS.seconds);
+  margin = $state<number>(ROLLING_DEFAULTS.margin);
+  /** Whether the recorder's sheet is open. */
+  sheet = $state(false);
+  /** The rolling buffer's place, its picture's peaks in time order (a min and a max a block), and the slices seen. */
+  ring = $state.raw<RingPlace>({ start: 0, end: 0, capacity: 1 });
+  ringPeaks = $state.raw<Float32Array>(new Float32Array(0));
+  slices = $state.raw<readonly SliceSeen[]>([]);
+  /** The slice chosen, by its id: heard and kept by hand. */
+  chosen = $state<number | undefined>(undefined);
+  /** The take being written, and its first frame. */
+  current = $state.raw<{ take: number; from: number; direct: boolean } | undefined>(undefined);
   live = $state.raw<LiveTake | null>(null);
   takes = $state.raw<readonly SessionTake[]>(readKept());
   /** Takes on their way to the library. */
@@ -99,11 +120,25 @@ class Recorder {
   playing = $state<string | null>(null);
 
   private grow = new Float32Array(0);
+  /** The ring's peaks by block, `peakRing[(b % blocks) * 2]`, as the worker sends them. */
+  private peakRing = new Float32Array(0);
   private liveId = -1;
   private chain: Promise<unknown> = Promise.resolve();
 
   get armed(): boolean {
     return this.mode !== 'preview';
+  }
+
+  /** How a slice stands now. */
+  standing(s: SliceSeen): SliceStanding {
+    if (s.take !== undefined) return 'kept';
+    if (s.from < this.ring.start) return 'gone';
+    return this.ring.end - s.from > this.ring.capacity * 0.75 ? 'soon' : 'held';
+  }
+
+  /** Seconds until a slice's first frame is let go, at the input's pace. */
+  leftOf(s: SliceSeen): number {
+    return Math.max(0, (s.from - this.ring.start) / (this.capture?.rate ?? 48000));
   }
 
   settings(): TakeSettings {
@@ -126,12 +161,17 @@ class Recorder {
         rate: this.rate,
         channels: this.channels,
         settings: this.settings(),
+        seconds: this.seconds,
+        margin: this.margin,
         onstate: (m) => {
           this.state = m.state;
-          // a take ended a direct recording, or a length a triggerless one; a state from before the last arm says nothing (#20)
-          if (m.arming === this.arming && this.armed && !m.armed) this.mode = 'preview';
-          for (const e of m.events) this.last = e.kind === 'start' ? { start: e } : { ...this.last, end: e };
-          if (m.live) this.grow_(m.live, m.events);
+          // a direct take ended at its length; a state from before the last change of mode says nothing (#20)
+          if (m.arming === this.arming) this.mode = m.mode;
+          this.ring = m.ring;
+          this.ringPeaks_(m.ring, m.peaks);
+          if (m.slices) this.slices = m.slices;
+          this.current = m.current;
+          if (m.live) this.grow_(m.live, !!m.current?.direct);
         },
         ontake: (t) => void this.keep(t),
         onerror: (message) => (this.error = message),
@@ -152,11 +192,15 @@ class Recorder {
     this.capture = undefined;
     this.mode = 'preview';
     this.state = 'waiting';
+    this.slices = [];
+    this.current = undefined;
+    this.ringPeaks = new Float32Array(0);
+    this.peakRing = new Float32Array(0);
   }
 
   /** Send the settings to the worker: after any change. */
   apply(): void {
-    this.capture?.set(this.settings());
+    this.capture?.set(this.settings(), this.margin);
   }
 
   /** The monitor as set: after any change. */
@@ -166,8 +210,30 @@ class Recorder {
 
   /** Armed, a take is kept each time the trigger fires (or one, at once, with no trigger); disarmed, previewed. */
   arm(armed: boolean): void {
-    this.mode = armed ? 'armed' : 'preview';
-    this.capture?.arm(armed, this.format, ++this.arming);
+    this.setMode(armed ? (this.triggerOn ? 'armed' : 'direct') : 'preview');
+  }
+
+  private setMode(mode: Mode): void {
+    this.mode = mode;
+    this.capture?.mode(mode, this.format, ++this.arming);
+  }
+
+  /** The chosen slice, or one by its id, kept by hand as a take while the rolling buffer holds it (decision 089). */
+  keepSlice(id = this.chosen): void {
+    const s = this.slices.find((x) => x.id === id);
+    if (!s || !this.capture) return;
+    if (this.standing(s) === 'gone') return void (this.error = 'That slice has left the rolling buffer: a longer buffer keeps more.');
+    this.error = '';
+    this.capture.keep(s.id, this.format);
+  }
+
+  /** A slice heard from the rolling buffer, its margin with it. */
+  async hearSlice(id = this.chosen): Promise<void> {
+    const s = this.slices.find((x) => x.id === id);
+    if (!s || !this.capture) return;
+    const got = await this.capture.hear(s.id);
+    if ('problem' in got) return void (this.error = `It could not be heard: ${got.problem}.`);
+    await play(encodeWavFloat32(got, this.capture.rate), 0, { key: `slice-${s.id}`, title: 'A slice in the rolling buffer' });
   }
 
   /** Who the takes now under way are kept for: the agent's sequence marks its own (decision 063). */
@@ -227,12 +293,31 @@ class Recorder {
 
   /** A take now, whatever the trigger and the release, until stopped or its length. */
   record(on: boolean): void {
-    this.mode = on ? 'direct' : 'preview';
-    this.capture?.arm(on, this.format, ++this.arming, on);
+    this.setMode(on ? 'direct' : 'preview');
+  }
+
+  /** The rolling buffer's new peaks kept by block, and its picture made again: the last `capacity` frames, oldest first. */
+  private ringPeaks_(ring: RingPlace, p: LivePeaks): void {
+    const blocks = Math.ceil(ring.capacity / PEAK_BLOCK);
+    if (this.peakRing.length !== blocks * 2) this.peakRing = new Float32Array(blocks * 2);
+    for (let k = 0; k < p.minmax.length / 2; k++) {
+      const at = ((p.from + k) % blocks) * 2;
+      this.peakRing[at] = p.minmax[k * 2]!;
+      this.peakRing[at + 1] = p.minmax[k * 2 + 1]!;
+    }
+    const last = Math.floor(ring.end / PEAK_BLOCK);
+    const out = new Float32Array(blocks * 2);
+    for (let k = 0; k < blocks; k++) {
+      const b = last - blocks + k;
+      if (b < 0) continue;
+      out[k * 2] = this.peakRing[(b % blocks) * 2]!;
+      out[k * 2 + 1] = this.peakRing[(b % blocks) * 2 + 1]!;
+    }
+    this.ringPeaks = out;
   }
 
   /** The take under way's peaks, appended as the worker posts them. */
-  private grow_(p: LivePeaks, events: readonly TakeEvent[]): void {
+  private grow_(p: LivePeaks, direct: boolean): void {
     if (p.take !== this.liveId) {
       this.liveId = p.take;
       this.grow = new Float32Array(Math.max(4096, p.minmax.length * 2));
@@ -244,7 +329,6 @@ class Recorder {
       this.grow = more;
     }
     this.grow.set(p.minmax, p.from * 2);
-    const direct = events.some((e) => e.kind === 'start' && e.direct) || (this.live?.id === p.take && this.live.direct);
     this.live = { id: p.take, rate: this.capture?.rate ?? 48000, minmax: this.grow.subarray(0, need), direct };
   }
 
@@ -291,7 +375,9 @@ class Recorder {
         if (peaks) await keepPeaks(session.store!, got.hash, peaks); // decision 030
         await dropTake(t.path);
         const page = got.files[1]!.path.replace(/\.md$/, '');
-        this.takes = [{ page, at, why: recovered ? 'recovered' : t.why, direct: t.direct, ...(peaks ? { peaks } : {}) }, ...this.takes];
+        // a direct take's slices, made its cuts where the editor and the take's row open it (decision 089)
+        if (t.cuts.length) seedCuts(page, t.cuts);
+        this.takes = [{ page, at, why: recovered ? 'recovered' : t.why, direct: t.direct, ...(peaks ? { peaks } : {}), ...(t.cuts.length ? { cuts: t.cuts } : {}) }, ...this.takes];
         writeKept(this.takes);
         if (this.live?.id === t.id) this.live = null; // the take under way is now the newest in the list
       } catch (e) {
@@ -306,7 +392,10 @@ class Recorder {
   /** Takes a closed or crashed tab left on disk, saved as any other. */
   async recover(): Promise<void> {
     for (const path of await leftTakes())
-      await this.keep({ path, frames: 0, rate: 0, channels: 0, format: 'float32', trigger: 0, from: 0, why: 'disarm', direct: false, minmax: new Float32Array(0), id: 0 }, true);
+      await this.keep(
+        { path, frames: 0, rate: 0, channels: 0, format: 'float32', trigger: 0, from: 0, why: 'disarm', direct: false, cuts: [], minmax: new Float32Array(0), id: 0 },
+        true,
+      );
   }
 
   /** The session's takes whose pages are still in the library. */
@@ -361,7 +450,7 @@ class Recorder {
 function readKept(): SessionTake[] {
   try {
     const raw = sessionStorage.getItem(KEPT);
-    return raw ? (JSON.parse(raw) as SessionTake[]).map(({ page, at, why, direct }) => ({ page, at, why, direct })) : [];
+    return raw ? (JSON.parse(raw) as SessionTake[]).map(({ page, at, why, direct, cuts }) => ({ page, at, why, direct, ...(cuts ? { cuts } : {}) })) : [];
   } catch {
     return [];
   }
@@ -369,7 +458,7 @@ function readKept(): SessionTake[] {
 
 function writeKept(takes: readonly SessionTake[]): void {
   try {
-    sessionStorage.setItem(KEPT, JSON.stringify(takes.map(({ page, at, why, direct }) => ({ page, at, why, direct }))));
+    sessionStorage.setItem(KEPT, JSON.stringify(takes.map(({ page, at, why, direct, cuts }) => ({ page, at, why, direct, ...(cuts ? { cuts } : {}) }))));
   } catch {
     // a private window: the list lives as long as the page
   }

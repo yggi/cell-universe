@@ -1,10 +1,10 @@
-// An audio input opened for recording (decision 024): the browser's processing off (no echo cancelling, noise
+// An audio input opened for the sample recorder (decisions 024 and 089): the browser's processing off (no echo cancelling, noise
 // suppression or gain control), an AudioContext at the rate chosen, the capture worklet joined to the recorder worker
 // by a port of their own, and a tap the meter pulls from (cell-ui's, decision 004). The page sends settings and gets the
 // state; the audio never passes through it.
 
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
-import type { TakeSettings, WavFormat } from '../../core';
+import type { SamplerMode, TakeSettings, WavFormat } from '../../core';
 import { openRecordInput } from './input';
 import { TAKES_DIR, type FromRecorder, type TakeFile, type ToRecorder } from './messages';
 
@@ -15,9 +15,14 @@ export interface Capture {
   readonly label: string;
   /** The context the input is read in, and the monitor plays from, so the app can choose where that goes. */
   readonly context: AudioContext;
-  set(settings: TakeSettings): void;
-  /** Arm or disarm; `direct`, a take starts now whatever the trigger and runs until disarmed. */
-  arm(armed: boolean, format: WavFormat, arming: number, direct?: boolean): void;
+  /** The take's settings, and the margin kept around a slice, ms. */
+  set(settings: TakeSettings, margin: number): void;
+  /** Preview, armed (a take each slice, its margin around it) or direct (one take now, the slices cutting it). */
+  mode(mode: SamplerMode, format: WavFormat, arming: number): void;
+  /** A slice still in the rolling buffer kept by hand, as a take. */
+  keep(slice: number, format: WavFormat): void;
+  /** A slice's frames, its margin with them, to be heard; or why not. */
+  hear(slice: number): Promise<Float32Array[] | { readonly problem: string }>;
   /** The input heard on the output at `volume` (0 to 1), or not: through the audio graph, never the page. */
   monitor(on: boolean, volume: number): void;
   stop(): void;
@@ -29,6 +34,9 @@ export interface CaptureOptions {
   readonly rate?: number;
   readonly channels?: number;
   readonly settings: TakeSettings;
+  /** The rolling buffer's seconds and the margin, ms. */
+  readonly seconds: number;
+  readonly margin: number;
   readonly onstate: (m: Extract<FromRecorder, { type: 'state' }>) => void;
   readonly ontake: (take: TakeFile) => void;
   readonly onerror: (message: string) => void;
@@ -43,12 +51,17 @@ export async function openCapture(o: CaptureOptions): Promise<Capture> {
     worker = new Worker(new URL('./recorder.worker.ts', import.meta.url), { type: 'module' });
     const w = worker;
     const send = (m: ToRecorder, transfer: Transferable[] = []) => w.postMessage(m, transfer);
-    send({ type: 'init', audio: input.audio, rate: context.sampleRate, channels, settings: o.settings }, [input.audio]);
+    send({ type: 'init', audio: input.audio, rate: context.sampleRate, channels, settings: o.settings, seconds: o.seconds, margin: o.margin }, [input.audio]);
+    const asked = new Map<number, (r: Float32Array[] | { problem: string }) => void>();
+    let asks = 0;
     w.onmessage = (e: MessageEvent<FromRecorder>) => {
       const m = e.data;
       if (m.type === 'state') o.onstate(m);
       else if (m.type === 'take') o.ontake(m.take);
-      else o.onerror(m.message);
+      else if (m.type === 'heard') {
+        asked.get(m.ask)?.(m.data ?? { problem: m.problem ?? 'nothing came back' });
+        asked.delete(m.ask);
+      } else o.onerror(m.message);
     };
     w.onerror = (e) => o.onerror(e.message);
     const tap = analyserTap(source, channels);
@@ -63,8 +76,15 @@ export async function openCapture(o: CaptureOptions): Promise<Capture> {
       channels,
       label: input.label,
       context,
-      set: (settings) => send({ type: 'settings', settings }),
-      arm: (armed, format, arming, direct = false) => send({ type: 'arm', armed, format, arming, direct }),
+      set: (settings, margin) => send({ type: 'settings', settings, margin }),
+      mode: (mode, format, arming) => send({ type: 'mode', mode, format, arming }),
+      keep: (slice, format) => send({ type: 'keep', slice, format }),
+      hear: (slice) =>
+        new Promise((resolve) => {
+          const ask = ++asks;
+          asked.set(ask, resolve);
+          send({ type: 'hear', slice, ask });
+        }),
       monitor(on, volume) {
         // a short glide, so switching it makes no click
         monitor.gain.setTargetAtTime(on ? volume : 0, context.currentTime, 0.015);

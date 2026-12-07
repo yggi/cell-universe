@@ -28,7 +28,7 @@
   import { qOf } from '@yggi/cell-ui/dsp';
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Harmonograph, Region, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import {
     BITS,
     CURVES,
@@ -86,6 +86,7 @@
   import { selectionPitch } from './selection-pitch';
   import { featuresFor } from './suggest.svelte';
   import { session } from './session.svelte';
+  import { followSeed, seededCuts } from './editor/seeds';
 
   /** The file, once read; until then its kept peaks draw the waveform alone (decision 030). */
   let { page, wav, peaks }: { page: ItemPage; wav: Uint8Array | null; peaks?: Peaks } = $props();
@@ -143,6 +144,8 @@
   }
   /** The cuts, frames, each `[from, to]`: a line where they are one, a dead band where they are not (decision 082). */
   let cuts = $state<[number, number][]>([]);
+  // a direct take's slices, its cuts whenever its editor opens (decision 089), the cuts made here kept with them
+  $effect(() => followSeed(page.name, cuts));
   /** A tap on the picture places a cut. */
   let placing = $state(false);
   /** The slice chosen: heard, outlined, zoomed to. */
@@ -221,13 +224,13 @@
   $effect.pre(() => {
     drawn = false;
     draft = { ...page.recipe };
-    cuts = [];
+    cuts = untrack(() => seededCuts(page.name)) ?? [];
     selected = undefined;
     placing = false;
     sliceEdits = { count: 0, list: [] };
     resampleTo = 0;
     keep = 'recipe';
-    tab = 'edit';
+    tab = untrack(() => cuts.length) ? 'slices' : 'edit';
     shaping = false;
     point = undefined;
     view = [0, (decoded?.frames ?? 1) / (decoded?.rate ?? 48000)];
