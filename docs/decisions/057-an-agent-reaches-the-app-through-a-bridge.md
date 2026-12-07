@@ -26,6 +26,7 @@ Everything the app can do lives in its tab: Web MIDI, Web Audio, the library in 
    - Done: the devices', decision 063: `device_controls`, `device_send`, `device_play_slot`, `record_take` and `run_sequence`, only what a driver declares sent, a sequence checked whole and its cautions asked once up front, timed by Web MIDI's timestamps.
    - Done: any device and a setup, decision 064: every kind of control a driver declares or the person learned, a note on a part; `setup_read`, `setup_paths` with proposals, `setup_check`, `midi_listen` and `setup_add_route`.
    - Done: what lets an agent check what it made, decision 065: `recording_features`, a measure followed across takes against what was set; and a setup saved, a route taken off, a jack's mode set.
+   - Done: a score performed, decision 069: `score_parts`, `perform_score`, `stop_playing` and `keep_performance`, as the app's one playback the person sees and stops, a kept one a change they can undo.
 
 ## Why
 

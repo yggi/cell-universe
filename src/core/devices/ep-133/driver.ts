@@ -23,14 +23,19 @@ import {
   nodeId,
   parseDeviceInfo,
   parseStat,
+  readDeviceState,
+  readGroup,
   readMetadata,
   regionFor,
   stat,
   toWav,
   Session,
+  type Group,
 } from '@yggi/ep133-sysex';
+import type { PadHeld } from '../drums';
+import { EP133_GROUP_NOTES, EP133_GROUPS, EP133_PAD_OFFSETS } from './face';
 import type { Placement } from '../../format/library';
-import { emptyState, type Driver, type DeviceState, type Fact, type Held, type Kept, type Link, type ReadOptions } from '../driver';
+import { emptyState, type Driver, type PadsRead, type DeviceState, type Fact, type Held, type Kept, type Link, type ReadOptions } from '../driver';
 import { isSlot, mergePlacements, slotName, type SampleStore } from '../samples';
 import { EP_133_CONTROL } from './remote';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from '../identity';
@@ -197,6 +202,41 @@ export async function silenceEp133(link: Link, slot: string): Promise<void> {
   await session.request((rid) => filePlayback(rid, nodeId(Number(slot)), 2));
 }
 
+/**
+ * What each group's pads hold in the project the device is on (decision 070), through ep133-sysex v0.3.0's safe tier:
+ * `/projects`' document for the active project (its `readDeviceState`), each pad's own document for the slot it plays
+ * (`readGroup`, its `sym`), then each slot's for its name; nothing written. By voice (`ep133:A` …), each pad's key in its
+ * group's notes (TE's EP-133 guide, 14.2).
+ */
+export async function readEp133Pads(link: Link): Promise<PadsRead> {
+  const session = sessionOf(link);
+  if (!session) return { held: {}, problems: ['this connection does not speak the EP-133’s protocol'] };
+  const state = await readDeviceState(session);
+  if (!state.activeProject) return { held: {}, problems: [`the project it is on could not be read${state.note ? ` (${state.note})` : ''}`] };
+  const problems: string[] = [];
+  const read: Record<string, Awaited<ReturnType<typeof readGroup>>> = {};
+  for (const g of EP133_GROUPS) read[g] = await readGroup(session, state.activeProject, g as Group);
+  const slots = [...new Set(Object.values(read).flatMap((pads) => pads.flatMap((p) => (p.slot !== undefined ? [p.slot] : []))))];
+  const names = new Map<number, string>();
+  for (const slot of slots) {
+    const md = await readMetadata(session, nodeId(slot));
+    const raw = md.fields?.['name'];
+    if (typeof raw === 'string' && raw.trim()) names.set(slot, raw.trim());
+  }
+  const held: Record<string, PadHeld[]> = {};
+  for (const g of EP133_GROUPS) {
+    const unread = read[g]!.filter((p) => p.error).map((p) => p.label);
+    if (unread.length) problems.push(`group ${g}: no document for pad${unread.length === 1 ? '' : 's'} ${unread.join(', ')}`);
+    held[`ep133:${g}`] = read[g]!.map((p) => ({
+      key: EP133_GROUP_NOTES[g] + EP133_PAD_OFFSETS[p.label]!,
+      label: p.label,
+      ...(p.slot !== undefined ? { slot: ep133Slot(p.slot) } : {}),
+      ...(p.slot !== undefined && names.has(p.slot) ? { name: names.get(p.slot)! } : {}),
+    })).sort((a, b) => a.key - b.key);
+  }
+  return { held, problems, from: `project ${state.activeProject}` };
+}
+
 /** Its samples (decision 047): 999 slots, pulled over its link; sent with TE's own tool, until a write tier stands here. */
 export const EP_133_SAMPLES: SampleStore = {
   slots: { first: 1, last: 999, digits: 3 },
@@ -238,6 +278,7 @@ export const EP_133_DRIVER: Driver = {
   trigger: { channel: 1, note: 36, velocity: 100, seen: "TE's EP-133 guide, 14.2 the MIDI note map: notes 36–47 group A on the basic channel, 1 by default" },
   jacks: EP_133_JACKS,
   samples: EP_133_SAMPLES,
+  pads: readEp133Pads,
   remoteControl: EP_133_CONTROL,
   capabilities: [
     { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
@@ -250,6 +291,12 @@ export const EP_133_DRIVER: Driver = {
       tier: 'read',
       standing: 'done',
       via: "class-compliant USB audio, TE's guide (what's new, OS 2.5); played to and recorded from as a soundcard (decision 046)",
+    },
+    {
+      what: 'What each pad of the project it is on plays',
+      tier: 'read',
+      standing: 'done',
+      via: 'ep133-sysex v0.3.0: METADATA GET of /projects, each pad and its slot (decision 070)',
     },
     { what: 'A backup of projects', tier: 'read', standing: 'planned', via: 'ep133-sysex at a tag' },
     { what: 'Samples sent', tier: 'replay', standing: 'planned', via: "TE's Sample Tool's traffic, ep133-sysex's write tier" },

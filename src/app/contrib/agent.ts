@@ -11,6 +11,7 @@ import { agentChanges } from './agent-changes';
 import { agentDevices } from './agent-devices';
 import { agentSetups } from './agent-setups';
 import { agentFeatures } from './agent-features';
+import { agentPerform } from './agent-perform';
 import { FIELDS } from './index';
 import type { AgentTool, Provider } from './types';
 
@@ -130,5 +131,5 @@ export const agentProvider: Provider = {
       component: AgentSettings,
     },
   ],
-  agentTools: [overview, query, page, deviceList, ...agentChanges, ...agentDevices, ...agentSetups, ...agentFeatures],
+  agentTools: [overview, query, page, deviceList, ...agentChanges, ...agentDevices, ...agentSetups, ...agentFeatures, ...agentPerform],
 };
