@@ -30,6 +30,7 @@ export * from './library/organize';
 export * from './midi/describe';
 export * from './midi/trace';
 export * from './midi/controls';
+export * from './midi/clock';
 export * from './library/traces';
 export * from './library/relations';
 export * from './library/query';

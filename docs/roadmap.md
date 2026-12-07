@@ -50,6 +50,11 @@ Agreed ([repositories.md](repositories.md), [decision 040](decisions/040-reposit
 - Done: any device and a setup (decision 064): every kind of control declared, a note on a part; a setup read, its paths found and cables proposed, its wires checked, a device heard, a route added.
 - Done: what lets an agent check what it made (decision 065): recordings measured, a measure followed across a sweep's takes; a setup saved, a route taken off, a jack's mode set.
 
+## The clock, beside every phase
+
+- Followed: each input's clock, its run and its place, shown in the side pane's MIDI tab (decision 076).
+- Next, as [clock.md](clock.md) plans it: the words, a pure model, the drivers' facts, one clock in the app, a device followed as leader, then, once decided, a clock sent; a setup's clock drawn and checked; pulse jacks heard through an audio input.
+
 ## 2 · Writing, by replay
 
 - Each write behind [decision 004](decisions/004-writes-follow-others-and-need-a-way-back.md): a recovery story, prior art, a snapshot first.
