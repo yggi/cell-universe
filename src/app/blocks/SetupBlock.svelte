@@ -8,7 +8,9 @@
     SIGNAL_NAMES,
     SIGNALS,
     listenPath,
+    modeMismatches,
     routeEnd,
+    valueWords,
     stateOf,
     type Anchor,
     type Node,
@@ -20,6 +22,7 @@
   } from '../../core';
   import { devices } from '../devices.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
+  import { states } from '../states.svelte';
 
   let { setup, page }: { setup: SetupShape; page?: SetupPage } = $props();
 
@@ -38,6 +41,15 @@
   const usb = $derived(graph.wires.filter((w) => w.via === 'usb'));
   // the jacks used one way or another (decision 055): each in its mode in this setup, chosen on its page
   const moded = $derived(graph.nodes.flatMap((n) => n.jacks.filter((j) => j.modes.length > 1).map((j) => ({ node: n, jack: j }))));
+  // where the device's state knows a jack's mode otherwise than this setup says (decision 074): by node, then jack
+  const mismatched = $derived(
+    new Map(
+      graph.nodes.flatMap((n) =>
+        n.device && n.driver?.parameters?.length ? modeMismatches(states.of(n.device), n.driver.parameters, n.jacks, n.modes).map((m) => [`${n.id}:${m.jack}`, m] as const) : [],
+      ),
+    ),
+  );
+  const HOW = { read: 'read from it', heard: 'heard from it', sent: 'sent from here', said: 'said', assumed: 'assumed' } as const;
   const cables = $derived(graph.wires.filter((w) => w.via === 'cable'));
   /** A wire's end in words: at the computer's own interface, that interface (cell-universe#80). */
   const end = (w: Wire, n: string) => setups.title(n === COMPUTER && w.port ? w.port : n);
@@ -167,7 +179,8 @@
     <ul class="modes">
       {#each moded as { node, jack } (`${node.id}:${jack.id}`)}
         {@const chosen = node.modes[jack.id] ?? jack.modes[0]!.id}
-        <li>
+        {@const off = mismatched.get(`${node.id}:${jack.id}`)}
+        <li class:off>
           <span class="what">{node.title} · {jack.label}</span>
           {#if page}
             <select
@@ -178,6 +191,13 @@
               {#each jack.modes as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
             </select>
           {:else}<span class="soft">{jack.modes.find((m) => m.id === chosen)?.label}</span>{/if}
+          {#if off}
+            <span class="known small" role="status">
+              {node.title} is {jack.modes.find((m) => m.id === off.known.mode)?.label ?? off.known.mode}: {off.known.parameter.name}
+              {valueWords(off.known.parameter, off.known.known.value)}, {HOW[off.known.known.how]}
+              {#if page}<button type="button" class="ghost" onclick={() => setups.setMode(page, node, jack, off.known.mode)}>Use that</button>{/if}
+            </span>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -313,6 +333,14 @@
     min-height: 40px;
     padding: 0.3rem 0.25rem;
     border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .modes li.off {
+    background: var(--warn-soft);
+  }
+  .known {
+    flex-basis: 100%;
+    color: var(--warn);
   }
   .add {
     display: flex;

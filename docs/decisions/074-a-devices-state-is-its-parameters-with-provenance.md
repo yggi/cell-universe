@@ -70,5 +70,9 @@ The L6max's `MixerState`, `overwrites` and `sent` already do this for one device
   There is no `state:` key on a device page.
 
 - **A setup's `loads` is approved** (the owner, 2026-12-07): for each device, the preset page or device slot it loads, applied as one diff across devices and asked once. It is a format addition a reader passes by where it is not known, as `places` and `modes` were. `docs/format.md` will gain it with the pull request that reads it (#62 step 4).
-- Nothing on the wire changes yet; step 2 of #62 moves the L6max's view and the Circuit Tracks' working memory onto the state.
+- **The app keeps one state per device for the visit** (`src/app/states.svelte.ts`, #62 steps 2 and 3, 2026-12-07):
+  - it follows the MIDI log's tap both ways, so what a device sends is known as heard and anything sent to it, by the remote control, the mixer, a sequence or an agent, as sent;
+  - the L6max's mixer is a view of it, `followMixer` and `sent` left in core as what the tests hold it to;
+  - a setup's Modes list says where the state knows a jack's mode otherwise, with what it knows and how, and on a setup's page offers to use that mode.
+    Nothing on the wire changed. The Circuit Tracks' working memory waits for its patch fields to be declared as parameters.
 - A driver that declares parameters is checked by `state.test.ts`: unique ids, each on a part it has, each mode it selects one its jack has.
