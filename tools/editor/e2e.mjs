@@ -226,10 +226,10 @@ try {
   await sheet();
   await page.getByRole('button', { name: 'Place' }).click();
   for (const f of [0.4, 0.7]) await page.mouse.click(box.x + box.width * f, box.y + box.height * 0.3);
-  check((await page.locator('dialog .legend .card').count()) === 3, 'two cuts placed, three slices in the legend');
+  check((await page.locator('dialog .cards .card').count()) === 3, 'two cuts placed, three slices in the legend');
   const name1 = page.getByRole('textbox', { name: "Slice 1's title" });
   // a tone under noise has no clear word: it is numbered, from the recording's title while the title is the one suggested
-  check(await until(async () => (await page.locator('dialog .legend .card').first().getByText(/dB$/).count()) > 0, 3000), 'each slice measured');
+  check(await until(async () => (await page.locator('dialog .cards .card').first().getByText(/dB$/).count()) > 0, 3000), 'each slice measured');
   const named = await name1.inputValue();
   check(/^take 1( \S+)?$/.test(named), `a slice named from the recording and its sound: ${named}`);
   // the second cut widened into a dead band by its foot

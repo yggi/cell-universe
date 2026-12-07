@@ -78,7 +78,7 @@ try {
       }
       return out.sort((a, b) => a.name.localeCompare(b.name));
     });
-  const chips = page.getByRole('button', { name: /^Choose slice/ });
+  const chips = page.locator('dialog .cards .card');
   await page.addInitScript(() => {
     window.__long = [];
     new PerformanceObserver((l) => window.__long.push(...l.getEntries().map((e) => e.duration))).observe({ type: 'longtask', buffered: true });
@@ -88,11 +88,11 @@ try {
   await page.getByRole('button', { name: 'Open the sample recorder' }).click();
   await page.getByRole('tab', { name: 'Input' }).click();
   await page.getByLabel('Channels').selectOption('1');
+  await page.getByRole('slider', { name: 'Rolling buffer seconds' }).fill('5');
   await page.getByRole('tab', { name: 'Trigger' }).click();
   await page.getByRole('checkbox', { name: 'Release on' }).check();
   await page.getByRole('slider', { name: 'Release', exact: true }).fill('200');
   await page.getByRole('slider', { name: 'Margin', exact: true }).fill('100');
-  await page.getByRole('slider', { name: 'Rolling buffer seconds' }).fill('5');
   await page.getByRole('button', { name: 'Open the input' }).first().click();
   await page.evaluate(() => (window.__long = []));
 
@@ -108,7 +108,7 @@ try {
   check(
     await until(() =>
       page
-        .locator('.chip.soon')
+        .locator('dialog .card.soon')
         .count()
         .then((n) => n > 0),
     ),
@@ -117,7 +117,7 @@ try {
   check(
     await until(() =>
       page
-        .locator('.chip.gone')
+        .locator('dialog .card.gone')
         .count()
         .then((n) => n > 0),
     ),
@@ -129,9 +129,12 @@ try {
   await shot('1-preview');
 
   // by hand: the newest held slice, its margins with it: 550 + 2 × 100 ms
-  const held = page.locator('.chip:not(.gone):not(.kept)');
+  const held = page.locator('dialog .card:not(.gone):not(.kept):not(.open)');
   await until(() => held.count().then((n) => n > 0));
-  await held.last().click();
+  await held
+    .last()
+    .getByRole('button', { name: /^Choose slice/ })
+    .click();
   await page.getByRole('button', { name: /^Keep \d+$/ }).click();
   check(await until(() => saved().then((s) => s.length === 1)), 'one slice kept by hand');
   const hand = (await saved())[0];
@@ -153,7 +156,7 @@ try {
   const before = (await saved()).length;
   await page.locator('.foot').getByRole('button', { name: 'Record', exact: true }).click();
   await page.waitForTimeout(7000);
-  await page.locator('.foot').getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.locator('.foot').getByRole('button', { name: 'Stop recording', exact: true }).click();
   check(await until(() => saved().then((s) => s.length === before + 1)), 'one direct take');
   const direct = (await saved()).at(-1);
   check(Math.abs(direct.frames / RATE - 7) < 0.3, `of about 7 s (${(direct.frames / RATE).toFixed(2)} s), longer than the ring`);
@@ -165,8 +168,8 @@ try {
   await shot('4-direct');
   await row.getByRole('button', { name: 'Open', exact: true }).click();
   await page.getByRole('button', { name: /^Open .* large$/ }).click({ timeout: 15000 });
-  await page.locator('.editor .legend').waitFor({ timeout: 15000 });
-  const cards = await page.locator('.editor .legend .card').count();
+  await page.locator('.editor .cards').waitFor({ timeout: 15000 });
+  const cards = await page.locator('.editor .cards .card').count();
   check(cards === cuts + 1, `the editor opened with its cuts: ${cards} slices`);
   await shot('5-editor');
 } catch (e) {
