@@ -1,9 +1,11 @@
 // The library as relations (decision 034): every page's links as edges, keyed as the page keys them (`members`,
-// `slots`, `device`, `source`), its body's wiki links as `mentions` (SilverBullet's linked mentions), and the edges
-// derived by rules from what pages say of themselves (a bundle laid out for a driver is `for` each device of that
-// driver; an instrument for an engine a device's driver hosts is `for` that device). Everything the app shows of how
-// pages belong together is a question asked of these edges, never a list kept by hand.
+// `slots`, `device`, `source`), its body's wiki links as `mentions` (SilverBullet's linked mentions), a kept
+// performance's voices as the devices and instruments it plays on (`voices`, decision 069), and the edges derived by
+// rules from what pages say of themselves (a bundle laid out for a driver is `for` each device of that driver; an
+// instrument for an engine a device's driver hosts is `for` that device). Everything the app shows of how pages belong
+// together is a question asked of these edges, never a list kept by hand.
 import { driverOf } from '../devices';
+import { performanceOf, PERFORM_ENGINE, voicePage } from '../perform/performance';
 import { isItem, linksOf, type Library, type LibraryPage, wikiLinks } from '../format/library';
 
 /** One page pointing at another, under a key. `derived` marks an edge a rule made, not a link written on the page. */
@@ -58,6 +60,12 @@ export function edgesOf(library: Library, rules: readonly Rule[] = RULES): Edge[
   for (const p of pages) {
     for (const l of linksOf(p)) add({ from: p.name, key: l.key, to: l.page });
     for (const m of mentionsOf(p)) add({ from: p.name, key: 'mentions', to: m });
+    // a kept performance plays on the devices and instruments its voices are (decision 069): derived from its parameters
+    if (isItem(p) && p.kind === 'processor' && p.engine === PERFORM_ENGINE)
+      for (const v of performanceOf(p.meta).voicings) {
+        const to = voicePage(v.to);
+        if (to) add({ from: p.name, key: 'voices', to, derived: true });
+      }
   }
   for (const r of rules) {
     const tos = pages.filter(r.to);

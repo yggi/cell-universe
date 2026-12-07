@@ -21,6 +21,7 @@ export const KEYS: { readonly [key: string]: KeyShown } = {
   device: { out: 'Read from', in: 'Snapshots', holds: 'in', owner: true },
   for: { out: 'For', in: 'For it', holds: 'in' },
   source: { out: 'Made from', in: 'Made from it' },
+  voices: { out: 'Plays on', in: 'Performances on it' },
   mentions: { out: 'Mentions', in: 'Mentioned by' },
 };
 const shown = (key: string): KeyShown => KEYS[key] ?? { out: key, in: `${key} ←` };

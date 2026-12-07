@@ -50,8 +50,6 @@ To file on cells as a handshake when cell-universe needs them, not before:
 
 ## Playing
 
-- **The agent performing** ([decision 069](decisions/069-a-score-performed-part-by-part.md)): a tool that performs a score by a kept performance or by voices given, beside `device_send`.
-- **A performance's targets by id** (`devices/circuit-tracks#synth2`): whether a kept performance should link its devices and instruments, so they relate to it, once relations read `parameters`.
 - **A pad's own sound as a target**: the EP-133's pads play whatever their slots hold, so a drum score on a group plays the person's samples, not General MIDI's kit; which slot a GM drum should find is a mapping the person might keep per device.
 
 ## Devices

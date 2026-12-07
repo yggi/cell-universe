@@ -25,7 +25,7 @@ import {
 } from '../core';
 import { throughOf } from '../web/cells/client';
 import { output as audioOutput } from './audio';
-import { keep } from './changes.svelte';
+import { keep, type Plan } from './changes.svelte';
 import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
 import { playParts, timed, type Part } from './player';
@@ -76,14 +76,13 @@ export const performancesOf = (score: string): ItemPage[] =>
     .filter((p) => !!p.source && 'page' in p.source && p.source.page === score)
     .sort((a, b) => a.title.localeCompare(b.title));
 
-/** A performance kept as a page beside the score's processors, opened. */
-export async function savePerformance(score: ItemPage, p: Performance, title: string): Promise<string | undefined> {
+/** Where a performance of a score is kept and what is written there: a page beside the score's processors. */
+export function performancePlan(score: ItemPage, p: Performance, title: string): { readonly at: string; readonly plan: Plan } {
   const name = title.trim() || `${score.title}, performed`;
-  let at: string | undefined;
-  await session.task('Keeping a performance…', async () => {
-    const taken = (n: string) => !!session.library?.pages.has(n);
-    at = freeName(`processors/performances/${slug(name, 'performance')}`, taken);
-    await keep({
+  const at = freeName(`processors/performances/${slug(name, 'performance')}`, (n) => !!session.library?.pages.has(n));
+  return {
+    at,
+    plan: {
       say: `Kept ${name}: ${p.voicings.length} voice${p.voicings.length === 1 ? '' : 's'} over ${score.title}.`,
       write: [
         {
@@ -91,7 +90,17 @@ export async function savePerformance(score: ItemPage, p: Performance, title: st
           data: writePage({ frontmatter: performanceFrontmatter(name, now(), score.name, p), body: `\nHow [[${score.name}]] is performed: each part on its voices.\n` }),
         },
       ],
-    });
+    },
+  };
+}
+
+/** A performance kept as a page beside the score's processors; its page's name. */
+export async function savePerformance(score: ItemPage, p: Performance, title: string): Promise<string | undefined> {
+  let at: string | undefined;
+  await session.task('Keeping a performance…', async () => {
+    const made = performancePlan(score, p, title);
+    at = made.at;
+    await keep(made.plan);
   });
   return at;
 }
