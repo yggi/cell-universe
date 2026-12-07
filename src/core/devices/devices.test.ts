@@ -69,11 +69,13 @@ describe('the device framework', () => {
     expect(found.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([
       ['circuit-tracks', 'Circuit Tracks', 'i1', 'o1'],
       ['ep-133', 'EP-133 KO II', 'i2', 'o2'],
+      // what no driver knows, the generic driver's (decision 081)
+      ['midi-device', 'IAC Bus', 'i3', undefined],
     ]);
   });
 
   it('every MIDI driver names where its ports were seen', () => {
-    for (const d of DRIVERS) for (const p of d.ports) expect(p.seen, d.id).toMatch(/@|macOS|desktop/);
+    for (const d of DRIVERS) for (const p of d.ports) expect(p.seen, d.id).toMatch(/@|macOS|desktop|Android|decision 081/);
   });
 
   it('reads the EP-133 by the inquiry alone', async () => {

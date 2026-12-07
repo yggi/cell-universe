@@ -11,6 +11,8 @@ import { LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER } from './livetrak/driver';
 import { SOUNDCARD_DRIVER, type AudioFound } from './audio';
 import { PLANNED } from './planned';
 import { LOCAL_DRIVER } from './local';
+import { GENERIC_MIDI_DRIVER } from './generic';
+import { NTS_1_MK2_DRIVER } from './nts-1/driver';
 
 export * from './driver';
 export * from './jacks';
@@ -30,8 +32,21 @@ export * from './state';
 export * from './clock';
 export * from './local';
 export * from './host';
+export * from './firmware';
+export * from './generic';
+export * from './nts-1/driver';
 
-export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6MAX_DRIVER, LIVETRAK_L6_DRIVER, SOUNDCARD_DRIVER, LOCAL_DRIVER, ...PLANNED];
+export const DRIVERS: readonly Driver[] = [
+  CIRCUIT_TRACKS_DRIVER,
+  EP_133_DRIVER,
+  LIVETRAK_L6MAX_DRIVER,
+  LIVETRAK_L6_DRIVER,
+  NTS_1_MK2_DRIVER,
+  SOUNDCARD_DRIVER,
+  LOCAL_DRIVER,
+  GENERIC_MIDI_DRIVER,
+  ...PLANNED,
+];
 
 export const driverOf = (id: string): Driver | undefined => DRIVERS.find((d) => d.id === id);
 
@@ -48,6 +63,10 @@ export interface Found {
   readonly name: string;
   readonly input?: Port;
   readonly output?: Port;
+  /** The pattern it was found by, with where that was seen (decision 081). */
+  readonly by?: PortPattern;
+  /** Its other ports, known as its and never spoken to (decision 081). */
+  readonly others?: readonly { readonly role: string; readonly label: string; readonly input?: Port; readonly output?: Port }[];
 }
 
 /** The port's name without what an OS adds to it (` MIDI 1`, `:0`, a leading `2- `), so an input and an output pair. */
@@ -60,35 +79,54 @@ export const baseName = (name: string): string =>
     .replace(/\s*(midi)?\s*(in|out|input|output)?\s*\d*$/i, '')
     .trim() || name;
 
-/** Every device a driver recognises among the ports: inputs and outputs of one base name paired, each driver's patterns tried most certain first. */
+/**
+ * Every device a driver recognises among the ports: inputs and outputs of one base name paired, each driver's patterns
+ * tried most certain first, then its other ports claimed beside it (decision 081); the generic driver last, claiming
+ * what no other did.
+ */
 export function discover(ports: { readonly inputs: readonly Port[]; readonly outputs: readonly Port[] }, drivers: readonly Driver[] = DRIVERS): Found[] {
   const found: Found[] = [];
   const taken = new Set<string>();
+  const ordered = [...drivers.filter((d) => !d.generic), ...drivers.filter((d) => d.generic)];
   // which of the ports of its list sharing its name a port is
   const nth = (list: readonly Port[], p: Port) => list.filter((q) => q.name === p.name).indexOf(p);
-  const matches = (p: Port, list: readonly Port[], pattern: PortPattern) =>
+  // a port a known driver's name fits is never the generic driver's, whichever of its alike it is: that would be a guess
+  const known = (p: Port) => ordered.some((d) => !d.generic && [...d.ports, ...(d.siblings ?? []).flatMap((s) => s.ports)].some((q) => fitsPort(q, p.name, p.manufacturer)));
+  const matches = (p: Port, list: readonly Port[], pattern: PortPattern, generic = false) =>
     fitsPort(pattern, p.name, p.manufacturer) &&
+    !(generic && known(p)) &&
     (pattern.nth === undefined || nth(list, p) === pattern.nth) &&
     (pattern.alike === undefined || list.filter((q) => q.name === p.name).length === pattern.alike);
-  for (const driver of drivers)
-    for (const pattern of driver.ports) {
-      for (const output of ports.outputs) {
-        if (taken.has(`o${output.id}`) || !matches(output, ports.outputs, pattern)) continue;
-        // its input: the one of its base name, the same one of those alike where the pattern counts them
-        const input = ports.inputs.find(
-          (i) =>
-            !taken.has(`i${i.id}`) && baseName(i.name) === baseName(output.name) && (pattern.nth === undefined || (i.name === output.name && nth(ports.inputs, i) === pattern.nth)),
-        );
-        taken.add(`o${output.id}`);
-        if (input) taken.add(`i${input.id}`);
-        found.push({ driver, name: baseName(output.name), output, ...(input ? { input } : {}) });
-      }
-      for (const input of ports.inputs) {
-        if (taken.has(`i${input.id}`) || !matches(input, ports.inputs, pattern)) continue;
-        taken.add(`i${input.id}`);
-        found.push({ driver, name: baseName(input.name), input });
-      }
+  const pair = (pattern: PortPattern, generic = false): { input?: Port; output?: Port }[] => {
+    const pairs: { input?: Port; output?: Port }[] = [];
+    for (const output of ports.outputs) {
+      if (taken.has(`o${output.id}`) || !matches(output, ports.outputs, pattern, generic)) continue;
+      // its input: the one of its base name, the same one of those alike where the pattern counts them
+      const input = ports.inputs.find(
+        (i) =>
+          !taken.has(`i${i.id}`) && baseName(i.name) === baseName(output.name) && (pattern.nth === undefined || (i.name === output.name && nth(ports.inputs, i) === pattern.nth)),
+      );
+      taken.add(`o${output.id}`);
+      if (input) taken.add(`i${input.id}`);
+      pairs.push({ output, ...(input ? { input } : {}) });
     }
+    for (const input of ports.inputs) {
+      if (taken.has(`i${input.id}`) || !matches(input, ports.inputs, pattern, generic)) continue;
+      taken.add(`i${input.id}`);
+      pairs.push({ input });
+    }
+    return pairs;
+  };
+  for (const driver of ordered) {
+    const mine: Found[] = [];
+    for (const pattern of driver.ports) for (const p of pair(pattern, !!driver.generic)) mine.push({ driver, name: baseName((p.output ?? p.input)!.name), ...p, by: pattern });
+    // its other ports, beside the first of its devices: two units of one model on one computer aren't told apart by them
+    if (mine.length && driver.siblings) {
+      const others = driver.siblings.flatMap((s) => s.ports.flatMap((pattern) => pair(pattern).map((p) => ({ role: s.role, label: s.label, ...p }))));
+      if (others.length) mine[0] = { ...mine[0]!, others };
+    }
+    found.push(...mine);
+  }
   return found;
 }
 
@@ -105,7 +143,7 @@ export function devicePage(found: { readonly midi?: Found; readonly audio?: Audi
   const title = driver.title ?? first.name;
   const name = `devices/${slug(title, driver.id)}`;
   const on = [found.midi && `the MIDI port ${found.midi.name}`, found.audio && `the audio ports ${found.audio.name}`].filter(Boolean).join(' and ');
-  const what = driver.fallback ? 'An audio interface' : `A ${driverWords(driver)}`;
+  const what = driver.fallback ? 'An audio interface' : driver.generic ? 'A MIDI device no driver knows yet' : `A ${driverWords(driver)}`;
   return {
     path: `${name}.md`,
     data: writePage({

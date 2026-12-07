@@ -48,7 +48,16 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
         { id: 'o3', name: 'L6max' },
       ],
     });
-    expect(android.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([['zoom-livetrak-l6max', 'L6max', 'i2', 'o2']]);
+    expect(android.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([
+      ['zoom-livetrak-l6max', 'L6max', 'i2', 'o2'],
+      ['nts-1-mk2', 'NTS-1 digital kit mkII', 'n', undefined],
+    ]);
+    // its other two its own, so none is offered as a device: the jacks' first, the editor's third (decision 081)
+    expect(android[0]!.others?.map((o) => [o.role, o.input?.id, o.output?.id])).toEqual([
+      ['jacks', 'i1', 'o1'],
+      ['editor', 'i3', 'o3'],
+    ]);
+    expect(android[0]!.by?.system).toBe('android');
     // or one port alone, that one
     const lone = discover({ inputs: [{ id: 'i1', name: 'L6max' }], outputs: [{ id: 'o1', name: 'L6max' }] });
     expect(lone.map((f) => [f.driver.id, f.input?.id, f.output?.id])).toEqual([['zoom-livetrak-l6max', 'i1', 'o1']]);

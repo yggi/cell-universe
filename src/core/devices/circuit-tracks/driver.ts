@@ -56,6 +56,14 @@ export const CIRCUIT_TRACKS_DRIVER: Driver = {
       seen: '"Circuit Tracks MIDI" on macOS, in namirsab/circuit-tracks-tools midi-monitor/sysexprojectsend.mmon @ f064cee; the main port only, as in Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html:2654 @ a79a2df',
     },
   ],
+  // its other ports, known as its so none is offered as a device of its own; nothing is sent to them
+  siblings: [
+    {
+      role: 'other',
+      label: 'its DAW, DIN and bootloader ports, left out as Components leaves them',
+      ports: [{ pattern: /circuit\s*tracks/i, seen: 'any other port of its name' }],
+    },
+  ],
   read: readCircuitTracks,
   jacks: CIRCUIT_TRACKS_JACKS,
   through: CIRCUIT_TRACKS_THROUGH,

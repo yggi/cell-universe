@@ -26,7 +26,7 @@
       .join(' · ');
   const otherPorts = $derived.by(() => {
     if (!devices.midi) return [];
-    const known = new Set(devices.found.flatMap((f) => [f.input?.id, f.output?.id]));
+    const known = new Set(devices.found.flatMap((f) => [f.input?.id, f.output?.id, ...(f.others ?? []).flatMap((o) => [o.input?.id, o.output?.id])]));
     const { inputs, outputs } = devices.midi.ports();
     // a name once, with how many inputs and outputs go by it where a system names a device's ports alike (Android)
     const count = new Map<string, { in: number; out: number }>();
