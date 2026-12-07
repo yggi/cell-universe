@@ -16,6 +16,7 @@
   import Transport from './app/Transport.svelte';
   import Crumbs from './app/Crumbs.svelte';
   import Splitter from './ui/Splitter.svelte';
+  import { alarm, errorText } from './app/alarms';
   import PageView from './app/PageView.svelte';
   import { route } from './app/route.svelte';
   import { changes, undoChange } from './app/changes.svelte';
@@ -86,12 +87,8 @@
   $effect(() => {
     if (contextFixed.current) untrack(() => (sidebar.drawer = false));
   });
-  // what a view's failure says, and where it is kept: among the problems the log tab lists
-  const errorText = (e: unknown) => (e instanceof Error ? e.message.split('\n')[0] : String(e));
-  const report = (what: string) => (e: unknown) => {
-    console.error(e);
-    session.problems = [...session.problems, `${what} failed: ${errorText(e)}`];
-  };
+  // a view that fails raises an alarm: an error notice and a problem the log tab lists (decision 081)
+  const report = (what: string) => (e: unknown) => alarm(what, e);
   const MAC = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '');
   let palette = $state(false);
   let keysSheet = $state<HTMLDialogElement>();
@@ -276,7 +273,9 @@
 <style>
   .shell {
     display: grid;
-    height: 100dvh;
+    /* fixed to the screen: nothing can scroll the bar away, whatever a pane holds or a phone's browser does */
+    position: fixed;
+    inset: 0;
     grid-template-rows: var(--bar) minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'bar' 'view';

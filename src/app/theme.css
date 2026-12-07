@@ -118,6 +118,9 @@ body {
   height: 100%;
 }
 body {
+  /* the shell is the screen: the page itself never scrolls, so the bar never leaves it; only its panes scroll */
+  overflow: hidden;
+  overscroll-behavior: none;
   font: 15px/1.5 var(--sans);
   font-optical-sizing: auto;
   background: var(--bg);

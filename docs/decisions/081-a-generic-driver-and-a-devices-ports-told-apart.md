@@ -23,7 +23,11 @@ The NTS-1 digital kit mkII sat among "Other MIDI ports", with nothing to offer i
 7. **Ports of one name found by one driver are one device** (Android names each of a device's ports by it): the first speaks for it, the rest are its own (`more`), so no list holds two devices of one name. Two of one name once crashed the Devices view and the MIDI tab on the owner's tablet, and the whole app with them (cell-universe#60).
 8. **A port is told apart by its id, and called by its label**: its name, numbered in the browser's order where others share it (`L6max #2`). Every message tapped carries both; the state, the log and the clock match a device by the port id it speaks by, never by a name, and a message from a device's other port is logged under that port's label, not as the device's.
 9. **A view or the side pane that fails says so** (`<svelte:boundary>` in the shell), its error among the problems, with Try again, and the rest of the app goes on.
-10. **A device page shows how it was found** (its system's name, which of how many), its other ports by role, and its firmware chain, assumed until decision 077's step 2 reads or is told what a unit runs.
+10. **Which of its ports of one name a device speaks by is its driver's guess, then the person's**: a pattern names the one seen speaking (the NTS-1's second on Android, where its keys' notes arrived), and the device's card offers a choice, kept in this browser (`device-ports`), since the ports' order is the browser's.
+11. **Nothing fails silently**: an error nothing caught, a promise nobody awaited and a view's boundary each raise an error notice and a problem (`src/app/alarms.ts`), the same one once in five seconds; the owner had found two crashes with nothing in the log.
+12. **A device has one face in two sizes**, as decision 072's pages have: a card (whether it is there, what it is, the port it speaks by and its others as chips, its audio, its firmware, what it can do, when it was read, its facts) on the Devices view and its page, and a pill in a line in the MIDI tab and at home, both read from `src/app/item/device.ts`; a device found and not yet added is the same card with Add.
+13. **The shell never scrolls**: it is fixed to the window and only its panes scroll, so the bar stays in view.
+14. **A device page shows how it was found** (its system's name, which of how many), its other ports by role, and its firmware chain, assumed until decision 077's step 2 reads or is told what a unit runs.
 
 ## Why
 
@@ -35,5 +39,5 @@ The NTS-1 digital kit mkII sat among "Other MIDI ports", with nothing to offer i
 ## Consequences
 
 - The Circuit Tracks, the EP-133 and the L6max become hardware on stock lines based on `midi@1.0` (cell-universe#86 step 1's rest), with no change in behaviour.
-- Which of the L6max's alike ports on Android is which, and the NTS-1's ports, inquiry reply and channel, are seen on hardware (cell-universe#60).
+- The L6max's ports on Android are seen as Windows orders them; whether the NTS-1 plays by its second port, what its first is for, its inquiry reply and its channel are to be seen (cell-universe#60).
 - _Firmware line_, _delta_, _feature_ and _hardware_ in decision 077's sense, and _sibling_ ports, go to the hub's glossary.

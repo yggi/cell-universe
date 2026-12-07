@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { driverWords } from '../core';
   // The person's devices (decision 013): found on the MIDI ports or their audio ports (decision 046) and not yet added, then those in the library, each as a
   // card of the blocks its providers show compact, its driver's among them (decisions 017 and 037). The MIDI connection and the drivers are in the context pane.
   import ViewHead from './ViewHead.svelte';
   import type { DevicePage } from '../core';
   import Blocks from './Blocks.svelte';
+  import DeviceCard from './item/DeviceCard.svelte';
   import { devices } from './devices.svelte';
   import { session } from './session.svelte';
 
@@ -17,13 +17,6 @@
     return [...midi, ...audio];
   });
   const online = $derived(mine.filter((p) => devices.online(p)).length + fresh.length);
-  const ports = (f: (typeof fresh)[number]) =>
-    [
-      f.midi && `MIDI${f.midi.input && f.midi.output ? '' : ` ${f.midi.input ? 'input' : 'output'} only`}`,
-      f.audio && `audio${f.audio.input && f.audio.output ? ' in and out' : f.audio.input ? ' in' : ' out'}`,
-    ]
-      .filter(Boolean)
-      .join(' · ');
   const otherPorts = $derived.by(() => {
     if (!devices.midi) return [];
     const known = new Set(devices.found.flatMap((f) => [f.input?.id, f.output?.id, ...(f.others ?? []).flatMap((o) => [o.input?.id, o.output?.id])]));
@@ -50,19 +43,15 @@
 
 {#if fresh.length}
   <h2 class="label">Found, not in the library</h2>
-  <ul class="found">
+  <div class="panels">
     {#each fresh as f (f.midi ? `midi:${(f.midi.output ?? f.midi.input)!.id}` : `audio:${(f.audio!.input ?? f.audio!.output)!.id}`)}
-      {@const first = (f.midi ?? f.audio)!}
-      <li>
-        <span class="led"></span>
-        <span class="what">
-          <strong>{first.name}</strong>
-          <span class="soft">{first.driver.fallback ? 'An audio interface' : driverWords(first.driver)} · {ports(f)}</span>
-        </span>
-        <button class="primary" disabled={session.busy || !session.library} onclick={() => devices.add(f)}>Add to the library</button>
-      </li>
+      <section class="card fresh">
+        <DeviceCard found={f}>
+          {#snippet trail()}<button class="primary" disabled={session.busy || !session.library} onclick={() => devices.add(f)}>Add to the library</button>{/snippet}
+        </DeviceCard>
+      </section>
     {/each}
-  </ul>
+  </div>
 {/if}
 
 <h2 class="label">In the library</h2>
@@ -80,32 +69,6 @@
   h2 {
     margin: 1.75rem 0 0.75rem;
   }
-  .found {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--line);
-  }
-  .found li {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
-    padding: 0.6rem 0.9rem;
-    flex-wrap: wrap;
-  }
-  .found li + li {
-    border-top: 1px solid var(--line);
-  }
-  .what {
-    flex: 1;
-  }
-  .led {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--ok);
-    box-shadow: 0 0 6px var(--ok);
-  }
   .panels {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
@@ -117,6 +80,10 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .card.fresh {
+    border-style: dashed;
+    border-color: var(--line-strong);
   }
   .card {
     border: 1px solid var(--line);
