@@ -87,5 +87,8 @@ The L6max's `MixerState`, `overwrites` and `sent` already do this for one device
   - a recall forgets only what its own part reaches, so choosing Synth 2's patch leaves Synth 1 known; a load names the `part` whose set it recalls where a device has several;
   - a patch read from a synth or loaded into it by SysEx sets what the state knows of its fields, as read or sent; the working memory keeps the whole patch, since the state holds only what messages reach;
   - so an Undo of a load sends back what messages reach, not the whole patch: the working memory's Revert does that.
-    The flags that share an NRPN (the LFOs'), the fields no message reaches and the project's parameters on channel 16 are not parameters. A patch page as a setup's preset, loaded whole by SysEx, is cell-universe#93.
+    The flags that share an NRPN (the LFOs'), the fields no message reaches and the project's parameters on channel 16 are not parameters. A patch page as a setup's preset is loaded whole (cell-universe#93, 2026-12-07):
+  - a driver says which pages it loads whole and into which parts (`Driver.wholePresets`), the Circuit Tracks a patch page into `synth1` or `synth2`, and the plan names the part, after its recall;
+  - the app sends it after the messages by the driver's own loader (`src/app/drivers/wholes.ts`), the working memory's Load: what the synth plays read and kept as a snapshot first (decision 004), then Replace Current Patch into working memory only;
+  - the setup's one question covers it, and its Undo loads back what the synth played before, then sends the values known before.
 - A driver that declares parameters is checked by `state.test.ts`: unique ids, each on a part it has, each mode it selects one its jack has.

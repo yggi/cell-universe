@@ -29,6 +29,8 @@ import { drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
 import PatchPage from './PatchPage.svelte';
 import SynthEditor from './SynthEditor.svelte';
 import WorkingMemory from './WorkingMemory.svelte';
+import { registerWhole } from '../wholes';
+import { fileOf } from '../../page-file';
 
 const isCircuit = (p: { kind: string; driver?: string }): p is DevicePage => p.kind === 'device' && p.driver === CIRCUIT_TRACKS_DRIVER.id;
 const isPatch = isCircuitPatch;
@@ -40,6 +42,17 @@ function patchOfOpen(page: ItemPage): Uint8Array | null {
   const read = opened.page === page && opened.file ? readPatchSysex(opened.file) : null;
   return read && !('problem' in read) ? read.body : null;
 }
+
+// a setup's load of a patch page into a synth (cell-universe#93): the working memory's own Load and Revert, asked once by the setup
+registerWhole(CIRCUIT_TRACKS_DRIVER.id, {
+  async load(device, part, preset) {
+    const synth: Synth = part === 'synth2' ? 1 : 0;
+    const patch = readPatchSysex(await fileOf(preset));
+    if ('problem' in patch) throw new Error(`${preset.title} isn’t a patch: ${patch.problem}`);
+    return memory.load(device, synth, patch.body, preset, false, true);
+  },
+  back: (device, part) => memory.revert(device, part === 'synth2' ? 1 : 0, true),
+});
 
 const loadInto = (synth: Synth) =>
   action({
