@@ -21,7 +21,7 @@ import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
-import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Screen, SettingGroup, Subject } from './types';
+import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Screen, SettingGroup, Side, Subject } from './types';
 import type { LibraryPage, Setting } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
@@ -164,4 +164,4 @@ export function columnsFor(kinds: readonly string[], select?: readonly string[])
   return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-export type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Screen, SettingGroup, Subject };
+export type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Screen, SettingGroup, Side, Subject };

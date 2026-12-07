@@ -383,6 +383,10 @@ export interface BundlePage extends Common, Filed {
   readonly slots: Slots;
   readonly device?: string;
   readonly taken?: string;
+  /** A snapshot's: when its device was last seen holding the same (decision 087); absent, only at `taken`. */
+  readonly until?: string;
+  /** A snapshot's: its device's parameters' values as its state knew them then, by id (decisions 074 and 087). */
+  readonly parameters?: Readonly<Record<string, number>>;
   readonly placements: readonly Placement[];
 }
 
@@ -676,6 +680,11 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
   } else if (kind === 'bundle') {
     const device = link('device');
     const taken = time('taken', fm.kind === 'snapshot');
+    const until = taken !== undefined ? time('until') : undefined;
+    const parameters =
+      taken !== undefined && fm.parameters && typeof fm.parameters === 'object' && !Array.isArray(fm.parameters)
+        ? Object.fromEntries(Object.entries(fm.parameters as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === 'number'))
+        : undefined;
     const layout = text('layout') ?? (v1 && fm.kind === 'project' && typeof fm.format === 'string' ? PROJECT_LAYOUTS[fm.format] : undefined);
     result = {
       ...common(),
@@ -683,7 +692,7 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       kind,
       slots: slots(fm.slots, lineOf('slots'), problems, (w) => ref('slots', w)),
       placements: placements(fm.placements, lineOf('placements'), problems),
-      ...defined({ layout, device, taken, mix: mix(fm.mix, lineOf('mix'), problems, format) }),
+      ...defined({ layout, device, taken, until, parameters, mix: mix(fm.mix, lineOf('mix'), problems, format) }),
     };
   } else {
     const stream = text('stream', kind === 'processor');

@@ -13,6 +13,7 @@ export const liveTrak: Provider = {
   blocks: [
     block({
       id: 'livetrak-mixer',
+      side: 'do',
       on: 'page',
       when: (s) => isL6max(s.page),
       order: 30,

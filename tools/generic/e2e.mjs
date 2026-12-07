@@ -160,6 +160,28 @@ try {
   await page.goto(here);
   await page.getByRole('button', { name: /^Read/ }).first().waitFor({ timeout: 10000 });
 
+  step('Read again: nothing changed, so the snapshot only says it was seen so until now, one span of its History (decision 087)');
+  await page.waitForTimeout(1100);
+  await page.getByRole('button', { name: /^Read/ }).first().click();
+  await page
+    .getByText(/unchanged since/)
+    .first()
+    .waitFor({ timeout: 10000 });
+  const spans = await page.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('snapshots');
+    const out = [];
+    for await (const [n, h] of dir.entries()) if (n.endsWith('.md')) out.push(await (await h.getFile()).text());
+    return out;
+  });
+  expect(spans.length === 1 && /\nuntil: /.test(spans[0]), `one snapshot, its until moved: ${spans.length} written`);
+  await page.getByRole('tab', { name: 'On it' }).click();
+  await page
+    .getByText(/^until \d{4}-/)
+    .first()
+    .waitFor({ timeout: 5000 });
+  await shot(page, '2c-history');
+  await page.getByRole('tab', { name: 'Do' }).click();
+
   const play = async () => {
     const key = page.locator('[data-note], .key, [role="button"][aria-label*="C"]').first();
     const box = await key.boundingBox();

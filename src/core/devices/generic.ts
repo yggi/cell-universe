@@ -34,9 +34,19 @@ const hex = (bytes: readonly number[]) => bytes.map((b) => b.toString(16).padSta
 /** A manufacturer's name by its id, else its bytes. */
 export const manufacturerOf = (id: readonly number[]): string => MANUFACTURERS[hex(id)] ?? `id ${hex(id)}`;
 
-/** What a device's identity reply says, named: its maker, family, model and version, as facts. */
+/**
+ * Products by the family and model their identity replies give (each two bytes, LSB first, read as 7-bit pairs), each as
+ * its maker documents it.
+ */
+const PRODUCTS: readonly { readonly maker: string; readonly family: number; readonly model: number; readonly name: string; readonly seen: string }[] = [
+  // `F0 7E 0g 06 02 42 73 01 01 00 vv vv vv vv F7` [Korg's NTS-1 digital kit mkII MIDI Implementation 1.00, 2024.03.18, read 2026-12-07]
+  { maker: '42', family: 0x73 | (0x01 << 7), model: 0x01, name: 'NTS-1 digital kit mkII', seen: "Korg's MIDI implementation 1.00" },
+];
+
+/** What a device's identity reply says, named: its maker, the product where its maker documents its family and model, the bytes, as facts. */
 export function namedIdentity(id: Identity): { label: string; value: string }[] {
-  return [{ label: 'Maker', value: manufacturerOf(id.manufacturer) }, ...identityFacts(id)];
+  const product = PRODUCTS.find((p) => p.maker === hex(id.manufacturer) && p.family === id.family && p.model === id.model);
+  return [{ label: 'Maker', value: manufacturerOf(id.manufacturer) }, ...(product ? [{ label: 'Product', value: product.name }] : []), ...identityFacts(id)];
 }
 
 /** The Universal Device Inquiry, on Read: who it says it is, or that it said nothing in a second. */

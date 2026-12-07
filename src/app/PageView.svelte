@@ -11,6 +11,7 @@
   import { opened } from './opened.svelte';
   import { changeQuery } from './pages.svelte';
   import { session } from './session.svelte';
+  import { devices } from './devices.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
@@ -36,7 +37,7 @@
 <article>
   <PageHead {page} />
 
-  <Blocks subject={{ type: 'page', page }} />
+  <Blocks subject={{ type: 'page', page }} live={page.kind === 'device' && devices.online(page)} />
 
   {#if opened.note}<p class="note">{opened.note}</p>{/if}
 
@@ -46,7 +47,8 @@
       {#if 'query' in part}<QueryBlock text={part.query} onchange={mine ? () => changeQuery(page, part.k, part.query) : undefined} />{:else}<Prose text={part.prose} />{/if}
     {/each}
   {/if}
-  <Related {page} />
+  <!-- a device's snapshots are its History, and what is for it its For it side (decision 087) -->
+  <Related {page} skip={page.kind === 'device' ? ['in:device', 'in:for'] : []} />
 </article>
 
 <style>

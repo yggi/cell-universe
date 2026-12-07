@@ -10,7 +10,7 @@ import type { DeviceParameter } from './state';
 
 /** What no firmware changes: a driver's identity, ports, jacks and recovery. */
 export type Hardware = Pick<Driver, 'id' | 'name' | 'maker' | 'recovery' | 'ports'> &
-  Partial<Pick<Driver, 'title' | 'siblings' | 'audio' | 'jacks' | 'through' | 'generic' | 'sampleRate' | 'look' | 'recordTracks'>>;
+  Partial<Pick<Driver, 'title' | 'siblings' | 'audio' | 'jacks' | 'through' | 'generic' | 'sampleRate' | 'look' | 'documents' | 'recordTracks'>>;
 
 /** What a feature may give a driver: anything but its hardware. */
 export type FeatureGives = Partial<Omit<Driver, keyof Hardware | 'capabilities' | 'firmware'>>;

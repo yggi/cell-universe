@@ -26,6 +26,11 @@ import {
   pageOf,
   pageOfAudio,
   snapshotFiles,
+  holdsOf,
+  holdsTheSame,
+  changesBetween,
+  withKey,
+  type HeldChange,
   type AudioFound,
   type BundlePage,
   type DevicePage,
@@ -406,14 +411,46 @@ class Devices {
   }
 
   /**
-   * A device's state saved as a snapshot, what it held that the library lacks kept beside it: after a read, and before a
-   * write of what the write overwrites (decision 004).
+   * The parameters' values a device's state knows now, set by `states` (decision 074): kept in a snapshot beside what it
+   * holds. Assumed values are left out: a snapshot keeps what was known.
    */
-  async keep(page: DevicePage, state: DeviceState, at = now()): Promise<{ readonly files: readonly { path: string }[]; readonly name: string }> {
+  knownOf: (page: DevicePage) => Readonly<Record<string, number>> = () => ({});
+
+  /**
+   * A device's state kept as a span of its history (decision 087): what it held that the library lacks kept beside it,
+   * after a read and before a write of what the write overwrites (decision 004). Where it holds what its last snapshot
+   * held, that snapshot's `until` moves to now and nothing else is written; otherwise a new snapshot begins. With `part`,
+   * the state is of some slots alone (a synth's patch before it is replaced): the others and the facts are the last
+   * snapshot's. Snapshots are the app's own record, outside the history of changes the person undoes.
+   */
+  async keep(
+    page: DevicePage,
+    state: DeviceState,
+    at = now(),
+    options: { readonly part?: boolean } = {},
+  ): Promise<{ readonly files: readonly { path: string }[]; readonly name: string; readonly changes: readonly HeldChange[] | null; readonly since?: string }> {
+    const last = this.lastSnapshot(page);
+    const was = last ? holdsOf(last) : undefined;
+    const whole: DeviceState =
+      options.part && was
+        ? {
+            ...state,
+            facts: state.facts.length ? state.facts : Object.entries(was.facts).map(([label, value]) => ({ label, value })),
+            placements: [...was.placements.filter((p) => !state.placements.some((q) => q.slot === p.slot)), ...state.placements],
+          }
+        : state;
+    const parameters = { ...(options.part && was ? was.parameters : {}), ...this.knownOf(page) };
     const known = new Set(session.pages.flatMap((p) => (isItem(p) && p.hash ? [p.hash] : [])));
-    const snap = await snapshotFiles(page, state, { taken: at, sha256, known, keep: true });
+    const snap = await snapshotFiles(page, whole, { taken: at, sha256, known, keep: true, parameters });
+    if (last && was && !state.problems.length && holdsTheSame(was, snap.held)) {
+      const moved = withKey(await session.textOf(last.name), 'until', at);
+      if ('text' in moved) {
+        await session.write([{ path: `${last.name}.md`, data: moved.text }]);
+        return { files: [], name: last.name, changes: [], since: last.taken };
+      }
+    }
     await session.write(snap.files);
-    return snap;
+    return { ...snap, changes: was ? changesBetween(was, snap.held) : null };
   }
 
   async #read(page: DevicePage, options: ReadOptions): Promise<void> {
@@ -435,9 +472,14 @@ class Devices {
     const snap = await this.keep(page, state, at);
     // the release it said it runs kept on its page, as last read (decision 077)
     if (state.firmware && state.firmware !== page.firmware) await setFirmware(page, state.firmware, `${page.title} runs ${state.firmware}, as read.`);
-    const kept = snap.files.filter((f) => f.path.endsWith('.md')).length - 1;
+    const kept = Math.max(0, snap.files.filter((f) => f.path.endsWith('.md')).length - 1);
     const slots = state.placements.length;
-    session.said = `Read ${page.title}: saved ${snap.name}${slots ? ` (${slots} slot${slots === 1 ? '' : 's'})` : ''}${kept ? `, and kept ${kept} new item${kept === 1 ? '' : 's'}` : ''}.`;
+    const items = kept ? `, and kept ${kept} new item${kept === 1 ? '' : 's'}` : '';
+    session.said = snap.since
+      ? `Read ${page.title}: unchanged since ${snap.since.slice(0, 16).replace('T', ' ')}.`
+      : snap.changes
+        ? `Read ${page.title}: ${snap.changes.length} change${snap.changes.length === 1 ? '' : 's'} since it was last read${items}.`
+        : `Read ${page.title}: its history begins${slots ? ` with ${slots} slot${slots === 1 ? '' : 's'}` : ''}${items}.`;
     session.problems = state.problems;
   }
 }

@@ -202,12 +202,17 @@ class CircuitMemory {
         if (!was) throw new Error(`Synth ${synth + 1} said nothing when asked what it plays, so nothing was sent.`);
         const patch = readPatchSysex(was);
         if ('problem' in patch) throw new Error(`Synth ${synth + 1}’s patch could not be read (${patch.problem}), so nothing was sent.`);
-        const snap = await devices.keep(page, {
-          facts: [],
-          held: [heldPatch(synth, was, patch.name, patch.category)],
-          placements: [{ slot: `synth-${synth + 1}`, name: patch.name }],
-          problems: [],
-        });
+        const snap = await devices.keep(
+          page,
+          {
+            facts: [],
+            held: [heldPatch(synth, was, patch.name, patch.category)],
+            placements: [{ slot: `synth-${synth + 1}`, name: patch.name }],
+            problems: [],
+          },
+          undefined,
+          { part: true },
+        );
         kept = snap.name;
         await link.pause(20);
         return { was: patch.body, loaded: await loadCurrentPatch(link, synth, body) };
