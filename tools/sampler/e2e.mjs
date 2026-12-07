@@ -2,7 +2,8 @@
 // Chromium's fake microphone loops a file of three hits (0.3 s of noise at 0.5, 2.0 and 3.5 s of every 6 s); the
 // sheet opened, a rolling buffer of 5 s, a margin of 100 ms. Unarmed: three slices marked and nothing written, one
 // soon let go and later gone; one kept by hand while held; armed: three takes, each its slice and its margins; direct:
-// one take of 7 s cut at every slice in it, its cuts the editor's slices; no long task over 50 ms while it previews.
+// one take of 7 s cut at every slice in it, its cuts the editor's slices; one named and tagged on its card and kept by
+// Edit, the editor's sheet opening on it; no long task over 50 ms while it previews.
 // SHOTS=<dir> keeps pictures.
 //   node tools/sampler/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -172,6 +173,35 @@ try {
   const cards = await page.locator('.editor .cards .card').count();
   check(cards === cuts + 1, `the editor opened with its cuts: ${cards} slices`);
   await shot('5-editor');
+
+  // named and tagged on its card, then Edit: kept as named and handed to the editor, its sheet open (decision 093)
+  await page.goto(`http://localhost:${port}/#/record`);
+  await page.getByRole('button', { name: 'Open the sample recorder' }).click();
+  const named = page.locator('dialog .card:not(.gone):not(.kept):not(.open)');
+  await until(() => named.count().then((n) => n > 0));
+  const card = named.last();
+  await until(() =>
+    card
+      .locator('.tag')
+      .count()
+      .then((n) => n > 0),
+  );
+  const tag = (await card.locator('.tag').first().textContent()).trim();
+  await card.getByRole('textbox').fill('My hit');
+  await card.getByRole('textbox').press('Enter');
+  await card.locator('.tag').first().click();
+  check((await card.locator('.tag[aria-pressed="true"]').count()) === 1, `a tag suggested from its sound ticked (${tag})`);
+  await page.locator('.foot').getByRole('button', { name: 'Edit', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'My hit, edited' });
+  check(await until(() => sheet.isVisible(), 15000), "Edit kept it as named and opened the editor's sheet");
+  const md = await page.evaluate(async () => {
+    let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+    for (const p of ['recordings', 'takes']) d = await d.getDirectoryHandle(p);
+    for await (const [name, h] of d.entries()) if (name.endsWith('.md') && name.startsWith('my-hit')) return (await h.getFile()).text();
+    return '';
+  });
+  check(new RegExp(`tags: \\[recorded, ${tag}\\]`).test(md), `its page tagged recorded and ${tag}`);
+  await shot('6-edit');
 } catch (e) {
   fail.push(String(e?.stack ?? e));
   await shot('failed');

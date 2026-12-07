@@ -3,7 +3,7 @@
 // tones made in the recording's context, as Chromium's streams carry two channels at most); Record
 // started from the audio tab, the bar's audio icon saying it records while the person goes elsewhere, the meters lit;
 // stopped and kept: four mono recordings of the same length, each its own tone, and a multitrack bundle of them with a
-// mix, one change undone by Ctrl Z; then a recording left by a reload offered again and kept. SHOTS=<dir> keeps pictures.
+// mix, one change undone by Ctrl Z; its lanes large, a lane each channel and the loudest said in dB; then a recording left by a reload offered again and kept. SHOTS=<dir> keeps pictures.
 //   node tools/background/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -58,6 +58,20 @@ try {
     for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await ok()) return true;
     return false;
   };
+  /** The files' names under the library's folder `dir`, at any depth: quick to ask again and again. */
+  const names = (dir) =>
+    page.evaluate(async (d) => {
+      const out = [];
+      const walk = async (at, path) => {
+        for await (const [name, h] of at.entries()) h.kind === 'directory' ? await walk(h, `${path}/${name}`) : out.push(`${path}/${name}`);
+      };
+      try {
+        await walk(await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle(d), d);
+      } catch {
+        /* none */
+      }
+      return out;
+    }, dir);
   /** Every file under the library's folder `dir`, at any depth: a page its text, a WAV its bytes as numbers. */
   const files = (dir) =>
     page.evaluate(async (d) => {
@@ -118,6 +132,16 @@ try {
   const lit = await page.locator('.meters .meter > span').evaluateAll((s) => s.filter((x) => parseFloat(x.style.height) > 10).length);
   check(lit === 4, `each lit (${lit})`);
   await shot('1-recording');
+  // large: the workbench, a lane each channel flowing into its meter, one readout (decision 093)
+  await page.getByRole('button', { name: 'See the lanes large' }).click();
+  const lanes = page.getByRole('group', { name: /Each channel's last minute/ });
+  await lanes.waitFor({ timeout: 5000 });
+  const laneCount = await lanes.locator('.names span').count();
+  check(laneCount === 4, `a lane each channel (${laneCount})`);
+  check(await until(async () => /^−\d/.test((await lanes.locator('output').textContent()) ?? '')), `the loudest lane said in dB (${await lanes.locator('output').textContent()})`);
+  await page.waitForTimeout(1500);
+  await shot('1b-lanes');
+  await page.keyboard.press('Escape');
   // elsewhere while it records
   await page.goto(`http://localhost:${port}/#/scores`);
   await page.waitForTimeout(2500);
@@ -156,7 +180,7 @@ try {
   check(!!bundle && (bundle[1].match(/\[\[/g) ?? []).length === 4 && /mix:/.test(bundle[1]), 'a multitrack bundle of the four, with a mix');
   check(pages.filter(([, t]) => /kind: recording/.test(t) && /tags: \[recorded, track\]/.test(t)).length === 4, 'four recording pages tagged recorded and track');
   await page.keyboard.press('Control+z');
-  check(await until(async () => !Object.keys(await files('recordings')).some((n) => n.endsWith('.md'))), 'Ctrl Z takes the whole recording back');
+  check(await until(async () => !(await names('recordings')).some((n) => n.endsWith('.md'))), 'Ctrl Z takes the whole recording back');
 
   // a reload while it records: its tracks kept on disk, offered again and kept
   const audioTab = async () => {

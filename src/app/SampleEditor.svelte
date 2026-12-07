@@ -84,7 +84,9 @@
   import { pinch } from './pinch';
   import TrimGrips from './TrimGrips.svelte';
   import CutLayer from './editor/CutLayer.svelte';
-  import SliceCards from './SliceCards.svelte';
+  import Choice from '../ui/Choice.svelte';
+  import { editorAsk } from './editor/open.svelte';
+  import SliceCards from '../ui/SliceCards.svelte';
   import ShapeLayer, { type ShapePoint } from './editor/ShapeLayer.svelte';
   import MarkLayer from './editor/MarkLayer.svelte';
   import HueLayer from './editor/HueLayer.svelte';
@@ -189,6 +191,16 @@
   let rendering = $state(false);
   /** Whether the whole editor is open in its sheet; on the page it is a small picture and its play. */
   let open = $state(false);
+  // the recorder's Edit hands a kept slice over: its sheet opens on it, the ask kept until the person closes it, so an
+  // editor made again as the page's file arrives opens too (decision 093)
+  $effect(() => {
+    if (editorAsk.page === pageName) open = true;
+  });
+  $effect(() => {
+    if (!open && editorAsk.page === pageName && asked) editorAsk.page = null;
+    asked = open && editorAsk.page === pageName;
+  });
+  let asked = false;
   /** The harmonograph's figure: its size, whether it is levelled with a soft knee, and how sharply its forks ring. */
   let figureGain = $state(figure.gain);
   let figureLevel = $state(figure.level);
@@ -198,9 +210,10 @@
     figure.level = figureLevel;
     figure.resonance = resonance;
   });
-  // another page: its editor starts small
+  // another page: its editor starts small; the same page read again (a write, its peaks kept) leaves it as it is
+  const pageName = $derived(page.name);
   $effect.pre(() => {
-    void page.name;
+    void pageName;
     open = false;
   });
   /** Rates a bounce resamples to: the drivers' own first, by name, then the common ones. */
@@ -826,17 +839,18 @@
               {#each WORKFLOWS as w (w.id)}<option value={w.id}>{w.label}</option>{/each}
             </select>
             <span class="spacer"></span>
-            <label class="under">
-              <span class="sr">Under the waveform</span>
-              <select bind:value={under} aria-label="Under the waveform">
-                <option value="spectrogram">Spectrogram</option>
-                <option value="scalogram">Scalogram</option>
-                <option value="spectrum">Spectrum</option>
-                <option value="harmonograph">Harmonograph</option>
-                {#if channels === 2}<option value="sides">Left and right</option>{/if}
-                <option value="none">Waveform alone</option>
-              </select>
-            </label>
+            <Choice
+              label="Under the waveform"
+              bind:value={under}
+              options={[
+                { value: 'spectrogram', label: 'Spectrogram', short: 'Spect.', hint: 'frequency over time' },
+                { value: 'scalogram', label: 'Scalogram', short: 'Scalo.', hint: 'by octaves, sharp in time' },
+                { value: 'spectrum', label: 'Spectrum', short: 'Spectr.', hint: 'of the selection' },
+                { value: 'harmonograph', label: 'Harmonograph', short: 'Harm.', hint: "the selection's pitch, drawn" },
+                ...(channels === 2 ? [{ value: 'sides' as const, label: 'Left and right', short: 'L/R', hint: 'the two sides as lanes' }] : []),
+                { value: 'none', label: 'Waveform alone', short: 'None' },
+              ]}
+            />
             <span class="keys">
               <Popover label="Keys" class="ghost icon" title="Keys">
                 {#snippet button()}<Icon name="keyboard" />{/snippet}
@@ -1649,9 +1663,6 @@
     }
     .count {
       display: none;
-    }
-    .under select {
-      width: 7.2rem;
     }
     .sheet-editor {
       --pane: 9rem;
