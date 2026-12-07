@@ -45,6 +45,7 @@ export const samplers: Provider = {
   blocks: [
     block({
       id: 'samples',
+      side: 'on',
       on: 'page',
       when: (s) => pulled(s.page),
       replaces: 'slots',
@@ -53,7 +54,7 @@ export const samplers: Provider = {
       component: Samples,
       props: (s, compact) => ({ page: s.page, compact }),
     }),
-    block({ id: 'sample-routes', on: 'page', order: 25, when: (s) => !!storeOf(s.page), text: (s) => routes(s.page) }),
+    block({ id: 'sample-routes', side: 'on', on: 'page', order: 25, when: (s) => !!storeOf(s.page), text: (s) => routes(s.page) }),
   ],
   actions: [
     action({

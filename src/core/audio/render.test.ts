@@ -109,7 +109,7 @@ describe('a rendition', () => {
 
   it('is cached by a key that orders the recipe', () => {
     expect(renditionKey('sha256:ab', { gain: 1, start: 2 }, CIRCUIT_TRACKS)).toBe(renditionKey('sha256:ab', { start: 2, gain: 1 }, CIRCUIT_TRACKS));
-    expect(renditionKey('sha256:ab', {}, CIRCUIT_TRACKS)).toBe('sha256:ab||48000/1/16|r2');
+    expect(renditionKey('sha256:ab', {}, CIRCUIT_TRACKS)).toBe('sha256:ab||48000/1/16|r3');
   });
 });
 
@@ -177,15 +177,27 @@ describe('a bounce', () => {
       expect(peak(c!) / peak(a!)).toBeCloseTo(0.5, 2);
     });
 
-    it('folds to mono by a pan, or takes one side', () => {
-      const left = bounced(stereo, {}, 44100, 'float32', { to: 'mono', pan: -1 });
-      const mid = bounced(stereo, {}, 44100, 'float32', { to: 'mono' });
-      const right = bounced(stereo, {}, 44100, 'float32', { to: 'right' });
+    it('folds to mono by a pan, or takes one side, as its recipe says (decision 088)', () => {
+      const left = bounced(stereo, { channels: 'mono', pan: -1 }, 44100, 'float32');
+      const mid = bounced(stereo, { channels: 'mono' }, 44100, 'float32');
+      const right = bounced(stereo, { channels: 'right' }, 44100, 'float32');
       if ('problem' in left || 'problem' in mid || 'problem' in right) throw new Error('did not bounce');
       for (const b of [left, mid, right]) expect(readWavInfo(b.wav)).toMatchObject({ channels: 1 });
       expect(read(left.wav)[0]).toEqual(l);
       expect(read(right.wav)[0]).toEqual(r);
       expect(read(mid.wav)[0]![100]).toBeCloseTo((l[100]! + r[100]!) / 2, 6);
+    });
+
+    it('picks channels by number from a multichannel take, a rendition its mono of them', () => {
+      const ch = (k: number) => Float32Array.from({ length: 100 }, () => k / 10);
+      const four = encodeWavFloat32([ch(1), ch(2), ch(3), ch(4)], 8000);
+      const pair = bounced(four, { channels: [3, 4] }, 8000, 'float32');
+      if ('problem' in pair) throw new Error(pair.problem);
+      expect(read(pair.wav).map((c) => +c[50]!.toFixed(3))).toEqual([0.3, 0.4]);
+      const r = render(four, { channels: [2] }, { rate: 8000 });
+      if ('problem' in r) throw new Error(r.problem);
+      expect(+read(r.wav)[0]![50]!.toFixed(3)).toBe(0.2);
+      expect(bounced(four, { channels: [7] }, 8000, 'float32')).toEqual({ problem: 'the recipe plays channel 7; the recording has 4' });
     });
 
     it('writes 16-bit stereo interleaved, its header saying two channels', () => {

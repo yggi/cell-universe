@@ -1,4 +1,4 @@
-# 088 · Grey, a chromatic hairline, and the home a control room
+# 089 · Grey, a chromatic hairline, and the home a control room
 
 **Date:** 2026-12-07 · **Status:** proposed · Builds on [017](017-three-panes-and-a-dark-instrument.md), [034](034-the-shell-asks-providers-answer.md), [035](035-a-view-is-a-query-and-a-table.md), [044](044-views-are-pages-and-a-repository-lists-its-own.md), [048](048-setups.md), [057](057-an-agent-reaches-the-app-through-a-bridge.md), [061](061-a-ui-layer-staged-for-cell-ui.md), [062](062-one-history-of-the-librarys-changes.md), [076](076-the-side-pane-is-four-tabs-of-the-bars-icons.md) and [085](085-a-devices-look-and-the-app-at-a-glance.md); amends 017's accent and 085's colours
 

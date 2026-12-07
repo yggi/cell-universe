@@ -3,11 +3,9 @@
 // by a port of their own, and a tap the meter pulls from (cell-ui's, decision 004). The page sends settings and gets the
 // state; the audio never passes through it.
 
-import { openInput } from '../local/audio';
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
 import type { TakeSettings, WavFormat } from '../../core';
-import workletUrl from './capture.worklet.ts?worker&url';
-import { micState, MicRefused, refusalOf } from './refused';
+import { openRecordInput } from './input';
 import { TAKES_DIR, type FromRecorder, type TakeFile, type ToRecorder } from './messages';
 
 export interface Capture {
@@ -37,79 +35,52 @@ export interface CaptureOptions {
 }
 
 export async function openCapture(o: CaptureOptions): Promise<Capture> {
-  let stream: MediaStream;
-  try {
-    stream = await openInput({ channels: o.channels ?? 2, ...(o.deviceId ? { deviceId: o.deviceId } : {}) });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'NotAllowedError') throw new MicRefused(refusalOf(error.message, await micState()), location.host);
-    throw error;
-  }
-  // what is opened so far, let go again when a later step fails: the microphone, its context, the worker
-  let context: AudioContext | undefined;
+  const input = await openRecordInput({ channels: o.channels ?? 2, ...(o.deviceId ? { deviceId: o.deviceId } : {}), ...(o.rate ? { rate: o.rate } : {}) });
+  // the worker let go again, and the input, when a later step fails
   let worker: Worker | undefined;
   try {
-    return await opened(
-      o,
-      stream,
-      (c) => (context = c),
-      (w) => (worker = w),
-    );
+    const { context, source, channels } = input;
+    worker = new Worker(new URL('./recorder.worker.ts', import.meta.url), { type: 'module' });
+    const w = worker;
+    const send = (m: ToRecorder, transfer: Transferable[] = []) => w.postMessage(m, transfer);
+    send({ type: 'init', audio: input.audio, rate: context.sampleRate, channels, settings: o.settings }, [input.audio]);
+    w.onmessage = (e: MessageEvent<FromRecorder>) => {
+      const m = e.data;
+      if (m.type === 'state') o.onstate(m);
+      else if (m.type === 'take') o.ontake(m.take);
+      else o.onerror(m.message);
+    };
+    w.onerror = (e) => o.onerror(e.message);
+    const tap = analyserTap(source, channels);
+    // Monitoring: the input to the output through a gain, silent until asked (headphones: a speaker feeds back).
+    const monitor = context.createGain();
+    monitor.gain.value = 0;
+    source.connect(monitor).connect(context.destination);
+    await context.resume();
+    return {
+      tap,
+      rate: context.sampleRate,
+      channels,
+      label: input.label,
+      context,
+      set: (settings) => send({ type: 'settings', settings }),
+      arm: (armed, format, arming, direct = false) => send({ type: 'arm', armed, format, arming, direct }),
+      monitor(on, volume) {
+        // a short glide, so switching it makes no click
+        monitor.gain.setTargetAtTime(on ? volume : 0, context.currentTime, 0.015);
+      },
+      stop() {
+        send({ type: 'stop' });
+        tap.stop();
+        monitor.disconnect();
+        input.close();
+      },
+    };
   } catch (error) {
     worker?.terminate();
-    for (const t of stream.getTracks()) t.stop();
-    void context?.close();
+    input.close();
     throw error;
   }
-}
-
-async function opened(o: CaptureOptions, stream: MediaStream, made: (c: AudioContext) => void, hired: (w: Worker) => void): Promise<Capture> {
-  const context = new AudioContext(o.rate ? { sampleRate: o.rate } : {});
-  made(context);
-  const source = context.createMediaStreamSource(stream);
-  const channels = Math.max(1, Math.min(o.channels ?? 2, stream.getAudioTracks()[0]?.getSettings().channelCount ?? 1));
-  await context.audioWorklet.addModule(workletUrl);
-  const node = new AudioWorkletNode(context, 'cell-universe-capture', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: channels, channelCountMode: 'explicit' });
-  const worker = new Worker(new URL('./recorder.worker.ts', import.meta.url), { type: 'module' });
-  hired(worker);
-  const pipe = new MessageChannel();
-  node.port.postMessage({ audio: pipe.port1 }, [pipe.port1]);
-  const send = (m: ToRecorder, transfer: Transferable[] = []) => worker.postMessage(m, transfer);
-  send({ type: 'init', audio: pipe.port2, rate: context.sampleRate, channels, settings: o.settings }, [pipe.port2]);
-  worker.onmessage = (e: MessageEvent<FromRecorder>) => {
-    const m = e.data;
-    if (m.type === 'state') o.onstate(m);
-    else if (m.type === 'take') o.ontake(m.take);
-    else o.onerror(m.message);
-  };
-  worker.onerror = (e) => o.onerror(e.message);
-  source.connect(node);
-  const tap = analyserTap(source, channels);
-  // Monitoring: the input to the output through a gain, silent until asked (headphones: a speaker feeds back).
-  const monitor = context.createGain();
-  monitor.gain.value = 0;
-  source.connect(monitor).connect(context.destination);
-  await context.resume();
-  return {
-    tap,
-    rate: context.sampleRate,
-    channels,
-    label: stream.getAudioTracks()[0]?.label ?? 'input',
-    context,
-    set: (settings) => send({ type: 'settings', settings }),
-    arm: (armed, format, arming, direct = false) => send({ type: 'arm', armed, format, arming, direct }),
-    monitor(on, volume) {
-      // a short glide, so switching it makes no click
-      monitor.gain.setTargetAtTime(on ? volume : 0, context.currentTime, 0.015);
-    },
-    stop() {
-      send({ type: 'stop' });
-      tap.stop();
-      monitor.disconnect();
-      source.disconnect();
-      for (const t of stream.getTracks()) t.stop();
-      void context.close();
-    },
-  };
 }
 
 /** A take's file from OPFS, its header's count made right from its size (a crashed tab's take has 0), and its path. */

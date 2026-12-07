@@ -7,13 +7,39 @@
  * sent nothing. Its MIDI implementation chart, port names and audio device name are its operation manuals'
  * [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06], none yet seen on hardware (cell-universe#60).
  */
+import type { DeviceDocument } from '../documents';
 import type { DeviceLook } from '../look';
 import type { Driver } from '../driver';
 import { foldFirmware, type Firmware, type Hardware } from '../firmware';
 import { MIDI_1_0 } from '../generic';
-import { L6, L6MAX, liveTrakJacks, liveTrakThrough, type LiveTrak } from './jacks';
+import { L6, L6MAX, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
 import { L6MAX_MIXER, mixerControls } from './mixer';
 import { L6MAX_PARAMETERS } from './parameters';
+
+const L6MAX_MANUAL: DeviceDocument = {
+  id: 'operation-manual',
+  title: 'LiveTrak L6max Operation Manual',
+  kind: 'manual',
+  url: 'https://zoomcorp.com/media/documents/E_L6max.pdf',
+  format: 'pdf',
+  version: 'Z2I-5717-01',
+  language: 'en',
+  midi: 'its MIDI implementation chart, p. 154',
+  fetchable: false,
+  seen: 'zoomcorp.com, 2026-12-07: no CORS header',
+};
+const L6_MANUAL: DeviceDocument = {
+  id: 'operation-manual',
+  title: 'LiveTrak L6 Operation Manual',
+  kind: 'manual',
+  url: 'https://zoomcorp.com/documents/3263/E_L6.pdf',
+  format: 'pdf',
+  version: 'Z2I-5357-01',
+  language: 'en',
+  midi: 'its MIDI implementation chart',
+  fetchable: false,
+  seen: 'zoomcorp.com, 2026-12-07: no CORS header',
+};
 
 const manualOf = (m: LiveTrak) => `${m.manual} @ zoomcorp.com/manuals/${m.model.toLowerCase()}-en, read 2026-12-06`;
 
@@ -26,6 +52,7 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
     title: `LiveTrak ${m.model}`,
     maker: 'Zoom',
     recovery: 'none needed: nothing is written to it',
+    documents: [m.model === 'L6max' ? L6MAX_MANUAL : L6_MANUAL],
     // the port that controls the mixer, by its name on each system; its MIDI I/O port is its jacks', and the third is ZOOM L6 Editor's
     ports: [
       { pattern: new RegExp(`^${m.model} Mixer Control Port\\b`), system: 'macos', seen: `${M}: "USB MIDI port overview", macOS` },
@@ -83,6 +110,7 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
     audio: [{ pattern: new RegExp(`^(?:ZOOM )?${m.model}${m.model === 'L6' ? '(?!max)' : ''}\\b`, 'i'), seen: `${M}: "Using with Mac computers", "ZOOM ${m.model}"` }],
     jacks: liveTrakJacks(m),
     through: liveTrakThrough(m),
+    recordTracks: (channels) => liveTrakTracks(m, channels),
     look: liveTrakLook(m),
   };
 }

@@ -6,6 +6,8 @@
  * sending (decision 004): reads too.
  */
 
+import type { TrackSpec } from '../audio/tracks';
+import type { DeviceDocument } from './documents';
 import type { DeviceLook } from './look';
 import type { PadHeld } from './drums';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
@@ -155,7 +157,9 @@ export const driverWords = (d: Driver): string => (d.fallback ? 'an audio interf
  */
 export function pageFor(driver: Driver, key: 'port' | 'audio', name: string, pages: Iterable<LibraryPage>): DevicePage | undefined {
   const mine = [...pages].filter((p): p is DevicePage => p.kind === 'device' && p.driver === driver.id);
-  return mine.find((p) => p[key] === name) ?? (mine.length === 1 && !mine[0]![key] ? mine[0] : undefined);
+  // a page added before a name ending in its model's number kept it (`EP-133` named `EP-`, cell-universe#60) is still that device's
+  const cut = name.replace(/\d+$/, '');
+  return mine.find((p) => p[key] === name) ?? (cut !== name ? mine.find((p) => p[key] === cut) : undefined) ?? (mine.length === 1 && !mine[0]![key] ? mine[0] : undefined);
 }
 
 /** What a driver's `pads` read: each voice of drums' pads, and what could not be read, in words. */
@@ -190,6 +194,8 @@ export interface Driver {
   readonly fallback?: boolean;
   /** How it looks, its face's parts tied to its parameters, for its icon (`look.ts`); the generic box where absent. */
   readonly look?: DeviceLook;
+  /** The maker's documents its facts come from (`documents.ts`): listed on its page, kept on the person's click. */
+  readonly documents?: readonly DeviceDocument[];
   /** Its other MIDI ports (decision 081): known as its, so none is listed as a stranger, and none spoken to. */
   readonly siblings?: readonly SiblingPorts[];
   /**
@@ -228,6 +234,11 @@ export interface Driver {
    * what is printed on it, the slot it plays and that slot's name; a read that writes nothing.
    */
   readonly pads?: (link: Link) => Promise<PadsRead>;
+  /**
+   * The tracks its audio input's channels are, where its maker documents them (decision 088): a mixer's channels named and
+   * its stereo ones paired, for a recording of `channels` channels; none where it sends another count.
+   */
+  readonly recordTracks?: (channels: number) => readonly TrackSpec[] | undefined;
   /** Its samples, when it is a sampler: its slots, how they come and go, heard on it (decision 047). */
   readonly samples?: SampleStore;
   /**

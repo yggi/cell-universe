@@ -1,4 +1,4 @@
-// The home end to end (decision 088), run by hand, not by verify: it needs Chromium and takes about 25 s. Web MIDI is
+// The home end to end (decision 089), run by hand, not by verify: it needs Chromium and takes about 25 s. Web MIDI is
 // stubbed with the fake Circuit Tracks of tools/setups/e2e.mjs and the audio with its fake Scarlett 2i2 USB. Both are
 // added; the home draws the current setup as a mimic (a plate for the Circuit Tracks, the Scarlett the computer's), the
 // annunciator's lamps and the gauges, all on one screen with nothing scrolling; its wires are checked from the mimic and
@@ -100,7 +100,7 @@ try {
     await page.locator('section.card.fresh').filter({ hasText: name }).getByRole('button', { name: /^Add/ }).click();
     await page.waitForTimeout(800);
   }
-  // nothing drawn green for being online (decision 088): green is a verdict, a moment's, and a toast's
+  // nothing drawn green for being online (decision 089): green is a verdict, a moment's, and a toast's
   const greens = () =>
     page.evaluate(() => {
       const green = ['rgb(61, 220, 132)', 'rgb(73, 214, 154)'];

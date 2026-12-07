@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fenceArgs, fencedParts } from './fences';
 
-describe('a body cut at its fences (decision 088)', () => {
+describe('a body cut at its fences (decision 089)', () => {
   it('cuts at the fences named, with their arguments and their place among their name', () => {
     const body = '# Home\n\n```setup area=mimic\ncurrent\n```\nBetween\n```query\nrecordings\n```\n```js\nnot ours\n```\n```setup\nsetups/studio\n```\n';
     expect(fencedParts(body, ['setup', 'query'])).toEqual([

@@ -1,9 +1,11 @@
 <script lang="ts">
-  // The right pane's tabs (decision 076), each one of the bar's icons: the context, the audio (lit while something plays),
-  // the MIDI (its light solid while its devices answer, grey with none, red while the log records, how many in its
-  // title) and the system, grey while all is well and coloured only when it isn't (decision 088, amending 085): red with
-  // a problem or an error not yet read, amber with a warning to look at. The tab showing stands on the hairline. In the
-  // bar they are icons over the pane; in a drawer, with their names.
+  // The right pane's tabs (decision 076), each one of the bar's icons: the context, the audio (lit while something plays,
+  // a red light and its clock while it records in the background, decision 088), the MIDI (its light solid while its
+  // devices answer, grey with none, red while the log records, how many in its title) and the system, grey while all is
+  // well and coloured only when it isn't (decision 089, amending 085): red with a problem or an error not yet read, amber
+  // with a warning to look at. The tab showing stands on the hairline. In the bar they are icons over the pane; in a
+  // drawer, with their names.
+  import { background, clock } from '../background.svelte';
   import { devices } from '../devices.svelte';
   import Hairline from '../../ui/Hairline.svelte';
   import Icon from '../Icon.svelte';
@@ -19,7 +21,7 @@
   let { named = false }: { named?: boolean } = $props();
   const ICONS: Record<Tab, IconName> = { context: 'info', audio: 'speaker', midi: 'midi', system: 'settings' };
   const online = $derived(devices.found.length);
-  // how things stand, as the lamps say it (decision 088): red where one warns, amber where one asks to be looked at
+  // how things stand, as the lamps say it (decision 089): red where one warns, amber where one asks to be looked at
   const asking = $derived(lamps().filter((l) => l.state === 'warn' || (l.state === 'look' && !seenLamps.seen(l))));
   const problems = $derived(session.shownProblems.length + (devices.error ? 1 : 0));
   const health = $derived(asking.some((l) => l.state === 'warn') ? 'bad' : asking.length ? 'warned' : 'well');
@@ -28,6 +30,7 @@
     if (t === 'midi') return devices.midi ? `MIDI, ${online} online${midiLog.recording ? ', recording' : ''}` : 'MIDI, not connected';
     if (t === 'system')
       return `System, ${health === 'bad' && problems ? `${problems} problem${problems === 1 ? '' : 's'}` : HEALTH[health]}${notices.unread ? `, ${notices.unread} new` : ''}`;
+    if (t === 'audio' && background.running) return `Audio, recording ${clock(background.seconds)}`;
     if (t === 'audio' && playback.now) return `Audio, playing ${playback.now.title}`;
     return TAB_NAMES[t];
   };
@@ -50,7 +53,9 @@
       <Icon name={ICONS[t]} />
       {#if sidebar.showing(t)}<Hairline />{/if}
       {#if named}<span class="name">{TAB_NAMES[t]}</span>{/if}
-      {#if t === 'midi'}
+      {#if t === 'audio' && background.running}
+        <span class="led rec"></span>
+      {:else if t === 'midi'}
         <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online} class:rec={!!midiLog.recording}></span>
       {:else if t === 'system'}
         <span class="led {health}" class:busy={session.busy}></span>

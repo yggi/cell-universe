@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Home (decisions 017 and 088): a control room, the library's own page `views/screens/home.md` drawn whole on one
+  // Home (decisions 017 and 089): a control room, the library's own page `views/screens/home.md` drawn whole on one
   // screen, its blocks in its layout's areas: the setup now as a mimic, the annunciator, the journal, the gauges. The
   // page is the person's to change (Edit the home, among the library's actions in its head); where it is gone the home
   // is drawn as it was first written. An old format waits above it to be upgraded.

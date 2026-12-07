@@ -2,7 +2,7 @@
   // A device's icon (cell-universe#60): its look as its driver declares it (`src/core/devices/look.ts`), drawn with what
   // is known of it now: dim while it isn't there, a light while it is, a ring while it is read; a knob turned and a fader
   // set where its parameter is known (decision 074), a button lit while its switch is on, a pad or a key lit in the
-  // note's pitch colour as it passes on its ports (decision 088: no green for online, the device itself drawn solid). One drawing in every size: a card's, a pill's, a setup's node.
+  // note's pitch colour as it passes on its ports (decision 089: no green for online, the device itself drawn solid). One drawing in every size: a card's, a pill's, a setup's node.
   import { lookHeight, lookOf, spread, type DevicePage, type Driver, type Found, type LookPart, type ParameterDomain } from '../../core';
   import { pitchHex } from '@yggi/cell-ui/dsp';
   import { activity } from '../activity.svelte';

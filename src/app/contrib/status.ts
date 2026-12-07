@@ -1,4 +1,4 @@
-// How the app stands, as lamps (decision 088): the MIDI, the clock, what plays, the current setup's wires, what the app
+// How the app stands, as lamps (decision 089): the MIDI, the clock, what plays, the current setup's wires, what the app
 // is doing, the problems, the notices, where the library is kept, its storage, its format and the app's version. Each
 // is grey while all is well, the hairline while it works or is live, amber to look at and red to warn; the
 // annunciator, the gauges, the bar's system tab and the agent's `status_read` all read these.

@@ -62,7 +62,6 @@
     { view: 'midi', label: 'MIDI log', icon: 'log' },
     { view: 'settings', label: 'Settings', icon: 'settings' },
   ];
-  const takenOf = (p: LibraryPage) => (p.kind === 'bundle' && p.taken) || p.added || '';
   const byTitle = (a: LibraryPage, b: LibraryPage) => a.title.localeCompare(b.title, undefined, { numeric: true });
   /** Deeper than this a crate or a bundle in a crate or a bundle is a leaf. */
   const DEPTH = 3;
@@ -99,23 +98,17 @@
       return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
     };
     /**
-     * A device's two sides: on it, what it holds as last read (the library's pages kept for its slots, in their order), then every snapshot; for
-     * it, the pages made or kept for it. Each a branch of its own, so the person always finds them where they are.
+     * A device's two sides: on it, what it holds as last read (the library's pages kept for its slots, in their order); for
+     * it, the pages made or kept for it. Its snapshots are its history, on its page alone (decision 087). Each a branch of its own, so the person always finds them where they are.
      */
     const deviceKids = (p: LibraryPage, id: string, within: ReadonlySet<string>): Node[] => {
       const groups = heldGroups(p);
-      const snaps = [...(groups.find((g) => g.key === 'device')?.pages ?? [])].sort((a, b) => takenOf(b).localeCompare(takenOf(a)));
       const forIt = [...(groups.find((g) => g.key === 'for')?.pages ?? [])].sort(byTitle);
       const node = (x: LibraryPage, at: string) => pageNode(x, at, ownerOf(x)?.name === p.name, true, 1, within);
       const kids = (list: readonly LibraryPage[], at: string) => list.map((x) => node(x, at)).filter((x): x is Node => !!x);
       const out: Node[] = [];
       const held = p.kind === 'device' ? devices.onIt(p).flatMap((x) => (x.page && !within.has(x.page.name) ? [x.page] : [])) : [];
-      const on = [...kids(held, `${id}/on`)];
-      // a snapshot under its device by when it was taken, the device's name it starts with said once already
-      const older = kids(snaps, `${id}/on/snapshots`).map((n) =>
-        n.data.t === 'page' ? { ...n, data: { ...n.data, as: takenOf(n.data.page).slice(0, 16).replace('T', ' ') || undefined } } : n,
-      );
-      if (older.length) on.push({ id: `${id}/on/snapshots`, label: 'Snapshots', data: { t: 'sub', label: 'Snapshots', count: older.length }, children: older });
+      const on = kids(held, `${id}/on`);
       if (on.length) out.push({ id: `${id}/on`, label: 'On it', data: { t: 'sub', label: 'On it', count: held.length }, children: on });
       const fors = kids(forIt, `${id}/for`);
       if (fors.length) out.push({ id: `${id}/for`, label: 'For it', data: { t: 'sub', label: 'For it', count: fors.length }, children: fors });

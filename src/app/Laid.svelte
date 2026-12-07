@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A page's notes drawn (decisions 035 and 088): its prose, and each fenced block a provider declares by its component;
+  // A page's notes drawn (decisions 035 and 089): its prose, and each fenced block a provider declares by its component;
   // in the layout its frontmatter's `layout:` names, each block in the area its `area=` names, the rest after. As a
   // screen (`fill`) it fills the view with no scroll of its own, and draws only its areas; on a narrow screen the areas
   // stack in the layout's order.

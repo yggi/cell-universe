@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The chromatic hairline (cell-universe decision 088, staged for cell-ui's ui layer, decision 061): the one accent, the
+  // The chromatic hairline (cell-universe decision 089, staged for cell-ui's ui layer, decision 061): the one accent, the
   // twelve pitch classes as the hub's pitch-colour contract hues them (`--cell-ui-spectrum`) on a line two pixels thin.
   // Its motion says what is happening: steady for what is chosen or current, rotating while something works with no
   // number to show, pulsing while it waits on the person, throbbing on the beat while something is live. Its intensity

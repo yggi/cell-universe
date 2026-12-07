@@ -189,3 +189,22 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
     expect(presetValues({ parameters: { 'level-1': 300, 'pan-1': 2.5, odd: 1, 'pan-2': 70 } })).toEqual({ 'pan-2': 70 });
   });
 });
+
+describe("its USB audio's tracks (decision 088)", () => {
+  it('each mono input, each stereo input a pair, the master a pair, as the manual lists them', () => {
+    const t = L6MAX.recordTracks!(14)!;
+    expect(t.map((x) => `${x.name}:${x.channels.join('+')}`)).toEqual([
+      'Input 1:0',
+      'Input 2:1',
+      'Input 3:2',
+      'Input 4:3',
+      'Input 5:4+5',
+      'Input 6:6+7',
+      'Input 7:8+9',
+      'Input 8:10+11',
+      'Master:12+13',
+    ]);
+    expect(L6.recordTracks!(12)!.map((x) => x.channels.length)).toEqual([1, 1, 2, 2, 2, 2, 2]);
+    expect(L6MAX.recordTracks!(2)).toBeUndefined();
+  });
+});

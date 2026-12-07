@@ -10,6 +10,7 @@ export * from './audio/render';
 export * from './audio/mix';
 export * from './audio/stereo';
 export * from './audio/rolling';
+export * from './audio/tracks';
 export * from './audio/peaks';
 export * from './audio/take';
 export * from './audio/features';

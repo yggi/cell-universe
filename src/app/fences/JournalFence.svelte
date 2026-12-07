@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A ```journal block (decision 088): what happened last, newest first: each change to the library (decision 062)
+  // A ```journal block (decision 089): what happened last, newest first: each change to the library (decision 062)
   // with its Undo, each page added with its play, in one list by time. `limit 6` in its text, or `limit=6`, keeps
   // so many; all is the system tab's list of changes.
   import { changes, undoChange } from '../changes.svelte';

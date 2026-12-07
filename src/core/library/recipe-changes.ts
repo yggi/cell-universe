@@ -2,7 +2,7 @@
  * What an edit changes (decision 082): a recipe against the one a page keeps, each edit that differs named with its
  * value before and after in the words a person reads (ms, dB, Hz), so the editor shows what would be saved.
  */
-import { EFFECTS, type Recipe } from '../format/library';
+import { EFFECTS, type ChannelPick, type Recipe } from '../format/library';
 
 /** One edit that differs. `key` is the recipe's key, or `effect.<param>` for one of its effect's parameters. */
 export interface RecipeChange {
@@ -19,10 +19,19 @@ const ms = (frames: number, rate: number) => {
 const db = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
 const hz = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`);
 
+/** A recipe's channels in words: all, a fold and where it listens, a side, or channels by number (decision 088). */
+export function channelsSaid(pick: ChannelPick | undefined, pan?: number): string {
+  if (pick === undefined) return 'all';
+  if (pick === 'mono') return pan ? `mono, ${pan < 0 ? 'L' : 'R'}${Math.round(Math.abs(pan) * 100)}` : 'mono';
+  if (typeof pick === 'string') return pick;
+  return pick.length === 1 ? `channel ${pick[0]}` : `channels ${pick.join(' and ')}`;
+}
+
 /** The edits `after` makes that `before` does not, in the recipe's order, for a recording of `frames` at `rate`. */
 export function recipeChanges(before: Recipe, after: Recipe, frames: number, rate: number): RecipeChange[] {
   const out: RecipeChange[] = [];
   const say = (key: string, label: string, from: string, to: string) => from !== to && out.push({ key, label, from, to });
+  say('channels', 'Channels', channelsSaid(before.channels, before.pan), channelsSaid(after.channels, after.pan));
   say('start', 'Start', ms(before.start ?? 0, rate), ms(after.start ?? 0, rate));
   say('end', 'End', ms(Math.min(before.end ?? frames, frames), rate), ms(Math.min(after.end ?? frames, frames), rate));
   say('fadeIn', 'Fade in', before.fadeIn ? ms(before.fadeIn, rate) : 'none', after.fadeIn ? ms(after.fadeIn, rate) : 'none');
@@ -52,6 +61,10 @@ export function revertChange(draft: Recipe, kept: Recipe, key: string): Recipe {
     const effect = v === undefined ? rest : { ...rest, [p]: v };
     const { effect: _e, ...others } = draft;
     return Object.keys(effect).length ? { ...others, effect } : others;
+  }
+  if (key === 'channels') {
+    const { channels: _c, pan: _p, ...rest } = draft;
+    return { ...rest, ...(kept.channels !== undefined ? { channels: kept.channels } : {}), ...(kept.pan !== undefined ? { pan: kept.pan } : {}) };
   }
   const k = key as keyof Recipe;
   const { [k]: _, ...rest } = draft;

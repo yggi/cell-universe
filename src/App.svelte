@@ -39,8 +39,14 @@
   import Toaster from './ui/Toaster.svelte';
   import { notices } from './app/notify.svelte';
   import { agent } from './app/agent.svelte';
+  // last: it reaches the devices, which the app's own imports load first (the states read them as they start)
+  import { background } from './app/background.svelte';
 
-  void session.start().then(writeViews);
+  // what a closed tab recorded in the background offered again once the library is open (decision 088)
+  void session
+    .start()
+    .then(writeViews)
+    .then(() => background.look());
   devices.connect(true);
   void devices.scanAudio();
   // the agent's bridge linked again when it was as the app was last left (decision 057)
@@ -156,7 +162,7 @@
       <span><Icon name="search" size="1em" /><span class="wide">Go to…</span></span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
     <SideTabs />
-    <!-- the bar's hairline (decision 088): the beat while the clock runs, steady while something plays, turning while
+    <!-- the bar's hairline (decision 089): the beat while the clock runs, steady while something plays, turning while
          the app works, and nothing while all rests -->
     {#if clocks.run}<Hairline motion="throbbing" intensity="bright" beat={60_000 / clocks.run.bpm} />
     {:else if playback.now}<Hairline intensity="bright" />
@@ -430,7 +436,7 @@
     padding: 1rem clamp(12px, 2vw, 1.75rem) 3rem;
     max-width: 78rem;
   }
-  /* a screen that fills the view (decision 088): all of it in sight, its parts scrolling inside themselves */
+  /* a screen that fills the view (decision 089): all of it in sight, its parts scrolling inside themselves */
   .inner.full {
     height: 100%;
     max-width: none;

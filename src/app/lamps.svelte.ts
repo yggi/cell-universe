@@ -1,4 +1,4 @@
-// The lamps the person has looked at (decision 088): one asking to look pulses until acknowledged, then stands steady
+// The lamps the person has looked at (decision 089): one asking to look pulses until acknowledged, then stands steady
 // until what it says changes. Kept for the session alone; a warning is never acknowledged away, only fixed.
 import type { Lamp } from './contrib';
 

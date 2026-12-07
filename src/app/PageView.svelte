@@ -1,7 +1,7 @@
 <script lang="ts">
   // The open page in the centre (decisions 017 and 037): its head (the page's largest face, `item/PageHead.svelte`), the blocks its providers declare for what it is (a
   // recording's editor, a crate's members, a device's state and its driver's panel), its notes with their live queries
-  // (decision 035) and its other fenced blocks in its layout (decision 088), and what it is related to (decision 034). What it is and what it touches is the context pane's.
+  // (decision 035) and its other fenced blocks in its layout (decision 089), and what it is related to (decision 034). What it is and what it touches is the context pane's.
   import PageHead from './item/PageHead.svelte';
   import Related from './Related.svelte';
   import Blocks from './Blocks.svelte';
@@ -9,6 +9,7 @@
   import { isItem, type LibraryPage } from '../core';
   import { opened } from './opened.svelte';
   import { session } from './session.svelte';
+  import { devices } from './devices.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
@@ -23,14 +24,14 @@
       .join('\n')
       .trim(),
   );
-  // its fenced blocks each drawn by its provider (decision 088), a query changed there on a page at home only
+  // its fenced blocks each drawn by its provider (decision 089), a query changed there on a page at home only
   const mine = $derived((void session.library, !!session.library?.pages.has(page.name)));
 </script>
 
 <article>
   <PageHead {page} />
 
-  <Blocks subject={{ type: 'page', page }} />
+  <Blocks subject={{ type: 'page', page }} live={page.kind === 'device' && devices.online(page)} />
 
   {#if opened.note}<p class="note">{opened.note}</p>{/if}
 
@@ -38,7 +39,8 @@
     <h2 class="label">Notes</h2>
     <Laid body={notes} {page} {mine} />
   {/if}
-  <Related {page} />
+  <!-- a device's snapshots are its History, and what is for it its For it side (decision 087) -->
+  <Related {page} skip={page.kind === 'device' ? ['in:device', 'in:for'] : []} />
 </article>
 
 <style>

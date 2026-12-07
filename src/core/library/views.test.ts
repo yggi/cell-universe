@@ -18,7 +18,7 @@ describe('the views as pages', () => {
     expect(p.title).toBe('Scores');
     expect(viewQuery(p, 'scores').text).toBe('scores where listed group by folder');
   });
-  it('writes the home as a screen in its layout, its blocks each in an area (decision 088)', () => {
+  it('writes the home as a screen in its layout, its blocks each in an area (decision 089)', () => {
     const home = page('views/screens/home', viewPagesToWrite([], VIEWS).at(-1)!.data as string);
     expect(home.title).toBe('Home');
     expect(home.meta.layout).toBe('control-room');

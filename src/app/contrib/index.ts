@@ -23,7 +23,7 @@ import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
-import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Fence, Lamp, Layout, Rank, Screen, SettingGroup, Subject } from './types';
+import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Fence, Lamp, Layout, Rank, Screen, SettingGroup, Side, Subject } from './types';
 import type { LibraryPage, Setting } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
@@ -130,12 +130,12 @@ export const declaredSettings = (): readonly Setting[] => PROVIDERS.flatMap((p) 
 export const agentTools = (): readonly AgentTool[] => PROVIDERS.flatMap((p) => p.agentTools ?? []);
 
 const FENCES: readonly Fence[] = PROVIDERS.flatMap((p) => p.fences ?? []);
-/** The fences the providers declare (decision 088), by name. */
+/** The fences the providers declare (decision 089), by name. */
 export const fenceOf = (name: string): Fence | undefined => FENCES.find((f) => f.name === name);
 export const FENCE_NAMES: readonly string[] = FENCES.map((f) => f.name);
 const LAYOUTS: readonly Layout[] = PROVIDERS.flatMap((p) => p.layouts ?? []);
 export const layoutOf = (name: unknown): Layout | undefined => LAYOUTS.find((l) => l.name === name);
-/** How everything stands now (decision 088): every provider's lamps, in order, those with nothing to say left off. */
+/** How everything stands now (decision 089): every provider's lamps, in order, those with nothing to say left off. */
 export const lamps = (all = false): readonly Lamp[] =>
   PROVIDERS.flatMap((p) => p.lamps?.() ?? [])
     .filter((l) => all || l.state !== 'off')
@@ -180,4 +180,4 @@ export function columnsFor(kinds: readonly string[], select?: readonly string[])
   return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-export type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Fence, Lamp, Layout, Screen, SettingGroup, Subject };
+export type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Fence, Lamp, Layout, Screen, SettingGroup, Side, Subject };

@@ -79,6 +79,7 @@ export const circuitTracks: Provider = {
   blocks: [
     block({
       id: 'ct-synths',
+      side: 'on',
       on: 'page',
       when: (s) => isCircuit(s.page),
       replaces: 'slots',
@@ -89,6 +90,7 @@ export const circuitTracks: Provider = {
     }),
     block({
       id: 'ct-face',
+      side: 'do',
       on: 'page',
       when: (s) => isCircuit(s.page) && !!devices.foundFor(s.page),
       replaces: 'remote',
@@ -98,6 +100,7 @@ export const circuitTracks: Provider = {
     }),
     block({
       id: 'ct-editor',
+      side: 'do',
       on: 'page',
       // with the device, or what it was last heard playing this visit
       when: (s) => isCircuit(s.page) && (!!devices.foundFor(s.page) || memory.of(s.page).synths.some((x) => !!x.body)),
@@ -107,6 +110,7 @@ export const circuitTracks: Provider = {
     }),
     block({
       id: 'ct-audition',
+      side: 'do',
       on: 'page',
       replaces: 'audition',
       // the synths' patches heard over the pages tagged `audition` (decision 049), on the synth chosen

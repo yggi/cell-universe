@@ -10,6 +10,12 @@ export interface LivePeaks {
   readonly minmax: Float32Array;
 }
 
+/** A block of an input from the capture worklet: one array a channel, from the context's frame `frame` (decision 088). */
+export interface Block {
+  readonly frame: number;
+  readonly data: Float32Array[];
+}
+
 /** The page to the worker. */
 export type ToRecorder =
   | { readonly type: 'init'; readonly audio: MessagePort; readonly rate: number; readonly channels: number; readonly settings: TakeSettings }

@@ -1,4 +1,4 @@
-// The fenced blocks a page's notes draw (decision 088), and the layouts a page names: a query's table (decision 035),
+// The fenced blocks a page's notes draw (decision 089), and the layouts a page names: a query's table (decision 035),
 // a setup as a mimic, the annunciator's lamps, the journal of what happened last and a row of gauges; the control room
 // places them as a plant's is, the mimic large, the annunciator and the journal beside it, the gauges along the foot.
 import GaugesFence from '../fences/GaugesFence.svelte';
