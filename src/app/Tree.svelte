@@ -45,7 +45,7 @@
   type Row =
     | { readonly t: 'group'; readonly view: View; readonly label: string; readonly kind?: PageKind; readonly icon?: IconName; readonly count: number }
     | { readonly t: 'sub'; readonly label: string; readonly count: number }
-    /** A part of a page, a page of its own (decision 090): a device's side, or a thing done with it. */
+    /** A part of a page, a page of its own (decision 091): a device's side, or a thing done with it. */
     | { readonly t: 'part'; readonly page: LibraryPage; readonly part: string; readonly label: string; readonly count?: number; readonly icon?: IconName }
     | { readonly t: 'folder'; readonly path: string; readonly count: number }
     | { readonly t: 'tag'; readonly tag: string; readonly count: number }
@@ -100,7 +100,7 @@
       return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
     };
     /**
-     * A device's parts, each a page of its own under it (decision 090): On it, what it holds as last read (the library's
+     * A device's parts, each a page of its own under it (decision 091): On it, what it holds as last read (the library's
      * pages kept for its slots, in their order) and its history; For it, the pages made or kept for it; Do, each thing done
      * with it that has a page. Each part is there while its side is, even with nothing under it. Each a branch of its own, so the person always finds them where they are.
      */

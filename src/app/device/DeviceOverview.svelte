@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's own page below its card (decision 090): each of its sides at a glance, never what the side's page shows.
+  // A device's own page below its card (decision 091): each of its sides at a glance, never what the side's page shows.
   // On it: how many slots it holds and when that was known, and its history's last change; For it: its documents and
   // the pages kept for it, counted; Do: what can be done with it, by group, each a tap away.
   import { changeWords, documentOf, driverOf, historyOf, snapshotsOf, type DevicePage } from '../../core';

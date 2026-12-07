@@ -93,7 +93,7 @@ describe('what the providers offer where', () => {
     expect(ids(blocksHere(page('repositories/studio')))).toEqual(['repository']); // cells reads it, in place of the line that named it
   });
 
-  it('gives a device its sides, and what is done with it by group, each a page or an action (decision 090)', () => {
+  it('gives a device its sides, and what is done with it by group, each a page or an action (decision 091)', () => {
     const ct = page('devices/ct');
     expect(sidesHere(ct)).toEqual(['on', 'for', 'do']);
     expect(activitiesHere(ct).map((a) => [a.group, a.id, a.block ? 'page' : 'action'])).toEqual([

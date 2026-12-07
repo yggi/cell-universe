@@ -105,7 +105,7 @@ try {
   await add.waitFor({ state: 'detached', timeout: 15000 });
   const name = await page.evaluate(() => [...document.querySelectorAll('a[href*="#/devices/"]')].map((a) => a.getAttribute('href')).find((h) => /ep-133/.test(h)));
   if (!name) throw new Error('no page for the EP-133');
-  // each part of it a page of its own (decision 090): its face under Do, its drum map For it, its samples On it
+  // each part of it a page of its own (decision 091): its face under Do, its drum map For it, its samples On it
   const at = (part) => page.goto(`http://localhost:${port}/${name}${part ? `/~${part}` : ''}`);
   await at('do/remote');
 
@@ -130,7 +130,7 @@ try {
 
   step('where its drums land: the pads read, the map guessed from their sounds, a kick heard where it lands (decision 070)');
   {
-    // where its drums land is For it (decisions 087 and 090)
+    // where its drums land is For it (decisions 087 and 091)
     await at('for');
     const drums = page.getByRole('region', { name: 'Drums' });
     let from = (await fileOps(page)).length;

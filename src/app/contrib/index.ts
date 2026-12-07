@@ -99,7 +99,7 @@ export function blocksHere(s: Subject, compact = false): AnyBlock[] {
 }
 
 /**
- * One thing done with a page, on its Do side (decision 090): a block with a page of its own (`do/<id>`), or an action run
+ * One thing done with a page, on its Do side (decision 091): a block with a page of its own (`do/<id>`), or an action run
  * from there; each in its group.
  */
 export interface Activity {

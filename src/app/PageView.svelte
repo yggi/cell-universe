@@ -31,7 +31,7 @@
   // its fenced blocks each drawn by its provider (decision 089), a query changed there on a page at home only
   const mine = $derived((void session.library, !!session.library?.pages.has(page.name)));
 
-  // a device's parts (decision 090): its own page, each side a page of its own, each thing done with it a page under Do
+  // a device's parts (decision 091): its own page, each side a page of its own, each thing done with it a page under Do
   const device = $derived(page.kind === 'device' ? page : null);
   const sides = $derived(device ? sidesHere({ type: 'page', page }) : []);
   const part = $derived(sides.length ? route.part : null);
@@ -84,7 +84,7 @@
     gap: 1rem;
     min-width: 0;
   }
-  /* a device's part fills the pane and never scrolls; its panels scroll within themselves (decision 090) */
+  /* a device's part fills the pane and never scrolls; its panels scroll within themselves (decision 091) */
   article.fit {
     height: 100%;
     min-height: 0;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a device runs (decisions 077 and 090): the release known and how, its chain from MIDI 1.0, what each release in
+  // What a device runs (decisions 077 and 091): the release known and how, its chain from MIDI 1.0, what each release in
   // it lets the app do and how far that stands, the way back its maker gives, and the maker's page where its updater is.
   // Nothing here writes firmware: changing it is the maker's tool's (decision 004).
   import { driverOf, firmwareKnown, type DevicePage } from '../../core';

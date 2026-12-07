@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's Do side (decision 090): what can be done with it, a card for each group by when it is safe (Control while
+  // A device's Do side (decision 091): what can be done with it, a card for each group by when it is safe (Control while
   // performing, Edit while preparing, Manage never in front of an audience), each thing in it with how it stands; a thing with a page of its own opens there, an
   // action runs from here. A group with nothing in it for this device is left out.
   import type { DevicePage } from '../../core';

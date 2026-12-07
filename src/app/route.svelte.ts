@@ -29,7 +29,7 @@ class Route {
   view = $state<View>('overview');
   page = $state<string | null>(null);
   /**
-   * A part of the open page (decision 090): a device's side, `on`, `for` or `do`, or something done with it, `do/<id>`;
+   * A part of the open page (decision 091): a device's side, `on`, `for` or `do`, or something done with it, `do/<id>`;
    * written after the page's name as `~on`, `~do/remote`.
    */
   part = $state<string | null>(null);
@@ -70,7 +70,7 @@ export const route = new Route();
 export const hrefOf = (view: View, page?: string | null, part?: string | null): string =>
   `#/${view}${page ? `/${page.split('/').map(encodeURIComponent).join('/')}` : ''}${page && part ? `/~${part.split('/').map(encodeURIComponent).join('/')}` : ''}`;
 
-/** The address of a part of a page (decision 090): a device's side or what is done with it. */
+/** The address of a part of a page (decision 091): a device's side or what is done with it. */
 export const partHref = (p: { readonly kind: string; readonly name: string }, part: string): string => hrefOf(viewOf(p.kind), p.name, part);
 
 /** The address of a page, in the view of its kind. */
