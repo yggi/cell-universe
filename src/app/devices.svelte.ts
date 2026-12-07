@@ -1,6 +1,7 @@
 // The devices as the app sees them: MIDI asked for once, the ports watched, each found device matched to its page in
 // the library (online), and what each was read holding, this session (current) or last saved (the latest snapshot).
 import {
+  portLabel,
   audioName,
   devicePage,
   discover,
@@ -136,6 +137,18 @@ class Devices {
   }
 
   /** The device found on the ports that a page is, if it is plugged in. */
+  /** The device a port is, by its id and its way (`rx` an input, `tx` an output): the one it speaks for, not its other ports (decision 081). */
+  foundAt(dir: 'rx' | 'tx', id: string): Found | undefined {
+    return this.found.find((f) => (dir === 'rx' ? f.input?.id : f.output?.id) === id);
+  }
+
+  /** A port's label, its name numbered where others share it (`L6max #2`), by its way and id. */
+  portLabel(dir: 'rx' | 'tx', id: string | undefined): string {
+    if (!id || !this.midi) return id ?? '';
+    const ports = this.midi.ports();
+    return portLabel(dir === 'rx' ? ports.inputs : ports.outputs, id);
+  }
+
   foundFor(page: DevicePage): Found | undefined {
     const pages = this.pages();
     return this.found.find((f) => pageOf(f, pages) === page);

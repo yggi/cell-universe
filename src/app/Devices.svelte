@@ -51,7 +51,7 @@
 {#if fresh.length}
   <h2 class="label">Found, not in the library</h2>
   <ul class="found">
-    {#each fresh as f ((f.midi ?? f.audio)!.name + (f.midi ?? f.audio)!.driver.id)}
+    {#each fresh as f (f.midi ? `midi:${(f.midi.output ?? f.midi.input)!.id}` : `audio:${(f.audio!.input ?? f.audio!.output)!.id}`)}
       {@const first = (f.midi ?? f.audio)!}
       <li>
         <span class="led"></span>

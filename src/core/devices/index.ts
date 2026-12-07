@@ -69,6 +69,18 @@ export interface Found {
   readonly others?: readonly { readonly role: string; readonly label: string; readonly input?: Port; readonly output?: Port }[];
 }
 
+/**
+ * What a port is called where it must be told apart (decision 081): its name, numbered in the browser's order where
+ * other ports of its list share it (`L6max #2`, as Android names a device's ports); what the log, a trace and a device
+ * page call it. Its id where it isn't listed.
+ */
+export function portLabel(list: readonly Port[], id: string): string {
+  const p = list.find((q) => q.id === id);
+  if (!p) return id;
+  const alike = list.filter((q) => q.name === p.name);
+  return alike.length > 1 ? `${p.name} #${alike.indexOf(p) + 1}` : p.name;
+}
+
 /** The port's name without what an OS adds to it (` MIDI 1`, `:0`, a leading `2- `), so an input and an output pair. */
 export const baseName = (name: string): string =>
   name
@@ -119,11 +131,18 @@ export function discover(ports: { readonly inputs: readonly Port[]; readonly out
   };
   for (const driver of ordered) {
     const mine: Found[] = [];
-    for (const pattern of driver.ports) for (const p of pair(pattern, !!driver.generic)) mine.push({ driver, name: baseName((p.output ?? p.input)!.name), ...p, by: pattern });
+    for (const pattern of driver.ports)
+      for (const p of pair(pattern, !!driver.generic)) {
+        const name = baseName((p.output ?? p.input)!.name);
+        // ports of one name are one device's (Android names each of a device's ports by it): the first speaks for it, the rest its own
+        const at = mine.findIndex((f) => f.name === name);
+        if (at < 0) mine.push({ driver, name, ...p, by: pattern });
+        else mine[at] = { ...mine[at]!, others: [...(mine[at]!.others ?? []), { role: 'more', label: 'another port of its name', ...p }] };
+      }
     // its other ports, beside the first of its devices: two units of one model on one computer aren't told apart by them
     if (mine.length && driver.siblings) {
       const others = driver.siblings.flatMap((s) => s.ports.flatMap((pattern) => pair(pattern).map((p) => ({ role: s.role, label: s.label, ...p }))));
-      if (others.length) mine[0] = { ...mine[0]!, others };
+      if (others.length) mine[0] = { ...mine[0]!, others: [...(mine[0]!.others ?? []), ...others] };
     }
     found.push(...mine);
   }

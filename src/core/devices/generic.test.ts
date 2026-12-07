@@ -7,6 +7,7 @@ import {
   foldFirmware,
   GENERIC_MIDI_DRIVER,
   manufacturerOf,
+  portLabel,
   MIDI_1_0,
   NTS_1_MK2_DRIVER,
   voicesOf,
@@ -108,6 +109,36 @@ describe('the generic driver: a MIDI device no driver knows yet (decision 081)',
     expect(silent.facts).toEqual([{ label: 'Identity', value: 'no reply to the Universal Device Inquiry in a second' }]);
     expect(manufacturerOf([0x00, 0x20, 0x29])).toBe('Focusrite / Novation');
     expect(manufacturerOf([0x7d])).toBe('id 7D');
+  });
+});
+
+describe('ports of one name (Android, decision 081)', () => {
+  it('are one device: the first speaks for it, the rest its own, so no list holds two of one name', () => {
+    const found = discover({
+      inputs: [
+        { id: 'a', name: 'NTS-1 digital kit mkII' },
+        { id: 'b', name: 'NTS-1 digital kit mkII' },
+        { id: 'c', name: 'Mystery' },
+        { id: 'd', name: 'Mystery' },
+      ],
+      outputs: [
+        { id: 'x', name: 'NTS-1 digital kit mkII' },
+        { id: 'y', name: 'NTS-1 digital kit mkII' },
+      ],
+    });
+    expect(found.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id, f.others?.map((o) => [o.role, o.input?.id, o.output?.id])])).toEqual([
+      ['nts-1-mk2', 'NTS-1 digital kit mkII', 'a', 'x', [['more', 'b', 'y']]],
+      ['midi-device', 'Mystery', 'c', undefined, [['more', 'd', undefined]]],
+    ]);
+  });
+
+  it('are labelled by their place where they share a name, as the log and a device page call them', () => {
+    const list = [
+      { id: '1', name: 'L6max' },
+      { id: '2', name: 'L6max' },
+      { id: '3', name: 'NTS-1' },
+    ];
+    expect([portLabel(list, '2'), portLabel(list, '3'), portLabel(list, 'gone')]).toEqual(['L6max #2', 'NTS-1', 'gone']);
   });
 });
 

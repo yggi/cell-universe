@@ -59,7 +59,7 @@
   {#snippet actions()}<a class="small" href={hrefOf('devices')}>All devices</a>{/snippet}
   {#if devices.found.length}
     <ul class="rows">
-      {#each devices.found as f (f.name)}
+      {#each devices.found as f ((f.output ?? f.input)!.id)}
         {@const page = devices.pageFor(f)}
         <li>
           <span class="dot" class:on={!page || devices.reading !== page.name} class:warn={!!page && devices.reading === page.name}></span>
@@ -102,8 +102,9 @@
   {/if}
   {#if clocks.heard.length}
     <ul class="rows" aria-label="Clocks heard">
-      {#each clocks.heard as c (c.port)}
-        {@const page = midiLog.deviceOf(c.port)}
+      {#each clocks.heard as c (c.id)}
+        {@const found = devices.foundAt('rx', c.id)}
+        {@const page = found && devices.pageFor(found)}
         <li>
           <span class="state" title={c.running ? 'Running' : 'Stopped'}>{c.running ? '▶' : '■'}</span>
           <span class="grow" title={c.port}>{page?.title ?? c.port}</span>
