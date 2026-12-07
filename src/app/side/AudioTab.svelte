@@ -5,6 +5,7 @@
   import Icon from '../Icon.svelte';
   import { output } from '../output.svelte';
   import OutputPicker from '../OutputPicker.svelte';
+  import OutputRouting from '../OutputRouting.svelte';
   import { playback } from '../playback.svelte';
   import Readhead from '../Readhead.svelte';
   import { hrefOf, pageHref } from '../route.svelte';
@@ -40,7 +41,7 @@
 
 <Section title="Output">
   <OutputPicker />
-  {#if !output.choosable}<p class="soft small">This browser plays to the system's default output.</p>{/if}
+  <OutputRouting />
 </Section>
 
 <Section title="Audio interfaces">

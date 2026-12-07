@@ -71,6 +71,7 @@ To file on cells as a handshake when cell-universe needs them, not before:
 
 - Whether Chrome on Android offers a directory picker; if not, the tablet's library lives in OPFS alone and reaches the desktop only by sync.
 - Several devices on one tablet: a powered USB hub, tested early.
+- **Choosing the output on Android**: Chrome there can't (decision 046), so first an app that can, to try: SeparateAppSound (github.com/Ziadzero0/SeparateAppSound, open source, Android 12 or later, through Shizuku without root) sends one app's sound to Bluetooth, the jack or USB; whether it tells two USB interfaces apart is not checked. Only then a native shell of our own (`AudioTrack.setPreferredDevice`), a new way of shipping the app.
 
 ## Words
 

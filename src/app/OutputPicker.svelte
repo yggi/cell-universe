@@ -1,14 +1,18 @@
 <script lang="ts">
   // The output what the app renders or synthesises is heard on (decision 046), chosen where notes are sent to be heard:
-  // the same choice as Settings' and a device's "Play through it", shown beside a target that is heard through it.
+  // the same choice as Settings' and a device's "Play through it", shown beside a target that is heard through it; not
+  // shown where the system chooses.
   import { onMount } from 'svelte';
   import { output } from './output.svelte';
+  import { routing } from './routing';
 
   const away = $derived(!!output.label && !output.devices.some((d) => d.label === output.label));
   onMount(() => void (output.choosable && output.list()));
+  // where the system chooses, a list of its default alone is no choice (Chrome for Android)
+  const choice = $derived(output.choosable && routing().by !== 'system');
 </script>
 
-{#if output.choosable}
+{#if choice}
   <label>
     <span class="label">heard on</span>
     <select value={output.label} onchange={(e) => void output.choose(e.currentTarget.value)} aria-label="Audio output">
