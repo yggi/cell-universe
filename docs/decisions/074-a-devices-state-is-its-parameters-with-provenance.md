@@ -1,6 +1,6 @@
 # 074 · A device's state is its parameters, each with where its value came from
 
-**Date:** 2026-12-07 · **Status:** proposed · Follows [cell-universe#62](https://github.com/yggi/cell-universe/issues/62) (its steps 1 and the pure half of 3); builds on [053](053-jacks-bundles-and-modes.md), [055](055-jack-modes-and-a-mixer-followed.md), [056](056-a-mixer-set-presets-and-scenes.md) and [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md)
+**Date:** 2026-12-07 · **Status:** accepted (the owner, 2026-12-07: "setup key approved. device state is ephemeral, unless distilled as a snapshot/preset/scene") · Follows [cell-universe#62](https://github.com/yggi/cell-universe/issues/62) (its steps 1 and the pure half of 3); builds on [053](053-jacks-bundles-and-modes.md), [055](055-jack-modes-and-a-mixer-followed.md), [056](056-a-mixer-set-presets-and-scenes.md) and [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md)
 
 ## Context
 
@@ -62,5 +62,13 @@ The L6max's `MixerState`, `overwrites` and `sent` already do this for one device
 
 ## Consequences
 
-- Nothing on the wire changes, and nothing in the library's format: the state lives in the app (step 2 of #62 moves the L6max's view and the Circuit Tracks' working memory onto it); a setup's `loads` and a state kept on a device page are still open on #62.
+- **A state is ephemeral.** It lives in the app for this visit and is never written as it stands. It lasts only when the person distils it into one of three things:
+  - a **snapshot**: a bundle with the device, read;
+  - a **preset**: a page of values, partial or full, such as the L6max's mixer presets (decision 056) or a Circuit patch;
+  - a **scene**: stored in the device's own slot and recalled by number.
+
+  There is no `state:` key on a device page.
+
+- **A setup's `loads` is approved** (the owner, 2026-12-07): for each device, the preset page or device slot it loads, applied as one diff across devices and asked once. It is a format addition a reader passes by where it is not known, as `places` and `modes` were. `docs/format.md` will gain it with the pull request that reads it (#62 step 4).
+- Nothing on the wire changes yet; step 2 of #62 moves the L6max's view and the Circuit Tracks' working memory onto the state.
 - A driver that declares parameters is checked by `state.test.ts`: unique ids, each on a part it has, each mode it selects one its jack has.
