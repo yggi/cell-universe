@@ -1,6 +1,6 @@
 <script lang="ts">
   // The right pane's tabs (decision 076), each one of the bar's icons: the context, the audio (lit while something plays),
-  // the MIDI (its light and how many devices are online, REC while the log records) and the log (how many notices came
+  // the MIDI (its light and how many devices are online, REC while the log records) and the system (how many notices came
   // since it was last read). In the bar they are icons over the pane; in a drawer, with their names.
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
@@ -12,11 +12,11 @@
   import { sidebar, TAB_NAMES, TABS, type Tab } from '../sidebar.svelte';
 
   let { named = false }: { named?: boolean } = $props();
-  const ICONS: Record<Tab, IconName> = { context: 'info', audio: 'speaker', midi: 'midi', log: 'list' };
+  const ICONS: Record<Tab, IconName> = { context: 'info', audio: 'speaker', midi: 'midi', system: 'settings' };
   const online = $derived(devices.found.length);
   const said = (t: Tab): string => {
     if (t === 'midi') return devices.midi ? `MIDI, ${online} online${midiLog.recording ? ', recording' : ''}` : 'MIDI, not connected';
-    if (t === 'log' && notices.unread) return `Log, ${notices.unread} new`;
+    if (t === 'system' && notices.unread) return `System, ${notices.unread} new`;
     if (t === 'audio' && playback.now) return `Audio, playing ${playback.now.title}`;
     return TAB_NAMES[t];
   };
@@ -39,7 +39,7 @@
       {#if t === 'midi'}
         <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online} class:rec={!!midiLog.recording}></span>
         {#if online && !named}<span class="badge num">{online}</span>{/if}
-      {:else if t === 'log'}
+      {:else if t === 'system'}
         {#if notices.unread}<span class="badge num">{notices.unread > 9 ? '9+' : notices.unread}</span>{:else if session.busy}<span class="led busy"></span>{/if}
       {/if}
     </button>

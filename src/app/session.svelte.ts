@@ -87,7 +87,7 @@ class Session {
     return this.#canMirror && !this.backend;
   }
 
-  /** The tasks running, the latest last, for the log tab. */
+  /** The tasks running, the latest last, for the system tab. */
   get tasks(): readonly TaskWords[] {
     return this.#tasks;
   }

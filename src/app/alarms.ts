@@ -1,6 +1,6 @@
 // A failure never passes silently (decision 081, after cell-universe#60, where two ports of one name crashed the Devices
 // view and the MIDI tab with nothing said): a view that fails, an error nothing caught and a promise nobody awaited each
-// raise an error notice and a line among the problems the log tab lists, the same failure once in a few seconds.
+// raise an error notice and a line among the problems the system tab lists, the same failure once in a few seconds.
 import { notify } from './notify.svelte';
 import { session } from './session.svelte';
 
