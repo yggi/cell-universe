@@ -1,14 +1,14 @@
 // How the app lays itself out (decision 017, after 016): three panes, the library's tree, the open view and its context.
-// A pane the screen has no room for slides in over the view as a drawer: the context below 1360 px (a 10-inch tablet
-// in landscape keeps the tree beside the view), the tree too below 900 px (the tablet in portrait, a phone).
+// A pane the screen has no room for slides in over the view as a drawer: both below 900 px (the tablet in portrait, a
+// phone); above it the tree and the side pane stand beside the view, each sized by its splitter (decision 076).
 import { MediaQuery } from 'svelte/reactivity';
 import { keepText, keptText } from './kept';
 
 /** Room for the tree beside the view. */
 export const treeFixed = new MediaQuery('(min-width: 900px)');
 
-/** Room for the context too. */
-export const contextFixed = new MediaQuery('(min-width: 1360px)');
+/** Room for the side pane too: the same as the tree's, so it stands and is dragged as the tree is, never a modal drawer beside a standing tree. */
+export const contextFixed = treeFixed;
 
 /** A pane's width, dragged by its edge and kept in the browser between visits; a double click puts it back. */
 class PaneWidth {

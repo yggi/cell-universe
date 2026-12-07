@@ -17,7 +17,7 @@ Zoom's operation manuals for the L6 and the L6max are the only MIDI documentatio
 ### 2. Two drivers, one model of the mixer
 
 - `zoom-livetrak-l6` and `zoom-livetrak-l6max` (`src/core/devices/livetrak/`), written once from what differs: six channels or eight, the L6max's SUB OUT, 12 USB channels to the computer or 14 or a stereo mix, scenes A–C or A–D.
-- Found by the Mixer Control Port alone (`L6max Mixer Control Port` on macOS, `MIDIIN2/MIDIOUT2 (ZOOM L6max)` on Windows): the MIDI I/O port is its jacks' interface, an anchor of its USB jack, and the third port is ZOOM L6 Editor's, which "Do not use"; Windows' `MIDIIN2 (…)` and `MIDIOUT2 (…)` now pair as one device, `ZOOM L6max (2)`.
+- Found by the Mixer Control Port alone (`L6max Mixer Control Port` on macOS, `MIDIIN2/MIDIOUT2 (ZOOM L6max)` on Windows): the MIDI I/O port is its jacks' interface, an anchor of its USB jack, and the third port is ZOOM L6 Editor's, which "Do not use"; Windows' `MIDIIN2 (…)` and `MIDIOUT2 (…)` now pair as one device, `ZOOM L6max (2)`; on Android, which names all three `L6max`, the second of them (a port pattern's `nth`, cell-universe#60).
 - Its USB audio claimed by `ZOOM L6` or `ZOOM L6max` before the soundcard, as macOS names it; other systems' labels not stated.
 
 ### 3. Its jacks and what passes them

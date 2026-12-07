@@ -64,18 +64,27 @@ export const baseName = (name: string): string =>
 export function discover(ports: { readonly inputs: readonly Port[]; readonly outputs: readonly Port[] }, drivers: readonly Driver[] = DRIVERS): Found[] {
   const found: Found[] = [];
   const taken = new Set<string>();
-  const matches = (p: Port, pattern: PortPattern) => fitsPort(pattern, p.name, p.manufacturer);
+  // which of the ports of its list sharing its name a port is
+  const nth = (list: readonly Port[], p: Port) => list.filter((q) => q.name === p.name).indexOf(p);
+  const matches = (p: Port, list: readonly Port[], pattern: PortPattern) =>
+    fitsPort(pattern, p.name, p.manufacturer) &&
+    (pattern.nth === undefined || nth(list, p) === pattern.nth) &&
+    (pattern.alike === undefined || list.filter((q) => q.name === p.name).length === pattern.alike);
   for (const driver of drivers)
     for (const pattern of driver.ports) {
       for (const output of ports.outputs) {
-        if (taken.has(`o${output.id}`) || !matches(output, pattern)) continue;
-        const input = ports.inputs.find((i) => !taken.has(`i${i.id}`) && baseName(i.name) === baseName(output.name));
+        if (taken.has(`o${output.id}`) || !matches(output, ports.outputs, pattern)) continue;
+        // its input: the one of its base name, the same one of those alike where the pattern counts them
+        const input = ports.inputs.find(
+          (i) =>
+            !taken.has(`i${i.id}`) && baseName(i.name) === baseName(output.name) && (pattern.nth === undefined || (i.name === output.name && nth(ports.inputs, i) === pattern.nth)),
+        );
         taken.add(`o${output.id}`);
         if (input) taken.add(`i${input.id}`);
         found.push({ driver, name: baseName(output.name), output, ...(input ? { input } : {}) });
       }
       for (const input of ports.inputs) {
-        if (taken.has(`i${input.id}`) || !matches(input, pattern)) continue;
+        if (taken.has(`i${input.id}`) || !matches(input, ports.inputs, pattern)) continue;
         taken.add(`i${input.id}`);
         found.push({ driver, name: baseName(input.name), input });
       }

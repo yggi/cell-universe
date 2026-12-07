@@ -116,6 +116,13 @@ export interface PortPattern {
   readonly pattern: RegExp;
   readonly seen: string;
   readonly except?: RegExp;
+  /**
+   * Which of the ports sharing one name it is, counted from 0 in the order the browser lists them, inputs and outputs
+   * apart: where a system names every port of a device alike (Android names each by the device's product name).
+   */
+  readonly nth?: number;
+  /** How many ports of its list must share the name for the pattern to fit, where `nth` depends on it. */
+  readonly alike?: number;
 }
 
 /** Whether a port's name (or its maker's, for MIDI) fits a driver's pattern. */
