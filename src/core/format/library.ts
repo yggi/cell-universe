@@ -215,6 +215,8 @@ export interface DevicePage extends Common {
   readonly port?: string;
   /** The name its audio ports share, when it is an audio interface (decision 046). */
   readonly audio?: string;
+  /** The firmware it runs, `<line>@<version>`, as said or last read (decision 077). */
+  readonly firmware?: string;
 }
 
 /**
@@ -602,7 +604,10 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       ...(lists !== undefined ? { lists: lists.filter((k) => (KINDS as readonly string[]).includes(k)) } : {}),
     };
   } else if (kind === 'device') {
-    result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port'), audio: text('audio') }) };
+    const firmware = text('firmware');
+    if (firmware !== undefined && !/^[a-z0-9][a-z0-9.-]*@[^\s@]+$/i.test(firmware))
+      bad('firmware', `\`firmware\` is ${JSON.stringify(firmware)}: a release is \`<line>@<version>\`, as \`novation-circuit-tracks@1.2\``);
+    result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port'), audio: text('audio'), firmware }) };
   } else if (kind === 'crate') {
     const order = (CRATE_ORDERS as readonly unknown[]).includes(fm.order) ? (fm.order as CrateOrder) : undefined;
     result = { ...common(), kind, members: links('members', true), ...defined({ order }) };

@@ -7,11 +7,13 @@ import {
   newNote,
   parseQuery,
   normalTags,
+  releaseOf,
   referencesTo,
   withKey,
   withQuery,
   withTags,
   withTitle,
+  type DevicePage,
   type LibraryFile,
   type LibraryPage,
   type RepositoryPage,
@@ -294,6 +296,7 @@ export const PROTECTED = new Set([
   'placements',
   'driver',
   'port',
+  'firmware',
 ]);
 
 /** A key of the page's own set, changed or taken out (undefined); quiet, since the field shows it. */
@@ -301,3 +304,25 @@ export const setProperty = (page: LibraryPage, key: string, value: string | numb
   PROTECTED.has(key)
     ? Promise.reject(new Error(`${key} is the format's: it changes by its own control.`))
     : editPage('Saving…', page, (t) => withKey(t, key, value), value === undefined ? `${key} taken out of ${page.title}.` : `${page.title}: ${key} is ${value}.`);
+
+/** What a device runs kept on its page (decision 077), said or as read, or taken out so its driver's own is assumed again; with an Undo. */
+export const setFirmware = (page: DevicePage, release: string | undefined, say: string) =>
+  release === page.firmware ? Promise.resolve(true) : editPage('Saving…', page, (t) => withKey(t, 'firmware', release), say);
+
+/** What a device runs, said by the person: a release `<line>@<version>`, those its driver knows offered; empty, its driver's own assumed. */
+export async function askFirmware(page: DevicePage, known: readonly string[]): Promise<void> {
+  const t = await dialogs.text({
+    title: `What ${page.title} runs`,
+    body: 'Its firmware release, as <line>@<version>. What it can do is its driver’s, and a release its driver doesn’t know is shown as taken for one it does. Left empty, its driver’s own is assumed.',
+    label: 'Firmware',
+    value: page.firmware ?? '',
+    ...(known[0] ? { placeholder: known[0] } : {}),
+    suggestions: known,
+    empty: true,
+    check: (s) => (!s.trim() || releaseOf(s) ? null : 'a release is <line>@<version>, as novation-circuit-tracks@1.2'),
+    confirm: 'Say',
+  });
+  if (t === null) return;
+  const release = t.trim() || undefined;
+  await setFirmware(page, release, release ? `${page.title} runs ${release}, as you said.` : `${page.title}’s firmware is assumed again.`);
+}

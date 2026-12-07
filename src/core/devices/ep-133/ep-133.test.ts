@@ -96,6 +96,8 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
     expect(state.placements[33]!.slot).toBe('034');
     expect(state.held).toEqual([]);
     expect(state.facts).toContainEqual({ label: 'OS', value: '2.5.1' });
+    // the OS its release on TE's stock line (decision 077)
+    expect(state.firmware).toBe('te-ep-133@2.5.1');
     expect(state.facts).toContainEqual({ label: 'Sounds', value: '34 (1.30 MB)' });
     expect(state.facts.map((f) => f.label)).not.toContain('Serial');
     expect(progress.at(-1)).toEqual({ phase: 'naming', done: 34, total: 34, current: '034 micro kick' });

@@ -11,6 +11,8 @@ import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from './sound';
 import { CIRCUIT_TRACKS_CLOCK, CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './clock';
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_THROUGH } from './jacks';
 import type { Driver, DeviceState, Held, Link } from '../driver';
+import { foldFirmware, type Firmware, type Hardware } from '../firmware';
+import { MIDI_1_0 } from '../generic';
 import { readPatchSysex } from '../../circuit/patch';
 import { CIRCUIT_ENGINE, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
@@ -41,11 +43,11 @@ export const heldPatch = (synth: 0 | 1, bytes: Uint8Array, name: string, categor
   bytes,
 });
 
-export const CIRCUIT_TRACKS_DRIVER: Driver = {
+/** What no firmware changes: its ports, its other ports, its jacks, its rate and its recovery (decision 077). */
+export const CIRCUIT_TRACKS_HARDWARE: Hardware = {
   id: 'circuit-tracks',
   name: 'Circuit Tracks',
   maker: 'Novation',
-  engines: ['circuit'],
   sampleRate: SAMPLE_RATE,
   recovery: 'the previous pack kept as a backup by Components; a bootloader at power-on with Scales + Preset + Note',
   ports: [
@@ -64,44 +66,95 @@ export const CIRCUIT_TRACKS_DRIVER: Driver = {
       ports: [{ pattern: /circuit\s*tracks/i, seen: 'any other port of its name' }],
     },
   ],
-  read: readCircuitTracks,
   jacks: CIRCUIT_TRACKS_JACKS,
   through: CIRCUIT_TRACKS_THROUGH,
-  parameters: [...CIRCUIT_TRACKS_CLOCK_PARAMETERS, ...CIRCUIT_TRACKS_SOUND_PARAMETERS],
-  // a patch page loaded whole into a synth, as the working memory's Load does (decision 045, cell-universe#93)
-  wholePresets: {
-    fits: isCircuitPatch,
-    parts: ['synth1', 'synth2'],
-    says: 'the whole patch by Replace Current Patch, into working memory only; what the synth plays is read and kept as a snapshot first, and Undo loads it back',
-  },
-  clock: CIRCUIT_TRACKS_CLOCK,
-  probe: async (link) => !!(await currentPatch(link, 0)),
-  trigger: { channel: 10, note: 60, velocity: 100, seen: "Novation's Programmer's Reference Guide v3, p. 11: Drum 1 is note 60 on channel 10, its default" },
-  remoteControl: CIRCUIT_TRACKS_CONTROL,
-  samples: {
-    slots: { first: 1, last: 64, digits: 2 },
-    pull: { via: 'file', how: 'a .circuittrackspack read into the library, its 64 samples each a recording (decision 009)', standing: 'done' },
-    send: { via: 'file', how: 'a pack composed here, every sample rendered at 48 kHz, sent with Novation Components (decision 009)', standing: 'done' },
-  },
-  capabilities: [
-    { what: 'Packs read into the library', tier: 'read', standing: 'done', via: '.circuittrackspack files' },
-    { what: 'Packs composed and built', tier: 'read', standing: 'done', via: 'a file, sent with Novation Components (decision 009)', issue: '#4' },
-    { what: "Synth 1's and 2's current patches read", tier: 'read', standing: 'done', via: "the Programmer's Reference Guide, p. 14" },
+};
+
+/**
+ * Novation's stock line, one release so far: 1.2, the latest Novation announced (novationmusic.com, "Circuit Tracks 1.2
+ * Firmware update", 2022-12), assumed until a unit's is read or said (decision 077); every feature here read from the
+ * Programmer's Reference Guide v3. 1.1.5's sample time and 1.2's mutes in scenes touch nothing this driver does, so the
+ * releases before it are left out until something here differs by them.
+ */
+export const CIRCUIT_TRACKS_STOCK: Firmware = {
+  id: 'novation-circuit-tracks@1.2',
+  line: 'novation-circuit-tracks',
+  version: '1.2',
+  seen: 'novationmusic.com, "Circuit Tracks 1.2 Firmware update"; its features Novation\'s Programmer\'s Reference Guide v3, read',
+  base: MIDI_1_0,
+  // the guide documents no identity reply, so no Universal Device Inquiry is sent
+  removes: ['identity'],
+  replaces: [
     {
-      what: "Played live: the eight tracks' pads and macros as the face stands, the drums' and project's parameters (a remote control)",
-      tier: 'spec',
-      standing: 'done',
-      via: "the Programmer's Reference Guide, pp. 3–11 (decision 020)",
+      id: 'notes',
+      capability: {
+        what: "Played live: the eight tracks' pads and macros as the face stands, the drums' and project's parameters (a remote control)",
+        tier: 'spec',
+        standing: 'done',
+        via: "the Programmer's Reference Guide, pp. 3–11 (decision 020)",
+      },
+      gives: {
+        remoteControl: CIRCUIT_TRACKS_CONTROL,
+        trigger: { channel: 10, note: 60, velocity: 100, seen: "Novation's Programmer's Reference Guide v3, p. 11: Drum 1 is note 60 on channel 10, its default" },
+      },
+    },
+  ],
+  adds: [
+    {
+      id: 'packs',
+      capability: { what: 'Packs read into the library', tier: 'read', standing: 'done', via: '.circuittrackspack files' },
+      gives: {
+        engines: ['circuit'],
+        samples: {
+          slots: { first: 1, last: 64, digits: 2 },
+          pull: { via: 'file', how: 'a .circuittrackspack read into the library, its 64 samples each a recording (decision 009)', standing: 'done' },
+          send: { via: 'file', how: 'a pack composed here, every sample rendered at 48 kHz, sent with Novation Components (decision 009)', standing: 'done' },
+        },
+      },
     },
     {
-      what: 'A patch loaded into synth 1 or 2 (working memory, no flash), what it held kept first, read back to check',
-      tier: 'spec',
-      standing: 'done',
-      via: "the Programmer's Reference Guide, pp. 13–14 (decision 045)",
-      issue: '#5',
+      id: 'packs-built',
+      capability: { what: 'Packs composed and built', tier: 'read', standing: 'done', via: 'a file, sent with Novation Components (decision 009)', issue: '#4' },
+      gives: {},
     },
-    { what: 'A patch edited, live on a synth or as a page', tier: 'spec', standing: 'done', via: "the Programmer's Reference Guide, pp. 3–8 (decision 045)" },
-    { what: "The pack's slots listed", tier: 'replay', standing: 'planned', via: "Components' file session, as namirsab recorded it" },
-    { what: 'Packs sent', tier: 'replay', standing: 'planned', via: "Components' traffic recorded and replayed", issue: '#5' },
+    {
+      id: 'patches-read',
+      capability: { what: "Synth 1's and 2's current patches read", tier: 'read', standing: 'done', via: "the Programmer's Reference Guide, p. 14" },
+      gives: { read: readCircuitTracks, probe: async (link) => !!(await currentPatch(link, 0)) },
+    },
+    {
+      id: 'patch-load',
+      capability: {
+        what: 'A patch loaded into synth 1 or 2 (working memory, no flash), what it held kept first, read back to check',
+        tier: 'spec',
+        standing: 'done',
+        via: "the Programmer's Reference Guide, pp. 13–14 (decision 045)",
+        issue: '#5',
+      },
+      gives: {
+        // a patch page loaded whole into a synth, as the working memory's Load does (decision 045, cell-universe#93)
+        wholePresets: {
+          fits: isCircuitPatch,
+          parts: ['synth1', 'synth2'],
+          says: 'the whole patch by Replace Current Patch, into working memory only; what the synth plays is read and kept as a snapshot first, and Undo loads it back',
+        },
+      },
+    },
+    {
+      id: 'patch-edit',
+      capability: { what: 'A patch edited, live on a synth or as a page', tier: 'spec', standing: 'done', via: "the Programmer's Reference Guide, pp. 3–8 (decision 045)" },
+      gives: {},
+    },
+    {
+      id: 'slots-listed',
+      capability: { what: "The pack's slots listed", tier: 'replay', standing: 'planned', via: "Components' file session, as namirsab recorded it" },
+      gives: {},
+    },
+    { id: 'packs-sent', capability: { what: 'Packs sent', tier: 'replay', standing: 'planned', via: "Components' traffic recorded and replayed", issue: '#5' }, gives: {} },
+    // its clock (decision 080) and its synths', drums' and patch selects' parameters (decision 074), the guide's
+    { id: 'clock', gives: { clock: CIRCUIT_TRACKS_CLOCK, parameters: CIRCUIT_TRACKS_CLOCK_PARAMETERS } },
+    { id: 'sound', gives: { parameters: CIRCUIT_TRACKS_SOUND_PARAMETERS } },
   ],
 };
+
+export const CIRCUIT_TRACKS_DRIVER: Driver = foldFirmware(CIRCUIT_TRACKS_HARDWARE, CIRCUIT_TRACKS_STOCK);

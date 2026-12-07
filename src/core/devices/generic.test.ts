@@ -4,6 +4,7 @@ import {
   devicePage,
   discover,
   driverWords,
+  firmwareKnown,
   foldFirmware,
   GENERIC_MIDI_DRIVER,
   manufacturerOf,
@@ -16,7 +17,15 @@ import {
   type Feature,
   type Firmware,
   type Link,
+  CIRCUIT_TRACKS_DRIVER,
+  CIRCUIT_TRACKS_SOUND_PARAMETERS,
+  EP_133_DRIVER,
+  EP133_PARAMETERS,
+  LIVETRAK_L6_DRIVER,
+  LIVETRAK_L6MAX_DRIVER,
 } from './index';
+import { CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './circuit-tracks/clock';
+import { EP133_CLOCK_PARAMETERS } from './ep-133/clock';
 
 function fake(answer: (sent: Uint8Array) => Uint8Array | null): Link & { sent: number[][] } {
   const sent: number[][] = [];
@@ -175,5 +184,42 @@ describe('the NTS-1 digital kit mkII on the generic line (decision 081)', () => 
     expect(NTS_1_MK2_DRIVER.read).toBe(GENERIC_MIDI_DRIVER.read);
     expect(NTS_1_MK2_DRIVER.capabilities.map((c) => c.standing)).toEqual(['done', 'done', 'done', 'planned']);
     expect(NTS_1_MK2_DRIVER.engines).toEqual(['logue']);
+  });
+});
+
+describe('the drivers written before the fold are hardware on stock lines (decision 077, cell-universe#86 step 1)', () => {
+  it('each on MIDI 1.0, taking away or replacing what its maker doesn’t document as MIDI 1.0 has it', () => {
+    const lines = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER].map((d) => [d.id, d.firmware?.chain, d.firmware?.features.slice(0, 2)]);
+    expect(lines).toEqual([
+      ['circuit-tracks', ['midi@1.0', 'novation-circuit-tracks@1.2'], ['notes', 'listened']],
+      ['ep-133', ['midi@1.0', 'te-ep-133@unread'], ['identity', 'notes']],
+      ['zoom-livetrak-l6', ['midi@1.0', 'zoom-livetrak-l6@unread'], ['listened', 'found']],
+      ['zoom-livetrak-l6max', ['midi@1.0', 'zoom-livetrak-l6max@unread'], ['listened', 'found']],
+    ]);
+    // Novation and Zoom document no identity reply, so their Read never sends the inquiry; the L6s are played no notes
+    expect(CIRCUIT_TRACKS_DRIVER.read).not.toBe(GENERIC_MIDI_DRIVER.read);
+    expect([LIVETRAK_L6_DRIVER.read, LIVETRAK_L6MAX_DRIVER.read, LIVETRAK_L6MAX_DRIVER.remoteControl]).toEqual([undefined, undefined, undefined]);
+    // what each feature gives kept: the parameters gathered from its features in their order
+    expect(CIRCUIT_TRACKS_DRIVER.parameters).toEqual([...CIRCUIT_TRACKS_CLOCK_PARAMETERS, ...CIRCUIT_TRACKS_SOUND_PARAMETERS]);
+    expect(EP_133_DRIVER.parameters).toEqual([...EP133_PARAMETERS, ...EP133_CLOCK_PARAMETERS]);
+  });
+});
+
+describe('what a unit runs and how that is known (decision 077, cell-universe#86 step 2)', () => {
+  it('read this visit, else said on its page, else its driver’s own release assumed', () => {
+    expect(firmwareKnown(EP_133_DRIVER, {})).toEqual({ release: 'te-ep-133@unread', how: 'assumed', folded: 'te-ep-133@unread' });
+    // any version of a line read only as `unread`: no note
+    expect(firmwareKnown(EP_133_DRIVER, { firmware: 'te-ep-133@2.0' }, 'te-ep-133@2.5.1')).toEqual({ release: 'te-ep-133@2.5.1', how: 'read', folded: 'te-ep-133@unread' });
+    expect(firmwareKnown(EP_133_DRIVER, { firmware: 'te-ep-133@2.0' })).toMatchObject({ release: 'te-ep-133@2.0', how: 'said' });
+  });
+
+  it('a release or a line its driver doesn’t know is taken as its own, and said so', () => {
+    expect(firmwareKnown(CIRCUIT_TRACKS_DRIVER, { firmware: 'novation-circuit-tracks@1.1.5' })?.note).toBe(
+      'novation-circuit-tracks 1.1.5 isn’t a release its driver knows: taken as novation-circuit-tracks@1.2',
+    );
+    expect(firmwareKnown(CIRCUIT_TRACKS_DRIVER, { firmware: 'circuit-hacks@1.0' })?.note).toBe(
+      'circuit-hacks is a line its driver doesn’t know: taken as novation-circuit-tracks@1.2 until its driver knows it',
+    );
+    expect(firmwareKnown({}, { firmware: 'x@1' })).toBeNull();
   });
 });

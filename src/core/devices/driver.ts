@@ -109,6 +109,8 @@ export interface DeviceState {
   readonly placements: readonly Placement[];
   /** What could not be read, in words. */
   readonly problems: readonly string[];
+  /** The firmware release it said it runs, `<line>@<version>` (decision 077), where its read asks it. */
+  readonly firmware?: string;
 }
 
 /** A port's name a driver knows its device by, with where it was seen; one it fits but `except` does not. */

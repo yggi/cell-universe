@@ -105,7 +105,27 @@ try {
     for await (const [n] of dir.entries()) if (n.endsWith('.md')) return n.slice(0, -3);
   });
   await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
-  await page.getByText(/midi@1\.0 → korg-nts-1-mk2@unread/).waitFor({ timeout: 10000 });
+  const firmware = page.locator('dd.firmware');
+  await firmware.getByText('korg-nts-1-mk2@unread', { exact: true }).waitFor({ timeout: 10000 });
+  expect(/assumed/.test(await firmware.innerText()), 'its release assumed');
+  expect(/Its features: midi@1\.0 → korg-nts-1-mk2@unread/.test((await firmware.getAttribute('title')) ?? ''), 'its chain from MIDI 1.0 on its firmware');
+
+  step('what it runs said, kept on its page as firmware:, and undone (decision 077)');
+  await firmware.getByRole('button', { name: 'Say…' }).click();
+  await page.getByRole('dialog').getByLabel('Firmware').fill('korg-nts-1-mk2@1.0');
+  await page.getByRole('dialog').getByRole('button', { name: 'Say' }).click();
+  await firmware.getByText('korg-nts-1-mk2@1.0', { exact: true }).waitFor({ timeout: 10000 });
+  expect(/said/.test(await firmware.innerText()), 'its release said');
+  const pageText = () =>
+    page.evaluate(async (n) => {
+      const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
+      return (await (await dir.getFileHandle(`${n}.md`)).getFile()).text();
+    }, name);
+  expect(/\nfirmware: korg-nts-1-mk2@1\.0\n/.test(await pageText()), 'firmware: kept on its page');
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+z');
+  await firmware.getByText('korg-nts-1-mk2@unread', { exact: true }).waitFor({ timeout: 10000 });
+  expect(!/firmware:/.test(await pageText()), 'undone, its page as it was');
 
   step('Read: the Universal Device Inquiry sent by its second port, the reply named Korg');
   await page.getByRole('button', { name: /^Read/ }).first().click();
