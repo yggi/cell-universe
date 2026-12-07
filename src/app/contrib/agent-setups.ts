@@ -26,7 +26,7 @@ import { channelsSet } from '../drivers/channels';
 import { notify } from '../notify.svelte';
 import { deviceNamed, infoOf } from '../sequence.svelte';
 import { session } from '../session.svelte';
-import { setups, type Graph, type SetupShape } from '../setups.svelte';
+import { setups, type Edit, type Graph, type SetupShape } from '../setups.svelte';
 import { agentChange, open } from './agent-changes';
 import type { AgentTool } from './types';
 
@@ -345,14 +345,89 @@ const setupAddRoute: AgentTool = {
       page.routes.some((r) => r.from === route.from && r.to === route.to && r.signal === route.signal && (r.out ?? '') === (route.out ?? '') && (r.in ?? '') === (route.in ?? ''))
     )
       return said(`${page.title} has that route already.`, {});
-    const { rule, say } = setups.routeAdded(page, route);
-    const c = await agentChange('The agent is adding a route…', async () => {
-      const r = rule(await session.textOf(page.name));
-      if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
-      return { say, write: [{ path: `${page.name}.md`, data: r.text }] };
-    });
-    return said(c ? `${c.what} (change ${c.id}; undo it with undo_change).` : 'Nothing changed.', { ...(c ? { change: c.id } : {}), route });
+    return edited(page, setups.routeAdded(page, route), 'The agent is adding a route…', { route });
   },
 };
 
-export const agentSetups: readonly AgentTool[] = [setupRead, setupPaths, setupCheck, midiListen, setupAddRoute];
+/** A setup's page changed by a rule the person's own buttons use, as the agent's change. */
+async function edited(page: SetupPage, { rule, say }: Edit, doing: string, data: Record<string, unknown> = {}) {
+  const c = await agentChange(doing, async () => {
+    const r = rule(await session.textOf(page.name));
+    if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
+    return { say, write: [{ path: `${page.name}.md`, data: r.text }] };
+  });
+  return said(c ? `${c.what} (change ${c.id}; undo it with undo_change).` : 'Nothing changed.', { ...(c ? { change: c.id } : {}), ...data });
+}
+
+/** A saved setup, which only a saved one can be changed. */
+function savedOf(name: unknown): SetupPage {
+  if (name === undefined || name === 'current') throw new Error('Only a saved setup is changed: setup_save saves the current one.');
+  return setupOf(name).page!;
+}
+
+const setupSave: AgentTool = {
+  name: 'setup_save',
+  title: 'Save the current setup',
+  description:
+    'Saves the current setup (the devices plugged in now) as a setup page of that title, so routes can be added to it; a change the person can undo. Its name is given back for the other setup tools.',
+  input: { type: 'object', properties: { title: { type: 'string', description: 'Its title, e.g. "Studio"' } }, required: ['title'], additionalProperties: false },
+  run: async (args) => {
+    open();
+    const title = String(args.title ?? '').trim();
+    if (!title) throw new Error('A setup needs a title.');
+    const { name, file } = setups.saved(title, setups.current());
+    const c = await agentChange('The agent is saving a setup…', () => ({ say: `Saved the setup ${title} as ${name}.`, write: [file] }));
+    return said(c ? `${c.what} (change ${c.id}; undo it with undo_change).` : 'Nothing changed.', { setup: name, ...(c ? { change: c.id } : {}) });
+  },
+};
+
+const setupRemoveRoute: AgentTool = {
+  name: 'setup_remove_route',
+  title: 'Take a route off a saved setup',
+  description: 'Takes a route off a saved setup’s page, by its wire’s key as setup_read gives it; a change the person can undo.',
+  input: {
+    type: 'object',
+    properties: { setup: { type: 'string', description: 'A saved setup’s page or title' }, wire: { type: 'string', description: 'The route’s wire key' } },
+    required: ['setup', 'wire'],
+    additionalProperties: false,
+  },
+  run: async (args) => {
+    open();
+    const page = savedOf(args.setup);
+    const wire = setups.graph(page).wires.find((w) => w.key === String(args.wire));
+    if (!wire?.route) throw new Error(`${page.title} has no route ${String(args.wire)}: setup_read gives its wires, a USB cable’s are derived, not routes.`);
+    return edited(page, setups.routeRemoved(page, wire.route), 'The agent is taking a route off…');
+  },
+};
+
+const setupSetMode: AgentTool = {
+  name: 'setup_set_mode',
+  title: 'Use a jack in another mode',
+  description:
+    'Uses a device’s jack in another of the modes its driver declares, in a saved setup (a MIDI Thru as Thru or as a duplicate of the Out, a USB port’s audio channels), as setup_read lists them; what passes through follows. It changes the setup’s page, not the device: the person sets the device itself. A change the person can undo.',
+  input: {
+    type: 'object',
+    properties: {
+      setup: { type: 'string', description: 'A saved setup’s page or title' },
+      device: { type: 'string', description: 'The device (page or title)' },
+      jack: { type: 'string', description: 'The jack, by id or label' },
+      mode: { type: 'string', description: 'The mode, by id or label' },
+    },
+    required: ['setup', 'device', 'jack', 'mode'],
+    additionalProperties: false,
+  },
+  run: async (args) => {
+    open();
+    const page = savedOf(args.setup);
+    const graph = setups.graph(page);
+    const node = graph.nodes.find((n) => n.id === nodeOf(graph, args.device))!;
+    const w = (v: unknown) => String(v).toLowerCase();
+    const jack = node.jacks.find((j) => j.id.toLowerCase() === w(args.jack) || j.label.toLowerCase() === w(args.jack));
+    if (!jack) throw new Error(`${node.title} has no jack ${String(args.jack)}; its jacks: ${node.jacks.map((j) => j.label).join(', ')}.`);
+    const mode = jack.modes.find((m) => m.id.toLowerCase() === w(args.mode) || m.label.toLowerCase() === w(args.mode));
+    if (!mode) throw new Error(`${node.title}'s ${jack.label} has no mode ${String(args.mode)}; its modes: ${jack.modes.map((m) => m.label).join(', ')}.`);
+    return edited(page, setups.modeChanged(page, node, jack, mode.id), 'The agent is changing a jack’s mode…');
+  },
+};
+
+export const agentSetups: readonly AgentTool[] = [setupRead, setupPaths, setupCheck, midiListen, setupSave, setupAddRoute, setupRemoveRoute, setupSetMode];
