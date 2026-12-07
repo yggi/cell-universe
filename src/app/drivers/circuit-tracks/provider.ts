@@ -146,7 +146,7 @@ export const circuitTracks: Provider = {
     loadInto(1),
     action({
       id: 'ct-read-synths',
-      do: 'keep',
+      do: 'edit',
       on: 'page',
       label: 'Read the synths',
       icon: 'sync',
@@ -173,7 +173,7 @@ export const circuitTracks: Provider = {
     // on a Circuit Tracks' Do page (decision 090): a patch made for it, a pack composed for it
     action({
       id: 'ct-new-patch-for',
-      do: 'create',
+      do: 'edit',
       on: 'page',
       label: 'New patch',
       icon: 'plus',
@@ -188,7 +188,7 @@ export const circuitTracks: Provider = {
     }),
     action({
       id: 'ct-compose-for',
-      do: 'create',
+      do: 'edit',
       on: 'page',
       label: 'Compose a pack',
       icon: 'compose',

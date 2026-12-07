@@ -86,7 +86,7 @@ export const bodies: Provider = {
     block({
       id: 'firmware',
       side: 'do',
-      do: { group: 'firmware', label: 'Firmware', icon: 'sync', brief: (s) => (s.page.kind === 'device' ? (s.page.firmware ?? driverOf(s.page.driver)?.firmware?.id) : undefined) },
+      do: { group: 'manage', label: 'Firmware', icon: 'sync', brief: (s) => (s.page.kind === 'device' ? (s.page.firmware ?? driverOf(s.page.driver)?.firmware?.id) : undefined) },
       on: 'page',
       order: 70,
       when: (s) => s.page.kind === 'device' && !!driverOf(s.page.driver)?.firmware,
@@ -115,7 +115,7 @@ export const bodies: Provider = {
     block({
       id: 'controls',
       side: 'do',
-      do: { group: 'manage', label: 'Controls', icon: 'settings' },
+      do: { group: 'edit', label: 'Controls', icon: 'settings' },
       on: 'page',
       order: 80,
       when: (s) => s.page.kind === 'device' && speaksMidi(driverOf(s.page.driver)),

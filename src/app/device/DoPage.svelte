@@ -1,6 +1,6 @@
 <script lang="ts">
-  // A device's Do side (decision 090): what can be done with it, a card for each group (Control, Edit, Create, Backup &
-  // restore, Firmware, Manage), each thing in it with how it stands; a thing with a page of its own opens there, an
+  // A device's Do side (decision 090): what can be done with it, a card for each group by when it is safe (Control while
+  // performing, Edit while preparing, Manage never in front of an audience), each thing in it with how it stands; a thing with a page of its own opens there, an
   // action runs from here. A group with nothing in it for this device is left out.
   import type { DevicePage } from '../../core';
   import { activitiesHere, DO_GROUPS, type Activity } from '../contrib';
@@ -20,6 +20,7 @@
     <section class="group" aria-label={g.label}>
       <h2 class="label">{g.label}</h2>
       <p class="soft hint">{g.hint}</p>
+      <p class="when">{g.when}</p>
       <ul>
         {#each g.items as a (a.id)}
           <li>
@@ -59,8 +60,12 @@
   p {
     margin: 0;
   }
-  .hint {
+  .hint,
+  .when {
     font-size: 0.8rem;
+  }
+  .when {
+    color: var(--text);
   }
   ul {
     list-style: none;

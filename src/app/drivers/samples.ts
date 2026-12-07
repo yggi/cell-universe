@@ -59,7 +59,7 @@ export const samplers: Provider = {
   actions: [
     action({
       id: 'pull',
-      do: 'keep',
+      do: 'manage',
       on: 'page',
       label: 'Pull samples',
       icon: 'import',
@@ -70,7 +70,7 @@ export const samplers: Provider = {
     }),
     action({
       id: 'list',
-      do: 'keep',
+      do: 'edit',
       on: 'page',
       label: 'List samples only',
       hint: 'their names and slots, nothing pulled',
@@ -80,7 +80,7 @@ export const samplers: Provider = {
     }),
     action({
       id: 'stop-pull',
-      do: 'keep',
+      do: 'manage',
       on: 'page',
       label: 'Stop pulling',
       icon: 'stop',

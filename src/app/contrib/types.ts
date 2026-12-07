@@ -68,15 +68,16 @@ export type Side = 'on' | 'for' | 'do';
  * What is done with a device, grouped (decision 090): played or set live, a sound edited, something made for it, what it
  * holds kept and given back, its firmware, and how it is reached and named.
  */
-export type DoGroup = 'control' | 'edit' | 'create' | 'keep' | 'firmware' | 'manage';
+export type DoGroup = 'control' | 'edit' | 'manage';
 
-export const DO_GROUPS: readonly { readonly id: DoGroup; readonly label: string; readonly hint: string }[] = [
-  { id: 'control', label: 'Control', hint: 'play it and set it live' },
-  { id: 'edit', label: 'Edit', hint: 'a sound on it, changed' },
-  { id: 'create', label: 'Create', hint: 'something made for it' },
-  { id: 'keep', label: 'Backup & restore', hint: 'what it holds, kept and given back' },
-  { id: 'firmware', label: 'Firmware', hint: 'what it runs' },
-  { id: 'manage', label: 'Manage', hint: 'how it is reached and named' },
+/**
+ * The Do side's groups (decision 090), by when they are safe: Control while performing, Edit while preparing, Manage
+ * never in front of an audience.
+ */
+export const DO_GROUPS: readonly { readonly id: DoGroup; readonly label: string; readonly hint: string; readonly when: string }[] = [
+  { id: 'control', label: 'Control', hint: 'play it, mix it, its effects', when: 'performance tools, while it is connected' },
+  { id: 'edit', label: 'Edit', hint: 'its samples and voices, packs and patches', when: 'preparation, offline too; careful while performing' },
+  { id: 'manage', label: 'Manage', hint: 'backup and restore, firmware, its modes', when: 'not in front of an audience' },
 ];
 
 /** What a block of a device's Do side is (decision 090): a page of its own under the device's Do, in its group. */

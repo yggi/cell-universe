@@ -44,7 +44,7 @@ export const deviceProvider: Provider = {
     action({ id: 'log', on: 'library', label: 'MIDI log', icon: 'log', hint: 'the wire, both ways', views: ['devices'], idle: true, run: () => route.go('midi') }),
     action({
       id: 'read',
-      do: 'keep',
+      do: 'manage',
       on: 'page',
       label: 'Read',
       hint: 'what it holds, as a snapshot',
@@ -55,7 +55,7 @@ export const deviceProvider: Provider = {
     // a device that is an audio interface (decision 046): everything the app plays sent to it, or a take recorded from it
     action({
       id: 'play-through',
-      do: 'manage',
+      do: 'control',
       on: 'page',
       label: 'Play through it',
       icon: 'play',
@@ -69,7 +69,7 @@ export const deviceProvider: Provider = {
     }),
     action({
       id: 'record-from',
-      do: 'create',
+      do: 'edit',
       on: 'page',
       label: 'Record from it',
       icon: 'record',

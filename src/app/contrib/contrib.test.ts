@@ -97,10 +97,10 @@ describe('what the providers offer where', () => {
     const ct = page('devices/ct');
     expect(sidesHere(ct)).toEqual(['on', 'for', 'do']);
     expect(activitiesHere(ct).map((a) => [a.group, a.id, a.block ? 'page' : 'action'])).toEqual([
-      ['create', 'ct-new-patch-for', 'action'],
-      ['create', 'ct-compose-for', 'action'],
-      ['firmware', 'firmware', 'page'],
-      ['manage', 'controls', 'page'],
+      ['edit', 'controls', 'page'],
+      ['edit', 'ct-new-patch-for', 'action'],
+      ['edit', 'ct-compose-for', 'action'],
+      ['manage', 'firmware', 'page'],
       ['manage', 'device-log', 'action'],
     ]);
     expect(sidesHere(page('packs/a'))).toEqual([]);
