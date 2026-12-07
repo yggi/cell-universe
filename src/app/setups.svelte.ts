@@ -51,6 +51,7 @@ import { dialogs } from './dialogs.svelte';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
 import { wholeLoaderOf } from './drivers/wholes';
+import { keepText, keptText } from './kept';
 
 /** A setup's devices and routes: a page's, or the current one's. */
 export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock'>;
@@ -66,6 +67,26 @@ class Setups {
   findings = $state.raw<Readonly<Record<string, string>>>({});
   /** The wire being checked now, by key. */
   checking = $state<string | null>(null);
+  /** The setup last loaded in this browser, by page name (decision 094): its devices are expected, and missed when away. */
+  loaded = $state<string | undefined>(keptText('setup-loaded'));
+
+  /** The loaded setup's page, while it is in the library. */
+  loadedPage(): SetupPage | undefined {
+    const p = this.loaded ? session.library?.pages.get(this.loaded) : undefined;
+    return p?.kind === 'setup' ? (p as SetupPage) : undefined;
+  }
+
+  /** The device pages expected now (decision 094): the loaded setup's, and the clock's leader and followers. */
+  expected(): ReadonlySet<string> {
+    const c = clocks.chosen;
+    return new Set([...(this.loadedPage()?.devices ?? []), ...(c ? [c.leader, ...c.followers] : [])].filter((n) => n !== COMPUTER));
+  }
+
+  /** The loaded setup let go of, or another taken as loaded. */
+  setLoaded(name: string | undefined): void {
+    this.loaded = name;
+    keepText('setup-loaded', name);
+  }
 
   /** The setup of what is plugged in now: every device page online, on the clock the app runs on (decision 080). */
   current(): SetupShape {
@@ -262,6 +283,7 @@ class Setups {
     };
     const c = backs.length || loaded.length ? changes.device(said, undo, by === 'agent' ? 'agent' : 'person') : null;
     notify(said, 'ok', c ? undoAction(() => c.id) : undefined);
+    this.setLoaded(page.name);
     return said;
   }
 

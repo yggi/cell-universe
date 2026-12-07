@@ -1,18 +1,18 @@
 <script lang="ts">
-  // The MIDI tab (decision 076): the connection, the devices on MIDI with their pages, the clocks they
+  // The MIDI tab (decision 076): the connection, the devices on MIDI as a grid of what passes each way (decision 094), the clocks they
   // send, followed, and the MIDI log's last messages, listened to, paused and recorded from here. The clock the app runs
   // on (decision 080): who leads, a device heard sending one offered to lead, and the run the app sends while it leads.
   import { COMPUTER, isStream, positionText } from '../../core';
   import { clocks, DEFAULT_BPM } from '../clock.svelte';
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
-  import DevicePill from '../item/DevicePill.svelte';
   import { keepRecording } from '../keep-trace';
   import { midiLog } from '../midilog.svelte';
   import { playback } from '../playback.svelte';
   import { playClock } from '../player';
   import { hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
+  import MidiGrid from './MidiGrid.svelte';
   import Section from './Section.svelte';
 
   const TAIL = 14;
@@ -35,16 +35,6 @@
     if (bpmText) clocks.setTempo(bpm);
     playClock(bpm);
   }
-  let adding = $state('');
-  async function add(f: (typeof devices.found)[number]) {
-    adding = f.name;
-    try {
-      const audio = devices.companion(f);
-      await devices.add({ midi: f, ...(audio ? { audio } : {}) });
-    } finally {
-      adding = '';
-    }
-  }
 </script>
 
 <Section title="Connection">
@@ -58,20 +48,7 @@
 
 <Section title="Devices">
   {#snippet actions()}<a class="small" href={hrefOf('devices')}>All devices</a>{/snippet}
-  {#if devices.found.length}
-    <ul class="rows">
-      {#each devices.found as f ((f.output ?? f.input)!.id)}
-        {@const page = devices.pageFor(f)}
-        <li>
-          <DevicePill {page} found={page ? undefined : { midi: f }}>
-            {#snippet trail()}{#if !page}<button class="ghost" disabled={adding === f.name || !session.library} onclick={() => void add(f)}>Add</button>{/if}{/snippet}
-          </DevicePill>
-        </li>
-      {/each}
-    </ul>
-  {:else}
-    <p class="soft small">{devices.midi ? 'No device on MIDI. Plug one in; it shows here as it comes.' : 'Connect MIDI to see the devices on it.'}</p>
-  {/if}
+  <MidiGrid />
 </Section>
 
 <Section title="Clock">
