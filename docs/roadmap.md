@@ -47,7 +47,7 @@ Agreed ([repositories.md](repositories.md), [decision 040](decisions/040-reposit
 - Done: the library's writes, each a change in one history (decision 062): tags, a note, a crate and its members, a pack composed.
 - Done: the devices' (decision 063): a device's controls read, one set or played, a slot played, a take recorded, a sequence of these on the app's clock, asked once up front.
 - Done: any device and a setup (decision 064): every kind of control declared, a note on a part; a setup read, its paths found and cables proposed, its wires checked, a device heard, a route added.
-- What lets an agent check what it made: a recording's features, a sweep of knob X with the filter chosen checked as a low-pass cutoff moving.
+- Done: what lets an agent check what it made (decision 065): recordings measured, a measure followed across a sweep's takes; a setup saved, a route taken off, a jack's mode set.
 
 ## 2 · Writing, by replay
 

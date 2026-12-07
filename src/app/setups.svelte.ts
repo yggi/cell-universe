@@ -33,6 +33,8 @@ import { keep } from './changes.svelte';
 
 /** A setup's devices and routes: a page's, or the current one's. */
 export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes'>;
+/** A change to a setup's page: its text's rule, and what it says. */
+export type Edit = { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string };
 /** A setup's graph: its nodes and wires. */
 export type Graph = { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] };
 
@@ -108,16 +110,19 @@ class Setups {
 
   /** Saves a setup as a page under `setups/`, and returns its name. */
   async save(title: string, setup: SetupShape): Promise<string | undefined> {
-    const name = `setups/${slug(title, 'setup')}`;
-    let unique = name;
-    for (let i = 2; session.library?.pages.has(unique); i++) unique = `${name}-${i}`;
+    const { name, file } = this.saved(title, setup);
     const ok = await session.task(`Saving the setup ${title}…`, async () => {
-      await keep({
-        say: `Saved ${unique}.`,
-        write: [{ path: `${unique}.md`, data: writePage({ frontmatter: setupFrontmatter(title, now(), setup), body: 'What is plugged in, and how it is wired.\n' }) }],
-      });
+      await keep({ say: `Saved ${name}.`, write: [file] });
     });
-    return ok ? unique : undefined;
+    return ok ? name : undefined;
+  }
+
+  /** A setup's page as saving writes it, under a name no page has: the person's save and an agent's share it. */
+  saved(title: string, setup: SetupShape): { readonly name: string; readonly file: { readonly path: string; readonly data: string } } {
+    const base = `setups/${slug(title, 'setup')}`;
+    let name = base;
+    for (let i = 2; session.library?.pages.has(name); i++) name = `${base}-${i}`;
+    return { name, file: { path: `${name}.md`, data: writePage({ frontmatter: setupFrontmatter(title, now(), setup), body: 'What is plugged in, and how it is wired.\n' }) } };
   }
 
   /** A route added to a setup's page, its ends among its devices, with an Undo. */
@@ -127,7 +132,7 @@ class Setups {
   }
 
   /** What adding a route does to a setup's page's text, and says: the person's Undo and an agent's change share it. */
-  routeAdded(page: SetupPage, route: Route): { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string } {
+  routeAdded(page: SetupPage, route: Route): Edit {
     const next = { devices: [...new Set([...page.devices, ...[route.from, route.to].filter((n) => n !== COMPUTER)])], routes: [...page.routes, route] };
     const yaml = setupFrontmatter(page.title, '', next);
     return {
@@ -152,22 +157,32 @@ class Setups {
 
   /** A jack used in another of its modes on a setup's page, with an Undo (decision 055); its first mode is written as no entry. */
   setMode(page: SetupPage, node: Node, jack: Jack, mode: string) {
+    const { rule, say } = this.modeChanged(page, node, jack, mode);
+    return editPage('Changing a jack’s mode…', page, rule, say);
+  }
+
+  /** What using a jack in a mode does to a setup's page's text, and says. */
+  modeChanged(page: SetupPage, node: Node, jack: Jack, mode: string): Edit {
     const rest = (page.modes ?? []).filter((m) => !(m.device === node.id && m.jack === jack.id));
     const modes = jack.modes[0]?.id === mode ? rest : [...rest, { device: node.id, jack: jack.id, mode }];
     const label = jack.modes.find((m) => m.id === mode)?.label ?? mode;
     const yaml = modes.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, modes }).modes : undefined;
-    return editPage('Changing a jack’s mode…', page, (t) => withKey(t, 'modes', yaml), `${node.title}'s ${jack.label} is used as ${label} in ${page.title}.`);
+    return { rule: (t) => withKey(t, 'modes', yaml), say: `${node.title}'s ${jack.label} is used as ${label} in ${page.title}.` };
   }
 
   /** A route taken off a setup's page, with an Undo. */
   removeRoute(page: SetupPage, route: Route) {
+    const { rule, say } = this.routeRemoved(page, route);
+    return editPage('Removing a route…', page, rule, say);
+  }
+
+  /** What taking a route off does to a setup's page's text, and says. */
+  routeRemoved(page: SetupPage, route: Route): Edit {
     const routes = page.routes.filter((r) => r !== route);
-    return editPage(
-      'Removing a route…',
-      page,
-      (t) => withKey(t, 'routes', setupFrontmatter(page.title, '', { devices: page.devices, routes }).routes),
-      `Removed the route from ${this.title(route.from)} to ${this.title(route.to)}.`,
-    );
+    return {
+      rule: (t) => withKey(t, 'routes', setupFrontmatter(page.title, '', { devices: page.devices, routes }).routes),
+      say: `Removed the route from ${this.title(route.from)} to ${this.title(route.to)}.`,
+    };
   }
 
   #page(name: string): DevicePage | undefined {

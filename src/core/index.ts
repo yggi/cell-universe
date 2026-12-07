@@ -41,3 +41,4 @@ export * from './seed';
 export * from './agent/tools';
 export * from './agent/sequence';
 export * from './agent/heard';
+export * from './agent/trend';
