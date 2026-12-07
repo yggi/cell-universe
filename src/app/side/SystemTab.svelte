@@ -1,10 +1,17 @@
 <script lang="ts">
-  // The log tab (decision 076): what the app is doing now (its tasks, a device read or pulled, a render, the agent's
-  // link), what went wrong, what it said, the library's changes with their Undo, and how it is doing (long tasks, how
-  // long its tasks took, memory and storage).
+  // The system tab (decision 076): the way to Settings, by its groups, and the theme; what the app is doing now (its
+  // tasks, a device read or pulled, a render, the agent's link), what went wrong, what it said, the library's changes
+  // with their Undo, how it is doing (long tasks, how long its tasks took, memory and storage) and what build it is.
   import NoticeList from '../../ui/NoticeList.svelte';
   import Spinner from '../../ui/Spinner.svelte';
+  import { FORMAT, RENDITION, SEED_VERSION } from '../../core';
   import { agent } from '../agent.svelte';
+  import { BUILD, commitHref } from '../build';
+  import { settingGroups } from '../contrib';
+  import { hrefOf, route } from '../route.svelte';
+  import { sidebar } from '../sidebar.svelte';
+  import { theme } from '../theme.svelte';
+  import { notify } from '../notify.svelte';
   import ChangeList from '../ChangeList.svelte';
   import { devices } from '../devices.svelte';
   import { notices } from '../notify.svelte';
@@ -31,7 +38,48 @@
   });
   const clock = (d: Date) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const took = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
+
+  const groups = settingGroups();
+  // a link followed from the drawer shows its view; the pane beside the view stays
+  const leave = () => (sidebar.drawer = false);
+  const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '?');
+  const short = BUILD.commit?.slice(0, 7);
+  const siblings = Object.entries(BUILD.siblings);
+  /** The build in one line, for a bug report. */
+  const line = [
+    `cell-universe ${BUILD.version}`,
+    BUILD.mode === 'production' ? '' : BUILD.mode,
+    short ? `${short}${BUILD.dirty ? '+changes' : ''}${BUILD.branch ? ` (${BUILD.branch})` : ''}` : 'no commit',
+    `built ${BUILD.built}`,
+    `${FORMAT}, seed ${SEED_VERSION}, rendition ${RENDITION}`,
+    ...siblings.map(([n, t]) => `${n} ${t}`),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(line);
+      notify('The build is copied.');
+    } catch {
+      notify('This browser refused the clipboard.', 'warn');
+    }
+  }
 </script>
+
+<Section title="Settings">
+  {#snippet actions()}<button
+      onclick={() => {
+        leave();
+        route.go('settings');
+      }}
+    >
+      Open
+    </button>{/snippet}
+  <ul class="links" aria-label="Settings by group">
+    {#each groups as g (g.id)}<li><a href={hrefOf('settings', g.id)} onclick={leave}>{g.label}</a></li>{/each}
+  </ul>
+  <label class="theme"><input type="checkbox" checked={theme.mode === 'light'} onchange={() => theme.toggle()} /> Light theme</label>
+</Section>
 
 <Section title="Working">
   {#if working}
@@ -111,7 +159,44 @@
   {/if}
 </Section>
 
+<Section title="Build">
+  {#snippet actions()}<button onclick={copy}>Copy</button>{/snippet}
+  <dl aria-label="This build">
+    <dt>Version</dt>
+    <dd class="num">{BUILD.version}{BUILD.mode === 'production' ? '' : `, ${BUILD.mode === 'development' ? 'dev server' : BUILD.mode}`}</dd>
+    <dt>Commit</dt>
+    <dd class="num">
+      {#if BUILD.commit}<a href={commitHref(BUILD.commit)} target="_blank" rel="noreferrer">{short}</a>{BUILD.dirty ? ' with changes' : ''}{BUILD.branch
+          ? ` on ${BUILD.branch}`
+          : ''}{:else}not known{/if}
+    </dd>
+    {#if BUILD.committed}<dt>Committed</dt>
+      <dd class="num">{when(BUILD.committed)}</dd>{/if}
+    <dt>{BUILD.mode === 'development' ? 'Served since' : 'Built'}</dt>
+    <dd class="num">{when(BUILD.built)}</dd>
+    <dt>Writes</dt>
+    <dd class="num">{FORMAT}, seed {SEED_VERSION}, rendition {RENDITION}</dd>
+    {#each siblings as [name, tag] (name)}<dt>{name}</dt>
+      <dd class="num">{tag}</dd>{/each}
+  </dl>
+</Section>
+
 <style>
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.9rem;
+    list-style: none;
+    margin: 0 0 0.6rem;
+    padding: 0;
+    font-size: 0.85rem;
+  }
+  .theme {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+  }
   .problem {
     overflow-wrap: anywhere;
     font-size: 0.8rem;

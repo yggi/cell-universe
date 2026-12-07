@@ -1,5 +1,5 @@
 // How the app is doing (decision 076): the long tasks the browser saw (over 50 ms, the main thread held), the tasks the
-// app ran and how long each took, and, where the browser says, how much memory and storage it uses. Read in the log tab.
+// app ran and how long each took, and, where the browser says, how much memory and storage it uses. Read in the system tab.
 
 /** A long task the browser reported. */
 export interface LongTask {
