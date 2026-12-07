@@ -8,6 +8,8 @@ import {
   GENERIC_MIDI_DRIVER,
   manufacturerOf,
   portLabel,
+  speakBy,
+  speaksByNumber,
   MIDI_1_0,
   NTS_1_MK2_DRIVER,
   voicesOf,
@@ -113,7 +115,7 @@ describe('the generic driver: a MIDI device no driver knows yet (decision 081)',
 });
 
 describe('ports of one name (Android, decision 081)', () => {
-  it('are one device: the first speaks for it, the rest its own, so no list holds two of one name', () => {
+  it('are one device: one speaks for it, the rest its own, so no list holds two of one name', () => {
     const found = discover({
       inputs: [
         { id: 'a', name: 'NTS-1 digital kit mkII' },
@@ -127,9 +129,32 @@ describe('ports of one name (Android, decision 081)', () => {
       ],
     });
     expect(found.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id, f.others?.map((o) => [o.role, o.input?.id, o.output?.id])])).toEqual([
-      ['nts-1-mk2', 'NTS-1 digital kit mkII', 'a', 'x', [['more', 'b', 'y']]],
+      // the NTS-1 by its second, where the owner's unit sends its keys' notes on Android; a stranger by its first
+      ['nts-1-mk2', 'NTS-1 digital kit mkII', 'b', 'y', [['more', 'a', 'x']]],
       ['midi-device', 'Mystery', 'c', undefined, [['more', 'd', undefined]]],
     ]);
+  });
+
+  it('are spoken by the one the person chooses, by its place among its name', () => {
+    const ports = {
+      inputs: [
+        { id: 'a', name: 'NTS-1 digital kit mkII' },
+        { id: 'b', name: 'NTS-1 digital kit mkII' },
+      ],
+      outputs: [
+        { id: 'x', name: 'NTS-1 digital kit mkII' },
+        { id: 'y', name: 'NTS-1 digital kit mkII' },
+      ],
+    };
+    const [found] = discover(ports);
+    expect(speaksByNumber(found!, ports)).toBe(2);
+    const first = speakBy(found!, 1, ports);
+    expect([first.input?.id, first.output?.id, first.others?.map((o) => o.output?.id)]).toEqual(['a', 'x', ['y']]);
+    expect(speaksByNumber(first, ports)).toBe(1);
+    // a number it hasn't is no choice
+    expect(speakBy(found!, 5, ports)).toBe(found);
+    const [alone] = discover({ inputs: [{ id: 'q', name: 'Some Synth' }], outputs: [] });
+    expect(speaksByNumber(alone!, { inputs: [{ id: 'q', name: 'Some Synth' }], outputs: [] })).toBe(0);
   });
 
   it('are labelled by their place where they share a name, as the log and a device page call them', () => {

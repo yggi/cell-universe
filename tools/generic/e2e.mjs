@@ -1,9 +1,10 @@
 // The generic driver and a device's ports told apart end to end (decision 081), run by hand, not by verify: it needs
 // Chromium and takes about 20 s. Web MIDI is stubbed as Chrome for Android lists the owner's devices (cell-universe#60):
 // the L6max's three ports each named `L6max`, the NTS-1 digital kit mkII, and a synth no driver knows. The L6max is
-// found once by its second port, its other two its own; the NTS-1 is added and its page says its firmware chain; Read
-// asks who it is and names Korg; its keys play a note on channel 1; the stranger is offered as a MIDI device; the NTS-1's
-// two ports of one name are one device, so the devices view, reloaded, and the MIDI tab draw (they once failed on it).
+// found once by its second port, its other two its own; the NTS-1, two ports of one name, found as one speaking by its
+// second (where its keys' notes come in on the owner's unit), added with its firmware chain on its page; Read asks who it
+// is by that port and names Korg; its keys play a note on channel 1 there, then by its first port once the person chooses
+// it; an error nothing caught raises a notice; the devices view, reloaded, and the MIDI tab draw (they once failed).
 // SHOTS=<dir> keeps pictures.
 //   node tools/generic/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -31,9 +32,9 @@ function fakeAndroid() {
       send: (data) => {
         sent.push([id, ...data]);
         // the NTS-1 answers the Universal Device Inquiry as a Korg (its own bytes still to be seen on hardware)
-        if (id === 'out-nts' && data[0] === 0xf0 && data[1] === 0x7e && data[3] === 0x06 && data[4] === 0x01) {
+        if (id === 'out-nts2' && data[0] === 0xf0 && data[1] === 0x7e && data[3] === 0x06 && data[4] === 0x01) {
           const reply = new Uint8Array([0xf0, 0x7e, 0x00, 0x06, 0x02, 0x42, 0x57, 0x01, 0x03, 0x00, 0x01, 0x02, 0x00, 0x00, 0xf7]);
-          setTimeout(() => listeners.forEach((pid, l) => pid === 'in-nts' && l({ data: reply })), 5);
+          setTimeout(() => listeners.forEach((pid, l) => pid === 'in-nts2' && l({ data: reply })), 5);
         }
       },
       clear() {},
@@ -79,52 +80,82 @@ try {
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   await page.addInitScript(fakeAndroid);
 
-  step('the devices view: the L6max once, the NTS-1, and the stranger as a MIDI device; no L6max among the other ports');
+  step('the devices view: the L6max once, the NTS-1 by its second port, and the stranger as a MIDI device; no port left over');
   await page.goto(`http://localhost:${port}/#/devices`);
-  const found = page.locator('ul.found');
-  await found.getByText('NTS-1 digital kit mkII').first().waitFor({ timeout: 30000 });
-  expect((await found.getByText(/^L6max$/).count()) === 1, 'the L6max found once');
-  expect((await found.getByText(/Korg NTS-1 digital kit mkII/).count()) === 1, 'the NTS-1 by its driver');
-  expect((await found.getByText(/a MIDI device no driver knows yet/).count()) === 1, 'the stranger offered as a MIDI device');
+  const card = (what) => page.locator('section.card', { hasText: what });
+  await card('NTS-1').first().waitFor({ timeout: 30000 });
+  expect((await card('LiveTrak L6max').count()) === 1, 'the L6max found once');
+  expect((await card('L6max').getByText('L6max #2').count()) === 1, 'the L6max speaking by its second port');
+  expect((await card('Korg NTS-1 digital kit mkII').count()) === 1, 'the NTS-1 by its driver');
+  expect(
+    (await card('NTS-1')
+      .getByText(/speaks\s*NTS-1 digital kit mkII #2/)
+      .count()) === 1,
+    'the NTS-1 speaking by its second port',
+  );
+  expect((await card('a MIDI device no driver knows yet').count()) === 1, 'the stranger offered as a MIDI device');
   expect((await page.getByText(/Other MIDI ports/).count()) === 0, 'no port left a stranger');
   await shot(page, '1-devices');
 
-  step('the NTS-1 added: its page says how it was found and its firmware chain');
-  await found.locator('li', { hasText: 'NTS-1' }).getByRole('button', { name: /^Add/ }).click();
+  step('the NTS-1 added: its page says where it is and its firmware chain');
+  await card('Korg NTS-1').getByRole('button', { name: 'Add to the library' }).click();
   await page.waitForTimeout(1500);
   const name = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
     for await (const [n] of dir.entries()) if (n.endsWith('.md')) return n.slice(0, -3);
   });
   await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
-  await page.getByText(/Firmware midi@1\.0 → korg-nts-1-mk2@unread/).waitFor({ timeout: 10000 });
+  await page.getByText(/midi@1\.0 → korg-nts-1-mk2@unread/).waitFor({ timeout: 10000 });
 
-  step('Read: the Universal Device Inquiry sent, the reply named Korg');
+  step('Read: the Universal Device Inquiry sent by its second port, the reply named Korg');
   await page.getByRole('button', { name: /^Read/ }).first().click();
   await page.getByText('Korg', { exact: true }).first().waitFor({ timeout: 10000 });
-  const inquiry = await page.evaluate(() => window.__sent.filter((m) => m[0] === 'out-nts' && m[1] === 0xf0));
-  expect(inquiry.length === 1 && inquiry[0].slice(1).join(',') === '240,126,127,6,1,247', `one inquiry to the NTS-1, got ${JSON.stringify(inquiry)}`);
+  const inquiry = await page.evaluate(() => window.__sent.filter((m) => m[1] === 0xf0));
+  expect(
+    inquiry.length === 1 && inquiry[0][0] === 'out-nts2' && inquiry[0].slice(1).join(',') === '240,126,127,6,1,247',
+    `one inquiry by its second port, got ${JSON.stringify(inquiry)}`,
+  );
   await shot(page, '2-nts-1');
 
-  step('its keys: a note on channel 1 and its note off, nothing else sent');
-  const key = page.locator('[data-note], .key, [role="button"][aria-label*="C"]').first();
-  if (await key.count()) {
+  const play = async () => {
+    const key = page.locator('[data-note], .key, [role="button"][aria-label*="C"]').first();
     const box = await key.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.8);
     await page.mouse.down();
     await page.waitForTimeout(150);
     await page.mouse.up();
     await page.waitForTimeout(300);
-    const notes = await page.evaluate(() => window.__sent.filter((m) => m[0] === 'out-nts' && m[1] !== 0xf0).map((m) => m.slice(1)));
-    expect(notes.length >= 1 && (notes[0][0] & 0xf0) === 0x90 && (notes[0][0] & 0x0f) === 0, `a note on channel 1, got ${JSON.stringify(notes)}`);
-    expect(
-      notes.every((m) => (m[0] & 0xf0) === 0x90 || (m[0] & 0xf0) === 0x80),
-      `notes only, got ${JSON.stringify(notes)}`,
-    );
-  } else fail.push('no key to play on its page');
-  const others = await page.evaluate(() => window.__sent.filter((m) => m[0] !== 'out-nts'));
-  expect(others.length === 0, `nothing sent to any other port, got ${JSON.stringify(others)}`);
+  };
+  const notes = (port) => page.evaluate((p) => window.__sent.filter((m) => m[0] === p && m[1] !== 0xf0).map((m) => m.slice(1)), port);
+
+  step('its keys: a note on channel 1 by its second port, notes only');
+  await play();
+  const played = await notes('out-nts2');
+  expect(played.length >= 1 && (played[0][0] & 0xf0) === 0x90 && (played[0][0] & 0x0f) === 0, `a note on channel 1, got ${JSON.stringify(played)}`);
+  expect(
+    played.every((m) => (m[0] & 0xf0) === 0x90 || (m[0] & 0xf0) === 0x80),
+    `notes only, got ${JSON.stringify(played)}`,
+  );
   await shot(page, '3-played');
+
+  step('spoken to by its first port instead, as the person chooses, kept across a reload');
+  await page.locator('label', { hasText: 'speaks by' }).locator('select').selectOption('1');
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.locator('label', { hasText: 'speaks by' }).locator('select').waitFor({ timeout: 30000 });
+  await play();
+  expect((await notes('out-nts')).length >= 1, 'a note by its first port once chosen');
+  const elsewhere = await page.evaluate(() => window.__sent.filter((m) => m[0] !== 'out-nts' && m[0] !== 'out-nts2'));
+  expect(elsewhere.length === 0, `nothing sent to any other device, got ${JSON.stringify(elsewhere)}`);
+
+  step('a failure nothing caught raises an error notice and a problem');
+  await page.evaluate(() =>
+    setTimeout(() => {
+      throw new Error('a test alarm');
+    }),
+  );
+  await page.getByText('Something failed: a test alarm').first().waitFor({ timeout: 5000 });
+  fail.splice(0, fail.length, ...fail.filter((f) => !f.includes('a test alarm')));
 
   step('reloaded on the devices view, then the MIDI tab: each device once, no view failing');
   await page.goto(`http://localhost:${port}/#/devices`);

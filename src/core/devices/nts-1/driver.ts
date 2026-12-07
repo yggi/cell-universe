@@ -13,6 +13,14 @@ export const NTS_1_MK2_HARDWARE: Hardware = {
   maker: 'Korg',
   recovery: 'to be found before any write',
   ports: [
+    // two ports of its name on Android: its own keys' notes arrive on the second (the owner's unit, 2026-12-07), so it speaks by that one
+    {
+      pattern: /^NTS-1 digital\s+kit mkII$/i,
+      system: 'android',
+      nth: 1,
+      alike: 2,
+      seen: 'the owner\'s unit on Chrome for Android, 2026-12-07: two ports named "NTS-1 digital kit mkII", its keys\' notes arriving on the second (cell-universe#60); what the first is for not yet seen',
+    },
     {
       pattern: /^NTS-1 digital\s+kit mkII\b/i,
       seen: 'the owner\'s unit on Chrome for Android, 2026-12-07: "NTS-1 digital kit mkII" (cell-universe#60); other systems not yet seen',
