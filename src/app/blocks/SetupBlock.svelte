@@ -354,7 +354,7 @@
     </ul>
     {#if clock.problems.length}
       <ul class="problems" aria-label="What stands in the clock's way">
-        {#each clock.problems as p (p)}<li class="warn small">{p}</li>{/each}
+        {#each clock.problems as p, i (i)}<li class="warn small">{p}</li>{/each}
       </ul>
     {/if}
   {:else}<p class="soft small">Nobody leads: the devices run on their own clocks, and the app sends none.</p>{/if}
@@ -366,7 +366,7 @@
       </select>
       <input bind:value={out} placeholder="its output (optional)" aria-label="Its output" list="{listId}-outs" />
       <datalist id="{listId}-outs">
-        {#each outs as o (o)}<option value={o}></option>{/each}
+        {#each outs as o, i (i)}<option value={o}></option>{/each}
       </datalist>
       <span>→</span>
       <select bind:value={to} aria-label="Route to">
@@ -374,7 +374,7 @@
       </select>
       <input bind:value={into} placeholder="its input (optional)" aria-label="Its input" list="{listId}-ins" />
       <datalist id="{listId}-ins">
-        {#each ins as o (o)}<option value={o}></option>{/each}
+        {#each ins as o, i (i)}<option value={o}></option>{/each}
       </datalist>
       <select bind:value={signal} aria-label="What the route carries">
         {#each SIGNALS as s (s)}<option value={s}>{SIGNAL_NAMES[s]}</option>{/each}

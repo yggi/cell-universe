@@ -4,10 +4,21 @@
   // its outputs on its right; the computer's USB and its own audio interfaces all on its left, the side its devices
   // stand on. On a setup's page a route is drawn from an output to an input that carries the same.
   import { Handle, Position, type Node, type NodeProps } from '@xyflow/svelte';
-  import { HEAD, ROW } from '../../core';
+  import { HEAD, ROW, type DevicePage, type Driver, type Found } from '../../core';
+  import DeviceIcon from '../item/DeviceIcon.svelte';
 
   type Row = { key: string; label: string; signal: string; title: string; connectable: boolean; source: boolean };
-  type Data = { title: string; sub: string; online: boolean; href?: string; left: Row[]; right: Row[] };
+  type Data = {
+    title: string;
+    sub: string;
+    online: boolean;
+    driver?: Driver | undefined;
+    page?: DevicePage | undefined;
+    found?: Found | undefined;
+    href?: string | undefined;
+    left: Row[];
+    right: Row[];
+  };
   let { data }: NodeProps<Node<Data, 'device'>> = $props();
   const height = $derived(HEAD + ROW * Math.max(data.left.length, data.right.length));
   const top = (i: number) => HEAD + ROW * i + ROW / 2;
@@ -15,7 +26,7 @@
 
 <div class="node" class:on={data.online} style="height: {height}px">
   <div class="head">
-    <span class="led" title={data.online ? 'plugged in' : 'not plugged in'}></span>
+    <DeviceIcon driver={data.driver} page={data.page} found={data.found} online={data.online} height={30} />
     <span class="text">
       {#if data.href}<a class="title nodrag" href={data.href}>{data.title}</a>{:else}<span class="title">{data.title}</span>{/if}
       {#if data.sub}<span class="sub">{data.sub}</span>{/if}
@@ -70,17 +81,6 @@
     height: 44px;
     padding: 0 0.8rem;
     border-bottom: 1px solid var(--line);
-  }
-  .led {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--faint);
-  }
-  .on .led {
-    background: var(--ok);
-    box-shadow: 0 0 6px var(--ok);
   }
   .text {
     display: flex;

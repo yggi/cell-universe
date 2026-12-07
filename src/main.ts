@@ -5,10 +5,13 @@ import './app/theme.css';
 import './ui/controls.css';
 import App from './App.svelte';
 import { watchErrors } from './app/alarms';
+import { update } from './app/update.svelte';
 
 // a failure anywhere raises a notice, never only the console (decision 081)
 watchErrors();
 mount(App, { target: document.getElementById('app')! });
+// a newer build taken without a manual refresh, which an installed app hasn't (cell-universe#60)
+update.watch();
 
 // Offline for the field: only in a built app, so the dev server is never cached.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => undefined);

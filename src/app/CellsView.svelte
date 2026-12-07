@@ -71,7 +71,7 @@
   <details class="left">
     <summary>{cells.left.length} of your pages left out of cells' layer</summary>
     <ul>
-      {#each cells.left as l (l)}<li>{l}</li>{/each}
+      {#each cells.left as l, i (i)}<li>{l}</li>{/each}
     </ul>
   </details>
 {/if}
@@ -158,7 +158,7 @@
         </dd>
         {#if entry.takes.length}<dt>Takes from</dt>
           <dd>
-            {#each entry.takes as t, i (t)}{i ? ', ' : ''}<button class="link" onclick={() => (open = t)}>{t}</button>{/each}
+            {#each entry.takes as t, i (i)}{i ? ', ' : ''}<button class="link" onclick={() => (open = t)}>{t}</button>{/each}
           </dd>{/if}
       </dl>
       {#if Object.keys(entry.point).length}

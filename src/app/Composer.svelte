@@ -159,8 +159,8 @@
   </div>
   {#if check.problems.length || check.warnings.length}
     <ul class="checks">
-      {#each check.problems as p (p)}<li class="problem">{p}</li>{/each}
-      {#each check.warnings as w (w)}<li class="warning">{w}</li>{/each}
+      {#each check.problems as p, i (i)}<li class="problem">{p}</li>{/each}
+      {#each check.warnings as w, i (i)}<li class="warning">{w}</li>{/each}
     </ul>
   {/if}
 

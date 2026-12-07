@@ -180,7 +180,12 @@ try {
   await mixer.getByText('Scene B').waitFor({ timeout: 5000 });
   out = await sentSince(6);
   expect(JSON.stringify(out) === JSON.stringify([['out2', 0xc2, 1]]), `scene B recalled by Program Change 1: ${JSON.stringify(out)}`);
-  expect(await mixer.getByRole('button', { name: 'D', exact: true }).isDisabled(), "scene D not offered: its number isn't stated");
+  await mixer.getByRole('button', { name: 'D', exact: true }).click();
+  await mixer.getByText('Scene D').waitFor({ timeout: 5000 });
+  out = await sentSince(7);
+  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xc2, 3]]), `scene D recalled by the next Program Change, 3: ${JSON.stringify(out)}`);
+  await mixer.getByRole('button', { name: 'B', exact: true }).click();
+  await mixer.getByText('Scene B').waitFor({ timeout: 5000 });
   await shot(page, '6-scene-b');
 
   step("the presets listed on the device's page, one sent from there");

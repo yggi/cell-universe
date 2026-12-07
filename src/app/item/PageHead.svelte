@@ -16,8 +16,8 @@
 <ViewHead title={page.title} below>
   <span class="line">
     <PlayButton {page} />
-    <KindTag {page} />{#each facts as f (f)}<span class="sep">·</span><span class="num">{f}</span>{/each}
-    {#each page.tags as t (t)}<a class="tag" href={hrefOf('tags', t)}>{t}</a>{/each}
+    <KindTag {page} />{#each facts as f, i (i)}<span class="sep">·</span><span class="num">{f}</span>{/each}
+    {#each page.tags as t, i (i)}<a class="tag" href={hrefOf('tags', t)}>{t}</a>{/each}
   </span>
 </ViewHead>
 

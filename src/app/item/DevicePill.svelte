@@ -6,6 +6,7 @@
   import type { AudioFound, DevicePage, Found } from '../../core';
   import { hrefOf } from '../route.svelte';
   import { deviceAtAGlance } from './device';
+  import DeviceIcon from './DeviceIcon.svelte';
 
   let { page, found, trail }: { page?: DevicePage; found?: { midi?: Found; audio?: AudioFound }; trail?: Snippet } = $props();
   const d = $derived(deviceAtAGlance(page, found));
@@ -13,7 +14,7 @@
 
 <span class="box">
   <span class="pill">
-    <span class="led" class:on={d.online} class:busy={d.reading} title={d.reading ? 'reading' : d.online ? 'online' : 'offline'}></span>
+    <DeviceIcon driver={d.driver} {page} found={d.midi} online={d.online} reading={d.reading} height={20} />
     {#if page}<a class="t" href={hrefOf('devices', page.name)} title={d.title}>{d.title}</a>{:else}<span class="t" title={d.title}>{d.title}</span>{/if}
     <span class="what">{d.what}</span>
     <span class="where num" title={d.ports.map((p) => `${p.role}: ${p.label} (${p.ways})`).join('\n') || d.where}>
@@ -36,20 +37,6 @@
     align-items: center;
     gap: 0.55rem;
     min-width: 0;
-  }
-  .led {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--faint);
-  }
-  .led.on {
-    background: var(--ok);
-    box-shadow: 0 0 6px var(--ok);
-  }
-  .led.busy {
-    background: var(--accent);
   }
   .t {
     flex: 1 1 6rem;

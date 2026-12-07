@@ -26,6 +26,18 @@ export const NTS_1_MK2_HARDWARE: Hardware = {
       seen: 'the owner\'s unit on Chrome for Android, 2026-12-07: "NTS-1 digital kit mkII" (cell-universe#60); other systems not yet seen',
     },
   ],
+  look: {
+    aspect: 2.2,
+    body: '#202124',
+    ink: '#8c9098',
+    parts: [
+      { kind: 'screen', x: 5, y: 6, w: 18, h: 12 },
+      { kind: 'knobs', x: 27, y: 4, w: 44, h: 16, count: 3, fill: '#c8ccd2' },
+      { kind: 'buttons', x: 74, y: 6, w: 22, h: 12, cols: 4, rows: 1 },
+      { kind: 'keys', x: 5, y: 24, w: 90, h: 17, count: 9 },
+    ],
+    seen: "drawn after Korg's pictures: its screen, its knobs, its buttons and its keys' strip",
+  },
 };
 
 /** Korg's stock line, so far its base alone: what it adds is read from Korg's MIDI implementation first. */

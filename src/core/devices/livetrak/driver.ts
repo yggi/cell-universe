@@ -7,6 +7,7 @@
  * sent nothing. Its MIDI implementation chart, port names and audio device name are its operation manuals'
  * [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06], none yet seen on hardware (cell-universe#60).
  */
+import type { DeviceLook } from '../look';
 import type { Driver } from '../driver';
 import { foldFirmware, type Firmware, type Hardware } from '../firmware';
 import { MIDI_1_0 } from '../generic';
@@ -82,6 +83,32 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
     audio: [{ pattern: new RegExp(`^(?:ZOOM )?${m.model}${m.model === 'L6' ? '(?!max)' : ''}\\b`, 'i'), seen: `${M}: "Using with Mac computers", "ZOOM ${m.model}"` }],
     jacks: liveTrakJacks(m),
     through: liveTrakThrough(m),
+    look: liveTrakLook(m),
+  };
+}
+
+const bound = (bind: readonly string[] | undefined) => (bind ? { bind } : {});
+
+/** Its strips as Zoom draws them: three rows of knobs, a mute each and a fader each, the L6max's tied to its mixer's parameters (decision 074). */
+function liveTrakLook(m: LiveTrak): DeviceLook {
+  const strips = m.mono + m.stereo;
+  // only the L6max's mixer is declared as parameters (decision 055); the L6's strips are drawn, tied to nothing
+  const each = (p: string) => (m.model === 'L6max' ? Array.from({ length: strips }, (_, i) => `${p}-${i + 1}`) : undefined);
+  return {
+    aspect: 1.7,
+    body: '#1b1c1f',
+    ink: '#737881',
+    parts: [
+      { kind: 'knobs', x: 4, y: 4, w: 76, h: 9, count: strips, ...bound(each('eq-hi')) },
+      { kind: 'knobs', x: 4, y: 13, w: 76, h: 9, count: strips, ...bound(each('eq-lo')) },
+      { kind: 'knobs', x: 4, y: 22, w: 76, h: 9, count: strips, ...bound(each('pan')) },
+      { kind: 'buttons', x: 4, y: 33, w: 76, h: 5, cols: strips, rows: 1, ...bound(each('mute')), lit: '#ff5a4a' },
+      { kind: 'faders', x: 4, y: 40, w: 76, h: 16, count: strips, ...bound(each('level')) },
+      { kind: 'screen', x: 83, y: 5, w: 13, h: 9 },
+      { kind: 'buttons', x: 83, y: 18, w: 13, h: 12, cols: 2, rows: 2 },
+      { kind: 'faders', x: 83, y: 40, w: 13, h: 16, count: 1 },
+    ],
+    seen: `drawn after Zoom's pictures of the ${m.model}: per strip its knobs, a mute and a fader, the master on the right`,
   };
 }
 

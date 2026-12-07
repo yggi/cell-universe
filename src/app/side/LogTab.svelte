@@ -12,6 +12,7 @@
   import { playback } from '../playback.svelte';
   import { session } from '../session.svelte';
   import Section from './Section.svelte';
+  import { update } from '../update.svelte';
 
   const titleOf = (name: string) => session.library?.pages.get(name)?.title ?? name;
   const mb = (n?: number) => (n === undefined ? '?' : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(2)} GB`);
@@ -32,6 +33,14 @@
   const clock = (d: Date) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const took = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 </script>
+
+<Section title="App">
+  {#snippet actions()}<button onclick={() => update.reload()} title="Load the app again, the newest version if there is one; the library stays">Reload</button>{/snippet}
+  <p class="small">
+    {#if update.newer}<span class="accent">A new version is ready</span> ·
+    {/if}<span class="soft">build</span> <span class="num">{update.build}</span>
+  </p>
+</Section>
 
 <Section title="Working">
   {#if working}
@@ -66,17 +75,15 @@
   {/if}
 </Section>
 
-<Section title="Problems">
-  {#snippet actions()}{#if session.shownProblems.length}<button onclick={() => session.dismissProblems()}>Dismiss</button>{/if}{/snippet}
-  {#if problems.length}
+{#if problems.length}
+  <Section title="Problems">
+    {#snippet actions()}{#if session.shownProblems.length}<button onclick={() => session.dismissProblems()}>Dismiss</button>{/if}{/snippet}
     <ul class="rows" aria-label="Problems">
       {#each problems.slice(0, 30) as p, i (i)}<li class="warn"><span class="problem">{p}</span></li>{/each}
       {#if problems.length > 30}<li class="soft">and {problems.length - 30} more</li>{/if}
     </ul>
-  {:else}
-    <p class="soft small">None.</p>
-  {/if}
-</Section>
+  </Section>
+{/if}
 
 <Section title="Notifications">
   {#snippet actions()}<button onclick={() => notices.clear()} disabled={!notices.history.length}>Clear</button>{/snippet}
@@ -112,6 +119,9 @@
 </Section>
 
 <style>
+  .accent {
+    color: var(--accent);
+  }
   .problem {
     overflow-wrap: anywhere;
     font-size: 0.8rem;

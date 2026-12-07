@@ -11,6 +11,7 @@
   import { askFirmware } from '../pages.svelte';
   import { hrefOf } from '../route.svelte';
   import { deviceAtAGlance } from './device';
+  import DeviceIcon from './DeviceIcon.svelte';
 
   let {
     page,
@@ -31,7 +32,7 @@
 
 <article class="device" class:on={d.online} aria-label={d.title}>
   {#if head}<header>
-      <span class="led" class:on={d.online} class:busy={d.reading} title={d.reading ? 'reading' : d.online ? 'online' : 'offline'}></span>
+      <DeviceIcon driver={d.driver} {page} found={d.midi} online={d.online} reading={d.reading} height={52} />
       <div class="name">
         <h3>
           {#if page}<a href={hrefOf('devices', page.name)}>{d.title}</a>{:else}{d.title}{/if}
@@ -41,39 +42,42 @@
       {#if trail}{@render trail()}{:else if page}<ActionBar subject={{ type: 'page', page }} only={['primary']} keys={false} />{/if}
     </header>{/if}
 
-  <dl>
-    <dt>Where</dt>
-    <dd>
-      {#if d.ports.length}
-        {#each d.ports as p (p.role + p.label)}
-          <span class="chip" class:main={p.role === 'speaks'} title="{p.about} · {p.ways}">
-            <span class="role">{ROLE[p.role] ?? p.role}</span>
-            {p.label}<span class="ways">{p.ways}</span>
-          </span>
-        {/each}
-      {:else}<span class="soft">{d.where}</span>{/if}
-      {#if d.speaks && page}
-        <label class="via" title="Which of its ports of one name it is spoken to and heard by, kept in this browser">
-          speaks by
-          <select value={d.speaks.n} onchange={(e) => devices.speakVia(page, Number((e.currentTarget as HTMLSelectElement).value))}>
-            {#each Array.from({ length: d.speaks.of }, (_, i) => i + 1) as n (n)}<option value={n}>#{n}</option>{/each}
-          </select>
-        </label>
-      {/if}
-    </dd>
-    {#if d.audio}<dt>Audio</dt>
-      <dd><span class="chip">{d.audio}</span></dd>{/if}
-    {#if d.firmware}<dt>Firmware</dt>
-      <dd class="firmware" title="What it can do is its hardware and the firmware it runs (decision 077). Its features: {d.firmware}">
-        {#if d.runs}<span class="mono">{d.runs.release}</span> <span class="soft">{d.runs.how}</span>{#if d.runs.note}<span class="warn small"> · {d.runs.note}</span>{/if}
-          {#if page}<button class="ghost small" onclick={() => askFirmware(page, d.releases)}>Say…</button>{/if}
-        {:else}<span class="mono">{d.firmware}</span> <span class="soft">assumed</span>{/if}
-      </dd>{/if}
-    {#if d.can.all}<dt>Can</dt>
-      <dd title={d.can.list}>
-        <span class="num">{d.can.done}</span> of <span class="num">{d.can.all}</span> things its driver lists{#if d.read}<span class="soft"> · {d.read}</span>{/if}
-      </dd>{/if}
-  </dl>
+  <div class="body">
+    {#if !head}<DeviceIcon driver={d.driver} {page} found={d.midi} online={d.online} reading={d.reading} height={84} />{/if}
+    <dl>
+      <dt>Where</dt>
+      <dd>
+        {#if d.ports.length}
+          {#each d.ports as p (p.role + p.label)}
+            <span class="chip" class:main={p.role === 'speaks'} title="{p.about} · {p.ways}">
+              <span class="role">{ROLE[p.role] ?? p.role}</span>
+              {p.label}<span class="ways">{p.ways}</span>
+            </span>
+          {/each}
+        {:else}<span class="soft">{d.where}</span>{/if}
+        {#if d.speaks && page}
+          <label class="via" title="Which of its ports of one name it is spoken to and heard by, kept in this browser">
+            speaks by
+            <select value={d.speaks.n} onchange={(e) => devices.speakVia(page, Number((e.currentTarget as HTMLSelectElement).value))}>
+              {#each Array.from({ length: d.speaks.of }, (_, i) => i + 1) as n (n)}<option value={n}>#{n}</option>{/each}
+            </select>
+          </label>
+        {/if}
+      </dd>
+      {#if d.audio}<dt>Audio</dt>
+        <dd><span class="chip">{d.audio}</span></dd>{/if}
+      {#if d.firmware}<dt>Firmware</dt>
+        <dd class="firmware" title="What it can do is its hardware and the firmware it runs (decision 077). Its features: {d.firmware}">
+          {#if d.runs}<span class="mono">{d.runs.release}</span> <span class="soft">{d.runs.how}</span>{#if d.runs.note}<span class="warn small"> · {d.runs.note}</span>{/if}
+            {#if page}<button class="ghost small" onclick={() => askFirmware(page, d.releases)}>Say…</button>{/if}
+          {:else}<span class="mono">{d.firmware}</span> <span class="soft">assumed</span>{/if}
+        </dd>{/if}
+      {#if d.can.all}<dt>Can</dt>
+        <dd title={d.can.list}>
+          <span class="num">{d.can.done}</span> of <span class="num">{d.can.all}</span> things its driver lists{#if d.read}<span class="soft"> · {d.read}</span>{/if}
+        </dd>{/if}
+    </dl>
+  </div>
   {#if holding?.facts.length}<Readout facts={holding.facts} small />{/if}
   {#if problems.length}<p class="warn small">{problems.join('; ')}</p>{/if}
 </article>
@@ -113,24 +117,18 @@
     color: var(--soft);
     font-size: 0.85rem;
   }
-  .led {
-    flex: none;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--faint);
-  }
-  .led.on {
-    background: var(--ok);
-    box-shadow: 0 0 6px var(--ok);
-  }
-  .led.busy {
-    background: var(--accent);
-    box-shadow: 0 0 6px var(--accent);
-  }
-  header + dl {
+  header + .body {
     padding-top: 0.7rem;
     border-top: 1px solid var(--line);
+  }
+  .body {
+    display: flex;
+    gap: 1.2rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .body > dl {
+    flex: 1 1 18rem;
   }
   dl {
     display: grid;
