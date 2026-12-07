@@ -8,11 +8,14 @@
     SIGNAL_NAMES,
     SIGNALS,
     listenPath,
+    loadWords,
     modeMismatches,
+    presetFor,
     routeEnd,
     valueWords,
     stateOf,
     type Anchor,
+    type ItemPage,
     type Node,
     type Route,
     type SetupPage,
@@ -23,6 +26,8 @@
   import { devices } from '../devices.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
   import { states } from '../states.svelte';
+  import { session } from '../session.svelte';
+  import { notify } from '../notify.svelte';
 
   let { setup, page }: { setup: SetupShape; page?: SetupPage } = $props();
 
@@ -51,6 +56,23 @@
   );
   const HOW = { read: 'read from it', heard: 'heard from it', sent: 'sent from here', said: 'said', assumed: 'assumed' } as const;
   const cables = $derived(graph.wires.filter((w) => w.via === 'cable'));
+  // what each device with parameters loads when the setup is applied (decision 074): its slot, then a preset that sets its parameters
+  const loadable = $derived(graph.nodes.filter((n) => n.device && n.driver?.parameters?.length));
+  const plans = $derived(page ? setups.plans(page) : []);
+  const recallerOf = (n: Node) => n.driver?.parameters?.find((p) => p.recalls);
+  const presetsFor = (n: Node) =>
+    [...(session.library?.pages.values() ?? [])].filter((p): p is ItemPage => 'meta' in p && Object.keys(presetFor(p, n.driver?.parameters ?? [])).length > 0);
+  let loading = $state(false);
+  async function loadAll() {
+    if (!page) return;
+    loading = true;
+    try {
+      const said = await setups.load(page);
+      if (said.startsWith('Not loaded') || said.startsWith('Stopped')) notify(said, 'warn');
+    } finally {
+      loading = false;
+    }
+  }
   /** A wire's end in words: at the computer's own interface, that interface (cell-universe#80). */
   const end = (w: Wire, n: string) => setups.title(n === COMPUTER && w.port ? w.port : n);
   const SAY: Record<WireState, string> = { verified: 'checked', failed: 'failed', unverified: 'unverified', absent: 'absent' };
@@ -173,6 +195,46 @@
       </ul>
     {:else}<p class="soft">{page ? 'None declared yet: add how the devices are cabled below.' : 'Save this setup as a page to declare how the devices are cabled.'}</p>{/if}
   </div>
+
+  {#if page && loadable.length}
+    <h3 class="label">Loads</h3>
+    <ul class="loads" aria-label="What {page.title}'s devices load">
+      {#each loadable as n (n.id)}
+        {@const load = page.loads?.find((l) => l.device === n.id)}
+        {@const recaller = recallerOf(n)}
+        {@const plan = plans.find((p) => p.device === n.id)}
+        <li>
+          <span class="what">{n.title}</span>
+          {#if recaller && recaller.domain.kind === 'choice'}
+            <select
+              aria-label="{n.title}'s slot to recall"
+              value={load?.slot === undefined ? '' : String(load.slot)}
+              onchange={(e) => {
+                const v = (e.currentTarget as HTMLSelectElement).value;
+                void setups.setLoad(page, n.id, { ...(v === '' ? {} : { slot: Number(v) }), ...(load?.preset ? { preset: load.preset } : {}) });
+              }}
+            >
+              <option value="">No {recaller.name.toLowerCase()}</option>
+              {#each recaller.domain.choices as c (c.from)}<option value={String(c.from)}>{recaller.name} {c.label}</option>{/each}
+            </select>
+          {/if}
+          <select
+            aria-label="{n.title}'s preset"
+            value={load?.preset ?? ''}
+            onchange={(e) => {
+              const v = (e.currentTarget as HTMLSelectElement).value;
+              void setups.setLoad(page, n.id, { ...(load?.slot !== undefined ? { slot: load.slot } : {}), ...(v ? { preset: v } : {}) });
+            }}
+          >
+            <option value="">No preset</option>
+            {#each presetsFor(n) as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
+          </select>
+          {#if plan}<span class="soft small plan">{loadWords(plan, n.title)}</span>{/if}
+        </li>
+      {/each}
+    </ul>
+    {#if plans.length}<p><button type="button" class="primary" disabled={loading} onclick={loadAll}>Load {page.title}</button></p>{/if}
+  {/if}
 
   {#if moded.length}
     <h3 class="label">Modes</h3>
@@ -334,6 +396,23 @@
     padding: 0.3rem 0.25rem;
     border-bottom: 1px solid var(--line);
     flex-wrap: wrap;
+  }
+  .loads {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .loads li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+    min-height: 40px;
+    padding: 0.3rem 0.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .loads .plan {
+    flex-basis: 100%;
   }
   .modes li.off {
     background: var(--warn-soft);

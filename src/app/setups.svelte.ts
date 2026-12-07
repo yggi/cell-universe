@@ -9,7 +9,16 @@ import {
   driverOf,
   graphOf,
   heard,
+  IMPACT_WORDS,
   listenPath,
+  loadWords,
+  messagesFor,
+  diff,
+  mostOf,
+  planLoads,
+  type Load,
+  valueWords,
+  type LoadPlan,
   narrow,
   setupFrontmatter,
   slug,
@@ -30,10 +39,15 @@ import { hold } from './player';
 import { devices } from './devices.svelte';
 import { editPage } from './pages.svelte';
 import { now, session } from './session.svelte';
-import { keep } from './changes.svelte';
+import { changes, keep, undoAction } from './changes.svelte';
+import { states } from './states.svelte';
+import { channelsSet } from './drivers/channels';
+import { dialogs } from './dialogs.svelte';
+import { verdictFor } from './impacts.svelte';
+import { notify } from './notify.svelte';
 
 /** A setup's devices and routes: a page's, or the current one's. */
-export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes'>;
+export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads'>;
 /** A change to a setup's page: its text's rule, and what it says. */
 export type Edit = { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string };
 /** A setup's graph: its nodes and wires. */
@@ -160,6 +174,84 @@ class Setups {
       (t) => withKey(t, 'places', yaml),
       places ? `Kept where ${page.title}'s devices stand.` : `${page.title}'s devices stand in their columns again.`,
     );
+  }
+
+  /** What a setup's devices load, each planned against its state now (decision 074). */
+  plans(page: Pick<SetupPage, 'loads'>): LoadPlan[] {
+    return planLoads(
+      page,
+      (n) => session.library?.pages.get(n),
+      driverOf,
+      (d) => states.of({ name: d }),
+      channelsSet,
+    );
+  }
+
+  /**
+   * A setup's loads applied (decision 074): every device's part planned as one diff, the whole asked once, each device's
+   * messages then sent as far as the actor's allowance goes; one change in the history whose Undo sends back what was
+   * known before. Returns what was done, in words, or why nothing was.
+   */
+  async load(page: SetupPage, by: Actor = 'person'): Promise<string> {
+    const plans = this.plans(page);
+    if (!plans.length) return `${page.title} loads nothing: say what each device loads first.`;
+    const blocked = plans.filter((p) => p.problems.length);
+    if (blocked.length) return `Not loaded: ${blocked.map((p) => loadWords(p, this.title(p.device))).join(' ')}`;
+    const pageOf = (p: LoadPlan) => this.#page(p.device)!;
+    const away = plans.filter((p) => p.messages.length && !devices.foundFor(pageOf(p)));
+    if (away.length) return `Not loaded: ${away.map((p) => this.title(p.device)).join(', ')} not plugged in.`;
+    const impact = mostOf(plans.flatMap((p) => p.messages.map((m) => devices.impactOf(pageOf(p), [...m]).impact)));
+    if (plans.some((p) => p.messages.length) && verdictFor(by, impact) === 'never')
+      return `Not loaded: ${IMPACT_WORDS[impact].label.toLowerCase()} is past what Settings → Acting on devices allows ${by === 'agent' ? 'an agent' : 'you'} here.`;
+    const yes = await dialogs.ask({
+      title: `Load ${page.title}?`,
+      body: `Each device is set as the setup says, in this order. What is set over MIDI goes at once; Undo sends back what was known before.`,
+      list: plans.map((p) => loadWords(p, this.title(p.device))),
+      confirm: 'Load',
+    });
+    if (!yes) return 'Not loaded: the person said no.';
+    for (const p of plans) for (const m of p.messages) if (!devices.play(pageOf(p), m, undefined, by, true)) return `Stopped: ${this.title(p.device)} refused or went away.`;
+    const menus = plans.flatMap((p) => p.unsendable.map((id) => `${this.title(p.device)}’s ${p.changes.find((c) => c.parameter.id === id)?.parameter.name ?? id}`));
+    const said = `Loaded ${page.title}.${menus.length ? ` To set by hand on the device: ${menus.join(', ')}.` : ''}`;
+    const backs = plans.filter((p) => Object.keys(p.back).length);
+    const c = backs.length ? changes.device(said, () => this.#back(backs.map((p) => ({ device: pageOf(p), back: p.back }))), by === 'agent' ? 'agent' : 'person') : null;
+    notify(said, 'ok', c ? undoAction(() => c.id) : undefined);
+    return said;
+  }
+
+  /** Each device's values sent back as known before a load, as far as MIDI reaches; refused where one is unplugged. */
+  #back(backs: readonly { readonly device: DevicePage; readonly back: Readonly<Record<string, number>> }[]): void {
+    for (const { device, back } of backs) {
+      const parameters = driverOf(device.driver)?.parameters ?? [];
+      const messages = messagesFor(diff(states.of(device), parameters, back).changes, channelsSet(device));
+      for (const m of messages) if (!devices.play(device, m, undefined, 'person', true)) throw new Error(`${device.title} is not plugged in.`);
+    }
+  }
+
+  /** What a device loads in a setup set, or taken off with `null`, on its page with an Undo. */
+  setLoad(page: SetupPage, device: string, load: Omit<Load, 'device'> | null) {
+    const { rule, say } = this.loadChanged(page, device, load);
+    return editPage('Changing what a device loads…', page, rule, say);
+  }
+
+  /** A device's slot in words, as its driver's parameter that recalls names it: SCENE B. */
+  #slotWords(device: string, slot: number): string {
+    const page = this.#page(device);
+    const recaller = (page && driverOf(page.driver)?.parameters)?.find((p) => p.recalls);
+    return recaller ? `${recaller.name} ${valueWords(recaller, slot)}` : `slot ${slot}`;
+  }
+
+  /** What setting a device's load does to a setup's page's text, and says. */
+  loadChanged(page: SetupPage, device: string, load: Omit<Load, 'device'> | null): Edit {
+    const rest = (page.loads ?? []).filter((l) => l.device !== device);
+    const loads = load && (load.slot !== undefined || load.preset) ? [...rest, { device, ...load }] : rest;
+    const yaml = loads.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, loads }).loads : undefined;
+    const what = !load
+      ? 'nothing'
+      : [load.slot !== undefined ? this.#slotWords(device, load.slot) : '', load.preset ? (session.library?.pages.get(load.preset)?.title ?? load.preset) : '']
+          .filter(Boolean)
+          .join(', then ');
+    return { rule: (t) => withKey(t, 'loads', yaml), say: `${this.title(device)} loads ${what} in ${page.title}.` };
   }
 
   /** A jack used in another of its modes on a setup's page, with an Undo (decision 055); its first mode is written as no entry. */
