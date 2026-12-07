@@ -32,16 +32,15 @@ The concept is [repositories.md](repositories.md) (decision 040, accepted 2026-1
 
 - **Webmidi's setup on a setup page**: decision 048 keeps the routing matrix webmidi's; whether a setup page carries one (as the routing of its MIDI) waits for a frontend that shares it (cell-universe#6's fourth question).
 - **A device's state**: a driver's parameters and one assignment with provenance are [decision 074](decisions/074-a-devices-state-is-its-parameters-with-provenance.md); a state is ephemeral, lasting only distilled as a snapshot, a preset or a scene, and a setup's `loads` is approved; still to build on cell-universe#62: the app's views moved onto it, `loads` read and applied as a diff.
-- **This computer as one device**: a local driver for the computer, its audio interfaces its ports, drawn once, and everything browser- and machine-specific behind it (the owner, 2026-12-07); cell-universe#80.
-- **Firmware**: what a device can do as its hardware and a stack of firmware deltas, community firmware as pages ([decision 075](decisions/075-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), accepted with a device page's `firmware:` key; cell-universe#86); firmware files kept and flashed, cell-universe#81.
+- **This computer as one device**: built as [decision 078](decisions/078-this-computer-is-one-device-its-interfaces-its-ports.md); still to do on cell-universe#80: each capability's needed browser APIs said, the mirror's folder picker behind `src/web/local/`.
+- **Firmware**: what a device can do as its hardware and a stack of firmware deltas, community firmware as pages ([decision 077](decisions/077-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), accepted with a device page's `firmware:` key; cell-universe#86); firmware files kept and flashed, cell-universe#81.
+- **The clock** ([clock.md](clock.md)): who leads by default, what sends Start, where a tempo lives, a setup's `clock:` key, pulses sent from an audio output, and the glossary's rows for MIDI's "transport" and clock pulses; the owner's.
 - **Routes of other signals** (a card carried by hand, a network, DMX): a route carries MIDI, audio or a clock's pulses, and a reader passes a route of a signal it doesn't know by (decision 054); each other signal is added with the first driver whose jack needs routing.
 
 ## A studio
 
 The owner, 2026-12-05: writing and playing cells stays in Cell studio for now; a shared studio library, or a studio inside cell-universe, is a later step.
 Whose: the owner's, when cell-universe has a surface a studio would sit in.
-
-- **Where a recipe keeps an effect** ([decision 052](decisions/052-cells-instruments-and-where-effects-go.md), [decision 071](decisions/071-the-librarys-recordings-handed-to-cells.md)): a recording is a voice of a cells piece now, so an effect is cells' over it; a recording's `recipe` naming one (a fragment, its parameters) is a change to the library's format, the owner's.
 
 ## Gaps in cells
 

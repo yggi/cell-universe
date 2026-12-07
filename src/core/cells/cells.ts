@@ -153,6 +153,10 @@ export interface RenderAsk {
   readonly layer?: LearnedLayer;
   /** The recordings its `s=sound(…)` voices play, by what is inside the parentheses (decision 071). */
   readonly sounds?: ReadonlyMap<string, Sound>;
+  /** Its rate (Hz): cells' 48000 where left out. */
+  readonly rate?: number;
+  /** What still rings after it ends (s): cells' own where left out. */
+  readonly tail?: number;
 }
 
 /** A render: the mix's two channels at a rate, its loudness, and what cells said on the way. */
@@ -188,6 +192,8 @@ export function renderCells(ask: RenderAsk): Rendered | { readonly problem: stri
     seconds: ask.seconds,
     longest: Math.max(ask.seconds ?? 0, RENDER_SECONDS),
     ...(ask.sounds?.size ? { sounds: ask.sounds } : {}),
+    ...(ask.rate ? { sampleRate: ask.rate } : {}),
+    ...(ask.tail !== undefined ? { tail: ask.tail } : {}),
   });
   return {
     rate: audio.sampleRate,

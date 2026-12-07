@@ -41,7 +41,7 @@ try {
   step('a library of version 2, mirrored to a folder, as before repositories');
   await page.goto(`http://localhost:${port}/#/overview`);
   await page
-    .getByText(/cell-universe\/4/)
+    .getByText(/cell-universe\/5/)
     .first()
     .waitFor({ timeout: 30000 });
   await page.evaluate(async () => {
@@ -81,7 +81,7 @@ try {
     .first()
     .waitFor({ timeout: 20000 });
   const home = await opfs('library/universe.md');
-  if (!home?.includes('format: cell-universe/4')) fail.push(`the library's page is not version 4: ${home}`);
+  if (!home?.includes('format: cell-universe/5')) fail.push(`the library's page is not version 5: ${home}`);
   const homePage = await opfs('library/repositories/studio.md');
   const folderPage = await opfs('Studio/repositories/studio.md');
   console.log(homePage?.split('\n').slice(0, 8).join(' | '));

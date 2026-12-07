@@ -14,8 +14,8 @@ export const HOST_WORDS: Readonly<Record<HostApi, { readonly label: string; read
   'audio-in': { label: 'Audio inputs', for: 'takes recorded, a setup’s wires listened to' },
   'audio-out-choice': { label: 'An output of its choice', for: 'what the app plays sent to an interface chosen here (setSinkId)' },
   folder: { label: 'A folder of the desktop', for: 'the library mirrored to a folder (File System Access)' },
-  usb: { label: 'WebUSB', for: 'a firmware flashed by a route its maker opens (decision 075)' },
-  serial: { label: 'Web Serial', for: 'a firmware flashed over a serial port (decision 075)' },
+  usb: { label: 'WebUSB', for: 'a firmware flashed by a route its maker opens (decision 077)' },
+  serial: { label: 'Web Serial', for: 'a firmware flashed over a serial port (decision 077)' },
   hid: { label: 'WebHID', for: 'a device that speaks HID' },
 };
 

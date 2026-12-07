@@ -1,4 +1,4 @@
-# 075 · What a device can do is its hardware and the stack of firmware it runs
+# 077 · What a device can do is its hardware and the stack of firmware it runs
 
 **Date:** 2026-12-07 · **Status:** accepted (the owner, 2026-12-07: "accepted, go ahead", the device page's `firmware:` key with it) · Builds on [004](004-writes-follow-others-and-need-a-way-back.md), [007](007-drivers-engines-transports.md), [013](013-devices.md), [040](040-repositories.md), [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md) and [074](074-a-devices-state-is-its-parameters-with-provenance.md); its work is on cell-universe#81 and #86
 

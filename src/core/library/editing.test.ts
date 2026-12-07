@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isItem, readLibrary, type ItemPage } from '../format/library';
-import { bouncedPage, editPage, slicePages, slices, withRecipe } from './editing';
+import { bouncedPage, editPage, overwrittenPage, slicePages, slices, withRecipe } from './editing';
 
 const A = `sha256:${'a'.repeat(64)}`;
 const B = `sha256:${'b'.repeat(64)}`;
@@ -52,6 +52,51 @@ describe('the original overwritten', () => {
     const back = withRecipe(r.text, {});
     if ('problem' in back) throw new Error(back.problem);
     expect(back.text).not.toContain('recipe:');
+  });
+});
+
+describe('an effect in a recipe', () => {
+  it('is written as a map in a fixed order and read back by version 5', () => {
+    const r = withRecipe(KICK, { gain: -3, effect: { room: 0.4, lpf: 800 } });
+    if ('problem' in r) throw new Error(r.problem);
+    expect(r.text).toContain('recipe:\n  gain: -3\n  effect:\n    lpf: 800\n    room: 0.4\n');
+    const lib = readLibrary({ 'universe.md': '---\nformat: cell-universe/5\n---\n', 'recordings/kick.md': r.text }, ['recordings/kick.wav']);
+    expect(lib.problems).toEqual([]);
+    expect(lib.pages.get('recordings/kick')).toMatchObject({ recipe: { gain: -3, effect: { lpf: 800, room: 0.4 } } });
+  });
+});
+
+describe('the file overwritten', () => {
+  const wav = { bytes: new Uint8Array([1, 2, 3]), hash: B, rate: 44100, frames: 700, bits: 32 };
+  it('writes the bytes where the file was, the audio keys as they are now, no recipe, the rest kept', () => {
+    const withR = withRecipe(KICK, { start: 100, effect: { room: 0.3 } });
+    if ('problem' in withR) throw new Error(withR.problem);
+    const files = overwrittenPage(kick(), withR.text, wav);
+    if ('problem' in files) throw new Error(files.problem);
+    expect(files.map((f) => f.path)).toEqual(['recordings/kick.wav', 'recordings/kick.md']);
+    expect(files[0]!.data).toBe(wav.bytes);
+    const md = text(files[1]!);
+    expect(md).not.toContain('recipe:');
+    expect(md).toContain('Deep.');
+    expect(read({ 'recordings/kick.md': md }).pages.get('recordings/kick')).toMatchObject({
+      title: 'Kick',
+      tags: ['drum'],
+      attachment: 'kick.wav',
+      hash: B,
+      rate: 44100,
+      bits: 32,
+      frames: 700,
+      channels: 1,
+      recipe: {},
+    });
+  });
+
+  it('writes a file of its own beside, its embed following, where another page plays the same file', () => {
+    const files = overwrittenPage(kick(), KICK, wav, 'kick-edited.wav');
+    if ('problem' in files) throw new Error(files.problem);
+    expect(files.map((f) => f.path)).toEqual(['recordings/kick-edited.wav', 'recordings/kick.md']);
+    expect(text(files[1]!)).toContain('![Kick](kick-edited.wav)');
+    expect(text(files[1]!)).toContain('attachment: kick-edited.wav');
   });
 });
 

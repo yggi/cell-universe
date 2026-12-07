@@ -64,6 +64,7 @@ export const SETTINGS: readonly Setting[] = [
       default: 'spectrogram',
     },
   },
+  on('editor-overwrite-warning', 'editor', 'Ask before overwriting a file', 'A recording’s file overwritten by its edit asks once more first; Undo brings it back either way.'),
   {
     key: 'a4',
     group: 'tuner',

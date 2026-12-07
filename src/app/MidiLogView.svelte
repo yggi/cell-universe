@@ -6,6 +6,7 @@
   import { addressText, type Heard, type MessageKind } from '../core';
   import { devices } from './devices.svelte';
   import { dialogs } from './dialogs.svelte';
+  import { keepRecording } from './keep-trace';
   import { midiLog, shown, type Entry, type LogFilter } from './midilog.svelte';
   import { session } from './session.svelte';
   import { tapScript, TAP_TOOLS } from './tap';
@@ -27,24 +28,6 @@
 
   const time = (ms: number) => `${(ms / 1000).toFixed(3)}`;
   const pageTitle = (name?: string) => (name ? (session.library?.pages.get(name)?.title ?? name) : '');
-
-  async function stopRecording() {
-    const n = midiLog.recording?.count ?? 0;
-    if (!n) {
-      await midiLog.stopRecording(null);
-      return;
-    }
-    const title = await dialogs.text({
-      title: 'Keep the trace',
-      body: `${n} message${n === 1 ? '' : 's'}, kept as they went over the wire, under traces/ as a page and a .midi-trace.json beside it. Say what you did while it recorded.`,
-      label: 'Title',
-      value: '',
-      placeholder: 'Components sends a pack',
-      confirm: 'Keep',
-      cancel: 'Drop it',
-    });
-    await midiLog.stopRecording(title ? { title } : null);
-  }
 
   /** A heard control named: its device by its port, then the name. */
   async function name(h: Heard) {
@@ -106,7 +89,7 @@
     {/if}
     <button onclick={() => midiLog.clear()} disabled={!midiLog.entries.length}>Clear</button>
     {#if midiLog.recording}
-      <button class="rec on" onclick={stopRecording}><span class="dot"></span>Stop · {midiLog.recording.count}</button>
+      <button class="rec on" onclick={() => void keepRecording()}><span class="dot"></span>Stop · {midiLog.recording.count}</button>
     {:else}
       <button class="rec" onclick={() => midiLog.record()} disabled={!session.library}><span class="dot"></span>Record a trace</button>
     {/if}

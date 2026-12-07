@@ -24,6 +24,7 @@ import { declaredBackend } from '../web/silverbullet';
 import { browserStore, load, readBytes, writeFiles, type Store } from '../web/store';
 import { dialogs } from './dialogs.svelte';
 import { notify, type Notice } from './notify.svelte';
+import { perf } from './perf.svelte';
 
 /** The mirror as the app shows it: its folder, whether it may be written without a click, and its last sync. */
 export interface MirrorView {
@@ -81,6 +82,11 @@ class Session {
   /** Whether a folder may mirror the library here: a desktop browser, and no backend keeping it. */
   get canMirror(): boolean {
     return this.#canMirror && !this.backend;
+  }
+
+  /** The tasks running, the latest last, for the log tab. */
+  get tasks(): readonly TaskWords[] {
+    return this.#tasks;
   }
 
   /** Whether any task runs. */
@@ -153,16 +159,20 @@ class Session {
     this.#tasks.push({ what, progress: '', said: '' });
     // the record as kept (proxied), so what the run sets on it, or as the latest task, is seen
     const own = this.#tasks.at(-1)!;
+    const began = performance.now();
+    let ok = false;
     try {
       const returned = await run(own);
       const said = typeof returned === 'string' ? returned : own.said;
       if (said) notify(said, 'ok', own.offer ?? action);
+      ok = true;
       return true;
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e), 'error');
       return false;
     } finally {
       this.#tasks = this.#tasks.filter((t) => t !== own);
+      perf.ended(what, performance.now() - began, ok);
     }
   }
 
