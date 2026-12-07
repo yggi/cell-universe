@@ -5,7 +5,7 @@ import { engineCells, eventEngineOf, isItem, readMidi, seedToAdd, writeMidi, typ
 import { eventsOf } from '../web/cells/client';
 import { sha256 } from '../web/codec';
 import { cells } from './cells.svelte';
-import { chosen, type AuditionTarget } from './targets.svelte';
+import type { AuditionTarget } from './targets.svelte';
 import { everyPage, pageNamed } from './remotes.svelte';
 import { session } from './session.svelte';
 import { change } from './changes.svelte';
@@ -32,11 +32,6 @@ export function cellsTargets(): AuditionTarget[] {
       page: p.name,
       cells: () => cells.textOf(p),
     }));
-}
-
-/** The target a page is first heard through: the one last chosen for drums or for pitches, as the page is (targets.svelte.ts). */
-export function chosenFor(page: ItemPage, targets: readonly AuditionTarget[]): string | undefined {
-  return chosen.for(page.tags.includes('drums'), targets)?.id;
 }
 
 /** Whether a page is an event processor this app runs. */

@@ -57,6 +57,10 @@
     gap: 0.3rem 0.8rem;
     align-items: center;
   }
+  select {
+    width: auto;
+    max-width: 16rem;
+  }
   label {
     display: inline-flex;
     gap: 0.35rem;

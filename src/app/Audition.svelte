@@ -3,26 +3,26 @@
 </script>
 
 <script lang="ts">
-  // A sound auditioned (decision 049): each page tagged `audition` a button, a score played as it is, an event processor
-  // over the chords, through a target chosen by device (a synth's channel, a group of pads, an instrument of cells', this
-  // browser, decision 068), an octave up or down, as the app's one playback with its loop and readhead (decision 067).
-  // Notes only, as a remote control plays (decision 020).
-  import type { ItemPage } from '../core';
+  // A sound auditioned (decision 049): on an instrument's or a device's page, the pages tagged `audition` each a button,
+  // a score played as it is, an event processor over the chords, every part on the voice chosen (a synth's channel, a
+  // group of pads, an instrument of cells', this browser; decision 068), moved by an interval: a performance of one
+  // voice (decision 069), as the app's one playback with its loop and readhead (decision 067). Notes only (decision 020).
+  import { TRANSPOSE_STEPS, intervalName, scorePartsOf, type ItemPage } from '../core';
+  import Transpose from '../ui/Transpose.svelte';
   import { auditionFile, auditions, drumAuditions } from './auditions.svelte';
+  import { allOn, perform } from './perform.svelte';
   import { playback } from './playback.svelte';
   import Readhead from './Readhead.svelte';
   import TargetPicker from './TargetPicker.svelte';
   import { chosen as kept, takesDrums, type AuditionTarget } from './targets.svelte';
-  import { playThrough } from './through';
   import Icon from './Icon.svelte';
 
-  // `plays`: the pages offered, in place of the library's auditions (a score's or a processor's own page)
-  let { targets, chosen, plays }: { targets: readonly AuditionTarget[]; chosen?: string; plays?: readonly ItemPage[] } = $props();
+  let { targets, chosen }: { targets: readonly AuditionTarget[]; chosen?: string } = $props();
 
   let picked = $state<string | undefined>();
   const target = $derived(targets.find((t) => t.id === (picked ?? chosen)) ?? targets[0]);
-  const list = $derived(plays ?? (target && takesDrums(target) ? drumAuditions() : auditions()));
-  let octave = $state(0);
+  const list = $derived(target && takesDrums(target) ? drumAuditions() : auditions());
+  let transpose = $state(0);
   let problem = $state('');
   const key = (page: ItemPage) => `audition:${page.name}`;
 
@@ -38,7 +38,7 @@
       playback.prepare(key(page));
       const file = await auditionFile(page);
       if (playback.preparing !== key(page)) return; // stopped while its notes were made
-      await playThrough(file, target, { key: key(page), title: page.title, page: page.name, octave });
+      await perform(file, { ...allOn(scorePartsOf(file), target, transpose), loop: playback.loop }, { key: key(page), title: page.title, page: page.name });
     } catch (e) {
       playback.prepare(null);
       problem = e instanceof Error ? e.message : String(e);
@@ -50,11 +50,7 @@
   <header>
     <h4 class="label">Audition</h4>
     {#if targets.length}<TargetPicker {targets} chosen={target} onchoose={choose} />{/if}
-    <span class="octave" aria-label="Octave">
-      <button type="button" class="icon" aria-label="An octave down" onclick={() => (octave = Math.max(-3, octave - 1))}><Icon name="minus" /></button>
-      <span class="num">{octave > 0 ? `+${octave}` : octave} oct</span>
-      <button type="button" class="icon" aria-label="An octave up" onclick={() => (octave = Math.min(3, octave + 1))}><Icon name="plus" /></button>
-    </span>
+    <Transpose compact value={transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => (transpose = v)} />
     <button
       type="button"
       class="icon"
@@ -108,19 +104,9 @@
   h4 {
     margin: 0;
   }
-  .octave {
-    display: inline-flex;
-    gap: 0.25rem;
-    align-items: center;
-  }
   button[aria-pressed='true'] {
     border-color: var(--accent);
     color: var(--accent);
-  }
-  .num {
-    min-width: 3.5rem;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
   }
   .soft {
     color: var(--soft);

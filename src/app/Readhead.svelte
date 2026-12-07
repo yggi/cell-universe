@@ -57,6 +57,7 @@
     background: var(--accent);
   }
   .num {
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
     font-size: 0.8rem;
     color: var(--soft);

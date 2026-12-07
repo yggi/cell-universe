@@ -101,7 +101,7 @@
       {#key result.for}<ScoreView
           bytes={result.bytes}
           title={`${page.title}, over ${pageNamed(result.for.slice(page.name.length + 1))?.title ?? 'a score'}`}
-          page={page.name}
+          key={`processor:${page.name}`}
         />{/key}
     {/if}
   </section>
