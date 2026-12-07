@@ -7,12 +7,13 @@ import { loadWords, planLoads, setupFrontmatter } from './index';
 
 const page = (name: string, text: string) => (readEntry(name, text) as { page: LibraryPage }).page;
 const mixer = page('devices/l6max', '---\nkind: device\ntitle: L6max\ndriver: zoom-livetrak-l6max\nport: L6max Mixer Control Port\n---\n') as DevicePage;
+const ct = page('devices/ct', '---\nkind: device\ntitle: CT\ndriver: circuit-tracks\nport: Circuit Tracks\n---\n') as DevicePage;
 const keys = page('devices/keys', '---\nkind: device\ntitle: keys\ndriver: nothing-known\n---\n') as DevicePage;
 const podcast = page(
   'processors/podcast',
   '---\nkind: processor\ntitle: Podcast\nengine: livetrak-l6max\nstream: audio\nparameters:\n  level-1: 100\n  eq-hi-2: 90\n  usb-audio-mode: 1\n  nonsense: 3\n---\n',
 );
-const pages = new Map([mixer, keys, podcast].map((p) => [p.name, p]));
+const pages = new Map([mixer, ct, keys, podcast].map((p) => [p.name, p]));
 const parameters = driverOf('zoom-livetrak-l6max')!.parameters!;
 const plan = (s: Pick<SetupPage, 'loads'>, state?: ParameterState) =>
   planLoads(
@@ -78,5 +79,27 @@ describe('what a setup’s devices load (decision 074)', () => {
       ['devices/gone isn’t a device page'],
       ['processors/missing isn’t in the library'],
     ]);
+  });
+
+  it('recalls a set on the part it names, where the device has one on each of several (the Circuit Tracks’ synths)', () => {
+    const ctPlan = (loads: SetupPage['loads']) =>
+      planLoads(
+        { loads },
+        (n) => pages.get(n),
+        driverOf,
+        () => undefined,
+        () => ({ synth1: 1, synth2: 2, drums: 10 }),
+      );
+    const [two] = ctPlan([{ device: 'devices/ct', part: 'synth2', slot: 4 }]);
+    expect(two!.problems).toEqual([]);
+    expect(two!.slot?.words).toBe('Synth 2 patch 5');
+    expect(two!.messages).toEqual([[0xc1, 4]]);
+    expect(ctPlan([{ device: 'devices/ct', slot: 4 }])[0]!.problems).toEqual(['CT recalls a set on each of its parts: say which (synth1, synth2)']);
+    expect(ctPlan([{ device: 'devices/ct', part: 'drums', slot: 4 }])[0]!.problems).toEqual(['CT recalls no set on drums (its parts that do: synth1, synth2)']);
+    const text = writePage({
+      frontmatter: setupFrontmatter('Jam', '2026-12-07T12:00:00Z', { devices: ['devices/ct'], routes: [], loads: [{ device: 'devices/ct', part: 'synth2', slot: 4 }] }),
+      body: '',
+    });
+    expect((page('setups/jam', text) as SetupPage).loads).toEqual([{ device: 'devices/ct', part: 'synth2', slot: 4 }]);
   });
 });

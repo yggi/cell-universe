@@ -5,7 +5,18 @@
  * go out.
  */
 import type { Driver } from '../devices/driver';
-import { UNKNOWN_STATE, diff, messagesFor, valueWords, type Change, type DeviceParameter, type ParameterState } from '../devices/state';
+import {
+  UNKNOWN_STATE,
+  diff,
+  forgetRecalled,
+  messagesFor,
+  partOfParameter,
+  recalledBy,
+  valueWords,
+  type Change,
+  type DeviceParameter,
+  type ParameterState,
+} from '../devices/state';
 import type { DevicePage, LibraryPage, Load, SetupPage } from '../format/library';
 
 /** One device's part of a setup's load: what it recalls and sets, the messages, the way back and what can't be done. */
@@ -42,8 +53,6 @@ export function presetFor(page: Pick<LibraryPage, 'meta'>, parameters: readonly 
   return out;
 }
 
-const overMidi = (p: DeviceParameter) => p.address.kind !== 'menu';
-
 /** One load planned against its device's state, on its parts' channels. */
 export function planLoad(
   load: Load,
@@ -63,18 +72,25 @@ export function planLoad(
   let back: Record<string, number> = {};
   const messages: number[][] = [];
   if (load.slot !== undefined && parameters.length) {
-    const recaller = parameters.find((p) => p.recalls);
-    if (!recaller) problems.push(`${title}’s driver declares no stored sets to recall`);
+    const recallers = parameters.filter((p) => p.recalls);
+    const recaller = load.part === undefined ? (recallers.length === 1 ? recallers[0] : undefined) : recallers.find((p) => partOfParameter(p) === load.part);
+    if (!recallers.length) problems.push(`${title}’s driver declares no stored sets to recall`);
+    else if (!recaller)
+      problems.push(
+        load.part === undefined
+          ? `${title} recalls a set on each of its parts: say which (${recallers.map(partOfParameter).join(', ')})`
+          : `${title} recalls no set on ${load.part} (its parts that do: ${recallers.map(partOfParameter).join(', ')})`,
+      );
     else {
       slot = { parameter: recaller, value: load.slot, words: `${recaller.name} ${valueWords(recaller, load.slot)}` };
       messages.push(...messagesFor([{ parameter: recaller, to: load.slot }], channels));
-      // recalling sets everything MIDI reaches: what was known of it is the way back, and nothing of it is known after
+      // recalling sets everything MIDI reaches on its part: what was known of it is the way back, and nothing of it is known after
       back = Object.fromEntries(
         Object.entries(state.values)
-          .filter(([id]) => parameters.some((p) => p.id === id && overMidi(p) && !p.recalls))
+          .filter(([id]) => parameters.some((p) => p.id === id && recalledBy(recaller, p) && !p.recalls))
           .map(([id, k]) => [id, k.value]),
       );
-      after = { values: Object.fromEntries(Object.entries(state.values).filter(([id]) => !parameters.some((p) => p.id === id && overMidi(p)))) };
+      after = forgetRecalled(state, parameters, recaller);
     }
   }
   let values: Record<string, number> = {};

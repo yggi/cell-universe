@@ -19,6 +19,7 @@ import {
   planLoads,
   type Load,
   valueWords,
+  partOfParameter,
   type LoadPlan,
   narrow,
   setupFrontmatter,
@@ -253,26 +254,26 @@ class Setups {
   }
 
   /** What a device loads in a setup set, or taken off with `null`, on its page with an Undo. */
-  setLoad(page: SetupPage, device: string, load: Omit<Load, 'device'> | null) {
-    const { rule, say } = this.loadChanged(page, device, load);
+  setLoad(page: SetupPage, device: string, part: string | undefined, load: Omit<Load, 'device' | 'part'> | null) {
+    const { rule, say } = this.loadChanged(page, device, part, load);
     return editPage('Changing what a device loads…', page, rule, say);
   }
 
   /** A device's slot in words, as its driver's parameter that recalls names it: SCENE B. */
-  #slotWords(device: string, slot: number): string {
+  #slotWords(device: string, part: string | undefined, slot: number): string {
     const page = this.#page(device);
-    const recaller = (page && driverOf(page.driver)?.parameters)?.find((p) => p.recalls);
+    const recaller = (page && driverOf(page.driver)?.parameters)?.find((p) => p.recalls && (part === undefined || partOfParameter(p) === part));
     return recaller ? `${recaller.name} ${valueWords(recaller, slot)}` : `slot ${slot}`;
   }
 
   /** What setting a device's load does to a setup's page's text, and says. */
-  loadChanged(page: SetupPage, device: string, load: Omit<Load, 'device'> | null): Edit {
-    const rest = (page.loads ?? []).filter((l) => l.device !== device);
-    const loads = load && (load.slot !== undefined || load.preset) ? [...rest, { device, ...load }] : rest;
+  loadChanged(page: SetupPage, device: string, part: string | undefined, load: Omit<Load, 'device' | 'part'> | null): Edit {
+    const rest = (page.loads ?? []).filter((l) => !(l.device === device && l.part === part));
+    const loads = load && (load.slot !== undefined || load.preset) ? [...rest, { device, ...(part ? { part } : {}), ...load }] : rest;
     const yaml = loads.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, loads }).loads : undefined;
     const what = !load
       ? 'nothing'
-      : [load.slot !== undefined ? this.#slotWords(device, load.slot) : '', load.preset ? (session.library?.pages.get(load.preset)?.title ?? load.preset) : '']
+      : [load.slot !== undefined ? this.#slotWords(device, part, load.slot) : '', load.preset ? (session.library?.pages.get(load.preset)?.title ?? load.preset) : '']
           .filter(Boolean)
           .join(', then ');
     return { rule: (t) => withKey(t, 'loads', yaml), say: `${this.title(device)} loads ${what} in ${page.title}.` };

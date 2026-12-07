@@ -13,6 +13,7 @@
     listenPath,
     loadWords,
     modeMismatches,
+    partOfParameter,
     presetFor,
     routeEnd,
     valueWords,
@@ -64,9 +65,18 @@
   // what each device with parameters loads when the setup is applied (decision 074): its slot, then a preset that sets its parameters
   const loadable = $derived(graph.nodes.filter((n) => n.device && n.driver?.parameters?.length));
   const plans = $derived(page ? setups.plans(page) : []);
-  const recallerOf = (n: Node) => n.driver?.parameters?.find((p) => p.recalls);
-  const presetsFor = (n: Node) =>
-    [...(session.library?.pages.values() ?? [])].filter((p): p is ItemPage => 'meta' in p && Object.keys(presetFor(p, n.driver?.parameters ?? [])).length > 0);
+  // a row for each part that recalls a set of its own (the Circuit Tracks' synths), else one for the device
+  const loadRows = $derived(
+    loadable.flatMap((n) => {
+      const recallers = (n.driver?.parameters ?? []).filter((p) => p.recalls);
+      if (recallers.length <= 1) return [{ node: n, recaller: recallers[0], part: undefined as string | undefined, label: n.title }];
+      return recallers.map((r) => ({ node: n, recaller: r, part: partOfParameter(r), label: `${n.title} · ${r.name}` }));
+    }),
+  );
+  const presetsFor = (n: Node, part: string | undefined) => {
+    const ps = (n.driver?.parameters ?? []).filter((p) => part === undefined || partOfParameter(p) === part);
+    return [...(session.library?.pages.values() ?? [])].filter((p): p is ItemPage => 'meta' in p && Object.keys(presetFor(p, ps)).length > 0);
+  };
   let loading = $state(false);
   async function loadAll() {
     if (!page) return;
@@ -232,19 +242,18 @@
   {#if page && loadable.length}
     <h3 class="label">Loads</h3>
     <ul class="loads" aria-label="What {page.title}'s devices load">
-      {#each loadable as n (n.id)}
-        {@const load = page.loads?.find((l) => l.device === n.id)}
-        {@const recaller = recallerOf(n)}
-        {@const plan = plans.find((p) => p.device === n.id)}
+      {#each loadRows as { node: n, recaller, part, label } (`${n.id}:${part ?? ''}`)}
+        {@const load = page.loads?.find((l) => l.device === n.id && l.part === part)}
+        {@const plan = plans.find((p) => p.device === n.id && p.load.part === part)}
         <li>
-          <span class="what">{n.title}</span>
+          <span class="what">{label}</span>
           {#if recaller && recaller.domain.kind === 'choice'}
             <select
-              aria-label="{n.title}'s slot to recall"
+              aria-label="{label}'s slot to recall"
               value={load?.slot === undefined ? '' : String(load.slot)}
               onchange={(e) => {
                 const v = (e.currentTarget as HTMLSelectElement).value;
-                void setups.setLoad(page, n.id, { ...(v === '' ? {} : { slot: Number(v) }), ...(load?.preset ? { preset: load.preset } : {}) });
+                void setups.setLoad(page, n.id, part, { ...(v === '' ? {} : { slot: Number(v) }), ...(load?.preset ? { preset: load.preset } : {}) });
               }}
             >
               <option value="">No {recaller.name.toLowerCase()}</option>
@@ -252,17 +261,17 @@
             </select>
           {/if}
           <select
-            aria-label="{n.title}'s preset"
+            aria-label="{label}'s preset"
             value={load?.preset ?? ''}
             onchange={(e) => {
               const v = (e.currentTarget as HTMLSelectElement).value;
-              void setups.setLoad(page, n.id, { ...(load?.slot !== undefined ? { slot: load.slot } : {}), ...(v ? { preset: v } : {}) });
+              void setups.setLoad(page, n.id, part, { ...(load?.slot !== undefined ? { slot: load.slot } : {}), ...(v ? { preset: v } : {}) });
             }}
           >
             <option value="">No preset</option>
-            {#each presetsFor(n) as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
+            {#each presetsFor(n, part) as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
           </select>
-          {#if plan}<span class="soft small plan">{loadWords(plan, n.title)}</span>{/if}
+          {#if plan}<span class="soft small plan">{loadWords(plan, label)}</span>{/if}
         </li>
       {/each}
     </ul>

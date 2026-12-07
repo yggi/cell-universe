@@ -22,11 +22,15 @@ export type ParameterDomain =
   | { readonly kind: 'choice'; readonly choices: readonly { readonly from: number; readonly label: string }[] };
 
 /**
- * Where a parameter is set and heard. A CC or a program change goes on a part's channel. A menu is set only on the
- * device or in its maker's tool: nothing here sends it or hears it, so only a read or the person's word knows its value.
+ * Where a parameter is set and heard. A CC, an NRPN (CC 99 and 98 select it, Data Entry's coarse half, CC 6, carries its
+ * 7-bit value) or a program change goes on a part's channel. A menu is set only on the device or in its maker's tool:
+ * nothing here sends it or hears it, so only a read or the person's word knows its value.
  */
 export type ParameterAddress =
-  { readonly kind: 'cc'; readonly part: string; readonly number: number } | { readonly kind: 'program'; readonly part: string } | { readonly kind: 'menu'; readonly where: string };
+  | { readonly kind: 'cc'; readonly part: string; readonly number: number }
+  | { readonly kind: 'nrpn'; readonly part: string; readonly msb: number; readonly lsb: number }
+  | { readonly kind: 'program'; readonly part: string }
+  | { readonly kind: 'menu'; readonly where: string };
 
 /** A jack's mode a parameter's values select (`usb-1-2` lit puts the computer's USB 1/2 in INPUT 7's place): from `at[0]` to `at[1]`. */
 export interface Selects {
@@ -45,8 +49,8 @@ export interface DeviceParameter {
   /** The jack modes its values select: a `flow` parameter's view as a setup's `modes` (decision 055). */
   readonly selects?: readonly Selects[];
   /**
-   * Setting it recalls the device's own stored set (a scene): every parameter a message reaches is set at once to what
-   * the set holds. What they were set to is not known until heard or read again.
+   * Setting it recalls the device's own stored set (a scene, a patch): every parameter a message reaches on its part is
+   * set at once to what the set holds. What they were set to is not known until heard or read again.
    */
   readonly recalls?: boolean;
   /** Its value as the device leaves the factory, where its source says one (decision 080): what is assumed until known. */
@@ -67,6 +71,8 @@ export interface Known {
 /** A device's state: each parameter known by its id; one absent is unknown. */
 export interface ParameterState {
   readonly values: Readonly<Record<string, Known>>;
+  /** The NRPN last selected on each channel (1–16), by CC 99 and 98, which the next Data Entry sets. */
+  readonly nrpn?: Readonly<Record<number, readonly [number, number]>>;
 }
 
 export const UNKNOWN_STATE: ParameterState = { values: {} };
@@ -94,16 +100,25 @@ export function assign(state: ParameterState, parameters: readonly DeviceParamet
     const v = values[p.id];
     if (v !== undefined && Number.isFinite(v)) next[p.id] = { value: clampTo(p.domain, v), how, at };
   }
-  return { values: next };
+  return { ...state, values: next };
 }
 
-/** Whether a parameter is reached by MIDI, so a recalled set may have changed it. */
-const overMidi = (p: DeviceParameter) => p.address.kind !== 'menu';
+/** The part a parameter is reached on; none for a menu. */
+export const partOfParameter = (p: DeviceParameter): string | undefined => (p.address.kind === 'menu' ? undefined : p.address.part);
+
+/** Whether recalling `by` sets `p`: reached by MIDI on the same part. A menu is never recalled. */
+export const recalledBy = (by: DeviceParameter, p: DeviceParameter): boolean => p.address.kind !== 'menu' && partOfParameter(p) === partOfParameter(by);
+
+/** The state with everything a recall sets forgotten: what is known stays only where the recall doesn't reach. */
+export function forgetRecalled(state: ParameterState, parameters: readonly DeviceParameter[], by: DeviceParameter): ParameterState {
+  return { ...state, values: Object.fromEntries(Object.entries(state.values).filter(([id]) => !parameters.some((x) => x.id === id && recalledBy(by, x)))) };
+}
 
 /**
  * The state after a message the device sent (`heard`) or the app sent it (`sent`), on its parts' channels (1–16, by part
- * id). A control change of a parameter's CC sets it. A program change sets its parameter, and where that parameter
- * recalls a set, it forgets every other parameter MIDI reaches. Anything else leaves the state as it was.
+ * id). A control change of a parameter's CC sets it; CC 99 and 98 select an NRPN on their channel, and Data Entry (CC 6)
+ * then sets it. A program change sets its parameter, and where that parameter recalls a set, it forgets every other
+ * parameter MIDI reaches on its part. Anything else leaves the state as it was.
  */
 export function follow(
   state: ParameterState,
@@ -118,14 +133,25 @@ export function follow(
   const channel = (status & 0x0f) + 1;
   const on = (part: string) => channels[part] === channel;
   if (kind === 0xb0 && data.length >= 3) {
-    const p = parameters.find((x) => x.address.kind === 'cc' && x.address.number === data[1] && on(x.address.part));
-    return p ? assign(state, [p], { [p.id]: data[2]! }, how, at) : state;
+    const [n, v] = [data[1]!, data[2]!];
+    const p = parameters.find((x) => x.address.kind === 'cc' && x.address.number === n && on(x.address.part));
+    if (p) return assign(state, [p], { [p.id]: v }, how, at);
+    // an NRPN's selection, kept per channel only where some parameter on that channel is an NRPN
+    if ((n === 99 || n === 98) && parameters.some((x) => x.address.kind === 'nrpn' && on(x.address.part))) {
+      const was = state.nrpn?.[channel] ?? [-1, -1];
+      return { ...state, nrpn: { ...state.nrpn, [channel]: n === 99 ? [v, was[1]] : [was[0], v] } };
+    }
+    if (n === 6) {
+      const sel = state.nrpn?.[channel];
+      const q = sel && parameters.find((x) => x.address.kind === 'nrpn' && x.address.msb === sel[0] && x.address.lsb === sel[1] && on(x.address.part));
+      return q ? assign(state, [q], { [q.id]: v }, how, at) : state;
+    }
+    return state;
   }
   if (kind === 0xc0 && data.length >= 2) {
     const p = parameters.find((x) => x.address.kind === 'program' && on(x.address.part));
     if (!p) return state;
-    const kept = p.recalls ? Object.fromEntries(Object.entries(state.values).filter(([id]) => !parameters.some((x) => x.id === id && overMidi(x)))) : state.values;
-    return assign({ values: kept }, [p], { [p.id]: data[1]! }, how, at);
+    return assign(p.recalls ? forgetRecalled(state, parameters, p) : state, [p], { [p.id]: data[1]! }, how, at);
   }
   return state;
 }
@@ -184,8 +210,10 @@ export function messagesFor(changes: readonly Change[], channels: Readonly<Recor
     if (a.kind === 'menu') continue;
     const channel = channels[a.part];
     if (!channel) continue;
-    if (a.kind === 'cc') out.push([0xb0 | (channel - 1), a.number, to & 0x7f]);
-    else out.push([0xc0 | (channel - 1), to & 0x7f]);
+    const status = channel - 1;
+    if (a.kind === 'cc') out.push([0xb0 | status, a.number, to & 0x7f]);
+    else if (a.kind === 'nrpn') out.push([0xb0 | status, 99, a.msb], [0xb0 | status, 98, a.lsb], [0xb0 | status, 6, to & 0x7f]);
+    else out.push([0xc0 | status, to & 0x7f]);
   }
   return out;
 }

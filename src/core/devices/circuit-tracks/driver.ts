@@ -7,6 +7,7 @@
  * it (Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html:2654 @ a79a2df, read).
  */
 
+import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from './sound';
 import { CIRCUIT_TRACKS_CLOCK, CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './clock';
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_THROUGH } from './jacks';
 import type { Driver, DeviceState, Held, Link } from '../driver';
@@ -58,7 +59,7 @@ export const CIRCUIT_TRACKS_DRIVER: Driver = {
   read: readCircuitTracks,
   jacks: CIRCUIT_TRACKS_JACKS,
   through: CIRCUIT_TRACKS_THROUGH,
-  parameters: CIRCUIT_TRACKS_CLOCK_PARAMETERS,
+  parameters: [...CIRCUIT_TRACKS_CLOCK_PARAMETERS, ...CIRCUIT_TRACKS_SOUND_PARAMETERS],
   clock: CIRCUIT_TRACKS_CLOCK,
   probe: async (link) => !!(await currentPatch(link, 0)),
   trigger: { channel: 10, note: 60, velocity: 100, seen: "Novation's Programmer's Reference Guide v3, p. 11: Drum 1 is note 60 on channel 10, its default" },

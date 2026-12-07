@@ -131,3 +131,33 @@ describe("a jack's mode as the state knows it", () => {
     expect(modeMismatches(UNKNOWN_STATE, L6MAX_PARAMETERS, jacks, { usb: 'files' })).toEqual([]);
   });
 });
+
+describe('an NRPN, and a recall on one part of several', () => {
+  const two: readonly import('./state').DeviceParameter[] = [
+    { id: 'a.cutoff', name: 'Cutoff', aspect: 'sound', domain: { kind: 'range', lo: 0, hi: 127 }, address: { kind: 'cc', part: 'a', number: 74 }, seen: 'test' },
+    { id: 'a.decay', name: 'Decay', aspect: 'sound', domain: { kind: 'range', lo: 0, hi: 127 }, address: { kind: 'nrpn', part: 'a', msb: 0, lsb: 4 }, seen: 'test' },
+    { id: 'a.patch', name: 'Patch', aspect: 'sound', domain: { kind: 'range', lo: 0, hi: 63 }, address: { kind: 'program', part: 'a' }, recalls: true, seen: 'test' },
+    { id: 'b.cutoff', name: 'Cutoff', aspect: 'sound', domain: { kind: 'range', lo: 0, hi: 127 }, address: { kind: 'cc', part: 'b', number: 74 }, seen: 'test' },
+  ];
+  const channels = { a: 1, b: 2 };
+  const take = (s: ParameterState, ...ms: number[][]) => ms.reduce((x, m) => follow(x, two, m, channels, 'heard', AT), s);
+
+  it('follows an NRPN by its selection on the channel, then Data Entry; sends it the same way', () => {
+    const s = take(UNKNOWN_STATE, [0xb0, 99, 0], [0xb0, 98, 4], [0xb0, 6, 90]);
+    expect(s.values['a.decay']?.value).toBe(90);
+    // a Data Entry on the other channel, or with another NRPN selected, sets nothing
+    expect(take(UNKNOWN_STATE, [0xb0, 99, 0], [0xb0, 98, 5], [0xb0, 6, 90]).values).toEqual({});
+    expect(take(UNKNOWN_STATE, [0xb0, 99, 0], [0xb0, 98, 4], [0xb1, 6, 90]).values).toEqual({});
+    expect(messagesFor(diff(UNKNOWN_STATE, two, { 'a.decay': 7 }).changes, channels)).toEqual([
+      [0xb0, 99, 0],
+      [0xb0, 98, 4],
+      [0xb0, 6, 7],
+    ]);
+  });
+
+  it('forgets on a recall only what its part reaches', () => {
+    const s = take(UNKNOWN_STATE, [0xb0, 74, 10], [0xb1, 74, 20], [0xc0, 3]);
+    expect(Object.keys(s.values).sort()).toEqual(['a.patch', 'b.cutoff']);
+    expect(s.values['a.patch']?.value).toBe(3);
+  });
+});

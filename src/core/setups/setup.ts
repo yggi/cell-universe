@@ -353,7 +353,14 @@ export function setupFrontmatter(
     ...(setup.places?.length ? { places: setup.places.map((p) => ({ node: end(p.node), x: Math.round(p.x), y: Math.round(p.y) })) } : {}),
     ...(setup.modes?.length ? { modes: setup.modes.map((m) => ({ device: linkTo(m.device), jack: m.jack, mode: m.mode })) } : {}),
     ...(setup.loads?.length
-      ? { loads: setup.loads.map((l) => ({ device: linkTo(l.device), ...(l.slot !== undefined ? { slot: l.slot } : {}), ...(l.preset ? { preset: linkTo(l.preset) } : {}) })) }
+      ? {
+          loads: setup.loads.map((l) => ({
+            device: linkTo(l.device),
+            ...(l.part ? { part: l.part } : {}),
+            ...(l.slot !== undefined ? { slot: l.slot } : {}),
+            ...(l.preset ? { preset: linkTo(l.preset) } : {}),
+          })),
+        }
       : {}),
     ...(setup.clock
       ? { clock: { leader: end(setup.clock.leader), followers: setup.clock.followers.map(end), ...(setup.clock.tempo !== undefined ? { tempo: setup.clock.tempo } : {}) } }
