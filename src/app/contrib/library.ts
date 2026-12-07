@@ -9,6 +9,7 @@ import { kindsOf } from '../kinds';
 import { route } from '../route.svelte';
 import { session } from '../session.svelte';
 import { theme } from '../theme.svelte';
+import { update } from '../update.svelte';
 import { exportLibrary } from '../archive';
 import { action, type Provider } from './types';
 
@@ -81,5 +82,6 @@ export const library: Provider = {
       run: () => exportLibrary(),
     }),
     action({ id: 'theme', on: 'library', label: 'Switch light or dark', idle: true, rank: 'more', run: () => theme.toggle() }),
+    action({ id: 'reload', on: 'library', label: 'Reload the app', hint: 'the newest version, the library kept', idle: true, rank: 'more', run: () => update.reload() }),
   ],
 };

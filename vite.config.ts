@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, type Plugin } from 'vitest/config';
 
 /** A git answer, or nothing where there is no git (an exported folder, a tarball). */
 const git = (args: string): string | undefined => {
@@ -30,13 +30,28 @@ const build = (mode: string) => ({
   ),
 });
 
-export default defineConfig(({ mode }) => ({
-  // Relative paths, so the build serves from any folder: GitHub Pages' /cell-universe/ or a file server.
-  base: './',
-  plugins: [svelte()],
-  define: { __BUILD__: JSON.stringify(build(mode)) },
-  // cells is imported only by its worker, found late by Vite's scan: named here, so a cold dev server doesn't reload the page
-  // the first time the worker loads (decision 039).
-  optimizeDeps: { include: ['@yggi/cells', '@yggi/cells/library', '@yggi/cells/repository'] },
-  test: { include: ['src/**/*.test.ts', 'tools/**/*.test.ts'] },
-}));
+/** Which build this is, in a word: what an open app compares with `version.json` to find a newer one (decision 085). */
+const buildId = (b: ReturnType<typeof build>) => `${b.commit ?? 'uncommitted'}@${b.built}`;
+
+// the same build beside the app as `version.json`, asked for by `src/app/update.svelte.ts` (cell-universe#60)
+const versionFile = (b: ReturnType<typeof build>): Plugin => ({
+  name: 'version',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: buildId(b) }) });
+  },
+});
+
+export default defineConfig(({ mode }) => {
+  const b = build(mode);
+  return {
+    // Relative paths, so the build serves from any folder: GitHub Pages' /cell-universe/ or a file server.
+    base: './',
+    plugins: [svelte(), versionFile(b)],
+    define: { __BUILD__: JSON.stringify(b), __BUILD_ID__: JSON.stringify(buildId(b)) },
+    // cells is imported only by its worker, found late by Vite's scan: named here, so a cold dev server doesn't reload the page
+    // the first time the worker loads (decision 039).
+    optimizeDeps: { include: ['@yggi/cells', '@yggi/cells/library', '@yggi/cells/repository'] },
+    test: { include: ['src/**/*.test.ts', 'tools/**/*.test.ts'] },
+  };
+});

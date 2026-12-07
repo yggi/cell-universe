@@ -133,7 +133,7 @@
     </div>
     <select bind:value={filter.port} aria-label="Port">
       <option value="">Every port</option>
-      {#each ports as p (p)}<option value={p}>{p}</option>{/each}
+      {#each ports as p, i (i)}<option value={p}>{p}</option>{/each}
     </select>
     <select bind:value={filter.kind} aria-label="Kind">
       <option value="">Every kind</option>

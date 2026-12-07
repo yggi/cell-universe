@@ -99,7 +99,7 @@
             ).toLowerCase()} <span class="num soft">{h.count}</span>
           </label>
         {/each}
-        {#each lists.filter((k) => !held.some((h) => h.kind === k)) as k (k)}<p class="warn">It lists {k}, but holds none.</p>{/each}
+        {#each lists.filter((k) => !held.some((h) => h.kind === k)) as k, i (i)}<p class="warn">It lists {k}, but holds none.</p>{/each}
       </fieldset>
     {/if}
     <PageTable pages={heads} columns={columnsFor(['crate'])} tickable={false} />

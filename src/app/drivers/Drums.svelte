@@ -94,7 +94,7 @@
         {/each}
       </tbody>
     </table>
-    {#each drums.problems[page.name] ?? [] as p (p)}<p class="warn">{p}</p>{/each}
+    {#each drums.problems[page.name] ?? [] as p, i (i)}<p class="warn">{p}</p>{/each}
     {#if problem}<p class="warn">{problem}</p>{/if}
   </section>
 {/if}

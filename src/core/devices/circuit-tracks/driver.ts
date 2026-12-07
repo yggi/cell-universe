@@ -67,6 +67,19 @@ export const CIRCUIT_TRACKS_HARDWARE: Hardware = {
     },
   ],
   jacks: CIRCUIT_TRACKS_JACKS,
+  look: {
+    aspect: 1.6,
+    body: '#17181b',
+    ink: '#6f747c',
+    parts: [
+      { kind: 'knobs', x: 16, y: 5, w: 68, h: 12, count: 8 },
+      { kind: 'knobs', x: 86, y: 5, w: 10, h: 12, count: 1, fill: '#a7adb6' },
+      { kind: 'buttons', x: 3, y: 22, w: 9, h: 36, cols: 1, rows: 4 },
+      { kind: 'pads', x: 16, y: 22, w: 68, h: 36, cols: 8, rows: 4, fill: '#2a2c31', lit: '#5ad1ff' },
+      { kind: 'buttons', x: 88, y: 22, w: 9, h: 36, cols: 1, rows: 4 },
+    ],
+    seen: "drawn after Novation's pictures: eight macro knobs and the master filter over a grid of 32 pads",
+  },
   through: CIRCUIT_TRACKS_THROUGH,
 };
 

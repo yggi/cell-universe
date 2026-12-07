@@ -20,6 +20,8 @@ export interface DeviceAtAGlance {
   /** Its maker's and its model's names, or what a generic device is. */
   readonly what: string;
   readonly driver: Driver | undefined;
+  /** What is found of it on the MIDI ports now, for its icon. */
+  readonly midi?: Found;
   readonly online: boolean;
   readonly reading: boolean;
   /** Where it is, in a word or two: its port's label, or why it isn't there. */
@@ -63,6 +65,7 @@ export function deviceAtAGlance(page: DevicePage | undefined, found: { readonly 
     title: page?.title ?? driver?.title ?? (midi ?? audio)?.name ?? '?',
     what: driver ? (driver.fallback || driver.generic ? driverWords(driver) : `${driver.maker} ${driver.name}`) : `driver ${page?.driver ?? '?'} (unknown)`,
     driver,
+    ...(midi ? { midi } : {}),
     online,
     reading: !!page && devices.reading === page.name,
     where: midi ? labelOf(midi) : audio ? `audio ${audio.name}` : devices.midi || page?.audio ? 'not plugged in' : 'MIDI not connected',

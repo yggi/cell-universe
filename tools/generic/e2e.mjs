@@ -137,6 +137,29 @@ try {
   );
   await shot(page, '2-nts-1');
 
+  step('the snapshot Read made opens (it once failed on a duplicate key)');
+  const snap = await page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+    const walk = async (dir, at) => {
+      for await (const [n, h] of dir.entries()) {
+        if (h.kind === 'directory') {
+          const f = await walk(h, `${at}${n}/`);
+          if (f) return f;
+        } else if (n.endsWith('.md') && (await (await h.getFile()).text()).includes('taken:')) return `${at}${n.slice(0, -3)}`;
+      }
+    };
+    return walk(root, '');
+  });
+  expect(!!snap, 'a snapshot written');
+  const here = page.url();
+  await page.goto(`http://localhost:${port}/#/devices/${snap}`);
+  await page.getByText('Korg').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(500);
+  expect((await page.getByText(/failed/).count()) === 0, `the snapshot ${snap} drawn`);
+  await shot(page, '2b-snapshot');
+  await page.goto(here);
+  await page.getByRole('button', { name: /^Read/ }).first().waitFor({ timeout: 10000 });
+
   const play = async () => {
     const key = page.locator('[data-note], .key, [role="button"][aria-label*="C"]').first();
     const box = await key.boundingBox();

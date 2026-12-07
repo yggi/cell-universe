@@ -41,7 +41,7 @@
       <Waveicon {page} width={36} height={16} />
       <a class="t" href={pageHref(page)} title={page.title}>{page.title}</a>
       {#if shown.length}<span class="facts num">{shown.join(' · ')}</span>{/if}
-      {#each page.tags.slice(0, tags) as t (t)}<span class="tag">{t}</span>{/each}
+      {#each page.tags.slice(0, tags) as t, i (i)}<span class="tag">{t}</span>{/each}
     {:else}
       <span class="t">{name ?? '?'} (gone)</span>
     {/if}

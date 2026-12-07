@@ -40,7 +40,7 @@
     </a>, where it is edited.
   </p>{/if}
 {#if page.tags.length}<p class="tags">
-    {#each page.tags as t (t)}<span class="tag">{t}</span>{/each}
+    {#each page.tags as t, i (i)}<span class="tag">{t}</span>{/each}
   </p>{/if}
 {#if remotes.made(page.name)}<p class="soft">
     Made by the adapter from a folder or a document: <button class="ghost" onclick={() => route.go('repositories', root ?? null)}>its repository</button>.

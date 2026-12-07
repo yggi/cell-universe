@@ -148,9 +148,8 @@
         <button
           type="button"
           class="ghost"
-          disabled={s.program === undefined}
-          title={s.program === undefined ? "Zoom's MIDI chart gives Program Change 0–2 for its scenes: D's number isn't stated" : `Program Change ${s.program}`}
-          onclick={() => s.program !== undefined && mixers.recall(page, s.program, s.label)}
+          title={s.stated ? `Program Change ${s.program}` : `Program Change ${s.program}: the next after C; Zoom's chart states only A–C (0–2)`}
+          onclick={() => mixers.recall(page, s.program, s.label)}
         >
           {s.label}
         </button>

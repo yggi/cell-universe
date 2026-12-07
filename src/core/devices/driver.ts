@@ -6,6 +6,7 @@
  * sending (decision 004): reads too.
  */
 
+import type { DeviceLook } from './look';
 import type { PadHeld } from './drums';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
@@ -187,6 +188,8 @@ export interface Driver {
   readonly audio?: readonly PortPattern[];
   /** It claims only what no other driver does, whatever the order of `DRIVERS` (the soundcard). */
   readonly fallback?: boolean;
+  /** How it looks, its face's parts tied to its parameters, for its icon (`look.ts`); the generic box where absent. */
+  readonly look?: DeviceLook;
   /** Its other MIDI ports (decision 081): known as its, so none is listed as a stranger, and none spoken to. */
   readonly siblings?: readonly SiblingPorts[];
   /**

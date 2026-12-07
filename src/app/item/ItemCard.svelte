@@ -30,7 +30,7 @@
     <a class="t" href={pageHref(page)} title={page.title}>{page.title}</a>
     {#if facts.length}<span class="facts num">{facts.join(' · ')}</span>{/if}
     {#if page.tags.length}<span class="tags">
-        {#each page.tags.slice(0, 3) as t (t)}<span class="tag">{t}</span>{/each}
+        {#each page.tags.slice(0, 3) as t, i (i)}<span class="tag">{t}</span>{/each}
       </span>{/if}
   {:else}
     <span class="t">{name ?? '?'} (gone)</span>

@@ -15,6 +15,7 @@ import { GENERIC_MIDI_DRIVER } from './generic';
 import { NTS_1_MK2_DRIVER } from './nts-1/driver';
 
 export * from './driver';
+export * from './look';
 export * from './jacks';
 export * from './audio';
 export * from './identity';

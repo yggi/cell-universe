@@ -18,8 +18,12 @@ export interface Build {
 }
 
 declare const __BUILD__: Build;
+declare const __BUILD_ID__: string;
 
 export const BUILD: Build = __BUILD__;
+
+/** Which build this is, in a word, as `version.json` beside a built app says it (decision 085). */
+export const BUILD_ID: string = __BUILD_ID__;
 
 /** Where its commit is read. */
 export const commitHref = (commit: string): string => `https://github.com/yggi/cell-universe/commit/${commit}`;
