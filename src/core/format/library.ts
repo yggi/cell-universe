@@ -271,6 +271,8 @@ export interface SetupPage extends Common {
  */
 export interface Load {
   readonly device: string;
+  /** The part whose set `slot` recalls, where the device recalls one on each of several parts (the Circuit Tracks' synths). */
+  readonly part?: string;
   readonly slot?: number;
   readonly preset?: string;
 }
@@ -559,7 +561,8 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       const device = typeof l.device === 'string' ? linkedPage(l.device) : undefined;
       const slot = typeof l.slot === 'number' && Number.isInteger(l.slot) && l.slot >= 0 ? l.slot : undefined;
       const preset = typeof l.preset === 'string' ? linkedPage(l.preset) : undefined;
-      if (device !== undefined && (slot !== undefined || preset !== undefined)) loads.push({ device, ...defined({ slot, preset }) });
+      const part = typeof l.part === 'string' && l.part ? l.part : undefined;
+      if (device !== undefined && (slot !== undefined || preset !== undefined)) loads.push({ device, ...defined({ part, slot, preset }) });
     }
     // whose clock it runs on: the person's choice, so a clock that can't be read is passed by, as a mode is
     const clock = setupClockOf(fm.clock, linkedPage);

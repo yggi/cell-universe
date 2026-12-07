@@ -81,4 +81,11 @@ The L6max's `MixerState`, `overwrites` and `sent` already do this for one device
   - the whole is asked once, in a list of what each device will do, refused where past the actor's allowance; it is one change in the history whose Undo sends back what was known;
   - what only a device's menu sets is said, for the person to set on it;
   - chosen on a setup's page, and loaded by an agent with `setup_load`.
+- **The Circuit Tracks is on the state** (#62's last part, 2026-12-07; `src/core/devices/circuit-tracks/sound.ts`):
+  - each synth's patch fields a CC or an NRPN reaches, the patch editor's from Novation's Programmer's Reference Guide v3 pp. 3–8, as `synth1.<field>` and `synth2.<field>`; each drum's p. 11; each synth's patch chosen by program change p. 10, which recalls;
+  - an address may be an NRPN, followed by its selection (CC 99 and 98) on its channel and then Data Entry, and sent the same way;
+  - a recall forgets only what its own part reaches, so choosing Synth 2's patch leaves Synth 1 known; a load names the `part` whose set it recalls where a device has several;
+  - a patch read from a synth or loaded into it by SysEx sets what the state knows of its fields, as read or sent; the working memory keeps the whole patch, since the state holds only what messages reach;
+  - so an Undo of a load sends back what messages reach, not the whole patch: the working memory's Revert does that.
+    The flags that share an NRPN (the LFOs'), the fields no message reaches and the project's parameters on channel 16 are not parameters. A patch page as a setup's preset, loaded whole by SysEx, is cell-universe#93.
 - A driver that declares parameters is checked by `state.test.ts`: unique ids, each on a part it has, each mode it selects one its jack has.

@@ -4,7 +4,7 @@
 // the device sends are all known the same way; the views draw from it. Ephemeral: nothing here is written; it lasts
 // only when the person keeps it as a snapshot, a preset or a scene.
 import { SvelteMap } from 'svelte/reactivity';
-import { UNKNOWN_STATE, assign, driverOf, follow, type DevicePage, type DeviceParameter, type ParameterState } from '../core';
+import { UNKNOWN_STATE, assign, driverOf, follow, type DevicePage, type DeviceParameter, type ParameterState, type Provenance } from '../core';
 import type { Tapped } from '../web/local/midi';
 import { devices } from './devices.svelte';
 import { channelsSet } from './drivers/channels';
@@ -31,14 +31,9 @@ class States {
     return this.#states.get(page.name) ?? UNKNOWN_STATE;
   }
 
-  /** Values the person says the device holds (a menu set on it, say), known as said. */
-  say(page: DevicePage, values: Readonly<Record<string, number>>): void {
-    this.#states.set(page.name, assign(this.of(page), parametersOf(page), values, 'said', now()));
-  }
-
-  /** Values read from the device, known as read. */
-  read(page: DevicePage, values: Readonly<Record<string, number>>): void {
-    this.#states.set(page.name, assign(this.of(page), parametersOf(page), values, 'read', now()));
+  /** Values known another way than the wire shows them: a patch read or loaded whole by SysEx, which the tap doesn't parse, or the person's word. */
+  know(page: DevicePage, values: Readonly<Record<string, number>>, how: Provenance): void {
+    this.#states.set(page.name, assign(this.of(page), parametersOf(page), values, how, now()));
   }
 
   /** Everything known of a device let go: nothing known until heard, sent, read or said again. */

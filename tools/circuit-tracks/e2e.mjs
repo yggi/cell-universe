@@ -101,6 +101,22 @@ try {
     .waitFor({ timeout: 5000 })
     .catch(() => fail.push('the page does not say Synth 1 plays it'));
   await shot(page, '12-loaded');
+
+  step("a setup loading Synth 2's patch 5: a load row for each synth, asked once, its program change sent (decision 074)");
+  await page.goto(`http://localhost:${port}/#/setups`);
+  await page.locator('form.save input').fill('Jam');
+  await page.getByRole('button', { name: 'Save as a setup' }).click();
+  await page.waitForURL(/#\/setups\/setups\/jam/, { timeout: 10000 });
+  await page.getByLabel("Circuit Tracks · Synth 1 patch's slot to recall").waitFor({ timeout: 5000 });
+  await page.getByLabel("Circuit Tracks · Synth 2 patch's slot to recall").selectOption({ label: 'Synth 2 patch 5' });
+  await page.getByText('recalls Synth 2 patch 5').waitFor({ timeout: 5000 });
+  const beforeJam = await page.evaluate(() => window.__sent.length);
+  await page.getByRole('button', { name: 'Load Jam' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Load', exact: true }).click();
+  await page.getByText('Loaded Jam.').first().waitFor({ timeout: 5000 });
+  const jam = await page.evaluate((n) => window.__sent.slice(n), beforeJam);
+  if (JSON.stringify(jam) !== JSON.stringify([[0xc1, 4]])) fail.push(`the setup's load sent: ${JSON.stringify(jam)}`);
+  await shot(page, '13-jam');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

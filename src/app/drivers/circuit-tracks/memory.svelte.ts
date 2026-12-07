@@ -17,6 +17,7 @@ import {
   patchSysex,
   readNotice,
   readPatchSysex,
+  synthValues,
   withField,
   type DevicePage,
   type ItemPage,
@@ -34,6 +35,7 @@ import { now, session } from '../../session.svelte';
 import { keep } from '../../changes.svelte';
 import { verdictFor } from '../../impacts.svelte';
 import { notify } from '../../notify.svelte';
+import { states } from '../../states.svelte';
 
 export type Synth = 0 | 1;
 
@@ -131,6 +133,7 @@ class CircuitMemory {
         continue;
       }
       const item = await this.#itemFor(got!);
+      states.know(page, synthValues(`synth${synth + 1}`, patch.body), 'read');
       this.#synth(page, synth, (s) => ({
         body: patch.body,
         base: patch.body,
@@ -151,6 +154,7 @@ class CircuitMemory {
       if (!patch || 'problem' in patch) continue;
       const known = this.of(page).synths[synth];
       if (known.body && !known.edited && patch.body.every((b, i) => b === known.body![i])) continue;
+      states.know(page, synthValues(`synth${synth + 1}`, patch.body), 'read');
       this.#synth(page, synth, (s) => ({
         body: patch.body,
         base: patch.body,
@@ -202,6 +206,8 @@ class CircuitMemory {
       });
       if (typeof got === 'string') throw new Error(got);
       if (!got.loaded.ok) throw new Error(got.loaded.problem);
+      // the whole patch went by SysEx: each field a message reaches is now known as sent (decision 074)
+      states.know(page, synthValues(`synth${synth + 1}`, body), 'sent');
       this.#synth(page, synth, () => ({
         body: body.slice(),
         base: body.slice(),
