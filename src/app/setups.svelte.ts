@@ -53,6 +53,7 @@ import { dialogs } from './dialogs.svelte';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
 import { wholeLoaderOf } from './drivers/wholes';
+import { keepText, keptText } from './kept';
 
 /** A setup's devices and routes: a page's, or the current one's. */
 export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch'>;
@@ -68,6 +69,27 @@ class Setups {
   findings = $state.raw<Readonly<Record<string, string>>>({});
   /** The wire being checked now, by key. */
   checking = $state<string | null>(null);
+  /** The setup last loaded in this browser, by page name (decision 096): its devices are expected, and missed when away. */
+  loaded = $state<string | undefined>(keptText('setup-loaded'));
+
+  /** The loaded setup's page, while it is in the library. */
+  loadedPage(): SetupPage | undefined {
+    const p = this.loaded ? session.library?.pages.get(this.loaded) : undefined;
+    return p?.kind === 'setup' ? (p as SetupPage) : undefined;
+  }
+
+  /** The device pages expected now (decision 096): the loaded setup's, the clock's leader and followers, and the ends of the patch the app runs on (decision 095). */
+  expected(): ReadonlySet<string> {
+    const c = clocks.chosen;
+    const patch = patchbay.chosen.flatMap((r) => [r.from, r.to]);
+    return new Set([...(this.loadedPage()?.devices ?? []), ...(c ? [c.leader, ...c.followers] : []), ...patch].filter((n) => n !== COMPUTER));
+  }
+
+  /** The loaded setup let go of, or another taken as loaded. */
+  setLoaded(name: string | undefined): void {
+    this.loaded = name;
+    keepText('setup-loaded', name);
+  }
 
   /** The setup of what is plugged in now: every device page online, on the clock and the patch the app runs on (decisions 080 and 095). */
   current(): SetupShape {
@@ -76,7 +98,7 @@ class Setups {
     return { ...currentSetup(devices.pages().filter((p) => devices.online(p))), ...(c ? { clock: c } : {}), ...(patch.length ? { patch } : {}) };
   }
 
-  /** A setup's patch changed on its page, with an Undo (decision 095). */
+  /** A setup's patch changed on its page, with an Undo (decision 096). */
   setPatch(page: SetupPage, patch: readonly PatchRoute[]) {
     const yaml = patch.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, patch }).patch : undefined;
     const n = patch.length;
@@ -277,6 +299,7 @@ class Setups {
     };
     const c = backs.length || loaded.length ? changes.device(said, undo, by === 'agent' ? 'agent' : 'person') : null;
     notify(said, 'ok', c ? undoAction(() => c.id) : undefined);
+    this.setLoaded(page.name);
     return said;
   }
 

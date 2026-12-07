@@ -153,7 +153,7 @@ try {
   expect(!!snap, 'a snapshot written');
   const here = page.url();
   await page.goto(`http://localhost:${port}/#/devices/${snap}`);
-  await page.getByText('Korg').first().waitFor({ timeout: 10000 });
+  await page.getByText('Korg').filter({ visible: true }).first().waitFor({ timeout: 10000 });
   await page.waitForTimeout(500);
   expect((await page.getByText(/failed/).count()) === 0, `the snapshot ${snap} drawn`);
   await shot(page, '2b-snapshot');

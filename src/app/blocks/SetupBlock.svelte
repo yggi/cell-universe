@@ -103,6 +103,8 @@
   function runOn() {
     void clocks.choose(setup.clock);
     patchbay.choose(setup.patch ?? []);
+    // the setup run on is the one loaded, its devices expected in the tree (decision 096)
+    if (page) setups.setLoaded(page.name);
   }
   // the beat the graph's badges keep while the app runs on this setup's clock
   const beatMs = $derived.by(() => {
