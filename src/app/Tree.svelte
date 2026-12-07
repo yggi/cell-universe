@@ -52,7 +52,7 @@
     /** The rows past a head's first few, as one row that opens its view (decision 043). */
     | { readonly t: 'more'; readonly view: View; readonly page: string | null; readonly count: number }
     | { readonly t: 'page'; readonly page: LibraryPage; readonly home: boolean; readonly mixed: boolean; readonly as?: string }
-    /** A view that isn't a page: the setup plugged in now, Record, Import. */
+    /** A view that isn't a page: the home, the setup plugged in now, Record, Import. */
     | { readonly t: 'view'; readonly view: View; readonly label: string; readonly icon: IconName; readonly count?: number; readonly live?: boolean };
   type Node = TreeNode<Row>;
 
@@ -60,7 +60,6 @@
   const DOING: readonly { view: View; label: string; icon: IconName }[] = [
     { view: 'record', label: 'Record', icon: 'record' },
     { view: 'import', label: 'Import', icon: 'import' },
-    { view: 'compose', label: 'Compose a pack', icon: 'compose' },
     { view: 'midi', label: 'MIDI log', icon: 'log' },
     { view: 'settings', label: 'Settings', icon: 'settings' },
   ];
@@ -182,7 +181,8 @@
     };
     const count = (nodes: readonly Node[]): number => nodes.reduce((s, n) => s + (n.data.t === 'folder' || n.data.t === 'more' ? n.data.count : 1), 0);
 
-    const out: Node[] = [];
+    // the home first (decision 089), the way back from anywhere in the library
+    const out: Node[] = filtering ? [] : [{ id: 'home', label: 'Home', data: { t: 'view', view: 'overview', label: 'Home', icon: 'home' } }];
     const mine = all.filter((p) => p.kind === 'device').sort(byTitle);
     const devs = mine.map((d) => pageNode(d, 'devices', true, false)).filter((x): x is Node => !!x);
     if (devs.length || !filtering)

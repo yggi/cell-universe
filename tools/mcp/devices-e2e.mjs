@@ -137,9 +137,12 @@ try {
     .getByText(/EP-133/)
     .first()
     .waitFor({ timeout: 30000 });
+  // its card's Add waited for while the devices are found (cell-universe#134), unless its page is there already
   const add = page.locator('section.card.fresh', { hasText: 'EP-133' }).getByRole('button', { name: /^Add/ });
-  if (await add.isVisible().catch(() => false)) await add.click();
-  await page.waitForTimeout(800);
+  const added = () => page.evaluate(() => [...document.querySelectorAll('a[href*="#/devices/"]')].some((a) => /ep-133/i.test(a.getAttribute('href'))));
+  const ready = await waitFor(async () => ((await added()) ? 'added' : (await add.isEnabled().catch(() => false)) ? 'add' : undefined), 'EP-133 card to add, or its page', 10000);
+  if (ready === 'add') await add.click();
+  await waitFor(async () => ((await added()) ? true : undefined), 'EP-133 device page', 10000);
   await page.goto(`http://localhost:${port}/#/settings/agent`);
   const group = page.locator('#settings-agent');
   await group.getByLabel('Port').fill(String(bridgePort));
@@ -222,7 +225,8 @@ try {
     },
     { progressToken: 'p1' },
   );
-  check(!long.isError && field(long, 'crate') === 'crates/office-chair-filterama', 'a 13 s sequence outlives the bridge’s 12 s wait, its take put in a crate');
+  const longOk = !long.isError && field(long, 'crate') === 'crates/office-chair-filterama';
+  check(longOk, `a 13 s sequence outlives the bridge’s 12 s wait, its take put in a crate${longOk ? '' : `: ${text(long)}`}`);
   check(got.filter((m) => m.method === 'notifications/progress' && m.params.progressToken === 'p1').length > progressBefore, 'and the client is told its progress');
   const crate = await call('library_page', { name: 'crates/office-chair-filterama' });
   check(/recordings\/takes\//.test(text(crate)), 'the crate holds the take');

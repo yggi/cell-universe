@@ -4,6 +4,7 @@
 import { ChangedSince, NEVER_SYNCED, syncSides, type Entry, type Expect, type Side, type Step, type SyncReport, type SyncState, LIBRARY_PAGE } from '../core';
 import { sha256 } from './codec';
 import { dirOf, FRESH_LIBRARY_PAGE, walkFiles, type Store } from './store';
+import { canPickFolder, pickFolder } from './local/folder';
 
 /**
  * A directory as one side of a mirror: a file's token is its size and its modification time. A write or a deletion with
@@ -79,10 +80,8 @@ type Permissioned = FileSystemDirectoryHandle & {
   queryPermission?: (o: { mode: 'readwrite' }) => Promise<PermissionState>;
   requestPermission?: (o: { mode: 'readwrite' }) => Promise<PermissionState>;
 };
-type Picker = { showDirectoryPicker?: (o?: { mode?: 'read' | 'readwrite'; id?: string }) => Promise<FileSystemDirectoryHandle> };
-
-/** Whether this browser lets a person pick a folder (desktop Chromium does; Chrome on Android is unchecked, docs/questions.md). */
-export const canMirror = (): boolean => typeof (globalThis as Picker).showDirectoryPicker === 'function';
+/** Whether this browser lets a person pick a folder to mirror to. */
+export const canMirror = canPickFolder;
 
 /** The mirror's folder, as remembered: its handle, and whether it may be written without asking again. */
 export async function rememberedMirror(): Promise<{ readonly folder: FileSystemDirectoryHandle; readonly granted: boolean } | null> {
@@ -102,7 +101,7 @@ export async function regrant(folder: FileSystemDirectoryHandle): Promise<boolea
  * under the same name: the record is by name, and another folder's state would read its missing files as deleted.
  */
 export async function pickMirror(home: Store): Promise<FileSystemDirectoryHandle> {
-  const folder = await (globalThis as Picker).showDirectoryPicker!({ mode: 'readwrite', id: 'cell-universe-mirror' });
+  const folder = await pickFolder('cell-universe-mirror');
   const before = (await handles('readonly', (s) => s.get('mirror'))) as FileSystemDirectoryHandle | undefined;
   if (!before || !(await before.isSameEntry(folder))) await forgetRecord(home);
   await handles('readwrite', (s) => s.put(folder, 'mirror'));
