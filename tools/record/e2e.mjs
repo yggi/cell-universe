@@ -267,16 +267,17 @@ try {
   const want = 0.25 * length * 1000;
   console.log(`edit: the start edge dragged from ${before} ms to ${after} ms (a quarter of the view is ${want.toFixed(0)} ms)`);
   if (Math.abs(after - want) > length * 1000 * 0.02) fail.push(`the start edge landed at ${after} ms, not about ${want.toFixed(0)} ms`);
-  await page.getByRole('button', { name: /^Chop/ }).click();
+  await page.getByRole('button', { name: 'Place' }).click();
   await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
-  if (!(await page.getByRole('button', { name: 'Chop into 2' }).isVisible())) fail.push('a tap in Chop placed no cut');
+  if ((await page.locator('.editor .legend .card').count()) !== 2) fail.push('a tap with Place on placed no cut');
+  await page.getByRole('button', { name: 'Place' }).click();
   if (!(await page.locator('.editor .graph canvas').isVisible())) fail.push('the editor shows no spectrogram');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/editor.png`, fullPage: true });
   // The harmonograph under the waveform: the take is noise, so its forks stay on C4 and G4, and it draws what plays.
-  await page.getByRole('button', { name: 'Harmonograph' }).click();
+  await page.getByRole('combobox', { name: 'Under the waveform' }).selectOption('harmonograph');
   await page.getByRole('button', { name: /^(The edit|Play)$/ }).click();
   await page.locator('.editor .figure canvas').first().waitFor();
-  const tuned = await page.locator('.editor .figure p.soft').last().textContent();
+  const tuned = await page.locator('.editor .figure p.tuned').textContent();
   if (!/No clear pitch/.test(tuned)) fail.push(`the harmonograph found a pitch in noise: ${tuned}`);
   if (!(await page.locator('.editor .figure').getByText(/^3:2/).first().isVisible())) fail.push("the harmonograph's ratio readout is missing");
   step('harmonograph: noise, its forks on C4 and G4');
@@ -285,14 +286,18 @@ try {
     await page.locator('.editor .figure').screenshot({ path: `${process.env.SHOTS}/harmonograph.png` });
   }
   // The scalogram under the waveform, computed in cell-ui's worker (cell-universe#15).
-  await page.getByRole('button', { name: 'Scalogram' }).click();
+  await page.getByRole('combobox', { name: 'Under the waveform' }).selectOption('scalogram');
   await page.locator('.editor .graph canvas').first().waitFor();
   await page.locator('.editor .graph [role=status]').waitFor({ state: 'detached', timeout: 15000 });
   step('scalogram: drawn');
   if (process.env.SHOTS) await page.locator('.editor').screenshot({ path: `${process.env.SHOTS}/scalogram-take.png` });
   // Resampled to the EP-133's rate: a new page beside the take, its file 46,875 Hz and 32-bit float (decision 029).
+  // the cut taken off, kept as a bounce at the EP-133's rate (decision 075)
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.getByRole('button', { name: 'Bounce', exact: true }).click();
+  await page.locator('.editor .opts').click();
   await page.getByLabel('Resample to').selectOption('46875');
-  await page.getByRole('button', { name: 'Resample to 46.875 kHz' }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.locator('h1', { hasText: 'at 46.875 kHz' }).waitFor({ timeout: 15000 });
   const readout = (await page.locator('.readout').first().textContent()).replace(/\s+/g, ' ');
   if (!/46875 Hz/.test(readout) || !/32-bit/.test(readout)) fail.push(`the resample reads ${readout}`);

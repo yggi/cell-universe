@@ -15,6 +15,7 @@
     children,
     expand = (l: string) => `Open ${l} large`,
     close = 'Close',
+    fill = false,
   }: {
     open?: boolean;
     /** What it is, for its sheet's heading and its buttons' names. */
@@ -29,6 +30,8 @@
     children?: Snippet;
     expand?: (label: string) => string;
     close?: string;
+    /** The sheet's body is the large snippet's to lay out, edge to edge and never scrolled: it keeps its own parts in view. */
+    fill?: boolean;
   } = $props();
 
   let sheet = $state<HTMLDialogElement>();
@@ -55,7 +58,7 @@
       <span class="spacer"></span>
       <button type="button" class="ghost x" aria-label={close} title={close} onclick={() => (open = false)}><Glyph shape="close" /></button>
     </header>
-    <div class="body">{@render large()}</div>
+    <div class="body" class:fill>{@render large()}</div>
   {/if}
 </dialog>
 
@@ -157,6 +160,12 @@
     overflow-y: auto;
     padding: 1rem;
   }
+  .body.fill {
+    overflow: hidden;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
   @media (max-width: 640px) {
     .sheet {
       width: 100vw;
@@ -164,7 +173,7 @@
       border-radius: 0;
       border: 0;
     }
-    .body {
+    .body:not(.fill) {
       padding: 0.75rem;
     }
   }

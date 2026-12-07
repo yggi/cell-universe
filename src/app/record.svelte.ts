@@ -10,6 +10,7 @@ import {
   linkTo,
   PEAK_BLOCK,
   samplePages,
+  slices,
   TAKE_DEFAULTS,
   type DevicePage,
   type ItemPage,
@@ -344,7 +345,9 @@ class Recorder {
   /** The take chopped at the cuts (frames): an edit a slice beside it, the take unchanged (decision 019). */
   chop(t: SessionTake, cuts: readonly number[]): Promise<boolean> {
     const page = this.pageOf(t);
-    return page ? chop(page, page.recipe ?? {}, cuts, page.title) : Promise.resolve(false);
+    if (!page) return Promise.resolve(false);
+    const parts = slices(page.recipe ?? {}, page.frames ?? Infinity, cuts).map((recipe, i) => ({ recipe, title: `${page.title} ${i + 1}` }));
+    return chop(page, parts);
   }
 
   /** Let the session's list go; the pages stay in the library. */

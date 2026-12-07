@@ -50,6 +50,9 @@ export const ICONS = {
   midi: 'circle:12,12,8.5|circle:8,11,1:fill|circle:16,11,1:fill|circle:12,8,1:fill|circle:9.5,15,1:fill|circle:14.5,15,1:fill',
   keyboard: 'M3.5 6.5h17v11h-17zM7 10v.1M10.5 10v.1M14 10v.1M17.5 10v.1M8 14h8',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  cut: 'circle:6.5,7,2.5|circle:6.5,17,2.5|M8.7 8.3L20 17M8.7 15.7L20 7',
+  fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  zoom: 'circle:10.5,10.5,6|M15 15l5 5M8 10.5h5M10.5 8v5',
 } as const;
 export type IconName = keyof typeof ICONS;
 export const isIcon = (name: string | undefined): name is IconName => !!name && name in ICONS;
