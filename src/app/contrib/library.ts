@@ -27,7 +27,7 @@ export const library: Provider = {
       run: () => route.go('import'),
     }),
     action({ id: 'record', on: 'library', label: 'Record', icon: 'record', views: ['overview', 'recordings'], idle: true, run: () => route.go('record') }),
-    action({ id: 'compose', on: 'library', label: 'Compose a pack', icon: 'compose', views: ['overview', 'bundles'], idle: true, run: () => route.go('compose') }),
+    action({ id: 'compose', on: 'library', label: 'Compose a pack', icon: 'compose', views: ['bundles'], idle: true, run: () => route.go('compose') }),
     action({ id: 'note', on: 'library', label: 'New note', icon: 'plus', hint: 'a page of prose', views: ['overview', 'data'], run: () => askNote() }),
     action({ id: 'view', on: 'library', label: 'New view…', icon: 'view', hint: 'a note that lists what a query reads', views: ['data'], run: () => askView() }),
     action({

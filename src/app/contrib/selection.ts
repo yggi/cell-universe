@@ -1,5 +1,6 @@
 // What can be done to ticked pages (decision 036), wherever they were ticked: a kind's table, a tag's, a crate's members.
 import { normalTag } from '../../core';
+import { composable, composeFrom } from '../composer.svelte';
 import { dialogs } from '../dialogs.svelte';
 import { askBundle, askCrate, takeOutOfCrate } from '../organize.svelte';
 import { removeAll, tagAll } from '../pages.svelte';
@@ -29,6 +30,16 @@ export const ticked: Provider = {
     }),
     action({ id: 'crate', on: 'pages', label: 'Put in a crate…', run: (s) => askCrate(names(s)) }),
     action({ id: 'bundle', on: 'pages', label: 'Put in a bundle…', run: (s) => askBundle(names(s)) }),
+    action({
+      id: 'compose',
+      on: 'pages',
+      label: 'Compose a pack',
+      icon: 'compose',
+      hint: 'the ticked samples and patches in a new Circuit Tracks pack',
+      idle: true,
+      when: (s) => composable(s.pages),
+      run: (s) => composeFrom(s.in?.kind === 'crate' ? s.in.title : 'New pack', s.pages),
+    }),
     action({
       id: 'tag',
       on: 'pages',

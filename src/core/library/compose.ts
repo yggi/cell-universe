@@ -64,6 +64,26 @@ export function swap(c: Composition, what: SlotKind, a: number, b: number): Comp
 /** The first empty slot, or -1. */
 export const firstEmpty = (c: Composition, what: SlotKind): number => c.slots[what].indexOf(null);
 
+/** The kind of slot a page fits, if any. */
+export const slotOf = (page: LibraryPage | undefined): SlotKind | undefined => SLOT_KINDS.find((what) => fitsSlot(page, what));
+
+/**
+ * The composition with each page that fits a slot in the next empty one of its kind, in order: a crate of samples, ticked
+ * pages. A page already in it, one that fits nowhere and one past a full list are left out and counted.
+ */
+export function addTo(c: Composition, pages: readonly LibraryPage[]): { readonly composition: Composition; readonly placed: number; readonly left: number } {
+  let placed = 0;
+  for (const p of pages) {
+    const what = slotOf(p);
+    if (!what || c.slots[what].includes(p.name)) continue;
+    const slot = firstEmpty(c, what);
+    if (slot < 0) continue;
+    c = place(c, what, slot, p.name);
+    placed++;
+  }
+  return { composition: c, placed, left: pages.length - placed };
+}
+
 const trim = (list: readonly (string | null)[]) => {
   let n = list.length;
   while (n > 0 && list[n - 1] === null) n--;

@@ -82,6 +82,15 @@ describe('what the providers offer where', () => {
       'c.md': '---\nkind: crate\ntitle: C\nmembers: ["[[s/kick]]"]\n---\n',
     }).pages.get('c')!;
     expect(ids(actionsHere({ type: 'pages', pages, in: crate }))[0]).toBe('take-out');
+    // a WAV recording among them, a pack composed of them offered beside the rest
+    const wav = readLibrary(
+      {
+        'universe.md': `---\nformat: ${FORMAT}\n---\n`,
+        's/snare.md': '---\nkind: recording\ntitle: Snare\nattachment: snare.wav\nhash: sha256:0000000000000000000000000000000000000000000000000000000000000000\n---\n',
+      },
+      ['s/snare.wav'],
+    ).pages.get('s/snare')!;
+    expect(ids(actionsHere({ type: 'pages', pages: [...pages, wav] }))).toEqual(['crate', 'bundle', 'compose', 'tag', 'delete']);
   });
 
   it("draws a page's body from its blocks, a driver's standing in for the generic, a card only the compact", () => {

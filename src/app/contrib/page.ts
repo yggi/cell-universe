@@ -1,17 +1,19 @@
 // What any page offers (decision 034): its file and its page to download, a new title, a new place, a copy, a bundle
-// to go in, and its deletion; a pack opened in the composer.
+// to go in, and its deletion; a pack opened in the composer, a crate composed into one.
 import { compositionOf, isSnapshot, PACK_LAYOUT, slotted } from '../../core';
-import { composer } from '../composer.svelte';
-import { dialogs } from '../dialogs.svelte';
+import { composable, composeFrom, openInComposer } from '../composer.svelte';
+import { pageNamed } from '../remotes.svelte';
 import { downloadFile, downloadPage } from '../edits.svelte';
 import { askBundle, askCrate, askMove } from '../organize.svelte';
 import { askDelete, askTitle, duplicate } from '../pages.svelte';
-import { route } from '../route.svelte';
 import { action, type Provider } from './types';
 import type { LibraryPage } from '../../core';
 
 const hasFile = (p: LibraryPage) => 'attachment' in p && !!p.attachment;
-const composable = (p: LibraryPage) => p.kind === 'bundle' && (p.layout === PACK_LAYOUT || (p.layout === undefined && p.device === undefined && Object.keys(p.slots).length > 0));
+const isPack = (p: LibraryPage) => p.kind === 'bundle' && (p.layout === PACK_LAYOUT || (p.layout === undefined && p.device === undefined && Object.keys(p.slots).length > 0));
+
+/** A crate's members that are in the library. */
+const membersOf = (p: LibraryPage): LibraryPage[] => (p.kind === 'crate' ? p.members.map(pageNamed).filter((x): x is LibraryPage => !!x) : []);
 
 export const page: Provider = {
   id: 'page',
@@ -22,22 +24,21 @@ export const page: Provider = {
       label: 'Open in the composer',
       icon: 'compose',
       rank: 'primary',
-      when: (s) => composable(s.page),
+      when: (s) => isPack(s.page),
       idle: true,
       run: async ({ page: p }) => {
-        if (p.kind !== 'bundle') return;
-        if (composer.dirty && composer.current.bundle !== p.name) {
-          const yes = await dialogs.ask({
-            title: 'Leave the pack being composed?',
-            body: `${composer.current.title} has changes not saved; opening ${p.title} sets them aside.`,
-            confirm: 'Open',
-            danger: true,
-          });
-          if (!yes) return;
-        }
-        if (composer.current.bundle !== p.name || !composer.dirty) composer.set(compositionOf(p), false);
-        route.go('compose');
+        if (p.kind === 'bundle') await openInComposer(compositionOf(p), false);
       },
+    }),
+    action({
+      id: 'compose-crate',
+      on: 'page',
+      label: 'Compose a pack of it',
+      icon: 'compose',
+      hint: 'its samples and patches in a new Circuit Tracks pack',
+      when: (s) => s.page.kind === 'crate' && composable(membersOf(s.page)),
+      idle: true,
+      run: ({ page: p }) => composeFrom(p.title, membersOf(p)),
     }),
     action({ id: 'file', on: 'page', label: 'File', icon: 'export', hint: 'its attachment, as it is', when: (s) => hasFile(s.page), run: (s) => downloadFile(s.page) }),
     action({ id: 'rename', on: 'page', label: 'Rename…', rank: 'more', key: 'F2', run: (s) => askTitle(s.page) }),
