@@ -1,10 +1,11 @@
-// The L6max's mixer as heard and as set from here (decisions 055 and 056): each device's state followed from its control
-// port while its page is open, kept for the visit; a value sent from here known as sent. What is sent is judged as every
+// The L6max's mixer as heard and as set from here (decisions 055 and 056): a view of its device's state (decision 074,
+// `states.svelte.ts`), which follows the wire both ways for the visit, so a value the mixer sends is known as heard and
+// one sent from here, by anyone, as sent. What is sent is judged as every
 // device's is (decision 073): its controls and its scenes are parameters, done at once by default; a preset sent or a
 // scene recalled is kept in the library's history (decision 062) with an Undo that sends back what was heard before, and
 // says which controls it can't, never having heard them.
-import { SvelteMap } from 'svelte/reactivity';
-import { L6MAX_CONTROLS, L6MAX_MIXER, UNHEARD, controlById, followMixer, overwrites, recallMessage, sent, setMessages, type DevicePage, type MixerState } from '../../../core';
+import { L6MAX_CONTROLS, L6MAX_MIXER, controlById, overwrites, recallMessage, setMessages, type DevicePage, type MixerState } from '../../../core';
+import { states } from '../../states.svelte';
 import { devices } from '../../devices.svelte';
 import { channelsSet } from '../channels';
 import { changes, undoAction } from '../../changes.svelte';
@@ -15,32 +16,30 @@ const nameOf = (id: string) => controlById(id)?.name ?? id;
 /** The channel the mixer was set to in L6 Editor, as its page keeps it. */
 export const mixerChannel = (page: DevicePage): number => channelsSet(page)[L6MAX_MIXER.id] ?? L6MAX_MIXER.channel;
 
+const CONTROL_IDS = new Set(L6MAX_CONTROLS.map((c) => c.id));
+
 class Mixers {
-  #states = new SvelteMap<string, MixerState>();
-
+  /** What is known of the mixer: its controls' values, as its state knows them, and the scene last switched to. */
   of(page: DevicePage): MixerState {
-    return this.#states.get(page.name) ?? UNHEARD;
-  }
-
-  /** Listens to the device's control port on its channel, folding what it sends into its state; returns the stop. */
-  follow(page: DevicePage, channel: number): () => void {
-    return devices.listen(page, (data) => {
-      const was = this.of(page);
-      const now = followMixer(was, data, channel);
-      if (now !== was) this.#states.set(page.name, now);
-    });
+    const known = states.of(page).values;
+    const values = Object.fromEntries(
+      Object.entries(known)
+        .filter(([id]) => CONTROL_IDS.has(id))
+        .map(([id, k]) => [id, k.value]),
+    );
+    return known.scene ? { values, scene: known.scene.value } : { values };
   }
 
   forget(page: DevicePage): void {
-    this.#states.delete(page.name);
+    states.forget(page);
   }
 
   /** The values sent as control changes, each then known as sent; false when the device is not there or they may not go (`asked`: the person said yes). */
   send(page: DevicePage, values: Readonly<Record<string, number>>, channel = mixerChannel(page), asked = false): boolean {
     const messages = setMessages(values, channel);
     if (!messages.length) return true;
+    // each message that goes out is known as sent by the state, which follows the wire
     for (const m of messages) if (!devices.play(page, m, undefined, 'person', asked)) return false;
-    this.#states.set(page.name, sent(this.of(page), values));
     return true;
   }
 
@@ -71,7 +70,6 @@ class Mixers {
       notify(`${page.title} is not plugged in.`, 'error');
       return false;
     }
-    this.#states.set(page.name, followMixer(state, message, channel));
     const said = `Recalled scene ${label} on ${page.title}.${heard ? '' : ' None of its controls had been heard here, so Undo has nothing to send back.'}`;
     const c = heard ? changes.device(said, () => this.#back(page, state.values, channel)) : null;
     notify(said, 'ok', c ? undoAction(() => c.id) : undefined);

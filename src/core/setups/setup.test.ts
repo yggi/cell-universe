@@ -106,6 +106,12 @@ describe('a setup (decision 048)', () => {
     expect(currentSetup([ct, card])).toEqual({ devices: ['devices/ct', 'devices/card'], routes: [] });
   });
 
+  it('gives a cable one wire each way a signal goes, however many ports carry it', () => {
+    const keys = graph({ devices: ['devices/l6max'], routes: [] }).wires.map((w) => w.key);
+    expect(keys).toEqual([...new Set(keys)]);
+    expect(keys.filter((k) => k.startsWith('midi:'))).toEqual(['midi:usb:computer>devices/l6max', 'midi:usb:devices/l6max>computer']);
+  });
+
   it('draws the computer once, its own audio interfaces its ports: no node and no USB wires of their own (cell-universe#80)', () => {
     const { nodes, wires } = graph(studio);
     const computer = nodes.find((n) => n.id === COMPUTER)!;

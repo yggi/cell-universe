@@ -199,6 +199,16 @@ try {
       ]),
     `the preset sent from the device's page: ${JSON.stringify(out)}`,
   );
+
+  step("USB 1/2 lit on the mixer: the current setup says INPUT 7 is the computer's channels now, not its jack (decision 074)");
+  await page.evaluate(() => window.__mixer([0xb2, 113, 127]));
+  await page.waitForTimeout(200);
+  await page.goto(`http://localhost:${port}/#/setups`);
+  const known = page.getByRole('status').filter({ hasText: 'USB 1/2 in its place' });
+  await known.waitFor({ timeout: 10000 });
+  const words = await known.innerText();
+  expect(/USB 1\/2 on, heard from it/.test(words), `the mode the mixer is known in: ${words}`);
+  await shot(page, '7-mode-known');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

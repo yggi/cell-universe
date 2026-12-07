@@ -39,7 +39,6 @@
     channel = mixerChannel(page);
   });
   const online = $derived(!!devices.foundFor(page));
-  $effect(() => (online ? mixers.follow(page, channel) : undefined));
   const mix = $derived(mixers.of(page));
   const heard = $derived(Object.keys(mix.values).length);
 
