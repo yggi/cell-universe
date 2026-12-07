@@ -289,6 +289,32 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
     ]);
   });
 
+  it('reads what each pad of the project it is on plays, by group, and the slots’ names, writing nothing (decision 070)', async () => {
+    const sounds = [
+      { node: 1, name: 'BD 909', pcm: ramp(4, 1) },
+      { node: 7, name: 'Open HH', pcm: ramp(4, 1) },
+    ];
+    // project 2: group A's "." (PadNum 10) plays slot 1, its "7" (PadNum 1) slot 7; group B's "." slot 7
+    const p2 = 4000;
+    const fake = new SoundsDevice(sounds, { project: 2, pads: { [p2 + 200 + 10]: 1, [p2 + 200 + 1]: 7, [p2 + 300 + 10]: 7 } });
+    const link = linkOver(fake);
+    try {
+      const read = await EP_133_DRIVER.pads!(link);
+      expect(read.problems).toEqual([]);
+      expect(read.from).toBe('project 2');
+      expect(Object.keys(read.held)).toEqual(['ep133:A', 'ep133:B', 'ep133:C', 'ep133:D']);
+      const a = read.held['ep133:A']!;
+      expect(a).toHaveLength(12);
+      expect(a[0]).toEqual({ key: 36, label: '.', slot: '001', name: 'BD 909' });
+      expect(a.find((p) => p.label === '7')).toEqual({ key: 45, label: '7', slot: '007', name: 'Open HH' });
+      expect(a.filter((p) => p.slot)).toHaveLength(2);
+      expect(read.held['ep133:B']![0]).toEqual({ key: 48, label: '.', slot: '007', name: 'Open HH' });
+    } finally {
+      link.close();
+    }
+    expect(new Set(fileOps(fake))).toEqual(new Set([FileOp.INIT, FileOp.METADATA]));
+  });
+
   it('plays no slot whose STAT names another node', async () => {
     const fake = new SoundsDevice([{ node: 4, name: 'x', pcm: ramp(4, 1), badStat: true }]);
     const link = linkOver(fake);

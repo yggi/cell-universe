@@ -1,6 +1,6 @@
 // What the devices offer (decision 034): MIDI connected or looked at again, a device read, the wire's log; the MIDI
 // connection and the drivers in the context of the devices' view.
-import { driverOf, speaksMidi } from '../../core';
+import { driverOf, speaksMidi, voicesOf } from '../../core';
 import { devices } from '../devices.svelte';
 import Drivers from '../Drivers.svelte';
 import AudioOutput from '../AudioOutput.svelte';
@@ -10,6 +10,8 @@ import { recorder } from '../record.svelte';
 import { route } from '../route.svelte';
 import { action, block, section, type Provider } from './types';
 import Audition from '../Audition.svelte';
+import Drums from '../drivers/Drums.svelte';
+import { channelsSet } from '../drivers/channels';
 import { deviceTargets, voiceTargets } from '../device-targets';
 import { auditionTargets } from './index';
 import { chosen } from '../targets.svelte';
@@ -107,6 +109,15 @@ export const deviceProvider: Provider = {
         const last = chosen.for(false, mine);
         return { targets: auditionTargets(), chosen: (last ?? mine[0])?.id };
       },
+    }),
+    block({
+      id: 'drums',
+      on: 'page',
+      // where a drum score's drums land on its pads (decision 070), set while it is away too
+      when: (s) => s.page.kind === 'device' && voicesOf(driverOf(s.page.driver)?.remoteControl, channelsSet(s.page)).some((v) => v.role === 'drums' && !!v.pads?.length),
+      order: 46,
+      component: Drums,
+      props: (s) => ({ page: s.page }),
     }),
   ],
 };

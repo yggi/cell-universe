@@ -14,10 +14,22 @@ export interface Sound {
   badStat?: boolean;
 }
 
-/** ep133-sysex's FakeDevice answering for `sounds` (its own answers every GET_DATA with the end of the file). */
+/** The project it is on and what its pads play: by pad node (ep133-sysex's `padNode`), the slot. */
+export interface Pads {
+  readonly project: number;
+  readonly pads: Readonly<Record<number, number>>;
+}
+
+/**
+ * ep133-sysex's FakeDevice answering for `sounds` (its own answers every GET_DATA with the end of the file), and, given
+ * `pads`, `/projects`' document naming the project it is on and each pad's naming the slot it plays (`sym`).
+ */
 export class SoundsDevice extends FakeDevice {
   #open: Sound | undefined;
-  constructor(readonly sounds: Sound[]) {
+  constructor(
+    readonly sounds: Sound[],
+    readonly pads?: Pads,
+  ) {
     super();
   }
   override send(bytes: Uint8Array): void {
@@ -39,6 +51,12 @@ export class SoundsDevice extends FakeDevice {
       const s = this.sounds.find((x) => x.node === u16(1));
       if (!s) return undefined;
       return [...be16(s.badStat ? s.node + 1 : s.node), ...be16(1000), 0x1d, ...be32(s.pcm.length), ...file(s), 0];
+    }
+    if (p[0] === FileOp.METADATA && p[1] === 0x02 && this.pads && (u16(2) === 2000 || u16(2) >= 3000)) {
+      const node = u16(2);
+      const slot = this.pads.pads[node];
+      const doc = `${node === 2000 ? `{"active":${3000 + (this.pads.project - 1) * 1000}}` : slot === undefined ? '{}' : `{"sym":${slot},"sound.playmode":"oneshot"}`}\0`;
+      return [...be16(u16(4)), ...(u16(4) === 0 ? [...doc].map((c) => c.charCodeAt(0)) : [])];
     }
     if (p[0] === FileOp.METADATA && p[1] === 0x02) {
       const s = this.sounds.find((x) => x.node === u16(2));

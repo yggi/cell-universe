@@ -48,10 +48,6 @@ To file on cells as a handshake when cell-universe needs them, not before:
 - **Nothing transforms live events, and the worker hands cells no recording** ([cells-processors.md](cells-processors.md), checked at v0.35.1; yggi/cells#1053, and `s=sound` waiting on the host): what keeps a live arpeggiator and any effect on a recording out of cells.
 - **FM has no feedback and no loops between operators** (cells `docs/language/physics.md` @ 0db98db): a DX7 patch can't be written exactly in cells, so the DX7 engine is its own.
 
-## Playing
-
-- **A pad's own sound as a target**: the EP-133's pads play whatever their slots hold, so a drum score on a group plays the person's samples, not General MIDI's kit; which slot a GM drum should find is a mapping the person might keep per device.
-
 ## Devices
 
 - Whether a pack built here loads in Components and plays on the Circuit Tracks (the owner, on hardware); Components' transfer of samples and projects.
