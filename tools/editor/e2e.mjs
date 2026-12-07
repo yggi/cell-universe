@@ -161,7 +161,7 @@ try {
   await shot('editor');
 
   // New in Recipe: a page beside it with the effect
-  await page.getByRole('textbox', { name: 'New title' }).fill('take dark');
+  await page.getByLabel('New title').fill('take dark');
   await page.getByRole('button', { name: 'New', exact: true }).click();
   const darkPath = `${folder ? `${folder}/` : ''}take-dark.md`;
   check(await until(async () => /effect:\n\s+lpf: \d+/.test((await text(darkPath)) ?? '')), 'New keeps a page beside it, its recipe with the effect');
@@ -242,7 +242,7 @@ try {
   await page.getByRole('tab', { name: /Slices/ }).click();
   await page.getByRole('button', { name: 'Name by sound' }).click();
   await page.getByRole('button', { name: 'Bounce', exact: true }).click();
-  await page.getByRole('textbox', { name: 'New title' }).fill('take slice');
+  await page.getByLabel('New title').fill('take slice');
   await page.getByRole('button', { name: /^New · 3/ }).click();
   const slice = (n) => `${folder ? `${folder}/` : ''}take-slice-${n}`;
   check(await until(async () => !!(await text(`${slice(3)}.md`)), 20000), 'New in Bounce chops it into three pages');

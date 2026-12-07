@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeWav, encodeWav16, readWavInfo } from '../wav';
-import { applyRecipe, bounced, fits, render, renditionKey, CIRCUIT_TRACKS } from './render';
+import { applyRecipe, bounced, envelopeAt, fits, render, renditionKey, shaped, CIRCUIT_TRACKS } from './render';
 import { FILTER, resample, resampledLength } from './resample';
 import { signal } from './signals';
 
@@ -109,7 +109,7 @@ describe('a rendition', () => {
 
   it('is cached by a key that orders the recipe', () => {
     expect(renditionKey('sha256:ab', { gain: 1, start: 2 }, CIRCUIT_TRACKS)).toBe(renditionKey('sha256:ab', { start: 2, gain: 1 }, CIRCUIT_TRACKS));
-    expect(renditionKey('sha256:ab', {}, CIRCUIT_TRACKS)).toBe('sha256:ab||48000/1/16|r1');
+    expect(renditionKey('sha256:ab', {}, CIRCUIT_TRACKS)).toBe('sha256:ab||48000/1/16|r2');
   });
 });
 
@@ -144,5 +144,50 @@ describe('a bounce', () => {
     const a = decodeWav(f32.wav);
     if ('problem' in a) throw new Error(a.problem);
     expect(Math.max(...a.channels[0]!)).toBeGreaterThan(1);
+  });
+});
+
+describe("a recipe's curves and envelope (decision 084)", () => {
+  it('shapes each curve from 0 to 1', () => {
+    for (const c of ['linear', 'power', 'exp', 'log', 's'] as const) {
+      expect(shaped(c, 0)).toBeCloseTo(0);
+      expect(shaped(c, 1)).toBeCloseTo(1);
+    }
+    expect(shaped('exp', 0.5)).toBeLessThan(0.5);
+    expect(shaped('log', 0.5)).toBeGreaterThan(0.5);
+    expect(shaped('power', 0.5)).toBeCloseTo(Math.SQRT1_2);
+    expect(shaped('hold', 0.99)).toBe(0);
+  });
+
+  it('reads the envelope between its points, held before the first and after the last', () => {
+    const pts = [
+      { at: 100, db: 0 },
+      { at: 200, db: -12 },
+      { at: 300, db: 0, curve: 'hold' as const },
+    ];
+    expect(envelopeAt(pts, 0)).toBe(0);
+    expect(envelopeAt(pts, 150)).toBeCloseTo(-6);
+    expect(envelopeAt(pts, 250)).toBe(-12);
+    expect(envelopeAt(pts, 400)).toBe(0);
+  });
+
+  it('applies the envelope in the recording’s time and each fade along its curve; a plain recipe is as before', () => {
+    const one = new Float32Array(400).fill(1);
+    const r = applyRecipe([one], {
+      start: 100,
+      end: 300,
+      envelope: [
+        { at: 100, db: 0 },
+        { at: 300, db: -20 },
+      ],
+      fadeOut: 100,
+      fadeOutCurve: 'power',
+    });
+    if ('problem' in r) throw new Error(r.problem);
+    expect(r[0]).toBeCloseTo(1);
+    expect(r[100]).toBeCloseTo(10 ** (-10 / 20) * Math.sin((99 / 100) * (Math.PI / 2)) * 1, 2);
+    const plain = applyRecipe([one], { fadeIn: 100 });
+    if ('problem' in plain) throw new Error(plain.problem);
+    expect(plain[50]).toBeCloseTo(0.5);
   });
 });

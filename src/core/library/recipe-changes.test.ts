@@ -10,6 +10,25 @@ describe("an edit's changes", () => {
       { key: 'effect.lpf', label: 'Low-pass', from: 'off', to: '4.0 kHz' },
     ]);
     expect(recipeChanges({ end: 48000 }, {}, 48000, 48000)).toEqual([]);
+    expect(
+      recipeChanges(
+        {},
+        {
+          fadeOut: 480,
+          fadeOutCurve: 's',
+          envelope: [
+            { at: 0, db: 0 },
+            { at: 10, db: -6 },
+          ],
+        },
+        48000,
+        48000,
+      ).map((c) => [c.label, c.to]),
+    ).toEqual([
+      ['Fade out', '10.0 ms'],
+      ['Fade out curve', 's'],
+      ['Gain points', '2 points, -6.0 dB to 0.0 dB'],
+    ]);
   });
 
   it('puts one back as the page keeps it', () => {

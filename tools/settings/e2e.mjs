@@ -118,9 +118,9 @@ try {
   await page.locator('input[type=file][accept^=".wav"]').setInputFiles(wav);
   await page.goto(`http://localhost:${port}/#/recordings`);
   await page.getByRole('link', { name: 'a3' }).first().click({ timeout: 15000 });
-  const scalogram = page.getByRole('button', { name: 'Scalogram' });
-  await scalogram.waitFor({ timeout: 15000 });
-  check((await scalogram.getAttribute('aria-pressed')) === 'true', 'a recording’s page opens with the scalogram');
+  check(await seen(page.getByLabel("a3's scalogram").first()), 'a recording’s page opens with the scalogram');
+  await page.getByRole('button', { name: /^Open .* large$/ }).click();
+  check((await page.getByRole('combobox', { name: 'Under the waveform' }).inputValue()) === 'scalogram', 'and its editor with it under the waveform');
   await page.locator('a[href="#/settings/editor"]').click();
   check(await seen(page.locator('#settings-editor.here')), 'its settings link opens the editor’s group');
 } catch (e) {
