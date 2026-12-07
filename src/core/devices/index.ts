@@ -16,6 +16,7 @@ export * from './jacks';
 export * from './audio';
 export * from './identity';
 export * from './remote-control';
+export * from './impacts';
 export * from './voices';
 export * from './drums';
 export { messagesOf, type Parameter } from './parameter-panel';
@@ -24,6 +25,7 @@ export * from './ep-133/index';
 export * from './livetrak/index';
 export * from './device-face';
 export * from './samples';
+export * from './state';
 
 export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6MAX_DRIVER, LIVETRAK_L6_DRIVER, SOUNDCARD_DRIVER, ...PLANNED];
 

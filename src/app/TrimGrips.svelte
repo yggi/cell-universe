@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Grips for a finger at the trim's two edges (decision 072): a round knob at the foot of each edge, its reach 44 px
+  // Grips for a finger at the trim's two edges (decision 075): a round knob at the foot of each edge, its reach 44 px
   // across, dragged along the picture's time; drawn over cell-ui's Region, which keeps its thin edges, its keys and its
   // shade. Belongs beside Region in cell-ui (yggi/cell-ui), where it can move once there.
   import type { Geometry } from '@yggi/cell-ui/web';

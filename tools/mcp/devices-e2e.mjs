@@ -155,8 +155,11 @@ try {
   // ── what it offers ────────────────────────────────────────────────────────────────────────────────────────────────
   const controls = await call('device_controls', { device: ep });
   check(
-    !controls.isError && /"name": ?"FX knob X"[^}]*"asked"/.test(text(controls)) && /"slots"/.test(text(controls)),
-    'device_controls names its controls, knob X asked first, and its slots',
+    !controls.isError &&
+      /"name": ?"FX knob X"[^}]*"impact": ?"persistent"[^}]*"may": ?"ask"/.test(text(controls)) &&
+      /"name": ?"Vibrato"[^}]*"may": ?"do"/.test(text(controls)) &&
+      /"slots"/.test(text(controls)),
+    'device_controls names its controls, knob X persistent and asked first, Vibrato done at once, and its slots',
   );
 
   // ── a control set, a pad played, on Web MIDI's clock ──────────────────────────────────────────────────────────────

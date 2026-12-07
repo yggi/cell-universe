@@ -1,8 +1,8 @@
 <script lang="ts">
   // A device's remote control (decision 020): its driver's panel (core's `RemoteControl`, data), played in webmidi's PanelView
   // and sent to the device's output as it is touched, notes, control changes and program changes (devices.play). A message
-  // that changes what the device keeps, or loses what it holds, waits for a yes first, once a visit, and the person may stop
-  // being asked (decision 022). It follows the device
+  // whose impact is past the person's free ones waits for a yes first, once a visit, and the person may stop being asked;
+  // one past what they allow isn't sent (decisions 022 and 073). It follows the device
   // too: what the device's input sends moves the controls bound to it (a knob turned there turns here), the blocks below
   // included while they are closed, and nothing heard is sent back. Each part's MIDI channel is a setting here, the
   // vendor's default until changed, kept in this browser per device. A remote control that declares its face as the
@@ -13,9 +13,11 @@
   import { untrack, type Component } from 'svelte';
   import type { ScreenProps } from './face';
   import DeviceFace from './DeviceFace.svelte';
-  import { channelsOf, programChange, type Caution, type DevicePage, type RemoteControl } from '../../core';
+  import { channelsOf, IMPACT_WORDS, programChange, type DevicePage, type Impact, type RemoteControl } from '../../core';
+  import { verdictFor } from '../impacts.svelte';
+  import { notify } from '../notify.svelte';
   import { devices } from '../devices.svelte';
-  import { keepJson, keepText, keptJson } from '../kept';
+  import { keepUnasked, unasked } from '../kept';
   import { channelsSet, keepChannels } from './channels';
 
   let { page, control, Screen }: { page: DevicePage; control: RemoteControl; Screen?: Component<ScreenProps> } = $props();
@@ -38,50 +40,57 @@
   /** The program each channel last loaded, as heard or sent (0-based), for its choice. */
   let loaded = $state<Record<number, number>>({});
   const selects = $derived(control.programs?.(channels) ?? []);
-  const cautions = $derived(control.cautions?.(channels) ?? []);
-
-  // Asking first (decision 022): a caution said yes to this visit, or never to be asked again (kept in this browser).
-  const QUIET = 'remote-control.unasked';
-  const readQuiet = (): string[] => {
-    const v = keptJson(QUIET);
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
-  };
-  let quiet = $state(readQuiet());
+  // Asking first (decisions 022 and 073): each message's impact judged by the person's allowance; one past the free ones
+  // waits for a yes, said yes to this visit, or never to be asked again (kept in this browser); one past the asked ones
+  // isn't sent, and says so.
+  let quiet = $state(unasked());
   let allowed = $state<Record<string, boolean>>({});
-  /** What waits for an answer: the caution, and the last message of each kind touched meanwhile (a knob's last value). */
-  let pending = $state<{ caution: Caution; messages: Record<string, readonly number[]> } | null>(null);
+  /** What waits for an answer: the question, and the last message of each kind touched meanwhile (a knob's last value). */
+  let pending = $state<{ ask: { id: string; impact: Impact; says: string }; messages: Record<string, readonly number[]> } | null>(null);
   const kindOf = (d: readonly number[]) => `${d[0]}:${d.length === 3 ? d[1] : ''}`;
-  const out = (data: readonly number[]) => {
-    if (devices.play(page, data) && (data[0]! & 0xf0) === 0xc0) {
+  const out = (data: readonly number[], asked = false) => {
+    if (devices.play(page, data, undefined, 'person', asked) && (data[0]! & 0xf0) === 0xc0) {
       const channel = (data[0]! & 0x0f) + 1;
       programs = { ...programs, [channel]: data[1]! };
       loaded = { ...loaded, [channel]: data[1]! };
     }
   };
+  let refusedSaid = '';
   const send = (data: readonly number[]) => {
-    const caution = cautions.find((c) => c.matches(data));
-    if (!caution || allowed[caution.id] || quiet.includes(caution.id)) return out(data);
-    if (pending && pending.caution.id !== caution.id) return;
-    pending = { caution, messages: { ...(pending?.messages ?? {}), [kindOf(data)]: [...data] } };
+    const { impact, classes } = devices.impactOf(page, data);
+    const verdict = verdictFor('person', impact);
+    if (verdict === 'do') return out(data);
+    if (verdict === 'never') {
+      // said once for each kind of impact, not for each step of a knob
+      if (refusedSaid !== impact) notify(`Not sent: ${IMPACT_WORDS[impact].label.toLowerCase()} is past what Settings → Acting on devices allows you here.`, 'warn');
+      refusedSaid = impact;
+      return;
+    }
+    const said = classes.filter((c) => c.impact === impact);
+    const id = said.map((c) => c.id).join(' ') || `impact:${impact}`;
+    if (allowed[id] || quiet.includes(id)) return out(data, true);
+    if (pending && pending.ask.id !== id) return;
+    const says = said.map((c) => c.says).join(' ') || `This ${IMPACT_WORDS[impact].says}.`;
+    pending = { ask: { id, impact, says }, messages: { ...(pending?.messages ?? {}), [kindOf(data)]: [...data] } };
   };
   function answer(yes: boolean, always = false): void {
     if (!pending) return;
-    const { caution, messages } = pending;
+    const { ask, messages } = pending;
     pending = null;
     if (!yes) return;
-    allowed = { ...allowed, [caution.id]: true };
+    allowed = { ...allowed, [ask.id]: true };
     if (always) {
-      quiet = [...new Set([...quiet, caution.id])];
-      keepJson(QUIET, quiet);
+      quiet = [...new Set([...quiet, ask.id])];
+      keepUnasked(quiet);
     }
-    Object.values(messages).forEach(out);
+    Object.values(messages).forEach((m) => out(m, true));
   }
   function askAgain(): void {
     quiet = [];
     allowed = {};
-    keepText(QUIET, undefined);
+    keepUnasked([]);
   }
-  const quietHere = $derived(cautions.filter((c) => quiet.includes(c.id)).length);
+  const quietHere = $derived(quiet.length);
   $effect(() => {
     const all = runtimes;
     const stop = devices.listen(page, (data) => {
@@ -157,7 +166,7 @@
   </header>
   {#if pending}
     <div class="ask" role="alertdialog" aria-labelledby="ask-says" aria-live="assertive">
-      <p id="ask-says">{pending.caution.says}</p>
+      <p id="ask-says"><strong>{IMPACT_WORDS[pending.ask.impact].label}.</strong> {pending.ask.says}</p>
       <div class="answers">
         <button type="button" class="primary" onclick={() => answer(true)}>Send</button>
         <button type="button" onclick={() => answer(true, true)}>Send, and don’t ask again</button>

@@ -1,8 +1,8 @@
 <script lang="ts">
   // The L6max's mixer on its device's page (decisions 055 and 056): its strips as heard, each unknown until it moves on
-  // the mixer or is set here; a control set here sends its control change, asked first when it was never heard, since
-  // what it is now can't be set back; the heard values kept as a preset page, all of them or some strips; a scene on
-  // the mixer recalled by its program change, asked first.
+  // the mixer or is set here; a control set here sends its control change as far as the person's allowance goes (decision
+  // 067: a parameter, at once by default; asked here where the allowance says); the heard values kept as a preset page,
+  // all of them or some strips; a scene on the mixer recalled by its program change.
   import {
     L6MAX_CONTROLS,
     L6MAX_ENGINE,
@@ -18,7 +18,13 @@
     type DevicePage,
     type ItemPage,
     type MixerPart,
+    type Impact,
+    IMPACT_WORDS,
+    mostOf,
+    setMessages,
   } from '../../../core';
+  import { verdictFor } from '../../impacts.svelte';
+  import { notify } from '../../notify.svelte';
   import { devices } from '../../devices.svelte';
   import { keepChannels } from '../channels';
   import { route } from '../../route.svelte';
@@ -37,22 +43,31 @@
   const mix = $derived(mixers.of(page));
   const heard = $derived(Object.keys(mix.values).length);
 
-  // a control moved here: sent, or held while the person is asked about an unheard one
+  // a control moved here: sent, held while the person is asked where their allowance says so (once a visit), or refused
   let pending = $state<Record<string, number> | null>(null);
+  let pendingImpact = $state<Impact>('parameter');
+  let askedHere = $state(false);
   function set(id: string, value: number) {
-    const unheard = mix.values[id] === undefined;
-    if (pending || (unheard && !mixers.mayOverwrite(page))) {
-      pending = { ...(pending ?? {}), [id]: value };
+    if (pending) {
+      pending = { ...pending, [id]: value };
       return;
     }
-    mixers.send(page, { [id]: value }, channel);
+    const impact = mostOf(setMessages({ [id]: value }, channel).map((m) => devices.impactOf(page, m).impact));
+    const verdict = verdictFor('person', impact);
+    if (verdict === 'never') return notify(`Not sent: ${IMPACT_WORDS[impact].label.toLowerCase()} is past what Settings → Acting on devices allows you here.`, 'warn');
+    if (verdict === 'ask' && !askedHere) {
+      pendingImpact = impact;
+      pending = { [id]: value };
+      return;
+    }
+    mixers.send(page, { [id]: value }, channel, verdict === 'ask');
   }
-  function answer(yes: boolean, always = false) {
+  function answer(yes: boolean) {
     const values = pending;
     pending = null;
     if (!yes || !values) return;
-    mixers.allow(page, always);
-    mixers.send(page, values, channel);
+    askedHere = true;
+    mixers.send(page, values, channel, true);
   }
   const asking = $derived(pending ? Object.keys(pending).map((id) => controlById(id)?.name ?? id) : []);
 
@@ -115,12 +130,11 @@
   {#if pending}
     <div class="ask" role="alertdialog" aria-labelledby="mixer-ask" aria-live="assertive">
       <p id="mixer-ask">
-        {asking.join(', ')}
-        {asking.length === 1 ? "hasn't" : "haven't"} been heard from the mixer: what {asking.length === 1 ? 'it is' : 'they are'} set to now can't be set back from here.
+        <strong>{IMPACT_WORDS[pendingImpact].label}.</strong>
+        {asking.join(', ')}: it {IMPACT_WORDS[pendingImpact].says}. Your allowance asks first (Settings → Acting on devices); a yes holds for this visit.
       </p>
       <div class="answers">
         <button type="button" class="primary" onclick={() => answer(true)}>Send</button>
-        <button type="button" onclick={() => answer(true, true)}>Send, and don’t ask again</button>
         <button type="button" onclick={() => answer(false)}>Don’t send</button>
       </div>
     </div>
@@ -142,7 +156,6 @@
           {s.label}
         </button>
       {/each}
-      {#if mixers.quiet}<button type="button" class="ghost small" onclick={() => mixers.askAgain()}>Ask again before sending</button>{/if}
     </div>
   {/if}
 

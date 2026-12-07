@@ -1,4 +1,4 @@
-// The sample editor's keeping (decision 072) in headless Chromium, run by hand, not by verify (about 30 s): a two-second
+// The sample editor's keeping (decision 075) in headless Chromium, run by hand, not by verify (about 30 s): a two-second
 // take imported and opened; two fingers part on the waveform and it zooms, Fit takes it back; the start's grip dragged
 // moves the trim; a low-pass switched on and the edit heard, rendered by cells; New in Recipe keeps a page beside it
 // whose recipe has the effect; Overwrite in Recipe replaces the take's recipe, the file as it was; Bounce's red

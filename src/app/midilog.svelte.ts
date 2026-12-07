@@ -20,6 +20,7 @@ import {
   withKey,
   type ControlIndex,
   type Described,
+  type DeviceControl,
   type DevicePage,
   type Heard,
   type NamedControl,
@@ -214,7 +215,7 @@ class MidiLog {
   }
 
   /** A heard control named and kept on its device's page, a name it had before replaced. */
-  async keep(page: DevicePage, control: NamedControl): Promise<boolean> {
+  async keep(page: DevicePage, control: DeviceControl): Promise<boolean> {
     const mine = learnedControls(page.meta).filter((c) => addressOf(c) !== addressOf(control));
     const ok = await editPage('Naming the control…', page, (t) => withKey(t, 'controls', controlsValue([...mine, control])), `${control.name} is named on ${page.title}.`);
     this.forget();

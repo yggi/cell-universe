@@ -85,7 +85,7 @@ export const chop = (page: ItemPage, recipe: Recipe, cuts: readonly number[], ti
 /**
  * The edit bounced (decision 029): rendered mono at `rate` (the source's own by default; another resamples it, through
  * the renditions' resampler) and written at `depth` (32-bit float by default), as a new page with its own file; its
- * effect rendered by cells first (decision 072).
+ * effect rendered by cells first (decision 075).
  */
 export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: number, depth: Depth = 'float32') => {
   let after = () => {};
@@ -120,7 +120,7 @@ const shared = (page: ItemPage): boolean =>
   );
 
 /**
- * The recording overwritten by its edit bounced (decision 072): its file the edit made into bytes at its own rate (or
+ * The recording overwritten by its edit bounced (decision 075): its file the edit made into bytes at its own rate (or
  * `rate`) and `depth`, its recipe gone, its page otherwise as it was; one change in the history, the file's before kept,
  * so Undo brings it back (decision 062). Where an edit of it plays the same file, the bytes go to a file of their own
  * beside it, and that edit sounds as it did.

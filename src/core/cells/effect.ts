@@ -1,5 +1,5 @@
 /**
- * A recipe's effect (decision 072): the edited sound played once by one cells voice whose parameters are the effect's,
+ * A recipe's effect (decision 075): the edited sound played once by one cells voice whose parameters are the effect's,
  * rendered by cells at the sound's own rate with a tail for what rings after it, the tail's silence cut. What each
  * parameter does is cells' (its voice parameters); this writes the line and trims what comes back. Pure.
  */

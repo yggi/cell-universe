@@ -9,7 +9,8 @@
   import { here } from './here.svelte';
   import { session } from './session.svelte';
 
-  let { title, about, children }: { title: string; about?: string; children?: Snippet } = $props();
+  /** `below`: the label on a line of its own under the title and the actions, for a page's longer line of facts. */
+  let { title, about, below = false, children }: { title: string; about?: string; below?: boolean; children?: Snippet } = $props();
   const take = $derived(takesHere(here.subject)[0]);
   const label = $derived(take ? (take.label as (s: typeof here.subject) => string)(here.subject) : '');
   let over = $state(false);
@@ -34,7 +35,7 @@
   }}
 >
   <h1>{title}</h1>
-  {#if children}<p class="label">{@render children()}</p>{/if}
+  {#if children}<p class="label" class:below>{@render children()}</p>{/if}
   <div class="act"><ActionBar /></div>
   {#if about}<p class="about" tabindex="-1" title={about}>{about}</p>{/if}
   {#if over}<p class="drop" aria-hidden="true">{label}</p>{/if}
@@ -49,6 +50,10 @@
     align-items: center;
     gap: 0.5rem;
     flex-wrap: wrap;
+  }
+  .below {
+    order: 1;
+    flex-basis: 100%;
   }
   .act {
     margin-left: auto;

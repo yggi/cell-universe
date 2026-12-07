@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-06 · **Status:** accepted (the owner, 2026-12-06: "yes, go ahead. change on wire accepted. one question up front is fine").
 
+Amended by [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md) (2026-12-07): a sequence's steps are judged by the agent's allowance, not by a driver's cautions alone; a learned control is experimental until the person classifies it, so it is refused by default.
+
 ## Context
 
 Decision 057's third step gives the agent the devices: a slot played, a documented CC sent (the EP-133's knob X asked first), a take recorded, and a sequence of these on the app's clock.
@@ -39,3 +41,4 @@ An agent's call takes seconds, so it can't time a step; and the bridge failed a 
 - `node tools/mcp/devices-e2e.mjs` (about 40 s, by hand; 2026-12-06: passes): a fake EP-133 and Chromium's fake microphone; a control set, a pad played 300 ms by its timestamps, an unknown control refused, a sweep of knob X asked once and held until yes, a no sending nothing, a slot played, a take kept, and a 13 s sequence outliving a 12 s wait, its take in a crate as the agent's change.
 - Every kind a driver declares, a note on a part and the person's learned controls are decision 064's; the Circuit Tracks' patch parameters (sysex) aren't offered yet.
 - What the agent made isn't checked yet: a recording's features, a sweep checked as a cutoff moving, are decision 057's next step.
+- A sequence's take is refused while the person is armed or taking a take in Record, and Record is put back on the input the person had open once it ends (2026-12-07); a step that fails is a problem said, never a call left hanging, and the app tells the agent a call still unfinished after 10 minutes.

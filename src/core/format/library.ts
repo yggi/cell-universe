@@ -1,5 +1,5 @@
 /**
- * The library's format, version 5 (docs/format.md, decisions 012, 040, 048 and 072): what each page is, read from its frontmatter, and the library
+ * The library's format, version 5 (docs/format.md, decisions 012, 040, 048 and 075): what each page is, read from its frontmatter, and the library
  * as a whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
  */
 
@@ -12,7 +12,7 @@ export const FORMAT = 'cell-universe/5';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
- * recipe's effect (decision 072); `migrateLibrary` writes any as version 5.
+ * recipe's effect (decision 075); `migrateLibrary` writes any as version 5.
  */
 export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', 'cell-universe/4', FORMAT] as const;
 export type FormatVersion = (typeof FORMATS)[number];
@@ -132,7 +132,7 @@ export interface Recipe {
   readonly fadeOut?: number;
   readonly reverse?: boolean;
   readonly normalise?: boolean;
-  /** An effect over the edited sound, rendered by cells (decision 072): cells' voice parameters by name, each in its range (`EFFECTS`). */
+  /** An effect over the edited sound, rendered by cells (decision 075): cells' voice parameters by name, each in its range (`EFFECTS`). */
   readonly effect?: Effect;
 }
 

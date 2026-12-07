@@ -6,14 +6,18 @@
   import { devices } from './devices.svelte';
   import { KIND_ORDER, pluralOf, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
-  import { route, viewOf, hrefOf, pageHref } from './route.svelte';
+  import { route, viewOf, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
   import { change } from './changes.svelte';
+  import ItemPill from './item/ItemPill.svelte';
+  import { setups } from './setups.svelte';
 
   const library = $derived(session.library);
   const pages = $derived([...(library?.pages.values() ?? [])]);
   const counts = $derived(KIND_ORDER.filter((k) => k !== 'device').map((k) => [k, pages.filter((p) => p.kind === k).length] as const));
   const hours = $derived(pages.filter((p) => p.kind === 'recording').reduce((s, p) => s + (lengthOf(p) ?? 0), 0));
+  const saved = $derived(pages.filter((p) => p.kind === 'setup').sort((a, b) => a.title.localeCompare(b.title)));
+  const now = $derived(setups.current());
   const mine = $derived(pages.filter((p): p is DevicePage => p.kind === 'device'));
   const recent = $derived(
     pages
@@ -97,15 +101,23 @@
     </section>
 
     <section>
+      <h2 class="label">Setups <span class="num">{saved.length} saved</span></h2>
+      <ul class="list">
+        <li>
+          <span class="led" class:on={now.devices.length > 0}></span>
+          <a href={hrefOf('setups')}>Plugged in now</a>
+          <span class="soft num right">{now.devices.length} device{now.devices.length === 1 ? '' : 's'} · {now.routes.length} route{now.routes.length === 1 ? '' : 's'}</span>
+        </li>
+        {#each saved as p (p.name)}<li><ItemPill page={p} kind={false} /></li>{/each}
+      </ul>
+    </section>
+
+    <section>
       <h2 class="label">Added last</h2>
       {#if recent.length}
         <ul class="list">
           {#each recent as p (p.name)}
-            <li>
-              <KindTag page={p} />
-              <a href={pageHref(p)}>{p.title}</a>
-              <span class="soft num right">{p.added!.slice(0, 10)}</span>
-            </li>
+            <li><ItemPill page={p} facts={1} tags={0} /></li>
           {/each}
         </ul>
       {:else}

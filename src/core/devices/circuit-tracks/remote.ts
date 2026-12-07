@@ -115,7 +115,7 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
   face: (given) => circuitFace(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
   more,
   programs: (given) => CIRCUIT_PROGRAMS.programs(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
-  cautions: (given) => CIRCUIT_PROGRAMS.cautions(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
+  impacts: (given) => CIRCUIT_PROGRAMS.impacts(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
   leftOut: [
     {
       what: 'The audio inputs’ level, sends and pan (CC 13, 15, 31–36, the Audio Table, p. 10)',

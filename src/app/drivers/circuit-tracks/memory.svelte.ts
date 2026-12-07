@@ -32,6 +32,8 @@ import { dialogs } from '../../dialogs.svelte';
 import { channelsSet } from '../channels';
 import { now, session } from '../../session.svelte';
 import { keep } from '../../changes.svelte';
+import { verdictFor } from '../../impacts.svelte';
+import { notify } from '../../notify.svelte';
 
 export type Synth = 0 | 1;
 
@@ -160,12 +162,18 @@ class CircuitMemory {
   }
 
   /**
-   * A patch loaded into a synth's working memory: asked first once a visit, what the synth plays kept as a snapshot
-   * before (decision 004), sent, and read back to check. Returns whether it went through.
+   * A patch loaded into a synth's working memory: a parameter set (decision 073), its values replacing the synth's, judged
+   * by the person's allowance (done at once by default, else asked once a visit, or refused); what the synth plays kept as
+   * a snapshot before (decision 004), sent, and read back to check. Returns whether it went through.
    */
   async load(page: DevicePage, synth: Synth, body: Uint8Array, from?: ItemPage | { readonly name: string; readonly title: string }, revert = false): Promise<boolean> {
     const name = nameOf(body) || from?.title || 'this patch';
-    if (!this.#allowed.has(page.name)) {
+    const verdict = verdictFor('person', 'parameter');
+    if (verdict === 'never') {
+      notify('Not loaded: setting a parameter is past what Settings → Acting on devices allows you here.', 'warn');
+      return false;
+    }
+    if (verdict === 'ask' && !this.#allowed.has(page.name)) {
       const yes = await dialogs.ask({
         title: `Load “${name}” into Synth ${synth + 1}?`,
         body: `It replaces what Synth ${synth + 1} plays, in its working memory only: nothing is written to the flash of ${page.title}, and it is gone on a restart unless saved there. What it plays now is read and kept in the library first, so Revert brings it back. Not asked again this visit.`,

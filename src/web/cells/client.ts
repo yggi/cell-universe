@@ -38,7 +38,7 @@ export async function renderOf(role: 'fragment' | 'piece', text: string, seconds
   return m.type === 'render' ? m : fail(m);
 }
 
-/** A recording through an effect written in cells (decision 072): the piece rendered at the recording's rate, a tail after it. */
+/** A recording through an effect written in cells (decision 075): the piece rendered at the recording's rate, a tail after it. */
 export async function effectOf(text: string, sounds: Sounds, rate: number, seconds: number, tail: number) {
   const m = await ask({ type: 'render', role: 'piece', text, sounds, rate, seconds, tail });
   return m.type === 'render' ? m : fail(m);

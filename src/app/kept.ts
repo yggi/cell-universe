@@ -48,3 +48,11 @@ export function keptRecord(name: string): Record<string, unknown> {
 export function keepJson(name: string, value: unknown): void {
   keepText(name, value === undefined ? undefined : JSON.stringify(value));
 }
+
+/** The impact classes the person said never to be asked about again (decision 022), one list in this browser for the remote control and a sequence alike. */
+const UNASKED = 'remote-control.unasked';
+export const unasked = (): string[] => {
+  const v = keptJson(UNASKED);
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+};
+export const keepUnasked = (ids: readonly string[]): void => (ids.length ? keepJson(UNASKED, ids) : keepText(UNASKED, undefined));

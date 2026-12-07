@@ -139,7 +139,7 @@ export function bouncedPage(
 }
 
 /**
- * A recording overwritten by its edit bounced (decision 072): its page keeps every key and its prose, its file the new
+ * A recording overwritten by its edit bounced (decision 075): its page keeps every key and its prose, its file the new
  * bytes, its audio keys as the file says, no recipe. The file is written where it was, or, where another page plays the
  * same file (an edit of it), as `file` beside it, so that page sounds as it did.
  */

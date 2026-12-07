@@ -103,12 +103,13 @@ export const EP_133_CONTROL: RemoteControl = {
   panel: (given) => ep133Panel(channelsOf(EP_133_CONTROL, given).ep133!),
   face: (given) => ep133Face(channelsOf(EP_133_CONTROL, given).ep133!),
   more,
-  cautions(given) {
+  impacts(given) {
     const { ep133 } = channelsOf(EP_133_CONTROL, given);
     const status = 0xb0 | (ep133! - 1);
     return [
       {
         id: 'ep-133-fx',
+        impact: 'persistent',
         says: 'Turning X or Y changes the FX setting the EP-133 keeps in its project. It appears to save it on its own (its guide, 14.3), so this can’t be undone from here.',
         matches: (d) => d[0] === status && (d[1] === EP133_CCS.x.cc || d[1] === EP133_CCS.y.cc),
       },

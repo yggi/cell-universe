@@ -38,6 +38,7 @@ import type { Placement } from '../../format/library';
 import { emptyState, type Driver, type PadsRead, type DeviceState, type Fact, type Held, type Kept, type Link, type ReadOptions } from '../driver';
 import { isSlot, mergePlacements, slotName, type SampleStore } from '../samples';
 import { EP_133_CONTROL } from './remote';
+import { EP133_PARAMETERS } from './parameters';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from '../identity';
 
 /** TE's manufacturer id. */
@@ -280,6 +281,7 @@ export const EP_133_DRIVER: Driver = {
   samples: EP_133_SAMPLES,
   pads: readEp133Pads,
   remoteControl: EP_133_CONTROL,
+  parameters: EP133_PARAMETERS,
   capabilities: [
     { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
     { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: LIST, METADATA GET, STAT, GET', issue: '#3' },

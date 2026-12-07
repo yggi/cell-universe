@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte';
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles or a finger's grips,
   // fades, gain, reverse, normalise, an effect rendered by cells), heard as it will sound, zoomed by wheel or two
-  // fingers, chopped at cuts. Then kept (decision 072): as a recipe or a bounce, one switch; New beside it, titled, or
+  // fingers, chopped at cuts. Then kept (decision 075): as a recipe or a bounce, one switch; New beside it, titled, or
   // Overwrite it: its recipe (amber), or its file (red, asked once more unless the person said not to), Undo either way.
   // A bounce is at its rate or resampled, 32-bit float by default (decision 029).
   // The pictures are cell-ui's Waveform and, on the same view, its Spectrograph or Scalogram, the edit drawn over both by
@@ -57,7 +57,7 @@
   let resampleTo = $state(0);
   /** A bounce's depth: 32-bit float by default, as a take is. */
   let depth = $state<Depth>('float32');
-  /** How an edit is kept: as a recipe over the same file, or bounced into a file (decision 072). */
+  /** How an edit is kept: as a recipe over the same file, or bounced into a file (decision 075). */
   let keep = $state<'recipe' | 'bounce'>('recipe');
   /** The effect being rendered to be heard. */
   let rendering = $state(false);

@@ -1,4 +1,4 @@
-# 072 · An effect in a recipe, and a file overwritten
+# 075 · An effect in a recipe, and a file overwritten
 
 **Date:** 2026-12-07 · **Status:** proposed (the owner, 2026-12-07: "enable saving the effect in a recipe. improve the sample editing/saving. one toggle for bump/recipe. one (green) button with name field 'new'. one button 'overwrite' (yellow when recipe, red when bump) … trimming etc. as destructive file overwrite, with safeguard (toggle first, then push the dangerous red button and confirm the final (disable-able) warning) also: finger panning and zoom in the sample waveform, touch handles for the trim markers"; questions.md's "Where a recipe keeps an effect", answered).
 

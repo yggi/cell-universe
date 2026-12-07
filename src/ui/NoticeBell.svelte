@@ -3,6 +3,7 @@
   // opened; the last ones kept, the newest first, each with its time; and below them what the app hands in (its changes).
   import type { Snippet } from 'svelte';
   import Glyph from './Glyph.svelte';
+  import { inView } from './inView';
   import type { Notices } from './notices.svelte';
 
   let {
@@ -30,7 +31,7 @@
     <Glyph shape="bell" />{#if notices.unread}<span class="badge">{notices.unread > 9 ? '9+' : notices.unread}</span>{/if}
   </button>
   {#if open}
-    <div class="pop" role="dialog" aria-label={label}>
+    <div class="pop" role="dialog" aria-label={label} use:inView>
       <div class="head">
         <span class="title">{label}</span>
         <button class="ghost" onclick={() => notices.clear()} disabled={!notices.history.length}>{clear}</button>

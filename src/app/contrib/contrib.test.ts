@@ -71,7 +71,7 @@ describe('what the providers offer where', () => {
   });
 
   it("draws a page's body from its blocks, a driver's standing in for the generic, a card only the compact", () => {
-    expect(ids(blocksHere(page('devices/ct')))).toEqual(['device', 'ct-synths', 'sample-routes', 'drums', 'controls']);
+    expect(ids(blocksHere(page('devices/ct')))).toEqual(['device', 'ct-synths', 'for-it', 'sample-routes', 'drums', 'controls']);
     expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths']);
     expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
     expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw

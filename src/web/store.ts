@@ -38,14 +38,19 @@ export async function dirOf(root: FileSystemDirectoryHandle, path: string, creat
   return [dir, parts[parts.length - 1]!];
 }
 
-/** Every file under a folder, by its path, those under a name starting with `.` left out (`.sync/`, `.peaks/`). */
+/**
+ * Every file under a folder, by its path, those under a name starting with `.` left out (`.sync/`, `.peaks/`). Folders
+ * and files are visited at once, not one after another (a library of 600 pages read in a quarter of the time), so a
+ * visit may not count on any order.
+ */
 export async function walkFiles(root: FileSystemDirectoryHandle, visit: (path: string, file: FileSystemFileHandle) => Promise<void>): Promise<void> {
   const walk = async (dir: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
+    const pending: Promise<void>[] = [];
     for await (const [name, handle] of dir as unknown as AsyncIterable<[string, FileSystemHandle]>) {
       if (name.startsWith('.')) continue;
-      if (handle.kind === 'directory') await walk(handle as FileSystemDirectoryHandle, `${prefix}${name}/`);
-      else await visit(`${prefix}${name}`, handle as FileSystemFileHandle);
+      pending.push(handle.kind === 'directory' ? walk(handle as FileSystemDirectoryHandle, `${prefix}${name}/`) : visit(`${prefix}${name}`, handle as FileSystemFileHandle));
     }
+    await Promise.all(pending);
   };
   await walk(root, '');
 }
@@ -121,6 +126,8 @@ export async function load(store: Store, elsewhere: readonly string[] = []): Pro
     if (path.endsWith('.md')) texts[path] = await (await handle.getFile()).text();
     else files.push(path);
   });
-  // attachments kept elsewhere (the backend's space, decision 060) stand beside their pages too
-  return readLibrary(texts, [...new Set([...files, ...elsewhere])]);
+  // in the order of their paths, whatever order the walk read them in; attachments kept elsewhere (the backend's
+  // space, decision 060) stand beside their pages too
+  const sorted = Object.fromEntries(Object.entries(texts).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  return readLibrary(sorted, [...new Set([...files, ...elsewhere])].sort());
 }

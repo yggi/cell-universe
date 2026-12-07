@@ -49,9 +49,20 @@
     | { readonly t: 'tag'; readonly tag: string; readonly count: number }
     /** The rows past a head's first few, as one row that opens its view (decision 043). */
     | { readonly t: 'more'; readonly view: View; readonly page: string | null; readonly count: number }
-    | { readonly t: 'page'; readonly page: LibraryPage; readonly home: boolean; readonly mixed: boolean };
+    | { readonly t: 'page'; readonly page: LibraryPage; readonly home: boolean; readonly mixed: boolean; readonly as?: string }
+    /** A view that isn't a page: the setup plugged in now, Record, Import. */
+    | { readonly t: 'view'; readonly view: View; readonly label: string; readonly icon: IconName; readonly count?: number; readonly live?: boolean };
   type Node = TreeNode<Row>;
 
+  /** The views of doing, at the tree's foot. */
+  const DOING: readonly { view: View; label: string; icon: IconName }[] = [
+    { view: 'record', label: 'Record', icon: 'record' },
+    { view: 'import', label: 'Import', icon: 'import' },
+    { view: 'compose', label: 'Compose a pack', icon: 'compose' },
+    { view: 'midi', label: 'MIDI log', icon: 'log' },
+    { view: 'settings', label: 'Settings', icon: 'settings' },
+  ];
+  const takenOf = (p: LibraryPage) => (p.kind === 'bundle' && p.taken) || p.added || '';
   const byTitle = (a: LibraryPage, b: LibraryPage) => a.title.localeCompare(b.title, undefined, { numeric: true });
   /** Deeper than this a crate or a bundle in a crate or a bundle is a leaf. */
   const DEPTH = 3;
@@ -66,6 +77,7 @@
       const within = new Set([...seen, p.name]);
       let children: Node[] = [];
       if (p.kind === 'repository') children = remoteKids(p, id);
+      else if (p.kind === 'device') children = deviceKids(p, id, within);
       else if (depth < DEPTH) {
         // what a page holds, by its relations: a crate its members, a device its snapshots and what is for it
         const groups = heldGroups(p)
@@ -85,6 +97,29 @@
       }
       if (filtering && !matches(p) && !children.length) return null;
       return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
+    };
+    /**
+     * A device's two sides: on it, what it holds as last read (the library's pages kept for its slots, in their order), then every snapshot; for
+     * it, the pages made or kept for it. Each a branch of its own, so the person always finds them where they are.
+     */
+    const deviceKids = (p: LibraryPage, id: string, within: ReadonlySet<string>): Node[] => {
+      const groups = heldGroups(p);
+      const snaps = [...(groups.find((g) => g.key === 'device')?.pages ?? [])].sort((a, b) => takenOf(b).localeCompare(takenOf(a)));
+      const forIt = [...(groups.find((g) => g.key === 'for')?.pages ?? [])].sort(byTitle);
+      const node = (x: LibraryPage, at: string) => pageNode(x, at, ownerOf(x)?.name === p.name, true, 1, within);
+      const kids = (list: readonly LibraryPage[], at: string) => list.map((x) => node(x, at)).filter((x): x is Node => !!x);
+      const out: Node[] = [];
+      const held = p.kind === 'device' ? devices.onIt(p).flatMap((x) => (x.page && !within.has(x.page.name) ? [x.page] : [])) : [];
+      const on = [...kids(held, `${id}/on`)];
+      // a snapshot under its device by when it was taken, the device's name it starts with said once already
+      const older = kids(snaps, `${id}/on/snapshots`).map((n) =>
+        n.data.t === 'page' ? { ...n, data: { ...n.data, as: takenOf(n.data.page).slice(0, 16).replace('T', ' ') || undefined } } : n,
+      );
+      if (older.length) on.push({ id: `${id}/on/snapshots`, label: 'Snapshots', data: { t: 'sub', label: 'Snapshots', count: older.length }, children: older });
+      if (on.length) out.push({ id: `${id}/on`, label: 'On it', data: { t: 'sub', label: 'On it', count: held.length }, children: on });
+      const fors = kids(forIt, `${id}/for`);
+      if (fors.length) out.push({ id: `${id}/for`, label: 'For it', data: { t: 'sub', label: 'For it', count: fors.length }, children: fors });
+      return out;
     };
     /** A remote repository's pages (decision 040): its crates and bundles, each with its pages; pruned to what matches. */
     const remoteKids = (p: LibraryPage, id: string): Node[] => {
@@ -142,12 +177,36 @@
     if (devs.length || !filtering)
       out.push({ id: 'devices', label: 'Devices', data: { t: 'group', view: 'devices', label: 'Devices', kind: 'device', count: mine.length }, children: devs });
 
+    // setups (decision 048): the one plugged in now, then those saved, always here since a setup is where devices meet
+    const saved = all.filter((p) => p.kind === 'setup').sort(byTitle);
+    const setupKids = saved.map((x) => pageNode(x, 'setups', true, false)).filter((x): x is Node => !!x);
+    if (setupKids.length || !filtering)
+      out.push({
+        id: 'setups',
+        label: 'Setups',
+        data: { t: 'group', view: 'setups', label: 'Setups', kind: 'setup', count: saved.length },
+        children: [
+          ...(filtering
+            ? []
+            : [
+                {
+                  id: 'setups/now',
+                  label: 'Plugged in now',
+                  data: { t: 'view', view: 'setups', label: 'Plugged in now', icon: 'plug', count: devices.onlineCount(), live: true },
+                } satisfies Node,
+              ]),
+          ...setupKids,
+        ],
+      });
+
     for (const kind of KIND_ORDER) {
-      if (kind === 'device') continue;
+      if (kind === 'device' || kind === 'setup') continue;
       // a snapshot is shown under its device, when that is in the library
       const pages = [...all.filter((p) => p.kind === kind && !ownerOf(p)), ...listedRemote.filter((p) => p.kind === kind)];
       const children = byFolder(pages, kind);
-      if (children.length) out.push({ id: kind, label: pluralOf(kind), data: { t: 'group', view: viewOf(kind), label: pluralOf(kind), kind, count: count(children) }, children });
+      // repositories stand even when there are none: adding one (cells, a space) starts there
+      if (children.length || (kind === 'repository' && !filtering))
+        out.push({ id: kind, label: pluralOf(kind), data: { t: 'group', view: viewOf(kind), label: pluralOf(kind), kind, count: count(children) }, children });
     }
 
     // the pages a view holds, again under its head where its own view of them opens (cells' pages, decision 042)
@@ -176,6 +235,8 @@
       .filter((x): x is Node => !!x);
     if (tags.length || (!filtering && tagsCounted.length))
       out.push({ id: 'tags', label: 'Tags', data: { t: 'group', view: 'tags', label: 'Tags', icon: 'tag', count: tags.length }, children: tags });
+    // what the person does, beside what the library holds: on a phone the tree's drawer is the only way there
+    if (!filtering) for (const d of DOING) out.push({ id: `do/${d.view}`, label: d.label, data: { t: 'view', ...d } });
     return out;
   });
 
@@ -230,7 +291,7 @@
     if (d.t === 'page') {
       chosen = n.id;
       route.go(viewOf(d.page.kind), d.page.name);
-    } else if (d.t === 'group') route.go(d.view);
+    } else if (d.t === 'group' || d.t === 'view') route.go(d.view);
     else if (d.t === 'tag') route.go('tags', d.tag);
     else if (d.t === 'more') route.go(d.view, d.page);
     else {
@@ -324,7 +385,7 @@
         nodes={tree}
         label="The library"
         dragType={DRAG.page}
-        selected={(n) => n.id === current}
+        selected={(n) => n.id === current || (n.data.t === 'view' && route.view === n.data.view && !route.page)}
         {isOpen}
         toggle={flip}
         onactivate={activate}
@@ -346,6 +407,16 @@
                 </span>{/if}
               <span class="n num">{d.count}</span>
             </span>
+          {:else if d.t === 'view'}
+            <span class="head doing" class:here={route.view === d.view && !route.page}>
+              <span class="glyph"><Icon name={d.icon} size="0.95em" /></span>
+              <span class="t">{d.label}</span>
+              {#if d.live}<span class="live" title="{d.count ?? 0} online"><span class="dot" class:off={!d.count}></span>{d.count ?? 0}</span>{:else if d.count !== undefined}<span
+                  class="n num"
+                >
+                  {d.count}
+                </span>{/if}
+            </span>
           {:else if d.t === 'sub'}
             <span class="sub">{d.label}</span><span class="n num">{d.count}</span>
           {:else if d.t === 'folder'}
@@ -362,7 +433,7 @@
               <KindTag page={p} />
             {/if}
             <Waveicon page={p} />
-            <span class="title">{p.title}</span>
+            <span class="title" class:num={!!d.as}>{d.as ?? p.title}</span>
             {#if lengthOf(p) !== undefined}<span class="meta num">{seconds(lengthOf(p))}</span>{:else if n.children?.length && p.kind !== 'device'}<span class="n num">
                 {n.children.length}
               </span>{/if}
@@ -607,6 +678,20 @@
     gap: 0.3rem;
     color: var(--ok);
     font: 700 0.72rem var(--mono);
+  }
+  .live:has(.off) {
+    color: var(--faint);
+  }
+  .dot.off {
+    background: var(--faint);
+    box-shadow: none;
+  }
+  .doing .t {
+    font-weight: 500;
+    color: var(--soft);
+  }
+  .doing.here .t {
+    color: var(--text);
   }
   .dot,
   .led {

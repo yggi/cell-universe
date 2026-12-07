@@ -55,8 +55,12 @@ export async function agentChange(doing: string, plan: () => Promise<Plan | null
   let made: Change | null = null;
   await session.task(doing, async () => {
     try {
-      const p = await plan();
-      made = p ? await changes.apply(p, 'agent') : null;
+      // read and written in one turn of the history's queue, so two calls at once each see the other's change
+      const p = await changes.one(async () => {
+        const p = await plan();
+        made = p ? await changes.apply(p, 'agent') : null;
+        return p;
+      });
       session.said = made ? `The agent: ${p!.say}` : '';
       if (made) session.offer = undoAction(() => made?.id);
     } catch (e) {
@@ -122,9 +126,14 @@ const writeNote: AgentTool = {
     open();
     const title = String(args.title).trim();
     if (!title) throw new Error('A note needs a title.');
-    const f = newNote(title, session.taken, now(), typeof args.body === 'string' ? args.body : '');
-    const c = await agentChange('The agent is writing a note…', () => ({ say: `Wrote the note ${title}.`, write: [f] }));
-    return answer(c, 'Nothing was written.', { name: f.path.slice(0, -3) });
+    let path = '';
+    const c = await agentChange('The agent is writing a note…', () => {
+      // its name chosen in the queue's turn, so two notes of one title at once take two names
+      const f = newNote(title, session.taken, now(), typeof args.body === 'string' ? args.body : '');
+      path = f.path;
+      return { say: `Wrote the note ${title}.`, write: [f] };
+    });
+    return answer(c, 'Nothing was written.', { name: path.slice(0, -3) });
   },
 };
 
@@ -138,12 +147,13 @@ const makeCrate: AgentTool = {
     const title = String(args.title).trim();
     if (!title) throw new Error('A crate needs a title.');
     const members = memberNames(list(args.members));
-    const f = newCrate(title, members, session.taken, now());
-    const c = await agentChange('The agent is making a crate…', () => ({
-      say: `Made the crate ${title} with ${members.length} page${members.length === 1 ? '' : 's'}.`,
-      write: [f],
-    }));
-    return answer(c, 'Nothing was made.', { name: f.path.slice(0, -3) });
+    let path = '';
+    const c = await agentChange('The agent is making a crate…', () => {
+      const f = newCrate(title, members, session.taken, now());
+      path = f.path;
+      return { say: `Made the crate ${title} with ${members.length} page${members.length === 1 ? '' : 's'}.`, write: [f] };
+    });
+    return answer(c, 'Nothing was made.', { name: path.slice(0, -3) });
   },
 };
 
@@ -172,10 +182,14 @@ const addToCrate: AgentTool = {
     open();
     const crate = homePage(String(args.crate));
     if (crate.kind !== 'crate') throw new Error(`${crate.name} is a ${crate.kind}, not a crate.`);
-    const adding = memberNames(list(args.members)).filter((n) => !crate.members.includes(n));
+    const asked = memberNames(list(args.members));
     const c = await agentChange('The agent is filling a crate…', async () => {
+      // the crate as it stands in the queue's turn, another call's members kept
+      const fresh = homePage(crate.name);
+      const members = fresh.kind === 'crate' ? fresh.members : [];
+      const adding = asked.filter((n, i) => !members.includes(n) && asked.indexOf(n) === i);
       if (!adding.length) return null;
-      const r = withMembers(await session.textOf(crate.name), [...crate.members, ...adding]);
+      const r = withMembers(await session.textOf(crate.name), [...members, ...adding]);
       if ('problem' in r) throw new Error(`${crate.name}: ${r.problem}`);
       return { say: `Added ${adding.length} page${adding.length === 1 ? '' : 's'} to ${crate.title}.`, write: [{ path: `${crate.name}.md`, data: r.text }] };
     });
@@ -203,39 +217,41 @@ const composePack: AgentTool = {
   },
   run: async (args) => {
     open();
-    const library = session.library!;
-    let c: Composition;
-    if (args.pack !== undefined) {
-      const b = homePage(String(args.pack));
-      if (b.kind !== 'bundle' || b.layout !== 'circuit-tracks/pack') throw new Error(`${b.name} is not a Circuit Tracks pack.`);
-      c = compositionOf(b);
-    } else {
-      const title = String(args.title ?? '').trim();
-      if (!title) throw new Error('Name a new pack’s title, or an existing pack.');
-      c = { ...newComposition(title), bundle: freeName(`packs/${slug(title, 'pack')}`, session.taken) };
-    }
-    let placed = 0;
-    for (const what of SLOT_KINDS as readonly SlotKind[]) {
-      for (const n of list(args[what])) {
-        const p = pageNamed(n.replace(/\.md$/, ''));
-        if (!fitsSlot(p, what))
-          throw new Error(
-            `${n} can’t be one of a pack’s ${what}: only ${what === 'samples' ? 'WAV recordings' : what === 'patches' ? 'Circuit Tracks instruments' : 'Circuit Tracks projects'} can.`,
-          );
-        const slot = firstEmpty(c, what);
-        if (slot < 0) throw new Error(`The pack’s ${what} are full.`);
-        c = place(c, what, slot, p.name);
-        placed++;
+    let out: { name: string; problems: unknown; warnings: unknown; seconds: number } | undefined;
+    // the pack read, its slots chosen and its page written in one turn of the history's queue
+    const made = await agentChange('The agent is composing a pack…', () => {
+      const library = session.library!;
+      let c: Composition;
+      if (args.pack !== undefined) {
+        const b = homePage(String(args.pack));
+        if (b.kind !== 'bundle' || b.layout !== 'circuit-tracks/pack') throw new Error(`${b.name} is not a Circuit Tracks pack.`);
+        c = compositionOf(b);
+      } else {
+        const title = String(args.title ?? '').trim();
+        if (!title) throw new Error('Name a new pack’s title, or an existing pack.');
+        c = { ...newComposition(title), bundle: freeName(`packs/${slug(title, 'pack')}`, session.taken) };
       }
-    }
-    const previous = args.pack !== undefined ? library.pages.get(c.bundle!) : undefined;
-    const f = compositionPage(c, { added: now(), ...(previous?.kind === 'bundle' ? { previous } : {}) });
-    const check = checkComposition(library, c);
-    const made = await agentChange('The agent is composing a pack…', () => ({
-      say: `${previous ? 'Added to' : 'Composed'} the pack ${c.title}: ${placed} page${placed === 1 ? '' : 's'} placed.`,
-      write: [f],
-    }));
-    return answer(made, 'The pack is as it was.', { name: f.path.slice(0, -3), problems: check.problems, warnings: check.warnings, seconds: Math.round(check.seconds * 10) / 10 });
+      let placed = 0;
+      for (const what of SLOT_KINDS as readonly SlotKind[]) {
+        for (const n of list(args[what])) {
+          const p = pageNamed(n.replace(/\.md$/, ''));
+          if (!fitsSlot(p, what))
+            throw new Error(
+              `${n} can’t be one of a pack’s ${what}: only ${what === 'samples' ? 'WAV recordings' : what === 'patches' ? 'Circuit Tracks instruments' : 'Circuit Tracks projects'} can.`,
+            );
+          const slot = firstEmpty(c, what);
+          if (slot < 0) throw new Error(`The pack’s ${what} are full.`);
+          c = place(c, what, slot, p.name);
+          placed++;
+        }
+      }
+      const previous = args.pack !== undefined ? library.pages.get(c.bundle!) : undefined;
+      const f = compositionPage(c, { added: now(), ...(previous?.kind === 'bundle' ? { previous } : {}) });
+      const check = checkComposition(library, c);
+      out = { name: f.path.slice(0, -3), problems: check.problems, warnings: check.warnings, seconds: Math.round(check.seconds * 10) / 10 };
+      return { say: `${previous ? 'Added to' : 'Composed'} the pack ${c.title}: ${placed} page${placed === 1 ? '' : 's'} placed.`, write: [f] };
+    });
+    return answer(made, 'The pack is as it was.', out);
   },
 };
 

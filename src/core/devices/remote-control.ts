@@ -11,6 +11,7 @@ import { nrpnNumber, type NamedControl } from '../midi/controls';
 import type { Section } from './parameter-panel';
 import type { DeviceFace } from './device-face';
 import type { Link } from './driver';
+import type { ImpactClass } from './impacts';
 
 /** A part of a device that listens on a MIDI channel of its own, set on the device. */
 export interface ControlPart {
@@ -22,17 +23,6 @@ export interface ControlPart {
   readonly channels: readonly [number, number];
   /** Where the default and the range were read. */
   readonly seen: string;
-}
-
-/**
- * A message that changes something the device keeps across a restart, or loses something it holds (decision 022): the
- * app asks before the first one is sent, once a visit, and the person may stop being asked.
- */
-export interface Caution {
-  readonly id: string;
-  /** What happens, in a line, as the question asks it. */
-  readonly says: string;
-  readonly matches: (data: ArrayLike<number>) => boolean;
 }
 
 /** A program change offered as a choice (decision 022): its channel (1–16), how many programs, what each loads. */
@@ -78,8 +68,11 @@ export interface RemoteControl {
   recall?(link: Link, channels: Readonly<Record<string, number>>): Promise<{ readonly messages: number[][]; readonly problems: readonly string[] }>;
   /** The program changes it offers, each a choice of its own (decision 022). */
   programs?(channels: Readonly<Record<string, number>>): readonly ProgramSelect[];
-  /** What it sends that changes what the device keeps, or loses what it holds: asked before (decision 022). */
-  cautions?(channels: Readonly<Record<string, number>>): readonly Caution[];
+  /**
+   * The impact of what it sends where its kind alone would say too little (decision 073): a control whose setting the
+   * device keeps, a program change that loads over what is playing, a pad that plays a one-shot.
+   */
+  impacts?(channels: Readonly<Record<string, number>>): readonly ImpactClass[];
   /** Where it plays a score's notes (decision 068): each part a voice on its channel, drums with their keys. */
   voices?(channels: Readonly<Record<string, number>>): readonly DeviceVoice[];
   /** What the device documents that the remote control leaves out, and why. */

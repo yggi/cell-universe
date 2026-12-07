@@ -1,4 +1,4 @@
-// Two fingers on a take's pictures zoom them about the point between them and pan as that point moves (decision 072);
+// Two fingers on a take's pictures zoom them about the point between them and pan as that point moves (decision 075);
 // one finger pans as cell-ui's own drag does. The pictures' view is the app's (`bind:view`), so this sets it. While two
 // fingers are down, and until the last is lifted, the moves are kept from the picture's own drag, so the two never
 // fight. Belongs in cell-ui's zoom (yggi/cell-ui), where it can move once there.

@@ -1,4 +1,4 @@
-// A recording's recipe with an effect made into sound (decision 072): the edits before it applied at the recording's
+// A recording's recipe with an effect made into sound (decision 075): the edits before it applied at the recording's
 // own rate, kept as 32-bit float, played once through the effect by cells in its worker, the tail's silence cut; what
 // comes back is a recording to which the rest of the recipe (normalise, gain) and any rate or depth are then applied.
 import {

@@ -3,15 +3,13 @@
   // A bundle's slots by its layout (decision 026): a list of slots at a time, as tiles or as rows; an empty slot filled
   // from a picker of what it takes, or by a page dropped from the tree; a slot dragged onto another to move or swap; a
   // plain bundle's lists named, added, emptied of gaps and taken away. A pack opens in the composer to be built, from its actions (decision 034).
-  import { layoutOf, putIn, slotsOf, swapSlots, type BundlePage, type LibraryPage, type SlotMap } from '../core';
+  import { layoutOf, putIn, slotsOf, swapSlots, type BundlePage, type SlotMap } from '../core';
   import { dialogs } from './dialogs.svelte';
-  import KindTag from './KindTag.svelte';
-  import { lengthOf, seconds } from './kinds';
+  import ItemCard from './item/ItemCard.svelte';
+  import ItemPill from './item/ItemPill.svelte';
   import { notify } from './notify.svelte';
   import { setSlots } from './organize.svelte';
-  import { viewOf, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
-  import Waveicon from './Waveicon.svelte';
   import { carries, carry, taken, takenPages } from './dnd';
 
   let { page }: { page: BundlePage } = $props();
@@ -138,7 +136,6 @@
     await save(Object.keys(rest).length ? rest : { items: [] }, `${list.key} taken away.`);
     tab = null;
   }
-  const label = (p: LibraryPage | undefined) => (p && lengthOf(p) !== undefined ? seconds(lengthOf(p)) : '');
 </script>
 
 <div class="head">
@@ -187,13 +184,12 @@
         ondragleave={() => (over = null)}
         ondrop={(e) => drop(e, i)}
       >
-        <span class="i num">{i + 1}</span>
         {#if name}
-          {#if p}<KindTag page={p} /><Waveicon page={p} width={mode === 'tiles' ? 64 : 28} height={mode === 'tiles' ? 18 : 14} />{/if}
-          <a class="t" class:gone={!p} href={hrefOf(viewOf(p?.kind ?? ''), name)}>{p?.title ?? `${name} (gone)`}</a>
-          {#if mode === 'rows'}<span class="num soft len">{label(p)}</span>{/if}
-          <button class="ghost x" aria-label="Empty slot {i + 1}" disabled={session.busy} onclick={() => clear(i)}><Icon name="close" /></button>
+          {#snippet number()}<span class="i num">{i + 1}</span>{/snippet}
+          {#snippet out()}<button class="ghost x" aria-label="Empty slot {i + 1}" disabled={session.busy} onclick={() => clear(i)}><Icon name="close" /></button>{/snippet}
+          {#if mode === 'tiles'}<ItemCard page={p} {name} lead={number} trail={out} />{:else}<ItemPill page={p} {name} facts={3} lead={number} trail={out} />{/if}
         {:else}
+          <span class="i num">{i + 1}</span>
           <button class="ghost fill" onclick={() => fill(i)} disabled={session.busy} aria-label="Fill {list.key} slot {i + 1}">+</button>
         {/if}
       </li>
@@ -286,15 +282,11 @@
     border: 1px solid var(--line-strong);
     flex-wrap: wrap;
     align-content: center;
-    padding: 0.4rem 0.3rem 0.4rem 0.6rem;
+    padding: 0.4rem 0.3rem 0.5rem 0.6rem;
     min-height: 64px;
   }
-  ol.tiles li:not(.empty) .t {
-    order: 9;
-    flex: 1 1 100%;
-  }
-  ol.tiles li:not(.empty) .x {
-    margin-left: auto;
+  ol.tiles li:not(.empty) {
+    align-items: stretch;
   }
   ol.rows li {
     border-bottom: 1px solid var(--line);
@@ -314,24 +306,6 @@
     color: var(--faint);
     font-size: 0.75rem;
     min-width: 1.6rem;
-  }
-  .t {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text);
-    text-decoration: none;
-  }
-  .t:hover {
-    color: var(--accent);
-  }
-  .t.gone {
-    color: var(--warn);
-  }
-  .len {
-    font-size: 0.8rem;
   }
   .x,
   .fill {

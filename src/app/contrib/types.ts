@@ -177,6 +177,8 @@ export interface Column {
   readonly label: string;
   readonly value: (p: LibraryPage) => string | number | readonly string[] | undefined;
   readonly show?: (p: LibraryPage) => string;
+  /** The value in a word or two where it stands alone, unlabelled: on a pill, a card or a page's head (`44.1 kHz`, `mono`). */
+  readonly brief?: (p: LibraryPage) => string | undefined;
   readonly num?: boolean;
   /** Shown by default in the table of these kinds; `mixed` in a table of more than one. */
   readonly for?: readonly (PageKind | 'mixed')[];
