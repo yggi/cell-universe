@@ -21,7 +21,7 @@ export const sections: Provider = {
       views: ['midi'],
       text: [
         'A message’s channel and number, known by a name: a driver names what its vendor documents; the rest you learn, and the name is kept on the device’s page (`controls:`).',
-        'A learned name is shown in green and wins over a driver’s.',
+        'A learned name is drawn bright and wins over a driver’s.',
       ],
     }),
     section({

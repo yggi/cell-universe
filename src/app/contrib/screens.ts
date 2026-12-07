@@ -3,7 +3,7 @@
 // beside these (cells' in `cells.ts`).
 import Composer from '../Composer.svelte';
 import Devices from '../Devices.svelte';
-import Home from '../Home.svelte';
+import HomeScreen from '../HomeScreen.svelte';
 import Import from '../Import.svelte';
 import KindView from '../KindView.svelte';
 import MidiLogView from '../MidiLogView.svelte';
@@ -17,7 +17,7 @@ import type { Provider, Screen } from './types';
 export const screens: Provider = {
   id: 'screens',
   screens: [
-    { view: 'overview', component: Home },
+    { view: 'overview', component: HomeScreen, full: true },
     { view: 'import', component: Import, early: true, owns: true },
     { view: 'record', component: Record, early: true, owns: true },
     { view: 'midi', component: MidiLogView, early: true, owns: true },

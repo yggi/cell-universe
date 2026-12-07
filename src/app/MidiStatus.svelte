@@ -28,7 +28,6 @@
     margin-right: 0.5rem;
   }
   .led.on {
-    background: var(--ok);
-    box-shadow: 0 0 6px var(--ok);
+    background: var(--text);
   }
 </style>

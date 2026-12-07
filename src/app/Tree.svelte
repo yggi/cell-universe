@@ -669,7 +669,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    color: var(--ok);
+    color: var(--text);
     font: 700 0.72rem var(--mono);
   }
   .live:has(.off) {
@@ -691,8 +691,7 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--ok);
-    box-shadow: 0 0 6px var(--ok);
+    background: var(--text);
     flex: none;
   }
   .led {
@@ -700,8 +699,7 @@
     box-shadow: none;
   }
   .led.on {
-    background: var(--ok);
-    box-shadow: 0 0 6px var(--ok);
+    background: var(--text);
   }
   @media (pointer: coarse) {
     .chip,

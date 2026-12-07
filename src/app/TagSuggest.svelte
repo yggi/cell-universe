@@ -92,8 +92,8 @@
     min-height: 0;
     padding: 0.1rem 0.45rem;
     font-size: 0.75rem;
-    border: 1px dashed var(--accent);
-    color: var(--accent);
+    border: 1px dashed var(--look);
+    color: var(--look);
     background: none;
     border-radius: 2px;
   }
