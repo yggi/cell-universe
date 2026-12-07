@@ -90,6 +90,9 @@ try {
       'perform_score',
       'stop_playing',
       'keep_performance',
+      'clock_read',
+      'clock_set',
+      'clock_run',
     ].every((n) => names.includes(n)),
     `the tab's tools are listed: ${names.join(', ')}`,
   );

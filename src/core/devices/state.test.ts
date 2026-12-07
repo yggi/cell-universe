@@ -37,6 +37,26 @@ describe("every driver's parameters", () => {
   });
 });
 
+describe("every driver's clock (decision 080)", () => {
+  for (const d of DRIVERS.filter((x) => x.clock)) {
+    it(`${d.id}: its jacks and switches are ones it declares, each with a source`, () => {
+      const c = d.clock!;
+      const jack = (id: string) => d.jacks?.find((j) => j.id === id);
+      const param = (id: string) => d.parameters?.find((p) => p.id === id);
+      for (const id of [...(c.takes?.jacks ?? []), ...(c.sends?.jacks ?? []), ...(c.pulses ?? []).map((p) => p.jack)]) expect(jack(id), id).toBeDefined();
+      for (const sw of [c.takes?.when, c.sends?.when]) if (sw) expect(param(sw.parameter), sw.parameter).toBeDefined();
+      for (const p of c.pulses ?? []) {
+        expect(
+          jack(p.jack)!.modes.some((m) => m.streams.some((s) => s.signal === 'clock')),
+          p.jack,
+        ).toBe(true);
+        if ('parameter' in p.rate) expect(param(p.rate.parameter), p.rate.parameter).toBeDefined();
+      }
+      for (const seen of [c.takes?.seen, c.sends?.seen, ...(c.pulses ?? []).map((p) => p.seen)]) if (seen !== undefined) expect(seen).not.toBe('');
+    });
+  }
+});
+
 describe('a state followed', () => {
   it('agrees with the mixer followed (decision 055) control by control, and says how and when each was known', () => {
     const messages = [

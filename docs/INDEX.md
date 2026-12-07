@@ -8,7 +8,7 @@ The full hierarchy of `docs/`. Start with [MEMORY.md](MEMORY.md).
 - [repositories.md](repositories.md) — places outside the library, added as devices are: adapters, modes, permissions, cells first, SilverBullet, a shared universe, web sources (agreed; the mirror and cells built)
 - [lists.md](lists.md) — which pages stand in the app's lists and which are for reference, views as queries with smart defaults, long lists grouped and drawn near the screen
 - [cells-processors.md](cells-processors.md) — whether the seed's processors, audio effects and instruments can be cells fragments: what cells expresses at v0.35.0, what is missing (checked by a test)
-- [clock.md](clock.md) — a plan: MIDI clock and its run sent and received, carried through a setup over MIDI wires and pulse jacks, the devices' clock settings as parameters (not yet a decision)
+- [clock.md](clock.md) — MIDI clock and its run followed and sent, carried through a setup over MIDI wires and pulse jacks, the devices' clock settings as parameters: what decision 077 built and what is left
 - [devices.md](devices.md) — each target: what is known, from where, how it is recovered, its first capability
 - [roadmap.md](roadmap.md) — the order of work, each phase useful on its own
 - [questions.md](questions.md) — what is open, and whose question it is

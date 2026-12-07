@@ -1,0 +1,149 @@
+// The clock end to end (decision 080), run by hand, not by verify: it needs Chromium and takes about 25 s. A fake Circuit
+// Tracks on Web MIDI (tools/circuit-tracks/fake-device.mjs), every message sent to it kept with its timestamp. The device
+// is added; on the current setup this computer is made the leader and the Circuit Tracks follows; the clock is run from
+// the MIDI tab: Start first, then ticks 24 a quarter note at 150 BPM by their timestamps, Stop when stopped. Then the
+// device sends a clock of its own at 100 BPM with Start: it is offered to lead, chosen, its tempo shown, and the current
+// setup saved as a page with its clock, which the setup's page reads back. SHOTS=<dir> keeps pictures.
+//   node tools/clock/e2e.mjs            (starts Vite on a free port, and stops it)
+
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fakeCircuit } from '../circuit-tracks/fake-device.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const fail = [];
+const check = (ok, what) => (ok ? console.log(`ok ${what}`) : fail.push(what));
+const step = (what) => console.log(`… ${what}`);
+const port = 5300 + Math.floor(Math.random() * 500);
+const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
+await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
+const browser = await chromium.launch();
+const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }));
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
+  page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+  await page.addInitScript(fakeCircuit);
+  // every message sent kept with its timestamp, as the device would hear it
+  await page.addInitScript(() => {
+    const was = navigator.requestMIDIAccess;
+    window.__timed = [];
+    navigator.requestMIDIAccess = async (o) => {
+      const access = await was(o);
+      for (const out of access.outputs.values()) {
+        const send = out.send.bind(out);
+        out.send = (data, at) => {
+          window.__timed.push({ b: [...data], at: at ?? performance.now() });
+          return send(data, at);
+        };
+      }
+      return access;
+    };
+  });
+
+  step('the Circuit Tracks found and added');
+  await page.goto(`http://localhost:${port}/#/devices`);
+  const add = page.getByRole('button', { name: 'Add to the library' }).first();
+  await add.waitFor({ timeout: 30000 });
+  for (let i = 0; i < 100 && (await add.isDisabled().catch(() => false)); i++) await page.waitForTimeout(100);
+  await add.click();
+  await add.waitFor({ state: 'detached', timeout: 15000 });
+
+  step('this computer leads the current setup, the Circuit Tracks following');
+  await page.goto(`http://localhost:${port}/#/setups`);
+  const leads = page.getByRole('combobox', { name: 'Who leads the clock' }).first();
+  await leads.waitFor({ timeout: 15000 });
+  await leads.selectOption({ label: 'This computer' });
+  const follows = page.getByRole('list', { name: 'Who follows the clock' }).first();
+  await follows.getByText('follows', { exact: true }).waitFor({ timeout: 5000 });
+  const problems = await page.getByRole('list', { name: "What stands in the clock's way" }).count();
+  check(problems === 0, 'the Circuit Tracks follows over USB with its Clock Rx as it leaves the factory, nothing in the way');
+  await shot(page, '1-setup-clock');
+
+  step('the clock run from the MIDI tab at 150 BPM, then stopped');
+  const midiTab = page.getByRole('button', { name: /^MIDI/ }).first();
+  if ((await midiTab.getAttribute('aria-pressed')) !== 'true') await midiTab.click();
+  const pane = page.locator('#side-pane');
+  await pane.getByText(/This computer leads, sending to Circuit Tracks/).waitFor({ timeout: 5000 });
+  await pane.getByRole('spinbutton', { name: "The clock's tempo" }).fill('150');
+  const before = await page.evaluate(() => window.__timed.length);
+  await pane.getByRole('button', { name: 'Run the clock' }).click();
+  await page.waitForTimeout(1500);
+  await shot(page, '2-running');
+  await pane.getByRole('button', { name: 'Stop the clock' }).click();
+  await page.waitForTimeout(800);
+  const sent = await page.evaluate((n) => window.__timed.slice(n).filter((m) => m.b[0] >= 0xf8 || m.b[0] === 0xf2), before);
+  const kinds = sent.map((m) => m.b[0]);
+  check(
+    kinds[0] === 0xfa,
+    `Start goes first (${kinds
+      .slice(0, 3)
+      .map((k) => k.toString(16))
+      .join(' ')})`,
+  );
+  check(kinds.at(-1) === 0xfc, 'Stop goes last');
+  const ticks = sent.filter((m) => m.b[0] === 0xf8).map((m) => m.at);
+  const gaps = ticks.slice(1).map((t, i) => t - ticks[i]);
+  const mean = gaps.reduce((a, b) => a + b, 0) / Math.max(1, gaps.length);
+  check(ticks.length > 30, `ticks sent while it ran (${ticks.length})`);
+  check(Math.abs(mean - 60_000 / (150 * 24)) < 0.2, `ticks 24 a quarter note at 150 BPM by their timestamps (${mean.toFixed(3)} ms apart)`);
+  check(
+    gaps.every((g) => Math.abs(g - 60_000 / (150 * 24)) < 0.5),
+    'every tick evenly spaced',
+  );
+  check(sent.find((m) => m.b[0] === 0xfa).at < ticks[0], 'Start lands before the first tick');
+
+  step('the device sends a clock of its own at 100 BPM: offered to lead, chosen, its tempo shown');
+  await page.evaluate(async () => {
+    window.__circuit.deliver([0xfa]);
+    for (let k = 0; k < 60; k++) {
+      window.__circuit.deliver([0xf8]);
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  });
+  const heard = pane.getByRole('list', { name: 'Clocks heard' }).getByText(/\d+\.\d BPM/);
+  await heard.waitFor({ timeout: 5000 });
+  const bpm = parseFloat(await heard.textContent());
+  check(Math.abs(bpm - 100) < 8, `its tempo heard, about 100 BPM (${bpm}; timers in the page are coarse)`);
+  await pane.getByRole('button', { name: 'Lead', exact: true }).click();
+  await pane.getByText(/Circuit Tracks leads/).waitFor({ timeout: 5000 });
+  await shot(page, '3-device-leads');
+
+  step('the current setup saved as a page, its clock with it');
+  await page.getByRole('textbox', { name: "The setup's title" }).fill('Clocked');
+  await page.getByRole('button', { name: 'Save as a setup' }).click();
+  await page.waitForTimeout(800);
+  const text = await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const walk = async (dir, path) => {
+      for await (const [name, h] of dir.entries()) {
+        if (h.kind === 'directory') {
+          const t = await walk(h, `${path}${name}/`);
+          if (t) return t;
+        } else if (`${path}${name}`.endsWith('setups/clocked.md')) return (await h.getFile()).text();
+      }
+      return undefined;
+    };
+    return walk(root, '');
+  });
+  check(
+    !!text && /clock:\n\s+leader: "\[\[devices\/circuit-tracks\]\]"/.test(text),
+    `the page keeps the clock's leader (${text?.match(/clock:[\s\S]*?(?=\n\S|$)/)?.[0] ?? 'none'})`,
+  );
+  await page.goto(`http://localhost:${port}/#/setups/setups/clocked`);
+  const pageLeads = page.getByRole('combobox', { name: 'Who leads the clock' }).first();
+  await pageLeads.waitFor({ timeout: 10000 });
+  check((await pageLeads.inputValue()) === 'devices/circuit-tracks', "the setup's page reads its leader back");
+  await page.getByText('The app runs on it.').waitFor({ timeout: 5000 });
+  await shot(page, '4-setup-page');
+} finally {
+  await browser.close();
+  process.kill(-vite.pid);
+}
+if (fail.length) {
+  console.error(fail.join('\n'));
+  process.exit(1);
+}
+console.log('ok');

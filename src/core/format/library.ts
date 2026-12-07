@@ -259,7 +259,24 @@ export interface SetupPage extends Common {
   readonly places?: readonly Place[];
   /** The mode each jack is used in where it isn't its first (decision 055): a reader that doesn't know the key passes it by. */
   readonly modes?: readonly JackMode[];
+  /** Whose clock it runs on and who follows it (decision 080): a reader that doesn't know the key passes it by. */
+  readonly clock?: SetupClock;
 }
+
+/**
+ * A setup's clock (decision 080): its leader, a device's page or `COMPUTER` (the app's own clock), and who follows it.
+ * Where the computer leads, it sends its clock to each follower's MIDI; where a device leads, its followers take it over
+ * the setup's wires, and `COMPUTER` among them is the app following. `tempo` is the computer's, in quarter notes a
+ * minute, where it leads.
+ */
+export interface SetupClock {
+  readonly leader: string;
+  readonly followers: readonly string[];
+  readonly tempo?: number;
+}
+
+/** The tempo a clock may have, in quarter notes a minute: MIDI's clock has no limit, and these are what devices take. */
+export const TEMPO_RANGE = { lo: 20, hi: 300 } as const;
 
 /** A device's jack used in one of its modes in a setup: the device's page, the jack and the mode by their driver's ids. */
 export interface JackMode {
@@ -523,7 +540,17 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       const device = typeof m.device === 'string' ? linkedPage(m.device) : undefined;
       if (device !== undefined) modes.push({ device, jack: m.jack, mode: m.mode });
     }
-    result = { ...common(), kind, devices: links('devices'), routes, ...(places.length ? { places } : {}), ...(modes.length ? { modes } : {}) };
+    // whose clock it runs on: the person's choice, so a clock that can't be read is passed by, as a mode is
+    const clock = setupClockOf(fm.clock, linkedPage);
+    result = {
+      ...common(),
+      kind,
+      devices: links('devices'),
+      routes,
+      ...(places.length ? { places } : {}),
+      ...(modes.length ? { modes } : {}),
+      ...(clock ? { clock } : {}),
+    };
   } else if (kind === 'repository') {
     const mode = text('mode') ?? 'remote';
     if (!(REPOSITORY_MODES as readonly string[]).includes(mode)) bad('mode', `\`mode\` is ${JSON.stringify(mode)}: one of ${REPOSITORY_MODES.join(', ')}`);
@@ -879,4 +906,16 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
     if (data !== text) out.push({ path, data });
   }
   return out;
+}
+
+/** A setup's `clock` as written (decision 080), or undefined where it can't be read: a leader is needed, followers it can't read are passed by. */
+export function setupClockOf(v: unknown, linked: (text: string) => string | undefined): SetupClock | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const end = (x: unknown) => (x === COMPUTER ? COMPUTER : typeof x === 'string' ? linked(x) : undefined);
+  const leader = end(o.leader);
+  if (leader === undefined) return undefined;
+  const followers = [...new Set((Array.isArray(o.followers) ? o.followers : []).map(end).filter((f): f is string => f !== undefined && f !== leader))];
+  const tempo = typeof o.tempo === 'number' && o.tempo >= TEMPO_RANGE.lo && o.tempo <= TEMPO_RANGE.hi ? Math.round(o.tempo * 10) / 10 : undefined;
+  return { leader, followers, ...(tempo !== undefined ? { tempo } : {}) };
 }

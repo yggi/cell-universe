@@ -9,6 +9,7 @@
   import SideTabs from './app/side/SideTabs.svelte';
   import { sidebar } from './app/sidebar.svelte';
   import { devices } from './app/devices.svelte';
+  import { clocks } from './app/clock.svelte';
   // each device's state follows the wire from the start, whatever view is open (decision 074)
   import './app/states.svelte';
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
@@ -21,7 +22,8 @@
   import { session } from './app/session.svelte';
   import { remotes } from './app/remotes.svelte';
   import { writeViews } from './app/views.svelte';
-  import { theme } from './app/theme.svelte';
+  // light or dark, applied as the app starts; switched in Settings and the palette
+  import './app/theme.svelte';
   import Tree from './app/Tree.svelte';
   import LibraryPalette from './app/LibraryPalette.svelte';
   import type { Command } from './ui/Palette.svelte';
@@ -54,6 +56,12 @@
 
   // a new view or page: nothing ticked (decision 036), the tree's drawer closed, the top of the view; resizing the
   // window is none of these, so it reads only the route
+  // a device that leads is followed (decision 080), again as MIDI connects or the choice changes
+  $effect(() => {
+    void devices.midi;
+    void clocks.chosen;
+    return untrack(() => clocks.followLeader());
+  });
   $effect(() => {
     void route.view;
     void route.page;
@@ -143,9 +151,6 @@
       <span><Icon name="search" size="1em" /><span class="wide">Go to…</span></span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
     <SideTabs />
-    <button class="ghost icon theme" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
-      <Icon name={theme.mode === 'dark' ? 'sun' : 'moon'} />
-    </button>
   </header>
 
   {#if treeFixed.current}
@@ -443,13 +448,12 @@
     flex: 1;
     min-height: 0;
   }
-  /* a phone's bar: the signet, where the page is, and icons; light or dark is in the palette and Settings */
+  /* a phone's bar: the signet, where the page is, and icons */
   @media (max-width: 640px) {
     .find kbd,
     .find .wide,
     .word,
-    .wide,
-    .theme {
+    .wide {
       display: none;
     }
     .bar {
