@@ -1,23 +1,31 @@
 <script lang="ts">
-  // A MIDI score: its notes drawn as cell-ui's roll in seconds as they play (decision 025), played through the browser or
-  // a MIDI output, at a tempo and a swing; its keys and a tapped note heard the same way.
+  // A MIDI score: its notes drawn as cell-ui's roll in seconds as they play (decision 025), played through a target (a
+  // device's voice, an instrument of cells', this browser; decision 067) at a tempo and a swing, as the app's one playback
+  // with its loop and readhead (decision 067); its keys and a tapped note heard on the target's channel, or in the browser.
   import { Roll } from '@yggi/cell-ui/widgets';
   import { onDestroy } from 'svelte';
   import { bpm, readMidi } from '../core';
-  import { devices } from './devices.svelte';
-  import { hold, play, timed, type Playing } from './player';
+  import { hold, timed } from './player';
   import { pictures } from './pictures.svelte';
+  import { playback } from './playback.svelte';
+  import { chosen, targets as declared, type AuditionTarget } from './targets.svelte';
+  import TargetPicker from './TargetPicker.svelte';
+  import { playThrough } from './through';
   import Slider from '../ui/Slider.svelte';
   import Icon from './Icon.svelte';
 
-  let { bytes }: { bytes: Uint8Array } = $props();
+  // `title` and `page`: what the transport says plays, and where it links
+  let { bytes, title = 'A score', page }: { bytes: Uint8Array; title?: string; page?: string } = $props();
 
+  const key = `score:${Math.random().toString(36).slice(2)}`;
   const file = $derived(readMidi(bytes));
   let tempo = $state(1);
   let swingAmount = $state(0.5);
-  let out = $state('');
-  let playing = $state<Playing | null>(null);
-  const outputs = $derived(devices.midi ? devices.midi.ports().outputs : []);
+  const targets = $derived(declared());
+  const drums = $derived(!('problem' in file) && file.notes.length > 0 && file.notes.every((n) => n.channel === 9));
+  let picked = $state<string | undefined>();
+  const target = $derived(targets.find((t) => t.id === picked) ?? chosen.for(drums, targets));
+  let problem = $state('');
 
   const notes = $derived('problem' in file ? [] : timed(file, tempo, swingAmount).map((n) => ({ start: n.at, end: n.at + n.length, pitch: n.key, velocity: n.velocity / 127 })));
   const duration = $derived(notes.reduce((m, n) => Math.max(m, n.end), 0));
@@ -30,19 +38,24 @@
     rows = undefined;
   });
 
+  const playing = $derived(playback.playing(key));
   let playhead = $state<number | undefined>();
-  let frame = 0;
-  const follow = () => {
-    const t = playing?.at();
-    playhead = t !== undefined && t >= 0 ? t : undefined;
-    frame = playing ? requestAnimationFrame(follow) : 0;
-  };
-  onDestroy(() => cancelAnimationFrame(frame));
+  $effect(() => {
+    if (!playing) return void (playhead = undefined);
+    let frame = 0;
+    const follow = () => {
+      playhead = playback.at();
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  });
 
   const held = new Map<number, () => void>();
   function press(note: number, velocity: number) {
     held.get(note)?.();
-    held.set(note, hold(note, velocity, out ? devices.midi?.output(out) : undefined));
+    const out = target?.kind === 'midi' ? target.output?.() : undefined;
+    held.set(note, hold(note, velocity, out, target?.channel));
   }
   function release(note: number) {
     held.get(note)?.();
@@ -50,22 +63,21 @@
   }
   onDestroy(() => held.forEach((off) => off()));
 
-  function start() {
-    if ('problem' in file) return;
-    playing?.stop();
-    const output = out ? devices.midi?.output(out) : undefined;
-    const p = play(timed(file, tempo, swingAmount), output);
-    playing = p;
-    cancelAnimationFrame(frame);
-    follow();
-    void p.ended.then(() => playing === p && stop());
+  function choose(t: AuditionTarget) {
+    picked = t.id;
+    chosen.choose(t);
   }
-  function stop() {
-    playing?.stop();
-    playing = null;
-    playhead = undefined;
+  async function start() {
+    if ('problem' in file || !target) return;
+    problem = '';
+    try {
+      await playThrough(file, target, { key, title, ...(page ? { page } : {}), tempo, swing: swingAmount });
+    } catch (e) {
+      problem = e instanceof Error ? e.message : String(e);
+    }
   }
-  $effect(() => () => playing?.stop());
+  // (what this view started stops with it)
+  onDestroy(() => (playback.playing(key) || playback.preparing === key) && playback.stop());
 </script>
 
 {#if 'problem' in file}
@@ -102,16 +114,19 @@
   <div class="controls">
     <label>Tempo <Slider min="0.5" max="2" step="0.01" bind:value={tempo} /> <span class="num">{Math.round(bpm(file.tempos[0]!) * tempo)} BPM</span></label>
     <label>Swing <Slider min="0.5" max="0.75" step="0.01" bind:value={swingAmount} /> <span class="num">{Math.round(swingAmount * 100)} %</span></label>
-    <label>
-      Through <select bind:value={out}>
-        <option value="">this browser</option>
-        {#each outputs as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
-      </select>
-    </label>
+    <TargetPicker {targets} chosen={target} onchoose={choose} compact />
     <a class="tune" href="#/settings/pictures" title="How pictures look" aria-label="The pictures' settings"><Icon name="settings" /></a>
-    {#if playing}<button class="primary" onclick={stop}><Icon name="stop" />Stop</button>{:else}<button class="primary" onclick={start}><Icon name="play" />Play</button>{/if}
+    <button class="icon" aria-label="Loop" aria-pressed={playback.loop} title="Loop: what plays comes round at its end" onclick={() => playback.setLoop(!playback.loop)}>
+      <Icon name="loop" />
+    </button>
+    {#if playing || playback.preparing === key}<button class="primary" onclick={() => playback.stop()} aria-busy={!playing}><Icon name="stop" />Stop</button>{:else}<button
+        class="primary"
+        onclick={start}
+      >
+        <Icon name="play" />Play
+      </button>{/if}
   </div>
-  {#if !devices.midi}<p class="soft">Connect MIDI on the Devices view to play it through a device.</p>{/if}
+  {#if problem}<p class="warn">{problem}</p>{/if}
 {/if}
 
 <style>

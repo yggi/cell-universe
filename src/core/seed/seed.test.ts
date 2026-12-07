@@ -119,7 +119,7 @@ describe('the seed', () => {
       const page = library.pages.get(name)!;
       if (!isItem(page)) throw new Error(name);
       const engine = eventEngineOf(page.engine)!;
-      // (its engine's cells piece, decision 065)
+      // (its engine's cells piece, decision 066)
       const out = runCellsProcessor(bytes, engineCells(engine, page.meta), chords);
       if ('problem' in out) throw new Error(out.problem);
       expect(out.notes.length, name).toBeGreaterThan(30);

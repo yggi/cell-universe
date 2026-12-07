@@ -94,7 +94,7 @@
   const tick = (name: string) => selection.toggle(name);
   const audible = (p: LibraryPage | undefined) => !!p && p.kind === 'recording' && 'attachment' in p && !!p.attachment;
   const hear = async (p: LibraryPage) => {
-    if (session.store && isItem(p)) play(await sourceOf(session.store, p));
+    if (session.store && isItem(p)) play(await sourceOf(session.store, p), 0, { key: p.name, title: p.title, page: p.name });
   };
   const LABEL: Record<Order, string> = { title: 'By title', kind: 'By kind', length: 'By length', added: 'Newest first', reverse: 'Turned round' };
 </script>

@@ -10,6 +10,7 @@ import Audition from '../Audition.svelte';
 import { addSeed, chosenFor, isEventProcessor, isMidiScore } from '../auditions.svelte';
 import ProcessorView from '../ProcessorView.svelte';
 import { auditionTargets } from './index';
+import Perform from '../Perform.svelte';
 import { action, block, type Provider } from './types';
 
 export const seed: Provider = {
@@ -25,7 +26,7 @@ export const seed: Provider = {
       rank: 'more',
       run: () => addSeed(),
     }),
-    // an engine's page as the cells piece it plays (decision 065): a page of its own to change from there
+    // an engine's page as the cells piece it plays (decision 066): a page of its own to change from there
     action({
       id: 'processor-in-cells',
       on: 'page',
@@ -61,5 +62,7 @@ export const seed: Provider = {
         return { targets, plays: [page], chosen: chosenFor(page, targets) };
       },
     }),
+    // a score of more than one part, each part on a target of its own, together (decision 069)
+    block({ id: 'perform', on: 'page', order: 25, when: (s) => isMidiScore(s.page), component: Perform, props: (s) => ({ page: s.page }) }),
   ],
 };

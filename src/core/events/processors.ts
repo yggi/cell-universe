@@ -1,7 +1,7 @@
 /**
  * Event processors of cell-universe's own (decision 049): an arpeggiator and a transposing step sequencer, each an engine
  * a processor page names (`engine: arpeggiator`, `stream: events`) with its parameters in the page's `parameters` map.
- * Since cells v0.35.1 each is a cells piece written from its parameters (decision 065): a processor over a stand-in
+ * Since cells v0.35.1 each is a cells piece written from its parameters (decision 066): a processor over a stand-in
  * `&in` (decision 059), run over a score as any processor written in cells is (`../cells/events.ts`), so an engine's page
  * and a page of `engine: cells` play alike, and a page may be turned into the piece it plays. Each engine's parameters
  * are declared as data (a name, a default, what it may be), the schema a control surface is drawn from. Pure.
@@ -131,7 +131,7 @@ export function parametersOf(engine: EventEngine, meta: Readonly<Record<string, 
 export const engineCells = (engine: EventEngine, meta: Readonly<Record<string, YamlValue>>): string => engine.piece(parametersOf(engine, meta));
 
 /**
- * A processor page of an engine written as a page of `engine: cells` (decision 065): its piece the engine's with the
+ * A processor page of an engine written as a page of `engine: cells` (decision 066): its piece the engine's with the
  * page's parameters, its title and tags kept, `source` the page it came from; a free name beside it. The person edits
  * the piece from there; the engine's page is left as it is.
  */

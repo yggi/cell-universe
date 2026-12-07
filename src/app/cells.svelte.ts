@@ -6,11 +6,12 @@ import { fileLayer, nearOf, renderOf, type EntryView } from '../web/cells/client
 import { sha256 } from '../web/codec';
 import { keepPeaks } from '../web/peaks';
 import { readBytes } from '../web/store';
-import { play, stop } from './audio';
+import { play } from './audio';
+import { playback } from './playback.svelte';
 import { change, keep } from './changes.svelte';
 import { route } from './route.svelte';
 import { move } from './organize.svelte';
-import { remotes } from './remotes.svelte';
+import { pageNamed, remotes } from './remotes.svelte';
 import { now, session } from './session.svelte';
 
 /** Seconds a fragment or a piece is heard for here; a render to a recording takes up to cells' 30. */
@@ -26,7 +27,11 @@ class Cells {
   error = $state('');
   /** What is being heard or rendered, by its id or page. */
   busy = $state<string | null>(null);
-  heard = $state<string | null>(null);
+  /** What is heard now, by its key: the app's one playback's (decision 067), while what plays is one of cells'. */
+  get heard(): string | null {
+    const k = playback.now?.key;
+    return k?.startsWith('cells:') ? k.slice(6) : null;
+  }
   /** The fragment the Cells view opens on, set by a page that sends the person there. */
   focus = $state<string | null>(null);
   private key = '';
@@ -88,10 +93,8 @@ class Cells {
     this.error = '';
     try {
       const r = await renderOf(role, text, HEAR_SECONDS);
-      this.heard = key;
-      const p = await play(r.wav);
-      // the item heard no longer once its sound ends, so its button says Hear again
-      void p?.ended.then(() => this.heard === key && (this.heard = null));
+      const page = key.replace(/#draft$/, '');
+      await play(r.wav, 0, { key: `cells:${key}`, title: pageNamed(page)?.title ?? 'A cells item', through: 'cells', kind: 'render', ...(pageNamed(page) ? { page } : {}) });
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -110,8 +113,7 @@ class Cells {
   }
 
   quiet(): void {
-    stop();
-    this.heard = null;
+    if (this.heard !== null) playback.stop();
   }
 
   /** Rendered by cells into a recording page under recordings/rendered, its source the fragment or the piece. */

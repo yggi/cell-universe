@@ -1,15 +1,18 @@
 // A score played: its notes scheduled a little ahead of time (a lookahead of 300 ms, looked at every 100 ms), through a
-// plain synth in the browser or a MIDI output, at a tempo and a swing the person chooses (decision 012's play freedom).
+// plain synth in the browser or a MIDI output, at a tempo and a swing the person chooses (decision 012's play freedom),
+// as the app's one playback, looping while it says so (decision 067).
 import { secondsAt, swing, type MidiFile } from '../core';
-import { output as audioOutput } from './audio';
+import { output as audioOutput, type Said } from './audio';
+import { playback } from './playback.svelte';
 
 export interface Playing {
   stop(): void;
   readonly seconds: number;
   /** Settles once its last note has ended, or once it is stopped. */
   readonly ended: Promise<void>;
-  /** Where the score is now, seconds from its start (negative while the first lookahead waits). */
+  /** Where the score is now, seconds from its start, every lap counted (negative while the first lookahead waits). */
   at(): number;
+  loop(on: boolean): void;
 }
 
 interface Note {
@@ -71,67 +74,135 @@ function browserVoice(ctx: AudioContext, bus: AudioNode, n: Note, t: number): vo
   else voice(ctx, bus, n.key, n.velocity, t)(t + n.length);
 }
 
-/** Plays the notes through the browser's synth, or through `output` when one is given. */
-export function play(notes: readonly Note[], output?: MIDIOutput): Playing {
-  const sorted = [...notes].sort((a, b) => a.at - b.at);
-  const seconds = sorted.reduce((m, n) => Math.max(m, n.at + n.length), 0);
+/** Where notes go besides the browser's synth: a MIDI output (on the notes' own channels). */
+type Out = Pick<MIDIOutput, 'send'>;
+
+/** A part of what plays: its notes, sent through `output` on their own channels, or the browser's synth when none. */
+export interface Part {
+  readonly notes: readonly Note[];
+  readonly output?: Out;
+}
+
+/**
+ * Plays the notes through the browser's synth, or through `output` when one is given, as the app's one playback
+ * (decision 067): what played before stops, and the notes come round at their end while the transport loops (a lap
+ * the last note's end, or `lap` when given, a score's own length). `said` is what the transport shows.
+ */
+export function play(notes: readonly Note[], output?: Out, said: Said = {}, lap?: number): Playing {
+  return playParts([{ notes, ...(output ? { output } : {}) }], said, lap);
+}
+
+/**
+ * Parts played together on one clock (a performance, decision 069): each part's notes through its output or the
+ * browser's synth, and recordings rendered for parts (cells') started with them, all looping round `lap` while the
+ * transport loops. The audio context's clock leads where anything sounds in the browser; MIDI is sent on
+ * `performance.now()`'s, the two read at the same moment.
+ */
+export function playParts(parts: readonly Part[], said: Said = {}, lap?: number, recordings: readonly AudioBuffer[] = []): Playing {
+  const sorted = parts.flatMap((p, i) => p.notes.map((n) => ({ n, i }))).sort((a, b) => a.n.at - b.n.at);
+  const last = Math.max(
+    sorted.reduce((m, { n }) => Math.max(m, n.at + n.length), 0),
+    recordings.reduce((m, r) => Math.max(m, r.duration), 0),
+  );
+  const seconds = lap && lap > 0 ? lap : last;
+  let loop = playback.loop && seconds > 0;
   let next = 0;
-  const channels = new Set(sorted.map((n) => n.channel));
-  let tick: () => void;
-  let at: () => number;
+  let laps = 0;
+  const browser = recordings.length > 0 || parts.some((p) => !p.output && p.notes.length);
+  const tp0 = performance.now() + 100;
+  let now = () => (performance.now() - tp0) / 1000;
   let bus: GainNode | null = null;
-  if (output) {
-    const t0 = performance.now() + 100;
-    at = () => (performance.now() - t0) / 1000;
-    tick = () => {
-      const until = (performance.now() - t0 + 300) / 1000;
-      for (; next < sorted.length && sorted[next]!.at <= until; next++) {
-        const n = sorted[next]!;
-        output.send([0x90 | n.channel, n.key, n.velocity], t0 + n.at * 1000);
-        output.send([0x80 | n.channel, n.key, 0], t0 + (n.at + n.length) * 1000);
-      }
-    };
-  } else {
-    // The app's one output (audio.ts), through a bus of this play's own, so stopping silences only this score.
-    const { context: ctx, node } = audioOutput();
-    const b = ctx.createGain();
-    b.connect(node);
-    bus = b;
-    void ctx.resume();
-    const t0 = ctx.currentTime + 0.1;
-    at = () => ctx.currentTime - t0;
-    tick = () => {
-      const until = ctx.currentTime - t0 + 0.3;
-      for (; next < sorted.length && sorted[next]!.at <= until; next++) browserVoice(ctx, b, sorted[next]!, t0 + sorted[next]!.at);
-    };
+  let ctx: AudioContext | null = null;
+  let tc0 = 0;
+  const sources: AudioBufferSourceNode[] = [];
+  if (browser) {
+    // The app's one output (audio.ts), through a bus of this play's own, so stopping silences only this.
+    const o = audioOutput();
+    const c = o.context;
+    ctx = c;
+    bus = c.createGain();
+    bus.connect(o.node);
+    void c.resume();
+    tc0 = c.currentTime + 0.1;
+    now = () => c.currentTime - tc0;
+    for (const r of recordings) {
+      const src = c.createBufferSource();
+      src.buffer = r;
+      src.loop = loop;
+      if (seconds < r.duration) src.loopEnd = seconds;
+      src.connect(bus);
+      src.start(tc0);
+      sources.push(src);
+    }
   }
-  tick();
-  const timer = setInterval(() => {
-    tick();
-    if (next >= sorted.length) clearInterval(timer);
-  }, 100);
+  const send = (n: Note, part: number, t: number) => {
+    const out = parts[part]!.output;
+    if (out) {
+      out.send([0x90 | n.channel, n.key, n.velocity], tp0 + t * 1000);
+      out.send([0x80 | n.channel, n.key, 0], tp0 + (t + n.length) * 1000);
+    } else if (ctx && bus) browserVoice(ctx, bus, n, tc0 + t);
+  };
+  // what is due within the lookahead, lap after lap while it loops
+  const tick = () => {
+    const until = now() + 0.3;
+    for (;;) {
+      if (next >= sorted.length) {
+        if (!loop || !sorted.length) return;
+        laps++;
+        next = 0;
+      }
+      const { n, i } = sorted[next]!;
+      const t = laps * seconds + n.at;
+      if (t > until) return;
+      send(n, i, t);
+      next++;
+    }
+  };
   let end: () => void = () => {};
   const ended = new Promise<void>((resolve) => (end = resolve));
-  // the last note's end, after the first lookahead's 100 ms and its release
-  const done = setTimeout(end, seconds * 1000 + 400);
-  return {
+  tick();
+  // (each 100 ms: what is due, and its end once its last lap has sounded, after its release)
+  const timer = setInterval(() => {
+    tick();
+    if (!loop && next >= sorted.length && now() > laps * seconds + last + 0.3) finish();
+  }, 100);
+  let done = false;
+  function finish() {
+    if (done) return;
+    done = true;
+    clearInterval(timer);
+    end();
+  }
+  const handle = {
     seconds,
-    at,
+    at: now,
     ended,
+    loop(on: boolean) {
+      loop = on && seconds > 0;
+      sources.forEach((s) => (s.loop = loop));
+    },
     stop() {
-      clearTimeout(done);
-      end();
-      clearInterval(timer);
+      finish();
       next = sorted.length;
-      // All Notes Off (CC 123) on each channel the score used: what was already sent stops sounding.
-      if (output) {
-        const off = () => channels.forEach((c) => output.send([0xb0 | c, 123, 0]));
+      loop = false;
+      sources.forEach((s) => s.stop());
+      // All Notes Off (CC 123) on each channel each output was sent: what was already sent stops sounding.
+      for (const p of parts) {
+        const out = p.output;
+        if (!out) continue;
+        const channels = new Set(p.notes.map((n) => n.channel));
+        const off = () => channels.forEach((c) => out.send([0xb0 | c, 123, 0]));
         off();
         setTimeout(off, 400); // again, after what the lookahead had already queued
-      } else bus?.disconnect(); // what was already scheduled plays on into nothing and ends
+      }
+      bus?.disconnect(); // what was already scheduled plays on into nothing and ends
     },
   };
+  playback.begin({ key: said.key ?? `notes:${Math.random()}`, title: said.title ?? 'A score', kind: said.kind ?? 'notes', seconds, ...pickSaid(said) }, handle);
+  return handle;
 }
+
+const pickSaid = (s: Said) => ({ ...(s.through ? { through: s.through } : {}), ...(s.page ? { page: s.page } : {}) });
 
 /**
  * One note held, as a key is: through the browser's synth, or sent through `to` on its channel (1–16, 1 when none),

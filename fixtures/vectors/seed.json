@@ -60,6 +60,8 @@
     "scores/seed/chords-am-f-c-g.md": "sha256:fadc7507c633bd7119d007eb9e321669103e6439f9fff68aa844bc6d4411c700",
     "scores/seed/chords-stabs.mid": "sha256:7bbc49c1a5223c83d1993918507821b99aa7d0019d8620d467ff72e227e8c5c9",
     "scores/seed/chords-stabs.md": "sha256:c10eb47ce34f95f81141064ba14e0ae05f9893f33c2d7904b2b1c3a21fb08df4",
+    "scores/seed/band-a-minor.mid": "sha256:90605afea5545ade496ee8a1d48f836d4481dc1ba0341c15bc00f354340acaa5",
+    "scores/seed/band-a-minor.md": "sha256:83011b34297e3d75f49f88a99454914cafaf9b012a1094d4c4c1cc47a94fcbfa",
     "processors/seed/arpeggiator-up.md": "sha256:b7129e8a0889c7f84ef4c1eba1d9dac209b7378127e593fd6244d38ca2954780",
     "processors/seed/arpeggiator-up-down-triplets.md": "sha256:8ec177aa88c7e2dff9af56589ea3bad201a485e1cb5ec33f1b96810c58e86dfe",
     "processors/seed/arpeggiator-random.md": "sha256:4a1329234a5813638897ab050a19d7d93d9b1d2e0a31646665f996ee3b44111f",
@@ -73,6 +75,6 @@
     "instruments/seed/pad.md": "sha256:e5581456ba7f102a358d44d9e737973b2d17ed52b9abe2197081943b1021b7b4",
     "instruments/seed/lead.md": "sha256:05c504688a9d68a1ea827fa4b90ffe18f3e6664888de21cf45fe3a4eecc73c88",
     "instruments/seed/keys.md": "sha256:52704317dbe70dbee75e01870fab764e9ccfcdcc12d52d8bf95d9b7f8e0e4aad",
-    "crates/seed.md": "sha256:9bc3d4507f126a2b3e6425f3ac8be9874d80b86501875614f5e082598633e9af"
+    "crates/seed.md": "sha256:fba81c5931d70e2aa713e919958030807900f1007d37aac35b6940c5563db408"
   }
 }

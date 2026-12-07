@@ -29,7 +29,7 @@ export const bodies: Provider = {
       order: 10,
       when: (s) => isItem(s.page) && s.page.format === 'midi' && !!opened.file,
       component: ScoreView,
-      props: () => ({ bytes: opened.file }),
+      props: (s) => ({ bytes: opened.file, title: s.page.title, page: s.page.name }),
     }),
     block({
       id: 'trace',

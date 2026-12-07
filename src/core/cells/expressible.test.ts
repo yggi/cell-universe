@@ -88,7 +88,7 @@ function notesOf(text: string, from = 0, count = 6): number[][] | string {
   return f.notes.slice(from, from + count).map((n) => [n.key, n.tick, n.ticks, n.velocity]);
 }
 
-// what the built-in engines did, as cells writes it (decisions 059 and 065)
+// what the built-in engines did, as cells writes it (decisions 059 and 066)
 const OVER = '&bar meter("4/4") step=120bpm laps=2\n&in step=1m [0,4,7] [5,9,12]\n&v s=saw loop=C4\n';
 describe('cells expresses, of the built-in engines (decision 059)', () => {
   it('a rate in triplets, a gate, a seeded random order', () => {
@@ -107,7 +107,7 @@ describe('cells expresses, of the built-in engines (decision 059)', () => {
   });
 });
 
-describe('cells expresses since v0.35.1, so the engines retire (decision 065)', () => {
+describe('cells expresses since v0.35.1, so the engines retire (decision 066)', () => {
   // a chord changing on the bar’s third beat: the engine started its order again there, F's root
   const MID = '&bar meter("4/4") step=120bpm laps=2\n&in step=4n [0,4,7]@2 [5,9,12]@6\n&v s=saw loop=C4\n';
   const keys = (n: number[][] | string) => (Array.isArray(n) ? n.map((x) => x[0]) : n);

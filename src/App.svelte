@@ -8,6 +8,7 @@
   import Context from './app/Context.svelte';
   import { devices } from './app/devices.svelte';
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
+  import Transport from './app/Transport.svelte';
   import Crumbs from './app/Crumbs.svelte';
   import { midiLog } from './app/midilog.svelte';
   import Splitter from './ui/Splitter.svelte';
@@ -131,6 +132,7 @@
     <p class="status" class:busy={session.busy} aria-live="polite">
       {#if session.busy}<Spinner label="Working" /><span>{session.progress}</span>{/if}
     </p>
+    <Transport />
     <button class="find" onclick={() => (palette = true)} title="Go to or do (Ctrl K)">
       <span><Icon name="search" size="1em" />Go to…</span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>

@@ -47,7 +47,7 @@ const OPEN = 46;
 const RIM = 37;
 const d = (tick: number, key: number, velocity = 100): Note => n(tick, S, key, velocity, 9);
 
-export const SEED_SCORES: readonly SeedScore[] = [
+const SINGLE: readonly SeedScore[] = [
   {
     slug: 'melody-a-minor',
     title: 'Melody',
@@ -213,3 +213,23 @@ export const SEED_SCORES: readonly SeedScore[] = [
     }),
   },
 ];
+
+const of = (slug: string, channel: number): Note[] => SINGLE.find((x) => x.slug === slug)!.notes.map((x) => ({ ...x, channel: x.channel === 9 ? 9 : channel }));
+const twice = (notes: readonly Note[], length: number): Note[] => [...notes, ...notes.map((x) => ({ ...x, tick: x.tick + length }))];
+
+/**
+ * The seed's one score of several parts (decision 069): the melody on channel 1, the bassline on 2, the chords on 3 and
+ * the breakbeat's drums on 10, four bars, so a performance has parts to put each on a target of its own.
+ */
+const BAND: SeedScore = {
+  slug: 'band-a-minor',
+  title: 'Band, four parts',
+  tags: ['band'],
+  about: 'The melody on channel 1, the bassline on 2, the chords on 3 and a breakbeat on 10, together: performed, each part where it sounds.',
+  end: 4 * BAR,
+  notes: [...of('melody-a-minor', 0), ...of('bassline-root-fifth', 1), ...of('chords-am-f-c-g', 2), ...twice(of('drums-breakbeat', 9), 2 * BAR)]
+    .filter((x) => x.tick < 4 * BAR)
+    .sort((a, b) => a.tick - b.tick || a.channel - b.channel || a.key - b.key),
+};
+
+export const SEED_SCORES: readonly SeedScore[] = [...SINGLE, BAND];

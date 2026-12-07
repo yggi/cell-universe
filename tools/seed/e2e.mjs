@@ -65,9 +65,9 @@ try {
     // a score's own page heard through cells' instruments, and no synth offered with no Circuit Tracks connected (decision 052)
     const section = page.locator('section.audition');
     await section.waitFor({ timeout: 10000 }).catch(() => fail.push('the bassline’s page has no audition'));
-    const through = await section.getByRole('radio').allTextContents();
-    if (!through.includes('Bass (cells)') || through.some((t) => /Synth/.test(t))) fail.push(`the bassline is offered through ${JSON.stringify(through)}`);
-    await section.getByRole('radio', { name: 'Bass (cells)' }).click();
+    const through = await section.getByLabel('Through').locator('option').allTextContents();
+    if (!through.includes('Bass (cells)') || through.some((t) => /Synth \d/.test(t))) fail.push(`the bassline is offered through ${JSON.stringify(through)}`);
+    await section.getByLabel('Through').selectOption({ label: 'Bass (cells)' });
     const before = await page.evaluate(() => window.__buffers);
     await section.getByRole('button', { name: 'Bassline', exact: true }).click();
     await page.waitForFunction((n) => window.__buffers > n, before, { timeout: 30000 }).catch(() => fail.push('the bassline’s page: not heard through cells’ bass'));
@@ -137,6 +137,35 @@ try {
     await section.getByRole('button', { name: play, exact: true }).click(); // stop
   }
 
+  step('the band performed, each part on a target of its own, looping (decision 069)');
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
+    const perform = page.locator('section.perform');
+    await perform.waitFor({ timeout: 10000 }).catch(() => fail.push('the band’s page has no Perform'));
+    const rows = await perform.locator('tbody th').allTextContents();
+    if (rows.join('|') !== 'Channel 1|Channel 2|Channel 3|Drums') fail.push(`the band’s parts: ${JSON.stringify(rows)}`);
+    const pickers = perform.getByLabel('on', { exact: true });
+    const on = await Promise.all([0, 1, 3].map((i) => pickers.nth(i).evaluate((s) => s.selectedOptions[0]?.textContent)));
+    if (on.join('|') !== 'Lead (cells)|Bass (cells)|GM kit (cells) · drums') fail.push(`the band's parts first go to ${JSON.stringify(on)}`);
+    await pickers.nth(1).selectOption({ label: 'Bass (cells)' });
+    await pickers
+      .nth(3)
+      .selectOption({ label: 'GM kit (cells) · drums' })
+      .catch(async () => fail.push(`no kit among ${JSON.stringify(await pickers.nth(3).locator('option').allTextContents())}`));
+    await perform.getByRole('checkbox', { name: 'Play Channel 3' }).uncheck();
+    await perform.getByRole('button', { name: 'Loop' }).click();
+    const before = await page.evaluate(() => window.__buffers);
+    await perform.getByRole('button', { name: 'Perform' }).click();
+    await page.waitForFunction((n) => window.__buffers >= n + 2, before, { timeout: 45000 }).catch(() => fail.push('the band: its two cells parts not started'));
+    const bar = page.locator('header.bar [aria-label="Playing"]');
+    if (!(await bar.textContent().catch(() => ''))?.includes('Band, four parts')) fail.push(`the bar says ${await bar.textContent().catch(() => '')}`);
+    await shot(page, '6-perform');
+    await bar.getByRole('button', { name: 'Stop' }).click();
+    await page.waitForTimeout(300);
+    if (await bar.isVisible()) fail.push('the bar still shows a performance after Stop');
+    await perform.getByRole('button', { name: 'Loop' }).click();
+  }
+
   step('a Circuit Tracks added, Synth 2 auditioned');
   await page.goto(`http://localhost:${port}/#/devices`);
   await page
@@ -149,9 +178,11 @@ try {
   await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks`);
   const audition = page.locator('section.audition');
   await audition.waitFor({ timeout: 10000 });
-  const through = await audition.getByRole('radio').allTextContents();
-  if (!through.includes('Synth 1') || !through.includes('Pad (cells)')) fail.push(`the Circuit Tracks’ audition is offered through ${JSON.stringify(through)}`);
-  await audition.getByRole('radio', { name: 'Synth 2', exact: true }).click();
+  const through = await audition.getByLabel('Through').locator('option').allTextContents();
+  // its voices by the device (decision 068): the synths, its drums and the MIDI tracks, beside cells' and this browser
+  for (const want of ['Synth 1', 'Synth 2', 'Drums · drums', 'MIDI 1 · passed on', 'Pad (cells)', 'Synth'])
+    if (!through.includes(want)) fail.push(`the Circuit Tracks’ audition is offered through ${JSON.stringify(through)}, no ${want}`);
+  await audition.getByLabel('Through').selectOption({ label: 'Synth 2' });
   for (const name of ['Bassline', 'Arpeggio']) {
     const before = await page.evaluate(() => window.__sent.length);
     await audition.getByRole('button', { name, exact: true }).click();

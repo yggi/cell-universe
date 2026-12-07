@@ -1,5 +1,5 @@
 /**
- * The built-in event engines as they ran before they retired (decision 065): kept only so a test can hold their cells
+ * The built-in event engines as they ran before they retired (decision 066): kept only so a test can hold their cells
  * translations (`processors.ts`) to what they played, note for note. Nothing in the app runs these. Pure.
  */
 import type { MidiFile, MidiNote } from '../midi/smf';

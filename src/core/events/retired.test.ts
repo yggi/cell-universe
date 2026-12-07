@@ -5,7 +5,7 @@ import { runCellsProcessor } from '../cells/events';
 import { ARPEGGIATOR, STEP_SEQUENCER, engineCells, eventEngineOf, parametersOf, type EventEngine } from './processors';
 import { RETIRED_ARPEGGIATOR, RETIRED_STEP_SEQUENCER, runRetired, stepTicks, type RetiredEngine } from './retired';
 
-// The retired engines (decision 065), each case run by the engine as it was and by its cells translation, which plays
+// The retired engines (decision 066), each case run by the engine as it was and by its cells translation, which plays
 // the same notes at the same ticks unless the case says why not.
 const RETIRED = new Map<EventEngine, RetiredEngine>([
   [ARPEGGIATOR, RETIRED_ARPEGGIATOR],

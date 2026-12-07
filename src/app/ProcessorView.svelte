@@ -2,7 +2,7 @@
   // An event processor's page (decision 049): its engine and its parameters as the page sets them over the engine's
   // defaults; a score of the library run through it, the result drawn and played as a score is; saved as a score of its
   // own, its `source` the processor. One written in cells (decision 059) runs its block in cells' worker, and an engine's
-  // page the piece its parameters write (decision 065).
+  // page the piece its parameters write (decision 066).
   import { eventEngineOf, linkTo, madeScorePages, parametersOf, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
   import { sha256 } from '../web/codec';
   import { defaultInput, isCellsProcessor, midiOf, processed, scores } from './auditions.svelte';
@@ -98,7 +98,11 @@
     {#if !inputs.length}<p class="soft">No score to run it over: import a MIDI file, or add the seed (in the palette, Ctrl K).</p>{/if}
     {#if problem}<p class="warn">{problem}</p>{/if}
     {#if result}
-      {#key result.for}<ScoreView bytes={result.bytes} />{/key}
+      {#key result.for}<ScoreView
+          bytes={result.bytes}
+          title={`${page.title}, over ${pageNamed(result.for.slice(page.name.length + 1))?.title ?? 'a score'}`}
+          page={page.name}
+        />{/key}
     {/if}
   </section>
 {/if}

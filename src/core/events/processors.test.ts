@@ -1,4 +1,4 @@
-// The engines as cells pieces (decision 065): each seed processor over each seed score plays what the retired engine
+// The engines as cells pieces (decision 066): each seed processor over each seed score plays what the retired engine
 // played, note for note and tick for tick, but where `DIFFERS` says why not; a case listed there that comes to agree
 // fails, so the list stays what is true.
 import { createHash } from 'node:crypto';
@@ -23,7 +23,7 @@ const DIFFERS: Readonly<Record<string, string>> = {
   'step-sequencer-pulse × chords-stabs': 'a latch before the first chord',
 };
 
-describe('an engine is a cells piece written from its parameters (decision 065)', () => {
+describe('an engine is a cells piece written from its parameters (decision 066)', () => {
   it('writes a rate as cells taps it', () => {
     expect(['1/4', '1/8', '1/8t', '1/16', '1/16t', '1/32', 'fast'].map(cellsRate)).toEqual(['4n', '8n', '8t', '16n', '16t', '32n', '16n']);
   });
@@ -54,7 +54,7 @@ describe('an engine is a cells piece written from its parameters (decision 065)'
 
   it('plays the seed’s scores as the retired engine did', async () => {
     const files = await seedFiles(sha256);
-    const scores = files.filter((f) => f.path.startsWith('scores/seed/') && f.path.endsWith('.mid') && !f.path.includes('drums'));
+    const scores = files.filter((f) => f.path.startsWith('scores/seed/') && f.path.endsWith('.mid') && !f.path.includes('drums') && !f.path.includes('band'));
     expect(scores.length).toBeGreaterThan(4);
     const seen: string[] = [];
     for (const p of SEED_PROCESSORS) {
@@ -77,7 +77,7 @@ describe('an engine is a cells piece written from its parameters (decision 065)'
   });
 });
 
-describe('an engine’s page written in cells (decision 065)', () => {
+describe('an engine’s page written in cells (decision 066)', () => {
   it('is a processor of engine cells beside it, its piece the engine’s with the page’s parameters, its source the page', async () => {
     const { readEntry } = await import('../format/library');
     const made = cellsProcessorPage(
