@@ -10,6 +10,7 @@ export * from './audio/render';
 export * from './audio/peaks';
 export * from './audio/take';
 export * from './audio/features';
+export * from './cells/effect';
 export * from './circuit/patch';
 export * from './circuit/pack';
 export * from './library/changes';

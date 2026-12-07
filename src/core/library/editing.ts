@@ -19,6 +19,12 @@ export function recipeValue(recipe: Recipe, frames?: number): { readonly [key: s
   if (recipe.fadeOut) out.fadeOut = recipe.fadeOut;
   if (recipe.reverse) out.reverse = true;
   if (recipe.normalise) out.normalise = true;
+  if (recipe.effect && Object.keys(recipe.effect).length)
+    out.effect = Object.fromEntries(
+      Object.keys(recipe.effect)
+        .sort()
+        .map((k) => [k, recipe.effect![k]!]),
+    );
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -129,5 +135,38 @@ export function bouncedPage(
   return [
     { path: `${folderOf(original.name)}${file}`, data: wav.bytes },
     { path: `${name}.md`, data: writePage({ frontmatter: fm, body, fenced: true }) },
+  ];
+}
+
+/**
+ * A recording overwritten by its edit bounced (decision 075): its page keeps every key and its prose, its file the new
+ * bytes, its audio keys as the file says, no recipe. The file is written where it was, or, where another page plays the
+ * same file (an edit of it), as `file` beside it, so that page sounds as it did.
+ */
+export function overwrittenPage(
+  original: ItemPage,
+  text: string,
+  wav: { readonly bytes: Uint8Array; readonly hash: string; readonly rate: number; readonly frames: number; readonly bits?: number },
+  file?: string,
+): LibraryFile[] | { readonly problem: string } {
+  const page = readPage(text);
+  if ('problems' in page) return { problem: `${original.name}'s frontmatter does not read` };
+  if (!original.attachment) return { problem: `${original.name} has no file to overwrite` };
+  const attachment = file ?? original.attachment;
+  const fm: { [key: string]: YamlValue } = {
+    ...page.frontmatter,
+    format: 'wav',
+    attachment,
+    hash: wav.hash,
+    rate: wav.rate,
+    channels: 1,
+    bits: wav.bits ?? 16,
+    frames: wav.frames,
+  };
+  delete fm.recipe;
+  const body = file ? page.body.split(`](${encodeURI(original.attachment)})`).join(`](${encodeURI(attachment)})`) : page.body;
+  return [
+    { path: `${folderOf(original.name)}${attachment}`, data: wav.bytes },
+    { path: `${original.name}.md`, data: writePage({ frontmatter: fm, body, fenced: true }) },
   ];
 }

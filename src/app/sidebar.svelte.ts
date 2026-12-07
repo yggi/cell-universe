@@ -1,4 +1,4 @@
-// The right pane (decision 075, after 017 and 034): four tabs, each one of the bar's icons, the context, the audio, the
+// The right pane (decision 076, after 017 and 034): four tabs, each one of the bar's icons, the context, the audio, the
 // MIDI and the log. An icon opens its tab, or closes the pane when its tab is already showing; which tab and whether the
 // pane is open are kept in this browser. A screen with no room for the pane opens it as a drawer.
 import { contextFixed } from './layout.svelte';

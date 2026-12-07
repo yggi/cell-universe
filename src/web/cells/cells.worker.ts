@@ -96,7 +96,15 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
         } catch (err) {
           unread.push(`sound(${ref}): ${err instanceof Error ? err.message : String(err)}`);
         }
-      const r = renderCells({ role, text, ...(m.seconds ? { seconds: m.seconds } : {}), ...(layer ? { layer } : {}), ...(sounds.size ? { sounds } : {}) });
+      const r = renderCells({
+        role,
+        text,
+        ...(m.seconds ? { seconds: m.seconds } : {}),
+        ...(layer ? { layer } : {}),
+        ...(sounds.size ? { sounds } : {}),
+        ...(m.type === 'render' && m.rate ? { rate: m.rate } : {}),
+        ...(m.type === 'render' && m.tail !== undefined ? { tail: m.tail } : {}),
+      });
       if ('problem' in r) return post({ type: 'problem', id: m.id, problem: r.problem });
       const wav = writeWav(r.channels, r.rate, 'float32');
       post({ type: 'render', id: m.id, wav, seconds: r.channels[0].length / r.rate, peakDb: r.peakDb, diagnostics: [...unread, ...r.diagnostics] }, [wav.buffer]);

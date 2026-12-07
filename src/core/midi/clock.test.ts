@@ -8,7 +8,7 @@ const clocks = (f: ClockFollower, n: number, bpm: number, from = 0): number => {
   return t;
 };
 
-describe('a MIDI clock followed (decision 075)', () => {
+describe('a MIDI clock followed (decision 076)', () => {
   it('reads a tempo from 24 clocks a quarter, once enough came', () => {
     const f = new ClockFollower();
     clocks(f, 5, 120);

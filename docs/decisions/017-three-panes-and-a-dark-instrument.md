@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-05 · **Status:** accepted (the owner, 2026-12-05: "3 pane layout. left sidebar is browser (tree-view) with search/filter for items. center is view/editor for current item. right sidebar is context-toolbar … keep dark/light theming, focus on dark mode. bold, clear, minimal interface. high contrast, functional. serious instrumentation"). Supersedes decision 016's layout; its touch targets, `<dialog>`s, fading status and `dvh` stand.
 
-Amended by [075](075-the-side-pane-is-four-tabs-of-the-bars-icons.md) (2026-12-07): the right pane is four tabs, the context one of them, open until the person closes it rather than only where a provider has something to say.
+Amended by [076](076-the-side-pane-is-four-tabs-of-the-bars-icons.md) (2026-12-07): the right pane is four tabs, the context one of them, open until the person closes it rather than only where a provider has something to say.
 
 ## Context
 

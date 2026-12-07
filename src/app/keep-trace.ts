@@ -1,5 +1,5 @@
 // A trace the MIDI log recorded, stopped and kept (decision 027): named in a dialog, or dropped. From the log's view
-// and from the MIDI tab alike (decision 075).
+// and from the MIDI tab alike (decision 076).
 import { dialogs } from './dialogs.svelte';
 import { midiLog } from './midilog.svelte';
 

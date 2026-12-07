@@ -7,8 +7,9 @@ import {
   editPage,
   readWavInfo,
   peaksOfWav,
-  bounced,
   BITS,
+  freeName,
+  overwrittenPage,
   slicePages,
   type Depth,
   slices,
@@ -20,6 +21,7 @@ import {
   pageHash,
 } from '../core';
 import { sha256 } from '../web/codec';
+import { bouncedThrough } from '../web/effect';
 import { keepPeaks } from '../web/peaks';
 import { readBytes } from '../web/store';
 import { route } from './route.svelte';
@@ -82,7 +84,8 @@ export const chop = (page: ItemPage, recipe: Recipe, cuts: readonly number[], ti
 
 /**
  * The edit bounced (decision 029): rendered mono at `rate` (the source's own by default; another resamples it, through
- * the renditions' resampler) and written at `depth` (32-bit float by default), as a new page with its own file.
+ * the renditions' resampler) and written at `depth` (32-bit float by default), as a new page with its own file; its
+ * effect rendered by cells first (decision 075).
  */
 export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: number, depth: Depth = 'float32') => {
   let after = () => {};
@@ -93,7 +96,7 @@ export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: num
       const info = readWavInfo(source);
       if ('problem' in info) throw new Error(info.problem);
       const to = rate ?? info.rate;
-      const r = bounced(source, recipe, to, depth);
+      const r = await bouncedThrough(source, recipe, to, depth);
       if ('problem' in r) throw new Error(r.problem);
       const hash = await pageHash(sha256, r.wav);
       const files = bouncedPage(page, await text(page.name), { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] }, { title, taken: titleTaken, added: now() });
@@ -105,6 +108,95 @@ export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: num
       };
       const resampled = to !== info.rate ? `, resampled from ${info.rate} to ${to} Hz` : '';
       return { say: `Bounced ${title}: a file of its own${resampled}${r.clipped ? `, ${r.clipped} samples clipped` : ''}.`, write: files };
+    },
+    { made: () => after() },
+  );
+};
+
+/**
+ * The recording chopped into files of their own (decision 075): each slice's recipe (the edit trimmed to its stretch,
+ * the effect over each) bounced at `rate` (the source's own by default) and `depth`, a page and a file per slice,
+ * titled `<title> 1`, `<title> 2`…; one change in the history, the original as it was.
+ */
+export const chopBounced = (page: ItemPage, recipe: Recipe, cuts: readonly number[], title: string, rate?: number, depth: Depth = 'float32') => {
+  let after = () => {};
+  return change(
+    'Chopping into files…',
+    async () => {
+      const source = await readBytes(session.store!, attachmentPath(page.name, page.attachment!));
+      const info = readWavInfo(source);
+      if ('problem' in info) throw new Error(info.problem);
+      const to = rate ?? info.rate;
+      const original = await text(page.name);
+      const parts = slices(recipe, page.frames ?? info.frames, cuts);
+      const made = new Set<string>();
+      const write: { path: string; data: string | Uint8Array }[] = [];
+      const kept: { hash: string; wav: Uint8Array }[] = [];
+      let clipped = 0;
+      for (const [i, part] of parts.entries()) {
+        const r = await bouncedThrough(source, part, to, depth);
+        if ('problem' in r) throw new Error(`slice ${i + 1}: ${r.problem}`);
+        clipped += r.clipped;
+        const hash = await pageHash(sha256, r.wav);
+        const files = bouncedPage(
+          page,
+          original,
+          { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] },
+          { title: `${title} ${i + 1}`, taken: (n) => titleTaken(n) || made.has(n), added: now() },
+        );
+        if ('problem' in files) throw new Error(files.problem);
+        made.add(files[1]!.path.slice(0, -3));
+        write.push(...files);
+        kept.push({ hash, wav: r.wav });
+      }
+      after = () => {
+        for (const k of kept) {
+          const peaks = peaksOfWav(k.wav);
+          if (!('problem' in peaks)) void keepPeaks(session.store!, k.hash, peaks); // decision 030
+        }
+      };
+      const resampled = to !== info.rate ? ` at ${to} Hz` : '';
+      return { say: `${page.title} chopped into ${parts.length} files of their own${resampled}${clipped ? `, ${clipped} samples clipped` : ''}; it is unchanged.`, write };
+    },
+    { made: () => after() },
+  );
+};
+
+/** Whether another page plays a recording's file: an edit of it, its own recipe over the same file. */
+const shared = (page: ItemPage): boolean =>
+  [...(session.library?.pages.values() ?? [])].some(
+    (p) => p.name !== page.name && isItem(p) && !!p.attachment && attachmentPath(p.name, p.attachment) === attachmentPath(page.name, page.attachment!),
+  );
+
+/**
+ * The recording overwritten by its edit bounced (decision 075): its file the edit made into bytes at its own rate (or
+ * `rate`) and `depth`, its recipe gone, its page otherwise as it was; one change in the history, the file's before kept,
+ * so Undo brings it back (decision 062). Where an edit of it plays the same file, the bytes go to a file of their own
+ * beside it, and that edit sounds as it did.
+ */
+export const overwriteFile = (page: ItemPage, recipe: Recipe, rate?: number, depth: Depth = 'float32') => {
+  let after = () => {};
+  return change(
+    'Overwriting the file…',
+    async () => {
+      const source = await readBytes(session.store!, attachmentPath(page.name, page.attachment!));
+      const info = readWavInfo(source);
+      if ('problem' in info) throw new Error(info.problem);
+      const to = rate ?? info.rate;
+      const r = await bouncedThrough(source, recipe, to, depth);
+      if ('problem' in r) throw new Error(r.problem);
+      const hash = await pageHash(sha256, r.wav);
+      const inFolder = (f: string) =>
+        [...(session.library?.pages.values() ?? [])].some((p) => isItem(p) && !!p.attachment && attachmentPath(p.name, p.attachment) === attachmentPath(page.name, f));
+      const file = shared(page) ? `${freeName(`${page.name.split('/').pop()}-edited`, (n) => inFolder(`${n}.wav`))}.wav` : undefined;
+      const files = overwrittenPage(page, await text(page.name), { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] }, file);
+      if ('problem' in files) throw new Error(files.problem);
+      after = () => {
+        const peaks = peaksOfWav(r.wav);
+        if (!('problem' in peaks)) void keepPeaks(session.store!, hash, peaks); // decision 030
+      };
+      const kept = file ? `; its edits still play the old file, so this is ${file}` : '';
+      return { say: `${page.title}'s file is overwritten by the edit${r.clipped ? `, ${r.clipped} samples clipped` : ''}${kept}. Undo brings it back.`, write: files };
     },
     { made: () => after() },
   );

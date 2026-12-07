@@ -1,5 +1,5 @@
 /**
- * A MIDI clock followed (the sidebar's MIDI tab, decision 075): what a device sends as its clock, its Start and Stop and where it is, read and
+ * A MIDI clock followed (the sidebar's MIDI tab, decision 076): what a device sends as its clock, its Start and Stop and where it is, read and
  * never sent. Twenty-four clocks a quarter note give a tempo, Start, Continue and Stop say whether it runs, Song Position
  * where it is, in sixteenths (six clocks each). Times are handed in, in milliseconds, so nothing here keeps time itself.
  */

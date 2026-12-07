@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The right pane's tabs (decision 075), each one of the bar's icons: the context, the audio (lit while something plays),
+  // The right pane's tabs (decision 076), each one of the bar's icons: the context, the audio (lit while something plays),
   // the MIDI (its light and how many devices are online, REC while the log records) and the log (how many notices came
   // since it was last read). In the bar they are icons over the pane; in a drawer, with their names.
   import { devices } from '../devices.svelte';

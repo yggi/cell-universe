@@ -14,7 +14,7 @@ Whose: the owner's, for the questions at the end; then an agent's, phase by phas
 
 ## What is here already
 
-- **Followed** (decision 075, cell-universe#85): `src/core/midi/clock.ts` reads each input's tempo from 24 clocks a quarter, its run and its place in sixteenths; the MIDI tab shows them; nothing is sent.
+- **Followed** (decision 076, cell-universe#85): `src/core/midi/clock.ts` reads each input's tempo from 24 clocks a quarter, its run and its place in sixteenths; the MIDI tab shows them; nothing is sent.
 - **webmidi v0.18.0 sends a clock** (`@yggi/webmidi/core` `ClockOut`, lifted from Cell studio and Jambot): a window's ticks timestamped on the audio clock through `clockOffset`, Start 2 ms before tick 0, Song Position and Continue on a 16th elsewhere, Stop just after the last tick sent, a moved grid never doubling a tick.
 - **cells makes ticks** (`ticksBetween` and `ClockTicks` in cells' midi module, v0.35.1): the ticks of a cells plan between two times, the shape `ClockOut.play` takes.
 - **The app's time**: one playback (decision 067) schedules notes ahead on the audio clock, MIDI by Web MIDI timestamps against `performance.now()` read once at start (`src/app/player.ts`); a performance (decision 069) has a tempo as a ratio of its score's; a sequence (decision 063) runs on the same clocks.
@@ -26,7 +26,7 @@ Whose: the owner's, for the questions at the end; then an agent's, phase by phas
 
 1. **A grid**: a tempo in quarter notes a minute, 24 ticks a quarter, a place in ticks, running or not; Song Position is the place in 16ths (6 ticks), at most 16383.
 2. **Ticks of a window** at a steady tempo, in `ClockTicks`' shape, so `ClockOut` sends them as it sends cells' (a cells piece playing hands its own `ticksBetween`, its tempo the language's).
-3. **A follower that locks**: the follower of decision 075 grows a phase estimate, each heard tick's time against the grid's, smoothed (a first-order loop, its gain chosen and named in a test), so the app can place a note on a device's beat, not only say its tempo; a clock gone for 1 s is let go, as now.
+3. **A follower that locks**: the follower of decision 076 grows a phase estimate, each heard tick's time against the grid's, smoothed (a first-order loop, its gain chosen and named in a test), so the app can place a note on a device's beat, not only say its tempo; a clock gone for 1 s is let go, as now.
 4. **Pulses**: a pulse jack's rate in pulses a quarter (1, 2, 4, 24 or 48), so a grid becomes pulses and pulses a grid; a follower's rate unknown says so rather than guessing.
 5. **The clock through a setup** (`clockPaths`, beside `signalPaths` in `src/core/setups/paths.ts`): from the leader, every wire the clock can take, a MIDI wire where its sender sends clock out and its receiver takes clock in, a pulse wire where the rates agree, a Thru passing it on; each device's state read for those settings (decision 074), unknown where nothing knows.
    What it finds wrong, in words: two leaders reaching one device; a loop (a clock back into its leader through a Thru); a device the setup says follows with no way from the leader; a device set to its own clock; pulse rates that disagree; a setting nobody knows, to be said by the person.

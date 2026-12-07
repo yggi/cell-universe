@@ -61,7 +61,7 @@ const write = (root, files) => {
   }
 };
 write(library, {
-  'universe.md': '---\nformat: cell-universe/4\n---\n',
+  'universe.md': '---\nformat: cell-universe/5\n---\n',
   'recordings/kick-01.md': recording('Kick 01', 'kick-01.wav'),
   'recordings/kick-01.wav': wav,
   'crates/office-chair.md': '---\nkind: crate\ntitle: Office chair\nmembers: ["[[recordings/kick-01]]"]\n---\n',

@@ -30,6 +30,7 @@
   let value = $state<unknown>(null);
   let ready = $state(false);
   let note = $state('');
+  let optedOut = $state(false);
 
   const d = $derived(dialogs.open);
   const problem = $derived(d?.kind === 'text' ? (d.o.check?.(text) ?? null) : null);
@@ -52,6 +53,7 @@
     value = null;
     ready = false;
     note = '';
+    optedOut = false;
     if (!el.open) el.showModal();
     void tick().then(() => {
       const field = el?.querySelector<HTMLElement>('[data-first]');
@@ -66,7 +68,7 @@
     const now = d;
     if (!now || (yes && blocked)) return;
     dialogs.close();
-    if (now.kind === 'ask') now.done(yes);
+    if (now.kind === 'ask') now.done(yes, optedOut);
     else if (now.kind === 'text') now.done(yes ? text.trim() : null);
     else if (now.kind === 'choice') now.done(yes ? choice : null);
     else now.done(yes ? value : null);
@@ -124,6 +126,7 @@
         {#key d}{@render custom?.(d.o, take)}{/key}
       {/if}
 
+      {#if d.o.optOut}<label class="opt-out"><input type="checkbox" bind:checked={optedOut} />{d.o.optOut}</label>{/if}
       <div class="buttons">
         {#if note}<span class="count">{note}</span>{/if}
         <button type="button" onclick={() => answer(false)} data-first={d.kind === 'ask' && d.o.danger ? '' : undefined}>{d.o.cancel ?? cancel}</button>
@@ -136,6 +139,14 @@
 </dialog>
 
 <style>
+  .opt-out {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    margin: 0.4rem 0 0;
+    font-size: 0.9em;
+    color: var(--cell-ui-soft);
+  }
   .dialog {
     width: min(30rem, calc(100vw - 32px));
     padding: 0;

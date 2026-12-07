@@ -169,7 +169,7 @@ try {
     if (!(await bar.textContent().catch(() => ''))?.includes('Band, four parts')) fail.push(`the bar says ${await bar.textContent().catch(() => '')}`);
     await shot(page, '6-perform');
 
-    // what is heard, seen: the audio tab from the bar's speaker, the output and a picture (decision 075)
+    // what is heard, seen: the audio tab from the bar's speaker, the output and a picture (decision 076)
     await page
       .locator('header.bar')
       .getByRole('button', { name: /^Audio/ })

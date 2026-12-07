@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The library's changes kept (decision 062), in the log tab (decision 075): each with its time and who made it, undone
+  // The library's changes kept (decision 062), in the log tab (decision 076): each with its time and who made it, undone
   // from here while it isn't.
   import { changes, undoChange } from './changes.svelte';
   import { session } from './session.svelte';

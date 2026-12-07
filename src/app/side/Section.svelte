@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A section of a side pane's tab (decision 075): a head, what it can do beside it, and what it shows.
+  // A section of a side pane's tab (decision 076): a head, what it can do beside it, and what it shows.
   import type { Snippet } from 'svelte';
 
   let { title, actions, children }: { title: string; actions?: Snippet; children: Snippet } = $props();

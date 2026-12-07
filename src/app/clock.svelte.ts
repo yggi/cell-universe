@@ -1,4 +1,4 @@
-// The MIDI clocks heard (decision 075): each input's clock, Start, Stop and place followed by core's `ClockFollower`, read while
+// The MIDI clocks heard (decision 076): each input's clock, Start, Stop and place followed by core's `ClockFollower`, read while
 // something watches (the MIDI tab) and said four times a second. It only listens: nothing here sends a clock or a Start.
 import { ClockFollower, type ClockState } from '../core';
 import type { Tapped } from '../web/midi';
