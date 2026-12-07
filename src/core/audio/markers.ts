@@ -29,6 +29,8 @@ export interface MarkerOptions {
   readonly silenceDb?: number;
   /** And at least this long, ms. */
   readonly silenceMs?: number;
+  /** The level silence is under, as a sample's size, in place of `silenceDb` under this stretch's peak. */
+  readonly silenceUnder?: number;
 }
 
 /** The markers of `[start, end)` of a mono recording, in order of their frame. */
@@ -66,9 +68,9 @@ export function markersOf(mono: Float32Array, rate: number, start = 0, end = mon
   if (run >= 3) clips.push([b - run, b]);
   if (kinds.has('peak') && peak > 0) out.push({ kind: 'peak', at: peakAt, label: `Peak ${said(db(peak))}` });
   if (kinds.has('clip')) for (const [x, y] of clips) out.push({ kind: 'clip', at: x, to: y, label: `Clipped, ${(((y - x) / rate) * 1000).toFixed(1)} ms at full scale` });
-  if (kinds.has('silence') && peak > 0) {
+  if (kinds.has('silence') && (peak > 0 || o.silenceUnder !== undefined)) {
     // 10 ms hops under the loudest by `silenceDb`, at least `silenceMs` of them in a row
-    const floor = peak * 10 ** (-(o.silenceDb ?? 50) / 20);
+    const floor = o.silenceUnder ?? peak * 10 ** (-(o.silenceDb ?? 50) / 20);
     const hop = Math.max(1, Math.round(rate * 0.01));
     const least = Math.max(1, Math.round((o.silenceMs ?? 200) / 10));
     let from = -1;
@@ -89,4 +91,64 @@ export function markersOf(mono: Float32Array, rate: number, start = 0, end = mon
   const mean = sum / (b - a);
   if (kinds.has('dc') && Math.abs(mean) >= 0.01) out.push({ kind: 'dc', at: a, to: b, label: `Offset from zero, ${(mean * 100).toFixed(1)} % of full scale` });
   return out.sort((x, y) => x.at - y.at);
+}
+
+/**
+ * The markers of a long recording found a stretch at a time (each `step` reads `chunk` frames), so no task holds the
+ * page: spans that meet across two stretches joined, the loudest stretch's peak the peak, the offset from all of it.
+ */
+export class MarkerJob {
+  readonly found: Marker[] = [];
+  private at: number;
+  private sum = 0;
+  constructor(
+    private readonly mono: Float32Array,
+    private readonly rate: number,
+    private readonly o: MarkerOptions = {},
+    private readonly chunk = Math.round(rate * 5),
+  ) {
+    this.at = 0;
+    // the loudest sample, read in strides, sets one level for silence across every stretch
+    let loud = 0;
+    for (let i = 0; i < mono.length; i += 4) loud = Math.max(loud, Math.abs(mono[i]!));
+    this.under = loud * 10 ** (-(o.silenceDb ?? 50) / 20);
+  }
+  private readonly under: number;
+  /** Reads the next stretch; true while some is left, the markers in `found` in order once none is. */
+  step(): boolean {
+    const { mono, rate } = this;
+    if (this.at >= mono.length) return false;
+    const a = this.at;
+    const b = Math.min(mono.length, a + this.chunk);
+    const kinds = (this.o.kinds ?? MARKER_KINDS).filter((k) => k !== 'dc');
+    for (let i = a; i < b; i++) this.sum += mono[i]!;
+    const peaks = this.found.filter((m) => m.kind === 'peak');
+    for (const m of markersOf(mono, rate, a, b, { ...this.o, kinds, silenceUnder: this.under, silenceMs: 10 })) {
+      const last = [...this.found].reverse().find((x) => x.kind === m.kind);
+      if (m.kind === 'peak') {
+        const was = peaks[0];
+        if (was && Math.abs(mono[was.at]!) >= Math.abs(mono[m.at]!)) continue;
+        if (was) this.found.splice(this.found.indexOf(was), 1);
+      } else if (last?.to !== undefined && m.to !== undefined && m.at - last.to <= Math.round(rate * 0.01)) {
+        this.found[this.found.indexOf(last)] = { ...last, to: m.to };
+        continue;
+      }
+      this.found.push(m);
+    }
+    this.at = b;
+    if (b < mono.length) return true;
+    // silences joined, then the short ones let go
+    const least = ((this.o.silenceMs ?? 200) / 1000) * rate;
+    for (let i = this.found.length - 1; i >= 0; i--) {
+      const m = this.found[i]!;
+      if (m.kind !== 'silence') continue;
+      if (m.to! - m.at < least) this.found.splice(i, 1);
+      else this.found[i] = { ...m, label: `Silent ${((m.to! - m.at) / rate).toFixed(2)} s, under ${this.o.silenceDb ?? 50} dB from its peak` };
+    }
+    const mean = this.sum / Math.max(1, mono.length);
+    if ((this.o.kinds ?? MARKER_KINDS).includes('dc') && Math.abs(mean) >= 0.01)
+      this.found.push({ kind: 'dc', at: 0, to: mono.length, label: `Offset from zero, ${(mean * 100).toFixed(1)} % of full scale` });
+    this.found.sort((x, y) => x.at - y.at);
+    return false;
+  }
 }

@@ -10,10 +10,12 @@
   import { route } from './route.svelte';
   import { now, session } from './session.svelte';
   import { keep } from './changes.svelte';
+  import { importMultitrack } from './multitrack.svelte';
 
   let pack = $state<Pack | null>(null);
   let packFile = $state('');
   let folder = $state('recordings/imported');
+  let projects = $state('recordings/multitrack');
   let scoreFolder = $state('scores/imported');
   const count = (l: readonly unknown[]) => l.filter(Boolean).length;
   const seconds = (wav: Uint8Array) => {
@@ -214,6 +216,44 @@
     <label>Into the folder <input class="text" bind:value={folder} /></label>
     <label class="file"><input type="file" accept=".wav,audio/wav,audio/x-wav" multiple disabled={session.busy || !session.library} onchange={addWavs} /></label>
     {#if !session.library}<p class="soft">Open a library first.</p>{/if}
+  </section>
+
+  <section>
+    <h2>Multitrack</h2>
+    <p class="soft">
+      A recorder's project: each WAV a track's recording, and a bundle of them with a mix to bounce into stereo. A Zoom LiveTrak's folder (<code>RECORDER/yymmdd_hhmmss</code>) is
+      read by its names: tracks in channel order, stereo ones as such, <code>MASTER</code> its own mix; its project file is not read. Any other WAVs are tracks in the order of their
+      names.
+    </p>
+    <label>Into the folder <input class="text" bind:value={projects} /></label>
+    <div class="pick">
+      <label class="file">
+        A project folder <input
+          type="file"
+          webkitdirectory
+          multiple
+          aria-label="A project folder"
+          disabled={session.busy || !session.library}
+          onchange={(e) => {
+            const input = e.currentTarget;
+            void importMultitrack([...(input.files ?? [])], projects).finally(() => (input.value = ''));
+          }}
+        />
+      </label>
+      <label class="file">
+        Or its WAVs <input
+          type="file"
+          accept="audio/wav,audio/x-wav,.wav"
+          multiple
+          aria-label="A project's WAV files"
+          disabled={session.busy || !session.library}
+          onchange={(e) => {
+            const input = e.currentTarget;
+            void importMultitrack([...(input.files ?? [])], projects).finally(() => (input.value = ''));
+          }}
+        />
+      </label>
+    </div>
   </section>
 
   <section>

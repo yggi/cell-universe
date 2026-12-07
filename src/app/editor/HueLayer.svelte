@@ -46,7 +46,7 @@
     const run = () => {
       const t = performance.now();
       let more = true;
-      while (more && performance.now() - t < 8) more = job.step(4);
+      while (more && performance.now() - t < 8) more = job.step(2);
       paint();
       if (more) timer = setTimeout(run, 0);
     };

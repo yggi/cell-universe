@@ -9,6 +9,7 @@ import { attachmentPath, CRATE_ORDERS, isSnapshot, linkedPage, linkTo, linked, t
 import { readPage, writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { fitsSlot, PACK_LAYOUT, SLOT_HOLDS, type SlotKind } from './compose';
+import { MULTITRACK_LAYOUT } from './multitrack';
 
 /** One list of a bundle's slots as its layout has it. */
 export interface SlotList {
@@ -35,8 +36,20 @@ export const anyPage = (page: LibraryPage | undefined): boolean => !!page && pag
 
 const packList = (key: SlotKind): SlotList => ({ key, count: SLOTS[key], holds: SLOT_HOLDS[key], fits: (p) => fitsSlot(p, key) });
 
-/** The layouts a bundle can be made in: the Circuit Tracks' pack (its driver's, decision 009), and a plain bundle. */
-export const LAYOUTS: readonly Layout[] = [{ id: PACK_LAYOUT, title: 'Circuit Tracks pack', lists: [packList('samples'), packList('patches'), packList('projects')] }];
+const recording = (p: LibraryPage | undefined): boolean => !!p && p.kind === 'recording' && !isSnapshot(p);
+
+/** The layouts a bundle can be made in: the Circuit Tracks' pack (its driver's, decision 009), a multitrack (decision 083), and a plain bundle. */
+export const LAYOUTS: readonly Layout[] = [
+  { id: PACK_LAYOUT, title: 'Circuit Tracks pack', lists: [packList('samples'), packList('patches'), packList('projects')] },
+  {
+    id: MULTITRACK_LAYOUT,
+    title: 'Multitrack',
+    lists: [
+      { key: 'tracks', holds: 'recordings, a track each', fits: recording },
+      { key: 'master', count: 1, holds: 'a recording: the device’s own mix', fits: recording },
+    ],
+  },
+];
 
 /** A bundle's layout: its own named one, else a plain one of the lists it has (one, `items`, when it has none). */
 export function layoutOf(bundle: BundlePage): Layout {

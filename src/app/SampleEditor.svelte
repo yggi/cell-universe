@@ -38,8 +38,7 @@
     cutSpans,
     effectClamped,
     evenCuts,
-    featuresOf,
-    markersOf,
+    MarkerJob,
     monoOf,
     decodeWav,
     nearestZero,
@@ -83,6 +82,7 @@
   import HueLayer from './editor/HueLayer.svelte';
   import { EDITOR_COMMANDS, commandOfKey, editorControl, type EditorCommandId } from './editor/commands';
   import { selectionPitch } from './selection-pitch';
+  import { featuresFor } from './suggest.svelte';
   import { session } from './session.svelte';
 
   /** The file, once read; until then its kept peaks draw the waveform alone (decision 030). */
@@ -210,25 +210,32 @@
   const changed = $derived(new Set(changes.map((c) => c.key)));
   // The selection's pitch, for the harmonograph's fork across; worked out only while the harmonograph shows.
   const pitch = $derived(under === 'harmonograph' && decoded ? selectionPitch(decoded.mono, rate, start, end) : undefined);
-  /** The recording's markers, found once the sheet is open and the kinds rest (decision 083). */
+  /** The recording's markers, found a stretch at a time once the sheet is open and the kinds rest (decision 083). */
   let marks = $state.raw<Marker[]>([]);
   $effect(() => {
     const mono = decoded?.mono;
     const r = rate;
     const kinds = [...marking];
+    const s = sensitivity;
     if (!open || !mono || !kinds.length) return void (marks = []);
-    const t = setTimeout(() => (marks = markersOf(mono, r, 0, mono.length, { kinds, sensitivity })), 60);
-    return () => clearTimeout(t);
+    let timer: ReturnType<typeof setTimeout>;
+    const job = new MarkerJob(mono, r, { kinds, sensitivity: s });
+    const run = () => {
+      const t = performance.now();
+      let more = true;
+      while (more && performance.now() - t < 12) more = job.step();
+      if (more) timer = setTimeout(run, 0);
+      else marks = job.found;
+    };
+    timer = setTimeout(run, 60);
+    return () => clearTimeout(timer);
   });
-  /** What the trim sounds like, for the titles suggested (decision 083): its first minute, measured once open. */
+  /** What the recording sounds like, for the titles suggested (decision 083): measured in a worker, as its tags are. */
   let features = $state.raw<Features | undefined>(undefined);
   $effect(() => {
-    const mono = decoded?.mono;
-    const r = rate;
-    const [a, b] = [start, end];
-    if (!open || !mono) return;
-    const t = setTimeout(() => (features = featuresOf(mono.subarray(a, Math.min(b, a + 60 * r)), r)), 400);
-    return () => clearTimeout(t);
+    const p = page;
+    features = undefined;
+    if (open) void featuresFor(p).then((f) => p === page && (features = f));
   });
   const titles = $derived(suggestNames(features, { title: page.title }).map((n) => n.title));
   /** A marker tapped: a span or a peak zoomed to, a start of a sound cut at. */
@@ -907,7 +914,7 @@
                       </button>
                     {:else}
                       <button class="flag" aria-pressed={shaping} onclick={() => ((shaping = !shaping), (placing = false))}>
-                        {shaping ? 'Placing on the waveform' : 'Place on the waveform'}
+                        {shaping ? 'Adding on the waveform' : 'Add on the waveform'}
                       </button>
                     {/if}
                     {#if shapePoints.length}<button class="ghost" onclick={() => ((point = undefined), setPoints([]))} title="Every gain point taken off">Clear</button>{/if}

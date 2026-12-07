@@ -41,7 +41,7 @@ try {
   step('a library of version 2, mirrored to a folder, as before repositories');
   await page.goto(`http://localhost:${port}/#/overview`);
   await page
-    .getByText(/cell-universe\/5/)
+    .getByText(/cell-universe\/6/)
     .first()
     .waitFor({ timeout: 30000 });
   await page.evaluate(async () => {

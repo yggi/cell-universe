@@ -1,10 +1,12 @@
 <script lang="ts">
   // The tags a recording's features suggest, under its own (decision 033): each a chip that adds it, its reason on
-  // hover and in the list below; Add all takes the measures and leaves the guesses. Measured in a worker.
+  // hover and in the list below; Add all takes the measures and leaves the guesses. Measured in a worker. With them the
+  // titles and the tags of its name the naming engine suggests (decision 083), a title taken by a tap with an Undo.
   import type { Features, ItemPage } from '../core';
-  import { addTags } from './pages.svelte';
+  import { suggestFor } from '../core';
+  import { addTags, retitle } from './pages.svelte';
   import { session } from './session.svelte';
-  import { featuresFor, freshOf, isGuess, suggestTags } from './suggest.svelte';
+  import { featuresFor, freshOf, isGuess } from './suggest.svelte';
 
   let { page }: { page: ItemPage } = $props();
   let features = $state.raw<Features | undefined | null>(null);
@@ -13,7 +15,9 @@
     features = null;
     void featuresFor(p).then((f) => p === page && (features = f));
   });
-  const fresh = $derived(features ? freshOf(page, suggestTags(features)) : []);
+  const both = $derived(features ? suggestFor(features, { title: page.title, taken: [...(session.library?.pages.values() ?? [])].map((p) => p.title) }) : { names: [], tags: [] });
+  const fresh = $derived(features ? freshOf(page, both.tags) : []);
+  const names = $derived(both.names.filter((n) => n.title !== page.title).slice(0, 3));
   const add = (tags: string[]) => addTags([{ page, tags }]);
   const db = (v: number) => (Number.isFinite(v) ? `${v.toFixed(1)} dB` : '−∞');
 </script>
@@ -24,6 +28,14 @@
   {:else if features === undefined}
     <p class="soft small">Its file couldn't be measured.</p>
   {:else}
+    {#if names.length}
+      <div class="chips">
+        <span class="label">Title</span>
+        {#each names as n (n.title)}
+          <button class="chip name" title={n.why} disabled={session.busy} onclick={() => retitle(page, n.title)}>{n.title}</button>
+        {/each}
+      </div>
+    {/if}
     {#if fresh.length}
       <div class="chips">
         <span class="label">Suggested</span>
@@ -84,6 +96,14 @@
     color: var(--accent);
     background: none;
     border-radius: 2px;
+  }
+  .chip.name {
+    border-style: solid;
+    border-color: var(--line-strong);
+    color: var(--text);
+  }
+  .chips + .chips {
+    margin-top: 0.35rem;
   }
   .chip.guess {
     border-color: var(--line-strong);

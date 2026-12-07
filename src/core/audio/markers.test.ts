@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markersOf } from './markers';
+import { MarkerJob, markersOf } from './markers';
 import { HueJob } from './hue';
 
 const RATE = 8000;
@@ -21,6 +21,19 @@ describe("a recording's markers (decision 083)", () => {
     expect(m.some((k) => k.kind === 'onset' && Math.abs(k.at - RATE * 1.25) < 100)).toBe(true);
     expect(m.some((k) => k.kind === 'dc')).toBe(false);
     expect(markersOf(new Float32Array(1000).fill(0.2), RATE, 0, 1000, { kinds: ['dc'] })[0]?.label).toContain('20.0 %');
+  });
+});
+
+describe("a long recording's markers, a stretch at a time", () => {
+  it('finds what one pass finds, spans joined across stretches', () => {
+    const x = new Float32Array(RATE * 3);
+    x.set(tone(RATE, 220), 0);
+    x.set(tone(RATE / 2, 220, 0.8), RATE * 2);
+    const job = new MarkerJob(x, RATE, { kinds: ['peak', 'silence'] }, 1000);
+    while (job.step());
+    const whole = markersOf(x, RATE, 0, x.length, { kinds: ['peak', 'silence'] });
+    expect(job.found.filter((m) => m.kind === 'silence').map((m) => [m.at, m.to])).toEqual(whole.filter((m) => m.kind === 'silence').map((m) => [m.at, m.to]));
+    expect(job.found.find((m) => m.kind === 'peak')?.at).toBe(whole.find((m) => m.kind === 'peak')?.at);
   });
 });
 

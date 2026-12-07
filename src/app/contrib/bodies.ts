@@ -1,7 +1,7 @@
 // What a page shows in the centre by what it is (decision 037): a recording's editor, a score, a trace, a crate's members,
 // a bundle's slots, a snapshot; a device's state, what is on it unless its driver shows it, what is for it, its remote control while it is
 // online, its named controls. A driver adds its own (`src/app/drivers/`).
-import { driverOf, isItem, isSnapshot, isWav, speaksMidi, type ItemPage } from '../../core';
+import { driverOf, isItem, isMultitrack, isSnapshot, isWav, speaksMidi, type ItemPage } from '../../core';
 import ForIt from '../blocks/ForIt.svelte';
 import Placements from '../blocks/Placements.svelte';
 import RecordingBlock from '../blocks/RecordingBlock.svelte';
@@ -9,6 +9,7 @@ import SetupBlock from '../blocks/SetupBlock.svelte';
 import SnapshotBlock from '../blocks/SnapshotBlock.svelte';
 import BundleView from '../BundleView.svelte';
 import CrateView from '../CrateView.svelte';
+import MixerView from '../MixerView.svelte';
 import DeviceControls from '../DeviceControls.svelte';
 import DevicePanel from '../DevicePanel.svelte';
 import { devices } from '../devices.svelte';
@@ -48,6 +49,7 @@ export const bodies: Provider = {
       text: (s) => `A cells ${isItem(s.page) ? s.page.cells?.role : ''}: kept here, written and played in Cell studio (decision 003).`,
     }),
     block({ id: 'crate', on: 'page', order: 10, when: (s) => s.page.kind === 'crate', component: CrateView, props: page }),
+    block({ id: 'mixer', on: 'page', order: 9, when: (s) => s.page.kind === 'bundle' && !isSnapshot(s.page) && isMultitrack(s.page), component: MixerView, props: page }),
     block({ id: 'bundle', on: 'page', order: 10, when: (s) => s.page.kind === 'bundle' && !isSnapshot(s.page), component: BundleView, props: page }),
     block({ id: 'snapshot', on: 'page', order: 10, when: (s) => isSnapshot(s.page), component: SnapshotBlock, props: page }),
     block({ id: 'device', on: 'page', order: 0, compact: true, when: (s) => s.page.kind === 'device', component: DevicePanel, props: (s, compact) => ({ page: s.page, compact }) }),

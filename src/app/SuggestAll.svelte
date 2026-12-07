@@ -5,7 +5,8 @@
   import { addTags } from './pages.svelte';
   import { hrefOf } from './route.svelte';
   import { session } from './session.svelte';
-  import { featuresFor, freshOf, isGuess, suggestTags } from './suggest.svelte';
+  import { suggestFor } from '../core';
+  import { featuresFor, freshOf, isGuess } from './suggest.svelte';
 
   let { pages, onclose }: { pages: readonly ItemPage[]; onclose: () => void } = $props();
 
@@ -30,7 +31,7 @@
       for (const page of list) {
         const f = await featuresFor(page);
         if (stop) return;
-        const fresh = f ? freshOf(page, suggestTags(f)) : [];
+        const fresh = f ? freshOf(page, suggestFor(f, { title: page.title }).tags) : [];
         for (const s of fresh) on[key(page, s.tag)] = !isGuess(s);
         rows = [...rows, f ? { page, fresh } : { page, fresh, failed: true }];
         done++;
