@@ -1,0 +1,53 @@
+/**
+ * What an edit changes (decision 082): a recipe against the one a page keeps, each edit that differs named with its
+ * value before and after in the words a person reads (ms, dB, Hz), so the editor shows what would be saved.
+ */
+import { EFFECTS, type Recipe } from '../format/library';
+
+/** One edit that differs. `key` is the recipe's key, or `effect.<param>` for one of its effect's parameters. */
+export interface RecipeChange {
+  readonly key: string;
+  readonly label: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+const ms = (frames: number, rate: number) => {
+  const v = (frames / rate) * 1000;
+  return v >= 1000 ? `${(v / 1000).toFixed(3)} s` : `${v.toFixed(1)} ms`;
+};
+const db = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
+const hz = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`);
+
+/** The edits `after` makes that `before` does not, in the recipe's order, for a recording of `frames` at `rate`. */
+export function recipeChanges(before: Recipe, after: Recipe, frames: number, rate: number): RecipeChange[] {
+  const out: RecipeChange[] = [];
+  const say = (key: string, label: string, from: string, to: string) => from !== to && out.push({ key, label, from, to });
+  say('start', 'Start', ms(before.start ?? 0, rate), ms(after.start ?? 0, rate));
+  say('end', 'End', ms(Math.min(before.end ?? frames, frames), rate), ms(Math.min(after.end ?? frames, frames), rate));
+  say('fadeIn', 'Fade in', before.fadeIn ? ms(before.fadeIn, rate) : 'none', after.fadeIn ? ms(after.fadeIn, rate) : 'none');
+  say('fadeOut', 'Fade out', before.fadeOut ? ms(before.fadeOut, rate) : 'none', after.fadeOut ? ms(after.fadeOut, rate) : 'none');
+  say('gain', 'Gain', db(before.gain ?? 0), db(after.gain ?? 0));
+  say('reverse', 'Reverse', before.reverse ? 'on' : 'off', after.reverse ? 'on' : 'off');
+  say('normalise', 'Normalise', before.normalise ? 'on' : 'off', after.normalise ? 'on' : 'off');
+  for (const p of EFFECTS) {
+    const shown = (v: number | undefined) => (v === undefined ? 'off' : p.unit === 'Hz' ? hz(v) : `${+v.toFixed(2)}${p.unit ? ` ${p.unit}` : ''}`);
+    say(`effect.${p.key}`, p.label, shown(before.effect?.[p.key]), shown(after.effect?.[p.key]));
+  }
+  return out;
+}
+
+/** `draft` with the edit at `key` put back as `kept` has it. */
+export function revertChange(draft: Recipe, kept: Recipe, key: string): Recipe {
+  if (key.startsWith('effect.')) {
+    const p = key.slice(7);
+    const { [p]: _, ...rest } = draft.effect ?? {};
+    const v = kept.effect?.[p];
+    const effect = v === undefined ? rest : { ...rest, [p]: v };
+    const { effect: _e, ...others } = draft;
+    return Object.keys(effect).length ? { ...others, effect } : others;
+  }
+  const k = key as keyof Recipe;
+  const { [k]: _, ...rest } = draft;
+  return kept[k] === undefined ? rest : { ...rest, [k]: kept[k] };
+}
