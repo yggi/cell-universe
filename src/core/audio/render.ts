@@ -1,11 +1,12 @@
 /**
  * A rendition: a sample's file through its recipe, in a device's format (docs/shape.md). Mixed to mono by the mean of its
- * channels; trimmed to `start`–`end`, reversed, faded in and out (linear, in the source's frames); resampled
+ * channels; trimmed to `start`–`end`, its gain envelope applied in the recording's time, reversed, faded in and out
+ * (each along its curve, linear by default, in the source's frames; decision 083); resampled
  * (`resample.ts`, its `FILTER`); then normalised (the peak to 32,767 / 32,768) and its `gain` applied (dB); 16-bit,
  * rounded, no dither. The same file, recipe and target always make the same bytes.
  */
 
-import { recipeKey, type Recipe } from '../format/library';
+import { recipeKey, type Curve, type EnvelopePoint, type Recipe } from '../format/library';
 import { decodeWav, encodeWav16, encodeWav24, encodeWavFloat32, monoOf } from '../wav';
 import { FILTER, resample } from './resample';
 import { SAMPLE_RATE } from '../circuit/pack';
@@ -19,7 +20,7 @@ export interface Target {
 export const CIRCUIT_TRACKS: Target = { rate: SAMPLE_RATE };
 
 /** Which version of the rendition's steps made a file: a cached rendition from another is made again. */
-export const RENDITION = 1;
+export const RENDITION = 2;
 
 export interface Rendition {
   readonly wav: Uint8Array;
@@ -28,7 +29,51 @@ export interface Rendition {
   readonly clipped: number;
 }
 
-/** The mono, trimmed, reversed and faded source, before its rate changes. */
+/** Where a curve stands at `t` from 0 to 1, from 0 to 1 (decision 083). */
+export function shaped(curve: Curve | undefined, t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  switch (curve) {
+    case 'power':
+      return Math.sin((x * Math.PI) / 2);
+    case 'exp':
+      return x * x;
+    case 'log':
+      return 1 - (1 - x) * (1 - x);
+    case 's':
+      return x * x * (3 - 2 * x);
+    case 'hold':
+      return x < 1 ? 0 : 1;
+    default:
+      return x;
+  }
+}
+
+/** The envelope's gain in dB at frame `f` of the recording: its first point's before it, its last's after, shaped between. */
+export function envelopeAt(points: readonly EnvelopePoint[], f: number): number {
+  if (!points.length) return 0;
+  if (f <= points[0]!.at) return points[0]!.db;
+  for (let i = 1; i < points.length; i++) {
+    const b = points[i]!;
+    if (f <= b.at) {
+      const a = points[i - 1]!;
+      return a.db + (b.db - a.db) * shaped(b.curve, b.at === a.at ? 1 : (f - a.at) / (b.at - a.at));
+    }
+  }
+  return points[points.length - 1]!.db;
+}
+
+/** One channel's stretch through the recipe's envelope, reverse and fades, in place; `start` its first frame in the recording. */
+function shape(x: Float32Array, start: number, recipe: Recipe): void {
+  const n = x.length;
+  if (recipe.envelope?.length) for (let i = 0; i < n; i++) x[i]! *= 10 ** (envelopeAt(recipe.envelope, start + i) / 20);
+  if (recipe.reverse) x.reverse();
+  const fadeIn = Math.min(recipe.fadeIn ?? 0, n);
+  for (let i = 0; i < fadeIn; i++) x[i]! *= shaped(recipe.fadeInCurve, i / fadeIn);
+  const fadeOut = Math.min(recipe.fadeOut ?? 0, n);
+  for (let i = 0; i < fadeOut; i++) x[n - 1 - i]! *= shaped(recipe.fadeOutCurve, i / fadeOut);
+}
+
+/** The mono, trimmed, enveloped, reversed and faded source, before its rate changes. */
 export function applyRecipe(channels: readonly Float32Array[], recipe: Recipe): Float32Array | { readonly problem: string } {
   const frames = channels[0]?.length ?? 0;
   const start = recipe.start ?? 0;
@@ -37,12 +82,21 @@ export function applyRecipe(channels: readonly Float32Array[], recipe: Recipe): 
   const n = end - start;
   // a copy, as the steps below change it in place
   const mono = channels.length === 1 ? channels[0]!.slice(start, end) : monoOf(channels, start, n);
-  if (recipe.reverse) mono.reverse();
-  const fadeIn = Math.min(recipe.fadeIn ?? 0, n);
-  for (let i = 0; i < fadeIn; i++) mono[i]! *= i / fadeIn;
-  const fadeOut = Math.min(recipe.fadeOut ?? 0, n);
-  for (let i = 0; i < fadeOut; i++) mono[n - 1 - i]! *= i / fadeOut;
+  shape(mono, start, recipe);
   return mono;
+}
+
+/** Each channel trimmed, enveloped, reversed and faded as `applyRecipe` does the mono: a stereo recording kept stereo (decision 083). */
+export function applyRecipeChannels(channels: readonly Float32Array[], recipe: Recipe): Float32Array[] | { readonly problem: string } {
+  const frames = channels[0]?.length ?? 0;
+  const start = recipe.start ?? 0;
+  const end = Math.min(recipe.end ?? frames, frames);
+  if (start >= end) return { problem: `the recipe keeps frames ${start} to ${end} of ${frames}: nothing` };
+  return channels.map((c) => {
+    const x = c.slice(start, end);
+    shape(x, start, recipe);
+    return x;
+  });
 }
 
 export function render(wav: Uint8Array, recipe: Recipe, target: Target): Rendition | { readonly problem: string } {

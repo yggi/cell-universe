@@ -27,15 +27,19 @@
   // (`editor/commands.ts`), so keys drive it now and a MIDI binding can later.
   import { qOf } from '@yggi/cell-ui/dsp';
   import type { Geometry } from '@yggi/cell-ui/web';
-  import { Harmonograph, Ramps, Region, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
+  import { Harmonograph, Region, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
   import {
     BITS,
+    CURVES,
     DRIVERS,
+    MARKER_KINDS,
     EFFECTS,
     cutSpans,
     effectClamped,
     evenCuts,
+    featuresOf,
+    markersOf,
     monoOf,
     decodeWav,
     nearestZero,
@@ -49,8 +53,13 @@
     slices,
     sliceTitles,
     soundingSpan,
+    suggestNames,
     takePeaks,
+    type Curve,
     type Depth,
+    type Features,
+    type Marker,
+    type MarkerKind,
     type ItemPage,
     type NamedSlice,
     type Peaks,
@@ -69,6 +78,9 @@
   import TrimGrips from './TrimGrips.svelte';
   import CutLayer from './editor/CutLayer.svelte';
   import SliceLegend from './editor/SliceLegend.svelte';
+  import ShapeLayer, { type ShapePoint } from './editor/ShapeLayer.svelte';
+  import MarkLayer from './editor/MarkLayer.svelte';
+  import HueLayer from './editor/HueLayer.svelte';
   import { EDITOR_COMMANDS, commandOfKey, editorControl, type EditorCommandId } from './editor/commands';
   import { selectionPitch } from './selection-pitch';
   import { session } from './session.svelte';
@@ -107,6 +119,13 @@
   /** The person's own word on each slice: its title, its tags, whether it is left out; forgotten when the count changes. */
   let sliceEdits = $state<{ count: number; list: { name?: string; tags?: Set<string>; off?: boolean }[] }>({ count: 0, list: [] });
   let tab = $state<Tab>('edit');
+  /** The gain envelope's points placed and dragged on the waveform (decision 083), instead of the trim and the cuts. */
+  let shaping = $state(false);
+  /** The gain point chosen: its curve and level in the Edit tab. */
+  let point = $state<number | undefined>(undefined);
+  /** The markers shown on the waveform, and whether its pitches cast their shade. */
+  let marking = $state<Set<MarkerKind>>(new Set(['peak', 'clip']));
+  let shade = $state(pictures.byPitch);
   /** The seconds shown, shared by the waveform and the spectrogram. */
   let view = $state<[number, number]>([0, 1]);
   /** The picture under the waveform: the take's spectrogram or scalogram, the spectrum of what plays, or the harmonograph. */
@@ -171,6 +190,8 @@
     resampleTo = 0;
     keep = 'recipe';
     tab = 'edit';
+    shaping = false;
+    point = undefined;
     view = [0, (decoded?.frames ?? 1) / (decoded?.rate ?? 48000)];
     title = `${page.title} edit`;
   });
@@ -189,7 +210,46 @@
   const changed = $derived(new Set(changes.map((c) => c.key)));
   // The selection's pitch, for the harmonograph's fork across; worked out only while the harmonograph shows.
   const pitch = $derived(under === 'harmonograph' && decoded ? selectionPitch(decoded.mono, rate, start, end) : undefined);
+  /** The recording's markers, found once the sheet is open and the kinds rest (decision 083). */
+  let marks = $state.raw<Marker[]>([]);
+  $effect(() => {
+    const mono = decoded?.mono;
+    const r = rate;
+    const kinds = [...marking];
+    if (!open || !mono || !kinds.length) return void (marks = []);
+    const t = setTimeout(() => (marks = markersOf(mono, r, 0, mono.length, { kinds, sensitivity })), 60);
+    return () => clearTimeout(t);
+  });
+  /** What the trim sounds like, for the titles suggested (decision 083): its first minute, measured once open. */
+  let features = $state.raw<Features | undefined>(undefined);
+  $effect(() => {
+    const mono = decoded?.mono;
+    const r = rate;
+    const [a, b] = [start, end];
+    if (!open || !mono) return;
+    const t = setTimeout(() => (features = featuresOf(mono.subarray(a, Math.min(b, a + 60 * r)), r)), 400);
+    return () => clearTimeout(t);
+  });
+  const titles = $derived(suggestNames(features, { title: page.title }).map((n) => n.title));
+  /** A marker tapped: a span or a peak zoomed to, a start of a sound cut at. */
+  function pick(m: Marker) {
+    if (m.kind === 'onset' && m.at > start && m.at < end && !cuts.some(([a, b]) => m.at >= a && m.at <= b)) {
+      setCuts([...cuts, [m.at, m.at]]);
+      tab = 'slices';
+    } else if (m.to !== undefined && m.kind !== 'dc') zoomTo(m.at, m.to);
+    else if (m.kind !== 'dc') zoomTo(Math.max(0, m.at - Math.round(rate * 0.025)), Math.min(frames, m.at + Math.round(rate * 0.025)));
+  }
   const set = (patch: Partial<Recipe>) => (draft = { ...draft, ...patch });
+  /** The envelope's points in seconds, as the layer takes them; kept in frames. */
+  const shapePoints = $derived<ShapePoint[]>((draft.envelope ?? []).map((p) => ({ at: p.at / rate, db: p.db, ...(p.curve ? { curve: p.curve } : {}) })));
+  function setPoints(ps: readonly ShapePoint[]) {
+    const { envelope: _, ...rest } = draft;
+    const envelope = ps.map((p) => ({ at: Math.max(0, Math.round(p.at * rate)), db: Math.round(p.db * 10) / 10, ...(p.curve && p.curve !== 'linear' ? { curve: p.curve } : {}) }));
+    draft = envelope.length ? { ...rest, envelope } : rest;
+  }
+  const setPoint = (i: number, patch: Partial<ShapePoint>) => setPoints(shapePoints.map((p, k) => (k === i ? { ...p, ...patch } : p)));
+  const CURVE_NAMES: Record<Curve, string> = { linear: 'Linear', power: 'Equal power', exp: 'Exponential', log: 'Logarithmic', s: 'S-curve', hold: 'Hold' };
+  const MARK_NAMES: Record<MarkerKind, string> = { peak: 'Peak', clip: 'Clipping', silence: 'Silence', onset: 'Hits', dc: 'DC offset' };
   /** One parameter of the effect set, or taken off (`undefined`); the effect gone with its last. */
   function setEffect(key: string, value: number | undefined) {
     const { [key]: _, ...rest } = draft.effect ?? {};
@@ -409,6 +469,7 @@
     [
       start > 0 || end < frames ? 'trimmed' : '',
       draft.fadeIn || draft.fadeOut ? 'faded' : '',
+      draft.envelope?.length ? 'shaped' : '',
       draft.gain ? `${draft.gain > 0 ? '+' : ''}${draft.gain.toFixed(1)} dB` : '',
       draft.reverse ? 'reversed' : '',
       draft.normalise ? 'normalised' : '',
@@ -452,7 +513,9 @@
       case 'cut':
         return cutHere();
       case 'place':
-        return (placing = !placing);
+        return ((placing = !placing), (shaping = false));
+      case 'shape':
+        return ((shaping = !shaping), (placing = false));
       case 'fit':
         return fit();
       case 'zoom':
@@ -488,7 +551,7 @@
     };
   });
   /** One of the small menus at the foot or the top, open; closed by a tap elsewhere. */
-  let menu = $state<'keep' | 'keys' | undefined>(undefined);
+  let menu = $state<'keep' | 'keys' | 'marks' | undefined>(undefined);
   $effect(() => {
     if (!menu) return;
     const away = (e: PointerEvent) => !(e.target as Element).closest('.pop') && (menu = undefined);
@@ -506,8 +569,25 @@
     <p class="soft note" role="status">Reading the file…</p>
   </div>
 {:else if decoded}
+  {#snippet hull(g: Geometry, editing = false, withPoints = true)}
+    <ShapeLayer
+      {g}
+      from={sec(start)}
+      to={sec(end)}
+      fadeIn={sec(draft.fadeIn ?? 0)}
+      fadeOut={sec(draft.fadeOut ?? 0)}
+      inCurve={draft.fadeInCurve}
+      outCurve={draft.fadeOutCurve}
+      points={withPoints ? shapePoints : []}
+      {editing}
+      chosen={point}
+      onchange={setPoints}
+      onchoose={(i) => ((point = i), i !== undefined && (tab = 'edit'))}
+    />
+  {/snippet}
   {#snippet edit(g: Geometry, labels = false)}
-    <Ramps {g} from={sec(start)} to={sec(end)} rampIn={sec(draft.fadeIn ?? 0)} rampOut={sec(draft.fadeOut ?? 0)} />
+    {#if labels && shade}<HueLayer {g} mono={decoded!.mono} {rate} />{/if}
+    {#if !(labels && shaping)}{@render hull(g, false, labels)}{/if}
     <Region
       {g}
       from={sec(start)}
@@ -532,6 +612,8 @@
       onchange={(c) => setCuts(c.map(([a, b]) => [frameOf(a), frameOf(b)]))}
       onselect={hearSlice}
     />
+    {#if labels && marks.length}<MarkLayer {g} {marks} {rate} onpick={pick} />{/if}
+    {#if labels && shaping}{@render hull(g, true)}{/if}
     {#if labels}
       <TrimGrips
         {g}
@@ -547,7 +629,7 @@
   {/snippet}
   {#snippet waveEdit(g: Geometry)}{@render edit(g, true)}{/snippet}
   {#snippet underEdit(g: Geometry)}{@render edit(g, false)}{/snippet}
-  {#snippet peekEdit(g: Geometry)}<Ramps {g} from={sec(start)} to={sec(end)} rampIn={sec(draft.fadeIn ?? 0)} rampOut={sec(draft.fadeOut ?? 0)} />{/snippet}
+  {#snippet peekEdit(g: Geometry)}{@render hull(g, false)}{/snippet}
   <Expand bind:open label="{page.title}, edited" fill>
     {#snippet peek()}
       <div class="peek-wave">
@@ -597,6 +679,46 @@
             </button>
             <button class="ghost" aria-pressed={placing} onclick={() => (placing = !placing)} title="Each tap on the picture places a cut (P)">Place</button>
             {#if cuts.length}<button class="ghost wide" onclick={() => ((cuts = []), (selected = undefined))} title="Every cut taken off">Clear</button>{/if}
+          </div>
+          <button
+            class="ghost"
+            aria-pressed={shaping}
+            aria-label="Gain points"
+            onclick={() => ((shaping = !shaping), (placing = false), shaping && (tab = 'edit'))}
+            title="Gain points: tap the waveform to place one, drag it, double-click to take it off (G)"
+          >
+            <Icon name="gain" /><span class="wide">Gain</span>
+          </button>
+          <div class="pop">
+            <button
+              class="ghost"
+              aria-label="Marks"
+              aria-expanded={menu === 'marks'}
+              onclick={() => (menu = menu === 'marks' ? undefined : 'marks')}
+              title="What the waveform marks and how it is coloured"
+            >
+              <Icon name="flag" /><span class="wide">Marks</span>{#if marks.length}<span class="count">{marks.length}</span>{/if}
+            </button>
+            {#if menu === 'marks'}
+              <div class="menu down marks-menu" role="dialog" aria-label="Marks">
+                {#each MARKER_KINDS as k (k)}
+                  <label class="check {k}">
+                    <input
+                      type="checkbox"
+                      checked={marking.has(k)}
+                      onchange={() => {
+                        const next = new Set(marking);
+                        if (!next.delete(k)) next.add(k);
+                        marking = next;
+                      }}
+                    /><i></i>{MARK_NAMES[k]}
+                    <span class="soft num">{marks.filter((m) => m.kind === k).length || ''}</span>
+                  </label>
+                {/each}
+                <label class="check"><input type="checkbox" bind:checked={shade} />Shade by pitch</label>
+                <p class="soft note">Tap a mark: a span or a peak is zoomed to, a hit cut at. Pitches cast their hue; noise stays grey.</p>
+              </div>
+            {/if}
           </div>
           <select
             class="workflow"
@@ -749,6 +871,47 @@
                 <div class="field" class:changed={changed.has('fadeOut')}>
                   <span class="label">Fade out ms</span>
                   <NumberField label="Fade out ms" min={0} step={0.1} value={ms(draft.fadeOut)} onchange={(v) => set({ fadeOut: toFrames(String(v)) })} />
+                </div>
+                <div class="field curves" class:changed={changed.has('fadeInCurve') || changed.has('fadeOutCurve')}>
+                  <span class="label">Fade curves</span>
+                  <div class="row">
+                    <select
+                      aria-label="Fade in curve"
+                      value={draft.fadeInCurve ?? 'linear'}
+                      disabled={!draft.fadeIn}
+                      onchange={(e) => set({ fadeInCurve: e.currentTarget.value as Curve })}
+                    >
+                      {#each CURVES as c (c)}<option value={c}>In: {CURVE_NAMES[c]}</option>{/each}
+                    </select>
+                    <select
+                      aria-label="Fade out curve"
+                      value={draft.fadeOutCurve ?? 'linear'}
+                      disabled={!draft.fadeOut}
+                      onchange={(e) => set({ fadeOutCurve: e.currentTarget.value as Curve })}
+                    >
+                      {#each CURVES as c (c)}<option value={c}>Out: {CURVE_NAMES[c]}</option>{/each}
+                    </select>
+                  </div>
+                </div>
+                <div class="field points" class:changed={changed.has('envelope')}>
+                  <span class="label">Gain points <span class="num">{shapePoints.length || ''}</span></span>
+                  <div class="row">
+                    {#if point !== undefined && shapePoints[point]}
+                      {@const p = shapePoints[point]!}
+                      <NumberField label="Point dB" min={-48} max={12} step={0.5} value={p.db} onchange={(v) => setPoint(point!, { db: v })} />
+                      <select aria-label="The curve to this point" value={p.curve ?? 'linear'} onchange={(e) => setPoint(point!, { curve: e.currentTarget.value as Curve })}>
+                        {#each CURVES as c (c)}<option value={c}>{CURVE_NAMES[c]}</option>{/each}
+                      </select>
+                      <button class="ghost" onclick={() => ((point = undefined), setPoints(shapePoints.filter((_, k) => k !== point)))} aria-label="Take the point off">
+                        <Icon name="close" />
+                      </button>
+                    {:else}
+                      <button class="flag" aria-pressed={shaping} onclick={() => ((shaping = !shaping), (placing = false))}>
+                        {shaping ? 'Placing on the waveform' : 'Place on the waveform'}
+                      </button>
+                    {/if}
+                    {#if shapePoints.length}<button class="ghost" onclick={() => ((point = undefined), setPoints([]))} title="Every gain point taken off">Clear</button>{/if}
+                  </div>
                 </div>
                 <label class="field gain" class:changed={changed.has('gain')}>
                   <span class="label">Gain <span class="num">{(draft.gain ?? 0) > 0 ? '+' : ''}{(draft.gain ?? 0).toFixed(1)} dB</span></span>
@@ -970,8 +1133,12 @@
               bind:value={title}
               aria-label="New title"
               placeholder="New title"
+              list="edit-titles"
               title={cuts.length ? 'Each slice is named from this' : 'The new recording’s title'}
             />
+            <datalist id="edit-titles">
+              {#each [`${page.title} edit`, ...titles] as t (t)}<option value={t}></option>{/each}
+            </datalist>
             <button class="new" disabled={!canNew} onclick={makeNew} title="New: {makes} (Ctrl Enter)">
               {cuts.length ? `New · ${parts.length}` : 'New'}
             </button>
@@ -1210,7 +1377,7 @@
     color: var(--accent-ink);
   }
   .pane {
-    height: 5.6rem;
+    height: 8.4rem;
     overflow: auto;
     overscroll-behavior: contain;
     padding: 0.55rem 0.7rem;
@@ -1247,6 +1414,19 @@
     border-radius: 50%;
     background: var(--accent);
     vertical-align: middle;
+  }
+  .curves {
+    grid-column: span 2;
+  }
+  .points {
+    grid-column: span 4;
+  }
+  .curves select {
+    flex: 1;
+    min-width: 0;
+  }
+  .points :global(input) {
+    width: 5.5rem;
   }
   .gain :global(input) {
     width: 100%;
@@ -1465,7 +1645,7 @@
     border-color: var(--accent);
   }
   .overwrite.file {
-    background: var(--warn);
+    background: var(--accent);
     border-color: var(--warn);
   }
   .new:hover:not(:disabled) {
@@ -1530,6 +1710,49 @@
     flex-direction: column;
     gap: 0.3rem;
   }
+  .marks-menu {
+    width: 16rem;
+    gap: 0.35rem;
+  }
+  .menu label.check {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.85rem;
+  }
+  .check .num {
+    margin-left: auto;
+    font-size: 0.75rem;
+  }
+  .check i {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: none;
+  }
+  .check.peak i,
+  .check.clip i,
+  .check.silence i,
+  .check.onset i,
+  .check.dc i {
+    display: inline-block;
+  }
+  .check.peak i {
+    background: var(--accent);
+  }
+  .check.clip i {
+    background: var(--warn);
+  }
+  .check.silence i {
+    background: repeating-linear-gradient(135deg, var(--faint) 0 2px, transparent 2px 4px);
+  }
+  .check.onset i {
+    width: 2px;
+    background: var(--k-static);
+  }
+  .check.dc i {
+    background: color-mix(in srgb, var(--accent) 40%, transparent);
+  }
   dl {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -1565,7 +1788,10 @@
       grid-column: span 2;
     }
     .pane {
-      height: 8.2rem;
+      height: 10rem;
+    }
+    .points {
+      grid-column: span 2;
     }
   }
   .narrow-only {
@@ -1582,10 +1808,25 @@
       display: none;
     }
     .tools {
-      gap: 0.25rem;
+      gap: 0.15rem;
+    }
+    .tools .ghost,
+    .tools .seg > button {
+      padding: 0 0.45rem;
+    }
+    .tools .count {
+      display: none;
     }
     .under select {
-      width: 8.5rem;
+      width: 7.2rem;
+    }
+    /* the marks' menu across the sheet, whatever button it hangs from */
+    .menu.marks-menu {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      top: 7.5rem;
+      width: auto;
     }
     /* the foot in two rows: play, stop and the title; then how it is kept and the two that keep it */
     .transport,

@@ -3,7 +3,7 @@
 // A command that takes a value takes it 0 to 1, as a knob or a fader sends it, the editor scaling it to its range.
 
 export type EditorCommandId =
-  'play' | 'original' | 'stop' | 'cut' | 'place' | 'slice' | 'slice-next' | 'slice-prev' | 'fit' | 'zoom' | 'normalise' | 'reverse' | 'new' | 'gain' | 'start' | 'end';
+  'play' | 'original' | 'stop' | 'cut' | 'place' | 'shape' | 'slice' | 'slice-next' | 'slice-prev' | 'fit' | 'zoom' | 'normalise' | 'reverse' | 'new' | 'gain' | 'start' | 'end';
 
 export interface EditorCommand {
   readonly id: EditorCommandId;
@@ -23,6 +23,7 @@ export const EDITOR_COMMANDS: readonly EditorCommand[] = [
   { id: 'slice-next', label: 'The slice after, played', keys: ']' },
   { id: 'cut', label: 'Cut at the playhead, or mid-view', keys: 'C' },
   { id: 'place', label: 'Place cuts by tapping', keys: 'P' },
+  { id: 'shape', label: 'Place gain points by tapping', keys: 'G' },
   { id: 'fit', label: 'The whole recording', keys: 'F' },
   { id: 'zoom', label: 'Zoom to the selection or slice', keys: 'Z' },
   { id: 'normalise', label: 'Normalise', keys: 'N' },
@@ -41,7 +42,18 @@ export function commandOfKey(e: KeyboardEvent): { id: EditorCommandId; value?: n
   if (e.ctrlKey) return e.key === 'Enter' ? { id: 'new' } : undefined;
   if (e.key === ' ') return { id: 'play' };
   if (/^[1-9]$/.test(e.key)) return { id: 'slice', value: Number(e.key) - 1 };
-  const plain: Record<string, EditorCommandId> = { o: 'original', c: 'cut', p: 'place', '[': 'slice-prev', ']': 'slice-next', f: 'fit', z: 'zoom', n: 'normalise', r: 'reverse' };
+  const plain: Record<string, EditorCommandId> = {
+    o: 'original',
+    c: 'cut',
+    p: 'place',
+    g: 'shape',
+    '[': 'slice-prev',
+    ']': 'slice-next',
+    f: 'fit',
+    z: 'zoom',
+    n: 'normalise',
+    r: 'reverse',
+  };
   const id = plain[e.key.toLowerCase()];
   return id ? { id } : undefined;
 }

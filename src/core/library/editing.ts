@@ -20,6 +20,12 @@ export function recipeValue(recipe: Recipe, frames?: number): { readonly [key: s
   if (recipe.fadeOut) out.fadeOut = recipe.fadeOut;
   if (recipe.reverse) out.reverse = true;
   if (recipe.normalise) out.normalise = true;
+  if (recipe.fadeInCurve && recipe.fadeInCurve !== 'linear' && recipe.fadeIn) out.fadeInCurve = recipe.fadeInCurve;
+  if (recipe.fadeOutCurve && recipe.fadeOutCurve !== 'linear' && recipe.fadeOut) out.fadeOutCurve = recipe.fadeOutCurve;
+  if (recipe.envelope?.length)
+    out.envelope = [...recipe.envelope]
+      .sort((a, b) => a.at - b.at)
+      .map((p) => ({ at: Math.round(p.at), db: Math.round(p.db * 10) / 10, ...(p.curve && p.curve !== 'linear' ? { curve: p.curve } : {}) }));
   if (recipe.effect && Object.keys(recipe.effect).length)
     out.effect = Object.fromEntries(
       Object.keys(recipe.effect)

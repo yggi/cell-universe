@@ -1,5 +1,5 @@
 /**
- * The library's format, version 5 (docs/format.md, decisions 012, 040, 048 and 075): what each page is, read from its frontmatter, and the library
+ * The library's format, version 6 (docs/format.md, decisions 012, 040, 048, 075 and 083): what each page is, read from its frontmatter, and the library
  * as a whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
  */
 
@@ -8,13 +8,16 @@ import { writeYaml, type YamlValue } from './yaml';
 import { folderOf } from './names';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/5';
+export const FORMAT = 'cell-universe/6';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
- * recipe's effect (decision 075); `migrateLibrary` writes any as version 5.
+ * recipe's effect (decision 075), version 6 version 5 with a recipe's curves and gain envelope and a bundle's mix
+ * (decision 083); `migrateLibrary` writes any as version 6.
  */
-export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', 'cell-universe/4', FORMAT] as const;
+export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', 'cell-universe/4', 'cell-universe/5', FORMAT] as const;
+/** Whether a library's format is `at` or later. */
+export const formatAtLeast = (format: FormatVersion, at: FormatVersion): boolean => FORMATS.indexOf(format) >= FORMATS.indexOf(at);
 export type FormatVersion = (typeof FORMATS)[number];
 
 /** The library's own page. */
@@ -134,6 +137,40 @@ export interface Recipe {
   readonly normalise?: boolean;
   /** An effect over the edited sound, rendered by cells (decision 075): cells' voice parameters by name, each in its range (`EFFECTS`). */
   readonly effect?: Effect;
+  /** The shape of the fade in and of the fade out (decision 083); linear when none. */
+  readonly fadeInCurve?: Curve;
+  readonly fadeOutCurve?: Curve;
+  /** The gain drawn over the recording's time (decision 083): points in order, the gain between them shaped by each one's curve. */
+  readonly envelope?: readonly EnvelopePoint[];
+}
+
+/**
+ * How a fade or a stretch of an envelope moves from where it starts to where it ends (decision 083): straight, by an
+ * equal power (a quarter sine), slowly then fast (`exp`), fast then slowly (`log`), slowly at both ends (`s`), or held
+ * until the next point (`hold`).
+ */
+export const CURVES = ['linear', 'power', 'exp', 'log', 's', 'hold'] as const;
+export type Curve = (typeof CURVES)[number];
+
+/** A point of a recipe's gain envelope: at a frame of the recording, a gain in dB, reached from the point before along `curve`. */
+export interface EnvelopePoint {
+  readonly at: number;
+  readonly db: number;
+  readonly curve?: Curve;
+}
+
+/** A track's place in a multitrack's mix (decision 083): its gain in dB, its pan from −1 (left) to 1 (right), muted, soloed. */
+export interface MixTrack {
+  readonly gain?: number;
+  readonly pan?: number;
+  readonly mute?: boolean;
+  readonly solo?: boolean;
+}
+
+/** A bundle's mix of its `tracks` into a stereo recording, each track by its index, the whole by `gain` dB. */
+export interface Mix {
+  readonly gain?: number;
+  readonly tracks: readonly MixTrack[];
 }
 
 /** An effect as a recipe keeps it: cells' voice parameters by name. */
@@ -323,6 +360,8 @@ export type Slots = { readonly [what: string]: readonly (string | null)[] };
  * snapshot is a bundle with a device and a time: what that device held then, its addressed slots its placements.
  */
 export interface BundlePage extends Common, Filed {
+  /** A multitrack's mix of its `tracks` slots (decision 083), version 6's. */
+  readonly mix?: Mix;
   readonly kind: 'bundle';
   readonly layout?: string;
   readonly slots: Slots;
@@ -365,7 +404,7 @@ export const isWav = (page: ItemPage): boolean => page.format === 'wav' || (page
 const HASH = /^sha256:[0-9a-f]{64}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 const CELLS_FENCE = /^```cells\s*$/m;
-const RECIPE: { readonly [key: string]: 'frames' | 'number' | 'boolean' | 'effect' } = {
+const RECIPE: { readonly [key: string]: 'frames' | 'number' | 'boolean' | 'effect' | 'curve' | 'envelope' } = {
   start: 'frames',
   end: 'frames',
   gain: 'number',
@@ -374,7 +413,11 @@ const RECIPE: { readonly [key: string]: 'frames' | 'number' | 'boolean' | 'effec
   reverse: 'boolean',
   normalise: 'boolean',
   effect: 'effect',
+  fadeInCurve: 'curve',
+  fadeOutCurve: 'curve',
+  envelope: 'envelope',
 };
+const V6_RECIPE = new Set(['fadeInCurve', 'fadeOutCurve', 'envelope']);
 
 /** Where a page's attachment is, from the library's root: beside the page. */
 export const attachmentPath = (page: string, attachment: string): string => `${folderOf(page)}${attachment}`;
@@ -514,7 +557,7 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     return { problems: [{ line: lineOf('kind'), message: `the kind ${JSON.stringify(fm.kind)} is none of ${KINDS.join(', ')}` }] };
   } else if (kind === 'repository' && (format === FORMATS[0] || format === FORMATS[1])) {
     return { problems: [{ line: lineOf('kind'), message: `a repository is a kind of ${FORMATS[2]}; this library is in ${format}, upgrade it first` }] };
-  } else if (kind === 'setup' && format !== FORMATS[3] && format !== FORMAT) {
+  } else if (kind === 'setup' && !formatAtLeast(format, 'cell-universe/4')) {
     return { problems: [{ line: lineOf('kind'), message: `a setup is a kind of ${FORMATS[3]}; this library is in ${format}, upgrade it first` }] };
   } else if (kind === 'setup') {
     const end = (key: string, v: YamlValue | undefined, at: number): string | undefined => {
@@ -616,7 +659,7 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       kind,
       slots: slots(fm.slots, lineOf('slots'), problems, (w) => ref('slots', w)),
       placements: placements(fm.placements, lineOf('placements'), problems),
-      ...defined({ layout, device, taken }),
+      ...defined({ layout, device, taken, mix: mix(fm.mix, lineOf('mix'), problems, format) }),
     };
   } else {
     const stream = text('stream', kind === 'processor');
@@ -660,12 +703,20 @@ function recipe(v: YamlValue | undefined, line: number, problems: Problem[], for
     problems.push({ line, message: '`recipe` is a map of edits (`start: 1200`, `gain: -3`)' });
     return {};
   }
-  const out: { [key: string]: number | boolean | Effect } = {};
+  const out: { [key: string]: number | boolean | Effect | Curve | EnvelopePoint[] } = {};
   for (const [key, value] of Object.entries(v as { readonly [key: string]: YamlValue })) {
     const want = RECIPE[key];
     if (!want) problems.push({ line, message: `the recipe's \`${key}\` is no edit: ${Object.keys(RECIPE).join(', ')}` });
-    else if (want === 'effect') {
-      if (format !== FORMAT) problems.push({ line, message: `a recipe's effect is ${FORMAT}'s; this library is in ${format}, upgrade it first` });
+    else if (V6_RECIPE.has(key) && !formatAtLeast(format, 'cell-universe/6'))
+      problems.push({ line, message: `a recipe's \`${key}\` is cell-universe/6's; this library is in ${format}, upgrade it first` });
+    else if (want === 'curve') {
+      if (typeof value === 'string' && (CURVES as readonly string[]).includes(value)) out[key] = value as Curve;
+      else problems.push({ line, message: `the recipe's \`${key}\` is ${JSON.stringify(value)}, not one of ${CURVES.join(', ')}` });
+    } else if (want === 'envelope') {
+      const e = envelope(value, line, problems);
+      if (e) out.envelope = e;
+    } else if (want === 'effect') {
+      if (!formatAtLeast(format, 'cell-universe/5')) problems.push({ line, message: `a recipe's effect is cell-universe/5's; this library is in ${format}, upgrade it first` });
       else {
         const e = effect(value, line, problems);
         if (e) out.effect = e;
@@ -732,8 +783,55 @@ export const effectKey = (e: Effect): string =>
 export const recipeKey = (recipe: Recipe): string =>
   Object.keys(recipe)
     .sort()
-    .map((k) => `${k}=${k === 'effect' ? effectKey(recipe.effect ?? {}) : String(recipe[k as keyof Recipe])}`)
+    .map(
+      (k) =>
+        `${k}=${k === 'effect' ? effectKey(recipe.effect ?? {}) : k === 'envelope' ? (recipe.envelope ?? []).map((p) => `${p.at}:${p.db}:${p.curve ?? 'linear'}`).join(';') : String(recipe[k as keyof Recipe])}`,
+    )
     .join(',');
+
+/** A recipe's envelope read: points of a frame and a gain, in order of their frames, each its curve where it has one. */
+function envelope(v: YamlValue | undefined, line: number, problems: Problem[]): EnvelopePoint[] | undefined {
+  const say = () => problems.push({ line, message: "the recipe's `envelope` is a list of points (`- { at: 4800, db: -6, curve: exp }`), in order of `at`" });
+  if (!Array.isArray(v)) return (say(), undefined);
+  const out: EnvelopePoint[] = [];
+  for (const p of v) {
+    if (typeof p !== 'object' || p === null || Array.isArray(p)) return (say(), undefined);
+    const { at, db, curve } = p as { readonly [key: string]: YamlValue };
+    if (typeof at !== 'number' || !Number.isInteger(at) || at < 0 || typeof db !== 'number' || !Number.isFinite(db) || db > 24 || db < -120) return (say(), undefined);
+    if (curve !== undefined && !(typeof curve === 'string' && (CURVES as readonly string[]).includes(curve))) return (say(), undefined);
+    if (out.length && at < out[out.length - 1]!.at) return (say(), undefined);
+    out.push({ at, db, ...(curve !== undefined && curve !== 'linear' ? { curve: curve as Curve } : {}) });
+  }
+  return out.length ? out : undefined;
+}
+
+/** A bundle's mix read: its gain and one entry per track, each a gain, a pan from −1 to 1, muted or soloed. */
+function mix(v: YamlValue | undefined, line: number, problems: Problem[], format: FormatVersion): Mix | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!formatAtLeast(format, 'cell-universe/6')) {
+    problems.push({ line, message: `a bundle's \`mix\` is cell-universe/6's; this library is in ${format}, upgrade it first` });
+    return undefined;
+  }
+  const say = (m: string) => (problems.push({ line, message: m }), undefined);
+  if (typeof v !== 'object' || Array.isArray(v)) return say('`mix` is a map: `gain` (dB) and `tracks`, one `{ gain, pan, mute, solo }` per track');
+  const { gain, tracks } = v as { readonly [key: string]: YamlValue };
+  if (gain !== undefined && (typeof gain !== 'number' || !Number.isFinite(gain))) return say("the mix's `gain` is a number of dB");
+  if (!Array.isArray(tracks)) return say("the mix's `tracks` is a list, one `{ gain, pan, mute, solo }` per track");
+  const out: MixTrack[] = [];
+  for (const t of tracks) {
+    if (t === null) {
+      out.push({});
+      continue;
+    }
+    if (typeof t !== 'object' || Array.isArray(t)) return say("each of the mix's tracks is a map: `gain`, `pan`, `mute`, `solo`");
+    const { gain: g, pan, mute, solo } = t as { readonly [key: string]: YamlValue };
+    if (g !== undefined && (typeof g !== 'number' || !Number.isFinite(g))) return say("a track's `gain` is a number of dB");
+    if (pan !== undefined && (typeof pan !== 'number' || pan < -1 || pan > 1)) return say("a track's `pan` is a number from -1 (left) to 1 (right)");
+    if ((mute !== undefined && typeof mute !== 'boolean') || (solo !== undefined && typeof solo !== 'boolean')) return say("a track's `mute` and `solo` are true or false");
+    out.push(defined({ gain: g as number | undefined, pan: pan as number | undefined, mute: mute as boolean | undefined, solo: solo as boolean | undefined }));
+  }
+  return { ...(gain !== undefined ? { gain: gain as number } : {}), tracks: out };
+}
 
 /** A recipe's effect read: a map of cells' voice parameters, each a number in its range; none when empty. */
 function effect(v: YamlValue | undefined, line: number, problems: Problem[]): Effect | undefined {
@@ -885,8 +983,8 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
   if (root !== undefined) {
     const read = readLibraryPage(root);
     if (!('problems' in read) && read.format === FORMAT) return [];
-    // versions 2 to 4 are version 5 without the repository's kind, the setup's or a recipe's effect: only the library's page changes
-    if (!('problems' in read) && (read.format === FORMATS[1] || read.format === FORMATS[2] || read.format === FORMATS[3])) {
+    // versions 2 to 5 are version 6 without the repository's kind, the setup's, a recipe's effect, its curves and envelope or a mix: only the library's page changes
+    if (!('problems' in read) && read.format !== FORMATS[0]) {
       const data = rewrite(root, 'format', () => FORMAT);
       return data === undefined ? [] : [{ path: `${LIBRARY_PAGE}.md`, data }];
     }

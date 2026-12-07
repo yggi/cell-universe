@@ -4,7 +4,8 @@
  * sound dies, and a slice's measures (its length, its peak, the tags its features suggest) and a name made from them.
  * Every frame is the recording's own; nothing here decides, each is a suggestion the person sees before keeping it.
  */
-import { featuresOf, noteWord, suggestTags, type Suggestion } from './features';
+import { featuresOf, suggestTags, type Suggestion } from './features';
+import { soundWord } from '../library/naming';
 
 /** `n` slices of equal length between `start` and `end`: the `n − 1` cuts between them. */
 export function evenCuts(start: number, end: number, n: number): number[] {
@@ -95,7 +96,7 @@ export interface SliceInfo {
   readonly peakDb: number;
   readonly pitchHz?: number;
   readonly tags: readonly Suggestion[];
-  /** A word for what it sounds like (`kick`, `snare`, `hat`, a note like `a3`, `hit`), or none. */
+  /** A word for what it sounds like (`kick`, `snare`, `hat`, `pluck a3`, `hit`: decision 083's engine), or none. */
   readonly word?: string;
 }
 
@@ -105,8 +106,7 @@ export function sliceInfo(mono: Float32Array, rate: number, start: number, end: 
   const b = Math.max(a, Math.min(end, mono.length, a + 60 * rate));
   const f = featuresOf(mono.subarray(a, b), rate);
   const tags = suggestTags(f);
-  const has = (t: string) => tags.some((s) => s.tag === t);
-  const word = ['kick', 'snare', 'hat'].find(has) ?? (f.pitchHz !== undefined ? noteWord(f.pitchHz) : has('percussive') ? 'hit' : undefined);
+  const word = soundWord(f)?.word;
   return { seconds: (end - start) / rate, peakDb: f.peakDb, ...(f.pitchHz !== undefined ? { pitchHz: f.pitchHz } : {}), tags, ...(word ? { word } : {}) };
 }
 

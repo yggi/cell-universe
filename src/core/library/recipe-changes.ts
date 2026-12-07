@@ -27,6 +27,12 @@ export function recipeChanges(before: Recipe, after: Recipe, frames: number, rat
   say('end', 'End', ms(Math.min(before.end ?? frames, frames), rate), ms(Math.min(after.end ?? frames, frames), rate));
   say('fadeIn', 'Fade in', before.fadeIn ? ms(before.fadeIn, rate) : 'none', after.fadeIn ? ms(after.fadeIn, rate) : 'none');
   say('fadeOut', 'Fade out', before.fadeOut ? ms(before.fadeOut, rate) : 'none', after.fadeOut ? ms(after.fadeOut, rate) : 'none');
+  say('fadeInCurve', 'Fade in curve', before.fadeInCurve ?? 'linear', after.fadeInCurve ?? 'linear');
+  say('fadeOutCurve', 'Fade out curve', before.fadeOutCurve ?? 'linear', after.fadeOutCurve ?? 'linear');
+  const points = (e: Recipe['envelope']) =>
+    e?.length ? `${e.length} point${e.length === 1 ? '' : 's'}, ${db(Math.min(...e.map((p) => p.db)))} to ${db(Math.max(...e.map((p) => p.db)))}` : 'none';
+  if (JSON.stringify(before.envelope ?? []) !== JSON.stringify(after.envelope ?? []))
+    out.push({ key: 'envelope', label: 'Gain points', from: points(before.envelope), to: points(after.envelope) });
   say('gain', 'Gain', db(before.gain ?? 0), db(after.gain ?? 0));
   say('reverse', 'Reverse', before.reverse ? 'on' : 'off', after.reverse ? 'on' : 'off');
   say('normalise', 'Normalise', before.normalise ? 'on' : 'off', after.normalise ? 'on' : 'off');
