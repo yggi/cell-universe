@@ -9,10 +9,10 @@
     "dev": "vite",
     "build": "vite build",
     "preverify": "node tools/hooks.mjs",
-    "verify": "npm run check && npm run format:check && npm test",
-    "check": "tsc -p tsconfig.pure.json && tsc -p tsconfig.json && node tools/check.mjs",
+    "verify": "node tools/verify.mjs",
+    "check": "tsc -p tsconfig.pure.json && node tools/check.mjs",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format:check": "prettier --check --cache --cache-strategy content .",
     "test": "vitest run",
     "vectors": "VECTORS=write vitest run tools/vectors.test.ts"
   },

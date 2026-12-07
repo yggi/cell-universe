@@ -23,4 +23,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # prettier's cache, by content, kept between runs (after npm ci, which empties node_modules): the format check in
+      # about a second rather than ten, beside the others in tools/verify.mjs
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/prettier
+          key: prettier-${{ hashFiles('package-lock.json', '.prettierrc*') }}-${{ github.run_id }}
+          restore-keys: prettier-${{ hashFiles('package-lock.json', '.prettierrc*') }}-
       - run: npm run verify # the project's one gate
