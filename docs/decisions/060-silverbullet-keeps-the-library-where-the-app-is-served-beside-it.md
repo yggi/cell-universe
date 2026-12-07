@@ -35,6 +35,5 @@ It answers no other origin, and its session cookie is `SameSite=Lax`.
 ## Consequences
 
 - `nix-shell --run 'node tools/local/e2e.mjs'` (about 30 s, by hand; 2026-12-06: passes): the backend declared and kept, a recording's page synced home and its file fetched once when opened, a setting changed in one browser reaching the folder and another browser, a page changed in SilverBullet reaching the open app, another space read as a repository and the backend's refused, a signed-out sync said, a `--backend` stack keeping its library in the first one's space.
-- A write to the space between its listing and the sync's `PUT` is overwritten; `If-Match` on the space's ETag would close it, which needs the ETag kept beside the token.
-- The kept files in `.remote/` have no bound yet; a space read again lets its own go.
-- Each origin has its own browser storage: the stack's address starts empty and fills from the space; a library kept only in GitHub Pages' storage comes to the space by its mirror's folder being the space's.
+- A write to the space between its listing and the sync's `PUT` is refused, not overwritten, and the kept files in `.remote/` are held to 500 MiB ([decision 083](083-the-space-written-as-listed-its-kept-files-bound-a-library-moved-whole.md)).
+- Each origin has its own browser storage: the stack's address starts empty and fills from the space; a library kept only in GitHub Pages' storage comes to the space as one archive (decision 083) or by its mirror's folder being the space's.

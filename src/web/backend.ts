@@ -3,6 +3,7 @@
 // by core's plan (src/core/sync/mirror.ts) with the space as the other side: pages come home whole, attachments are
 // left in the space until wanted, then fetched and kept in `.remote/`. The sync's record is kept at home under `.sync/`.
 import { LIBRARY_PAGE, NEVER_SYNCED, lazyFiles, syncSides, type Laziness, type Step, type SyncReport, type SyncState } from '../core';
+import { sha256 } from './codec';
 import { directorySide } from './mirror';
 import { keptFolderOf, keptSpaceFile, spaceSide } from './silverbullet';
 import { FRESH_LIBRARY_PAGE, type Store } from './store';
@@ -61,7 +62,7 @@ export async function syncBackend(
       if ((await other.list()).some((e) => e.path === ROOT_PAGE)) await homeSide.remove(ROOT_PAGE);
     }
   }
-  const r = await syncSides(homeSide, other, state, confirm, { lazy, held });
+  const r = await syncSides(homeSide, other, state, confirm, { lazy, held }, sha256);
   if ('problem' in r) return r;
   await writeBackendRecord(home, { space, synced: now, state: r.state });
   return r;
