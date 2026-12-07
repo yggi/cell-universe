@@ -173,10 +173,9 @@ try {
   await page.getByText('snare').first().waitFor({ timeout: 10000 });
   await page.waitForTimeout(500);
   // what it runs read by GREET and kept on its page (decision 077)
-  await page
-    .getByText(/Firmware te-ep-133@2\.5\.1 \(read\)/)
-    .first()
-    .waitFor({ timeout: 10000 });
+  const firmware = page.locator('dd.firmware').first();
+  await firmware.getByText('te-ep-133@2.5.1', { exact: true }).waitFor({ timeout: 10000 });
+  if (!/\bread\b/.test(await firmware.innerText())) fail.push(`its firmware not said read: ${await firmware.innerText()}`);
   await shot(page, '3-listed');
 
   step('one slot pulled alone');

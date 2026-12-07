@@ -1,6 +1,8 @@
 // The devices as the app sees them: MIDI asked for once, the ports watched, each found device matched to its page in
 // the library (online), and what each was read holding, this session (current) or last saved (the latest snapshot).
 import {
+  speakBy,
+  speaksByNumber,
   portLabel,
   audioName,
   devicePage,
@@ -47,6 +49,7 @@ import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
 import { dialogs } from './dialogs.svelte';
 import { playback } from './playback.svelte';
+import { keepJson, keptJson } from './kept';
 
 /** What a device holds, as its driver read it: the facts it says of itself and its slots, when, and whether it is kept. */
 export interface Holding {
@@ -59,7 +62,32 @@ export interface Holding {
 class Devices {
   midi = $state.raw<Midi | null>(null);
   error = $state('');
-  found = $state.raw<readonly Found[]>([]);
+  /** The devices on the MIDI ports, as the drivers find them. */
+  #discovered = $state.raw<readonly Found[]>([]);
+  /** Which of its ports of one name each device page speaks by, as the person chose it here (decision 081), counted from 1. */
+  #speaks = $state<Record<string, number>>(((v) => (v && typeof v === 'object' ? (v as Record<string, number>) : {}))(keptJson('device-ports')));
+  /** The devices on the MIDI ports, each speaking by the port the person chose for it, else its driver's. */
+  readonly found: readonly Found[] = $derived.by(() => {
+    const ports = this.midi?.ports();
+    if (!ports) return this.#discovered;
+    const pages = this.pages();
+    return this.#discovered.map((f) => {
+      const page = pageOf(f, pages);
+      const n = page ? this.#speaks[page.name] : undefined;
+      return n ? speakBy(f, n, ports) : f;
+    });
+  });
+
+  /** Which of its ports of one name a device speaks by (`#2` is 2), 0 where it has none alike. */
+  speaksBy(found: Found): number {
+    return this.midi ? speaksByNumber(found, this.midi.ports()) : 0;
+  }
+
+  /** The person's choice of the port a device speaks by, kept in this browser. */
+  speakVia(page: DevicePage, n: number): void {
+    this.#speaks = { ...this.#speaks, [page.name]: n };
+    keepJson('device-ports', this.#speaks);
+  }
   /** Audio interfaces found among the browser's audio inputs and outputs (decision 046), named once an input is allowed. */
   audio = $state.raw<readonly AudioFound[]>([]);
   #watchingAudio = false;
@@ -85,7 +113,7 @@ class Devices {
   }
 
   scan(): void {
-    this.found = this.midi ? discover(this.midi.ports()) : [];
+    this.#discovered = this.midi ? discover(this.midi.ports()) : [];
   }
 
   /** Lists the audio interfaces, and from then on follows them as they come and go. */

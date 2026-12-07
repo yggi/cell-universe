@@ -149,6 +149,32 @@ export function discover(ports: { readonly inputs: readonly Port[]; readonly out
   return found;
 }
 
+/**
+ * A found device speaking by another of its ports of one name (decision 081): the `n`th of them in the browser's order,
+ * counted from 1 as its label numbers it (`NTS-1 … #2`), its main port and that one swapped; as it was where none is the `n`th.
+ * The person's choice where a driver's guess is wrong.
+ */
+export function speakBy(found: Found, n: number, ports: { readonly inputs: readonly Port[]; readonly outputs: readonly Port[] }): Found {
+  const nth = (list: readonly Port[], p: Port | undefined) => (p ? list.filter((q) => q.name === p.name).findIndex((q) => q.id === p.id) + 1 : 0);
+  const at = (p: { input?: Port; output?: Port }) => nth(ports.outputs, p.output) || nth(ports.inputs, p.input);
+  if (at(found) === n) return found;
+  const others = found.others ?? [];
+  const i = others.findIndex((o) => o.role === 'more' && at(o) === n);
+  if (i < 0) return found;
+  const chosen = others[i]!;
+  const was = { role: 'more', label: 'another port of its name', ...(found.input ? { input: found.input } : {}), ...(found.output ? { output: found.output } : {}) };
+  const { input: _i, output: _o, ...rest } = found;
+  return { ...rest, ...(chosen.input ? { input: chosen.input } : {}), ...(chosen.output ? { output: chosen.output } : {}), others: others.map((o, j) => (j === i ? was : o)) };
+}
+
+/** Which of its ports of one name a found device speaks by, counted from 1 as its label numbers it; 0 where it has none alike. */
+export function speaksByNumber(found: Found, ports: { readonly inputs: readonly Port[]; readonly outputs: readonly Port[] }): number {
+  if (!found.others?.some((o) => o.role === 'more')) return 0;
+  const p = found.output ?? found.input;
+  const list = found.output ? ports.outputs : ports.inputs;
+  return p ? list.filter((q) => q.name === p.name).findIndex((q) => q.id === p.id) + 1 : 0;
+}
+
 /** The library's device page a found device is: its driver's, with its port's name, else its driver's only one with no port named. */
 export const pageOf = (found: Found, pages: Iterable<LibraryPage>): DevicePage | undefined => pageFor(found.driver, 'port', found.name, pages);
 
