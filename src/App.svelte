@@ -87,7 +87,7 @@
   $effect(() => {
     if (contextFixed.current) untrack(() => (sidebar.drawer = false));
   });
-  // a view that fails raises an alarm: an error notice and a problem the log tab lists (decision 081)
+  // a view that fails raises an alarm: an error notice and a problem the system tab lists (decision 081)
   const report = (what: string) => (e: unknown) => alarm(what, e);
   const MAC = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '');
   let palette = $state(false);

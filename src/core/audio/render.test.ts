@@ -147,7 +147,7 @@ describe('a bounce', () => {
   });
 });
 
-describe("a recipe's curves and envelope (decision 083)", () => {
+describe("a recipe's curves and envelope (decision 084)", () => {
   it('shapes each curve from 0 to 1', () => {
     for (const c of ['linear', 'power', 'exp', 'log', 's'] as const) {
       expect(shaped(c, 0)).toBeCloseTo(0);

@@ -1,5 +1,5 @@
 /**
- * A multitrack recording as the library keeps it (decision 083): a bundle of layout `multitrack`, its `tracks` the
+ * A multitrack recording as the library keeps it (decision 084): a bundle of layout `multitrack`, its `tracks` the
  * recordings of each channel in order and `master` the device's own stereo mix where it made one, its `mix` the
  * person's, mutable, bounced into a stereo recording of its own.
  *

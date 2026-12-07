@@ -1,4 +1,4 @@
-// A multitrack recording in the app (decision 083): a project's WAVs imported as recordings and a bundle of them, its
+// A multitrack recording in the app (decision 084): a project's WAVs imported as recordings and a bundle of them, its
 // mix set from its page and kept in the one history, heard as it stands and bounced into a stereo recording of its own.
 import {
   encodeWavFloat32,
@@ -115,7 +115,7 @@ export const hearMix = (bundle: BundlePage, mix: Mix) =>
     await play(encodeWavFloat32(r.channels, r.rate), 0, { key: bundle.name, title: `${bundle.title}, mixed`, page: bundle.name });
   });
 
-/** The mix bounced (decision 083): a stereo recording of 32-bit float beside the bundle, its source the bundle. */
+/** The mix bounced (decision 084): a stereo recording of 32-bit float beside the bundle, its source the bundle. */
 export const bounceMix = (bundle: BundlePage, mix: Mix, title: string) => {
   let after = () => {};
   return change('Bouncing the mix…', async () => {

@@ -2,8 +2,8 @@
 // the person's own sign-in to SilverBullet in this browser, a cookie sent because the app is served on the space's own
 // origin by the local stack (`tools/local/`); and the space as one side of a sync, when it is the library's backend.
 // SilverBullet sends no CORS headers, so a space on another origin can't be reached from here.
-import { isSpacePage, type Entry, type Side, type SpaceFile } from '../core';
-import { readBytes, writeFiles, type Store } from './store';
+import { ChangedSince, KEPT_BOUND, isSpacePage, toLetGo, type KeptFile, type Entry, type Expect, type Side, type SpaceFile } from '../core';
+import { readBytes, removeFiles, writeFiles, type Store } from './store';
 
 /** How many files are fetched at once. */
 const AT_ONCE = 8;
@@ -12,7 +12,7 @@ const HEADERS = { 'X-Sync-Mode': 'true' };
 /** What stops a whole space being read: it can't be reached, or the person isn't signed in. */
 class SpaceRefused extends Error {}
 
-async function get(url: string, init: RequestInit = {}): Promise<Response> {
+async function get(url: string, init: RequestInit = {}, allow: readonly number[] = []): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(url, { ...init, headers: { ...HEADERS, ...(init.headers as Record<string, string> | undefined) }, credentials: 'include', cache: 'no-cache' });
@@ -23,7 +23,7 @@ async function get(url: string, init: RequestInit = {}): Promise<Response> {
   }
   if (res.status === 401 || res.status === 403 || res.redirected)
     throw new SpaceRefused(`SilverBullet asks you to sign in: open ${url.replace(/\/\.fs.*$/, '/')} in this browser, sign in, and come back.`);
-  if (!res.ok) throw new Error(`SilverBullet answered ${res.status} for ${url}.`);
+  if (!res.ok && !allow.includes(res.status)) throw new Error(`SilverBullet answered ${res.status} for ${url}.`);
   return res;
 }
 
@@ -81,8 +81,26 @@ export async function spaceTexts(
 const isLibraryFile = (name: string) => !name.startsWith('Library/') && !name.split('/').some((part) => part.startsWith('.'));
 
 /**
+ * The condition a write or a deletion carries (cell-universe#104), as SilverBullet 3.0.1 takes it (run here against it):
+ * `If-None-Match: *` for a file the space must not hold, `If-Match` on `"sha256:<hex>"` of the bytes it must hold, which it
+ * hashes itself, so a change made in its editor or on its disk since is refused with 412. Where the bytes' hash isn't
+ * known (an attachment left in the space, a sync kept before), the file's time is checked by HEAD just before, and its
+ * revision sent where the space gives one: the gap left is the request's own.
+ */
+async function condition(space: string, path: string, expect: Expect | undefined): Promise<Record<string, string>> {
+  if (!expect) return {};
+  if ('absent' in expect) return { 'If-None-Match': '*' };
+  if (expect.hash) return { 'If-Match': `"sha256:${expect.hash}"` };
+  const head = await get(fsUrl(space, path), { method: 'HEAD' }, [404]);
+  if (head.status === 404 || head.headers.get('X-Last-Modified') !== expect.token) throw new ChangedSince(path, space);
+  const revision = head.headers.get('X-SilverBullet-Revision');
+  return revision ? { 'If-Match': revision } : {};
+}
+
+/**
  * A space as one side of a sync (decision 060): a file's token is the time the space last changed it, which a write
- * answers with and the listing repeats; SilverBullet's own `Library/` and dot folders are never listed.
+ * answers with and the listing repeats; SilverBullet's own `Library/` and dot folders are never listed. A write or a
+ * deletion that finds the file changed since the sync listed it is refused, never made (cell-universe#104).
  */
 export function spaceSide(space: string): Side {
   return {
@@ -91,16 +109,19 @@ export function spaceSide(space: string): Side {
       return (await spaceListing(space)).filter((f) => isLibraryFile(f.name)).map((f): Entry => ({ path: f.name, token: String(f.lastModified) }));
     },
     get: (path) => spaceFile(space, path),
-    async put(path, data) {
-      const res = await get(fsUrl(space, path), { method: 'PUT', body: data as BodyInit, headers: { 'Content-Type': 'application/octet-stream' } });
+    async put(path, data, expect) {
+      const headers = { 'Content-Type': 'application/octet-stream', ...(await condition(space, path, expect)) };
+      const res = await get(fsUrl(space, path), { method: 'PUT', body: data as BodyInit, headers }, [412]);
+      if (res.status === 412) throw new ChangedSince(path, space);
       const at = res.headers.get('X-Last-Modified');
       if (at) return at;
       const listed = (await spaceListing(space)).find((f) => f.name === path);
       if (!listed) throw new Error(`${space} took ${path} but doesn't list it`);
       return String(listed.lastModified);
     },
-    async remove(path) {
-      await get(fsUrl(space, path), { method: 'DELETE' });
+    async remove(path, expect) {
+      const res = await get(fsUrl(space, path), { method: 'DELETE', headers: await condition(space, path, expect) }, [412]);
+      if (res.status === 412) throw new ChangedSince(path, space);
     },
   };
 }
@@ -126,13 +147,55 @@ const coming = new Map<string, Promise<Uint8Array>>();
 async function keep(store: Store | null, kept: string, space: string, path: string): Promise<Uint8Array> {
   if (store)
     try {
-      return await readBytes(store, kept);
+      const bytes = await readBytes(store, kept);
+      void used(store, kept, bytes.length);
+      return bytes;
     } catch {
       // not kept yet
     }
   const bytes = await spaceFile(space, path);
-  if (store) await writeFiles(store, [{ path: kept, data: bytes }]).catch(() => undefined);
+  if (store)
+    await writeFiles(store, [{ path: kept, data: bytes }])
+      .then(() => used(store, kept, bytes.length))
+      .catch(() => undefined);
   return bytes;
+}
+
+/** The index of what `.remote/` keeps: each file's size and when it was last kept or read. */
+const INDEX = '.remote/kept.json';
+
+async function readIndex(store: Store): Promise<Map<string, KeptFile>> {
+  try {
+    const list = JSON.parse(new TextDecoder().decode(await readBytes(store, INDEX))) as unknown;
+    return new Map(
+      (Array.isArray(list) ? list : [])
+        .filter((f): f is KeptFile => !!f && typeof f.path === 'string' && typeof f.bytes === 'number' && typeof f.used === 'string')
+        .map((f) => [f.path, f]),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
+let indexing: Promise<unknown> = Promise.resolve();
+
+/**
+ * A kept file marked as used now, and `.remote/` held to its bound (cell-universe#104): the least recently used let go
+ * until the rest fit, never this one; one at a time, since several may be fetched at once. A file kept before the index
+ * was is not in it, and goes when its space is read again (decision 060).
+ */
+function used(store: Store, path: string, bytes: number): Promise<unknown> {
+  indexing = indexing
+    .then(async () => {
+      const index = await readIndex(store);
+      index.set(path, { path, bytes, used: new Date().toISOString() });
+      const go = toLetGo([...index.values()], KEPT_BOUND, path);
+      if (go.length) await removeFiles(store, go);
+      for (const p of go) index.delete(p);
+      await writeFiles(store, [{ path: INDEX, data: new TextEncoder().encode(JSON.stringify([...index.values()])) }]);
+    })
+    .catch(() => undefined);
+  return indexing;
 }
 
 /** Where a space's fetched files are kept in the home: a hidden folder named by its address's hash (FNV-1a). */

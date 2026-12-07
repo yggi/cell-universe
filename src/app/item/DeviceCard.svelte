@@ -8,6 +8,7 @@
   import ActionBar from '../ActionBar.svelte';
   import Readout from '../blocks/Readout.svelte';
   import { devices } from '../devices.svelte';
+  import { askFirmware } from '../pages.svelte';
   import { hrefOf } from '../route.svelte';
   import { deviceAtAGlance } from './device';
 
@@ -63,8 +64,10 @@
     {#if d.audio}<dt>Audio</dt>
       <dd><span class="chip">{d.audio}</span></dd>{/if}
     {#if d.firmware}<dt>Firmware</dt>
-      <dd class="mono" title="What it can do is its hardware and the firmware it runs (decision 077); assumed until read or said">
-        {d.firmware} <span class="soft">assumed</span>
+      <dd class="firmware" title="What it can do is its hardware and the firmware it runs (decision 077). Its features: {d.firmware}">
+        {#if d.runs}<span class="mono">{d.runs.release}</span> <span class="soft">{d.runs.how}</span>{#if d.runs.note}<span class="warn small"> · {d.runs.note}</span>{/if}
+          {#if page}<button class="ghost small" onclick={() => askFirmware(page, d.releases)}>Say…</button>{/if}
+        {:else}<span class="mono">{d.firmware}</span> <span class="soft">assumed</span>{/if}
       </dd>{/if}
     {#if d.can.all}<dt>Can</dt>
       <dd title={d.can.list}>

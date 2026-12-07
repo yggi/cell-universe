@@ -2,7 +2,7 @@
 // the ports, and its driver: whether it is there, the ports it speaks by and its other ones by their labels, its audio,
 // the firmware it is taken to run, what it can do, and when it was last read. One model, two sizes, as `facts.ts` is
 // for the other kinds.
-import { driverOf, driverWords, type AudioFound, type DevicePage, type Driver, type Found } from '../../core';
+import { driverOf, driverWords, firmwareKnown, type AudioFound, type FirmwareKnown, type DevicePage, type Driver, type Found } from '../../core';
 import { devices } from '../devices.svelte';
 
 /** A port as a face shows it: what it is to the device, its label, which ways it goes. */
@@ -27,8 +27,12 @@ export interface DeviceAtAGlance {
   readonly ports: readonly PortChip[];
   /** The audio interface it is, by its name and ways. */
   readonly audio?: string;
-  /** Its firmware's chain from MIDI 1.0, assumed until read or said (decision 077). */
+  /** Its firmware's chain from MIDI 1.0, its driver's fold (decision 077). */
   readonly firmware?: string;
+  /** The release it runs and how that is known: read this visit, said or last read on its page, else assumed (decision 077). */
+  readonly runs?: FirmwareKnown;
+  /** The releases its driver knows, to offer when the person says what it runs. */
+  readonly releases: readonly string[];
   /** What it can do now, and in all, as its driver says. */
   readonly can: { readonly done: number; readonly all: number; readonly list: string };
   /** When it was last read, `never read`, or nothing where its driver reads nothing. */
@@ -65,6 +69,11 @@ export function deviceAtAGlance(page: DevicePage | undefined, found: { readonly 
     ports,
     ...(audio ? { audio: `${audio.name} · ${ways(audio)}` } : {}),
     ...(driver?.firmware ? { firmware: driver.firmware.chain.join(' → ') } : {}),
+    ...(() => {
+      const runs = driver && page ? firmwareKnown(driver, page, devices.live[page.name]?.state.firmware) : null;
+      return runs ? { runs } : {};
+    })(),
+    releases: driver?.firmware && driver.firmware.version !== 'unread' ? [driver.firmware.id] : [],
     can: {
       done: capabilities.filter((c) => c.standing === 'done').length,
       all: capabilities.length,

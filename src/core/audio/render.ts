@@ -1,7 +1,7 @@
 /**
  * A rendition: a sample's file through its recipe, in a device's format (docs/shape.md). Mixed to mono by the mean of its
  * channels; trimmed to `start`–`end`, its gain envelope applied in the recording's time, reversed, faded in and out
- * (each along its curve, linear by default, in the source's frames; decision 083); resampled
+ * (each along its curve, linear by default, in the source's frames; decision 084); resampled
  * (`resample.ts`, its `FILTER`); then normalised (the peak to 32,767 / 32,768) and its `gain` applied (dB); 16-bit,
  * rounded, no dither. The same file, recipe and target always make the same bytes.
  */
@@ -29,7 +29,7 @@ export interface Rendition {
   readonly clipped: number;
 }
 
-/** Where a curve stands at `t` from 0 to 1, from 0 to 1 (decision 083). */
+/** Where a curve stands at `t` from 0 to 1, from 0 to 1 (decision 084). */
 export function shaped(curve: Curve | undefined, t: number): number {
   const x = Math.min(1, Math.max(0, t));
   switch (curve) {
@@ -86,7 +86,7 @@ export function applyRecipe(channels: readonly Float32Array[], recipe: Recipe): 
   return mono;
 }
 
-/** Each channel trimmed, enveloped, reversed and faded as `applyRecipe` does the mono: a stereo recording kept stereo (decision 083). */
+/** Each channel trimmed, enveloped, reversed and faded as `applyRecipe` does the mono: a stereo recording kept stereo (decision 084). */
 export function applyRecipeChannels(channels: readonly Float32Array[], recipe: Recipe): Float32Array[] | { readonly problem: string } {
   const frames = channels[0]?.length ?? 0;
   const start = recipe.start ?? 0;

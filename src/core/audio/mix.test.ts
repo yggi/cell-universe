@@ -6,7 +6,7 @@ import { trackFiles } from '../library/multitrack';
 const wav = (...channels: Float32Array[]) => encodeWavFloat32(channels, 48000);
 const ones = (n: number, v = 1) => new Float32Array(n).fill(v);
 
-describe('a multitrack mixed (decision 083)', () => {
+describe('a multitrack mixed (decision 084)', () => {
   it('pans a mono track by equal power and balances a stereo one', () => {
     const [l, r] = panGains({}, false);
     expect(l).toBeCloseTo(Math.SQRT1_2);

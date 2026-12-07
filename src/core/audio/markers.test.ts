@@ -5,7 +5,7 @@ import { HueJob } from './hue';
 const RATE = 8000;
 const tone = (n: number, hz: number, amp = 0.5) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / RATE));
 
-describe("a recording's markers (decision 083)", () => {
+describe("a recording's markers (decision 084)", () => {
   it('marks its peak, a clipped run, a silence, a start and an offset', () => {
     const x = new Float32Array(RATE * 2);
     x.set(tone(RATE / 2, 220), 0);

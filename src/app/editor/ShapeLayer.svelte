@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A recording's hull over its picture (decision 083): each fade drawn along its curve, the part it takes away shaded,
+  // A recording's hull over its picture (decision 084): each fade drawn along its curve, the part it takes away shaded,
   // and the gain envelope a line through its points. While `editing`, the layer takes the pointer: a tap places a point
   // where it is (its time, and its gain by its height: +12 dB at the top, −48 dB at the foot), a point is dragged between
   // its neighbours, a double tap or Delete takes it off, the arrows move the chosen one (Shift by more). Every value in

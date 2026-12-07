@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The shade a recording's pitches cast over its waveform (decision 083): each column the waveform's own shape filled
+  // The shade a recording's pitches cast over its waveform (decision 084): each column the waveform's own shape filled
   // in its pitch's hue, as saturated as the pitch is clear and the column loud, blended by colour over the waveform
   // below so its brightness stays the waveform's and noise or silence stays grey. Measured a few columns at a time
   // after the view rests (core's `HueJob`), so no task holds the page.

@@ -9,6 +9,7 @@ import { kindsOf } from '../kinds';
 import { route } from '../route.svelte';
 import { session } from '../session.svelte';
 import { theme } from '../theme.svelte';
+import { exportLibrary } from '../archive';
 import { action, type Provider } from './types';
 
 export const library: Provider = {
@@ -69,6 +70,15 @@ export const library: Provider = {
       views: ['overview'],
       when: () => !!session.mirror || !!session.backend,
       run: () => (session.backend ? session.syncBackend() : session.syncNow()),
+    }),
+    action({
+      id: 'export',
+      on: 'library',
+      label: 'Export the library',
+      hint: 'every file as one zip, for the app at another address',
+      icon: 'export',
+      rank: 'more',
+      run: () => exportLibrary(),
     }),
     action({ id: 'theme', on: 'library', label: 'Switch light or dark', idle: true, rank: 'more', run: () => theme.toggle() }),
   ],

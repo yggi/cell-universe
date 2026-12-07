@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A recording's markers over its picture (decision 083): its peak a flag at the top, clipping a red band, silence a
+  // A recording's markers over its picture (decision 084): its peak a flag at the top, clipping a red band, silence a
   // grey one, each start of a sound a tick at the foot, an offset from zero said along the top. Each tapped: a span is
   // zoomed to, a moment chosen (`onpick`), so the editor can zoom there or cut there.
   import type { Geometry } from '@yggi/cell-ui/web';

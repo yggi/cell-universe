@@ -38,7 +38,7 @@ const packList = (key: SlotKind): SlotList => ({ key, count: SLOTS[key], holds: 
 
 const recording = (p: LibraryPage | undefined): boolean => !!p && p.kind === 'recording' && !isSnapshot(p);
 
-/** The layouts a bundle can be made in: the Circuit Tracks' pack (its driver's, decision 009), a multitrack (decision 083), and a plain bundle. */
+/** The layouts a bundle can be made in: the Circuit Tracks' pack (its driver's, decision 009), a multitrack (decision 084), and a plain bundle. */
 export const LAYOUTS: readonly Layout[] = [
   { id: PACK_LAYOUT, title: 'Circuit Tracks pack', lists: [packList('samples'), packList('patches'), packList('projects')] },
   {

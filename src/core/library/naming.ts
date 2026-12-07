@@ -1,5 +1,5 @@
 /**
- * Names and tags suggested for a page (decision 083): one engine for every place a page is named, a slice, a take, an
+ * Names and tags suggested for a page (decision 084): one engine for every place a page is named, a slice, a take, an
  * import, a bounce, a track of a multitrack. A name is made from what the page sounds like (a role and its note, from
  * its measured features), what it is part of (its source's title and its place there) and what it is called now (a file
  * name's words cleaned); tags from the same features (decision 033) and from the words of its name a vocabulary knows.

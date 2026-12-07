@@ -1,5 +1,5 @@
 /**
- * The library's format, version 6 (docs/format.md, decisions 012, 040, 048, 075 and 083): what each page is, read from its frontmatter, and the library
+ * The library's format, version 6 (docs/format.md, decisions 012, 040, 048, 075 and 084): what each page is, read from its frontmatter, and the library
  * as a whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
  */
 
@@ -13,7 +13,7 @@ export const FORMAT = 'cell-universe/6';
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
  * recipe's effect (decision 075), version 6 version 5 with a recipe's curves and gain envelope and a bundle's mix
- * (decision 083); `migrateLibrary` writes any as version 6.
+ * (decision 084); `migrateLibrary` writes any as version 6.
  */
 export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', 'cell-universe/4', 'cell-universe/5', FORMAT] as const;
 /** Whether a library's format is `at` or later. */
@@ -137,15 +137,15 @@ export interface Recipe {
   readonly normalise?: boolean;
   /** An effect over the edited sound, rendered by cells (decision 075): cells' voice parameters by name, each in its range (`EFFECTS`). */
   readonly effect?: Effect;
-  /** The shape of the fade in and of the fade out (decision 083); linear when none. */
+  /** The shape of the fade in and of the fade out (decision 084); linear when none. */
   readonly fadeInCurve?: Curve;
   readonly fadeOutCurve?: Curve;
-  /** The gain drawn over the recording's time (decision 083): points in order, the gain between them shaped by each one's curve. */
+  /** The gain drawn over the recording's time (decision 084): points in order, the gain between them shaped by each one's curve. */
   readonly envelope?: readonly EnvelopePoint[];
 }
 
 /**
- * How a fade or a stretch of an envelope moves from where it starts to where it ends (decision 083): straight, by an
+ * How a fade or a stretch of an envelope moves from where it starts to where it ends (decision 084): straight, by an
  * equal power (a quarter sine), slowly then fast (`exp`), fast then slowly (`log`), slowly at both ends (`s`), or held
  * until the next point (`hold`).
  */
@@ -159,7 +159,7 @@ export interface EnvelopePoint {
   readonly curve?: Curve;
 }
 
-/** A track's place in a multitrack's mix (decision 083): its gain in dB, its pan from −1 (left) to 1 (right), muted, soloed. */
+/** A track's place in a multitrack's mix (decision 084): its gain in dB, its pan from −1 (left) to 1 (right), muted, soloed. */
 export interface MixTrack {
   readonly gain?: number;
   readonly pan?: number;
@@ -252,6 +252,8 @@ export interface DevicePage extends Common {
   readonly port?: string;
   /** The name its audio ports share, when it is an audio interface (decision 046). */
   readonly audio?: string;
+  /** The firmware it runs, `<line>@<version>`, as said or last read (decision 077). */
+  readonly firmware?: string;
 }
 
 /**
@@ -360,7 +362,7 @@ export type Slots = { readonly [what: string]: readonly (string | null)[] };
  * snapshot is a bundle with a device and a time: what that device held then, its addressed slots its placements.
  */
 export interface BundlePage extends Common, Filed {
-  /** A multitrack's mix of its `tracks` slots (decision 083), version 6's. */
+  /** A multitrack's mix of its `tracks` slots (decision 084), version 6's. */
   readonly mix?: Mix;
   readonly kind: 'bundle';
   readonly layout?: string;
@@ -645,7 +647,10 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       ...(lists !== undefined ? { lists: lists.filter((k) => (KINDS as readonly string[]).includes(k)) } : {}),
     };
   } else if (kind === 'device') {
-    result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port'), audio: text('audio') }) };
+    const firmware = text('firmware');
+    if (firmware !== undefined && !/^[a-z0-9][a-z0-9.-]*@[^\s@]+$/i.test(firmware))
+      bad('firmware', `\`firmware\` is ${JSON.stringify(firmware)}: a release is \`<line>@<version>\`, as \`novation-circuit-tracks@1.2\``);
+    result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port'), audio: text('audio'), firmware }) };
   } else if (kind === 'crate') {
     const order = (CRATE_ORDERS as readonly unknown[]).includes(fm.order) ? (fm.order as CrateOrder) : undefined;
     result = { ...common(), kind, members: links('members', true), ...defined({ order }) };

@@ -145,6 +145,18 @@ try {
   await a.goto(`${base}/#/recordings/recordings/kick-01`);
   check(await seen(a.getByText('44100 Hz')), 'a recording synced home has its file fetched when its page opens, and drawn');
   check(fetched === 1 && (await atHome(a, 'recordings/kick-01.md')) && !(await atHome(a, 'recordings/kick-01.wav')), 'its page is home, its file only fetched once and kept aside');
+  const index = await a.evaluate(async () => {
+    try {
+      const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('.remote');
+      return JSON.parse(await (await (await d.getFileHandle('kept.json')).getFile()).text());
+    } catch {
+      return null;
+    }
+  });
+  check(
+    Array.isArray(index) && index.length === 1 && index[0].bytes === wav.length && /kick-01\.wav$/.test(index[0].path),
+    `what .remote/ keeps is indexed by size and use, so it is held to its bound (${JSON.stringify(index)})`,
+  );
 
   // ── a change here reaches the folder and another browser ──────────────────────────────────────────────────────────
   await a.goto(`${base}/#/settings`);
@@ -173,6 +185,78 @@ try {
   check(put.ok(), 'a page changed in SilverBullet');
   await a.goto(`${base}/#/overview/notes/plan`);
   check(await seen(a.getByText('Plan B'), 25000), 'reaches the open app by its next look, within 25 s');
+
+  // ── a page changed in SilverBullet while the app writes it is never overwritten (cell-universe#104) ─────────────────
+  // the app's write of the settings held until the page is changed on the space's disk, as its editor would, then let go:
+  // the space refuses it, and the next sync merges both
+  let raced = 0;
+  await a.route(`${base}/sb/.fs/settings.md`, async (route) => {
+    if (route.request().method() !== 'PUT' || raced++) return route.fallback();
+    const was = readFileSync(join(library, 'settings.md'), 'utf8');
+    writeFileSync(join(library, 'settings.md'), `${was.trimEnd()}\n\nWritten in SilverBullet meanwhile.\n`);
+    const res = await route.fetch();
+    check(res.status() === 412, `the space refuses a write of a page changed since it was listed (answered ${res.status()})`);
+    await route.fulfill({ response: res });
+  });
+  await a.goto(`${base}/#/settings`);
+  await a.locator('[data-setting="look"] select').selectOption('p7', { timeout: 15000 });
+  let both = '';
+  for (let i = 0; i < 150 && !(both.includes('look: p7') && both.includes('Written in SilverBullet meanwhile.')); i++) {
+    await a.waitForTimeout(200);
+    both = readFileSync(join(library, 'settings.md'), 'utf8');
+  }
+  check(raced >= 1, 'the app wrote the settings while they were changed in the space');
+  check(both.includes('look: p7') && both.includes('Written in SilverBullet meanwhile.'), `neither change lost: the next sync merged both within 30 s (${JSON.stringify(both)})`);
+  await a.unroute(`${base}/sb/.fs/settings.md`);
+
+  // ── a library kept in GitHub Pages' browser storage moved into the space (cell-universe#104) ──────────────────────
+  // the app served as files at another address keeps its own library, as Pages' does; exported there as one archive and
+  // taken in by the stack's app, what the space lacks reaches its folder and what it has is left
+  const pagesPort = port + 1000;
+  const preview = spawn('npx', ['vite', 'preview', '--port', String(pagesPort), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
+  stacks.push({ kill: () => process.kill(-preview.pid, 'SIGTERM') });
+  for (let i = 0; i < 100; i++) {
+    if (
+      await fetch(`http://localhost:${pagesPort}/`).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const pages = await (await browser.newContext({ viewport: { width: 1280, height: 1000 }, acceptDownloads: true })).newPage();
+  pages.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+  await pages.goto(`http://localhost:${pagesPort}/#/import`);
+  await pages.getByRole('button', { name: 'Export this library' }).waitFor({ timeout: 15000 });
+  await pages.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+    const write = async (dir, name, text) => {
+      const w = await (await (await root.getDirectoryHandle(dir, { create: true })).getFileHandle(name, { create: true })).createWritable();
+      await w.write(text);
+      await w.close();
+    };
+    await write('notes', 'from-pages.md', '---\ntitle: From Pages\n---\n\nKept in the browser alone.\n');
+    await write('notes', 'plan.md', '---\ntitle: Plan at Pages\n---\n');
+  });
+  const [archive] = await Promise.all([pages.waitForEvent('download'), pages.getByRole('button', { name: 'Export this library' }).click()]);
+  const zip = join(dir, 'library.zip');
+  await archive.saveAs(zip);
+  check(archive.suggestedFilename() === 'library.zip' && readFileSync(zip).subarray(0, 2).toString() === 'PK', 'a library at another address exported as one zip');
+  await a.goto(`${base}/#/import`);
+  await a.locator('input[type=file][accept^=".zip"]').setInputFiles(zip);
+  check(await seen(a.getByText(/Took \d+ files? in from library\.zip; \d+ left as this library has them/)), 'the stack’s app takes it in, leaving what it has');
+  check(await seen(a.getByText(/archive's differ: .*notes\/plan\.md/)), 'naming a page it holds otherwise');
+  let moved = false;
+  for (let i = 0; i < 150 && !moved; i++) {
+    await a.waitForTimeout(200);
+    moved = existsSync(join(library, 'notes', 'from-pages.md'));
+  }
+  check(
+    moved && readFileSync(join(library, 'notes', 'plan.md'), 'utf8').includes('Plan B'),
+    'the page only Pages had reached the space’s folder within 30 s, the space’s own left',
+  );
+  await pages.context().close();
 
   // ── another space of the server, a repository of its own ───────────────────────────────────────────────────────────
   await a.goto(`${base}/#/repositories`);

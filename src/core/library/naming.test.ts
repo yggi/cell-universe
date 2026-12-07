@@ -18,7 +18,7 @@ const f = (o: Partial<Features>): Features => ({
 });
 const kick = f({ attackMs: 2, fallDb: 40, tailDb: -60, seconds: 0.4, lowShare: 0.7, centroidHz: 120, sustain: 0.1 });
 
-describe('names and tags suggested (decision 083)', () => {
+describe('names and tags suggested (decision 084)', () => {
   it('names a sound by its role and its note', () => {
     expect(soundWord(kick)?.word).toBe('kick');
     expect(soundWord(f({ pitchHz: 110, lowShare: 0.6 }))?.word).toBe('bass a2');

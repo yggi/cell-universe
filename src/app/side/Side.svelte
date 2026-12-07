@@ -5,7 +5,7 @@
   import Icon from '../Icon.svelte';
   import { sidebar, TAB_NAMES } from '../sidebar.svelte';
   import AudioTab from './AudioTab.svelte';
-  import LogTab from './LogTab.svelte';
+  import SystemTab from './SystemTab.svelte';
   import MidiTab from './MidiTab.svelte';
   import SideTabs from './SideTabs.svelte';
 
@@ -24,7 +24,7 @@
     {#if sidebar.tab === 'context'}<Context />
     {:else if sidebar.tab === 'audio'}<AudioTab />
     {:else if sidebar.tab === 'midi'}<MidiTab />
-    {:else}<LogTab />{/if}
+    {:else}<SystemTab />{/if}
   </div>
 </div>
 

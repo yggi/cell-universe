@@ -43,6 +43,7 @@ import { connectMidi, midiGranted, type Midi } from '../web/local/midi';
 import { audioPorts, listsAudio, onAudioChange } from '../web/local/audio';
 import { now, session } from './session.svelte';
 import { change } from './changes.svelte';
+import { setFirmware } from './pages.svelte';
 import { channelsSet } from './drivers/channels';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
@@ -432,6 +433,8 @@ class Devices {
     const at = now();
     this.live = { ...this.live, [page.name]: { state, at } };
     const snap = await this.keep(page, state, at);
+    // the release it said it runs kept on its page, as last read (decision 077)
+    if (state.firmware && state.firmware !== page.firmware) await setFirmware(page, state.firmware, `${page.title} runs ${state.firmware}, as read.`);
     const kept = snap.files.filter((f) => f.path.endsWith('.md')).length - 1;
     const slots = state.placements.length;
     session.said = `Read ${page.title}: saved ${snap.name}${slots ? ` (${slots} slot${slots === 1 ? '' : 's'})` : ''}${kept ? `, and kept ${kept} new item${kept === 1 ? '' : 's'}` : ''}.`;

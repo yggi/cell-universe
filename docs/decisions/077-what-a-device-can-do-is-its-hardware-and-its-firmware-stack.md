@@ -60,6 +60,14 @@ That holds while a device runs its vendor's firmware at one version. It doesn't 
 ## Consequences
 
 - **Each driver splits into hardware and a stock line:** `Driver` becomes the fold's output. The three drivers with hardware (Circuit Tracks, EP-133, L6max) are rewritten as a hardware and a stock line of one release, with no change in behaviour. Their releases' deltas are then added as they are read.
+- **Built (cell-universe#86 steps 1 and 2):**
+  - The Circuit Tracks, the EP-133 and the L6 and L6max are hardware on stock lines based on `midi@1.0` (decision 081): `novation-circuit-tracks@1.2`, the latest Novation announced; `te-ep-133@unread` and `zoom-livetrak-<model>@unread`, any version.
+  - Each takes from MIDI 1.0 only what its maker documents: Novation and Zoom document no identity reply, so their lines remove `identity`; the L6s are played no notes, so theirs remove `notes`; the Circuit Tracks' and the EP-133's remote controls replace `notes`.
+  - What they did is unchanged, but for MIDI 1.0's "heard in the MIDI log" now among their capabilities, and the remote control's row first.
+  - A feature may give the driver nothing to show (its clock, its parameters), and the fold gathers parameters from every feature.
+  - What a unit runs is read (the EP-133's `GREET` `os_version`, as ep133-sysex parses it), said on its page (Say…), or assumed, and shown so; a read writes it to the page as `firmware:` with an Undo.
+  - A release its driver doesn't know is shown as taken for its own, so it is offered nothing more (`firmwareKnown`); folding a page's own release waits for a line with more than one.
+  - Still to do: the words for the hub's glossary; Circuit Hacks as a line (step 3); firmware pages (step 4); the FM-1 (step 5).
 - **Circuit Hacks becomes a line:** its features are read from its repository at a commit first, before anything is sent that only it answers.
 - **The FM-1 comes after:** its hardware and M-VAVE's V15 are first a planned driver (it is in `planned.ts`). Then FM-1 Open, Felucca and X0X follow as lines, each read from its own repository.
 - **New words** go to the hub's glossary before files carry them: _firmware line_, _delta_ and _feature_ (this sense; cells and webmidi use _feature_ loosely), and _hardware_ as the driver's half.

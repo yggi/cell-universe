@@ -144,6 +144,11 @@ describe('a page', () => {
     }
   });
 
+  it('reads the firmware a device runs as <line>@<version>, and names one that isn’t (decision 077)', () => {
+    expect(page('d', `---\nkind: device\ndriver: ep-133\nfirmware: te-ep-133@2.5.1\n---\n`)).toMatchObject({ firmware: 'te-ep-133@2.5.1' });
+    expect(problems(`---\nkind: device\ndriver: ep-133\nfirmware: OS 2.5\n---\n`)).toEqual([{ line: 4, message: expect.stringContaining('<line>@<version>') }]);
+  });
+
   it('keeps keys it does not know, in their order', () => {
     const p = page('s', `---\nkind: device\ndriver: ep133\nmine: 3\nserial: "A1"\n---\n`);
     expect(Object.keys(p.meta)).toEqual(['kind', 'driver', 'mine', 'serial']);

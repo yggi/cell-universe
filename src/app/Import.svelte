@@ -10,6 +10,7 @@
   import { route } from './route.svelte';
   import { now, session } from './session.svelte';
   import { keep } from './changes.svelte';
+  import { exportLibrary, takeLibrary } from './archive';
   import { importMultitrack } from './multitrack.svelte';
 
   let pack = $state<Pack | null>(null);
@@ -279,6 +280,27 @@
       <code>ko133.trace/1</code> captures.
     </p>
     <label class="file"><input type="file" accept=".json,application/json" multiple disabled={session.busy || !session.library} onchange={addTraces} /></label>
+  </section>
+
+  <section>
+    <h2>A library's archive</h2>
+    <p class="soft">
+      A whole library as one zip, from the app at another address (this browser keeps each address's library apart): what this library lacks is added, what it has is left as it is.
+      Undo takes it out again.
+    </p>
+    <label class="file">
+      <input
+        type="file"
+        accept=".zip,application/zip"
+        disabled={session.busy || !session.library}
+        onchange={(e) => {
+          const input = e.currentTarget;
+          const f = input.files?.[0];
+          if (f) void takeLibrary(f).finally(() => (input.value = ''));
+        }}
+      />
+    </label>
+    <div class="row"><button disabled={session.busy || !session.library} onclick={exportLibrary}>Export this library</button></div>
   </section>
 
   <section>

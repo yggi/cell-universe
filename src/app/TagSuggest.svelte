@@ -1,7 +1,7 @@
 <script lang="ts">
   // The tags a recording's features suggest, under its own (decision 033): each a chip that adds it, its reason on
   // hover and in the list below; Add all takes the measures and leaves the guesses. Measured in a worker. With them the
-  // titles and the tags of its name the naming engine suggests (decision 083), a title taken by a tap with an Undo.
+  // titles and the tags of its name the naming engine suggests (decision 084), a title taken by a tap with an Undo.
   import type { Features, ItemPage } from '../core';
   import { suggestFor } from '../core';
   import { addTags, retitle } from './pages.svelte';

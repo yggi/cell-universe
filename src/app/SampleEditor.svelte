@@ -119,7 +119,7 @@
   /** The person's own word on each slice: its title, its tags, whether it is left out; forgotten when the count changes. */
   let sliceEdits = $state<{ count: number; list: { name?: string; tags?: Set<string>; off?: boolean }[] }>({ count: 0, list: [] });
   let tab = $state<Tab>('edit');
-  /** The gain envelope's points placed and dragged on the waveform (decision 083), instead of the trim and the cuts. */
+  /** The gain envelope's points placed and dragged on the waveform (decision 084), instead of the trim and the cuts. */
   let shaping = $state(false);
   /** The gain point chosen: its curve and level in the Edit tab. */
   let point = $state<number | undefined>(undefined);
@@ -210,7 +210,7 @@
   const changed = $derived(new Set(changes.map((c) => c.key)));
   // The selection's pitch, for the harmonograph's fork across; worked out only while the harmonograph shows.
   const pitch = $derived(under === 'harmonograph' && decoded ? selectionPitch(decoded.mono, rate, start, end) : undefined);
-  /** The recording's markers, found a stretch at a time once the sheet is open and the kinds rest (decision 083). */
+  /** The recording's markers, found a stretch at a time once the sheet is open and the kinds rest (decision 084). */
   let marks = $state.raw<Marker[]>([]);
   $effect(() => {
     const mono = decoded?.mono;
@@ -230,7 +230,7 @@
     timer = setTimeout(run, 60);
     return () => clearTimeout(timer);
   });
-  /** What the recording sounds like, for the titles suggested (decision 083): measured in a worker, as its tags are. */
+  /** What the recording sounds like, for the titles suggested (decision 084): measured in a worker, as its tags are. */
   let features = $state.raw<Features | undefined>(undefined);
   $effect(() => {
     const p = page;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lazyFiles, LAZY, mergePage, NEVER_SYNCED, planSync, syncSides, type Laziness, type Side, type SyncState } from './mirror';
+import { ChangedSince, lazyFiles, LAZY, mergePage, NEVER_SYNCED, planSync, syncSides, type Expect, type Laziness, type Side, type SyncState } from './mirror';
 
 /** A side in memory: its token a counter bumped on every write, as a file's modification time would be. */
 function memory(label: string, files: Record<string, string> = {}): Side & { files: Map<string, Uint8Array>; tokens: Map<string, string> } {
@@ -7,6 +7,12 @@ function memory(label: string, files: Record<string, string> = {}): Side & { fil
   const enc = new TextEncoder();
   const fs = new Map<string, Uint8Array>(Object.entries(files).map(([p, t]) => [p, enc.encode(t)]));
   const tokens = new Map([...fs.keys()].map((p) => [p, `${label}${++clock}`]));
+  // as SilverBullet's If-None-Match and If-Match on its sha256 do, and a folder's check of its token
+  const check = (p: string, e?: Expect) => {
+    if (!e) return;
+    const held = fs.get(p);
+    if ('absent' in e ? held !== undefined : held === undefined || tokens.get(p) !== e.token || (e.hash !== undefined && e.hash !== hashOf(held))) throw new ChangedSince(p, label);
+  };
   return {
     label,
     files: fs,
@@ -17,18 +23,24 @@ function memory(label: string, files: Record<string, string> = {}): Side & { fil
       if (!d) throw new Error(`${label} has no ${p}`);
       return d;
     },
-    put: async (p, d) => {
+    put: async (p, d, e) => {
+      check(p, e);
       fs.set(p, d);
       const t = `${label}${++clock}`;
       tokens.set(p, t);
       return t;
     },
-    remove: async (p) => {
+    remove: async (p, e) => {
+      check(p, e);
       fs.delete(p);
       tokens.delete(p);
     },
   };
 }
+
+/** A stand-in for SHA-256: the text itself, so a test reads what a hash was taken of. */
+const hashOf = (d: Uint8Array) => `#${new TextDecoder().decode(d)}`;
+const hash = async (d: Uint8Array) => hashOf(d);
 
 const text = (side: { files: Map<string, Uint8Array> }, p: string) => new TextDecoder().decode(side.files.get(p));
 const change = async (side: Side, p: string, t: string) => side.put(p, new TextEncoder().encode(t));
@@ -123,7 +135,7 @@ describe('two sides synced', () => {
     expect(first.report).toMatchObject({ toMirror: ['recordings/kick.md', 'universe.md'], toHome: ['notes.md'], conflicts: [] });
     expect([...home.files.keys()].sort()).toEqual(['notes.md', 'recordings/kick.md', 'universe.md']);
     const again = await sync(home, mirror, first.state);
-    expect(again.report).toEqual({ toMirror: [], toHome: [], deleted: [], merged: [], conflicts: [] });
+    expect(again.report).toEqual({ toMirror: [], toHome: [], deleted: [], merged: [], conflicts: [], later: [] });
     expect(again.state).toEqual(first.state);
   });
 
@@ -189,7 +201,7 @@ describe('a home that leaves attachments on the mirror until wanted (decision 06
     expect(first.state.entries['kick.wav']).toEqual({ home: LAZY + mirror.tokens.get('kick.wav'), mirror: mirror.tokens.get('kick.wav') });
     expect([...lazyFiles(first.state)]).toEqual([['kick.wav', mirror.tokens.get('kick.wav')]]);
     const again = await syncLazy(home, counted, first.state);
-    expect(again.report).toEqual({ toMirror: [], toHome: [], deleted: [], merged: [], conflicts: [] });
+    expect(again.report).toEqual({ toMirror: [], toHome: [], deleted: [], merged: [], conflicts: [], later: [] });
   });
 
   it('follows a changed attachment by its token, lets go of one the mirror deleted, and sends one made at home', async () => {
@@ -216,5 +228,81 @@ describe('a home that leaves attachments on the mirror until wanted (decision 06
       { path: 'kick.wav', on: 'mirror' },
     ]);
     expect([...mirror.files.keys()]).toEqual(['universe.md']);
+  });
+});
+
+describe('a write never overwrites a change made since the sync listed it (cell-universe#104)', () => {
+  /** A side another writer changes between the sync's listing and its first write or deletion there. */
+  function racing(side: ReturnType<typeof memory>, path: string, to: string | null) {
+    let done = false;
+    const race = async () => {
+      if (done) return;
+      done = true;
+      if (to === null) (side.files.delete(path), side.tokens.delete(path));
+      else (side.files.set(path, new TextEncoder().encode(to)), side.tokens.set(path, 'theirs'));
+    };
+    return {
+      ...side,
+      put: async (p: string, d: Uint8Array, e?: Expect) => (await race(), side.put(p, d, e)),
+      remove: async (p: string, e?: Expect) => (await race(), side.remove(p, e)),
+    };
+  }
+
+  it('keeps each file’s hash, and sends it with the next write', async () => {
+    const home = memory('h', { 'a.md': 'one' });
+    const mirror = memory('m');
+    const first = await syncSides(home, mirror, NEVER_SYNCED, undefined, undefined, hash);
+    if ('problem' in first) throw new Error(first.problem);
+    expect(first.state.entries['a.md']!.hash).toBe('#one');
+    const seen: (Expect | undefined)[] = [];
+    const watched = { ...mirror, put: (p: string, d: Uint8Array, e?: Expect) => (seen.push(e), mirror.put(p, d, e)) };
+    await change(home, 'a.md', 'two');
+    await change(home, 'b.md', 'new');
+    const r = await syncSides(home, watched, first.state, undefined, undefined, hash);
+    if ('problem' in r) throw new Error(r.problem);
+    expect(seen).toEqual([{ token: expect.any(String), hash: '#one' }, { absent: true }]);
+    expect(text(mirror, 'a.md')).toBe('two');
+  });
+
+  it('a page changed on the mirror after it was listed is left, named, and merged by the next sync', async () => {
+    const home = memory('h', { 'a.md': '---\ntitle: A\n---\n' });
+    const mirror = memory('m');
+    const first = await syncSides(home, mirror, NEVER_SYNCED, undefined, undefined, hash);
+    if ('problem' in first) throw new Error(first.problem);
+    await change(home, 'a.md', '---\ntitle: A\ntags: [x]\n---\n');
+    const r = await syncSides(home, racing(mirror, 'a.md', '---\ntitle: A\n---\n\nWritten in SilverBullet.\n'), first.state, undefined, undefined, hash);
+    if ('problem' in r) throw new Error(r.problem);
+    expect(r.report.conflicts).toEqual([]);
+    expect(r.report.later).toEqual([{ path: 'a.md', why: expect.stringContaining('changed on m since the sync listed it') }]);
+    expect(text(mirror, 'a.md')).toContain('Written in SilverBullet.');
+    // the next sync sees both changes and merges them
+    const next = await syncSides(home, mirror, r.state, undefined, undefined, hash);
+    if ('problem' in next) throw new Error(next.problem);
+    expect(next.report.merged).toEqual(['a.md']);
+    expect(text(mirror, 'a.md')).toBe('---\ntitle: A\ntags: [x]\n---\n\nWritten in SilverBullet.\n');
+  });
+
+  it('a deletion of a file changed since is refused, and the next sync brings it back', async () => {
+    const home = memory('h', { 'a.wav': 'take', 'universe.md': 'u' });
+    const mirror = memory('m');
+    const first = await syncSides(home, mirror, NEVER_SYNCED, undefined, undefined, hash);
+    if ('problem' in first) throw new Error(first.problem);
+    await home.remove('a.wav');
+    const r = await syncSides(home, racing(mirror, 'a.wav', 'a better take'), first.state, undefined, undefined, hash);
+    if ('problem' in r) throw new Error(r.problem);
+    expect(r.report.deleted).toEqual([]);
+    expect(text(mirror, 'a.wav')).toBe('a better take');
+    const next = await syncSides(home, mirror, r.state, undefined, undefined, hash);
+    if ('problem' in next) throw new Error(next.problem);
+    expect(text(home, 'a.wav')).toBe('a better take');
+  });
+
+  it('a file new at home that appeared on the mirror meanwhile is not overwritten', async () => {
+    const home = memory('h', { 'n.md': 'mine' });
+    const mirror = memory('m', { 'other.md': 'x' });
+    const r = await syncSides(home, racing(mirror, 'n.md', 'theirs'), NEVER_SYNCED, undefined, undefined, hash);
+    if ('problem' in r) throw new Error(r.problem);
+    expect(text(mirror, 'n.md')).toBe('theirs');
+    expect(r.report.later.map((c) => c.path)).toEqual(['n.md']);
   });
 });

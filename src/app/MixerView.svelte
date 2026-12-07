@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A multitrack's mixer (decision 083): a strip a track, its gain, its pan, mute and solo, and the master's gain; the
+  // A multitrack's mixer (decision 084): a strip a track, its gain, its pan, mute and solo, and the master's gain; the
   // mix heard as it stands, kept on the page as the bundle's `mix` with an Undo, and bounced into a stereo recording of
   // its own, 32-bit float. Each track sounds through its own recipe, so a track is trimmed or shaped on its own page.
   import { untrack } from 'svelte';

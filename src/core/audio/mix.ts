@@ -1,5 +1,5 @@
 /**
- * A multitrack mixed into a stereo recording (decision 083): each track its file through its own page's recipe, kept
+ * A multitrack mixed into a stereo recording (decision 084): each track its file through its own page's recipe, kept
  * in its channels, at the mix's rate, its gain, its pan (a mono track by an equal-power law, −3 dB each side at the
  * centre; a stereo track balanced, both sides whole at the centre), muted or soloed (where any track is soloed, only the
  * soloed play), the whole by the mix's gain. Pure: the files in, two channels out; the same files and mix always make

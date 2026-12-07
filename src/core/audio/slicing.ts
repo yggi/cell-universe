@@ -96,7 +96,7 @@ export interface SliceInfo {
   readonly peakDb: number;
   readonly pitchHz?: number;
   readonly tags: readonly Suggestion[];
-  /** A word for what it sounds like (`kick`, `snare`, `hat`, `pluck a3`, `hit`: decision 083's engine), or none. */
+  /** A word for what it sounds like (`kick`, `snare`, `hat`, `pluck a3`, `hit`: decision 084's engine), or none. */
   readonly word?: string;
 }
 

@@ -1,5 +1,5 @@
 /**
- * What is worth marking on a recording's picture (decision 083): its loudest moment, where it clips, where it falls
+ * What is worth marking on a recording's picture (decision 084): its loudest moment, where it clips, where it falls
  * silent, where a sound starts, and an offset from zero. Each a marker at a frame (a span where it lasts), with a word
  * and what was measured, so the editor draws, lists and jumps to them; nothing here changes the recording.
  */

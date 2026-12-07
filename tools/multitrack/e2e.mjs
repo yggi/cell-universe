@@ -1,4 +1,4 @@
-// A multitrack in headless Chromium (decision 083), run by hand, not by verify (about 20 s): a project folder named as
+// A multitrack in headless Chromium (decision 084), run by hand, not by verify (about 20 s): a project folder named as
 // a Zoom LiveTrak L6max writes one (`RECORDER/250512_193000/`: TRACK01_01.wav and TRACK02_01.wav mono, TRACK05_ST_01.wav
 // stereo, MASTER_01.wav, a project file not read; 48 kHz 32-bit float as the manual says) imported from Import; its
 // page a bundle of layout multitrack with its tracks in channel order and the master apart; the mixer heard, track 2

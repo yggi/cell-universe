@@ -1,5 +1,5 @@
 /**
- * The colour a recording's sound casts (decision 083): along its time, each column the hue of the pitch it holds (by
+ * The colour a recording's sound casts (decision 084): along its time, each column the hue of the pitch it holds (by
  * the hub's pitch-colour contract, through cell-ui), as saturated as the pitch is clear and the column loud, so a note
  * casts its shade and noise or silence stays grey. Measured a few columns at a time, so a long view never holds the
  * page: `step` measures the next ones and says whether any are left.

@@ -1,4 +1,4 @@
-# 083 · A recording's hull, a multitrack's mix, and names suggested
+# 084 · A recording's hull, a multitrack's mix, and names suggested
 
 **Date:** 2026-12-07 · **Status:** proposed (the owner, 2026-12-07: "build out the naming to a general-purpose name (and tag) suggestion engine, check for other places to use it. check if we can use the chromatic hue in the waveform viewer. note pitches cast a shade in their hue, noise mixes to grey/white naturally. also, a system of markers for peaks, clipping etc. also, a generalized fade/hull-curve system. add points to control the gain. also, have a look how it works for stereo and multi-track, think about creating a stereo mix from a multi-track recording, as a mutable recipe and rendered into a bounce (project/multi-track format of the L6max as starting point)"; format version 6 and a mix page chosen by the owner when asked) · Amends [075](075-an-effect-in-a-recipe-and-a-file-overwritten.md)'s recipe, [082](082-the-editor-held-in-view-its-cuts-named-by-sound.md)'s names and [033](033-tags-suggested-from-features.md)'s suggestions
 
