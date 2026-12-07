@@ -1,8 +1,9 @@
 // The app kept up to date without a manual refresh (cell-universe#60: an installed app has no refresh, and the shell no
-// longer scrolls to pull one). The build says what it is (`VITE_BUILD`, and `version.json` beside it); the open app asks
+// longer scrolls to pull one). The build says what it is (`BUILD_ID`, and `version.json` beside it); the open app asks
 // for `version.json` when it comes back to the front and every 10 minutes. A newer build is said with a Reload, and taken
 // by itself as soon as the app is out of sight or back in front with nothing going on: nothing playing, recording,
 // reading, pulling, working or asked. Reload is also in the palette and in the log tab, for any time.
+import { BUILD_ID } from './build';
 import { devices } from './devices.svelte';
 import { dialogs } from './dialogs.svelte';
 import { notify } from './notify.svelte';
@@ -14,7 +15,7 @@ const EVERY_MS = 10 * 60 * 1000;
 
 class Update {
   /** This build, as the bundle says. */
-  readonly build: string = import.meta.env.VITE_BUILD ?? 'dev';
+  readonly build: string = BUILD_ID;
   /** A newer build found on the server, if any. */
   newer = $state<string | undefined>(undefined);
   #said = false;

@@ -137,8 +137,11 @@ try {
     !history.isError && /"by": ?"agent"/.test(history.content[0].text) && /"undone": ?true/.test(history.content[0].text),
     'library_changes lists the agent’s changes, one undone',
   );
-  await page.locator('header.bar').getByRole('button', { name: /^Log/ }).click();
-  check(await page.getByRole('list', { name: 'Changes' }).getByText('by the agent').first().isVisible(), 'the log tab lists them, marked as the agent’s');
+  await page
+    .locator('header.bar')
+    .getByRole('button', { name: /^System/ })
+    .click();
+  check(await page.getByRole('list', { name: 'Changes' }).getByText('by the agent').first().isVisible(), 'the system tab lists them, marked as the agent’s');
   await page.keyboard.press('Escape');
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+z');

@@ -1,18 +1,23 @@
 // The right pane (decision 076, after 017 and 034): four tabs, each one of the bar's icons, the context, the audio, the
-// MIDI and the log. An icon opens its tab, or closes the pane when its tab is already showing; which tab and whether the
+// MIDI and the system. An icon opens its tab, or closes the pane when its tab is already showing; which tab and whether the
 // pane is open are kept in this browser. A screen with no room for the pane opens it as a drawer.
 import { contextFixed } from './layout.svelte';
 import { keepText, keptText } from './kept';
 
-export const TABS = ['context', 'audio', 'midi', 'log'] as const;
+export const TABS = ['context', 'audio', 'midi', 'system'] as const;
 export type Tab = (typeof TABS)[number];
 
-export const TAB_NAMES: Readonly<Record<Tab, string>> = { context: 'Context', audio: 'Audio', midi: 'MIDI', log: 'Log' };
+export const TAB_NAMES: Readonly<Record<Tab, string>> = { context: 'Context', audio: 'Audio', midi: 'MIDI', system: 'System' };
 
 const isTab = (t: unknown): t is Tab => (TABS as readonly unknown[]).includes(t);
+/** The tab kept in this browser; the system tab was the log's until it took the build and the way to Settings. */
+const keptTab = (): Tab => {
+  const t = keptText('side-tab');
+  return t === 'log' ? 'system' : isTab(t) ? t : 'context';
+};
 
 class Sidebar {
-  tab = $state<Tab>(isTab(keptText('side-tab')) ? (keptText('side-tab') as Tab) : 'context');
+  tab = $state<Tab>(keptTab());
   /** Whether the pane stands beside the view, on a screen with room for it. */
   open = $state(keptText('side-open') !== 'no');
   /** Whether the drawer is open, on a screen without room. */

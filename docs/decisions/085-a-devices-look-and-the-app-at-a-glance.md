@@ -16,16 +16,16 @@ The device cards looked "still a bit bland": the owner asked for "a driver-suppl
 2. **A part may be tied to the driver's parameters** (decision 074): a knob turned and a fader set where its value is known, a button lit while its switch is on; pads and keys light as notes pass on the device's ports, both ways, from the MIDI log's tap (`src/app/activity.svelte.ts`), the clock's ticks left out.
 3. **The app draws it once, as the device's icon** (`src/app/item/DeviceIcon.svelte`): in a card's head, a pill, a device's own page and a setup's node; dim while the device isn't there, a light while it is (amber as a message passes), a ring while it is read.
 4. **A list's key is never a value that may repeat**: tags, facts, problems and suggestions are keyed by their place; a constant list may still key by its value.
-5. **Notices never pile up**: the same said again while it shows is one toast, counted; one toast that stays until dismissed is shown at a time, the older kept in the log's list.
-6. **The log's icon says how the app stands**: red with a problem or an error not yet read, amber with a warning, green when all is well, the number of problems on it; the Problems section is there only while there are some. **The MIDI icon** is green while devices answer, how many in its title.
-7. **The app keeps itself current**: each build names itself in `version.json`; the open app asks for it when it comes back to the front and every 10 minutes, says a newer one with a Reload, and takes it by itself when it is out of sight or back in front with nothing going on (nothing playing, recording, read, pulled, working or asked). Reload is in the palette and in the log tab's App section, beside the build.
+5. **Notices never pile up**: the same said again while it shows is one toast, counted; one toast that stays until dismissed is shown at a time, the older kept in the system tab's list.
+6. **The system tab's icon says how the app stands**: red with a problem or an error not yet read, amber with a warning, green when all is well, the number of problems on it; the Problems section is there only while there are some. **The MIDI icon** is green while devices answer, how many in its title.
+7. **The app keeps itself current**: each build names itself in `version.json`; the open app asks for it when it comes back to the front and every 10 minutes, says a newer one with a Reload, and takes it by itself when it is out of sight or back in front with nothing going on (nothing playing, recording, read, pulled, working or asked). Reload is in the palette and in the system tab's Build section; the build's word is its commit and when it was built (`BUILD_ID`, beside decision 076's `BUILD`).
 8. **The L6max's scene D is Program Change 3**, the next after C, which a third party sends and the chart doesn't state, offered as A–C are (decision 056).
 
 ## Why
 
 - **A picture tells devices apart before words do**, and showing what is known of a device where it is listed (a fader's level, a mute) makes the state of decision 074 visible without opening its page.
 - **The look is hardware**, as its jacks are (decision 077): no firmware changes how a unit looks, so it lives beside its ports, its jacks and its recovery.
-- **One alarm at a time stays readable**: an error that stays is meant to be read; a stack of them hides the newest, and the log keeps them all.
+- **One alarm at a time stays readable**: an error that stays is meant to be read; a stack of them hides the newest, and the system tab keeps them all.
 - **An installed app must never need a hand to refresh**: the owner can't, and a stale build hides fixes already merged.
 - **A program change only recalls a scene**: it overwrites nothing the unit keeps, so trying the next number is safe (decision 004's way back is the scene itself).
 
