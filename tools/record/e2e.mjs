@@ -283,7 +283,8 @@ try {
   if (!(await page.locator('.editor .graph canvas').isVisible())) fail.push('the editor shows no spectrogram');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/editor.png`, fullPage: true });
   // The harmonograph under the waveform: the take is noise, so its forks stay on C4 and G4, and it draws what plays.
-  await page.getByRole('combobox', { name: 'Under the waveform' }).selectOption('harmonograph');
+  await page.getByRole('button', { name: 'Under the waveform' }).click();
+  await page.getByRole('menuitemradio', { name: /^Harmonograph/ }).click();
   await page.getByRole('button', { name: /^(The edit|Play)$/ }).click();
   await page.locator('.editor .figure canvas').first().waitFor();
   const tuned = await page.locator('.editor .figure p.tuned').textContent();
@@ -295,7 +296,8 @@ try {
     await page.locator('.editor .figure').screenshot({ path: `${process.env.SHOTS}/harmonograph.png` });
   }
   // The scalogram under the waveform, computed in cell-ui's worker (cell-universe#15).
-  await page.getByRole('combobox', { name: 'Under the waveform' }).selectOption('scalogram');
+  await page.getByRole('button', { name: 'Under the waveform' }).click();
+  await page.getByRole('menuitemradio', { name: /^Scalogram/ }).click();
   await page.locator('.editor .graph canvas').first().waitFor();
   await page.locator('.editor .graph [role=status]').waitFor({ state: 'detached', timeout: 15000 });
   step('scalogram: drawn');

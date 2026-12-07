@@ -63,6 +63,7 @@
   --cell-ui-accent: var(--accent);
   --cell-ui-accent-ink: var(--accent-ink);
   --cell-ui-accent-soft: var(--accent-soft);
+  --cell-ui-cool: var(--k-static);
   --cell-ui-ok: var(--ok);
   --cell-ui-look: var(--look);
   --cell-ui-spectrum: var(--spectrum);

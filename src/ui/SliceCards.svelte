@@ -1,19 +1,26 @@
 <script lang="ts" module>
-  import type { SliceInfo } from '../core';
+  /** What was measured of a slice: its peak, its pitch, the tags its sound suggests and why. */
+  export interface SliceFacts {
+    readonly peakDb: number;
+    readonly pitchHz?: number | undefined;
+    readonly tags: readonly { readonly tag: string; readonly why: string }[];
+  }
 
-  /** A slice as a card shows it: the editor's chop (decision 082) or the recorder's rolling buffer (decision 090). */
+  /** A slice as a card shows it: an editor's chop or a recorder's rolling buffer. */
   export interface SliceCard {
     readonly key: string | number;
     readonly seconds: number;
     readonly name: string;
     /** The name made for it, when the person changed it. */
     readonly made?: string;
-    readonly info?: SliceInfo | undefined;
+    /** Said in the name's field while it is empty. */
+    readonly placeholder?: string;
+    readonly info?: SliceFacts | undefined;
     /** The tags ticked: they go on its page. */
     readonly tags?: ReadonlySet<string>;
     /** Left out: not saved. */
     readonly off?: boolean;
-    /** How the rolling buffer holds it (decision 090). */
+    /** How a rolling buffer holds it. */
     readonly standing?: 'held' | 'soon' | 'gone' | 'kept';
     /** A word on where it stands, after its facts. */
     readonly says?: string;
@@ -23,19 +30,20 @@
 </script>
 
 <script lang="ts">
-  // The slices as a row of cards under the pictures (decisions 082, 090 and 092), the sample editor's and the sample
-  // recorder's alike: each its number, its name, its length, peak and pitch, and what it does: heard from its number,
-  // chosen by a tap, named, tagged and left out in the editor; kept by hand in the recorder while its buffer holds it,
-  // where a card soon let go is amber and one gone faint. The card chosen carries the hairline (decision 089) and is
-  // kept in view as it changes.
-  import Hairline from '../ui/Hairline.svelte';
-  import Icon from './Icon.svelte';
+  // The slices as a row of cards under the pictures (cell-universe decisions 082, 090, 092 and 093, staged for
+  // cell-ui's ui layer, decision 061), an editor's and a recorder's alike: each its number, its name, its length, peak
+  // and pitch, and what it does: heard from its number, chosen by a tap, named and tagged, left out in an editor, kept by
+  // hand in a recorder while its buffer holds it, where a card soon let go is amber and one gone faint. The card chosen
+  // carries the hairline and is kept in view as it changes; with `follow`, the newest is kept in view as cards come.
+  import Glyph from './Glyph.svelte';
+  import Hairline from './Hairline.svelte';
 
   let {
     slices,
     selected,
     label = 'Slices',
     empty,
+    follow = false,
     onplay,
     onchoose,
     onname,
@@ -49,6 +57,8 @@
     label?: string;
     /** Said while there are none. */
     empty?: string;
+    /** The newest card kept in view as cards come, unless one is chosen. */
+    follow?: boolean;
     onplay: (i: number) => void;
     onchoose?: (i: number) => void;
     onname?: (i: number, name: string) => void;
@@ -65,6 +75,13 @@
     if (selected === undefined || !strip) return;
     strip.querySelector<HTMLElement>(`[data-slice="${selected}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   });
+  // and the newest, while none is chosen and the person has not scrolled back
+  $effect(() => {
+    const n = slices.length;
+    if (!follow || selected !== undefined || !strip || !n) return;
+    const s = strip;
+    if (s.scrollWidth - s.clientWidth - s.scrollLeft < 240) s.scrollTo({ left: s.scrollWidth, behavior: 'smooth' });
+  });
 </script>
 
 <div class="cards" class:tagged={!!ontag} bind:this={strip} role="list" aria-label={label}>
@@ -72,13 +89,15 @@
     <div class="card {s.standing ?? ''}" class:sel={selected === i} class:off={s.off} class:open={s.open} role="listitem" data-slice={i}>
       <div class="top">
         <button class="play" onclick={() => onplay(i)} aria-label="Hear slice {i + 1}" title="Hear it{i < 9 ? ` (${i + 1})` : ''}" disabled={s.standing === 'gone'}>
-          <Icon name="play" /><b>{i + 1}</b>
+          <Glyph shape="play" /><b>{i + 1}</b>
         </button>
         {#if onname}
           <input
             class="name"
             value={s.name}
+            placeholder={s.placeholder}
             aria-label="Slice {i + 1}'s title"
+            onfocus={() => onchoose?.(i)}
             onchange={(e) => onname(i, e.currentTarget.value)}
             title={s.made && s.name !== s.made ? `Made: ${s.made}` : 'Named from its sound'}
           />
@@ -98,16 +117,21 @@
             aria-label="Keep slice {i + 1}"
             title={s.standing === 'kept' ? 'Kept' : s.standing === 'gone' ? 'Left the buffer' : 'Keep it, with its margins'}
           >
-            <Icon name={s.standing === 'kept' ? 'check' : 'import'} />
+            <Glyph shape={s.standing === 'kept' ? 'check' : 'keep'} />
           </button>
         {/if}
       </div>
-      <div class="facts num">
+      {#snippet facts()}
         <span>{len(s.seconds)}{s.open ? '…' : ''}</span>
         {#if s.info && s.info.peakDb > -Infinity}<span>{s.info.peakDb.toFixed(1)} dB</span>{/if}
         {#if s.info?.pitchHz}<span>{s.info.pitchHz.toFixed(0)} Hz</span>{/if}
         {#if s.says ?? s.standing}<span class="says">{s.says ?? WORD[s.standing!]}</span>{/if}
-      </div>
+      {/snippet}
+      {#if onname && onchoose}
+        <button class="facts num as-choose" onclick={() => onchoose(i)} aria-label="Choose slice {i + 1}" aria-pressed={selected === i}>{@render facts()}</button>
+      {:else}
+        <div class="facts num">{@render facts()}</div>
+      {/if}
       {#if ontag}
         <div class="tags">
           {#if s.info}
@@ -150,20 +174,20 @@
     gap: 0.3rem;
     padding: 0.4rem 0.45rem 0.45rem;
     overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--raise);
+    border: 1px solid var(--cell-ui-line);
+    border-radius: var(--cell-ui-radius);
+    background: var(--cell-ui-raise);
     scroll-snap-align: start;
     transition:
-      border-color 120ms var(--ease),
-      opacity 200ms var(--ease);
+      border-color 120ms var(--cell-ui-ease),
+      opacity 200ms var(--cell-ui-ease);
   }
   .tagged .card {
     flex: 1 0 13.5rem;
     max-width: 19rem;
   }
   .card.sel {
-    border-color: var(--line-strong);
+    border-color: var(--cell-ui-line-strong);
   }
   .card.off,
   .card.gone {
@@ -176,13 +200,13 @@
     border-style: dashed;
   }
   .card.soon {
-    border-color: var(--look);
+    border-color: var(--cell-ui-look);
   }
   .card.soon .says {
-    color: var(--look);
+    color: var(--cell-ui-look);
   }
   .card.kept {
-    background: var(--accent-soft);
+    background: var(--cell-ui-accent-soft);
   }
   .top {
     display: flex;
@@ -191,16 +215,16 @@
   }
   .play {
     flex: none;
-    min-height: var(--ctl-s);
+    min-height: var(--cell-ui-ctl-s);
     padding: 0 0.45rem;
     gap: 0.3rem;
-    font-family: var(--mono);
+    font-family: var(--cell-ui-mono);
   }
   .name,
   .choose {
     flex: 1;
     min-width: 0;
-    min-height: var(--ctl-s);
+    min-height: var(--cell-ui-ctl-s);
     padding: 0 0.4rem;
     font-size: 0.8rem;
   }
@@ -210,7 +234,7 @@
     background: transparent;
   }
   .choose:hover:not(:disabled) {
-    border-color: var(--line);
+    border-color: var(--cell-ui-line);
   }
   .name-text {
     overflow: hidden;
@@ -222,19 +246,27 @@
   }
   .keep {
     flex: none;
-    min-height: var(--ctl-s);
-    min-width: var(--ctl-s);
+    min-height: var(--cell-ui-ctl-s);
+    min-width: var(--cell-ui-ctl-s);
     padding: 0;
   }
   .facts {
     display: flex;
     gap: 0.6rem;
     font-size: 0.72rem;
-    color: var(--soft);
+    color: var(--cell-ui-soft);
     white-space: nowrap;
   }
   .says {
     margin-left: auto;
+  }
+  .as-choose {
+    min-height: 0;
+    padding: 0 0.1rem;
+    border: 0;
+    background: transparent;
+    font-weight: 400;
+    justify-content: flex-start;
   }
   .tags {
     display: flex;
@@ -253,18 +285,18 @@
     border-radius: 999px;
     font-size: 0.7rem;
     font-weight: 550;
-    border-color: var(--line);
+    border-color: var(--cell-ui-line);
     background: transparent;
-    color: var(--soft);
+    color: var(--cell-ui-soft);
   }
   .tag[aria-pressed='true'] {
-    background: var(--accent-soft);
-    border-color: var(--text);
-    color: var(--text);
+    background: var(--cell-ui-accent-soft);
+    border-color: var(--cell-ui-text);
+    color: var(--cell-ui-text);
   }
   .faint {
     font-size: 0.7rem;
-    color: var(--faint);
+    color: var(--cell-ui-faint);
   }
   /* on a phone the pictures need the height: the tags are in the Changes tab's list */
   @media (max-width: 640px) {

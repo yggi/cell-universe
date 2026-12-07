@@ -5,12 +5,9 @@ import { GLYPHS } from '../ui/glyphs';
 
 export const ICONS = {
   ...GLYPHS,
-  import: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  import: GLYPHS.keep,
   export: 'M12 15V4M7 9l5-5 5 5M5 20h14',
-  record: 'circle:12,12,6:fill',
   compose: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
-  play: 'M7 5l12 7-12 7z:fill',
-  stop: 'M6.5 6.5h11v11h-11z:fill',
   pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z:fill',
   speaker: 'M4 9.5h3.5L12 5.5v13L7.5 14.5H4z|M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11',
   loop: 'M17 4l3 3-3 3M20 7H8a4 4 0 0 0-4 4v1M7 20l-3-3 3-3M4 17h12a4 4 0 0 0 4-4v-1',
@@ -33,7 +30,6 @@ export const ICONS = {
   bundle: 'M12 3.5l8.5 4.5-8.5 4.5L3.5 8zM3.5 12.5l8.5 4.5 8.5-4.5M3.5 16.5l8.5 4.5 8.5-4.5',
   note: 'M6 3.5h8l4.5 4.5V20.5H6zM14 3.5V8h4.5M9 12.5h6M9 16h6',
   trash: 'M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6',
-  edit: 'M4 20l1-4.5L16 4.5l3.5 3.5-11 11zM14 7l3 3',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   file: 'M6 3.5h8l4.5 4.5V20.5H6zM14 3.5V8h4.5',
   log: 'M4 8h14l-3.5-3.5M20 16H6l3.5 3.5',

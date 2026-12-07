@@ -10,6 +10,11 @@ export const GLYPHS = {
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   expand: 'M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6',
+  play: 'M7 5l12 7-12 7z:fill',
+  stop: 'M6.5 6.5h11v11h-11z:fill',
+  record: 'circle:12,12,6:fill',
+  keep: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  edit: 'M4 20l1-4.5L16 4.5l3.5 3.5-11 11zM14 7l3 3',
 } as const;
 
 export type GlyphName = keyof typeof GLYPHS;

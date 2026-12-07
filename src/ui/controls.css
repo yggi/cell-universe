@@ -16,6 +16,7 @@
   --cell-ui-accent: #f3f5f8;
   --cell-ui-accent-ink: #0a0b0d;
   --cell-ui-accent-soft: color-mix(in srgb, #f3f5f8 9%, transparent);
+  --cell-ui-cool: #5cc8ff;
   --cell-ui-ok: #3ddc84;
   --cell-ui-look: #ffb224;
   --cell-ui-spectrum: linear-gradient(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDITOR_COMMANDS, RECORDER_COMMANDS, commandOfKey, keysOf, sliceOfNote } from './commands';
+import { BACKGROUND_COMMANDS, EDITOR_COMMANDS, RECORDER_COMMANDS, commandOfKey, keysOf, sliceOfNote } from './commands';
 
 /** A key press as the window hears it, typed nowhere. */
 const press = (key: string, o: { ctrlKey?: boolean; altKey?: boolean; target?: unknown } = {}) =>
@@ -7,7 +7,7 @@ const press = (key: string, o: { ctrlKey?: boolean; altKey?: boolean; target?: u
 const field = { closest: (s: string) => (s.includes('input') ? {} : null) };
 const button = { closest: (s: string) => (s.includes('button') && !s.includes('input') ? {} : null) };
 
-describe('commands by name (decisions 082 and 092)', () => {
+describe('commands by name (decisions 082, 092 and 093)', () => {
   it('finds the editor’s commands by their keys', () => {
     expect(commandOfKey(EDITOR_COMMANDS, press('c'))).toEqual({ id: 'cut' });
     expect(commandOfKey(EDITOR_COMMANDS, press('C'))).toEqual({ id: 'cut' });
@@ -36,7 +36,7 @@ describe('commands by name (decisions 082 and 092)', () => {
   });
 
   it('binds each key once on a surface, and lists those it shows', () => {
-    for (const list of [EDITOR_COMMANDS, RECORDER_COMMANDS]) {
+    for (const list of [EDITOR_COMMANDS, RECORDER_COMMANDS, BACKGROUND_COMMANDS]) {
       const bound = list.flatMap((c) => c.bind ?? []);
       expect(new Set(bound).size).toBe(bound.length);
       expect(keysOf(list).length).toBe(list.filter((c) => c.keys).length);
