@@ -204,6 +204,8 @@ describe("its USB audio's tracks (decision 088)", () => {
       'Input 8:10+11',
       'Master:12+13',
     ]);
+    // each input's track names its jack, so a soundcheck hears a route on the channel it enters (decision 096)
+    expect(t.map((x) => x.jack)).toEqual(['input-1', 'input-2', 'input-3', 'input-4', 'input-5', 'input-6', 'input-7', 'input-8', undefined]);
     expect(L6.recordTracks!(12)!.map((x) => x.channels.length)).toEqual([1, 1, 2, 2, 2, 2, 2]);
     expect(L6MAX.recordTracks!(2)).toBeUndefined();
   });

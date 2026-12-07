@@ -9,6 +9,8 @@
 export interface TrackSpec {
   readonly name: string;
   readonly channels: readonly number[];
+  /** The jack of the device it carries, by the driver's id, where it carries one (a mixer's channel): how a soundcheck finds the track a route enters (decision 096). */
+  readonly jack?: string;
 }
 
 export const RECORD_BOUNDS = {

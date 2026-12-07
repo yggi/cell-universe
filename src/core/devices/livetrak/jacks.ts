@@ -122,8 +122,8 @@ export function liveTrakThrough(m: LiveTrak): Through[] {
 export function liveTrakTracks(m: LiveTrak, channels: number): TrackSpec[] | undefined {
   if (channels !== m.usbOut) return undefined;
   const out: TrackSpec[] = [];
-  for (let i = 0; i < m.mono; i++) out.push({ name: `Input ${i + 1}`, channels: [i] });
-  for (let i = 0; i < m.stereo; i++) out.push({ name: `Input ${m.mono + i + 1}`, channels: [m.mono + 2 * i, m.mono + 2 * i + 1] });
+  for (let i = 0; i < m.mono; i++) out.push({ name: `Input ${i + 1}`, channels: [i], jack: `input-${i + 1}` });
+  for (let i = 0; i < m.stereo; i++) out.push({ name: `Input ${m.mono + i + 1}`, channels: [m.mono + 2 * i, m.mono + 2 * i + 1], jack: `input-${m.mono + i + 1}` });
   out.push({ name: 'Master', channels: [m.mono + 2 * m.stereo, m.mono + 2 * m.stereo + 1] });
   return out;
 }
