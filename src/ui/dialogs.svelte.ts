@@ -15,6 +15,8 @@ export interface AskOptions {
   readonly danger?: boolean;
   /** Drawn wide: a list to pick from. */
   readonly wide?: boolean;
+  /** A box to tick beside the buttons, its label: "Don't ask again" (`askOptOut`). */
+  readonly optOut?: string;
 }
 
 export interface TextOptions extends AskOptions {
@@ -42,7 +44,7 @@ export interface CustomOptions extends AskOptions {
 }
 
 type Open =
-  | { readonly kind: 'ask'; readonly o: AskOptions; readonly done: (v: boolean) => void }
+  | { readonly kind: 'ask'; readonly o: AskOptions; readonly done: (v: boolean, optedOut?: boolean) => void }
   | { readonly kind: 'text'; readonly o: TextOptions; readonly done: (v: string | null) => void }
   | { readonly kind: 'choice'; readonly o: ChoiceOptions; readonly done: (v: string | null) => void }
   | { readonly kind: 'custom'; readonly o: CustomOptions; readonly done: (v: unknown) => void };
@@ -66,6 +68,11 @@ export class Dialogs {
 
   ask(o: AskOptions): Promise<boolean> {
     return new Promise((done) => this.#show({ kind: 'ask', o, done }));
+  }
+  /** Whether the open dialog's opt-out box was ticked when it was answered: the dialog's view sets it. */
+  /** A question with a box to tick beside it (`optOut`, "Don't ask again"): the answer and whether the box was ticked. */
+  askOptOut(o: AskOptions & { readonly optOut: string }): Promise<{ readonly yes: boolean; readonly optedOut: boolean }> {
+    return new Promise((done) => this.#show({ kind: 'ask', o, done: (yes, optedOut = false) => done({ yes, optedOut }) }));
   }
   text(o: TextOptions): Promise<string | null> {
     return new Promise((done) => this.#show({ kind: 'text', o, done }));
