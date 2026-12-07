@@ -110,6 +110,13 @@ try {
   if (!(await page.getByText('Group C').first().isVisible())) fail.push('the pads did not follow group C');
   await shot(page, '2-group-c');
 
+  step('its voices offered where notes are heard: the groups’ pads and its keys (decision 068)');
+  {
+    const through = await page.locator('section.audition').getByLabel('Through').locator('option').allTextContents();
+    for (const want of ['Group A · drums', 'Group D · drums', 'Keys', 'Synth'])
+      if (!through.includes(want)) fail.push(`the EP-133's audition is offered through ${JSON.stringify(through)}, no ${want}`);
+  }
+
   step('its samples listed');
   await page
     .getByRole('button', { name: 'More' })
@@ -136,6 +143,12 @@ try {
   from = (await fileOps(page)).length;
   await page.getByRole('button', { name: /Play 007 on/ }).click();
   await page.getByRole('button', { name: /Stop 007 on/ }).waitFor({ timeout: 5000 });
+  // the app's one playback says it (decision 067), stopped from its own button
+  const bar = await page
+    .locator('header.bar [aria-label="Playing"]')
+    .textContent()
+    .catch(() => '');
+  if (!/Slot 007/.test(bar ?? '')) fail.push(`the bar says ${JSON.stringify(bar)} while slot 007 plays`);
   await page.getByRole('button', { name: /Stop 007 on/ }).click();
   await page.getByRole('button', { name: /Play 007 on/ }).waitFor({ timeout: 5000 });
   const plays = (await parsed(page, from)).filter((x) => x.op === 5).map((x) => `${x.action}:${x.node}`);

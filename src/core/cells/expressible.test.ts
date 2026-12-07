@@ -88,7 +88,7 @@ function notesOf(text: string, from = 0, count = 6): number[][] | string {
   return f.notes.slice(from, from + count).map((n) => [n.key, n.tick, n.ticks, n.velocity]);
 }
 
-// what the built-in engines do, as cells writes it: they retire once every row is here (decision 059)
+// what the built-in engines did, as cells writes it (decisions 059 and 066)
 const OVER = '&bar meter("4/4") step=120bpm laps=2\n&in step=1m [0,4,7] [5,9,12]\n&v s=saw loop=C4\n';
 describe('cells expresses, of the built-in engines (decision 059)', () => {
   it('a rate in triplets, a gate, a seeded random order', () => {
@@ -107,55 +107,59 @@ describe('cells expresses, of the built-in engines (decision 059)', () => {
   });
 });
 
-describe('what cells lacks', () => {
-  // a chord changing on the bar’s third beat: the engine starts its order again there, F's root; cells goes on counting
+describe('cells expresses since v0.35.1, so the engines retire (decision 066)', () => {
+  // a chord changing on the bar’s third beat: the engine started its order again there, F's root
   const MID = '&bar meter("4/4") step=120bpm laps=2\n&in step=4n [0,4,7]@2 [5,9,12]@6\n&v s=saw loop=C4\n';
-  it('starts no order again on a new chord: index 2 of the old count, not F’s root (decision 059)', () => {
-    const at = notesOf(MID + '&a over=&in step=16n 0 1 2 3 4 5\n&out map=sample [&a * &v]', 8, 1);
-    expect(Array.isArray(at) && at[0]![0]).toBe(72); // index 2 of F, C5; the engine plays its root, 65
+  const keys = (n: number[][] | string) => (Array.isArray(n) ? n.map((x) => x[0]) : n);
+  it('starts an order again on a new chord: a figure, or a written order that comes round where the chord strikes (yggi/cells#1069, #1070)', () => {
+    expect(keys(notesOf(MID + '&a over=&in step=16n up(2)\n&out map=sample [&a * &v]', 8, 1))).toEqual([65]);
+    expect(keys(notesOf(MID + '&a over=&in step=16n%&in 0 1 2 3 4 5\n&out map=sample [&a * &v]', 8, 1))).toEqual([65]);
   });
 
-  it('keeps no velocity of a held note: the import drops it (decision 059)', () => {
+  it('keeps the velocity of what is held: the import writes each stack’s loudest, &heldLevel (yggi/cells#1067)', () => {
     const notes = [57, 60, 64].map((key, i) => ({ channel: 0, key, velocity: 40 + i * 30, tick: 0, ticks: 384 }));
-    const imported = cellsFromMidi(readCellsMidi(writeSmf({ ppq: 96, name: 'Soft', meter: { numerator: 4, denominator: 4 }, notes, end: 384 })) as never, 'Soft') as {
-      source: string;
-    };
-    expect(imported.source).not.toMatch(/map=amp|:0:\./);
+    const imported = cellsFromMidi(readCellsMidi(writeSmf({ ppq: 96, name: 'Soft', meter: { numerator: 4, denominator: 4 }, notes, end: 384 })) as never, 'Soft', {
+      harmony: true,
+      levels: true,
+    }) as { source: string };
+    expect(imported.source).toMatch(/^&heldLevel map=amp step=\S+ 0\.62/m); // 100 of 127, squared
   });
 
-  it('is never silent where nothing is held: the chord before a rest stays in force (decision 059)', () => {
-    const gap = '&bar meter("4/4") step=120bpm laps=1\n&in step=2n [0,4,7] ~\n&v s=saw loop=C4\n&a over=&in step=4n 0 1 2 3\n&out map=sample [&a * &v]';
-    expect(notesOf(gap, 0, 8)).toHaveLength(4); // the engine unlatched plays 2
+  it('is silent where nothing is held, with gaps (yggi/cells#1069)', () => {
+    const gap = '&bar meter("4/4") step=120bpm laps=1\n&in step=2n [0,4,7] ~\n&v s=saw loop=C4\n&a over=&in gaps step=4n 0 1 2 3\n&out map=sample [&a * &v]';
+    expect(notesOf(gap, 0, 8)).toHaveLength(2);
   });
 
-  it('has no figure by the chord’s size: two octaves up is 0…5 over three notes, 0…7 over four (decision 059)', () => {
+  it('has figures by the chord’s size: two octaves up is six notes over three, eight over four (yggi/cells#1069)', () => {
     const up = (chord: string) =>
-      notesOf(`&bar meter("4/4") step=120bpm laps=1\n&in step=1m ${chord}\n&v s=saw loop=C4\n&a over=&in step=16n 0 1 2 3 4 5\n&out map=sample [&a * &v]`, 0, 6);
-    const keys = (n: number[][] | string) => (Array.isArray(n) ? n.map((x) => x[0]) : n);
-    expect(keys(up('[0,4,7]'))).toEqual([60, 64, 67, 72, 76, 79]); // two octaves
-    expect(keys(up('[0,4,7,11]'))).toEqual([60, 64, 67, 71, 72, 76]); // one and a half; the engine plays 79 and 83 next
+      keys(notesOf(`&bar meter("4/4") step=120bpm laps=1\n&in step=1m ${chord}\n&v s=saw loop=C4\n&a over=&in step=16n up(2)\n&out map=sample [&a * &v]`, 0, 9));
+    expect(up('[0,4,7]')).toEqual([60, 64, 67, 72, 76, 79, 60, 64, 67]);
+    expect(up('[0,4,7,11]')).toEqual([60, 64, 67, 71, 72, 76, 79, 83, 60]);
   });
 
-  it('imports no harmony of what is held across lines: a strummed chord a line a note, a bass a line of its own (decision 059)', () => {
-    const lines = (notes: { key: number; tick: number; ticks: number }[]) =>
+  it('imports a harmony of what is held across lines, in the order struck (yggi/cells#1067)', () => {
+    const held = (notes: { key: number; tick: number; ticks: number }[]) =>
       (
         cellsFromMidi(
           readCellsMidi(
             writeSmf({ ppq: 96, name: 'X', meter: { numerator: 4, denominator: 4 }, notes: notes.map((n) => ({ channel: 0, velocity: 90, ...n })), end: 768 }),
           ) as never,
           'X',
+          { harmony: true },
         ) as { source: string }
       ).source
         .split('\n')
-        .filter((l) => /^&\w+ step=/.test(l) && !l.startsWith('&bar'));
-    // C E G struck a 32nd triplet apart, held to the bar's end: three lines, no stack
-    expect(lines([0, 4, 7].map((k, i) => ({ key: 60 + k, tick: i * 8, ticks: 384 - i * 8 })))).toHaveLength(3);
-    // a held C3 under two chords: the bass a line, the chords another; the engine hears C3 with each chord
+        .find((l) => l.startsWith('&held '));
+    // C E G struck a 32nd triplet apart: one stack growing; a held C3 under two chords: in each
+    expect(held([0, 4, 7].map((k, i) => ({ key: 60 + k, tick: i * 8, ticks: 384 - i * 8 })))).toMatch(/\[0,4\] \[0,4,7\]/);
     expect(
-      lines([{ key: 48, tick: 0, ticks: 768 }, ...[0, 4, 7].map((k) => ({ key: 60 + k, tick: 0, ticks: 192 })), ...[0, 4, 7].map((k) => ({ key: 65 + k, tick: 384, ticks: 192 }))]),
-    ).toEqual(['&x step=4n -12@8', '&x2 step=4n [0,4,7]@2 ~@2 [5,9,12]@2 ~@2']);
+      held([{ key: 48, tick: 0, ticks: 768 }, ...[0, 4, 7].map((k) => ({ key: 60 + k, tick: 0, ticks: 192 })), ...[0, 4, 7].map((k) => ({ key: 65 + k, tick: 384, ticks: 192 }))]),
+    ).toMatch(/\[-12,0,4,7\].*\[-12,5,9,12\]/);
   });
-  it('plays no recording: a voice is a built-in wave', () => {
+
+  it('names a recording as a voice’s source, s=sound(…), the bytes the host’s (yggi/cells#1064); a bare file name is still no sound', () => {
+    const named = play(out('&v', `&v s=sound(sha256:${'a'.repeat(64)}) loop=C3`));
+    expect(typeof named === 'string' ? named : '').not.toMatch(/Unknown sound/);
     expect(play(out('&v', '&v s=kick.wav loop=C3'))).toMatch(/Unknown sound 'kick.wav'/);
   });
 });

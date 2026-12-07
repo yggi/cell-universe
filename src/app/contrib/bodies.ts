@@ -1,7 +1,7 @@
 // What a page shows in the centre by what it is (decision 037): a recording's editor, a score, a trace, a crate's members,
 // a bundle's slots, a snapshot; a device's state, its slots unless its driver shows them, its remote control while it is
 // online, its named controls. A driver adds its own (`src/app/drivers/`).
-import { driverOf, isItem, isSnapshot, isWav, speaksMidi } from '../../core';
+import { driverOf, isItem, isSnapshot, isWav, speaksMidi, type ItemPage } from '../../core';
 import Placements from '../blocks/Placements.svelte';
 import RecordingBlock from '../blocks/RecordingBlock.svelte';
 import SetupBlock from '../blocks/SetupBlock.svelte';
@@ -29,7 +29,7 @@ export const bodies: Provider = {
       order: 10,
       when: (s) => isItem(s.page) && s.page.format === 'midi' && !!opened.file,
       component: ScoreView,
-      props: () => ({ bytes: opened.file }),
+      props: (s) => ({ bytes: opened.file, title: s.page.title, page: s.page as ItemPage }),
     }),
     block({
       id: 'trace',

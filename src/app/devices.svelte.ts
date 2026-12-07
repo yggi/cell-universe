@@ -30,6 +30,7 @@ import { sha256 } from '../web/codec';
 import { connectMidi, midiGranted, type Midi } from '../web/midi';
 import { now, session } from './session.svelte';
 import { change } from './changes.svelte';
+import { playback } from './playback.svelte';
 
 /** What a device holds, as its driver read it: the facts it says of itself and its slots, when, and whether it is kept. */
 export interface Holding {
@@ -262,8 +263,24 @@ class Devices {
     const problem = typeof got === 'string' ? got : null;
     const { [page.name]: _, ...rest } = this.sounding;
     this.sounding = problem ? rest : { ...rest, [page.name]: slot };
+    if (!problem) this.#begin(page, slot);
     return problem;
   }
+
+  /** A slot sounding made the app's one playback (decision 067): stopped from the transport, ended when it is silenced. */
+  #begin(page: DevicePage, slot: string): void {
+    let end: () => void = () => {};
+    const ended = new Promise<void>((r) => (end = r));
+    const t0 = performance.now();
+    this.#ends.set(page.name, end);
+    // (a handle replaced by a later slot on the same device only ends; the later one sounds on)
+    const still = () => this.#ends.get(page.name) === end && this.sounding[page.name] === slot;
+    playback.begin(
+      { key: `slot:${page.name}:${slot}`, title: `Slot ${slot}`, through: `${page.title}’s speaker`, page: page.name, kind: 'slot', seconds: 0 },
+      { seconds: 0, ended, at: () => (performance.now() - t0) / 1000, stop: () => (still() ? void this.silence(page) : end()) },
+    );
+  }
+  #ends = new Map<string, () => void>();
 
   /** What `audition` started on a device, stopped. */
   async silence(page: DevicePage): Promise<void> {
@@ -271,6 +288,8 @@ class Devices {
     const store = driverOf(page.driver)?.samples;
     const { [page.name]: _, ...rest } = this.sounding;
     this.sounding = rest;
+    this.#ends.get(page.name)?.();
+    this.#ends.delete(page.name);
     if (slot && store?.silence) await this.withLink(page, (link) => store.silence!(link, slot));
   }
 

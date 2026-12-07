@@ -45,8 +45,14 @@ Whose: the owner's, when cell-universe has a surface a studio would sit in.
 To file on cells as a handshake when cell-universe needs them, not before:
 
 - **A MIDI card sends no control change and no program change** (cells `docs/language/midi.md` @ 0db98db): a cells arpeggiator can play a device but not recall its patch or move its knobs.
-- **Nothing transforms live events and no recording is a voice** ([cells-processors.md](cells-processors.md), checked at v0.35.0; yggi/cells#1053 and #1054): what keeps a live arpeggiator and any effect on a recording out of cells.
+- **Nothing transforms live events, and the worker hands cells no recording** ([cells-processors.md](cells-processors.md), checked at v0.35.1; yggi/cells#1053, and `s=sound` waiting on the host): what keeps a live arpeggiator and any effect on a recording out of cells.
 - **FM has no feedback and no loops between operators** (cells `docs/language/physics.md` @ 0db98db): a DX7 patch can't be written exactly in cells, so the DX7 engine is its own.
+
+## Playing
+
+- **The agent performing** ([decision 069](decisions/069-a-score-performed-part-by-part.md)): a tool that performs a score by a kept performance or by voices given, beside `device_send`.
+- **A performance's targets by id** (`devices/circuit-tracks#synth2`): whether a kept performance should link its devices and instruments, so they relate to it, once relations read `parameters`.
+- **A pad's own sound as a target**: the EP-133's pads play whatever their slots hold, so a drum score on a group plays the person's samples, not General MIDI's kit; which slot a GM drum should find is a mapping the person might keep per device.
 
 ## Devices
 

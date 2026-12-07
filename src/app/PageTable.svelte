@@ -59,7 +59,7 @@
   const hearable = $derived(pages.some((p) => p.kind === 'recording'));
   const audible = (p: LibraryPage) => isItem(p) && p.kind === 'recording' && isWav(p);
   const audition = async (p: LibraryPage) => {
-    if (isItem(p) && session.store) play(await sourceOf(session.store, p));
+    if (isItem(p) && session.store) play(await sourceOf(session.store, p), 0, { key: p.name, title: p.title, page: p.name });
   };
   const cell = (c: Column, p: LibraryPage) => {
     if (c.show) return c.show(p);

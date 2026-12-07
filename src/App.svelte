@@ -8,6 +8,8 @@
   import Context from './app/Context.svelte';
   import { devices } from './app/devices.svelte';
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
+  import Transport from './app/Transport.svelte';
+  import Listen from './app/Listen.svelte';
   import Crumbs from './app/Crumbs.svelte';
   import { midiLog } from './app/midilog.svelte';
   import Splitter from './ui/Splitter.svelte';
@@ -131,6 +133,7 @@
     <p class="status" class:busy={session.busy} aria-live="polite">
       {#if session.busy}<Spinner label="Working" /><span>{session.progress}</span>{/if}
     </p>
+    <Transport />
     <button class="find" onclick={() => (palette = true)} title="Go to or do (Ctrl K)">
       <span><Icon name="search" size="1em" />Go to…</span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
@@ -138,6 +141,7 @@
       <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online}></span>MIDI{#if online}<span class="num">{online}</span>{/if}
     </a>
     {#if midiLog.recording}<a class="midi rec" href="#/midi" title="The MIDI log is recording a trace"><span class="led"></span>REC</a>{/if}
+    <Listen />
     <NoticeBell {notices}><ChangeList /></NoticeBell>
     <button class="ghost icon" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
       <Icon name={theme.mode === 'dark' ? 'sun' : 'moon'} />

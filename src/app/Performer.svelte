@@ -1,0 +1,283 @@
+<script lang="ts">
+  // A score performed (decision 069), all of it in one place: play and stop, the loop, a tempo, a swing and the whole
+  // moved by an interval; each part on as many voices as the person adds (a device's voice, an instrument of cells', this
+  // browser), each voice moved by semitones of its own; the output the rendered ones are heard on; and the performance
+  // kept as a page, a kept one recalled or changed to this. What a score's page was last performed as is kept in this
+  // browser. Changed while it plays, it plays again as changed.
+  import { TRANSPOSE_STEPS, bpm, intervalName, performanceOf, samePerformance, scorePartsOf, type ItemPage, type MidiFile, type Performance, type ScorePart } from '../core';
+  import Slider from '../ui/Slider.svelte';
+  import Transpose from '../ui/Transpose.svelte';
+  import Icon from './Icon.svelte';
+  import OutputPicker from './OutputPicker.svelte';
+  import { keepPerformance, lastPerformance, openPerformance, perform, performancesOf, savePerformance, updatePerformance, voiceFor } from './perform.svelte';
+  import { playback } from './playback.svelte';
+  import Readhead from './Readhead.svelte';
+  import TargetPicker from './TargetPicker.svelte';
+  import { chosen, targets as declared, type AuditionTarget } from './targets.svelte';
+
+  let {
+    file,
+    key,
+    title,
+    page,
+    preset,
+    performance = $bindable(),
+  }: {
+    file: MidiFile;
+    /** Who plays it, for the one playback. */
+    key: string;
+    title: string;
+    /** The score's page, where there is one: what was last performed is kept by it, and performances kept of it. */
+    page?: ItemPage;
+    /** A kept performance this one starts from, and is kept back into. */
+    preset?: ItemPage;
+    /** As it stands, for the view around it (the roll's notes moved, its keys on the first voice). */
+    performance?: Performance;
+  } = $props();
+
+  const parts = $derived(scorePartsOf(file));
+  const targets = $derived(declared());
+  const start = (): Performance => (preset ? performanceOf(preset.meta) : page ? lastPerformance(page.name, scorePartsOf(file)) : lastPerformance(key, scorePartsOf(file)));
+  let perf = $state<Performance>(start());
+  $effect(() => void (performance = perf));
+  let problem = $state('');
+  let naming = $state('');
+
+  const playing = $derived(playback.playing(key));
+  const busy = $derived(playback.preparing === key);
+  const kept = $derived(page ? performancesOf(page.name) : []);
+  const changedFromPreset = $derived(!!preset && !samePerformance(perf, performanceOf(preset.meta)));
+
+  function set(next: Performance) {
+    perf = next;
+    if (!preset) keepPerformance(page?.name ?? key, next);
+    if (next.loop !== playback.loop && playing) playback.setLoop(next.loop);
+  }
+  const voicesOf = (part: ScorePart) => perf.voicings.map((v, i) => ({ v, i })).filter((x) => x.v.part === part.id);
+  const targetOf = (id: string): AuditionTarget | undefined => targets.find((t) => t.id === id);
+  function addVoice(part: ScorePart) {
+    const mine = new Set(voicesOf(part).map((x) => x.v.to));
+    const first = voiceFor(part, targets);
+    // (a second voice of the same part: another of its kind, else this browser)
+    const to =
+      first && !mine.has(first.id)
+        ? first
+        : (targets.find((t) => !mine.has(t.id) && t.role !== 'passed' && (t.role === 'drums') === part.drums) ?? targets.find((t) => !mine.has(t.id)));
+    if (to) set({ ...perf, voicings: [...perf.voicings, { part: part.id, to: to.id }] });
+  }
+  const removeVoice = (i: number) => set({ ...perf, voicings: perf.voicings.filter((_, j) => j !== i) });
+  const changeVoice = (i: number, change: Partial<{ to: string; transpose: number }>) =>
+    set({
+      ...perf,
+      voicings: perf.voicings.map((v, j) =>
+        j === i ? { part: v.part, to: change.to ?? v.to, ...((change.transpose ?? v.transpose) ? { transpose: change.transpose ?? v.transpose } : {}) } : v,
+      ),
+    });
+  function toggle(part: ScorePart, on: boolean) {
+    if (on) addVoice(part);
+    else set({ ...perf, voicings: perf.voicings.filter((v) => v.part !== part.id) });
+  }
+
+  async function play() {
+    problem = '';
+    try {
+      await perform(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) });
+    } catch (e) {
+      problem = e instanceof Error ? e.message : String(e);
+    }
+  }
+  // changed while it plays: played again as changed, once the changes settle
+  let last = '';
+  $effect(() => {
+    const now = JSON.stringify(perf);
+    const was = last;
+    last = now;
+    if (!was || now === was) return;
+    if (!playback.playing(key)) return;
+    const t = setTimeout(() => void play(), 200);
+    return () => clearTimeout(t);
+  });
+
+  async function keepAs() {
+    if (!page) return;
+    const at = await savePerformance(page, perf, naming);
+    naming = '';
+    if (at) openPerformance(at);
+  }
+  const rendered = $derived(perf.voicings.some((v) => targetOf(v.to)?.kind !== 'midi' && !!targetOf(v.to)));
+  const pick = (t: AuditionTarget) => chosen.choose(t);
+</script>
+
+<section class="performer" aria-label="Perform">
+  <div class="transport">
+    {#if playing || busy}
+      <button type="button" class="primary" onclick={() => playback.stop()} aria-busy={busy}><Icon name="stop" />{busy ? 'Rendering…' : 'Stop'}</button>
+    {:else}
+      <button type="button" class="primary" onclick={play}><Icon name="play" />Play</button>
+    {/if}
+    <button type="button" class="icon" aria-label="Loop" aria-pressed={perf.loop} title="Loop: it comes round at its end" onclick={() => set({ ...perf, loop: !perf.loop })}>
+      <Icon name="loop" />
+    </button>
+    <label class="slide">
+      Tempo <Slider min="0.5" max="2" step="0.01" value={perf.tempo} oninput={(v) => set({ ...perf, tempo: v })} />
+      <span class="num">{Math.round(bpm(file.tempos[0]!) * perf.tempo)} BPM</span>
+    </label>
+    <label class="slide">
+      Swing <Slider min="0.5" max="0.75" step="0.01" value={perf.swing} oninput={(v) => set({ ...perf, swing: v })} /> <span class="num">{Math.round(perf.swing * 100)} %</span>
+    </label>
+  </div>
+  <div class="row">
+    <span class="label">Transpose</span>
+    <Transpose value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => set({ ...perf, transpose: v })} />
+  </div>
+  {#if playing}<Readhead {key} />{/if}
+
+  <table class="parts" aria-label="Parts and their voices">
+    <tbody>
+      {#each parts as p (p.id)}
+        {@const mine = voicesOf(p)}
+        <tr class:off={!mine.length}>
+          <td class="on"><input type="checkbox" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} /></td>
+          <th scope="row">{p.label}<span class="soft num">{p.notes} notes · {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]}–${p.range[1]}`}</span></th>
+          <td class="voices">
+            {#each mine as { v, i } (i)}
+              <span class="voice">
+                <TargetPicker {targets} chosen={targetOf(v.to)} onchoose={(t) => (pick(t), changeVoice(i, { to: t.id }))} label="on" compact withOutput={false} />
+                {#if !targetOf(v.to)}<span class="warn small">{v.to} is not here</span>{/if}
+                {#if !p.drums}<Transpose
+                    compact
+                    value={v.transpose ?? 0}
+                    steps={TRANSPOSE_STEPS}
+                    name={intervalName}
+                    label="{p.label} on this voice, transposed"
+                    onchange={(t) => changeVoice(i, { transpose: t })}
+                  />{/if}
+                <button type="button" class="ghost icon" aria-label="Take this voice off {p.label}" onclick={() => removeVoice(i)}><Icon name="close" /></button>
+              </span>
+            {/each}
+            <button type="button" class="ghost add" aria-label="Add a voice to {p.label}" onclick={() => addVoice(p)}><Icon name="plus" />voice</button>
+          </td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+  {#if rendered}<p class="row"><OutputPicker /></p>{/if}
+
+  {#if page || preset}
+    <div class="row presets">
+      <span class="label">Kept</span>
+      {#if preset}
+        <span>{preset.title}</span>
+        <button
+          type="button"
+          disabled={!changedFromPreset}
+          onclick={() => preset && void updatePerformance(preset, preset.source && 'page' in preset.source ? preset.source.page : key, perf)}
+        >
+          <Icon name="import" />Keep as it plays now
+        </button>
+        <button type="button" class="ghost" disabled={!changedFromPreset} onclick={() => preset && (perf = performanceOf(preset.meta))}>As kept</button>
+      {:else if page}
+        {#if kept.length}
+          <select
+            aria-label="A kept performance"
+            value=""
+            onchange={(e) => {
+              const k = kept.find((x) => x.name === e.currentTarget.value);
+              if (k) set(performanceOf(k.meta));
+              e.currentTarget.value = '';
+            }}
+          >
+            <option value="">Recall a kept one…</option>
+            {#each kept as k (k.name)}<option value={k.name}>{k.title}</option>{/each}
+          </select>
+        {/if}
+        <input type="text" placeholder="{page.title}, performed" aria-label="The performance's title" bind:value={naming} />
+        <button type="button" onclick={keepAs} disabled={!perf.voicings.length}><Icon name="plus" />Keep this performance</button>
+      {/if}
+    </div>
+  {/if}
+  {#if problem}<p class="warn">{problem}</p>{/if}
+</section>
+
+<style>
+  .performer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .transport,
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    align-items: center;
+    margin: 0;
+  }
+  .slide {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .parts {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  .parts td,
+  .parts th {
+    padding: 0.3rem 0.6rem 0.3rem 0;
+    border-top: 1px solid var(--line);
+    text-align: left;
+    font-weight: normal;
+    vertical-align: middle;
+  }
+  .parts th {
+    white-space: nowrap;
+  }
+  .parts th .num {
+    display: block;
+    font-size: 0.8rem;
+  }
+  tr.off th {
+    color: var(--soft);
+  }
+  .on {
+    width: 1.5rem;
+  }
+  .voices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.8rem;
+    align-items: center;
+  }
+  .voice {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+    padding: 0.15rem 0.3rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .add {
+    color: var(--soft);
+  }
+  button[aria-pressed='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .soft {
+    color: var(--soft);
+  }
+  .small {
+    font-size: 0.8rem;
+  }
+  .warn {
+    color: var(--warn);
+    margin: 0;
+  }
+  .presets input {
+    min-width: 12rem;
+  }
+</style>

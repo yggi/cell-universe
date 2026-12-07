@@ -29,11 +29,12 @@ describe('an event processor written in cells (decision 059)', () => {
     expect('notes' in f && f.notes.slice(0, 4).map((n) => n.key)).toEqual([60, 64, 67, 72]);
   });
 
-  it('reads the score as &in in place of its own, its voices and card left out (cells’ import @ v0.35.0)', async () => {
+  it('reads the score as &in in place of its own, its voices and card left out (cells’ import @ v0.35.1, its harmony and levels)', async () => {
     const p = processorPiece((await chords()).midi, ARP);
     if ('problem' in p) throw new Error(p.problem);
     expect(p.text).toContain('&in step=4n [-3,0,4]@4 [-7,-3,0]@4 [-5,0,4]@4 [-5,-1,2]@4');
     expect(p.text).not.toMatch(/chordsVoice|&chords /);
+    expect(p.text).toContain('&inLevel map=amp step=4n 0.48@4 0.48@4 0.48@4 0.48@4');
     expect(p.text).toContain('# &in step=1m');
     expect(p.text).toContain('# &bar meter');
     expect(p.text.split('\n')[p.from + 2]).toBe('&arp over=&in step=16n 0 1 2 3');
@@ -84,6 +85,8 @@ describe('the seed’s processors in cells (decision 059)', () => {
     expect(played).toEqual([
       [57, 60, 64, 69, 72, 76],
       [33, 33, 45, 33, 36, 40],
+      // (0 2 1 2 3 2 of A minor's triad, begun again at each chord, %&in)
+      [57, 64, 60, 64, 69, 64],
     ]);
   });
 });

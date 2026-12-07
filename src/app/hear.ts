@@ -11,5 +11,5 @@ export async function hearAs(page: LibraryPage, target: Target): Promise<void> {
   const r = await renditionOf(session.store, page, target);
   if ('problem' in r) return void notify(r.problem, 'warn');
   notify(r.made ? `A rendition at ${target.rate} Hz${r.clipped ? `, ${r.clipped} samples clipped` : ''}.` : `Its own file already fits ${target.rate} Hz mono 16-bit.`);
-  await play(r.wav);
+  await play(r.wav, 0, { key: `${page.name}@${target.rate}`, title: page.title, page: page.name, through: `as ${target.rate} Hz mono`, kind: 'render' });
 }

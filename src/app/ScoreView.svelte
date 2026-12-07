@@ -1,25 +1,42 @@
 <script lang="ts">
-  // A MIDI score: its notes drawn as cell-ui's roll in seconds as they play (decision 025), played through the browser or
-  // a MIDI output, at a tempo and a swing; its keys and a tapped note heard the same way.
+  // A MIDI score: its notes drawn as cell-ui's roll in seconds as they play (decision 025), its readhead the one
+  // playback's (decision 067), and performed in one place (decision 069): each part on its voices, moved, looped, kept.
+  // A key or a tapped note is heard on the first voice, moved as it is.
   import { Roll } from '@yggi/cell-ui/widgets';
   import { onDestroy } from 'svelte';
-  import { bpm, readMidi } from '../core';
-  import { devices } from './devices.svelte';
-  import { hold, play, timed, type Playing } from './player';
+  import { bpm, readMidi, type ItemPage, type Performance } from '../core';
+  import { hold, timed } from './player';
   import { pictures } from './pictures.svelte';
-  import Slider from '../ui/Slider.svelte';
+  import { playback } from './playback.svelte';
+  import Performer from './Performer.svelte';
+  import { targets as declared } from './targets.svelte';
   import Icon from './Icon.svelte';
 
-  let { bytes }: { bytes: Uint8Array } = $props();
+  // `page`: the score's page, where there is one; `preset`: a kept performance of it, which it starts from; `key`: who plays it
+  let {
+    bytes,
+    title = 'A score',
+    page,
+    preset,
+    key = `score:${page?.name ?? preset?.name ?? Math.random().toString(36).slice(2)}`,
+  }: { bytes: Uint8Array; title?: string; page?: ItemPage; preset?: ItemPage; key?: string } = $props();
 
   const file = $derived(readMidi(bytes));
-  let tempo = $state(1);
-  let swingAmount = $state(0.5);
-  let out = $state('');
-  let playing = $state<Playing | null>(null);
-  const outputs = $derived(devices.midi ? devices.midi.ports().outputs : []);
+  let perf = $state<Performance | undefined>();
+  const tempo = $derived(perf?.tempo ?? 1);
+  const swingAmount = $derived(perf?.swing ?? 0.5);
+  const by = $derived(perf?.transpose ?? 0);
 
-  const notes = $derived('problem' in file ? [] : timed(file, tempo, swingAmount).map((n) => ({ start: n.at, end: n.at + n.length, pitch: n.key, velocity: n.velocity / 127 })));
+  const notes = $derived(
+    'problem' in file
+      ? []
+      : timed(file, tempo, swingAmount).map((n) => ({
+          start: n.at,
+          end: n.at + n.length,
+          pitch: n.channel === 9 ? n.key : Math.max(0, Math.min(127, n.key + by)),
+          velocity: n.velocity / 127,
+        })),
+  );
   const duration = $derived(notes.reduce((m, n) => Math.max(m, n.end), 0));
   let view = $state<[number, number] | undefined>();
   let rows = $state<[number, number] | undefined>();
@@ -30,42 +47,35 @@
     rows = undefined;
   });
 
+  const playing = $derived(playback.playing(key));
   let playhead = $state<number | undefined>();
-  let frame = 0;
-  const follow = () => {
-    const t = playing?.at();
-    playhead = t !== undefined && t >= 0 ? t : undefined;
-    frame = playing ? requestAnimationFrame(follow) : 0;
-  };
-  onDestroy(() => cancelAnimationFrame(frame));
+  $effect(() => {
+    if (!playing) return void (playhead = undefined);
+    let frame = 0;
+    const follow = () => {
+      playhead = playback.at();
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  });
 
+  // a key held on the first voice of the performance, moved by its own semitones too
+  const first = $derived(perf?.voicings[0]);
   const held = new Map<number, () => void>();
   function press(note: number, velocity: number) {
     held.get(note)?.();
-    held.set(note, hold(note, velocity, out ? devices.midi?.output(out) : undefined));
+    const target = first ? declared().find((t) => t.id === first.to) : undefined;
+    const out = target?.kind === 'midi' ? target.output?.() : undefined;
+    held.set(note, hold(Math.max(0, Math.min(127, note + (first?.transpose ?? 0))), velocity, out, target?.channel));
   }
   function release(note: number) {
     held.get(note)?.();
     held.delete(note);
   }
   onDestroy(() => held.forEach((off) => off()));
-
-  function start() {
-    if ('problem' in file) return;
-    playing?.stop();
-    const output = out ? devices.midi?.output(out) : undefined;
-    const p = play(timed(file, tempo, swingAmount), output);
-    playing = p;
-    cancelAnimationFrame(frame);
-    follow();
-    void p.ended.then(() => playing === p && stop());
-  }
-  function stop() {
-    playing?.stop();
-    playing = null;
-    playhead = undefined;
-  }
-  $effect(() => () => playing?.stop());
+  // (what this view started stops with it)
+  onDestroy(() => (playback.playing(key) || playback.preparing === key) && playback.stop());
 </script>
 
 {#if 'problem' in file}
@@ -98,20 +108,9 @@
     {bpm(file.tempos[0]!)} BPM{file.tempos.length > 1 ? `, ${file.tempos.length - 1} tempo change${file.tempos.length > 2 ? 's' : ''}` : ''}{file.meters[0]
       ? ` · ${file.meters[0].numerator}/${file.meters[0].denominator}`
       : ''}
-  </p>
-  <div class="controls">
-    <label>Tempo <Slider min="0.5" max="2" step="0.01" bind:value={tempo} /> <span class="num">{Math.round(bpm(file.tempos[0]!) * tempo)} BPM</span></label>
-    <label>Swing <Slider min="0.5" max="0.75" step="0.01" bind:value={swingAmount} /> <span class="num">{Math.round(swingAmount * 100)} %</span></label>
-    <label>
-      Through <select bind:value={out}>
-        <option value="">this browser</option>
-        {#each outputs as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
-      </select>
-    </label>
     <a class="tune" href="#/settings/pictures" title="How pictures look" aria-label="The pictures' settings"><Icon name="settings" /></a>
-    {#if playing}<button class="primary" onclick={stop}><Icon name="stop" />Stop</button>{:else}<button class="primary" onclick={start}><Icon name="play" />Play</button>{/if}
-  </div>
-  {#if !devices.midi}<p class="soft">Connect MIDI on the Devices view to play it through a device.</p>{/if}
+  </p>
+  <Performer {file} {key} {title} {page} {preset} bind:performance={perf} />
 {/if}
 
 <style>
@@ -128,21 +127,6 @@
   }
   .warn {
     color: var(--warn);
-  }
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    align-items: center;
-  }
-  label {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-  }
-  .num {
-    min-width: 4.5rem;
-    font-variant-numeric: tabular-nums;
   }
   .tune {
     display: inline-flex;
