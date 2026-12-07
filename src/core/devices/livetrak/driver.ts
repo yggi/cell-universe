@@ -23,8 +23,56 @@ function liveTrak(m: LiveTrak): Driver {
     recovery: 'none needed: nothing is written to it',
     // the port that controls the mixer, by its name on each system; its MIDI I/O port is its jacks', and the third is ZOOM L6 Editor's
     ports: [
-      { pattern: new RegExp(`^${m.model} Mixer Control Port\\b`), seen: `${M}: "USB MIDI port overview", macOS` },
-      { pattern: new RegExp(`^MIDI(?:IN|OUT)2 \\(ZOOM ${m.model}\\)$`), seen: `${M}: "USB MIDI port overview", Windows` },
+      { pattern: new RegExp(`^${m.model} Mixer Control Port\\b`), system: 'macos', seen: `${M}: "USB MIDI port overview", macOS` },
+      { pattern: new RegExp(`^MIDI(?:IN|OUT)2 \\(ZOOM ${m.model}\\)$`), system: 'windows', seen: `${M}: "USB MIDI port overview", Windows` },
+      // Android names each port by the product, `L6max` (Windows' first port is `ZOOM L6max`, the jacks'): of three, the control port taken as the second, as Windows numbers it (MIDIIN2)
+      {
+        pattern: new RegExp(`^${m.model}$`),
+        system: 'android',
+        nth: 1,
+        alike: 3,
+        seen: `the owner's L6max on Chrome for Android, 2026-12-07: its ports named "L6max" (cell-universe#60); which is the control port inferred from ${M}'s Windows order, not yet seen`,
+      },
+      // and should Android list one port alone, that one, whichever of the three it is: to be seen (cell-universe#60)
+      {
+        pattern: new RegExp(`^${m.model}$`),
+        system: 'android',
+        alike: 1,
+        seen: `the owner's L6max on Chrome for Android, 2026-12-07: one name "L6max" listed; whether it is one port or three, and which, not yet seen against ${M}`,
+      },
+    ],
+    // its other two ports, known as its so none is offered as a device of its own; nothing is sent to either
+    siblings: [
+      {
+        role: 'jacks',
+        label: 'its MIDI IN and OUT jacks',
+        ports: [
+          { pattern: new RegExp(`^${m.model} MIDI I/O Port\\b`), system: 'macos', seen: `${M}: "USB MIDI port overview", macOS` },
+          { pattern: new RegExp(`^ZOOM ${m.model}$`), system: 'windows', seen: `${M}: "USB MIDI port overview", Windows` },
+          {
+            pattern: new RegExp(`^${m.model}$`),
+            system: 'android',
+            nth: 0,
+            alike: 3,
+            seen: `the first of three named "${m.model}" on Android, by ${M}'s Windows order; not yet seen`,
+          },
+        ],
+      },
+      {
+        role: 'editor',
+        label: "ZOOM L6 Editor's, which Zoom says not to use",
+        ports: [
+          { pattern: /^for L6 Editor Port\b/, system: 'macos', seen: `${M}: "USB MIDI port overview", macOS` },
+          { pattern: new RegExp(`^MIDI(?:IN|OUT)3 \\(ZOOM ${m.model}\\)$`), system: 'windows', seen: `${M}: "USB MIDI port overview", Windows` },
+          {
+            pattern: new RegExp(`^${m.model}$`),
+            system: 'android',
+            nth: 2,
+            alike: 3,
+            seen: `the third of three named "${m.model}" on Android, by ${M}'s Windows order; not yet seen`,
+          },
+        ],
+      },
     ],
     // "In Audio Devices, select “ZOOM L6max”" (macOS); Windows' and other systems' labels not stated
     audio: [{ pattern: new RegExp(`^(?:ZOOM )?${m.model}${m.model === 'L6' ? '(?!max)' : ''}\\b`, 'i'), seen: `${M}: "Using with Mac computers", "ZOOM ${m.model}"` }],

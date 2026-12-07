@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import {
+  chainOf,
+  devicePage,
+  discover,
+  driverWords,
+  foldFirmware,
+  GENERIC_MIDI_DRIVER,
+  manufacturerOf,
+  portLabel,
+  MIDI_1_0,
+  NTS_1_MK2_DRIVER,
+  voicesOf,
+  type Feature,
+  type Firmware,
+  type Link,
+} from './index';
+
+function fake(answer: (sent: Uint8Array) => Uint8Array | null): Link & { sent: number[][] } {
+  const sent: number[][] = [];
+  return {
+    sent,
+    send: (b) => void sent.push([...b]),
+    async request(b, fits) {
+      sent.push([...b]);
+      const r = answer(b);
+      return r && fits(r) ? r : null;
+    },
+    pause: async () => undefined,
+  };
+}
+
+const feature = (id: string, engine = id): Feature => ({ id, capability: { what: id, tier: 'read', standing: 'done', via: 'a test' }, gives: { engines: [engine] } });
+
+describe('a device is its hardware plus the firmware it runs (decision 077)', () => {
+  const hardware = { id: 'box', name: 'Box', maker: 'Maker', recovery: 'none', ports: [] };
+  const v1: Firmware = { id: 'stock@1', line: 'stock', version: '1', seen: 'a test', adds: [feature('a'), feature('b'), feature('c')] };
+  const v2: Firmware = { id: 'stock@2', line: 'stock', version: '2', seen: 'a test', base: v1, removes: ['c'], adds: [feature('d')] };
+
+  it('folds a chain: v1 brings a, b and c; v2 takes c away and adds d; a unit on v2 has a, b and d', () => {
+    const driver = foldFirmware(hardware, v2);
+    expect(driver.firmware).toEqual({ id: 'stock@2', line: 'stock', version: '2', chain: ['stock@1', 'stock@2'], features: ['a', 'b', 'd'] });
+    expect(driver.capabilities.map((c) => c.what)).toEqual(['a', 'b', 'd']);
+    // a later feature's gift over an earlier one's
+    expect(driver.engines).toEqual(['d']);
+    expect(driver.id).toBe('box');
+  });
+
+  it('replaces a feature by its id, and refuses a delta naming what its base lacks', () => {
+    const v3: Firmware = { id: 'hack@1', line: 'hack', version: '1', seen: 'a test', base: v2, replaces: [feature('a', 'hacked')] };
+    expect(foldFirmware(hardware, v3).firmware?.features).toEqual(['a', 'b', 'd']);
+    expect(chainOf(v3).map((f) => f.id)).toEqual(['stock@1', 'stock@2', 'hack@1']);
+    expect(() => foldFirmware(hardware, { ...v3, id: 'bad', removes: ['z'] })).toThrow(/removes z/);
+    expect(() => foldFirmware(hardware, { ...v3, id: 'bad', adds: [feature('a')] })).toThrow(/adds a/);
+  });
+});
+
+describe('the generic driver: a MIDI device no driver knows yet (decision 081)', () => {
+  it('claims what no other driver does, whatever its place, never Linux’s loopback', () => {
+    const found = discover(
+      {
+        inputs: [
+          { id: 'x', name: 'Some Synth MIDI 1' },
+          { id: 't', name: 'Midi Through Port-0' },
+          { id: 'c', name: 'Circuit Tracks MIDI' },
+        ],
+        outputs: [
+          { id: 'y', name: 'Some Synth MIDI 1' },
+          { id: 'd', name: 'Circuit Tracks MIDI' },
+          { id: 'e', name: 'Circuit Tracks MIDI 2' },
+        ],
+      },
+      undefined,
+    );
+    expect(found.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([
+      ['circuit-tracks', 'Circuit Tracks', 'c', 'd'],
+      ['midi-device', 'Some Synth', 'x', 'y'],
+    ]);
+    // the Circuit Tracks' second port its own, not a stranger
+    expect(found[0]!.others?.map((o) => o.output?.id)).toEqual(['e']);
+  });
+
+  it('is a page named by its port, said to be known by no driver yet', () => {
+    const [found] = discover({ inputs: [{ id: 'x', name: 'Some Synth' }], outputs: [] });
+    const file = devicePage({ midi: found! }, '2026-12-07T00:00:00Z');
+    expect(file.path).toBe('devices/some-synth.md');
+    expect(String(file.data)).toContain('driver: midi-device');
+    expect(String(file.data)).toContain('A MIDI device no driver knows yet');
+    expect(driverWords(GENERIC_MIDI_DRIVER)).toBe('a MIDI device no driver knows yet');
+  });
+
+  it('is midi@1.0: asked who it is on Read, played by notes on one channel set on its page', () => {
+    expect(GENERIC_MIDI_DRIVER.firmware?.chain).toEqual(['midi@1.0']);
+    expect(GENERIC_MIDI_DRIVER.firmware?.features).toEqual(['identity', 'notes', 'listened']);
+    expect(GENERIC_MIDI_DRIVER.probe).toBeUndefined();
+    expect(voicesOf(GENERIC_MIDI_DRIVER.remoteControl, { midi: 3 }).map((v) => [v.label, v.channel, v.role])).toEqual([['Channel 3', 3, 'pitched']]);
+    expect(voicesOf(GENERIC_MIDI_DRIVER.remoteControl, { midi: 17 }).map((v) => v.channel)).toEqual([1]);
+  });
+
+  it('names who answers the inquiry by its maker, and says when nobody does', async () => {
+    // a Korg reply: 42, family 0x0157, model 0x0003, version 1.2.0.0 (made up: the NTS-1 mkII's own to be seen, cell-universe#60)
+    const reply = Uint8Array.from([0xf0, 0x7e, 0x00, 0x06, 0x02, 0x42, 0x57, 0x01, 0x03, 0x00, 0x01, 0x02, 0x00, 0x00, 0xf7]);
+    const link = fake((b) => (b[1] === 0x7e ? reply : null));
+    const state = await GENERIC_MIDI_DRIVER.read!(link);
+    expect(link.sent).toEqual([[0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7]]);
+    expect(state.facts[0]).toEqual({ label: 'Maker', value: 'Korg' });
+    expect(state.facts.find((f) => f.label === 'Family · model')?.value).toBe('215 · 3');
+    const silent = await GENERIC_MIDI_DRIVER.read!(fake(() => null));
+    expect(silent.facts).toEqual([{ label: 'Identity', value: 'no reply to the Universal Device Inquiry in a second' }]);
+    expect(manufacturerOf([0x00, 0x20, 0x29])).toBe('Focusrite / Novation');
+    expect(manufacturerOf([0x7d])).toBe('id 7D');
+  });
+});
+
+describe('ports of one name (Android, decision 081)', () => {
+  it('are one device: the first speaks for it, the rest its own, so no list holds two of one name', () => {
+    const found = discover({
+      inputs: [
+        { id: 'a', name: 'NTS-1 digital kit mkII' },
+        { id: 'b', name: 'NTS-1 digital kit mkII' },
+        { id: 'c', name: 'Mystery' },
+        { id: 'd', name: 'Mystery' },
+      ],
+      outputs: [
+        { id: 'x', name: 'NTS-1 digital kit mkII' },
+        { id: 'y', name: 'NTS-1 digital kit mkII' },
+      ],
+    });
+    expect(found.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id, f.others?.map((o) => [o.role, o.input?.id, o.output?.id])])).toEqual([
+      ['nts-1-mk2', 'NTS-1 digital kit mkII', 'a', 'x', [['more', 'b', 'y']]],
+      ['midi-device', 'Mystery', 'c', undefined, [['more', 'd', undefined]]],
+    ]);
+  });
+
+  it('are labelled by their place where they share a name, as the log and a device page call them', () => {
+    const list = [
+      { id: '1', name: 'L6max' },
+      { id: '2', name: 'L6max' },
+      { id: '3', name: 'NTS-1' },
+    ];
+    expect([portLabel(list, '2'), portLabel(list, '3'), portLabel(list, 'gone')]).toEqual(['L6max #2', 'NTS-1', 'gone']);
+  });
+});
+
+describe('the NTS-1 digital kit mkII on the generic line (decision 081)', () => {
+  it('is found by the name the owner’s tablet gave it, and has what MIDI 1.0 gives until Korg’s line is read', () => {
+    const [found] = discover({ inputs: [{ id: 'n', name: 'NTS-1 digital  kit mkII' }], outputs: [{ id: 'm', name: 'NTS-1 digital  kit mkII' }] });
+    expect([found?.driver.id, found?.input?.id, found?.output?.id]).toEqual(['nts-1-mk2', 'n', 'm']);
+    expect(NTS_1_MK2_DRIVER.firmware?.chain).toEqual([MIDI_1_0.id, 'korg-nts-1-mk2@unread']);
+    expect(NTS_1_MK2_DRIVER.read).toBe(GENERIC_MIDI_DRIVER.read);
+    expect(NTS_1_MK2_DRIVER.capabilities.map((c) => c.standing)).toEqual(['done', 'done', 'done', 'planned']);
+    expect(NTS_1_MK2_DRIVER.engines).toEqual(['logue']);
+  });
+});

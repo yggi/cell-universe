@@ -34,6 +34,43 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
       ],
     });
     expect(windows.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([['zoom-livetrak-l6', 'ZOOM L6 (2)', 'i2', 'o2']]);
+    // Android names every port by the product (seen on the owner's tablet, cell-universe#60): the second of each is the control port's
+    const android = discover({
+      inputs: [
+        { id: 'i1', name: 'L6max' },
+        { id: 'n', name: 'NTS-1 digital kit mkII' },
+        { id: 'i2', name: 'L6max' },
+        { id: 'i3', name: 'L6max' },
+      ],
+      outputs: [
+        { id: 'o1', name: 'L6max' },
+        { id: 'o2', name: 'L6max' },
+        { id: 'o3', name: 'L6max' },
+      ],
+    });
+    expect(android.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([
+      ['zoom-livetrak-l6max', 'L6max', 'i2', 'o2'],
+      ['nts-1-mk2', 'NTS-1 digital kit mkII', 'n', undefined],
+    ]);
+    // its other two its own, so none is offered as a device: the jacks' first, the editor's third (decision 081)
+    expect(android[0]!.others?.map((o) => [o.role, o.input?.id, o.output?.id])).toEqual([
+      ['jacks', 'i1', 'o1'],
+      ['editor', 'i3', 'o3'],
+    ]);
+    expect(android[0]!.by?.system).toBe('android');
+    // or one port alone, that one
+    const lone = discover({ inputs: [{ id: 'i1', name: 'L6max' }], outputs: [{ id: 'o1', name: 'L6max' }] });
+    expect(lone.map((f) => [f.driver.id, f.input?.id, f.output?.id])).toEqual([['zoom-livetrak-l6max', 'i1', 'o1']]);
+    // two alike fit neither: which would be a guess
+    expect(
+      discover({
+        inputs: [],
+        outputs: [
+          { id: 'o1', name: 'L6max' },
+          { id: 'o2', name: 'L6max' },
+        ],
+      }),
+    ).toEqual([]);
     // its page named for the mixer, not its port, the port kept to find it again
     const file = devicePage({ midi: mac[0]! }, '2026-12-06T00:00:00Z');
     expect(file.path).toBe('devices/livetrak-l6max.md');

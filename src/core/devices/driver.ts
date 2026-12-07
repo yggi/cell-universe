@@ -115,7 +115,28 @@ export interface DeviceState {
 export interface PortPattern {
   readonly pattern: RegExp;
   readonly seen: string;
+  /** The system that names it so, where only one does (decision 081); absent: any. */
+  readonly system?: PortSystem;
   readonly except?: RegExp;
+  /**
+   * Which of the ports sharing one name it is, counted from 0 in the order the browser lists them, inputs and outputs
+   * apart: where a system names every port of a device alike (Android names each by the device's product name).
+   */
+  readonly nth?: number;
+  /** How many ports of its list must share the name for the pattern to fit, where `nth` depends on it. */
+  readonly alike?: number;
+}
+
+/** The systems that name a device's ports, each its own way (decision 081). */
+export type PortSystem = 'macos' | 'windows' | 'linux' | 'android' | 'ios';
+
+/** A device's other MIDI ports, beside the one it is found and spoken to by: what each is, by its names on each system. */
+export interface SiblingPorts {
+  /** What it is for (`jacks`, `editor`). */
+  readonly role: string;
+  /** In words: `its MIDI IN and OUT jacks`. */
+  readonly label: string;
+  readonly ports: readonly PortPattern[];
 }
 
 /** Whether a port's name (or its maker's, for MIDI) fits a driver's pattern. */
@@ -123,7 +144,7 @@ export const fitsPort = (p: PortPattern, name: string, manufacturer?: string): b
   !p.except?.test(name) && (p.pattern.test(name) || (!!manufacturer && p.pattern.test(manufacturer)));
 
 /** How a device of a driver is called in a sentence: its maker's and its name, or what any device of a fallback is. */
-export const driverWords = (d: Driver): string => (d.fallback ? 'an audio interface' : `${d.maker} ${d.name}`);
+export const driverWords = (d: Driver): string => (d.fallback ? 'an audio interface' : d.generic ? 'a MIDI device no driver knows yet' : `${d.maker} ${d.name}`);
 
 /**
  * The library's device page a device found by name is: its driver's page that names it under `key` (`port` for MIDI,
@@ -164,6 +185,15 @@ export interface Driver {
   readonly audio?: readonly PortPattern[];
   /** It claims only what no other driver does, whatever the order of `DRIVERS` (the soundcard). */
   readonly fallback?: boolean;
+  /** Its other MIDI ports (decision 081): known as its, so none is listed as a stranger, and none spoken to. */
+  readonly siblings?: readonly SiblingPorts[];
+  /**
+   * It claims any MIDI port no other driver does (decision 081): a device no driver knows yet, offered what MIDI 1.0
+   * itself allows. Not the soundcard's `fallback`, which claims audio interfaces.
+   */
+  readonly generic?: boolean;
+  /** The firmware it was folded from (decision 077): the release, its chain from the root and the features it has. */
+  readonly firmware?: { readonly id: string; readonly line: string; readonly version: string; readonly chain: readonly string[]; readonly features: readonly string[] };
   /**
    * A protocol it speaks over its link beyond a request and its reply (`ep133-sysex`), whose session the host opens as
    * the link's `session`; absent: requests are all it needs.

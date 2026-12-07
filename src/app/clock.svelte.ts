@@ -13,7 +13,10 @@ import { keepJson, keptJson } from './kept';
 
 /** A clock heard on an input port. */
 export interface HeardClock extends ClockState {
+  /** Its port's label (`L6max #2` where others share its name). */
   readonly port: string;
+  /** Its port's id. */
+  readonly id: string;
 }
 
 /** What the app's run sends, said to the bar and the agent. */
@@ -83,8 +86,8 @@ class Clocks {
   /** The leader's clock as heard, while a device leads and is heard. */
   leading(): HeardClock | undefined {
     const page = this.leader();
-    const port = page && devices.foundFor(page)?.input?.name;
-    return port ? this.heard.find((h) => h.port === port) : undefined;
+    const id = page && devices.foundFor(page)?.input?.id;
+    return id ? this.heard.find((h) => h.id === id) : undefined;
   }
 
   /** Whether this computer leads devices that follow it. */
@@ -191,29 +194,33 @@ class Clocks {
     });
   }
 
+  /** Each followed port's label, by its id. */
+  #labels = new Map<string, string>();
+
   #take(m: Tapped): void {
     if (m.dir !== 'rx' || m.data[0]! < 0xf0) return;
-    let f = this.#followers.get(m.port);
+    let f = this.#followers.get(m.id);
     if (!f) {
       f = new ClockFollower();
       if (!f.take(m.data, m.time)) return;
-      this.#followers.set(m.port, f);
+      this.#followers.set(m.id, f);
+      this.#labels.set(m.id, m.port);
     } else f.take(m.data, m.time);
     const s = m.data[0];
-    if ((s === 0xfa || s === 0xfb || s === 0xfc) && this.#isLeader(m.port)) {
+    if ((s === 0xfa || s === 0xfb || s === 0xfc) && this.#isLeader(m.id)) {
       const what = s === 0xfa ? 'start' : s === 0xfb ? 'continue' : 'stop';
       for (const take of this.#onRun) take(what);
     }
   }
 
-  #isLeader(port: string): boolean {
+  #isLeader(id: string): boolean {
     const page = this.leader();
-    return !!page && devices.foundFor(page)?.input?.name === port;
+    return !!page && devices.foundFor(page)?.input?.id === id;
   }
 
   #say(): void {
     const now = performance.now();
-    this.heard = [...this.#followers].map(([port, f]) => ({ port, ...f.state(now) }));
+    this.heard = [...this.#followers].map(([id, f]) => ({ id, port: this.#labels.get(id) ?? id, ...f.state(now) }));
   }
 }
 

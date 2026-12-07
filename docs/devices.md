@@ -68,7 +68,7 @@ A device's recovery story decides when it may be written ([decision 004](decisio
 - **Sources:** each model's operation manual, its MIDI implementation chart an appendix; Zoom publishes no separate MIDI document [read: zoomcorp.com/manuals/l6-en and l6max-en, both models' support pages, 2026-12-06]; firmware L6 1.20 and L6max 1.10 listed there, their supplementary manuals not read.
 - **Channels:** L6 INPUT 1–2 mono (XLR/TRS combo), 3–6 stereo (two TS each); L6max INPUT 1–4 mono, 5–8 stereo; outputs AUX SEND 1 and 2 (mono), MASTER (stereo, balanced TRS), MONITOR, and the L6max's SUB OUT [read].
 - **USB audio:** 48 kHz, 32-bit float or 24-bit; L6 12 channels to the computer, L6max 14 ("CH1 … CH8 L, CH8 R, MASTER L and MASTER R") or a stereo mix by Menu > USB Audio Interface > Mode; 4 from the computer, its 1/2 and 3/4 to channels 5 and 6 (L6max 7 and 8) while their USB buttons are lit, modelled as a mode of that channel's jack (`usb-1-2`, `usb-3-4`); named "ZOOM L6" or "ZOOM L6max" on macOS, other systems' labels not stated [read].
-- **USB MIDI ports:** the MIDI IN/OUT jacks' interface (`L6 MIDI I/O Port` on macOS, `ZOOM L6` on Windows), the mixer's control (`L6 Mixer Control Port`, `MIDIIN2/MIDIOUT2 (ZOOM L6)`), and ZOOM L6 Editor's (`for L6 Editor Port`, `MIDIIN3/MIDIOUT3`), "Do not use it"; the L6max's the same with `L6max` [read].
+- **USB MIDI ports:** the MIDI IN/OUT jacks' interface (`L6 MIDI I/O Port` on macOS, `ZOOM L6` on Windows), the mixer's control (`L6 Mixer Control Port`, `MIDIIN2/MIDIOUT2 (ZOOM L6)`), and ZOOM L6 Editor's (`for L6 Editor Port`, `MIDIIN3/MIDIOUT3`), "Do not use it"; the L6max's the same with `L6max` [read]. On Chrome for Android its ports are named `L6max` [seen on the owner's unit, 2026-12-07, cell-universe#60], whether one or three not yet seen: of three the second is taken as the control port, Windows' order [inferred], and one alone is taken as it is.
 - **MIDI received:** Control Change 1–31, 33–95 and 102–119 for parameters mapped in ZOOM L6 Editor (per channel: EQ, sends, pan, level, mute; the USB buttons, mono, effect type, compressor), no numbers or defaults published, "Mixer Control via MIDI" on for the jacks; notes to the sound pads by the Editor's mapping, velocity ignored; Program Change for scenes (L6 A–C as 0–2; the L6max's chart says 0–2 for A–D); clock (the tap tempo and the pads' sync), the L6max's Song Position too; no SysEx [read].
 - **MIDI sent:** the same CC range, Program Change, the sound pads' notes; no clock, no SysEx, no state dump or request documented [read].
 - **MIDI OUT mode:** Out (what the mixer or the computer sends) or Thru ("MIDI signals input through the MIDI IN are output as is") [read].
@@ -89,8 +89,17 @@ A device's recovery story decides when it may be written ([decision 004](decisio
 - **Engine:** Zoom MS effects, shared across the models.
 - **First capability:** `PatchBank`, by what the editors already do.
 
+### Generic: any MIDI device
+
+- **Driver:** `midi-device` (`src/core/devices/generic.ts`, [decision 081](decisions/081-a-generic-driver-and-a-devices-ports-told-apart.md)), any MIDI port no other driver claims and no known driver's name fits; Linux's `Midi Through` is none. Its page is named for its port.
+- **Firmware:** `midi@1.0`, the root line every stock line is based on (decision 077): asked who it is on Read (the Universal Device Inquiry, its maker named from a short table of SysEx ids), played by notes on one channel set on its page (1 until set), a voice for scores and auditions, what it sends heard in the MIDI log and its controls learned there.
+- **Never:** a probe, a CC, a program change or SysEx beyond the inquiry; nothing it keeps is touched.
+- **Run** against fakes (`tools/generic/e2e.mjs`), not yet on hardware (cell-universe#60).
+
 ### Korg NTS-1 digital kit mkII
 
+- **Driver:** `nts-1-mk2` (`src/core/devices/nts-1/driver.ts`, decision 081): its hardware on Korg's stock line, read so far as nothing but its base, `midi@1.0`; so it has the generic driver's features until Korg's MIDI implementation is read.
+- **Ports:** `NTS-1 digital kit mkII` on Chrome for Android [seen on the owner's unit, 2026-12-07, cell-universe#60]; how many ports, and other systems' names, not yet seen.
 - **MIDI:** Korg's MIDI implementation, 2024-04-02 [searched: [Korg's download](https://www.korg.com/us/support/download/manual/0/933/5210/)].
 - **Units:** oscillators and effects as user units, open C through the logue SDK, sent with KORG KONTROL Editor; not compatible with the first NTS-1's [searched: [editor page](https://www.korg.com/us/products/synthesizers/nts_1_mk2/editor.php), [logue-sdk](https://github.com/korginc/logue-sdk)].
 - **Open:** whether units can be sent over SysEx; units compiled to WASM as a simulation.
