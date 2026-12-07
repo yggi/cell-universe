@@ -1,4 +1,4 @@
-// What a surface does by name (decisions 082 and 091): the sample editor's and the sample recorder's commands, each an
+// What a surface does by name (decisions 082 and 092): the sample editor's and the sample recorder's commands, each an
 // id, a label and its keys, so the keyboard drives them now and a MIDI binding can later (a pad playing a slice, a knob
 // on the gain), through the open surface's `run`. A command that takes a value takes it 0 to 1, as a knob or a fader
 // sends it, the surface scaling it to its range; a slice's number is its value from a digit (0 for 1).

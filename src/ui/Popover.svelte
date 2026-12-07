@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  // A small menu hung from a button (cell-universe decision 091, staged for cell-ui's ui layer, decision 061): over what
+  // A small menu hung from a button (cell-universe decision 092, staged for cell-ui's ui layer, decision 061): over what
   // is near it, above or below its button, one open at a time, closed by a tap elsewhere or Escape (which then leaves
   // the sheet around it open). Its button is the caller's to fill; its body too.
   import type { Snippet } from 'svelte';

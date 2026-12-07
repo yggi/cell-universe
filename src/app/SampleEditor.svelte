@@ -30,7 +30,7 @@
   // slices' legend, a panel of tabs (the edit, the slices, the effect, what changed) and the keeping always at its foot.
   // Trim and chop are one: cuts are placed, moved and widened into dead bands on the picture at any time, each slice
   // named from its sound, its tags suggested, and what saving makes said before it is made. Its commands are named
-  // (`commands.ts`, decision 091), so keys drive it now and a MIDI binding can later.
+  // (`commands.ts`, decision 092), so keys drive it now and a MIDI binding can later.
   import { qOf } from '@yggi/cell-ui/dsp';
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Harmonograph, Region, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
@@ -608,7 +608,7 @@
         return set({ end: Math.max(Math.round(v * frames), start + 1) });
     }
   }
-  // While the sheet is open, its keys are the editor's, and so is a binding's command (decision 091).
+  // While the sheet is open, its keys are the editor's, and so is a binding's command (decision 092).
   $effect(() => {
     if (open) return listen('editor', EDITOR_COMMANDS, run);
   });
@@ -1294,7 +1294,7 @@
     font-size: 0.8rem;
   }
 
-  /* large in its sheet: the workbench (decisions 082 and 091), its panel's pane this tall */
+  /* large in its sheet: the workbench (decisions 082 and 092), its panel's pane this tall */
   .sheet-editor {
     --pane: 8.4rem;
     flex: 1;

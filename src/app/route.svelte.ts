@@ -28,6 +28,11 @@ export type View = (typeof VIEWS)[number]['id'];
 class Route {
   view = $state<View>('overview');
   page = $state<string | null>(null);
+  /**
+   * A part of the open page (decision 091): a device's side, `on`, `for` or `do`, or something done with it, `do/<id>`;
+   * written after the page's name as `~on`, `~do/remote`.
+   */
+  part = $state<string | null>(null);
   /** The pages opened last, the latest first, for the palette (decision 023). */
   recent = $state<readonly string[]>([]);
 
@@ -47,19 +52,26 @@ class Route {
     };
     const [view, ...rest] = (globalThis.location?.hash.replace(/^#\/?/, '') ?? '').split('/').map(decoded);
     this.view = VIEWS.some((v) => v.id === view) ? (view as View) : 'overview';
-    this.page = rest.length ? rest.join('/') : null;
+    const cut = rest.findIndex((x) => x.startsWith('~'));
+    const name = cut < 0 ? rest : rest.slice(0, cut);
+    this.page = name.length ? name.join('/') : null;
+    this.part = cut < 0 ? null : [rest[cut]!.slice(1), ...rest.slice(cut + 1)].join('/') || null;
     if (this.page && this.view !== 'tags') this.recent = [this.page, ...this.recent.filter((p) => p !== this.page)].slice(0, 8);
   }
 
-  go(view: View, page: string | null = null): void {
-    location.hash = hrefOf(view, page).slice(1);
+  go(view: View, page: string | null = null, part: string | null = null): void {
+    location.hash = hrefOf(view, page, part).slice(1);
   }
 }
 
 export const route = new Route();
 
 /** The address of a view, and of a page (or a tag) in it: each segment of the name encoded, its `/` kept. */
-export const hrefOf = (view: View, page?: string | null): string => `#/${view}${page ? `/${page.split('/').map(encodeURIComponent).join('/')}` : ''}`;
+export const hrefOf = (view: View, page?: string | null, part?: string | null): string =>
+  `#/${view}${page ? `/${page.split('/').map(encodeURIComponent).join('/')}` : ''}${page && part ? `/~${part.split('/').map(encodeURIComponent).join('/')}` : ''}`;
+
+/** The address of a part of a page (decision 091): a device's side or what is done with it. */
+export const partHref = (p: { readonly kind: string; readonly name: string }, part: string): string => hrefOf(viewOf(p.kind), p.name, part);
 
 /** The address of a page, in the view of its kind. */
 export const pageHref = (p: { readonly kind: string; readonly name: string }): string => hrefOf(viewOf(p.kind), p.name);

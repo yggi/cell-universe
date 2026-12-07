@@ -196,6 +196,8 @@ export interface Driver {
   readonly look?: DeviceLook;
   /** The maker's documents its facts come from (`documents.ts`): listed on its page, kept on the person's click. */
   readonly documents?: readonly DeviceDocument[];
+  /** The maker's page for it, its downloads and support: where a document is looked for when its address fails, and its firmware updater. */
+  readonly support?: string;
   /** Its other MIDI ports (decision 081): known as its, so none is listed as a stranger, and none spoken to. */
   readonly siblings?: readonly SiblingPorts[];
   /**

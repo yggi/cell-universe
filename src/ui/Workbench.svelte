@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A sheet that never scrolls (cell-universe decisions 082, 090 and 091, staged for cell-ui's ui layer, decision 061):
+  // A sheet that never scrolls (cell-universe decisions 082, 090 and 092, staged for cell-ui's ui layer, decision 061):
   // the sample editor's and the sample recorder's one layout. From the top: its tools, the stage (its pictures, taking
   // whatever the rest leaves), a strip (the slices), a panel (tabs, fixed in height), what needs saying, and its foot
   // (what plays on the left, what keeps on the right), always in view. The stage carries the hairline while it is live

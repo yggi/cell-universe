@@ -1,7 +1,8 @@
 <script lang="ts">
-  // A device's documents as its driver declares them (cell-universe#81, decision 087): each with its version and where the
-  // maker serves it; Keep fetches it into the library where the maker's site lets this page, else opens it to be
-  // downloaded and takes the downloaded file in. Nothing is fetched but on the person's click.
+  // A device's documents as its driver declares them (cell-universe#81, decisions 087 and 091): each with its version and
+  // where the maker serves it. Keep tries, in order: the file fetched straight into the library (whatever was seen of the
+  // maker's server, since only this browser's own network says); the document opened, to be downloaded and taken in; and
+  // where it won't open, the maker's page for the device, where its documents are listed. Nothing is fetched but on a click.
   import { documentFiles, documentPage, driverOf, type DeviceDocument, type DevicePage } from '../../core';
   import { sha256 } from '../../web/codec';
   import { change } from '../changes.svelte';
@@ -9,7 +10,10 @@
   import { now, session } from '../session.svelte';
 
   let { page }: { page: DevicePage } = $props();
-  const docs = $derived(driverOf(page.driver)?.documents ?? []);
+  const driver = $derived(driverOf(page.driver));
+  const docs = $derived(driver?.documents ?? []);
+  /** Where a document is looked for when its own address fails: the page listing it, else the maker's page for the device. */
+  const lookup = (d: DeviceDocument) => d.listed ?? driver?.support;
   const keptAs = (d: DeviceDocument) => session.library?.pages.get(documentPage(page.driver, d));
   /** The documents opened to be downloaded by hand, waiting for their file. */
   let waiting = $state<Record<string, boolean>>({});
@@ -26,10 +30,18 @@
       if (!res.ok) throw new Error(`${res.status}`);
       await keep(d, new Uint8Array(await res.arrayBuffer()));
     } catch {
-      // the maker's site refuses a page at another address: the person downloads it, then gives it here
-      window.open(d.url, '_blank', 'noopener');
+      // refused (the maker's server, a proxy, the network): the document opened to be downloaded, else the maker's page
+      // without `noopener`, whose window.open answers null either way: whether it opened is the question
+      const tab = window.open(d.url, '_blank');
+      if (tab) tab.opener = null;
+      const there = tab ? undefined : lookup(d);
+      if (there) window.open(there, '_blank');
       waiting = { ...waiting, [d.id]: true };
-      session.said = `${new URL(d.url).host} lets only a browser's own download fetch ${d.title}: download it in the tab just opened, then choose the file here.`;
+      session.said = tab
+        ? `${d.title} could not be fetched here: download it in the tab just opened, then choose the file.`
+        : there
+          ? `${d.title} would not open: look for it on its maker's page, then choose the downloaded file.`
+          : `${d.title} could not be fetched or opened: ${d.url}`;
     }
   }
 
@@ -64,8 +76,9 @@
               hidden
             />
             <button onclick={() => document.getElementById(id)?.click()}>Choose the file</button>
+            {#if lookup(d)}<a class="soft" href={lookup(d)} target="_blank" rel="noopener" title="Where its maker lists its documents">Maker’s page</a>{/if}
           {:else}
-            <button onclick={() => fetchIt(d)} title={d.fetchable ? 'Fetch it into the library' : 'Open it to download, then choose the file'}>Keep</button>
+            <button onclick={() => fetchIt(d)} title="Fetch it into the library; else open it to download">Keep</button>
           {/if}
         </li>
       {/each}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A sheet's word on how it stands, beside its heading (cell-universe decision 091, staged for cell-ui's ui layer,
+  // A sheet's word on how it stands, beside its heading (cell-universe decision 092, staged for cell-ui's ui layer,
   // decision 061), drawn as decision 089 draws a lamp: grey while all is as it should be, quiet where there is nothing
   // to say, the hairline under it while it is live, amber to look and red to warn. A button where it leads somewhere.
   import type { Snippet } from 'svelte';

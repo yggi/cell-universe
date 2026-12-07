@@ -4,6 +4,7 @@
 import { driverOf, isItem, isMultitrack, isSnapshot, isWav, speaksMidi, type ItemPage } from '../../core';
 import Documents from '../blocks/Documents.svelte';
 import ForIt from '../blocks/ForIt.svelte';
+import Firmware from '../blocks/Firmware.svelte';
 import History from '../blocks/History.svelte';
 import Placements from '../blocks/Placements.svelte';
 import RecordingBlock from '../blocks/RecordingBlock.svelte';
@@ -82,10 +83,21 @@ export const bodies: Provider = {
       component: Documents,
       props: page,
     }),
+    block({
+      id: 'firmware',
+      side: 'do',
+      do: { group: 'manage', label: 'Firmware', icon: 'sync', brief: (s) => (s.page.kind === 'device' ? (s.page.firmware ?? driverOf(s.page.driver)?.firmware?.id) : undefined) },
+      on: 'page',
+      order: 70,
+      when: (s) => s.page.kind === 'device' && !!driverOf(s.page.driver)?.firmware,
+      component: Firmware,
+      props: page,
+    }),
     block({ id: 'for-it', side: 'for', on: 'page', order: 21, when: (s) => s.page.kind === 'device', component: ForIt, props: page }),
     block({
       id: 'remote',
       side: 'do',
+      do: { group: 'control', label: 'Remote control', icon: 'play' },
       on: 'page',
       order: 30,
       when: (s) => s.page.kind === 'device' && !!devices.foundFor(s.page) && !!driverOf(s.page.driver)?.remoteControl,
@@ -103,6 +115,7 @@ export const bodies: Provider = {
     block({
       id: 'controls',
       side: 'do',
+      do: { group: 'edit', label: 'Controls', icon: 'settings' },
       on: 'page',
       order: 80,
       when: (s) => s.page.kind === 'device' && speaksMidi(driverOf(s.page.driver)),

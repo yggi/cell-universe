@@ -23,7 +23,7 @@
 </script>
 
 <script lang="ts">
-  // The slices as a row of cards under the pictures (decisions 082, 090 and 091), the sample editor's and the sample
+  // The slices as a row of cards under the pictures (decisions 082, 090 and 092), the sample editor's and the sample
   // recorder's alike: each its number, its name, its length, peak and pitch, and what it does: heard from its number,
   // chosen by a tap, named, tagged and left out in the editor; kept by hand in the recorder while its buffer holds it,
   // where a card soon let go is amber and one gone faint. The card chosen carries the hairline (decision 089) and is

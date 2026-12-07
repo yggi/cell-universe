@@ -11,6 +11,8 @@ export const NTS_1_MK2_HARDWARE: Hardware = {
   id: 'nts-1-mk2',
   name: 'NTS-1 digital kit mkII',
   maker: 'Korg',
+  // its downloads by Korg, seen 2026-12-07
+  support: 'https://www.korg.com/us/support/download/product/0/933/',
   documents: [
     {
       id: 'owners-manual',

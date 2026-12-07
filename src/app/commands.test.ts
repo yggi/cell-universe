@@ -7,7 +7,7 @@ const press = (key: string, o: { ctrlKey?: boolean; altKey?: boolean; target?: u
 const field = { closest: (s: string) => (s.includes('input') ? {} : null) };
 const button = { closest: (s: string) => (s.includes('button') && !s.includes('input') ? {} : null) };
 
-describe('commands by name (decisions 082 and 091)', () => {
+describe('commands by name (decisions 082 and 092)', () => {
   it('finds the editor’s commands by their keys', () => {
     expect(commandOfKey(EDITOR_COMMANDS, press('c'))).toEqual({ id: 'cut' });
     expect(commandOfKey(EDITOR_COMMANDS, press('C'))).toEqual({ id: 'cut' });

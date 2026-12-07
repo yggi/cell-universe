@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  // The sample recorder (decisions 090 and 091, cell-universe#115): the sample editor's sheet (decision 082), its parts
+  // The sample recorder (decisions 090 and 092, cell-universe#115): the sample editor's sheet (decision 082), its parts
   // the same components (`Workbench`, `Tabs`, `SliceCards`, the commands of `commands.ts`), small on the Record view and
   // large on a tap (decision 079). One picture: the rolling buffer's newest seconds, the slices the trigger and the
   // release find drawn over it, the take under way, and a live picture of the input under it as the editor has its
@@ -101,7 +101,7 @@
   const hear = (i: number) => shown[i] && r.standing(shown[i]!) !== 'gone' && ((r.chosen = shown[i]!.id), void r.hearSlice(shown[i]!.id));
   const keepAt = (i: number) => shown[i] && ((r.chosen = shown[i]!.id), r.keepSlice(shown[i]!.id));
 
-  /** A command by name, from a key now and a MIDI binding later (decision 091). */
+  /** A command by name, from a key now and a MIDI binding later (decision 092). */
   function run(id: RecorderCommandId, value?: number) {
     const live = shown.filter((s) => r.standing(s) !== 'gone');
     switch (id) {

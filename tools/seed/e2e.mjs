@@ -222,7 +222,8 @@ try {
   const add = page.getByRole('button', { name: /^Add/ }).first();
   if (await add.isVisible().catch(() => false)) await add.click();
   await page.waitForTimeout(1500);
-  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks`);
+  // its audition a thing done with it, a page under its Do (decision 091)
+  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~do/ct-audition`);
   const audition = page.locator('section.audition');
   await audition.waitFor({ timeout: 10000 });
   const through = await audition.getByLabel('Through').locator('option').allTextContents();

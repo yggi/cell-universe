@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One setting with its name over it (cell-universe decision 091, staged for cell-ui's ui layer, decision 061): its
+  // One setting with its name over it (cell-universe decision 092, staged for cell-ui's ui layer, decision 061): its
   // name small, what it stands at beside the name, a dot where it differs from what is kept, and its control under. A
   // switch for whether it is on at all goes before its name (`toggle`). A label around one control, a group around many.
   import type { Snippet } from 'svelte';

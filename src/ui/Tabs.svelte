@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A few tabs over one pane (cell-universe decision 091, staged for cell-ui's ui layer, decision 061): the sample
+  // A few tabs over one pane (cell-universe decision 092, staged for cell-ui's ui layer, decision 061): the sample
   // editor's and the sample recorder's panels alike. Each tab its word and a count where it has one, `hot` where the
   // count wants looking at; the arrows, Home and End move between them as a tablist's should. The pane is the height it
   // is given and scrolls inside itself alone, so the sheet around it never does.

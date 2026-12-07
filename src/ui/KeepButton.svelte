@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The button that keeps something (cell-universe decision 091, staged for cell-ui's ui layer, decision 061): bold at a
+  // The button that keeps something (cell-universe decision 092, staged for cell-ui's ui layer, decision 061): bold at a
   // sheet's foot, in the colour of what it does: `new` adds beside what is there (the safe New, decision 089's green),
   // `change` replaces what is kept, Undo taking it back, and `danger` replaces a file. Off, it keeps its colour as an
   // outline, so a foot reads the same before it can be pressed.
