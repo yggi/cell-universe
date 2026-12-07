@@ -8,7 +8,8 @@ export interface OutputDevice {
   readonly label: string;
 }
 
-import { sendTo, sinkable } from '../web/sink';
+import { sendTo, sinkable } from '../web/local/sink';
+import { audioPorts, listsAudio, onAudioChange } from '../web/local/audio';
 import { keepText, keptText } from './kept';
 
 const KEY = 'audio-output';
@@ -34,14 +35,14 @@ class Output {
 
   /** Lists the outputs, and from then on follows the system's as interfaces come and go. */
   async list(): Promise<void> {
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+    if (!listsAudio()) return;
     if (!this.#watching) {
       this.#watching = true;
-      navigator.mediaDevices.addEventListener?.('devicechange', () => void this.list().then(() => this.#applyAll()));
+      onAudioChange(() => void this.list().then(() => this.#applyAll()));
     }
-    const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && !PSEUDO.has(d.deviceId));
+    const all = (await audioPorts()).filter((d) => d.kind === 'output' && !PSEUDO.has(d.id));
     this.unnamed = all.length > 0 && all.every((d) => !d.label);
-    this.devices = all.filter((d) => d.label).map((d) => ({ id: d.deviceId, label: d.label }));
+    this.devices = all.filter((d) => d.label).map((d) => ({ id: d.id, label: d.label }));
   }
 
   /** Sends everything that plays to the output of this label, '' the system's default, and keeps the choice. */

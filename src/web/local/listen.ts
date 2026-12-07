@@ -2,8 +2,9 @@
 // loudest moment measured before a source is played and while it plays; and a short tone played to an output of the
 // person's choosing, as a source the computer itself is.
 
-import { AFTER_MS, BEFORE_MS, peakDb } from '../core';
+import { AFTER_MS, BEFORE_MS, peakDb } from '../../core';
 import { sendTo } from './sink';
+import { openInput } from './audio';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -12,9 +13,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * compares (`heard`). The input is closed after.
  */
 export async function listen(inputId: string, play: () => void | Promise<void>): Promise<{ readonly before: number; readonly after: number }> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { deviceId: { exact: inputId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
-  });
+  const stream = await openInput({ deviceId: inputId, channels: 2 });
   const context = new AudioContext();
   try {
     const source = context.createMediaStreamSource(stream);

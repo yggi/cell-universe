@@ -3,6 +3,7 @@
 // by a port of their own, and a tap the meter pulls from (cell-ui's, decision 004). The page sends settings and gets the
 // state; the audio never passes through it.
 
+import { openInput } from '../local/audio';
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
 import type { TakeSettings, WavFormat } from '../../core';
 import workletUrl from './capture.worklet.ts?worker&url';
@@ -38,15 +39,7 @@ export interface CaptureOptions {
 export async function openCapture(o: CaptureOptions): Promise<Capture> {
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-        channelCount: o.channels ?? 2,
-        ...(o.deviceId ? { deviceId: { exact: o.deviceId } } : {}),
-      },
-    });
+    stream = await openInput({ channels: o.channels ?? 2, ...(o.deviceId ? { deviceId: o.deviceId } : {}) });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'NotAllowedError') throw new MicRefused(refusalOf(error.message, await micState()), location.host);
     throw error;
