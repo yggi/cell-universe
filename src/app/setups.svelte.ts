@@ -97,7 +97,7 @@ class Setups {
     }
   }
 
-  /** A wire checked, as `check`, what goes wrong thrown: what an agent's call answers with (decision 064), its note played as `by`'s (decision 067). */
+  /** A wire checked, as `check`, what goes wrong thrown: what an agent's call answers with (decision 064), its note played as `by`'s (decision 073). */
   async run(wire: Wire, graph: Graph, by: Actor = 'person'): Promise<void> {
     if (this.checking) throw new Error(`A wire is being checked already (${this.checking}).`);
     this.checking = wire.key;

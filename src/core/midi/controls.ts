@@ -40,7 +40,7 @@ function numberOf(kind: NamedControl['kind'], raw: YamlValue): number | null | u
   return raw === true ? null : undefined;
 }
 
-/** A control with the impact the person gave it (decision 067); a learned control is one of a blank device's, its impact theirs to say. */
+/** A control with the impact the person gave it (decision 073); a learned control is one of a blank device's, its impact theirs to say. */
 export type DeviceControl = NamedControl & { readonly impact?: Impact };
 
 /** A learned control's impact: what the person said, else experimental, nobody having documented it. */
@@ -89,7 +89,7 @@ export function controlsValue(controls: readonly DeviceControl[]): YamlValue {
 }
 
 /**
- * The person's learned controls as classes of messages (decision 067), each of the impact they gave it: a controller's
+ * The person's learned controls as classes of messages (decision 073), each of the impact they gave it: a controller's
  * message by its number (a 14-bit one's either half), a note's on and off, a program change, the bend or pressure by
  * kind; an NRPN's or an RPN's by its channel's parameter plumbing (CCs 6, 38, 98–101), the most a learned one there says.
  */

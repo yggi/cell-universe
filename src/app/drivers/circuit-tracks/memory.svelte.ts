@@ -162,7 +162,7 @@ class CircuitMemory {
   }
 
   /**
-   * A patch loaded into a synth's working memory: a parameter set (decision 067), its values replacing the synth's, judged
+   * A patch loaded into a synth's working memory: a parameter set (decision 073), its values replacing the synth's, judged
    * by the person's allowance (done at once by default, else asked once a visit, or refused); what the synth plays kept as
    * a snapshot before (decision 004), sent, and read back to check. Returns whether it went through.
    */

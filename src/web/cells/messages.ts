@@ -28,12 +28,27 @@ export type ToCells =
   | { readonly type: 'layer'; readonly id: number; readonly pages: readonly { readonly name: string; readonly text: string }[] }
   | { readonly type: 'near'; readonly id: number; readonly entry: string; readonly k: number }
   | { readonly type: 'file'; readonly id: number; readonly name: string; readonly text: string }
-  | { readonly type: 'render'; readonly id: number; readonly role: 'fragment' | 'piece'; readonly text: string; readonly seconds?: number }
+  | {
+      readonly type: 'render';
+      readonly id: number;
+      readonly role: 'fragment' | 'piece';
+      readonly text: string;
+      readonly seconds?: number;
+      /** The library's recordings its `s=sound(…)` voices name, WAV files by what is inside the parentheses (decision 071). */
+      readonly sounds?: Readonly<Record<string, Uint8Array>>;
+    }
   /** A cells repository's pages under `root`: the pinned tag's own files, or another tag's, fetched and handed in. */
   | { readonly type: 'remote'; readonly id: number; readonly root: string; readonly files?: readonly { readonly path: string; readonly text: string }[] }
   | { readonly type: 'check'; readonly id: number; readonly text: string }
   /** A MIDI file heard through the instrument of cells' library a cells page takes, its drums on cells' kit (decision 052): a render's answer. */
-  | { readonly type: 'through'; readonly id: number; readonly midi: Uint8Array; readonly page: string; readonly seconds?: number }
+  | {
+      readonly type: 'through';
+      readonly id: number;
+      readonly midi: Uint8Array;
+      readonly page: string;
+      readonly seconds?: number;
+      readonly sounds?: Readonly<Record<string, Uint8Array>>;
+    }
   | { readonly type: 'events'; readonly id: number; readonly midi: Uint8Array; readonly page: string; readonly title: string };
 
 export type FromCells =

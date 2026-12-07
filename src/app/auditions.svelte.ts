@@ -1,10 +1,11 @@
 // Auditions (decision 049): a sound heard over a bassline, chords, a melody, an arpeggio or a sequence, each a page of
 // the library tagged `audition`: a score plays as it is; an event processor plays over the first audition score tagged
 // `chords`. The seed brings five; a person's own page joins by its tag. The seed itself is added here too.
-import { eventEngineOf, isItem, parametersOf, processEvents, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
+import { engineCells, eventEngineOf, isItem, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
 import { eventsOf } from '../web/cells/client';
 import { sha256 } from '../web/codec';
 import { cells } from './cells.svelte';
+import type { AuditionTarget } from './targets.svelte';
 import { everyPage, pageNamed } from './remotes.svelte';
 import { session } from './session.svelte';
 import { change } from './changes.svelte';
@@ -12,19 +13,7 @@ import { notify } from './notify.svelte';
 import { fileOf } from './page-file';
 import { route } from './route.svelte';
 
-/**
- * Where an audition plays, as a provider declares it (decision 052): a device's output on a channel (1–16); an instrument
- * of cells', the text of the cells page that takes it, rendered in cells' worker, offering drum scores when it is a kit;
- * or this browser's synth when it has neither.
- */
-export interface AuditionTarget {
-  readonly id: string;
-  readonly label: string;
-  readonly output?: () => MIDIOutput | undefined;
-  readonly channel?: number;
-  readonly cells?: () => Promise<string>;
-  readonly drums?: boolean;
-}
+export type { AuditionTarget } from './targets.svelte';
 
 const isCellsInstrument = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'instrument' && !!(p as ItemPage).cells;
 
@@ -33,13 +22,16 @@ export function cellsTargets(): AuditionTarget[] {
   return everyPage()
     .filter(isCellsInstrument)
     .sort((a, b) => a.title.localeCompare(b.title))
-    .map((p) => ({ id: p.name, label: p.title, cells: () => cells.textOf(p), drums: p.tags.includes('drums') }));
-}
-
-/** The target a page is first heard through: a kit for a drum score, else the first that isn't one. */
-export function chosenFor(page: ItemPage, targets: readonly AuditionTarget[]): string | undefined {
-  const drums = page.tags.includes('drums');
-  return (targets.find((t) => !!t.drums === drums) ?? targets[0])?.id;
+    .map((p) => ({
+      id: p.name,
+      label: p.title,
+      group: 'cells',
+      kind: 'cells' as const,
+      role: p.tags.includes('drums') ? ('drums' as const) : ('pitched' as const),
+      about: p.tags.includes('drums') ? 'A kit of cells’, rendered in its worker; drum scores are heard on it.' : 'An instrument of cells’, rendered in its worker.',
+      page: p.name,
+      cells: () => cells.textOf(p),
+    }));
 }
 
 /** Whether a page is an event processor this app runs. */
@@ -90,15 +82,19 @@ export async function midiOf(page: ItemPage): Promise<MidiFile> {
   return read;
 }
 
-/** A score run through an event processor page: its engine's, with its parameters, or its cells block's in cells' worker. */
-export async function processed(processor: ItemPage, input: MidiFile): Promise<MidiFile> {
-  if (isCellsProcessor(processor)) {
-    const bytes = writeMidi({ ppq: input.ppq, name: processor.title, micros: input.tempos[0]?.micros, meter: input.meters[0], notes: input.notes, end: input.end });
-    return eventsOf(bytes, await cells.textOf(processor), processor.title);
-  }
+/** The cells piece an event processor page plays: its own block, or its engine's written from its parameters (decision 066). */
+export async function processorText(processor: ItemPage): Promise<string> {
+  if (isCellsProcessor(processor)) return cells.textOf(processor);
   const engine = eventEngineOf(processor.engine);
   if (!engine) throw new Error(`no event engine ${processor.engine ?? ''}`);
-  return processEvents(input, engine, parametersOf(engine, processor.meta));
+  // (as a page holds it: the worker reads a page's ```cells block)
+  return '```cells\n' + engineCells(engine, processor.meta) + '\n```\n';
+}
+
+/** A score run through an event processor page, in cells' worker: its cells block, or its engine's piece (decision 066). */
+export async function processed(processor: ItemPage, input: MidiFile): Promise<MidiFile> {
+  const bytes = writeMidi({ ppq: input.ppq, name: processor.title, micros: input.tempos[0]?.micros, meter: input.meters[0], notes: input.notes, end: input.end });
+  return eventsOf(bytes, await processorText(processor), processor.title);
 }
 
 /** What an audition plays: a score's notes, or a processor's over its input (the default's when none is named). */

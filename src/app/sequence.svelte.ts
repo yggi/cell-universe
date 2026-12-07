@@ -1,5 +1,5 @@
 // A sequence played on the app's clock (decision 063): an agent's steps checked and planned by core, the person asked
-// once, first, for whatever a driver's cautions match (decision 022), then each MIDI message sent at its time by Web MIDI's
+// once, first, for whatever is past the actor's free impacts (decisions 022 and 073), then each MIDI message sent at its time by Web MIDI's
 // own timestamp, each slot played and each take started and stopped by a timer on the same clock. What a step needs that
 // isn't there (a device unplugged, an input refused) stops it before anything is sent.
 import {
@@ -97,7 +97,7 @@ export function planHere(steps: readonly SequenceStep[], by: By): SequencePlan |
 }
 
 /**
- * A plan played: asked first where an impact is past the actor's free ones (once, for the whole; decision 067), then run to its end. `working` is told each
+ * A plan played: asked first where an impact is past the actor's free ones (once, for the whole; decision 073), then run to its end. `working` is told each
  * step as it happens. Throws when the person says no or something it needs isn't there; what was done is said.
  */
 export async function playPlan(plan: SequencePlan, by: By, working: (text: string) => void = () => {}): Promise<Played> {

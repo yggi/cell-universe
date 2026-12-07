@@ -3,7 +3,7 @@ import { learnedClasses, learnedControls, controlsValue } from '../midi/controls
 import type { YamlValue } from '../format/yaml';
 import { ALLOWANCES, IMPACTS, kindImpact, messageImpact, verdictOf } from './impacts';
 
-describe('what an action does, and who may do it (decision 067)', () => {
+describe('what an action does, and who may do it (decision 073)', () => {
   it('gives a message its kind’s impact unless a class or its control says otherwise', () => {
     expect(kindImpact([0x90, 60, 100])).toBe('toggle');
     expect(kindImpact([0xb0, 74, 1])).toBe('parameter');

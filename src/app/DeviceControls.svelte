@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   // A device's named controls (decision 027): what its driver names from the vendor's document, and what was learned
-  // and named in the MIDI log, kept on its page; a learned one renamed, given a part, given its impact (decision 067: it is
+  // and named in the MIDI log, kept on its page; a learned one renamed, given a part, given its impact (decision 073: it is
   // a control of a blank device, experimental until the person says what it does) or let go here.
   import { addressText, IMPACT_WORDS, IMPACTS, learnedImpact, type DeviceControl, type DevicePage, type Impact, type NamedControl } from '../core';
   import { dialogs } from './dialogs.svelte';

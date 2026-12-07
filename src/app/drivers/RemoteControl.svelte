@@ -2,7 +2,7 @@
   // A device's remote control (decision 020): its driver's panel (core's `RemoteControl`, data), played in webmidi's PanelView
   // and sent to the device's output as it is touched, notes, control changes and program changes (devices.play). A message
   // whose impact is past the person's free ones waits for a yes first, once a visit, and the person may stop being asked;
-  // one past what they allow isn't sent (decisions 022 and 067). It follows the device
+  // one past what they allow isn't sent (decisions 022 and 073). It follows the device
   // too: what the device's input sends moves the controls bound to it (a knob turned there turns here), the blocks below
   // included while they are closed, and nothing heard is sent back. Each part's MIDI channel is a setting here, the
   // vendor's default until changed, kept in this browser per device. A remote control that declares its face as the
@@ -40,7 +40,7 @@
   /** The program each channel last loaded, as heard or sent (0-based), for its choice. */
   let loaded = $state<Record<number, number>>({});
   const selects = $derived(control.programs?.(channels) ?? []);
-  // Asking first (decisions 022 and 067): each message's impact judged by the person's allowance; one past the free ones
+  // Asking first (decisions 022 and 073): each message's impact judged by the person's allowance; one past the free ones
   // waits for a yes, said yes to this visit, or never to be asked again (kept in this browser); one past the asked ones
   // isn't sent, and says so.
   let quiet = $state(unasked());

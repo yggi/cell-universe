@@ -40,12 +40,14 @@ The concept is [repositories.md](repositories.md) (decision 040, accepted 2026-1
 The owner, 2026-12-05: writing and playing cells stays in Cell studio for now; a shared studio library, or a studio inside cell-universe, is a later step.
 Whose: the owner's, when cell-universe has a surface a studio would sit in.
 
+- **Where a recipe keeps an effect** ([decision 052](decisions/052-cells-instruments-and-where-effects-go.md), [decision 071](decisions/071-the-librarys-recordings-handed-to-cells.md)): a recording is a voice of a cells piece now, so an effect is cells' over it; a recording's `recipe` naming one (a fragment, its parameters) is a change to the library's format, the owner's.
+
 ## Gaps in cells
 
 To file on cells as a handshake when cell-universe needs them, not before:
 
 - **A MIDI card sends no control change and no program change** (cells `docs/language/midi.md` @ 0db98db): a cells arpeggiator can play a device but not recall its patch or move its knobs.
-- **Nothing transforms live events and no recording is a voice** ([cells-processors.md](cells-processors.md), checked at v0.35.0; yggi/cells#1053 and #1054): what keeps a live arpeggiator and any effect on a recording out of cells.
+- **Nothing transforms live events** ([cells-processors.md](cells-processors.md), checked at v0.35.1; yggi/cells#1053): what keeps a live arpeggiator out of cells.
 - **FM has no feedback and no loops between operators** (cells `docs/language/physics.md` @ 0db98db): a DX7 patch can't be written exactly in cells, so the DX7 engine is its own.
 
 ## Devices

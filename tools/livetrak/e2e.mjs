@@ -118,7 +118,7 @@ try {
   let out = await sentSince(0);
   expect(JSON.stringify(out) === JSON.stringify([['out2', 0xb2, 81, 100]]), `CH 1's level sent: ${JSON.stringify(out)}`);
 
-  step('CH 2 EQ hi, never heard, set here: a parameter, sent at once by default (decision 067)');
+  step('CH 2 EQ hi, never heard, set here: a parameter, sent at once by default (decision 073)');
   await mixer.getByLabel('EQ HI LEVEL CH 2', { exact: true }).fill('90');
   await page.waitForTimeout(200);
   expect((await mixer.getByRole('alertdialog').count()) === 0, 'nothing asked');
@@ -174,7 +174,7 @@ try {
     .first()
     .waitFor({ timeout: 5000 });
 
-  step('scene B recalled on the mixer: a parameter, at once by default (decision 067)');
+  step('scene B recalled on the mixer: a parameter, at once by default (decision 073)');
   await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
   await mixer.getByRole('button', { name: 'B', exact: true }).click();
   await mixer.getByText('Scene B').waitFor({ timeout: 5000 });

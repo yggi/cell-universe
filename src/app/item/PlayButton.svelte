@@ -5,7 +5,7 @@
   import { audible, hearing } from './hearing.svelte';
 
   let { page, size = 'small' }: { page: LibraryPage; size?: 'small' | 'big' } = $props();
-  const on = $derived(hearing.name === page.name);
+  const on = $derived(hearing.playing(page));
 </script>
 
 {#if audible(page)}

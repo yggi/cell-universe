@@ -14,6 +14,7 @@
 import type { NamedControl } from '../../midi/controls';
 import { parameterPanel } from '../parameter-panel';
 import { channelsOf, parameterControls, type MoreControl, type RemoteControl } from '../remote-control';
+import { gmFamily, type DeviceVoice } from '../voices';
 import { circuitFace, CIRCUIT_DRUM_NOTES, CIRCUIT_MACRO_CCS, CIRCUIT_PROJECT_CHANNEL, MACRO_LEGENDS, wholePanel } from './face';
 import { DRUM_SECTIONS, PROJECT_SECTIONS, SYNTH_SECTIONS } from './parameters';
 import { CIRCUIT_PROGRAMS } from './programs';
@@ -41,7 +42,51 @@ function more(given: Readonly<Record<string, number>>): MoreControl[] {
   ];
 }
 
+/** Drum 1 to 4 by General MIDI's families: a kick on 1, a snare or clap on 2, a hat on 3, the rest on 4 (the default kit's order, p. 11). */
+const DRUM_OF = { kick: 0, snare: 1, hat: 2, other: 3 } as const;
+
+/** Where it plays a score (decision 068): each synth, the drums by their notes, and the MIDI tracks, which pass notes on. */
+function voices(given: Readonly<Record<string, number>>): DeviceVoice[] {
+  const ch = channelsOf(CIRCUIT_TRACKS_CONTROL, given);
+  const synth = (id: 'synth1' | 'synth2', label: string): DeviceVoice => ({
+    id,
+    label,
+    part: id,
+    channel: ch[id]!,
+    role: 'pitched',
+    about: `the patch in ${label}'s working memory, six voices`,
+    seen: CHANNELS,
+  });
+  const passed = (id: 'midi1' | 'midi2', label: string): DeviceVoice => ({
+    id,
+    label,
+    part: id,
+    channel: ch[id]!,
+    role: 'passed',
+    about: `sent on from its MIDI out on channel ${ch[id]}: heard only on what that reaches`,
+    seen: `${USER_GUIDE}, p. 103`,
+  });
+  return [
+    synth('synth1', 'Synth 1'),
+    synth('synth2', 'Synth 2'),
+    {
+      id: 'drums',
+      label: 'Drums',
+      part: 'drums',
+      channel: ch.drums!,
+      role: 'drums',
+      about: 'the four drums of the project playing: a kick on 1, a snare or clap on 2, a hat on 3, the rest on 4',
+      seen: `${GUIDE}, p. 11`,
+      drum: (key) => CIRCUIT_DRUM_NOTES[DRUM_OF[gmFamily(key)]],
+      pads: CIRCUIT_DRUM_NOTES.map((key, i) => ({ key, label: `Drum ${i + 1}` })),
+    },
+    passed('midi1', 'MIDI 1'),
+    passed('midi2', 'MIDI 2'),
+  ];
+}
+
 export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
+  voices,
   parts: [
     { id: 'synth1', label: 'Synth 1', channel: 1, channels: [1, 15], seen: CHANNELS },
     { id: 'synth2', label: 'Synth 2', channel: 2, channels: [1, 15], seen: CHANNELS },

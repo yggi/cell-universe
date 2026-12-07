@@ -1,4 +1,4 @@
-// How far each actor may go on a device (decision 067): the person's and an agent's allowance, each the impacts done at
+// How far each actor may go on a device (decision 073): the person's and an agent's allowance, each the impacts done at
 // once and those done once asked, kept in this browser, so an agent that writes the library's pages can't raise its own.
 import { ALLOWANCES, IMPACT_WORDS, IMPACTS, type Actor, type Impact, type Setting } from '../../core';
 import type { Provider } from './types';

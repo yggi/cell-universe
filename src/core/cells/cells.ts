@@ -5,7 +5,7 @@
  * resolve to them; a piece, or a fragment heard alone through cells' `audition`, compiled and rendered to audio by
  * cells' renderer. cells computes; this keeps.
  */
-import { codeShifts, compileSource, pieceAudio, readPiece, writePiece, type PieceFile } from '@yggi/cells';
+import { codeShifts, compileSource, pieceAudio, readPiece, writePiece, type PieceFile, type Sound } from '@yggi/cells';
 import { EXAMPLES, isLibraryFragment, LIBRARY, nearestStyle, resolverOf, SEED_FILES } from '@yggi/cells/library';
 import { isItem, readEntry, type LibraryPage } from '../format/library';
 import { cellsPages, type BankPart, type CellsFile } from '../repositories/cells';
@@ -151,6 +151,8 @@ export interface RenderAsk {
   readonly text: string;
   readonly seconds?: number;
   readonly layer?: LearnedLayer;
+  /** The recordings its `s=sound(…)` voices play, by what is inside the parentheses (decision 071). */
+  readonly sounds?: ReadonlyMap<string, Sound>;
 }
 
 /** A render: the mix's two channels at a rate, its loudness, and what cells said on the way. */
@@ -182,7 +184,11 @@ export function renderCells(ask: RenderAsk): Rendered | { readonly problem: stri
   const result = compileSource(text, undefined, { resolve });
   const errors = result.diagnostics.filter((d) => d.severity === 'error');
   if (errors.length) return { problem: errors.map((d) => d.message).join('; ') };
-  const audio = pieceAudio(result, codeShifts(result), { seconds: ask.seconds, longest: Math.max(ask.seconds ?? 0, RENDER_SECONDS) });
+  const audio = pieceAudio(result, codeShifts(result), {
+    seconds: ask.seconds,
+    longest: Math.max(ask.seconds ?? 0, RENDER_SECONDS),
+    ...(ask.sounds?.size ? { sounds: ask.sounds } : {}),
+  });
   return {
     rate: audio.sampleRate,
     channels: audio.mix,

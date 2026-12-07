@@ -1,104 +1,101 @@
+// The engines as cells pieces (decision 066): each seed processor over each seed score plays what the retired engine
+// played, note for note and tick for tick, but where `DIFFERS` says why not; a case listed there that comes to agree
+// fails, so the list stays what is true.
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { MidiFile, MidiNote } from '../midi/smf';
-import { readMidi, writeMidi } from '../midi/smf';
-import { ARPEGGIATOR, STEP_SEQUENCER, eventEngineOf, parametersOf, processEvents, stepTicks } from './processors';
+import { codeShifts, compileSource, pieceMidi, writeMidi as writeCellsMidi } from '@yggi/cells';
+import { resolverOf } from '@yggi/cells/library';
+import { EMPTY_LAYER } from '@yggi/cells/repository';
+import { runCellsProcessor } from '../cells/events';
+import { readMidi, type MidiFile } from '../midi/smf';
+import { SEED_PROCESSORS, seedFiles } from '../seed';
+import { ARPEGGIATOR, EVENT_ENGINES, STEP_SEQUENCER, cellsProcessorPage, cellsRate, engineCells, eventEngineOf, parametersOf } from './processors';
+import { RETIRED_ARPEGGIATOR, RETIRED_STEP_SEQUENCER, runRetired } from './retired';
 
-const note = (tick: number, ticks: number, key: number, velocity = 100): MidiNote => ({ track: 0, channel: 0, key, velocity, tick, ticks });
-const file = (notes: MidiNote[]): MidiFile => ({
-  format: 0,
-  ppq: 96,
-  tracks: [{ notes: notes.length }],
-  notes,
-  tempos: [{ tick: 0, micros: 500000 }],
-  meters: [],
-  end: Math.max(...notes.map((n) => n.tick + n.ticks)),
-});
-const keys = (f: MidiFile) => f.notes.map((n) => n.key);
-const C = [note(0, 96, 60), note(0, 96, 64), note(0, 96, 67)]; // C major, a quarter
+const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+const at = (f: MidiFile) => f.notes.map((n) => `${n.key}@${n.tick}`);
 
-describe('a rate', () => {
-  it('is ticks a step', () => {
-    expect(stepTicks('1/16', 96)).toBe(24);
-    expect(stepTicks('1/8t', 96)).toBe(32);
-    expect(stepTicks('1/4', 480)).toBe(480);
-    expect(stepTicks('fast', 96)).toBeUndefined();
+/** The seed's pairs whose translation plays otherwise, and why. */
+const DIFFERS: Readonly<Record<string, string>> = {
+  // a note 0.6 of a sixteenth long: the engine heard the gap after it at an eighth triplet; cells' import, on its grid, none
+  'arpeggiator-up-down-triplets × arpeggio-up': 'the import’s grid',
+  // stabs that start after the bar line, latched: the engine plays nothing before the first; cells, the last one's, round the lap
+  'step-sequencer-pulse × chords-stabs': 'a latch before the first chord',
+};
+
+describe('an engine is a cells piece written from its parameters (decision 066)', () => {
+  it('writes a rate as cells taps it', () => {
+    expect(['1/4', '1/8', '1/8t', '1/16', '1/16t', '1/32', 'fast'].map(cellsRate)).toEqual(['4n', '8n', '8t', '16n', '16t', '32n', '16n']);
+  });
+
+  it('plays on its own over the stand-in, with every parameter at its default', () => {
+    for (const engine of EVENT_ENGINES) {
+      const r = compileSource(engineCells(engine, {}), undefined, { resolve: resolverOf(EMPTY_LAYER) });
+      expect(
+        r.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message),
+        engine.id,
+      ).toEqual([]);
+      const f = readMidi(writeCellsMidi(pieceMidi(r, codeShifts(r), r.off, 'x', { seconds: 2 }).smf));
+      expect('notes' in f && f.notes.length, engine.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('says its order, octaves, gate, velocity and seed in cells’ words', () => {
+    const arp = (parameters: Record<string, unknown>) => engineCells(ARPEGGIATOR, { parameters: parameters as never }).split('\n');
+    expect(arp({ mode: 'updown', rate: '1/8t', octaves: 2, gate: 0.8 })).toContain('&arp over=&in gaps step=8t legato=0.8 updown(2)');
+    expect(arp({ mode: 'random', seed: 7 })).toContain('&arp over=&in gaps step=16n legato=0.5 seed=7 pick(1)');
+    expect(arp({ velocity: 0 }).at(-1)).toBe('&out map=sample [&arp * &inLevel * &lead]');
+    expect(arp({ velocity: 127 }).at(-1)).toBe('&out map=sample [&arp * 1 * &lead]');
+    const seq = engineCells(STEP_SEQUENCER, { parameters: { steps: [0, null, 7], octave: -1, accents: [1], velocity: 90, latch: true } }).split('\n');
+    expect(seq).toContain('&root over=&in hold step=&in 0');
+    expect(seq).toContain('&steps step=16n legato=0.5 -12 ~ -5');
+    expect(seq).toContain('&accent map=amp step=16n 1 0.502 0.502');
+  });
+
+  it('plays the seed’s scores as the retired engine did', async () => {
+    const files = await seedFiles(sha256);
+    const scores = files.filter((f) => f.path.startsWith('scores/seed/') && f.path.endsWith('.mid') && !f.path.includes('drums') && !f.path.includes('band'));
+    expect(scores.length).toBeGreaterThan(4);
+    const seen: string[] = [];
+    for (const p of SEED_PROCESSORS) {
+      if (p.parameters.mode === 'random') continue; // (cells draws its own order from the seed: the same each time, not the engine's)
+      const engine = eventEngineOf(p.engine.id)!;
+      const values = parametersOf(engine, { parameters: p.parameters });
+      for (const s of scores) {
+        const input = readMidi(s.data as Uint8Array);
+        if ('problem' in input) throw new Error(input.problem);
+        const was = runRetired(input, engine === ARPEGGIATOR ? RETIRED_ARPEGGIATOR : RETIRED_STEP_SEQUENCER, values);
+        const now = runCellsProcessor(s.data as Uint8Array, engineCells(engine, { parameters: p.parameters }), input);
+        if ('problem' in now) throw new Error(`${p.slug}: ${now.problem}`);
+        const pair = `${p.slug} × ${s.path.replace(/^scores\/seed\/|\.mid$/g, '')}`;
+        if (DIFFERS[pair]) seen.push(pair);
+        if (DIFFERS[pair]) expect(at(now), `${pair}: ${DIFFERS[pair]}`).not.toEqual(at(was));
+        else expect(at(now), pair).toEqual(at(was));
+      }
+    }
+    expect(seen.sort()).toEqual(Object.keys(DIFFERS).sort());
   });
 });
 
-describe('the arpeggiator', () => {
-  const run = (notes: MidiNote[], v: Record<string, unknown>) => processEvents(file(notes), ARPEGGIATOR, { ...parametersOf(ARPEGGIATOR, {}), ...v } as never);
-
-  it('plays a chord up in sixteenths, over octaves, each note a part of its step', () => {
-    const out = run(C, { octaves: 2, gate: 0.5 });
-    expect(keys(out)).toEqual([60, 64, 67, 72]);
-    expect(out.notes.map((n) => n.tick)).toEqual([0, 24, 48, 72]);
-    expect(out.notes.every((n) => n.ticks === 12)).toBe(true);
-  });
-
-  it('plays down, up and down, and as played', () => {
-    const long = [note(0, 192, 60), note(0, 192, 64), note(0, 192, 67)];
-    expect(keys(run(long, { mode: 'down' }))).toEqual([67, 64, 60, 67, 64, 60, 67, 64]);
-    expect(keys(run(long, { mode: 'updown' }))).toEqual([60, 64, 67, 64, 60, 64, 67, 64]);
-    expect(keys(run([note(0, 96, 67), note(10, 86, 60)], { mode: 'played', rate: '1/8' }))).toEqual([67, 67]);
-    expect(keys(run([note(0, 192, 67), note(0, 192, 60)], { mode: 'played', rate: '1/8' }))).toEqual([60, 67, 60, 67]);
-  });
-
-  it('starts its order again on a new chord, and rests where nothing is held', () => {
-    const notes = [note(0, 48, 60), note(0, 48, 64), note(96, 48, 62), note(96, 48, 65)];
-    expect(keys(run(notes, {}))).toEqual([60, 64, 62, 65]);
-    expect(run(notes, {}).notes.map((n) => n.tick)).toEqual([0, 24, 96, 120]);
-  });
-
-  it('plays a seeded random order the same each time', () => {
-    const long = [note(0, 384, 60), note(0, 384, 64), note(0, 384, 67)];
-    const a = keys(run(long, { mode: 'random', seed: 3 }));
-    expect(a).toEqual(keys(run(long, { mode: 'random', seed: 3 })));
-    expect(a).not.toEqual(keys(run(long, { mode: 'random', seed: 4 })));
-    expect(new Set(a)).toEqual(new Set([60, 64, 67]));
-  });
-
-  it('keeps a note’s velocity unless told one', () => {
-    expect(run([note(0, 24, 60, 33)], {}).notes[0]!.velocity).toBe(33);
-    expect(run([note(0, 24, 60, 33)], { velocity: 90 }).notes[0]!.velocity).toBe(90);
-  });
-});
-
-describe('the step sequencer', () => {
-  const run = (notes: MidiNote[], v: Record<string, unknown>) => processEvents(file(notes), STEP_SEQUENCER, { ...parametersOf(STEP_SEQUENCER, {}), ...v } as never);
-
-  it('plays its steps over the lowest note held, a rest for null', () => {
-    const out = run([note(0, 96, 48), note(0, 96, 55)], { steps: [0, 12, null, 7] });
-    expect(keys(out)).toEqual([48, 60, 55]);
-    expect(out.notes.map((n) => n.tick)).toEqual([0, 24, 72]);
-  });
-
-  it('is transposed by what is played, its pattern running on from bar to bar', () => {
-    const out = run([note(0, 48, 48), note(48, 48, 50)], { steps: [0, 7, 12] });
-    expect(keys(out)).toEqual([48, 55, 62, 50]);
-  });
-
-  it('moves by octaves, accents its steps, and plays on latched', () => {
-    const out = run([note(0, 48, 48)], { steps: [0, 0, 0, 0], octave: -1, accents: [2], latch: true });
-    expect(keys(out)).toEqual([36, 36]);
-    expect(out.notes.map((n) => n.velocity)).toEqual([90, 127]);
-    const latched = processEvents({ ...file([note(0, 24, 48), note(72, 24, 52)]) }, STEP_SEQUENCER, { ...parametersOf(STEP_SEQUENCER, {}), steps: [0], latch: true });
-    expect(keys(latched)).toEqual([48, 48, 48, 52]);
-  });
-});
-
-describe('a processor page', () => {
-  it('names its engine, its parameters over the defaults', () => {
-    const e = eventEngineOf('arpeggiator')!;
-    expect(parametersOf(e, { parameters: { rate: '1/8' } })).toMatchObject({ mode: 'up', rate: '1/8', octaves: 1 });
-    expect(eventEngineOf('dx7')).toBeUndefined();
-  });
-
-  it('gives a file that writes and reads back as itself', () => {
-    const out = processEvents(file(C), ARPEGGIATOR, parametersOf(ARPEGGIATOR, {}));
-    const back = readMidi(writeMidi({ ppq: out.ppq, notes: out.notes, end: out.end }));
-    if ('problem' in back) throw new Error(back.problem);
-    expect(back.notes.map(({ key, tick, ticks, velocity }) => ({ key, tick, ticks, velocity }))).toEqual(
-      out.notes.map(({ key, tick, ticks, velocity }) => ({ key, tick, ticks, velocity })),
+describe('an engine’s page written in cells (decision 066)', () => {
+  it('is a processor of engine cells beside it, its piece the engine’s with the page’s parameters, its source the page', async () => {
+    const { readEntry } = await import('../format/library');
+    const made = cellsProcessorPage(
+      { name: 'processors/seed/arpeggiator-up', title: 'Arpeggio', tags: ['arpeggiator', 'audition'], meta: { parameters: { mode: 'down', octaves: 2 } } },
+      ARPEGGIATOR,
+      { taken: (n) => n === 'processors/seed/arpeggio-in-cells', added: '2026-12-07' },
     );
+    expect(made.name).toBe('processors/seed/arpeggio-in-cells-2');
+    const read = readEntry(made.name, made.file.data as string);
+    expect('page' in read && read.page).toMatchObject({
+      kind: 'processor',
+      title: 'Arpeggio, in cells',
+      tags: ['arpeggiator', 'cells'],
+      engine: 'cells',
+      stream: 'events',
+      source: { page: 'processors/seed/arpeggiator-up' },
+      cells: { role: 'piece' },
+    });
+    expect(made.file.data as string).toContain('&arp over=&in gaps step=16n legato=0.5 down(2)');
   });
 });

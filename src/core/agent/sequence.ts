@@ -2,7 +2,7 @@
 // control a driver declares set (of any kind it declares), a note played for a length (a driver's pad, or a number on a
 // part's channel), a slot played on a sampler's speaker, or a take recorded.
 // Checked and planned here, purely: each device by its page, each control by the name its driver gives it, nothing
-// sent that no driver declares or the person learned; each step's impact (decision 067) judged by the actor's allowance:
+// sent that no driver declares or the person learned; each step's impact (decision 073) judged by the actor's allowance:
 // done, gathered so the person is asked once, first, or refused before anything is sent.
 import { controlChange14, parameterMessages } from '@yggi/webmidi/core';
 import { IMPACT_WORDS, messageImpact, verdictOf, type Allowance, type Impact, type ImpactClass } from '../devices/impacts';
@@ -63,7 +63,7 @@ export type SequenceEvent = (
   | { readonly at: number; readonly kind: 'slot'; readonly device: string; readonly slot: string; readonly what: string }
   | { readonly at: number; readonly kind: 'record'; readonly length: number; readonly input?: string; readonly what: string }
 ) & {
-  /** What it does to its device (decision 067), and whether the actor may do it at once or once asked. */
+  /** What it does to its device (decision 073), and whether the actor may do it at once or once asked. */
   readonly impact: Impact;
   readonly asked: boolean;
 };

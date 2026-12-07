@@ -17,6 +17,8 @@ export * from './audio';
 export * from './identity';
 export * from './remote-control';
 export * from './impacts';
+export * from './voices';
+export * from './drums';
 export { messagesOf, type Parameter } from './parameter-panel';
 export * from './circuit-tracks/index';
 export * from './ep-133/index';

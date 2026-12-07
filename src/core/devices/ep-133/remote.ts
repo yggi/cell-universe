@@ -11,7 +11,8 @@
  */
 import type { NamedControl } from '../../midi/controls';
 import { channelsOf, type MoreControl, type RemoteControl } from '../remote-control';
-import { EP133_CCS, EP133_GROUP_NOTES, EP133_PAD_OFFSETS, ep133Face, ep133Panel } from './face';
+import type { DeviceVoice } from '../voices';
+import { EP133_CCS, EP133_GROUP_NOTES, EP133_GROUPS, EP133_PAD_OFFSETS, ep133Face, ep133Panel } from './face';
 
 const GUIDE = 'Teenage Engineering, EP-133 K.O. II guide, 14 system';
 
@@ -42,7 +43,41 @@ function more(given: Readonly<Record<string, number>>): MoreControl[] {
   ];
 }
 
+/**
+ * Where it plays a score (decision 068), all on its one channel (14.1): each group's twelve pads as drums, a General MIDI
+ * drum note on the pad at its place in the octave from 36 (14.2's order: `.`, `0`, `ENTER`, `1` … `9`), which is
+ * group A's own notes as they are; and keys mode's notes as written, the sound chosen on the device.
+ */
+function voices(given: Readonly<Record<string, number>>): DeviceVoice[] {
+  const { ep133 } = channelsOf(EP_133_CONTROL, given);
+  const channel = ep133!;
+  const labels = Object.entries(EP133_PAD_OFFSETS).sort((a, b) => a[1] - b[1]);
+  return [
+    ...EP133_GROUPS.map((g): DeviceVoice => ({
+      id: `ep133:${g}`,
+      label: `Group ${g}`,
+      part: 'ep133',
+      channel,
+      role: 'drums',
+      about: `group ${g}'s twelve pads, notes ${EP133_GROUP_NOTES[g]}–${EP133_GROUP_NOTES[g] + 11}: a drum note on the pad at its place from 36`,
+      seen: `${GUIDE}, 14.1 and 14.2`,
+      drum: (key) => EP133_GROUP_NOTES[g] + ((((key - 36) % 12) + 12) % 12),
+      pads: labels.map(([label, off]) => ({ key: EP133_GROUP_NOTES[g] + off, label })),
+    })),
+    {
+      id: 'ep133:keys',
+      label: 'Keys',
+      part: 'ep133',
+      channel,
+      role: 'pitched',
+      about: 'the sound chosen while the device is in keys mode, a mode set on the device',
+      seen: `${GUIDE}, 14.1`,
+    },
+  ];
+}
+
 export const EP_133_CONTROL: RemoteControl = {
+  voices,
   parts: [{ id: 'ep133', label: 'EP-133', channel: 1, channels: [1, 16], seen: `${GUIDE}, 14.1 (the basic channel) and its system settings 111–126` }],
   controls(given) {
     const { ep133 } = channelsOf(EP_133_CONTROL, given);

@@ -1,6 +1,6 @@
 // The L6max's mixer as heard and as set from here (decisions 055 and 056): each device's state followed from its control
 // port while its page is open, kept for the visit; a value sent from here known as sent. What is sent is judged as every
-// device's is (decision 067): its controls and its scenes are parameters, done at once by default; a preset sent or a
+// device's is (decision 073): its controls and its scenes are parameters, done at once by default; a preset sent or a
 // scene recalled is kept in the library's history (decision 062) with an Undo that sends back what was heard before, and
 // says which controls it can't, never having heard them.
 import { SvelteMap } from 'svelte/reactivity';

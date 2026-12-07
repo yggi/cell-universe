@@ -2,7 +2,7 @@
 // device's parts and controls as its driver declares them or the person learned them, set one of any kind, play a pad, a
 // note on a part or a slot, record a take, and a sequence of these on the
 // app's clock, its takes put in a crate. Nothing is sent that a driver doesn't declare or the person didn't learn; each
-// action's impact is judged by the agent's allowance (decision 067), what is past its free ones asked of the person once,
+// action's impact is judged by the agent's allowance (decision 073), what is past its free ones asked of the person once,
 // first, for the whole sequence, what is past its asked ones refused; a take is a change in the library's history.
 import {
   MAX_SEQUENCE_MS,

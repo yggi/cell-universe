@@ -3,6 +3,7 @@
 // output, a score's browser voices too, so there is one place that chooses where sound goes.
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
 import { output as chosen } from './output.svelte';
+import { playback, type Now } from './playback.svelte';
 
 let context: AudioContext | null = null;
 let out: { node: GainNode; tap: Tap } | null = null;
@@ -16,11 +17,18 @@ export interface Playing {
   readonly ended: Promise<void>;
 }
 
+/** What a sound is, for the transport (decision 067): who started it and what it is; a recording by default. */
+export type Said = Partial<Pick<Now, 'key' | 'title' | 'through' | 'page' | 'kind'>> & {
+  /** Where a loop comes round (s), when it isn't the recording's end: a score's length, its render's tail left out. */
+  readonly lap?: number;
+};
+
 /**
- * Play a WAV file's bytes, stopping whatever played; `from` is where its first sample lies in the recording it was
- * rendered from (s), so `playhead` reads in that recording's time. Undefined when a later call came first.
+ * Play a WAV file's bytes, stopping whatever played (the app's one playback, decision 067); `from` is where its first
+ * sample lies in the recording it was rendered from (s), so `playhead` reads in that recording's time. It loops while
+ * the transport says so. Undefined when a later call came first.
  */
-export async function play(wav: Uint8Array, from = 0): Promise<Playing | undefined> {
+export async function play(wav: Uint8Array, from = 0, said: Said = {}): Promise<Playing | undefined> {
   const call = ++latest;
   const { context, node } = output();
   stop();
@@ -30,6 +38,9 @@ export async function play(wav: Uint8Array, from = 0): Promise<Playing | undefin
   stop();
   const source = context.createBufferSource();
   source.buffer = buffer;
+  source.loop = playback.loop;
+  const lap = said.lap && said.lap > 0 && said.lap < buffer.duration ? said.lap : buffer.duration;
+  if (lap < buffer.duration) source.loopEnd = lap;
   source.connect(node);
   const ended = new Promise<void>((resolve) => {
     source.onended = () => {
@@ -39,14 +50,32 @@ export async function play(wav: Uint8Array, from = 0): Promise<Playing | undefin
   });
   source.start();
   playing = source;
-  started = { at: context.currentTime, from, duration: buffer.duration };
+  started = { at: context.currentTime, from, duration: lap };
+  const at0 = context.currentTime;
+  const ctx = context;
+  playback.begin(
+    { key: said.key ?? `wav:${call}`, title: said.title ?? 'A recording', kind: said.kind ?? 'recording', seconds: lap, from, ...pick(said) },
+    {
+      seconds: lap,
+      ended,
+      at: () => ctx.currentTime - at0,
+      stop: () => {
+        if (playing === source) stop();
+        else source.stop();
+      },
+      loop: (on) => (source.loop = on),
+    },
+  );
   return { ended };
 }
 
-/** Where playback is, in the recording's seconds, or undefined when nothing plays. */
+const pick = (s: Said) => ({ ...(s.through ? { through: s.through } : {}), ...(s.page ? { page: s.page } : {}) });
+
+/** Where playback is, in the recording's seconds (a loop's lap folded back), or undefined when nothing plays. */
 export function playhead(): number | undefined {
   if (!playing || !context) return undefined;
   const t = context.currentTime - started.at;
+  if (playing.loop) return started.from + (t % started.duration);
   return t <= started.duration ? started.from + t : undefined;
 }
 
@@ -71,8 +100,9 @@ export function playbackTap(): Tap | undefined {
   return out?.tap;
 }
 
-/** Whatever plays stopped; its `ended` settles. */
+/** The recording playing stopped; its `ended` settles. */
 export function stop(): void {
-  playing?.stop();
+  const was = playing;
   playing = null;
+  was?.stop();
 }

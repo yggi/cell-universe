@@ -44,6 +44,7 @@ import { channelsSet } from './drivers/channels';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
 import { dialogs } from './dialogs.svelte';
+import { playback } from './playback.svelte';
 
 /** What a device holds, as its driver read it: the facts it says of itself and its slots, when, and whether it is kept. */
 export interface Holding {
@@ -222,7 +223,7 @@ class Devices {
   }
 
   /**
-   * What the messages sent to a device do there (decision 067): its driver's classes on the channels set, then the
+   * What the messages sent to a device do there (decision 073): its driver's classes on the channels set, then the
    * controls the person learned on its page, each of the impact they gave it.
    */
   classesOf(page: DevicePage): ImpactClass[] {
@@ -236,7 +237,7 @@ class Devices {
   }
 
   /**
-   * Whether messages may go to a device as `by`'s (decision 067), judged by their greatest impact: at once, once the
+   * Whether messages may go to a device as `by`'s (decision 073), judged by their greatest impact: at once, once the
    * person says yes to a question saying what they do (`context` first), or not at all, said. Then `play` them with
    * `asked` true.
    */
@@ -260,7 +261,7 @@ class Devices {
   }
 
   /**
-   * A message sent to a device's output (decisions 020 and 067): a note, a control change or a program change, as
+   * A message sent to a device's output (decisions 020 and 073): a note, a control change or a program change, as
    * `isLive` holds, so nothing sends SysEx through here; and only as far as the actor's allowance goes, an impact that
    * must be asked about sent only once `asked` says the person said yes. `at` sends it then, on `performance.now()`'s
    * clock (a sequence's step, decision 063). Returns whether it went out.
@@ -319,7 +320,7 @@ class Devices {
   async audition(page: DevicePage, slot: string, by: Actor = 'person'): Promise<string | null> {
     const store = driverOf(page.driver)?.samples;
     if (!store?.audition) return `${page.title} can't play a slot on its own speaker`;
-    // a slot played is a trigger (decision 067): heard, nothing changed; an allowance may still hold it back
+    // a slot played is a trigger (decision 073): heard, nothing changed; an allowance may still hold it back
     if (verdictFor(by, 'trigger') === 'never') return `playing a slot is a trigger, past what ${by === 'agent' ? 'an agent' : 'you'} may do here (Settings → Acting on devices)`;
     if (this.reading || this.pull) return `${page.title} is busy being read`;
     const was = this.sounding[page.name];
@@ -330,8 +331,24 @@ class Devices {
     const problem = typeof got === 'string' ? got : null;
     const { [page.name]: _, ...rest } = this.sounding;
     this.sounding = problem ? rest : { ...rest, [page.name]: slot };
+    if (!problem) this.#begin(page, slot);
     return problem;
   }
+
+  /** A slot sounding made the app's one playback (decision 067): stopped from the transport, ended when it is silenced. */
+  #begin(page: DevicePage, slot: string): void {
+    let end: () => void = () => {};
+    const ended = new Promise<void>((r) => (end = r));
+    const t0 = performance.now();
+    this.#ends.set(page.name, end);
+    // (a handle replaced by a later slot on the same device only ends; the later one sounds on)
+    const still = () => this.#ends.get(page.name) === end && this.sounding[page.name] === slot;
+    playback.begin(
+      { key: `slot:${page.name}:${slot}`, title: `Slot ${slot}`, through: `${page.title}’s speaker`, page: page.name, kind: 'slot', seconds: 0 },
+      { seconds: 0, ended, at: () => (performance.now() - t0) / 1000, stop: () => (still() ? void this.silence(page) : end()) },
+    );
+  }
+  #ends = new Map<string, () => void>();
 
   /** What `audition` started on a device, stopped. */
   async silence(page: DevicePage): Promise<void> {
@@ -339,6 +356,8 @@ class Devices {
     const store = driverOf(page.driver)?.samples;
     const { [page.name]: _, ...rest } = this.sounding;
     this.sounding = rest;
+    this.#ends.get(page.name)?.();
+    this.#ends.delete(page.name);
     if (slot && store?.silence) await this.withLink(page, (link) => store.silence!(link, slot));
   }
 

@@ -239,7 +239,7 @@ describe('the Circuit Tracks beyond its front panel (decisions 021 and 043, Prog
   });
 });
 
-describe('what a message does, as its driver says (decisions 022 and 067)', () => {
+describe('what a message does, as its driver says (decisions 022 and 073)', () => {
   const caution = (c: RemoteControl, data: number[], channels: Record<string, number> = {}) => c.impacts?.(channels).find((k) => k.matches(data))?.id;
   const impact = (c: RemoteControl, data: number[], channels: Record<string, number> = {}) => messageImpact(data, c.impacts?.(channels) ?? []).impact;
 

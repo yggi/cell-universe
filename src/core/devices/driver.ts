@@ -6,6 +6,7 @@
  * sending (decision 004): reads too.
  */
 
+import type { PadHeld } from './drums';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
 import type { Jack, Through } from './jacks';
@@ -131,6 +132,14 @@ export function pageFor(driver: Driver, key: 'port' | 'audio', name: string, pag
   return mine.find((p) => p[key] === name) ?? (mine.length === 1 && !mine[0]![key] ? mine[0] : undefined);
 }
 
+/** What a driver's `pads` read: each voice of drums' pads, and what could not be read, in words. */
+export interface PadsRead {
+  readonly held: Readonly<Record<string, readonly PadHeld[]>>;
+  readonly problems: readonly string[];
+  /** What they were read from, in words (`project 3`). */
+  readonly from?: string;
+}
+
 export interface Driver {
   readonly id: string;
   readonly name: string;
@@ -177,6 +186,11 @@ export interface Driver {
   readonly jacks?: readonly Jack[];
   /** What passes through it from a jack in to a jack out (decision 053); absent with its jacks: unknown, so anything may. */
   readonly through?: readonly Through[];
+  /**
+   * What the pads of its voices of drums hold, read from it (decision 070): by voice id (decision 068), each pad's key,
+   * what is printed on it, the slot it plays and that slot's name; a read that writes nothing.
+   */
+  readonly pads?: (link: Link) => Promise<PadsRead>;
   /** Its samples, when it is a sampler: its slots, how they come and go, heard on it (decision 047). */
   readonly samples?: SampleStore;
   /**

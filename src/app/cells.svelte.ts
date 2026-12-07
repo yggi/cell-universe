@@ -1,16 +1,18 @@
 // The library's cells, as the Cells view and a cells page see them (decisions 003, 008, 039): the person's cells pages
 // read by cells in its worker, filed as its layer and listed with its seed; a fragment's neighbours; a fragment heard
 // alone or a piece heard, and rendered into a recording page beside the others. cells computes; the library keeps.
+import { soundsFor } from './cells-sounds';
 import { isItem, PEAK_BLOCK, peaksOfWav, samplePages, type ItemPage } from '../core';
 import { fileLayer, nearOf, renderOf, type EntryView } from '../web/cells/client';
 import { sha256 } from '../web/codec';
 import { keepPeaks } from '../web/peaks';
 import { readBytes } from '../web/store';
-import { play, stop } from './audio';
+import { play } from './audio';
+import { playback } from './playback.svelte';
 import { change, keep } from './changes.svelte';
 import { route } from './route.svelte';
 import { move } from './organize.svelte';
-import { remotes } from './remotes.svelte';
+import { pageNamed, remotes } from './remotes.svelte';
 import { now, session } from './session.svelte';
 
 /** Seconds a fragment or a piece is heard for here; a render to a recording takes up to cells' 30. */
@@ -26,7 +28,11 @@ class Cells {
   error = $state('');
   /** What is being heard or rendered, by its id or page. */
   busy = $state<string | null>(null);
-  heard = $state<string | null>(null);
+  /** What is heard now, by its key: the app's one playback's (decision 067), while what plays is one of cells'. */
+  get heard(): string | null {
+    const k = playback.now?.key;
+    return k?.startsWith('cells:') ? k.slice(6) : null;
+  }
   /** The fragment the Cells view opens on, set by a page that sends the person there. */
   focus = $state<string | null>(null);
   private key = '';
@@ -87,11 +93,12 @@ class Cells {
     this.busy = key;
     this.error = '';
     try {
-      const r = await renderOf(role, text, HEAR_SECONDS);
-      this.heard = key;
-      const p = await play(r.wav);
-      // the item heard no longer once its sound ends, so its button says Hear again
-      void p?.ended.then(() => this.heard === key && (this.heard = null));
+      const { sounds, problems } = await soundsFor(text);
+      const r = await renderOf(role, text, HEAR_SECONDS, sounds);
+      // (a recording it names that isn't here: heard silent, and said)
+      if (problems.length) this.error = `Heard without ${problems.join('; ')}.`;
+      const page = key.replace(/#draft$/, '');
+      await play(r.wav, 0, { key: `cells:${key}`, title: pageNamed(page)?.title ?? 'A cells item', through: 'cells', kind: 'render', ...(pageNamed(page) ? { page } : {}) });
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -110,8 +117,7 @@ class Cells {
   }
 
   quiet(): void {
-    stop();
-    this.heard = null;
+    if (this.heard !== null) playback.stop();
   }
 
   /** Rendered by cells into a recording page under recordings/rendered, its source the fragment or the piece. */
@@ -119,7 +125,9 @@ class Cells {
     this.busy = key;
     return session
       .task(`Rendering ${title}…`, async () => {
-        const r = await renderOf(role, text);
+        const { sounds, problems } = await soundsFor(text);
+        const r = await renderOf(role, text, undefined, sounds);
+        const said = [...problems, ...r.diagnostics];
         const got = await samplePages(
           { name: `${title}.wav`, bytes: r.wav },
           {
@@ -129,7 +137,7 @@ class Cells {
             tags: ['rendered', 'cells'],
             title,
             source,
-            note: `Rendered by cells from ${source}: ${r.seconds.toFixed(2)} s, peak ${r.peakDb.toFixed(1)} dBFS.${r.diagnostics.length ? ` cells said: ${r.diagnostics.slice(0, 5).join('; ')}.` : ''}`,
+            note: `Rendered by cells from ${source}: ${r.seconds.toFixed(2)} s, peak ${r.peakDb.toFixed(1)} dBFS.${said.length ? ` cells said: ${said.slice(0, 5).join('; ')}.` : ''}`,
             taken: session.taken,
           },
         );

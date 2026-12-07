@@ -1,5 +1,5 @@
 /**
- * What an action does to a device (decision 067, after cell-universe#62): every message, slot played, read or write is of
+ * What an action does to a device (decision 073, after cell-universe#62): every message, slot played, read or write is of
  * one impact, from none to a chance of bricking it, and whoever acts (the person, an agent) is allowed each impact
  * freely, after being asked, or not at all. A driver says the impact of what it documents; the person says it of what
  * they learned, a learned control being one of a blank device's; what nobody said is the impact of its kind.

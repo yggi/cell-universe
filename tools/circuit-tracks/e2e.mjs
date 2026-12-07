@@ -33,14 +33,17 @@ try {
     .first()
     .waitFor({ timeout: 30000 });
   await shot(page, '1-devices');
-  const add = page.getByRole('button', { name: /^Add/ }).first();
-  if (await add.isVisible().catch(() => false)) await add.click();
-  await page.waitForTimeout(1500);
+  // (the device added once its button can be pressed, the library open; added once the button is gone)
+  const add = page.getByRole('button', { name: 'Add to the library' }).first();
+  await add.waitFor({ timeout: 15000 });
+  for (let i = 0; i < 100 && (await add.isDisabled().catch(() => false)); i++) await page.waitForTimeout(100);
+  await add.click();
+  await add.waitFor({ state: 'detached', timeout: 15000 });
   await shot(page, '2-added');
 
   step('its page: the face, the synths read, the editor');
   await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks`);
-  await page.getByText('Wobble Bass').first().waitFor({ timeout: 10000 });
+  await page.getByText('Wobble Bass').first().waitFor({ timeout: 20000 });
   await page.getByText('Glass Pad').first().waitFor({ timeout: 5000 });
   await page.waitForTimeout(500);
   await shot(page, '3-page');
@@ -83,7 +86,7 @@ try {
   await shot(page, '9-macros');
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  step('a new patch, its page, loaded into Synth 1 at once: a patch is a parameter set, done without asking by default (decision 067)');
+  step('a new patch, its page, loaded into Synth 1 at once: a patch is a parameter set, done without asking by default (decision 073)');
   await page.goto(`http://localhost:${port}/#/devices`);
   await page.getByRole('button', { name: /New Circuit Tracks patch/ }).click();
   await page.getByRole('button', { name: 'Load into Synth 1', exact: true }).waitFor({ timeout: 10000 });

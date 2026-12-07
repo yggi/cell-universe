@@ -1,106 +1,83 @@
 <script lang="ts" module>
-  export type { AuditionTarget } from './auditions.svelte';
+  export type { AuditionTarget } from './targets.svelte';
 </script>
 
 <script lang="ts">
-  // A sound auditioned (decision 049): each page tagged `audition` a button, a score played as it is, an event processor
-  // over the chords, through a target (a synth's channel on a device, or this browser), an octave up or down. Notes only,
-  // as a remote control plays (decision 020); or through an instrument of cells', rendered (decision 052).
-  import { writeMidi, type ItemPage, type MidiFile } from '../core';
-  import { throughOf } from '../web/cells/client';
-  import { play as playWav, stop as stopWav } from './audio';
-  import { auditionFile, auditions, drumAuditions, type AuditionTarget } from './auditions.svelte';
-  import { play, timed, type Playing } from './player';
+  // A sound auditioned (decision 049): on an instrument's or a device's page, the pages tagged `audition` each a button,
+  // a score played as it is, an event processor over the chords, every part on the voice chosen (a synth's channel, a
+  // group of pads, an instrument of cells', this browser; decision 068), moved by an interval: a performance of one
+  // voice (decision 069), as the app's one playback with its loop and readhead (decision 067). Notes only (decision 020).
+  import { TRANSPOSE_STEPS, intervalName, scorePartsOf, type ItemPage } from '../core';
+  import Transpose from '../ui/Transpose.svelte';
+  import { auditionFile, auditions, drumAuditions } from './auditions.svelte';
+  import { allOn, perform } from './perform.svelte';
+  import { playback } from './playback.svelte';
+  import Readhead from './Readhead.svelte';
+  import TargetPicker from './TargetPicker.svelte';
+  import { chosen as kept, takesDrums, type AuditionTarget } from './targets.svelte';
   import Icon from './Icon.svelte';
 
-  // `plays`: the pages offered, in place of the library's auditions (a score's or a processor's own page)
-  let { targets, chosen, plays }: { targets: readonly AuditionTarget[]; chosen?: string; plays?: readonly ItemPage[] } = $props();
+  let { targets, chosen }: { targets: readonly AuditionTarget[]; chosen?: string } = $props();
 
   let picked = $state<string | undefined>();
   const target = $derived(targets.find((t) => t.id === (picked ?? chosen)) ?? targets[0]);
-  const list = $derived(plays ?? (target?.drums ? drumAuditions() : auditions()));
-  let octave = $state(0);
-  let playing = $state<{ page: string; p: Pick<Playing, 'stop'> } | null>(null);
-  let rendering = $state<string | null>(null);
+  const list = $derived(target && takesDrums(target) ? drumAuditions() : auditions());
+  let transpose = $state(0);
   let problem = $state('');
+  const key = (page: ItemPage) => `audition:${page.name}`;
 
-  /** A score's notes an octave moved (drums kept on their keys), written as a MIDI file for cells to read. */
-  const fileFor = (file: MidiFile): Uint8Array =>
-    writeMidi({
-      ppq: file.ppq,
-      ...(file.tempos[0] ? { micros: file.tempos[0].micros } : {}),
-      notes: file.notes.map((n) => (n.channel === 9 ? n : { ...n, key: Math.max(0, Math.min(127, n.key + 12 * octave)) })),
-      end: file.end,
-    });
+  function choose(t: AuditionTarget) {
+    picked = t.id;
+    kept.choose(t);
+  }
 
   async function start(page: ItemPage) {
-    stop();
     problem = '';
+    if (!target) return;
     try {
+      playback.prepare(key(page));
       const file = await auditionFile(page);
-      if (target?.cells) {
-        rendering = page.name;
-        const r = await throughOf(fileFor(file), await target.cells());
-        if (rendering !== page.name) return;
-        rendering = null;
-        const heard = await playWav(r.wav);
-        const p = { stop: stopWav };
-        playing = { page: page.name, p };
-        void heard?.ended.then(() => playing?.p === p && (playing = null));
-        return;
-      }
-      const output = target?.output?.();
-      const channel = target?.channel;
-      const notes = timed(file, 1, 0.5).map((n) => ({ ...n, key: Math.max(0, Math.min(127, n.key + 12 * octave)), ...(channel ? { channel: channel - 1 } : {}) }));
-      const p = play(notes, output);
-      playing = { page: page.name, p };
-      void p.ended.then(() => playing?.p === p && (playing = null));
+      if (playback.preparing !== key(page)) return; // stopped while its notes were made
+      await perform(file, { ...allOn(scorePartsOf(file), target, transpose), loop: playback.loop }, { key: key(page), title: page.title, page: page.name });
     } catch (e) {
-      rendering = null;
+      playback.prepare(null);
       problem = e instanceof Error ? e.message : String(e);
     }
   }
-  function stop() {
-    playing?.p.stop();
-    playing = null;
-    rendering = null;
-  }
-  $effect(() => () => playing?.p.stop());
 </script>
 
 <section class="audition" aria-label="Audition">
   <header>
     <h4 class="label">Audition</h4>
-    {#if targets.length > 1}
-      <div class="which" role="radiogroup" aria-label="Through">
-        {#each targets as t (t.id)}
-          <button type="button" role="radio" aria-checked={t.id === target?.id} onclick={() => (picked = t.id)}>{t.label}</button>
-        {/each}
-      </div>
-    {/if}
-    <span class="octave" aria-label="Octave">
-      <button type="button" class="icon" aria-label="An octave down" onclick={() => (octave = Math.max(-3, octave - 1))}><Icon name="minus" /></button>
-      <span class="num">{octave > 0 ? `+${octave}` : octave} oct</span>
-      <button type="button" class="icon" aria-label="An octave up" onclick={() => (octave = Math.min(3, octave + 1))}><Icon name="plus" /></button>
-    </span>
+    {#if targets.length}<TargetPicker {targets} chosen={target} onchoose={choose} />{/if}
+    <Transpose compact value={transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => (transpose = v)} />
+    <button
+      type="button"
+      class="icon"
+      aria-label="Loop"
+      aria-pressed={playback.loop}
+      title="Loop: what plays comes round at its end"
+      onclick={() => playback.setLoop(!playback.loop)}
+    >
+      <Icon name="loop" />
+    </button>
   </header>
-  {#if !targets.length}
-    <p class="soft">Nowhere to hear it: add the seed for cells’ instruments (in the palette, Ctrl K), or connect a Circuit Tracks.</p>
-  {:else if list.length}
+  {#if list.length}
     <div class="plays">
       {#each list as a (a.name)}
-        {#if rendering === a.name}
-          <button type="button" class="primary" onclick={stop} aria-busy="true"><Icon name="stop" />{a.title}…</button>
-        {:else if playing?.page === a.name}
-          <button type="button" class="primary" onclick={stop}><Icon name="stop" />{a.title}</button>
+        {#if playback.preparing === key(a)}
+          <button type="button" class="primary" onclick={() => playback.stop()} aria-busy="true"><Icon name="stop" />{a.title}…</button>
+        {:else if playback.playing(key(a))}
+          <button type="button" class="primary" onclick={() => playback.stop()}><Icon name="stop" />{a.title}</button>
         {:else}
           <button type="button" title={a.kind === 'processor' ? `${a.title}, over the chords` : a.title} onclick={() => start(a)}><Icon name="play" />{a.title}</button>
         {/if}
       {/each}
     </div>
+    {#if list.some((a) => playback.playing(key(a)))}<Readhead />{/if}
   {:else}
     <p class="soft">
-      Nothing to audition with: add the seed (in the palette, Ctrl K), or tag a score {#if target?.drums}<code>drums</code>{:else}<code>audition</code>{/if}.
+      Nothing to audition with: add the seed (in the palette, Ctrl K), or tag a score {#if target && takesDrums(target)}<code>drums</code>{:else}<code>audition</code>{/if}.
     </p>
   {/if}
   {#if problem}<p class="warn">{problem}</p>{/if}
@@ -127,20 +104,9 @@
   h4 {
     margin: 0;
   }
-  .which,
-  .octave {
-    display: inline-flex;
-    gap: 0.25rem;
-    align-items: center;
-  }
-  .which button[aria-checked='true'] {
+  button[aria-pressed='true'] {
     border-color: var(--accent);
-    color: var(--text);
-  }
-  .num {
-    min-width: 3.5rem;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
+    color: var(--accent);
   }
   .soft {
     color: var(--soft);

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-05 · **Status:** accepted (the owner's words, 2026-12-05: "changing FX settings is acceptable, enable the x/y knobs, one (disable-able) warning on use. rough rule: we do everything that is documented behavior, we warn when deleting / editing / overwriting something persistent across reboots. we disable and safeguard all experimental/risky behavior until verified or with an explicit and informed user consent (like browser SSL warnings) / same for program change, warn when we lose something.")
 
-Amended by [067](067-every-action-has-an-impact-and-each-actor-an-allowance.md) (2026-12-07): a caution is an impact class now, and what is asked follows the person's allowance; by default the EP-133's X and Y and a Circuit Tracks project are still asked, a Circuit Tracks patch no longer.
+Amended by [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md) (2026-12-07): a caution is an impact class now, and what is asked follows the person's allowance; by default the EP-133's X and Y and a Circuit Tracks project are still asked, a Circuit Tracks patch no longer.
 
 ## Context
 

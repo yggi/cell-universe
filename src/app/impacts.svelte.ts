@@ -1,4 +1,4 @@
-// The actor's allowance as set (decision 067), and what it says of an impact: done, asked first, or refused.
+// The actor's allowance as set (decision 073), and what it says of an impact: done, asked first, or refused.
 import { isImpact, verdictOf, ALLOWANCES, type Actor, type Allowance, type Impact, type Verdict } from '../core';
 import { allowanceKey } from './contrib/impacts';
 import { settings } from './settings.svelte';

@@ -1,4 +1,4 @@
-# 067 · Every action on a device has an impact, and each actor an allowance
+# 073 · Every action on a device has an impact, and each actor an allowance
 
 **Date:** 2026-12-07 · **Status:** accepted (the owner, 2026-12-07: "we should not make that hardwired special case rules but generalize: #62 leads the way, each control is classified as: read …, trigger …, toggle …, ephemeral/parameter set …, permanent set …, destructive set …, transformative set … and finally experimental set … user can set up to which level agent is allowed to act, when it has to ask and what is forbidden, with sane defaults. same mechanism for learned midi messages. they are controls of a blank template device, and classified by the user.") · Amends [022](022-documented-is-done-persistent-is-asked-risky-is-off.md), [045](045-circuit-tracks-face-memory-and-editor.md)'s asking, [056](056-a-mixer-set-presets-and-scenes.md)'s asking and [063](063-an-agent-plays-the-devices-on-the-apps-clock.md)'s; follows [cell-universe#62](https://github.com/yggi/cell-universe/issues/62)
 

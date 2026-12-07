@@ -5,6 +5,7 @@
  * default), and the panel built for the channels set. Every message a control sends is in the vendor's documented MIDI
  * implementation, and each is named with its source in docs/devices.md; what nobody documented is left out and listed.
  */
+import type { DeviceVoice } from './voices';
 import type { Panel } from '@yggi/webmidi/panels';
 import { nrpnNumber, type NamedControl } from '../midi/controls';
 import type { Section } from './parameter-panel';
@@ -68,10 +69,12 @@ export interface RemoteControl {
   /** The program changes it offers, each a choice of its own (decision 022). */
   programs?(channels: Readonly<Record<string, number>>): readonly ProgramSelect[];
   /**
-   * The impact of what it sends where its kind alone would say too little (decision 067): a control whose setting the
+   * The impact of what it sends where its kind alone would say too little (decision 073): a control whose setting the
    * device keeps, a program change that loads over what is playing, a pad that plays a one-shot.
    */
   impacts?(channels: Readonly<Record<string, number>>): readonly ImpactClass[];
+  /** Where it plays a score's notes (decision 068): each part a voice on its channel, drums with their keys. */
+  voices?(channels: Readonly<Record<string, number>>): readonly DeviceVoice[];
   /** What the device documents that the remote control leaves out, and why. */
   readonly leftOut: readonly { readonly what: string; readonly why: string }[];
   /**

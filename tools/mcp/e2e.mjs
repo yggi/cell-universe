@@ -2,7 +2,8 @@
 // started as an agent's client starts it and spoken to over its stdio, the tab is linked from Settings → Agent in
 // headless Chromium, each tool is called and answered from the tab, a wrong argument is said; the agent writes a note,
 // tags it twice and undoes the second, refused the first since it changed after, makes a crate the person's Ctrl Z
-// takes away again (decision 062); a reload links again, and Unlink takes the tools away.
+// takes away again (decision 062); the seed's band performed on this browser, stopped, kept as a performance and
+// performed from it, its bass instrument showing it as related (decision 069); a reload links again, and Unlink takes the tools away.
 //   node tools/mcp/e2e.mjs
 
 import { spawn } from 'node:child_process';
@@ -85,6 +86,10 @@ try {
       'compose_pack',
       'library_changes',
       'undo_change',
+      'score_parts',
+      'perform_score',
+      'stop_playing',
+      'keep_performance',
     ].every((n) => names.includes(n)),
     `the tab's tools are listed: ${names.join(', ')}`,
   );
@@ -140,6 +145,67 @@ try {
     if (!crateGone) await page.waitForTimeout(100);
   }
   check(crateGone, 'Ctrl Z in the app undoes the latest change, the crate gone');
+
+  // ── a score performed by the agent, as the app's one playback, and kept (decision 069) ──────────────────────────
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('Add the seed');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  const band = 'scores/seed/band-a-minor';
+  let parts;
+  for (let i = 0; i < 60 && !(parts && !parts.isError); i++) {
+    parts = await call('score_parts', { score: band });
+    if (parts.isError) await page.waitForTimeout(250);
+  }
+  const partsText = parts.content[0].text;
+  check(
+    !parts.isError && /4 parts/.test(partsText) && /"id": ?"browser"/.test(partsText) && /"id": ?"instruments\/seed\/bass"/.test(partsText),
+    'score_parts gives the band’s four parts and the voices there are',
+  );
+  const ids = [...partsText.matchAll(/"id": ?"(\d+:\d+)"/g)].map((m) => m[1]);
+  const wrongVoice = await call('perform_score', { score: band, voices: [{ part: ids[0], to: 'nowhere' }] });
+  check(wrongVoice.isError && /no voice here/.test(wrongVoice.content[0].text), 'perform_score says a voice that isn’t there');
+  const played = await call('perform_score', { score: band, voices: ids.map((part) => ({ part, to: 'browser' })), transpose: 7, loop: true });
+  check(!played.isError && /Performing Band.*looping/.test(played.content[0].text), 'perform_score performs the band on this browser, a fifth up, looping');
+  check(
+    (
+      (await page
+        .getByRole('group', { name: 'Playing' })
+        .textContent()
+        .catch(() => '')) ?? ''
+    ).includes('Band'),
+    'the bar says so',
+  );
+  const stopped = await call('stop_playing');
+  check(!stopped.isError && /Stopped Band/.test(stopped.content[0].text), 'stop_playing stops it');
+  const keptBand = await call('keep_performance', {
+    score: band,
+    title: 'Agent band',
+    voices: [
+      { part: ids[0], to: 'browser' },
+      { part: ids[1], to: 'instruments/seed/bass' },
+      { part: ids[1], to: 'browser', transpose: 12 },
+    ],
+  });
+  const keptName = field(keptBand, 'page');
+  check(!keptBand.isError && keptName === 'processors/performances/agent-band' && field(keptBand, 'change'), 'keep_performance keeps it as a page, a change');
+  const keptRead = await call('library_page', { name: keptName });
+  check(!keptRead.isError && /engine.*perform/.test(keptRead.content[0].text), 'its page is a performance');
+  const fromKept = await call('perform_score', { performance: keptName });
+  check(!fromKept.isError && /Performing Agent band/.test(fromKept.content[0].text), 'perform_score performs a kept performance');
+  await call('stop_playing');
+  await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/bass`);
+  check(
+    await page
+      .getByText('Agent band')
+      .first()
+      .waitFor({ timeout: 10000 })
+      .then(() => true)
+      .catch(() => false),
+    'the bass instrument’s page shows the performance on it as related',
+  );
+  await page.goto(`http://localhost:${port}/#/settings/agent`);
+  await page.locator('#settings-agent').getByText('Linked:').waitFor({ timeout: 30000 });
 
   before = changes();
   await page.reload();
