@@ -8,7 +8,7 @@
     [d.engines.length ? `Engines: ${d.engines.join(', ')}` : '', d.sampleRate ? `Samples: mono 16-bit, ${d.sampleRate.toLocaleString('en')} Hz` : '', `Way back: ${d.recovery}`]
       .filter(Boolean)
       .join(' · ');
-  // this computer's browser, read once: what it offers the drivers (decision 076)
+  // this computer's browser, read once: what it offers the drivers (decision 078)
   const host = hostFacts(readHost());
   const issue = (ref: string) => {
     const [repo, n] = ref.includes('#') && !ref.startsWith('#') ? ref.split('#') : ['yggi/cell-universe', ref.slice(1)];

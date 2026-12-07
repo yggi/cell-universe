@@ -2,6 +2,7 @@
 // read once. Each check is the API's presence, never a guess from the browser's name; the name and platform are said
 // as the browser says them (User-Agent Client Hints where it has them, else the user agent's words).
 import type { Host } from '../../core';
+import { canPickFolder } from './folder';
 
 type Hints = { userAgentData?: { brands?: { brand: string; version: string }[]; platform?: string; mobile?: boolean } };
 
@@ -24,7 +25,7 @@ export function readHost(): Host {
       midi: typeof nav.requestMIDIAccess === 'function',
       'audio-in': !!nav.mediaDevices?.getUserMedia,
       'audio-out-choice': typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype,
-      folder: typeof (globalThis as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function',
+      folder: canPickFolder(),
       usb: has('usb'),
       serial: has('serial'),
       hid: has('hid'),
