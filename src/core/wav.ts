@@ -148,6 +148,21 @@ export function encodeWav16(samples: Float32Array | readonly number[], rate: num
   return { bytes, clipped };
 }
 
+/** A 16-bit PCM WAV file of every channel, interleaved, each sample rounded as `encodeWav16` rounds it (decision 086). */
+export function encodeWav16Channels(channels: readonly Float32Array[], rate: number): { readonly bytes: Uint8Array; readonly clipped: number } {
+  if (channels.length === 1) return encodeWav16(channels[0]!, rate);
+  const n = channels[0]?.length ?? 0;
+  const c = channels.length;
+  const inter = new Float32Array(n * c);
+  for (let f = 0; f < n; f++) for (let k = 0; k < c; k++) inter[f * c + k] = channels[k]![f]!;
+  const { bytes, clipped } = encodeWav16(inter, rate);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(22, c, true);
+  view.setUint32(28, rate * 2 * c, true);
+  view.setUint16(32, 2 * c, true);
+  return { bytes, clipped };
+}
+
 /** How a WAV file's samples are written: 32-bit float (the default for a take, decision 024) or 24-bit PCM. */
 export type WavFormat = 'float32' | 'pcm24';
 

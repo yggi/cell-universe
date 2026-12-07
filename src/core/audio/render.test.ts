@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeWav, encodeWav16, readWavInfo } from '../wav';
+import { decodeWav, encodeWav16, encodeWav16Channels, encodeWavFloat32, readWavInfo } from '../wav';
 import { applyRecipe, bounced, envelopeAt, fits, render, renditionKey, shaped, CIRCUIT_TRACKS } from './render';
 import { FILTER, resample, resampledLength } from './resample';
 import { signal } from './signals';
@@ -144,6 +144,57 @@ describe('a bounce', () => {
     const a = decodeWav(f32.wav);
     if ('problem' in a) throw new Error(a.problem);
     expect(Math.max(...a.channels[0]!)).toBeGreaterThan(1);
+  });
+
+  describe('of a stereo recording (decision 086)', () => {
+    const n = 4410;
+    const l = signal({ shape: 'sine', hz: 440, amplitude: 0.5, rate: 44100, frames: n });
+    const r = signal({ shape: 'sine', hz: 660, amplitude: 0.25, rate: 44100, frames: n });
+    const stereo = encodeWavFloat32([l, r], 44100);
+    const read = (w: Uint8Array) => {
+      const d = decodeWav(w);
+      if ('problem' in d) throw new Error(d.problem);
+      return d.channels;
+    };
+    const peak = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
+    it('keeps both channels at every depth and rate, each its own', () => {
+      for (const depth of ['float32', 'pcm24', 'pcm16'] as const) {
+        const b = bounced(stereo, { fadeIn: 100 }, 48000, depth);
+        if ('problem' in b) throw new Error(b.problem);
+        expect(readWavInfo(b.wav)).toMatchObject({ channels: 2, rate: 48000 });
+        const [a, c] = read(b.wav);
+        expect(peak(a!)).toBeCloseTo(0.5, 1);
+        expect(peak(c!)).toBeCloseTo(0.25, 1);
+      }
+    });
+
+    it('normalises both sides by one gain, so the picture holds', () => {
+      const b = bounced(stereo, { normalise: true }, 44100, 'float32');
+      if ('problem' in b) throw new Error(b.problem);
+      const [a, c] = read(b.wav);
+      expect(peak(a!)).toBeCloseTo(1, 2);
+      expect(peak(c!) / peak(a!)).toBeCloseTo(0.5, 2);
+    });
+
+    it('folds to mono by a pan, or takes one side', () => {
+      const left = bounced(stereo, {}, 44100, 'float32', { to: 'mono', pan: -1 });
+      const mid = bounced(stereo, {}, 44100, 'float32', { to: 'mono' });
+      const right = bounced(stereo, {}, 44100, 'float32', { to: 'right' });
+      if ('problem' in left || 'problem' in mid || 'problem' in right) throw new Error('did not bounce');
+      for (const b of [left, mid, right]) expect(readWavInfo(b.wav)).toMatchObject({ channels: 1 });
+      expect(read(left.wav)[0]).toEqual(l);
+      expect(read(right.wav)[0]).toEqual(r);
+      expect(read(mid.wav)[0]![100]).toBeCloseTo((l[100]! + r[100]!) / 2, 6);
+    });
+
+    it('writes 16-bit stereo interleaved, its header saying two channels', () => {
+      const w = encodeWav16Channels([Float32Array.of(0.5, -0.5), Float32Array.of(0.25, 0)], 8000);
+      expect(readWavInfo(w.bytes)).toMatchObject({ channels: 2, bits: 16, rate: 8000, frames: 2 });
+      const [a, c] = read(w.bytes);
+      expect([...a!].map((v) => +v.toFixed(3))).toEqual([0.5, -0.5]);
+      expect([...c!].map((v) => +v.toFixed(3))).toEqual([0.25, 0]);
+    });
   });
 });
 

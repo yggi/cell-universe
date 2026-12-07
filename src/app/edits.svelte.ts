@@ -11,6 +11,7 @@ import {
   freeName,
   overwrittenPage,
   slicePages,
+  type ChannelsOut,
   type Depth,
   type NamedSlice,
   withRecipe,
@@ -82,11 +83,11 @@ export const chop = (page: ItemPage, parts: readonly NamedSlice[]) =>
   });
 
 /**
- * The edit bounced (decision 029): rendered mono at `rate` (the source's own by default; another resamples it, through
+ * The edit bounced (decision 029): rendered at `rate` (the source's own by default; another resamples it, through
  * the renditions' resampler) and written at `depth` (32-bit float by default), as a new page with its own file; its
- * effect rendered by cells first (decision 075).
+ * effect rendered by cells first (decision 075); its channels as `out` says, kept by default (decision 086).
  */
-export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: number, depth: Depth = 'float32') => {
+export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: number, depth: Depth = 'float32', out?: ChannelsOut) => {
   let after = () => {};
   return change(
     rate ? 'Resampling…' : 'Bouncing…',
@@ -95,7 +96,7 @@ export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: num
       const info = readWavInfo(source);
       if ('problem' in info) throw new Error(info.problem);
       const to = rate ?? info.rate;
-      const r = await bouncedThrough(source, recipe, to, depth);
+      const r = await bouncedThrough(source, recipe, to, depth, out);
       if ('problem' in r) throw new Error(r.problem);
       const hash = await pageHash(sha256, r.wav);
       const files = bouncedPage(page, await text(page.name), { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] }, { title, taken: titleTaken, added: now() });
@@ -117,7 +118,7 @@ export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: num
  * the effect over each) bounced at `rate` (the source's own by default) and `depth`, a page and a file per slice,
  * each its own title and tags (decision 082); one change in the history, the original as it was.
  */
-export const chopBounced = (page: ItemPage, parts: readonly NamedSlice[], rate?: number, depth: Depth = 'float32') => {
+export const chopBounced = (page: ItemPage, parts: readonly NamedSlice[], rate?: number, depth: Depth = 'float32', out?: ChannelsOut) => {
   let after = () => {};
   return change(
     'Chopping into files…',
@@ -132,7 +133,7 @@ export const chopBounced = (page: ItemPage, parts: readonly NamedSlice[], rate?:
       const kept: { hash: string; wav: Uint8Array }[] = [];
       let clipped = 0;
       for (const [i, part] of parts.entries()) {
-        const r = await bouncedThrough(source, part.recipe, to, depth);
+        const r = await bouncedThrough(source, part.recipe, to, depth, out);
         if ('problem' in r) throw new Error(`slice ${i + 1}: ${r.problem}`);
         clipped += r.clipped;
         const hash = await pageHash(sha256, r.wav);
@@ -160,6 +161,59 @@ export const chopBounced = (page: ItemPage, parts: readonly NamedSlice[], rate?:
   );
 };
 
+/**
+ * A stereo recording's edit split (decision 086): its left and its right each bounced into a mono file of its own, two
+ * pages titled for their side, one change in the history, the original as it was. For two voices recorded on two sides
+ * (two microphones, two instruments), not a stereo picture of one sound.
+ */
+export const splitSides = (page: ItemPage, recipe: Recipe, title: string, rate?: number, depth: Depth = 'float32') => {
+  let after = () => {};
+  return change(
+    'Splitting left and right…',
+    async () => {
+      const source = await readBytes(session.store!, attachmentPath(page.name, page.attachment!));
+      const info = readWavInfo(source);
+      if ('problem' in info) throw new Error(info.problem);
+      if (info.channels < 2) throw new Error(`${page.title} has one channel: nothing to split`);
+      const to = rate ?? info.rate;
+      const original = await text(page.name);
+      const made = new Set<string>();
+      const write: { path: string; data: string | Uint8Array }[] = [];
+      const kept: { hash: string; wav: Uint8Array }[] = [];
+      const names: string[] = [];
+      for (const [side, word] of [
+        ['left', 'L'],
+        ['right', 'R'],
+      ] as const) {
+        const r = await bouncedThrough(source, recipe, to, depth, { to: side });
+        if ('problem' in r) throw new Error(`the ${side}: ${r.problem}`);
+        const hash = await pageHash(sha256, r.wav);
+        const files = bouncedPage(
+          page,
+          original,
+          { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] },
+          { title: `${title} ${word}`, taken: (n) => titleTaken(n) || made.has(n), added: now() },
+        );
+        if ('problem' in files) throw new Error(files.problem);
+        const name = files[1]!.path.slice(0, -3);
+        made.add(name);
+        names.push(name);
+        write.push(...files);
+        kept.push({ hash, wav: r.wav });
+      }
+      after = () => {
+        for (const k of kept) {
+          const peaks = peaksOfWav(k.wav);
+          if (!('problem' in peaks)) void keepPeaks(session.store!, k.hash, peaks); // decision 030
+        }
+        route.go('recordings', names[0]!);
+      };
+      return { say: `${page.title} split into ${title} L and ${title} R, a mono file each; it is unchanged.`, write };
+    },
+    { made: () => after() },
+  );
+};
+
 /** Whether another page plays a recording's file: an edit of it, its own recipe over the same file. */
 const shared = (page: ItemPage): boolean =>
   [...(session.library?.pages.values() ?? [])].some(
@@ -172,7 +226,7 @@ const shared = (page: ItemPage): boolean =>
  * so Undo brings it back (decision 062). Where an edit of it plays the same file, the bytes go to a file of their own
  * beside it, and that edit sounds as it did.
  */
-export const overwriteFile = (page: ItemPage, recipe: Recipe, rate?: number, depth: Depth = 'float32') => {
+export const overwriteFile = (page: ItemPage, recipe: Recipe, rate?: number, depth: Depth = 'float32', out?: ChannelsOut) => {
   let after = () => {};
   return change(
     'Overwriting the file…',
@@ -181,7 +235,7 @@ export const overwriteFile = (page: ItemPage, recipe: Recipe, rate?: number, dep
       const info = readWavInfo(source);
       if ('problem' in info) throw new Error(info.problem);
       const to = rate ?? info.rate;
-      const r = await bouncedThrough(source, recipe, to, depth);
+      const r = await bouncedThrough(source, recipe, to, depth, out);
       if ('problem' in r) throw new Error(r.problem);
       const hash = await pageHash(sha256, r.wav);
       const inFolder = (f: string) =>
