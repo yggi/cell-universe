@@ -12,6 +12,7 @@ import type { NamedControl } from '../midi/controls';
 import type { Jack, Through } from './jacks';
 import { channelsOf, type ControlPart, type RemoteControl } from './remote-control';
 import type { SampleStore } from './samples';
+import type { DeviceParameter } from './state';
 
 /** Decision 004's tiers: reading; writing what a vendor documents; writing what a vendor's tool was recorded doing. */
 export type Tier = 'read' | 'spec' | 'replay';
@@ -205,6 +206,11 @@ export interface Driver {
   readonly controls?: (channels: Readonly<Record<string, number>>) => readonly NamedControl[];
   /** A panel that plays and controls it live (decision 020); absent when it has none yet. */
   readonly remoteControl?: RemoteControl;
+  /**
+   * Its parameters, each with what it changes (sound, flow or reach), where it is set and heard, and the jack modes it
+   * selects (cell-universe#62): what a device's one state is kept by. Absent: none declared yet.
+   */
+  readonly parameters?: readonly DeviceParameter[];
 }
 
 export const emptyState = (): DeviceState => ({ facts: [], held: [], placements: [], problems: [] });

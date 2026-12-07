@@ -32,7 +32,8 @@ The concept is [repositories.md](repositories.md) (decision 040, accepted 2026-1
 
 - **Webmidi's setup on a setup page**: decision 048 keeps the routing matrix webmidi's; whether a setup page carries one (as the routing of its MIDI) waits for a frontend that shares it (cell-universe#6's fourth question).
 - **What a device loads for a setup** (a project, a pack, a snapshot to return to), from #6: not yet a key.
-- **A device's state**: modes, presets, a device's own scenes, snapshots and followed values as one assignment of a driver's parameters with where each value came from, a jack's mode a view of the parameters that change the flow: proposed in cell-universe#62.
+- **A device's state**: a driver's parameters and one assignment with provenance are [decision 074](decisions/074-a-devices-state-is-its-parameters-with-provenance.md); still open on cell-universe#62: the app's views moved onto it, a setup's `loads` applied as a diff, and whether the last known state is kept on a device's page.
+- **This computer as one device**: the computer drawn once, its own audio interfaces (those only the soundcard claims) as its ports rather than devices wired to it by USB (the owner, 2026-12-07); planned on cell-universe#62's neighbourhood.
 - **Routes of other signals** (a card carried by hand, a network, DMX): a route carries MIDI, audio or a clock's pulses, and a reader passes a route of a signal it doesn't know by (decision 054); each other signal is added with the first driver whose jack needs routing.
 
 ## A studio
