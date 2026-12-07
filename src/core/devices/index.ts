@@ -2,7 +2,8 @@
 
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
-import { embed, isItem, linkTo, type BundlePage, type DevicePage, type LibraryPage } from '../format/library';
+import { embed, isItem, linkTo, type BundlePage, type DevicePage, type LibraryPage, type Placement } from '../format/library';
+import { parametersFrontmatter, type Holds } from './history';
 import { slug, type LibraryFile, type Sha256, pageHash } from '../format/names';
 import { CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/driver';
 import { driverWords, fitsPort, pageFor, type DeviceState, type Driver, type Kept, type PortPattern } from './driver';
@@ -36,6 +37,8 @@ export * from './host';
 export * from './firmware';
 export * from './generic';
 export * from './nts-1/driver';
+export * from './history';
+export * from './documents';
 
 export const DRIVERS: readonly Driver[] = [
   CIRCUIT_TRACKS_DRIVER,
@@ -89,7 +92,8 @@ export const baseName = (name: string): string =>
     .replace(/^MIDI(?:IN|OUT)(\d+)\s*\((.+)\)$/i, '$2 ($1)')
     .replace(/^\d+-\s*/, '')
     .replace(/\s*\d+:\d+$/, '')
-    .replace(/\s*(midi)?\s*(in|out|input|output)?\s*\d*$/i, '')
+    // ` MIDI 1`, ` MIDI`, ` IN`, ` 2` after a space only: a name that ends in its model's number (`EP-133` on Android) keeps it
+    .replace(/\s+(?:midi\s*)?(?:(?:in|out|input|output)\s*)?\d*$/i, '')
     .trim() || name;
 
 /**
@@ -214,12 +218,19 @@ export function devicePage(found: { readonly midi?: Found; readonly audio?: Audi
 export async function snapshotFiles(
   device: DevicePage,
   state: DeviceState,
-  options: { readonly taken: string; readonly sha256: Sha256; readonly known: ReadonlySet<string>; readonly keep: boolean },
-): Promise<{ readonly files: readonly LibraryFile[]; readonly name: string }> {
+  options: {
+    readonly taken: string;
+    readonly sha256: Sha256;
+    readonly known: ReadonlySet<string>;
+    readonly keep: boolean;
+    /** Its parameters' values as the device's state knows them (decisions 074 and 087). */
+    readonly parameters?: Readonly<Record<string, number>>;
+  },
+): Promise<{ readonly files: readonly LibraryFile[]; readonly name: string; readonly held: Holds }> {
   const files: LibraryFile[] = [];
   const stamp = options.taken.replace(/[:]/g, '').replace(/\.\d+/, '');
   const name = `snapshots/${device.name.split('/').pop()}-${stamp}`.toLowerCase();
-  const placements: { [key: string]: YamlValue }[] = [];
+  const placements: Placement[] = [];
   for (const p of state.placements) {
     const held = state.held.find((h) => h.slot === p.slot);
     if (!held) {
@@ -254,6 +265,7 @@ export async function snapshotFiles(
     }
   }
   const facts: { [key: string]: YamlValue } = Object.fromEntries(state.facts.map((f) => [f.label, f.value]));
+  const parameters = options.parameters ?? {};
   files.push({
     path: `${name}.md`,
     data: writePage({
@@ -263,13 +275,14 @@ export async function snapshotFiles(
         tags: [...device.tags],
         device: linkTo(device.name),
         taken: options.taken,
-        placements,
+        placements: placements.map((p) => ({ ...p })),
         ...(state.facts.length ? { facts } : {}),
+        ...(Object.keys(parameters).length ? { parameters: parametersFrontmatter(parameters) } : {}),
       },
       body: state.problems.length ? `Not read: ${state.problems.join('; ')}.\n` : `What [[${device.name}]] held when read.\n`,
     }),
   });
-  return { files, name };
+  return { files, name, held: { facts: Object.fromEntries(state.facts.map((f) => [f.label, String(f.value)])), placements, parameters } };
 }
 
 /**

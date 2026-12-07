@@ -6,7 +6,7 @@
  * or the person put it in a crate of theirs: what you may write is yours, what you only read is for reference until you
  * choose it. Pure; a view asks it as the query field `listed`.
  */
-import type { LibraryPage, RepositoryPage } from '../format/library';
+import { isSnapshot, type LibraryPage, type RepositoryPage } from '../format/library';
 import { mayWrite, type Adapter } from '../repositories/repository';
 
 /** Where a remote page is: its repository's page and that repository's adapter, if the app has it. */
@@ -24,6 +24,8 @@ export interface ListedAsk {
 }
 
 export function isListed(page: LibraryPage, ask: ListedAsk): boolean {
+  // a snapshot is its device's history, read on the device's page, never a list's (decision 087)
+  if (isSnapshot(page)) return false;
   const place = ask.remote(page.name);
   if (!place) return true;
   if (ask.crated.has(page.name)) return true;

@@ -8,6 +8,10 @@ import { UNKNOWN_STATE, assign, driverOf, follow, type DevicePage, type DevicePa
 import type { Tapped } from '../web/local/midi';
 import { devices } from './devices.svelte';
 import { channelsSet } from './drivers/channels';
+import { notify } from './notify.svelte';
+
+/** How long a device's state stays still before what it knows is kept in its history (decision 087). */
+export const SETTLE_MS = 30_000;
 
 const now = () => new Date().toISOString();
 
@@ -16,8 +20,11 @@ export const parametersOf = (page: Pick<DevicePage, 'driver'>): readonly DeviceP
 
 class States {
   #states = new SvelteMap<string, ParameterState>();
+  #settling = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor() {
+    // a snapshot keeps what is known, not what is assumed (decision 087)
+    devices.knownOf = (page) => Object.fromEntries(Object.entries(this.of(page).values).flatMap(([id, k]) => (k.how === 'assumed' ? [] : [[id, k.value] as const])));
     // follow the wire whenever MIDI is connected, again on a reconnection
     $effect.root(() => {
       $effect(() => {
@@ -34,6 +41,7 @@ class States {
   /** Values known another way than the wire shows them: a patch read or loaded whole by SysEx, which the tap doesn't parse, or the person's word. */
   know(page: DevicePage, values: Readonly<Record<string, number>>, how: Provenance): void {
     this.#states.set(page.name, assign(this.of(page), parametersOf(page), values, how, now()));
+    this.#settle(page);
   }
 
   /** Everything known of a device let go: nothing known until heard, sent, read or said again. */
@@ -50,7 +58,27 @@ class States {
     if (!parameters.length) return;
     const was = this.of(page);
     const next = follow(was, parameters, m.data, channelsSet(page), m.dir === 'rx' ? 'heard' : 'sent', now());
-    if (next !== was) this.#states.set(page.name, next);
+    if (next === was) return;
+    this.#states.set(page.name, next);
+    this.#settle(page);
+  }
+
+  /**
+   * Once a device's state has stayed still for `SETTLE_MS`, what it knows is kept in its history: the last snapshot's
+   * `until` moved where nothing changed, else a new span with its slots as last kept (decision 087).
+   */
+  #settle(page: DevicePage): void {
+    clearTimeout(this.#settling.get(page.name));
+    this.#settling.set(
+      page.name,
+      setTimeout(() => {
+        this.#settling.delete(page.name);
+        if (!devices.online(page)) return;
+        devices
+          .keep(page, { facts: [], held: [], placements: [], problems: [] }, undefined, { part: true })
+          .catch((e: unknown) => notify(`${page.title}'s state could not be kept in its history: ${e instanceof Error ? e.message : String(e)}`, 'error'));
+      }, SETTLE_MS),
+    );
   }
 }
 

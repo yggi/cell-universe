@@ -59,6 +59,9 @@ export interface Section<T extends SubjectType = SubjectType> {
   readonly remote?: boolean;
 }
 
+/** A page's sides (decision 087): on it, for it, done with it. */
+export type Side = 'on' | 'for' | 'do';
+
 /**
  * A block of a subject's body (decision 037), as SilverBullet's widgets: what a page shows in the centre, declared for
  * the pages it fits. All that fit are shown, in order; one that `replaces` another stands in for it (a driver's panel for
@@ -71,6 +74,11 @@ export interface Block<T extends SubjectType = SubjectType> {
   /** Lower first. */
   readonly order?: number;
   readonly replaces?: string;
+  /**
+   * Which side of a page it stands on, a device's (decision 087): what is on it, what is for it, or what is done with it.
+   * A page whose blocks name sides shows one side at a time under those that name none.
+   */
+  readonly side?: Side;
   /** Shown in a subject's card too (a device on the devices view), told it is compact. */
   readonly compact?: boolean;
   readonly component?: Component<any>;

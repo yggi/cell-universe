@@ -2,12 +2,18 @@
   // A page's relations at its foot (decision 034), as SilverBullet shows linked mentions: every edge both ways, a group
   // per key and way, each page a pill, heard from where it is listed. Nothing here is particular to a kind: a device's snapshots, a
   // crate's members and a note's mentions are the same question.
-  import type { LibraryPage } from '../core';
+  import { isSnapshot, type LibraryPage } from '../core';
   import ItemPill from './item/ItemPill.svelte';
   import { groupsOf } from './relations.svelte';
 
   let { page, skip = [] }: { page: LibraryPage; skip?: readonly string[] } = $props();
-  const groups = $derived(groupsOf(page).filter((g) => !skip.includes(`${g.dir}:${g.key}`)));
+  // a snapshot is its device's history, shown there and not here (decision 087)
+  const groups = $derived(
+    groupsOf(page)
+      .filter((g) => !skip.includes(`${g.dir}:${g.key}`))
+      .map((g) => (page.kind === 'device' ? { ...g, pages: g.pages.filter((p) => !isSnapshot(p)) } : g))
+      .filter((g) => g.pages.length),
+  );
   const LIMIT = 12;
   let opened = $state<Record<string, boolean>>({});
 </script>

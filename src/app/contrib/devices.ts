@@ -99,6 +99,7 @@ export const deviceProvider: Provider = {
   blocks: [
     block({
       id: 'audition',
+      side: 'do',
       on: 'page',
       // a device's voices heard over the library's auditions (decision 068): the voice last chosen on it, else its first
       when: (s) => s.page.kind === 'device' && voiceTargets(s.page).length > 0,
@@ -112,6 +113,7 @@ export const deviceProvider: Provider = {
     }),
     block({
       id: 'drums',
+      side: 'for',
       on: 'page',
       // where a drum score's drums land on its pads (decision 070), set while it is away too
       when: (s) => s.page.kind === 'device' && voicesOf(driverOf(s.page.driver)?.remoteControl, channelsSet(s.page)).some((v) => v.role === 'drums' && !!v.pads?.length),

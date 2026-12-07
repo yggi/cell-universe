@@ -127,6 +127,8 @@ try {
 
   step('where its drums land: the pads read, the map guessed from their sounds, a kick heard where it lands (decision 070)');
   {
+    // where its drums land is on its For it side (decision 087)
+    await page.getByRole('tab', { name: 'For it' }).click();
     const drums = page.getByRole('region', { name: 'Drums' });
     let from = (await fileOps(page)).length;
     await drums.getByRole('button', { name: 'Read the pads' }).click();
@@ -158,11 +160,13 @@ try {
     await shot(page, '2b-drums');
     // kept in this browser: the page again, the map as it was
     await page.reload();
+    await page.getByRole('tab', { name: 'For it' }).click();
     await page.getByRole('region', { name: 'Drums' }).getByLabel('Kick plays', { exact: true }).waitFor({ timeout: 15000 });
     if ((await page.getByRole('region', { name: 'Drums' }).getByLabel('Kick plays', { exact: true }).inputValue()) !== '37') fail.push('the map was not kept');
   }
 
   step('its samples listed');
+  await page.getByRole('tab', { name: 'On it' }).click();
   await page
     .getByRole('button', { name: 'More' })
     .first()

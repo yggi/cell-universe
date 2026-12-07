@@ -11,6 +11,33 @@ export const NTS_1_MK2_HARDWARE: Hardware = {
   id: 'nts-1-mk2',
   name: 'NTS-1 digital kit mkII',
   maker: 'Korg',
+  documents: [
+    {
+      id: 'owners-manual',
+      title: "NTS-1 digital kit mkII Owner's Manual",
+      kind: 'manual',
+      url: 'https://cdn.korg.com/us/support/download/files/cdd95767f8eb5b8d86620fd8295efb86.pdf',
+      listed: 'https://www.korg.com/us/support/download/manual/0/933/5214/',
+      format: 'pdf',
+      version: 'E2',
+      language: 'en',
+      midi: 'MIDI settings in its global parameters (MIDI Route, channel, clock)',
+      fetchable: false,
+      seen: "Korg's support page, 2026-12-07: no CORS header on the CDN",
+    },
+    {
+      id: 'midi-implementation',
+      title: 'NTS-1 digital kit mkII MIDI Implementation',
+      kind: 'midi',
+      url: 'https://cdn.korg.com/us/support/download/files/6b53e7d8bdd72501633c0b78749e04bb.txt',
+      listed: 'https://www.korg.com/us/support/download/manual/0/933/5210/',
+      format: 'txt',
+      version: '1.00, 2024.03.18',
+      language: 'en',
+      fetchable: false,
+      seen: "Korg's support page, 2026-12-07: no CORS header on the CDN",
+    },
+  ],
   recovery: 'to be found before any write',
   ports: [
     // two ports of its name on Android: its own keys' notes arrive on the second (the owner's unit, 2026-12-07), so it speaks by that one
@@ -19,7 +46,7 @@ export const NTS_1_MK2_HARDWARE: Hardware = {
       system: 'android',
       nth: 1,
       alike: 2,
-      seen: 'the owner\'s unit on Chrome for Android, 2026-12-07: two ports named "NTS-1 digital kit mkII", its keys\' notes arriving on the second (cell-universe#60); what the first is for not yet seen',
+      seen: "the owner's unit on Chrome for Android, 2026-12-07: two ports named \"NTS-1 digital kit mkII\", its keys' notes arriving on the second (cell-universe#60); what the first is for not yet seen, and not documented: Korg's MIDI implementation 1.00 and Owner's Manual E2 name no second port (read 2026-12-07)",
     },
     {
       pattern: /^NTS-1 digital\s+kit mkII\b/i,

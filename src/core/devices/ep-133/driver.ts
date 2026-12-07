@@ -291,6 +291,19 @@ export const EP_133_HARDWARE: Hardware = {
   id: 'ep-133',
   name: 'EP-133 K.O. II',
   maker: 'Teenage Engineering',
+  documents: [
+    {
+      id: 'guide',
+      title: 'EP-133 K.O. II guide',
+      kind: 'guide',
+      url: 'https://teenage.engineering/guides/ep-133',
+      format: 'html',
+      version: '2.5',
+      language: 'en',
+      fetchable: false,
+      seen: 'teenage.engineering, 2026-12-07: a web page, no PDF served, no CORS header',
+    },
+  ],
   sampleRate: NATIVE_RATE,
   recovery: "TE's web firmware updater (to be checked)",
   ports: [
