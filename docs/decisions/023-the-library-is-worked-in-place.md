@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-05 · **Status:** proposed (asked for in the owner's words, 2026-12-05: "tags, tree view component, notifications. Waveform-Icons for samples. good and thorough basics, fast navigation patterns, clear and consistent ui, clean architecture and routing (CRUD, etc).")
 
+Amended by [074](074-the-side-pane-is-four-tabs-of-the-bars-icons.md) (2026-12-07): the notices kept are in the side pane's log tab, its icon counting the new ones, rather than under a bell.
+
 ## Context
 
 The app showed the library and wrote to it only through imports, crates, packs and edits ([decision 017](017-three-panes-and-a-dark-instrument.md)).

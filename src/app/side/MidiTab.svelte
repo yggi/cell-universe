@@ -1,0 +1,157 @@
+<script lang="ts">
+  // The MIDI tab (decision 074): the connection, the devices on MIDI with their pages, the clocks and transports they
+  // send, followed, and the MIDI log's last messages, listened to, paused and recorded from here. Everything here only
+  // listens: nothing sends a clock, a Start or a Stop.
+  import { isStream, positionText } from '../../core';
+  import { clocks } from '../clock.svelte';
+  import { devices } from '../devices.svelte';
+  import Icon from '../Icon.svelte';
+  import { keepRecording } from '../keep-trace';
+  import { midiLog } from '../midilog.svelte';
+  import { hrefOf } from '../route.svelte';
+  import { session } from '../session.svelte';
+  import Section from './Section.svelte';
+
+  const TAIL = 14;
+  const tail = $derived(
+    midiLog.entries
+      .filter((e) => !isStream(e.d.kind))
+      .slice(-TAIL)
+      .reverse(),
+  );
+  const titleOf = (name?: string) => (name ? (session.library?.pages.get(name)?.title ?? name) : '');
+  // the clocks are followed while this tab shows, and again when MIDI connects
+  $effect(() => {
+    void devices.midi;
+    return clocks.watch();
+  });
+  let adding = $state('');
+  async function add(f: (typeof devices.found)[number]) {
+    adding = f.name;
+    try {
+      const audio = devices.companion(f);
+      await devices.add({ midi: f, ...(audio ? { audio } : {}) });
+    } finally {
+      adding = '';
+    }
+  }
+</script>
+
+<Section title="Connection">
+  {#snippet actions()}{#if devices.midi}<button onclick={() => devices.scan()} title="List the MIDI ports again">
+        <Icon name="sync" size="0.9em" /> Look again
+      </button>{/if}{/snippet}
+  <p><span class="dot" class:on={!!devices.midi}></span> <strong>{devices.midi ? 'Connected' : 'Not connected'}</strong></p>
+  {#if !devices.midi}<button class="primary" onclick={() => devices.connect()}>Connect MIDI</button>{/if}
+  {#if devices.error}<p class="warn small">{devices.error}</p>{/if}
+</Section>
+
+<Section title="Devices">
+  {#snippet actions()}<a class="small" href={hrefOf('devices')}>All devices</a>{/snippet}
+  {#if devices.found.length}
+    <ul class="rows">
+      {#each devices.found as f (f.name)}
+        {@const page = devices.pageFor(f)}
+        <li>
+          <span class="dot" class:on={!page || devices.reading !== page.name} class:warn={!!page && devices.reading === page.name}></span>
+          <span class="grow" title={f.name}>
+            {#if page}<a href={hrefOf('devices', page.name)}>{page.title}</a>{:else}{f.name}{/if}
+          </span>
+          <span class="tagline">{[f.input && 'in', f.output && 'out'].filter(Boolean).join(' · ')}</span>
+          {#if !page}<button class="ghost" disabled={adding === f.name || !session.library} onclick={() => void add(f)}>Add</button>{/if}
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="soft small">{devices.midi ? 'No device on MIDI. Plug one in; it shows here as it comes.' : 'Connect MIDI to see the devices on it.'}</p>
+  {/if}
+</Section>
+
+<Section title="Clock and transport">
+  {#if clocks.heard.length}
+    <ul class="rows" aria-label="Clocks heard">
+      {#each clocks.heard as c (c.port)}
+        {@const page = midiLog.deviceOf(c.port)}
+        <li>
+          <span class="state" title={c.running ? 'Running' : 'Stopped'}>{c.running ? '▶' : '■'}</span>
+          <span class="grow" title={c.port}>{page?.title ?? c.port}</span>
+          <span class="num">{c.bpm !== undefined ? `${c.bpm.toFixed(1)} BPM` : 'no clock'}</span>
+          {#if c.position !== undefined}<span class="num soft" title="Bar, beat and sixteenth">{positionText(c.position)}</span>{/if}
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="soft small">No clock heard. A device sending MIDI clock shows its tempo, whether it runs and where it is; nothing is sent to it.</p>
+  {/if}
+</Section>
+
+<Section title="MIDI log">
+  {#snippet actions()}
+    {#if devices.midi}
+      {#if midiLog.on}
+        <button aria-pressed={midiLog.paused} onclick={() => (midiLog.paused = !midiLog.paused)}>{midiLog.paused ? 'Go on' : 'Pause'}</button>
+        {#if midiLog.recording}
+          <button class="rec" onclick={() => void keepRecording()}><span class="dot warn"></span> Stop · {midiLog.recording.count}</button>
+        {:else}
+          <button onclick={() => midiLog.record()} disabled={!session.library}><span class="dot"></span> Record</button>
+        {/if}
+      {:else}
+        <button onclick={() => midiLog.start()}>Listen</button>
+      {/if}
+    {/if}
+  {/snippet}
+  {#if tail.length}
+    <ol class="log" aria-label="The last messages">
+      {#each tail as e (e.id)}
+        <li class={e.dir}>
+          <span class="dir" title={e.dir === 'tx' ? 'Sent by this app' : 'Received'}>{e.dir === 'tx' ? '→' : '←'}</span>
+          <span class="who">{e.device ? titleOf(e.device) : e.port}</span>
+          <span class="what">{e.control?.name ?? e.d.text}</span>
+        </li>
+      {/each}
+    </ol>
+  {:else}
+    <p class="soft small">{midiLog.on ? 'Nothing yet. Play a device, or send it something from its page.' : 'Listen to see what goes over the wire.'}</p>
+  {/if}
+  <p class="small"><a href={hrefOf('midi')}>The whole log</a>: filters, learning controls, a tap for a vendor's tool.</p>
+</Section>
+
+<style>
+  .state {
+    width: 1rem;
+    text-align: center;
+    color: var(--accent);
+    flex: none;
+  }
+  .rec {
+    color: var(--warn);
+    border-color: var(--warn);
+  }
+  .log {
+    list-style: none;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    font: 0.75rem var(--mono);
+  }
+  .log li {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 7rem) minmax(0, 1fr);
+    gap: 0.4rem;
+    padding: 0.15rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .log li:first-child {
+    border-top: 0;
+  }
+  .log span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tx .dir {
+    color: var(--accent);
+  }
+  .who {
+    color: var(--soft);
+  }
+</style>

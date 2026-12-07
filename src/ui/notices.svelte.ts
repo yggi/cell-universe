@@ -1,6 +1,6 @@
 // What an app tells the person (cell-universe decision 023): a result, a warning or an error, as a toast that leaves on
 // its own (an error stays until dismissed), with one action where it helps (Undo, Open); and the last ones kept, to
-// read again. An app makes one and hands it to `Toaster` and `NoticeBell`.
+// read again. An app makes one and hands it to `Toaster` and `NoticeList`.
 export type Tone = 'ok' | 'info' | 'warn' | 'error';
 
 export interface Notice {

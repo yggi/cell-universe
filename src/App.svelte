@@ -3,15 +3,15 @@
   import { untrack } from 'svelte';
   import Icon from './app/Icon.svelte';
   import Spinner from './ui/Spinner.svelte';
-  // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and its
-  // context. A pane the screen has no room for is a drawer, opened from the bar.
-  import Context from './app/Context.svelte';
+  // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and the side
+  // pane, its tabs the bar's icons (decision 074). A pane the screen has no room for is a drawer, opened from the bar.
+  import Side from './app/side/Side.svelte';
+  import SideTabs from './app/side/SideTabs.svelte';
+  import { sidebar } from './app/sidebar.svelte';
   import { devices } from './app/devices.svelte';
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
   import Transport from './app/Transport.svelte';
-  import Listen from './app/Listen.svelte';
   import Crumbs from './app/Crumbs.svelte';
-  import { midiLog } from './app/midilog.svelte';
   import Splitter from './ui/Splitter.svelte';
   import PageView from './app/PageView.svelte';
   import { route } from './app/route.svelte';
@@ -21,11 +21,9 @@
   import { writeViews } from './app/views.svelte';
   import { theme } from './app/theme.svelte';
   import Tree from './app/Tree.svelte';
-  import NoticeBell from './ui/NoticeBell.svelte';
-  import ChangeList from './app/ChangeList.svelte';
   import LibraryPalette from './app/LibraryPalette.svelte';
   import type { Command } from './ui/Palette.svelte';
-  import { actionsAnywhere, actionsHere, screenOf, sectionsHere, type Subject } from './app/contrib';
+  import { actionsAnywhere, actionsHere, screenOf, type Subject } from './app/contrib';
   import { selection } from './app/selection.svelte';
   import { here } from './app/here.svelte';
   import Dialogs from './ui/Dialogs.svelte';
@@ -48,7 +46,6 @@
     void session.library;
     remotes.sync();
   });
-  const online = $derived(devices.found.length);
   let treeDrawer = $state<HTMLDialogElement>();
   let contextDrawer = $state<HTMLDialogElement>();
   let main = $state<HTMLElement>();
@@ -68,11 +65,17 @@
   $effect(() => {
     if (treeFixed.current) untrack(() => treeDrawer?.close());
   });
+  // the side pane's drawer follows the bar's tabs where the screen has no room for the pane, and closes when it grows room
   $effect(() => {
-    if (contextFixed.current) contextDrawer?.close();
+    const open = sidebar.drawer && !contextFixed.current;
+    untrack(() => {
+      if (open && !contextDrawer?.open) contextDrawer?.showModal();
+      else if (!open && contextDrawer?.open) contextDrawer.close();
+    });
   });
-  /** The context pane stands only when a provider has something to show in it (decision 034). */
-  const hasContext = $derived(sectionsHere(here.subject).length > 0);
+  $effect(() => {
+    if (contextFixed.current) untrack(() => (sidebar.drawer = false));
+  });
   const MAC = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '');
   let palette = $state(false);
   let keysSheet = $state<HTMLDialogElement>();
@@ -122,7 +125,7 @@
 <div
   class="shell"
   class:withtree={treeFixed.current}
-  class:withcontext={contextFixed.current && hasContext}
+  class:withcontext={contextFixed.current && sidebar.open}
   style:--tree-w="{treeWidth.current}px"
   style:--context-w="{contextWidth.current}px"
 >
@@ -137,16 +140,10 @@
     <button class="find" onclick={() => (palette = true)} title="Go to or do (Ctrl K)">
       <span><Icon name="search" size="1em" /><span class="wide">Go to…</span></span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
-    <a class="midi" href="#/devices" title={devices.midi ? `${online} online` : 'MIDI not connected'}>
-      <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online}></span><span class="wide">MIDI</span>{#if online}<span class="num">{online}</span>{/if}
-    </a>
-    {#if midiLog.recording}<a class="midi rec" href="#/midi" title="The MIDI log is recording a trace"><span class="led"></span>REC</a>{/if}
-    <Listen />
-    <NoticeBell {notices}><ChangeList /></NoticeBell>
+    <SideTabs />
     <button class="ghost icon theme" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
       <Icon name={theme.mode === 'dark' ? 'sun' : 'moon'} />
     </button>
-    {#if !contextFixed.current && hasContext}<button class="ghost icon" aria-label="Context" onclick={() => contextDrawer?.showModal()}><Icon name="info" /></button>{/if}
   </header>
 
   {#if treeFixed.current}
@@ -184,8 +181,8 @@
     </div>
   </main>
 
-  {#if contextFixed.current && hasContext}
-    <div class="pane context"><Context /></div>
+  {#if contextFixed.current && sidebar.open}
+    <div class="pane context"><Side /></div>
     <Splitter width={contextWidth} side="right" column={3} row={2} label="The context's width" />
   {/if}
 </div>
@@ -230,9 +227,8 @@
   <div class="dhead"><span class="label">Library</span><button class="ghost icon" aria-label="Close" onclick={() => treeDrawer?.close()}><Icon name="close" /></button></div>
   {#if !treeFixed.current}<Tree onpicked={() => treeDrawer?.close()} />{/if}
 </dialog>
-<dialog bind:this={contextDrawer} class="drawer right" aria-label="Context" onclick={outside(contextDrawer)}>
-  <div class="dhead"><span class="label">Context</span><button class="ghost icon" aria-label="Close" onclick={() => contextDrawer?.close()}><Icon name="close" /></button></div>
-  {#if !contextFixed.current}<Context />{/if}
+<dialog bind:this={contextDrawer} class="drawer right" aria-label="Side pane" onclick={outside(contextDrawer)} onclose={() => (sidebar.drawer = false)}>
+  {#if !contextFixed.current && sidebar.drawer}<Side drawer />{/if}
 </dialog>
 
 <style>
@@ -354,43 +350,6 @@
   }
   .keys dd {
     margin: 0;
-  }
-  .midi {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font: 700 0.72rem var(--mono);
-    letter-spacing: 0.1em;
-    color: var(--soft);
-    text-decoration: none;
-    padding: 0.3rem 0.55rem;
-    border: 1px solid var(--line-strong);
-    border-radius: 2px;
-    flex: none;
-  }
-  .midi.rec {
-    color: var(--warn);
-    border-color: var(--warn);
-  }
-  .midi.rec .led {
-    background: var(--warn);
-    box-shadow: 0 0 6px var(--warn);
-  }
-  .midi .num {
-    color: var(--ok);
-  }
-  .led {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--faint);
-  }
-  .led.idle {
-    background: var(--soft);
-  }
-  .led.on {
-    background: var(--ok);
-    box-shadow: 0 0 6px var(--ok);
   }
   .icon {
     min-width: 36px;

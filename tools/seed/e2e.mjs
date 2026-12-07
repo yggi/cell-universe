@@ -169,13 +169,16 @@ try {
     if (!(await bar.textContent().catch(() => ''))?.includes('Band, four parts')) fail.push(`the bar says ${await bar.textContent().catch(() => '')}`);
     await shot(page, '6-perform');
 
-    // what is heard, seen: the speaker in the bar, the output and a picture
-    await page.getByRole('button', { name: 'What you hear' }).click();
-    const pop = page.getByRole('dialog', { name: 'What you hear' });
+    // what is heard, seen: the audio tab from the bar's speaker, the output and a picture (decision 074)
+    await page
+      .locator('header.bar')
+      .getByRole('button', { name: /^Audio/ })
+      .click();
+    const pop = page.getByRole('region', { name: 'Audio' });
     await pop
       .getByLabel('Audio output')
       .waitFor({ timeout: 5000 })
-      .catch(() => fail.push('no output to choose in the listen popup'));
+      .catch(() => fail.push('no output to choose in the audio tab'));
     await pop.getByRole('radio', { name: 'Scope' }).click();
     const checked = await pop.getByRole('radiogroup', { name: 'Picture' }).getByRole('radio', { checked: true }).allTextContents();
     if (checked.join() !== 'Scope') fail.push(`the pictures chosen: ${JSON.stringify(checked)}`);
@@ -183,9 +186,13 @@ try {
       .locator('.picture canvas, .picture svg')
       .first()
       .waitFor({ timeout: 5000 })
-      .catch(() => fail.push('the listen popup draws no picture'));
+      .catch(() => fail.push('the audio tab draws no picture'));
+    if (!(await pop.getByText('Band, four parts').first().isVisible())) fail.push('the audio tab does not say what plays');
     await shot(page, '6b-listen');
-    await page.keyboard.press('Escape');
+    await page
+      .locator('header.bar')
+      .getByRole('button', { name: /^Audio/ })
+      .click();
 
     await bar.getByRole('button', { name: 'Stop' }).click();
     await page.waitForTimeout(300);
