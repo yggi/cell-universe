@@ -8,18 +8,22 @@
  * [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06], none yet seen on hardware (cell-universe#60).
  */
 import type { Driver } from '../driver';
+import { foldFirmware, type Firmware, type Hardware } from '../firmware';
+import { MIDI_1_0 } from '../generic';
 import { L6, L6MAX, liveTrakJacks, liveTrakThrough, type LiveTrak } from './jacks';
 import { L6MAX_MIXER, mixerControls } from './mixer';
 import { L6MAX_PARAMETERS } from './parameters';
 
-function liveTrak(m: LiveTrak): Driver {
-  const M = `${m.manual} @ zoomcorp.com/manuals/${m.model.toLowerCase()}-en, read 2026-12-06`;
+const manualOf = (m: LiveTrak) => `${m.manual} @ zoomcorp.com/manuals/${m.model.toLowerCase()}-en, read 2026-12-06`;
+
+/** What no firmware changes: its ports on each system, its other ports, its audio and its jacks (decision 077). */
+export function liveTrakHardware(m: LiveTrak): Hardware {
+  const M = manualOf(m);
   return {
     id: `zoom-livetrak-${m.model.toLowerCase()}`,
     name: `LiveTrak ${m.model}`,
     title: `LiveTrak ${m.model}`,
     maker: 'Zoom',
-    engines: [],
     recovery: 'none needed: nothing is written to it',
     // the port that controls the mixer, by its name on each system; its MIDI I/O port is its jacks', and the third is ZOOM L6 Editor's
     ports: [
@@ -76,51 +80,97 @@ function liveTrak(m: LiveTrak): Driver {
     ],
     // "In Audio Devices, select “ZOOM L6max”" (macOS); Windows' and other systems' labels not stated
     audio: [{ pattern: new RegExp(`^(?:ZOOM )?${m.model}${m.model === 'L6' ? '(?!max)' : ''}\\b`, 'i'), seen: `${M}: "Using with Mac computers", "ZOOM ${m.model}"` }],
-    ...(m.model === 'L6max' ? { parts: [L6MAX_MIXER], controls: (channels) => mixerControls(channels[L6MAX_MIXER.id] ?? L6MAX_MIXER.channel), parameters: L6MAX_PARAMETERS } : {}),
     jacks: liveTrakJacks(m),
     through: liveTrakThrough(m),
-    capabilities: [
-      { what: 'Found by its Mixer Control Port and its USB audio', tier: 'read', standing: 'done', via: 'the port names in its operation manual', issue: '#7' },
-      { what: 'Its jacks and what passes them drawn in a setup', tier: 'read', standing: 'done', via: 'its operation manual (decision 053)' },
+  };
+}
+
+/**
+ * Zoom's stock line for a model, one release so far, its version not read (Zoom documents no request it answers): what
+ * its operation manual documents. MIDI 1.0's inquiry and notes are taken away: Zoom documents no identity reply, nor
+ * notes on its Mixer Control Port, so neither is sent (decision 054).
+ */
+export function liveTrakStock(m: LiveTrak): Firmware {
+  const max = m.model === 'L6max';
+  return {
+    id: `zoom-livetrak-${m.model.toLowerCase()}@unread`,
+    line: `zoom-livetrak-${m.model.toLowerCase()}`,
+    version: 'unread',
+    seen: `${manualOf(m)}; the release a unit runs not read, since Zoom documents no request it answers`,
+    base: MIDI_1_0,
+    removes: ['identity', 'notes'],
+    adds: [
       {
-        what: `Takes recorded from its USB audio, ${m.usbOut} channels in`,
-        tier: 'read',
-        standing: 'done',
-        via: 'class-compliant USB audio at 48 kHz, played to and recorded from as a soundcard (decision 046)',
+        id: 'found',
+        capability: { what: 'Found by its Mixer Control Port and its USB audio', tier: 'read', standing: 'done', via: 'the port names in its operation manual', issue: '#7' },
+        gives: {},
       },
-      ...(m.model === 'L6max'
-        ? [
-            {
+      {
+        id: 'jacks-drawn',
+        capability: { what: 'Its jacks and what passes them drawn in a setup', tier: 'read', standing: 'done', via: 'its operation manual (decision 053)' },
+        gives: {},
+      },
+      {
+        id: 'usb-audio',
+        capability: {
+          what: `Takes recorded from its USB audio, ${m.usbOut} channels in`,
+          tier: 'read',
+          standing: 'done',
+          via: 'class-compliant USB audio at 48 kHz, played to and recorded from as a soundcard (decision 046)',
+        },
+        gives: {},
+      },
+      max
+        ? {
+            id: 'controls',
+            capability: {
               what: 'Its controls named, and followed as they move',
-              tier: 'read' as const,
-              standing: 'done' as const,
+              tier: 'read',
+              standing: 'done',
               via: "the CCs it sends when operated, by the default map: midi.guide's, the same as the dump Zoom's editor was recorded reading (decision 055)",
             },
-          ]
-        : [
-            {
+            gives: { parts: [L6MAX_MIXER], controls: (channels) => mixerControls(channels[L6MAX_MIXER.id] ?? L6MAX_MIXER.channel), parameters: L6MAX_PARAMETERS },
+          }
+        : {
+            id: 'controls',
+            capability: {
               what: 'Its controls named, and followed as they move',
-              tier: 'read' as const,
-              standing: 'planned' as const,
+              tier: 'read',
+              standing: 'planned',
               via: "the CCs it sends when operated, by midi.guide's L6 map, not yet checked against a trace",
             },
-          ]),
+            gives: {},
+          },
       {
-        what: 'Faders, mutes, pans, EQ and sends set from here, and presets sent',
-        tier: 'spec',
-        standing: m.model === 'L6max' ? 'done' : 'blocked',
-        via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
+        id: 'mixer-set',
+        capability: {
+          what: 'Faders, mutes, pans, EQ and sends set from here, and presets sent',
+          tier: 'spec',
+          standing: max ? 'done' : 'blocked',
+          via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
+        },
+        gives: {},
       },
       {
-        what: 'Scenes A to C recalled',
-        tier: 'spec',
-        standing: m.model === 'L6max' ? 'done' : 'blocked',
-        via: "Program Change 0–2, its MIDI implementation chart, always asked: the mixer's settings are lost unless saved on it; D's number not stated (decision 056)",
+        id: 'scenes',
+        capability: {
+          what: 'Scenes A to C recalled',
+          tier: 'spec',
+          standing: max ? 'done' : 'blocked',
+          via: "Program Change 0–2, its MIDI implementation chart, always asked: the mixer's settings are lost unless saved on it; D's number not stated (decision 056)",
+        },
+        gives: {},
       },
-      { what: "Its microSD's recordings read in file transfer mode", tier: 'read', standing: 'planned', via: 'USB mass storage, the folder mirror (decision 015)' },
+      {
+        id: 'sd-card',
+        capability: { what: "Its microSD's recordings read in file transfer mode", tier: 'read', standing: 'planned', via: 'USB mass storage, the folder mirror (decision 015)' },
+        gives: {},
+      },
     ],
   };
 }
+
+const liveTrak = (m: LiveTrak): Driver => foldFirmware(liveTrakHardware(m), liveTrakStock(m));
 
 export const LIVETRAK_L6_DRIVER = liveTrak(L6);
 export const LIVETRAK_L6MAX_DRIVER = liveTrak(L6MAX);

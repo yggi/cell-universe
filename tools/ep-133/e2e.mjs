@@ -172,6 +172,11 @@ try {
   await list.first().click();
   await page.getByText('snare').first().waitFor({ timeout: 10000 });
   await page.waitForTimeout(500);
+  // what it runs read by GREET and kept on its page (decision 077)
+  await page
+    .getByText(/Firmware te-ep-133@2\.5\.1 \(read\)/)
+    .first()
+    .waitFor({ timeout: 10000 });
   await shot(page, '3-listed');
 
   step('one slot pulled alone');

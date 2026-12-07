@@ -33,7 +33,7 @@ describe("every driver's parameters", () => {
     expect(L6MAX_PARAMETERS.filter((p) => p.address.kind === 'cc')).toHaveLength(94);
     expect(L6MAX_PARAMETERS.filter((p) => p.aspect === 'flow').map((p) => p.id)).toEqual(['usb-1-2', 'usb-3-4', 'usb-audio-mode', 'midi-out-mode']);
     expect(L6MAX_PARAMETERS.filter((p) => p.aspect === 'reach').map((p) => p.id)).toEqual(['mixer-control-via-midi', 'midi-channel']);
-    expect(LIVETRAK_L6MAX_DRIVER.parameters).toBe(L6MAX_PARAMETERS);
+    expect(LIVETRAK_L6MAX_DRIVER.parameters).toEqual(L6MAX_PARAMETERS);
   });
 });
 

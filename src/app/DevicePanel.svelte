@@ -2,7 +2,8 @@
   import { hrefOf } from './route.svelte';
   // A device's state (decision 017): online or not, its driver, when it was last read and the facts it said; in a card on
   // the devices view, its name and the actions it offers first. What it holds is its driver's block (decision 037).
-  import { driverOf, speaksMidi, type DevicePage } from '../core';
+  import { driverOf, firmwareKnown, speaksMidi, type DevicePage } from '../core';
+  import { askFirmware } from './pages.svelte';
   import ActionBar from './ActionBar.svelte';
   import Readout from './blocks/Readout.svelte';
   import { devices } from './devices.svelte';
@@ -29,8 +30,12 @@
         ].join(' · ')
       : '',
   );
-  // what it runs, as far as is known: its firmware's chain from MIDI 1.0 (decision 077), assumed until read or said
-  const firmware = $derived(driver?.firmware ? `${driver.firmware.chain.join(' → ')} (assumed)` : '');
+  // what it runs, as far as is known (decision 077): read this visit, said or last read on its page, else assumed; its
+  // features its driver's fold, a chain from MIDI 1.0
+  const runs = $derived(driver ? firmwareKnown(driver, page, devices.live[page.name]?.state.firmware) : null);
+  const firmware = $derived(runs ? `${runs.release} (${runs.how})` : '');
+  const chain = $derived(driver?.firmware ? `${runs?.note ? `${runs.note}. ` : ''}Its features: ${driver.firmware.chain.join(' → ')}` : '');
+  const known = $derived(driver?.firmware && driver.firmware.version !== 'unread' ? [driver.firmware.id] : []);
 </script>
 
 {#if compact}
@@ -54,7 +59,10 @@
 {#if !compact && (ports || firmware)}
   <p class="soft small">
     {#if ports}<span>{ports}</span>{/if}
-    {#if firmware}<span title="What it can do is its hardware and the firmware it runs (decision 077)">Firmware {firmware}</span>{/if}
+    {#if firmware}<span title={`What it can do is its hardware and the firmware it runs (decision 077). ${chain}`}>
+        Firmware {firmware}{#if runs?.note}<span class="warn"> · {runs.note}</span>{/if}
+        <button class="ghost small" onclick={() => askFirmware(page, known)}>Say…</button>
+      </span>{/if}
   </p>
 {/if}
 <Readout facts={holding?.facts ?? []} small />

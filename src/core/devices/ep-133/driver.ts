@@ -34,6 +34,8 @@ import {
   type Group,
 } from '@yggi/ep133-sysex';
 import type { PadHeld } from '../drums';
+import { foldFirmware, type Firmware, type Hardware } from '../firmware';
+import { MIDI_1_0 } from '../generic';
 import { EP133_GROUP_NOTES, EP133_GROUPS, EP133_PAD_OFFSETS } from './face';
 import type { Placement } from '../../format/library';
 import { emptyState, type Driver, type PadsRead, type DeviceState, type Fact, type Held, type Kept, type Link, type ReadOptions } from '../driver';
@@ -85,11 +87,14 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
   const { signal, onProgress } = options;
   const out: Fact[] = [...facts];
   const problems: string[] = [];
+  let firmware: string | undefined;
   const hello = await session.request((rid) => greet(rid));
   if (hello.parsed?.status === 0) {
     const info = parseDeviceInfo(hello.parsed.payload);
     if (info.product) out.push({ label: 'Product', value: info.product });
     if (info.osVersion) out.push({ label: 'OS', value: info.osVersion });
+    // the OS it runs is its release on TE's stock line (decision 077): GREET's `os_version`, as ep133-sysex parses it
+    if (info.osVersion && !/[\s@]/.test(info.osVersion)) firmware = `${EP_133_LINE}@${info.osVersion}`;
     // its serial number is left out, as ep133-sysex's reports leave it out (its SAFETY.md)
   }
   await session.request((rid) => fileInit(rid));
@@ -175,7 +180,7 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
     return { slot: ep133Slot(e.node), ...(s?.name ? { name: s.name } : {}), ...(k ? { item: k.item } : {}), ...(s?.crc ? { crc: s.crc } : {}) };
   });
   const placements = only ? mergePlacements(read, only, options.placed ?? []) : read;
-  return { facts: out, held, placements, problems };
+  return { facts: out, held, placements, problems, ...(firmware ? { firmware } : {}) };
 }
 
 /**
@@ -253,13 +258,16 @@ export const EP_133_SAMPLES: SampleStore = {
   silence: silenceEp133,
 };
 
+/** TE's stock line for the EP-133 (decision 077). */
+export const EP_133_LINE = 'te-ep-133';
+
 const label = (node: number, name?: string) => `${ep133Slot(node)}${name ? ` ${name}` : ''}`;
 
-export const EP_133_DRIVER: Driver = {
+/** What no firmware changes: its ports, its audio's, its jacks, its rate and its recovery (decision 077). */
+export const EP_133_HARDWARE: Hardware = {
   id: 'ep-133',
   name: 'EP-133 K.O. II',
   maker: 'Teenage Engineering',
-  engines: [],
   sampleRate: NATIVE_RATE,
   recovery: "TE's web firmware updater (to be checked)",
   ports: [
@@ -273,36 +281,82 @@ export const EP_133_DRIVER: Driver = {
     { pattern: /ep[-\s]?133/i, seen: "its MIDI port's name, assumed for its audio ports; not yet seen" },
     { pattern: /k\.?o\.?\s*(ii|2)/i, seen: "its MIDI port's name, assumed for its audio ports; not yet seen" },
   ],
-  protocol: EP_133_PROTOCOL,
-  read: readEp133,
-  probe: async (link) => !!(await link.request(INQUIRY, isIdentityReply, 1000)),
-  // group A's first pad on the basic channel, 1 by default (TE's EP-133 guide, 14.1 and 14.2); what it plays is the project's
-  trigger: { channel: 1, note: 36, velocity: 100, seen: "TE's EP-133 guide, 14.2 the MIDI note map: notes 36–47 group A on the basic channel, 1 by default" },
   jacks: EP_133_JACKS,
-  samples: EP_133_SAMPLES,
-  pads: readEp133Pads,
-  remoteControl: EP_133_CONTROL,
-  parameters: [...EP133_PARAMETERS, ...EP133_CLOCK_PARAMETERS],
-  clock: EP133_CLOCK,
-  capabilities: [
-    { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
-    { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: LIST, METADATA GET, STAT, GET', issue: '#3' },
-    { what: "Played live: the pads' notes, vibrato and sustain (a remote control)", tier: 'spec', standing: 'done', via: "TE's EP-133 guide, 14.1, 14.2 and 14.5 (decision 020)" },
-    { what: 'A slot heard on its own speaker', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: STAT, PLAYBACK (its audition)' },
-    { what: 'One slot pulled, the rest left as they were', tier: 'read', standing: 'done', via: 'the same reads, named and pulled for that slot alone' },
+};
+
+/**
+ * TE's stock line, one release so far, any version: what the driver does, read from TE's EP-133 guide and ep133-sysex
+ * v0.3.0, the USB audio from OS 2.5 on. What a unit runs is read by GREET on Read (`firmware` in its state).
+ */
+export const EP_133_STOCK: Firmware = {
+  id: `${EP_133_LINE}@unread`,
+  line: EP_133_LINE,
+  version: 'unread',
+  seen: "TE's EP-133 guide and ep133-sysex v0.3.0; the release a unit runs not yet read",
+  base: MIDI_1_0,
+  replaces: [
     {
-      what: 'An audio interface: stereo in and out over USB, from OS 2.5',
-      tier: 'read',
-      standing: 'done',
-      via: "class-compliant USB audio, TE's guide (what's new, OS 2.5); played to and recorded from as a soundcard (decision 046)",
+      id: 'identity',
+      capability: { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
+      gives: { protocol: EP_133_PROTOCOL, read: readEp133, probe: async (link) => !!(await link.request(INQUIRY, isIdentityReply, 1000)) },
     },
     {
-      what: 'What each pad of the project it is on plays',
-      tier: 'read',
-      standing: 'done',
-      via: 'ep133-sysex v0.3.0: METADATA GET of /projects, each pad and its slot (decision 070)',
+      id: 'notes',
+      capability: {
+        what: "Played live: the pads' notes, vibrato and sustain (a remote control)",
+        tier: 'spec',
+        standing: 'done',
+        via: "TE's EP-133 guide, 14.1, 14.2 and 14.5 (decision 020)",
+      },
+      gives: {
+        remoteControl: EP_133_CONTROL,
+        // group A's first pad on the basic channel, 1 by default (TE's EP-133 guide, 14.1 and 14.2); what it plays is the project's
+        trigger: { channel: 1, note: 36, velocity: 100, seen: "TE's EP-133 guide, 14.2 the MIDI note map: notes 36–47 group A on the basic channel, 1 by default" },
+      },
     },
-    { what: 'A backup of projects', tier: 'read', standing: 'planned', via: 'ep133-sysex at a tag' },
-    { what: 'Samples sent', tier: 'replay', standing: 'planned', via: "TE's Sample Tool's traffic, ep133-sysex's write tier" },
+  ],
+  adds: [
+    {
+      id: 'samples',
+      capability: { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: LIST, METADATA GET, STAT, GET', issue: '#3' },
+      gives: { samples: EP_133_SAMPLES },
+    },
+    {
+      id: 'slot-heard',
+      capability: { what: 'A slot heard on its own speaker', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: STAT, PLAYBACK (its audition)' },
+      gives: {},
+    },
+    {
+      id: 'slot-pulled',
+      capability: { what: 'One slot pulled, the rest left as they were', tier: 'read', standing: 'done', via: 'the same reads, named and pulled for that slot alone' },
+      gives: {},
+    },
+    {
+      id: 'usb-audio',
+      capability: {
+        what: 'An audio interface: stereo in and out over USB, from OS 2.5',
+        tier: 'read',
+        standing: 'done',
+        via: "class-compliant USB audio, TE's guide (what's new, OS 2.5); played to and recorded from as a soundcard (decision 046)",
+      },
+      gives: {},
+    },
+    {
+      id: 'pads',
+      capability: {
+        what: 'What each pad of the project it is on plays',
+        tier: 'read',
+        standing: 'done',
+        via: 'ep133-sysex v0.3.0: METADATA GET of /projects, each pad and its slot (decision 070)',
+      },
+      gives: { pads: readEp133Pads },
+    },
+    { id: 'backup', capability: { what: 'A backup of projects', tier: 'read', standing: 'planned', via: 'ep133-sysex at a tag' }, gives: {} },
+    { id: 'samples-sent', capability: { what: 'Samples sent', tier: 'replay', standing: 'planned', via: "TE's Sample Tool's traffic, ep133-sysex's write tier" }, gives: {} },
+    // its knobs X and Y (decision 074) and its clock (decision 080), TE's guide's
+    { id: 'knobs', gives: { parameters: EP133_PARAMETERS } },
+    { id: 'clock', gives: { clock: EP133_CLOCK, parameters: EP133_CLOCK_PARAMETERS } },
   ],
 };
+
+export const EP_133_DRIVER: Driver = foldFirmware(EP_133_HARDWARE, EP_133_STOCK);
