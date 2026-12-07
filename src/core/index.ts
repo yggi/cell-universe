@@ -35,6 +35,7 @@ export * from './midi/parts';
 export * from './perform/performance';
 export * from './devices';
 export * from './setups';
+export * from './soundcheck';
 export * from './sync/mirror';
 export * from './sync/kept';
 export * from './library/organize';

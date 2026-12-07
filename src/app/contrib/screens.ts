@@ -9,10 +9,11 @@ import KindView from '../KindView.svelte';
 import MidiLogView from '../MidiLogView.svelte';
 import Record from '../Record.svelte';
 import Setups from '../Setups.svelte';
+import Soundcheck from '../Soundcheck.svelte';
 import { kindsOf } from '../kinds';
-import { VIEWS } from '../route.svelte';
+import { route, VIEWS } from '../route.svelte';
 import TagsView from '../TagsView.svelte';
-import type { Provider, Screen } from './types';
+import { action, type Provider, type Screen } from './types';
 
 export const screens: Provider = {
   id: 'screens',
@@ -25,6 +26,21 @@ export const screens: Provider = {
     { view: 'compose', component: Composer, owns: true },
     { view: 'devices', component: Devices },
     { view: 'setups', component: Setups },
+    { view: 'soundcheck', component: Soundcheck, owns: true },
     ...VIEWS.flatMap((v): Screen[] => (kindsOf(v.id).length ? [{ view: v.id, component: KindView, props: { kinds: kindsOf(v.id), view: v.id } }] : [])),
+  ],
+  actions: [
+    // a soundcheck in a setup (decision 097): its voices played where its routes are heard
+    action({
+      id: 'soundcheck',
+      on: 'page',
+      label: 'Soundcheck…',
+      icon: 'gain',
+      hint: 'Play a voice note by note where this setup hears it: level, tuning, silence and hum',
+      when: (s) => s.page.kind === 'setup' && route.view !== 'soundcheck',
+      idle: true,
+      rank: 'shown',
+      run: (s) => route.go('soundcheck', s.page.name),
+    }),
   ],
 };
