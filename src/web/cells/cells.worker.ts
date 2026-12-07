@@ -20,7 +20,7 @@ import {
 } from '../../core/cells/cells';
 import { instrumentOf, scoreThrough } from '../../core/cells/through';
 import { runCellsProcessor } from '../../core/cells/events';
-import { readPiece } from '@yggi/cells';
+import { readPiece, readWav, type Sound } from '@yggi/cells';
 import { readMidi } from '../../core/midi/smf';
 import type { EntryView, FromCells, ToCells } from './messages';
 
@@ -87,10 +87,19 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
         text = t.text;
       } else text = m.text;
       const role = m.type === 'through' ? 'piece' : m.role;
-      const r = renderCells({ role, text, ...(m.seconds ? { seconds: m.seconds } : {}), ...(layer ? { layer } : {}) });
+      // the library's recordings its voices name, read as cells reads a WAV (decision 071); one that isn't, said
+      const sounds = new Map<string, Sound>();
+      const unread: string[] = [];
+      for (const [ref, bytes] of Object.entries(m.sounds ?? {}))
+        try {
+          sounds.set(ref, readWav(bytes));
+        } catch (err) {
+          unread.push(`sound(${ref}): ${err instanceof Error ? err.message : String(err)}`);
+        }
+      const r = renderCells({ role, text, ...(m.seconds ? { seconds: m.seconds } : {}), ...(layer ? { layer } : {}), ...(sounds.size ? { sounds } : {}) });
       if ('problem' in r) return post({ type: 'problem', id: m.id, problem: r.problem });
       const wav = writeWav(r.channels, r.rate, 'float32');
-      post({ type: 'render', id: m.id, wav, seconds: r.channels[0].length / r.rate, peakDb: r.peakDb, diagnostics: r.diagnostics }, [wav.buffer]);
+      post({ type: 'render', id: m.id, wav, seconds: r.channels[0].length / r.rate, peakDb: r.peakDb, diagnostics: [...unread, ...r.diagnostics] }, [wav.buffer]);
     }
   } catch (err) {
     post({ type: 'problem', id: m.id, problem: err instanceof Error ? err.message : String(err) });

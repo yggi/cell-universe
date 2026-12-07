@@ -24,17 +24,17 @@ A score of the library plays through them: cells reads the MIDI file (`cellsFrom
 
 **The engines' forms** (yggi/cells#1066 and #1068): `up(n)`, `down(n)`, `updown(n)`, `played(n)` and `pick(n)` over the chord in force, any size, `n` octaves; `gaps` rests where nothing is held; the import's `&held` keeps each stack in the order struck and `&heldLevel` its loudest velocity; `%&c` takes a rate from a reference; `hold` on a line bends what another starts; so each engine is a piece ([decision 066](decisions/066-the-event-engines-retire-into-cells.md)).
 
-**A recording as a voice**: `s=sound(sha256:…)` names one, heard where the host hands cells its bytes.
+**A recording as a voice**: `s=sound(sha256:…)` names one, heard where the host hands cells its bytes; the library's recordings are handed in by their hash or their name wherever a cells text is rendered ([decision 071](decisions/071-the-librarys-recordings-handed-to-cells.md)).
 
 ## What is missing
 
 1. **Live events.** A fragment plays its own lines; nothing transforms notes arriving live (`free()` holds a take, it doesn't process a stream). An arpeggiator between a device's keys and its synth is no cells fragment. yggi/cells#1053, and Cell studio's question.
-2. **A recording handed in here**: cells names one by `s=sound(sha256:…)` since v0.35.1, and the worker here hands it none yet, so the library's recordings are not voices of a piece; with it, an effect is a module fragment over `&in`, and the sample editor's recipe could name one (decision 052).
+2. **Where an effect on a recording is kept**: the library's recordings are voices of a piece since decision 071, so an effect is cells' over a recording's voice (`&f from lowpass(cutoff=.2) [&brk]`); a recording's recipe naming one is a change to the library's format, the owner's call (decision 052).
 3. **A MIDI card sends no control change and no program change**, so a piece can play a device but not recall its patch ([questions.md](questions.md)).
 
 ## What follows here
 
 - Every event processor runs in cells' worker: a page of `engine: cells` by its block, one of an engine by the piece written from its parameters (decision 066); the seed brings an arpeggio, a sequence and a pattern written in cells.
 - Instruments needed nothing of cells: the seed has cells' kit, bass, pad, lead and keys as instrument pages, and a score is auditioned through each in the worker (decision 052), among the targets of every device online (decision 068).
-- Audio effects on recordings wait for gap 2; a filter or compressor written here instead would be a second language of effects beside cells', which decision 003 rules out.
+- Audio effects on recordings are cells' over a recording's voice (decision 071); where a recipe keeps one waits on gap 2; a filter or compressor written here instead would be a second language of effects beside cells', which decision 003 rules out.
 - Once they exist, the owner has placed them in four places (decision 052): a step in a recording's recipe, applied as a bounce, in a rendition for a device, and an insert node in a setup.

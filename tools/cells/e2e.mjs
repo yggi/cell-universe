@@ -1,7 +1,8 @@
 // The person's cells pages end to end (decision 039), run by hand, not by verify: it needs Chromium and takes about
 // 30 s. A fragment of their own (cells' root bass under another id), a piece (cells' tone example) and a bare .cells
 // text are imported; the Cells view lists the fragment beside the seed as theirs, files it under bass, opens it with
-// its place and its neighbours (bass lines, cells' root bass the nearest), and hears it; the piece is rendered by cells into a recording page; and no long task over 50 ms while
+// its place and its neighbours (bass lines, cells' root bass the nearest), and hears it; the piece is rendered by cells into a recording page, and a
+// piece naming that recording, `s=sound(a-tone-one-note-one-voice)`, rendered with it heard (decision 071); and no long task over 50 ms while
 // cells reads, finds or renders, since all of it runs in the worker. SHOTS=<dir> keeps pictures.
 //   node tools/cells/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -20,6 +21,8 @@ const files = {
   'my-bass.md': readFileSync(join(root, 'fragments/bass/01-root-bass.md'), 'utf8').replace('id: root_bass', 'id: my_bass').replace('source: seed', 'source: me'),
   'tone.md': readFileSync(join(root, 'examples/tone.md'), 'utf8'),
   'hum.cells': '&a loop=A3\n',
+  // a recording of the library as a voice (decision 071): the tone rendered below, by its page's name
+  'tone-again.cells': '&bar meter("4/4") step=120bpm\n&v s=sound(a-tone-one-note-one-voice) root=C3 oneshot=1\n&n step=4n 0 ~ 7 0\n&out map=sample [&n * &v]\n',
   'notes.md': '# Just prose\n',
 };
 const paths = Object.entries(files).map(([n, t]) => {
@@ -54,7 +57,7 @@ try {
   step('importing two Markdown files, a bare text and prose');
   let t0 = await now();
   await page.locator('input[type=file][accept^=".md,.cells"]').setInputFiles(paths);
-  const status = page.getByText(/^Imported 1 fragment and 2 pieces/).first();
+  const status = page.getByText(/^Imported 1 fragment and 3 pieces/).first();
   await status.waitFor({ timeout: 30000 });
   if (!/notes\.md: no cells block/.test((await status.textContent()) ?? '')) fail.push(`the prose wasn't refused: ${await status.textContent()}`);
   await longSince(t0, 'cells read the files');
@@ -63,7 +66,7 @@ try {
   t0 = await now();
   await page.evaluate(() => (location.hash = '#/cells'));
   const label = page.locator('.viewhead .label');
-  await label.getByText(/ 1 yours · 2 pieces/).waitFor({ timeout: 30000 });
+  await label.getByText(/ 1 yours · 3 pieces/).waitFor({ timeout: 30000 });
   console.log((await label.textContent())?.replace(/\s+/g, ' ').trim());
   await longSince(t0, 'cells filed the layer');
   await page.getByRole('group', { name: 'Source' }).getByRole('button', { name: 'Yours' }).click();
@@ -107,6 +110,19 @@ try {
     .waitFor({ timeout: 10000 });
   await longSince(t0, 'cells rendered a piece');
   console.log(`it landed at ${new URL(page.url()).hash}`);
+
+  step('a piece playing that recording, by its name, rendered (decision 071)');
+  await page.evaluate(() => (location.hash = '#/scores/cells/tone-again'));
+  await page.getByRole('button', { name: 'Render to a recording' }).click();
+  await page.waitForURL(/#\/recordings\/recordings\/rendered\/tone-again/, { timeout: 60000 });
+  const said =
+    (await page
+      .getByText(/Rendered by cells from/)
+      .first()
+      .textContent({ timeout: 10000 })) ?? '';
+  const peak = Number(/peak (-?[\d.]+|-Infinity) dBFS/.exec(said)?.[1]);
+  if (!(peak > -40) || /no recording of the library/.test(said)) fail.push(`the recording wasn't heard in the piece: ${said}`);
+  console.log(`played the tone as a voice: peak ${peak} dBFS`);
 
   step('the piece’s own page');
   await page.evaluate(() => (location.hash = '#/scores/cells/hum'));

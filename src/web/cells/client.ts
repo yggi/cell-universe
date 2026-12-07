@@ -29,15 +29,18 @@ export async function nearOf(entry: string, k = 8) {
   return m.type === 'near' ? m.near : fail(m);
 }
 
-/** A fragment heard alone, or a piece, rendered by cells to a 32-bit float WAV. */
-export async function renderOf(role: 'fragment' | 'piece', text: string, seconds?: number) {
-  const m = await ask({ type: 'render', role, text, ...(seconds ? { seconds } : {}) });
+/** The library's recordings a text's voices name, WAV files by what is inside `sound(…)` (decision 071). */
+export type Sounds = Readonly<Record<string, Uint8Array>>;
+
+/** A fragment heard alone, or a piece, rendered by cells to a 32-bit float WAV, its `sound(…)` voices playing `sounds`. */
+export async function renderOf(role: 'fragment' | 'piece', text: string, seconds?: number, sounds?: Sounds) {
+  const m = await ask({ type: 'render', role, text, ...(seconds ? { seconds } : {}), ...(sounds && Object.keys(sounds).length ? { sounds } : {}) });
   return m.type === 'render' ? m : fail(m);
 }
 
 /** A MIDI file heard through the instrument a cells page takes (`&bassV from bass`), rendered by cells to a WAV (decision 052). */
-export async function throughOf(midi: Uint8Array, page: string, seconds?: number) {
-  const m = await ask({ type: 'through', midi, page, ...(seconds ? { seconds } : {}) });
+export async function throughOf(midi: Uint8Array, page: string, seconds?: number, sounds?: Sounds) {
+  const m = await ask({ type: 'through', midi, page, ...(seconds ? { seconds } : {}), ...(sounds && Object.keys(sounds).length ? { sounds } : {}) });
   return m.type === 'render' ? m : fail(m);
 }
 

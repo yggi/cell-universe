@@ -26,6 +26,7 @@ import {
 import { throughOf } from '../web/cells/client';
 import { output as audioOutput } from './audio';
 import { keep, type Plan } from './changes.svelte';
+import { soundsFor } from './cells-sounds';
 import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
 import { playParts, timed, type Part } from './player';
@@ -155,7 +156,7 @@ export async function perform(file: MidiFile, p: Performance, said: { key: strin
     if (target.cells) {
       const micros = f.tempos[0] ? Math.round(f.tempos[0].micros / p.tempo) : undefined;
       const bytes = writeMidi({ ppq: f.ppq, ...(micros ? { micros } : {}), notes: f.notes, end: file.end });
-      renders.push(target.cells().then((text) => throughOf(bytes, text).then((r) => r.wav)));
+      renders.push(target.cells().then(async (text) => (await throughOf(bytes, text, undefined, (await soundsFor(text)).sounds)).wav));
       continue;
     }
     const notes = timed(f, p.tempo, p.swing);
