@@ -1,7 +1,7 @@
 // Auditions (decision 049): a sound heard over a bassline, chords, a melody, an arpeggio or a sequence, each a page of
 // the library tagged `audition`: a score plays as it is; an event processor plays over the first audition score tagged
 // `chords`. The seed brings five; a person's own page joins by its tag. The seed itself is added here too.
-import { eventEngineOf, isItem, parametersOf, processEvents, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
+import { engineCells, eventEngineOf, isItem, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
 import { eventsOf } from '../web/cells/client';
 import { sha256 } from '../web/codec';
 import { cells } from './cells.svelte';
@@ -90,15 +90,18 @@ export async function midiOf(page: ItemPage): Promise<MidiFile> {
   return read;
 }
 
-/** A score run through an event processor page: its engine's, with its parameters, or its cells block's in cells' worker. */
-export async function processed(processor: ItemPage, input: MidiFile): Promise<MidiFile> {
-  if (isCellsProcessor(processor)) {
-    const bytes = writeMidi({ ppq: input.ppq, name: processor.title, micros: input.tempos[0]?.micros, meter: input.meters[0], notes: input.notes, end: input.end });
-    return eventsOf(bytes, await cells.textOf(processor), processor.title);
-  }
+/** The cells piece an event processor page plays: its own block, or its engine's written from its parameters (decision 065). */
+export async function processorText(processor: ItemPage): Promise<string> {
+  if (isCellsProcessor(processor)) return cells.textOf(processor);
   const engine = eventEngineOf(processor.engine);
   if (!engine) throw new Error(`no event engine ${processor.engine ?? ''}`);
-  return processEvents(input, engine, parametersOf(engine, processor.meta));
+  return engineCells(engine, processor.meta);
+}
+
+/** A score run through an event processor page, in cells' worker: its cells block, or its engine's piece (decision 065). */
+export async function processed(processor: ItemPage, input: MidiFile): Promise<MidiFile> {
+  const bytes = writeMidi({ ppq: input.ppq, name: processor.title, micros: input.tempos[0]?.micros, meter: input.meters[0], notes: input.notes, end: input.end });
+  return eventsOf(bytes, await processorText(processor), processor.title);
 }
 
 /** What an audition plays: a score's notes, or a processor's over its input (the default's when none is named). */

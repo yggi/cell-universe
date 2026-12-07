@@ -10,7 +10,7 @@ import type { YamlValue } from '../format/yaml';
 import type { LibraryFile, Sha256 } from '../format/names';
 import { encodeWav16 } from '../wav';
 import { midiFacts, readMidi, writeMidi } from '../midi/smf';
-import { ARPEGGIATOR, STEP_SEQUENCER, type EventEngine } from '../events/processors';
+import { ARPEGGIATOR, STAND_IN, STEP_SEQUENCER, type EventEngine } from '../events/processors';
 import * as sound from './sound';
 import { SEED_PPQ, SEED_SCORES } from './scores';
 import { writePiece } from '@yggi/cells';
@@ -21,7 +21,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 3;
+export const SEED_VERSION = 4;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -157,23 +157,28 @@ export interface SeedCellsProcessor {
   readonly about: string;
 }
 
-const STAND_IN = `&bar meter("4/4") step=120bpm laps=4
-&in step=1m [-3,0,4] [-7,-3,0] [-5,0,4] [-5,-1,2]`;
-
 export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
   {
     slug: 'arpeggio-in-cells',
     title: 'Arpeggio, in cells',
     tags: ['arpeggiator', 'cells'],
-    text: `${STAND_IN}\n&arp over=&in step=16n 0 1 2 3 4 5\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .3]`,
-    about: 'The chord in force, up over two octaves in sixteenths, written in cells: `&arp over=&in` reads the score run through it.',
+    text: `${STAND_IN}\n&arp over=&in gaps step=16n up(2)\n&lead s=saw loop=C4\n&out map=sample [&arp * &inLevel * &lead]`,
+    about:
+      'The chord in force, up over two octaves in sixteenths, written in cells: `up(2)` counts however many notes the chord has from where it was struck, `gaps` rests where nothing is held, and `&inLevel` is how loud each chord was played.',
   },
   {
     slug: 'sequence-in-cells',
     title: 'Sequence, in cells',
     tags: ['step-sequencer', 'cells'],
-    text: `${STAND_IN}\n&root over=&in step=&in 0\n&steps step=16n 0 0 12 0 3 ~ 7 0 0 12 ~ 10 0 7 12 3\n&bass s=saw loop=C2\n&out map=sample [(&root + &steps) * &bass * .3]`,
-    about: 'Sixteen sixteenths over the root of the chord in force, two octaves down, written in cells: the chords transpose it.',
+    text: `${STAND_IN}\n&root over=&in gaps hold step=&in 0\n&steps step=16n legato=.5 -24 -24 -12 -24 -21 ~ -17 -24 -24 -12 ~ -14 -24 -17 -12 -21\n&accent map=amp step=16n 1 .5 .5 .5 1 .5 .5 .5 .5 1 .5 .5 .5 .5 .5 1\n&bass s=saw loop=C4\n&out map=sample [(&root + &steps) * &accent * &bass]`,
+    about: 'Sixteen sixteenths over the root of the chord in force, two octaves down and accented, written in cells: the chords transpose it, and it rests where nothing is held.',
+  },
+  {
+    slug: 'pattern-in-cells',
+    title: 'Pattern over each chord, in cells',
+    tags: ['arpeggiator', 'cells'],
+    text: `${STAND_IN}\n&pattern over=&in gaps step=16n%&in legato=.6 0 2 1 2 3 2 1 2\n&lead s=saw loop=C4\n&out map=sample [&pattern * &inLevel * &lead]`,
+    about: 'A pattern of the chord’s tones, written out, begun again from its first step wherever a chord is struck (`step=16n%&in`), however long the chord before lasted.',
   },
 ];
 
@@ -271,7 +276,7 @@ export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
     path: 'crates/seed.md',
     data: writePage({
       frontmatter: { kind: 'crate', title: 'The seed', added: SEED_TIME, source: SEED_SOURCE, members: items },
-      body: `\nWhat cell-universe’s seed brought: drums, leads, pads, basses and effects; melodies, basslines, drums, arpeggios and chords in A minor at 120 BPM; arpeggiators and step sequencers, two of them written in cells; cells’ kit, bass, pad, lead and keys as instruments. A page tagged \`audition\` is offered where a sound is auditioned.\n`,
+      body: `\nWhat cell-universe’s seed brought: drums, leads, pads, basses and effects; melodies, basslines, drums, arpeggios and chords in A minor at 120 BPM; arpeggiators and step sequencers, three of them written in cells; cells’ kit, bass, pad, lead and keys as instruments. A page tagged \`audition\` is offered where a sound is auditioned.\n`,
     }),
   });
   return out;

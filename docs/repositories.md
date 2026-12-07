@@ -71,7 +71,7 @@ A cells fragment copied so takes a new `id`, since cells refuses a layer that fi
 
 yggi/cells is the first repository a person adds: its seed of fragments and its examples, at a tag.
 
-- **Its address** is a tag of `github:yggi/cells`; the tag the app already pins (`@yggi/cells` v0.35.0) is there with no network, and another tag is listed by GitHub's git trees API and read from its raw files when the person asks for one, kept in the home's `.repositories/`.
+- **Its address** is a tag of `github:yggi/cells`; the tag the app already pins (`@yggi/cells` v0.35.1) is there with no network, and another tag is listed by GitHub's git trees API and read from its raw files when the person asks for one, kept in the home's `.repositories/`.
 - **Its adapter, `cells`**, maps cells' files to the library's kinds, reading each with cells itself, never here (decision 003):
 
 | In cells                                       | In the library                                                               |

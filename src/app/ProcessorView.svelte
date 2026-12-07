@@ -1,7 +1,8 @@
 <script lang="ts">
   // An event processor's page (decision 049): its engine and its parameters as the page sets them over the engine's
   // defaults; a score of the library run through it, the result drawn and played as a score is; saved as a score of its
-  // own, its `source` the processor. One written in cells (decision 059) runs its block in cells' worker.
+  // own, its `source` the processor. One written in cells (decision 059) runs its block in cells' worker, and an engine's
+  // page the piece its parameters write (decision 065).
   import { eventEngineOf, linkTo, madeScorePages, parametersOf, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
   import { sha256 } from '../web/codec';
   import { defaultInput, isCellsProcessor, midiOf, processed, scores } from './auditions.svelte';
@@ -71,7 +72,9 @@
     {#if inCells}
       <p class="soft">Written in cells: its piece plays over a stand-in <code>&amp;in</code>, and the score chosen takes its place, run in cells' worker.</p>
     {:else if engine}
-      <p class="soft">{engine.label}: {engine.about}</p>
+      <p class="soft">
+        {engine.label}: {engine.about} It plays as the cells piece its parameters write, in cells' worker; <em>Write it in cells</em> makes that piece a page to change.
+      </p>
       <table>
         <tbody>
           {#each engine.parameters as p (p.name)}

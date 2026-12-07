@@ -156,7 +156,7 @@ A place outside the library that holds pages, spoken to by an adapter as a devic
 A page may be written only where all three allow it: the adapter (it writes at all, and the store's own word on the page), the grant (`access`, `editable`), and what the page is (one an adapter made from what is no page is read-only).
 **No credential is ever a key**: a key named like one (`token`, `password`, `secret`, `key`, `apiKey` and the like) is a problem, since a credential is kept in the browser and a library that syncs or is shared must carry none.
 The folder that mirrors the library is a repository of adapter `folder` and mode `sync`, its `address` the folder's name.
-cells is a repository of adapter `cells` and mode `remote`, its `address` a tag, `github:yggi/cells#v0.35.0`.
+cells is a repository of adapter `cells` and mode `remote`, its `address` a tag, `github:yggi/cells#v0.35.1`.
 A remote repository's pages are named under its page (`repositories/cells/fragments/bass/01-root-bass`), and a link to one is the repository's to resolve, never named as a page the library lacks.
 
 ### `setup`

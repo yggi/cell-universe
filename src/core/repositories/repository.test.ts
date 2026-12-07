@@ -8,13 +8,13 @@ describe('a repository page', () => {
   it('is read with its adapter, address, mode, access, editable paths and scope, a remote read by default', () => {
     const r = readEntry(
       'repositories/cells',
-      '---\nkind: repository\ntitle: cells\nadapter: cells\naddress: "github:yggi/cells#v0.35.0"\neditable: [pieces/]\nscope: cells/\n---\n',
+      '---\nkind: repository\ntitle: cells\nadapter: cells\naddress: "github:yggi/cells#v0.35.1"\neditable: [pieces/]\nscope: cells/\n---\n',
     );
     expect(r).toEqual({
       page: expect.objectContaining({
         kind: 'repository',
         adapter: 'cells',
-        address: 'github:yggi/cells#v0.35.0',
+        address: 'github:yggi/cells#v0.35.1',
         mode: 'remote',
         access: 'read',
         editable: ['pieces/'],

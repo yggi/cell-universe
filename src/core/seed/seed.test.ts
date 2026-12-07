@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { FORMAT, isItem, readLibrary } from '../format/library';
 import { decodeWav } from '../wav';
 import { readMidi } from '../midi/smf';
-import { eventEngineOf, parametersOf, processEvents } from '../events/processors';
+import { engineCells, eventEngineOf } from '../events/processors';
+import { runCellsProcessor } from '../cells/events';
 import { featuresOf, suggestTags } from '../audio/features';
 import { readCells } from '../cells/cells';
 import { instrumentOf } from '../cells/through';
@@ -111,13 +112,16 @@ describe('the seed', () => {
 
   it('its processors run over its chords: the arpeggiator in sixteenths, the sequence two octaves under', async () => {
     const { files, library } = await seedLibrary();
-    const chords = readMidi(files.find((f) => f.path === 'scores/seed/chords-am-f-c-g.mid')!.data as Uint8Array);
+    const bytes = files.find((f) => f.path === 'scores/seed/chords-am-f-c-g.mid')!.data as Uint8Array;
+    const chords = readMidi(bytes);
     if ('problem' in chords) throw new Error(chords.problem);
     for (const name of ['processors/seed/arpeggiator-up', 'processors/seed/step-sequencer-acid']) {
       const page = library.pages.get(name)!;
       if (!isItem(page)) throw new Error(name);
       const engine = eventEngineOf(page.engine)!;
-      const out = processEvents(chords, engine, parametersOf(engine, page.meta));
+      // (its engine's cells piece, decision 065)
+      const out = runCellsProcessor(bytes, engineCells(engine, page.meta), chords);
+      if ('problem' in out) throw new Error(out.problem);
       expect(out.notes.length, name).toBeGreaterThan(30);
       if (name.endsWith('arpeggiator-up')) expect(out.notes.slice(0, 6).map((n) => n.key)).toEqual([57, 60, 64, 69, 72, 76]);
       else expect(out.notes[0]!.key).toBe(57 - 24);

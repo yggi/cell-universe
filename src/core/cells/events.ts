@@ -1,12 +1,13 @@
 /**
  * An event processor written in cells (decision 059): a processor page of `engine: cells` whose ```cells block is a whole
  * piece that plays on its own over a stand-in score, `&in` (`&in step=1m [-3,0,4] [-7,-3,0] …`), and plays what its card
- * plays (`&arp over=&in step=16n 0 1 2 3 4 5`, `&out map=sample [&arp * &lead * .3]`). Run over a score of the library,
- * the score is read by cells (`cellsFromMidi`), its first line of notes renamed `&in`, its voices, drums and card left
- * out; the piece's own `&in` and `&bar` give way to the score's, and cells' MIDI out of the result is the score that comes
- * out. Since cells v0.35.0 a harmony imported this way is read in force over its rests (yggi/cells#1052). The import's
- * shape is cells' (`&<line> step=…`, `&<line>Voice …`, `&<drum> note=<n> …`, `&out map=sample […]`, its `midiimport.ts` @
- * v0.35.0), as `through.ts` reads it; a test holds it. Pure.
+ * plays (`&arp over=&in gaps step=16n up(2)`, `&out map=sample [&arp * &lead * .3]`). Run over a score of the library,
+ * the score is read by cells (`cellsFromMidi` with `harmony` and `levels`, cells v0.35.1): its harmony, every note
+ * sounding a stack at each change in the order struck, is `&in`, and the loudest velocity of each stack `&inLevel`
+ * (`map=amp`, the square law); its lines of notes, voices, drums and card left out. The piece's own `&in`,
+ * `&inLevel` and `&bar` give way to the score's, and cells' MIDI out of the result is the score that comes out. The
+ * import's shape is cells' (`&held`, `&heldLevel`, `&<line>Voice …`, `&<drum> note=<n> …`, `&out map=sample […]`, its
+ * `midiimport.ts` @ v0.35.1, decision 119), as `through.ts` reads it; a test holds it. Pure.
  */
 import { cellsFromMidi, codeShifts, compileSource, pieceMidi, readMidi as readCellsMidi, writeMidi as writeCellsMidi } from '@yggi/cells';
 import { resolverOf } from '@yggi/cells/library';
@@ -16,10 +17,15 @@ import { readMidi, type MidiFile } from '../midi/smf';
 /** The name a processor's piece reads its score by. */
 export const CELLS_INPUT = 'in';
 
-const NOTES = /^&(\w+) step=/;
-const LEFT_OUT = [/^&\w+Voice\b/, /^&\w+ note=\d+ /, /^&out map=sample\b/];
-/** The lines of a processor's piece the score replaces: its stand-in `&in` and its clock. */
-const GIVES_WAY = new RegExp(`^&(${CELLS_INPUT}|bar)\\b`);
+// (its lines of notes too: a processor reads the harmony, which holds every one of them)
+const LEFT_OUT = [/^&\w+Voice\b/, /^&\w+ note=\d+ /, /^&out map=sample\b/, /^&(?!bar\b|held\b|heldLevel\b)\w+ step=/, /^# every note, a line a track/];
+/** The name the loudest velocity of each of the score's stacks is read by (`map=amp`). */
+export const CELLS_INPUT_LEVEL = 'inLevel';
+/** The import's harmony and its levels (cells' decision 119), renamed for the piece. */
+const HELD = /^&held\b/;
+const HELD_LEVEL = /^&heldLevel\b/;
+/** The lines of a processor's piece the score replaces: its stand-in `&in` and `&inLevel`, and its clock. */
+const GIVES_WAY = new RegExp(`^&(${CELLS_INPUT}|${CELLS_INPUT_LEVEL}|bar)\\b`);
 
 /** A score (a MIDI file's bytes) run through a processor's piece, as one cells piece, or why not. */
 export function processorPiece(midi: Uint8Array, piece: string, title = 'Processor'): { readonly text: string; readonly from: number } | { readonly problem: string } {
@@ -29,21 +35,21 @@ export function processorPiece(midi: Uint8Array, piece: string, title = 'Process
   if (!own.some((l) => /^&out\b/.test(l))) return { problem: 'the piece has no &out: what it plays is what comes out' };
   let source: string;
   try {
-    source = cellsFromMidi(readCellsMidi(midi), title).source;
+    source = cellsFromMidi(readCellsMidi(midi), title, { harmony: true, levels: true }).source;
   } catch (e) {
     return { problem: e instanceof Error ? e.message : String(e) };
   }
   const lines: string[] = [];
-  let input: string | undefined;
+  let input = false;
   for (const line of source.split('\n')) {
     if (LEFT_OUT.some((r) => r.test(line))) continue;
-    const m = NOTES.exec(line);
-    if (m && !input && m[1] !== 'bar') {
-      input = m[1];
-      lines.push(`&${CELLS_INPUT}${line.slice(m[1]!.length + 1)}`);
+    if (HELD_LEVEL.test(line)) lines.push(`&${CELLS_INPUT_LEVEL}${line.slice('&heldLevel'.length)}`);
+    else if (HELD.test(line)) {
+      input = true;
+      lines.push(`&${CELLS_INPUT}${line.slice('&held'.length)}`);
     } else lines.push(line);
   }
-  if (!input) return { problem: 'the score has no line of notes' };
+  if (!input) return { problem: 'the score holds no notes' };
   // the piece's lines keep their numbers, those giving way kept as comments
   const from = lines.length;
   for (const line of own) lines.push(GIVES_WAY.test(line) ? `# ${line}` : line);

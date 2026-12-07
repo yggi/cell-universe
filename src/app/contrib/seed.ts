@@ -2,7 +2,10 @@
 // score, and a sound auditioned over the pages tagged `audition` (a driver places the audition where it plays, as the
 // Circuit Tracks' editor does); a score's or a processor's own page heard through every target declared now, cells'
 // instruments always, a device's synths while it is online (decision 052).
-import type { ItemPage } from '../../core';
+import { cellsProcessorPage, eventEngineOf, isItem, type ItemPage } from '../../core';
+import { keep } from '../changes.svelte';
+import { route } from '../route.svelte';
+import { now, session } from '../session.svelte';
 import Audition from '../Audition.svelte';
 import { addSeed, chosenFor, isEventProcessor, isMidiScore } from '../auditions.svelte';
 import ProcessorView from '../ProcessorView.svelte';
@@ -21,6 +24,27 @@ export const seed: Provider = {
       views: ['overview', 'recordings', 'scores', 'processors'],
       rank: 'more',
       run: () => addSeed(),
+    }),
+    // an engine's page as the cells piece it plays (decision 065): a page of its own to change from there
+    action({
+      id: 'processor-in-cells',
+      on: 'page',
+      label: 'Write it in cells',
+      icon: 'cells',
+      hint: 'a processor page of engine cells, the piece this one plays',
+      rank: 'shown',
+      remote: true,
+      when: (s) => isItem(s.page) && s.page.kind === 'processor' && !!eventEngineOf(s.page.engine),
+      run: (s) => {
+        const page = s.page;
+        const engine = isItem(page) ? eventEngineOf(page.engine) : undefined;
+        if (!engine || !isItem(page)) return;
+        return session.task('Writing it in cells…', async () => {
+          const made = cellsProcessorPage(page, engine, { taken: session.taken, added: now() });
+          await keep({ say: `Wrote ${made.name}.`, write: [made.file] });
+          route.go('processors', made.name);
+        });
+      },
     }),
   ],
   blocks: [
