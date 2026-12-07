@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  type Under = 'none' | 'spectrum' | 'scope' | 'waterfall' | 'tuner';
+  type Under = 'none' | 'spectrum' | 'waterfall' | 'tuner';
   /** The picture under the buffer as last chosen, kept for the next time this session. */
   const last: { under?: Under; tab: string } = { tab: 'trigger' };
 </script>
@@ -12,17 +12,18 @@
   // spectrogram. The slices as cards, each heard and kept by hand while the buffer holds it (held grey, soon let go
   // amber, gone faint, kept solid: decision 089's verdicts). Its foot: what is heard and the monitor on the left, Arm,
   // Record and Keep on the right. Its tabs: the input, the trigger, and what this session kept.
-  import type { Geometry } from '@yggi/cell-ui/web';
   import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
-  import { pixelOf } from '@yggi/cell-ui/dsp';
-  import { LevelMeter, Scope, Spectrum, Tuner, Waterfall, Waveform } from '@yggi/cell-ui/widgets';
-  import { PEAK_BLOCK, peaksTake, ROLLING_BOUNDS, TAKE_BOUNDS, type SliceSeen } from '../core';
+  import { Spectrum, Tuner, Waterfall } from '@yggi/cell-ui/widgets';
+  import { PEAK_BLOCK, ROLLING_BOUNDS, TAKE_BOUNDS, type SliceSeen } from '../core';
+  import Choice from '../ui/Choice.svelte';
   import Expand from '../ui/Expand.svelte';
   import Field from '../ui/Field.svelte';
   import KeepButton from '../ui/KeepButton.svelte';
   import KeyList from '../ui/KeyList.svelte';
+  import LiveFlow, { type FlowSpan } from '../ui/LiveFlow.svelte';
   import Pill from '../ui/Pill.svelte';
   import Popover from '../ui/Popover.svelte';
+  import SliceCards, { type SliceCard } from '../ui/SliceCards.svelte';
   import Slider from '../ui/Slider.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import Workbench from '../ui/Workbench.svelte';
@@ -32,21 +33,19 @@
   import MicHelp from './MicHelp.svelte';
   import { pictures } from './pictures.svelte';
   import { recorder as r } from './record.svelte';
-  import { route, viewOf } from './route.svelte';
-  import SliceCards, { type SliceCard } from './SliceCards.svelte';
   import TakeRow from './TakeRow.svelte';
 
   let devices = $state.raw<InputDevice[]>([]);
   const host = typeof location === 'undefined' ? 'this site' : location.host;
   let tab = $state(last.tab);
-  const UNDERS: readonly [Under, string][] = [
-    ['spectrum', 'Spectrum'],
-    ['scope', 'Scope'],
-    ['waterfall', 'Waterfall'],
-    ['tuner', 'Tuner'],
-  ];
-  const runs = $derived(UNDERS.filter(([u]) => pictures.runs(u as 'scope')));
-  let under = $state<Under>(last.under ?? (pictures.runs('spectrum') ? 'spectrum' : 'none'));
+  // the scope is the flow's own now (decision 093); under it, one live picture of the input more, or none
+  const UNDERS = [
+    { value: 'spectrum', label: 'Spectrum', short: 'Spectr.', hint: 'what sounds, by frequency' },
+    { value: 'waterfall', label: 'Waterfall', short: 'Fall', hint: 'the spectrum over the last 6 s' },
+    { value: 'tuner', label: 'Tuner', short: 'Tuner', hint: 'the pitch against A4' },
+  ] as const;
+  const unders = $derived([...UNDERS.filter((u) => pictures.runs(u.value)), { value: 'none' as const, label: 'The flow alone', short: 'None' }]);
+  let under = $state<Under>(last.under && last.under !== ('scope' as Under) ? last.under : pictures.runs('spectrum') ? 'spectrum' : 'none');
   $effect(() => {
     last.under = under;
     last.tab = tab;
@@ -76,27 +75,60 @@
   /** The picture's first frame: its time 0. */
   const base = $derived((Math.floor(r.ring.end / PEAK_BLOCK) - blocks) * PEAK_BLOCK);
   const duration = $derived((blocks * PEAK_BLOCK) / rate);
-  const ringTake = $derived(r.ringPeaks.length ? peaksTake({ block: PEAK_BLOCK, rate, frames: blocks * PEAK_BLOCK, minmax: r.ringPeaks }) : null);
+  /** The rolling buffer as the flow's history: its newest block ends where the ring does. */
+  const history = $derived(
+    r.ringPeaks.length ? { minmax: r.ringPeaks, blockSeconds: PEAK_BLOCK / rate, newest: (r.ring.end - Math.floor(r.ring.end / PEAK_BLOCK) * PEAK_BLOCK) / rate } : undefined,
+  );
   /** The slices the picture holds, oldest first, numbered by their place in it: the picture's, the cards' and the keys'. */
   const shown = $derived(r.slices.filter((s) => (s.to ?? r.ring.end) > base));
   const chosenAt = $derived(shown.findIndex((s) => s.id === r.chosen));
   const chosen = $derived(chosenAt >= 0 ? shown[chosenAt] : undefined);
   const len = (s: SliceSeen) => ((s.to ?? r.ring.end) - s.from) / rate;
   const ago = (s: SliceSeen) => (r.ring.end - s.from) / rate;
+  /** What a slice is called until named: the word for its sound, else how long ago it began. */
+  const called = (s: SliceSeen) => r.infos.get(s.id)?.word ?? `${ago(s).toFixed(1)} s ago`;
   const cards = $derived<SliceCard[]>(
     shown.map((s) => {
       const st = r.standing(s);
+      const info = r.infos.get(s.id);
       return {
         key: s.id,
         seconds: len(s),
-        name: `${ago(s).toFixed(1)} s ago`,
+        name: r.names.get(s.id) ?? '',
+        placeholder: called(s),
+        info,
+        tags: r.ticked.get(s.id) ?? new Set(),
         standing: st,
         says: st === 'soon' ? `${Math.ceil(r.leftOf(s))} s left` : undefined,
         open: s.to === undefined,
       };
     }),
   );
+  const spans = $derived<FlowSpan[]>(
+    shown.map((s, i) => ({
+      key: s.id,
+      from: (r.ring.end - s.from) / rate,
+      to: s.to === undefined ? 0 : (r.ring.end - s.to) / rate,
+      tone: r.standing(s),
+      label: String(i + 1),
+      name: r.names.get(s.id) ?? called(s),
+      chosen: r.chosen === s.id,
+      open: s.to === undefined,
+    })),
+  );
+  /** The trigger on the flow's line: none while it is off. */
+  const trigger = {
+    get on() {
+      return r.triggerOn ? r.trigger : null;
+    },
+    set on(v: number | null) {
+      if (v !== null) r.trigger = v;
+    },
+  };
   const canKeep = $derived(!!chosen && chosen.to !== undefined && r.standing(chosen) !== 'gone' && r.standing(chosen) !== 'kept');
+  /** Edit: the slice chosen kept and opened, or one kept opened, or with none chosen the last take. */
+  const canEdit = $derived(chosen ? canKeep || r.standing(chosen) === 'kept' : r.takes.length > 0);
+  const toggleInput = () => (r.capture ? !r.armed && r.close() : void open());
   const choose = (i: number) => shown[i] && (r.chosen = shown[i]!.id);
   const hear = (i: number) => shown[i] && r.standing(shown[i]!) !== 'gone' && ((r.chosen = shown[i]!.id), void r.hearSlice(shown[i]!.id));
   const keepAt = (i: number) => shown[i] && ((r.chosen = shown[i]!.id), r.keepSlice(shown[i]!.id));
@@ -126,10 +158,12 @@
         return r.keepSlice();
       case 'monitor':
         return monitor();
-      case 'edit': {
-        const page = r.takes[0] && r.pageOf(r.takes[0]);
-        if (page) ((r.sheet = false), route.go(viewOf(page.kind), page.name));
-      }
+      case 'edit':
+        return r.edit();
+      case 'input':
+        return toggleInput();
+      case 'trigger':
+        return void (r.trigger = Math.round(TAKE_BOUNDS.trigger[0] + (value ?? 0) * (TAKE_BOUNDS.trigger[1] - TAKE_BOUNDS.trigger[0])));
     }
   }
   // on the Record view and in its sheet; a MIDI binding reaches it while it is here
@@ -162,43 +196,22 @@
   const under_ = $derived(r.current ? (r.ring.end - r.current.from) / rate : 0);
 </script>
 
-{#snippet layer(g: Geometry)}
-  {@const x = (f: number) => g.box.x + pixelOf(g.x, (f - base) / rate, g.box.w)}
-  {@const left = g.box.x}
-  <div class="layer">
-    <!-- the ring's oldest quarter: what is there is soon let go -->
-    <span class="old" style:left="{left}px" style:width="{x(base + r.ring.capacity * 0.25) - left}px"></span>
-    {#if r.current}
-      <span class="writing" class:direct={r.current.direct} style:left="{Math.max(left, x(r.current.from))}px" style:width="{x(r.ring.end) - Math.max(left, x(r.current.from))}px"
-      ></span>
-    {/if}
-    {#each shown as s, i (s.id)}
-      {@const a = Math.max(left, x(s.from))}
-      {@const b = x(s.to ?? r.ring.end)}
-      {@const m = (r.margin / 1000) * rate}
-      {#if r.chosen === s.id}<span class="margin" style:left="{Math.max(left, x(s.from - m))}px" style:width="{x((s.to ?? r.ring.end) + m) - Math.max(left, x(s.from - m))}px"
-        ></span>{/if}
-      <button
-        class="slice {r.standing(s)}"
-        class:chosen={r.chosen === s.id}
-        class:open={s.to === undefined}
-        style:left="{a}px"
-        style:width="{Math.max(3, b - a)}px"
-        aria-label="Slice {i + 1} on the picture"
-        title="Slice {i + 1} · {cards[i]?.seconds.toFixed(2)} s"
-        onclick={() => (r.chosen = s.id)}
-      >
-        <b>{i + 1}</b>
-      </button>
-    {/each}
-  </div>
-{/snippet}
-
 <Expand bind:open={r.sheet} label="Sample recorder" fill expand={() => 'Open the sample recorder'}>
   {#snippet peek()}
     <div class="peek">
-      {#if ringTake}
-        <Waveform take={ringTake} view={[0, duration]} look={pictures.look} label="The rolling buffer" overlay={layer} />
+      {#if r.capture}
+        <LiveFlow
+          compact
+          source={r.capture.tap}
+          gain={r.gain}
+          {history}
+          seconds={duration}
+          {spans}
+          trigger={trigger.on}
+          bind:clip={r.clip}
+          label="The input now and its last {Math.round(duration)} s"
+          onchoose={(k) => (r.chosen = Number(k))}
+        />
       {:else}
         <p class="soft">Open the sample recorder: the input's last {r.seconds} s always in view, each sound found marked, kept by hand or armed.</p>
       {/if}
@@ -212,76 +225,61 @@
     <div class="recorder-sheet">
       <Workbench live={recording ? 'recording' : r.mode === 'armed' ? 'live' : 'rest'} label="The sample recorder">
         {#snippet tools()}
-          {#if r.capture}
-            <button class="ghost" onclick={() => r.close()} disabled={r.armed} title="The input closed, its buffer let go">Close the input</button>
-          {:else}
-            <button class="primary" onclick={open}>Open the input</button>
-          {/if}
+          {#if r.capture}<span class="soft small device-line">{r.triggerOn ? `Trigger ${r.trigger} dBFS: drag its line` : 'Trigger off'}</span>{/if}
           <span class="spacer"></span>
-          <label class="under">
-            <span class="sr">Under the buffer</span>
-            <select bind:value={under} aria-label="Under the buffer">
-              {#each runs as [u, name] (u)}<option value={u}>{name}</option>{/each}
-              <option value="none">The buffer alone</option>
-            </select>
-          </label>
+          <Choice label="Under the flow" bind:value={under} options={unders} />
           <Popover label="Keys" class="ghost icon" title="Keys">
             {#snippet button()}<Icon name="keyboard" />{/snippet}
-            <KeyList keys={keysOf(RECORDER_COMMANDS)}>Tap a slice on the picture or its card to choose it; its card's arrow keeps it.</KeyList>
+            <KeyList keys={keysOf(RECORDER_COMMANDS)}>Tap a slice on the picture or its card to choose it; its card's arrow keeps it. Drag the trigger's line.</KeyList>
           </Popover>
           <a class="tune" href="#/settings/record" title="Which pictures run here, and how they look" aria-label="The recorder's settings"><Icon name="settings" /></a>
         {/snippet}
 
         {#snippet stage()}
-          <div class="stage">
-            {#if r.capture}
-              <div class="meter" style:--cell-ui-warn="var(--look)">
-                <LevelMeter
-                  tap={r.capture.tap}
-                  bind:gain={r.gain}
-                  bind:trigger={r.trigger}
+          <div class="pics" class:alone={under === 'none' || !r.capture}>
+            <div class="wave">
+              {#if r.capture}
+                <LiveFlow
+                  source={r.capture.tap}
+                  gain={r.gain}
+                  {history}
+                  seconds={duration}
+                  {spans}
+                  writing={r.current ? under_ : undefined}
+                  bind:trigger={trigger.on}
+                  range={TAKE_BOUNDS.trigger}
                   bind:clip={r.clip}
-                  release={r.releaseOn && r.triggerOn ? r.release : 0}
-                  state={r.state}
-                  armed={r.armed}
-                  label="Input level after the gain"
+                  label="The input now at the right, flowing left into its last {Math.round(duration)} s"
+                  onchoose={(k) => (r.chosen = Number(k))}
                 />
-              </div>
-            {/if}
-            <div class="pics" class:alone={under === 'none' || !r.capture}>
-              <div class="wave">
-                {#if ringTake}
-                  <Waveform take={ringTake} view={[0, duration]} look={pictures.look} label="The rolling buffer: the input's last {Math.round(duration)} s" overlay={layer} />
-                  <span class="ago left">−{Math.round(duration)} s</span><span class="ago right">now</span>
-                  {#if r.current}<span class="badge">{r.current.direct ? '● direct' : '● take'} · {under_.toFixed(1)} s</span>{/if}
-                {:else}
-                  <div class="blank">
-                    <p class="soft">The input's last {r.seconds} s will roll by here, each sound the trigger finds marked over it.</p>
-                    <button class="primary" onclick={open}>Open the input</button>
-                  </div>
-                {/if}
-              </div>
-              {#if r.capture && under !== 'none'}
-                <div class="graph">
-                  {#if under === 'spectrum'}<Spectrum tap={r.capture.tap} look={pictures.tube} pitch={pictures.byPitch} label="The input's spectrum" />
-                  {:else if under === 'scope'}<Scope tap={r.capture.tap} look={pictures.tube} ms={20} label="The input, as a scope" />
-                  {:else if under === 'waterfall'}<Waterfall
-                      tap={r.capture.tap}
-                      look={pictures.look}
-                      colour={pictures.byPitch ? 'pitch' : 'ramp'}
-                      seconds={6}
-                      label="The input's last 6 seconds, as a waterfall"
-                    />
-                  {:else}<Tuner tap={r.capture.tap} look={pictures.look} a4={pictures.a4} band={pictures.inTune} label="The input's tuning" />{/if}
+                {#if r.current}<span class="badge">{r.current.direct ? '● direct' : '● take'} · {under_.toFixed(1)} s</span>{/if}
+              {:else}
+                <div class="blank">
+                  <p class="soft">What comes in will play live at the right and flow left into the input's last {r.seconds} s, each sound the trigger finds marked over it.</p>
+                  <button class="primary" onclick={open}>Open the input</button>
                 </div>
               {/if}
             </div>
+            {#if r.capture && under !== 'none'}
+              <div class="graph">
+                {#if under === 'spectrum'}<Spectrum tap={r.capture.tap} look={pictures.tube} pitch={pictures.byPitch} label="The input's spectrum" />
+                {:else if under === 'waterfall'}<Waterfall
+                    tap={r.capture.tap}
+                    look={pictures.look}
+                    colour={pictures.byPitch ? 'pitch' : 'ramp'}
+                    seconds={6}
+                    label="The input's last 6 seconds, as a waterfall"
+                  />
+                {:else}<Tuner tap={r.capture.tap} look={pictures.look} a4={pictures.a4} band={pictures.inTune} label="The input's tuning" />{/if}
+              </div>
+            {/if}
           </div>
         {/snippet}
 
         {#snippet strip()}
           <SliceCards
             slices={cards}
+            follow
             selected={chosenAt >= 0 ? chosenAt : undefined}
             label="Slices in the rolling buffer"
             empty={r.capture
@@ -291,6 +289,8 @@
               : 'Nothing yet: open the input.'}
             onplay={hear}
             onchoose={choose}
+            onname={(i, name) => shown[i] && r.name(shown[i]!.id, name)}
+            ontag={(i, tag) => shown[i] && r.tag(shown[i]!.id, tag)}
             onkeep={keepAt}
           />
         {/snippet}
@@ -430,11 +430,29 @@
           </p>
         {/snippet}
         {#snippet actions()}
+          <button
+            class="ghost input"
+            aria-pressed={!!r.capture}
+            onclick={toggleInput}
+            disabled={!!r.capture && r.armed}
+            title={r.capture ? 'Close the input (I): its buffer let go' : 'Open the input (I)'}
+            aria-label={r.capture ? 'Close the input' : 'Open the input'}
+          >
+            <Icon name="plug" /><span class="wide">{r.capture ? 'Close' : 'Open'}</span>
+          </button>
           <button class="arm" aria-pressed={r.mode === 'armed'} onclick={arm} title="Arm (A): each slice kept with its margin">
             <span class="lamp"></span>{r.mode === 'armed' ? 'Armed' : 'Arm'}
           </button>
           <button class="rec" aria-pressed={r.mode === 'direct'} onclick={record} title="Record (R): everything from now, the slices only cutting it">
             {#if r.mode === 'direct'}<Icon name="stop" />Stop recording{:else}<Icon name="record" />Record{/if}
+          </button>
+          <button
+            class="edit"
+            disabled={!canEdit}
+            onclick={() => r.edit()}
+            title="Edit (E): the slice chosen kept and opened in the sample editor; with none chosen, the last take"
+          >
+            <Icon name="edit" /><span class="wide">Edit</span>
           </button>
           <KeepButton disabled={!canKeep} onclick={() => r.keepSlice()} title="Keep (K): the slice chosen, with its margins, while the buffer holds it">
             Keep{chosen ? ` ${chosenAt + 1}` : ''}
@@ -464,22 +482,24 @@
   .spacer {
     flex: 1;
   }
+  .device-line {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .input[aria-pressed='true'] {
+    color: var(--soft);
+  }
+  .edit {
+    font-weight: 600;
+  }
   .recorder-sheet {
     --pane: 9.5rem;
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
-  }
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .under select {
-    width: 9rem;
   }
   .tune {
     display: inline-flex;
@@ -489,22 +509,9 @@
     min-height: var(--ctl);
     color: var(--soft);
   }
-  :global(.trigger.icon) {
-    padding: 0;
-    min-width: var(--ctl);
-  }
   /* the stage: the meter beside the pictures, the buffer over a live picture of the input as the editor's are */
-  .stage {
-    display: flex;
-    gap: 0.5rem;
-    min-height: 0;
-  }
-  .meter {
-    width: 5.5rem;
-    flex: none;
-    padding-bottom: 1.2rem;
-  }
   .pics {
+    height: 100%;
     flex: 1;
     min-width: 0;
     min-height: 0;
@@ -534,19 +541,6 @@
     text-align: center;
     padding: 1rem;
   }
-  .ago {
-    position: absolute;
-    bottom: 0.15rem;
-    font-size: 0.75rem;
-    color: var(--soft);
-    pointer-events: none;
-  }
-  .ago.left {
-    left: 0.3rem;
-  }
-  .ago.right {
-    right: 0.3rem;
-  }
   .badge {
     position: absolute;
     top: 0.25rem;
@@ -555,66 +549,6 @@
     font-size: 0.85em;
     font-variant-numeric: tabular-nums;
     pointer-events: none;
-  }
-  .layer {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-  .layer > * {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-  }
-  .old {
-    background: linear-gradient(to right, var(--look-soft), transparent);
-  }
-  .writing {
-    background: color-mix(in srgb, var(--warn) 14%, transparent);
-    border-left: 2px solid var(--warn);
-  }
-  .margin {
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-  .slice {
-    pointer-events: auto;
-    padding: 0;
-    min-height: 0;
-    min-width: 0;
-    border: 1px solid var(--line-strong);
-    border-radius: 0;
-    background: color-mix(in srgb, var(--text) 5%, transparent);
-    color: var(--soft);
-    font-size: 0.7rem;
-    display: flex;
-    align-items: flex-start;
-    justify-content: flex-start;
-    overflow: hidden;
-  }
-  .slice b {
-    padding: 0.05rem 0.2rem;
-  }
-  .slice.open {
-    border-right-style: dashed;
-  }
-  .slice.soon {
-    border-color: var(--look);
-    color: var(--look);
-    background: var(--look-soft);
-  }
-  .slice.gone {
-    border-color: var(--line);
-    color: var(--soft);
-    background: transparent;
-  }
-  .slice.kept {
-    border-color: var(--text);
-    color: var(--text);
-    background: var(--accent-soft);
-  }
-  .slice.chosen {
-    border-width: 2px;
-    box-shadow: 0 0 0 1px var(--bg);
   }
   .params {
     display: grid;
@@ -714,14 +648,10 @@
     .recorder-sheet {
       --pane: 7rem;
     }
-    .meter {
-      width: 3.5rem;
-      overflow: hidden;
-    }
     /* the foot in one row: hear, stop, arm, record, keep; the monitor is the Input tab's here */
     .monitor,
     .status,
-    .under,
+    .device-line,
     .wide {
       display: none;
     }

@@ -1,4 +1,4 @@
-// The tree's rows and the MIDI tab's grid end to end (decision 094), run by hand, not by verify: it needs Chromium and
+// The tree's rows and the MIDI tab's grid end to end (decision 095), run by hand, not by verify: it needs Chromium and
 // takes about 30 s. The seed is added and its kick heard from its row in the tree, without opening it. A fake Circuit
 // Tracks on Web MIDI (tools/circuit-tracks/fake-device.mjs) is added: its row drawn as its icon, with where it is under
 // its title. It sends a note, a control change and a clock with Start: the MIDI tab's grid shows each on its in row. The

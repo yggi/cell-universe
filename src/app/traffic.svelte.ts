@@ -1,4 +1,4 @@
-// What passes on each MIDI port, each way, for the MIDI tab's overview (decision 094): a tally per port and way
+// What passes on each MIDI port, each way, for the MIDI tab's overview (decision 095): a tally per port and way
 // (`src/core/midi/tally.ts`) fed from the log's tap, read by a device as its ports merged. It only listens. The view is
 // told at most every `FRAME_MS`, and `now` moves while something watches, so a light fades without a message.
 import { mergeWays, NO_TRAFFIC, WayTallier, type Found, type WayTally } from '../core';

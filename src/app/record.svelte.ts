@@ -13,12 +13,14 @@ import {
   PEAK_BLOCK,
   ROLLING_DEFAULTS,
   samplePages,
+  sliceInfo,
   slices,
   TAKE_DEFAULTS,
   type DevicePage,
   type ItemPage,
   type Peaks,
   type SamplerMode,
+  type SliceInfo,
   type SliceSeen,
   type TakeSettings,
   type TakeState,
@@ -38,6 +40,8 @@ import { remove, retitle } from './pages.svelte';
 import { changes, type By } from './changes.svelte';
 import { now, session } from './session.svelte';
 import { fileOf } from './page-file';
+import { editorAsk } from './editor/open.svelte';
+import { route, viewOf } from './route.svelte';
 
 /** A take of this session, saved: its page, and what drew it before its file was read. */
 export interface SessionTake {
@@ -118,6 +122,15 @@ class Recorder {
   refusal = $state<Refusal | null>(null);
   /** The take playing, by page. */
   playing = $state<string | null>(null);
+  /** What each slice was measured as, the name the person gave it and the tags they ticked: its page's, once kept (decision 093). */
+  infos = $state.raw<ReadonlyMap<number, SliceInfo>>(new Map());
+  names = $state.raw<ReadonlyMap<number, string>>(new Map());
+  ticked = $state.raw<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
+  /** The page each slice was kept as. */
+  keptAs = $state.raw<ReadonlyMap<number, string>>(new Map());
+  /** The slice to open in the editor once it is kept. */
+  #editing: number | undefined;
+  #measuring = false;
 
   private grow = new Float32Array(0);
   /** The ring's peaks by block, `peakRing[(b % blocks) * 2]`, as the worker sends them. */
@@ -169,7 +182,7 @@ class Recorder {
           if (m.arming === this.arming) this.mode = m.mode;
           this.ring = m.ring;
           this.ringPeaks_(m.ring, m.peaks);
-          if (m.slices) this.slices = m.slices;
+          if (m.slices) ((this.slices = m.slices), void this.measure());
           this.current = m.current;
           if (m.live) this.grow_(m.live, !!m.current?.direct);
         },
@@ -196,6 +209,11 @@ class Recorder {
     this.current = undefined;
     this.ringPeaks = new Float32Array(0);
     this.peakRing = new Float32Array(0);
+    this.infos = new Map();
+    this.names = new Map();
+    this.ticked = new Map();
+    this.keptAs = new Map();
+    this.#editing = undefined;
   }
 
   /** Send the settings to the worker: after any change. */
@@ -234,6 +252,75 @@ class Recorder {
     const got = await this.capture.hear(s.id);
     if ('problem' in got) return void (this.error = `It could not be heard: ${got.problem}.`);
     await play(encodeWavFloat32(got, this.capture.rate), 0, { key: `slice-${s.id}`, title: 'A slice in the rolling buffer' });
+  }
+
+  /**
+   * The slices ended and not yet measured, one at a time, up to 10 s each: their peak, pitch, the word for their sound and
+   * the tags it suggests (decision 084's engine), read from the rolling buffer while it holds them.
+   */
+  private async measure(): Promise<void> {
+    if (this.#measuring || !this.capture) return;
+    this.#measuring = true;
+    try {
+      for (;;) {
+        const rate = this.capture?.rate ?? 48000;
+        const s = this.slices.find((x) => x.to !== undefined && !this.infos.has(x.id) && x.to - x.from <= 10 * rate && this.standing(x) !== 'gone');
+        if (!s || !this.capture) return;
+        const got = await this.capture.hear(s.id);
+        const next = new Map(this.infos);
+        if ('problem' in got || !got.length) next.set(s.id, { seconds: (s.to! - s.from) / rate, peakDb: -Infinity, tags: [] });
+        else {
+          const mono = got.length === 1 ? got[0]! : got[0]!.map((v, i) => got.reduce((sum, c) => sum + c[i]!, 0) / got.length);
+          next.set(s.id, sliceInfo(mono, rate, 0, mono.length));
+        }
+        this.infos = next;
+      }
+    } finally {
+      this.#measuring = false;
+    }
+  }
+
+  /** A slice named by the person: its page's title once kept; empty takes back the name made from its sound. */
+  name(id: number, name: string): void {
+    const next = new Map(this.names);
+    if (name.trim()) next.set(id, name.trim());
+    else next.delete(id);
+    this.names = next;
+  }
+
+  /** A suggested tag ticked or not on a slice: on its page once kept. */
+  tag(id: number, tag: string): void {
+    const now = new Set(this.ticked.get(id));
+    if (now.has(tag)) now.delete(tag);
+    else now.add(tag);
+    this.ticked = new Map(this.ticked).set(id, now);
+  }
+
+  /** The name a slice's page is given unless the person names it: the take's time and the word for its sound. */
+  madeName(id: number, at: string): string {
+    const word = this.infos.get(id)?.word;
+    return `${takeTitle(at)}${word ? ` ${word}` : ''}`;
+  }
+
+  /**
+   * The slice chosen kept and opened in the sample editor (decision 093): the border between the two, the recorder
+   * keeping and the editor changing what was kept. A slice already kept opens at once; with none chosen, the last take.
+   */
+  edit(id = this.chosen): void {
+    const s = this.slices.find((x) => x.id === id);
+    const page = s ? this.keptAs.get(s.id) : this.takes[0]?.page;
+    if (page) return this.openEditor(page);
+    if (!s) return;
+    this.#editing = s.id;
+    this.keepSlice(s.id);
+  }
+
+  private openEditor(page: string): void {
+    const p = session.library?.pages.get(page);
+    if (!isItem(p)) return;
+    this.sheet = false;
+    editorAsk.page = page;
+    route.go(viewOf(p.kind), p.name);
   }
 
   /** Who the takes now under way are kept for: the agent's sequence marks its own (decision 063). */
@@ -350,14 +437,17 @@ class Recorder {
     const run = async () => {
       try {
         const bytes = await readTake(t.path);
-        const title = takeTitle(at);
+        // the slice it was kept from names it and tags it (decision 093): the person's name, or its time and its sound's word
+        const from = recovered ? undefined : this.slices.find((x) => x.take === t.id);
+        const title = from ? (this.names.get(from.id) ?? this.madeName(from.id, at)) : takeTitle(at);
+        const tags = ['recorded', ...(from ? [...(this.ticked.get(from.id) ?? [])].filter((x) => x !== 'recorded') : [])];
         const got = await samplePages(
           { name: `${title}.wav`, bytes },
           {
             dir: 'recordings/takes',
             sha256,
             added: at,
-            tags: ['recorded'],
+            tags,
             title,
             ...(gain ? { recipe: { gain } } : {}),
             source,
@@ -377,6 +467,8 @@ class Recorder {
         const page = got.files[1]!.path.replace(/\.md$/, '');
         // a direct take's slices, made its cuts where the editor and the take's row open it (decision 090)
         if (t.cuts.length) seedCuts(page, t.cuts);
+        if (from) this.keptAs = new Map(this.keptAs).set(from.id, page);
+        if (from && this.#editing === from.id) ((this.#editing = undefined), this.openEditor(page));
         this.takes = [{ page, at, why: recovered ? 'recovered' : t.why, direct: t.direct, ...(peaks ? { peaks } : {}), ...(t.cuts.length ? { cuts: t.cuts } : {}) }, ...this.takes];
         writeKept(this.takes);
         if (this.live?.id === t.id) this.live = null; // the take under way is now the newest in the list

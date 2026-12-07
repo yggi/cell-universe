@@ -67,7 +67,7 @@ class Setups {
   findings = $state.raw<Readonly<Record<string, string>>>({});
   /** The wire being checked now, by key. */
   checking = $state<string | null>(null);
-  /** The setup last loaded in this browser, by page name (decision 094): its devices are expected, and missed when away. */
+  /** The setup last loaded in this browser, by page name (decision 095): its devices are expected, and missed when away. */
   loaded = $state<string | undefined>(keptText('setup-loaded'));
 
   /** The loaded setup's page, while it is in the library. */
@@ -76,7 +76,7 @@ class Setups {
     return p?.kind === 'setup' ? (p as SetupPage) : undefined;
   }
 
-  /** The device pages expected now (decision 094): the loaded setup's, and the clock's leader and followers. */
+  /** The device pages expected now (decision 095): the loaded setup's, and the clock's leader and followers. */
   expected(): ReadonlySet<string> {
     const c = clocks.chosen;
     return new Set([...(this.loadedPage()?.devices ?? []), ...(c ? [c.leader, ...c.followers] : [])].filter((n) => n !== COMPUTER));

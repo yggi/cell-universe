@@ -8,7 +8,7 @@
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
   // every page by kind and folder, a crate or a bundle opening onto what it holds, and the tags as a folder. A head opens
   // its view, a page opens in the view, a page can be dragged onto a crate, a bundle or the composer's slots. Each row
-  // reads as decision 094 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
+  // reads as decision 095 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
   // setup expects them, then warned; a recording or a score heard from its row; a setup's devices counted, the loaded one marked.
   import { slotted, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
   import TreeEntry from '../ui/TreeEntry.svelte';
@@ -78,7 +78,7 @@
   /** A head or a folder shows this many pages, the rest one row that opens its view: a list of thousands is the view's (decision 043). */
   const TREE_SHOWS = 30;
 
-  /** The devices the loaded setup and the clock expect (decision 094), and those of them away. */
+  /** The devices the loaded setup and the clock expect (decision 095), and those of them away. */
   const expected = $derived(setups.expected());
   const missing = $derived(all.filter((p): p is DevicePage => p.kind === 'device' && expected.has(p.name) && !devices.online(p as DevicePage)));
   const loadedSetup = $derived(setups.loadedPage());
@@ -205,7 +205,7 @@
 
     // the home first (decision 089), the way back from anywhere in the library
     const out: Node[] = filtering ? [] : [{ id: 'home', label: 'Home', data: { t: 'view', view: 'overview', label: 'Home', icon: 'home' } }];
-    // the devices here (or expected and missed) first, the others folded under Offline (decision 094)
+    // the devices here (or expected and missed) first, the others folded under Offline (decision 095)
     const mine = all.filter((p) => p.kind === 'device').sort(byTitle);
     const here = mine.filter((p) => devices.online(p as DevicePage) || expected.has(p.name));
     const away = mine.filter((p) => !here.includes(p));

@@ -36,6 +36,9 @@ const readChosen = (): string[] => {
 export const recordingTitle = (at: string) => `Recording ${at.replace('T', ' ').replace(/:\d\d(\.\d+)?Z$/, '')}`;
 
 /** A clock's reading, h:mm:ss. */
+/** The lanes' history, entries a second. */
+export const HISTORY_RATE = 10;
+
 export const clock = (s: number) => {
   const t = Math.max(0, Math.floor(s));
   return `${Math.floor(t / 3600)}:${String(Math.floor((t / 60) % 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
@@ -51,6 +54,8 @@ class BackgroundRecorder {
   seconds = $state(0);
   /** The loudest sample of each channel of each input since the meters last fell, 0 to 1. */
   levels = $state<number[][]>([]);
+  /** Each input's channels' peaks over the last minute, ten a second, and the next to be written (decision 093). */
+  history = $state.raw<{ rings: Float32Array[][]; ends: number[] }>({ rings: [], ends: [] });
   /** Seconds the room left holds, where the browser says. */
   room = $state<number | undefined>(undefined);
   /** What it said last: why it stopped, or what went wrong. */
@@ -106,6 +111,22 @@ class BackgroundRecorder {
           const was = this.levels[k] ?? [];
           // the meters fall by 20 dB a second at 30 frames a second, and jump to a louder peak at once
           this.levels[k] = Array.from(peaks, (p, c) => Math.max(p, (was[c] ?? 0) * 0.86));
+          // the lanes' history: the loudest of each tenth of a second, the bins skipped silent
+          const bin = Math.floor((frames / rate) * HISTORY_RATE);
+          const h = this.history;
+          const rings = h.rings[k];
+          if (rings) {
+            const end = h.ends[k] ?? 0;
+            for (let c = 0; c < rings.length; c++) {
+              const ring = rings[c]!;
+              for (let b = Math.max(end, bin - ring.length + 1); b < bin; b++) ring[b % ring.length] = 0;
+              const slot = bin % ring.length;
+              ring[slot] = bin >= end ? (peaks[c] ?? 0) : Math.max(ring[slot]!, peaks[c] ?? 0);
+            }
+            const ends = [...h.ends];
+            ends[k] = Math.max(end, bin + 1);
+            this.history = { rings: h.rings, ends };
+          }
         },
         onend: (why, message) => {
           this.said = why === 'length' ? 'It reached its longest and stopped; its tracks are kept.' : `It stopped: ${message ?? 'an error'}. Its tracks are kept.`;
@@ -114,6 +135,7 @@ class BackgroundRecorder {
       });
       this.running = rec;
       this.levels = rec.inputs.map((i) => Array.from({ length: i.channels }, () => 0));
+      this.history = { rings: rec.inputs.map((i) => Array.from({ length: i.channels }, () => new Float32Array(60 * HISTORY_RATE))), ends: rec.inputs.map(() => 0) };
       this.seconds = 0;
       void this.#measureRoom();
       this.#timer = setInterval(() => void this.#measureRoom(), 5000);

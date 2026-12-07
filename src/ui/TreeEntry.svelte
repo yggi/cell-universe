@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A tree's row as it reads (cell-universe decision 094, staged for cell-ui's ui layer, decision 061): an icon that may
+  // A tree's row as it reads (cell-universe decision 095, staged for cell-ui's ui layer, decision 061): an icon that may
   // say how its thing stands, a title and under it a subtitle, a mark when it wants a look or warns, a count or a
   // measure, and a quick action at its end that acts without choosing the row. It folds as `TreeView` folds the row it
   // is drawn in; the action shows while the row is pointed at, focused or chosen, or always where it is `pinned`.

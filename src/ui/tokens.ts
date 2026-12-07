@@ -14,6 +14,7 @@ export const UI_TOKENS = [
   '--cell-ui-accent',
   '--cell-ui-accent-ink',
   '--cell-ui-accent-soft',
+  '--cell-ui-cool',
   '--cell-ui-ok',
   '--cell-ui-look',
   '--cell-ui-spectrum',

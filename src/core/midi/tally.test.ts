@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mergeWays, WayTallier } from './tally';
 
-describe("a port's traffic tallied (decision 094)", () => {
+describe("a port's traffic tallied (decision 095)", () => {
   it('counts what passes, active sensing left out', () => {
     const t = new WayTallier();
     t.take([0xfe], 1);

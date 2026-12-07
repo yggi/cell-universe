@@ -120,7 +120,7 @@ try {
   await page.getByRole('link', { name: 'a3' }).first().click({ timeout: 15000 });
   check(await seen(page.getByLabel("a3's scalogram").first()), 'a recording’s page opens with the scalogram');
   await page.getByRole('button', { name: /^Open .* large$/ }).click();
-  check((await page.getByRole('combobox', { name: 'Under the waveform' }).inputValue()) === 'scalogram', 'and its editor with it under the waveform');
+  check(/Scalogram/.test((await page.getByRole('button', { name: 'Under the waveform' }).textContent()) ?? ''), 'and its editor with it under the waveform');
   await page.locator('a[href="#/settings/editor"]').click();
   check(await seen(page.locator('#settings-editor.here')), 'its settings link opens the editor’s group');
 } catch (e) {

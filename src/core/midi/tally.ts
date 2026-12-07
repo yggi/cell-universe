@@ -1,5 +1,5 @@
 /**
- * What passes on a MIDI port one way, tallied for the MIDI tab's overview (decision 094): its clock followed (as
+ * What passes on a MIDI port one way, tallied for the MIDI tab's overview (decision 095): its clock followed (as
  * `clock.ts` does), its transport, the channels heard on, the notes held and the last one, the last control change. Read
  * from the log's tap, never sent; times are handed in, in milliseconds, so nothing here keeps time itself.
  */

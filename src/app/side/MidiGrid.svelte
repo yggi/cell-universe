@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The MIDI tab's overview (decision 094): a row for each device on MIDI, drawn as its icon, and a column each for its
+  // The MIDI tab's overview (decision 095): a row for each device on MIDI, drawn as its icon, and a column each for its
   // clock, its transport, the channels it is heard and spoken on, its notes and its last control change, each in (what
   // it sends) and out (what this app sends it), lit as it passes and fading as it ages. It only listens.
   import { addressOf, noteName, positionText, type DevicePage, type Found, type WayTally } from '../../core';

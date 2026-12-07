@@ -1,4 +1,4 @@
-# 094 · A tree's row reads at a glance, and the MIDI tab is a grid
+# 095 · A tree's row reads at a glance, and the MIDI tab is a grid
 
 **Date:** 2026-12-07 · **Status:** proposed (the owner, 2026-12-07: "smart entries in the tree on the left and a better midi list in the midi sidebar on the right. build a smart tree entry that can fold, has a (smart) icon, subtitles, alert state, quick action, so samples can be previewed directly in the tree, devices show their smart icon (or the whole pill) not only a green dot. offline devices fold under 'offline' or warn if they are expected in the loaded setup. midi overview in the midi sidebar should show a grid with rows for online devices with smart icon and columns for clock, transport, channels, notes, cc; in and out each with activity. try to create a dense and informative overview, while keeping it beautiful.") · Builds on [032](032-one-tree-and-panes-sized-by-hand.md), [076](076-the-side-pane-is-four-tabs-of-the-bars-icons.md), [085](085-a-devices-look-and-the-app-at-a-glance.md) and [089](089-grey-a-chromatic-hairline-and-the-home-a-control-room.md)
 

@@ -125,7 +125,8 @@ try {
   await start.press('Enter');
 
   // the harmonograph, levelled and sized in the sheet: a 220 Hz tone at a third of full scale fills its frame (decision 079)
-  await page.getByRole('combobox', { name: 'Under the waveform' }).selectOption('harmonograph');
+  await page.getByRole('button', { name: 'Under the waveform' }).click();
+  await page.getByRole('menuitemradio', { name: /^Harmonograph/ }).click();
   check(await page.getByRole('slider', { name: "The figure's size" }).isVisible(), 'the harmonograph has its size');
   check((await page.getByRole('button', { name: 'Level' }).getAttribute('aria-pressed')) === 'true', 'and levels by default');
   const tuned = (await page.locator('dialog .figure p.tuned').last().textContent()) ?? '';
@@ -138,7 +139,8 @@ try {
   await page.waitForTimeout(1200);
   if (shots) await page.locator('dialog .figure').screenshot({ path: join(shots, 'harmonograph-unlevelled.png') });
   await page.getByRole('button', { name: 'Level' }).click();
-  await page.getByRole('combobox', { name: 'Under the waveform' }).selectOption('spectrogram');
+  await page.getByRole('button', { name: 'Under the waveform' }).click();
+  await page.getByRole('menuitemradio', { name: /^Spectrogram/ }).click();
 
   // nothing scrolls in the sheet, and its keeping is in view (decision 082)
   check(await page.locator('dialog .body').evaluate((b) => b.scrollHeight <= b.clientHeight + 1), 'the sheet does not scroll');
