@@ -14,7 +14,7 @@
   // Overwrite it: its recipe (amber), or its file (red, asked once more unless the person said not to), Undo either way.
   // A bounce is at its rate or resampled, 32-bit float by default (decision 029).
   // The pictures are cell-ui's Waveform and, on the same view, its Spectrograph or Scalogram, the edit drawn over both by
-  // cell-ui's edit layers (decision 028); small on the page and the whole editor in a sheet on a tap (decision 077); or under the waveform, the spectrum of what plays, or a harmonograph tuned to
+  // cell-ui's edit layers (decision 028); small on the page and the whole editor in a sheet on a tap (decision 079); or under the waveform, the spectrum of what plays, or a harmonograph tuned to
   // the selection's pitch and a fifth.
   import { qOf } from '@yggi/cell-ui/dsp';
   import type { Geometry } from '@yggi/cell-ui/web';
@@ -521,7 +521,7 @@
   .spacer {
     flex: 1;
   }
-  /* small on the page: an overview, tapped to open the whole editor (decision 077) */
+  /* small on the page: an overview, tapped to open the whole editor (decision 079) */
   .peek-wave {
     height: 88px;
   }

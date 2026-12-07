@@ -2,7 +2,7 @@
   // A MIDI score: its notes drawn as cell-ui's roll in seconds as they play (decision 025), its readhead the one
   // playback's (decision 067), and performed in one place (decision 069): each part on its voices, moved, looped, kept.
   // A key or a tapped note is heard on the first voice, moved as it is. Small on the page, large in a sheet on a tap,
-  // where its keys play and it zooms (decision 077).
+  // where its keys play and it zooms (decision 079).
   import { Roll } from '@yggi/cell-ui/widgets';
   import Expand from '../ui/Expand.svelte';
   import { onDestroy } from 'svelte';

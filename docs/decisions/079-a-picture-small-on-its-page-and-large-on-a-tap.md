@@ -1,4 +1,4 @@
-# 077 · A picture is small on its page and large on a tap
+# 079 · A picture is small on its page and large on a tap
 
 **Date:** 2026-12-07 · **Status:** proposed (the owner, 2026-12-07: "audio widgets and editors: smaller on the page for better overview; expand to a large modal on tap with detailed view- and edit controls. side-issue: bigger patterns on the Harmonograph, they are visible but tiny at reasonable levels. gain/compression/resonance, whatever is cleanest") · Amends [028](028-edits-are-layers-over-a-view.md)'s editor on the page and [025](025-cell-ui-draws-the-audio-views.md)'s roll
 

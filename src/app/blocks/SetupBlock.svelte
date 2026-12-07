@@ -3,9 +3,26 @@
   // computer and the routes the person declared, each absent, unverified, verified or failed, checked here where it can
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
   // sentence. On a setup's page, routes are added and removed, or drawn on the graph from one node to another.
-  import { COMPUTER, SIGNAL_NAMES, SIGNALS, listenPath, stateOf, type Anchor, type Route, type SetupPage, type Signal, type Wire, type WireState } from '../../core';
+  import {
+    COMPUTER,
+    SIGNAL_NAMES,
+    SIGNALS,
+    listenPath,
+    modeMismatches,
+    routeEnd,
+    valueWords,
+    stateOf,
+    type Anchor,
+    type Node,
+    type Route,
+    type SetupPage,
+    type Signal,
+    type Wire,
+    type WireState,
+  } from '../../core';
   import { devices } from '../devices.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
+  import { states } from '../states.svelte';
 
   let { setup, page }: { setup: SetupShape; page?: SetupPage } = $props();
 
@@ -24,7 +41,18 @@
   const usb = $derived(graph.wires.filter((w) => w.via === 'usb'));
   // the jacks used one way or another (decision 055): each in its mode in this setup, chosen on its page
   const moded = $derived(graph.nodes.flatMap((n) => n.jacks.filter((j) => j.modes.length > 1).map((j) => ({ node: n, jack: j }))));
+  // where the device's state knows a jack's mode otherwise than this setup says (decision 074): by node, then jack
+  const mismatched = $derived(
+    new Map(
+      graph.nodes.flatMap((n) =>
+        n.device && n.driver?.parameters?.length ? modeMismatches(states.of(n.device), n.driver.parameters, n.jacks, n.modes).map((m) => [`${n.id}:${m.jack}`, m] as const) : [],
+      ),
+    ),
+  );
+  const HOW = { read: 'read from it', heard: 'heard from it', sent: 'sent from here', said: 'said', assumed: 'assumed' } as const;
   const cables = $derived(graph.wires.filter((w) => w.via === 'cable'));
+  /** A wire's end in words: at the computer's own interface, that interface (cell-universe#80). */
+  const end = (w: Wire, n: string) => setups.title(n === COMPUTER && w.port ? w.port : n);
   const SAY: Record<WireState, string> = { verified: 'checked', failed: 'failed', unverified: 'unverified', absent: 'absent' };
 
   async function checkAll() {
@@ -48,17 +76,24 @@
   let out = $state('');
   let into = $state('');
   /** A route drawn on the graph from an output to an input: its signal and its jacks are known, so it is added, with an Undo. */
-  function drawn(a: { node: string; anchor?: Anchor }, b: { node: string; anchor?: Anchor }) {
-    if (!page || !a.anchor || !b.anchor) return;
-    const words = (x: Anchor) => (x.stream.id ? x.label : x.jack.label);
-    void setups.addRoute(page, { from: a.node, to: b.node, signal: a.anchor.stream.signal as Signal, out: words(a.anchor), in: words(b.anchor) });
+  function drawn(a: { node: Node; anchor: Anchor }, b: { node: Node; anchor: Anchor }) {
+    if (!page) return;
+    // an end at the computer's own interface is written as that interface's page and its jack (cell-universe#80)
+    const x = routeEnd(a.node, a.anchor);
+    const y = routeEnd(b.node, b.anchor);
+    void setups.addRoute(page, { from: x.node, to: y.node, signal: a.anchor.stream.signal as Signal, out: x.words, in: y.words });
   }
   // the jacks the form suggests: the from device's outputs and the to device's inputs that carry the signal
-  const jackWords = (node: string, direction: 'in' | 'out') => [
-    ...new Set(
-      (graph.nodes.find((n) => n.id === node)?.anchors ?? []).filter((a) => a.stream.signal === signal && a.stream.direction === direction && !a.jack.usb).map((a) => a.jack.label),
-    ),
-  ];
+  // (one of the computer's own interfaces has its jacks on the computer, said in its own words: cell-universe#80)
+  const jackWords = (node: string, direction: 'in' | 'out') => {
+    const computer = graph.nodes.find((n) => n.id === COMPUTER)!;
+    const own = !graph.nodes.some((n) => n.id === node) && Object.values(computer.ports ?? {}).some((p) => p.device === node);
+    const at = own ? computer : graph.nodes.find((n) => n.id === node);
+    const fits = (at?.anchors ?? []).filter(
+      (a) => a.stream.signal === signal && a.stream.direction === direction && !a.jack.usb && (!own || at!.ports?.[a.jack.id]?.device === node),
+    );
+    return [...new Set(fits.map((a) => routeEnd(at!, a).words))];
+  };
   const outs = $derived(jackWords(from, 'out'));
   const ins = $derived(jackWords(to, 'in'));
   const listId = $props.id();
@@ -104,7 +139,7 @@
       <span class="state {s}">{SAY[s]}</span>
       <span class="what">
         <span class="sig">{SIGNAL_NAMES[w.signal]}</span>
-        {setups.title(w.from)}{w.route?.out ? ` (${w.route.out})` : ''} → {setups.title(w.to)}{w.route?.in ? ` (${w.route.in})` : ''}
+        {end(w, w.from)}{w.route?.out ? ` (${w.route.out})` : ''} → {end(w, w.to)}{w.route?.in ? ` (${w.route.in})` : ''}
         {#if check && check.detail !== setups.findings[w.key]}<span class="soft small" title={check.at}> · {check.detail}</span>{/if}
         {#if setups.findings[w.key]}<span class="finding">{setups.findings[w.key]}</span>{/if}
       </span>
@@ -144,7 +179,8 @@
     <ul class="modes">
       {#each moded as { node, jack } (`${node.id}:${jack.id}`)}
         {@const chosen = node.modes[jack.id] ?? jack.modes[0]!.id}
-        <li>
+        {@const off = mismatched.get(`${node.id}:${jack.id}`)}
+        <li class:off>
           <span class="what">{node.title} · {jack.label}</span>
           {#if page}
             <select
@@ -155,6 +191,13 @@
               {#each jack.modes as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
             </select>
           {:else}<span class="soft">{jack.modes.find((m) => m.id === chosen)?.label}</span>{/if}
+          {#if off}
+            <span class="known small" role="status">
+              {node.title} is {jack.modes.find((m) => m.id === off.known.mode)?.label ?? off.known.mode}: {off.known.parameter.name}
+              {valueWords(off.known.parameter, off.known.known.value)}, {HOW[off.known.known.how]}
+              {#if page}<button type="button" class="ghost" onclick={() => setups.setMode(page, node, jack, off.known.mode)}>Use that</button>{/if}
+            </span>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -290,6 +333,14 @@
     min-height: 40px;
     padding: 0.3rem 0.25rem;
     border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .modes li.off {
+    background: var(--warn-soft);
+  }
+  .known {
+    flex-basis: 100%;
+    color: var(--warn);
   }
   .add {
     display: flex;

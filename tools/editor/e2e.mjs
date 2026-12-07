@@ -78,7 +78,7 @@ try {
     .waitFor({ timeout: 15000 });
   await page.goto(`http://localhost:${port}/#/recordings`);
   await page.getByRole('link', { name: 'take' }).first().click({ timeout: 15000 });
-  // small on the page, the whole editor in its sheet on a tap (decision 077)
+  // small on the page, the whole editor in its sheet on a tap (decision 079)
   const peek = page.getByRole('button', { name: /^Open .* large$/ });
   await peek.locator('canvas').first().waitFor({ timeout: 15000 });
   const wave = page.locator('dialog .editor .wave');
@@ -124,7 +124,7 @@ try {
   await start.fill('500');
   await start.press('Enter');
 
-  // the harmonograph, levelled and sized in the sheet: a 220 Hz tone at a third of full scale fills its frame (decision 077)
+  // the harmonograph, levelled and sized in the sheet: a 220 Hz tone at a third of full scale fills its frame (decision 079)
   await page.getByRole('button', { name: 'Harmonograph' }).click();
   check(await page.getByRole('slider', { name: "The figure's size" }).isVisible(), 'the harmonograph has its size');
   check((await page.getByRole('button', { name: 'Level' }).getAttribute('aria-pressed')) === 'true', 'and levels by default');

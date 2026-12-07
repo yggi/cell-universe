@@ -25,7 +25,7 @@ import {
   type Wire,
   type WireCheck,
 } from '../core';
-import { listen, tone } from '../web/listen';
+import { listen, tone } from '../web/local/listen';
 import { hold } from './player';
 import { devices } from './devices.svelte';
 import { editPage } from './pages.svelte';
@@ -54,7 +54,13 @@ class Setups {
 
   graph(setup: SetupShape): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {
     const pages = new Map(devices.pages().map((p) => [p.name, p]));
-    return graphOf(setup, (n) => pages.get(n), driverOf);
+    // the computer's own interfaces drawn with the sides they have now: a tablet's speaker has no input (cell-universe#80)
+    const sides = (n: string) => {
+      const page = pages.get(n);
+      const found = page && devices.audioFor(page);
+      return found ? { input: !!found.input, output: !!found.output } : undefined;
+    };
+    return graphOf(setup, (n) => pages.get(n), driverOf, sides);
   }
 
   /** What is plugged in now, by device page. */
@@ -211,7 +217,9 @@ class Setups {
   #player(path: readonly Wire[], i: number, by: Actor = 'person'): (() => void) | undefined {
     const from = path[i]!.from;
     if (from === COMPUTER) {
-      const out = this.#page(path[i]!.to) && devices.audioFor(this.#page(path[i]!.to)!)?.output;
+      // played from the computer: by its own interface's output where the wire leaves one, else by the device's own USB audio
+      const via = this.#page(path[i]!.port ?? path[i]!.to);
+      const out = via && devices.audioFor(via)?.output;
       return out ? () => void tone(out.id) : undefined;
     }
     const page = this.#page(from);
@@ -229,8 +237,10 @@ class Setups {
    */
   async #signal(wire: Wire, { wires, nodes }: Graph, by: Actor): Promise<void> {
     const path = listenPath(wires, wire, nodes);
-    if (!path) throw new Error(`Nothing hears ${this.title(wire.to)}: no route from it reaches an audio interface's input.`);
-    const at = this.#page(path[path.length - 1]!.from);
+    if (!path) throw new Error(`Nothing hears ${this.title(wire.to)}: no route from it reaches the computer's audio input.`);
+    // heard where the last wire enters the computer: its own interface's input, or the device's own USB audio
+    const last = path[path.length - 1]!;
+    const at = this.#page(last.port ?? last.from);
     const input = at && devices.audioFor(at)?.input;
     if (!input) throw new Error(`${at ? at.title : 'The interface'}'s input is not plugged in, or not named yet: allow an input in Record.`);
     // whether the first source answers MIDI, asked first, so a sound not heard can say whether it was played at all

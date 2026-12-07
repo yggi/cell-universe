@@ -35,11 +35,5 @@ export class MicRefused extends Error {
   }
 }
 
-/** The microphone's permission state, where the browser can say it. */
-export async function micState(): Promise<PermissionState | undefined> {
-  try {
-    return (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state;
-  } catch {
-    return undefined;
-  }
-}
+/** The microphone's permission state, where the browser can say it: this computer's (`src/web/local/audio.ts`). */
+export { micState } from '../local/audio';

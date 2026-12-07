@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A picture small on its page and large on a tap (cell-universe decision 077): `peek` drawn small and inert inside
+  // A picture small on its page and large on a tap (cell-universe decision 079): `peek` drawn small and inert inside
   // one button, `children` beside it as they are, and `large` in a modal sheet while open, near the whole screen, Escape
   // or the backdrop or the close button to put it back. The peek and its neighbours are not drawn while the sheet is
   // open, so a live picture runs once and a control is in one place.

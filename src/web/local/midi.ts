@@ -2,7 +2,7 @@
 // over one device's input and output (webmidi's MidiTransport, which reassembles SysEx and captures every message).
 import { Session, type Transport } from '@yggi/ep133-sysex';
 import { listPorts, MidiAccess, MidiTransport } from '@yggi/webmidi/web';
-import type { Found, Link, Port } from '../core';
+import type { Found, Link, Port } from '../../core';
 
 export interface Midi {
   readonly access: MidiAccess;

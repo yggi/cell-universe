@@ -68,7 +68,10 @@ export const pageOfAudio = (found: AudioFound, pages: Iterable<LibraryPage>): De
 /** Whether a device is reached over MIDI: every driver's but one that is an audio interface alone, as the soundcard is. */
 export const speaksMidi = (driver: Driver | undefined): boolean => !driver || !(driver.audio && !driver.ports.length);
 
-/** The soundcard: any audio interface no other driver claims, the computer's own among them. Nothing is written to it. */
+/**
+ * The soundcard: any audio interface no other driver claims, the computer's own among them. Nothing is written to it. In a
+ * setup it is no device of its own but one of this computer's ports (`LOCAL_DRIVER`, cell-universe#80).
+ */
 export const SOUNDCARD_DRIVER: Driver = {
   id: 'soundcard',
   name: 'Soundcard',
