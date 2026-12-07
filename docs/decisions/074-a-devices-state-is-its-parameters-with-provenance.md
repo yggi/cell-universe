@@ -75,4 +75,10 @@ The L6max's `MixerState`, `overwrites` and `sent` already do this for one device
   - the L6max's mixer is a view of it, `followMixer` and `sent` left in core as what the tests hold it to;
   - a setup's Modes list says where the state knows a jack's mode otherwise, with what it knows and how, and on a setup's page offers to use that mode.
     Nothing on the wire changed. The Circuit Tracks' working memory waits for its patch fields to be declared as parameters.
+- **A setup's `loads` is read and applied** (#62 step 4, 2026-12-07; `src/core/setups/loads.ts`, `docs/format.md`):
+  - each entry is a device and its `slot` (a stored set, recalled by the parameter that `recalls`), its `preset` (a page whose `parameters` set the driver's), or both, the slot first;
+  - each is planned against its device's state as a diff: a recall makes everything MIDI reaches unknown, and every value known before it is its way back;
+  - the whole is asked once, in a list of what each device will do, refused where past the actor's allowance; it is one change in the history whose Undo sends back what was known;
+  - what only a device's menu sets is said, for the person to set on it;
+  - chosen on a setup's page, and loaded by an agent with `setup_load`.
 - A driver that declares parameters is checked by `state.test.ts`: unique ids, each on a part it has, each mode it selects one its jack has.

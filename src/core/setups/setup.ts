@@ -331,7 +331,11 @@ export function narrow(
 }
 
 /** A setup's page, written from its devices and routes (decision 048). */
-export function setupFrontmatter(title: string, added: string, setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'clock'>): { [key: string]: YamlValue } {
+export function setupFrontmatter(
+  title: string,
+  added: string,
+  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock'>,
+): { [key: string]: YamlValue } {
   const end = (n: string) => (n === COMPUTER ? COMPUTER : linkTo(n));
   return {
     kind: 'setup',
@@ -348,6 +352,9 @@ export function setupFrontmatter(title: string, added: string, setup: Pick<Setup
     })),
     ...(setup.places?.length ? { places: setup.places.map((p) => ({ node: end(p.node), x: Math.round(p.x), y: Math.round(p.y) })) } : {}),
     ...(setup.modes?.length ? { modes: setup.modes.map((m) => ({ device: linkTo(m.device), jack: m.jack, mode: m.mode })) } : {}),
+    ...(setup.loads?.length
+      ? { loads: setup.loads.map((l) => ({ device: linkTo(l.device), ...(l.slot !== undefined ? { slot: l.slot } : {}), ...(l.preset ? { preset: linkTo(l.preset) } : {}) })) }
+      : {}),
     ...(setup.clock
       ? { clock: { leader: end(setup.clock.leader), followers: setup.clock.followers.map(end), ...(setup.clock.tempo !== undefined ? { tempo: setup.clock.tempo } : {}) } }
       : {}),

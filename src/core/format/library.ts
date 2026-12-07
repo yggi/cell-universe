@@ -261,6 +261,18 @@ export interface SetupPage extends Common {
   readonly modes?: readonly JackMode[];
   /** Whose clock it runs on and who follows it (decision 080): a reader that doesn't know the key passes it by. */
   readonly clock?: SetupClock;
+  /** What each device loads when the setup is applied (decision 074): a reader that doesn't know the key passes it by. */
+  readonly loads?: readonly Load[];
+}
+
+/**
+ * What a device loads for a setup: its own stored set by number (`slot`, a scene recalled by its driver's parameter that
+ * recalls), then a preset page's `parameters`; one of them or both, the slot first.
+ */
+export interface Load {
+  readonly device: string;
+  readonly slot?: number;
+  readonly preset?: string;
 }
 
 /**
@@ -540,6 +552,15 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       const device = typeof m.device === 'string' ? linkedPage(m.device) : undefined;
       if (device !== undefined) modes.push({ device, jack: m.jack, mode: m.mode });
     }
+    // what each device loads: chosen by the person, so an entry that can't be read is passed by, as a mode is
+    const loads: Load[] = [];
+    for (const l of Array.isArray(fm.loads) ? fm.loads : []) {
+      if (typeof l !== 'object' || l === null || Array.isArray(l)) continue;
+      const device = typeof l.device === 'string' ? linkedPage(l.device) : undefined;
+      const slot = typeof l.slot === 'number' && Number.isInteger(l.slot) && l.slot >= 0 ? l.slot : undefined;
+      const preset = typeof l.preset === 'string' ? linkedPage(l.preset) : undefined;
+      if (device !== undefined && (slot !== undefined || preset !== undefined)) loads.push({ device, ...defined({ slot, preset }) });
+    }
     // whose clock it runs on: the person's choice, so a clock that can't be read is passed by, as a mode is
     const clock = setupClockOf(fm.clock, linkedPage);
     result = {
@@ -549,6 +570,7 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       routes,
       ...(places.length ? { places } : {}),
       ...(modes.length ? { modes } : {}),
+      ...(loads.length ? { loads } : {}),
       ...(clock ? { clock } : {}),
     };
   } else if (kind === 'repository') {

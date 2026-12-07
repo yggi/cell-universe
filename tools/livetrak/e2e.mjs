@@ -209,6 +209,46 @@ try {
   const words = await known.innerText();
   expect(/USB 1\/2 on, heard from it/.test(words), `the mode the mixer is known in: ${words}`);
   await shot(page, '7-mode-known');
+
+  step('saved as Show, loading scene B then Podcast: asked once, the recall first, then the preset, undone by sending back what was known (decision 074)');
+  await page.locator('form.save input').fill('Show');
+  await page.getByRole('button', { name: 'Save as a setup' }).click();
+  await page.waitForURL(/#\/setups\/setups\/show/, { timeout: 10000 });
+  await page.getByLabel("LiveTrak L6max's slot to recall").selectOption({ label: 'SCENE B' });
+  await page.getByText('recalls SCENE B').waitFor({ timeout: 5000 });
+  await page.getByLabel("LiveTrak L6max's preset").selectOption({ label: 'Podcast' });
+  await page.getByText('recalls SCENE B, then sets 3 parameters').waitFor({ timeout: 5000 });
+  const show = await page.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
+    return (await (await dir.getFileHandle('show.md')).getFile()).text();
+  });
+  expect(/loads:\n {2}- device: "\[\[devices\/livetrak-l6max\]\]"\n {4}slot: 1\n {4}preset: "\[\[processors\/podcast\]\]"/.test(show), `the load written:\n${show}`);
+  const beforeLoad = (await sentSince(0)).length;
+  await page.getByRole('button', { name: 'Load Show' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText('LiveTrak L6max recalls SCENE B, then sets 3 parameters').waitFor({ timeout: 5000 });
+  await dialog.getByRole('button', { name: 'Load', exact: true }).click();
+  await page.getByText('Loaded Show.').first().waitFor({ timeout: 5000 });
+  out = await sentSince(beforeLoad);
+  expect(
+    JSON.stringify(out) ===
+      JSON.stringify([
+        ['out2', 0xc2, 1],
+        ['out2', 0xb2, 2, 90],
+        ['out2', 0xb2, 3, 80],
+        ['out2', 0xb2, 81, 100],
+      ]),
+    `the load sent: ${JSON.stringify(out)}`,
+  );
+  const beforeUndo = (await sentSince(0)).length;
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(500);
+  out = await sentSince(beforeUndo);
+  expect(
+    out.some((m) => m[1] === 0xb2 && m[2] === 113 && m[3] === 127),
+    `the undo sends back USB 1/2 as heard: ${JSON.stringify(out)}`,
+  );
+  await shot(page, '8-loaded');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

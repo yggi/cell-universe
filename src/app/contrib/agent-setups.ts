@@ -16,6 +16,7 @@ import {
   said,
   signalPaths,
   stateOf,
+  loadWords,
   type Route,
   type SetupPage,
   type Signal,
@@ -128,7 +129,13 @@ const setupRead: AgentTool = {
     const count = (st: string) => wires.filter((w) => w.state === st).length;
     return said(
       `${s.title}: ${nodes.length - 1} devices, ${wires.length} wires (${count('verified')} verified, ${count('failed')} failed, ${count('unverified')} unverified, ${count('absent')} absent).`,
-      { setup: s.page?.name ?? 'current', nodes, wires, saved: savedSetups().map((p) => ({ name: p.name, title: p.title })) },
+      {
+        setup: s.page?.name ?? 'current',
+        nodes,
+        wires,
+        ...(s.page?.loads?.length ? { loads: setups.plans(s.page).map((p) => ({ ...p.load, plan: loadWords(p, setups.title(p.device)) })) } : {}),
+        saved: savedSetups().map((p) => ({ name: p.name, title: p.title })),
+      },
     );
   },
 };
@@ -440,4 +447,19 @@ const setupSetMode: AgentTool = {
   },
 };
 
-export const agentSetups: readonly AgentTool[] = [setupRead, setupPaths, setupCheck, midiListen, setupSave, setupAddRoute, setupRemoveRoute, setupSetMode];
+const setupLoad: AgentTool = {
+  name: 'setup_load',
+  title: 'Load a setup on its devices',
+  description:
+    'Sets each device of a saved setup as its `loads` say (decision 074): a device’s own stored set recalled first (the L6max’s scene), then a preset page’s values, as setup_read lists them with what each would change. The person is always asked once for the whole, and what is past the agent’s allowance is refused; the device is changed, and one Undo sends back what was known before.',
+  input: { type: 'object', properties: { setup: { type: 'string', description: 'A saved setup’s page or title' } }, required: ['setup'], additionalProperties: false },
+  run: async (args) => {
+    open();
+    const page = savedOf(args.setup);
+    const words = await setups.load(page, 'agent');
+    if (/^(Not loaded|Stopped)/.test(words) || / loads nothing/.test(words)) throw new Error(words);
+    return said(words, { setup: page.name });
+  },
+};
+
+export const agentSetups: readonly AgentTool[] = [setupRead, setupPaths, setupCheck, midiListen, setupSave, setupAddRoute, setupRemoveRoute, setupSetMode, setupLoad];

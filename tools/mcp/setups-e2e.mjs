@@ -237,6 +237,9 @@ try {
   );
   const wrongMode = await call('setup_set_mode', { setup: 'Studio', device: 'Circuit Tracks', jack: 'MIDI Thru', mode: 'merge' });
   check(wrongMode.isError && /its modes: Thru, Duplicate/.test(text(wrongMode)), 'a mode the driver doesn’t declare is refused');
+  // the Circuit Tracks declares no parameters yet, so its setup loads nothing (decision 074): said, nothing sent
+  const loaded = await call('setup_load', { setup: 'Studio' });
+  check(loaded.isError && /loads nothing/.test(text(loaded)), `setup_load says a setup that loads nothing: ${text(loaded)}`);
   const removed = await call('setup_remove_route', { setup: 'Studio', wire: key });
   check(!removed.isError && !json(await call('library_page', { name: 'setups/studio' })).frontmatter.routes?.length, 'setup_remove_route takes the route off');
   await call('undo_change', { id: json(removed).change });
