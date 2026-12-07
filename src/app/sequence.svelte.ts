@@ -1,10 +1,11 @@
 // A sequence played on the app's clock (decision 063): an agent's steps checked and planned by core, the person asked
-// once, first, for whatever a driver's cautions match (decision 022), then each MIDI message sent at its time by Web MIDI's
+// once, first, for whatever is past the actor's free impacts (decisions 022 and 073), then each MIDI message sent at its time by Web MIDI's
 // own timestamp, each slot played and each take started and stopped by a timer on the same clock. What a step needs that
 // isn't there (a device unplugged, an input refused) stops it before anything is sent.
 import {
   controlsOn,
   driverOf,
+  IMPACT_WORDS,
   isSlot,
   learnedControls,
   midiPartsOf,
@@ -19,15 +20,21 @@ import type { By } from './changes.svelte';
 import { devices } from './devices.svelte';
 import { dialogs } from './dialogs.svelte';
 import { channelsSet } from './drivers/channels';
-import { keptJson } from './kept';
+import { unasked } from './kept';
+import { allowanceOf } from './impacts.svelte';
 import { notify } from './notify.svelte';
 import { recorder } from './record.svelte';
 import { session } from './session.svelte';
 
 /** How far ahead of its first step a sequence is scheduled, so the first message isn't late. */
 const LEAD_MS = 150;
-/** The cautions the person said never to be asked again, as the remote control keeps them (decision 022). */
-const QUIET = 'remote-control.unasked';
+
+/** A promise's value or its error in words, never a rejection: a step that fails is a problem said, not a sequence left hanging. */
+const settled = <T>(p: Promise<T>): Promise<{ readonly value: T } | { readonly error: string }> =>
+  p.then(
+    (value) => ({ value }),
+    (e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }),
+  );
 
 export interface Played {
   /** What was done, in order, each at its time from the start. */
@@ -63,7 +70,7 @@ export function infoOf(name: string): SequenceDevice | string {
     title: page.title,
     parts: driver ? midiPartsOf(driver).map((p) => ({ id: p.id, label: p.label, channel: channels[p.id] ?? p.channel })) : [],
     controls: [...(driver ? controlsOn(driver, channels) : []), ...learned],
-    cautions: driver?.remoteControl?.cautions?.(channels) ?? [],
+    classes: devices.classesOf(page),
     ...(store?.audition
       ? {
           plays: (slot: string) => {
@@ -77,9 +84,9 @@ export function infoOf(name: string): SequenceDevice | string {
 }
 
 /** A sequence checked against the devices here: planned, or what is wrong with it. */
-export function planHere(steps: readonly SequenceStep[]): SequencePlan | { readonly problem: string } {
+export function planHere(steps: readonly SequenceStep[], by: By): SequencePlan | { readonly problem: string } {
   if (!session.library) return { problem: 'The library isn’t open in the app yet' };
-  const plan = planSequence(steps, infoOf);
+  const plan = planSequence(steps, infoOf, allowanceOf(by));
   if ('problem' in plan) return plan;
   for (const e of plan.events) {
     if (e.kind === 'record') continue;
@@ -90,33 +97,31 @@ export function planHere(steps: readonly SequenceStep[]): SequencePlan | { reado
 }
 
 /**
- * A plan played: asked first where a caution matches (once, for the whole), then run to its end. `working` is told each
+ * A plan played: asked first where an impact is past the actor's free ones (once, for the whole; decision 073), then run to its end. `working` is told each
  * step as it happens. Throws when the person says no or something it needs isn't there; what was done is said.
  */
 export async function playPlan(plan: SequencePlan, by: By, working: (text: string) => void = () => {}): Promise<Played> {
-  const quiet = (() => {
-    const v = keptJson(QUIET);
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-  })();
-  const asks = plan.asks.filter((a) => !quiet.includes(a.caution.id));
+  // what the person said never to be asked again stands for the person alone; an agent's questions follow its allowance
+  const quiet = by === 'person' ? unasked() : [];
+  // one input for every take, said before anything is asked
+  const records = plan.events.filter((e) => e.kind === 'record');
+  const input = records.find((e) => e.input)?.input;
+  if (records.some((e) => (e.input ?? '') !== (input ?? ''))) throw new Error('One sequence records from one input.');
+  if (records.length && recorder.mode !== 'preview') throw new Error('The person is recording in Record (armed or taking a take): a sequence’s take waits until they stop.');
+  const asks = plan.asks.filter((a) => !quiet.includes(a.id));
   if (asks.length) {
     working('Waiting for the person to answer in the app…');
     const yes = await dialogs.ask({
       title: by === 'agent' ? 'The agent asks to play a sequence' : 'Play the sequence?',
-      body: `${asks.map((a) => `${deviceNamed(a.device)?.title ?? a.device}: ${a.caution.says}`).join(' ')} It runs ${(plan.length / 1000).toFixed(1)} s, and asks this once for all of it.`,
-      list: plan.events
-        .filter((e) => asks.some((a) => e.kind === 'midi' && e.device === a.device && a.caution.matches(e.data)))
-        .map((e) => `${(e.at / 1000).toFixed(2)} s · ${e.what}`),
+      body: `${asks.map((a) => `${deviceNamed(a.device)?.title ?? a.device}, ${IMPACT_WORDS[a.impact].label.toLowerCase()}: ${a.says}`).join(' ')} It runs ${(plan.length / 1000).toFixed(1)} s, and asks this once for all of it.`,
+      list: plan.events.filter((e) => e.asked).map((e) => `${(e.at / 1000).toFixed(2)} s · ${e.what}`),
       confirm: 'Play it',
       danger: true,
     });
     if (!yes) throw new Error('The person said no: nothing was sent.');
   }
-  // the inputs a take needs, opened before the clock starts
-  const records = plan.events.filter((e) => e.kind === 'record');
-  const input = records.find((e) => e.input)?.input;
-  if (records.some((e) => (e.input ?? '') !== (input ?? ''))) throw new Error('One sequence records from one input.');
-  if (records.length) await recorder.openOn(input ? (devices.audioFor(deviceNamed(input)!)?.input?.id ?? '') : '');
+  // the input the takes need, opened before the clock starts
+  const restore = records.length ? await recorder.openOn(input ? (devices.audioFor(deviceNamed(input)!)?.input?.id ?? '') : '') : undefined;
 
   const done: { at: number; what: string }[] = [];
   const takes: string[] = [];
@@ -129,21 +134,20 @@ export async function playPlan(plan: SequencePlan, by: By, working: (text: strin
   for (const e of plan.events) {
     if (e.kind === 'midi') {
       const page = deviceNamed(e.device)!;
-      if (devices.play(page, e.data, t0 + e.at)) done.push({ at: e.at, what: e.what });
-      else problems.push(`${(e.at / 1000).toFixed(2)} s: ${e.what} wasn’t sent: ${page.title} went away`);
+      if (devices.play(page, e.data, t0 + e.at, by, true)) done.push({ at: e.at, what: e.what });
+      else problems.push(`${(e.at / 1000).toFixed(2)} s: ${e.what} wasn’t sent: ${page.title} went away, or its allowance changed`);
       later(e.at, () => working(`${(e.at / 1000).toFixed(1)} s: ${e.what}`));
     } else if (e.kind === 'slot') {
       const page = deviceNamed(e.device)!;
       waits.push(
         new Promise((resolve) =>
-          later(
-            e.at,
-            () =>
-              void devices.audition(page, e.slot).then((problem) => {
-                if (problem) problems.push(`${(e.at / 1000).toFixed(2)} s: ${e.what}: ${problem}`);
-                else done.push({ at: e.at, what: e.what });
-                resolve();
-              }),
+          later(e.at, () =>
+            settled(devices.audition(page, e.slot, by)).then((r) => {
+              const problem = 'error' in r ? r.error : r.value;
+              if (problem) problems.push(`${(e.at / 1000).toFixed(2)} s: ${e.what}: ${problem}`);
+              else done.push({ at: e.at, what: e.what });
+              resolve();
+            }),
           ),
         ),
       );
@@ -151,18 +155,25 @@ export async function playPlan(plan: SequencePlan, by: By, working: (text: strin
       waits.push(
         new Promise((resolve) =>
           later(e.at, () => {
-            const stop = recorder.takeFor(e.length, by);
+            const failed = (why: string) => {
+              problems.push(`${(e.at / 1000).toFixed(2)} s: ${e.what} wasn’t kept: ${why}`);
+              resolve();
+            };
+            let stop: () => Promise<string | undefined>;
+            try {
+              stop = recorder.takeFor(e.length, by);
+            } catch (err) {
+              return failed(err instanceof Error ? err.message : String(err));
+            }
             working(`${(e.at / 1000).toFixed(1)} s: recording ${e.what}`);
-            later(
-              e.at + e.length,
-              () =>
-                void stop().then((page) => {
-                  if (page) {
-                    takes.push(page);
-                    done.push({ at: e.at, what: `${e.what}, kept as ${page}` });
-                  } else problems.push(`${(e.at / 1000).toFixed(2)} s: ${e.what} wasn’t kept${recorder.error ? `: ${recorder.error}` : ''}`);
-                  resolve();
-                }),
+            later(e.at + e.length, () =>
+              settled(stop()).then((r) => {
+                if ('error' in r) return failed(r.error);
+                if (!r.value) return failed(recorder.error || 'the take was empty');
+                takes.push(r.value);
+                done.push({ at: e.at, what: `${e.what}, kept as ${r.value}` });
+                resolve();
+              }),
             );
           }),
         ),
@@ -174,6 +185,7 @@ export async function playPlan(plan: SequencePlan, by: By, working: (text: strin
     await Promise.all(waits);
   } finally {
     timers.forEach(clearTimeout);
+    await restore?.();
   }
   done.sort((a, b) => a.at - b.at);
   return { done, takes, problems };

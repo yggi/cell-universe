@@ -1,7 +1,8 @@
 <script lang="ts">
   import { here as where } from './here.svelte';
+  import { inView } from '../ui/inView';
   import Icon from './Icon.svelte';
-  // Where the app is, as a trail across the bar: the library, the view or the device a page belongs under, its folders,
+  // Where the app is, as a trail across the bar after the signet, which is the library's: the view or the device a page belongs under, its folders,
   // then the page, whose ▾ lists the pages beside it to step to. A folder's crumb filters nothing: it says where the page
   // is kept, and its whole path is its title.
   import type { LibraryPage } from '../core';
@@ -76,50 +77,47 @@
   });
 </script>
 
-<nav class="crumbs" aria-label="Where">
-  <ol>
-    {#if route.view !== 'overview' || route.page}
-      <li class="root"><a href="#/overview" title="The library">Library</a></li>
-    {/if}
-    {#each trail as c, i (i)}
-      <li class:dim={!!c.folder}>
-        {#if c.href}<a href={c.href}>{c.label}</a>{:else if c.folder}<button class="ghost folder" title={c.title} onclick={() => (find.folder = c.folder!)}>
-            {c.label}
-          </button>{:else}<span>{c.label}</span>{/if}
-      </li>
-    {/each}
-    <li class="here" bind:this={box}>
-      {#if page}<KindTag {page} />{/if}
-      <span class="t" aria-current="page" title={page ? `${page.name}.md` : undefined}>{here}</span>
-      {#if siblings.length > 1}
-        <span class="stepper">
-          <button class="ghost" aria-label="The page before" title="The page before" disabled={at <= 0} onclick={() => step(-1)}>‹</button>
-          <button
-            class="ghost count num"
-            aria-haspopup="listbox"
-            aria-expanded={open}
-            title="The pages beside it"
-            onclick={() => (open = !open)}
-            onkeydown={(e) => e.key === 'Escape' && (open = false)}
-          >
-            {at + 1}/{siblings.length}
-            <Icon name="down" size="0.85em" />
-          </button>
-          <button class="ghost" aria-label="The page after" title="The page after" disabled={at >= siblings.length - 1} onclick={() => step(1)}>›</button>
-        </span>
-        {#if open}
-          <ul class="menu" role="listbox" aria-label="The pages beside it">
-            {#each siblings as s (s.name)}
-              <li role="option" aria-selected={s.name === page?.name}>
-                <a href={pageHref(s)} aria-current={s.name === page?.name ? 'page' : undefined} onclick={() => (open = false)}>{s.title}</a>
-              </li>
-            {/each}
-          </ul>
+{#if route.view !== 'overview' || route.page}<nav class="crumbs" aria-label="Where">
+    <ol>
+      {#each trail as c, i (i)}
+        <li class:dim={!!c.folder}>
+          {#if c.href}<a href={c.href}>{c.label}</a>{:else if c.folder}<button class="ghost folder" title={c.title} onclick={() => (find.folder = c.folder!)}>
+              {c.label}
+            </button>{:else}<span>{c.label}</span>{/if}
+        </li>
+      {/each}
+      <li class="here" bind:this={box}>
+        {#if page}<KindTag {page} />{/if}
+        <span class="t" aria-current="page" title={page ? `${page.name}.md` : undefined}>{here}</span>
+        {#if siblings.length > 1}
+          <span class="stepper">
+            <button class="ghost" aria-label="The page before" title="The page before" disabled={at <= 0} onclick={() => step(-1)}>‹</button>
+            <button
+              class="ghost count num"
+              aria-haspopup="listbox"
+              aria-expanded={open}
+              title="The pages beside it"
+              onclick={() => (open = !open)}
+              onkeydown={(e) => e.key === 'Escape' && (open = false)}
+            >
+              {at + 1}/{siblings.length}
+              <Icon name="down" size="0.85em" />
+            </button>
+            <button class="ghost" aria-label="The page after" title="The page after" disabled={at >= siblings.length - 1} onclick={() => step(1)}>›</button>
+          </span>
+          {#if open}
+            <ul class="menu" role="listbox" aria-label="The pages beside it" use:inView>
+              {#each siblings as s (s.name)}
+                <li role="option" aria-selected={s.name === page?.name}>
+                  <a href={pageHref(s)} aria-current={s.name === page?.name ? 'page' : undefined} onclick={() => (open = false)}>{s.title}</a>
+                </li>
+              {/each}
+            </ul>
+          {/if}
         {/if}
-      {/if}
-    </li>
-  </ol>
-</nav>
+      </li>
+    </ol>
+  </nav>{/if}
 
 <style>
   .crumbs {
@@ -160,9 +158,6 @@
   li > a:hover {
     color: var(--text);
     background: var(--hover);
-  }
-  li.root {
-    flex: none;
   }
   .folder {
     min-height: 0;
@@ -249,6 +244,9 @@
   @media (max-width: 640px) {
     li:not(.here) {
       display: none;
+    }
+    li.here::before {
+      content: none;
     }
   }
   @media (pointer: coarse) {

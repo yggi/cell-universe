@@ -1,8 +1,9 @@
 // What an agent may do with the devices through the bridge (decisions 063 and 064, decision 057's third step): read a
 // device's parts and controls as its driver declares them or the person learned them, set one of any kind, play a pad, a
 // note on a part or a slot, record a take, and a sequence of these on the
-// app's clock, its takes put in a crate. Nothing is sent that a driver doesn't declare; what a driver's cautions match
-// is asked of the person once, first, for the whole sequence (decision 022); a take is a change in the library's history.
+// app's clock, its takes put in a crate. Nothing is sent that a driver doesn't declare or the person didn't learn; each
+// action's impact is judged by the agent's allowance (decision 073), what is past its free ones asked of the person once,
+// first, for the whole sequence, what is past its asked ones refused; a take is a change in the library's history.
 import {
   MAX_SEQUENCE_MS,
   MAX_STEPS,
@@ -11,13 +12,19 @@ import {
   controlMessages,
   driverOf,
   newCrate,
+  messageImpact,
+  mostOf,
+  noteOn,
+  ownImpact,
+  verdictOf,
+  type DeviceControl,
   said,
   type DevicePage,
-  type NamedControl,
   type Schema,
   type SequenceStep,
 } from '../../core';
 import { devices } from '../devices.svelte';
+import { allowanceOf } from '../impacts.svelte';
 import { deviceNamed, infoOf, playPlan, planHere, type Played } from '../sequence.svelte';
 import { now, session } from '../session.svelte';
 import { agentChange, open } from './agent-changes';
@@ -34,7 +41,7 @@ const time = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
 /** A plan played as the agent's, its report in words and as data; a problem before anything is sent, thrown. */
 async function play(steps: readonly SequenceStep[], working: (text: string) => void): Promise<Played & { readonly length: number }> {
   open();
-  const plan = planHere(steps);
+  const plan = planHere(steps, 'agent');
   if ('problem' in plan) throw new Error(`${plan.problem}.`);
   return { ...(await playPlan(plan, 'agent', working)), length: plan.length };
 }
@@ -61,7 +68,7 @@ const deviceControls: AgentTool = {
   name: 'device_controls',
   title: 'A device’s controls',
   description:
-    'A device’s parts and controls on the MIDI channels set in the app: its driver’s, from the vendor’s documents, and those the person learned on its page. Each control’s name (what device_send and run_sequence take), part, kind and how it is used (cc, cc14, nrpn, rpn and program are set; note is played), number, channel, and the meanings of its values where they are named; each part’s channel, on which a note is played by number; which controls the app asks the person about first, and why; whether it plays a slot on its own speaker, its slots; its audio input; whether it is plugged in.',
+    'A device’s parts and controls on the MIDI channels set in the app: its driver’s, from the vendor’s documents, and those the person learned on its page. Each control’s name (what device_send and run_sequence take), part, kind and how it is used (cc, cc14, nrpn, rpn and program are set; note is played), number, channel, and the meanings of its values where they are named; each part’s channel, on which a note is played by number; each control’s impact (read, trigger, toggle, parameter, persistent, destructive, transformative, experimental: a driver’s from its vendor, a learned one’s as the person said, else experimental) and whether the agent may send it at once ("do"), once the person is asked ("ask") or not at all ("never"), as the person set in Settings → Acting on devices, with what it does in a line where a driver says; whether it plays a slot on its own speaker, its slots; its audio input; whether it is plugged in.',
   input: {
     type: 'object',
     properties: { device: { type: 'string', description: 'The device’s page, as the devices tool names it' } },
@@ -75,12 +82,18 @@ const deviceControls: AgentTool = {
     const info = infoOf(page.name);
     if (typeof info === 'string') throw new Error(`${info}.`);
     const driver = driverOf(page.driver);
-    const asked = (c: NamedControl) => {
-      const m = c.kind === 'note' ? { messages: [[0x90 | (c.channel - 1), c.number!, 100]] } : controlMessages(c, 64);
-      return typeof m === 'string' ? undefined : info.cautions.find((x) => m.messages.some((d) => x.matches(d)))?.says;
+    const allowance = allowanceOf('agent');
+    /** A control's impact: the greatest of its messages', as a sequence judges it. */
+    const impactOf = (c: DeviceControl) => {
+      const m = c.kind === 'note' ? { messages: [noteOn(c.channel, c.number!)] } : controlMessages(c, 64);
+      if (typeof m === 'string') return undefined;
+      const each = m.messages.map((d) => messageImpact(d, info.classes, ownImpact(c)));
+      const impact = mostOf(each.map((e) => e.impact));
+      const says = [...new Set(each.flatMap((e) => e.classes.filter((k) => k.impact === impact).map((k) => k.says)))].join(' ');
+      return { impact, may: verdictOf(impact, allowance), ...(says ? { says } : {}) };
     };
     const controls = info.controls.map((c) => {
-      const says = asked(c);
+      const impact = impactOf(c);
       return {
         name: c.name,
         ...(c.part ? { part: c.part } : {}),
@@ -90,12 +103,13 @@ const deviceControls: AgentTool = {
         channel: c.channel,
         ...(c.values?.length ? { values: c.values } : {}),
         ...(c.source === 'learned' ? { learned: true } : {}),
-        ...(says ? { asked: says } : {}),
+        ...(impact ?? {}),
       };
     });
     const store = driver?.samples;
     const input = devices.audioFor(page)?.input;
     return said(`${page.title}: ${info.parts?.length ?? 0} parts, ${controls.length} controls; ${devices.online(page) ? 'plugged in' : 'not plugged in'}.`, {
+      allowance: { free: allowance.free, asked: allowance.asked, slot: verdictOf('trigger', allowance) },
       parts: info.parts ?? [],
       controls,
       ...(store?.audition ? { slots: { first: store.slots.first, last: store.slots.last } } : {}),

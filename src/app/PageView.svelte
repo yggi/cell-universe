@@ -1,14 +1,13 @@
 <script lang="ts">
-  // The open page in the centre (decisions 017 and 037): its head, the blocks its providers declare for what it is (a
+  // The open page in the centre (decisions 017 and 037): its head (the page's largest face, `item/PageHead.svelte`), the blocks its providers declare for what it is (a
   // recording's editor, a crate's members, a device's state and its driver's panel), its notes with their live queries
   // (decision 035), and what it is related to (decision 034). What it is and what it touches is the context pane's.
-  import ViewHead from './ViewHead.svelte';
+  import PageHead from './item/PageHead.svelte';
   import Related from './Related.svelte';
   import QueryBlock from './QueryBlock.svelte';
   import Blocks from './Blocks.svelte';
   import Prose from './Prose.svelte';
-  import { bodyParts, isItem, isSnapshot, type LibraryPage } from '../core';
-  import KindTag from './KindTag.svelte';
+  import { bodyParts, isItem, type LibraryPage } from '../core';
   import { opened } from './opened.svelte';
   import { changeQuery } from './pages.svelte';
   import { session } from './session.svelte';
@@ -32,20 +31,10 @@
     return bodyParts(notes).map((p) => ('query' in p ? { ...p, k: k++ } : p));
   });
   const mine = $derived((void session.library, !!session.library?.pages.has(page.name)));
-  const sub = $derived(
-    [
-      item?.kind === 'processor' && item.stream ? `${item.stream} → ${item.stream}` : '',
-      item?.engine ? `engine ${item.engine}` : '',
-      item?.format ?? '',
-      page.kind === 'bundle' ? (isSnapshot(page) ? 'snapshot' : (page.layout ?? '')) : '',
-    ].filter(Boolean),
-  );
 </script>
 
 <article>
-  <ViewHead title={page.title}>
-    <KindTag {page} />{#each sub as s, i (s)}{#if i}<span class="sep">·</span>{/if}{s}{/each}
-  </ViewHead>
+  <PageHead {page} />
 
   <Blocks subject={{ type: 'page', page }} />
 
@@ -66,10 +55,6 @@
     flex-direction: column;
     gap: 1rem;
     min-width: 0;
-  }
-  .sep {
-    margin: 0 0.5rem;
-    color: var(--line-strong);
   }
   h2 {
     margin: 0.75rem 0 0;

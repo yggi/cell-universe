@@ -1,7 +1,8 @@
 // What a page shows in the centre by what it is (decision 037): a recording's editor, a score, a trace, a crate's members,
-// a bundle's slots, a snapshot; a device's state, its slots unless its driver shows them, its remote control while it is
+// a bundle's slots, a snapshot; a device's state, what is on it unless its driver shows it, what is for it, its remote control while it is
 // online, its named controls. A driver adds its own (`src/app/drivers/`).
 import { driverOf, isItem, isSnapshot, isWav, speaksMidi, type ItemPage } from '../../core';
+import ForIt from '../blocks/ForIt.svelte';
 import Placements from '../blocks/Placements.svelte';
 import RecordingBlock from '../blocks/RecordingBlock.svelte';
 import SetupBlock from '../blocks/SetupBlock.svelte';
@@ -57,8 +58,16 @@ export const bodies: Provider = {
       compact: true,
       when: (s) => s.page.kind === 'device' && !!devices.holdingOf(s.page)?.placements.length,
       component: Placements,
-      props: (s, compact) => ({ placements: (s.page.kind === 'device' && devices.holdingOf(s.page)?.placements) || [], compact }),
+      props: (s, compact) => {
+        const held = s.page.kind === 'device' ? devices.holdingOf(s.page) : null;
+        return {
+          placements: held?.placements ?? [],
+          compact,
+          title: compact ? undefined : `On it${held ? `, as ${held.saved ? 'read' : 'held'} ${held.at.slice(0, 16).replace('T', ' ')}` : ''}`,
+        };
+      },
     }),
+    block({ id: 'for-it', on: 'page', order: 21, when: (s) => s.page.kind === 'device', component: ForIt, props: page }),
     block({
       id: 'remote',
       on: 'page',

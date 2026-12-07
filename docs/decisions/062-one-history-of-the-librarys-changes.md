@@ -16,7 +16,8 @@ Each Undo lived only on its toast for about 9 s, wrote back without looking at w
 4. **Undone from anywhere**: the toast's Undo, Ctrl Z (⌘ Z) outside a field, the palette's "Undo", each change in the bell's list, and the agent's `undo_change`.
 5. **A device's change is in the same history**: the mixer's preset sent or scene recalled keeps its own way back, sending what was heard before (decision 056).
 6. **Who made it is kept**: the person's or the agent's, the agent's marked in the bell and its toasts; the agent undoes only its own.
-7. **Not in it**: the views' pages the app writes for itself (decision 044), a device's snapshot (decision 004's way back), a sync's writes, and a mirror's page written as it connects; and no redo.
+7. **One at a time** (2026-12-07): a change's reading and its writing run in one turn of the history's queue (`changes.one`), the agent's calls, the person's clicks and an undo alike, so two at once never both read a file before either writes it; a new page's name is chosen in that turn.
+8. **Not in it**: the views' pages the app writes for itself (decision 044), a device's snapshot (decision 004's way back), a sync's writes, and a mirror's page written as it connects; and no redo.
 
 ## Why
 

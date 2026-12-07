@@ -1,8 +1,9 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   // A device's named controls (decision 027): what its driver names from the vendor's document, and what was learned
-  // and named in the MIDI log, kept on its page; a learned one renamed or let go here.
-  import { addressText, type DevicePage, type NamedControl } from '../core';
+  // and named in the MIDI log, kept on its page; a learned one renamed, given a part, given its impact (decision 073: it is
+  // a control of a blank device, experimental until the person says what it does) or let go here.
+  import { addressText, IMPACT_WORDS, IMPACTS, learnedImpact, type DeviceControl, type DevicePage, type Impact, type NamedControl } from '../core';
   import { dialogs } from './dialogs.svelte';
   import { controlsOf, midiLog } from './midilog.svelte';
   import { route } from './route.svelte';
@@ -35,6 +36,9 @@
     const { part: _was, ...rest } = c;
     await midiLog.keep(page, part ? { ...rest, part } : rest);
   }
+  async function classify(c: DeviceControl, impact: Impact) {
+    if (impact !== learnedImpact(c)) await midiLog.keep(page, { ...c, impact });
+  }
   async function drop(c: NamedControl) {
     await midiLog.unname(page, c);
   }
@@ -51,6 +55,17 @@
         <li>
           <span class="n">{c.name}</span>{#if c.part}<span class="soft small">{c.part}</span>{/if}<span class="mono soft small">{addressText(c)}</span>
           <span class="acts">
+            <select
+              class="impact"
+              class:unsaid={!(c as DeviceControl).impact}
+              value={learnedImpact(c)}
+              disabled={session.busy}
+              title={IMPACT_WORDS[learnedImpact(c)].says}
+              aria-label="What {c.name} does to {page.title}"
+              onchange={(e) => classify(c, e.currentTarget.value as Impact)}
+            >
+              {#each IMPACTS as e (e)}<option value={e} title={IMPACT_WORDS[e].says}>{IMPACT_WORDS[e].label}</option>{/each}
+            </select>
             <button class="ghost" onclick={() => rename(c)} disabled={session.busy}>Rename…</button>
             <button class="ghost" onclick={() => setPart(c)} disabled={session.busy}>Part…</button>
             <button class="ghost" onclick={() => drop(c)} disabled={session.busy} aria-label="Let {c.name} go"><Icon name="close" /></button>
@@ -60,6 +75,9 @@
     </ul>
   {:else}
     <p class="soft small">None learned yet: in the MIDI log, Learn controls, then move one on the device and name it.</p>
+  {/if}
+  {#if learned.some((c) => !(c as DeviceControl).impact)}
+    <p class="soft small">A learned control is experimental until you say what it does: an agent sends none such, and you are asked first (Settings → Acting on devices).</p>
   {/if}
   {#if driver.length}
     <button class="ghost small" onclick={() => (showDriver = !showDriver)} aria-expanded={showDriver}>{showDriver ? 'Hide' : 'Show'} the driver's {driver.length}</button>
@@ -74,6 +92,13 @@
 </section>
 
 <style>
+  .impact {
+    min-height: 28px;
+    font-size: 0.8rem;
+  }
+  .impact.unsaid {
+    color: var(--warn);
+  }
   .controls {
     border: 1px solid var(--line);
     padding: 0.5rem 0.75rem;

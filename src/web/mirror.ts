@@ -13,7 +13,7 @@ export function directorySide(root: FileSystemDirectoryHandle, label: string): S
     async list() {
       const out: Entry[] = [];
       await walkFiles(root, async (path, handle) => void out.push({ path, token: token(await handle.getFile()) }));
-      return out;
+      return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     },
     async get(path) {
       const [dir, name] = await at(path, false);

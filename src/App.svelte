@@ -135,15 +135,15 @@
     </p>
     <Transport />
     <button class="find" onclick={() => (palette = true)} title="Go to or do (Ctrl K)">
-      <span><Icon name="search" size="1em" />Go to…</span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
+      <span><Icon name="search" size="1em" /><span class="wide">Go to…</span></span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
     <a class="midi" href="#/devices" title={devices.midi ? `${online} online` : 'MIDI not connected'}>
-      <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online}></span>MIDI{#if online}<span class="num">{online}</span>{/if}
+      <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online}></span><span class="wide">MIDI</span>{#if online}<span class="num">{online}</span>{/if}
     </a>
     {#if midiLog.recording}<a class="midi rec" href="#/midi" title="The MIDI log is recording a trace"><span class="led"></span>REC</a>{/if}
     <Listen />
     <NoticeBell {notices}><ChangeList /></NoticeBell>
-    <button class="ghost icon" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
+    <button class="ghost icon theme" aria-label="Switch to {theme.mode === 'dark' ? 'light' : 'dark'}" title="Light or dark" onclick={() => theme.toggle()}>
       <Icon name={theme.mode === 'dark' ? 'sun' : 'moon'} />
     </button>
     {#if !contextFixed.current && hasContext}<button class="ghost icon" aria-label="Context" onclick={() => contextDrawer?.showModal()}><Icon name="info" /></button>{/if}
@@ -482,10 +482,24 @@
     flex: 1;
     min-height: 0;
   }
+  /* a phone's bar: the signet, where the page is, and icons; light or dark is in the palette and Settings */
   @media (max-width: 640px) {
     .find kbd,
-    .word {
+    .find .wide,
+    .word,
+    .wide,
+    .theme {
       display: none;
+    }
+    .bar {
+      gap: 0.3rem;
+      padding: 0 0.25rem 0 0.4rem;
+    }
+    .find {
+      flex: none;
+      padding: 0 0.6rem;
+      background: transparent;
+      border-color: transparent;
     }
   }
   @media (pointer: coarse) {

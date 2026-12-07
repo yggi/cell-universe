@@ -21,6 +21,8 @@ function kept(): Kept {
 
 /** How often a call still running tells the bridge so, well inside the bridge's 30 s wait. */
 const WORKING_MS = 10_000;
+/** The longest a call is waited on (a question the person never answers, a step that never settles): then the agent is told, and the heartbeat stops. */
+const CALL_MS = 10 * 60_000;
 
 class AgentLink {
   on = $state(false);
@@ -129,10 +131,18 @@ class AgentLink {
       void this.#post('answer', { id: call.id, working: true, text });
     };
     const beat = setInterval(working, WORKING_MS);
+    let ceiling: ReturnType<typeof setTimeout> | undefined;
+    const gaveUp = new Promise<ToolAnswer>((resolve) => {
+      ceiling = setTimeout(
+        () => resolve({ id: call.id, text: `${call.name} was still unfinished after ${CALL_MS / 60_000} minutes; it may yet finish in the app, unreported.`, error: true }),
+        CALL_MS,
+      );
+    });
     try {
-      await this.#post('answer', await runCall(call, working));
+      await this.#post('answer', await Promise.race([runCall(call, working), gaveUp]));
     } finally {
       clearInterval(beat);
+      clearTimeout(ceiling);
     }
   }
 }

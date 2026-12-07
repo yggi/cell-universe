@@ -16,6 +16,8 @@ export const MAX_HOPS = 5;
 export const MAX_PROPOSALS = 3;
 /** At most this many paths are looked at before they are ranked. */
 const MAX_FOUND = 400;
+/** At most this many wires are tried in all, so a setup of many devices and jacks still answers at once; what was found by then is ranked as ever. */
+const MAX_STEPS = 200_000;
 
 /** A wire of a path: a route there now, or a cable proposed; its ends in the drivers' words. */
 export interface PathStep {
@@ -132,16 +134,20 @@ export function signalPaths(
 
   // every simple path from → to within MAX_HOPS, each device on the way passing the signal from where it came in
   const found: Edge[][] = [];
+  const leaving = new Map<string, Edge[]>();
+  for (const e of edges) leaving.set(e.from, [...(leaving.get(e.from) ?? []), e]);
+  let steps = 0;
   const walk = (path: Edge[], seen: Set<string>) => {
-    if (found.length >= MAX_FOUND) return;
+    if (found.length >= MAX_FOUND || steps >= MAX_STEPS) return;
     const at = path.length ? path[path.length - 1]!.to : ask.from;
     if (path.length && at === ask.to) {
       if (!ask.via || path.some((e) => e.to === ask.via)) found.push(path);
       return;
     }
     if (path.length >= MAX_HOPS) return;
-    for (const e of edges) {
-      if (e.from !== at || seen.has(e.to)) continue;
+    for (const e of leaving.get(at) ?? []) {
+      if (++steps > MAX_STEPS) return;
+      if (seen.has(e.to)) continue;
       if (path.length) {
         const n = node(at)!;
         // the computer passes nothing live; a device passes what it declares, or anything of the signal where it declares nothing

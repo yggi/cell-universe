@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { EP_133_CONTROL } from '../devices/ep-133/remote';
+import { ALLOWANCES, type Allowance } from '../devices/impacts';
 import { MAX_STEPS, planSequence, type SequenceDevice, type SequenceStep } from './sequence';
 
 const channels = { ep133: 1 };
 const ep133: SequenceDevice = {
   title: 'EP-133',
   controls: EP_133_CONTROL.controls!(channels),
-  cautions: EP_133_CONTROL.cautions!(channels),
+  classes: EP_133_CONTROL.impacts!(channels),
   plays: (slot) => (/^\d{1,3}$/.test(slot) ? slot.padStart(3, '0') : undefined),
 };
 // a synth no driver here knows, its controls as a vendor might document them or the person learned them
@@ -17,18 +18,19 @@ const synth: SequenceDevice = {
     { id: 'upper', label: 'Upper', channel: 3 },
   ],
   controls: [
-    { name: 'Cutoff', channel: 2, kind: 'cc14', number: 19, source: 'learned' },
+    { name: 'Cutoff', channel: 2, kind: 'cc14', number: 19, source: 'learned', impact: 'parameter' },
+    { name: 'Mystery', channel: 2, kind: 'cc', number: 90, source: 'learned' },
     { name: 'Delay time', channel: 2, kind: 'nrpn', number: 0x01 * 128 + 0x22, source: 'a guide' },
     { name: 'Bend range', channel: 2, kind: 'rpn', number: 0, source: 'a guide' },
     { name: 'Patch', channel: 2, kind: 'program', source: 'a guide' },
     { name: 'FX type', channel: 2, kind: 'cc', number: 80, values: ['Off', 'Delay', 'Reverb'], source: 'a guide' },
     { name: 'Wheel', channel: 2, kind: 'bend', source: 'a guide' },
   ],
-  cautions: [],
+  classes: [],
 };
-const soundcard: SequenceDevice = { title: 'Soundcard', controls: [], cautions: [], input: 'in-1' };
+const soundcard: SequenceDevice = { title: 'Soundcard', controls: [], classes: [], input: 'in-1' };
 const info = (name: string) => (name === 'devices/ep-133' ? ep133 : name === 'devices/synth' ? synth : name === 'devices/soundcard' ? soundcard : `No device ${name}`);
-const plan = (steps: SequenceStep[]) => planSequence(steps, info);
+const plan = (steps: SequenceStep[], allowance: Allowance = ALLOWANCES.agent) => planSequence(steps, info, allowance);
 
 describe('a sequence planned', () => {
   it('sets a control the driver declares and plays a pad for its length, the let-go first where one meets the next', () => {
@@ -53,8 +55,19 @@ describe('a sequence planned', () => {
     const sweep = Array.from({ length: 10 }, (_, i): SequenceStep => ({ at: i * 1000, do: 'set', device: 'devices/ep-133', control: 'FX knob X', value: 10 + i * 12 }));
     const p = plan(sweep);
     if ('problem' in p) throw new Error(p.problem);
-    expect(p.asks.map((a) => [a.device, a.caution.id])).toEqual([['devices/ep-133', 'ep-133-fx']]);
+    expect(p.asks.map((a) => [a.device, a.id, a.impact])).toEqual([['devices/ep-133', 'ep-133-fx', 'persistent']]);
+    expect(p.events.every((e) => e.asked && e.impact === 'persistent')).toBe(true);
     expect(p.events[9]).toMatchObject({ at: 9000, data: [0xb0, 12, 118] });
+  });
+
+  it('refuses what the allowance doesn’t reach and asks what is past its free ones, a learned control experimental until classified', () => {
+    const refused = plan([{ at: 0, do: 'set', device: 'devices/synth', control: 'Mystery', value: 64 }]);
+    expect('problem' in refused && refused.problem).toMatch(/experimental on Synth/);
+    const mine = plan([{ at: 0, do: 'set', device: 'devices/synth', control: 'Mystery', value: 64 }], { free: 'parameter', asked: 'experimental' });
+    if ('problem' in mine) throw new Error(mine.problem);
+    expect(mine.asks.map((a) => a.impact)).toEqual(['experimental']);
+    const strict = plan([{ at: 0, do: 'slot', device: 'devices/ep-133', slot: '1' }], { free: 'read', asked: 'read' });
+    expect('problem' in strict && strict.problem).toMatch(/trigger/);
   });
 
   it('plays a slot, records a take from a device’s input, and refuses takes that overlap', () => {

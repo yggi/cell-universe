@@ -54,6 +54,17 @@ class Changes {
   /** The history, the newest first, within KEPT_CHANGES and KEPT_BYTES. */
   list = $state.raw<readonly Change[]>([]);
   #next = 1;
+  #queue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Work that reads the library and then changes it, run after whatever such work came before, so two (an agent's call
+   * and the person's click, or two calls at once) never both read the same file before either writes it. Never nested.
+   */
+  one<T>(run: () => Promise<T>): Promise<T> {
+    const turn = this.#queue.then(run, run);
+    this.#queue = turn.catch(() => undefined);
+    return turn;
+  }
 
   /** The latest change that can still be undone. */
   get latest(): Change | undefined {
@@ -106,7 +117,11 @@ class Changes {
    * A change undone: the latest not yet undone, or the one named. Its files are written back where they are still as it
    * left them; where something changed them since, the person is asked and the agent refused. Returns what was done.
    */
-  async undo(id: number | undefined, by: By): Promise<string> {
+  undo(id: number | undefined, by: By): Promise<string> {
+    return this.one(() => this.#undo(id, by));
+  }
+
+  async #undo(id: number | undefined, by: By): Promise<string> {
     const c = id === undefined ? this.latest : this.get(id);
     if (!c) throw new Error(id === undefined ? 'Nothing to undo.' : `No change ${id} is kept: the history holds the last ${this.list.length}.`);
     if (c.undone) throw new Error(`${c.what} is undone already.`);
@@ -182,8 +197,11 @@ export function change(
   return session.task(
     doing,
     async () => {
-      const p = await plan();
-      made = p ? await changes.apply(p, opts.by ?? 'person') : null;
+      const p = await changes.one(async () => {
+        const p = await plan();
+        made = p ? await changes.apply(p, opts.by ?? 'person') : null;
+        return p;
+      });
       if (made) opts.made?.(made);
       session.said = made && !opts.quiet ? p!.say : '';
     },

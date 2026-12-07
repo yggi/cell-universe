@@ -6,6 +6,7 @@
  */
 import { CONTROL_KINDS, indexControls as indexByAddress, partsByChannel, type NamedControl } from '@yggi/webmidi/core';
 import type { YamlValue } from '../format/yaml';
+import { isImpact, type Impact, type ImpactClass } from '../devices/impacts';
 
 // The control itself, its address in words, the learner and a message's address are webmidi's (its decisions 016 and
 // 017, at v0.18.0), which this app first wrote here; what stays is how a device page keeps them and the parts by channel.
@@ -39,11 +40,20 @@ function numberOf(kind: NamedControl['kind'], raw: YamlValue): number | null | u
   return raw === true ? null : undefined;
 }
 
+/** A control with the impact the person gave it (decision 073); a learned control is one of a blank device's, its impact theirs to say. */
+export type DeviceControl = NamedControl & { readonly impact?: Impact };
+
+/** A learned control's impact: what the person said, else experimental, nobody having documented it. */
+export const learnedImpact = (c: DeviceControl): Impact => c.impact ?? 'experimental';
+
+/** What a control says of its own impact, for `messageImpact`: a learned one's as above, a driver's none beyond its classes. */
+export const ownImpact = (c: DeviceControl | undefined): { readonly impact?: Impact } | undefined => (c?.source === 'learned' ? { impact: learnedImpact(c) } : c);
+
 /** The controls a device page keeps (`controls:`), each checked; what can't be read is left out. */
-export function learnedControls(meta: { readonly [key: string]: YamlValue }): NamedControl[] {
+export function learnedControls(meta: { readonly [key: string]: YamlValue }): DeviceControl[] {
   const list = meta.controls;
   if (!Array.isArray(list)) return [];
-  const out: NamedControl[] = [];
+  const out: DeviceControl[] = [];
   for (const v of list) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
     const o = v as { readonly [key: string]: YamlValue };
@@ -52,13 +62,21 @@ export function learnedControls(meta: { readonly [key: string]: YamlValue }): Na
     if (typeof o.name !== 'string' || !kind || typeof channel !== 'number' || !Number.isInteger(channel) || channel < 1 || channel > 16) continue;
     const number = numberOf(kind, o[kind]!);
     if (number === undefined) continue;
-    out.push({ name: o.name, ...(typeof o.part === 'string' && o.part ? { part: o.part } : {}), channel, kind, ...(number !== null ? { number } : {}), source: 'learned' });
+    out.push({
+      name: o.name,
+      ...(typeof o.part === 'string' && o.part ? { part: o.part } : {}),
+      channel,
+      kind,
+      ...(number !== null ? { number } : {}),
+      source: 'learned',
+      ...(isImpact(o.impact) ? { impact: o.impact } : {}),
+    });
   }
   return out;
 }
 
 /** Learned controls as a device page writes them, `cc: 74` rather than a number to decode. */
-export function controlsValue(controls: readonly NamedControl[]): YamlValue {
+export function controlsValue(controls: readonly DeviceControl[]): YamlValue {
   return controls
     .filter((c) => c.source === 'learned')
     .map((c) => ({
@@ -66,7 +84,38 @@ export function controlsValue(controls: readonly NamedControl[]): YamlValue {
       ...(c.part ? { part: c.part } : {}),
       channel: c.channel,
       [c.kind]: (PAIRED as readonly string[]).includes(c.kind) ? pairText(c.number ?? 0) : (FLAGGED as readonly string[]).includes(c.kind) ? true : (c.number ?? 0),
+      ...(c.impact ? { impact: c.impact } : {}),
     }));
+}
+
+/**
+ * The person's learned controls as classes of messages (decision 073), each of the impact they gave it: a controller's
+ * message by its number (a 14-bit one's either half), a note's on and off, a program change, the bend or pressure by
+ * kind; an NRPN's or an RPN's by its channel's parameter plumbing (CCs 6, 38, 98–101), the most a learned one there says.
+ */
+export function learnedClasses(controls: readonly DeviceControl[]): ImpactClass[] {
+  const plumbing = new Set([6, 38, 98, 99, 100, 101]);
+  return controls
+    .filter((c) => c.source === 'learned')
+    .map((c): ImpactClass => {
+      const status = (kind: number) => (d: ArrayLike<number>) => (d[0]! & 0xf0) === kind && (d[0]! & 0x0f) === c.channel - 1;
+      const n = c.number ?? 0;
+      const matches: (d: ArrayLike<number>) => boolean =
+        c.kind === 'cc'
+          ? (d) => status(0xb0)(d) && d[1] === n
+          : c.kind === 'cc14'
+            ? (d) => status(0xb0)(d) && (d[1] === n || d[1] === n + 32)
+            : c.kind === 'note'
+              ? (d) => (status(0x90)(d) || status(0x80)(d)) && d[1] === n
+              : c.kind === 'program'
+                ? status(0xc0)
+                : c.kind === 'bend'
+                  ? status(0xe0)
+                  : c.kind === 'pressure'
+                    ? (d) => status(0xd0)(d) || status(0xa0)(d)
+                    : (d) => status(0xb0)(d) && plumbing.has(d[1]!);
+      return { id: `learned:${c.channel}:${c.kind}:${c.number ?? ''}`, impact: learnedImpact(c), says: `${c.name}, a control you learned`, matches };
+    });
 }
 
 /** A device's controls by address, a learned name before a driver's; and its parts by channel, a learned part first. */

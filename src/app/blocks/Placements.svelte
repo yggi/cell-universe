@@ -1,21 +1,21 @@
 <script lang="ts">
   // What sits in a bundle's or a device's slots, by slot, each linked to the page kept for it (its hash) when there is one.
   import { isItem, type Placement } from '../../core';
-  import KindTag from '../KindTag.svelte';
-  import { pageHref } from '../route.svelte';
+  import ItemPill from '../item/ItemPill.svelte';
   import { session } from '../session.svelte';
 
-  let { placements, compact = false }: { placements: readonly Placement[]; compact?: boolean } = $props();
+  let { placements, compact = false, title }: { placements: readonly Placement[]; compact?: boolean; title?: string } = $props();
   const items = $derived(session.pages.filter(isItem));
 </script>
 
 {#if placements.length}
+  {#if title}<h2 class="label">{title}</h2>{/if}
   <ol class="rows" class:compact>
     {#each placements as p (p.slot)}
       {@const held = p.item ? items.find((x) => x.hash === p.item) : undefined}
       <li>
         <span class="slot num">{p.slot}</span>
-        {#if held}<KindTag page={held} /><a class="t" href={pageHref(held)}>{p.name ?? held.title}</a>{:else}<span class="t soft">{p.name ?? '—'}</span>{/if}
+        {#if held}<ItemPill page={held} />{:else}<span class="t soft">{p.name ?? '—'}</span>{/if}
       </li>
     {/each}
   </ol>
@@ -55,11 +55,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  a.t {
-    color: var(--text);
-    text-decoration: none;
-  }
-  a.t:hover {
-    color: var(--accent);
+  h2 {
+    margin: 0 0 0.4rem;
   }
 </style>

@@ -60,7 +60,7 @@ function nodeOf(graph: Graph, name: unknown): string {
   if (n === COMPUTER || n === 'the computer' || n === 'this computer') return COMPUTER;
   const hit = graph.nodes.find((x) => x.id.toLowerCase() === n || x.title.toLowerCase() === n || x.id.split('/').pop()!.toLowerCase() === n);
   if (hit) return hit.id;
-  const page = devices.pages().find((p) => p.name.toLowerCase() === n || p.title.toLowerCase() === n);
+  const page = deviceNamed(n);
   if (page) return page.name;
   throw new Error(`No device ${String(name)} in the setup; its devices: ${graph.nodes.map((x) => x.title).join(', ')}.`);
 }
@@ -137,8 +137,8 @@ const setupPaths: AgentTool = {
   name: 'setup_paths',
   title: 'Find how a signal gets from one device to another',
   description: [
-    'The ways a signal (audio, midi, clock) can go from one device to another in a setup, `via` a device it must pass where asked (an effect on the way): each path of the routes declared, each wire’s state and the first that blocks it; where none is clear, up to three proposals of cables to add between free jacks the drivers declare (connectors named, so an adapter can be said), fewest first; what stands in the way, in words (a device with no such jack); and a way through the computer that isn’t live.',
-    'A device on a path passes the signal by what its driver declares, quoting where it was read (`passes[].seen`); one whose driver declares nothing is taken to, and has no `seen`: say so. Whether a device’s effect acts on what passes is not declared: read its guide.',
+    'The ways a signal (audio, midi, clock) can go from one device to another in a setup, `via` a device it must pass where asked (an impact on the way): each path of the routes declared, each wire’s state and the first that blocks it; where none is clear, up to three proposals of cables to add between free jacks the drivers declare (connectors named, so an adapter can be said), fewest first; what stands in the way, in words (a device with no such jack); and a way through the computer that isn’t live.',
+    'A device on a path passes the signal by what its driver declares, quoting where it was read (`passes[].seen`); one whose driver declares nothing is taken to, and has no `seen`: say so. Whether a device’s impact acts on what passes is not declared: read its guide.',
     'For "why doesn’t X sound when I play Y": the MIDI paths Y → X, then X’s audio to where it is heard; midi_listen shows what Y sends, device_controls the channels X’s parts take.',
   ].join('\n'),
   input: {
@@ -159,9 +159,7 @@ const setupPaths: AgentTool = {
     const s = setupOf(args.setup);
     let shape = s.shape;
     // a device named that isn't in the setup yet is taken in, so a cable to it can be proposed
-    const extra = [args.from, args.to, args.via]
-      .filter((x) => x !== undefined)
-      .map((x) => devices.pages().find((p) => p.name === String(x) || p.title.toLowerCase() === String(x).toLowerCase())?.name);
+    const extra = [args.from, args.to, args.via].filter((x) => x !== undefined).map((x) => deviceNamed(String(x))?.name);
     const missing = extra.filter((n): n is string => !!n && !shape.devices.includes(n));
     if (missing.length) shape = { ...shape, devices: [...shape.devices, ...missing] };
     const graph = setups.graph(shape);
@@ -218,7 +216,7 @@ const setupCheck: AgentTool = {
       else if (!setups.checkable(w, graph)) problem = 'nothing here can check it: the person can, by ear, and mark it in the Setups view';
       else
         try {
-          await setups.run(w, graph);
+          await setups.run(w, graph, 'agent');
         } catch (e) {
           problem = e instanceof Error ? e.message : String(e);
         }
@@ -260,7 +258,7 @@ const midiListen: AgentTool = {
     open();
     const page = deviceNamed(String(args.device));
     if (!page) throw new Error(`No device ${String(args.device)}: the devices tool lists them.`);
-    if (!devices.foundFor(page)) throw new Error(`${page.title} isn’t plugged in over MIDI, or MIDI isn’t allowed in this tab yet.`);
+    if (!devices.foundFor(page)?.input) throw new Error(`${page.title} isn’t plugged in over MIDI, or MIDI isn’t allowed in this tab yet.`);
     const length = Math.min(MAX_LISTEN_MS, Math.max(500, Number(args.length ?? LISTEN_MS)));
     const heard: { data: number[]; at: number }[] = [];
     const t0 = performance.now();

@@ -86,16 +86,13 @@ try {
   await shot(page, '9-macros');
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  step('a new patch, its page, loaded into Synth 1 after asking');
+  step('a new patch, its page, loaded into Synth 1 at once: a patch is a parameter set, done without asking by default (decision 073)');
   await page.goto(`http://localhost:${port}/#/devices`);
   await page.getByRole('button', { name: /New Circuit Tracks patch/ }).click();
   await page.getByRole('button', { name: 'Load into Synth 1', exact: true }).waitFor({ timeout: 10000 });
   await shot(page, '10-patch-page');
   const sentBefore = await page.evaluate(() => window.__sent.length);
   await page.getByRole('button', { name: 'Load into Synth 1', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ timeout: 5000 });
-  await shot(page, '11-ask');
-  await page.getByRole('dialog').getByRole('button').last().click();
   await page.waitForTimeout(1500);
   const loads = await page.evaluate((n) => window.__sent.slice(n).filter((b) => b.length === 350 && b[6] === 0 && b[7] === 0).length, sentBefore);
   if (loads !== 1) fail.push(`expected one Replace Current Patch to synth 1, saw ${loads}`);

@@ -1,11 +1,10 @@
 <script lang="ts">
   // A page's relations at its foot (decision 034), as SilverBullet shows linked mentions: every edge both ways, a group
-  // per key and way, each page with its kind's code. Nothing here is particular to a kind: a device's snapshots, a
+  // per key and way, each page a pill, heard from where it is listed. Nothing here is particular to a kind: a device's snapshots, a
   // crate's members and a note's mentions are the same question.
   import type { LibraryPage } from '../core';
-  import KindTag from './KindTag.svelte';
+  import ItemPill from './item/ItemPill.svelte';
   import { groupsOf } from './relations.svelte';
-  import { pageHref } from './route.svelte';
 
   let { page, skip = [] }: { page: LibraryPage; skip?: readonly string[] } = $props();
   const groups = $derived(groupsOf(page).filter((g) => !skip.includes(`${g.dir}:${g.key}`)));
@@ -24,7 +23,7 @@
           <h3><span class="dir" aria-hidden="true">{g.dir === 'out' ? '→' : '←'}</span>{g.label}<span class="num n">{g.pages.length}</span></h3>
           <ul>
             {#each list as p (p.name)}
-              <li><KindTag page={p} /><a href={pageHref(p)}>{p.title}</a></li>
+              <li><ItemPill page={p} facts={1} tags={0} /></li>
             {/each}
           </ul>
           {#if g.pages.length > LIMIT && !opened[id]}<button class="ghost all" onclick={() => (opened = { ...opened, [id]: true })}>All {g.pages.length}</button>{/if}
@@ -77,11 +76,6 @@
     min-height: 28px;
     font-size: 0.875rem;
     min-width: 0;
-  }
-  li a {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .all {
     min-height: 26px;
