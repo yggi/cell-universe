@@ -2,7 +2,6 @@
   import { typing } from './ui/typing';
   import { untrack } from 'svelte';
   import Icon from './app/Icon.svelte';
-  import { background } from './app/background.svelte';
   import Spinner from './ui/Spinner.svelte';
   // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and the side
   // pane, its tabs the bar's icons (decision 076). A pane the screen has no room for is a drawer, opened from the bar.
@@ -38,6 +37,8 @@
   import Toaster from './ui/Toaster.svelte';
   import { notices } from './app/notify.svelte';
   import { agent } from './app/agent.svelte';
+  // last: it reaches the devices, which the app's own imports load first (the states read them as they start)
+  import { background } from './app/background.svelte';
 
   // what a closed tab recorded in the background offered again once the library is open (decision 088)
   void session
