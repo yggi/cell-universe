@@ -1,6 +1,6 @@
 # 075 · What a device can do is its hardware and the stack of firmware it runs
 
-**Date:** 2026-12-07 · **Status:** proposed · Builds on [004](004-writes-follow-others-and-need-a-way-back.md), [007](007-drivers-engines-transports.md), [013](013-devices.md), [040](040-repositories.md), [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md) and [074](074-a-devices-state-is-its-parameters-with-provenance.md); its work is on cell-universe#81 and #86
+**Date:** 2026-12-07 · **Status:** accepted (the owner, 2026-12-07: "accepted, go ahead", the device page's `firmware:` key with it) · Builds on [004](004-writes-follow-others-and-need-a-way-back.md), [007](007-drivers-engines-transports.md), [013](013-devices.md), [040](040-repositories.md), [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md) and [074](074-a-devices-state-is-its-parameters-with-provenance.md); its work is on cell-universe#81 and #86
 
 ## Context
 
@@ -34,7 +34,7 @@ That holds while a device runs its vendor's firmware at one version. It doesn't 
    - **said**, by the person on the device page;
    - **assumed**: the vendor's latest stock release known, else the first.
 
-   Unlike ephemeral state, which firmware a unit runs is a lasting fact about it. It is kept on its device page as `firmware: <line>@<version>`, said or as last read. That is a format addition passed by where not known, for the owner to approve.
+   Unlike ephemeral state, which firmware a unit runs is a lasting fact about it. It is kept on its device page as `firmware: <line>@<version>`, said or as last read. That is a format addition passed by where not known, approved with this record; `docs/format.md` gains it with the pull request that reads it (#86 step 2).
 
 4. **Code is the vocabulary; a firmware is data where it can be.**
    - Features that need code stay in drivers as named implementations: a SysEx protocol, a face's drawing, a sample store's transfers.
