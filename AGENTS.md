@@ -9,7 +9,7 @@ In short: the library's format, version 7 ([docs/format.md](docs/format.md)), a 
 
 ## Tools
 
-- `npm run verify`: everything a push needs: `check` (the purity typecheck of `src/core/`, the full typecheck, svelte-check with unused locals and imports refused, `tools/check.mjs`), `format:check`, the tests. Its first run in a clone points git at `.githooks/` (`tools/hooks.mjs`), whose pre-push hook runs it and blocks a push that fails; never bypass it with `--no-verify`.
+- `npm run verify` (`tools/verify.mjs`): everything a push needs, its four checks at once, about 15 s: the purity typecheck of `src/core/`, svelte-check as the full typecheck with unused locals and imports refused (`tools/check.mjs`), Prettier (cached by content), the tests (one worker reused across files, so a test file keeps no state another reads). Its first run in a clone points git at `.githooks/` (`tools/hooks.mjs`), whose pre-push hook runs it and blocks a push that fails; never bypass it with `--no-verify`.
 - `npm run dev`: the app; `npm run build`: the app as Pages serves it, in `dist/`; `npx vitest run src/core/format/library.test.ts`: one file while iterating.
 - `node tools/<area>/e2e.mjs`: an area end to end in headless Chromium against fakes, by hand, 20 to 60 s each; which covers what is [docs/e2e.md](docs/e2e.md).
 - `npm run vectors`: rewrites `fixtures/vectors/rendition.json` from `src/core/audio/vectors.ts` and `fixtures/vectors/seed.json` from the seed; a test fails when either is stale. Run it with any change to a rendition's steps, and bump `RENDITION` (decision 010); with any change to a seed file, and bump `SEED_VERSION` (decision 049).
