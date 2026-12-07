@@ -2,11 +2,14 @@
   // A setup (decisions 048 and 051): its graph, its devices as nodes and its wires between them, then its wires as lists, the USB ones each device has to the
   // computer and the routes the person declared, each absent, unverified, verified or failed, checked here where it can
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
-  // sentence. On a setup's page, routes are added and removed, or drawn on the graph from one node to another.
+  // sentence. On a setup's page, routes are added and removed, or drawn on the graph from one node to another. Its
+  // clock (decision 080): who leads and who follows, the wires that carry it lit, what stands in its way in words, and
+  // the app run on it; on the current setup, the app's own clock.
   import {
     COMPUTER,
     SIGNAL_NAMES,
     SIGNALS,
+    TEMPO_RANGE,
     listenPath,
     loadWords,
     modeMismatches,
@@ -18,11 +21,13 @@
     type ItemPage,
     type Node,
     type Route,
+    type SetupClock,
     type SetupPage,
     type Signal,
     type Wire,
     type WireState,
   } from '../../core';
+  import { clocks } from '../clock.svelte';
   import { devices } from '../devices.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
   import { states } from '../states.svelte';
@@ -72,6 +77,31 @@
     } finally {
       loading = false;
     }
+  }
+  // the clock: where it goes from its leader, and what stands in its way
+  const clock = $derived(setups.clock(setup, graph));
+  const clockNodes = $derived(graph.nodes.map((n) => n.id));
+  const isApp = $derived(!!setup.clock && JSON.stringify(setup.clock) === JSON.stringify(clocks.chosen));
+  /** The clock changed: on the page, with an Undo; on the current setup, the app's own. */
+  function changeClock(next: SetupClock | undefined) {
+    if (page) void setups.setClock(page, next);
+    else void clocks.choose(next);
+  }
+  function lead(leader: string) {
+    if (!leader) return changeClock(undefined);
+    const followers = (setup.clock?.followers ?? clockNodes.filter((n) => n !== COMPUTER)).filter((f) => f !== leader);
+    changeClock({ leader, followers, ...(setup.clock?.tempo !== undefined ? { tempo: setup.clock.tempo } : {}) });
+  }
+  function follows(node: string, on: boolean) {
+    const c = setup.clock;
+    if (!c) return;
+    changeClock({ ...c, followers: on ? [...c.followers, node] : c.followers.filter((f) => f !== node) });
+  }
+  function tempo(v: number) {
+    const c = setup.clock;
+    if (!c || !Number.isFinite(v)) return;
+    const { tempo: _, ...rest } = c;
+    changeClock(v >= TEMPO_RANGE.lo && v <= TEMPO_RANGE.hi ? { ...rest, tempo: Math.round(v * 10) / 10 } : rest);
   }
   /** A wire's end in words: at the computer's own interface, that interface (cell-universe#80). */
   const end = (w: Wire, n: string) => setups.title(n === COMPUTER && w.port ? w.port : n);
@@ -148,6 +178,8 @@
       onconnect={page ? drawn : undefined}
       kept={page?.places ?? []}
       onkeep={page ? (places) => setups.keepPlaces(page, places) : undefined}
+      clocked={clock.carries}
+      ticking={isApp && (!!clocks.run || !!clocks.leading()?.running)}
     />
   {:catch}
     <p class="soft small">The graph couldn't be fetched (offline before it was first shown here): the lists below say the same.</p>
@@ -161,6 +193,7 @@
       <span class="state {s}">{SAY[s]}</span>
       <span class="what">
         <span class="sig">{SIGNAL_NAMES[w.signal]}</span>
+        {#if clock.carries.includes(w.key)}<span class="sig" title="It carries the setup's clock">clock</span>{/if}
         {end(w, w.from)}{w.route?.out ? ` (${w.route.out})` : ''} → {end(w, w.to)}{w.route?.in ? ` (${w.route.in})` : ''}
         {#if check && check.detail !== setups.findings[w.key]}<span class="soft small" title={check.at}> · {check.detail}</span>{/if}
         {#if setups.findings[w.key]}<span class="finding">{setups.findings[w.key]}</span>{/if}
@@ -265,6 +298,54 @@
     </ul>
     {#if !page}<p class="soft small">Save this setup as a page to choose how its jacks are used.</p>{/if}
   {/if}
+
+  <h3 class="label">Clock</h3>
+  <div class="clock">
+    <label>
+      Leads
+      <select value={setup.clock?.leader ?? ''} aria-label="Who leads the clock" onchange={(e) => lead((e.currentTarget as HTMLSelectElement).value)}>
+        <option value="">Nobody</option>
+        {#each graph.nodes as n (n.id)}<option value={n.id}>{n.title}</option>{/each}
+      </select>
+    </label>
+    {#if setup.clock?.leader === COMPUTER}
+      <label>
+        Tempo <input
+          type="number"
+          min={TEMPO_RANGE.lo}
+          max={TEMPO_RANGE.hi}
+          step="0.1"
+          value={setup.clock.tempo ?? ''}
+          placeholder="the score's"
+          aria-label="The clock's tempo"
+          onchange={(e) => tempo((e.currentTarget as HTMLInputElement).valueAsNumber)}
+        /> BPM
+      </label>
+    {/if}
+    {#if page && setup.clock}
+      {#if isApp}<span class="soft small">The app runs on it.</span>
+      {:else}<button class="ghost" onclick={() => void clocks.choose(setup.clock)}>Run the app on it</button>{/if}
+    {/if}
+  </div>
+  {#if setup.clock}
+    <ul class="modes" aria-label="Who follows the clock">
+      {#each clockNodes.filter((n) => n !== setup.clock?.leader && n !== COMPUTER) as n (n)}
+        {@const f = clock.follows.find((x) => x.node === n)}
+        <li>
+          <label class="what">
+            <input type="checkbox" checked={setup.clock.followers.includes(n)} onchange={(e) => follows(n, e.currentTarget.checked)} />
+            {setups.title(n)}
+          </label>
+          <span class="soft small">{f ? 'follows' : setup.clock.followers.includes(n) ? "doesn't follow yet" : 'not following'}</span>
+        </li>
+      {/each}
+    </ul>
+    {#if clock.problems.length}
+      <ul class="problems" aria-label="What stands in the clock's way">
+        {#each clock.problems as p (p)}<li class="warn small">{p}</li>{/each}
+      </ul>
+    {/if}
+  {:else}<p class="soft small">Nobody leads: the devices run on their own clocks, and the app sends none.</p>{/if}
 
   {#if page}
     <form class="add" onsubmit={(e) => (e.preventDefault(), add())}>
@@ -420,6 +501,20 @@
   .known {
     flex-basis: 100%;
     color: var(--warn);
+  }
+  .clock {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 0.5rem;
+  }
+  .clock input[type='number'] {
+    width: 5.5rem;
+  }
+  .problems {
+    margin: 0.5rem 0 0;
+    padding-left: 1.2rem;
   }
   .add {
     display: flex;

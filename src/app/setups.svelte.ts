@@ -4,6 +4,7 @@
 // session by the wire's key, so a cable checked in one setup is checked in every setup that has it.
 import {
   type Actor,
+  clockPaths,
   COMPUTER,
   currentSetup,
   driverOf,
@@ -30,24 +31,26 @@ import {
   type Place,
   type Route,
   type Plugged,
+  type SetupClock,
   type SetupPage,
   type Wire,
   type WireCheck,
 } from '../core';
 import { listen, tone } from '../web/local/listen';
 import { hold } from './player';
+import { clocks } from './clock.svelte';
+import { states } from './states.svelte';
 import { devices } from './devices.svelte';
 import { editPage } from './pages.svelte';
 import { now, session } from './session.svelte';
 import { changes, keep, undoAction } from './changes.svelte';
-import { states } from './states.svelte';
 import { channelsSet } from './drivers/channels';
 import { dialogs } from './dialogs.svelte';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
 
 /** A setup's devices and routes: a page's, or the current one's. */
-export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads'>;
+export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock'>;
 /** A change to a setup's page: its text's rule, and what it says. */
 export type Edit = { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string };
 /** A setup's graph: its nodes and wires. */
@@ -61,9 +64,30 @@ class Setups {
   /** The wire being checked now, by key. */
   checking = $state<string | null>(null);
 
-  /** The setup of what is plugged in now: every device page online. */
+  /** The setup of what is plugged in now: every device page online, on the clock the app runs on (decision 080). */
   current(): SetupShape {
-    return currentSetup(devices.pages().filter((p) => devices.online(p)));
+    const c = clocks.chosen;
+    return { ...currentSetup(devices.pages().filter((p) => devices.online(p))), ...(c ? { clock: c } : {}) };
+  }
+
+  /** Where a setup's clock goes and what stands in its way (decision 080), each device's clock settings as its state knows them (decision 074), else as it leaves the factory. */
+  clock(setup: SetupShape, graph: Graph) {
+    return clockPaths(setup.clock, graph, (node) => (node === COMPUTER ? undefined : states.of({ name: node })));
+  }
+
+  /** A setup's clock changed on its page, or (none) taken off, with an Undo (decision 080). */
+  setClock(page: SetupPage, clock: SetupClock | undefined) {
+    const { rule, say } = this.clockChanged(page, clock);
+    return editPage('Changing the clock…', page, rule, say);
+  }
+
+  /** What a clock does to a setup's page's text, and says: the person's change and an agent's share it. */
+  clockChanged(page: SetupPage, clock: SetupClock | undefined): Edit {
+    const yaml = clock ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, clock }).clock : undefined;
+    const say = clock
+      ? `${page.title} runs on ${clock.leader === COMPUTER ? 'this computer' : this.title(clock.leader)}'s clock${clock.followers.length ? `, ${clock.followers.map((f) => this.title(f)).join(', ')} following` : ''}.`
+      : `${page.title} names no clock.`;
+    return { rule: (t) => withKey(t, 'clock', yaml), say };
   }
 
   graph(setup: SetupShape): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {

@@ -9,6 +9,7 @@
  * Its ports' names lifted from yggi/KO-Multitool `src/lib/transport/midi.ts` @ 8b4b49e (`guessPort`).
  */
 
+import { EP133_CLOCK, EP133_CLOCK_PARAMETERS } from './clock';
 import { EP_133_JACKS } from './jacks';
 import {
   audition,
@@ -281,7 +282,8 @@ export const EP_133_DRIVER: Driver = {
   samples: EP_133_SAMPLES,
   pads: readEp133Pads,
   remoteControl: EP_133_CONTROL,
-  parameters: EP133_PARAMETERS,
+  parameters: [...EP133_PARAMETERS, ...EP133_CLOCK_PARAMETERS],
+  clock: EP133_CLOCK,
   capabilities: [
     { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
     { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: LIST, METADATA GET, STAT, GET', issue: '#3' },

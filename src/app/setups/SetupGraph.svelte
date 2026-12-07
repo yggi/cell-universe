@@ -27,6 +27,8 @@
     onconnect,
     kept = [],
     onkeep,
+    clocked = [],
+    ticking = false,
   }: {
     nodes: readonly Node[];
     wires: readonly Wire[];
@@ -42,6 +44,9 @@
     kept?: readonly Place[];
     /** Keeps the nodes where they stand now, or (none) forgets where they were kept; absent, nothing is kept. */
     onkeep?: (places: readonly Place[] | undefined) => void;
+    /** The wires that carry the setup's clock, by key (decision 080), and whether it runs now. */
+    clocked?: readonly string[];
+    ticking?: boolean;
   } = $props();
 
   const marker = $props.id();
@@ -130,12 +135,14 @@
         sourceHandle: USB_ROW,
         targetHandle: USB_ROW,
         type: 'wire',
-        ariaLabel: `${title(device)}'s USB cable to the computer: ${streams}`,
+        ariaLabel: `${title(device)}'s USB cable to the computer: ${streams}${ws.some((w) => clocked.includes(w.key)) ? '; carrying the clock' : ''}`,
         data: {
           state,
           signal: ws.some((w) => w.signal === 'audio') ? 'audio' : 'midi',
           label: 'USB',
-          flowing: (state === 'verified' && ws.every((w) => stateOf(w) !== 'unverified')) || ws.some((w) => w.key === checking),
+          flowing:
+            (state === 'verified' && ws.every((w) => stateOf(w) !== 'unverified')) || ws.some((w) => w.key === checking) || (ticking && ws.some((w) => clocked.includes(w.key))),
+          clock: ws.some((w) => clocked.includes(w.key)),
           selected: chosenCable === cable,
           kin: false,
           bundle: true,
@@ -154,12 +161,13 @@
         sourceHandle: w.out ?? null,
         targetHandle: w.in ?? null,
         type: 'wire',
-        ariaLabel: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}, ${state}`,
+        ariaLabel: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}, ${state}${clocked.includes(w.key) ? ', carrying the clock' : ''}`,
         data: {
           state,
           signal: w.signal,
           label: '',
-          flowing: state === 'verified' || checking === w.key,
+          flowing: state === 'verified' || checking === w.key || (ticking && clocked.includes(w.key)),
+          clock: clocked.includes(w.key),
           selected: selected === w.key,
           kin: false,
           bundle: false,
