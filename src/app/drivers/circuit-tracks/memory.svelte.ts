@@ -170,14 +170,22 @@ class CircuitMemory {
    * by the person's allowance (done at once by default, else asked once a visit, or refused); what the synth plays kept as
    * a snapshot before (decision 004), sent, and read back to check. Returns whether it went through.
    */
-  async load(page: DevicePage, synth: Synth, body: Uint8Array, from?: ItemPage | { readonly name: string; readonly title: string }, revert = false): Promise<boolean> {
+  async load(
+    page: DevicePage,
+    synth: Synth,
+    body: Uint8Array,
+    from?: ItemPage | { readonly name: string; readonly title: string },
+    revert = false,
+    /** The person already said yes for this load, as a setup's one question (cell-universe#93). */
+    asked = false,
+  ): Promise<boolean> {
     const name = nameOf(body) || from?.title || 'this patch';
     const verdict = verdictFor('person', 'parameter');
     if (verdict === 'never') {
       notify('Not loaded: setting a parameter is past what Settings → Acting on devices allows you here.', 'warn');
       return false;
     }
-    if (verdict === 'ask' && !this.#allowed.has(page.name)) {
+    if (verdict === 'ask' && !asked && !this.#allowed.has(page.name)) {
       const yes = await dialogs.ask({
         title: `Load “${name}” into Synth ${synth + 1}?`,
         body: `It replaces what Synth ${synth + 1} plays, in its working memory only: nothing is written to the flash of ${page.title}, and it is gone on a restart unless saved there. What it plays now is read and kept in the library first, so Revert brings it back. Not asked again this visit.`,
@@ -223,9 +231,9 @@ class CircuitMemory {
   }
 
   /** The patch a synth played before the last load here, loaded again. */
-  revert(page: DevicePage, synth: Synth): Promise<boolean> {
+  revert(page: DevicePage, synth: Synth, asked = false): Promise<boolean> {
     const before = this.of(page).synths[synth].before;
-    return before ? this.load(page, synth, before, undefined, true) : Promise.resolve(false);
+    return before ? this.load(page, synth, before, undefined, true, asked) : Promise.resolve(false);
   }
 
   /**

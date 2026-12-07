@@ -12,7 +12,7 @@ import { CIRCUIT_TRACKS_CLOCK, CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './clock';
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_THROUGH } from './jacks';
 import type { Driver, DeviceState, Held, Link } from '../driver';
 import { readPatchSysex } from '../../circuit/patch';
-import { CIRCUIT_ENGINE, SAMPLE_RATE } from '../../circuit/pack';
+import { CIRCUIT_ENGINE, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
 
@@ -60,6 +60,12 @@ export const CIRCUIT_TRACKS_DRIVER: Driver = {
   jacks: CIRCUIT_TRACKS_JACKS,
   through: CIRCUIT_TRACKS_THROUGH,
   parameters: [...CIRCUIT_TRACKS_CLOCK_PARAMETERS, ...CIRCUIT_TRACKS_SOUND_PARAMETERS],
+  // a patch page loaded whole into a synth, as the working memory's Load does (decision 045, cell-universe#93)
+  wholePresets: {
+    fits: isCircuitPatch,
+    parts: ['synth1', 'synth2'],
+    says: 'the whole patch by Replace Current Patch, into working memory only; what the synth plays is read and kept as a snapshot first, and Undo loads it back',
+  },
   clock: CIRCUIT_TRACKS_CLOCK,
   probe: async (link) => !!(await currentPatch(link, 0)),
   trigger: { channel: 10, note: 60, velocity: 100, seen: "Novation's Programmer's Reference Guide v3, p. 11: Drum 1 is note 60 on channel 10, its default" },

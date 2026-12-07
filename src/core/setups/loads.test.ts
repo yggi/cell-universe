@@ -13,7 +13,11 @@ const podcast = page(
   'processors/podcast',
   '---\nkind: processor\ntitle: Podcast\nengine: livetrak-l6max\nstream: audio\nparameters:\n  level-1: 100\n  eq-hi-2: 90\n  usb-audio-mode: 1\n  nonsense: 3\n---\n',
 );
-const pages = new Map([mixer, ct, keys, podcast].map((p) => [p.name, p]));
+const pad = page(
+  'instruments/circuit-tracks/warm-pad',
+  '---\nkind: instrument\ntitle: Warm pad\nengine: circuit\nformat: syx\nhash: sha256:0000000000000000000000000000000000000000000000000000000000000000\nattachment: warm-pad.syx\n---\n',
+);
+const pages = new Map([mixer, ct, keys, podcast, pad].map((p) => [p.name, p]));
 const parameters = driverOf('zoom-livetrak-l6max')!.parameters!;
 const plan = (s: Pick<SetupPage, 'loads'>, state?: ParameterState) =>
   planLoads(
@@ -101,5 +105,26 @@ describe('what a setup’s devices load (decision 074)', () => {
       body: '',
     });
     expect((page('setups/jam', text) as SetupPage).loads).toEqual([{ device: 'devices/ct', part: 'synth2', slot: 4 }]);
+  });
+
+  it('loads a patch page whole into the synth it names, after any recall, nothing of it sent as messages (cell-universe#93)', () => {
+    const ctPlan = (loads: SetupPage['loads']) =>
+      planLoads(
+        { loads },
+        (n) => pages.get(n),
+        driverOf,
+        () => undefined,
+        () => ({ synth1: 1, synth2: 2, drums: 10 }),
+      );
+    const [p] = ctPlan([{ device: 'devices/ct', part: 'synth2', slot: 4, preset: 'instruments/circuit-tracks/warm-pad' }]);
+    expect(p!.problems).toEqual([]);
+    expect(p!.whole).toMatchObject({ preset: 'instruments/circuit-tracks/warm-pad', part: 'synth2', label: 'Synth 2' });
+    expect(p!.messages).toEqual([[0xc1, 4]]);
+    expect(loadWords(p!, 'CT')).toMatch(/^CT recalls Synth 2 patch 5, then loads Warm pad whole into Synth 2 \(the whole patch by Replace Current Patch/);
+    expect(ctPlan([{ device: 'devices/ct', preset: 'instruments/circuit-tracks/warm-pad' }])[0]!.problems).toEqual([
+      'Warm pad loads whole into one of CT’s Synth 1 or Synth 2: say which',
+    ]);
+    // the L6max takes no patch page whole: its parameters are all it has
+    expect(plan({ loads: [{ device: 'devices/l6max', preset: 'instruments/circuit-tracks/warm-pad' }] })[0]!.problems).toEqual(['Warm pad sets none of L6max’s parameters']);
   });
 });

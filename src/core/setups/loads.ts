@@ -4,7 +4,7 @@
  * one diff, so the app asks once for all of them and keeps one way back. Pure: pages, drivers and states come in, plans
  * go out.
  */
-import type { Driver } from '../devices/driver';
+import { midiPartsOf, type Driver } from '../devices/driver';
 import {
   UNKNOWN_STATE,
   diff,
@@ -37,6 +37,11 @@ export interface LoadPlan {
   readonly unknown: readonly string[];
   /** Parameters only the device's menu sets, for the person to set on it. */
   readonly unsendable: readonly string[];
+  /**
+   * The preset loaded whole into a part, beyond what messages reach (cell-universe#93): its page, the part and its label,
+   * and what doing it means, as the driver says. The app sends it after the messages, keeping what the part held first.
+   */
+  readonly whole?: { readonly preset: string; readonly title: string; readonly part: string; readonly label: string; readonly says: string };
   /** What stops this device's part, in words; an empty list when it can be loaded. */
   readonly problems: readonly string[];
 }
@@ -94,10 +99,18 @@ export function planLoad(
     }
   }
   let values: Record<string, number> = {};
+  let whole: LoadPlan['whole'];
+  const wholes = driver?.wholePresets;
+  const label = (part: string) => midiPartsOf(driver!).find((x) => x.id === part)?.label ?? part;
   if (load.preset !== undefined && parameters.length) {
     const preset = pageOf(load.preset);
     if (!preset) problems.push(`${load.preset} isn’t in the library`);
-    else {
+    else if (wholes?.fits(preset)) {
+      const part = load.part ?? (wholes.parts.length === 1 ? wholes.parts[0] : undefined);
+      if (part === undefined || !wholes.parts.includes(part))
+        problems.push(`${preset.title} loads whole into one of ${title}’s ${wholes.parts.map(label).join(' or ')}: say which`);
+      else whole = { preset: preset.name, title: preset.title, part, label: label(part), says: wholes.says };
+    } else {
       values = presetFor(preset, parameters);
       if (!Object.keys(values).length) problems.push(`${preset.title} sets none of ${title}’s parameters`);
     }
@@ -108,6 +121,7 @@ export function planLoad(
     device: load.device,
     load,
     ...(slot ? { slot } : {}),
+    ...(whole ? { whole } : {}),
     changes: d.changes,
     same: d.same,
     messages,
@@ -141,11 +155,13 @@ export function loadWords(plan: LoadPlan, title: string): string {
   const parts = [
     ...(plan.slot ? [`recalls ${plan.slot.words}`] : []),
     ...(plan.changes.length ? [`sets ${plan.changes.length} parameter${plan.changes.length === 1 ? '' : 's'}`] : []),
-    ...(plan.same.length && !plan.changes.length && !plan.slot ? ['is already as it says'] : []),
+    ...(plan.whole ? [`loads ${plan.whole.title} whole into ${plan.whole.label}`] : []),
+    ...(plan.same.length && !plan.changes.length && !plan.slot && !plan.whole ? ['is already as it says'] : []),
   ];
   const notes = [
     ...(plan.unknown.length ? [`${plan.unknown.length} never known here, so Undo can’t set ${plan.unknown.length === 1 ? 'it' : 'them'} back`] : []),
     ...(plan.unsendable.length ? [`${plan.unsendable.length} only its menu sets, to set on it by hand`] : []),
+    ...(plan.whole ? [plan.whole.says] : []),
   ];
   return `${title} ${parts.join(', then ') || 'has nothing to load'}${notes.length ? ` (${notes.join('; ')})` : ''}.`;
 }

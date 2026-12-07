@@ -213,6 +213,16 @@ export interface Driver {
    */
   readonly parameters?: readonly DeviceParameter[];
   /**
+   * The pages it loads whole into a part, beyond what its parameters reach (cell-universe#93): a Circuit Tracks patch page
+   * into a synth's working memory by SysEx, what the synth played kept first. A setup's `preset` naming one is so loaded.
+   */
+  readonly wholePresets?: {
+    readonly fits: (page: LibraryPage) => boolean;
+    readonly parts: readonly string[];
+    /** What loading one does, in words, for the one question asked. */
+    readonly says: string;
+  };
+  /**
    * How it takes and sends a clock (decision 080): MIDI clock on which jacks and when (a parameter's values), whether it
    * passes on a clock it follows, and its pulse jacks' rates. Absent: nothing known, so a setup's check says so.
    */

@@ -117,6 +117,41 @@ try {
   const jam = await page.evaluate((n) => window.__sent.slice(n), beforeJam);
   if (JSON.stringify(jam) !== JSON.stringify([[0xc1, 4]])) fail.push(`the setup's load sent: ${JSON.stringify(jam)}`);
   await shot(page, '13-jam');
+
+  step(
+    "Jam's Synth 2 then given the library's patch page whole: asked once, Synth 2 read and kept first, one Replace Current Patch, undone by loading back what it played (cell-universe#93)",
+  );
+  const patchTitle = await page
+    .getByLabel("Circuit Tracks · Synth 2 patch's preset")
+    .locator('option')
+    .evaluateAll((os) => os.map((o) => o.textContent).filter((t) => t !== 'No preset'));
+  if (!patchTitle.includes('Initial')) fail.push(`the new patch page offered for Synth 2: ${JSON.stringify(patchTitle)}`);
+  patchTitle.unshift('Initial');
+  await page.getByLabel("Circuit Tracks · Synth 2 patch's preset").selectOption({ label: patchTitle[0] });
+  await page.getByText(`loads ${patchTitle[0]} whole into Synth 2`).waitFor({ timeout: 5000 });
+  const beforeWhole = await page.evaluate(() => window.__sent.length);
+  await page.getByRole('button', { name: 'Load Jam' }).click();
+  await page.getByRole('dialog').getByText(`then loads ${patchTitle[0]} whole into Synth 2`).waitFor({ timeout: 5000 });
+  await page.getByRole('dialog').getByRole('button', { name: 'Load', exact: true }).click();
+  await page.getByText('Loaded Jam.').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(500);
+  const whole = await page.evaluate((n) => window.__sent.slice(n), beforeWhole);
+  const replaces = (ms) => ms.filter((b) => b.length === 350 && b[6] === 0 && b[7] === 1);
+  if (JSON.stringify(whole[0]) !== JSON.stringify([0xc1, 4])) fail.push(`the recall first: ${JSON.stringify(whole[0])}`);
+  if (replaces(whole).length !== 1) fail.push(`one Replace Current Patch into Synth 2, saw ${replaces(whole).length}`);
+  const snapshots = await page.evaluate(async () => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+    const out = [];
+    for await (const [name] of (await dir.getDirectoryHandle('snapshots')).entries()) out.push(name);
+    return out;
+  });
+  if (snapshots.filter((n) => n.endsWith('.md')).length < 2) fail.push(`what Synth 2 played kept as a snapshot first: ${snapshots.join(', ')}`);
+  const beforeUndo = await page.evaluate(() => window.__sent.length);
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(1500);
+  const undone = await page.evaluate((n) => window.__sent.slice(n), beforeUndo);
+  if (replaces(undone).length !== 1) fail.push(`the undo loads back what Synth 2 played, one Replace Current Patch: saw ${replaces(undone).length}`);
+  await shot(page, '14-whole');
 } finally {
   await browser.close();
   process.kill(-vite.pid);
