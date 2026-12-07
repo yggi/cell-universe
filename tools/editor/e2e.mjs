@@ -128,6 +128,8 @@ try {
   await page.getByRole('button', { name: 'Harmonograph' }).click();
   check(await page.getByRole('slider', { name: "The figure's size" }).isVisible(), 'the harmonograph has its size');
   check((await page.getByRole('button', { name: 'Level' }).getAttribute('aria-pressed')) === 'true', 'and levels by default');
+  const tuned = (await page.locator('dialog .figure > p.soft').last().textContent()) ?? '';
+  check(/pitch, 2(19|20|21)\.\d Hz/.test(tuned), `its forks tuned to the take's 220 Hz through its noise: ${tuned.trim()}`);
   await page.getByRole('button', { name: 'The edit' }).click();
   await page.waitForTimeout(1200);
   if (shots) await page.locator('dialog .figure').screenshot({ path: join(shots, 'harmonograph.png') });

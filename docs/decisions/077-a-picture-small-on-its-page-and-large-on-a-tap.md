@@ -16,6 +16,7 @@ The harmonograph drew at its unit size, so a sound at a reasonable level made a 
 4. **What is small is not drawn while the sheet is open**, so a live picture runs once and each control is in one place.
 5. **The sheet is put away by New and Overwrite**, so their toast and its Undo are seen on the page, and by another page.
 6. **The harmonograph is levelled with cell-ui's soft knee by default, at twice its size**, and its sheet has Size (×0.5 to ×4, by octaves), Resonance (cell-ui's `qOf`, Q 15 to 825) and Level, kept for the session.
+7. **A selection's pitch is what half its windows agree on within 50 cents, at a clarity of 0.5** (`src/app/selection-pitch.ts`), no longer a clarity of 0.8: in broadband noise a tone's clarity falls to its share of the power (0.77 at 5 dB above the noise), so a tone in hiss tuned no forks, while noise alone, white or low-passed at 200 Hz, stays under 0.45 and wanders by octaves between windows.
 
 ## Why
 
@@ -31,5 +32,6 @@ The harmonograph drew at its unit size, so a sound at a reasonable level made a 
 
 ## Consequences
 
-- `node tools/editor/e2e.mjs` opens the sheet from the small editor, finds the harmonograph's size and its levelling on, sees New put the sheet away, and tells the overwrite's question from the sheet; `tools/page/e2e.mjs` times the small waveform's first draw and opens the sheet for the analysis; `tools/record/e2e.mjs` opens the sheet before it edits.
+- `src/app/selection-pitch.test.ts` finds a 220 Hz tone in noise 5 dB and 2 dB below it within 5 cents, and none in noise low-passed at 200 Hz or in pink-ish noise.
+- `node tools/editor/e2e.mjs` opens the sheet from the small editor, finds the harmonograph's size and its levelling on, its forks tuned to the take's 220 Hz through its noise, sees New put the sheet away, and tells the overwrite's question from the sheet; `tools/page/e2e.mjs` times the small waveform's first draw and opens the sheet for the analysis; `tools/record/e2e.mjs` opens the sheet before it edits.
 - Record's live pictures and the audio tab's are not changed: Record is a view of its own and the tab is already small.
