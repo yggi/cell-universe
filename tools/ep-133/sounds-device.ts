@@ -10,6 +10,10 @@ export interface Sound {
   name: string;
   pcm: Uint8Array;
   crc?: number;
+  /** What its metadata says: its channels (1 by default), its frames as OS 2.5's `sample.end`, its format (`s16`). */
+  channels?: number;
+  end?: number;
+  format?: string;
   /** Answers STAT for another node, as a device in an unexpected state might. */
   badStat?: boolean;
 }
@@ -60,7 +64,7 @@ export class SoundsDevice extends FakeDevice {
     }
     if (p[0] === FileOp.METADATA && p[1] === 0x02) {
       const s = this.sounds.find((x) => x.node === u16(2));
-      const doc = `{"channels":1,"samplerate":46875,"format":"s16","name":${JSON.stringify(s?.name ?? '')}${s?.crc === undefined ? '' : `,"crc":${s.crc}`}}\0`;
+      const doc = `{"channels":${s?.channels ?? 1},"samplerate":46875,"format":"${s?.format ?? 's16'}","name":${JSON.stringify(s?.name ?? '')}${s?.crc === undefined ? '' : `,"crc":${s.crc}`}${s?.end === undefined ? '' : `,"sample.start":0,"sample.end":${s.end}`}}\0`;
       return [...be16(u16(4)), ...(u16(4) === 0 ? [...doc].map((c) => c.charCodeAt(0)) : [])];
     }
     if (p[0] === FileOp.GET && p[1] === 0x00) {

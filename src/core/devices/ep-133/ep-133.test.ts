@@ -2,6 +2,8 @@ import { Cmd, FileOp, parseMessage, Session, type Transport } from '@yggi/ep133-
 import { FakeDevice } from '@yggi/ep133-sysex/testing';
 import { ramp, SoundsDevice, type Sound } from '../../../../tools/ep-133/sounds-device';
 import { describe, expect, it } from 'vitest';
+import { decodeWav } from '../../wav';
+import { slotLayout } from './driver';
 import { isSnapshot, readEntry, readLibrary, FORMAT, type DevicePage, type LibraryPage } from '../../format/library';
 import { devicePage, discover, EP_133_DRIVER, keptFrom, readEp133, snapshotFiles, type Link, type Progress, type ReadOptions } from '../index';
 
@@ -156,6 +158,50 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
         { slot: '205', item: `sha256:${snare}`, name: 'Snare / Rim' },
       ],
     });
+  });
+
+  it('pulls a stereo slot beside a mono one, each as its metadata and its size say', async () => {
+    // a stereo slot's bytes as interleaved left and right: 60 frames, the left rising, the right falling
+    const frames = 60;
+    const pcm = new Uint8Array(frames * 4);
+    const v = new DataView(pcm.buffer);
+    for (let i = 0; i < frames; i++) (v.setInt16(i * 4, i * 100, true), v.setInt16(i * 4 + 2, -i * 100, true));
+    const sounds = [
+      { node: 1, name: 'mono kick', pcm: ramp(80, 7), end: 80 },
+      { node: 2, name: 'stereo pad', pcm, channels: 2, end: frames },
+    ];
+    const state = await read(new SoundsDevice(sounds), { download: true });
+    expect(state.problems).toEqual([]);
+    expect(state.held.map((h) => h.audio)).toEqual([
+      { rate: 46875, channels: 1, bits: 16, frames: 80 },
+      { rate: 46875, channels: 2, bits: 16, frames },
+    ]);
+    const wav = decodeWav(state.held[1]!.bytes);
+    if ('problem' in wav) throw new Error(wav.problem);
+    expect(wav.channels).toHaveLength(2);
+    expect(Math.round(wav.channels[0]![10]! * 32768)).toBe(1000);
+    expect(Math.round(wav.channels[1]![10]! * 32768)).toBe(-1000);
+  });
+
+  it('says where a slot’s metadata and its size disagree, and refuses a format it does not know', async () => {
+    const sounds = [
+      { node: 1, name: 'said mono', pcm: ramp(100, 3), end: 50 },
+      { node: 2, name: 'floaty', pcm: ramp(40, 3), format: 'f32' },
+    ];
+    const state = await read(new SoundsDevice(sounds), { download: true });
+    expect(state.problems).toEqual([
+      'slot 001: its metadata says 1 channel, but its 200 bytes hold its 50 frames as 2; read as 1',
+      'slot 002: its format is f32, not s16, so it is not read',
+    ]);
+    expect(state.held.map((h) => [h.slot, h.audio?.channels])).toEqual([['001', 1]]);
+  });
+
+  it('reads a slot’s layout from its metadata, its size where the metadata is silent', () => {
+    expect(slotLayout({ channels: 2, format: 's16' }, 400)).toEqual({ channels: 2 });
+    expect(slotLayout({ 'sample.end': 100 }, 400)).toEqual({ channels: 2 });
+    expect(slotLayout({ 'sample.end': 100 }, 200)).toEqual({ channels: 1 });
+    expect(slotLayout(null, 200)).toEqual({ channels: 1 });
+    expect(slotLayout({ channels: 6 }, 200).problem).toMatch(/6 channels/);
   });
 
   it('pulls again only what changed, and keeps nothing the library holds', async () => {
