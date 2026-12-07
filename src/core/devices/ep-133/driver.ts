@@ -69,6 +69,26 @@ export async function readEp133(link: Link, options: ReadOptions = {}): Promise<
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
+/**
+ * How a slot's bytes are laid out, from its metadata (ep133-sysex docs/protocol/metadata-schemas.md @ v0.3.0, read): its
+ * `channels` (1 or 2), checked against OS 2.5's `sample.end`, the slot's frames, so a size that holds `end` frames of the
+ * other count is said, not guessed at; its `format`, `s16` the only one documented, any other refused. A stereo slot's
+ * bytes are taken as interleaved left and right, as a WAV's are: nothing documents it (cell-universe#119).
+ */
+export function slotLayout(fields: Record<string, unknown> | null | undefined, size: number): { readonly channels: 1 | 2; readonly problem?: string } {
+  const format = fields?.['format'];
+  if (typeof format === 'string' && format !== 's16') return { channels: 1, problem: `its format is ${format}, not s16, so it is not read` };
+  const said = num(fields?.['channels']);
+  const end = num(fields?.['sample.end']);
+  const bySize = end && end > 0 ? size / (2 * end) : undefined;
+  const channels = said === 2 ? 2 : 1;
+  if (said !== undefined && said !== 1 && said !== 2) return { channels, problem: `its metadata says ${said} channels; read as ${channels}` };
+  if ((bySize === 1 || bySize === 2) && said !== undefined && bySize !== said)
+    return { channels, problem: `its metadata says ${said} channel${said === 1 ? '' : 's'}, but its ${size} bytes hold its ${end} frames as ${bySize}; read as ${channels}` };
+  if (said === undefined && (bySize === 1 || bySize === 2)) return { channels: bySize };
+  return { channels };
+}
+
 interface Named {
   readonly node: number;
   readonly size: number;
@@ -120,13 +140,16 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
     const rate = num(md.fields?.['samplerate']);
     const crc = md.fields?.['crc'];
     if (!md.fields) unread.push(ep133Slot(e.node));
+    const layout = slotLayout(md.fields, e.size);
+    if (layout.problem) problems.push(`slot ${ep133Slot(e.node)}: ${layout.problem}`);
+    if (layout.problem?.includes('not read')) continue;
     named.push({
       node: e.node,
       size: e.size,
       ...(name ? { name } : {}),
       ...(typeof crc === 'number' || (typeof crc === 'string' && crc) ? { crc: String(crc) } : {}),
       rate: rate && Number.isInteger(rate) && rate > 0 ? rate : NATIVE_RATE,
-      channels: num(md.fields?.['channels']) === 2 ? 2 : 1,
+      channels: layout.channels,
     });
     onProgress?.({ phase: 'naming', done: i + 1, total: toName.length, current: label(e.node, name) });
   }

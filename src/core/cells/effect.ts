@@ -33,14 +33,23 @@ export function effectPiece(e: Effect, sound = EFFECT_SOUND): string {
 /** Samples at the end below this (about −80 dB) are the tail's silence. */
 const SILENT = 1e-4;
 
-/** A render's channels as one, its tail's silence cut, never shorter than `least` frames. */
-export function effectTrimmed(channels: readonly Float32Array[], least: number): Float32Array {
+/**
+ * A render's channels as the sound's were (decision 086): a stereo sound's two kept, a mono one's folded back into one
+ * (cells places a mono sound in the middle of its pair); the tail's silence, where every channel is silent, cut, never
+ * shorter than `least` frames.
+ */
+export function effectTrimmed(channels: readonly Float32Array[], least: number, count = 1): Float32Array[] {
   const n = channels[0]?.length ?? 0;
-  const mono = new Float32Array(n);
-  for (const c of channels) for (let i = 0; i < n; i++) mono[i]! += c[i]! / channels.length;
+  let out: Float32Array[];
+  if (count >= 2 && channels.length >= 2) out = channels.slice(0, count).map((c) => c);
+  else {
+    const mono = new Float32Array(n);
+    for (const c of channels) for (let i = 0; i < n; i++) mono[i]! += c[i]! / channels.length;
+    out = [mono];
+  }
   let end = n;
-  while (end > least && Math.abs(mono[end - 1]!) < SILENT) end--;
-  return mono.slice(0, end);
+  while (end > least && out.every((c) => Math.abs(c[end - 1]!) < SILENT)) end--;
+  return out.map((c) => c.slice(0, end));
 }
 
 /**

@@ -9,6 +9,7 @@ import type { YamlValue } from '../format/yaml';
 import { embed, linkTo, type ItemPage, type Recipe } from '../format/library';
 import { slug, type LibraryFile, freeName, folderOf } from '../format/names';
 import { normalTags } from './pages';
+import { readWavInfo } from '../wav';
 
 /** A recipe as a page writes it: its edits that change something, in a fixed order; none when it changes nothing. */
 export function recipeValue(recipe: Recipe, frames?: number): { readonly [key: string]: YamlValue } | undefined {
@@ -178,7 +179,7 @@ export function bouncedPage(
     attachment: file,
     hash: wav.hash,
     rate: wav.rate,
-    channels: 1,
+    channels: channelsOf(wav.bytes),
     bits: wav.bits ?? 16,
     frames: wav.frames,
   };
@@ -193,6 +194,12 @@ export function bouncedPage(
     { path: `${name}.md`, data: writePage({ frontmatter: fm, body, fenced: true }) },
   ];
 }
+
+/** A bounce's channels, as its file says: a stereo edit kept stereo (decision 086). */
+const channelsOf = (bytes: Uint8Array): number => {
+  const i = readWavInfo(bytes);
+  return 'problem' in i ? 1 : i.channels;
+};
 
 /**
  * A recording overwritten by its edit bounced (decision 075): its page keeps every key and its prose, its file the new
@@ -215,7 +222,7 @@ export function overwrittenPage(
     attachment,
     hash: wav.hash,
     rate: wav.rate,
-    channels: 1,
+    channels: channelsOf(wav.bytes),
     bits: wav.bits ?? 16,
     frames: wav.frames,
   };

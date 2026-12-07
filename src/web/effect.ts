@@ -12,6 +12,7 @@ import {
   partedRecipe,
   readWavInfo,
   render,
+  type ChannelsOut,
   type Depth,
   type Recipe,
   type Rendition,
@@ -19,7 +20,7 @@ import {
 } from '../core';
 import { effectOf } from './cells/client';
 
-/** The source through its recipe's edits and effect at its own rate, 32-bit float, mono; the recipe left to apply after. */
+/** The source through its recipe's edits and effect at its own rate, 32-bit float, its channels kept (decision 086); the recipe left to apply after. */
 export async function throughEffect(source: Uint8Array, recipe: Recipe): Promise<{ readonly wav: Uint8Array; readonly rest: Recipe } | { readonly problem: string }> {
   const { before, effect, after } = partedRecipe(recipe);
   if (!effect) return { wav: source, rest: recipe };
@@ -30,13 +31,16 @@ export async function throughEffect(source: Uint8Array, recipe: Recipe): Promise
   const r = await effectOf(effectPiece(effect), { [EFFECT_SOUND]: pre.wav }, info.rate, pre.frames / info.rate, EFFECT_TAIL);
   const decoded = decodeWav(r.wav);
   if ('problem' in decoded) return decoded;
-  return { wav: encodeWavFloat32([effectTrimmed(decoded.channels, pre.frames)], decoded.rate), rest: after };
+  return { wav: encodeWavFloat32(effectTrimmed(decoded.channels, pre.frames, info.channels), decoded.rate), rest: after };
 }
 
-/** A bounce of a recipe with or without an effect: `bounced`, the effect rendered by cells first where there is one. */
-export async function bouncedThrough(source: Uint8Array, recipe: Recipe, rate: number, depth: Depth): Promise<Rendition | { readonly problem: string }> {
+/**
+ * A bounce of a recipe with or without an effect: `bounced`, the effect rendered by cells first where there is one; its
+ * channels kept unless `out` folds them into one or takes one side (decision 086).
+ */
+export async function bouncedThrough(source: Uint8Array, recipe: Recipe, rate: number, depth: Depth, out?: ChannelsOut): Promise<Rendition | { readonly problem: string }> {
   const t = await throughEffect(source, recipe);
-  return 'problem' in t ? t : bounced(t.wav, t.rest, rate, depth);
+  return 'problem' in t ? t : bounced(t.wav, t.rest, rate, depth, out);
 }
 
 /** A rendition of a recipe with or without an effect: `render`, the effect rendered by cells first where there is one. */

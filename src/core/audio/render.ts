@@ -7,7 +7,8 @@
  */
 
 import { recipeKey, type Curve, type EnvelopePoint, type Recipe } from '../format/library';
-import { decodeWav, encodeWav16, encodeWav24, encodeWavFloat32, monoOf } from '../wav';
+import { decodeWav, encodeWav16, encodeWav16Channels, encodeWav24, encodeWavFloat32, monoOf } from '../wav';
+import { channelsOut, KEEP, type ChannelsOut } from './stereo';
 import { FILTER, resample } from './resample';
 import { SAMPLE_RATE } from '../circuit/pack';
 
@@ -113,15 +114,34 @@ export type Depth = 'float32' | 'pcm24' | 'pcm16';
 export const BITS: Record<Depth, number> = { float32: 32, pcm24: 24, pcm16: 16 };
 
 /**
- * A bounce (decision 029): the rendition's steps to `rate`, the same mono samples a rendition rounds, written at `depth`
- * rather than 16 bits: 32-bit float keeps every sample as it came, a gain past full scale too, with nothing clipped.
+ * A bounce (decision 029): the rendition's steps to `rate` written at `depth` rather than 16 bits: 32-bit float keeps
+ * every sample as it came, a gain past full scale too, with nothing clipped. Its channels are kept, a stereo recording
+ * staying stereo, unless `out` folds them to mono with a pan or takes one side (decision 086); mono, it is the
+ * rendition's samples.
  */
-export function bounced(wav: Uint8Array, recipe: Recipe, rate: number, depth: Depth): Rendition | { readonly problem: string } {
-  const out = rendered(wav, recipe, rate);
-  if ('problem' in out) return out;
-  if (depth === 'float32') return { wav: encodeWavFloat32([out.samples], rate), frames: out.samples.length, clipped: 0 };
-  const { bytes, clipped } = depth === 'pcm24' ? encodeWav24([out.samples], rate) : encodeWav16(out.samples, rate);
-  return { wav: bytes, frames: out.samples.length, clipped };
+export function bounced(wav: Uint8Array, recipe: Recipe, rate: number, depth: Depth, out: ChannelsOut = KEEP): Rendition | { readonly problem: string } {
+  const decoded = decodeWav(wav);
+  if ('problem' in decoded) return decoded;
+  const shaped = applyRecipeChannels(decoded.channels, recipe);
+  if ('problem' in shaped) return shaped;
+  // its channels kept, folded or one taken (decision 086), then each resampled, normalised together and its gain
+  const chs = channelsOut(shaped, out).map((c) => resample(c, decoded.rate, rate, FILTER));
+  if (recipe.normalise) {
+    let peak = 0;
+    for (const c of chs) for (const v of c) peak = Math.max(peak, Math.abs(v));
+    if (peak > 0) {
+      const k = 32767 / 32768 / peak;
+      for (const c of chs) for (let i = 0; i < c.length; i++) c[i]! *= k;
+    }
+  }
+  if (recipe.gain) {
+    const k = 10 ** (recipe.gain / 20);
+    for (const c of chs) for (let i = 0; i < c.length; i++) c[i]! *= k;
+  }
+  const frames = chs[0]?.length ?? 0;
+  if (depth === 'float32') return { wav: encodeWavFloat32(chs, rate), frames, clipped: 0 };
+  const { bytes, clipped } = depth === 'pcm24' ? encodeWav24(chs, rate) : encodeWav16Channels(chs, rate);
+  return { wav: bytes, frames, clipped };
 }
 
 /** The rendition's steps before its samples are written: mono, the recipe, resampled to `rate`, normalised, its gain. */

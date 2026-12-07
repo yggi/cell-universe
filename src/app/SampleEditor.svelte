@@ -45,6 +45,7 @@
     onsets,
     peaksOf,
     peaksTake,
+    readStereo,
     recipeChanges,
     recipeKey,
     revertChange,
@@ -54,6 +55,7 @@
     soundingSpan,
     suggestNames,
     takePeaks,
+    type ChannelsOut,
     type Curve,
     type Depth,
     type Features,
@@ -65,14 +67,14 @@
     type Recipe,
     type SliceInfo,
   } from '../core';
-  import { renderedThrough } from '../web/effect';
+  import { bouncedThrough, renderedThrough } from '../web/effect';
   import { keepPeaks } from '../web/peaks';
   import { play, playbackTap, playhead, stop } from './audio';
   import { dialogs } from './dialogs.svelte';
   import { pictures } from './pictures.svelte';
   import { settings } from './settings.svelte';
   import { declaredSettings } from './contrib';
-  import { bounce, chop, chopBounced, overwriteFile, overwriteRecipe, saveEdit } from './edits.svelte';
+  import { bounce, chop, chopBounced, overwriteFile, overwriteRecipe, saveEdit, splitSides } from './edits.svelte';
   import { pinch } from './pinch';
   import TrimGrips from './TrimGrips.svelte';
   import CutLayer from './editor/CutLayer.svelte';
@@ -94,12 +96,31 @@
     if ('problem' in d || !d.channels.length) return null;
     const n = d.channels[0]!.length;
     // a mono file is its own mix: no copy, as a take's is (a 300 s take opens without one, #15)
-    return { rate: d.rate, frames: n, mono: monoOf(d.channels) };
+    return { rate: d.rate, frames: n, mono: monoOf(d.channels), channels: d.channels };
   });
   /** The take the views draw, with the kept peaks as its waveform's blocks when they were kept for it (#27). */
   const take = $derived(decoded ? { channels: [decoded.mono], sampleRate: decoded.rate, peaks: [takePeaks(peaks, decoded.frames, decoded.rate)] } : null);
   const frames = $derived(decoded?.frames ?? 1);
   const rate = $derived(decoded?.rate ?? 48000);
+  /** The file's channels: a stereo edit stays stereo unless the bounce folds it or takes a side (decision 086). */
+  const channels = $derived(decoded?.channels.length ?? page.channels ?? 1);
+  /** Each side as a take of its own, for the left and right lanes. */
+  const sidesTake = $derived(decoded && channels > 1 ? { channels: [...decoded.channels], sampleRate: decoded.rate } : null);
+  /** What the two sides are, read once the file is: the same sound, one side silent, two voices, or a stereo picture. */
+  const reading = $derived(decoded && channels === 2 ? readStereo(decoded.channels[0]!, decoded.channels[1]!, decoded.rate) : undefined);
+  /** What a bounce writes of the channels. */
+  let out = $state<ChannelsOut>({ to: 'keep' });
+  const outCount = $derived(out.to === 'keep' ? channels : 1);
+  const OUTS: Record<ChannelsOut['to'], string> = { keep: 'Both, stereo', mono: 'Mono, by a pan', left: 'The left alone', right: 'The right alone' };
+  const outWord = $derived(channels < 2 ? '' : out.to === 'keep' ? 'stereo' : out.to === 'mono' ? `mono${out.pan ? ` ${panWord(out.pan)}` : ''}` : `${out.to} alone`);
+  function panWord(p: number): string {
+    return Math.abs(p) < 0.005 ? 'C' : `${p < 0 ? 'L' : 'R'}${Math.round(Math.abs(p) * 100)}`;
+  }
+  /** A choice of channels is a bounce's: a recipe keeps the file as it is. */
+  function setOut(o: ChannelsOut) {
+    out = o;
+    if (o.to !== 'keep') keep = 'bounce';
+  }
 
   // the draft: the page's recipe until it is changed here
   let draft = $state<Recipe>({});
@@ -129,7 +150,7 @@
   /** The seconds shown, shared by the waveform and the spectrogram. */
   let view = $state<[number, number]>([0, 1]);
   /** The picture under the waveform: the take's spectrogram or scalogram, the spectrum of what plays, or the harmonograph. */
-  let under = $state<'spectrogram' | 'scalogram' | 'spectrum' | 'harmonograph' | 'none'>(settings.get('editor-picture') as 'spectrogram');
+  let under = $state<'spectrogram' | 'scalogram' | 'spectrum' | 'harmonograph' | 'sides' | 'none'>(settings.get('editor-picture') as 'spectrogram');
   let tap = $state.raw(playbackTap());
   let title = $state('');
   /** A bounce's rate, when it resamples (decision 029): 0 keeps the file's own. */
@@ -400,7 +421,9 @@
     // where it plays from, read now: the page may be another by the time it is rendered
     const from = recipe.reverse ? Number.NaN : sec(recipe.start ?? 0); // reversed, it has no place in the recording's time
     try {
-      const r = await renderedThrough(wav, recipe, { rate: (keep === 'bounce' && resampleTo) || rate });
+      // a stereo file heard in stereo, as its bounce would be: folded or a side alone where the bounce says so
+      const to = (keep === 'bounce' && resampleTo) || rate;
+      const r = channels > 1 ? await bouncedThrough(wav, recipe, to, 'float32', keep === 'bounce' ? out : undefined) : await renderedThrough(wav, recipe, { rate: to });
       if ('problem' in r) session.problems = [r.problem];
       else await play(r.wav, from);
     } catch (e) {
@@ -443,13 +466,13 @@
     const t = title.trim();
     open = false; // its toast and its Undo on the page
     if (cuts.length && keep === 'recipe') chop(page, parts);
-    else if (cuts.length) chopBounced(page, parts, resampleTo || undefined, depth);
+    else if (cuts.length) chopBounced(page, parts, resampleTo || undefined, depth, out);
     else if (keep === 'recipe') saveEdit(page, draft, t);
-    else bounce(page, draft, t, resampleTo || undefined, depth);
+    else bounce(page, draft, t, resampleTo || undefined, depth, out);
   }
   const canNew = $derived(!session.busy && !!title.trim() && (cuts.length ? parts.length > 0 : keep === 'bounce' || dirty));
   /** Whether Overwrite would change anything: a recipe that differs, or a file the edit, the rate or the depth makes anew. */
-  const overwrites = $derived(!cuts.length && (keep === 'recipe' ? dirty : dirty || !!resampleTo || BITS[depth] !== page.bits || (page.channels ?? 1) !== 1));
+  const overwrites = $derived(!cuts.length && (keep === 'recipe' ? dirty : dirty || !!resampleTo || BITS[depth] !== page.bits || outCount !== (page.channels ?? 1)));
   async function overwrite() {
     if (keep === 'recipe') {
       open = false;
@@ -468,8 +491,25 @@
       if (a.optedOut && s) await settings.set(s, false);
     }
     open = false;
-    overwriteFile(page, draft, resampleTo || undefined, depth);
+    overwriteFile(page, draft, resampleTo || undefined, depth, out);
   }
+
+  /** The edit's two sides, each a mono recording of its own. */
+  function split() {
+    if (session.busy || channels < 2) return;
+    open = false;
+    splitSides(page, draft, title.trim() || page.title, resampleTo || undefined, depth);
+  }
+  /** What the reading suggests, as one action, where it suggests one. */
+  const suggestion = $derived(
+    reading?.kind === 'dual'
+      ? { say: 'Two voices: split them', act: split }
+      : reading?.kind === 'mono'
+        ? { say: 'The same in both: fold to mono', act: () => setOut({ to: 'mono' }) }
+        : reading?.kind === 'one-sided'
+          ? { say: `Take the ${reading.balanceDb > 0 ? 'left' : 'right'} alone`, act: () => setOut({ to: reading.balanceDb > 0 ? 'left' : 'right' }) }
+          : undefined,
+  );
 
   /** What the draft does, in a few words: for the page's small editor and the sheet's foot. */
   const doing = $derived(
@@ -491,14 +531,14 @@
       ? `${parts.length} ${keep === 'recipe' ? 'recording' : 'file'}${parts.length === 1 ? '' : 's'}${keep === 'recipe' ? ', each a recipe over this file' : `${resampleTo ? ` at ${kHz(resampleTo)}` : ''}, ${DEPTHS[depth]}`}`
       : keep === 'recipe'
         ? `a recording beside ${page.title}, its own recipe over this file`
-        : `a file of its own${resampleTo ? ` at ${kHz(resampleTo)}` : ''}, ${DEPTHS[depth]}`,
+        : `a file of its own${resampleTo ? ` at ${kHz(resampleTo)}` : ''}, ${DEPTHS[depth]}${outWord ? `, ${outWord}` : ''}`,
   );
   const overwriteSays = $derived(
     cuts.length
       ? 'Cuts make new recordings: clear them to overwrite'
       : keep === 'recipe'
         ? `${page.title}'s recipe replaced; its file as it is`
-        : `${page.title}'s file replaced by the edit, ${DEPTHS[depth]}`,
+        : `${page.title}'s file replaced by the edit, ${DEPTHS[depth]}${outWord ? `, ${outWord}` : ''}`,
   );
 
   /** A command by name, from a key now, a MIDI binding later; a value 0 to 1 for a knob's. */
@@ -558,7 +598,7 @@
     };
   });
   /** One of the small menus at the foot or the top, open; closed by a tap elsewhere. */
-  let menu = $state<'keep' | 'keys' | 'marks' | undefined>(undefined);
+  let menu = $state<'keep' | 'keys' | 'marks' | 'channels' | undefined>(undefined);
   $effect(() => {
     if (!menu) return;
     const away = (e: PointerEvent) => !(e.target as Element).closest('.pop') && (menu = undefined);
@@ -593,7 +633,7 @@
     />
   {/snippet}
   {#snippet edit(g: Geometry, labels = false)}
-    {#if labels && shade}<HueLayer {g} mono={decoded!.mono} {rate} />{/if}
+    {#if labels && shade}<HueLayer {g} mono={under === 'sides' ? decoded!.channels[0]! : decoded!.mono} {rate} />{/if}
     {#if !(labels && shaping)}{@render hull(g, false, labels)}{/if}
     <Region
       {g}
@@ -637,6 +677,20 @@
   {#snippet waveEdit(g: Geometry)}{@render edit(g, true)}{/snippet}
   {#snippet underEdit(g: Geometry)}{@render edit(g, false)}{/snippet}
   {#snippet peekEdit(g: Geometry)}{@render hull(g, false)}{/snippet}
+  {#snippet outChoice()}
+    <label>
+      <span class="label">Channels</span>
+      <select value={out.to} onchange={(e) => setOut(e.currentTarget.value === 'mono' ? { to: 'mono', pan: 0 } : { to: e.currentTarget.value as 'keep' })} aria-label="Channels">
+        {#each Object.entries(OUTS) as [o, name] (o)}<option value={o}>{name}</option>{/each}
+      </select>
+    </label>
+    {#if out.to === 'mono'}
+      <label>
+        <span class="label">Pan <span class="num">{panWord(out.pan ?? 0)}</span></span>
+        <Slider min={-1} max={1} step="0.01" value={out.pan ?? 0} oninput={(v) => setOut({ to: 'mono', pan: v })} aria-label="The fold's pan" />
+      </label>
+    {/if}
+  {/snippet}
   <Expand bind:open label="{page.title}, edited" fill>
     {#snippet peek()}
       <div class="peek-wave">
@@ -727,6 +781,37 @@
               </div>
             {/if}
           </div>
+          {#if channels > 1}
+            <div class="pop">
+              <button
+                class="ghost"
+                class:hint={!!suggestion}
+                aria-label="Channels"
+                aria-expanded={menu === 'channels'}
+                onclick={() => (menu = menu === 'channels' ? undefined : 'channels')}
+                title={reading ? `Stereo: ${reading.why}` : 'Stereo'}
+              >
+                <Icon name="stereo" /><span class="wide">{out.to === 'keep' ? 'Stereo' : out.to === 'mono' ? 'Mono' : out.to === 'left' ? 'Left' : 'Right'}</span>{#if suggestion}<i
+                    class="dot"
+                  ></i>{/if}
+              </button>
+              {#if menu === 'channels'}
+                <div class="menu down channels-menu" role="dialog" aria-label="Channels">
+                  {#if reading}<p class="soft note reading">{reading.why[0]!.toUpperCase() + reading.why.slice(1)}.</p>{/if}
+                  {#if suggestion}<button class="suggest" onclick={() => (suggestion.act(), suggestion.act !== split || (menu = undefined))}>
+                      <Icon name="sparkle" />{suggestion.say}
+                    </button>{/if}
+                  {@render outChoice()}
+                  <button class="ghost" onclick={split} disabled={session.busy} title="Two recordings beside this one, the left and the right each a mono file">
+                    Split into left and right
+                  </button>
+                  <label class="check">
+                    <input type="checkbox" checked={under === 'sides'} onchange={(e) => (under = e.currentTarget.checked ? 'sides' : 'spectrogram')} />Show each side
+                  </label>
+                </div>
+              {/if}
+            </div>
+          {/if}
           <select
             class="workflow"
             aria-label="Workflow"
@@ -749,6 +834,7 @@
               <option value="scalogram">Scalogram</option>
               <option value="spectrum">Spectrum</option>
               <option value="harmonograph">Harmonograph</option>
+              {#if channels > 1}<option value="sides">Left and right</option>{/if}
               <option value="none">Waveform alone</option>
             </select>
           </label>
@@ -774,9 +860,19 @@
         <div class="pics" class:alone={under === 'none'} class:figure-row={under === 'harmonograph'}>
           <!-- svelte-ignore a11y_no_static_element_interactions (a pointer's shortcut: C cuts by keyboard) -->
           <div class="wave" use:pinch={pinching} ondblclick={cutAtPointer}>
-            <Waveform take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={waveEdit} onframe={waveDrawn} />
+            {#if under === 'sides' && sidesTake}
+              <Waveform take={sidesTake} channel={0} playhead={at} bind:view look={pictures.look} label="{page.title}'s left" overlay={waveEdit} onframe={waveDrawn} />
+              <span class="side-name" aria-hidden="true">L</span>
+            {:else}
+              <Waveform take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={waveEdit} onframe={waveDrawn} />
+            {/if}
           </div>
-          {#if under === 'spectrogram'}
+          {#if under === 'sides' && sidesTake}
+            <div class="graph" use:pinch={pinching}>
+              <Waveform take={sidesTake} channel={1} playhead={at} bind:view look={pictures.look} label="{page.title}'s right" overlay={underEdit} />
+              <span class="side-name" aria-hidden="true">R</span>
+            </div>
+          {:else if under === 'spectrogram'}
             <div class="graph" use:pinch={pinching}>
               <Spectrograph
                 take={take!}
@@ -1113,8 +1209,12 @@
             </div>
             {#if keep === 'bounce'}
               <div class="pop">
-                <button class="opts" aria-expanded={menu === 'keep'} onclick={() => (menu = menu === 'keep' ? undefined : 'keep')} title="The bounce's rate and depth">
-                  <span class="num">{kHz(resampleTo || rate)} · {depth === 'float32' ? '32f' : depth === 'pcm24' ? '24' : '16'}</span><Icon name="down" />
+                <button class="opts" aria-expanded={menu === 'keep'} onclick={() => (menu = menu === 'keep' ? undefined : 'keep')} title="The bounce's rate, depth and channels">
+                  <span class="num">
+                    {kHz(resampleTo || rate)} · {depth === 'float32' ? '32f' : depth === 'pcm24' ? '24' : '16'}{channels > 1
+                      ? ` · ${out.to === 'keep' ? 'st' : out.to === 'mono' ? 'mono' : out.to[0]!.toUpperCase()}`
+                      : ''}
+                  </span><Icon name="down" />
                 </button>
                 {#if menu === 'keep'}
                   <div class="menu up" role="dialog" aria-label="The bounce">
@@ -1131,6 +1231,7 @@
                         {#each Object.entries(DEPTHS) as [d, name] (d)}<option value={d}>{name}</option>{/each}
                       </select>
                     </label>
+                    {#if channels > 1}{@render outChoice()}{/if}
                   </div>
                 {/if}
               </div>
@@ -1290,7 +1391,19 @@
   }
   .graph {
     min-height: 0;
+    position: relative;
     border-top: 1px solid var(--line);
+  }
+  .side-name {
+    position: absolute;
+    top: 0.3rem;
+    left: 0.4rem;
+    padding: 0 0.3rem;
+    border-radius: 3px;
+    font: 600 0.68rem/1.2rem var(--mono);
+    color: var(--soft);
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+    pointer-events: none;
   }
   .graph .blank {
     margin: 0;
@@ -1721,6 +1834,26 @@
     width: 16rem;
     gap: 0.35rem;
   }
+  .channels-menu {
+    width: 18rem;
+    gap: 0.5rem;
+  }
+  .channels-menu .reading {
+    line-height: 1.35;
+  }
+  .suggest {
+    justify-content: flex-start;
+    gap: 0.4rem;
+    border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+    color: var(--accent);
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    align-self: flex-start;
+  }
   .menu label.check {
     flex-direction: row;
     align-items: center;
@@ -1828,7 +1961,8 @@
       width: 7.2rem;
     }
     /* the marks' menu across the sheet, whatever button it hangs from */
-    .menu.marks-menu {
+    .menu.marks-menu,
+    .menu.channels-menu {
       position: fixed;
       left: 16px;
       right: 16px;
