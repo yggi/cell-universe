@@ -124,7 +124,7 @@ try {
       throw new Error(`no recording 15 s after arming; the status reads: ${await status.allTextContents()}`, { cause: e });
     });
   await page
-    .locator('.layer .writing')
+    .locator('.flow .writing')
     .first()
     .waitFor({ timeout: 5000 })
     .catch(() => fail.push('the take under way is not drawn'));
