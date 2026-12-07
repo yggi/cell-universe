@@ -67,7 +67,9 @@ export function discover(ports: { readonly inputs: readonly Port[]; readonly out
   // which of the ports of its list sharing its name a port is
   const nth = (list: readonly Port[], p: Port) => list.filter((q) => q.name === p.name).indexOf(p);
   const matches = (p: Port, list: readonly Port[], pattern: PortPattern) =>
-    fitsPort(pattern, p.name, p.manufacturer) && (pattern.nth === undefined || nth(list, p) === pattern.nth);
+    fitsPort(pattern, p.name, p.manufacturer) &&
+    (pattern.nth === undefined || nth(list, p) === pattern.nth) &&
+    (pattern.alike === undefined || list.filter((q) => q.name === p.name).length === pattern.alike);
   for (const driver of drivers)
     for (const pattern of driver.ports) {
       for (const output of ports.outputs) {

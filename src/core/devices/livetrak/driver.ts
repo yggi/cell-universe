@@ -25,11 +25,18 @@ function liveTrak(m: LiveTrak): Driver {
     ports: [
       { pattern: new RegExp(`^${m.model} Mixer Control Port\\b`), seen: `${M}: "USB MIDI port overview", macOS` },
       { pattern: new RegExp(`^MIDI(?:IN|OUT)2 \\(ZOOM ${m.model}\\)$`), seen: `${M}: "USB MIDI port overview", Windows` },
-      // Android names all three by the product, `L6max`; the control port taken as the second, as Windows numbers it (MIDIIN2)
+      // Android names each port by the product, `L6max` (Windows' first port is `ZOOM L6max`, the jacks'): of three, the control port taken as the second, as Windows numbers it (MIDIIN2)
       {
-        pattern: new RegExp(`^(?:ZOOM )?${m.model}$`),
+        pattern: new RegExp(`^${m.model}$`),
         nth: 1,
-        seen: `the owner's L6max on Chrome for Android, 2026-12-07: every port named "L6max" (cell-universe#60); which is the control port inferred from ${M}'s Windows order, not yet seen`,
+        alike: 3,
+        seen: `the owner's L6max on Chrome for Android, 2026-12-07: its ports named "L6max" (cell-universe#60); which is the control port inferred from ${M}'s Windows order, not yet seen`,
+      },
+      // and should Android list one port alone, that one, whichever of the three it is: to be seen (cell-universe#60)
+      {
+        pattern: new RegExp(`^${m.model}$`),
+        alike: 1,
+        seen: `the owner's L6max on Chrome for Android, 2026-12-07: one name "L6max" listed; whether it is one port or three, and which, not yet seen against ${M}`,
       },
     ],
     // "In Audio Devices, select “ZOOM L6max”" (macOS); Windows' and other systems' labels not stated

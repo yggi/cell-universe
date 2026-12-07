@@ -49,6 +49,19 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
       ],
     });
     expect(android.map((f) => [f.driver.id, f.name, f.input?.id, f.output?.id])).toEqual([['zoom-livetrak-l6max', 'L6max', 'i2', 'o2']]);
+    // or one port alone, that one
+    const lone = discover({ inputs: [{ id: 'i1', name: 'L6max' }], outputs: [{ id: 'o1', name: 'L6max' }] });
+    expect(lone.map((f) => [f.driver.id, f.input?.id, f.output?.id])).toEqual([['zoom-livetrak-l6max', 'i1', 'o1']]);
+    // two alike fit neither: which would be a guess
+    expect(
+      discover({
+        inputs: [],
+        outputs: [
+          { id: 'o1', name: 'L6max' },
+          { id: 'o2', name: 'L6max' },
+        ],
+      }),
+    ).toEqual([]);
     // its page named for the mixer, not its port, the port kept to find it again
     const file = devicePage({ midi: mac[0]! }, '2026-12-06T00:00:00Z');
     expect(file.path).toBe('devices/livetrak-l6max.md');

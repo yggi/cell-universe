@@ -121,6 +121,8 @@ export interface PortPattern {
    * apart: where a system names every port of a device alike (Android names each by the device's product name).
    */
   readonly nth?: number;
+  /** How many ports of its list must share the name for the pattern to fit, where `nth` depends on it. */
+  readonly alike?: number;
 }
 
 /** Whether a port's name (or its maker's, for MIDI) fits a driver's pattern. */
