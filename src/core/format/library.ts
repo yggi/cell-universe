@@ -1,5 +1,5 @@
 /**
- * The library's format, version 4 (docs/format.md, decisions 012, 040 and 048): what each page is, read from its frontmatter, and the library
+ * The library's format, version 5 (docs/format.md, decisions 012, 040, 048 and 072): what each page is, read from its frontmatter, and the library
  * as a whole, its links resolved and its duplicates found. Pure: texts and file names in, pages and problems out.
  */
 
@@ -8,13 +8,13 @@ import { writeYaml, type YamlValue } from './yaml';
 import { folderOf } from './names';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/4';
+export const FORMAT = 'cell-universe/5';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
- * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048); `migrateLibrary` writes any as
- * version 4.
+ * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
+ * recipe's effect (decision 072); `migrateLibrary` writes any as version 5.
  */
-export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', FORMAT] as const;
+export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', 'cell-universe/4', FORMAT] as const;
 export type FormatVersion = (typeof FORMATS)[number];
 
 /** The library's own page. */
@@ -132,7 +132,36 @@ export interface Recipe {
   readonly fadeOut?: number;
   readonly reverse?: boolean;
   readonly normalise?: boolean;
+  /** An effect over the edited sound, rendered by cells (decision 072): cells' voice parameters by name, each in its range (`EFFECTS`). */
+  readonly effect?: Effect;
 }
+
+/** An effect as a recipe keeps it: cells' voice parameters by name. */
+export type Effect = Readonly<Record<string, number>>;
+
+/**
+ * The parameters of a recipe's effect, each a cells voice parameter (cells' `lpf`, `room` and the rest) with the range
+ * this reader takes, its unit, a step and where a control starts it.
+ */
+export const EFFECTS: readonly {
+  readonly key: string;
+  readonly label: string;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly unit?: string;
+  readonly start: number;
+}[] = [
+  { key: 'lpf', label: 'Low-pass', min: 20, max: 20000, step: 1, unit: 'Hz', start: 4000 },
+  { key: 'lpq', label: 'Resonance', min: 0, max: 30, step: 0.1, start: 1 },
+  { key: 'hpf', label: 'High-pass', min: 20, max: 20000, step: 1, unit: 'Hz', start: 200 },
+  { key: 'distort', label: 'Drive', min: 0, max: 2, step: 0.01, start: 0.3 },
+  { key: 'crush', label: 'Bits', min: 1, max: 16, step: 1, start: 8 },
+  { key: 'delay', label: 'Delay', min: 0, max: 1, step: 0.01, start: 0.3 },
+  { key: 'delaytime', label: 'Delay time', min: 0.01, max: 2, step: 0.01, unit: 's', start: 0.25 },
+  { key: 'delayfeedback', label: 'Feedback', min: 0, max: 0.95, step: 0.01, start: 0.4 },
+  { key: 'room', label: 'Room', min: 0, max: 1, step: 0.01, start: 0.3 },
+];
 
 /** A cells text on a page: a fragment when its frontmatter has an `id`, else a piece (cells decisions 047, 082). */
 export interface CellsText {
@@ -305,7 +334,7 @@ export const isWav = (page: ItemPage): boolean => page.format === 'wav' || (page
 const HASH = /^sha256:[0-9a-f]{64}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 const CELLS_FENCE = /^```cells\s*$/m;
-const RECIPE: { readonly [key: string]: 'frames' | 'number' | 'boolean' } = {
+const RECIPE: { readonly [key: string]: 'frames' | 'number' | 'boolean' | 'effect' } = {
   start: 'frames',
   end: 'frames',
   gain: 'number',
@@ -313,6 +342,7 @@ const RECIPE: { readonly [key: string]: 'frames' | 'number' | 'boolean' } = {
   fadeOut: 'frames',
   reverse: 'boolean',
   normalise: 'boolean',
+  effect: 'effect',
 };
 
 /** Where a page's attachment is, from the library's root: beside the page. */
@@ -453,8 +483,8 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     return { problems: [{ line: lineOf('kind'), message: `the kind ${JSON.stringify(fm.kind)} is none of ${KINDS.join(', ')}` }] };
   } else if (kind === 'repository' && (format === FORMATS[0] || format === FORMATS[1])) {
     return { problems: [{ line: lineOf('kind'), message: `a repository is a kind of ${FORMATS[2]}; this library is in ${format}, upgrade it first` }] };
-  } else if (kind === 'setup' && format !== FORMAT) {
-    return { problems: [{ line: lineOf('kind'), message: `a setup is a kind of ${FORMAT}; this library is in ${format}, upgrade it first` }] };
+  } else if (kind === 'setup' && format !== FORMATS[3] && format !== FORMAT) {
+    return { problems: [{ line: lineOf('kind'), message: `a setup is a kind of ${FORMATS[3]}; this library is in ${format}, upgrade it first` }] };
   } else if (kind === 'setup') {
     const end = (key: string, v: YamlValue | undefined, at: number): string | undefined => {
       if (v === COMPUTER) return COMPUTER;
@@ -554,7 +584,7 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
         cells,
         midi: kind === 'score' ? midiFacts(fm) : undefined,
       }),
-      recipe: recipe(fm.recipe, lineOf('recipe'), problems),
+      recipe: recipe(fm.recipe, lineOf('recipe'), problems, format),
     };
   }
   return problems.length ? { problems: problems.sort((a, b) => a.line - b.line) } : { page: result };
@@ -572,17 +602,23 @@ function defined<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
 
-function recipe(v: YamlValue | undefined, line: number, problems: Problem[]): Recipe {
+function recipe(v: YamlValue | undefined, line: number, problems: Problem[], format: FormatVersion): Recipe {
   if (v === undefined || v === null) return {};
   if (typeof v !== 'object' || Array.isArray(v)) {
     problems.push({ line, message: '`recipe` is a map of edits (`start: 1200`, `gain: -3`)' });
     return {};
   }
-  const out: { [key: string]: number | boolean } = {};
+  const out: { [key: string]: number | boolean | Effect } = {};
   for (const [key, value] of Object.entries(v as { readonly [key: string]: YamlValue })) {
     const want = RECIPE[key];
     if (!want) problems.push({ line, message: `the recipe's \`${key}\` is no edit: ${Object.keys(RECIPE).join(', ')}` });
-    else if (want === 'boolean' ? typeof value !== 'boolean' : typeof value !== 'number' || (want === 'frames' && (!Number.isInteger(value) || value < 0)))
+    else if (want === 'effect') {
+      if (format !== FORMAT) problems.push({ line, message: `a recipe's effect is ${FORMAT}'s; this library is in ${format}, upgrade it first` });
+      else {
+        const e = effect(value, line, problems);
+        if (e) out.effect = e;
+      }
+    } else if (want === 'boolean' ? typeof value !== 'boolean' : typeof value !== 'number' || (want === 'frames' && (!Number.isInteger(value) || value < 0)))
       problems.push({ line, message: `the recipe's \`${key}\` is ${JSON.stringify(value)}, not ${want === 'frames' ? 'a whole number of frames' : `a ${want}`}` });
     else out[key] = value as number | boolean;
   }
@@ -633,12 +669,36 @@ function placements(v: YamlValue | undefined, line: number, problems: Problem[])
   return out;
 }
 
+/** An effect as one word, its parameters in a fixed order. */
+export const effectKey = (e: Effect): string =>
+  Object.keys(e)
+    .sort()
+    .map((k) => `${k}:${e[k]}`)
+    .join(';');
+
 /** A recipe as one line, its edits in a fixed order: two recipes that do the same are the same line. */
 export const recipeKey = (recipe: Recipe): string =>
   Object.keys(recipe)
     .sort()
-    .map((k) => `${k}=${String(recipe[k as keyof Recipe])}`)
+    .map((k) => `${k}=${k === 'effect' ? effectKey(recipe.effect ?? {}) : String(recipe[k as keyof Recipe])}`)
     .join(',');
+
+/** A recipe's effect read: a map of cells' voice parameters, each a number in its range; none when empty. */
+function effect(v: YamlValue | undefined, line: number, problems: Problem[]): Effect | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) {
+    problems.push({ line, message: "the recipe's `effect` is a map of cells' voice parameters (`lpf: 800`, `room: 0.4`)" });
+    return undefined;
+  }
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(v as { readonly [key: string]: YamlValue })) {
+    const p = EFFECTS.find((e) => e.key === key);
+    if (!p) problems.push({ line, message: `the effect's \`${key}\` is none of ${EFFECTS.map((e) => e.key).join(', ')}` });
+    else if (typeof value !== 'number' || !Number.isFinite(value) || value < p.min || value > p.max)
+      problems.push({ line, message: `the effect's \`${key}\` is ${JSON.stringify(value)}, not a number from ${p.min} to ${p.max}` });
+    else out[key] = value;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 /** A problem in a library, naming its page and line. */
 export interface LibraryProblem extends Problem {
@@ -766,15 +826,15 @@ const scalar = (v: string): string => writeYaml({ v }).slice(3, -1);
  * A library of an earlier version written as the current one (`FORMAT`), each page by the fewest lines (decision 012, section 6): its page's format,
  * and `name` its `title`; a kind of version 1's its name in version 2 (a set with slots a bundle, without a crate; a
  * project a bundle with its layout); a config's `scheme` its `format`; `created` `added`; a page's plain name where a link
- * belongs its wiki link. A library of version 2 or 3 changes only its page's `format`. The files to write; none for a library already current.
+ * belongs its wiki link. A library of version 2, 3 or 4 changes only its page's `format`. The files to write; none for a library already current.
  */
 export function migrateLibrary(texts: Readonly<Record<string, string>>): { path: string; data: string }[] {
   const root = texts[`${LIBRARY_PAGE}.md`];
   if (root !== undefined) {
     const read = readLibraryPage(root);
     if (!('problems' in read) && read.format === FORMAT) return [];
-    // versions 2 and 3 are version 4 without the repository's kind or the setup's: only the library's page changes
-    if (!('problems' in read) && (read.format === FORMATS[1] || read.format === FORMATS[2])) {
+    // versions 2 to 4 are version 5 without the repository's kind, the setup's or a recipe's effect: only the library's page changes
+    if (!('problems' in read) && (read.format === FORMATS[1] || read.format === FORMATS[2] || read.format === FORMATS[3])) {
       const data = rewrite(root, 'format', () => FORMAT);
       return data === undefined ? [] : [{ path: `${LIBRARY_PAGE}.md`, data }];
     }

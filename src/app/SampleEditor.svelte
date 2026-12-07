@@ -2,23 +2,28 @@
   import Slider from '../ui/Slider.svelte';
   import NumberField from '../ui/NumberField.svelte';
   import Icon from './Icon.svelte';
-  // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles, fades, gain, reverse,
-  // normalise), heard as it will sound, zoomed to the selection, chopped at cuts; then saved as a new recording beside
-  // it, bounced to a file of its own at its rate or resampled to another, 32-bit float by default (decision 029), or
-  // chopped into several. Overwriting the original's recipe is a choice, asked.
+  // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles or a finger's grips,
+  // fades, gain, reverse, normalise, an effect rendered by cells), heard as it will sound, zoomed by wheel or two
+  // fingers, chopped at cuts. Then kept (decision 072): as a recipe or a bounce, one switch; New beside it, titled, or
+  // Overwrite it: its recipe (amber), or its file (red, asked once more unless the person said not to), Undo either way.
+  // A bounce is at its rate or resampled, 32-bit float by default (decision 029).
   // The pictures are cell-ui's Waveform and, on the same view, its Spectrograph or Scalogram, the edit drawn over both by
   // cell-ui's edit layers (decision 028); or under the waveform, the spectrum of what plays, or a harmonograph tuned to
   // the selection's pitch and a fifth.
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Harmonograph, Markers, Ramps, Region, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount } from 'svelte';
-  import { DRIVERS, monoOf, decodeWav, peaksOf, peaksTake, render, takePeaks, type Depth, type ItemPage, type Peaks, type Recipe } from '../core';
+  import { BITS, DRIVERS, EFFECTS, effectClamped, monoOf, decodeWav, peaksOf, peaksTake, recipeKey, takePeaks, type Depth, type ItemPage, type Peaks, type Recipe } from '../core';
+  import { renderedThrough } from '../web/effect';
   import { keepPeaks } from '../web/peaks';
   import { play, playbackTap, playhead, stop } from './audio';
   import { dialogs } from './dialogs.svelte';
   import { pictures } from './pictures.svelte';
   import { settings } from './settings.svelte';
-  import { bounce, chop, overwriteRecipe, saveEdit } from './edits.svelte';
+  import { declaredSettings } from './contrib';
+  import { bounce, chop, overwriteFile, overwriteRecipe, saveEdit } from './edits.svelte';
+  import { pinch } from './pinch';
+  import TrimGrips from './TrimGrips.svelte';
   import { selectionPitch } from './selection-pitch';
   import { session } from './session.svelte';
 
@@ -52,6 +57,10 @@
   let resampleTo = $state(0);
   /** A bounce's depth: 32-bit float by default, as a take is. */
   let depth = $state<Depth>('float32');
+  /** How an edit is kept: as a recipe over the same file, or bounced into a file (decision 072). */
+  let keep = $state<'recipe' | 'bounce'>('recipe');
+  /** The effect being rendered to be heard. */
+  let rendering = $state(false);
   /** Rates a bounce resamples to: the drivers' own first, by name, then the common ones. */
   const kHz = (r: number) => `${r / 1000} kHz`;
   const RATES: readonly (readonly [number, string])[] = [
@@ -80,26 +89,35 @@
     draft = { ...page.recipe };
     cuts = [];
     resampleTo = 0;
+    keep = 'recipe';
     view = [0, (decoded?.frames ?? 1) / (decoded?.rate ?? 48000)];
     title = `${page.title} edit`;
   });
   const start = $derived(draft.start ?? 0);
   const end = $derived(Math.min(draft.end ?? frames, frames));
-  const same = (a: Recipe, b: Recipe) =>
-    JSON.stringify(
-      Object.entries(a)
-        .filter(([, v]) => v !== undefined && v !== 0 && v !== false)
-        .sort(),
-    ) ===
-    JSON.stringify(
-      Object.entries(b)
-        .filter(([, v]) => v !== undefined && v !== 0 && v !== false)
-        .sort(),
-    );
+  /** A recipe as it changes the sound: no edit that does nothing, its effect in order. */
+  const plain = (r: Recipe): Recipe => {
+    const e = effectClamped(r.effect);
+    const kept = Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'effect' && v !== undefined && v !== 0 && v !== false));
+    return { ...kept, ...(e ? { effect: e } : {}) };
+  };
+  const same = (a: Recipe, b: Recipe) => recipeKey(plain(a)) === recipeKey(plain(b));
   const dirty = $derived(!same(draft, page.recipe));
   // The selection's pitch, for the harmonograph's fork across; worked out only while the harmonograph shows.
   const pitch = $derived(under === 'harmonograph' && decoded ? selectionPitch(decoded.mono, rate, start, end) : undefined);
   const set = (patch: Partial<Recipe>) => (draft = { ...draft, ...patch });
+  /** One parameter of the effect set, or taken off (`undefined`); the effect gone with its last. */
+  function setEffect(key: string, value: number | undefined) {
+    const { [key]: _, ...rest } = draft.effect ?? {};
+    const e = effectClamped(value === undefined ? rest : { ...rest, [key]: value });
+    const { effect: _e, ...others } = draft;
+    draft = e ? { ...others, effect: e } : others;
+  }
+  // a frequency's slider moves by octaves: its place 0–1000 along the log of the range
+  const logOf = (p: (typeof EFFECTS)[number], v: number) => Math.round((Math.log(v / p.min) / Math.log(p.max / p.min)) * 1000);
+  const ofLog = (p: (typeof EFFECTS)[number], x: number) => Math.round(p.min * (p.max / p.min) ** (x / 1000));
+  const shown = (p: (typeof EFFECTS)[number], v: number) =>
+    p.unit === 'Hz' ? (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${v} Hz`) : `${+v.toFixed(2)}${p.unit ? ` ${p.unit}` : ''}`;
 
   // the edit in seconds, as the layer over the pictures takes it; kept in frames
   const sec = (f: number) => f / rate;
@@ -130,25 +148,49 @@
   }
 
   async function hearDraft() {
-    // heard at the rate it will be bounced at, so a resample is heard through its filter
-    if (!wav) return;
-    const r = render(wav, draft, { rate: resampleTo || rate });
-    if ('problem' in r) session.problems = [r.problem];
-    else await play(r.wav, draft.reverse ? Number.NaN : sec(start)); // reversed, it has no place in the recording's time
+    // heard at the rate it will be bounced at, so a resample is heard through its filter; an effect rendered by cells first
+    if (!wav || rendering) return;
+    rendering = !!draft.effect;
+    try {
+      const r = await renderedThrough(wav, draft, { rate: (keep === 'bounce' && resampleTo) || rate });
+      if ('problem' in r) session.problems = [r.problem];
+      else await play(r.wav, draft.reverse ? Number.NaN : sec(start)); // reversed, it has no place in the recording's time
+    } catch (e) {
+      session.problems = [e instanceof Error ? e.message : String(e)];
+    } finally {
+      rendering = false;
+    }
   }
   const zoomToSelection = () => {
     const pad = Math.round((end - start) * 0.05);
     view = [sec(Math.max(0, start - pad)), sec(Math.min(frames, end + pad))];
   };
   const fit = () => (view = [0, sec(frames)]);
+  const pinching = $derived({ view: () => view, set: (v: [number, number]) => (view = v), duration: () => sec(frames), narrowest: () => 64 / rate });
+  /** What New makes: the edit chopped at its cuts, saved as a recipe beside it, or bounced into a file beside it. */
+  function makeNew() {
+    const t = title.trim();
+    if (cuts.length) chop(page, draft, cuts, t);
+    else if (keep === 'recipe') saveEdit(page, draft, t);
+    else bounce(page, draft, t, resampleTo || undefined, depth);
+  }
+  /** Whether Overwrite would change anything: a recipe that differs, or a file the edit, the rate or the depth makes anew. */
+  const overwrites = $derived(!cuts.length && (keep === 'recipe' ? dirty : dirty || !!resampleTo || BITS[depth] !== page.bits || (page.channels ?? 1) !== 1));
   async function overwrite() {
-    const yes = await dialogs.ask({
-      title: `Overwrite ${page.title}'s own recipe?`,
-      body: 'Its file is not touched, but every bundle and crate that holds it will play the new edit. Saving it as a new page beside it keeps both.',
-      confirm: 'Overwrite',
-      danger: true,
-    });
-    if (yes) overwriteRecipe(page, draft);
+    if (keep === 'recipe') return overwriteRecipe(page, draft);
+    if (settings.get('editor-overwrite-warning') !== false) {
+      const a = await dialogs.askOptOut({
+        title: `Overwrite ${page.title}'s file?`,
+        body: `Its sound is replaced by the edit, ${resampleTo ? `at ${kHz(resampleTo)}, ` : ''}${depth === 'float32' ? '32-bit float' : depth === 'pcm24' ? '24-bit' : '16-bit'}, and its recipe goes. Every bundle and crate that holds it plays the new file. Undo brings the old one back; a page that only shares the file keeps it.`,
+        confirm: 'Overwrite the file',
+        danger: true,
+        optOut: 'Don’t ask again',
+      });
+      if (!a.yes) return;
+      const s = declaredSettings().find((d) => d.key === 'editor-overwrite-warning');
+      if (a.optedOut && s) await settings.set(s, false);
+    }
+    overwriteFile(page, draft, resampleTo || undefined, depth);
   }
 </script>
 
@@ -184,7 +226,7 @@
       <span class="num soft">{length} s of {(frames / rate).toFixed(3)} s</span>
     </div>
 
-    {#snippet edit(g: Geometry)}
+    {#snippet edit(g: Geometry, grips = false)}
       <Ramps {g} from={sec(start)} to={sec(end)} rampIn={sec(draft.fadeIn ?? 0)} rampOut={sec(draft.fadeOut ?? 0)} />
       <Region
         {g}
@@ -207,16 +249,29 @@
         format={(s) => `${(s * 1000).toFixed(1)} ms`}
         onchange={(c) => (cuts = c.map(frameOf))}
       />
+      {#if grips}
+        <TrimGrips
+          {g}
+          from={sec(start)}
+          to={sec(end)}
+          bounds={[0, sec(frames)]}
+          onchange={(a, b) => {
+            const from = Math.min(frameOf(a), frames - 1);
+            set({ start: from, end: Math.max(frameOf(b), from + 1) });
+          }}
+        />
+      {/if}
     {/snippet}
-    <div class="wave">
-      <Waveform take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={edit} onframe={waveDrawn} />
+    {#snippet waveEdit(g: Geometry)}{@render edit(g, true)}{/snippet}
+    <div class="wave" use:pinch={pinching}>
+      <Waveform take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={waveEdit} onframe={waveDrawn} />
     </div>
     {#if under === 'spectrogram'}
-      <div class="graph">
+      <div class="graph" use:pinch={pinching}>
         <Spectrograph take={take!} playhead={at} bind:view look={pictures.look} colour={pictures.byPitch ? 'pitch' : 'ramp'} label="{page.title}'s spectrogram" overlay={edit} />
       </div>
     {:else if under === 'scalogram'}
-      <div class="graph">
+      <div class="graph" use:pinch={pinching}>
         <Scalogram take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s scalogram" overlay={edit} />
       </div>
     {:else if under === 'spectrum'}
@@ -239,7 +294,9 @@
     {/if}
 
     <div class="transport">
-      <button class="primary" onclick={hearDraft}><Icon name="play" />{dirty ? 'The edit' : 'Play'}</button>
+      <button class="primary" onclick={hearDraft} disabled={rendering} aria-busy={rendering}>
+        <Icon name="play" />{rendering ? 'Rendering the effect…' : dirty ? 'The edit' : 'Play'}
+      </button>
       {#if dirty && wav}<button onclick={() => play(wav)}><Icon name="play" />The original</button>{/if}
       <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
     </div>
@@ -265,13 +322,6 @@
         <span class="label">Gain <span class="num">{(draft.gain ?? 0) > 0 ? '+' : ''}{(draft.gain ?? 0).toFixed(1)} dB</span></span>
         <Slider min={-24} max={12} step="0.5" value={draft.gain ?? 0} oninput={(v) => set({ gain: v })} aria-label="Gain" />
       </label>
-      <label>
-        <span class="label">Resample to</span>
-        <select value={resampleTo} onchange={(e) => resampling(Number(e.currentTarget.value))}>
-          <option value={0}>Its own, {kHz(rate)}</option>
-          {#each RATES.filter(([r]) => r !== rate) as [r, name] (r)}<option value={r}>{name}</option>{/each}
-        </select>
-      </label>
       <div class="flags">
         <button class="flag" aria-pressed={!!draft.reverse} onclick={() => set({ reverse: !draft.reverse })}>Reverse</button>
         <button class="flag" aria-pressed={!!draft.normalise} onclick={() => set({ normalise: !draft.normalise })}>Normalise</button>
@@ -279,38 +329,77 @@
       </div>
     </div>
 
-    {#if dirty || cuts.length || resampleTo}
-      <div class="commit">
-        <label class="name"><span class="label">New title</span><input bind:value={title} /></label>
-        <div class="actions">
-          {#if resampleTo}
-            <button class="primary" disabled={session.busy || !title.trim()} onclick={() => bounce(page, draft, title.trim(), resampleTo, depth)}>
-              Resample to {kHz(resampleTo)}
-            </button>
-          {:else if cuts.length}
-            <button class="primary" disabled={session.busy || !title.trim()} onclick={() => chop(page, draft, cuts, title.trim())}>Chop into {cuts.length + 1}</button>
-          {:else}
-            <button class="primary" disabled={session.busy || !title.trim()} onclick={() => saveEdit(page, draft, title.trim())}>Save as a new recording</button>
-          {/if}
-          {#if !resampleTo}<button disabled={session.busy || !title.trim()} onclick={() => bounce(page, draft, title.trim(), undefined, depth)}>Bounce to a new file</button>{/if}
-          <label class="depth">
+    <section class="effect" aria-label="Effect">
+      <h4 class="label">Effect <span class="soft">rendered by cells</span></h4>
+      <div class="fx">
+        {#each EFFECTS as p (p.key)}
+          {@const v = draft.effect?.[p.key]}
+          <div class="fx-param" class:on={v !== undefined}>
+            <button class="flag" aria-pressed={v !== undefined} onclick={() => setEffect(p.key, v === undefined ? p.start : undefined)}>{p.label}</button>
+            {#if v !== undefined}
+              <div class="fx-control">
+                {#if p.unit === 'Hz'}
+                  <Slider min={0} max={1000} step="1" value={logOf(p, v)} oninput={(x) => setEffect(p.key, ofLog(p, x))} aria-label={p.label} />
+                {:else}
+                  <Slider min={p.min} max={p.max} step={String(p.step)} value={v} oninput={(x) => setEffect(p.key, x)} aria-label={p.label} />
+                {/if}
+                <span class="num soft">{shown(p, v)}</span>
+              </div>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    </section>
+
+    <div class="commit" class:bounce={keep === 'bounce'}>
+      <div class="keep">
+        <div class="seg" role="group" aria-label="Kept as">
+          <button class="ghost" aria-pressed={keep === 'recipe'} onclick={() => (keep = 'recipe')}>Recipe</button>
+          <button class="ghost" aria-pressed={keep === 'bounce'} onclick={() => (keep = 'bounce')}>Bounce</button>
+        </div>
+        {#if keep === 'bounce'}
+          <label class="inline">
+            <span class="label">Rate</span>
+            <select value={resampleTo} onchange={(e) => resampling(Number(e.currentTarget.value))} aria-label="Resample to">
+              <option value={0}>Its own, {kHz(rate)}</option>
+              {#each RATES.filter(([r]) => r !== rate) as [r, name] (r)}<option value={r}>{name}</option>{/each}
+            </select>
+          </label>
+          <label class="inline">
             <span class="label">As</span>
-            <select bind:value={depth}>
+            <select bind:value={depth} aria-label="Depth">
               <option value="float32">32-bit float</option>
               <option value="pcm24">24-bit</option>
               <option value="pcm16">16-bit</option>
             </select>
           </label>
-          {#if dirty && !cuts.length && !resampleTo}<button class="ghost danger" disabled={session.busy} onclick={overwrite}>Overwrite the original…</button>{/if}
-        </div>
-        <p class="soft small">
-          {resampleTo
-            ? `A resample writes the edit at ${kHz(resampleTo)} as a file of its own, mono, through the renditions' resampler.`
-            : "A new recording keeps this one's file and its own recipe; a bounce writes the edit as a file of its own."}
-          {page.title} stays as it is either way.
-        </p>
+        {/if}
       </div>
-    {/if}
+      <div class="actions">
+        <input class="title" bind:value={title} aria-label="New title" placeholder="New title" />
+        <button class="new" disabled={session.busy || !title.trim() || (keep === 'recipe' && !dirty && !cuts.length)} onclick={makeNew}>
+          {cuts.length ? `New · ${cuts.length + 1} slices` : 'New'}
+        </button>
+        <span class="spacer"></span>
+        <button
+          class="overwrite"
+          class:file={keep === 'bounce'}
+          disabled={session.busy || !overwrites}
+          onclick={overwrite}
+          title={cuts.length ? 'Cuts make new recordings: clear them to overwrite' : keep === 'recipe' ? 'Its recipe replaced; its file as it is' : 'Its file replaced by the edit'}
+        >
+          {keep === 'recipe' ? 'Overwrite' : 'Overwrite the file'}
+        </button>
+      </div>
+      <p class="soft small">
+        {cuts.length
+          ? `New chops it into ${cuts.length + 1} recordings, each its own recipe over this file.`
+          : keep === 'recipe'
+            ? `New keeps this file and its own recipe beside ${page.title}; Overwrite replaces ${page.title}'s recipe, its file as it is.`
+            : `New writes the edit as a file of its own${resampleTo ? ` at ${kHz(resampleTo)}` : ''}; Overwrite replaces ${page.title}'s file with it.`}
+        Undo takes any of them back.
+      </p>
+    </div>
   </div>
 {/if}
 
@@ -380,26 +469,87 @@
     border-color: var(--accent);
   }
   .commit {
-    border: 1px solid var(--accent);
-    background: var(--accent-soft);
+    border: 1px solid var(--line);
     padding: 0.8rem 0.9rem;
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
   }
-  .depth {
+  .commit.bounce {
+    border-color: var(--warn);
+  }
+  .keep {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+    align-items: center;
+  }
+  .inline {
     display: flex;
     gap: 0.4rem;
     align-items: center;
   }
-  .name {
+  .title {
+    flex: 1 1 12rem;
+    min-width: 0;
+    max-width: 24rem;
+    min-height: 36px;
+  }
+  .new,
+  .overwrite {
+    min-height: 36px;
+    font-weight: 700;
+    color: var(--accent-ink);
+  }
+  .new {
+    background: var(--ok);
+    border-color: var(--ok);
+  }
+  .overwrite {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .overwrite.file {
+    background: var(--warn);
+    border-color: var(--warn);
+  }
+  .new:disabled,
+  .overwrite:disabled {
+    opacity: 0.4;
+  }
+  .effect {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    max-width: 24rem;
+    gap: 0.4rem;
   }
-  .danger {
-    color: var(--warn);
+  .effect h4 {
+    margin: 0;
+  }
+  .fx {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 0.4rem;
+  }
+  .fx-param {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+  .fx-control {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .fx-control :global(input) {
+    flex: 1;
+    min-width: 0;
+  }
+  .fx-control .num {
+    font-size: 0.8rem;
+    white-space: nowrap;
+    min-width: 4.5em;
+    text-align: right;
   }
   .small {
     font-size: 0.8rem;

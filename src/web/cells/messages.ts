@@ -36,6 +36,9 @@ export type ToCells =
       readonly seconds?: number;
       /** The library's recordings its `s=sound(…)` voices name, WAV files by what is inside the parentheses (decision 071). */
       readonly sounds?: Readonly<Record<string, Uint8Array>>;
+      /** Its rate (Hz) and what rings after it (s), where not cells' own (decision 072). */
+      readonly rate?: number;
+      readonly tail?: number;
     }
   /** A cells repository's pages under `root`: the pinned tag's own files, or another tag's, fetched and handed in. */
   | { readonly type: 'remote'; readonly id: number; readonly root: string; readonly files?: readonly { readonly path: string; readonly text: string }[] }

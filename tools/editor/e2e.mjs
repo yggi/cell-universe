@@ -1,0 +1,196 @@
+// The sample editor's keeping (decision 072) in headless Chromium, run by hand, not by verify (about 30 s): a two-second
+// take imported and opened; two fingers part on the waveform and it zooms, Fit takes it back; the start's grip dragged
+// moves the trim; a low-pass switched on and the edit heard, rendered by cells; New in Recipe keeps a page beside it
+// whose recipe has the effect; Overwrite in Recipe replaces the take's recipe, the file as it was; Bounce's red
+// Overwrite asks first, No sends nothing, Yes with "Don't ask again" writes the file shorter and turns the question off;
+// Ctrl Z brings the file back; a second overwrite goes without asking. SHOTS=<dir> keeps pictures.
+//   node tools/editor/e2e.mjs            (starts Vite on a free port, and stops it)
+
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const fail = [];
+const check = (ok, what) => (console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`), ok || fail.push(what));
+const shots = process.env.SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+
+// two seconds of noise under a tone, 16-bit at 48 kHz
+const RATE = 48000;
+const pcm = new Int16Array(2 * RATE);
+let seed = 1;
+for (let i = 0; i < pcm.length; i++) {
+  seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+  pcm[i] = Math.round(32767 * (0.3 * Math.sin((2 * Math.PI * 220 * i) / RATE) + 0.2 * (seed / 2 ** 31 - 1)));
+}
+const head = Buffer.alloc(44);
+head.write('RIFF', 0);
+head.writeUInt32LE(36 + pcm.byteLength, 4);
+head.write('WAVEfmt ', 8);
+head.writeUInt32LE(16, 16);
+head.writeUInt16LE(1, 20);
+head.writeUInt16LE(1, 22);
+head.writeUInt32LE(RATE, 24);
+head.writeUInt32LE(RATE * 2, 28);
+head.writeUInt16LE(2, 32);
+head.writeUInt16LE(16, 34);
+head.write('data', 36);
+head.writeUInt32LE(pcm.byteLength, 40);
+const wav = join(mkdtempSync(join(tmpdir(), 'editor-')), 'take.wav');
+writeFileSync(wav, Buffer.concat([head, Buffer.from(pcm.buffer)]));
+
+const port = 5300 + Math.floor(Math.random() * 500);
+const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
+await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1100 } });
+  page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+  const text = (path) =>
+    page.evaluate(async (p) => {
+      try {
+        let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+        const parts = p.split('/');
+        for (const d of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(d);
+        const f = await (await dir.getFileHandle(parts.at(-1))).getFile();
+        return p.endsWith('.wav') ? String(f.size) : await f.text();
+      } catch {
+        return null;
+      }
+    }, path);
+  const until = async (ok, ms = 10000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await ok()) return true;
+    return false;
+  };
+  const shot = (name) => shots && page.screenshot({ path: join(shots, `${name}.png`) });
+
+  await page.goto(`http://localhost:${port}/#/import`);
+  await page.locator('input[type=file][accept^=".wav"]').setInputFiles(wav);
+  await page
+    .getByText(/^Imported/)
+    .first()
+    .waitFor({ timeout: 15000 });
+  await page.goto(`http://localhost:${port}/#/recordings`);
+  await page.getByRole('link', { name: 'take' }).first().click({ timeout: 15000 });
+  const wave = page.locator('.editor .wave');
+  await wave.locator('canvas').first().waitFor({ timeout: 15000 });
+  const md = (await page.evaluate(() => location.hash)).replace(/^#\/recordings\//, '');
+  const pagePath = `${decodeURIComponent(md)}.md`;
+  const folder = pagePath.split('/').slice(0, -1).join('/');
+  const filePath = () => text(pagePath).then((t) => `${folder ? `${folder}/` : ''}${/attachment: (.+)/.exec(t ?? '')?.[1]}`);
+  const sizeOf = async () => Number(await text(await filePath()));
+  const before = await sizeOf();
+  check(before === 44 + pcm.byteLength, `the take's file is ${before} bytes`);
+
+  // two fingers part on the waveform: it zooms, and Fit is offered
+  const fit = page.getByRole('button', { name: 'Fit' });
+  check(await fit.isDisabled(), 'the whole take is shown');
+  const box = await wave.boundingBox();
+  const y = box.y + box.height / 2;
+  // real touches, as a phone's: two points down, parting, lifted
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, xs) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x, y, id })) });
+  const at = (f) => box.x + box.width * f;
+  await touch('touchStart', [at(0.45), at(0.55)]);
+  for (let k = 1; k <= 10; k++) await touch('touchMove', [at(0.45 - k * 0.02), at(0.55 + k * 0.02)]);
+  await touch('touchEnd', []);
+  check(await until(async () => !(await fit.isDisabled()), 3000), 'two fingers parting zoom the waveform in');
+  await fit.click();
+
+  // the start's grip dragged a quarter of the way in
+  const start = page.getByRole('spinbutton', { name: 'Start ms' });
+  const grip = page.locator('[data-grip="start"]').first();
+  const g = await grip.boundingBox();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 4, g.y + g.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const startMs = Number(await start.inputValue());
+  check(startMs > 400 && startMs < 600, `the start's grip moved the trim to ${startMs} ms`);
+  await start.fill('500');
+  await start.press('Enter');
+
+  // a low-pass, heard
+  await page.getByRole('button', { name: 'Low-pass' }).click();
+  check(await page.getByRole('slider', { name: 'Low-pass' }).isVisible(), 'the low-pass has its slider');
+  await page.getByRole('button', { name: 'The edit' }).click();
+  check(await until(async () => (await page.getByRole('button', { name: 'Rendering the effect…' }).count()) === 0, 20000), 'the edit is heard, rendered by cells');
+  check(
+    (await page
+      .locator('.problems, [role=alert]')
+      .filter({ hasText: /cells|effect/i })
+      .count()) === 0,
+    'with nothing said against it',
+  );
+  await shot('editor');
+
+  // New in Recipe: a page beside it with the effect
+  await page.getByRole('textbox', { name: 'New title' }).fill('take dark');
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  const darkPath = `${folder ? `${folder}/` : ''}take-dark.md`;
+  check(await until(async () => /effect:\n\s+lpf: \d+/.test((await text(darkPath)) ?? '')), 'New keeps a page beside it, its recipe with the effect');
+  await page.goBack();
+  await wave.locator('canvas').first().waitFor({ timeout: 15000 });
+  await start.fill('500');
+  await start.press('Enter');
+  await page.getByRole('button', { name: 'Low-pass' }).click();
+
+  // Overwrite in Recipe: amber, the recipe replaced, the file as it was
+  await page.getByRole('button', { name: 'Overwrite', exact: true }).click();
+  check(await until(async () => /recipe:[\s\S]*effect:/.test((await text(pagePath)) ?? '')), 'Overwrite in Recipe writes the take’s recipe');
+  check((await sizeOf()) === before, 'and leaves its file alone');
+
+  // Bounce: the red Overwrite asks; No sends nothing
+  await page.getByRole('button', { name: 'Bounce', exact: true }).click();
+  const red = page.getByRole('button', { name: 'Overwrite the file' });
+  await red.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  check(await dialog.getByText('Don’t ask again').isVisible(), 'the red Overwrite asks, with a box to tick');
+  await shot('ask');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await page.waitForTimeout(300);
+  check((await sizeOf()) === before, 'No leaves the file alone');
+
+  // Yes with the box ticked: the file shorter, its recipe gone, the question off
+  await red.click();
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Overwrite the file' }).click();
+  check(await until(async () => (await sizeOf()) !== before, 20000), 'Yes overwrites the file');
+  const after = await sizeOf();
+  const frames = (after - 44) / 4;
+  check(frames > 1.45 * RATE && frames < 1.6 * RATE + 4 * RATE, `the file is the edit, 32-bit float, ${frames} frames (1.5 s and a tail at most)`);
+  const overwritten = (await text(pagePath)) ?? '';
+  check(!overwritten.includes('recipe:') && overwritten.includes('bits: 32'), 'its page has no recipe and says 32 bits');
+  const kept = await page.evaluate(() => localStorage.getItem('cell-universe.settings') ?? JSON.stringify(Object.fromEntries(Object.entries(localStorage))));
+  check(kept.includes('editor-overwrite-warning'), `"Don't ask again" turned the question off: ${kept.slice(0, 120)}`);
+
+  // Ctrl Z brings the file back
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+z');
+  check(await until(async () => (await sizeOf()) === before), 'Ctrl Z brings the file back');
+
+  // a second overwrite goes without asking
+  await page.getByRole('button', { name: 'Bounce', exact: true }).click();
+  await start.fill('1500');
+  await start.press('Enter');
+  await red.click();
+  await page.waitForTimeout(300);
+  check((await dialog.count()) === 0 || !(await dialog.isVisible()), 'the second overwrite asks nothing');
+  check(await until(async () => (await sizeOf()) < before * 0.75, 20000), 'and writes the file');
+} catch (e) {
+  fail.push(String(e));
+  console.error(e);
+} finally {
+  await browser.close();
+  process.kill(-vite.pid);
+}
+if (fail.length) {
+  console.error(`${fail.length} failed:\n${fail.join('\n')}`);
+  process.exit(1);
+}

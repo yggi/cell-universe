@@ -29,12 +29,12 @@ A score of the library plays through them: cells reads the MIDI file (`cellsFrom
 ## What is missing
 
 1. **Live events.** A fragment plays its own lines; nothing transforms notes arriving live (`free()` holds a take, it doesn't process a stream). An arpeggiator between a device's keys and its synth is no cells fragment. yggi/cells#1053, and Cell studio's question.
-2. **Where an effect on a recording is kept**: the library's recordings are voices of a piece since decision 071, so an effect is cells' over a recording's voice (`&f from lowpass(cutoff=.2) [&brk]`); a recording's recipe naming one is a change to the library's format, the owner's call (decision 052).
+2. **Where an effect on a recording is kept**: closed by [decision 072](decisions/072-an-effect-in-a-recipe-and-a-file-overwritten.md): a recipe's `effect` (format version 5) is a map of cells' voice parameters, rendered by cells over the recording's voice.
 3. **A MIDI card sends no control change and no program change**, so a piece can play a device but not recall its patch ([questions.md](questions.md)).
 
 ## What follows here
 
 - Every event processor runs in cells' worker: a page of `engine: cells` by its block, one of an engine by the piece written from its parameters (decision 066); the seed brings an arpeggio, a sequence and a pattern written in cells.
 - Instruments needed nothing of cells: the seed has cells' kit, bass, pad, lead and keys as instrument pages, and a score is auditioned through each in the worker (decision 052), among the targets of every device online (decision 068).
-- Audio effects on recordings are cells' over a recording's voice (decision 071); where a recipe keeps one waits on gap 2; a filter or compressor written here instead would be a second language of effects beside cells', which decision 003 rules out.
+- Audio effects on recordings are cells' over a recording's voice (decision 071); a recipe keeps one as cells' voice parameters (decision 072); a filter or compressor written here instead would be a second language of effects beside cells', which decision 003 rules out.
 - Once they exist, the owner has placed them in four places (decision 052): a step in a recording's recipe, applied as a bounce, in a rendition for a device, and an insert node in a setup.

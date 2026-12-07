@@ -40,8 +40,6 @@ The concept is [repositories.md](repositories.md) (decision 040, accepted 2026-1
 The owner, 2026-12-05: writing and playing cells stays in Cell studio for now; a shared studio library, or a studio inside cell-universe, is a later step.
 Whose: the owner's, when cell-universe has a surface a studio would sit in.
 
-- **Where a recipe keeps an effect** ([decision 052](decisions/052-cells-instruments-and-where-effects-go.md), [decision 071](decisions/071-the-librarys-recordings-handed-to-cells.md)): a recording is a voice of a cells piece now, so an effect is cells' over it; a recording's `recipe` naming one (a fragment, its parameters) is a change to the library's format, the owner's.
-
 ## Gaps in cells
 
 To file on cells as a handshake when cell-universe needs them, not before:

@@ -5,7 +5,7 @@
  * rounded, no dither. The same file, recipe and target always make the same bytes.
  */
 
-import type { Recipe } from '../format/library';
+import { recipeKey, type Recipe } from '../format/library';
 import { decodeWav, encodeWav16, encodeWav24, encodeWavFloat32, monoOf } from '../wav';
 import { FILTER, resample } from './resample';
 import { SAMPLE_RATE } from '../circuit/pack';
@@ -99,9 +99,5 @@ export function fits(info: { readonly encoding: number; readonly rate: number; r
 
 /** The key a rendition is cached by: the source's hash, the recipe (its keys in order), the target, the steps' version. */
 export function renditionKey(hash: string, recipe: Recipe, target: Target): string {
-  const r = Object.keys(recipe)
-    .sort()
-    .map((k) => `${k}=${String(recipe[k as keyof Recipe])}`)
-    .join(',');
-  return `${hash}|${r}|${target.rate}/1/16|r${RENDITION}`;
+  return `${hash}|${recipeKey(recipe)}|${target.rate}/1/16|r${RENDITION}`;
 }

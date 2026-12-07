@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FORMAT, isSnapshot, linkedPage, linksOf, migrateLibrary, pageName, readEntry, readLibrary, readLibraryPage, type LibraryPage } from './library';
+import { FORMAT, FORMATS, isSnapshot, recipeKey, linkedPage, linksOf, migrateLibrary, pageName, readEntry, readLibrary, readLibraryPage, type LibraryPage } from './library';
 import { readPage, writePage } from './page';
 
 const ROOT = join(import.meta.dirname, '../../../fixtures/library-v1');
@@ -89,6 +89,13 @@ describe('the fixture library, in version 1', () => {
       frames: 64,
       recipe: { start: 4, end: 60, gain: -3, fadeOut: 8 },
     });
+  });
+
+  it("reads a recipe's effect, and keys a recipe by it whatever its order", () => {
+    const p = page('a', `---\nkind: recording\nattachment: a.wav\nhash: ${HASH}\nrecipe:\n  gain: -3\n  effect:\n    room: 0.4\n    lpf: 800\n---\n`);
+    expect(p).toMatchObject({ recipe: { gain: -3, effect: { room: 0.4, lpf: 800 } } });
+    expect(recipeKey({ gain: -3, effect: { room: 0.4, lpf: 800 } })).toBe('effect=lpf:800;room:0.4,gain=-3');
+    expect(recipeKey({ effect: { lpf: 800, room: 0.4 }, gain: -3 })).toBe(recipeKey({ gain: -3, effect: { room: 0.4, lpf: 800 } }));
   });
 
   it('reads a cells page with no kind as a score, a fragment by its id', () => {
@@ -193,6 +200,13 @@ describe('what a page may not say', () => {
     expect(p.map((x) => x.message)).toEqual([expect.stringContaining('`wobble` is no edit'), expect.stringContaining('ends at frame 5')]);
   });
 
+  it("an effect's parameter unknown or out of its range, or in a library before version 5", () => {
+    const p = problems(`---\nkind: recording\nattachment: a.wav\nhash: ${HASH}\nrecipe:\n  effect:\n    lpf: 5\n    wah: 1\n---\n`);
+    expect(p.map((x) => x.message)).toEqual([expect.stringContaining('`lpf` is 5, not a number from 20 to 20000'), expect.stringContaining('`wah` is none of')]);
+    const old = readEntry('a', `---\nkind: recording\nattachment: a.wav\nhash: ${HASH}\nrecipe:\n  effect:\n    lpf: 800\n---\n`, FORMATS[3]);
+    expect('problems' in old && old.problems[0]?.message).toContain('upgrade it first');
+  });
+
   it('a time not ISO 8601', () => expect(problems('---\nkind: bundle\ndevice: "[[d]]"\ntaken: yesterday\n---\n')[0]?.message).toContain('ISO 8601'));
 
   it('a placement with no slot', () =>
@@ -213,7 +227,7 @@ describe('a library', () => {
   const root = `---\nformat: ${FORMAT}\n---\n`;
 
   it("refuses a format it doesn't know, naming it", () => {
-    expect(readLibraryPage('---\nformat: cell-universe/5\n---\n')).toEqual({ problems: [{ line: 2, message: expect.stringContaining('"cell-universe/5"') }] });
+    expect(readLibraryPage('---\nformat: cell-universe/6\n---\n')).toEqual({ problems: [{ line: 2, message: expect.stringContaining('"cell-universe/6"') }] });
     expect(readLibraryPage('---\nformat: cell-universe/3\ntitle: Three\n---\n')).toEqual({ format: 'cell-universe/3', name: 'Three' });
     expect(readLibraryPage('---\nformat: cell-universe/1\nname: Old\n---\n')).toEqual({ format: 'cell-universe/1', name: 'Old' });
     expect(readLibraryPage('---\nformat: cell-universe/2\ntitle: Two\n---\n')).toEqual({ format: 'cell-universe/2', name: 'Two' });
