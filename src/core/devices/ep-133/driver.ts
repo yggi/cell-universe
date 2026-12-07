@@ -305,6 +305,19 @@ export const EP_133_HARDWARE: Hardware = {
     { pattern: /k\.?o\.?\s*(ii|2)/i, seen: "its MIDI port's name, assumed for its audio ports; not yet seen" },
   ],
   jacks: EP_133_JACKS,
+  look: {
+    aspect: 1.15,
+    body: '#d4d5d0',
+    ink: '#4a4d52',
+    parts: [
+      { kind: 'rect', x: 6, y: 6, w: 22, h: 22, fill: '#b9bab4', round: 11 },
+      { kind: 'screen', x: 34, y: 8, w: 30, h: 14 },
+      { kind: 'knobs', x: 68, y: 6, w: 26, h: 16, count: 2, bind: ['fx-x', 'fx-y'], fill: '#e7e8e3' },
+      { kind: 'buttons', x: 6, y: 34, w: 22, h: 46, cols: 2, rows: 4, fill: '#bfc0ba' },
+      { kind: 'pads', x: 34, y: 34, w: 60, h: 46, cols: 3, rows: 4, fill: '#ecece8', lit: '#ff6a00' },
+    ],
+    seen: "drawn after Teenage Engineering's pictures: its speaker, its screen, knobs X and Y, and its twelve pads",
+  },
 };
 
 /**

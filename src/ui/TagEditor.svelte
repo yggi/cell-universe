@@ -51,7 +51,7 @@
 </script>
 
 <div class="tags" role="group" aria-label={label}>
-  {#each tags as t (t)}
+  {#each tags as t, i (i)}
     <span class="chip">
       {#if href}<a href={href(t)} title={every(t)}>{t}</a>{:else}<span class="t">{t}</span>{/if}
       <button class="x" aria-label={takeOff(t)} {disabled} onclick={() => onchange(tags.filter((x) => x !== t))}><Glyph shape="close" /></button>

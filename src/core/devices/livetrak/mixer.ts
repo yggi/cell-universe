@@ -170,11 +170,14 @@ export function presetFrontmatter(title: string, added: string, values: Readonly
   };
 }
 
-/** Its scenes as Program Change numbers, by its MIDI chart: 0–2, A to C; D's number is not stated. */
-export const L6MAX_SCENES: readonly { readonly label: string; readonly program?: number }[] = [
-  { label: 'A', program: 0 },
-  { label: 'B', program: 1 },
-  { label: 'C', program: 2 },
-  { label: 'D' },
+/**
+ * Its scenes as Program Change numbers: A to C 0–2 by its MIDI chart; D the next, 3, as a third party sends it
+ * (philmillman/zoom-l6-companion) and as the owner expects, tried since a program change only recalls a scene (cell-universe#60).
+ */
+export const L6MAX_SCENES: readonly { readonly label: string; readonly program: number; readonly stated: boolean }[] = [
+  { label: 'A', program: 0, stated: true },
+  { label: 'B', program: 1, stated: true },
+  { label: 'C', program: 2, stated: true },
+  { label: 'D', program: 3, stated: false },
 ];
 export const recallMessage = (program: number, channel: number): number[] => [0xc0 | (channel - 1), program];

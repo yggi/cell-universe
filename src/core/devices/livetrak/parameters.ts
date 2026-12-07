@@ -43,10 +43,10 @@ export const L6MAX_PARAMETERS: readonly DeviceParameter[] = [
     id: 'scene',
     name: 'SCENE',
     aspect: 'sound',
-    domain: { kind: 'choice', choices: L6MAX_SCENES.filter((s) => s.program !== undefined).map((s) => ({ from: s.program!, label: s.label })) },
+    domain: { kind: 'choice', choices: L6MAX_SCENES.map((s) => ({ from: s.program, label: s.label })) },
     address: { kind: 'program', part: L6MAX_MIXER.id },
     recalls: true,
-    seen: `${M}: MIDI implementation chart, Program Change for scenes; D's number not stated (decision 056)`,
+    seen: `${M}: MIDI implementation chart, Program Change for scenes A–C; D's 3 not stated, sent as the next (decision 056, cell-universe#60)`,
   },
   {
     id: 'usb-audio-mode',

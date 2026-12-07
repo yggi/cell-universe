@@ -206,7 +206,7 @@
                 <td class:y2={c.yields === 2} class:y3={c.yields === 3}><KindTag page={p} /></td>
               {:else if c.as === 'tags'}
                 <td class="dim" class:y2={c.yields === 2} class:y3={c.yields === 3}>
-                  {#each [c.value(p) ?? []].flat() as t (t)}<a class="tag" href={hrefOf('tags', String(t))} onclick={(e) => e.stopPropagation()}>{t}</a>{/each}
+                  {#each [c.value(p) ?? []].flat() as t, i (i)}<a class="tag" href={hrefOf('tags', String(t))} onclick={(e) => e.stopPropagation()}>{t}</a>{/each}
                 </td>
               {:else}
                 <td class:r={c.num} class:num={c.num} class:dim={c.id === 'folder'} class:y2={c.yields === 2} class:y3={c.yields === 3}>{cell(c, p)}</td>

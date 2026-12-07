@@ -80,7 +80,7 @@
   <p class="why">{WHY[refusal]}</p>
   <p class="label">On {PLACE[where]}, in {BROWSER[browser]}</p>
   <ol>
-    {#each steps(refusal, where, browser) as s (s)}<li>{s}</li>{/each}
+    {#each steps(refusal, where, browser) as s, i (i)}<li>{s}</li>{/each}
   </ol>
   {#if refusal !== 'dismissed'}
     <details>
@@ -88,7 +88,7 @@
       {#each others as o (o.w)}
         <p class="label">{PLACE[o.w]}</p>
         <ol>
-          {#each o.list as s (s)}<li>{s}</li>{/each}
+          {#each o.list as s, i (i)}<li>{s}</li>{/each}
         </ol>
       {/each}
     </details>

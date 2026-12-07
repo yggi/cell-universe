@@ -9,6 +9,8 @@ export interface Notice {
   readonly tone: Tone;
   readonly at: Date;
   readonly action?: { readonly label: string; readonly run: () => void | Promise<void> };
+  /** How many times it was said while it was showing, from 1. */
+  readonly times?: number;
 }
 
 export interface NoticesOptions {
@@ -22,6 +24,8 @@ export interface NoticesOptions {
   readonly withAction?: number;
   /** How long a toast stays once the pointer or focus leaves it, in ms. */
   readonly afterHold?: number;
+  /** How many that stay until dismissed are shown at once; a newer one takes an older one's place (it stays in the history). */
+  readonly sticky?: number;
 }
 
 const SHOWN_FOR: Record<Tone, number> = { ok: 5000, info: 5000, warn: 9000, error: 0 };
@@ -40,6 +44,7 @@ export class Notices {
   readonly #for: Record<Tone, number>;
   readonly #withAction: number;
   readonly #afterHold: number;
+  readonly #sticky: number;
 
   constructor(o: NoticesOptions = {}) {
     this.#keep = o.keep ?? 40;
@@ -47,15 +52,28 @@ export class Notices {
     this.#for = { ...SHOWN_FOR, ...o.shownFor };
     this.#withAction = o.withAction ?? 9000;
     this.#afterHold = o.afterHold ?? 4000;
+    this.#sticky = o.sticky ?? 1;
   }
 
   notify(text: string, tone: Tone = 'ok', action?: Notice['action']): Notice {
-    const n: Notice = { id: this.#next++, text, tone, at: new Date(), ...(action ? { action } : {}) };
-    const gone = this.showing.slice(0, Math.max(0, this.showing.length - (this.#shown - 1)));
+    // the same said again while it shows is one toast, counted, not a stack of them
+    const same = this.showing.find((x) => x.text === text && x.tone === tone);
+    if (same) this.#forget(same.id);
+    const n: Notice = { id: this.#next++, text, tone, at: new Date(), ...(action ? { action } : {}), ...(same ? { times: (same.times ?? 1) + 1 } : {}) };
+    let rest = this.showing.filter((x) => x !== same);
+    // those that stay until dismissed never pile up: the newest take the older ones' places
+    if (!this.#for[tone]) {
+      const sticky = rest.filter((x) => !this.#for[x.tone]);
+      for (const g of sticky.slice(0, Math.max(0, sticky.length - (this.#sticky - 1)))) {
+        this.#forget(g.id);
+        rest = rest.filter((x) => x !== g);
+      }
+    }
+    const gone = rest.slice(0, Math.max(0, rest.length - (this.#shown - 1)));
     for (const g of gone) this.#forget(g.id);
-    this.showing = [...this.showing.slice(gone.length), n];
-    this.history = [n, ...this.history].slice(0, this.#keep);
-    this.unread++;
+    this.showing = [...rest.slice(gone.length), n];
+    this.history = same ? [n, ...this.history.filter((x) => x.id !== same.id)].slice(0, this.#keep) : [n, ...this.history].slice(0, this.#keep);
+    if (!same) this.unread++;
     const ms = action && tone !== 'error' ? Math.max(this.#for[tone], this.#withAction) : this.#for[tone];
     if (ms)
       this.#timers.set(
@@ -63,6 +81,13 @@ export class Notices {
         setTimeout(() => this.dismiss(n.id), ms),
       );
     return n;
+  }
+
+  /** The tone of the worst unread notice, or nothing when none is unread. */
+  get worstUnread(): Tone | undefined {
+    const order: Tone[] = ['error', 'warn', 'info', 'ok'];
+    const fresh = this.history.slice(0, this.unread);
+    return order.find((t) => fresh.some((n) => n.tone === t));
   }
 
   #forget(id: number): void {

@@ -21,7 +21,9 @@
         onfocusout={() => notices.hold(n.id, false)}
       >
         <span class="glyph" aria-hidden="true"><Glyph shape={GLYPH[n.tone]} size="0.8em" /></span>
-        <p>{n.text}</p>
+        <p>
+          {n.text}{#if n.times}<span class="times"> ×{n.times}</span>{/if}
+        </p>
         {#if n.action}<button class="act" onclick={() => notices.act(n)}>{n.action.label}</button>{/if}
         <button class="ghost x" aria-label={dismiss} onclick={() => notices.dismiss(n.id)}><Glyph shape="close" /></button>
       </li>
@@ -30,6 +32,10 @@
 </section>
 
 <style>
+  .times {
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+  }
   .toaster {
     position: fixed;
     right: max(16px, env(safe-area-inset-right));

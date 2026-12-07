@@ -11,6 +11,8 @@
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { COMPUTER, SIGNALS, SIGNAL_NAMES, USB_ROW, placesOf, sidesOf, type Anchor, type Node, type Place, type Row, type Wire, type WireState } from '../../core';
+  import { LOCAL_DRIVER } from '../../core';
+  import { devices } from '../devices.svelte';
   import DeviceNode from './DeviceNode.svelte';
   import Refit from './Refit.svelte';
   import WireEdge from './WireEdge.svelte';
@@ -104,6 +106,10 @@
                   ? ''
                   : 'no such device page',
           online: online(n.id),
+          // its icon, as its driver says it looks (cell-universe#60), with what is known of it now
+          driver: n.id === COMPUTER ? LOCAL_DRIVER : n.driver,
+          page: n.device,
+          found: n.device ? devices.foundFor(n.device) : undefined,
           href: n.device ? hrefOf('devices', n.id) : undefined,
           left: leftRows,
           right: right.map(rowOf),

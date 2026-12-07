@@ -137,7 +137,7 @@ try {
     .getByText(/EP-133/)
     .first()
     .waitFor({ timeout: 30000 });
-  const add = page.getByRole('button', { name: /^Add/ }).first();
+  const add = page.locator('section.card.fresh', { hasText: 'EP-133' }).getByRole('button', { name: /^Add/ });
   if (await add.isVisible().catch(() => false)) await add.click();
   await page.waitForTimeout(800);
   await page.goto(`http://localhost:${port}/#/settings/agent`);

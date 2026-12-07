@@ -108,7 +108,7 @@
           <input data-first bind:value={text} placeholder={d.o.placeholder} aria-invalid={!!problem} list={d.o.suggestions?.length ? 'dialog-suggestions' : undefined} />
         </label>
         {#if d.o.suggestions?.length}<datalist id="dialog-suggestions">
-            {#each d.o.suggestions as s (s)}<option value={s}></option>{/each}
+            {#each d.o.suggestions as s, i (i)}<option value={s}></option>{/each}
           </datalist>{/if}
         {#if problem}<p class="problem" role="alert">{problem}</p>{:else if d.o.shows && text.trim()}<p class="shows">{d.o.shows(text)}</p>{/if}
       {:else if d.kind === 'choice'}

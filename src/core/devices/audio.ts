@@ -95,4 +95,15 @@ export const SOUNDCARD_DRIVER: Driver = {
     { what: 'Plays what the app plays', tier: 'read', standing: 'done', via: 'Web Audio, AudioContext.setSinkId (decision 046)' },
     { what: 'Records takes', tier: 'read', standing: 'done', via: 'getUserMedia and the recorder worker (decision 024)' },
   ],
+  look: {
+    aspect: 2.4,
+    body: '#30343b',
+    ink: '#9aa2ad',
+    parts: [
+      { kind: 'din', x: 4, y: 8, w: 22, h: 26 },
+      { kind: 'knobs', x: 30, y: 8, w: 40, h: 26, count: 2 },
+      { kind: 'din', x: 74, y: 8, w: 22, h: 26 },
+    ],
+    seen: 'any audio interface: its inputs, its gains and its outputs',
+  },
 };
