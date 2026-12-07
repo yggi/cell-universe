@@ -17,20 +17,22 @@ Decision 003 says cells means what cells says: nothing here re-parses or re-impl
 4. **The seed brings two**, `Arpeggio, in cells` and `Sequence, in cells`, beside the engines' five, not auditions.
 5. **The built-in engines retire once cells' replacements are at least feature-equivalent** (the owner); not yet at v0.35.0, checked by `src/core/cells/expressible.test.ts`:
 
-   | The engines'                                   | In cells at v0.35.0                                                     |
-   | ---------------------------------------------- | ----------------------------------------------------------------------- |
-   | up, down, up and down                          | the steps written out (`0 1 2 3 2 1`)                                   |
-   | a seeded random order                          | `[0\|1\|2]` with `seed=`                                                |
-   | rates, triplets among them                     | `step=16n`, `step=8t`                                                   |
-   | octaves                                        | indices past the chord climb octaves                                    |
-   | gate                                           | `legato=`                                                               |
-   | a fixed velocity, accents                      | a gain, a `map=amp` line                                                |
-   | a step sequencer's steps, rests, octave        | `(&root + &steps)`, `~`, the voice's `loop=`                            |
-   | latched: playing on where nothing is held      | the chord before a rest in force (#1052)                                |
-   | **a new chord starts the order again**         | missing: an order restarts on a fixed lap (`step=16n%1m`), not on `&in` |
-   | **as played**, the order the notes were struck | missing: the import writes a chord as a stack                           |
-   | **the held note's velocity**                   | missing: the import drops velocities                                    |
-   | **not latched: silent where nothing is held**  | missing: `over=` holds the chord in force over a rest                   |
+   | The engines'                                                                   | In cells at v0.35.0                                                                                |
+   | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+   | up, down, up and down                                                          | the steps written out (`0 1 2 3 2 1`)                                                              |
+   | a seeded random order                                                          | `[0\|1\|2]` with `seed=`                                                                           |
+   | rates, triplets among them                                                     | `step=16n`, `step=8t`                                                                              |
+   | octaves                                                                        | indices past the chord climb octaves                                                               |
+   | gate                                                                           | `legato=`                                                                                          |
+   | a fixed velocity, accents                                                      | a gain, a `map=amp` line                                                                           |
+   | a step sequencer's steps, rests, octave                                        | `(&root + &steps)`, `~`, the voice's `loop=`                                                       |
+   | latched: playing on where nothing is held                                      | the chord before a rest in force (#1052)                                                           |
+   | **a new chord starts the order again**                                         | missing: an order restarts on a fixed lap (`step=16n%1m`), not on `&in`                            |
+   | **as played**, the order the notes were struck                                 | missing: the import writes a chord as a stack                                                      |
+   | **the held note's velocity**                                                   | missing: the import drops velocities                                                               |
+   | **not latched: silent where nothing is held**                                  | missing: `over=` holds the chord in force over a rest                                              |
+   | **octaves over any chord: up two octaves of three notes or of four**           | missing: an order is written as indices, `0…5` two octaves of a triad, one and a half of a seventh |
+   | **the notes held now, from every line: a strummed chord, a bass under chords** | missing: the import writes each a line of its own, and `over=` reads one                           |
 
    Asked of cells as one issue, yggi/cells#1066; when a tag closes them the test fails, the seed's engine pages become cells pages and a person's pages naming an engine are read as the cells piece it is, a change to the format's meaning that gets its own decision.
 
@@ -42,5 +44,5 @@ Decision 003 says cells means what cells says: nothing here re-parses or re-impl
 
 ## Why not the others
 
-- **Retiring the engines now**: four of their behaviours have no cells form yet, so a person's page naming one would play differently.
+- **Retiring the engines now**: six of their behaviours have no cells form yet, so a person's page naming one would play differently.
 - **Writing the processor as a fragment with `&in` as its input head** (`&arp from (&harm)`): cells' fragments take cells' cells, and a score is a piece's lines, not a cell handed in; the piece is the shape cells reads today.
