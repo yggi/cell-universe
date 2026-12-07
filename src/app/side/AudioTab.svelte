@@ -1,6 +1,8 @@
 <script lang="ts">
   // The audio tab (decision 076): what plays and where it is heard, the output everything the app plays goes to, the
-  // audio interfaces plugged in with the devices they are, and a picture of what is heard.
+  // audio interfaces plugged in with the devices they are, recording in the background (decision 088), and a picture of
+  // what is heard.
+  import { background } from '../background.svelte';
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
   import { output } from '../output.svelte';
@@ -10,6 +12,7 @@
   import Readhead from '../Readhead.svelte';
   import { hrefOf, pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
+  import BackgroundRecord from './BackgroundRecord.svelte';
   import Hear from './Hear.svelte';
   import Section from './Section.svelte';
 
@@ -37,6 +40,10 @@
   {:else}
     <p class="soft small">Nothing plays. What plays is heard on {where}.</p>
   {/if}
+</Section>
+
+<Section title={background.running ? 'Recording' : 'Record'}>
+  <BackgroundRecord />
 </Section>
 
 <Section title="Output">

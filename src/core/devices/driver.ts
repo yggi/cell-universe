@@ -6,6 +6,7 @@
  * sending (decision 004): reads too.
  */
 
+import type { TrackSpec } from '../audio/tracks';
 import type { DeviceDocument } from './documents';
 import type { DeviceLook } from './look';
 import type { PadHeld } from './drums';
@@ -233,6 +234,11 @@ export interface Driver {
    * what is printed on it, the slot it plays and that slot's name; a read that writes nothing.
    */
   readonly pads?: (link: Link) => Promise<PadsRead>;
+  /**
+   * The tracks its audio input's channels are, where its maker documents them (decision 088): a mixer's channels named and
+   * its stereo ones paired, for a recording of `channels` channels; none where it sends another count.
+   */
+  readonly recordTracks?: (channels: number) => readonly TrackSpec[] | undefined;
   /** Its samples, when it is a sampler: its slots, how they come and go, heard on it (decision 047). */
   readonly samples?: SampleStore;
   /**

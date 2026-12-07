@@ -1,6 +1,6 @@
 /**
- * A rendition: a sample's file through its recipe, in a device's format (docs/shape.md). Mixed to mono by the mean of its
- * channels; trimmed to `start`–`end`, its gain envelope applied in the recording's time, reversed, faded in and out
+ * A rendition: a sample's file through its recipe, in a device's format (docs/shape.md). Its channels as the recipe picks
+ * them (decision 088: all, folded by a pan, a side, or by number), then mixed to mono by their mean; trimmed to `start`–`end`, its gain envelope applied in the recording's time, reversed, faded in and out
  * (each along its curve, linear by default, in the source's frames; decision 084); resampled
  * (`resample.ts`, its `FILTER`); then normalised (the peak to 32,767 / 32,768) and its `gain` applied (dB); 16-bit,
  * rounded, no dither. The same file, recipe and target always make the same bytes.
@@ -8,7 +8,7 @@
 
 import { recipeKey, type Curve, type EnvelopePoint, type Recipe } from '../format/library';
 import { decodeWav, encodeWav16, encodeWav16Channels, encodeWav24, encodeWavFloat32, monoOf } from '../wav';
-import { channelsOut, KEEP, type ChannelsOut } from './stereo';
+import { pickChannels } from './stereo';
 import { FILTER, resample } from './resample';
 import { SAMPLE_RATE } from '../circuit/pack';
 
@@ -21,7 +21,7 @@ export interface Target {
 export const CIRCUIT_TRACKS: Target = { rate: SAMPLE_RATE };
 
 /** Which version of the rendition's steps made a file: a cached rendition from another is made again. */
-export const RENDITION = 2;
+export const RENDITION = 3;
 
 export interface Rendition {
   readonly wav: Uint8Array;
@@ -74,8 +74,10 @@ function shape(x: Float32Array, start: number, recipe: Recipe): void {
   for (let i = 0; i < fadeOut; i++) x[n - 1 - i]! *= shaped(recipe.fadeOutCurve, i / fadeOut);
 }
 
-/** The mono, trimmed, enveloped, reversed and faded source, before its rate changes. */
-export function applyRecipe(channels: readonly Float32Array[], recipe: Recipe): Float32Array | { readonly problem: string } {
+/** The mono, picked, trimmed, enveloped, reversed and faded source, before its rate changes. */
+export function applyRecipe(source: readonly Float32Array[], recipe: Recipe): Float32Array | { readonly problem: string } {
+  const channels = pickChannels(source, recipe.channels, recipe.pan);
+  if ('problem' in channels) return channels;
   const frames = channels[0]?.length ?? 0;
   const start = recipe.start ?? 0;
   const end = Math.min(recipe.end ?? frames, frames);
@@ -87,8 +89,13 @@ export function applyRecipe(channels: readonly Float32Array[], recipe: Recipe): 
   return mono;
 }
 
-/** Each channel trimmed, enveloped, reversed and faded as `applyRecipe` does the mono: a stereo recording kept stereo (decision 084). */
-export function applyRecipeChannels(channels: readonly Float32Array[], recipe: Recipe): Float32Array[] | { readonly problem: string } {
+/**
+ * Each channel the recipe picks (decision 088) trimmed, enveloped, reversed and faded as `applyRecipe` does the mono: a
+ * stereo recording kept stereo (decision 084) unless its recipe folds it or takes a side.
+ */
+export function applyRecipeChannels(source: readonly Float32Array[], recipe: Recipe): Float32Array[] | { readonly problem: string } {
+  const channels = pickChannels(source, recipe.channels, recipe.pan);
+  if ('problem' in channels) return channels;
   const frames = channels[0]?.length ?? 0;
   const start = recipe.start ?? 0;
   const end = Math.min(recipe.end ?? frames, frames);
@@ -115,17 +122,17 @@ export const BITS: Record<Depth, number> = { float32: 32, pcm24: 24, pcm16: 16 }
 
 /**
  * A bounce (decision 029): the rendition's steps to `rate` written at `depth` rather than 16 bits: 32-bit float keeps
- * every sample as it came, a gain past full scale too, with nothing clipped. Its channels are kept, a stereo recording
- * staying stereo, unless `out` folds them to mono with a pan or takes one side (decision 086); mono, it is the
+ * every sample as it came, a gain past full scale too, with nothing clipped. Its channels are the ones its recipe plays,
+ * a stereo recording staying stereo unless the recipe folds it or takes a side (decisions 086 and 088); mono, it is the
  * rendition's samples.
  */
-export function bounced(wav: Uint8Array, recipe: Recipe, rate: number, depth: Depth, out: ChannelsOut = KEEP): Rendition | { readonly problem: string } {
+export function bounced(wav: Uint8Array, recipe: Recipe, rate: number, depth: Depth): Rendition | { readonly problem: string } {
   const decoded = decodeWav(wav);
   if ('problem' in decoded) return decoded;
   const shaped = applyRecipeChannels(decoded.channels, recipe);
   if ('problem' in shaped) return shaped;
-  // its channels kept, folded or one taken (decision 086), then each resampled, normalised together and its gain
-  const chs = channelsOut(shaped, out).map((c) => resample(c, decoded.rate, rate, FILTER));
+  // each channel the recipe plays resampled, then normalised together and its gain
+  const chs = shaped.map((c) => resample(c, decoded.rate, rate, FILTER));
   if (recipe.normalise) {
     let peak = 0;
     for (const c of chs) for (const v of c) peak = Math.max(peak, Math.abs(v));

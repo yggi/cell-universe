@@ -46,6 +46,7 @@
     peaksOf,
     peaksTake,
     readStereo,
+    channelsSaid,
     recipeChanges,
     recipeKey,
     revertChange,
@@ -55,7 +56,6 @@
     soundingSpan,
     suggestNames,
     takePeaks,
-    type ChannelsOut,
     type Curve,
     type Depth,
     type Features,
@@ -102,28 +102,45 @@
   const take = $derived(decoded ? { channels: [decoded.mono], sampleRate: decoded.rate, peaks: [takePeaks(peaks, decoded.frames, decoded.rate)] } : null);
   const frames = $derived(decoded?.frames ?? 1);
   const rate = $derived(decoded?.rate ?? 48000);
-  /** The file's channels: a stereo edit stays stereo unless the bounce folds it or takes a side (decision 086). */
+  /** The file's channels: an edit plays all of them unless its recipe picks (decision 088). */
   const channels = $derived(decoded?.channels.length ?? page.channels ?? 1);
   /** Each side as a take of its own, for the left and right lanes. */
   const sidesTake = $derived(decoded && channels > 1 ? { channels: [...decoded.channels], sampleRate: decoded.rate } : null);
   /** What the two sides are, read once the file is: the same sound, one side silent, two voices, or a stereo picture. */
   const reading = $derived(decoded && channels === 2 ? readStereo(decoded.channels[0]!, decoded.channels[1]!, decoded.rate) : undefined);
-  /** What a bounce writes of the channels. */
-  let out = $state<ChannelsOut>({ to: 'keep' });
-  const outCount = $derived(out.to === 'keep' ? channels : 1);
-  const OUTS: Record<ChannelsOut['to'], string> = { keep: 'Both, stereo', mono: 'Mono, by a pan', left: 'The left alone', right: 'The right alone' };
-  const outWord = $derived(channels < 2 ? '' : out.to === 'keep' ? 'stereo' : out.to === 'mono' ? `mono${out.pan ? ` ${panWord(out.pan)}` : ''}` : `${out.to} alone`);
+  // the draft: the page's recipe until it is changed here
+  let draft = $state<Recipe>({});
+  /** The recipe's pick of channels as one word for the menu: `keep`, `mono`, `left`, `right`, or `c:5,6` (decision 088). */
+  const outKey = $derived(draft.channels === undefined ? 'keep' : typeof draft.channels === 'string' ? draft.channels : `c:${draft.channels.join(',')}`);
+  /** What the menu offers: for two channels both, a fold, a side; for more, all, a fold, each one and each pair. */
+  const outs = $derived.by((): [string, string][] => {
+    if (channels <= 2)
+      return [
+        ['keep', 'Both, stereo'],
+        ['mono', 'Mono, by a pan'],
+        ['left', 'The left alone'],
+        ['right', 'The right alone'],
+      ];
+    const list: [string, string][] = [
+      ['keep', `All ${channels}`],
+      ['mono', 'Mono, their mean'],
+    ];
+    for (let c = 1; c <= channels; c++) list.push([`c:${c}`, `Channel ${c}`]);
+    for (let c = 1; c < channels; c += 2) list.push([`c:${c},${c + 1}`, `Channels ${c} and ${c + 1}, stereo`]);
+    if (!list.some(([k]) => k === outKey)) list.push([outKey, channelsSaid(draft.channels, draft.pan)]);
+    return list;
+  });
+  const outWord = $derived(channels < 2 ? '' : outKey === 'keep' ? (channels === 2 ? 'stereo' : `all ${channels} channels`) : channelsSaid(draft.channels, draft.pan));
   function panWord(p: number): string {
     return Math.abs(p) < 0.005 ? 'C' : `${p < 0 ? 'L' : 'R'}${Math.round(Math.abs(p) * 100)}`;
   }
-  /** A choice of channels is a bounce's: a recipe keeps the file as it is. */
-  function setOut(o: ChannelsOut) {
-    out = o;
-    if (o.to !== 'keep') keep = 'bounce';
+  /** The recipe's channels set from the menu's word, a fold's pan with it; `keep` takes them off. */
+  function setOut(key: string, pan?: number) {
+    const { channels: _c, pan: _p, ...rest } = draft;
+    if (key === 'keep') return void (draft = rest);
+    const pick = key.startsWith('c:') ? key.slice(2).split(',').map(Number) : (key as 'mono' | 'left' | 'right');
+    draft = { ...rest, channels: pick, ...(key === 'mono' && pan ? { pan } : {}) };
   }
-
-  // the draft: the page's recipe until it is changed here
-  let draft = $state<Recipe>({});
   /** The cuts, frames, each `[from, to]`: a line where they are one, a dead band where they are not (decision 082). */
   let cuts = $state<[number, number][]>([]);
   /** A tap on the picture places a cut. */
@@ -423,7 +440,7 @@
     try {
       // a stereo file heard in stereo, as its bounce would be: folded or a side alone where the bounce says so
       const to = (keep === 'bounce' && resampleTo) || rate;
-      const r = channels > 1 ? await bouncedThrough(wav, recipe, to, 'float32', keep === 'bounce' ? out : undefined) : await renderedThrough(wav, recipe, { rate: to });
+      const r = channels > 1 ? await bouncedThrough(wav, recipe, to, 'float32') : await renderedThrough(wav, recipe, { rate: to });
       if ('problem' in r) session.problems = [r.problem];
       else await play(r.wav, from);
     } catch (e) {
@@ -466,13 +483,13 @@
     const t = title.trim();
     open = false; // its toast and its Undo on the page
     if (cuts.length && keep === 'recipe') chop(page, parts);
-    else if (cuts.length) chopBounced(page, parts, resampleTo || undefined, depth, out);
+    else if (cuts.length) chopBounced(page, parts, resampleTo || undefined, depth);
     else if (keep === 'recipe') saveEdit(page, draft, t);
-    else bounce(page, draft, t, resampleTo || undefined, depth, out);
+    else bounce(page, draft, t, resampleTo || undefined, depth);
   }
   const canNew = $derived(!session.busy && !!title.trim() && (cuts.length ? parts.length > 0 : keep === 'bounce' || dirty));
   /** Whether Overwrite would change anything: a recipe that differs, or a file the edit, the rate or the depth makes anew. */
-  const overwrites = $derived(!cuts.length && (keep === 'recipe' ? dirty : dirty || !!resampleTo || BITS[depth] !== page.bits || outCount !== (page.channels ?? 1)));
+  const overwrites = $derived(!cuts.length && (keep === 'recipe' ? dirty : dirty || !!resampleTo || BITS[depth] !== page.bits));
   async function overwrite() {
     if (keep === 'recipe') {
       open = false;
@@ -491,7 +508,7 @@
       if (a.optedOut && s) await settings.set(s, false);
     }
     open = false;
-    overwriteFile(page, draft, resampleTo || undefined, depth, out);
+    overwriteFile(page, draft, resampleTo || undefined, depth);
   }
 
   /** The edit's two sides, each a mono recording of its own. */
@@ -505,9 +522,9 @@
     reading?.kind === 'dual'
       ? { say: 'Two voices: split them', act: split }
       : reading?.kind === 'mono'
-        ? { say: 'The same in both: fold to mono', act: () => setOut({ to: 'mono' }) }
+        ? { say: 'The same in both: fold to mono', act: () => setOut('mono') }
         : reading?.kind === 'one-sided'
-          ? { say: `Take the ${reading.balanceDb > 0 ? 'left' : 'right'} alone`, act: () => setOut({ to: reading.balanceDb > 0 ? 'left' : 'right' }) }
+          ? { say: `Take the ${reading.balanceDb > 0 ? 'left' : 'right'} alone`, act: () => setOut(reading.balanceDb > 0 ? 'left' : 'right') }
           : undefined,
   );
 
@@ -680,14 +697,14 @@
   {#snippet outChoice()}
     <label>
       <span class="label">Channels</span>
-      <select value={out.to} onchange={(e) => setOut(e.currentTarget.value === 'mono' ? { to: 'mono', pan: 0 } : { to: e.currentTarget.value as 'keep' })} aria-label="Channels">
-        {#each Object.entries(OUTS) as [o, name] (o)}<option value={o}>{name}</option>{/each}
+      <select value={outKey} onchange={(e) => setOut(e.currentTarget.value)} aria-label="Channels">
+        {#each outs as [o, name] (o)}<option value={o}>{name}</option>{/each}
       </select>
     </label>
-    {#if out.to === 'mono'}
+    {#if outKey === 'mono' && channels === 2}
       <label>
-        <span class="label">Pan <span class="num">{panWord(out.pan ?? 0)}</span></span>
-        <Slider min={-1} max={1} step="0.01" value={out.pan ?? 0} oninput={(v) => setOut({ to: 'mono', pan: v })} aria-label="The fold's pan" />
+        <span class="label">Pan <span class="num">{panWord(draft.pan ?? 0)}</span></span>
+        <Slider min={-1} max={1} step="0.01" value={draft.pan ?? 0} oninput={(v) => setOut('mono', v)} aria-label="The fold's pan" />
       </label>
     {/if}
   {/snippet}
@@ -791,9 +808,19 @@
                 onclick={() => (menu = menu === 'channels' ? undefined : 'channels')}
                 title={reading ? `Stereo: ${reading.why}` : 'Stereo'}
               >
-                <Icon name="stereo" /><span class="wide">{out.to === 'keep' ? 'Stereo' : out.to === 'mono' ? 'Mono' : out.to === 'left' ? 'Left' : 'Right'}</span>{#if suggestion}<i
-                    class="dot"
-                  ></i>{/if}
+                <Icon name="stereo" /><span class="wide">
+                  {outKey === 'keep'
+                    ? channels === 2
+                      ? 'Stereo'
+                      : `${channels} ch`
+                    : outKey === 'mono'
+                      ? 'Mono'
+                      : outKey === 'left'
+                        ? 'Left'
+                        : outKey === 'right'
+                          ? 'Right'
+                          : `Ch ${(draft.channels as readonly number[]).join('+')}`}
+                </span>{#if suggestion}<i class="dot"></i>{/if}
               </button>
               {#if menu === 'channels'}
                 <div class="menu down channels-menu" role="dialog" aria-label="Channels">
@@ -802,12 +829,14 @@
                       <Icon name="sparkle" />{suggestion.say}
                     </button>{/if}
                   {@render outChoice()}
-                  <button class="ghost" onclick={split} disabled={session.busy} title="Two recordings beside this one, the left and the right each a mono file">
-                    Split into left and right
-                  </button>
-                  <label class="check">
-                    <input type="checkbox" checked={under === 'sides'} onchange={(e) => (under = e.currentTarget.checked ? 'sides' : 'spectrogram')} />Show each side
-                  </label>
+                  {#if channels === 2}
+                    <button class="ghost" onclick={split} disabled={session.busy} title="Two recordings beside this one, the left and the right each a mono file">
+                      Split into left and right
+                    </button>
+                    <label class="check">
+                      <input type="checkbox" checked={under === 'sides'} onchange={(e) => (under = e.currentTarget.checked ? 'sides' : 'spectrogram')} />Show each side
+                    </label>
+                  {/if}
                 </div>
               {/if}
             </div>
@@ -834,7 +863,7 @@
               <option value="scalogram">Scalogram</option>
               <option value="spectrum">Spectrum</option>
               <option value="harmonograph">Harmonograph</option>
-              {#if channels > 1}<option value="sides">Left and right</option>{/if}
+              {#if channels === 2}<option value="sides">Left and right</option>{/if}
               <option value="none">Waveform alone</option>
             </select>
           </label>
@@ -1212,7 +1241,7 @@
                 <button class="opts" aria-expanded={menu === 'keep'} onclick={() => (menu = menu === 'keep' ? undefined : 'keep')} title="The bounce's rate, depth and channels">
                   <span class="num">
                     {kHz(resampleTo || rate)} · {depth === 'float32' ? '32f' : depth === 'pcm24' ? '24' : '16'}{channels > 1
-                      ? ` · ${out.to === 'keep' ? 'st' : out.to === 'mono' ? 'mono' : out.to[0]!.toUpperCase()}`
+                      ? ` · ${outKey === 'keep' ? (channels === 2 ? 'st' : `${channels}ch`) : outKey === 'mono' ? 'mono' : outKey === 'left' ? 'L' : outKey === 'right' ? 'R' : `ch${(draft.channels as readonly number[]).join('+')}`}`
                       : ''}
                   </span><Icon name="down" />
                 </button>
