@@ -86,6 +86,12 @@
   $effect(() => {
     if (contextFixed.current) untrack(() => (sidebar.drawer = false));
   });
+  // what a view's failure says, and where it is kept: among the problems the log tab lists
+  const errorText = (e: unknown) => (e instanceof Error ? e.message.split('\n')[0] : String(e));
+  const report = (what: string) => (e: unknown) => {
+    console.error(e);
+    session.problems = [...session.problems, `${what} failed: ${errorText(e)}`];
+  };
   const MAC = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '');
   let palette = $state(false);
   let keysSheet = $state<HTMLDialogElement>();
@@ -169,27 +175,46 @@
       </div>
     {/if}
     <div class="inner">
-      <!-- the view's screen, as its provider declares it (decision 042) -->
-      {#if screen?.early}
-        <screen.component {...screen.props} />
-      {:else if !session.library}
-        <p class="soft">
-          {#if session.busy}<Spinner label="Opening" /> Opening the library…{:else}The library did not open.{/if}
-        </p>
-      {:else if screen?.owns}
-        <screen.component {...screen.props} />
-      {:else if page}
-        {#key page.name}<PageView {page} />{/key}
-      {:else if route.page}
-        <p class="soft">No page {route.page} in the library.</p>
-      {:else if screen}
-        {#key screen.view}<screen.component {...screen.props} />{/key}
-      {/if}
+      <!-- a view that fails says so and the rest of the app goes on; its error among the problems, to be retried -->
+      <svelte:boundary onerror={report('This view')}>
+        <!-- the view's screen, as its provider declares it (decision 042) -->
+        {#if screen?.early}
+          <screen.component {...screen.props} />
+        {:else if !session.library}
+          <p class="soft">
+            {#if session.busy}<Spinner label="Opening" /> Opening the library…{:else}The library did not open.{/if}
+          </p>
+        {:else if screen?.owns}
+          <screen.component {...screen.props} />
+        {:else if page}
+          {#key page.name}<PageView {page} />{/key}
+        {:else if route.page}
+          <p class="soft">No page {route.page} in the library.</p>
+        {:else if screen}
+          {#key screen.view}<screen.component {...screen.props} />{/key}
+        {/if}
+        {#snippet failed(error, reset)}
+          <div class="failed" role="alert">
+            <p><strong>This view failed.</strong> {errorText(error)}</p>
+            <button onclick={reset}>Try again</button>
+          </div>
+        {/snippet}
+      </svelte:boundary>
     </div>
   </main>
 
   {#if contextFixed.current && sidebar.open}
-    <div class="pane context"><Side /></div>
+    <div class="pane context">
+      <svelte:boundary onerror={report('The side pane')}>
+        <Side />
+        {#snippet failed(error, reset)}
+          <div class="failed" role="alert">
+            <p><strong>This tab failed.</strong> {errorText(error)}</p>
+            <button onclick={reset}>Try again</button>
+          </div>
+        {/snippet}
+      </svelte:boundary>
+    </div>
     <Splitter width={contextWidth} side="right" column={3} row={2} label="The context's width" />
   {/if}
 </div>
@@ -235,7 +260,17 @@
   {#if !treeFixed.current}<Tree onpicked={() => treeDrawer?.close()} />{/if}
 </dialog>
 <dialog bind:this={contextDrawer} class="drawer right" aria-label="Side pane" onclick={outside(contextDrawer)} onclose={() => (sidebar.drawer = false)}>
-  {#if !contextFixed.current && sidebar.drawer}<Side drawer />{/if}
+  {#if !contextFixed.current && sidebar.drawer}
+    <svelte:boundary onerror={report('The side pane')}>
+      <Side drawer />
+      {#snippet failed(error, reset)}
+        <div class="failed" role="alert">
+          <p><strong>This tab failed.</strong> {errorText(error)}</p>
+          <button onclick={reset}>Try again</button>
+        </div>
+      {/snippet}
+    </svelte:boundary>
+  {/if}
 </dialog>
 
 <style>
@@ -386,6 +421,19 @@
   .inner {
     padding: 1rem clamp(12px, 2vw, 1.75rem) 3rem;
     max-width: 78rem;
+  }
+  .failed {
+    border: 1px solid var(--warn);
+    padding: 0.75rem 1rem;
+    margin: 1rem;
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .failed p {
+    margin: 0;
+    flex: 1;
   }
   .problems {
     display: flex;

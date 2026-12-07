@@ -20,7 +20,10 @@ The NTS-1 digital kit mkII sat among "Other MIDI ports", with nothing to offer i
    - **listened:** what it sends heard in the MIDI log, its controls learned there (decision 027).
 5. **Decision 077's fold is in core** (`src/core/devices/firmware.ts`): `Hardware`, `Feature`, `Firmware` and `foldFirmware(hardware, release) → Driver`, a delta adding, removing or replacing features by id, a delta naming what its base lacks refused. The generic driver is the generic hardware on `midi@1.0`.
 6. **The NTS-1 mkII is its hardware on Korg's stock line**, based on `midi@1.0` and read so far as nothing more (`korg-nts-1-mk2@unread`, one planned feature), found by the name the owner's tablet gave it. Its own driver grows by deltas on that line as Korg's MIDI implementation is read; its page keeps its driver id throughout.
-7. **A device page shows how it was found** (its system's name, which of how many), its other ports by role, and its firmware chain, assumed until decision 077's step 2 reads or is told what a unit runs.
+7. **Ports of one name found by one driver are one device** (Android names each of a device's ports by it): the first speaks for it, the rest are its own (`more`), so no list holds two devices of one name. Two of one name once crashed the Devices view and the MIDI tab on the owner's tablet, and the whole app with them (cell-universe#60).
+8. **A port is told apart by its id, and called by its label**: its name, numbered in the browser's order where others share it (`L6max #2`). Every message tapped carries both; the state, the log and the clock match a device by the port id it speaks by, never by a name, and a message from a device's other port is logged under that port's label, not as the device's.
+9. **A view or the side pane that fails says so** (`<svelte:boundary>` in the shell), its error among the problems, with Try again, and the rest of the app goes on.
+10. **A device page shows how it was found** (its system's name, which of how many), its other ports by role, and its firmware chain, assumed until decision 077's step 2 reads or is told what a unit runs.
 
 ## Why
 

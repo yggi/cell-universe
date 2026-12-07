@@ -43,7 +43,7 @@ class States {
 
   /** A message over the wire folded into its device's state: heard where the device sent it, sent where the app did. */
   #take(m: Tapped): void {
-    const found = devices.found.find((f) => (m.dir === 'rx' ? f.input?.name : f.output?.name) === m.port);
+    const found = devices.foundAt(m.dir, m.id);
     const page = found && devices.pageFor(found);
     if (!page) return;
     const parameters = parametersOf(page);

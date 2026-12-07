@@ -2,7 +2,7 @@
 // over one device's input and output (webmidi's MidiTransport, which reassembles SysEx and captures every message).
 import { Session, type Transport } from '@yggi/ep133-sysex';
 import { listPorts, MidiAccess, MidiTransport } from '@yggi/webmidi/web';
-import type { Found, Link, Port } from '../../core';
+import { portLabel, type Found, type Link, type Port } from '../../core';
 
 export interface Midi {
   readonly access: MidiAccess;
@@ -22,7 +22,10 @@ export interface Midi {
 
 export interface Tapped {
   readonly dir: 'tx' | 'rx';
+  /** The port's label: its name, numbered where others share it (`L6max #2`, decision 081). */
   readonly port: string;
+  /** The port's id: what tells a device's ports apart. */
+  readonly id: string;
   readonly data: Uint8Array;
   readonly time: number;
 }
@@ -31,14 +34,14 @@ export interface Tapped {
  * An output whose sends the taps also see: the browser's own, behind a proxy that only looks at `send`, so a driver's
  * transport and a score's player send as before (decision 027: the log never changes what goes on the wire).
  */
-function tapped(output: MIDIOutput, taps: ReadonlySet<(m: Tapped) => void>): MIDIOutput {
+function tapped(output: MIDIOutput, taps: ReadonlySet<(m: Tapped) => void>, label: (id: string) => string): MIDIOutput {
   return new Proxy(output, {
     get(target, key) {
       if (key === 'send')
         return (data: number[] | Uint8Array, timestamp?: number) => {
           target.send(data, timestamp);
           if (taps.size) {
-            const m = { dir: 'tx' as const, port: target.name ?? target.id, data: Uint8Array.from(data), time: timestamp ?? performance.now() };
+            const m = { dir: 'tx' as const, port: label(target.id), id: target.id, data: Uint8Array.from(data), time: timestamp ?? performance.now() };
             for (const t of taps) t(m);
           }
         };
@@ -98,18 +101,29 @@ export async function connectMidi(onChange: () => void): Promise<Midi | string> 
   if (typeof access === 'string') return access;
   const raw = access.access;
   const taps = new Set<(m: Tapped) => void>();
+  const ports = () => {
+    const all = listPorts(raw);
+    const live = (p: { state: string }) => p.state !== 'disconnected';
+    const port = (p: { id: string; name: string; manufacturer: string }): Port => ({ id: p.id, name: p.name, manufacturer: p.manufacturer });
+    return { inputs: all.inputs.filter(live).map(port), outputs: all.outputs.filter(live).map(port) };
+  };
+  // each port's label, kept until the ports change
+  let labels: { inputs: Map<string, string>; outputs: Map<string, string> } | null = null;
+  const labelOf = (kind: 'inputs' | 'outputs', id: string): string => {
+    if (!labels) {
+      const p = ports();
+      labels = { inputs: new Map(p.inputs.map((q) => [q.id, portLabel(p.inputs, q.id)])), outputs: new Map(p.outputs.map((q) => [q.id, portLabel(p.outputs, q.id)])) };
+    }
+    return labels[kind].get(id) ?? id;
+  };
+  raw.addEventListener('statechange', () => (labels = null));
   const out = (id: string) => {
     const o = raw.outputs.get(id);
-    return o && tapped(o, taps);
+    return o && tapped(o, taps, (i) => labelOf('outputs', i));
   };
   return {
     access,
-    ports() {
-      const all = listPorts(raw);
-      const live = (p: { state: string }) => p.state !== 'disconnected';
-      const port = (p: { id: string; name: string; manufacturer: string }): Port => ({ id: p.id, name: p.name, manufacturer: p.manufacturer });
-      return { inputs: all.inputs.filter(live).map(port), outputs: all.outputs.filter(live).map(port) };
-    },
+    ports,
     output: out,
     listen(id, take) {
       const input = raw.inputs.get(id);
@@ -124,7 +138,7 @@ export async function connectMidi(onChange: () => void): Promise<Midi | string> 
       const follow = () => {
         for (const input of raw.inputs.values()) {
           if (heard.has(input) || input.state === 'disconnected') continue;
-          const handler = (e: MIDIMessageEvent) => e.data && take({ dir: 'rx', port: input.name ?? input.id, data: e.data, time: e.timeStamp });
+          const handler = (e: MIDIMessageEvent) => e.data && take({ dir: 'rx', port: labelOf('inputs', input.id), id: input.id, data: e.data, time: e.timeStamp });
           input.addEventListener('midimessage', handler);
           heard.set(input, handler);
         }

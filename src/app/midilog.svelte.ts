@@ -88,9 +88,15 @@ class MidiLog {
   #pending: Entry[] = [];
   #frame = 0;
 
-  /** The device page a port's name belongs to, among the devices plugged in. */
+  /** The device page a port's label belongs to, among the devices plugged in: the port it speaks by, not its other ports (decision 081). */
   deviceOf(port: string): DevicePage | undefined {
-    const found = devices.found.find((f) => f.input?.name === port || f.output?.name === port);
+    const found = devices.found.find((f) => devices.portLabel('rx', f.input?.id) === port || devices.portLabel('tx', f.output?.id) === port);
+    return found && devices.pageFor(found);
+  }
+
+  /** The device page a message's port belongs to, by its id. */
+  #deviceAt(m: Tapped): DevicePage | undefined {
+    const found = devices.foundAt(m.dir, m.id);
     return found && devices.pageFor(found);
   }
 
@@ -131,7 +137,7 @@ class MidiLog {
       this.#recorded.push(traced(m.dir, m.data, t - this.recording.start, m.port));
       this.#soon();
     }
-    const page = this.deviceOf(m.port);
+    const page = this.#deviceAt(m);
     if (this.learning && m.dir === 'rx') {
       this.#learner.take(m.data, m.port);
       this.heard = this.#learner.heard();

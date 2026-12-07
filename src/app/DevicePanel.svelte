@@ -22,7 +22,10 @@
     found
       ? [
           `found by ${found.by?.system ? `its ${found.by.system} name` : 'its name'}${found.by?.nth !== undefined ? `, port ${found.by.nth + 1} of ${found.by.alike ?? 'those alike'}` : ''}`,
-          ...(found.others ?? []).map((o) => `${o.role}: ${(o.output ?? o.input)!.name}${o.input && o.output ? '' : o.input ? ' (in)' : ' (out)'}`),
+          `speaks by ${found.input ? devices.portLabel('rx', found.input.id) : devices.portLabel('tx', found.output?.id)}`,
+          ...(found.others ?? []).map(
+            (o) => `${o.role}: ${o.input ? devices.portLabel('rx', o.input.id) : devices.portLabel('tx', o.output?.id)}${o.input && o.output ? '' : o.input ? ' (in)' : ' (out)'}`,
+          ),
         ].join(' · ')
       : '',
   );

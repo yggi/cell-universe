@@ -2,7 +2,8 @@
 // Chromium and takes about 20 s. Web MIDI is stubbed as Chrome for Android lists the owner's devices (cell-universe#60):
 // the L6max's three ports each named `L6max`, the NTS-1 digital kit mkII, and a synth no driver knows. The L6max is
 // found once by its second port, its other two its own; the NTS-1 is added and its page says its firmware chain; Read
-// asks who it is and names Korg; its keys play a note on channel 1; the stranger is offered as a MIDI device.
+// asks who it is and names Korg; its keys play a note on channel 1; the stranger is offered as a MIDI device; the NTS-1's
+// two ports of one name are one device, so the devices view, reloaded, and the MIDI tab draw (they once failed on it).
 // SHOTS=<dir> keeps pictures.
 //   node tools/generic/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -44,6 +45,8 @@ function fakeAndroid() {
     ['in2', 'L6max'],
     ['in3', 'L6max'],
     ['in-nts', 'NTS-1 digital kit mkII'],
+    // a second port of its name, as Android may list it: two of one name once crashed the Devices view and the MIDI tab
+    ['in-nts2', 'NTS-1 digital kit mkII'],
     ['in-x', 'Mystery Synth'],
   ];
   const outs = [
@@ -51,6 +54,7 @@ function fakeAndroid() {
     ['out2', 'L6max'],
     ['out3', 'L6max'],
     ['out-nts', 'NTS-1 digital kit mkII'],
+    ['out-nts2', 'NTS-1 digital kit mkII'],
     ['out-x', 'Mystery Synth'],
   ];
   const inputs = new Map(ins.map(([id, n]) => [id, port(id, n, 'input')]));
@@ -121,6 +125,16 @@ try {
   const others = await page.evaluate(() => window.__sent.filter((m) => m[0] !== 'out-nts'));
   expect(others.length === 0, `nothing sent to any other port, got ${JSON.stringify(others)}`);
   await shot(page, '3-played');
+
+  step('reloaded on the devices view, then the MIDI tab: each device once, no view failing');
+  await page.goto(`http://localhost:${port}/#/devices`);
+  await page.reload();
+  await page.getByRole('heading', { name: 'In the library' }).first().waitFor({ timeout: 30000 });
+  expect((await page.getByText(/This view failed/).count()) === 0, 'the devices view drawn');
+  await page.getByRole('button', { name: /MIDI/ }).first().click();
+  await page.waitForTimeout(1000);
+  expect((await page.getByText(/This tab failed/).count()) === 0, 'the MIDI tab drawn');
+  await shot(page, '4-midi-tab');
 } finally {
   await browser.close();
   process.kill(-vite.pid);
