@@ -1,0 +1,202 @@
+<script lang="ts">
+  // A device as a card (decision 081, after 072): whether it is there, what it is, the port it speaks by and its other
+  // ones by their labels, a choice of which where several share a name, its audio, its firmware, what it can do, when it
+  // was read and what it said. A device found and not yet added is drawn the same, its action the place's (`trail`). The
+  // same device in a line is `DevicePill`; both read `device.ts`.
+  import type { Snippet } from 'svelte';
+  import type { AudioFound, DevicePage, Found } from '../../core';
+  import ActionBar from '../ActionBar.svelte';
+  import Readout from '../blocks/Readout.svelte';
+  import { devices } from '../devices.svelte';
+  import { hrefOf } from '../route.svelte';
+  import { deviceAtAGlance } from './device';
+
+  let {
+    page,
+    found,
+    trail,
+    head = true,
+  }: {
+    page?: DevicePage;
+    found?: { midi?: Found; audio?: AudioFound };
+    trail?: Snippet;
+    /** Its own head: none on its page, whose head is the page's. */ head?: boolean;
+  } = $props();
+  const d = $derived(deviceAtAGlance(page, found));
+  const holding = $derived(page ? devices.holdingOf(page) : null);
+  const problems = $derived(page ? (devices.live[page.name]?.state.problems ?? []) : []);
+  const ROLE: Readonly<Record<string, string>> = { speaks: 'speaks', jacks: 'jacks', editor: 'editor', more: 'also', other: 'other' };
+</script>
+
+<article class="device" class:on={d.online} aria-label={d.title}>
+  {#if head}<header>
+      <span class="led" class:on={d.online} class:busy={d.reading} title={d.reading ? 'reading' : d.online ? 'online' : 'offline'}></span>
+      <div class="name">
+        <h3>
+          {#if page}<a href={hrefOf('devices', page.name)}>{d.title}</a>{:else}{d.title}{/if}
+        </h3>
+        <p class="what">{d.what}</p>
+      </div>
+      {#if trail}{@render trail()}{:else if page}<ActionBar subject={{ type: 'page', page }} only={['primary']} keys={false} />{/if}
+    </header>{/if}
+
+  <dl>
+    <dt>Where</dt>
+    <dd>
+      {#if d.ports.length}
+        {#each d.ports as p (p.role + p.label)}
+          <span class="chip" class:main={p.role === 'speaks'} title="{p.about} · {p.ways}">
+            <span class="role">{ROLE[p.role] ?? p.role}</span>
+            {p.label}<span class="ways">{p.ways}</span>
+          </span>
+        {/each}
+      {:else}<span class="soft">{d.where}</span>{/if}
+      {#if d.speaks && page}
+        <label class="via" title="Which of its ports of one name it is spoken to and heard by, kept in this browser">
+          speaks by
+          <select value={d.speaks.n} onchange={(e) => devices.speakVia(page, Number((e.currentTarget as HTMLSelectElement).value))}>
+            {#each Array.from({ length: d.speaks.of }, (_, i) => i + 1) as n (n)}<option value={n}>#{n}</option>{/each}
+          </select>
+        </label>
+      {/if}
+    </dd>
+    {#if d.audio}<dt>Audio</dt>
+      <dd><span class="chip">{d.audio}</span></dd>{/if}
+    {#if d.firmware}<dt>Firmware</dt>
+      <dd class="mono" title="What it can do is its hardware and the firmware it runs (decision 077); assumed until read or said">
+        {d.firmware} <span class="soft">assumed</span>
+      </dd>{/if}
+    {#if d.can.all}<dt>Can</dt>
+      <dd title={d.can.list}>
+        <span class="num">{d.can.done}</span> of <span class="num">{d.can.all}</span> things its driver lists{#if d.read}<span class="soft"> · {d.read}</span>{/if}
+      </dd>{/if}
+  </dl>
+  {#if holding?.facts.length}<Readout facts={holding.facts} small />{/if}
+  {#if problems.length}<p class="warn small">{problems.join('; ')}</p>{/if}
+</article>
+
+<style>
+  .device {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+  header {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+  }
+  .name {
+    flex: 1;
+    min-width: 0;
+  }
+  h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  h3 a {
+    color: var(--text);
+    text-decoration: none;
+  }
+  h3 a:hover {
+    text-decoration: underline;
+  }
+  .what {
+    margin: 0;
+    color: var(--soft);
+    font-size: 0.85rem;
+  }
+  .led {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--faint);
+  }
+  .led.on {
+    background: var(--ok);
+    box-shadow: 0 0 6px var(--ok);
+  }
+  .led.busy {
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+  }
+  header + dl {
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--line);
+  }
+  dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.45rem 0.9rem;
+    margin: 0;
+    font-size: 0.85rem;
+    align-items: baseline;
+  }
+  dt {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+  dd {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    min-width: 0;
+  }
+  .chip {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: baseline;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    padding: 0.05rem 0.45rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chip.main {
+    border-color: var(--accent);
+  }
+  .role {
+    color: var(--faint);
+  }
+  .chip.main .role {
+    color: var(--accent);
+  }
+  .ways {
+    color: var(--faint);
+  }
+  .via {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+    color: var(--soft);
+    font-size: 0.78rem;
+  }
+  .mono {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+  }
+  .soft {
+    color: var(--soft);
+  }
+  .warn {
+    color: var(--warn);
+  }
+  .small {
+    font-size: 0.85rem;
+    margin: 0;
+  }
+</style>

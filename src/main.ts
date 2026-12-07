@@ -4,7 +4,10 @@ import '@fontsource-variable/jetbrains-mono';
 import './app/theme.css';
 import './ui/controls.css';
 import App from './App.svelte';
+import { watchErrors } from './app/alarms';
 
+// a failure anywhere raises a notice, never only the console (decision 081)
+watchErrors();
 mount(App, { target: document.getElementById('app')! });
 
 // Offline for the field: only in a built app, so the dev server is never cached.

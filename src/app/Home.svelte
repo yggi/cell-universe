@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DevicePill from './item/DevicePill.svelte';
   // Home (decision 017): the library at a glance. What it holds by kind, its devices and how they stand, what came in
   // last, what needs a look (an old format, pages that do not read, files kept twice).
   import ViewHead from './ViewHead.svelte';
@@ -86,13 +87,7 @@
       {#if mine.length}
         <ul class="list">
           {#each mine as d (d.name)}
-            {@const on = devices.foundFor(d)}
-            {@const last = devices.lastSnapshot(d)}
-            <li>
-              <span class="led" class:on></span>
-              <a href={hrefOf('devices', d.name)}>{d.title}</a>
-              <span class="soft num right">{last ? `read ${last.taken.slice(0, 10)}` : 'never read'}</span>
-            </li>
+            <li><DevicePill page={d} /></li>
           {/each}
         </ul>
       {:else}

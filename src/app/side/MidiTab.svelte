@@ -6,6 +6,7 @@
   import { clocks, DEFAULT_BPM } from '../clock.svelte';
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
+  import DevicePill from '../item/DevicePill.svelte';
   import { keepRecording } from '../keep-trace';
   import { midiLog } from '../midilog.svelte';
   import { playback } from '../playback.svelte';
@@ -62,12 +63,9 @@
       {#each devices.found as f ((f.output ?? f.input)!.id)}
         {@const page = devices.pageFor(f)}
         <li>
-          <span class="dot" class:on={!page || devices.reading !== page.name} class:warn={!!page && devices.reading === page.name}></span>
-          <span class="grow" title={f.name}>
-            {#if page}<a href={hrefOf('devices', page.name)}>{page.title}</a>{:else}{f.name}{/if}
-          </span>
-          <span class="tagline">{[f.input && 'in', f.output && 'out'].filter(Boolean).join(' · ')}</span>
-          {#if !page}<button class="ghost" disabled={adding === f.name || !session.library} onclick={() => void add(f)}>Add</button>{/if}
+          <DevicePill {page} found={page ? undefined : { midi: f }}>
+            {#snippet trail()}{#if !page}<button class="ghost" disabled={adding === f.name || !session.library} onclick={() => void add(f)}>Add</button>{/if}{/snippet}
+          </DevicePill>
         </li>
       {/each}
     </ul>
