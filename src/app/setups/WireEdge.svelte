@@ -40,7 +40,7 @@
     stroke-width: 3.5;
   }
   .wire.verified :global(.svelte-flow__edge-path) {
-    stroke: var(--ok);
+    stroke: var(--text);
     stroke-dasharray: none;
   }
   .wire.failed :global(.svelte-flow__edge-path) {
@@ -58,9 +58,6 @@
   }
   .pulse {
     fill: var(--accent);
-  }
-  .wire.verified .pulse {
-    fill: var(--ok);
   }
   text {
     font-family: var(--mono);

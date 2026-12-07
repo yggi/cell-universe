@@ -82,12 +82,13 @@
     background: var(--faint);
   }
   section :global(.dot.on) {
-    background: var(--ok);
-    box-shadow: 0 0 5px var(--ok);
+    background: var(--text);
   }
   section :global(.dot.warn) {
     background: var(--warn);
-    box-shadow: 0 0 5px var(--warn);
+  }
+  section :global(.dot.look) {
+    background: var(--look);
   }
   section :global(.tagline) {
     font: 0.7rem var(--mono);

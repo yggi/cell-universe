@@ -1,6 +1,6 @@
 // The library's own actions (decision 034): making pages and bringing them in, offered in the palette everywhere and in
 // the heads of the views they serve.
-import { editView, queryOf } from '../views.svelte';
+import { editHome, editView, queryOf } from '../views.svelte';
 import { askNote, askView } from '../pages.svelte';
 import { askNewBundle } from '../organize.svelte';
 import { dialogs } from '../dialogs.svelte';
@@ -39,6 +39,16 @@ export const library: Provider = {
       rank: 'more',
       when: (s) => kindsOf(s.view).length > 0,
       run: (s) => editView(s.view),
+    }),
+    action({
+      id: 'edit-home',
+      on: 'view',
+      label: 'Edit the home',
+      icon: 'edit',
+      hint: 'its blocks and their places, a page of yours',
+      rank: 'more',
+      when: (s) => s.view === 'overview',
+      run: () => editHome(),
     }),
     action({
       id: 'save-view',

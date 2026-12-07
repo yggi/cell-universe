@@ -31,7 +31,7 @@ function run(s: Sampler, blocks: readonly Float32Array[], before?: (i: number) =
   return [...takes.values()];
 }
 
-describe('the sample recorder (decision 089)', () => {
+describe('the sample recorder (decision 090)', () => {
   it('previews: three slices named, nothing written', () => {
     const s = new Sampler(RATE, 1, SETTINGS, { seconds: 10, marginMs: 100 });
     expect(run(s, input(4, [0.5, 1.5, 2.5]))).toEqual([]);

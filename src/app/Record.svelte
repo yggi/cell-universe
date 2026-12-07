@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Recording samples (decisions 024, 031 and 089, #115): the sample recorder, small here and large in its sheet on a
+  // Recording samples (decisions 024, 031 and 090, #115): the sample recorder, small here and large in its sheet on a
   // tap, and below it the session's takes, newest first, each already a page in the library. Long and multitrack
   // recording is the audio tab's, in the background (decision 088).
   import ViewHead from './ViewHead.svelte';

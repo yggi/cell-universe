@@ -1,4 +1,4 @@
-// The sample recorder's state (decisions 024, 031 and 089, #31, #115): the input open or not, its monitoring, the
+// The sample recorder's state (decisions 024, 031 and 090, #31, #115): the input open or not, its monitoring, the
 // take's settings, the rolling buffer's length and the margin; previewing, armed to keep each slice with its margin, or
 // recording directly; the rolling buffer's picture and the slices the worker reports, one kept by hand or heard; the
 // take under way drawn from the peaks it posts, and the session's takes, each saved as a recording page as soon as it
@@ -61,7 +61,7 @@ export interface LiveTake {
 /** How the recorder stands: previewing, armed to keep a take on each trigger, or recording directly. */
 export type Mode = SamplerMode;
 
-/** How a slice stands in the rolling buffer (decision 089): held, soon let go, gone, or kept in a take. */
+/** How a slice stands in the rolling buffer (decision 090): held, soon let go, gone, or kept in a take. */
 export type SliceStanding = 'held' | 'soon' | 'gone' | 'kept';
 
 const KEPT = 'cell-universe:record:takes';
@@ -218,7 +218,7 @@ class Recorder {
     this.capture?.mode(mode, this.format, ++this.arming);
   }
 
-  /** The chosen slice, or one by its id, kept by hand as a take while the rolling buffer holds it (decision 089). */
+  /** The chosen slice, or one by its id, kept by hand as a take while the rolling buffer holds it (decision 090). */
   keepSlice(id = this.chosen): void {
     const s = this.slices.find((x) => x.id === id);
     if (!s || !this.capture) return;
@@ -375,7 +375,7 @@ class Recorder {
         if (peaks) await keepPeaks(session.store!, got.hash, peaks); // decision 030
         await dropTake(t.path);
         const page = got.files[1]!.path.replace(/\.md$/, '');
-        // a direct take's slices, made its cuts where the editor and the take's row open it (decision 089)
+        // a direct take's slices, made its cuts where the editor and the take's row open it (decision 090)
         if (t.cuts.length) seedCuts(page, t.cuts);
         this.takes = [{ page, at, why: recovered ? 'recovered' : t.why, direct: t.direct, ...(peaks ? { peaks } : {}), ...(t.cuts.length ? { cuts: t.cuts } : {}) }, ...this.takes];
         writeKept(this.takes);

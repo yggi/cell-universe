@@ -1,4 +1,4 @@
-// The recorder worker (decisions 024 and 089): the sample recorder's session (core/audio/sampler.ts) over the worklet's
+// The recorder worker (decisions 024 and 090): the sample recorder's session (core/audio/sampler.ts) over the worklet's
 // blocks, its rolling buffer previewed as peaks, and each take it writes to OPFS as it is recorded (one writer,
 // `wavfile.ts`), so a stalled page loses nothing and a crashed tab leaves its take on disk. The page gets the state at
 // most 30 times a second, latest wins, and a slice's change at once.

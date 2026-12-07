@@ -1,4 +1,4 @@
-// Record's end-to-end check (issue #14, decisions 024 and 089), run by hand, not by verify: it needs Chromium and takes about 30 s.
+// Record's end-to-end check (issue #14, decisions 024 and 090), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // Chromium's fake microphone plays a known file in a loop; the check records one take with the page's main thread
 // blocked for 2000 ms in the middle of it, then requires the take to follow the file at one lag throughout, nothing
 // dropped or repeated, its pre-roll and length as set, saved as a page as it ended (decision 031) and the take under
@@ -83,7 +83,7 @@ try {
     });
   step('opening the page');
   await page.goto(`http://localhost:${port}/#/record`);
-  // the sample recorder's sheet (decision 089): the input in its Input tab, the trigger in its Trigger tab, no margin,
+  // the sample recorder's sheet (decision 090): the input in its Input tab, the trigger in its Trigger tab, no margin,
   // so an armed take is the slice the trigger and the release make, as before
   await page.getByRole('button', { name: 'Open the sample recorder' }).click();
   await page.getByRole('tab', { name: 'Input' }).click();

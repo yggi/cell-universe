@@ -131,7 +131,7 @@
     align-items: center;
     font-size: 0.75rem;
     padding: 0.05rem 0.4rem;
-    border: 1px dashed var(--accent);
+    border: 1px dashed var(--look);
     border-radius: 2px;
     cursor: pointer;
   }

@@ -1,4 +1,4 @@
-# 089 · The sample recorder: one sheet over a rolling buffer
+# 090 · The sample recorder: one sheet over a rolling buffer
 
 **Date:** 2026-12-07 · **Status:** proposed (the owner, 2026-12-07: "go ahead with 115 now, the reworked sample recorder"; #115 quotes the ask: "single non-scrolling modal, generalized edit-view consolidated with record page. one waveform, filling an ephemeral rolling buffer when not armed, previewing it in the waveform and triggers/slices. while still in the buffer, a slice can be selected and saved manually. when armed, triggered slices and a safety zone around them are kept automatically, with the rolling buffer running again after the last take. gentle visual warning when signal runs out of the buffer. direct record effectively has an infinite buffer, never dropping anything between triggers, just slicing based on the triggers.") · Amends [024](024-record-is-previewed-until-armed.md) and [031](031-takes-are-saved-as-they-end.md); builds on [086](086-stereo-kept-folded-or-split-and-a-rolling-buffer.md)'s rolling buffer and [088](088-a-recipes-channels-and-recording-in-the-background.md)'s inputs
 

@@ -1,4 +1,4 @@
-// The sample recorder in headless Chromium (decision 089, cell-universe#115), run by hand, not by verify (about 45 s):
+// The sample recorder in headless Chromium (decision 090, cell-universe#115), run by hand, not by verify (about 45 s):
 // Chromium's fake microphone loops a file of three hits (0.3 s of noise at 0.5, 2.0 and 3.5 s of every 6 s); the
 // sheet opened, a rolling buffer of 5 s, a margin of 100 ms. Unarmed: three slices marked and nothing written, one
 // soon let go and later gone; one kept by hand while held; armed: three takes, each its slice and its margins; direct:

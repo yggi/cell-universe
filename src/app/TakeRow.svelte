@@ -40,7 +40,7 @@
     if (!(await r.rename(t, next))) title = page.title;
   }
 
-  // a direct take opens with its slices as cuts, ready to chop (decision 089)
+  // a direct take opens with its slices as cuts, ready to chop (decision 090)
   let chopping = $state(untrack(() => !!t.cuts?.length));
   let cuts = $state<number[]>(untrack(() => [...(t.cuts ?? [])]));
   let view = $state<[number, number] | undefined>(undefined);

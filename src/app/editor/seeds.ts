@@ -1,4 +1,4 @@
-// Cuts handed to the sample editor for a page (decision 089): a direct take's slices, found by the trigger while it
+// Cuts handed to the sample editor for a page (decision 090): a direct take's slices, found by the trigger while it
 // recorded, become the cuts its editor opens with, however often it is mounted; once there, they follow the editor's own
 // cuts. Kept for this visit only.
 

@@ -184,7 +184,7 @@
 
 <style>
   .accent {
-    color: var(--accent);
+    color: var(--look);
   }
   .links {
     display: flex;

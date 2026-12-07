@@ -13,6 +13,8 @@ import { agentProvider } from './agent';
 import { impactsProvider } from './impacts';
 import { deviceProvider } from './devices';
 import { features } from './features';
+import { fences } from './fences';
+import { status } from './status';
 import { library } from './library';
 import { page } from './page';
 import { sections } from './sections';
@@ -21,7 +23,7 @@ import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
-import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Rank, Screen, SettingGroup, Side, Subject } from './types';
+import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Fence, Lamp, Layout, Rank, Screen, SettingGroup, Side, Subject } from './types';
 import type { LibraryPage, Setting } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
@@ -44,6 +46,8 @@ export const PROVIDERS = [
   settingsProvider,
   agentProvider,
   impactsProvider,
+  fences,
+  status,
   ...DRIVER_PROVIDERS,
 ];
 
@@ -125,6 +129,18 @@ export const declaredSettings = (): readonly Setting[] => PROVIDERS.flatMap((p) 
 /** Every tool an agent may call (decision 057), asked when the tab links, so the bridge lists them. */
 export const agentTools = (): readonly AgentTool[] => PROVIDERS.flatMap((p) => p.agentTools ?? []);
 
+const FENCES: readonly Fence[] = PROVIDERS.flatMap((p) => p.fences ?? []);
+/** The fences the providers declare (decision 089), by name. */
+export const fenceOf = (name: string): Fence | undefined => FENCES.find((f) => f.name === name);
+export const FENCE_NAMES: readonly string[] = FENCES.map((f) => f.name);
+const LAYOUTS: readonly Layout[] = PROVIDERS.flatMap((p) => p.layouts ?? []);
+export const layoutOf = (name: unknown): Layout | undefined => LAYOUTS.find((l) => l.name === name);
+/** How everything stands now (decision 089): every provider's lamps, in order, those with nothing to say left off. */
+export const lamps = (all = false): readonly Lamp[] =>
+  PROVIDERS.flatMap((p) => p.lamps?.() ?? [])
+    .filter((l) => all || l.state !== 'off')
+    .sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+
 /** The Settings view's groups, in order. */
 export const settingGroups = (): readonly SettingGroup[] => PROVIDERS.flatMap((p) => p.settingGroups ?? []).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 
@@ -164,4 +180,4 @@ export function columnsFor(kinds: readonly string[], select?: readonly string[])
   return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-export type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Screen, SettingGroup, Side, Subject };
+export type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, Fence, Lamp, Layout, Screen, SettingGroup, Side, Subject };

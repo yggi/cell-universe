@@ -1,5 +1,5 @@
 /**
- * The sample recorder's session (decision 089, cell-universe#115): an input's blocks into a rolling buffer and a take
+ * The sample recorder's session (decision 090, cell-universe#115): an input's blocks into a rolling buffer and a take
  * machine that is never armed (the spotter), so every slice the trigger and the release find is named and drawn
  * whatever the mode; and, by the mode, what to write:
  *

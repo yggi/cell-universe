@@ -230,7 +230,7 @@
     --wm-panel: var(--bg);
     --wm-panel-2: var(--raise);
     --wm-accent: var(--accent);
-    --wm-live: var(--ok);
+    --wm-live: var(--accent);
     --wm-warn: var(--warn);
     --wm-surface: var(--bg);
     --wm-font: var(--sans);

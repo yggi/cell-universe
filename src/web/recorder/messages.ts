@@ -1,4 +1,4 @@
-// What the page, the capture worklet and the recorder worker say to each other (decisions 024 and 089). Audio goes from
+// What the page, the capture worklet and the recorder worker say to each other (decisions 024 and 090). Audio goes from
 // the worklet to the worker over a port of its own; the page sends settings and the mode, and gets the state, latest
 // wins: the rolling buffer's place and new peaks, the slices seen, the take under way.
 
@@ -25,7 +25,7 @@ export type ToRecorder =
       readonly rate: number;
       readonly channels: number;
       readonly settings: TakeSettings;
-      /** The rolling buffer's seconds, and the margin around a slice kept, ms (decision 089). */
+      /** The rolling buffer's seconds, and the margin around a slice kept, ms (decision 090). */
       readonly seconds: number;
       readonly margin: number;
     }

@@ -24,10 +24,40 @@ export function viewPage(view: string, title: string, query: string): LibraryFil
   };
 }
 
+/** Where the screens' pages are kept (decision 089): a folder of their own under the views, so notes stay notes. */
+export const SCREENS_FOLDER = `${VIEWS_FOLDER}/screens`;
+export const screenPageName = (screen: string): string => `${SCREENS_FOLDER}/${screen}`;
+
+/** The home as first written (decision 089): the control room's blocks, each in its area. */
+export const HOME_BODY = `
+The home: what is plugged in and how it stands. Each block is drawn in the area its \`area\` names, in the control room's layout; change, move or take one away and the home follows; delete this page and the home is drawn as first written.
+
+\`\`\`setup area=mimic
+current
+\`\`\`
+
+\`\`\`lamps area=annunciator cols=3
+\`\`\`
+
+\`\`\`journal area=journal
+limit 8
+\`\`\`
+
+\`\`\`gauges area=gauges
+clock wires library storage
+\`\`\`
+`;
+
+/** A screen's page as first written: a note titled as the screen, in its layout, its blocks the body. */
+export function screenPage(screen: string, title: string, layout: string, body: string): LibraryFile {
+  return { path: `${screenPageName(screen)}.md`, data: writePage({ frontmatter: { title, layout, tags: [] }, body }) };
+}
+export const homePage = (): LibraryFile => screenPage('home', 'Home', 'control-room', HOME_BODY);
+
 /** The views' pages a library lacks, when it has none of them: written once, never again once the person has any. */
 export function viewPagesToWrite(pages: Iterable<LibraryPage>, views: readonly { readonly view: string; readonly title: string; readonly query: string }[]): LibraryFile[] {
   for (const p of pages) if (p.name.startsWith(`${VIEWS_FOLDER}/`)) return [];
-  return views.map((v) => viewPage(v.view, v.title, v.query));
+  return [...views.map((v) => viewPage(v.view, v.title, v.query)), homePage()];
 }
 
 /** What a view runs: its page's first query, where it reads, else the default; with why its page's was set aside. */

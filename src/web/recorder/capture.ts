@@ -1,4 +1,4 @@
-// An audio input opened for the sample recorder (decisions 024 and 089): the browser's processing off (no echo cancelling, noise
+// An audio input opened for the sample recorder (decisions 024 and 090): the browser's processing off (no echo cancelling, noise
 // suppression or gain control), an AudioContext at the rate chosen, the capture worklet joined to the recorder worker
 // by a port of their own, and a tap the meter pulls from (cell-ui's, decision 004). The page sends settings and gets the
 // state; the audio never passes through it.

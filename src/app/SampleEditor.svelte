@@ -144,7 +144,7 @@
   }
   /** The cuts, frames, each `[from, to]`: a line where they are one, a dead band where they are not (decision 082). */
   let cuts = $state<[number, number][]>([]);
-  // a direct take's slices, its cuts whenever its editor opens (decision 089), the cuts made here kept with them
+  // a direct take's slices, its cuts whenever its editor opens (decision 090), the cuts made here kept with them
   $effect(() => followSeed(page.name, cuts));
   /** A tap on the picture places a cut. */
   let placing = $state(false);

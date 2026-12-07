@@ -1,8 +1,8 @@
 <script lang="ts">
-  // The sample recorder (decision 089, cell-universe#115): one sheet that never scrolls, as the sample editor's
+  // The sample recorder (decision 090, cell-universe#115): one sheet that never scrolls, as the sample editor's
   // (decision 082) and in the same Expand (decision 079), small on the Record view and large on a tap. One picture: the
-  // rolling buffer's newest seconds, the slices the trigger and the release find drawn over it (held, soon let go in its
-  // oldest quarter, gone, kept) and the take under way; a slice chosen is heard and kept by hand while it is held. Its
+  // rolling buffer's newest seconds, the slices the trigger and the release find drawn over it (held in grey, soon let
+  // go in its oldest quarter amber, gone faint, kept solid: decision 089's verdicts) and the take under way; a slice chosen is heard and kept by hand while it is held. Its
   // foot the keeping: Arm (each slice kept with its margin), Record (one take, nothing let go, the slices its cuts),
   // Keep (the slice chosen), the monitor. Its tabs: the input, the trigger, and what this session kept.
   import type { Geometry } from '@yggi/cell-ui/web';
@@ -151,7 +151,7 @@
     <div class="recorder" data-mode={r.mode}>
       <div class="stage">
         {#if r.capture}
-          <div class="meter" style:--cell-ui-beam="var(--ok)" style:--cell-ui-warn="var(--accent)">
+          <div class="meter" style:--cell-ui-warn="var(--look)">
             <LevelMeter
               tap={r.capture.tap}
               bind:gain={r.gain}
@@ -451,7 +451,7 @@
     bottom: 0;
   }
   .old {
-    background: linear-gradient(to right, color-mix(in srgb, var(--accent) 16%, transparent), transparent);
+    background: linear-gradient(to right, var(--look-soft), transparent);
   }
   .writing {
     background: color-mix(in srgb, var(--warn) 14%, transparent);
@@ -465,10 +465,10 @@
     padding: 0;
     min-height: 0;
     min-width: 0;
-    border: 1px solid var(--soft);
+    border: 1px solid var(--line-strong);
     border-radius: 0;
-    background: color-mix(in srgb, var(--text) 9%, transparent);
-    color: var(--text);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    color: var(--soft);
     font-size: 0.7rem;
     display: flex;
     align-items: flex-start;
@@ -482,9 +482,9 @@
     border-right-style: dashed;
   }
   .slice.soon {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    border-color: var(--look);
+    color: var(--look);
+    background: var(--look-soft);
   }
   .slice.gone {
     border-color: var(--line);
@@ -492,9 +492,9 @@
     background: transparent;
   }
   .slice.kept {
-    border-color: var(--ok);
-    color: var(--ok);
-    background: color-mix(in srgb, var(--ok) 14%, transparent);
+    border-color: var(--text);
+    color: var(--text);
+    background: var(--accent-soft);
   }
   .slice.chosen {
     border-width: 2px;
@@ -526,14 +526,14 @@
     box-shadow: inset 0 0 0 1px var(--text);
   }
   .chip.soon {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--look);
+    color: var(--look);
   }
   .chip.gone {
     opacity: 0.55;
   }
   .chip.kept {
-    border-color: var(--ok);
+    border-color: var(--text);
   }
   .panel {
     flex: none;
@@ -663,10 +663,6 @@
     border-color: var(--warn);
     color: var(--accent-ink);
   }
-  .keep:not(:disabled) {
-    border-color: var(--ok);
-    color: var(--ok);
-  }
   .monitor {
     display: flex;
     gap: 0.3rem;
@@ -676,8 +672,8 @@
     width: 5rem;
   }
   .monitor button[aria-pressed='true'] {
-    border-color: var(--ok);
-    color: var(--ok);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .spacer {
     flex: 1;
@@ -690,13 +686,13 @@
     font-variant-numeric: tabular-nums;
   }
   .status .soon {
-    color: var(--accent);
+    color: var(--look);
   }
   .status .gone {
     color: var(--soft);
   }
   .status .kept {
-    color: var(--ok);
+    color: var(--text);
   }
   .clip,
   .warn {
