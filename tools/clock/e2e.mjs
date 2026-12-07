@@ -1,7 +1,9 @@
-// The clock end to end (decision 080), run by hand, not by verify: it needs Chromium and takes about 25 s. A fake Circuit
-// Tracks on Web MIDI (tools/circuit-tracks/fake-device.mjs), every message sent to it kept with its timestamp. The device
-// is added; on the current setup this computer is made the leader and the Circuit Tracks follows; the clock is run from
-// the MIDI tab: Start first, then ticks 24 a quarter note at 150 BPM by their timestamps, Stop when stopped. Then the
+// The clock end to end (decisions 080 and 095), run by hand, not by verify: it needs Chromium and takes about 30 s. A fake
+// Circuit Tracks on Web MIDI (tools/circuit-tracks/fake-device.mjs), every message sent to it kept with its timestamp. The
+// device is added; on the current setup this computer is made the leader and the Circuit Tracks follows, each said on
+// the graph; the clock is started from the MIDI tab: Start first, then ticks 24 a quarter note at 150 BPM by their
+// timestamps, moved to 100 BPM while it runs with no tick doubled, Stop when stopped, its place kept; then Continued:
+// Song Position where it stopped, Continue, ticks, Stop. Then the
 // device sends a clock of its own at 100 BPM with Start: it is offered to lead, chosen, its tempo shown, and the current
 // setup saved as a page with its clock, which the setup's page reads back. SHOTS=<dir> keeps pictures.
 //   node tools/clock/e2e.mjs            (starts Vite on a free port, and stops it)
@@ -60,21 +62,40 @@ try {
   await follows.getByText('follows', { exact: true }).waitFor({ timeout: 5000 });
   const problems = await page.getByRole('list', { name: "What stands in the clock's way" }).count();
   check(problems === 0, 'the Circuit Tracks follows over USB with its Clock Rx as it leaves the factory, nothing in the way');
+  await page.locator('.svelte-flow .role.follows').first().waitFor({ timeout: 5000 });
+  check((await page.locator('.svelte-flow .role.leads').count()) === 1, 'the graph says who leads and who follows');
   await shot(page, '1-setup-clock');
 
-  step('the clock run from the MIDI tab at 150 BPM, then stopped');
+  step('the clock started from the MIDI tab at 150 BPM, moved to 100 while it runs, stopped, and continued');
   const midiTab = page.getByRole('button', { name: /^MIDI/ }).first();
   if ((await midiTab.getAttribute('aria-pressed')) !== 'true') await midiTab.click();
   const pane = page.locator('#side-pane');
-  await pane.getByText(/This computer leads, sending to Circuit Tracks/).waitFor({ timeout: 5000 });
-  await pane.getByRole('spinbutton', { name: "The clock's tempo" }).fill('150');
+  const followers = pane.getByRole('list', { name: 'Who follows this computer' });
+  await followers.getByRole('checkbox').first().waitFor({ timeout: 5000 });
+  check(await followers.getByRole('checkbox').first().isChecked(), 'the Circuit Tracks follows this computer in the MIDI tab');
+  const tempo = pane.getByRole('spinbutton', { name: "The clock's tempo" });
+  await tempo.fill('150');
+  await tempo.blur();
   const before = await page.evaluate(() => window.__timed.length);
-  await pane.getByRole('button', { name: 'Run the clock' }).click();
-  await page.waitForTimeout(1500);
+  await pane.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.waitForTimeout(1200);
   await shot(page, '2-running');
-  await pane.getByRole('button', { name: 'Stop the clock' }).click();
+  const moved = await page.evaluate(() => performance.now());
+  await tempo.fill('100');
+  await tempo.blur();
+  await page.waitForTimeout(1200);
+  await pane.getByRole('button', { name: 'Stop', exact: true }).click();
   await page.waitForTimeout(800);
-  const sent = await page.evaluate((n) => window.__timed.slice(n).filter((m) => m.b[0] >= 0xf8 || m.b[0] === 0xf2), before);
+  const place = await pane.getByLabel('Where the clock is').textContent();
+  check(place !== '1.1.1', `the place kept where it stopped (${place})`);
+  const mid = await page.evaluate(() => window.__timed.length);
+  await pane.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.waitForTimeout(600);
+  await pane.getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.waitForTimeout(800);
+  const clockOf = (ms) => ms.filter((m) => m.b[0] >= 0xf8 || m.b[0] === 0xf2);
+  const sent = await page.evaluate((n) => window.__timed.slice(n), before).then((all) => clockOf(all.slice(0, mid - before)));
+  const again = await page.evaluate((n) => window.__timed.slice(n), mid).then(clockOf);
   const kinds = sent.map((m) => m.b[0]);
   check(
     kinds[0] === 0xfa,
@@ -86,14 +107,28 @@ try {
   check(kinds.at(-1) === 0xfc, 'Stop goes last');
   const ticks = sent.filter((m) => m.b[0] === 0xf8).map((m) => m.at);
   const gaps = ticks.slice(1).map((t, i) => t - ticks[i]);
-  const mean = gaps.reduce((a, b) => a + b, 0) / Math.max(1, gaps.length);
+  const fast = gaps.filter((g, i) => ticks[i + 1] < moved - 50);
+  const slow = gaps.filter((g, i) => ticks[i] > moved + 400);
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
   check(ticks.length > 30, `ticks sent while it ran (${ticks.length})`);
-  check(Math.abs(mean - 60_000 / (150 * 24)) < 0.2, `ticks 24 a quarter note at 150 BPM by their timestamps (${mean.toFixed(3)} ms apart)`);
+  check(Math.abs(mean(fast) - 60_000 / (150 * 24)) < 0.2, `ticks 24 a quarter note at 150 BPM by their timestamps (${mean(fast).toFixed(3)} ms apart)`);
+  check(Math.abs(mean(slow) - 60_000 / (100 * 24)) < 0.2, `then at 100 BPM once moved (${mean(slow).toFixed(3)} ms apart)`);
   check(
-    gaps.every((g) => Math.abs(g - 60_000 / (150 * 24)) < 0.5),
-    'every tick evenly spaced',
+    gaps.every((g) => g > 60_000 / (150 * 24) - 0.5 && g < 60_000 / (100 * 24) + 0.5),
+    'no tick doubled or dropped where the tempo moved',
   );
   check(sent.find((m) => m.b[0] === 0xfa).at < ticks[0], 'Start lands before the first tick');
+  const sixteenths = Math.ceil(ticks.length / 6);
+  check(
+    again[0]?.b[0] === 0xf2 && again[1]?.b[0] === 0xfb && again[2]?.b[0] === 0xf8,
+    `Continue goes after a Song Position (${again
+      .slice(0, 3)
+      .map((m) => m.b.map((x) => x.toString(16)).join(' '))
+      .join(', ')})`,
+  );
+  const spp = again[0] ? again[0].b[1] + (again[0].b[2] << 7) : -1;
+  check(spp === sixteenths, `the Song Position is where it stopped (${spp}, ${sixteenths} sixteenths sent)`);
+  check(again.at(-1)?.b[0] === 0xfc, 'and Stop again');
 
   step('the device sends a clock of its own at 100 BPM: offered to lead, chosen, its tempo shown');
   await page.evaluate(async () => {
@@ -108,7 +143,7 @@ try {
   const bpm = parseFloat(await heard.textContent());
   check(Math.abs(bpm - 100) < 8, `its tempo heard, about 100 BPM (${bpm}; timers in the page are coarse)`);
   await pane.getByRole('button', { name: 'Lead', exact: true }).click();
-  await pane.getByText(/Circuit Tracks leads/).waitFor({ timeout: 5000 });
+  await pane.getByText(/Circuit Tracks (runs|is stopped)/).waitFor({ timeout: 5000 });
   await shot(page, '3-device-leads');
 
   step('the current setup saved as a page, its clock with it');

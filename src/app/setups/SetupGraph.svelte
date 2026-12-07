@@ -10,7 +10,7 @@
   import '@xyflow/svelte/dist/style.css';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { COMPUTER, SIGNALS, SIGNAL_NAMES, USB_ROW, placesOf, sidesOf, type Anchor, type Node, type Place, type Row, type Wire, type WireState } from '../../core';
+  import { COMPUTER, SIGNALS, SIGNAL_NAMES, USB_ROW, placesOf, sidesOf, type Anchor, type Node, type Place, type Row, type Wire, type WireState, type ClockRole } from '../../core';
   import { LOCAL_DRIVER } from '../../core';
   import { devices } from '../devices.svelte';
   import DeviceNode from './DeviceNode.svelte';
@@ -31,6 +31,8 @@
     onkeep,
     clocked = [],
     ticking = false,
+    roles = {},
+    beat,
   }: {
     nodes: readonly Node[];
     wires: readonly Wire[];
@@ -49,6 +51,10 @@
     /** The wires that carry the setup's clock, by key (decision 080), and whether it runs now. */
     clocked?: readonly string[];
     ticking?: boolean;
+    /** Each node's part in the clock, by id (decision 095): it leads, follows, or is chosen to and nothing reaches it. */
+    roles?: Readonly<Record<string, ClockRole>>;
+    /** A beat, in ms, while the clock runs at a known tempo: the leader's and followers' badges beat with it. */
+    beat?: number | undefined;
   } = $props();
 
   const marker = $props.id();
@@ -113,6 +119,8 @@
           href: n.device ? hrefOf('devices', n.id) : undefined,
           left: leftRows,
           right: right.map(rowOf),
+          clock: roles[n.id],
+          beat: ticking ? beat : undefined,
         },
       };
     });

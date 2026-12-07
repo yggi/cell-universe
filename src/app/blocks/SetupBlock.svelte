@@ -15,6 +15,7 @@
     modeMismatches,
     partOfParameter,
     presetFor,
+    clockRoles,
     routeEnd,
     valueWords,
     stateOf,
@@ -95,6 +96,11 @@
   const clock = $derived(setups.clock(setup, graph));
   const clockNodes = $derived(graph.nodes.map((n) => n.id));
   const isApp = $derived(!!setup.clock && JSON.stringify(setup.clock) === JSON.stringify(clocks.chosen));
+  // the beat the graph's badges keep while the app runs on this setup's clock
+  const beatMs = $derived.by(() => {
+    const bpm = clocks.run?.bpm ?? clocks.leading()?.bpm;
+    return bpm ? 60_000 / bpm : undefined;
+  });
   /** The clock changed: on the page, with an Undo; on the current setup, the app's own. */
   function changeClock(next: SetupClock | undefined) {
     if (page) void setups.setClock(page, next);
@@ -193,6 +199,8 @@
       onkeep={page ? (places) => setups.keepPlaces(page, places) : undefined}
       clocked={clock.carries}
       ticking={isApp && (!!clocks.run || !!clocks.leading()?.running)}
+      roles={clockRoles(setup.clock, clock, isApp ? (clocks.run?.bpm ?? clocks.leading()?.bpm) : undefined)}
+      beat={isApp ? beatMs : undefined}
     />
   {:catch}
     <p class="soft small">The graph couldn't be fetched (offline before it was first shown here): the lists below say the same.</p>

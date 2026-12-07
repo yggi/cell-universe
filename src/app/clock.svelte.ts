@@ -2,14 +2,39 @@
 // while something watches (the MIDI tab) or a device leads; and the clock the app runs on, kept in this browser: nobody
 // leading until chosen, a device followed (its tempo a performance's while it leads, its Start and Stop the
 // performance's), or this computer leading the devices that follow it, sent through webmidi's `ClockOut` while
-// something plays in musical time, each device's offset in milliseconds this machine's.
+// something plays in musical time, each device's offset in milliseconds this machine's. This computer's own run
+// (decision 095): Start from the top, Stop where it is, Continue from there with its Song Position, its tempo moved while
+// it runs and its place set while it is stopped, the one playback the bar shows.
 import { ClockOut } from '@yggi/webmidi/core';
-import { ClockFollower, COMPUTER, gridFrom, mostOf, setupClockOf, ticksIn, TEMPO_RANGE, type Actor, type ClockState, type DevicePage, type Grid, type SetupClock } from '../core';
+import {
+  ClockFollower,
+  COMPUTER,
+  continueRun,
+  gridFrom,
+  mostOf,
+  placeAt,
+  placeRun,
+  retempoRun,
+  running,
+  setupClockOf,
+  startRun,
+  stoppedRun,
+  stopRun,
+  ticksIn,
+  TEMPO_RANGE,
+  type Actor,
+  type ClockState,
+  type DevicePage,
+  type Grid,
+  type Run,
+  type SetupClock,
+} from '../core';
 import type { Tapped } from '../web/local/midi';
 import { devices } from './devices.svelte';
 import { dialogs } from './dialogs.svelte';
 import { verdictFor } from './impacts.svelte';
 import { keepJson, keptJson } from './kept';
+import { playback } from './playback.svelte';
 
 /** A clock heard on an input port. */
 export interface HeardClock extends ClockState {
@@ -27,6 +52,11 @@ export interface ClockRun {
 }
 
 const SAY_MS = 250;
+/** The own run's ticks are sent this far ahead (seconds), each `RUN_MS`. */
+const AHEAD = 0.3;
+const RUN_MS = 50;
+/** The playback's key while the own run runs. */
+export const CLOCK_KEY = 'clock';
 /** The tempo the app leads at when nothing that plays says one. */
 export const DEFAULT_BPM = 120;
 /**
@@ -48,11 +78,20 @@ class Clocks {
   #untap: (() => void) | null = null;
   #tick: ReturnType<typeof setInterval> | undefined;
   #onRun = new Set<(what: 'start' | 'continue' | 'stop') => void>();
+  /** This computer's own run (decision 095): stopped at a place until started. */
+  own = $state.raw<Run>(stoppedRun(DEFAULT_BPM));
+  /** Where the own run is, in sixteenths, said a few times a second while it runs. */
+  place = $state(0);
+  #outs = new Map<string, ClockOut>();
+  #sentTo = 0;
+  #runTimer: ReturnType<typeof setInterval> | undefined;
+  #ended: (() => void) | null = null;
 
   constructor() {
     const kept = keptJson('clock');
     const c = kept && typeof kept === 'object' ? setupClockOf(kept, (t) => (typeof t === 'string' && t ? t : undefined)) : undefined;
     if (c) this.chosen = c;
+    if (c?.tempo !== undefined) this.own = stoppedRun(c.tempo);
     const o = keptJson('clock-offsets');
     if (o && typeof o === 'object') this.offsets = Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'number' && Math.abs(v) <= 500)) as Record<string, number>;
   }
@@ -119,11 +158,92 @@ class Clocks {
     return true;
   }
 
-  /** The app's own tempo when it leads, within the range a clock may be. */
+  /** The app's own tempo when it leads, within the range a clock may be: moved at once where its own run runs. */
   setTempo(bpm: number): void {
     if (!this.chosen) return;
     const tempo = Math.round(Math.max(TEMPO_RANGE.lo, Math.min(TEMPO_RANGE.hi, bpm)) * 10) / 10;
+    // while it runs, from where its ticks were sent up to: those already sent ahead stand at the old tempo
+    this.own = retempoRun(this.own, running(this.own) ? Math.max(now(), this.#sentTo) : now(), tempo);
+    if (this.run && running(this.own)) this.run = { ...this.run, bpm: tempo };
     void this.choose({ ...this.chosen, tempo });
+  }
+
+  /** Whether the own run runs. */
+  runs(): boolean {
+    return running(this.own) && playback.playing(CLOCK_KEY);
+  }
+
+  /**
+   * The own run started (Start, from the top) or continued (Song Position and Continue, from where it stopped), as the
+   * app's one playback: whether it was, which needs this computer to lead a follower plugged in, within the person's
+   * allowance (`by` an agent: within its own, never asked).
+   */
+  begin(from: 'top' | 'place', by: Actor = 'person'): boolean {
+    if (!this.leads() || !this.plugged().length) return false;
+    const verdict = verdictFor(by, CLOCK_IMPACT);
+    if (verdict === 'never' || (by === 'agent' && verdict !== 'do')) return false;
+    if (this.runs()) this.#halt();
+    const bpm = this.chosen?.tempo ?? this.own.bpm;
+    const t = now() + 0.1;
+    const at = { ...this.own, bpm };
+    this.own = from === 'top' ? startRun(at, t) : continueRun(at, t);
+    this.#sentTo = t - 0.001;
+    this.#feed();
+    const ended = new Promise<void>((resolve) => (this.#ended = resolve));
+    const t0 = t;
+    playback.begin(
+      { key: CLOCK_KEY, title: `The clock, ${bpm} BPM`, kind: 'notes', seconds: 0 },
+      { seconds: 0, ended, at: () => Math.max(0, now() - t0), stop: () => this.#halt() },
+    );
+    this.#runTimer = setInterval(() => this.#feed(), RUN_MS);
+    return true;
+  }
+
+  /** The own run stopped where it is (Stop): Continue goes on from there. */
+  halt(): void {
+    if (playback.playing(CLOCK_KEY)) playback.stop();
+    else this.#halt();
+  }
+
+  /** The own run's place set while it is stopped, in sixteenths (0: the top). */
+  setPlace(sixteenths: number): void {
+    this.own = placeRun(this.own, sixteenths);
+    this.place = this.own.place;
+  }
+
+  #feed(): void {
+    const r = this.own;
+    if (!r.grid) return;
+    const until = now() + AHEAD;
+    const plugged = this.plugged();
+    // a follower plugged in while it runs picks up on the next sixteenth (Song Position and Continue); one gone is let go
+    for (const { device, port } of plugged) if (!this.#outs.has(device)) this.#outs.set(device, new ClockOut({ send: (data, at) => port.send([...data], at) }));
+    for (const [device] of this.#outs) if (!plugged.some((p) => p.device === device)) this.#outs.delete(device);
+    const ticks = ticksIn(r.grid, this.#sentTo, until);
+    for (const [device, out] of this.#outs) out.play(ticks, this.#ms(device));
+    this.#sentTo = until;
+    this.place = placeAt(r, now());
+    this.run = { bpm: r.bpm, to: [...this.#outs.keys()] };
+  }
+
+  #halt(): void {
+    if (!running(this.own)) return;
+    clearInterval(this.#runTimer);
+    this.#runTimer = undefined;
+    const t = now();
+    for (const [device, out] of this.#outs) out.stop(t, this.#ms(device));
+    this.#outs.clear();
+    // where its followers stand: past every tick already sent ahead
+    this.own = stopRun(this.own, Math.max(t, this.#sentTo));
+    this.place = this.own.place;
+    this.run = null;
+    this.#ended?.();
+    this.#ended = null;
+  }
+
+  /** A device's seconds to `performance.now()`'s ms, its offset taken off. */
+  #ms(device: string): (s: number) => number {
+    return (s) => s * 1000 - (this.offsets[device] ?? 0);
   }
 
   setOffset(device: string, ms: number): void {
@@ -223,6 +343,9 @@ class Clocks {
     this.heard = [...this.#followers].map(([id, f]) => ({ id, port: this.#labels.get(id) ?? id, ...f.state(now) }));
   }
 }
+
+/** Seconds on `performance.now()`'s clock: the own run's time. */
+const now = () => performance.now() / 1000;
 
 export const clocks = new Clocks();
 
