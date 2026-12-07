@@ -43,8 +43,8 @@ The overlap with what this app has:
 7. **The patch is kept on the setup page** (the owner): an optional key `patch`, a reader that doesn't know it passing it by, so the format stays version 7. Its routes go from a row to a device's page, each a crossing as webmidi writes one (a channel 1–16, 0 as played, a list for several). The app's own patch is kept in this browser and is the current setup's, as its clock is; "Run the app on it" takes a setup page's clock and patch together.
 8. **The rows, at first** (the owner): the clock, then each device whose MIDI comes into this computer, then the device's panels. The clock row is the setup's `clock.followers` where this computer leads, never a second list. A score's parts keep their targets (decision 069).
 9. **Drawn by webmidi's `PatchMatrix`** on a setup's page, fed a book made from the page (one setup, its outputs the devices this computer sends MIDI to, keyed by page), its changes written back to the page with an Undo; its colours mapped from our tokens to `--wm-*`.
-10. **The runtime is ours, on webmidi's pure functions**: each routed input listened to while the app runs on the setup, each message passed through `forwardsOfInput` and sent with `devices.play`, so every forwarded message is judged by the person's allowance (decision 073) and a SysEx or system message never passes. A runtime shared by three frontends is a candidate for webmidi's core (the charter's rule 6); proposed there once it holds here.
-11. **Built in rungs**: the run, the deck and the badges first; then the patch on a page, the matrix on a setup and the forwarding; then panels as rows and the inspector's facts as a device's parameters; each rung its own pull request.
+10. **The runtime is ours, on webmidi's pure functions**: each routed input listened to while the app runs on the setup, each message passed through `forwardsOf` and sent with `devices.play`, so every forwarded message is judged by the person's allowance (decision 073) and a SysEx or system message never passes. A runtime shared by three frontends is a candidate for webmidi's core (the charter's rule 6); proposed there once it holds here.
+11. **Built in rungs**: the run, the deck and the badges, and the patch on a page with the matrix on a setup and the forwarding, are built (`src/core/setups/patch.ts`, `src/app/patch.svelte.ts`, `src/app/setups/PatchBlock.svelte`); panels as rows, the agent's patch tools, an output added or taken out from the matrix (today a setup's devices are its columns, and the matrix's × is undone at its next drawing), and the inspector's facts as a device's parameters are next, each its own pull request.
 
 ## Why
 
@@ -54,6 +54,6 @@ The overlap with what this app has:
 
 ## Consequences
 
-- What goes on the wire changes: Song Position and Continue when a run continues; the clock's ticks at a tempo moved while it runs; and, once the matrix's rung is built, an input's notes and controls forwarded to the devices it crosses.
-- A setup page may carry `patch`; [format.md](../format.md) writes it down with its rung.
-- `node tools/clock/e2e.mjs` holds the run: Start, a tempo moved with no tick doubled, Stop, and Continue at the right Song Position.
+- What goes on the wire changes: Song Position and Continue when a run continues; the clock's ticks at a tempo moved while it runs; and an input's notes and controls forwarded to the devices the app's patch crosses it to, re-channelled.
+- A setup page may carry `patch`, written down in [format.md](../format.md); the app's own patch is kept in this browser beside its clock.
+- `node tools/clock/e2e.mjs` holds the run (Start, a tempo moved with no tick doubled, Stop, and Continue at the right Song Position) and the patch (a crossing drawn in the matrix, a note played passed on re-channelled, a clock never passed).

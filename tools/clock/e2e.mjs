@@ -130,6 +130,34 @@ try {
   check(spp === sixteenths, `the Song Position is where it stopped (${spp}, ${sixteenths} sixteenths sent)`);
   check(again.at(-1)?.b[0] === 0xfc, 'and Stop again');
 
+  step("the current setup's patch: what the Circuit Tracks plays passed back to it on channel 2 (decision 095)");
+  await page.goto(`http://localhost:${port}/#/setups`);
+  const jack = page.getByRole('button', { name: /^Circuit Tracks to Circuit Tracks/ }).first();
+  await jack.waitFor({ timeout: 15000 });
+  await jack.click();
+  await page
+    .getByRole('dialog', { name: /^Channel of/ })
+    .getByRole('button', { name: '2', exact: true })
+    .click();
+  await page
+    .getByRole('button', { name: /^Circuit Tracks to Circuit Tracks: .*2/ })
+    .first()
+    .waitFor({ timeout: 5000 });
+  const kept = await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('patch')) ?? ''));
+  check(!!kept && kept.includes('"channel":2'), `the app's patch kept in this browser (${kept})`);
+  const beforeNote = await page.evaluate(() => window.__timed.length);
+  await page.evaluate(() => window.__circuit.deliver([0x90, 60, 100]));
+  await page.waitForTimeout(300);
+  const passed = await page.evaluate((n) => window.__timed.slice(n).map((m) => m.b), beforeNote);
+  check(
+    passed.some((b) => b[0] === 0x91 && b[1] === 60 && b[2] === 100),
+    `the note played passed on on channel 2 (${passed.map((b) => b.map((x) => x.toString(16)).join(' ')).join(', ')})`,
+  );
+  await page.evaluate(() => window.__circuit.deliver([0xf8]));
+  await page.waitForTimeout(200);
+  check(!(await page.evaluate((n) => window.__timed.slice(n), beforeNote)).some((m) => m.b[0] === 0xf8), 'a clock played into it is never passed on');
+  await shot(page, '3-patch');
+
   step('the device sends a clock of its own at 100 BPM: offered to lead, chosen, its tempo shown');
   await page.evaluate(async () => {
     window.__circuit.deliver([0xfa]);
@@ -144,7 +172,7 @@ try {
   check(Math.abs(bpm - 100) < 8, `its tempo heard, about 100 BPM (${bpm}; timers in the page are coarse)`);
   await pane.getByRole('button', { name: 'Lead', exact: true }).click();
   await pane.getByText(/Circuit Tracks (runs|is stopped)/).waitFor({ timeout: 5000 });
-  await shot(page, '3-device-leads');
+  await shot(page, '4-device-leads');
 
   step('the current setup saved as a page, its clock with it');
   await page.getByRole('textbox', { name: "The setup's title" }).fill('Clocked');
