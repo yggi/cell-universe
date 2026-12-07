@@ -2,6 +2,7 @@
 // device's audio input, where the sound a device makes of the notes sent to it comes back into the computer (the EP-133's
 // USB audio, an interface's inputs). A device's input is only looked at, never sent on, so nothing loops back. Which
 // picture is shown is kept in this browser.
+import { openInput } from '../web/local/audio';
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
 import type { DevicePage } from '../core';
 import { output as audioOutput, playbackTap } from './audio';
@@ -48,9 +49,7 @@ class Listen {
     const input = page ? devices.audioFor(page)?.input : undefined;
     if (!page || !input) return void (this.problem = 'Its audio input is not here.');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { deviceId: { exact: input.id }, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      });
+      const stream = await openInput({ deviceId: input.id });
       if (this.source !== source) return stream.getTracks().forEach((t) => t.stop());
       const { context } = audioOutput();
       const node = context.createMediaStreamSource(stream);

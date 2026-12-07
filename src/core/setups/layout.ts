@@ -1,9 +1,10 @@
-// Where a setup's graph draws its nodes (decisions 051 and 053): the signal runs left to right, from the computer as it
-// plays and sends, through the devices that only play and the audio interfaces, to the computer as it records and
-// hears, so no wire runs back; each node as tall as its jacks make it, its inputs on its left and its outputs on its
-// right. What only plays stands below the interfaces, so its own wires to the computer pass them by. A place the person
-// kept on the setup's page wins; the computer that plays stands a column left of the leftmost.
+// Where a setup's graph draws its nodes (decisions 051 and 053, cell-universe#80): the signal runs left to right, from
+// the devices that only play, through the audio interfaces, to the computer at the right, drawn once. Its own audio
+// interfaces are its ports and its USB a socket, all on its left edge; each device's USB cable is one line from a USB
+// row on its right; any other input on a device's left and output on its right. What only plays stands below the
+// interfaces, so its own wires to the computer pass them by. A place the person kept on the setup's page wins.
 import { COMPUTER, type Place } from '../format/library';
+import type { Anchor } from '../devices/jacks';
 import type { Node, Wire } from './setup';
 
 /** The distance between columns, and between nodes in a column, in the graph's units (pixels at zoom 1). */
@@ -13,13 +14,27 @@ export const GAP = 48;
 export const HEAD = 52;
 export const ROW = 20;
 
-/** The computer as the graph draws it twice: where it plays and sends (its outputs, at the left) beside `COMPUTER`, where it records and hears. */
-export const PLAYS = 'computer:plays';
+/** The row a node's USB cable is drawn from: one for all its streams over USB, whichever way they go. */
+export const USB_ROW = 'usb';
+
+/** A row of a node as the graph draws it: a stream's anchor, or (none) its USB. */
+export interface Row {
+  readonly key: string;
+  readonly anchor?: Anchor;
+}
+
+/** A node's rows on its left and its right: the computer's all on its left, its USB first; a device's inputs on its left, its USB and outputs on its right. */
+export function sidesOf(node: Node): { readonly left: readonly Row[]; readonly right: readonly Row[] } {
+  const usb: Row[] = node.anchors.some((a) => a.jack.usb) ? [{ key: USB_ROW }] : [];
+  const plain = node.anchors.filter((a) => !a.jack.usb).map((a): Row => ({ key: a.key, anchor: a }));
+  if (node.id === COMPUTER) return { left: [...usb, ...plain], right: [] };
+  return { left: plain.filter((r) => r.anchor!.stream.direction === 'in'), right: [...usb, ...plain.filter((r) => r.anchor!.stream.direction === 'out')] };
+}
 
 /** A node's height as the graph draws it. */
 export function heightOf(node: Node): number {
-  const side = (d: 'in' | 'out') => node.anchors.filter((a) => a.stream.direction === d).length;
-  return HEAD + ROW * Math.max(side('in'), side('out'));
+  const { left, right } = sidesOf(node);
+  return HEAD + ROW * Math.max(left.length, right.length);
 }
 
 /** The column a node stands in: 0 a device that only plays or listens, 1 an audio interface, 2 the computer. */
@@ -43,7 +58,5 @@ export function placesOf(nodes: readonly Node[], wires: readonly Wire[], kept: r
     }
   });
   for (const p of kept) if (at.has(p.node)) at.set(p.node, { x: p.x, y: p.y });
-  const computer = at.get(COMPUTER);
-  if (computer) at.set(PLAYS, { x: Math.min(...[...at.values()].map((p) => p.x)) - COLUMN, y: computer.y });
   return at;
 }

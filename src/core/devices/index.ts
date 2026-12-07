@@ -10,6 +10,7 @@ import { EP_133_DRIVER } from './ep-133/driver';
 import { LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER } from './livetrak/driver';
 import { SOUNDCARD_DRIVER, type AudioFound } from './audio';
 import { PLANNED } from './planned';
+import { LOCAL_DRIVER } from './local';
 
 export * from './driver';
 export * from './jacks';
@@ -26,8 +27,10 @@ export * from './livetrak/index';
 export * from './device-face';
 export * from './samples';
 export * from './state';
+export * from './local';
+export * from './host';
 
-export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6MAX_DRIVER, LIVETRAK_L6_DRIVER, SOUNDCARD_DRIVER, ...PLANNED];
+export const DRIVERS: readonly Driver[] = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6MAX_DRIVER, LIVETRAK_L6_DRIVER, SOUNDCARD_DRIVER, LOCAL_DRIVER, ...PLANNED];
 
 export const driverOf = (id: string): Driver | undefined => DRIVERS.find((d) => d.id === id);
 

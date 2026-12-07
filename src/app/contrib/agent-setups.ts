@@ -317,26 +317,38 @@ const setupAddRoute: AgentTool = {
     const from = nodeOf(graph, args.from);
     const to = nodeOf(graph, args.to);
     if (from === to) throw new Error('A route goes from one device to another.');
-    const jackWord = (id: string, words: unknown, direction: 'in' | 'out') => {
-      if (words === undefined) return undefined;
+    // an end by its jack's words: a device's, or one of the computer's own interfaces' (by its page, or the computer's port), written as that interface (cell-universe#80)
+    const computer = graph.nodes.find((n) => n.id === COMPUTER)!;
+    const endFor = (id: string, words: unknown, direction: 'in' | 'out'): { node: string; jack?: string } => {
+      const own = !graph.nodes.some((n) => n.id === id) && Object.values(computer.ports ?? {}).some((p) => p.device === id);
+      if (words === undefined) return { node: id };
+      const at = own ? computer : graph.nodes.find((n) => n.id === id);
       const w = String(words).toLowerCase();
-      const a = graph.nodes
-        .find((n) => n.id === id)
-        ?.anchors.find(
-          (x) =>
-            x.stream.signal === signal &&
-            x.stream.direction === direction &&
-            (x.jack.id.toLowerCase() === w || x.jack.label.toLowerCase() === w || x.key.toLowerCase() === w || x.label.toLowerCase() === w),
-        );
+      const a = at?.anchors.find(
+        (x) =>
+          x.stream.signal === signal &&
+          x.stream.direction === direction &&
+          (!own || computer.ports?.[x.jack.id]?.device === id) &&
+          (x.jack.id.toLowerCase() === w ||
+            x.jack.label.toLowerCase() === w ||
+            x.key.toLowerCase() === w ||
+            x.label.toLowerCase() === w ||
+            computer.ports?.[x.jack.id]?.label.toLowerCase() === w ||
+            computer.ports?.[x.jack.id]?.jack.toLowerCase() === w),
+      );
       if (!a) throw new Error(`${setups.title(id)} has no ${signal} ${direction === 'out' ? 'output' : 'input'} ${String(words)}.`);
-      return a.jack.id;
+      const port = at === computer ? computer.ports?.[a.jack.id] : undefined;
+      return port ? { node: port.device, jack: port.jack } : { node: id, jack: a.jack.id };
     };
+    const a = endFor(from, args.out, 'out');
+    const b = endFor(to, args.in, 'in');
+    if (a.node === b.node) throw new Error('A route goes from one device to another.');
     const route: Route = {
-      from,
-      to,
+      from: a.node,
+      to: b.node,
       signal,
-      ...(args.out !== undefined ? { out: jackWord(from, args.out, 'out') } : {}),
-      ...(args.in !== undefined ? { in: jackWord(to, args.in, 'in') } : {}),
+      ...(a.jack ? { out: a.jack } : {}),
+      ...(b.jack ? { in: b.jack } : {}),
       ...(typeof args.note === 'string' && args.note.trim() ? { note: args.note.trim() } : {}),
     };
     if (

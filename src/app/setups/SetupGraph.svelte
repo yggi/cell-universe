@@ -1,15 +1,16 @@
 <script lang="ts">
   import { hrefOf } from '../route.svelte';
-  // A setup as a graph (decisions 051 and 053): its devices and the computer as nodes, each with its jacks as anchors, its
-  // wires between them, each in the colour of its state and with the signal moving along it while it is verified or being
-  // checked. Nodes are placed by column (what only plays, the interfaces, the computer), or where the person kept them on
-  // the setup's page; a wire chosen is the person's to check in the list below; on a page, a route is drawn from an
-  // output to an input that carries the same.
+  // A setup as a graph (decisions 051 and 053, cell-universe#80): its devices and the computer as nodes, each with its
+  // jacks as anchors, its wires between them, each in the colour of its state and with the signal moving along it while
+  // it is verified or being checked. The computer is drawn once, at the right: its own audio interfaces are its ports
+  // and each device's USB cable is one line to it, its streams in the lists below. Nodes are placed by column (what only
+  // plays, the interfaces, the computer), or where the person kept them on the setup's page; a wire chosen is the
+  // person's to check in the list below; on a page, a route is drawn from an output to an input that carries the same.
   import { SvelteFlow, Controls, Panel, type Edge, type Node as FlowNode, type Connection } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { COMPUTER, PLAYS, SIGNALS, SIGNAL_NAMES, placesOf, type Anchor, type Node, type Place, type Wire, type WireState } from '../../core';
+  import { COMPUTER, SIGNALS, SIGNAL_NAMES, USB_ROW, placesOf, sidesOf, type Anchor, type Node, type Place, type Row, type Wire, type WireState } from '../../core';
   import DeviceNode from './DeviceNode.svelte';
   import Refit from './Refit.svelte';
   import WireEdge from './WireEdge.svelte';
@@ -36,7 +37,7 @@
     selected: string | null;
     onselect: (key: string | null) => void;
     /** A route drawn from an output to an input; absent, nothing can be drawn. */
-    onconnect?: (from: { node: string; anchor?: Anchor }, to: { node: string; anchor?: Anchor }) => void;
+    onconnect?: (from: { node: Node; anchor: Anchor }, to: { node: Node; anchor: Anchor }) => void;
     /** Where the person kept the nodes, on the setup's page. */
     kept?: readonly Place[];
     /** Keeps the nodes where they stand now, or (none) forgets where they were kept; absent, nothing is kept. */
@@ -48,18 +49,20 @@
   const nodeTypes = { device: DeviceNode };
   const edgeTypes = { wire: WireEdge };
 
-  const anchor = (node: string, key: string | null | undefined) => graphNodes.find((n) => n.id === (node === PLAYS ? COMPUTER : node))?.anchors.find((a) => a.key === key);
+  const anchor = (node: string, key: string | null | undefined) => graphNodes.find((n) => n.id === node)?.anchors.find((a) => a.key === key);
   const routable = (a: Anchor) => (SIGNALS as readonly string[]).includes(a.stream.signal);
-  const rows = (n: Node, direction: 'in' | 'out') =>
-    n.anchors
-      .filter((a) => a.stream.direction === direction)
-      .map((a) => ({
-        key: a.key,
-        label: a.label,
-        signal: a.stream.signal,
-        title: `${a.jack.label}: ${a.jack.connector}${a.stream.channels ? `, ${a.stream.channels} channel${a.stream.channels === 1 ? '' : 's'}` : ''}${a.jack.modes.length > 1 ? ` (modes: ${a.jack.modes.map((m) => m.label).join(', ')})` : ''}`,
-        connectable: !!onconnect && routable(a) && !a.jack.usb,
-      }));
+  const rowOf = (r: Row) => {
+    if (!r.anchor) return { key: USB_ROW, label: 'USB', signal: 'usb', title: 'its USB cable: what reaches the computer over it, both ways', connectable: false, source: true };
+    const a = r.anchor;
+    return {
+      key: a.key,
+      label: a.label,
+      signal: a.stream.signal,
+      title: `${a.jack.label}: ${a.jack.connector}${a.stream.channels ? `, ${a.stream.channels} channel${a.stream.channels === 1 ? '' : 's'}` : ''}${a.jack.modes.length > 1 ? ` (modes: ${a.jack.modes.map((m) => m.label).join(', ')})` : ''}`,
+      connectable: !!onconnect && routable(a),
+      source: a.stream.direction === 'out',
+    };
+  };
 
   // the nodes, placed by column or where they were kept; a node moved keeps its place for as long as the graph is open
   let nodes = $state.raw<FlowNode[]>([]);
@@ -73,26 +76,21 @@
     keptAt = now;
     if (fresh) moved = false;
     const was = new Map(fresh ? [] : untrack(() => nodes).map((n) => [n.id, n.position]));
-    // the computer drawn twice: as it plays and sends at the left, as it records and hears at the right
-    const drawn = graphNodes.flatMap((n) =>
-      n.id === COMPUTER
-        ? [
-            { n, id: PLAYS },
-            { n, id: COMPUTER },
-          ]
-        : [{ n, id: n.id }],
-    );
-    nodes = drawn.map(({ n, id }) => ({
-      id,
-      type: 'device',
-      position: was.get(id) ?? at.get(id)!,
-      data: {
-        title: n.id === COMPUTER ? 'This computer' : n.title,
-        sub:
-          id === PLAYS
-            ? 'plays and sends'
-            : n.id === COMPUTER
-              ? 'records and hears'
+    nodes = graphNodes.map((n) => {
+      const { left, right } = sidesOf(n);
+      // the computer's USB takes every device's cable: a target, though its streams go both ways
+      const leftRows = left.map(rowOf).map((r) => (r.key === USB_ROW ? { ...r, source: false } : r));
+      return {
+        id: n.id,
+        type: 'device',
+        position: was.get(n.id) ?? at.get(n.id)!,
+        data: {
+          title: n.title,
+          sub:
+            n.id === COMPUTER
+              ? n.ports
+                ? 'its own audio interfaces as its ports'
+                : 'where the app runs'
               : n.driver
                 ? n.title === n.driver.name
                   ? n.driver.maker
@@ -100,54 +98,95 @@
                 : n.device
                   ? ''
                   : 'no such device page',
-        online: online(n.id),
-        href: n.device ? hrefOf('devices', n.id) : undefined,
-        ins: id === PLAYS ? [] : rows(n, 'in'),
-        outs: n.id === COMPUTER && id !== PLAYS ? [] : rows(n, 'out'),
-      },
-    }));
+          online: online(n.id),
+          href: n.device ? hrefOf('devices', n.id) : undefined,
+          left: leftRows,
+          right: right.map(rowOf),
+        },
+      };
+    });
   });
 
+  // a USB cable is one line, its state the worst of its wires' that are there; any other wire one line of its own
+  const RANK: Record<WireState, number> = { failed: 3, unverified: 2, verified: 1, absent: 0 };
+  const cableState = (ws: readonly Wire[]): WireState => {
+    const states = ws.map(stateOf);
+    const there = states.filter((x) => x !== 'absent');
+    return there.length ? there.reduce((a, b) => (RANK[b] > RANK[a] ? b : a)) : 'absent';
+  };
   const chosenCable = $derived(wires.find((w) => w.key === selected)?.cable);
-  const edges = $derived<Edge[]>(
-    wires.map((w, i) => {
+  const edges = $derived.by<Edge[]>(() => {
+    const out: Edge[] = [];
+    const usb = new Map<string, Wire[]>();
+    for (const w of wires) if (w.via === 'usb') usb.set(w.cable, [...(usb.get(w.cable) ?? []), w]);
+    for (const [cable, ws] of usb) {
+      const device = ws[0]!.from === COMPUTER ? ws[0]!.to : ws[0]!.from;
+      const state = cableState(ws);
+      const streams = ws.map((w) => `${SIGNAL_NAMES[w.signal]} ${w.from === COMPUTER ? 'to' : 'from'} it, ${stateOf(w)}`).join('; ');
+      out.push({
+        id: cable,
+        source: device,
+        target: COMPUTER,
+        sourceHandle: USB_ROW,
+        targetHandle: USB_ROW,
+        type: 'wire',
+        ariaLabel: `${title(device)}'s USB cable to the computer: ${streams}`,
+        data: {
+          state,
+          signal: ws.some((w) => w.signal === 'audio') ? 'audio' : 'midi',
+          label: 'USB',
+          flowing: (state === 'verified' && ws.every((w) => stateOf(w) !== 'unverified')) || ws.some((w) => w.key === checking),
+          selected: chosenCable === cable,
+          kin: false,
+          bundle: true,
+          marker,
+          still: still.current,
+        },
+      });
+    }
+    for (const w of wires) {
+      if (w.via === 'usb') continue;
       const state = stateOf(w);
-      const bundle = w.via === 'usb';
-      return {
+      out.push({
         id: w.key,
-        source: w.from === COMPUTER ? PLAYS : w.from,
+        source: w.from,
         target: w.to,
         sourceHandle: w.out ?? null,
         targetHandle: w.in ?? null,
         type: 'wire',
-        ariaLabel: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}${bundle ? ' over USB' : ''}, ${state}`,
+        ariaLabel: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}, ${state}`,
         data: {
           state,
           signal: w.signal,
-          // a USB cable named once, on its first wire; a cable's jacks are its anchors
-          label: bundle && wires.findIndex((x) => x.cable === w.cable) === i ? 'USB' : '',
+          label: '',
           flowing: state === 'verified' || checking === w.key,
           selected: selected === w.key,
-          kin: !!chosenCable && chosenCable === w.cable && selected !== w.key,
-          bundle,
+          kin: false,
+          bundle: false,
           marker,
           still: still.current,
         },
-      };
-    }),
-  );
+      });
+    }
+    return out;
+  });
+  /** The wire an edge chosen stands for: the wire, or a USB cable's first. */
+  const wireOf = (edge: string) => wires.find((w) => w.key === edge) ?? wires.find((w) => w.cable === edge);
 
   /** Only an output to an input of the same signal, one a route may carry, between two nodes. */
   const valid = (c: Connection | Edge) => {
     const a = anchor(c.source, c.sourceHandle);
     const b = anchor(c.target, c.targetHandle);
-    return c.source !== c.target && !!a && !!b && a.stream.signal === b.stream.signal && routable(a);
+    return c.source !== c.target && !!a && !!b && a.stream.direction === 'out' && b.stream.direction === 'in' && a.stream.signal === b.stream.signal && routable(a);
   };
   function connect(c: Connection) {
-    if (onconnect && valid(c)) onconnect({ node: c.source, anchor: anchor(c.source, c.sourceHandle) }, { node: c.target, anchor: anchor(c.target, c.targetHandle) });
+    const na = graphNodes.find((n) => n.id === c.source);
+    const nb = graphNodes.find((n) => n.id === c.target);
+    const a = anchor(c.source, c.sourceHandle);
+    const b = anchor(c.target, c.targetHandle);
+    if (onconnect && valid(c) && na && nb && a && b) onconnect({ node: na, anchor: a }, { node: nb, anchor: b });
   }
-  // the computer that plays stands by the rest, so only where the rest stand is kept
-  const keep = () => onkeep?.(nodes.filter((n) => n.id !== PLAYS).map((n) => ({ node: n.id, x: n.position.x, y: n.position.y })));
+  const keep = () => onkeep?.(nodes.map((n) => ({ node: n.id, x: n.position.x, y: n.position.y })));
   const STATES: WireState[] = ['verified', 'failed', 'unverified', 'absent'];
 </script>
 
@@ -177,7 +216,10 @@
     onconnect={connect}
     isValidConnection={valid}
     onnodedragstop={() => (moved = true)}
-    onedgeclick={({ edge }) => onselect(selected === edge.id ? null : edge.id)}
+    onedgeclick={({ edge }) => {
+      const w = wireOf(edge.id);
+      onselect(!w || selected === w.key ? null : w.key);
+    }}
     onpaneclick={() => onselect(null)}
   >
     <Controls showLock={false} position="top-right" />

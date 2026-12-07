@@ -1,14 +1,15 @@
 <script lang="ts">
-  // A node of a setup's graph (decisions 051 and 053): a device, or the computer, plugged in or not, with its jacks'
-  // streams as anchors: what goes in on its left, what comes out on its right, each in its signal's colour. On a setup's
-  // page a route is drawn from an output to an input that carries the same.
+  // A node of a setup's graph (decisions 051 and 053, cell-universe#80): a device, or the computer, plugged in or not,
+  // with its jacks' streams as anchors, each in its signal's colour: a device's inputs on its left, its USB cable and
+  // its outputs on its right; the computer's USB and its own audio interfaces all on its left, the side its devices
+  // stand on. On a setup's page a route is drawn from an output to an input that carries the same.
   import { Handle, Position, type Node, type NodeProps } from '@xyflow/svelte';
   import { HEAD, ROW } from '../../core';
 
-  type Row = { key: string; label: string; signal: string; title: string; connectable: boolean };
-  type Data = { title: string; sub: string; online: boolean; href?: string; ins: Row[]; outs: Row[] };
+  type Row = { key: string; label: string; signal: string; title: string; connectable: boolean; source: boolean };
+  type Data = { title: string; sub: string; online: boolean; href?: string; left: Row[]; right: Row[] };
   let { data }: NodeProps<Node<Data, 'device'>> = $props();
-  const height = $derived(HEAD + ROW * Math.max(data.ins.length, data.outs.length));
+  const height = $derived(HEAD + ROW * Math.max(data.left.length, data.right.length));
   const top = (i: number) => HEAD + ROW * i + ROW / 2;
 </script>
 
@@ -20,13 +21,29 @@
       {#if data.sub}<span class="sub">{data.sub}</span>{/if}
     </span>
   </div>
-  {#each data.ins as r, i (r.key)}
-    <Handle type="target" id={r.key} position={Position.Left} isConnectable={r.connectable} class="sig-{r.signal}" style="top: {top(i)}px" title={r.title} />
-    <span class="row in" style="top: {top(i)}px" title={r.title}>{r.label}</span>
+  {#each data.left as r, i (r.key)}
+    <Handle
+      type={r.source ? 'source' : 'target'}
+      id={r.key}
+      position={Position.Left}
+      isConnectable={r.connectable}
+      class="sig-{r.signal}"
+      style="top: {top(i)}px"
+      title={r.title}
+    />
+    <span class="row in" class:usb={r.signal === 'usb'} style="top: {top(i)}px" title={r.title}>{r.label}</span>
   {/each}
-  {#each data.outs as r, i (r.key)}
-    <Handle type="source" id={r.key} position={Position.Right} isConnectable={r.connectable} class="sig-{r.signal}" style="top: {top(i)}px" title={r.title} />
-    <span class="row out" style="top: {top(i)}px" title={r.title}>{r.label}</span>
+  {#each data.right as r, i (r.key)}
+    <Handle
+      type={r.source ? 'source' : 'target'}
+      id={r.key}
+      position={Position.Right}
+      isConnectable={r.connectable}
+      class="sig-{r.signal}"
+      style="top: {top(i)}px"
+      title={r.title}
+    />
+    <span class="row out" class:usb={r.signal === 'usb'} style="top: {top(i)}px" title={r.title}>{r.label}</span>
   {/each}
   <!-- where a wire with no jack of its own ends: hidden, never drawn from -->
   <Handle type="target" position={Position.Left} isConnectable={false} class="bare" style="top: {HEAD / 2}px" />
@@ -116,6 +133,14 @@
   }
   .node :global(.sig-clock) {
     background: var(--k-transform);
+  }
+  .row.usb {
+    font-family: var(--mono);
+    color: var(--text);
+  }
+  .node :global(.sig-usb) {
+    background: var(--text);
+    border-radius: 2px;
   }
   .node :global(.sig-storage),
   .node :global(.sig-network) {
