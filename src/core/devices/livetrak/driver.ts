@@ -25,6 +25,12 @@ function liveTrak(m: LiveTrak): Driver {
     ports: [
       { pattern: new RegExp(`^${m.model} Mixer Control Port\\b`), seen: `${M}: "USB MIDI port overview", macOS` },
       { pattern: new RegExp(`^MIDI(?:IN|OUT)2 \\(ZOOM ${m.model}\\)$`), seen: `${M}: "USB MIDI port overview", Windows` },
+      // Android names all three by the product, `L6max`; the control port taken as the second, as Windows numbers it (MIDIIN2)
+      {
+        pattern: new RegExp(`^(?:ZOOM )?${m.model}$`),
+        nth: 1,
+        seen: `the owner's L6max on Chrome for Android, 2026-12-07: every port named "L6max" (cell-universe#60); which is the control port inferred from ${M}'s Windows order, not yet seen`,
+      },
     ],
     // "In Audio Devices, select “ZOOM L6max”" (macOS); Windows' and other systems' labels not stated
     audio: [{ pattern: new RegExp(`^(?:ZOOM )?${m.model}${m.model === 'L6' ? '(?!max)' : ''}\\b`, 'i'), seen: `${M}: "Using with Mac computers", "ZOOM ${m.model}"` }],

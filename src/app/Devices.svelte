@@ -28,7 +28,10 @@
     if (!devices.midi) return [];
     const known = new Set(devices.found.flatMap((f) => [f.input?.id, f.output?.id]));
     const { inputs, outputs } = devices.midi.ports();
-    return [...new Set([...inputs, ...outputs].filter((p) => !known.has(p.id)).map((p) => p.name))];
+    // a name once, with how many ports go by it where a system names a device's ports alike (Android)
+    const count = new Map<string, number>();
+    for (const p of [...inputs, ...outputs]) if (!known.has(p.id)) count.set(p.name, (count.get(p.name) ?? 0) + 1);
+    return [...count].map(([name, n]) => (n > 2 ? `${name} (${n} ports)` : name));
   });
 </script>
 
