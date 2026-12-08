@@ -27,6 +27,13 @@ try {
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   await page.addInitScript(fakeMidi, CIRCUIT_TRACKS);
   await page.addInitScript(() => {
+    // a desktop's outputs, named, so the app chooses among them (decision 046): headless Chromium lists none, and where
+    // none is listed the system chooses and the audio tab offers no choice (cell-universe#182)
+    const outputs = [
+      { deviceId: 'default', kind: 'audiooutput', label: 'Default - Speakers', groupId: 's' },
+      { deviceId: 'speakers', kind: 'audiooutput', label: 'Speakers', groupId: 's' },
+    ];
+    navigator.mediaDevices.enumerateDevices = async () => outputs;
     window.__buffers = 0;
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...a) {
