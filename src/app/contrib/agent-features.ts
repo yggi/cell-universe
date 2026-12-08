@@ -22,6 +22,8 @@ const MEASURES: Record<keyof Features, string> = {
   centroidHz: 'where its energy sits (the spectral centroid), Hz: a low-pass cutoff closing moves it down',
   flatness: 'how noise-like it is, 0 (a sine) to 1 (white noise)',
   lowShare: 'the share of its energy under 150 Hz, 0–1',
+  clarity: 'how periodic it is, 0 (noise) to 1 (a sine): the median of its windows’ pitch clarity',
+  slopeDb: 'how its spectrum falls, dB an octave: about 0 white noise, −3 pink, −6 brown',
   pitchHz: 'the pitch most of it agrees on, Hz, where it has one',
   clips: 'runs of three or more samples at full scale',
 };

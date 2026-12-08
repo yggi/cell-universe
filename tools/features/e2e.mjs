@@ -75,6 +75,7 @@ try {
     .first()
     .waitFor({ timeout: 30000 });
   await page.evaluate(() => (location.hash = '#/recordings'));
+  await page.getByRole('button', { name: 'Table', exact: true }).click({ timeout: 15000 }); // the table lens, not the atlas (decision 101)
   await page.locator('table').waitFor();
 
   step('the batch pass');

@@ -3,7 +3,8 @@
   // A crate's members (decision 026): in its order, as a list or as tiles, narrowed to one kind; dragged into a new
   // order or moved with Alt and the arrows; put in order once by title, kind, length or when added; pages added from a
   // picker or dropped from the tree; some ticked and taken out, or put in a bundle or another crate.
-  import { KEPT_ORDERS, orderOf, ORDERS, type CratePage, type Order } from '../core';
+  import { KEPT_ORDERS, orderOf, ORDERS, type CratePage, type LibraryPage, type Order } from '../core';
+  import AtlasLens from './AtlasLens.svelte';
   import { dialogs } from './dialogs.svelte';
   import { KIND_ORDER, pluralOf, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';
@@ -26,10 +27,12 @@
   let only = $state<string | null>(null);
   const rows = $derived(members.map((name, i) => ({ name, i, p: get(name) })).filter((r) => !only || r.p?.kind === only));
   const total = $derived(members.reduce((s, m) => s + ((get(m) && lengthOf(get(m)!)) || 0), 0));
-  let mode = $state<'list' | 'tiles'>(keptText(VIEW_KEY) === 'tiles' ? 'tiles' : 'list');
+  type Mode = 'list' | 'tiles' | 'atlas';
+  let mode = $state<Mode>(((m) => (m === 'tiles' || m === 'atlas' ? m : 'list'))(keptText(VIEW_KEY)));
+  const recordings = $derived(rows.map((r) => r.p).filter((p): p is LibraryPage => p?.kind === 'recording'));
   let over = $state<number | null>(null);
 
-  function setMode(m: 'list' | 'tiles'): void {
+  function setMode(m: Mode): void {
     mode = m;
     keepText(VIEW_KEY, m);
   }
@@ -120,6 +123,7 @@
     <div class="seg" role="group" aria-label="Shown as">
       <button aria-pressed={mode === 'list'} onclick={() => setMode('list')}>List</button>
       <button aria-pressed={mode === 'tiles'} onclick={() => setMode('tiles')}>Tiles</button>
+      {#if recordings.length}<button aria-pressed={mode === 'atlas'} onclick={() => setMode('atlas')}>Atlas</button>{/if}
     </div>
   </div>
 </div>
@@ -151,6 +155,8 @@
     <p>Empty. Drag pages here from the tree, or add them from the library.</p>
     <button onclick={add}>+ Add pages…</button>
   </div>
+{:else if mode === 'atlas' && recordings.length}
+  <AtlasLens pages={recordings} label="{page.title}'s recordings by length and tone" bar={false} />
 {:else}
   <ol class={mode} aria-label="Members">
     {#each rows as r (r.name + r.i)}

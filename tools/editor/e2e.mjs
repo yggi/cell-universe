@@ -78,6 +78,7 @@ try {
     .first()
     .waitFor({ timeout: 15000 });
   await page.goto(`http://localhost:${port}/#/recordings`);
+  await page.getByRole('button', { name: 'Table', exact: true }).click({ timeout: 15000 }); // the table lens, not the atlas (decision 101)
   await page.getByRole('link', { name: 'take' }).first().click({ timeout: 15000 });
   // small on the page, the whole editor in its sheet on a tap (decision 079)
   const peek = page.getByRole('button', { name: /^Open .* large$/ });

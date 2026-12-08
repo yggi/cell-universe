@@ -79,6 +79,38 @@ describe('a recording’s features', () => {
   });
 });
 
+describe('a spectrum’s slope and a pitch’s clarity', () => {
+  // integrated noise, leaky so it stays near zero: its power falls 6 dB an octave
+  const brown = () => {
+    let y = 0;
+    return make(1, () => (y = 0.995 * y + 0.05 * rand()));
+  };
+
+  it('measure white noise level and unclear', () => {
+    const f = featuresOf(
+      make(1, () => 0.3 * rand()),
+      RATE,
+    );
+    expect(f.slopeDb).toBeGreaterThan(-1);
+    expect(f.slopeDb).toBeLessThan(1);
+    expect(f.clarity).toBeLessThan(0.5);
+  });
+
+  it('measure brown noise falling about 6 dB an octave', () => {
+    const f = featuresOf(brown(), RATE);
+    expect(f.slopeDb).toBeGreaterThan(-7.5);
+    expect(f.slopeDb).toBeLessThan(-4.5);
+  });
+
+  it('measure a held sine as clear', () => {
+    const f = featuresOf(
+      make(1, (t) => 0.5 * Math.sin(2 * Math.PI * 330 * t)),
+      RATE,
+    );
+    expect(f.clarity).toBeGreaterThan(0.9);
+  });
+});
+
 describe('tags suggested from them', () => {
   it('call a held A3 pitched, tonal, sustained, note/a3', () => {
     const t = tags(make(2, (t) => 0.5 * Math.sin(2 * Math.PI * 220 * t)));

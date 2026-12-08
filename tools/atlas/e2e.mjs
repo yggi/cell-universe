@@ -1,0 +1,135 @@
+// The recordings' atlas end to end (decision 101), run by hand, not by verify: it needs Chromium and takes about 30 s.
+// The seed is added from the palette and the recordings' view opens on its atlas; every recording is measured and drawn
+// with no long task over 50 ms, the drums at the top left and the pads lower right; zoomed until the cartouches show
+// their waveforms, a region ticked into the selection, the table one tap away and the choice kept across a reload;
+// the seed's crate drawn in miniature as its icon in the tree, and its features kept so a reload measures nothing.
+// SHOTS=<dir> keeps pictures.
+//   node tools/atlas/e2e.mjs            (starts Vite on a free port, and stops it)
+
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const fail = [];
+const check = (ok, what) => (ok ? console.log(`✓ ${what}`) : fail.push(what));
+const step = (what) => console.log(`… ${what}`);
+const port = 5300 + Math.floor(Math.random() * 500);
+const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
+await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
+const browser = await chromium.launch();
+const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/atlas-${name}.png` }));
+const until = async (f, ms = 30000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 150))) if (await f()) return true;
+  return false;
+};
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
+  page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+  await page.addInitScript(() => {
+    window.__long = [];
+    new PerformanceObserver((l) => window.__long.push(...l.getEntries().map((e) => ({ at: e.startTime, ms: e.duration })))).observe({ type: 'longtask', buffered: true });
+  });
+
+  step('the seed added from the palette');
+  await page.goto(`http://localhost:${port}/#/overview`);
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('Add the seed');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page.getByText('Kick', { exact: true }).first().waitFor({ timeout: 30000 });
+
+  step('the recordings’ view, on its atlas');
+  const since = await page.evaluate(() => performance.now());
+  await page.evaluate(() => (location.hash = '#/recordings'));
+  const atlas = page.locator('main .atlas');
+  await atlas.waitFor({ timeout: 15000 });
+  const recordings = Number(await page.locator('main .view-head .num, main header .num').first().textContent());
+  const drawn = async () => (await atlas.locator('[data-key]').count()) + Number((await atlas.locator('.cluster .count').allTextContents()).reduce((s, t) => s + Number(t), 0));
+  check(await until(async () => !(await page.getByText(/^measuring/).count())), 'every recording measured');
+  check((await drawn()) === recordings, `all ${recordings} recordings drawn (${await drawn()})`);
+  const long = await page.evaluate((t) => window.__long.filter((e) => e.at > t && e.ms > 50).map((e) => Math.round(e.ms)), since);
+  check(!long.length, `no long task while measuring (${long.join(', ') || 'none'})`);
+  await shot(page, '1-whole');
+
+  step('where the drums and the pads stand');
+  const placeOf = async (title) => {
+    const box = await atlas.boundingBox();
+    const at = await atlas.evaluate((el, title) => {
+      for (const g of el.querySelectorAll('[data-key]')) if (g.getAttribute('data-key').endsWith(title)) return g.firstElementChild.getBoundingClientRect().toJSON();
+      return null;
+    }, title);
+    return at && { x: (at.x + at.width / 2 - box.x) / box.width, y: (at.y + at.height / 2 - box.y) / box.height };
+  };
+  const hat = await placeOf('/drums/closed-hat');
+  const pad = await placeOf('/pads/warm-pad-a3');
+  check(!!hat && !!pad, 'the closed hat and the warm pad each drawn alone at the whole atlas');
+  if (hat && pad) check(hat.x < pad.x && hat.y < pad.y, `the hat above and left of the pad (${JSON.stringify(hat)} ${JSON.stringify(pad)})`);
+  const box = await atlas.boundingBox();
+  // zoomed about the warm pad, the pointer kept on it
+  await page.mouse.move(box.x + (pad?.x ?? 0.5) * box.width, box.y + (pad?.y ?? 0.5) * box.height);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -200);
+  await page.waitForTimeout(200);
+  await shot(page, '2-zoomed');
+
+  step('zoomed until the cartouches show their waveforms');
+  let waves = 0;
+  for (let i = 0; i < 20 && !waves; i++) {
+    await page.mouse.wheel(0, -250);
+    await page.waitForTimeout(120);
+    waves = await atlas.locator('path.wave').count();
+  }
+  check(waves > 0, `a waveform inside a cartouche (${waves})`);
+  await shot(page, '3-waves');
+  await page.getByRole('button', { name: 'All of it' }).click();
+
+  step('a region ticked');
+  await page.keyboard.down('Shift');
+  await page.mouse.move(box.x + 60, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 40, box.y + box.height - 20, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  const ticked = page.getByRole('region', { name: 'Ticked' });
+  check(await until(() => ticked.isVisible(), 3000), 'the ticked pages’ bar');
+  check(/\b\d+\s+ticked/.test((await ticked.textContent()) ?? ''), `ticked: ${(await ticked.textContent())?.trim().slice(0, 40)}`);
+  await shot(page, '4-ticked');
+  await ticked.getByRole('button', { name: 'Clear' }).click();
+
+  step('a tap hears and chooses one');
+  const one = atlas.locator('[data-key]').first();
+  await one.click({ force: true });
+  check(await until(() => page.locator('main .lens .foot .chosen').isVisible(), 3000), 'the chosen recording’s line under the atlas');
+
+  step('the table one tap away, kept across a reload');
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await page.locator('main table').waitFor({ timeout: 5000 });
+  await page.reload();
+  await page.locator('main table').waitFor({ timeout: 15000 });
+  check(!(await page.locator('main .atlas').count()), 'the table chosen stays chosen');
+  await page.getByRole('button', { name: 'Atlas', exact: true }).click();
+  await atlas.waitFor();
+  check(await until(async () => (await drawn()) === recordings, 3000), 'and after a reload the atlas draws from what was kept, measuring nothing');
+
+  step('the seed’s crate in miniature');
+  // the tree's Crates opened, and what it holds, so the seed's crate's row is drawn
+  const cratesRow = page.locator('.tree [role=treeitem][aria-level="1"]', { hasText: 'Crates' }).first();
+  if ((await cratesRow.getAttribute('aria-expanded')) === 'false') {
+    await cratesRow.focus();
+    await page.keyboard.press('ArrowRight');
+  }
+  const mini = page.locator('.tree .mini').first();
+  check(await until(() => mini.isVisible(), 8000), 'a crate’s icon is its atlas in miniature');
+  await shot(page, '5-tree');
+} finally {
+  await browser.close();
+  process.kill(-vite.pid);
+}
+if (fail.length) {
+  console.error(fail.join('\n'));
+  process.exit(1);
+}
+console.log('ok');
