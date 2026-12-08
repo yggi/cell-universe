@@ -21,8 +21,10 @@
     openPerformance,
     perform,
     performancesOf,
+    playsLive,
     renderPerformance,
     savePerformance,
+    turnLive,
     updatePerformance,
     voiceFor,
   } from './perform.svelte';
@@ -111,7 +113,20 @@
     }
   });
   const knobOf = (v: { knobs?: Readonly<Record<string, number>> }, k: Knob) => v.knobs?.[k.name] ?? k.value;
-  const turn = (i: number, v: { knobs?: Readonly<Record<string, number>> }, k: Knob, x: number) => changeVoice(i, { knobs: { ...(v.knobs ?? {}), [k.name]: x } });
+  // a knob turned while it plays live (#156): heard a ring's depth later, in place, or the piece swapped on its beat for a
+  // knob a load moves (those settle first); nothing plays again from the top
+  let liveTurn = '';
+  let loadLater: ReturnType<typeof setTimeout> | undefined;
+  function turn(i: number, v: { knobs?: Readonly<Record<string, number>> }, k: Knob, x: number) {
+    changeVoice(i, { knobs: { ...(v.knobs ?? {}), [k.name]: x } });
+    if (!playsLive(key)) return;
+    liveTurn = JSON.stringify(perf);
+    const now = $state.snapshot(perf) as Performance;
+    const go = () => void turnLive(key, now, i, k.name, x, k.live).then((ok) => ok || void play());
+    clearTimeout(loadLater);
+    if (k.live) go();
+    else loadLater = setTimeout(go, 200);
+  }
 
   const ofCells = $derived(perf.voicings.some((v) => !!targetOf(v.to)?.cells));
   let rendering = $state(false);
@@ -149,6 +164,7 @@
     const was = last;
     last = now;
     if (!was || now === was) return;
+    if (now === liveTurn) return; // (turned live: heard already)
     if (!playback.playing(key)) return;
     const t = setTimeout(() => void play(), 200);
     return () => clearTimeout(t);

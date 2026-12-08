@@ -1,4 +1,4 @@
-import { codeShifts, compileSource, pieceAudio, pieceMidi, writeMidi, writePiece } from '@yggi/cells';
+import { codeShifts, compileSource, createPlayer, pieceAudio, pieceMidi, writeMidi, writePiece } from '@yggi/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { describe, expect, it } from 'vitest';
 import { readMidi } from '../midi/smf';
@@ -6,7 +6,7 @@ import { SEED_KIT_MEMBERS, SEED_PITCHED, seedKit } from '../seed/instruments';
 import { SEED_PPQ, SEED_SCORES } from '../seed/scores';
 import { layerOf } from './cells';
 import { knobsOf } from '@yggi/cells/edit';
-import { knobAddress, membersOf, panelOf, performancePiece, rangeOf, type CellsVoice } from './perform';
+import { knobAddress, knobCellOf, membersOf, panelOf, performancePiece, rangeOf, type CellsVoice } from './perform';
 import { instrumentOf } from './through';
 
 const kit = seedKit(
@@ -102,6 +102,7 @@ describe('a performance’s cells voices as one piece (decision 105)', () => {
     expect(dark).toContain('from seed_saw_bass(cutoff=0.001)');
     expect(dark).not.toMatch(/&v1\w+ free\(/);
     const knobs = knobsOf(compiled(dark));
+    expect(knobs.map((k) => k.cell)).toEqual([knobCellOf('v1', 'cutoff'), knobCellOf('v1', 'res')]);
     expect(knobs.map((k) => [k.address, k.value, k.live])).toEqual([
       [knobAddress('v1', 'cutoff'), 0.001, true],
       [knobAddress('v1', 'res'), 0.3, true],
@@ -128,6 +129,43 @@ describe('a performance’s cells voices as one piece (decision 105)', () => {
         expect(diff / a.length, `${i.id}.${k.name}`).toBeGreaterThan(1e-3);
       }
   }, 30_000);
+  it('says its lap, its bars at its tempo, and goes round with no end when asked, for a live player to loop (#156)', () => {
+    const s = score('bassline-root-fifth');
+    const p = { ppq: SEED_PPQ, micros: 400000, end: s.end, title: 'x', voices: [voiceOf(s.slug, 'seed_saw_bass')] };
+    const once = performancePiece(p);
+    const round = performancePiece({ ...p, endless: true });
+    if ('problem' in once || 'problem' in round) throw new Error('no piece');
+    // (four bars of 4/4 at 150 BPM)
+    expect(once.lap).toBeCloseTo(6.4, 6);
+    expect(round.lap).toBe(once.lap);
+    expect(once.text).toMatch(/ laps=4\b/);
+    expect(round.text).not.toMatch(/ laps=\d/);
+    const notesIn = (text: string, seconds: number) => {
+      const r = compiled(text);
+      return pieceMidi(r, codeShifts(r), r.off, 'x', { seconds }).smf.tracks.flatMap((t) => t.notes).length;
+    };
+    expect(notesIn(round.text, 12.8)).toBe(2 * notesIn(once.text, 12.8));
+  });
+  it('turns a voice’s knob on cells’ live player by the cell it names, with nothing compiled again (#156)', () => {
+    const s = score('bassline-root-fifth');
+    const r = performancePiece({ ppq: SEED_PPQ, micros: 500000, end: s.end, title: 'x', voices: [voiceOf(s.slug, 'seed_saw_bass', { cutoff: 0.1 })], endless: true });
+    if ('problem' in r) throw new Error(r.problem);
+    const level = (x: Float32Array) => {
+      let d = 0;
+      let l = 0;
+      for (let i = 1; i < x.length; i++) ((d += Math.abs(x[i]! - x[i - 1]!)), (l += Math.abs(x[i]!)));
+      return d / l;
+    };
+    const player = createPlayer({ sampleRate: 48000, compile: { resolve } });
+    expect(player.load(r.text).ok).toBe(true);
+    const dark = level(player.render(48000).mix[0]);
+    expect(player.knobs).toContain(knobCellOf('v1', 'cutoff'));
+    expect(player.knob(knobCellOf('v1', 'cutoff'), 1)).toBe(true);
+    player.render(4800);
+    const bright = level(player.render(48000).mix[0]);
+    expect(bright).toBeGreaterThan(dark * 1.2);
+    expect(player.stats()).toMatchObject({ compiles: 1, builtWhilePlaying: 0 });
+  });
   it('says why when no voice is of cells', () => {
     expect(performancePiece({ ppq: 96, micros: 500000, end: 0, title: 'x', voices: [] })).toHaveProperty('problem');
   });

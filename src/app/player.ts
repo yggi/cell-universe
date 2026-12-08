@@ -104,18 +104,26 @@ export function play(notes: readonly Note[], output?: Out, said: Said = {}, lap?
  * transport loops. The audio context's clock leads where anything sounds in the browser; MIDI is sent on
  * `performance.now()`'s, the two read at the same moment.
  */
-export function playParts(parts: readonly Part[], said: Said = {}, lap?: number, recordings: readonly AudioBuffer[] = [], bpm?: number): Playing {
+/** A piece cells plays live on the app's context (#156): where its first frame plays, by the context's clock, and its end. */
+export interface LiveStart {
+  readonly start: number;
+  close(): void;
+}
+
+export function playParts(parts: readonly Part[], said: Said = {}, lap?: number, recordings: readonly AudioBuffer[] = [], bpm?: number, live?: LiveStart): Playing {
   const sorted = parts.flatMap((p, i) => p.notes.map((n) => ({ n, i }))).sort((a, b) => a.n.at - b.n.at);
   const last = Math.max(
     sorted.reduce((m, { n }) => Math.max(m, n.at + n.length), 0),
     recordings.reduce((m, r) => Math.max(m, r.duration), 0),
+    // (a live piece sounds its whole lap)
+    live && lap ? lap : 0,
   );
   const seconds = lap && lap > 0 ? lap : last;
   let loop = !!said.loop && seconds > 0;
   let next = 0;
   let laps = 0;
-  const browser = recordings.length > 0 || parts.some((p) => !p.output && p.notes.length);
-  const tp0 = performance.now() + 100;
+  const browser = !!live || recordings.length > 0 || parts.some((p) => !p.output && p.notes.length);
+  let tp0 = performance.now() + 100;
   let now = () => (performance.now() - tp0) / 1000;
   let bus: GainNode | null = null;
   let ctx: AudioContext | null = null;
@@ -129,15 +137,19 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     bus = c.createGain();
     bus.connect(o.node);
     void c.resume();
-    tc0 = c.currentTime + 0.1;
+    // (laid against a live piece where one plays: its first frame is the score's 0, and MIDI goes out at the same moment)
+    tc0 = live ? live.start : c.currentTime + 0.1;
     now = () => c.currentTime - tc0;
+    if (live) tp0 = performance.now() + (tc0 - c.currentTime) * 1000;
     for (const r of recordings) {
       const src = c.createBufferSource();
       src.buffer = r;
       src.loop = loop;
       if (seconds < r.duration) src.loopEnd = seconds;
       src.connect(bus);
-      src.start(tc0);
+      // (a start already past, a live piece having begun: from where it is, so it stays with it)
+      const late = Math.max(0, c.currentTime - tc0);
+      src.start(tc0 + late, late);
       sources.push(src);
     }
   }
@@ -184,7 +196,9 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   // (each 100 ms: what is due, and its end once its last lap has sounded, after its release)
   const timer = setInterval(() => {
     tick();
-    if (!loop && next >= sorted.length && scoreAt(now()) > laps * seconds + last + 0.3) finish();
+    // (the lap it is in, where no note counts them: a live piece alone, its loop let go mid-lap, ends with that lap)
+    const lapNow = live && seconds > 0 ? Math.max(laps, Math.floor(scoreAt(now()) / seconds)) : laps;
+    if (!loop && next >= sorted.length && scoreAt(now()) > lapNow * seconds + last + 0.3) finish();
   }, 100);
   let done = false;
   function finish() {
@@ -192,6 +206,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     done = true;
     clock?.stop(scoreAt(now()));
     clearInterval(timer);
+    live?.close();
     end();
   }
   const handle = {
@@ -199,7 +214,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     at: () => scoreAt(now()),
     ended,
     retempo(to: number) {
-      if (sources.length || !(to > 0) || done) return false;
+      if (sources.length || live || !(to > 0) || done) return false;
       // from where the lookahead has sent up to: what is queued plays at the speed it was sent at
       const s = Math.max(scoreAt(now()), sentTo);
       anchor = { wall: wallOf(s), score: s };
@@ -215,6 +230,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
       next = sorted.length;
       loop = false;
       sources.forEach((s) => s.stop());
+      live?.close();
       // All Notes Off (CC 123) on each channel each output was sent: what was already sent stops sounding.
       for (const p of parts) {
         const out = p.output;

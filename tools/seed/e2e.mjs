@@ -35,6 +35,21 @@ try {
     ];
     navigator.mediaDevices.enumerateDevices = async () => outputs;
     window.__buffers = 0;
+    // cells' live shell started (#156): its worklet, or the fallback's processor on the page's thread
+    window.__live = 0;
+    const Worklet = window.AudioWorkletNode;
+    if (Worklet)
+      window.AudioWorkletNode = class extends Worklet {
+        constructor(...a) {
+          super(...a);
+          window.__live++;
+        }
+      };
+    const script = BaseAudioContext.prototype.createScriptProcessor;
+    BaseAudioContext.prototype.createScriptProcessor = function (...a) {
+      window.__live++;
+      return script.apply(this, a);
+    };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...a) {
       if (this.buffer && this.buffer.duration > 1) window.__buffers++;
@@ -78,10 +93,15 @@ try {
     if (!through.includes('Saw bass') || through.some((t) => /Synth \d/.test(t))) fail.push(`the bassline is offered through ${JSON.stringify(through)}`);
     const first = await voice.evaluate((s) => s.selectedOptions[0]?.textContent);
     if (first !== 'Saw bass') fail.push(`the bassline is first on ${first}, not the seed’s saw bass`);
-    const before = await page.evaluate(() => window.__buffers);
+    const before = await page.evaluate(() => window.__buffers + window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
-    await page.waitForFunction((n) => window.__buffers > n, before, { timeout: 30000 }).catch(() => fail.push('the bassline’s page: not heard through cells’ bass'));
-    await perform.getByRole('button', { name: 'Stop', exact: true }).click();
+    await page
+      .waitForFunction((n) => window.__buffers + window.__live > n, before, { timeout: 30000 })
+      .catch(async () => fail.push(`the bassline’s page: not heard through the saw bass ${await perform.locator('.warn').allTextContents()}`));
+    await perform
+      .getByRole('button', { name: 'Stop', exact: true })
+      .click({ timeout: 10000 })
+      .catch(() => {});
   }
 
   step('the arpeggiator over the chords, saved as a score');
@@ -131,10 +151,10 @@ try {
     await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/${name}`);
     const section = page.locator('section.audition');
     await section.waitFor({ timeout: 10000 }).catch(() => fail.push(`${name}: no audition`));
-    const before = await page.evaluate(() => window.__buffers);
+    const before = await page.evaluate(() => window.__buffers + window.__live);
     await section.getByRole('button', { name: play, exact: true }).click();
     await page
-      .waitForFunction((n) => window.__buffers > n, before, { timeout: 30000 })
+      .waitForFunction((n) => window.__buffers + window.__live > n, before, { timeout: 30000 })
       .catch(async () =>
         fail.push(
           `${name}: ${play} not heard through cells ${await section
@@ -170,11 +190,16 @@ try {
     await perform.getByRole('group', { name: 'Transpose' }).getByRole('button', { name: '+4th' }).click();
     if (!(await perform.getByText('a fourth up', { exact: true }).isVisible())) fail.push('the transposition is not named');
     await perform.getByRole('button', { name: 'Loop' }).click();
-    const before = await page.evaluate(() => window.__buffers);
+    const before = await page.evaluate(() => window.__buffers + window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
     // (its parts on instruments of cells rendered together, one piece, decision 105)
-    await page.waitForFunction((n) => window.__buffers >= n + 1, before, { timeout: 45000 }).catch(() => fail.push('the band: its cells parts not started'));
+    // (its pitched parts on cells' live shell, its kit rendered beside it, decision 105 and #156)
+    await page.waitForFunction((n) => window.__buffers + window.__live >= n + 2, before, { timeout: 45000 }).catch(() => fail.push('the band: its cells parts not started'));
     const bar = page.locator('header.bar [aria-label="Playing"]');
+    await bar
+      .getByText('Band, four parts')
+      .waitFor({ timeout: 20000 })
+      .catch(() => {});
     if (!(await bar.textContent().catch(() => ''))?.includes('Band, four parts')) fail.push(`the bar says ${await bar.textContent().catch(() => '')}`);
     await shot(page, '6-perform');
 
@@ -243,6 +268,30 @@ try {
       .catch(() => '');
     if (kept !== '0.9') fail.push(`the cutoff kept as ${kept}`);
     await shot(page, '6d-piece-knobs');
+    // played live on cells' shell (#156): a knob turned while it plays is heard without a new start, one a load moves likewise
+    const live0 = await page.evaluate(() => window.__live);
+    const t0 = Date.now();
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page
+      .locator('header.bar [aria-label="Playing"]')
+      .waitFor({ timeout: 30000 })
+      .then(() => console.log(`  (live: heard ${Date.now() - t0} ms after Play)`))
+      .catch(() => fail.push('the piece never began playing live'));
+    await page.waitForFunction((n) => window.__live > n, live0, { timeout: 30000 }).catch(() => fail.push('the piece’s voices of cells are not played live'));
+    await page.waitForTimeout(1500);
+    const started = await page.evaluate(() => window.__live);
+    await perform
+      .getByRole('slider', { name: /: cutoff$/ })
+      .first()
+      .fill('0.3');
+    await page.waitForTimeout(600);
+    const decay = perform.getByRole('slider', { name: /: decay$/ }).first();
+    if (await decay.count()) await decay.fill('0.8');
+    await page.waitForTimeout(800);
+    if ((await page.evaluate(() => window.__live)) !== started) fail.push('a knob turned while it played live started it again');
+    if (!(await page.locator('header.bar [aria-label="Playing"]').isVisible())) fail.push('it stopped playing as a knob turned');
+    await shot(page, '6d2-piece-live');
+    await perform.getByRole('button', { name: 'Stop' }).click();
     await perform.getByRole('button', { name: 'Render to a recording' }).click();
     await page.waitForURL(/#\/recordings\/recordings\/rendered\//, { timeout: 120000 }).catch(async () =>
       fail.push(

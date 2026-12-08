@@ -26,9 +26,10 @@ import {
   type ScorePart,
   type YamlValue,
 } from '../core';
-import type { CellsVoice } from '../core/cells/perform';
+import { knobCellOf, performancePiece, voiceLine, type CellsVoice } from '../core/cells/perform';
 import { instrumentOf } from '../core/cells/through';
-import { performOf, type Sounds } from '../web/cells/client';
+import { panelOfPage, performOf, type Sounds } from '../web/cells/client';
+import { playLive, type LivePiece } from '../web/cells/live';
 import { sha256 } from '../web/codec';
 import { keepPeaks } from '../web/peaks';
 import { output as audioOutput } from './audio';
@@ -151,22 +152,33 @@ function where(used: readonly AuditionTarget[]): string {
 /** A performance's voices on instruments of cells, as cells takes them (decision 105): each part moved, on its instrument's id, a kit's parts its drums. */
 interface CellsVoicing {
   readonly voices: CellsVoice[];
+  /** Each voice's place among the performance's voicings, and whether its instrument plays recordings. */
+  readonly of: number[];
+  readonly recorded: boolean[];
   readonly pages: { name: string; text: string }[];
   readonly sounds: Record<string, Uint8Array>;
   readonly problems: string[];
 }
 
-async function cellsVoice(into: CellsVoicing, target: AuditionTarget, f: MidiFile, knobs: Readonly<Record<string, number>> | undefined): Promise<void> {
+/** Whether cells' live shell plays a host's recordings (yggi/cells#1097); until it does, a voice that plays them is rendered beside it. */
+const SHELL_HEARS_SOUNDS = false;
+
+async function cellsVoice(into: CellsVoicing, at: number, target: AuditionTarget, f: MidiFile, knobs: Readonly<Record<string, number>> | undefined): Promise<void> {
   const text = await target.cells!();
   const instrument = instrumentOf(text);
   if (!instrument) return void into.problems.push(`${target.label} names no instrument of cells.`);
+  const { sounds, problems } = await soundsFor(text);
   if (!into.pages.some((x) => x.name === target.id)) {
     into.pages.push({ name: target.id, text });
-    const { sounds, problems } = await soundsFor(text);
     Object.assign(into.sounds, sounds);
     into.problems.push(...problems);
   }
-  into.voices.push({ notes: f.notes, instrument, drums: target.role === 'drums', ...(knobs ? { knobs } : {}) });
+  const drums = target.role === 'drums';
+  // (a kit's members, read by cells, so a drum it lacks is lent by cells' kit wherever the piece is written)
+  const members = drums ? ((await panelOfPage(target.id, text).catch(() => null))?.members ?? undefined) : undefined;
+  into.voices.push({ notes: f.notes, instrument, drums, ...(knobs ? { knobs } : {}), ...(members ? { members } : {}) });
+  into.of.push(at);
+  into.recorded.push(Object.keys(sounds).length > 0);
 }
 
 /** A performance's parts sorted: those a device or this browser plays, timed, and those cells renders, as one piece. */
@@ -175,15 +187,15 @@ async function voicesOf(file: MidiFile, p: Performance) {
   const parts = scorePartsOf(file);
   const out: Part[] = [];
   const used: AuditionTarget[] = [];
-  const cellsVoices: CellsVoicing = { voices: [], pages: [], sounds: {}, problems: [] };
-  for (const v of p.voicings) {
+  const cellsVoices: CellsVoicing = { voices: [], of: [], recorded: [], pages: [], sounds: {}, problems: [] };
+  for (const [at, v] of p.voicings.entries()) {
     const part = parts.find((x) => x.id === v.part);
     const target = list.find((t) => t.id === v.to);
     if (!part || !target) continue;
     used.push(target);
     const f = moved(partFile(file, part), p.transpose + (v.transpose ?? 0));
     if (target.cells) {
-      await cellsVoice(cellsVoices, target, f, v.knobs);
+      await cellsVoice(cellsVoices, at, target, f, v.knobs);
       continue;
     }
     const notes = timed(f, p.tempo, p.swing);
@@ -206,29 +218,103 @@ function renderVoices(file: MidiFile, p: Performance, c: CellsVoicing, title: st
   return performOf(performance, c.pages, seconds, c.sounds as Sounds);
 }
 
+/** The voices of cells of a performance whose indices are `which`, as a voicing of their own. */
+const some = (c: CellsVoicing, which: readonly number[]): CellsVoicing => ({
+  ...c,
+  voices: which.map((i) => c.voices[i]!),
+  of: which.map((i) => c.of[i]!),
+  recorded: which.map((i) => c.recorded[i]!),
+});
+
+/** The piece a performance's voices of cells play live: round and round, its knobs those of `p`. */
+function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: string) {
+  const micros = Math.round((file.tempos[0]?.micros ?? 500000) / p.tempo);
+  const voices = c.voices.map((v, i) => {
+    const knobs = p.voicings[c.of[i]!]?.knobs;
+    return { notes: v.notes, instrument: v.instrument, drums: v.drums, ...(v.members ? { members: v.members } : {}), ...(knobs ? { knobs: { ...knobs } } : {}) };
+  });
+  return performancePiece({ ppq: file.ppq, micros, ...(file.meters[0] ? { meter: file.meters[0] } : {}), end: file.end, title, voices, endless: true });
+}
+
+/** What plays live now: the performance's key, the piece, and how its voicings are its lines (#156). */
+let live: { readonly key: string; readonly piece: LivePiece; rebuild(p: Performance): string | null; line(voicing: number): string | undefined } | null = null;
+
+/**
+ * A knob of a voicing turned while its performance plays live (#156): turned in place where cells moves it live, else
+ * the piece written anew and swapped in on its beat; false where it doesn't play live (it plays again as changed).
+ */
+export async function turnLive(key: string, p: Performance, voicing: number, knob: string, value: number, moves: boolean): Promise<boolean> {
+  const now = live;
+  const line = now?.key === key ? now.line(voicing) : undefined;
+  if (!now || !line) return false;
+  if (moves && (await now.piece.knob(knobCellOf(line, knob), value))) return true;
+  const text = now.rebuild(p);
+  return text !== null && now.piece.load(text);
+}
+
+/** Whether a performance plays live now, by its key. */
+export const playsLive = (key: string): boolean => live?.key === key;
+
 /** Plays a score as performed, every voice together; settles once it has begun, or throws why not. */
 export async function perform(file: MidiFile, performed: Performance, said: { key: string; title: string; page?: string }): Promise<void> {
   const p = followed(file, performed);
   const { out, used, cellsVoices } = await voicesOf(file, p);
   if (!used.length) throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
   playback.prepare(said.key);
+  let piece: LivePiece | null = null;
   try {
-    const { context } = audioOutput();
-    // every voice of cells' in one render, so its instruments share one piece and one clock (decision 105)
-    const wavs = cellsVoices.voices.length ? [(await renderVoices(file, p, cellsVoices, said.title)).wav] : [];
+    const { context, node } = audioOutput();
+    void context.resume();
+    // the voices of cells live, on cells' shell (#156); one that plays recordings rendered beside it until the shell hears them
+    const all = cellsVoices.voices.map((_, i) => i);
+    const liveOnes = all.filter((i) => SHELL_HEARS_SOUNDS || !cellsVoices.recorded[i]);
+    const renderOnes = all.filter((i) => !liveOnes.includes(i));
+    const liveVoices = some(cellsVoices, liveOnes);
+    const written = liveOnes.length ? livePiece(file, p, liveVoices, said.title) : null;
+    if (written && 'problem' in written) throw new Error(written.problem);
+    const lap = written ? written.lap : lengthOf(file, p.tempo);
+    const renderVoicing = some(cellsVoices, renderOnes);
+    const wavs = renderOnes.length ? [(await renderVoices(file, p, renderVoicing, said.title, lap)).wav] : [];
     const buffers = await Promise.all(wavs.map((w) => context.decodeAudioData(w.slice().buffer as ArrayBuffer)));
     if (playback.preparing !== said.key) return; // stopped while it rendered
+    if (written) {
+      piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: node });
+      if (playback.preparing !== said.key) return piece.close(); // stopped while it started
+      const lines = new Map(liveVoices.of.map((v, i) => [v, voiceLine(i)]));
+      const it = piece;
+      live = {
+        key: said.key,
+        piece: it,
+        line: (v) => lines.get(v),
+        rebuild: (next) => {
+          const r = livePiece(file, { ...p, voicings: next.voicings }, liveVoices, said.title);
+          return 'problem' in r ? null : r.text;
+        },
+      };
+    }
+    const it = piece;
     const playing = playParts(
       out,
       { ...said, kind: 'performance', through: where(used), loop: p.loop },
-      lengthOf(file, p.tempo),
+      lap,
       buffers,
       scoreBpm(file.tempos[0]?.micros, p.tempo),
+      it
+        ? {
+            start: it.start,
+            close: () => {
+              it.close();
+              if (live?.piece === it) live = null;
+            },
+          }
+        : undefined,
     );
-    // a device leading: its tempo followed while it plays (decision 106), a part cells rendered keeping it where it began
+    piece = null;
+    // a device leading: its tempo followed while it plays (decision 106), a part cells renders keeping it where it began
     const began = clocks.leading()?.bpm;
-    if (began && !buffers.length) void playing.ended.then(clocks.onTempo((bpm) => playback.retempo(said.key, bpm / began)));
+    if (began && !buffers.length && !it) void playing.ended.then(clocks.onTempo((bpm) => playback.retempo(said.key, bpm / began)));
   } finally {
+    piece?.close();
     if (playback.preparing === said.key) playback.prepare(null);
   }
 }
