@@ -13,6 +13,8 @@ const f = (o: Partial<Features>): Features => ({
   centroidHz: 1000,
   flatness: 0.1,
   lowShare: 0.1,
+  clarity: 0.5,
+  slopeDb: -3,
   clips: 0,
   ...o,
 });

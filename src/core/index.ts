@@ -18,6 +18,8 @@ export * from './audio/features';
 export * from './audio/slicing';
 export * from './audio/markers';
 export * from './audio/hue';
+export * from './audio/atlas';
+export * from './audio/arrangements';
 export * from './cells/effect';
 export * from './circuit/patch';
 export * from './circuit/pack';

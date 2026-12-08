@@ -110,6 +110,7 @@ try {
   step('the recordings’ view, its folders folded');
   let t = await now();
   await page.evaluate(() => (location.hash = '#/recordings'));
+  await page.getByRole('button', { name: 'Table', exact: true }).click({ timeout: 15000 }); // the table lens, not the atlas (decision 103)
   const factoryHead = page.locator('main tr.group', { hasText: 'ep133-factory' });
   await factoryHead.waitFor({ timeout: 15000 });
   await longSince(t, 'opening the view', OPEN_AT_MOST);

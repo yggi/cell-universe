@@ -15,6 +15,8 @@
   import SuggestAll from './SuggestAll.svelte';
   import { measurable, suggester } from './suggest.svelte';
   import { selection } from './selection.svelte';
+  import AtlasLens from './AtlasLens.svelte';
+  import { keepText, keptText } from './kept';
 
   let { kinds, view }: { kinds: readonly PageKind[]; view: string } = $props();
 
@@ -33,8 +35,15 @@
   const reference = $derived(every || !asksListed ? 0 : known.filter((p) => !listed(p) && answers(p, query, EVERY)).length);
   const columns = $derived(columnsFor(kinds));
   let shown = $state<LibraryPage[]>([]);
+  // recordings are shown on their atlas first (decision 103), or as their table; the choice kept in this browser per view
+  const atlasable = $derived(kinds.includes('recording'));
+  let lens = $state<'atlas' | 'table'>('atlas');
+  $effect(() => {
+    lens = keptText(`lens.${view}`) === 'table' ? 'table' : 'atlas';
+  });
+  const setLens = (l: 'atlas' | 'table') => ((lens = l), keepText(`lens.${view}`, l));
   // the batch pass takes the ticked recordings, or every one the filter shows
-  const toSuggest = $derived((selection.pages.length ? selection.pages : shown).filter(measurable));
+  const toSuggest = $derived((selection.pages.length ? selection.pages : atlasable && lens === 'atlas' ? pages : shown).filter(measurable));
   const total = $derived(pages.reduce((s, p) => s + (lengthOf(p) ?? 0), 0));
 </script>
 
@@ -47,6 +56,12 @@
   <button class="ghost text" title={ran.own ? 'This view’s page: change its query there' : 'This view’s default: made a page of yours to change'} onclick={() => editView(view)}>
     <code>{ran.text}</code>
   </button>
+  {#if atlasable}
+    <span class="seg" role="group" aria-label="Shown as">
+      <button aria-pressed={lens === 'atlas'} onclick={() => setLens('atlas')}>Atlas</button>
+      <button aria-pressed={lens === 'table'} onclick={() => setLens('table')}>Table</button>
+    </span>
+  {/if}
   {#if reference || every}
     <button class="ghost" aria-pressed={every} onclick={() => (every = !every)}>
       {every ? 'Only what is listed' : `And ${reference} for reference`}
@@ -60,6 +75,9 @@
       ? 'Nothing of yours yet: what a repository holds is for reference until you make it yours or put it in a crate.'
       : 'Nothing here yet: import, or tell a page it is one.'}
   </p>
+{:else if atlasable && lens === 'atlas'}
+  {#if suggester.open && toSuggest.length}<SuggestAll pages={toSuggest} onclose={() => (suggester.open = false)} />{/if}
+  <AtlasLens {pages} keep="kind.{view}" />
 {:else}
   <PageTable {pages} {columns} group={query.group} bind:shown>
     {#if suggester.open && kinds.includes('recording') && toSuggest.length}

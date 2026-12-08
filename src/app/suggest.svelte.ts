@@ -3,6 +3,7 @@
 import { isItem, isWav, suggestTags, type Features, type ItemPage, type LibraryPage, type Suggestion } from '../core';
 import { measure } from '../web/features';
 import { fileOf } from './page-file';
+import { keepFeatures, keptFeatures } from './features-kept.svelte';
 
 const kept = new Map<string, Promise<Features | undefined>>();
 
@@ -14,15 +15,20 @@ export function featuresFor(page: ItemPage): Promise<Features | undefined> {
   const key = page.hash ?? page.name;
   let got = kept.get(key);
   if (!got) {
-    got = (async () => {
-      if (!page.attachment) return undefined;
-      const r = await measure(await fileOf(page));
-      return 'problem' in r ? undefined : r;
-    })().catch(() => {
-      // a read or the worker failed, not the file: asked again next time
-      kept.delete(key);
-      return undefined;
-    });
+    const was = keptFeatures(page);
+    got = was
+      ? Promise.resolve(was)
+      : (async () => {
+          if (!page.attachment) return undefined;
+          const r = await measure(await fileOf(page));
+          if ('problem' in r) return (keepFeatures(page, undefined), undefined);
+          keepFeatures(page, r.features, r.shade);
+          return r.features;
+        })().catch(() => {
+          // a read or the worker failed, not the file: asked again next time
+          kept.delete(key);
+          return undefined;
+        });
     kept.set(key, got);
   }
   return got;

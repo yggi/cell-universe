@@ -10,7 +10,8 @@
   // its view, a page opens in the view, a page can be dragged onto a crate, a bundle or the composer's slots. Each row
   // reads as decision 096 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
   // setup expects them, then warned; a recording or a score heard from its row; a setup's devices counted, the loaded one marked.
-  import { slotted, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
+  import { slotted, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
+  import CrateIcon from './CrateIcon.svelte';
   import TreeEntry from '../ui/TreeEntry.svelte';
   import DeviceIcon from './item/DeviceIcon.svelte';
   import { deviceAtAGlance } from './item/device';
@@ -539,7 +540,7 @@
                 count={lengthOf(p) === undefined && n.children?.length ? n.children.length : undefined}
                 pinned={hearing.playing(p)}
               >
-                {#snippet icon()}{#if d.mixed}<KindTag page={p} />{/if}<Waveicon page={p} />{/snippet}
+                {#snippet icon()}{#if d.mixed}<KindTag page={p} />{/if}{#if p.kind === 'crate'}<CrateIcon page={p as CratePage} />{/if}<Waveicon page={p} />{/snippet}
                 {#snippet action()}{#if audible(p)}<PlayButton page={p} />{/if}{/snippet}
               </TreeEntry>
             {/if}
