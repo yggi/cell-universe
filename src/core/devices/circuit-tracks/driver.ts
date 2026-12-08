@@ -130,6 +130,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
         what: "Played live: the eight tracks' pads and macros as the face stands, the drums' and project's parameters (a remote control)",
         tier: 'spec',
         standing: 'done',
+        needs: ['midi'],
         via: "the Programmer's Reference Guide, pp. 3–11 (decision 020)",
       },
       gives: {
@@ -158,7 +159,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
     },
     {
       id: 'patches-read',
-      capability: { what: "Synth 1's and 2's current patches read", tier: 'read', standing: 'done', via: "the Programmer's Reference Guide, p. 14" },
+      capability: { what: "Synth 1's and 2's current patches read", tier: 'read', standing: 'done', needs: ['midi'], via: "the Programmer's Reference Guide, p. 14" },
       gives: { read: readCircuitTracks, probe: async (link) => !!(await currentPatch(link, 0)) },
     },
     {
@@ -167,6 +168,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
         what: 'A patch loaded into synth 1 or 2 (working memory, no flash), what it held kept first, read back to check',
         tier: 'spec',
         standing: 'done',
+        needs: ['midi'],
         via: "the Programmer's Reference Guide, pp. 13–14 (decision 045)",
         issue: '#5',
       },
@@ -181,15 +183,25 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
     },
     {
       id: 'patch-edit',
-      capability: { what: 'A patch edited, live on a synth or as a page', tier: 'spec', standing: 'done', via: "the Programmer's Reference Guide, pp. 3–8 (decision 045)" },
+      capability: {
+        what: 'A patch edited, live on a synth or as a page',
+        tier: 'spec',
+        standing: 'done',
+        needs: ['midi'],
+        via: "the Programmer's Reference Guide, pp. 3–8 (decision 045)",
+      },
       gives: {},
     },
     {
       id: 'slots-listed',
-      capability: { what: "The pack's slots listed", tier: 'replay', standing: 'planned', via: "Components' file session, as namirsab recorded it" },
+      capability: { what: "The pack's slots listed", tier: 'replay', standing: 'planned', needs: ['midi'], via: "Components' file session, as namirsab recorded it" },
       gives: {},
     },
-    { id: 'packs-sent', capability: { what: 'Packs sent', tier: 'replay', standing: 'planned', via: "Components' traffic recorded and replayed", issue: '#5' }, gives: {} },
+    {
+      id: 'packs-sent',
+      capability: { what: 'Packs sent', tier: 'replay', standing: 'planned', needs: ['midi'], via: "Components' traffic recorded and replayed", issue: '#5' },
+      gives: {},
+    },
     // its clock (decision 080) and its synths', drums' and patch selects' parameters (decision 074), the guide's
     { id: 'clock', gives: { clock: CIRCUIT_TRACKS_CLOCK, parameters: CIRCUIT_TRACKS_CLOCK_PARAMETERS } },
     { id: 'sound', gives: { parameters: CIRCUIT_TRACKS_SOUND_PARAMETERS } },

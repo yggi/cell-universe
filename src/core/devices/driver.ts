@@ -10,6 +10,7 @@ import type { TrackSpec } from '../audio/tracks';
 import type { DeviceDocument } from './documents';
 import type { DeviceLook } from './look';
 import type { PadHeld } from './drums';
+import type { HostApi } from './host';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
 import type { DeviceClock } from './clock';
@@ -31,6 +32,8 @@ export interface Capability {
   readonly via: string;
   /** Its issue: `#n` in this repository, `owner/repo#n` in another. */
   readonly issue?: `#${number}` | `${string}/${string}#${number}`;
+  /** The browser APIs it reaches this computer by (cell-universe#80); where this browser lacks one, it is shown with that reason. */
+  readonly needs?: readonly HostApi[];
 }
 
 /** A connection to a device, as a driver's reads need it: bytes out, and the first reply that fits, or none in time. */
