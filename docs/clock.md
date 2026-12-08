@@ -46,6 +46,11 @@ Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-
 - **Pulses heard**: a Sync out patched to an audio input, listened to for 4 s from the MIDI tab's deck, its tempo at the pulses a quarter the person says (`src/core/midi/pulses.ts`).
 - **The leader followed**: a performance moves with a leading device's tempo while it plays (`playParts`' `retempo`), a part cells rendered keeping it where it began; the agent's `run_sequence` takes `grid`, its steps in quarters from the leader's next bar; Record's "On Start" takes a take from the leader's Start to its Stop.
 
+## Built (decision 109)
+
+- **The run on the graph**: over a setup's graph, who leads; while this computer leads, where it is, its tempo, Start, Stop and Continue; while a device leads, its clock as heard.
+- **The clock a tier of Checks**: where it goes and what stands in its way, the app's clock kept as the setup's, each follower that passes it on heard back, in Verify all.
+
 ## Left
 
 - **The state said**: a setup's clock is checked against each device's state (decision 074), but its clock switches are menus nothing hears, and the app has no way yet for the person to say them, so they stay assumed as the device leaves the factory (cell-universe#62).

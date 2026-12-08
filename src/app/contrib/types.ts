@@ -4,7 +4,8 @@
 // and places each where its rank says. Nothing in the shell names a provider.
 import type { AuditionTarget } from '../auditions.svelte';
 import type { Component } from 'svelte';
-import type { LibraryPage, Schema, Setting } from '../../core';
+import type { CheckMode, CheckResult, CheckTier, LibraryPage, Schema, Setting, SetupPage } from '../../core';
+import type { SetupShape } from '../setups.svelte';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
 import type { IconName } from '../icons';
@@ -195,6 +196,68 @@ export interface Provider {
   readonly lamps?: () => readonly Lamp[];
   /** The layouts a page names in its frontmatter's `layout:` (decision 089). */
   readonly layouts?: readonly Layout[];
+  /** What can be checked, each in a tier, evaluated, captured and verified (decision 109). */
+  readonly checks?: readonly Check[];
+}
+
+/** What the Checks page checks (decision 109): a setup, its page where it has one, else what is plugged in now. */
+export interface CheckScope {
+  readonly setup: SetupShape;
+  readonly page?: SetupPage | undefined;
+}
+
+/** One thing a check is run on in a scope: the setup itself, or each of its devices; a row of the Checks page. */
+export interface CheckTarget {
+  readonly key: string;
+  readonly label: string;
+  /** Where it is in the app: its page. */
+  readonly href?: string;
+}
+
+/** What a capture kept: when, in a line, and where (the setup's page, this browser, pages of their own). */
+export interface Captured {
+  readonly at?: string;
+  readonly says: string;
+  readonly where: string;
+  readonly href?: string;
+}
+
+/** A mode a check offers: its word on the button, why it can't run now (a sentence), and what running it does. */
+export interface CheckRun {
+  readonly label?: string;
+  readonly blocked?: (s: CheckScope, t: CheckTarget) => string | undefined;
+  /** What running it does; none where its result is read as it stands and there is nothing to run. */
+  readonly run?: (s: CheckScope, t: CheckTarget) => unknown;
+}
+
+/**
+ * Something that can be checked (decision 109), declared by a provider as a block is: its tier, the targets it runs
+ * on in a scope, the modes it offers, and how it stands (its last result for the mode shown, whether it runs, how far
+ * along, its error, what it kept). The Checks page draws every check the same way and names none; `detail` draws what
+ * one wants beside its result (its options, what it found), given the scope and the target.
+ */
+export interface Check {
+  readonly id: string;
+  readonly tier: CheckTier;
+  readonly label: string;
+  /** What it does, in a line. */
+  readonly about?: string;
+  /** Lower first, within its tier. */
+  readonly order?: number;
+  readonly targets: (s: CheckScope) => readonly CheckTarget[];
+  readonly modes: Partial<Readonly<Record<CheckMode, CheckRun>>>;
+  /** How it stands for the mode shown: the last run's result where one is kept, or one read now. */
+  readonly result: (s: CheckScope, t: CheckTarget, mode: CheckMode) => CheckResult | null | undefined;
+  readonly running?: (s: CheckScope, t: CheckTarget) => boolean;
+  readonly progress?: (s: CheckScope, t: CheckTarget) => { readonly says: string; readonly n: number; readonly of: number } | null | undefined;
+  readonly error?: (s: CheckScope, t: CheckTarget) => string | undefined;
+  readonly stop?: () => void;
+  readonly captured?: (s: CheckScope, t: CheckTarget) => Captured | undefined;
+  /** What it kept forgotten, where it is this browser's to forget. */
+  readonly forget?: (s: CheckScope, t: CheckTarget) => unknown;
+  /** About how long a mode takes, ms, where it is long enough to say. */
+  readonly estimateMs?: (s: CheckScope, t: CheckTarget, mode: CheckMode) => number | undefined;
+  readonly detail?: Component<{ scope: CheckScope; target: CheckTarget; mode: CheckMode }>;
 }
 
 /**

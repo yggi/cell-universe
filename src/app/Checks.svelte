@@ -1,208 +1,361 @@
 <script lang="ts">
-  // A setup's checks (decisions 098 and 099): connection, routing and sound, each evaluated, captured and verified. The
-  // connection from the setup's graph and its wires' checks; the routing by the probe, which plays every device and
-  // listens on every input, setting a mixer whose driver declares one; the sound by the soundcheck.
-  import { connectionCheck, TIERS, type CheckResult, type SetupPage } from '../core';
+  // A setup's checks (decisions 098, 099 and 109): every check the providers declare, by tier, shown in one of three
+  // modes, Evaluate (what is going on), Capture (kept as what should be) and Verify (what is, against what was kept).
+  // Evaluate and Verify list the tiers, each check a row with its verdict, what it says first and its one action;
+  // Capture is one table of what each check keeps, when and where. A row chosen shows beside the list what it says
+  // whole, how far it is, its options and what it found. Verify all runs every verify in order and stops at the first
+  // that warns. Of the setup open, or of what is plugged in.
+  import { TIERS, worst, type CheckMode, type CheckResult, type CheckTier, type SetupPage } from '../core';
+  import { checks } from './checks.svelte';
+  import { checksHere, type Check, type CheckScope, type CheckTarget } from './contrib';
+  import { clocks } from './clock.svelte';
+  import { deviceProbe } from './device-probe.svelte';
   import { devices } from './devices.svelte';
   import { probe } from './probe.svelte';
-  import { hrefOf, route } from './route.svelte';
+  import { route } from './route.svelte';
   import { session } from './session.svelte';
   import { setups } from './setups.svelte';
-  import ViewHead from './ViewHead.svelte';
   import Says from './Says.svelte';
   import Verdict from './Verdict.svelte';
+  import ViewHead from './ViewHead.svelte';
+  import Bar from '../ui/Bar.svelte';
+  import Dot from '../ui/Dot.svelte';
+  import Meter from '../ui/Meter.svelte';
+  import Pill from '../ui/Pill.svelte';
+  import Section from '../ui/Section.svelte';
+  import Split from '../ui/Split.svelte';
+  import Table, { type TableColumn } from '../ui/Table.svelte';
+  import TabList from '../ui/TabList.svelte';
+  import type { Tone } from '../ui/tone';
 
   // the setup it checks: the page open, if a setup, else what is plugged in now
   const setupPage = $derived.by(() => {
     const p = route.page ? session.library?.pages.get(route.page) : undefined;
     return p?.kind === 'setup' ? (p as SetupPage) : undefined;
   });
-  const setup = $derived.by(() => {
+  const setupPages = $derived([...(session.library?.pages.values() ?? [])].filter((p): p is SetupPage => p.kind === 'setup'));
+  const scope = $derived.by((): CheckScope => {
     void [devices.found, devices.audio, session.library];
-    return setupPage ?? setups.current();
+    return { setup: setupPage ?? setups.current(), ...(setupPage ? { page: setupPage } : {}) };
   });
-  const graph = $derived(setups.graph(setup));
-  const tier = (id: string) => TIERS.find((t) => t.id === id)!;
 
-  // connection
-  const connection = $derived.by((): CheckResult => {
-    void setups.checks;
-    return connectionCheck(setupPage ? 'verify' : 'evaluate', {
-      devices: setup.devices,
-      wires: graph.wires,
-      plugged: setups.plugged(),
-      checks: setups.checks,
-      title: (n) => setups.title(n),
-    });
+  type Row = { readonly id: string; readonly check: Check; readonly target: CheckTarget };
+  // every check here, read again as what each reads changes
+  const rows = $derived.by((): Row[] => {
+    void [devices.found, devices.audio, session.library, deviceProbe.keeps, deviceProbe.result, probe.keeps];
+    return checksHere(scope).map(({ check, target }) => ({ id: `${check.id}:${target.key}`, check, target }));
   });
-  const checkable = $derived(graph.wires.filter((w) => setups.checkable(w, graph) && !setups.checks[w.key]));
-  async function checkAll() {
-    for (const w of checkable) await setups.check(w, graph);
-  }
-  let saveTitle = $state('');
+  const mode = $derived(checks.mode);
+  // each row's result in the mode shown, read with what it follows
+  const results = $derived.by(() => {
+    void [probe.result, probe.hearing, deviceProbe.result, setups.checks, clocks.backs, clocks.chosen, mode];
+    return new Map(rows.map((r) => [r.id, r.check.result(scope, r.target, mode) ?? null]));
+  });
+  const captures = $derived.by(() => {
+    void [probe.keeps, deviceProbe.keeps, session.library];
+    return new Map(rows.map((r) => [r.id, r.check.captured?.(scope, r.target)]));
+  });
+  const offered = (r: Row, m: CheckMode = mode) => r.check.modes[m];
+  const blockedOf = (r: Row, m: CheckMode = mode) => offered(r, m)?.blocked?.(scope, r.target);
+  const runningOf = (r: Row) => !!r.check.running?.(scope, r.target);
+  const busy = $derived(rows.some(runningOf) || !!checks.readying);
 
-  // routing
-  const mixer = $derived.by(() => {
-    void [devices.found, session.library];
-    return probe.mixer();
-  });
-  const sources = $derived.by(() => {
-    void [devices.found, session.library];
-    return probe.sources();
-  });
-  const inputs = $derived.by(() => {
-    void [devices.audio, session.library];
-    return probe.inputs();
-  });
-  let useMixer = $state(true);
-  // '' every level and send off after, else a scene's index
-  let scene = $state('');
-  const kept = $derived.by(() => {
-    void probe.result;
-    return probe.kept(setupPage);
-  });
+  const tiers = $derived(TIERS.filter((t) => rows.some((r) => r.check.tier === t.id)));
+  const tierRows = (t: CheckTier) => rows.filter((r) => r.check.tier === t);
+  const tierVerdict = (t: CheckTier) => {
+    const vs = tierRows(t).flatMap((r) => (results.get(r.id) ? [results.get(r.id)!.verdict] : []));
+    return vs.length ? worst(vs) : undefined;
+  };
+
+  // the row chosen: the person's, else the first
+  const chosen = $derived(rows.find((r) => r.id === checks.chosen) ?? rows[0]);
+  const chosenResult = $derived(chosen ? results.get(chosen.id) : null);
+
+  const MODES: readonly { id: CheckMode; label: string; about: string }[] = [
+    { id: 'evaluate', label: 'Evaluate', about: 'See what is going on: each check run on what is plugged in now, nothing kept.' },
+    { id: 'capture', label: 'Capture', about: 'Keep what was evaluated as what should be: on the setup’s page where it belongs there, else in this browser.' },
+    { id: 'verify', label: 'Verify', about: 'Compare what is with what was kept. Verify all runs every check in order and stops at the first that warns.' },
+  ];
+  const tabs = $derived(
+    MODES.map((m) => ({
+      id: m.id,
+      label: m.label,
+      count: m.id === 'capture' ? [...captures.values()].filter(Boolean).length : rows.filter((r) => offered(r, m.id)).length,
+    })),
+  );
+  const verifiable = $derived(rows.filter((r) => offered(r, 'verify') && !blockedOf(r, 'verify')));
+
+  const TONE: Record<CheckResult['verdict'], Tone> = { clear: 'ok', look: 'look', warn: 'warn', blocked: 'warn' };
+  const toneOf = (r: Row): Tone => (runningOf(r) ? 'live' : results.get(r.id) ? TONE[results.get(r.id)!.verdict] : 'off');
+  const firstLine = (r: Row) => results.get(r.id)?.lines[0]?.says ?? (offered(r) ? (blockedOf(r) ?? 'Not run yet.') : 'Not offered in this mode.');
+  const labelOf = (r: Row, m: CheckMode = mode) => offered(r, m)?.label ?? MODES.find((x) => x.id === m)!.label;
+  const when = (at: string | undefined) => {
+    if (!at) return '';
+    const s = (Date.now() - Date.parse(at)) / 1000;
+    return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(at).toLocaleDateString();
+  };
   const seconds = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
-  const run = (mode: 'evaluate' | 'verify') =>
-    void probe.run({ mode, useMixer: useMixer && !!mixer, ...(setupPage ? { setup: setupPage } : {}), ...(scene !== '' ? { scene: Number(scene) } : {}) });
-  async function capture() {
-    const name = await probe.capture(setupPage, saveTitle.trim() || undefined);
-    if (name && !setupPage) route.go('checks', name);
+
+  function run(r: Row, m: CheckMode = mode) {
+    checks.chosen = r.id;
+    void offered(r, m)?.run?.(scope, r.target);
   }
+  function chooseSetup(name: string) {
+    route.go('checks', name || null);
+  }
+
+  const LIST: readonly TableColumn[] = [
+    { id: 'dot', label: 'Verdict', quiet: true, width: '1.5rem' },
+    { id: 'check', label: 'Check', width: '30%' },
+    { id: 'says', label: 'Says' },
+    { id: 'act', label: 'Action', quiet: true, align: 'end', width: '1%' },
+  ];
+  const KEPT: readonly TableColumn[] = [
+    { id: 'check', label: 'Check', width: '30%' },
+    { id: 'kept', label: 'Kept' },
+    { id: 'act', label: 'Actions', quiet: true, align: 'end', width: '1%' },
+  ];
 </script>
 
 <ViewHead
   title="Checks"
-  about="A setup checked in three tiers: its connections, its audio's routing, its sound. Each evaluated, captured as what should be, and verified against it."
+  about="A setup checked tier by tier: its connections, its routing, its clock, its devices and its sound; each evaluated, captured as what should be, and verified against it."
 >
-  {#if setupPage}in <a href={hrefOf('setups', setupPage.name)}>{setupPage.title}</a>{:else}<span class="soft">what is plugged in now</span>{/if}
+  <label class="of">
+    <span class="soft">of</span>
+    <select value={setupPage?.name ?? ''} aria-label="The setup checked" onchange={(e) => chooseSetup((e.currentTarget as HTMLSelectElement).value)}>
+      <option value="">what is plugged in now</option>
+      {#each setupPages as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
+    </select>
+  </label>
 </ViewHead>
 
-<section aria-label="Connection">
-  <h2 class="label">1 · {tier('connection').label} <Verdict verdict={connection.verdict} /></h2>
-  <p class="soft small">{setupPage ? tier('connection').modes.verify : tier('connection').modes.evaluate}</p>
-  <Says lines={connection.lines} />
-  <div class="row cell-ui-row">
-    <button disabled={!!setups.checking || !checkable.length} onclick={checkAll}>
-      {setups.checking ? 'Checking…' : `Check ${checkable.length} wire${checkable.length === 1 ? '' : 's'}`}
-    </button>
-    {#if !setupPage}
-      <input bind:value={saveTitle} placeholder="Probed" aria-label="The setup's title" />
-      <button
-        disabled={session.busy || !session.library || !setup.devices.length}
-        onclick={async () => {
-          const name = await setups.save(saveTitle.trim() || 'Probed', setup);
-          if (name) route.go('checks', name);
-        }}
-      >
-        Capture as a setup
-      </button>
-    {/if}
-  </div>
-  <div class="hearing" role="group" aria-label="What this computer hears">
-    <h3 class="label">
-      What this computer hears
-      {#if probe.hearing}<Verdict verdict={probe.hearing.verdict} />{/if}
-    </h3>
-    <p class="soft small">
-      Whether each input is the interface it is taken for, and not a microphone or the system's default: by its channels, its silence, and a device heard on one channel alone.
-    </p>
-    {#if probe.hearing}<Says lines={probe.hearing.lines} />{/if}
-    <div class="row cell-ui-row">
-      <button disabled={probe.running || probe.listening || !inputs.length} onclick={() => void probe.listen()}>
-        {probe.listening ? 'Listening…' : `Listen to ${inputs.length} input${inputs.length === 1 ? '' : 's'}`}
-      </button>
-      <span class="soft small">nothing is played; the probe below tells a line from a microphone for sure</span>
-    </div>
-  </div>
-</section>
-
-<section aria-label="Routing">
-  <h2 class="label">
-    2 · {tier('routing').label}
-    {#if probe.result}<Verdict verdict={probe.result.verdict} />{/if}
-  </h2>
-  <p class="soft small">{tier('routing').modes.evaluate}</p>
-  <p class="small">
-    Plays {sources.length ? sources.map((s) => s.label).join(', ') : 'nothing: no device with voices is plugged in on MIDI'}; listens on {inputs.length
-      ? inputs.map((p) => p.title).join(', ')
-      : 'nothing: no input is plugged in or allowed (allow one in Record)'}.
-  </p>
-  <div class="row cell-ui-row">
-    {#if mixer}
-      <label><input type="checkbox" bind:checked={useMixer} disabled={probe.running} /> Set {mixer.page.title}'s levels and sends</label>
-      {#if useMixer && mixer.spec.scenes?.length}
-        <label>
-          After
-          <select bind:value={scene} disabled={probe.running}>
-            <option value="">every level and send off</option>
-            {#each mixer.spec.scenes as s, i (s)}<option value={String(i)}>scene {s} recalled</option>{/each}
-          </select>
-        </label>
+<div class="modes">
+  <Bar>
+    <TabList {tabs} value={mode} label="What the checks do" onselect={(id) => checks.setMode(id as CheckMode)} flush />
+    {#snippet end()}
+      {#if checks.readying}
+        <span class="readying">
+          <Meter value={checks.readying.n / checks.readying.of} progress label="Verify all" text="{checks.readying.n} of {checks.readying.of}: {checks.readying.says}" />
+        </span>
+        <button onclick={() => checks.stopAll()}>Stop</button>
+      {:else if mode === 'verify'}
+        <button
+          class="primary"
+          disabled={busy || !verifiable.length}
+          title={verifiable.length ? `Verify ${verifiable.length} in order, stopping at the first that warns` : 'Nothing to verify yet: evaluate and capture first'}
+          onclick={() => checks.verifyAll(scope, rows)}
+        >
+          Verify all
+        </button>
       {/if}
-    {:else}
-      <span class="soft small">No mixer whose controls a driver declares is plugged in: the probe plays and listens only.</span>
-    {/if}
-  </div>
-  <div class="row cell-ui-row">
-    {#if probe.running}
-      <button onclick={() => probe.stop()}>Stop</button>
-    {:else}
-      <button class="primary" disabled={!sources.length || !inputs.length} onclick={() => run('evaluate')}>Probe</button>
-      <button disabled={!probe.map || session.busy || !session.library} onclick={capture}>
-        Capture{probe.proposals.length ? ` with ${probe.proposals.length} route${probe.proposals.length === 1 ? '' : 's'}` : ''}
-      </button>
-      <button disabled={!kept || !sources.length || !inputs.length} onclick={() => run('verify')}>Verify</button>
-    {/if}
-    <span class="soft small">
-      about {seconds(probe.estimateMs(useMixer && !!mixer))}{#if kept}· captured {new Date(kept.at).toLocaleString()}{/if}
-    </span>
-  </div>
-  {#if probe.at}<p class="num">{probe.at.says} · {probe.at.n} of {probe.at.of}</p>{/if}
-  {#if probe.error}<p class="warn" role="alert">{probe.error}</p>{/if}
-  {#if probe.result}
-    <Says lines={probe.result.lines} />
-    {#if probe.proposals.length}
-      <h3 class="label">Routes it found that {setupPage ? setupPage.title : 'the setup'} lacks</h3>
-      <Says lines={probe.proposals.map((r) => ({ says: `${setups.title(r.from)}${r.out ? ` (${r.out})` : ''} → ${setups.title(r.to)}${r.in ? ` (${r.in})` : ''}` }))} />
-    {/if}
-  {/if}
-</section>
+    {/snippet}
+  </Bar>
+</div>
+<p class="soft small intro">
+  {MODES.find((m) => m.id === mode)!.about}
+  {#if checks.ready && mode === 'verify'}<Pill tone={checks.ready.ok ? 'normal' : 'warn'}>{checks.ready.says}</Pill>{/if}
+</p>
 
-<section aria-label="Sound">
-  <h2 class="label">3 · {tier('sound').label}</h2>
-  <p class="soft small">{tier('sound').modes.evaluate}</p>
-  <div class="row cell-ui-row">
-    <button onclick={() => route.go('soundcheck', setupPage?.name ?? null)}>Soundcheck…</button>
-    <span class="soft small">its capture and verify, a voice's fingerprint, come with decision 098's sound tier.</span>
-  </div>
-</section>
+{#snippet act(r: Row, m: CheckMode = mode)}
+  {@const o = offered(r, m)}
+  {#if o?.run}
+    {@const why = blockedOf(r, m)}
+    <button
+      class="small-btn"
+      class:primary={r === chosen}
+      disabled={busy || !!why}
+      title={why ?? `${labelOf(r, m)}: ${r.target.label}`}
+      onclick={(e) => (e.stopPropagation(), run(r, m))}
+    >
+      {labelOf(r, m)}
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet checkCell(r: Row)}
+  <span class="name">{r.check.label}</span>
+  {#if r.target.href && r.target.key !== 'setup'}
+    <span class="soft target">
+      {#if r.target.href}<a href={r.target.href}>{r.target.label}</a>{:else}{r.target.label}{/if}
+    </span>
+  {/if}
+{/snippet}
+
+<Split shares={[3, 2]} min="22rem" label="The checks, and the one chosen">
+  {#snippet start()}
+    {#if mode === 'capture'}
+      <Table
+        columns={KEPT}
+        rows={rows.filter((r) => offered(r, 'capture') || captures.get(r.id))}
+        key={(r) => r.id}
+        label="What each check keeps"
+        selected={chosen?.id ?? null}
+        onselect={(k) => (checks.chosen = k)}
+        group={(r, i) => {
+          const all = rows.filter((x) => offered(x, 'capture') || captures.get(x.id));
+          return i === 0 || all[i - 1]!.check.tier !== r.check.tier ? TIERS.find((t) => t.id === r.check.tier)!.label : undefined;
+        }}
+        empty="Nothing here can be captured."
+      >
+        {#snippet cell(r, c)}
+          {@const k = captures.get(r.id)}
+          {#if c.id === 'check'}{@render checkCell(r)}
+          {:else if c.id === 'kept'}
+            {#if k}
+              <span class="kept-says">{k.says}</span>
+              <span class="soft where">
+                {k.at ? `${when(k.at)}, ` : ''}in {#if k.href}<a href={k.href}>{k.where}</a>{:else}{k.where}{/if}
+              </span>
+            {:else}<span class="soft">nothing kept yet</span>{/if}
+          {:else if c.id === 'act'}
+            <span class="acts">
+              {#if !k || !blockedOf(r, 'capture')}{@render act(r, 'capture')}{/if}
+              {#if k && r.check.forget}<button
+                  class="ghost small-btn"
+                  disabled={busy}
+                  title="Forget what it kept in this browser"
+                  onclick={(e) => (e.stopPropagation(), r.check.forget!(scope, r.target))}
+                >
+                  Forget
+                </button>{/if}
+            </span>
+          {/if}
+        {/snippet}
+      </Table>
+    {:else}
+      <div class="tiers">
+        {#each tiers as t (t.id)}
+          {@const v = tierVerdict(t.id)}
+          <Section title={t.label} level={2}>
+            {#snippet status()}{#if v}<Verdict verdict={v} />{/if}{/snippet}
+            <p class="soft small tierline">{t.modes[mode]}</p>
+            <Table columns={LIST} rows={tierRows(t.id)} key={(r) => r.id} label="{t.label} checks" selected={chosen?.id ?? null} onselect={(k) => (checks.chosen = k)} compact>
+              {#snippet cell(r, c)}
+                {#if c.id === 'dot'}<Dot tone={toneOf(r)} title={results.get(r.id)?.verdict ?? (runningOf(r) ? 'running' : 'not run')} />
+                {:else if c.id === 'check'}{@render checkCell(r)}
+                {:else if c.id === 'says'}<span class="says" class:soft={!results.get(r.id)}>{firstLine(r)}</span>
+                {:else if c.id === 'act'}{@render act(r)}{/if}
+              {/snippet}
+            </Table>
+          </Section>
+        {/each}
+      </div>
+    {/if}
+  {/snippet}
+  {#snippet end()}
+    {#if chosen}
+      {@const progress = chosen.check.progress?.(scope, chosen.target)}
+      {@const error = chosen.check.error?.(scope, chosen.target)}
+      {@const kept = captures.get(chosen.id)}
+      {@const est = chosen.check.estimateMs?.(scope, chosen.target, mode)}
+      {@const Detail = chosen.check.detail}
+      <aside class="detail" aria-label="The check chosen">
+        <Section
+          title={chosen.target.key === 'setup' || chosen.target.label === chosen.check.label ? chosen.check.label : `${chosen.check.label} · ${chosen.target.label}`}
+          level={2}
+        >
+          {#snippet status()}{#if chosenResult}<Verdict verdict={chosenResult.verdict} />{/if}{/snippet}
+          {#snippet actions()}
+            {#if runningOf(chosen) && chosen.check.stop}<button onclick={() => chosen.check.stop!()}>Stop</button>
+            {:else}{@render act(chosen)}{/if}
+          {/snippet}
+          {#if chosen.check.about}<p class="small">{chosen.check.about}</p>{/if}
+          {#if est && offered(chosen)?.run}<p class="soft small">About {seconds(est)}.</p>{/if}
+          {#if offered(chosen) && blockedOf(chosen) && !runningOf(chosen)}<p class="small look">{blockedOf(chosen)}</p>{/if}
+          {#if progress}<Meter value={progress.n / progress.of} progress label="How far along" text="{progress.says} · {progress.n} of {progress.of}" />{/if}
+          {#if error}<p class="warn small" role="alert">{error}</p>{/if}
+          {#if chosenResult}<Says lines={chosenResult.lines} />{/if}
+          {#if kept}
+            <p class="small kept">
+              <span class="cell-ui-caps">Kept</span>
+              {kept.says}{kept.at ? `, ${when(kept.at)}` : ''}, in {#if kept.href}<a href={kept.href}>{kept.where}</a>{:else}{kept.where}{/if}.
+            </p>
+          {/if}
+          {#if Detail}<Detail {scope} target={chosen.target} {mode} />{/if}
+        </Section>
+      </aside>
+    {:else}
+      <p class="soft">Nothing to check: plug something in, or open a setup.</p>
+    {/if}
+  {/snippet}
+</Split>
 
 <style>
-  section {
-    margin: 1rem 0 1.5rem;
-  }
-  h2 {
-    margin: 0 0 0.35rem;
-    display: flex;
+  .of {
+    display: inline-flex;
     gap: var(--cell-ui-space-3);
     align-items: center;
   }
-  h3 {
-    margin: 0.75rem 0 0.25rem;
+  .modes {
+    margin: var(--cell-ui-space-4) 0 var(--cell-ui-space-2);
   }
-  .row {
-    --lay-gap: var(--cell-ui-space-4);
-    margin: 0.5rem 0;
+  .readying {
+    min-width: 14rem;
   }
-  .row label {
+  .intro {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--cell-ui-space-3);
     align-items: center;
+    margin: 0 0 var(--cell-ui-space-5);
+  }
+  .small {
+    font-size: 0.8rem;
+  }
+  .tierline {
+    margin: calc(-1 * var(--cell-ui-space-3)) 0 var(--cell-ui-space-3);
+  }
+  .name {
+    font-weight: 500;
+  }
+  .target {
+    display: block;
+    font-size: 0.78rem;
+  }
+  .says {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .where {
+    display: block;
+    font-size: 0.78rem;
+  }
+  .acts {
+    display: inline-flex;
+    gap: var(--cell-ui-space-2);
+    white-space: nowrap;
+  }
+  .small-btn {
+    min-height: 1.6rem;
+    padding: 0 0.55rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .detail {
+    position: sticky;
+    top: var(--cell-ui-space-4);
+    padding: var(--cell-ui-space-4) var(--cell-ui-space-5);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+  }
+  .kept {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cell-ui-space-3);
+    align-items: baseline;
   }
   .warn {
     color: var(--warn);
   }
-  .small {
-    font-size: 0.8rem;
+  .look {
+    color: var(--look);
+  }
+  .tiers :global(.cell-ui-section + .cell-ui-section) {
+    margin-top: var(--cell-ui-space-5);
   }
 </style>

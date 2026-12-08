@@ -7,6 +7,7 @@
   // plays, the interfaces, the computer), or where the person kept them on the setup's page; a wire chosen is the
   // person's to check in the list below; on a page, a route is drawn from an output to an input that carries the same.
   import { SvelteFlow, Controls, Panel, type Edge, type Node as FlowNode, type Connection } from '@xyflow/svelte';
+  import type { Snippet } from 'svelte';
   import '@xyflow/svelte/dist/style.css';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -33,6 +34,8 @@
     ticking = false,
     roles = {},
     beat,
+    proposed = [],
+    run,
   }: {
     nodes: readonly Node[];
     wires: readonly Wire[];
@@ -55,6 +58,10 @@
     roles?: Readonly<Record<string, ClockRole>>;
     /** A beat, in ms, while the clock runs at a known tempo: the leader's and followers' badges beat with it. */
     beat?: number | undefined;
+    /** The wires an evaluation found and the setup lacks, by key (decision 109): drawn dashed in the accent until added. */
+    proposed?: readonly string[];
+    /** The clock's run, drawn over the graph's foot (decision 109). */
+    run?: Snippet | undefined;
   } = $props();
 
   const marker = $props.id();
@@ -175,11 +182,12 @@
         sourceHandle: w.out ?? null,
         targetHandle: w.in ?? null,
         type: 'wire',
-        ariaLabel: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}, ${state}${clocked.includes(w.key) ? ', carrying the clock' : ''}`,
+        ariaLabel: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}, ${proposed.includes(w.key) ? 'found, not in the setup' : state}${clocked.includes(w.key) ? ', carrying the clock' : ''}`,
         data: {
           state,
           signal: w.signal,
-          label: '',
+          label: proposed.includes(w.key) ? 'found' : '',
+          proposed: proposed.includes(w.key),
           flowing: state === 'verified' || checking === w.key || (ticking && clocked.includes(w.key)),
           clock: clocked.includes(w.key),
           selected: selected === w.key,
@@ -252,6 +260,7 @@
         {#if kept.length}<button class="ghost" onclick={() => onkeep(undefined)}>Back to columns</button>{/if}
       </Panel>
     {/if}
+    {#if run}<Panel position="bottom-left" class="run">{@render run()}</Panel>{/if}
   </SvelteFlow>
 </div>
 

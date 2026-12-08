@@ -5,7 +5,8 @@
 // raised on CH 1 feeds back and keeps sounding; SUB MIX is cabled through a pedal into CH 3, taken before the fader; AUX 2
 // goes nowhere the computer hears. Checks probes it: the Circuit Tracks found on CH 1, the loop found and lowered at once
 // by the guard, SUB MIX found returning on CH 3 before the fader, AUX 2 on nothing; the mixer left with every level and
-// send off; captured as a new setup with its routes; then verified against the capture.
+// send off; the routes it found drawn on the graph dashed; captured as a new setup with its routes, the captures in a
+// table; then verified against the capture. Checks is decision 109's page: tiers of rows, a row chosen shown beside.
 // SHOTS=<dir> keeps pictures.
 //   node tools/probe/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -144,29 +145,35 @@ try {
 
   step('Checks, of what is plugged in: the Circuit Tracks played, the L6max listened to and set');
   await page.goto(`http://localhost:${port}/#/checks`);
-  const routing = page.getByRole('region', { name: 'Routing' });
-  await routing.getByText(/Plays Circuit Tracks/).waitFor({ timeout: 10000 });
-  expect((await routing.innerText()).includes('listens on LiveTrak L6max'), 'listens on the L6max');
-  expect(await routing.getByText(/Set LiveTrak L6max's levels and sends/).isVisible(), 'the mixer offered');
+  const detail = page.getByRole('complementary', { name: 'The check chosen' });
+  const row = (name) => page.locator('tr[data-key]').filter({ hasText: name }).first();
+  const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
+  await row('Audio routes').click();
+  await detail.getByText(/Plays Circuit Tracks/).waitFor({ timeout: 10000 });
+  expect((await detail.innerText()).includes('listens on LiveTrak L6max'), 'listens on the L6max');
+  expect(await detail.getByText(/Set LiveTrak L6max's levels and sends/).isVisible(), 'the mixer offered');
+  for (const t of ['Connection', 'Routing', 'Clock']) expect(await page.getByRole('region', { name: t }).isVisible(), `the ${t.toLowerCase()} tier listed`);
   await shot(page, '1-checks');
 
   step('what this computer hears, listened to: the L6max opened at its 14 channels, not yet told from a microphone');
-  const hears = page.getByRole('group', { name: 'What this computer hears' });
-  await hears.getByRole('button', { name: 'Listen to 1 input' }).click();
-  await hears.locator('ul.says li').first().waitFor({ timeout: 10000 });
-  const heard0 = await hears.locator('ul.says li').allInnerTexts();
+  await row('What this computer hears').click();
+  await detail.getByRole('button', { name: 'Listen', exact: true }).click();
+  await detail.locator('ul.says li').first().waitFor({ timeout: 10000 });
+  const heard0 = await detail.locator('ul.says li').allInnerTexts();
   expect(
     heard0.some((s) => s.startsWith('LiveTrak L6max is opened as “ZOOM L6max”, 14 channels')) && heard0.some((s) => s.startsWith('Probe to be sure')),
     `opened at 14 channels, a probe to be sure: ${heard0.join(' | ')}`,
   );
 
   step('probed: the room said safe, every phase run');
-  await routing.getByRole('button', { name: 'Probe', exact: true }).click();
+  await row('Audio routes').click();
+  await detail.getByRole('button', { name: 'Probe', exact: true }).click();
   const dialog = page.locator('dialog.dialog');
   await dialog.getByText(/Master, monitor and phones down/).waitFor({ timeout: 5000 });
   await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
-  await routing.locator('ul.says li').first().waitFor({ timeout: 90000 });
-  const says = await routing.locator('ul.says').first().locator('li').allInnerTexts();
+  await detail.locator('ul.says li').first().waitFor({ timeout: 90000 });
+  await page.waitForFunction(() => !document.querySelector('[aria-label="How far along"]'), null, { timeout: 90000 });
+  const says = await detail.locator('ul.says').first().locator('li').allInnerTexts();
   const has = (re, what) =>
     expect(
       says.some((s) => re.test(s)),
@@ -177,11 +184,13 @@ try {
   has(/^AUX 1 on CH 1 ran away on LiveTrak L6max Input 1: lowered at once\.$/, 'the loop lowered by the guard');
   has(/^AUX 2 from CH 1 came back on nothing/, 'AUX 2 heard nowhere');
   has(/^SUB MIX returns on LiveTrak L6max Input 3, taken before the fader\.$/, 'SUB MIX back on CH 3, pre-fader');
-  const proposed = await routing.locator('ul.says').nth(1).locator('li').allInnerTexts();
+  const proposed = await detail.locator('.found li .what').allInnerTexts();
   expect(
     JSON.stringify(proposed) === JSON.stringify(['Circuit Tracks → LiveTrak L6max (input-1)', 'LiveTrak L6max (aux-1) → Circuit Tracks']),
     `the routes it found: ${proposed.join(' | ')}`,
   );
+  const verdict = await row('Audio routes').locator('.cell-ui-dot').getAttribute('class');
+  expect(/warn/.test(verdict ?? ''), `its row's dot warns of the loop: ${verdict}`);
   const last = await page.evaluate(async () => {
     const { L6MAX_CONTROLS } = await import('/src/core/index.ts');
     const at = {};
@@ -190,37 +199,56 @@ try {
   });
   const left = Object.entries(last).filter(([id, val]) => /^(level|aux-1|aux-2|sub-mix)-\d$/.test(id) && val !== 0);
   expect(Object.keys(last).length > 0 && !left.length, `the mixer left with every level and send off: ${left.map(([k, x]) => `${k}=${x}`).join(', ')}`);
-  const heard1 = await hears.locator('ul.says li').allInnerTexts();
-  expect(heard1.includes('LiveTrak L6max heard Circuit Tracks on one channel alone: its own lines, not a microphone.'), `the L6max told from a microphone: ${heard1.join(' | ')}`);
   await shot(page, '2-probed');
+  await row('What this computer hears').click();
+  const heard1 = await detail.locator('ul.says li').allInnerTexts();
+  expect(heard1.includes('LiveTrak L6max heard Circuit Tracks on one channel alone: its own lines, not a microphone.'), `the L6max told from a microphone: ${heard1.join(' | ')}`);
+
+  step('the graph of what is plugged in: the two routes found drawn dashed, labelled found');
+  await page.goto(`http://localhost:${port}/#/setups`);
+  await page.locator('.wire.proposed').first().waitFor({ timeout: 15000 });
+  expect((await page.locator('.wire.proposed').count()) === 2, `two found wires on the graph: ${await page.locator('.wire.proposed').count()}`);
+  await shot(page, '3-graph-found');
 
   step('captured as a new setup, its routes on its page');
-  await page.getByLabel("The setup's title").fill('Probed');
-  await routing.getByRole('button', { name: /^Capture with 2 routes/ }).click();
+  await page.goto(`http://localhost:${port}/#/checks`);
+  await tab('Capture').click();
+  await row('Audio routes').click();
+  await detail.getByLabel("The setup's title").fill('Probed');
+  await detail.getByRole('button', { name: 'Capture', exact: true }).click();
   await page.waitForURL(/#\/checks\/setups\/probed/, { timeout: 10000 });
   const text = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
     return (await (await dir.getFileHandle('probed.md')).getFile()).text();
   });
   expect(/routes:/.test(text) && /in: input-1/.test(text) && /out: aux-1/.test(text), `the routes on the page:\n${text}`);
+  await row('Audio routes').waitFor({ timeout: 10000 });
+  const kept = await row('Audio routes').innerText();
+  expect(/heard/.test(kept) && /this browser/.test(kept), `the capture in the table: ${kept}`);
+  const conn = await row('Devices and wires').innerText();
+  expect(/2 devices, 2 routes/.test(conn) && /its page/.test(conn), `the setup's page as the connection's capture: ${conn}`);
+  await shot(page, '4-captures');
 
   step('verified against the capture');
-  await routing.getByRole('button', { name: 'Verify', exact: true }).click();
+  await tab('Verify').click();
+  await row('Audio routes').click();
+  await detail.getByRole('button', { name: 'Verify', exact: true }).click();
   await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
-  await routing.locator('h2 .verdict').waitFor({ timeout: 60000 });
   await page.waitForFunction(() => document.body.innerText.includes('is where it was'), null, { timeout: 60000 });
-  const verified = await routing.locator('ul.says').first().locator('li').allInnerTexts();
+  const verified = await detail.locator('ul.says').first().locator('li').allInnerTexts();
   expect(
     verified.some((s) => s === 'Circuit Tracks is where it was: LiveTrak L6max Input 1.'),
     `the Circuit Tracks where it was: ${verified.join(' | ')}`,
   );
-  await shot(page, '3-verified');
+  await shot(page, '5-verified');
 
   step("the input swapped for one channel, as a tablet's microphone in its place: warned");
   await page.evaluate(() => (window.__mic = true));
-  await hears.getByRole('button', { name: 'Listen to 1 input' }).click();
+  await tab('Evaluate').click();
+  await row('What this computer hears').click();
+  await detail.getByRole('button', { name: 'Listen', exact: true }).click();
   await page.waitForFunction(() => document.body.innerText.includes('its USB audio gives 14'), null, { timeout: 10000 });
-  const heard2 = await hears.locator('ul.says li').allInnerTexts();
+  const heard2 = await detail.locator('ul.says li').allInnerTexts();
   expect(
     heard2[0] === "LiveTrak L6max gives 1 channel; its USB audio gives 14: probably not it, but a microphone or the system's default input.",
     `a microphone warned first: ${heard2.join(' | ')}`,

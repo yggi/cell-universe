@@ -23,11 +23,34 @@ import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
 import { folders } from './folders';
+import { checksProvider } from './checks';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
-import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, DoGroup, Fence, Lamp, Layout, Rank, Screen, SettingGroup, Side, Subject } from './types';
+import type {
+  AgentTool,
+  AnyAction,
+  AnyBlock,
+  AnySection,
+  AnyTake,
+  Captured,
+  Check,
+  CheckRun,
+  CheckScope,
+  CheckTarget,
+  Column,
+  DoGroup,
+  Fence,
+  Lamp,
+  Layout,
+  Rank,
+  Screen,
+  SettingGroup,
+  Side,
+  Subject,
+} from './types';
 import { DO_GROUPS } from './types';
 import type { IconName } from '../icons';
 import type { LibraryPage, Setting } from '../../core';
+import { TIERS } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
 
@@ -37,6 +60,7 @@ export const PROVIDERS = [
   deviceProvider,
   tags,
   folders,
+  checksProvider,
   features,
   sections,
   columns,
@@ -183,6 +207,12 @@ export const lamps = (all = false): readonly Lamp[] =>
     .filter((l) => all || l.state !== 'off')
     .sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 
+const CHECKS: readonly Check[] = PROVIDERS.flatMap((p) => p.checks ?? []);
+const tierAt = (c: Check) => TIERS.findIndex((t) => t.id === c.tier);
+/** Every check in a scope and each target it runs on there (decision 109): by tier, then in their order. */
+export const checksHere = (s: CheckScope): readonly { readonly check: Check; readonly target: CheckTarget }[] =>
+  [...CHECKS].sort((a, b) => tierAt(a) - tierAt(b) || (a.order ?? 50) - (b.order ?? 50)).flatMap((check) => check.targets(s).map((target) => ({ check, target })));
+
 /** The Settings view's groups, in order. */
 export const settingGroups = (): readonly SettingGroup[] => PROVIDERS.flatMap((p) => p.settingGroups ?? []).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 
@@ -222,5 +252,25 @@ export function columnsFor(kinds: readonly string[], select?: readonly string[])
   return COLUMNS.filter((c) => c.for?.includes(key)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-export type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, DoGroup, Fence, Lamp, Layout, Screen, SettingGroup, Side, Subject };
+export type {
+  AgentTool,
+  Captured,
+  Check,
+  CheckRun,
+  CheckScope,
+  CheckTarget,
+  AnyAction,
+  AnyBlock,
+  AnySection,
+  AnyTake,
+  Column,
+  DoGroup,
+  Fence,
+  Lamp,
+  Layout,
+  Screen,
+  SettingGroup,
+  Side,
+  Subject,
+};
 export { DO_GROUPS };
