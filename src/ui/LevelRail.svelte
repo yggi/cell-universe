@@ -11,10 +11,10 @@
 </script>
 
 <script lang="ts">
-  // The level rail over the waveform (decisions 100 and 104): the hull's points along the time, a point between edges
+  // The level rail over the waveform (cell-universe decisions 100 and 104): the hull's points along the time, a point between edges
   // dragged along it, an edge shown where it is not at full, each with its × (an edge's sets it back to full); a tap
   // on the rail makes one smartly: near a slice's start a fade in, near its end a fade out, in between a duck
-  // (`hullTap` in core), each slice without a point saying so in its place. Levels are dragged on the waveform below.
+  // (what it makes is the app's: cell-universe's `hullTap`), each slice without a point saying so in its place. Levels are dragged on the waveform below.
   // Seconds throughout, on the pictures' view.
   let {
     view,
@@ -156,8 +156,8 @@
     cursor: copy;
     touch-action: none;
     user-select: none;
-    background: var(--panel, var(--bg));
-    border-bottom: 1px solid var(--line);
+    background: var(--cell-ui-panel, var(--cell-ui-field));
+    border-bottom: 1px solid var(--cell-ui-line);
   }
   .hints {
     position: absolute;
@@ -166,10 +166,11 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0 10px;
+    /* clear of an edge's point at either end */
+    padding: 0 24px;
     pointer-events: none;
-    font: 500 10px/1 var(--sans);
-    color: var(--faint);
+    font: 500 10px/1 var(--cell-ui-sans);
+    color: var(--cell-ui-faint);
   }
   .hints i {
     font-style: normal;
@@ -179,10 +180,10 @@
     right: 6px;
     top: 50%;
     transform: translateY(-50%);
-    font: 600 9px/1 var(--mono);
+    font: 600 9px/1 var(--cell-ui-mono);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--faint);
+    color: var(--cell-ui-faint);
     pointer-events: none;
   }
   .pt {
@@ -198,8 +199,8 @@
     height: 10px;
     margin-left: -5px;
     transform: rotate(45deg);
-    border: 2px solid var(--k-static);
-    background: var(--bg);
+    border: 2px solid var(--cell-ui-cool);
+    background: var(--cell-ui-field);
     cursor: ew-resize;
     touch-action: none;
     outline: none;
@@ -213,7 +214,7 @@
   }
   .pt.chosen .knob,
   .knob:focus-visible {
-    background: var(--k-static);
+    background: var(--cell-ui-cool);
   }
   .x {
     min-height: 0;
@@ -226,14 +227,14 @@
     display: grid;
     place-items: center;
     background: transparent;
-    color: var(--soft);
-    font: 600 12px/1 var(--sans);
+    color: var(--cell-ui-soft);
+    font: 600 12px/1 var(--cell-ui-sans);
     cursor: pointer;
   }
   .x:hover,
   .x:focus-visible {
-    background: var(--hover);
-    color: var(--warn, var(--text));
+    background: var(--cell-ui-hover);
+    color: var(--cell-ui-danger, var(--cell-ui-text));
   }
   @media (pointer: coarse) {
     .knob {

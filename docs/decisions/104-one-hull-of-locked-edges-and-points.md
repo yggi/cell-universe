@@ -16,7 +16,8 @@ The hull's height was linear to full and stopped there, so it could cut but neve
 3. **Levels are shown with the gain on top**, so the gain's slider and field move every point together; dragged, a point keeps what is shown less the gain.
 4. **Height is level** (`src/app/editor/level.ts`): linear in amplitude from silence to full at 70 % of the height, then decibels to +12 dB at the top, snapping to full within 0.6 dB.
 5. **What changes nothing goes**: an edge at full beside a neighbour at full is hidden; once a hand lets go (`tidied`), a point within about 4 px of a neighbour or an edge, or on the straight line between its neighbours within 0.3 dB, is taken off; the recipe's envelope keeps only points that change the sound (`simplified`), a read and a write giving back the same recipe.
-6. **The waveform is drawn as the hull leaves it** (`levelled`), 120 ms after the hull rests; the take as recorded while the hull is flat.
+6. **The waveform is drawn as the hull leaves it** (`levelled`), its peaks made with it so a long take draws from blocks, 120 ms after the hull rests (up to 400 ms for a long take); the take as recorded while the hull is flat.
+   The spectrogram is not analysed again: it is darkened by what the hull takes away, a column every 4 px.
 7. **A mark's line is grabbed anywhere along it** on the waveform and the picture under it, 12 px wide; the time rail's handle stays, for a finger and the keys.
 8. **A slice is chosen by a short tap on it** in a picture (5 px of travel at most; a drag pans), by a tap anywhere on its card, or by its card's title.
 9. **The rails say what they do while empty**: the time rail "click here to chop · drag a mark in from either end to trim", the level rail "fade in · gain · fade out" over each slice with no point shown.
@@ -38,4 +39,5 @@ The hull's height was linear to full and stopped there, so it could cut but neve
 
 - The format is unchanged: a slice's silent edges are `fadeIn` and `fadeOut`, its other levels and points the `envelope`.
 - `src/core/library/sections.test.ts` holds the edges carried through chops and merges, a recipe read and made back the same, a fade from a silent edge, simplifying, tidying, the levelled take and the level rail's taps.
+- The rails, the strip and the level's scale are in `src/ui/` (`TimeRail`, `LevelRail`, `SectionStrip`, `level.ts`), on cell-ui's tokens, for cell-ui; the layers over the pictures stay in `src/app/editor/` while they read core's hull.
 - `node tools/editor/e2e.mjs` fades and ducks from the level rail and sets the edge back by its ×, drags a mark's line on the waveform, and chooses a slice by a tap and by its card.

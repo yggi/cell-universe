@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The toggle strip under the pictures (decision 100): each section between two marks a cell on the pictures' view, a
+  // The toggle strip under the pictures (cell-universe decision 100): each section between two marks a cell on the pictures' view, a
   // tap turning it on (a slice, its number and name) or off (dead, left out of every slice). Seconds throughout.
   let {
     view,
@@ -54,8 +54,8 @@
     position: relative;
     height: 100%;
     overflow: hidden;
-    border-top: 1px solid var(--line);
-    background: var(--bg);
+    border-top: 1px solid var(--cell-ui-line);
+    background: var(--cell-ui-field);
   }
   .cell {
     position: absolute;
@@ -70,28 +70,28 @@
     overflow: hidden;
     white-space: nowrap;
     border: 0;
-    border-left: 1px solid var(--bg);
-    border-right: 1px solid var(--bg);
+    border-left: 1px solid var(--cell-ui-field);
+    border-right: 1px solid var(--cell-ui-field);
     border-radius: 3px;
-    font: 600 11px/1 var(--mono);
-    color: var(--faint);
-    background: repeating-linear-gradient(-45deg, var(--hover) 0 5px, transparent 5px 10px);
+    font: 600 11px/1 var(--cell-ui-mono);
+    color: var(--cell-ui-faint);
+    background: repeating-linear-gradient(-45deg, var(--cell-ui-hover) 0 5px, transparent 5px 10px);
     cursor: pointer;
   }
   .cell.on {
-    color: var(--text);
-    background: color-mix(in srgb, var(--k-static) 26%, var(--bg));
+    color: var(--cell-ui-text);
+    background: color-mix(in srgb, var(--cell-ui-cool) 26%, var(--cell-ui-field));
   }
   .cell.on b {
-    color: var(--k-static);
+    color: var(--cell-ui-cool);
   }
   .cell.sel {
-    box-shadow: inset 0 0 0 2px var(--k-static);
+    box-shadow: inset 0 0 0 2px var(--cell-ui-cool);
   }
   .nm {
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: var(--sans);
+    font-family: var(--cell-ui-sans);
     font-weight: 550;
   }
   .off {
@@ -100,7 +100,7 @@
     font-size: 9.5px;
   }
   .cell:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--cell-ui-accent);
     outline-offset: -2px;
   }
 </style>

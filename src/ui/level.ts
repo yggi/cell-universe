@@ -1,4 +1,4 @@
-// The hull's level on the picture's height (decision 104): silence at the foot, full (100 %, 0 dB) at `FULL` of the
+// The hull's level on the picture's height (cell-universe decision 104): silence at the foot, full (100 %, 0 dB) at `FULL` of the
 // height, linear in amplitude below it and in decibels above it up to `TOP` dB at the top; a level near full snaps to
 // it. A level is in dB as shown, the overall gain in it; `-Infinity` is silence.
 
