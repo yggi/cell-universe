@@ -4,6 +4,7 @@ import {
   CIRCUIT_TRACKS_DRIVER,
   DRIVERS,
   EP_133_DRIVER,
+  LIVETRAK_L6_DRIVER,
   LIVETRAK_L6MAX_DRIVER,
   compareVersions,
   firmwareKnown,
@@ -42,6 +43,22 @@ describe("a firmware line's releases (cell-universe#81)", () => {
     expect(updateFor(LIVETRAK_L6MAX_DRIVER, said)).toMatchObject({ runs: '1.00', how: 'said', newer: true, words: '1.00 said; 1.10 announced, newer' });
     const latest = firmwareKnown(LIVETRAK_L6MAX_DRIVER, { firmware: 'zoom-livetrak-l6max@1.10' })!;
     expect(updateFor(LIVETRAK_L6MAX_DRIVER, latest)).toMatchObject({ newer: false, words: '1.10 said: the latest announced' });
+  });
+
+  it('knows each LiveTrak release its supplementary manual names, the latest first, none changing MIDI (cell-universe#109)', () => {
+    expect(releasesOf(LIVETRAK_L6_DRIVER, 'zoom-livetrak-l6').map((r) => r.version)).toEqual(['1.20', '1.10']);
+    for (const d of [LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER])
+      for (const r of d.releases ?? []) {
+        expect(r.notes, `${d.name} ${r.version}`).toMatch(/Supplementary\.pdf$/);
+        expect(r.changes, `${d.name} ${r.version}`).toMatch(/nothing over MIDI/);
+        expect(
+          d.documents?.some((doc) => doc.url === r.notes),
+          `${d.name} ${r.version}'s notes a document`,
+        ).toBe(true);
+      }
+    const said = firmwareKnown(LIVETRAK_L6_DRIVER, { firmware: 'zoom-livetrak-l6@1.10' })!;
+    expect(said.note).toBeUndefined();
+    expect(updateFor(LIVETRAK_L6_DRIVER, said)?.words).toBe('1.10 said; 1.20 announced, newer');
   });
 
   it('knows no update where what it runs is not known', () => {

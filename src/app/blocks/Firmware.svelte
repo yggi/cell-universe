@@ -77,6 +77,9 @@
         <li>
           <span class="what">
             <code>{r.version}</code>
+            {#if r.changes}<span>
+                {r.changes}{#if r.notes}{' '}<a href={r.notes} target="_blank" rel="noopener">its notes</a>{/if}
+              </span>{/if}
             <span class="soft">{[r.date, r.file ? `${r.file.format.toUpperCase()} ${sizeOf(r.file)}`.trim() : '', r.seen].filter(Boolean).join(' · ')}</span>
           </span>
           {#if kept}

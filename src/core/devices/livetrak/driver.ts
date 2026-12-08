@@ -59,25 +59,67 @@ const L6_UPDATE_GUIDE: DeviceDocument = {
   url: 'https://zoomcorp.com/media/documents/L6_Firmware_Update_Guide_EN.pdf',
 };
 
+/** Zoom's supplementary manual for a release: what it added, each read 2026-12-08 (cell-universe#109). */
+const supplement = (id: string, title: string, url: string, version: string): DeviceDocument => ({
+  id,
+  title,
+  kind: 'manual',
+  url,
+  format: 'pdf',
+  version,
+  language: 'en',
+  fetchable: false,
+  seen: 'its support page, 2026-12-08: no CORS header',
+});
+const L6MAX_V1_1 = supplement(
+  'v1-1-supplementary',
+  'LiveTrak L6max V1.1 Supplementary Manual',
+  'https://zoomcorp.com/media/documents/E_L6max_v1.1_Supplementary.pdf',
+  'Z2I-5852-01',
+);
+const L6_V1_1 = supplement('v1-1-supplementary', 'LiveTrak L6 V1.10 Supplementary Manual', 'https://zoomcorp.com/media/documents/E_L6_v1.1_Supplementary.pdf', 'Z2I-5528-01');
+const L6_V1_2 = supplement('v1-2-supplementary', 'LiveTrak L6 V1.20 Supplementary Manual', 'https://zoomcorp.com/media/documents/E_L6_v1.2_Supplementary.pdf', 'Z2I-5919-01');
+
 /**
- * The release Zoom's support page offers, its only one listed, seen 2026-12-08: a zip, no CORS header, so downloaded by
- * hand; installed from the microSD by its update guide's steps, never from here (cell-universe#180).
+ * Its releases, each with what its supplementary manual says it added, read 2026-12-08 (cell-universe#109): none
+ * documents a MIDI message, so none changes what this driver sends or hears. Zoom's support page serves only the latest,
+ * a zip with no CORS header, so downloaded by hand; installed from the microSD by its update guide's steps, never from
+ * here (cell-universe#180).
  */
 function liveTrakReleases(m: LiveTrak): Release[] {
   const line = `zoom-livetrak-${m.model.toLowerCase()}`;
-  const [version, url, size, modified] =
-    m.model === 'L6max'
-      ? ['1.10', 'https://zoomcorp.com/documents/3873/L6max_v1.10_E.zip', 1597957, '2025-11-20']
-      : ['1.20', 'https://zoomcorp.com/documents/3581/L6_v1.20_E.zip', 2958823, '2026-11-25'];
-  return [
-    {
-      line,
-      version,
-      file: { url, format: 'zip', size, fetchable: false },
-      by: 'its microSD, by Zoom’s update guide',
-      seen: `its support page, 2026-12-08: "${m.model} System Version ${version}", the zip last modified ${modified}, no CORS header`,
-    },
-  ];
+  const latest = (version: string, url: string, size: number, modified: string) => ({
+    file: { url, format: 'zip' as const, size, fetchable: false },
+    by: 'its microSD, by Zoom’s update guide',
+    seen: `its support page, 2026-12-08: "${m.model} System Version ${version}", the zip last modified ${modified}, no CORS header; its supplementary manual read`,
+  });
+  return m.model === 'L6max'
+    ? [
+        {
+          line,
+          version: '1.10',
+          notes: L6MAX_V1_1.url,
+          changes: 'each track’s USB send level set on its menu (multitrack mode), effects on the SUB-MIX and MIX MINUS: nothing over MIDI',
+          ...latest('1.10', 'https://zoomcorp.com/documents/3873/L6max_v1.10_E.zip', 1597957, '2025-11-20'),
+        },
+      ]
+    : [
+        {
+          line,
+          version: '1.20',
+          notes: L6_V1_2.url,
+          changes: 'a microSD card’s write speed tested from ZOOM L6 Editor: nothing over MIDI',
+          ...latest('1.20', 'https://zoomcorp.com/documents/3581/L6_v1.20_E.zip', 2958823, '2026-11-25'),
+        },
+        {
+          line,
+          version: '1.10',
+          notes: L6_V1_1.url,
+          changes: 'its USB audio’s channels set at power-on: automatic, 12 in and 4 out, or 2 in and 2 out; nothing over MIDI',
+          by: 'none served now: Zoom’s page offers only its latest',
+          seen: 'its V1.10 Supplementary Manual (Z2I-5528-01), read 2026-12-08',
+        },
+      ];
 }
 
 const manualOf = (m: LiveTrak) => `${m.manual} @ zoomcorp.com/manuals/${m.model.toLowerCase()}-en, read 2026-12-06`;
@@ -91,7 +133,7 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
     title: `LiveTrak ${m.model}`,
     maker: 'Zoom',
     recovery: 'none needed: nothing is written to it',
-    documents: m.model === 'L6max' ? [L6MAX_MANUAL, L6MAX_UPDATE_GUIDE] : [L6_MANUAL, L6_UPDATE_GUIDE],
+    documents: m.model === 'L6max' ? [L6MAX_MANUAL, L6MAX_UPDATE_GUIDE, L6MAX_V1_1] : [L6_MANUAL, L6_UPDATE_GUIDE, L6_V1_1, L6_V1_2],
     releases: liveTrakReleases(m),
     // its support page by Zoom, firmware and manuals, seen 2026-12-07
     support:
@@ -271,11 +313,24 @@ export function liveTrakStock(m: LiveTrak): Firmware {
       {
         id: 'scenes',
         capability: {
-          what: 'Scenes A to C recalled',
+          what: max ? 'Scenes A to D recalled' : 'Scenes A to C recalled',
           tier: 'spec',
           standing: max ? 'done' : 'blocked',
           needs: ['midi'],
-          via: "Program Change 0–2, its MIDI implementation chart, always asked: the mixer's settings are lost unless saved on it; D's number not stated (decision 056)",
+          via: max
+            ? "Program Change 0–2, its MIDI implementation chart, and D as 3, the next, not stated there but seen recalled on the owner's unit (2026-12-07, cell-universe#109); always asked: the mixer's settings are lost unless saved on it (decision 056)"
+            : "Program Change 0–2, its MIDI implementation chart, always asked: the mixer's settings are lost unless saved on it (decision 056)",
+        },
+        gives: {},
+      },
+      {
+        id: 'pads',
+        capability: {
+          what: 'Its sound pads played by notes',
+          tier: 'spec',
+          standing: max ? 'planned' : 'blocked',
+          needs: ['midi'],
+          via: "Note On by the mapping set in ZOOM L6 Editor, velocity ignored, its operation manual's MIDI chart; the notes' numbers not published, so learned first",
         },
         gives: {},
       },

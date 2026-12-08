@@ -32,5 +32,5 @@ The device cards looked "still a bit bland": the owner asked for "a driver-suppl
 ## Consequences
 
 - How a device operates (its remote control, its tools such as the Circuit Tracks' patch editor) is still the app's provider's; one declaration of a device's look and operation is cell-universe#113.
-- Scene D's number is to be seen on hardware (cell-universe#60, #109).
+- Scene D's number was seen on hardware: D recalled by Program Change 3 on the owner's L6max (2026-12-07, cell-universe#109).
 - A part of a look and the parameter it follows are checked by a test (`look.test.ts`): inside its box, and bound only to its driver's parameters.

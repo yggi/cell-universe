@@ -32,6 +32,8 @@ export interface Release {
   readonly notes?: string;
   /** Its file; absent where the maker serves none and its own tool installs it (`by`). */
   readonly file?: ReleaseFile;
+  /** What it changes, in words, as its notes say: for this driver, whether anything on the wire changes. */
+  readonly changes?: string;
   /** What installs it where no file is served: the maker's tool. */
   readonly by?: string;
   /** Where this was read, and when. */
