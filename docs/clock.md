@@ -39,9 +39,14 @@ Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-
 - **The setup graph** badges each node's part: it leads at a tempo, follows, or waits for a clock that doesn't reach it, beating while it runs.
 - **The agent's `clock_run`** continues from the place, and moves the tempo of a run under way.
 
+## Built (decision 106)
+
+- **A clock heard back**: a follower whose driver passes on the clock it follows is sent Start, 96 clocks and Stop from its line on a setup's clock, and passes when 90 come back within 2 s.
+- **The offset is the device's latency**, kept on its page (`midi.latency`), set in the MIDI tab's deck or the matrix's device dialog.
+
 ## Left
 
-- **A check that hears the clock**: a MIDI clock wire checked by sending and hearing it come back where a device's clock out follows its clock in; a pulse wire by listening on an audio input; for now a setup's clock is checked against what is declared and the person's word.
+- **A check that hears the clock** on a pulse wire, by listening on an audio input; a MIDI follower that passes the clock on is heard back already (decision 106).
 - **The state said**: a setup's clock is checked against each device's state (decision 074), but its clock switches are menus nothing hears, and the app has no way yet for the person to say them, so they stay assumed as the device leaves the factory (cell-universe#62).
 - **Pulses**: heard on an audio input; sent on an output when a device needs it, its own decision.
-- **A performance retempoed** while it plays (the clock's own run moves already), a sequence's steps on the leader's grid, a take armed to start on Start, and the offset measured rather than said.
+- **A performance retempoed** while it plays (the clock's own run moves already), a sequence's steps on the leader's grid, a take armed to start on Start, and the latency measured rather than said.

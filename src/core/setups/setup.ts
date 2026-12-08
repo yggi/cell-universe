@@ -366,7 +366,7 @@ export function setupFrontmatter(
       ? { clock: { leader: end(setup.clock.leader), followers: setup.clock.followers.map(end), ...(setup.clock.tempo !== undefined ? { tempo: setup.clock.tempo } : {}) } }
       : {}),
     ...(setup.patch?.length
-      ? { patch: setup.patch.map((r) => ({ from: linkTo(r.from), to: linkTo(r.to), channel: typeof r.channel === 'number' ? r.channel : [...r.channel] })) }
+      ? { patch: setup.patch.map((r) => ({ from: end(r.from), to: linkTo(r.to), channel: typeof r.channel === 'number' ? r.channel : [...r.channel] })) }
       : {}),
   };
 }

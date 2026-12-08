@@ -69,3 +69,16 @@ export function tapTempo(times: readonly number[]): number | undefined {
   const gap = sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
   return Math.round((60 / gap) * 10) / 10;
 }
+
+/**
+ * A clock heard back (cell-universe#105, decision 106): Start, `ticks` Timing Clocks at `bpm` and Stop sent to a device
+ * whose driver says it passes on the clock it follows, which passes when at least `enough` of them come back within
+ * `withinMs` of the last one sent.
+ */
+export const CLOCK_CHECK = { ticks: 96, enough: 90, bpm: 120, withinMs: 2000 } as const;
+
+/** What a clock heard back says: how many came back of how many sent, and whether that is enough. */
+export const clockBackWords = (heard: number): { readonly ok: boolean; readonly words: string } => {
+  const ok = heard >= CLOCK_CHECK.enough;
+  return { ok, words: `${heard} of ${CLOCK_CHECK.ticks} clocks came back${ok ? '' : `: ${CLOCK_CHECK.enough} are needed`}` };
+};

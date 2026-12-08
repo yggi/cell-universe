@@ -3,12 +3,27 @@
 // passes from is listened to, and each message it plays goes through webmidi's `forwardsOf` (channel voice only,
 // re-channelled per crossing, never a system message) and out with `devices.play`, judged by the person's allowance.
 import { forwardsOf } from '@yggi/webmidi/core';
-import { bookOf, COMPUTER, PATCH_CONTEXT, patchRow, setupPatchOf, type DevicePage, type PatchEnd, type PatchRoute, type SetupPage } from '../core';
+import {
+  bookOf,
+  COMPUTER,
+  deviceMidiYaml,
+  KEYS_ROW,
+  PATCH_CONTEXT,
+  patchRow,
+  setupPatchOf,
+  withKey,
+  type DeviceMidi,
+  type DevicePage,
+  type PatchEnd,
+  type PatchRoute,
+  type SetupPage,
+} from '../core';
+import { editPages } from './pages.svelte';
 import { clocks } from './clock.svelte';
 import { devices } from './devices.svelte';
 import { keepJson, keptJson } from './kept';
 
-/** A setup's devices as the patch's ends: those whose MIDI comes in, and those this computer sends MIDI to. */
+/** A setup's devices as the patch's ends: those whose MIDI comes in, and those this computer sends MIDI to, each with its profile. */
 export function patchEnds(
   setup: Pick<SetupPage, 'devices' | 'patch' | 'clock'>,
   pages: readonly DevicePage[] = devices.pages(),
@@ -21,9 +36,31 @@ export function patchEnds(
     const found = page && devices.foundFor(page);
     const title = page?.title ?? name.split('/').pop() ?? name;
     if (found?.input || setup.patch?.some((r) => r.from === name)) inputs.push({ page: name, title, port: found?.input?.id });
-    if (found?.output || setup.patch?.some((r) => r.to === name) || setup.clock?.followers.includes(name)) outputs.push({ page: name, title, port: found?.output?.id });
+    if (found?.output || setup.patch?.some((r) => r.to === name) || setup.clock?.followers.includes(name))
+      outputs.push({ page: name, title, port: found?.output?.id, midi: page?.midi });
   }
   return { inputs, outputs };
+}
+
+/** The devices plugged in that a setup doesn't name, which its matrix offers to add (decision 106). */
+export function patchOffered(setup: Pick<SetupPage, 'devices'>, pages: readonly DevicePage[] = devices.pages()): PatchEnd[] {
+  return pages.flatMap((p) => {
+    const port = setup.devices.includes(p.name) ? undefined : devices.foundFor(p)?.output?.id;
+    return port ? [{ page: p.name, title: p.title, port, midi: p.midi }] : [];
+  });
+}
+
+/** Devices' profiles changed from the matrix (decision 106), each on its page, with one Undo. */
+export function keepMidi(changes: readonly { readonly page: DevicePage; readonly midi: DeviceMidi | undefined }[]) {
+  if (!changes.length) return;
+  const midi = new Map(changes.map((c) => [c.page.name, c.midi]));
+  const names = changes.map((c) => c.page.title).join(', ');
+  return editPages(
+    'Keeping how MIDI is sent…',
+    changes.map((c) => c.page),
+    (t, p) => withKey(t, 'midi', deviceMidiYaml(midi.get(p.name))),
+    `How MIDI is sent to ${names} kept.`,
+  );
 }
 
 class Patchbay {
@@ -53,20 +90,35 @@ class Patchbay {
     const setup = { devices: [], patch, ...(clocks.chosen ? { clock: clocks.chosen } : {}) };
     const { inputs, outputs } = patchEnds(setup, pages);
     const book = bookOf(patch, [], outputs, inputs);
+    const send = (data: ArrayLike<number>, row: string) => {
+      for (const f of forwardsOf(book, PATCH_CONTEXT, row, data)) {
+        const to = pages.find((p) => p.name === f.output);
+        if (to && devices.play(to, f.data)) this.passed++;
+      }
+    };
+    this.#keys = (data) => send(data, KEYS_ROW);
     const stops = inputs.flatMap((end) => {
       const page = pages.find((p) => p.name === end.page);
       if (!page || !end.port) return [];
       const row = patchRow(end);
-      return [
-        devices.listen(page, (data) => {
-          for (const f of forwardsOf(book, PATCH_CONTEXT, row, data)) {
-            const to = pages.find((p) => p.name === f.output);
-            if (to && devices.play(to, f.data)) this.passed++;
-          }
-        }),
-      ];
+      return [devices.listen(page, (data) => send(data, row))];
     });
-    return () => stops.forEach((s) => s());
+    return () => {
+      stops.forEach((s) => s());
+      this.#keys = () => {};
+    };
+  }
+
+  #keys: (data: readonly number[]) => void = () => {};
+
+  /** A note played on this computer's keys (decision 106): passed on where the patch crosses its keys to a device. */
+  keys(data: readonly number[]): void {
+    this.#keys(data);
+  }
+
+  /** Whether the patch crosses this computer's keys to anything. */
+  keysCrossed(): boolean {
+    return this.chosen.some((r) => r.from === COMPUTER);
   }
 }
 

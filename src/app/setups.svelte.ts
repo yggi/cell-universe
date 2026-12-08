@@ -56,6 +56,13 @@ import { wholeLoaderOf } from './drivers/wholes';
 import { keepText, keptText } from './kept';
 
 /** A setup's devices and routes: a page's, or the current one's. */
+/** What the matrix changes on a setup's page (decision 106), each where given. */
+export interface PatchChange {
+  readonly devices?: readonly string[];
+  readonly patch?: readonly PatchRoute[];
+  readonly clock?: SetupClock;
+}
+
 export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch'>;
 /** A change to a setup's page: its text's rule, and what it says. */
 export type Edit = { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string };
@@ -98,7 +105,43 @@ class Setups {
     return { ...currentSetup(devices.pages().filter((p) => devices.online(p))), ...(c ? { clock: c } : {}), ...(patch.length ? { patch } : {}) };
   }
 
-  /** A setup's patch changed on its page, with an Undo (decision 096). */
+  /**
+   * A setup's page changed from its patch's matrix in one edit with one Undo (decision 106): its devices (one taken out
+   * takes its routes, crossings, place, mode, load and following with it, and the clock where it led), its patch and its
+   * clock, each where given.
+   */
+  patchChanged(page: SetupPage, change: PatchChange) {
+    const { rule, say } = this.patchEdit(page, change);
+    return editPage('Changing the setup…', page, rule, say);
+  }
+
+  /** What `patchChanged` does to a setup's page's text, and says: the person's change and an agent's share it. */
+  patchEdit(page: SetupPage, change: PatchChange): Edit {
+    const names = change.devices ?? page.devices;
+    const gone = (n: string) => n !== COMPUTER && !names.includes(n);
+    const clock = change.clock ?? page.clock;
+    const next = {
+      devices: names,
+      routes: page.routes.filter((r) => !gone(r.from) && !gone(r.to)),
+      places: page.places?.filter((p) => !gone(p.node)) ?? [],
+      modes: page.modes?.filter((m) => !gone(m.device)) ?? [],
+      loads: page.loads?.filter((l) => !gone(l.device)) ?? [],
+      ...(clock && !gone(clock.leader) ? { clock: { ...clock, followers: clock.followers.filter((f) => !gone(f)) } } : {}),
+      patch: (change.patch ?? page.patch ?? []).filter((r) => !gone(r.from) && !gone(r.to)),
+    };
+    const yaml = setupFrontmatter(page.title, '', next);
+    const rule = (t: string) => {
+      let r: { readonly text: string } | { readonly problem: string } = { text: t };
+      for (const k of ['devices', 'routes', 'places', 'modes', 'loads', 'clock', 'patch'] as const) if ('text' in r) r = withKey(r.text, k, yaml[k]);
+      return r;
+    };
+    const left = page.devices.filter(gone).map((n) => this.title(n));
+    const added = names.filter((n) => !page.devices.includes(n)).map((n) => this.title(n));
+    const said = [added.length ? `${added.join(', ')} added to ${page.title}` : '', left.length ? `${left.join(', ')} taken out of ${page.title}` : ''].filter(Boolean).join('; ');
+    return { rule, say: said ? `${said}.` : `${page.title}'s patch changed.` };
+  }
+
+  /** A setup's patch changed on its page, with an Undo (decision 095). */
   setPatch(page: SetupPage, patch: readonly PatchRoute[]) {
     const yaml = patch.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, patch }).patch : undefined;
     const n = patch.length;

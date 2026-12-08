@@ -116,15 +116,15 @@
             <span class="dot" class:on={plugged.has(p.name)} title={plugged.has(p.name) ? 'Plugged in' : 'Not plugged in'}></span>
             {p.title}
           </label>
-          {#if on}<label class="offset" title="Its clock sent this much earlier, so it lands with the notes (negative: later)">
+          {#if on}<label class="offset" title="Its latency: its clock and notes sent this much earlier, so they land with the rest; kept on its page">
               <input
                 type="number"
-                min="-500"
-                max="500"
+                min="0"
+                max="1000"
                 step="1"
-                value={clocks.offsets[p.name] ?? 0}
-                onchange={(e) => clocks.setOffset(p.name, Number(e.currentTarget.value))}
-                aria-label="{p.title}'s offset"
+                value={clocks.latency(p.name)}
+                onchange={(e) => clocks.setLatency(p.name, Number(e.currentTarget.value))}
+                aria-label="{p.title}'s latency"
               />
               <span class="soft small">ms</span>
             </label>{/if}

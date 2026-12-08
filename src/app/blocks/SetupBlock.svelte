@@ -100,6 +100,16 @@
   const isApp = $derived(!!setup.clock && JSON.stringify(setup.clock) === JSON.stringify(clocks.chosen));
   // whether the app runs on this setup's clock and patch both (decision 095)
   const runsOn = $derived(JSON.stringify(setup.clock ?? null) === JSON.stringify(clocks.chosen ?? null) && JSON.stringify(setup.patch ?? []) === JSON.stringify(patchbay.chosen));
+  // a follower whose driver passes on the clock it follows, plugged in both ways, can be heard back (decision 106)
+  const hearable = (n: string) => {
+    const p = devices.pages().find((d) => d.name === n);
+    const f = p && devices.foundFor(p);
+    return !!p && !!f?.input && !!f.output && clocks.passesBack(p);
+  };
+  async function hearBack(n: string) {
+    const p = devices.pages().find((d) => d.name === n);
+    if (p) notify(await clocks.hearBack(p));
+  }
   function runOn() {
     void clocks.choose(setup.clock);
     patchbay.choose(setup.patch ?? []);
@@ -367,6 +377,13 @@
             {setups.title(n)}
           </label>
           <span class="soft small">{f ? 'follows' : setup.clock.followers.includes(n) ? "doesn't follow yet" : 'not following'}</span>
+          {#if setup.clock.followers.includes(n) && hearable(n)}
+            {@const back = clocks.backs[n]}
+            {#if back}<span class="small" class:warn={!back.ok}>{back.words}</span>{/if}
+            <button class="ghost" disabled={!!clocks.hearing} title="Send it Start, 96 clocks and Stop, and count those it passes back" onclick={() => hearBack(n)}>
+              {clocks.hearing === n ? 'Hearing…' : 'Hear it back'}
+            </button>
+          {/if}
         </li>
       {/each}
     </ul>

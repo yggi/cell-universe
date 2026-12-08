@@ -76,3 +76,11 @@ describe('the run on the wire, through webmidi’s ClockOut (decision 095)', () 
     expect(sent[firstStop + 3]!.at).toBeCloseTo(10_000);
   });
 });
+
+describe('a clock heard back (decision 106)', () => {
+  it('passes from 90 of 96', async () => {
+    const { clockBackWords } = await import('./run');
+    expect(clockBackWords(96)).toEqual({ ok: true, words: '96 of 96 clocks came back' });
+    expect(clockBackWords(89)).toEqual({ ok: false, words: '89 of 96 clocks came back: 90 are needed' });
+  });
+});
