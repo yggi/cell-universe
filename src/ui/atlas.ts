@@ -121,6 +121,50 @@ export function zoomAbout(view: View, f: number, cx: number, cy: number, w: numb
   return held({ k, x: cx - (cx - view.x) * g, y: cy - (cy - view.y) * g }, w, h);
 }
 
+/**
+ * How far a view was pushed past what `held` lets it reach, for a rubber band: the zoom beyond its bounds as a factor
+ * (below 1 zoomed out past the whole, above 1 in past `MAX_ZOOM`) about a point of the screen, and the pan beyond its
+ * bounds, px.
+ */
+export interface Stretch {
+  readonly k: number;
+  readonly cx: number;
+  readonly cy: number;
+  readonly dx: number;
+  readonly dy: number;
+}
+export const SLACK: Stretch = { k: 1, cx: 0, cy: 0, dx: 0, dy: 0 };
+
+/** How far past a bound a rubber band gives: as much as it is pulled at first, ever less, never past `reach`. */
+export const give = (d: number, reach: number): number => Math.sign(d) * reach * (1 - 1 / (1 + Math.abs(d) / reach));
+
+/** The view drawn while it is stretched past its bounds: zoomed and panned by what the band gives, about the stretch's point. */
+export function stretched(view: View, s: Stretch, w: number, h: number): View {
+  if (s.k === 1 && !s.dx && !s.dy) return view;
+  const f = Math.exp(give(Math.log(s.k), 0.22));
+  return {
+    k: view.k * f,
+    x: s.cx - (s.cx - view.x) * f + give(s.dx, w * 0.12),
+    y: s.cy - (s.cy - view.y) * f + give(s.dy, h * 0.12),
+  };
+}
+
+/** A stretch eased back towards none, `t` from 0 (as pulled) to 1 (let go). */
+export const slackened = (s: Stretch, t: number): Stretch => ({ ...s, k: Math.exp(Math.log(s.k) * (1 - t)), dx: s.dx * (1 - t), dy: s.dy * (1 - t) });
+
+/**
+ * The view zoomed by `f` about a point and held, and how far the zoom went past where it was held, added to the stretch
+ * already pulled (`was`); a zoom back towards the bounds takes the stretch in first.
+ */
+export function zoomStretched(view: View, was: Stretch, f: number, cx: number, cy: number, w: number, h: number): { readonly view: View; readonly stretch: Stretch } {
+  const pulled = was.k * f;
+  // a stretch past the whole, or past the deepest zoom, is given back before the view moves
+  if ((was.k < 1 && pulled <= 1) || (was.k > 1 && pulled >= 1)) return { view, stretch: { ...was, k: pulled, cx, cy } };
+  const next = zoomAbout(view, pulled, cx, cy, w, h);
+  const want = view.k * pulled;
+  return { view: next, stretch: { ...was, k: want / next.k, cx, cy } };
+}
+
 /** The view that fits these points with `pad` px around them, zoomed in at least `least` times the view it leaves. */
 export function fitting(points: readonly { readonly u: number; readonly v: number }[], from: View, w: number, h: number, shape: Shape = SCATTER, pad = 64, least = 1.6): View {
   if (!points.length) return from;
@@ -171,8 +215,12 @@ export interface Laid {
   readonly size: number;
 }
 
+/** The most marks a scatter draws on the screen, the rest gathered into clusters. */
+export const MAX_MARKS = 72;
+/** The share of the room each mark has that it takes, across: what is left is space between them. */
+export const MARK_ROOM = 0.34;
 /** The bounds of a scatter's marks, px: never under `min` (a mark you can tap), never over `max`. */
-export const MARK_SIZE = { min: 10, max: 76 } as const;
+export const MARK_SIZE = { min: 10, max: 42 } as const;
 /** The height from which a mark shows its waveform inside, px. */
 export const WAVE_FROM = 24;
 
@@ -268,21 +316,31 @@ export function relax(ms: Moving[], rounds = 48, pad = 2, spring = 0.08, bounds?
 }
 
 /** The room a scatter keeps between marks, px: for their outlines; more once they carry a name under them. */
-export const MARK_GAP = { bare: 6, named: 16 } as const;
+export const MARK_GAP = { bare: 8, named: 16 } as const;
 /** The size a crowd's marks shrink to before they are made clusters, px. */
-export const CROWD_SIZE = 20;
+export const CROWD_SIZE = 22;
 /** How far a mark may be pushed from its place, in its sizes, before it joins its nearest. */
 export const STRAY = 3;
 
 /**
- * Points made at most `max` groups, the nearest first: each group merged with its nearest (single linkage) until few
- * enough remain; above four times `max`, first gathered by a grid grown until they are that few. The links are only
+ * How near points stand on the screen, px, before they are one cluster whatever the count, once the screen is full
+ * (`joinAt`): a cluster so made no wider than this, so a crowd becomes several, and a zoom parts them.
+ */
+export const JOIN = 34;
+/** The join for `n` points where `max` marks may stand: none while a quarter of them would, all of it once they all would. */
+export const joinAt = (n: number, max: number): number => JOIN * Math.min(1, Math.max(0, (n - max / 4) / (max * 0.75)));
+
+/**
+ * Points made at most `max` groups, the nearest first, and those nearer than `join` one while their group stays no
+ * wider than it: each group merged with its nearest (single linkage) until few enough remain; then each pair nearer
+ * than `join` merged where what they make is that narrow. Above four times `max`, first gathered by a grid grown until
+ * they are that few. The links are only
  * those between groups within a reach, found by a grid of that reach and doubled until the merging is done, so a
  * zoom's layout weighs a few thousand links rather than every pair.
  */
-function grouped<T extends { readonly x: number; readonly y: number }>(near: readonly T[], max: number, w: number, h: number): T[][] {
+function grouped<T extends { readonly x: number; readonly y: number }>(near: readonly T[], max: number, w: number, h: number, join = 0): T[][] {
   let groups: T[][] = near.map((n) => [n]);
-  if (groups.length <= max) return groups;
+  if (groups.length <= 1 || (groups.length <= max && !join)) return groups;
   for (let cell = Math.sqrt((w * h) / (max * 4)) * 0.25; groups.length > max * 4; cell *= 1.25) {
     const by = new Map<string, T[]>();
     for (const n of near) {
@@ -300,7 +358,7 @@ function grouped<T extends { readonly x: number; readonly y: number }>(near: rea
   const span = Math.max(1, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
   const parent = new Int32Array(n);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
-  for (let reach = (span / Math.sqrt(max)) * 0.5; ; reach *= 2) {
+  for (let reach = Math.max(join, (span / Math.sqrt(max)) * 0.5); ; reach *= 2) {
     // the links within reach, by a grid of cells that wide: each group against its own cell and the next ones
     const cells = new Map<string, number[]>();
     at.forEach(([x, y], i) => {
@@ -323,12 +381,22 @@ function grouped<T extends { readonly x: number; readonly y: number }>(near: rea
     }
     const order = Array.from({ length: links.length / 3 }, (_, l) => l).sort((a, b) => links[a * 3]! - links[b * 3]!);
     for (let i = 0; i < n; i++) parent[i] = i;
+    // each group's box, by its root, so a join keeps a cluster narrow
+    const box = at.map(([x, y]) => [x, x, y, y]);
     let left = n;
     for (const l of order) {
-      if (left <= max) break;
+      const d = links[l * 3]!;
+      if (left <= max && d > join) break;
       const a = find(links[l * 3 + 1]!);
       const b = find(links[l * 3 + 2]!);
-      if (a !== b) ((parent[a] = b), left--);
+      if (a === b) continue;
+      const p = box[a]!;
+      const q = box[b]!;
+      const u = [Math.min(p[0]!, q[0]!), Math.max(p[1]!, q[1]!), Math.min(p[2]!, q[2]!), Math.max(p[3]!, q[3]!)];
+      if (left <= max && Math.max(u[1]! - u[0]!, u[3]! - u[2]!) > join) continue;
+      parent[a] = b;
+      box[b] = u;
+      left--;
     }
     // every group within one reach of another at the span: all were linked, so no reach further is needed
     if (left <= max || reach > span * 2) break;
@@ -356,7 +424,7 @@ export function scatter(
   view: View,
   w: number,
   h: number,
-  max = 120,
+  max = MAX_MARKS,
   pxPerSecond = 0.5,
   prior?: ReadonlyMap<string, readonly [number, number]>,
 ): Laid {
@@ -376,7 +444,8 @@ export function scatter(
     return { p, x: bx * k, y: by * k };
   };
   const near = points.map(at).filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
-  const groups = grouped(near, Math.round(max * share), w, h);
+  const cap = Math.round(max * share);
+  const groups = grouped(near, cap, w, h, joinAt(near.length, cap));
   // the atlas's box at this zoom, clear of the tools (at its right, or on a phone in a row at its foot) and a name under
   // its foot; a mark whose place is on the screen held on the screen too, so one pushed by its neighbours never leaves
   // the view that shows its place
@@ -389,7 +458,7 @@ export function scatter(
     y1: Math.min(atlasBox.y1, -view.y + h - foot),
   };
   const inside = (m: Moving) => (m.ax >= screenBox.x0 && m.ax <= screenBox.x1 && m.ay >= screenBox.y0 && m.ay <= screenBox.y1 ? screenBox : atlasBox);
-  let size = Math.min(MARK_SIZE.max, Math.max(MARK_SIZE.min, Math.sqrt((w * h * share) / Math.max(1, groups.length)) * 0.45));
+  let size = Math.min(MARK_SIZE.max, Math.max(MARK_SIZE.min, Math.sqrt((w * h * share) / Math.max(1, groups.length)) * MARK_ROOM));
   const floor = Math.min(size, Math.max(MARK_SIZE.min, CROWD_SIZE));
   // a mark starts as far from its place as its points' marks stood from theirs in the layout before, so a layout
   // follows the one it replaces, at any zoom

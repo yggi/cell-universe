@@ -22,6 +22,7 @@ import { seed } from './seed';
 import { ticked } from './selection';
 import { takes } from './takes';
 import { tags } from './tags';
+import { folders } from './folders';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
 import type { AgentTool, AnyAction, AnyBlock, AnySection, AnyTake, Column, DoGroup, Fence, Lamp, Layout, Rank, Screen, SettingGroup, Side, Subject } from './types';
 import { DO_GROUPS } from './types';
@@ -35,6 +36,7 @@ export const PROVIDERS = [
   page,
   deviceProvider,
   tags,
+  folders,
   features,
   sections,
   columns,

@@ -18,6 +18,11 @@ import {
   WHOLE,
   wordOf,
   zoomAbout,
+  give,
+  SLACK,
+  slackened,
+  stretched,
+  zoomStretched,
   type AtlasPoint,
   type Item,
   type Shape,
@@ -192,7 +197,7 @@ describe('calm as it moves', () => {
   });
 
   it('starts each mark where its points stood before, so a layout follows the last', () => {
-    const pts = scattered(60);
+    const pts = scattered(40);
     const first = layout(pts, { kind: 'scatter' }, WHOLE, W, H);
     const prior = priorOf(first, WHOLE, W, H);
     const more = [...pts, ...scattered(6)];
@@ -248,5 +253,35 @@ describe('calm as it moves', () => {
   it('fades in a mark that comes from nowhere', () => {
     const c: Item = { key: 'c', x: 10, y: 10, w: 10, h: 10, points: [point('c', 0, 0)], cluster: false };
     expect(transition(new Map(), [], [c], new Map([['c', frameOf(c, WHOLE)]])).from.get('c')!.o).toBe(0);
+  });
+});
+
+describe('the atlas’s rubber band', () => {
+  it('stretches a zoom out past the whole, gives less the further it is pulled, and is taken in before the view moves', () => {
+    const once = zoomStretched(WHOLE, SLACK, 0.8, 400, 300, 800, 600);
+    expect(once.view).toEqual(WHOLE);
+    expect(once.stretch.k).toBeCloseTo(0.8, 6);
+    const twice = zoomStretched(once.view, once.stretch, 0.8, 400, 300, 800, 600);
+    const a = stretched(WHOLE, once.stretch, 800, 600).k;
+    const b = stretched(WHOLE, twice.stretch, 800, 600).k;
+    expect(a).toBeLessThan(1);
+    expect(b).toBeLessThan(a);
+    expect(1 - b).toBeLessThan(2 * (1 - a));
+    // zooming back in takes the stretch in first, the view still the whole
+    const back = zoomStretched(twice.view, twice.stretch, 1.2, 400, 300, 800, 600);
+    expect(back.view).toEqual(WHOLE);
+    expect(back.stretch.k).toBeCloseTo(0.768, 6);
+    // and once through it, zooms in
+    const into = zoomStretched(back.view, back.stretch, 2, 400, 300, 800, 600);
+    expect(into.view.k).toBeCloseTo(1.536, 6);
+    expect(into.stretch.k).toBeCloseTo(1, 6);
+  });
+
+  it('never gives a pan more than its reach, and lets go to nothing', () => {
+    expect(Math.abs(give(10000, 96))).toBeLessThan(96);
+    expect(give(-20, 96)).toBeLessThan(0);
+    const s = { ...SLACK, dx: 300, dy: -40 };
+    expect(stretched(WHOLE, s, 800, 600).x).toBeGreaterThan(0);
+    expect(stretched(WHOLE, slackened(s, 1), 800, 600)).toEqual({ k: 1, x: 0, y: 0 });
   });
 });

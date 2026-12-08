@@ -8,12 +8,15 @@ import type { LibraryPage, Schema, Setting } from '../../core';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
 import type { IconName } from '../icons';
+import type { Folder } from '../folders.svelte';
 
 export type Subject =
   | { readonly type: 'library' }
   | { readonly type: 'view'; readonly view: View }
   | { readonly type: 'page'; readonly page: LibraryPage }
   | { readonly type: 'tag'; readonly tag: string }
+  /** A folder of the library, the pages kept in it and below it (decision 108). */
+  | { readonly type: 'folder'; readonly folder: Folder }
   /** Ticked pages, and the page they were ticked in when it holds them (a crate). */
   | { readonly type: 'pages'; readonly pages: readonly LibraryPage[]; readonly in?: LibraryPage };
 export type SubjectType = Subject['type'];

@@ -173,6 +173,7 @@
                 <span>{item.key || '—'}</span>
                 <span class="num">{item.count}</span>
               </button>
+              {#if group === 'folder' && item.key}<a class="open" href={hrefOf('folders', item.key)} title="{item.key}/: its own page">open</a>{/if}
             </td>
           </tr>
         {:else}
@@ -330,6 +331,14 @@
   tr.group td {
     padding: 0;
     background: var(--raise);
+  }
+  tr.group a.open {
+    margin-left: 0.5rem;
+    font-size: var(--fs-xs);
+    color: var(--faint);
+  }
+  tr.group a.open:hover {
+    color: var(--text);
   }
   tr.group button {
     width: 100%;
