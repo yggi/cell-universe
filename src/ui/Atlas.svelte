@@ -6,10 +6,20 @@
   // pushed free of each other, grown where there is room, a crowd a cluster that opens as the atlas zooms or is tapped).
   // Dragged to pan, wheeled or pinched to zoom, a region ticked by a Shift-drag or the tick tool; a point tapped is
   // chosen, twice opened; focused, the arrows choose the nearest that way and Enter opens it. On a phone (narrower than
-  // `NARROW`) its margins are slim and its tools a row at its foot. It knows no page: points in, keys out.
+  // `NARROW`) its margins are slim and its tools a row at its foot. It knows no page: points in, keys out. Calm as it
+  // moves: a scatter laid out again only once the view has moved past `HOLD` (`nextBasis`), between times its marks
+  // carried by the view; each new layout started from the last (`prior`) and eased into over `EASE_MS`, a mark that
+  // splits emerging from its cluster, a mark that joins one moving into it as it fades.
   import { untrack } from 'svelte';
   import {
+    between,
     fitting,
+    frameOf,
+    nextBasis,
+    onScreen,
+    priorOf,
+    transition,
+    type Frame,
     held,
     layout,
     toScreen,
@@ -73,19 +83,98 @@
   let brush = $state<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   let hover = $state<{ p: AtlasPoint; x: number; y: number } | null>(null);
 
-  const laid = $derived(w ? layout(points, shape, view, w, h) : null);
-  const byKey = $derived(new Map((laid?.items ?? []).map((i) => [i.key, i])));
-  const clusters = $derived(laid ? laid.items.filter((i) => i.cluster).length : 0);
+  // the view the layout was made at: a scatter's held while the view moves a little, the others' always the view's
+  let basis = $state.raw<View>(WHOLE);
+  $effect.pre(() => {
+    const v = view;
+    const scattered = shape.kind === 'scatter';
+    untrack(() => (basis = scattered ? nextBasis(basis, v, w, h) : v));
+  });
+  // how far each point's mark stood from its place in the layout before, px
+  let prior = new Map<string, readonly [number, number]>();
+  // the points laid out: those given, but while a layout is being eased into, what arrives waits for it to end, so
+  // points measured one by one move the atlas in calm steps rather than retargeting it every few frames
+  let settled = $state.raw<readonly AtlasPoint[]>(untrack(() => points));
+  let waiting = false;
+  const laid = $derived(w ? layout(settled, shape, basis, w, h, prior) : null);
+
+  // one layout eased into from what is drawn, `t` from 0 to 1 over `EASE_MS`, in and out, so a mark sets off gently
+  // rather than lurching at the start
+  const EASE_MS = 360;
+  const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+  type Leaving = { readonly item: Item; readonly from: Frame; readonly to: Frame };
+  let anim = $state.raw<{ items: readonly Item[]; from: Map<string, Frame>; to: Map<string, Frame>; leaving: Leaving[] } | null>(null);
+  let t = $state(1);
+  let raf = 0;
+  $effect.pre(() => {
+    const p = points;
+    untrack(() => {
+      if (t < 1 && anim) waiting = true;
+      else settled = p;
+    });
+  });
+  let last: { points: readonly AtlasPoint[]; shape: Shape } | null = null;
+  const frameAt = (key: string): Frame | undefined => {
+    const a = anim?.from.get(key);
+    const b = anim?.to.get(key);
+    return a && b ? between(a, b, ease(t)) : b;
+  };
+  $effect(() => {
+    const l = laid;
+    if (!l) return;
+    untrack(() => {
+      const to = new Map(l.items.map((i) => [i.key, frameOf(i, basis)]));
+      if (shape.kind === 'scatter') prior = priorOf(l, basis, w, h);
+      // a stack or a grid only follows the view, which carries it already: no easing unless what it shows changed
+      const still = shape.kind !== 'scatter' && last?.points === settled && last?.shape === shape;
+      last = { points: settled, shape };
+      const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!anim || still || reduce) {
+        anim = { items: l.items, from: to, to, leaving: [] };
+        t = 1;
+        return;
+      }
+      const now = new Map<string, Frame>();
+      for (const it of anim.items) now.set(it.key, frameAt(it.key)!);
+      const { from, leaving } = transition(now, anim.items, l.items, to);
+      anim = { items: l.items, from, to, leaving };
+      cancelAnimationFrame(raf);
+      t = 0;
+      const t0 = performance.now();
+      const step = (ms: number) => {
+        t = Math.min(1, (ms - t0) / EASE_MS);
+        if (t < 1) raf = requestAnimationFrame(step);
+        else {
+          anim = anim && { ...anim, leaving: [] };
+          if (waiting) ((waiting = false), (settled = points));
+        }
+      };
+      raf = requestAnimationFrame(step);
+    });
+  });
+  $effect(() => () => cancelAnimationFrame(raf));
+
+  // what is drawn: each mark at its frame on the screen now
+  const shown = $derived(
+    (anim?.items ?? []).map((it) => {
+      const f = onScreen(frameAt(it.key)!, view);
+      return { it, ...f };
+    }),
+  );
+  const gone = $derived(t < 1 && anim ? anim.leaving.map((l) => ({ it: l.item, ...onScreen(between(l.from, l.to, ease(t)), view) })) : []);
+  const byKey = $derived(new Map((anim?.items ?? []).map((i) => [i.key, i])));
+  const clusters = $derived(anim ? anim.items.filter((i) => i.cluster).length : 0);
   // a cluster's word drawn once in its neighbourhood: the largest first, none within four marks of one of the same word
   const clusterWords = $derived.by(() => {
     const out = new Map<string, string>();
-    if (!laid) return out;
+    if (!laid || !anim) return out;
     const drawn: { x: number; y: number; word: string }[] = [];
-    const reach = Math.max(4 * laid.size, 96);
-    for (const it of laid.items.filter((i) => i.cluster).sort((a, b) => b.points.length - a.points.length)) {
+    const reach = Math.max(4 * laid.size, 96) / basis.k;
+    for (const it of anim.items.filter((i) => i.cluster).sort((a, b) => b.points.length - a.points.length)) {
       const word = wordOf(it.points);
-      if (!word || drawn.some((d) => d.word === word && Math.hypot(d.x - it.x, d.y - it.y) < reach)) continue;
-      drawn.push({ x: it.x, y: it.y, word });
+      const f = anim.to.get(it.key)!;
+      if (!word || drawn.some((d) => d.word === word && Math.hypot(d.x - f.x, d.y - f.y) < reach)) continue;
+      drawn.push({ x: f.x, y: f.y, word });
       out.set(it.key, word);
     }
     return out;
@@ -96,7 +185,10 @@
   $effect(() => {
     void label;
     void shape;
-    untrack(() => (view = WHOLE));
+    untrack(() => {
+      view = WHOLE;
+      prior = new Map();
+    });
   });
 
   $effect(() => {
@@ -110,13 +202,19 @@
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = box!.getBoundingClientRect();
-      const [cx, cy] = about(e.target, e.clientX - r.left, e.clientY - r.top);
+      const px = e.clientX - r.left;
+      const py = e.clientY - r.top;
+      // one wheel gesture keeps the centre it started about while the pointer stays put, though the marks move under it
+      const same = gesture && e.timeStamp - gesture.at < 400 && Math.hypot(px - gesture.px, py - gesture.py) < 8;
+      const [cx, cy] = same ? [gesture!.cx, gesture!.cy] : about(e.target, px, py);
+      gesture = { at: e.timeStamp, px, py, cx, cy };
       view = zoomAbout(view, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0012)), cx, cy, w, h);
     };
     box.addEventListener('wheel', wheel, { passive: false });
     return () => (ro.disconnect(), box!.removeEventListener('wheel', wheel));
   });
 
+  let gesture: { at: number; px: number; py: number; cx: number; cy: number } | null = null;
   // a zoom over a mark is about its points' place, not where it was pushed to, so it stays in view as it opens
   function about(target: EventTarget | null, x: number, y: number): [number, number] {
     const it = itemAt(target);
@@ -194,9 +292,9 @@
       const x1 = Math.max(brush.x0, brush.x1);
       const y0 = Math.min(brush.y0, brush.y1);
       const y1 = Math.max(brush.y0, brush.y1);
-      if (laid && (x1 - x0 > 4 || y1 - y0 > 4))
+      if (x1 - x0 > 4 || y1 - y0 > 4)
         ontick?.(
-          laid.items.filter((i) => i.x >= x0 && i.x <= x1 && i.y >= y0 && i.y <= y1).flatMap((i) => i.points.map((p) => p.key)),
+          shown.filter((d) => d.x >= x0 && d.x <= x1 && d.y >= y0 && d.y <= y1).flatMap((d) => d.it.points.map((p) => p.key)),
           e.shiftKey || tickTool,
         );
       brush = null;
@@ -216,15 +314,15 @@
   const STEP: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   /** The sound an arrow moves the choice to: the nearest that way, straying sideways counted twice; the top left first. */
   function stepped(dx: number, dy: number): string | undefined {
-    const marks = (laid?.items ?? []).filter((i) => !i.cluster && visible(i));
-    const from = marks.find((i) => i.points[0]!.key === chosen);
-    if (!from) return marks.sort((a, b) => a.y + a.x - (b.y + b.x))[0]?.points[0]!.key;
+    const marks = shown.filter((d) => !d.it.cluster && visible(d));
+    const from = marks.find((d) => d.it.points[0]!.key === chosen);
+    if (!from) return marks.sort((a, b) => a.y + a.x - (b.y + b.x))[0]?.it.points[0]!.key;
     let best: { key: string; score: number } | undefined;
-    for (const i of marks) {
-      const along = (i.x - from.x) * dx + (i.y - from.y) * dy;
-      if (i === from || along <= 0) continue;
-      const score = along + 2 * Math.abs((i.x - from.x) * dy - (i.y - from.y) * dx);
-      if (!best || score < best.score) best = { key: i.points[0]!.key, score };
+    for (const d of marks) {
+      const along = (d.x - from.x) * dx + (d.y - from.y) * dy;
+      if (d === from || along <= 0) continue;
+      const score = along + 2 * Math.abs((d.x - from.x) * dy - (d.y - from.y) * dx);
+      if (!best || score < best.score) best = { key: d.it.points[0]!.key, score };
     }
     return best?.key;
   }
@@ -243,6 +341,64 @@
   }
 </script>
 
+{#snippet mark(d: { it: Item; x: number; y: number; w: number; h: number; o: number }, live: boolean)}
+  {@const it = d.it}
+  {#if it.cluster}
+    {@const r = d.w / 2}
+    {@const colours = ring(it.points)}
+    {@const C = 2 * Math.PI * r}
+    {@const some = it.points.some((p) => ticked(p.key))}
+    <g data-item={live ? it.key : undefined} class="cluster" opacity={d.o}>
+      <circle class="disc" class:some cx={d.x} cy={d.y} {r} />
+      {#each colours as col, i (i)}
+        <circle
+          cx={d.x}
+          cy={d.y}
+          {r}
+          fill="none"
+          stroke={col}
+          stroke-width="3.5"
+          stroke-dasharray="{C / colours.length} {C}"
+          stroke-dashoffset={(-C * i) / colours.length}
+          transform="rotate(-90 {d.x} {d.y})"
+        />
+      {/each}
+      <text class="count" x={d.x} y={d.y + 4} text-anchor="middle">{it.points.length}</text>
+    </g>
+  {:else}
+    {@const p = it.points[0]!}
+    {@const on = ticked(p.key)}
+    {@const big = d.h >= WAVE_FROM}
+    {@const peaks = big && wave ? wave(p.key) : undefined}
+    {@const stops = peaks && shade ? shadeStops(shade(p.key) ?? []) : []}
+    {@const id = `${uid}-${it.key.replace(/[^\w-]/g, '_')}`}
+    <g data-item={live ? it.key : undefined} data-key={live ? p.key : undefined} class="mark" class:chosen={chosen === p.key} opacity={d.o}>
+      {#if on || chosen === p.key}<rect class="halo" x={d.x - d.w / 2 - 4} y={d.y - d.h / 2 - 4} width={d.w + 8} height={d.h + 8} rx={d.h / 2 + 4} />{/if}
+      <rect
+        x={d.x - d.w / 2}
+        y={d.y - d.h / 2}
+        width={d.w}
+        height={d.h}
+        rx={d.h / 2}
+        fill={p.colour}
+        fill-opacity={on ? 0.55 : peaks ? 0.14 : 0.26}
+        stroke={p.colour}
+        stroke-width={0.6 + 2.8 * p.weight}
+      />
+      {#if peaks}
+        {#if stops.length > 1}
+          <defs>
+            <linearGradient {id} gradientUnits="userSpaceOnUse" x1={d.x - d.w / 2} x2={d.x + d.w / 2} y1="0" y2="0">
+              {#each stops as s, i (i)}<stop offset={s.at} stop-color={s.colour} />{/each}
+            </linearGradient>
+          </defs>
+        {/if}
+        <path class="wave" d={wavePath(peaks, d.x, d.y, d.w, d.h)} stroke={stops.length > 1 ? `url(#${id})` : p.colour} />
+      {/if}
+    </g>
+  {/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
   class="atlas"
@@ -251,6 +407,8 @@
   bind:this={box}
   role="figure"
   aria-label={label}
+  data-zoom={view.k}
+  data-moving={t < 1 ? '' : undefined}
   tabindex="0"
   onpointerdown={down}
   onpointermove={move}
@@ -286,83 +444,32 @@
         {/if}
       {/each}
 
-      {#each laid.items as it (it.key)}
-        {#if visible(it)}
-          {#if it.cluster}
-            {@const r = it.w / 2}
-            {@const colours = ring(it.points)}
-            {@const C = 2 * Math.PI * r}
-            {@const some = it.points.some((p) => ticked(p.key))}
-            <g data-item={it.key} class="cluster">
-              <circle class="disc" class:some cx={it.x} cy={it.y} {r} />
-              {#each colours as col, i (i)}
-                <circle
-                  cx={it.x}
-                  cy={it.y}
-                  {r}
-                  fill="none"
-                  stroke={col}
-                  stroke-width="3.5"
-                  stroke-dasharray="{C / colours.length} {C}"
-                  stroke-dashoffset={(-C * i) / colours.length}
-                  transform="rotate(-90 {it.x} {it.y})"
-                />
-              {/each}
-              <text class="count" x={it.x} y={it.y + 4} text-anchor="middle">{it.points.length}</text>
-            </g>
-          {:else}
-            {@const p = it.points[0]!}
-            {@const on = ticked(p.key)}
-            {@const big = it.h >= WAVE_FROM}
-            {@const peaks = big && wave ? wave(p.key) : undefined}
-            {@const stops = peaks && shade ? shadeStops(shade(p.key) ?? []) : []}
-            {@const id = `${uid}-${it.key.replace(/[^\w-]/g, '_')}`}
-            <g data-item={it.key} data-key={p.key} class="mark" class:chosen={chosen === p.key}>
-              {#if on || chosen === p.key}<rect class="halo" x={it.x - it.w / 2 - 4} y={it.y - it.h / 2 - 4} width={it.w + 8} height={it.h + 8} rx={it.h / 2 + 4} />{/if}
-              <rect
-                x={it.x - it.w / 2}
-                y={it.y - it.h / 2}
-                width={it.w}
-                height={it.h}
-                rx={it.h / 2}
-                fill={p.colour}
-                fill-opacity={on ? 0.55 : peaks ? 0.14 : 0.26}
-                stroke={p.colour}
-                stroke-width={0.6 + 2.8 * p.weight}
-              />
-              {#if peaks}
-                {#if stops.length > 1}
-                  <defs>
-                    <linearGradient {id} gradientUnits="userSpaceOnUse" x1={it.x - it.w / 2} x2={it.x + it.w / 2} y1="0" y2="0">
-                      {#each stops as s, i (i)}<stop offset={s.at} stop-color={s.colour} />{/each}
-                    </linearGradient>
-                  </defs>
-                {/if}
-                <path class="wave" d={wavePath(peaks, it.x, it.y, it.w, it.h)} stroke={stops.length > 1 ? `url(#${id})` : p.colour} />
-              {/if}
-            </g>
-          {/if}
-        {/if}
+      <!-- what goes away, under what stays, then what stays -->
+      {#each gone as d (d.it.key)}
+        {#if visible(d)}<g class="going">{@render mark(d, false)}</g>{/if}
+      {/each}
+      {#each shown as d (d.it.key)}
+        {#if visible(d)}{@render mark(d, true)}{/if}
       {/each}
 
       <!-- the names and the clusters' words over every mark, so no mark drawn later covers a name -->
-      {#each laid.items as it (it.key)}
-        {@const word = clusterWords.get(it.key)}
-        {@const p = it.points[0]!}
-        {#if !it.cluster && visible(it)}
+      {#each shown as d (d.it.key)}
+        {@const word = clusterWords.get(d.it.key)}
+        {@const p = d.it.points[0]!}
+        {#if !d.it.cluster && visible(d)}
           {#if shape.kind === 'rows'}
-            {#if it.h >= 14}<text class="name" x={it.x - it.w / 2 + it.h / 2} y={it.y - it.h / 2 - 4}>{p.label}</text>{/if}
-          {:else if it.h >= WAVE_FROM && (shape.kind !== 'grid' || it.w >= 56)}
-            <text class="name" x={nameX(it.x, p.label)} y={it.y + it.h / 2 + 13} text-anchor="middle">{p.label}</text>
+            {#if d.h >= 14}<text class="name" x={d.x - d.w / 2 + d.h / 2} y={d.y - d.h / 2 - 4} opacity={d.o}>{p.label}</text>{/if}
+          {:else if d.h >= WAVE_FROM && (shape.kind !== 'grid' || d.w >= 56)}
+            <text class="name" x={nameX(d.x, p.label)} y={d.y + d.h / 2 + 13} text-anchor="middle" opacity={d.o}>{p.label}</text>
           {/if}
-        {:else if word && visible(it)}<text class="name" x={nameX(it.x, word)} y={it.y + it.h / 2 + 13} text-anchor="middle">{word}</text>{/if}
+        {:else if word && visible(d)}<text class="name" x={nameX(d.x, word)} y={d.y + d.h / 2 + 13} text-anchor="middle" opacity={d.o}>{word}</text>{/if}
       {/each}
 
       {#if brush}
         <rect class="brush" x={Math.min(brush.x0, brush.x1)} y={Math.min(brush.y0, brush.y1)} width={Math.abs(brush.x1 - brush.x0)} height={Math.abs(brush.y1 - brush.y0)} />
       {/if}
     </svg>
-    <span class="read">×{view.k.toFixed(1)} · {laid.items.length} drawn{clusters ? ` · ${clusters} cluster${clusters > 1 ? 's' : ''}` : ''}</span>
+    <span class="read">×{view.k.toFixed(1)} · {shown.length} drawn{clusters ? ` · ${clusters} cluster${clusters > 1 ? 's' : ''}` : ''}</span>
   {/if}
 
   <div class="tools">
@@ -423,6 +530,9 @@
   }
   .mark {
     cursor: pointer;
+  }
+  .going {
+    pointer-events: none;
   }
   .halo {
     fill: none;

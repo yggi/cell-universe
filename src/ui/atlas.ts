@@ -223,10 +223,12 @@ function pairs(ms: readonly Moving[], pad: number): [number, number][] {
 /**
  * Marks pushed free of each other, each pulled back to where it was placed by a spring: up to `rounds` rounds of each
  * mark drawn a share of the way home, then each overlapping pair parted by its depth (shared by their sizes, the
- * smaller moving more), so a round ends with the pairs it saw apart; each held inside `bounds`, when given. Moves the
+ * smaller moving more), so a round ends with the pairs it saw apart; each held inside `bounds` (or the box it gives
+ * that mark), when given. Moves the
  * marks in place.
  */
-export function relax(ms: Moving[], rounds = 48, pad = 2, spring = 0.08, bounds?: { readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number }): void {
+type Box = { readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number };
+export function relax(ms: Moving[], rounds = 48, pad = 2, spring = 0.08, bounds?: Box | ((m: Moving) => Box)): void {
   for (let r = 0; r < rounds; r++) {
     let moved = false;
     // the spring eases off round by round, so the last rounds only part what still overlaps
@@ -246,8 +248,9 @@ export function relax(ms: Moving[], rounds = 48, pad = 2, spring = 0.08, bounds?
     }
     if (bounds)
       for (const m of ms) {
-        m.x = Math.min(Math.max(m.x, bounds.x0 + m.w / 2), Math.max(bounds.x0 + m.w / 2, bounds.x1 - m.w / 2));
-        m.y = Math.min(Math.max(m.y, bounds.y0 + m.h / 2), Math.max(bounds.y0 + m.h / 2, bounds.y1 - m.h / 2));
+        const b = typeof bounds === 'function' ? bounds(m) : bounds;
+        m.x = Math.min(Math.max(m.x, b.x0 + m.w / 2), Math.max(b.x0 + m.w / 2, b.x1 - m.w / 2));
+        m.y = Math.min(Math.max(m.y, b.y0 + m.h / 2), Math.max(b.y0 + m.h / 2, b.y1 - m.h / 2));
       }
     if (!moved) break;
   }
@@ -306,27 +309,59 @@ const centreOf = (g: readonly { readonly x: number; readonly y: number }[]) => [
  * from their place, all shrink a step, down to `CROWD_SIZE`, and relax again; past it, what still overlaps (or strayed)
  * is made one cluster with what it meets (or its nearest), and laid out again.
  */
-export function scatter(points: readonly AtlasPoint[], view: View, w: number, h: number, max = 120, pxPerSecond = 0.5): Laid {
+export function scatter(
+  points: readonly AtlasPoint[],
+  view: View,
+  w: number,
+  h: number,
+  max = 120,
+  pxPerSecond = 0.5,
+  prior?: ReadonlyMap<string, readonly [number, number]>,
+): Laid {
   const k = view.k;
-  // the screen in the atlas's px at this zoom, with a margin so marks entering it are laid out with their neighbours
-  const x0 = -view.x - w * 0.15;
-  const x1 = -view.x + w * 1.15;
-  const y0 = -view.y - h * 0.15;
-  const y1 = -view.y + h * 1.15;
+  // the screen in the atlas's px at this zoom, with a margin (`REACH`) so a layout held while the view moves a little
+  // (`nextBasis`) still covers the screen, and marks entering it are laid out with their neighbours
+  const x0 = -view.x - w * REACH;
+  const x1 = -view.x + w * (1 + REACH);
+  const y0 = -view.y - h * REACH;
+  const y1 = -view.y + h * (1 + REACH);
+  // how much more of the atlas the margin lays out than the screen shows, so the cap and the sizes are the screen's
+  const within = (a0: number, a1: number, b: number) => Math.max(1, Math.min(a1, b) - Math.max(a0, 0));
+  const share = (within(x0, x1, w * k) * within(y0, y1, h * k)) / (within(-view.x, w - view.x, w * k) * within(-view.y, h - view.y, h * k));
   type Near = { readonly p: AtlasPoint; readonly x: number; readonly y: number };
   const at = (p: AtlasPoint): Near => {
     const [bx, by] = placed(p, SCATTER, w, h);
     return { p, x: bx * k, y: by * k };
   };
   const near = points.map(at).filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
-  const groups = grouped(near, max, w, h);
-  // the atlas's box at this zoom, clear of the tools (at its right, or on a phone in a row at its foot) and a name under its foot
-  const inside = w < NARROW ? { x0: 4, x1: w * k - 4, y0: 4, y1: h * k - 44 } : { x0: 4, x1: w * k - 44, y0: 4, y1: h * k - 18 };
-  let size = Math.min(MARK_SIZE.max, Math.max(MARK_SIZE.min, Math.sqrt((w * h) / Math.max(1, groups.length)) * 0.45));
+  const groups = grouped(near, Math.round(max * share), w, h);
+  // the atlas's box at this zoom, clear of the tools (at its right, or on a phone in a row at its foot) and a name under
+  // its foot; a mark whose place is on the screen held on the screen too, so one pushed by its neighbours never leaves
+  // the view that shows its place
+  const [right, foot] = w < NARROW ? [4, 44] : [44, 18];
+  const atlasBox = { x0: 4, x1: w * k - right, y0: 4, y1: h * k - foot };
+  const screenBox = {
+    x0: Math.max(atlasBox.x0, -view.x + 4),
+    x1: Math.min(atlasBox.x1, -view.x + w - right),
+    y0: Math.max(atlasBox.y0, -view.y + 4),
+    y1: Math.min(atlasBox.y1, -view.y + h - foot),
+  };
+  const inside = (m: Moving) => (m.ax >= screenBox.x0 && m.ax <= screenBox.x1 && m.ay >= screenBox.y0 && m.ay <= screenBox.y1 ? screenBox : atlasBox);
+  let size = Math.min(MARK_SIZE.max, Math.max(MARK_SIZE.min, Math.sqrt((w * h * share) / Math.max(1, groups.length)) * 0.45));
   const floor = Math.min(size, Math.max(MARK_SIZE.min, CROWD_SIZE));
+  // a mark starts as far from its place as its points' marks stood from theirs in the layout before, so a layout
+  // follows the one it replaces, at any zoom
+  const before = (g: readonly Near[]): readonly [number, number] | undefined => {
+    const at = g.flatMap((n) => {
+      const d = prior?.get(n.p.key);
+      return d ? [[n.x + d[0], n.y + d[1]] as const] : [];
+    });
+    return at.length ? [at.reduce((s, a) => s + a[0], 0) / at.length, at.reduce((s, a) => s + a[1], 0) / at.length] : undefined;
+  };
   const mark = (g: readonly Near[], x?: number, y?: number): Moving => {
     const [ax, ay] = centreOf(g);
-    const from = { x: x ?? ax, y: y ?? ay, ax, ay };
+    const was = x === undefined ? before(g) : undefined;
+    const from = { x: x ?? was?.[0] ?? ax, y: y ?? was?.[1] ?? ay, ax, ay };
     if (g.length === 1) return { ...from, h: size, w: Math.min(w * 0.7, Math.max(size, g[0]!.p.seconds * pxPerSecond * k)), points: [g[0]!.p] };
     const d = Math.min(MARK_SIZE.max * 1.3, Math.max(20, size * (0.9 + 0.12 * Math.log2(g.length))));
     return { ...from, w: d, h: d, points: g.map((n) => n.p) };
@@ -428,11 +463,100 @@ export function grid(points: readonly AtlasPoint[], shape: Extract<Shape, { kind
   return { items, cells, size: d };
 }
 
-/** The points laid out in their shape, in a view. */
-export function layout(points: readonly AtlasPoint[], shape: Shape, view: View, w: number, h: number): Laid {
+/**
+ * The points laid out in their shape, in a view; a scatter's marks started as far from their places as `prior` says
+ * each point's mark stood from its own before, px (`priorOf`).
+ */
+export function layout(points: readonly AtlasPoint[], shape: Shape, view: View, w: number, h: number, prior?: ReadonlyMap<string, readonly [number, number]>): Laid {
   if (shape.kind === 'rows') return rows(points, shape, view, w, h);
   if (shape.kind === 'grid') return grid(points, shape, view, w, h);
-  return scatter(points, view, w, h, shape.max, shape.pxPerSecond);
+  return scatter(points, view, w, h, shape.max, shape.pxPerSecond, prior);
+}
+
+/** How far each point's mark stands from the point's place in a layout made at `basis`, px: the next one's `prior`. */
+export function priorOf(laid: Laid, basis: View, w: number, h: number): Map<string, readonly [number, number]> {
+  const out = new Map<string, readonly [number, number]>();
+  for (const it of laid.items)
+    for (const p of it.points) {
+      const [x, y] = toScreen(p, basis, w, h);
+      out.set(p.key, [it.x - x, it.y - y]);
+    }
+  return out;
+}
+
+/** How far past the screen a scatter is laid out, in screens. */
+export const REACH = 0.35;
+/** How far the view moves before a scatter is laid out again: a zoom by this factor either way, a pan by this share of the screen. */
+export const HOLD = { zoom: 1.25, pan: 0.15 } as const;
+
+/**
+ * The view a scatter is laid out at, given the one it was last laid out at (`basis`) and the one shown: kept while the
+ * view zooms less than `HOLD.zoom` either way and pans less than `HOLD.pan` of the screen, so a mark doesn't split
+ * and merge back as a zoom wavers about where it would; the view shown once past it, and the whole atlas always.
+ */
+export function nextBasis(basis: View, view: View, w: number, h: number): View {
+  if (view.k === basis.k && view.x === basis.x && view.y === basis.y) return basis;
+  if (view.k === 1 || Math.abs(Math.log(view.k / basis.k)) >= Math.log(HOLD.zoom)) return view;
+  const cx = (v: View) => (w / 2 - v.x) / v.k;
+  const cy = (v: View) => (h / 2 - v.y) / v.k;
+  return Math.abs(cx(view) - cx(basis)) * view.k > w * HOLD.pan || Math.abs(cy(view) - cy(basis)) * view.k > h * HOLD.pan ? view : basis;
+}
+
+/** A mark as drawn while it moves: its centre in the atlas's px at the whole atlas, its size in px, its opacity. */
+export interface Frame {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly o: number;
+}
+
+/** A laid-out mark's frame, from the view it was laid out at. */
+export const frameOf = (it: Item, basis: View): Frame => ({ x: (it.x - basis.x) / basis.k, y: (it.y - basis.y) / basis.k, w: it.w, h: it.h, o: 1 });
+
+/** Between two frames, `t` 0 to 1. */
+export const between = (a: Frame, b: Frame, t: number): Frame => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+  w: a.w + (b.w - a.w) * t,
+  h: a.h + (b.h - a.h) * t,
+  o: a.o + (b.o - a.o) * t,
+});
+
+/** A frame on the screen, in `view`. */
+export const onScreen = (f: Frame, view: View): Frame => ({ ...f, x: f.x * view.k + view.x, y: f.y * view.k + view.y });
+
+/**
+ * From one layout to the next: where each new mark starts (where it was; else where the mark that held its first point
+ * was, emerging from it, faded in if that mark stays; else where it goes, faded in) and each mark that goes away, moving
+ * into the mark that now holds its first point (or where it was) as it fades out. `now` holds the frames drawn now.
+ */
+export function transition(
+  now: ReadonlyMap<string, Frame>,
+  old: readonly Item[],
+  items: readonly Item[],
+  to: ReadonlyMap<string, Frame>,
+): { readonly from: Map<string, Frame>; readonly leaving: { readonly item: Item; readonly from: Frame; readonly to: Frame }[] } {
+  const was = new Map<string, string>();
+  for (const it of old) for (const p of it.points) was.set(p.key, it.key);
+  const is = new Map<string, string>();
+  for (const it of items) for (const p of it.points) is.set(p.key, it.key);
+  const from = new Map<string, Frame>();
+  for (const it of items) {
+    const target = to.get(it.key)!;
+    const same = now.get(it.key);
+    const ownerKey = was.get(it.points[0]!.key);
+    const owner = ownerKey !== undefined ? now.get(ownerKey) : undefined;
+    from.set(it.key, same ?? (owner ? (to.has(ownerKey!) ? { ...owner, w: target.w, h: target.h, o: 0 } : owner) : { ...target, o: 0 }));
+  }
+  const leaving = old
+    .filter((it) => !to.has(it.key) && now.has(it.key))
+    .map((it) => {
+      const f = now.get(it.key)!;
+      const into = to.get(is.get(it.points[0]!.key) ?? '');
+      return { item: it, from: f, to: into ? { ...into, w: f.w, h: f.h, o: 0 } : { ...f, o: 0 } };
+    });
+  return { from, leaving };
 }
 
 /**
