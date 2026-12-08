@@ -1,16 +1,20 @@
 <script lang="ts">
-  // The time rail under the waveform (cell-universe decision 100): the seconds along it, and each vertical mark's handle, its time on
-  // it, dragged along the time, its × taking it off. A tap on the rail chops there; a tab at either end is dragged in to
-  // make a mark from that side, the first from a side a trim. Keys on a focused handle: the arrows move it (Shift by
-  // more), Delete takes it off. Seconds throughout, on the same view as the pictures above and below it.
+  // The time rail under the waveform (cell-universe decisions 100 and 110): the seconds along it, and each vertical mark's handle, its
+  // time on it, dragged along the time, its × taking it off. A tap on the rail works as the level rail's: near the
+  // trim's start or end it trims, in between it chops (what it makes is the app's: cell-universe's `timeTap`), the
+  // trim's span saying so in its place. Keys on a focused handle: the arrows move it (Shift by more), Delete takes it
+  // off. Seconds throughout, on the same view as the pictures above and below it.
   import { nudgeOf } from './keys';
   import { niceTicks, timeScale } from './scale';
+  import RailHints from './RailHints.svelte';
 
   let {
     view,
     duration,
     marks,
     format,
+    trim,
+    near = 0.25,
     onadd,
     onmove,
     onremove,
@@ -21,7 +25,11 @@
     /** Seconds, in order. */
     marks: readonly number[];
     format: (s: number) => string;
-    onadd: (at: number, side?: 'start' | 'end') => void;
+    /** The trim, s: its zones said along it while no mark is inside it. */
+    trim?: readonly [number, number] | undefined;
+    /** The share of the trim either end a tap trims. */
+    near?: number;
+    onadd: (at: number) => void;
     onmove: (i: number, at: number) => void;
     onremove: (i: number) => void;
   } = $props();
@@ -39,8 +47,8 @@
   const covered = (x: number) => marks.some((m) => x - px(m) > -36 && x - px(m) < 100);
   const tickWord = (t: number) => (ticks.step < 1 ? `${+t.toFixed(3)}` : `${+t.toFixed(0)}`);
 
-  // one pointer at a time: a handle held, a tab dragged in, or a tap on the rail
-  let held = $state<{ kind: 'mark'; i: number; id: number } | { kind: 'side'; side: 'start' | 'end'; id: number; at: number; x0: number; moved: boolean } | undefined>();
+  // one pointer at a time: a handle held, or a tap on the rail
+  let held = $state<{ i: number; id: number } | undefined>();
   let tap: { id: number; x: number } | undefined;
   /** The mark last grabbed or focused: shown whole (its time, its ×) though its room is short. */
   let active = $state<number | undefined>(undefined);
@@ -53,26 +61,14 @@
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     (e.currentTarget as HTMLElement).focus({ preventScroll: true });
-    held = { kind: 'mark', i, id: e.pointerId };
+    held = { i, id: e.pointerId };
     active = i;
   }
-  function fromSide(e: PointerEvent, side: 'start' | 'end') {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    held = { kind: 'side', side, id: e.pointerId, at: secOf(e.clientX), x0: e.clientX, moved: false };
-  }
   function drag(e: PointerEvent) {
-    if (!held || held.id !== e.pointerId) return;
-    if (held.kind === 'mark') onmove(held.i, secOf(e.clientX));
-    else held = { ...held, at: secOf(e.clientX), moved: held.moved || Math.abs(e.clientX - held.x0) > 6 };
+    if (held?.id === e.pointerId) onmove(held.i, secOf(e.clientX));
   }
   function release(e: PointerEvent) {
-    if (!held || held.id !== e.pointerId) return;
-    const h = held;
-    held = undefined;
-    if (h.kind === 'side' && h.moved && h.at > 0 && h.at < duration) onadd(h.at, h.side);
+    if (held?.id === e.pointerId) held = undefined;
   }
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
@@ -99,14 +95,22 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (a pointer's way to chop; the keys chop with C) -->
-<div class="rail" bind:this={rail} bind:clientWidth={width} onpointerdown={down} onpointerup={up} onpointercancel={() => (tap = undefined)} title="Tap to chop here">
+<div
+  class="rail"
+  bind:this={rail}
+  bind:clientWidth={width}
+  onpointerdown={down}
+  onpointerup={up}
+  onpointercancel={() => (tap = undefined)}
+  title="Tap: a trim near either end, a chop between"
+>
   {#each ticks.list as t (t)}
     <span class="tick" style:left="{px(t)}px">
       {#if !covered(px(t))}<span class="tw">{tickWord(t)}</span>{/if}
     </span>
   {/each}
-  {#if !marks.length}
-    <span class="empty" aria-hidden="true"><span>click here to chop · drag a mark in from either end to trim</span></span>
+  {#if trim && !marks.some((m) => m > trim[0] && m < trim[1])}
+    <RailHints x0={Math.max(0, px(trim[0]))} x1={Math.min(width, px(trim[1]))} words={['trim', 'chop', 'trim']} {near} one="chop" />
   {/if}
   {#each marks as m, i (i)}
     {#if shown(m)}
@@ -145,31 +149,6 @@
       </div>
     {/if}
   {/each}
-  {#if held?.kind === 'side' && held.moved}
-    <div class="ghost-mark" style:left="{px(held.at)}px"><span class="time">{format(held.at)}</span></div>
-  {/if}
-  <div
-    class="side start"
-    role="button"
-    tabindex="-1"
-    aria-label="Drag in a mark from the start"
-    title="Drag in: the first from this side trims"
-    onpointerdown={(e) => fromSide(e, 'start')}
-    onpointermove={drag}
-    onpointerup={release}
-    onpointercancel={release}
-  ></div>
-  <div
-    class="side end"
-    role="button"
-    tabindex="-1"
-    aria-label="Drag in a mark from the end"
-    title="Drag in: the first from this side trims"
-    onpointerdown={(e) => fromSide(e, 'end')}
-    onpointermove={drag}
-    onpointerup={release}
-    onpointercancel={release}
-  ></div>
 </div>
 
 <style>
@@ -186,23 +165,6 @@
     font: 600 10px/1 var(--cell-ui-mono);
     font-variant-numeric: tabular-nums;
   }
-  .empty {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-    font: 500 10px/1 var(--cell-ui-sans);
-    color: var(--cell-ui-faint);
-  }
-  .empty span {
-    /* on a ground of its own, over the ticks' words it would cross */
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: var(--cell-ui-panel, var(--cell-ui-field));
-    box-shadow: 0 0 0 1px var(--cell-ui-line);
-  }
   .tick {
     position: absolute;
     top: 0;
@@ -217,8 +179,7 @@
     color: var(--cell-ui-faint);
     white-space: nowrap;
   }
-  .mark,
-  .ghost-mark {
+  .mark {
     position: absolute;
     top: 0;
     bottom: 0;
@@ -227,8 +188,7 @@
     gap: 2px;
     z-index: 1;
   }
-  .handle,
-  .ghost-mark .time {
+  .handle {
     display: flex;
     align-items: center;
     height: 18px;
@@ -253,10 +213,6 @@
   .handle:focus-visible {
     box-shadow: 0 0 0 2px var(--cell-ui-accent);
   }
-  .ghost-mark {
-    opacity: 0.7;
-    pointer-events: none;
-  }
   .x {
     min-height: 0;
     width: 16px;
@@ -276,46 +232,7 @@
     background: var(--cell-ui-hover);
     color: var(--cell-ui-danger, var(--cell-ui-text));
   }
-  .side {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 14px;
-    z-index: 2;
-    cursor: col-resize;
-    touch-action: none;
-    background: color-mix(in srgb, var(--cell-ui-cool) 30%, var(--cell-ui-field));
-  }
-  .side::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: 0;
-    height: 0;
-    margin-top: -4px;
-    border: 4px solid transparent;
-  }
-  .side.start {
-    left: 0;
-  }
-  .side.start::after {
-    left: 4px;
-    border-left-color: var(--cell-ui-cool);
-  }
-  .side.end {
-    right: 0;
-  }
-  .side.end::after {
-    right: 4px;
-    border-right-color: var(--cell-ui-cool);
-  }
-  .side:hover {
-    background: color-mix(in srgb, var(--cell-ui-cool) 50%, var(--cell-ui-field));
-  }
   @media (pointer: coarse) {
-    .side {
-      width: 24px;
-    }
     .handle {
       height: 26px;
     }

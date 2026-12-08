@@ -17,11 +17,23 @@
     readonly from: number;
     /** Seconds ago it ended; 0 while it sounds. */
     readonly to: number;
-    readonly tone?: 'held' | 'soon' | 'gone' | 'kept';
+    readonly tone?: 'held' | 'soon' | 'gone' | 'kept' | 'limbo';
+    /** Whether it is kept, or dropped as the history lets it go: a drop drawn thin and dashed, warning as it nears the edge. */
+    readonly keep?: boolean;
     readonly label?: string;
     readonly name?: string;
     readonly chosen?: boolean;
     readonly open?: boolean;
+  }
+  /** A slice the history let go that stays in view at the left (its keep area): kept, or in limbo while chosen. */
+  export interface FlowKept {
+    readonly key: string | number;
+    /** Its peaks, a min and a max a block. */
+    readonly minmax: Float32Array;
+    readonly tone: 'kept' | 'limbo';
+    readonly label?: string;
+    readonly name?: string;
+    readonly chosen?: boolean;
   }
   export type FlowClip = 'input' | 'gain' | null;
 </script>
@@ -33,7 +45,9 @@
   // (the slices) in their standings; the meter at the far right, so everything flows the one way. Levels are drawn by
   // their decibels mirrored about the middle (`levels.ts`), so the trigger is one line across the scope, the history and
   // the meter, dragged from any of them. The meter runs from blue (silent) through green and amber to red (clipping),
-  // says its level in dB and latches a clip: the input's own, or only the gain's.
+  // says its level in dB and latches a clip: the input's own, or only the gain's. The slices kept that the history has
+  // let go stay at its left, side by side, the history starting on their right (decision 110); held, the history stands
+  // still and says so while the scope and the meter run on.
   import { onMount } from 'svelte';
   import { clamp } from './num';
   import { follow } from './pointer';
@@ -46,6 +60,8 @@
     history,
     seconds,
     spans = [],
+    kept = [],
+    paused = false,
     writing,
     trigger = $bindable(null),
     range = [-60, -6],
@@ -63,6 +79,10 @@
     /** The history's span, seconds: its left edge. */
     seconds: number;
     spans?: readonly FlowSpan[];
+    /** The keep area: slices let go by the history that stay in view, oldest first. */
+    kept?: readonly FlowKept[];
+    /** The history held still: nothing goes into it. */
+    paused?: boolean;
     /** Seconds ago a take under way began: shaded to now. */
     writing?: number | undefined;
     /** The trigger, dBFS, or null for none; dragged on its line. */
@@ -85,13 +105,17 @@
   let height = $state(0);
   /** The history's width: what the scope leaves. */
   const scopeW = $derived(Math.max(48, Math.round(width * (compact ? 0.16 : 0.2))));
-  const histW = $derived(Math.max(0, width - scopeW));
+  /** The keep area's width: a cell a slice kept, up to 64 px each and a third of the field at most. */
+  const keepW = $derived(kept.length ? Math.round(Math.min((width - scopeW) / 3, kept.length * (compact ? 24 : 64))) : 0);
+  const cellW = $derived(kept.length ? keepW / kept.length : 0);
+  const histW = $derived(Math.max(0, width - scopeW - keepW));
   const mid = $derived(height / 2);
-  const x = (age: number) => xOfAge(age, seconds, histW);
+  const x = (age: number) => keepW + xOfAge(age, seconds, histW);
   const placed = $derived(
     spans.map((s) => {
-      const a = x(s.from);
-      const b = s.to <= 0 ? histW : x(s.to);
+      // clear of the keep area: what the history is letting go is cut at its left edge
+      const a = Math.max(keepW, x(s.from));
+      const b = s.to <= 0 ? keepW + histW : x(s.to);
       return { s, left: a, width: Math.max(3, b - a) };
     }),
   );
@@ -99,10 +123,10 @@
   const ticks = $derived.by(() => {
     if (compact) return [];
     const out: { t: number; at: number }[] = [];
-    let last = histW - 56;
+    let last = keepW + histW - 56;
     for (const t of ticksIn(seconds)) {
       const at = x(t);
-      if (at <= last - 44 && at > 24) ((last = at), out.push({ t, at }));
+      if (at <= last - 44 && at > keepW + 24) ((last = at), out.push({ t, at }));
     }
     return out;
   });
@@ -195,9 +219,26 @@
           let top = 0;
           for (let b = b0; b <= b1; b++) top = Math.max(top, Math.abs(hst.minmax[b * 2]!), Math.abs(hst.minmax[b * 2 + 1]!));
           const h = reach(dbOf(top)) * m;
+          if (h > 0.5) g.fillRect(keepW + px, m - h, 1, h * 2);
+        }
+      }
+      // the keep area: each slice kept squeezed into its cell, the loudest of its blocks a column
+      for (let i = 0; i < kept.length; i++) {
+        const k = kept[i]!;
+        const n = k.minmax.length / 2;
+        const x0 = Math.round(i * cellW);
+        const x1 = Math.round((i + 1) * cellW) - 2;
+        g.fillStyle = k.tone === 'limbo' ? tone.danger : tone.text;
+        for (let px = x0; px < x1 && n; px++) {
+          const a = Math.floor(((px - x0) / (x1 - x0)) * n);
+          const b = Math.max(a + 1, Math.floor(((px - x0 + 1) / (x1 - x0)) * n));
+          let top = 0;
+          for (let j = a; j < b && j < n; j++) top = Math.max(top, Math.abs(k.minmax[j * 2]!), Math.abs(k.minmax[j * 2 + 1]!));
+          const h = reach(dbOf(top)) * m;
           if (h > 0.5) g.fillRect(px, m - h, 1, h * 2);
         }
       }
+      if (keepW) ((g.fillStyle = tone.faint), g.fillRect(keepW - 1, 0, 1, height));
       // the scope: the last few milliseconds, drawn fast and bright
       if (source) {
         const want = Math.min(32768, Math.max(64, Math.round((scopeMs / 1000) * source.sampleRate)));
@@ -219,12 +260,12 @@
           }
           const yHi = m - heightOf(hi) * m;
           const yLo = m - heightOf(lo) * m;
-          g.fillRect(histW + px, yHi, 1, Math.max(1, yLo - yHi));
+          g.fillRect(keepW + histW + px, yHi, 1, Math.max(1, yLo - yHi));
         }
       }
       // where the history meets the scope: now
       g.fillStyle = tone.faint;
-      g.fillRect(histW, 0, 1, height);
+      g.fillRect(keepW + histW, 0, 1, height);
     }
     function drawBar(now: number, held: number) {
       const f = fit(bar);
@@ -265,13 +306,31 @@
     <canvas class="pic" bind:this={pic} aria-hidden="true"></canvas>
     {#if seconds > 0 && histW > 0}
       <!-- what is about to be let go: the oldest quarter, shaded amber -->
-      <span class="old" style:width="{x(seconds * 0.75)}px" aria-hidden="true"></span>
+      <span class="old" style:left="{keepW}px" style:width="{x(seconds * 0.75) - keepW}px" aria-hidden="true"></span>
       {#if writing !== undefined}<span class="writing" style:left="{x(writing)}px" style:right="0" aria-hidden="true"></span>{/if}
     {/if}
+    {#each kept as k, i (k.key)}
+      <button
+        type="button"
+        class="span kept-cell {k.tone}"
+        class:chosen={k.chosen}
+        style:left="{i * cellW}px"
+        style:width="{Math.max(3, cellW - 2)}px"
+        tabindex={compact ? -1 : 0}
+        aria-label="{k.label ? `Slice ${k.label}` : 'A slice'} {k.tone === 'limbo' ? 'in limbo: dropped once another is chosen' : 'kept'}{k.name ? `, ${k.name}` : ''}"
+        title={k.tone === 'limbo' ? `${k.name ?? 'This slice'}: gone from the buffer, held while chosen; keep it or it is dropped` : k.name}
+        onclick={() => onchoose?.(k.key)}
+      >
+        {#if k.label && cellW > 14}<b>{k.label}</b>{/if}
+      </button>
+    {/each}
+    {#if !compact && keepW > 40}<span class="keep-word" style:width="{keepW}px" aria-hidden="true">kept</span>{/if}
+    {#if paused && histW > 0}<span class="held-word" style:left="{keepW}px" style:width="{histW}px" aria-hidden="true">held</span>{/if}
     {#each placed as p (p.s.key)}
       <button
         type="button"
         class="span {p.s.tone ?? 'held'}"
+        class:drop={p.s.keep === false}
         class:chosen={p.s.chosen}
         class:open={p.s.open}
         style:left="{p.left}px"
@@ -285,7 +344,7 @@
       </button>
     {/each}
     {#each ticks as tk (tk.t)}<span class="tick" style:left="{tk.at}px" aria-hidden="true">−{ageWord(tk.t)}</span>{/each}
-    {#if !compact}<span class="now-word" style:left="{histW}px" aria-hidden="true">now</span>{/if}
+    {#if !compact}<span class="now-word" style:left="{keepW + histW}px" aria-hidden="true">now</span>{/if}
     {#if trigger !== null}
       <!-- svelte-ignore a11y_no_static_element_interactions (the line is the slider's pointer reach; the slider is the handle) -->
       <div class="line up" style:top="{mid - trigY}px" onpointerdown={dragFrom}></div>
@@ -415,6 +474,55 @@
   .span.chosen {
     border-width: 2px;
     color: var(--cell-ui-text);
+  }
+  /* a slice to be dropped: dashed and see-through; near the edge striped amber and beating, so it is seen going */
+  .span.drop {
+    border-style: dashed;
+    background: transparent;
+  }
+  .span.drop.soon {
+    background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--cell-ui-look) 22%, transparent) 0 5px, transparent 5px 10px);
+    animation: going 1s ease-in-out infinite alternate;
+  }
+  .span.limbo {
+    border: 2px dashed var(--cell-ui-danger);
+    color: var(--cell-ui-danger);
+    background: color-mix(in srgb, var(--cell-ui-danger) 12%, transparent);
+    animation: going 0.8s ease-in-out infinite alternate;
+  }
+  .kept-cell {
+    top: 1.1rem;
+  }
+  @keyframes going {
+    to {
+      opacity: 0.45;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .span.drop.soon,
+    .span.limbo {
+      animation: none;
+    }
+  }
+  .keep-word,
+  .held-word {
+    position: absolute;
+    top: 0.15rem;
+    text-align: center;
+    font: 600 0.6rem var(--cell-ui-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cell-ui-faint);
+    pointer-events: none;
+  }
+  .keep-word {
+    left: 0;
+  }
+  .held-word {
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.8rem;
+    color: var(--cell-ui-cool);
   }
   .tick,
   .now-word {

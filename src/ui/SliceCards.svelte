@@ -20,8 +20,10 @@
     readonly tags?: ReadonlySet<string>;
     /** Left out: not saved. */
     readonly off?: boolean;
-    /** How a rolling buffer holds it. */
-    readonly standing?: 'held' | 'soon' | 'gone' | 'kept';
+    /** How a rolling buffer holds it: `limbo` gone from it but held while chosen. */
+    readonly standing?: 'held' | 'soon' | 'gone' | 'kept' | 'limbo';
+    /** A recorder's word on it: kept, or dropped as its buffer lets it go. */
+    readonly keep?: boolean;
     /** A word on where it stands, after its facts. */
     readonly says?: string;
     /** Still sounding: its end not yet found. */
@@ -51,6 +53,7 @@
     ontag,
     onoff,
     onkeep,
+    ontoggle,
   }: {
     slices: readonly SliceCard[];
     /** The card chosen, by its place. */
@@ -66,10 +69,12 @@
     ontag?: (i: number, tag: string) => void;
     onoff?: (i: number) => void;
     onkeep?: (i: number) => void;
+    /** A recorder's keep or drop, one toggle a card. */
+    ontoggle?: (i: number) => void;
   } = $props();
 
   const len = (s: number) => (s >= 1 ? `${s.toFixed(2)} s` : `${Math.round(s * 1000)} ms`);
-  const WORD = { held: 'held', soon: 'soon let go', gone: 'let go', kept: 'kept' } as const;
+  const WORD = { held: 'held', soon: 'soon let go', gone: 'let go', kept: 'kept', limbo: 'in limbo' } as const;
   let strip = $state<HTMLDivElement>();
   // the chosen card kept in view as it changes, by a key, a pad or a tap on the picture
   $effect(() => {
@@ -88,7 +93,16 @@
 <div class="cards" class:tagged={!!ontag} bind:this={strip} role="list" aria-label={label}>
   {#each slices as s, i (s.key)}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (a tap anywhere on a card chooses it; its own buttons do by key) -->
-    <div class="card {s.standing ?? ''}" class:sel={selected === i} class:off={s.off} class:open={s.open} role="listitem" data-slice={i} onclick={() => onchoose?.(i)}>
+    <div
+      class="card {s.standing ?? ''}"
+      class:drop={s.keep === false}
+      class:sel={selected === i}
+      class:off={s.off}
+      class:open={s.open}
+      role="listitem"
+      data-slice={i}
+      onclick={() => onchoose?.(i)}
+    >
       <div class="top">
         <button class="play" onclick={() => onplay(i)} aria-label="Hear slice {i + 1}" title="Hear it{i < 9 ? ` (${i + 1})` : ''}" disabled={s.standing === 'gone'}>
           <Glyph shape="play" /><b>{i + 1}</b>
@@ -110,6 +124,25 @@
         {/if}
         {#if onoff}
           <input type="checkbox" checked={!s.off} onchange={() => onoff(i)} aria-label="Keep slice {i + 1}" title={s.off ? 'Left out: not saved' : 'Kept: saved as a page'} />
+        {/if}
+        {#if ontoggle}
+          <button
+            class="toggle"
+            class:keeping={s.keep}
+            aria-pressed={!!s.keep}
+            onclick={(e) => (e.stopPropagation(), ontoggle(i))}
+            disabled={s.standing === 'gone'}
+            aria-label="Slice {i + 1}: {s.keep ? 'kept, press to drop it' : 'dropped as the buffer lets it go, press to keep it'}"
+            title={s.keep
+              ? s.standing === 'kept'
+                ? 'Kept: press to drop it (asks first)'
+                : 'Kept once it ends: press to drop it'
+              : s.standing === 'gone'
+                ? 'Left the buffer'
+                : 'Dropped as the buffer lets it go: press to keep it'}
+          >
+            {s.keep ? 'Keep' : 'Drop'}
+          </button>
         {/if}
         {#if onkeep}
           <button
@@ -209,6 +242,34 @@
   }
   .card.kept {
     background: var(--cell-ui-accent-soft);
+  }
+  /* a slice to be dropped: thin and dashed, amber as the buffer is about to let it go; in limbo red */
+  .card.drop {
+    border-style: dashed;
+  }
+  .card.drop.soon {
+    background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--cell-ui-look) 14%, transparent) 0 6px, transparent 6px 12px);
+  }
+  .card.limbo {
+    border: 1px dashed var(--cell-ui-danger);
+  }
+  .card.limbo .says {
+    color: var(--cell-ui-danger);
+  }
+  .toggle {
+    flex: none;
+    min-height: var(--cell-ui-ctl-s);
+    padding: 0 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 650;
+    border-style: dashed;
+    color: var(--cell-ui-soft);
+  }
+  .toggle.keeping {
+    border-style: solid;
+    border-color: var(--cell-ui-text);
+    background: var(--cell-ui-accent-soft);
+    color: var(--cell-ui-text);
   }
   .top {
     display: flex;

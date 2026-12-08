@@ -31,8 +31,8 @@
   // under the waveform, the spectrum of what plays, or a harmonograph tuned to the selection's pitch and a fifth.
   // In its sheet (decision 082) nothing scrolls: the pictures take what is left over by the tools above them, the
   // slices' legend, a panel of tabs (the edit, the slices, the effect, what changed) and the keeping always at its foot.
-  // Trim and chop are one (decision 100): vertical marks cut the take into sections, made by a tap on the time rail or
-  // dragged in from its ends (the first from a side a trim), each section a slice or dead on the strip under the
+  // Trim and chop are one (decisions 100 and 110): vertical marks cut the take into sections, made by a tap on the time
+  // rail, a trim near the trim's ends and a chop between, as the level rail's tap fades and ducks, each section a slice or dead on the strip under the
   // pictures; the hull's points made by a tap on the level rail above them, a fade near a slice's ends and a duck in
   // between; every mark and point taken off by its ×. The hull's control points are one kind (decision 104): each
   // slice's edges locked to its marks and moved in level alone, silent for a fade, and points between them; the
@@ -80,6 +80,7 @@
     toggle,
     trimmed,
     trimOf,
+    timeTap,
     whole,
     readStereo,
     channelsSaid,
@@ -106,7 +107,8 @@
   } from '../core';
   import { bouncedThrough, renderedThrough } from '../web/effect';
   import { keepPeaks } from '../web/peaks';
-  import { play, playbackTap, playhead, stop } from './audio';
+  import { play, playbackTap, playhead, seek, stop } from './audio';
+  import { playback } from './playback.svelte';
   import { dialogs } from './dialogs.svelte';
   import { pictures } from './pictures.svelte';
   import { settings } from './settings.svelte';
@@ -503,8 +505,15 @@
     press = undefined;
     if (p?.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const f = frameOf(view[0] + ((e.clientX - r.left) / r.width) * (view[1] - view[0]));
+    const t = view[0] + ((e.clientX - r.left) / r.width) * (view[1] - view[0]);
+    const f = frameOf(t);
     const k = slicesNow.findIndex((q) => f >= q.from && f < q.to);
+    // while it plays, a tap moves the playhead there: within what plays at once, on another slice by playing it from there
+    if (at !== undefined && playback.playing(playKey)) {
+      if (seek(t)) return void (k >= 0 && (selected = k));
+      if (k >= 0) return hearSlice(k, sec(f - slicesNow[k]!.from));
+      if (!chopped && f >= start && f < end && !edited.reverse) return void hear(edited, sec(f - start));
+    }
     selected = k < 0 ? undefined : k;
   }
   const CURVE_NAMES: Record<Curve, string> = { linear: 'Linear', power: 'Equal power', exp: 'Exponential', log: 'Logarithmic', s: 'S-curve', hold: 'Hold' };
@@ -613,9 +622,20 @@
     if (selected !== undefined && selected >= ranges.length) selected = ranges.length ? ranges.length - 1 : undefined;
   });
   const selectedSpan = $derived(selected !== undefined ? slicesNow[selected] : undefined);
+  // while it plays, the slice under the playhead is the one chosen, as the playhead crosses into it; chosen by hand
+  // meanwhile, it stays until the playhead crosses into another
+  let under_: number | undefined;
+  $effect(() => {
+    const f = at === undefined ? undefined : frameOf(at);
+    const k = f === undefined ? -1 : slicesNow.findIndex((q) => f >= q.from && f < q.to);
+    if (k < 0 || k === under_) return void (under_ = k < 0 ? undefined : k);
+    under_ = k;
+    untrack(() => selected !== k && (selected = k));
+  });
 
   // the marks (decision 100): made on the time rail, by the chop menu, by C; each taken off by its ×
-  const mark = (at: number, side?: 'start' | 'end') => (sections = addMark(sections, frames, frameOf(at), side, levelOf(frameOf(at))));
+  /** A tap on the time rail (decision 110): a trim near the trim's ends, a chop between, as the level rail fades and ducks. */
+  const mark = (at: number) => (sections = timeTap(sections, frames, frameOf(at), levelOf(frameOf(at))));
   /** A mark at the playhead while it plays, else mid-view. */
   function chopHere() {
     const f = at !== undefined ? frameOf(at) : frameOf((view[0] + view[1]) / 2);
@@ -678,19 +698,29 @@
     resampleTo = to;
   }
 
-  /** A recipe rendered and played from where it starts in the recording. */
-  async function hear(recipe: Recipe) {
+  /** Whether what the editor plays comes round at its end: the editor's own, kept while its page is open. */
+  let loop = $state(false);
+  /** The editor's sound, by its page: its loop turned while it plays. */
+  const playKey = $derived(`editor:${page.name}`);
+  function setLoop(on: boolean) {
+    loop = on;
+    if (playback.playing(playKey)) playback.setLoop(on);
+  }
+  /** A recipe rendered and played from where it starts in the recording; from `offset` s into it when said. */
+  async function hear(recipe: Recipe, offset = 0) {
     // heard at the rate it will be bounced at, so a resample is heard through its filter; an effect rendered by cells first
     if (!wav || rendering) return;
     rendering = !!recipe.effect;
     // where it plays from, read now: the page may be another by the time it is rendered
     const from = recipe.reverse ? Number.NaN : sec(recipe.start ?? 0); // reversed, it has no place in the recording's time
+    // and what it is said as, read now too: the editor may be gone once it is rendered
+    const said = { key: playKey, title: page.title, page: page.name, loop, offset };
     try {
       // a stereo file heard in stereo, as its bounce would be: folded or a side alone where the bounce says so
       const to = (keep === 'bounce' && resampleTo) || rate;
       const r = channels > 1 ? await bouncedThrough(wav, recipe, to, 'float32') : await renderedThrough(wav, recipe, { rate: to });
       if ('problem' in r) session.problems = [r.problem];
-      else await play(r.wav, from);
+      else await play(r.wav, from, said);
     } catch (e) {
       session.problems = [e instanceof Error ? e.message : String(e)];
     } finally {
@@ -698,11 +728,11 @@
     }
   }
   const hearDraft = () => hear(edited);
-  function hearSlice(i: number) {
+  function hearSlice(i: number, offset = 0) {
     const r = recipes[i];
     if (!r) return;
     selected = i;
-    void hear(r);
+    void hear(r, offset);
   }
   const zoomTo = (a: number, b: number) => {
     const pad = Math.round((b - a) * 0.05);
@@ -920,6 +950,9 @@
         <Icon name="play" />{rendering ? 'Rendering…' : dirty ? 'The edit' : 'Play'}
       </button>
       <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
+      <button class="ghost icon" aria-label="Loop" aria-pressed={loop} onclick={() => setLoop(!loop)} title="Loop: what the editor plays comes round at its end">
+        <Icon name="loop" />
+      </button>
       <span class="num soft">{length} s{dirty || chopped ? ` · ${doing.join(', ')}` : ''}</span>
       <span data-grow></span>
       <button class="ghost" onclick={() => (open = true)}>Edit</button>
@@ -1059,9 +1092,9 @@
               <Popover label="Keys" class="ghost icon" title="Keys">
                 {#snippet button()}<Icon name="keyboard" />{/snippet}
                 <KeyList keys={keysOf(EDITOR_COMMANDS)}>
-                  Tap the time rail to chop, or drag a mark in from either end: the first from a side trims. Tap the level rail for a fade near a slice's ends or a duck between.
-                  Drag a slice's edges up or down on the waveform, to the foot for a fade, and its points anywhere; drag a mark's line anywhere along it. Tap a slice to choose it.
-                  Tap the strip under the pictures to turn a section on or off. Each mark and point has its ×; focused, Delete takes it off and the arrows move it.
+                  Tap the time rail near the trim's ends to trim, between them to chop; tap the level rail near a slice's ends for a fade, between them for a duck. Drag a slice's
+                  edges up or down on the waveform, to the foot for a fade, and its points anywhere; drag a mark's line anywhere along it. Tap a slice to choose it. Tap the strip
+                  under the pictures to turn a section on or off. Each mark and point has its ×; focused, Delete takes it off and the arrows move it.
                 </KeyList>
               </Popover>
             </span>
@@ -1100,6 +1133,7 @@
                   duration={sec(frames)}
                   marks={marksSec}
                   format={stamp}
+                  trim={[sec(start), sec(end)]}
                   onadd={mark}
                   onmove={(i, t) => (sections = moveMark(sections, frames, i, frameOf(t)))}
                   onremove={(i) => (sections = removeMark(sections, i))}
@@ -1420,6 +1454,9 @@
             </button>
             {#if wav}<button class="orig" onclick={() => play(wav)} disabled={!dirty} title="The original, as kept (O)">Original</button>{/if}
             <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
+            <button class="ghost icon" aria-label="Loop" aria-pressed={loop} onclick={() => setLoop(!loop)} title="Loop: what the editor plays comes round at its end">
+              <Icon name="loop" />
+            </button>
             <span class="says soft" title={doing.join(', ')}>{doing.length ? doing.join(' · ') : 'No changes yet'}</span>
           {/snippet}
           {#snippet actions()}

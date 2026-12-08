@@ -211,7 +211,6 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
   const p = followed(file, performed);
   const { out, used, cellsVoices } = await voicesOf(file, p);
   if (!used.length) throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
-  playback.setLoop(p.loop);
   playback.prepare(said.key);
   try {
     const { context } = audioOutput();
@@ -219,7 +218,13 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
     const wavs = cellsVoices.voices.length ? [(await renderVoices(file, p, cellsVoices, said.title)).wav] : [];
     const buffers = await Promise.all(wavs.map((w) => context.decodeAudioData(w.slice().buffer as ArrayBuffer)));
     if (playback.preparing !== said.key) return; // stopped while it rendered
-    const playing = playParts(out, { ...said, kind: 'performance', through: where(used) }, lengthOf(file, p.tempo), buffers, scoreBpm(file.tempos[0]?.micros, p.tempo));
+    const playing = playParts(
+      out,
+      { ...said, kind: 'performance', through: where(used), loop: p.loop },
+      lengthOf(file, p.tempo),
+      buffers,
+      scoreBpm(file.tempos[0]?.micros, p.tempo),
+    );
     // a device leading: its tempo followed while it plays (decision 106), a part cells rendered keeping it where it began
     const began = clocks.leading()?.bpm;
     if (began && !buffers.length) void playing.ended.then(clocks.onTempo((bpm) => playback.retempo(said.key, bpm / began)));

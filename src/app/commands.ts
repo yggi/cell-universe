@@ -46,7 +46,7 @@ export const EDITOR_COMMANDS: readonly Command<EditorCommandId>[] = [
 
 // --- the sample recorder (decision 090) ---
 
-export type RecorderCommandId = 'hear' | 'stop' | 'arm' | 'record' | 'keep' | 'monitor' | 'slice' | 'slice-prev' | 'slice-next' | 'edit' | 'input' | 'trigger';
+export type RecorderCommandId = 'hear' | 'stop' | 'arm' | 'record' | 'keep' | 'monitor' | 'slice' | 'slice-prev' | 'slice-next' | 'edit' | 'input' | 'trigger' | 'pause' | 'drop';
 
 export const RECORDER_COMMANDS: readonly Command<RecorderCommandId>[] = [
   { id: 'hear', label: 'Hear the slice chosen, or stop', keys: 'Space / H', bind: ['space', 'h'] },
@@ -57,6 +57,8 @@ export const RECORDER_COMMANDS: readonly Command<RecorderCommandId>[] = [
   { id: 'arm', label: 'Arm: each slice kept with its margin', keys: 'A', bind: ['a'] },
   { id: 'record', label: 'Record directly, or stop', keys: 'R', bind: ['r'] },
   { id: 'keep', label: 'Keep the slice chosen', keys: 'K / Ctrl Enter', bind: ['k', 'ctrl+enter'] },
+  { id: 'drop', label: 'Keep or drop the slice chosen', keys: 'D', bind: ['d'] },
+  { id: 'pause', label: 'Hold the buffer, or let it run on', keys: 'P', bind: ['p'] },
   { id: 'edit', label: 'Keep the slice chosen and edit it, or edit the last take', keys: 'E', bind: ['e'] },
   { id: 'input', label: 'Open or close the input', keys: 'I', bind: ['i'] },
   { id: 'monitor', label: 'Monitor the input', keys: 'M', bind: ['m'] },
