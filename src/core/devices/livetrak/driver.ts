@@ -9,6 +9,7 @@
  */
 import type { DeviceDocument } from '../documents';
 import type { DeviceLook } from '../look';
+import type { Release } from '../releases';
 import type { Driver } from '../driver';
 import { foldFirmware, type Firmware, type Hardware } from '../firmware';
 import { MIDI_1_0 } from '../generic';
@@ -42,6 +43,43 @@ const L6_MANUAL: DeviceDocument = {
   seen: 'zoomcorp.com, 2026-12-07: no CORS header',
 };
 
+const L6MAX_UPDATE_GUIDE: DeviceDocument = {
+  id: 'firmware-update-guide',
+  title: 'LiveTrak L6max Firmware Update Guide',
+  kind: 'guide',
+  url: 'https://zoomcorp.com/media/documents/L6max_Firmware_Update_Guide_EN.pdf',
+  format: 'pdf',
+  language: 'en',
+  fetchable: false,
+  seen: 'its support page, 2026-12-08: no CORS header',
+};
+const L6_UPDATE_GUIDE: DeviceDocument = {
+  ...L6MAX_UPDATE_GUIDE,
+  title: 'LiveTrak L6 Firmware Update Guide',
+  url: 'https://zoomcorp.com/media/documents/L6_Firmware_Update_Guide_EN.pdf',
+};
+
+/**
+ * The release Zoom's support page offers, its only one listed, seen 2026-12-08: a zip, no CORS header, so downloaded by
+ * hand; installed from the microSD by its update guide's steps, never from here (cell-universe#180).
+ */
+function liveTrakReleases(m: LiveTrak): Release[] {
+  const line = `zoom-livetrak-${m.model.toLowerCase()}`;
+  const [version, url, size, modified] =
+    m.model === 'L6max'
+      ? ['1.10', 'https://zoomcorp.com/documents/3873/L6max_v1.10_E.zip', 1597957, '2025-11-20']
+      : ['1.20', 'https://zoomcorp.com/documents/3581/L6_v1.20_E.zip', 2958823, '2026-11-25'];
+  return [
+    {
+      line,
+      version,
+      file: { url, format: 'zip', size, fetchable: false },
+      by: 'its microSD, by Zoom’s update guide',
+      seen: `its support page, 2026-12-08: "${m.model} System Version ${version}", the zip last modified ${modified}, no CORS header`,
+    },
+  ];
+}
+
 const manualOf = (m: LiveTrak) => `${m.manual} @ zoomcorp.com/manuals/${m.model.toLowerCase()}-en, read 2026-12-06`;
 
 /** What no firmware changes: its ports on each system, its other ports, its audio and its jacks (decision 077). */
@@ -53,7 +91,8 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
     title: `LiveTrak ${m.model}`,
     maker: 'Zoom',
     recovery: 'none needed: nothing is written to it',
-    documents: [m.model === 'L6max' ? L6MAX_MANUAL : L6_MANUAL],
+    documents: m.model === 'L6max' ? [L6MAX_MANUAL, L6MAX_UPDATE_GUIDE] : [L6_MANUAL, L6_UPDATE_GUIDE],
+    releases: liveTrakReleases(m),
     // its support page by Zoom, firmware and manuals, seen 2026-12-07
     support:
       m.model === 'L6max'

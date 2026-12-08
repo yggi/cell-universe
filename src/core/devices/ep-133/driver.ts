@@ -306,6 +306,16 @@ export const EP_133_HARDWARE: Hardware = {
       seen: 'teenage.engineering, 2026-12-07: a web page, no PDF served, no CORS header',
     },
   ],
+  // the latest OS TE's downloads page announces, seen 2026-12-08: no file served, its web updater installs it
+  releases: [
+    {
+      line: 'te-ep-133',
+      version: '2.5.1',
+      notes: 'https://teenage.engineering/downloads/ep-133',
+      by: 'TE’s web updater, teenage.engineering/apps/update',
+      seen: "TE's downloads page for the EP-133, 2026-12-08: its release notes list OS 2.5.1 last; no file served",
+    },
+  ],
   sampleRate: NATIVE_RATE,
   recovery: "TE's web firmware updater (to be checked)",
   ports: [
