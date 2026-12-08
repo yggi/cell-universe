@@ -18,6 +18,10 @@ import {
   noteOn,
   onGrid,
   ownImpact,
+  modelOf,
+  planSequence,
+  rehearse,
+  type RehearsalDevice,
   verdictOf,
   type DeviceControl,
   said,
@@ -27,7 +31,9 @@ import {
 } from '../../core';
 import { clocks } from '../clock.svelte';
 import { devices } from '../devices.svelte';
+import { channelsSet } from '../drivers/channels';
 import { allowanceOf } from '../impacts.svelte';
+import { states } from '../states.svelte';
 import { deviceNamed, infoOf, LEAD_MS, playPlan, planHere, type Played } from '../sequence.svelte';
 import { now, session } from '../session.svelte';
 import { agentChange, open } from './agent-changes';
@@ -285,4 +291,46 @@ const runSequence: AgentTool = {
   },
 };
 
-export const agentDevices: readonly AgentTool[] = [deviceControls, deviceSend, playSlot, recordTake, runSequence];
+/**
+ * A device as a rehearsal takes it (decision 112): its driver's model made fresh, on the channels set for it here, its
+ * parameters and what the app knows of them now; why not, where its driver brings no model.
+ */
+function rehearsalDevice(name: string): RehearsalDevice | string {
+  const page = deviceNamed(name);
+  const driver = page && driverOf(page.driver);
+  const model = driver && modelOf(driver);
+  if (!page || !driver || !model) return 'its driver brings no model yet, so nothing of it is rehearsed';
+  for (const [part, channel] of Object.entries(channelsSet(page))) model.operate({ kind: 'channel', part, channel }, now());
+  return { title: page.title, model, parameters: driver.parameters ?? [], known: states.of(page) };
+}
+
+const rehearseSequence: AgentTool = {
+  name: 'rehearse_sequence',
+  title: 'Rehearse a sequence on the devices’ models',
+  description: [
+    'A dry run of run_sequence’s steps (the same steps, in ms), sending nothing and asking nothing: checked as run_sequence checks them, then played into each device’s model, what its driver says it would do from its vendor’s documents.',
+    'The answer says, for each device, the messages it would be sent and answer, each parameter it would hold set (and what the app knows of it now), when it would sound and on which jacks, and what its model leaves out; for each take, which devices would sound during it; what could not be rehearsed (a device with no model, a slot on a speaker); and what run_sequence would ask the person first.',
+    'A model is no proof: where the device then does otherwise, its documents or its model are wrong.',
+  ].join('\n'),
+  input: {
+    type: 'object',
+    properties: { steps: { type: 'array', items: step, description: 'The steps, in any order, as run_sequence takes them' } },
+    required: ['steps'],
+    additionalProperties: false,
+  },
+  readOnly: true,
+  run: (args) => {
+    open();
+    const steps = (Array.isArray(args.steps) ? args.steps : []).map((s, i) => stepOf(s as Record<string, unknown>, i));
+    const plan = planSequence(steps, infoOf, allowanceOf('agent'));
+    if ('problem' in plan) throw new Error(`${plan.problem}.`);
+    const r = rehearse(plan, rehearsalDevice);
+    const sounds = r.devices.filter((d) => d.sounded.length).length;
+    return said(
+      `Rehearsed ${time(plan.length)} on ${r.devices.length} model${r.devices.length === 1 ? '' : 's'}, nothing sent: ${sounds} would sound${r.takes.length ? `, ${r.takes.filter((t) => t.hears.length).length} of ${r.takes.length} take${r.takes.length === 1 ? '' : 's'} would hear something` : ''}${r.unrehearsed.length ? `; not rehearsed: ${r.unrehearsed.join('; ')}` : ''}.`,
+      { ...r, asks: plan.asks.map((a) => ({ device: a.device, impact: a.impact, says: a.says })) },
+    );
+  },
+};
+
+export const agentDevices: readonly AgentTool[] = [deviceControls, deviceSend, playSlot, recordTake, runSequence, rehearseSequence];

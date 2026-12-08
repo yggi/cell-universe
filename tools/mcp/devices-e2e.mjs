@@ -138,6 +138,21 @@ try {
   const wrong = await call('device_send', { device: ep, control: 'Filter', value: 3 });
   check(wrong.isError && /no control Filter/.test(text(wrong)), 'a control the driver doesn’t declare is refused, nothing sent');
 
+  // ── a sequence rehearsed on the EP-133's model: nothing sent, nothing asked (decision 112) ─────────────────────────
+  const allBefore = await page.evaluate(() => window.__sent.length);
+  const dry = await call('rehearse_sequence', {
+    steps: [
+      { at: 0, do: 'set', device: ep, control: 'FX knob X', value: 90 },
+      { at: 100, do: 'note', device: ep, control: 'pad a 1', length: 300 },
+      { at: 200, do: 'record', length: 100 },
+    ],
+  });
+  check(
+    !dry.isError && /nothing sent: 1 would sound, 1 of 1 take would hear something/.test(text(dry)) && (await page.evaluate(() => window.__sent.length)) === allBefore,
+    `rehearse_sequence plays the steps into the EP-133's model, its pad heard by the take, nothing sent: ${dry.isError ? JSON.stringify(dry) : text(dry)}`,
+  );
+  check((await page.getByRole('dialog').count()) === 0, 'and asks the person nothing');
+
   // ── a sweep of knob X: asked once, held until yes ─────────────────────────────────────────────────────────────────
   from = (await sent()).length;
   const sweep = [0, 1, 2].map((i) => ({ at: i * 400, do: 'set', device: ep, control: 'FX knob X', value: 20 + i * 40 }));

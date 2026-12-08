@@ -35,7 +35,8 @@ Each stubbed Web MIDI itself, held what its run needed and said nothing of where
 - `modelTransport(model)` is a model as the byte transport a protocol's session opens over, its replies on a promise; a device's replies reach Web MIDI after its `latency`, 5 ms by default and 0 for the EP-133, whose reads are many round trips, as its fake answered.
 - Its Circuit Tracks and L6max runs, the seed's, the overview's and the clock's run on them, as before; the Circuit Tracks' working-memory tests run against its model.
 - The soundcard's, any interface by the label it is given, its inputs the computer's and the computer's its outputs, as its `through` says; the setups', soundcheck's, home's and the agent's setup tools' runs on it with the Circuit Tracks', their four copies of one Scarlett gone.
-- Still to come (cell-universe#82): the probe's and the device probe's fakes, the setups' and the agent's runs; a sequence rehearsed against a model as a dry run (063); a model added to a setup as a device not plugged in, its paths found and a failing check compared with what it says should arrive.
+- A sequence rehearsed (`src/core/agent/rehearse.ts`, the agent's `rehearse_sequence`): run_sequence's steps planned as it plans them and played into fresh models of their devices on the channels set here, nothing sent and nothing asked; what each would hold set (beside what the app knows), answer and sound, on which jacks and when, which takes would hear it, what was not rehearsed, and what run_sequence would ask first.
+- Still to come (cell-universe#82): the probe's and the device probe's fakes; a model added to a setup as a device not plugged in, its paths found and a failing check compared with what it says should arrive.
 
 ## Consequences
 
