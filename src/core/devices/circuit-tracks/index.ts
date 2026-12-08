@@ -8,3 +8,4 @@ export { currentPatch, currentPatches, dumpRequest, loadCurrentPatch, readNotice
 export { patchMessages } from './parameters';
 export * from './jacks';
 export * from './sound';
+export { circuitTracksModel } from './model';

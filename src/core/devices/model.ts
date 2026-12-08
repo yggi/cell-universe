@@ -1,0 +1,190 @@
+/**
+ * A driver's model of its device (cell-universe#82, decision 112): what the device would do, as its maker documents it,
+ * for the tests, the end-to-end runs and, later, a setup's virtual devices. It takes the messages the computer sends to
+ * one of its ports and returns what it sends back, holds a #62 state (decision 074) it changes as the device does, is
+ * operated by hand as the device is (a control moved, a track chosen), and says which of its audio outputs sound while a
+ * note is held. Each behaviour names its source, as the driver's facts do; what isn't documented isn't modelled, and is
+ * said. Pure: messages and times come in, messages go out, no timers; one model is one device, changed in place.
+ */
+import { channelsFor, type Driver, type Link, type PortSystem } from './driver';
+import type { Port } from './index';
+import { assign, clampTo, follow, messagesFor, UNKNOWN_STATE, type ParameterState } from './state';
+
+/** One of its MIDI ports as a system lists it, an input and an output of one name: the port it is spoken to by, or a sibling's. */
+export interface ModelPort {
+  readonly id: string;
+  readonly name: string;
+  readonly manufacturer: string;
+  readonly system: PortSystem;
+  /** The port its driver speaks to it by; the others are its siblings', and take nothing. */
+  readonly spoken: boolean;
+  readonly seen: string;
+}
+
+/** An audio interface's label as a system lists it, its input and output alike. */
+export interface ModelAudio {
+  readonly label: string;
+  readonly system: PortSystem;
+  readonly inputs: number;
+  readonly outputs: number;
+  readonly seen: string;
+}
+
+/** A message it sends, on a port of its by id. */
+export interface Emitted {
+  readonly port: string;
+  readonly bytes: readonly number[];
+}
+
+/** Something it does that the model does too, with where that was read. */
+export interface Behaviour {
+  readonly what: string;
+  readonly seen: string;
+}
+
+/** What a hand does on the device. */
+export type Operation =
+  /** A control moved, a button pressed, a scene chosen: a parameter set on the device, sent as it sends it. */
+  | { readonly kind: 'set'; readonly parameter: string; readonly value: number }
+  /** A part's MIDI channel set on the device or in its maker's tool. */
+  | { readonly kind: 'channel'; readonly part: string; readonly channel: number }
+  /** A track chosen on its face (the Circuit Tracks'). */
+  | { readonly kind: 'track'; readonly track: string };
+
+export interface DeviceModel {
+  readonly driver: string;
+  readonly ports: readonly ModelPort[];
+  readonly audio: readonly ModelAudio[];
+  readonly behaviours: readonly Behaviour[];
+  /** What it does that is not modelled, in words: none of it is answered. */
+  readonly unmodelled: readonly string[];
+  /** Its parameters as it holds them: set by what it was sent and by hand, forgotten by a recall. */
+  readonly state: ParameterState;
+  /** Each part's MIDI channel (1–16) as it is set on it. */
+  readonly channels: Readonly<Record<string, number>>;
+  /** A message the computer sent it on a port of its, at a time (ISO): what it sends back. */
+  receive(bytes: ArrayLike<number>, port: string, at: string): Emitted[];
+  /** A hand on it: what it sends for it; an operation it doesn't know sends nothing. */
+  operate(op: Operation, at: string): Emitted[];
+  /** Its audio outputs sounding now, by jack id: those a held note sounds on. */
+  sounding(): readonly string[];
+}
+
+/** Notes on some of its parts sound on some of its outputs; only `notes` where given (a drum's keys). */
+export interface Sounds {
+  readonly parts: readonly string[];
+  readonly notes?: readonly number[];
+  readonly jacks: readonly string[];
+  readonly seen: string;
+}
+
+/** What a model adds to a driver's parameters, channels and notes. */
+export interface ModelSpec {
+  readonly ports: readonly ModelPort[];
+  readonly audio?: readonly ModelAudio[];
+  readonly behaviours: readonly Behaviour[];
+  readonly unmodelled: readonly string[];
+  readonly sounds?: readonly Sounds[];
+  /** Its channels where they are not its parts' defaults. */
+  readonly channels?: Readonly<Record<string, number>>;
+  /** A message beyond a parameter's or a note's, on the port it is spoken to by: what it sends back; null where not its. */
+  readonly receive?: (bytes: ArrayLike<number>) => (readonly number[])[] | null;
+  /** An operation beyond `set` and `channel`: what it sends; null where not its. */
+  readonly operate?: (op: Operation) => (readonly number[])[] | null;
+}
+
+/** A model of a driver's device: its parameters followed as the app follows them, its notes held, the rest as `spec` says. */
+export function parameterModel(driver: Driver, spec: ModelSpec): DeviceModel {
+  const parameters = driver.parameters ?? [];
+  const channels: Record<string, number> = { ...channelsFor(driver), ...spec.channels };
+  const spoken = spec.ports.find((p) => p.spoken)?.id;
+  const held = new Set<string>();
+  let state: ParameterState = UNKNOWN_STATE;
+  const on = (out: (readonly number[])[]): Emitted[] => (spoken ? out.map((bytes) => ({ port: spoken, bytes })) : []);
+  return {
+    driver: driver.id,
+    ports: spec.ports,
+    audio: spec.audio ?? [],
+    behaviours: spec.behaviours,
+    unmodelled: spec.unmodelled,
+    get state() {
+      return state;
+    },
+    get channels() {
+      return channels;
+    },
+    receive(bytes, port, at) {
+      if (port !== spoken || !bytes.length) return [];
+      const own = spec.receive?.(bytes);
+      if (own) return on(own);
+      const kind = bytes[0]! & 0xf0;
+      const channel = (bytes[0]! & 0x0f) + 1;
+      if (kind === 0x90 || kind === 0x80) {
+        const key = `${channel}:${bytes[1]}`;
+        if (kind === 0x90 && (bytes[2] ?? 0) > 0) held.add(key);
+        else held.delete(key);
+        return [];
+      }
+      state = follow(state, parameters, bytes, channels, 'sent', at);
+      return [];
+    },
+    operate(op, at) {
+      if (op.kind === 'channel') {
+        if (op.part in channels && op.channel >= 1 && op.channel <= 16) channels[op.part] = op.channel;
+        return [];
+      }
+      if (op.kind === 'set') {
+        const p = parameters.find((x) => x.id === op.parameter);
+        if (!p || p.address.kind === 'menu') return [];
+        const sent = messagesFor([{ parameter: p, to: clampTo(p.domain, op.value) }], channels);
+        // its own message followed as the app follows it, so a recall forgets what it sets; the value then said by hand
+        for (const m of sent) state = follow(state, parameters, m, channels, 'sent', at);
+        state = assign(state, [p], { [p.id]: op.value }, 'said', at);
+        return on(sent);
+      }
+      return on(spec.operate?.(op) ?? []);
+    },
+    sounding() {
+      const out = new Set<string>();
+      for (const key of held) {
+        const [channel, note] = key.split(':').map(Number);
+        for (const s of spec.sounds ?? []) if (s.parts.some((part) => channels[part] === channel) && (!s.notes || s.notes.includes(note!))) s.jacks.forEach((j) => out.add(j));
+      }
+      return [...out];
+    },
+  };
+}
+
+/** A driver's model, where it brings one. */
+export const modelOf = (driver: Driver, options?: Readonly<Record<string, unknown>>): DeviceModel | undefined => driver.model?.(driver, options);
+
+/** The port a model is spoken to by. */
+export const spokenPort = (model: DeviceModel): ModelPort | undefined => model.ports.find((p) => p.spoken);
+
+/**
+ * A model as a driver's link, for its tests: a request answered by the first reply that fits, at once, else none; a
+ * pause nothing. What it sent that no request took is kept in `heard`.
+ */
+export function modelLink(model: DeviceModel, at: () => string = () => '1970-01-01T00:00:00.000Z'): Link & { readonly heard: Emitted[] } {
+  const port = spokenPort(model)?.id ?? '';
+  const heard: Emitted[] = [];
+  return {
+    heard,
+    send(bytes) {
+      heard.push(...model.receive(bytes, port, at()));
+    },
+    async request(bytes, fits) {
+      const out = model.receive(bytes, port, at());
+      const hit = out.find((e) => e.port === port && fits(Uint8Array.from(e.bytes)));
+      heard.push(...out.filter((e) => e !== hit));
+      return hit ? Uint8Array.from(hit.bytes) : null;
+    },
+    pause: async () => {},
+  };
+}
+
+/** Its MIDI ports as the browser would list them, each name an input and an output: what `discover` finds it by, plugged in or not. */
+export const portsOf = (model: DeviceModel): { readonly inputs: readonly Port[]; readonly outputs: readonly Port[] } => ({
+  inputs: model.ports.map((p) => ({ id: `in:${p.id}`, name: p.name, manufacturer: p.manufacturer })),
+  outputs: model.ports.map((p) => ({ id: `out:${p.id}`, name: p.name, manufacturer: p.manufacturer })),
+});

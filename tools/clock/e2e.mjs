@@ -1,5 +1,5 @@
 // The clock end to end (decisions 080 and 095), run by hand, not by verify: it needs Chromium and takes about 30 s. A fake
-// Circuit Tracks on Web MIDI (tools/circuit-tracks/fake-device.mjs), every message sent to it kept with its timestamp. The
+// Circuit Tracks on Web MIDI (its model on tools/fakes/midi.mjs), every message sent to it kept with its timestamp. The
 // device is added; on the current setup this computer is made the leader and the Circuit Tracks follows, each said on
 // the graph; the clock is started from the MIDI tab: Start first, then ticks 24 a quarter note at 150 BPM by their
 // timestamps, moved to 100 BPM while it runs with no tick doubled, Stop when stopped, its place kept; then Continued:
@@ -13,7 +13,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fakeCircuit } from '../circuit-tracks/fake-device.mjs';
+import { CIRCUIT_TRACKS, fakeMidi } from '../fakes/midi.mjs';
 
 const fileOf = (page, end) =>
   page.evaluate(async (end) => {
@@ -67,7 +67,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(fakeCircuit);
+  await page.addInitScript(fakeMidi, CIRCUIT_TRACKS);
   // every message sent kept with its timestamp, as the device would hear it
   await page.addInitScript(() => {
     const was = navigator.requestMIDIAccess;
@@ -199,14 +199,14 @@ try {
   const kept = await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('patch')) ?? ''));
   check(!!kept && kept.includes('"channel":2'), `the app's patch kept in this browser (${kept})`);
   const beforeNote = await page.evaluate(() => window.__timed.length);
-  await page.evaluate(() => window.__circuit.deliver([0x90, 60, 100]));
+  await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 60, 100]));
   await page.waitForTimeout(300);
   const passed = await page.evaluate((n) => window.__timed.slice(n).map((m) => m.b), beforeNote);
   check(
     passed.some((b) => b[0] === 0x91 && b[1] === 60 && b[2] === 100),
     `the note played passed on on channel 2 (${passed.map((b) => b.map((x) => x.toString(16)).join(' ')).join(', ')})`,
   );
-  await page.evaluate(() => window.__circuit.deliver([0xf8]));
+  await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0xf8]));
   await page.waitForTimeout(200);
   check(!(await page.evaluate((n) => window.__timed.slice(n), beforeNote)).some((m) => m.b[0] === 0xf8), 'a clock played into it is never passed on');
   await shot(page, '3-patch');
@@ -252,7 +252,7 @@ try {
     window.__echo = setInterval(() => {
       const fresh = window.__timed.slice(seen);
       seen = window.__timed.length;
-      for (const m of fresh) if (m.b[0] === 0xf8) window.__circuit.deliver([0xf8]);
+      for (const m of fresh) if (m.b[0] === 0xf8) window.__fakes.emit('circuit-tracks', [0xf8]);
     }, 5);
   });
   const hear = page.getByRole('button', { name: 'Hear it back' }).first();
@@ -266,9 +266,9 @@ try {
 
   step('the device sends a clock of its own at 100 BPM: offered to lead, chosen, its tempo shown');
   await page.evaluate(async () => {
-    window.__circuit.deliver([0xfa]);
+    window.__fakes.emit('circuit-tracks', [0xfa]);
     for (let k = 0; k < 60; k++) {
-      window.__circuit.deliver([0xf8]);
+      window.__fakes.emit('circuit-tracks', [0xf8]);
       await new Promise((r) => setTimeout(r, 25));
     }
   });
@@ -289,8 +289,8 @@ try {
 
   step('the leading device runs at 100 BPM: a sequence on its grid starts on its next bar, its steps in quarters (decision 106)');
   await page.evaluate(() => {
-    window.__circuit.deliver([0xfa]);
-    window.__run = setInterval(() => window.__circuit.deliver([0xf8]), 25);
+    window.__fakes.emit('circuit-tracks', [0xfa]);
+    window.__run = setInterval(() => window.__fakes.emit('circuit-tracks', [0xf8]), 25);
   });
   await page.waitForTimeout(1500);
   const gridded = await page.evaluate(async () => {
@@ -309,7 +309,7 @@ try {
   check(Math.abs(gridded.ons[1] - gridded.ons[0] - bar / 4) < 2, `its second a quarter later (${(gridded.ons[1] - gridded.ons[0]).toFixed(1)} ms)`);
 
   step("a take armed on the leader's Start, recorded until its Stop (decision 106)");
-  await page.evaluate(() => (clearInterval(window.__run), window.__circuit.deliver([0xfc])));
+  await page.evaluate(() => (clearInterval(window.__run), window.__fakes.emit('circuit-tracks', [0xfc])));
   await page.goto(`http://localhost:${port}/#/record`);
   await page.getByRole('button', { name: 'Open the sample recorder' }).click();
   const onStart = page.getByRole('button', { name: 'On Start' });
@@ -317,12 +317,12 @@ try {
   await onStart.click();
   await page.getByRole('button', { name: 'On its Start' }).waitFor({ timeout: 10000 });
   await page.waitForTimeout(500);
-  await page.evaluate(() => window.__circuit.deliver([0xfa]));
+  await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0xfa]));
   const stopRec = page.getByRole('button', { name: 'Stop recording' });
   await stopRec.waitFor({ timeout: 5000 });
   check(true, 'its Start started a take');
   await page.waitForTimeout(1200);
-  await page.evaluate(() => window.__circuit.deliver([0xfc]));
+  await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0xfc]));
   await stopRec.waitFor({ state: 'detached', timeout: 5000 });
   await page.locator('.takes article.take').first().waitFor({ timeout: 15000 });
   check(true, 'its Stop stopped it, and the take was kept');
