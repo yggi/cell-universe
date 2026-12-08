@@ -1,6 +1,6 @@
 // The EP-133's face and samples end to end (decision 047), run by hand, not by verify: it needs Chromium and takes about
-// 25 s. Web MIDI is stubbed with a fake "EP-133 KO II MIDI 1" whose bytes are answered by `tools/ep-133/sounds-device.ts`
-// (ep133-sysex's FakeDevice holding three sounds), loaded in the page through Vite. The device is added as a page; its
+// 25 s. Web MIDI is stubbed with the driver's model on "EP-133 KO II MIDI 1" (decision 112), around ep133-sysex's
+// captures and holding three sounds, put on Web MIDI by tools/fakes/midi.mjs. The device is added as a page; its
 // face stands with the group buttons A–D, the pads following the group chosen; its pads are read and where a drum
 // score's drums land guessed from their sounds, a kick heard on its pad (decision 070); its samples are listed, one slot pulled
 // alone, another played on its speaker and stopped, and a recording saved for it. SHOTS=<dir> keeps pictures.
@@ -8,6 +8,7 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { ep133Sent, fakeMidi, ramp } from '../fakes/midi.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -26,61 +27,22 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, acceptDownloads: true });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(() => {
-    const listeners = new Set();
-    const ops = [];
-    let device;
-    const ready = import('/tools/ep-133/sounds-device.ts').then(({ SoundsDevice, ramp }) => {
-      device = new SoundsDevice(
-        [
+  // project 1, group A: "." the snare, "0" the kick, "7" the hat
+  await page.addInitScript(fakeMidi, [
+    {
+      driver: 'ep-133',
+      latency: 0,
+      options: {
+        sounds: [
           { node: 1, name: 'kick', pcm: ramp(800, 3), crc: 11 },
           { node: 2, name: 'snare', pcm: ramp(600, 5), crc: 22 },
           { node: 7, name: 'hat', pcm: ramp(300, 7), crc: 33 },
         ],
-        { project: 1, pads: { 3210: 2, 3211: 1, 3201: 7 } },
-      ); // project 1, group A: "." the snare, "0" the kick, "7" the hat
-      device.onMessage((b) => listeners.forEach((l) => l({ data: new Uint8Array(b) })));
-      return device;
-    });
-    const port = (type) => ({
-      id: type,
-      name: 'EP-133 KO II MIDI 1',
-      manufacturer: 'teenage engineering',
-      type,
-      state: 'connected',
-      connection: 'open',
-      open: async function () {
-        return this;
+        pads: { project: 1, pads: { 3210: 2, 3211: 1, 3201: 7 } },
       },
-      close: async function () {
-        return this;
-      },
-    });
-    const input = { ...port('input'), addEventListener: (_t, l) => listeners.add(l), removeEventListener: (_t, l) => listeners.delete(l) };
-    const output = {
-      ...port('output'),
-      clear() {},
-      async send(data) {
-        const b = Uint8Array.from(data);
-        // a TE file command: F0 00 20 76 33 40 <id> <id> 05 <packed…>; its op, unpacked, is the payload's first byte
-        if (b[1] === 0 && b[2] === 0x20 && b[3] === 0x76 && b[8] === 5) ops.push(b);
-        if ((b[0] & 0xf0) === 0x90) window.__ep.notes.push([...b]);
-        (await ready).send(b);
-      },
-    };
-    window.__ep = { ops, notes: [] };
-    const access = {
-      inputs: new Map([['input', input]]),
-      outputs: new Map([['output', output]]),
-      sysexEnabled: true,
-      onstatechange: null,
-      addEventListener() {},
-      removeEventListener() {},
-    };
-    navigator.requestMIDIAccess = async () => access;
-    const query = navigator.permissions.query.bind(navigator.permissions);
-    navigator.permissions.query = (d) => (d.name === 'midi' ? Promise.resolve({ state: 'granted' }) : query(d));
-  });
+    },
+  ]);
+  await page.addInitScript(ep133Sent);
   const parsed = (page, from) =>
     page.evaluate(async (from) => {
       const { parseMessage } = await import('/node_modules/@yggi/ep133-sysex/src/index.ts');

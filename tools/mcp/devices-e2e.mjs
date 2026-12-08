@@ -1,5 +1,5 @@
 // The agent's device tools end to end (decision 063), by hand, not by verify (about 40 s): Vite serves the app, the
-// bridge is started as a client starts it (its wait cut to 12 s), a fake EP-133 on Web MIDI (`tools/ep-133/sounds-device.ts`)
+// bridge is started as a client starts it (its wait cut to 12 s), the EP-133's model on Web MIDI (`tools/fakes/midi.mjs`)
 // and Chromium's fake microphone playing a sine. The tab is linked and the EP-133 added; then over stdio its controls
 // are read, a control set and a pad played (timed by Web MIDI's own timestamps), a sweep of knob X asked of the person
 // once and its messages held until yes, a no sending nothing, a slot played on its speaker, a take recorded, and a 13 s
@@ -12,6 +12,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ep133Sent, fakeMidi, ramp } from '../fakes/midi.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -84,51 +85,9 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  // a fake EP-133: what the app sends it kept with the time it was to go out
-  await page.addInitScript(() => {
-    const listeners = new Set();
-    const ops = [];
-    const sent = [];
-    const ready = import('/tools/ep-133/sounds-device.ts').then(({ SoundsDevice, ramp }) => {
-      const device = new SoundsDevice([{ node: 7, name: 'hat', pcm: ramp(300, 7), crc: 33 }]);
-      device.onMessage((b) => listeners.forEach((l) => l({ data: new Uint8Array(b) })));
-      return device;
-    });
-    const port = (type) => ({
-      id: type,
-      name: 'EP-133 KO II MIDI 1',
-      manufacturer: 'teenage engineering',
-      type,
-      state: 'connected',
-      connection: 'open',
-      open: async () => {},
-      close: async () => {},
-    });
-    const input = { ...port('input'), addEventListener: (_t, l) => listeners.add(l), removeEventListener: (_t, l) => listeners.delete(l) };
-    const output = {
-      ...port('output'),
-      clear() {},
-      async send(data, at) {
-        const b = Uint8Array.from(data);
-        if (b[0] === 0xf0) {
-          if (b[1] === 0 && b[2] === 0x20 && b[3] === 0x76 && b[8] === 5) ops.push(b);
-        } else sent.push({ data: [...b], at: at ?? performance.now() });
-        (await ready).send(b);
-      },
-    };
-    window.__ep = { ops, sent };
-    const access = {
-      inputs: new Map([['input', input]]),
-      outputs: new Map([['output', output]]),
-      sysexEnabled: true,
-      onstatechange: null,
-      addEventListener() {},
-      removeEventListener() {},
-    };
-    navigator.requestMIDIAccess = async () => access;
-    const query = navigator.permissions.query.bind(navigator.permissions);
-    navigator.permissions.query = (d) => (d.name === 'midi' ? Promise.resolve({ state: 'granted' }) : query(d));
-  });
+  // the EP-133's model (decision 112): what the app sends it kept with the time it was to go out
+  await page.addInitScript(fakeMidi, [{ driver: 'ep-133', latency: 0, options: { sounds: [{ node: 7, name: 'hat', pcm: ramp(300, 7), crc: 33 }] } }]);
+  await page.addInitScript(ep133Sent);
   const sent = (from = 0) => page.evaluate((from) => window.__ep.sent.slice(from), from);
 
   // the EP-133 added as a page, the tab linked

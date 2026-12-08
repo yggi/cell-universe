@@ -39,5 +39,5 @@ What follows from that is written once (`src/app/drivers/samples.ts`, `Samples.s
 - Decision 045's `RemoteControl.faces` and the Circuit Tracks' `Face.svelte` are gone; its face is `circuitFace`, its screen `Screen.svelte`.
 - The EP-133's provider is gone: its block and actions are every sampler's.
 - The app's ruled cells are `.ruled`, no longer `.cells`, which webmidi's panels use for their own rows and which painted them the app's colour.
-- `tools/ep-133/e2e.mjs` runs the face, a list, a slot pulled alone, a slot played and stopped and a recording saved for the device against a fake EP-133 in Chromium (by hand, not in verify); `tools/ep-133/sounds-device.ts` is that fake, shared with the driver's tests.
+- `tools/ep-133/e2e.mjs` runs the face, a list, a slot pulled alone, a slot played and stopped and a recording saved for the device against a fake EP-133 in Chromium (by hand, not in verify); that fake is now the driver's model (`src/core/devices/ep-133/model.ts`, decision 112), shared with the driver's tests.
 - Not yet: any of it on hardware; a sample sent to either device from here.

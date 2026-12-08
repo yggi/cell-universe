@@ -188,3 +188,31 @@ export const portsOf = (model: DeviceModel): { readonly inputs: readonly Port[];
   inputs: model.ports.map((p) => ({ id: `in:${p.id}`, name: p.name, manufacturer: p.manufacturer })),
   outputs: model.ports.map((p) => ({ id: `out:${p.id}`, name: p.name, manufacturer: p.manufacturer })),
 });
+
+/** A byte transport as a protocol's session takes one (ep133-sysex's `Transport`). */
+export interface ByteTransport {
+  send(bytes: Uint8Array): void;
+  onMessage(listener: (bytes: Uint8Array) => void): () => void;
+}
+
+/**
+ * A model as a transport, for a driver's tests that open a protocol's session over it: what it sends back delivered once
+ * the send has returned, as a wire does, on a promise and not a timer. What was sent to it is kept in `sent`.
+ */
+export function modelTransport(model: DeviceModel, at: () => string = () => '1970-01-01T00:00:00.000Z'): ByteTransport & { readonly sent: Uint8Array[] } {
+  const port = spokenPort(model)?.id ?? '';
+  const listeners = new Set<(bytes: Uint8Array) => void>();
+  const sent: Uint8Array[] = [];
+  return {
+    sent,
+    send(bytes) {
+      sent.push(bytes);
+      const out = model.receive(bytes, port, at()).filter((e) => e.port === port);
+      if (out.length) void Promise.resolve().then(() => out.forEach((e) => listeners.forEach((l) => l(Uint8Array.from(e.bytes)))));
+    },
+    onMessage(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}

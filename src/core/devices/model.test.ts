@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { patchOf } from '../circuit/patch';
 import { currentPatches, FOLLOWED, loadCurrentPatch, readNotice, renamedPatch, initialPatch, CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/index';
-import { DRIVERS, discover } from './index';
+import { DRIVERS, discover, EP_133_DRIVER } from './index';
 import { LIVETRAK_L6MAX_DRIVER, recallMessage, setMessages } from './livetrak/index';
 import { modelLink, modelOf, portsOf, spokenPort, type DeviceModel } from './model';
 import { follow, UNKNOWN_STATE } from './state';
@@ -20,8 +20,8 @@ const nameOf = (bytes: Uint8Array) => {
 describe('every model', () => {
   const models = DRIVERS.flatMap((d) => (d.model ? [[d.id, modelOf(d)!] as const] : []));
 
-  it('is the Circuit Tracks’ and the L6max’s so far', () => {
-    expect(models.map(([id]) => id)).toEqual(['circuit-tracks', 'zoom-livetrak-l6max']);
+  it('is the Circuit Tracks’, the EP-133’s and the L6max’s so far', () => {
+    expect(models.map(([id]) => id)).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6max']);
   });
 
   it.each(models)('%s is found by its driver from its ports alone, its siblings its own', (id, model) => {
@@ -102,6 +102,24 @@ describe('the Circuit Tracks’ model', () => {
     expect(model.sounding()).toEqual([]);
     link.send(Uint8Array.from([0x99, 62, 100]));
     expect(model.sounding()).toEqual(['outputs', 'headphones']);
+  });
+});
+
+describe('the EP-133’s model', () => {
+  const ep = () => modelOf(EP_133_DRIVER, { sounds: [{ node: 1, name: 'kick', pcm: [0, 0, 1, 0] }] })!;
+
+  it('answers its driver’s probe, the identity inquiry, as a unit was recorded answering', async () => {
+    expect(await EP_133_DRIVER.probe!(modelLink(ep()))).toBe(true);
+  });
+
+  it('sounds on its output and over USB while one of its 48 keys is held on its basic channel', () => {
+    const model = ep();
+    model.receive([0x90, 36, 100], 'main', AT);
+    expect(model.sounding()).toEqual(['output', 'usb']);
+    model.receive([0x80, 36, 0], 'main', AT);
+    model.receive([0x91, 36, 100], 'main', AT);
+    model.receive([0x90, 84, 100], 'main', AT);
+    expect(model.sounding()).toEqual([]);
   });
 });
 

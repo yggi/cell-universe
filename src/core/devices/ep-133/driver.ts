@@ -42,6 +42,7 @@ import { emptyState, type Driver, type PadsRead, type DeviceState, type Fact, ty
 import { isSlot, mergePlacements, slotName, type SampleStore } from '../samples';
 import { EP_133_CONTROL } from './remote';
 import { EP133_PARAMETERS } from './parameters';
+import { ep133Model } from './model';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from '../identity';
 
 /** TE's manufacturer id. */
@@ -427,6 +428,8 @@ export const EP_133_STOCK: Firmware = {
     // its knobs X and Y (decision 074) and its clock (decision 080), TE's guide's
     { id: 'knobs', gives: { parameters: EP133_PARAMETERS } },
     { id: 'clock', gives: { clock: EP133_CLOCK, parameters: EP133_CLOCK_PARAMETERS } },
+    // what it would do, around ep133-sysex's captures, for the tests and the end-to-end runs (decision 112)
+    { id: 'model', gives: { model: ep133Model } },
   ],
 };
 
