@@ -21,6 +21,7 @@ Saves run one after another, so two takes close together are never written at on
 A take a closed tab left in `takes/` is saved the same way when Record next opens, marked recovered.
 
 **The session's takes are a list in the view**, newest first, kept in `sessionStorage` by page name, so a reload keeps the list and the pages are the library's: Save becomes the title, which renames the page (decision 023's `retitle`); Drop deletes it with the toast's Undo; Play plays its file; Chop places cuts on its waveform and makes each slice an edit beside it (decision 019); Open goes to its page; Clear the list forgets the list and leaves the pages.
+Only the newest take, or the one playing, draws its waveform whole; the rest show a small outline in their head, so a session of takes stays a list one can read.
 
 **The take under way is drawn as it comes**: the worker posts the new peaks with each state, at most 30 times a second, and the view draws them in a window that grows by 10 s.
 

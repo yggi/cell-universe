@@ -32,6 +32,7 @@
   import { composer } from './composer.svelte';
   import PageList from './PageList.svelte';
   import Waveicon from './Waveicon.svelte';
+  import TabList from '../ui/TabList.svelte';
   import { carry, taken, takenPages } from './dnd';
   import { now, session } from './session.svelte';
   import { change } from './changes.svelte';
@@ -165,20 +166,18 @@
     </ul>
   {/if}
 
-  <div class="tabs" role="tablist">
-    {#each SLOT_KINDS as k (k)}
-      <button
-        role="tab"
-        aria-selected={what === k}
-        onclick={() => {
-          what = k;
-          selected = firstEmpty(c, k) >= 0 ? firstEmpty(c, k) : 0;
-          moving = null;
-        }}
-      >
-        {k} <span class="soft">{used(k)}/{c.slots[k].length}</span>
-      </button>
-    {/each}
+  <div class="kinds">
+    <TabList
+      tabs={SLOT_KINDS.map((k) => ({ id: k, label: k[0]!.toUpperCase() + k.slice(1), count: `${used(k)}/${c.slots[k].length}` }))}
+      value={what}
+      label="Slots"
+      onselect={(id) => {
+        const k = id as SlotKind;
+        what = k;
+        selected = firstEmpty(c, k) >= 0 ? firstEmpty(c, k) : 0;
+        moving = null;
+      }}
+    />
   </div>
 
   <div class="work">
@@ -280,28 +279,8 @@
   .warning {
     color: var(--soft);
   }
-  .tabs {
-    display: flex;
-    border-bottom: 1px solid var(--line-strong);
+  .kinds {
     margin-bottom: 0.9rem;
-  }
-  .tabs button {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-size: 0.72rem;
-    color: var(--soft);
-    box-shadow: inset 0 -2px 0 transparent;
-  }
-  .tabs [aria-selected='true'] {
-    color: var(--text);
-    box-shadow: inset 0 -2px 0 var(--accent);
-  }
-  .tabs .soft {
-    font-family: var(--mono);
-    letter-spacing: 0;
   }
   .work {
     display: grid;

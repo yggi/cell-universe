@@ -66,3 +66,9 @@ export function outlineOf(page: LibraryPage): Uint8Array | null | undefined {
   }
   return undefined;
 }
+
+/** A WAV's outline from its bytes, for a sound not yet in the library (a pack's sample before it comes in). */
+export function outlineOfWav(wav: Uint8Array): Uint8Array | null {
+  const decoded = decodeWav(wav);
+  return 'problem' in decoded ? null : outline(decoded.channels, COLUMNS);
+}

@@ -4,6 +4,7 @@
   // its own, 32-bit float. Each track sounds through its own recipe, so a track is trimmed or shaped on its own page.
   import { untrack } from 'svelte';
   import Slider from '../ui/Slider.svelte';
+  import { dbSaid } from '../ui/levels';
   import { mixOf, type BundlePage, type Mix, type MixTrack } from '../core';
   import { stop } from './audio';
   import Icon from './Icon.svelte';
@@ -31,7 +32,7 @@
   const soloing = $derived(mix.tracks.some((t) => t.solo));
 
   const setTrack = (i: number, patch: Partial<MixTrack>) => (mix = { ...mix, tracks: mix.tracks.map((t, k) => (k === i ? { ...t, ...patch } : t)) });
-  const db = (v: number | undefined) => `${(v ?? 0) > 0 ? '+' : ''}${(v ?? 0).toFixed(1)} dB`;
+  const db = (v: number | undefined) => dbSaid(v ?? 0);
   const pan = (v: number | undefined) => (!v ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
 
   async function bounce() {

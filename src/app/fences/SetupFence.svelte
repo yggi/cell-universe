@@ -4,6 +4,7 @@
   // device chosen on it brings its actions, as its providers declare them, into the strip below, beside its page.
   import { COMPUTER, stateOf, type SetupPage } from '../../core';
   import Hairline from '../../ui/Hairline.svelte';
+  import TabList from '../../ui/TabList.svelte';
   import ActionBar from '../ActionBar.svelte';
   import { clocks } from '../clock.svelte';
   import type { FenceProps } from '../contrib/types';
@@ -44,12 +45,14 @@
 <section class="setup" class:fill aria-label="Mimic">
   <div class="head">
     <h2 class="label">Mimic</h2>
-    <div class="tabs" role="tablist" aria-label="The setup shown">
-      {#each tabs as t (t.name ?? '')}
-        <button role="tab" class="ghost tab" aria-selected={which === t.name} onclick={() => ((shown = t.name), (chosen = null))}>
-          {t.title}{#if which === t.name}<Hairline intensity="bright" />{/if}
-        </button>
-      {/each}
+    <div class="tabs">
+      <TabList
+        tabs={tabs.map((t) => ({ id: t.name ?? '', label: t.title }))}
+        value={which ?? ''}
+        label="The setup shown"
+        flush
+        onselect={(id) => ((shown = id || null), (chosen = null))}
+      />
     </div>
     <span class="grow"></span>
     {#if unchecked.length || setups.checking}
@@ -108,7 +111,6 @@
     min-width: 0;
     overflow: hidden;
   }
-  .tab,
   .check {
     position: relative;
     min-height: 37px;
@@ -117,10 +119,6 @@
     color: var(--soft);
     font-size: 0.8rem;
     white-space: nowrap;
-  }
-  .tab[aria-selected='true'] {
-    color: var(--text);
-    font-weight: 650;
   }
   .grow {
     flex: 1;

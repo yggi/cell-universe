@@ -2,7 +2,8 @@
   // A take of this session in the Record view (#31, decision 031): already a recording page, so its title renames it,
   // and it plays, opens in the sample editor to be trimmed and chopped there (a direct take's slices its marks,
   // decision 100), opens as its page, or is dropped with the toast's Undo. Its waveform is drawn from peaks, never from
-  // its file (decision 030).
+  // its file (decision 030); only the newest take, or the one playing, draws it whole, the rest a small outline in their
+  // head, so a session of takes stays a list one can read.
   import Icon from './Icon.svelte';
   import { Waveform } from '@yggi/cell-ui/widgets';
   import { peaksTake, type Peaks } from '../core';
@@ -12,6 +13,7 @@
   import { route, viewOf } from './route.svelte';
   import { session } from './session.svelte';
   import { pictures } from './pictures.svelte';
+  import Waveicon from './Waveicon.svelte';
 
   let { take: t, fresh = false }: { take: SessionTake; fresh?: boolean } = $props();
 
@@ -59,6 +61,7 @@
 
 <article class="take" class:fresh class:gone={!page} aria-label={page?.title ?? t.page}>
   <div class="head">
+    {#if page && !(fresh || playing)}<span class="icon"><Waveicon {page} width={96} height={24} /></span>{/if}
     <input
       class="title"
       bind:value={title}
@@ -81,15 +84,15 @@
       <button class="ghost drop" onclick={() => r.drop(t)}>Drop</button>
     </div>
   </div>
-  <div class="wave">
-    {#if peaks}
-      <Waveform take={peaksTake(peaks, 4096)} playhead={at} bind:view look={pictures.look} label="{title}'s waveform" />
-    {:else if page}
-      <p class="soft">The waveform comes once the take's peaks are read.</p>
-    {:else}
-      <p class="soft">Its page is no longer in the library.</p>
-    {/if}
-  </div>
+  {#if fresh || playing}<div class="wave">
+      {#if peaks}
+        <Waveform take={peaksTake(peaks, 4096)} playhead={at} bind:view look={pictures.look} label="{title}'s waveform" />
+      {:else if page}
+        <p class="soft">The waveform comes once the take's peaks are read.</p>
+      {:else}
+        <p class="soft">Its page is no longer in the library.</p>
+      {/if}
+    </div>{/if}
 </article>
 
 <style>
@@ -108,6 +111,10 @@
     flex-wrap: wrap;
     gap: 0.4rem 0.75rem;
     align-items: center;
+  }
+  .icon {
+    display: flex;
+    flex: none;
   }
   .title {
     flex: 1 1 14rem;

@@ -42,5 +42,12 @@ export const ticksIn = (span: number): number[] => [0.25, 1, 2, 5, 10, 20, 30, 6
 /** An age as a tick says it. */
 export const ageWord = (s: number): string => (s < 1 ? `${Math.round(s * 1000)} ms` : s < 60 ? `${s} s` : s < 3600 ? `${s / 60} min` : `${s / 3600} h`);
 
-/** A level as a readout says it: one decimal, a true minus, `−∞` for silence. */
-export const dbWord = (db: number): string => (db === -Infinity || db < -99 ? '−∞' : `${db < 0 ? '−' : db > 0 ? '+' : ''}${Math.abs(db).toFixed(1)}`);
+/** A level as a readout says it: one decimal (or `digits`), a true minus, `−∞` for silence. */
+export const dbWord = (db: number, digits = 1): string => {
+  if (db === -Infinity || db < -99) return '−∞';
+  const n = Math.abs(db).toFixed(digits);
+  return `${Number(n) === 0 ? '' : db < 0 ? '−' : '+'}${n}`;
+};
+
+/** A gain or a level with its unit, as a field's value says it: `+1.5 dB`, `−12 dB`, `0.0 dB`. */
+export const dbSaid = (db: number, digits = 1, unit = 'dB'): string => `${dbWord(db, digits)} ${unit}`;

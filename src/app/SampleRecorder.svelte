@@ -27,6 +27,7 @@
   import Slider from '../ui/Slider.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import Workbench from '../ui/Workbench.svelte';
+  import { dbSaid } from '../ui/levels';
   import { playhead, stop } from './audio';
   import { clocks } from './clock.svelte';
   import { RECORDER_COMMANDS, keysOf, listen, type RecorderCommandId } from './commands';
@@ -182,7 +183,6 @@
     r.monitor();
   });
 
-  const db = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)} dB`;
   const STATE = { waiting: 'waiting', triggered: 'triggered', releasing: 'releasing', recording: 'recording' } as const;
   const status = $derived(
     !r.capture
@@ -365,10 +365,10 @@
                 </div>
               {:else if t === 'trigger'}
                 <div class="params">
-                  <Field name="Gain" value={db(r.gain)}>
+                  <Field name="Gain" value={dbSaid(r.gain)}>
                     <Slider min={TAKE_BOUNDS.gain[0]} max={TAKE_BOUNDS.gain[1]} step="0.5" bind:value={r.gain} ondblclick={() => (r.gain = 0)} aria-label="Gain" />
                   </Field>
-                  <Field name="Trigger" value={r.triggerOn ? `${r.trigger} dBFS` : 'off'} group>
+                  <Field name="Trigger" value={r.triggerOn ? dbSaid(r.trigger, 0, 'dBFS') : 'off'} group>
                     {#snippet toggle()}<input type="checkbox" bind:checked={r.triggerOn} aria-label="Trigger on" />{/snippet}
                     <Slider min={TAKE_BOUNDS.trigger[0]} max={TAKE_BOUNDS.trigger[1]} step="1" bind:value={r.trigger} disabled={!r.triggerOn} aria-label="Trigger" />
                   </Field>

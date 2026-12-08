@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageOfX, dbAt, dbWord, heightOf, reach, ticksIn, xOfAge } from './levels';
+import { ageOfX, dbAt, dbSaid, dbWord, heightOf, reach, ticksIn, xOfAge } from './levels';
 
 describe('levels and the flow of time (decision 093)', () => {
   it('draws a level by its decibels, mirrored about the middle', () => {
@@ -25,5 +25,9 @@ describe('levels and the flow of time (decision 093)', () => {
     expect(ticksIn(30)).toEqual([0.25, 1, 2, 5, 10, 20]);
     expect(dbWord(-12.34)).toBe('−12.3');
     expect(dbWord(-Infinity)).toBe('−∞');
+    expect(dbWord(-0.04)).toBe('0.0');
+    expect(dbWord(3, 0)).toBe('+3');
+    expect(dbSaid(1.5)).toBe('+1.5 dB');
+    expect(dbSaid(-12, 0, 'dBFS')).toBe('−12 dBFS');
   });
 });

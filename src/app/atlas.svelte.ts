@@ -5,6 +5,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { ATLAS_RULES, downOf, noteWord, PAD_GRIDS, placeOf, soundWord, standings, type Arrangement, type Features, type ItemPage, type LibraryPage, type Peaks } from '../core';
 import type { AtlasPoint, Shape } from '../ui/atlas';
+import { dbSaid } from '../ui/levels';
 import { known, shades } from './features-kept.svelte';
 import { lengthOf, seconds } from './kinds';
 import { featuresFor, measurable } from './suggest.svelte';
@@ -63,7 +64,7 @@ export function pointOf(page: LibraryPage, measured: Features): AtlasPoint {
     colour: `hsl(${p.colour.h.toFixed(1)} ${p.colour.s.toFixed(0)}% ${p.colour.l.toFixed(0)}%)`,
     weight: p.weight,
     label: page.title,
-    detail: [seconds(f.seconds), tonal ? note(f.pitchHz) : 'noise', Number.isFinite(f.loudnessDb) ? `${f.loudnessDb.toFixed(0)} dB` : 'silent'].filter(Boolean).join(' · '),
+    detail: [seconds(f.seconds), tonal ? note(f.pitchHz) : 'noise', Number.isFinite(f.loudnessDb) ? dbSaid(f.loudnessDb, 0) : 'silent'].filter(Boolean).join(' · '),
     ...(word ? { word } : {}),
     ...(tonal ? { hue: p.colour.h } : {}),
   };

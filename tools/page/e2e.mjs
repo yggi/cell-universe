@@ -69,6 +69,7 @@ try {
     .first()
     .waitFor({ timeout: 60000 });
   await page.getByText('Recordings', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Table', exact: true }).click({ timeout: 15000 }); // the table lens, not the atlas (decision 103)
   const href = await page.locator('a[href*="long-take"]').first().getAttribute('href');
   if (!href) throw new Error('the imported take has no link');
   // the home page to come back from, so each open starts with no editor mounted
