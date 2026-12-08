@@ -3,6 +3,9 @@
   // it, dragged along the time, its × taking it off. A tap on the rail chops there; a tab at either end is dragged in to
   // make a mark from that side, the first from a side a trim. Keys on a focused handle: the arrows move it (Shift by
   // more), Delete takes it off. Seconds throughout, on the same view as the pictures above and below it.
+  import { nudgeOf } from './keys';
+  import { niceTicks, timeScale } from './scale';
+
   let {
     view,
     duration,
@@ -25,22 +28,13 @@
 
   let width = $state(1);
   let rail = $state<HTMLDivElement>();
-  const span = $derived(Math.max(1e-9, view[1] - view[0]));
-  const px = (t: number) => ((t - view[0]) / span) * width;
-  const secOf = (clientX: number) => {
-    const r = rail!.getBoundingClientRect();
-    return Math.min(duration, Math.max(0, view[0] + ((clientX - r.left) / r.width) * span));
-  };
+  const scale = $derived(timeScale(view, width));
+  const span = $derived(scale.span);
+  const px = (t: number) => scale.px(t);
+  const secOf = (clientX: number) => scale.at(clientX, rail!.getBoundingClientRect(), duration);
 
   /** The seconds marked along the rail: a step of 1, 2 or 5 in a power of ten, about one every 90 px. */
-  const ticks = $derived.by(() => {
-    const raw = (span * 90) / Math.max(1, width);
-    const p = 10 ** Math.floor(Math.log10(raw));
-    const step = [1, 2, 5, 10].map((k) => k * p).find((s) => s >= raw) ?? raw;
-    const out: number[] = [];
-    for (let t = Math.ceil(view[0] / step) * step; t <= view[1] && out.length < 64; t += step) out.push(t);
-    return { step, list: out };
-  });
+  const ticks = $derived(niceTicks(view, width));
   /** Whether a tick's seconds would sit under a mark's handle, and are left unsaid. */
   const covered = (x: number) => marks.some((m) => x - px(m) > -36 && x - px(m) < 100);
   const tickWord = (t: number) => (ticks.step < 1 ? `${+t.toFixed(3)}` : `${+t.toFixed(0)}`);
@@ -92,14 +86,11 @@
     if (!moved) onadd(secOf(e.clientX));
   }
   function key(e: KeyboardEvent, i: number) {
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault();
-      return onremove(i);
-    }
-    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (by === undefined) return;
+    const n = nudgeOf(e);
+    if (!n) return;
     e.preventDefault();
-    onmove(i, marks[i]! + by * (e.shiftKey ? span / 20 : span / 400));
+    if (n === 'remove') return onremove(i);
+    onmove(i, marks[i]! + n.by * (n.big ? span / 20 : span / 400));
   }
   const shown = (t: number) => {
     const x = px(t);

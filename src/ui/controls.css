@@ -314,7 +314,7 @@
   opacity: 0.45;
   cursor: default;
 }
-:where(.cell-ui) input:focus,
+:where(.cell-ui) input:not([type='checkbox'], [type='radio'], [type='range']):focus,
 :where(.cell-ui) select:focus {
   border-color: var(--cell-ui-accent);
   outline: none;

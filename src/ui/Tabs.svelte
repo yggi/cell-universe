@@ -15,6 +15,8 @@
     value = $bindable(),
     label,
     height = '8.4rem',
+    onselect,
+    after,
     children,
   }: {
     tabs: readonly Tab[];
@@ -23,6 +25,10 @@
     label: string;
     /** The pane's height: fixed, so choosing a tab never moves what is around it. */
     height?: string;
+    /** Called with a tab's id when it is chosen. */
+    onselect?: ((id: string) => void) | undefined;
+    /** Drawn at the tab row's end. */
+    after?: Snippet | undefined;
     children: Snippet<[string]>;
   } = $props();
 
@@ -31,7 +37,7 @@
 </script>
 
 <div class="tabbed">
-  <TabList {tabs} bind:value {label} controls="{uid}-pane" bind:this={row} />
+  <TabList {tabs} bind:value {label} {onselect} {after} controls="{uid}-pane" bind:this={row} />
   <div class="pane" id="{uid}-pane" role="tabpanel" aria-labelledby={row?.idOf(value)} style:height>
     {@render children(value)}
   </div>

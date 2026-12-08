@@ -23,6 +23,7 @@
     confirm?: string;
     more?: (n: number) => string;
   } = $props();
+  const uid = $props.id();
 
   let el = $state<HTMLDialogElement>();
   let text = $state('');
@@ -79,7 +80,7 @@
   bind:this={el}
   class="dialog"
   class:wide={d?.o.wide}
-  aria-labelledby="dialog-title"
+  aria-labelledby="{uid}-title"
   oncancel={(e) => {
     e.preventDefault();
     answer(false);
@@ -93,7 +94,7 @@
         answer(true);
       }}
     >
-      <h2 id="dialog-title">{d.o.title}</h2>
+      <h2 id="{uid}-title">{d.o.title}</h2>
       {#if d.o.body}<p class="body">{d.o.body}</p>{/if}
       {#if d.o.list?.length}
         <ul class="list">
@@ -104,18 +105,18 @@
 
       {#if d.kind === 'text'}
         <label class="field">
-          <span class="label">{d.o.label}</span>
-          <input data-first bind:value={text} placeholder={d.o.placeholder} aria-invalid={!!problem} list={d.o.suggestions?.length ? 'dialog-suggestions' : undefined} />
+          <span class="cell-ui-caps">{d.o.label}</span>
+          <input data-first bind:value={text} placeholder={d.o.placeholder} aria-invalid={!!problem} list={d.o.suggestions?.length ? `${uid}-suggestions` : undefined} />
         </label>
-        {#if d.o.suggestions?.length}<datalist id="dialog-suggestions">
+        {#if d.o.suggestions?.length}<datalist id="{uid}-suggestions">
             {#each d.o.suggestions as s, i (i)}<option value={s}></option>{/each}
           </datalist>{/if}
         {#if problem}<p class="problem" role="alert">{problem}</p>{:else if d.o.shows && text.trim()}<p class="shows">{d.o.shows(text)}</p>{/if}
       {:else if d.kind === 'choice'}
-        <div class="choices" role="radiogroup">
+        <div class="choices" role="radiogroup" aria-labelledby="{uid}-title">
           {#each d.o.choices as c, i (c.id)}
             <label class="choice" class:on={choice === c.id}>
-              <input type="radio" name="choice" value={c.id} bind:group={choice} data-first={i === 0 ? '' : undefined} />
+              <input type="radio" name="{uid}-choice" value={c.id} bind:group={choice} data-first={i === 0 ? '' : undefined} />
               <span>
                 <strong>{c.label}</strong>{#if c.hint}<span class="hint">{c.hint}</span>{/if}
               </span>
@@ -250,12 +251,6 @@
     border-color: var(--cell-ui-danger);
     color: var(--cell-ui-field);
     font-weight: 700;
-  }
-  .label {
-    font: 650 0.7rem/1 var(--cell-ui-sans);
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: var(--cell-ui-faint);
   }
   .more {
     color: var(--cell-ui-soft);

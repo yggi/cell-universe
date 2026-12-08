@@ -10,7 +10,7 @@
 </script>
 
 <section class="toaster" aria-label={label}>
-  <ol aria-live="polite" aria-relevant="additions">
+  <ol>
     {#each notices.showing as n (n.id)}
       <li
         class="toast {n.tone}"
@@ -24,8 +24,8 @@
         <p>
           {n.text}{#if n.times}<span class="times"> ×{n.times}</span>{/if}
         </p>
-        {#if n.action}<button class="act" onclick={() => notices.act(n)}>{n.action.label}</button>{/if}
-        <button class="ghost x" aria-label={dismiss} onclick={() => notices.dismiss(n.id)}><Glyph shape="close" /></button>
+        {#if n.action}<button type="button" class="act" onclick={() => notices.act(n)}>{n.action.label}</button>{/if}
+        <button type="button" class="ghost x" aria-label={dismiss} onclick={() => notices.dismiss(n.id)}><Glyph shape="close" /></button>
       </li>
     {/each}
   </ol>

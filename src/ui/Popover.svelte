@@ -53,6 +53,8 @@
     };
     window.addEventListener('pointerdown', away);
     window.addEventListener('keydown', esc, true);
+    // focus into what opened, on what is chosen there where something is
+    requestAnimationFrame(() => box?.querySelector<HTMLElement>('.menu [aria-checked="true"], .menu :is(button, input, select, textarea):not(:disabled)')?.focus());
     return () => {
       window.removeEventListener('pointerdown', away);
       window.removeEventListener('keydown', esc, true);

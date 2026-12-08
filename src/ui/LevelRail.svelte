@@ -18,6 +18,9 @@
   // on the rail makes one smartly: near a slice's start a fade in, near its end a fade out, in between a duck
   // (what it makes is the app's: cell-universe's `hullTap`), each slice without a point saying so in its place. Levels are dragged on the waveform below.
   // Seconds throughout, on the pictures' view.
+  import { nudgeOf } from './keys';
+  import { timeScale } from './scale';
+
   let {
     view,
     duration,
@@ -43,12 +46,10 @@
 
   let width = $state(1);
   let rail = $state<HTMLDivElement>();
-  const span = $derived(Math.max(1e-9, view[1] - view[0]));
-  const px = (t: number) => ((t - view[0]) / span) * width;
-  const secOf = (clientX: number) => {
-    const r = rail!.getBoundingClientRect();
-    return Math.min(duration, Math.max(0, view[0] + ((clientX - r.left) / r.width) * span));
-  };
+  const scale = $derived(timeScale(view, width));
+  const span = $derived(scale.span);
+  const px = (t: number) => scale.px(t);
+  const secOf = (clientX: number) => scale.at(clientX, rail!.getBoundingClientRect(), duration);
   let held: { key: string; id: number } | undefined;
   let tap: { id: number; x: number } | undefined;
 
@@ -66,14 +67,11 @@
   }
   const release = (e: PointerEvent) => held?.id === e.pointerId && (held = undefined);
   function key(e: KeyboardEvent, p: RailPoint) {
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault();
-      return onremove(p.key);
-    }
-    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (by === undefined) return;
+    const n = nudgeOf(e);
+    if (!n) return;
     e.preventDefault();
-    onmove(p.key, p.at + by * (e.shiftKey ? span / 20 : span / 400));
+    if (n === 'remove') return onremove(p.key);
+    onmove(p.key, p.at + n.by * (n.big ? span / 20 : span / 400));
   }
   /** Whether a point has room for its × beside it: a wide rail, the next point 40 px on; else shown once chosen. */
   const roomy = (i: number) => width >= 480 && (points[i + 1] ? px(points[i + 1]!.at) - px(points[i]!.at) : Infinity) > 40;
@@ -93,7 +91,7 @@
   onpointercancel={() => (tap = undefined)}
   title="Tap: a fade in near a slice's start, a fade out near its end, a duck between"
 >
-  {#if !slices.length}<span class="label" aria-hidden="true">level</span>{/if}
+  {#if !slices.length}<span class="word" aria-hidden="true">level</span>{/if}
   {#each slices as [a, b], i (i)}
     {@const x0 = Math.max(0, px(a))}
     {@const x1 = Math.min(width, px(b))}
@@ -179,7 +177,7 @@
   .hints i {
     font-style: normal;
   }
-  .label {
+  .word {
     position: absolute;
     right: 6px;
     top: 50%;

@@ -34,7 +34,7 @@
   } = $props();
 </script>
 
-<div class="bench" data-live={live} aria-label={label}>
+<div class="bench" data-live={live} role="region" aria-label={label}>
   {#if tools}<div class="tools">{@render tools()}</div>{/if}
   <div class="stage">
     {@render stage()}

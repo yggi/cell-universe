@@ -14,6 +14,7 @@
   // has one, `hot` where the count wants looking at, or what `tab` draws; the arrows, Home and End move between them as
   // a tablist's should. What `after` draws sits at the row's end, outside the tablist.
   import type { Snippet } from 'svelte';
+  import { stepIndex } from './keys';
 
   let {
     tabs,
@@ -48,11 +49,14 @@
     onselect?.(id);
   };
   function keys(e: KeyboardEvent) {
-    const at = tabs.findIndex((t) => t.id === value);
-    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tabs.length - 1 }[e.key];
+    const to = stepIndex(
+      e.key,
+      tabs.findIndex((t) => t.id === value),
+      tabs.length,
+    );
     if (to === undefined) return;
     e.preventDefault();
-    const next = tabs[(to + tabs.length) % tabs.length]!;
+    const next = tabs[to]!;
     choose(next.id);
     list?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(next.id)}"]`)?.focus();
   }

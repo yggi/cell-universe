@@ -35,6 +35,7 @@
   // and pitch, and what it does: heard from its number, chosen by a tap, named and tagged, left out in an editor, kept by
   // hand in a recorder while its buffer holds it, where a card soon let go is amber and one gone faint. The card chosen
   // carries the hairline and is kept in view as it changes; with `follow`, the newest is kept in view as cards come.
+  import { dbSaid } from './levels';
   import Glyph from './Glyph.svelte';
   import Hairline from './Hairline.svelte';
 
@@ -124,7 +125,7 @@
       </div>
       {#snippet facts()}
         <span>{len(s.seconds)}{s.open ? '…' : ''}</span>
-        {#if s.info && s.info.peakDb > -Infinity}<span>{s.info.peakDb.toFixed(1)} dB</span>{/if}
+        {#if s.info && s.info.peakDb > -Infinity}<span>{dbSaid(s.info.peakDb)}</span>{/if}
         {#if s.info?.pitchHz}<span>{s.info.pitchHz.toFixed(0)} Hz</span>{/if}
         {#if s.says ?? s.standing}<span class="says">{s.says ?? WORD[s.standing!]}</span>{/if}
       {/snippet}

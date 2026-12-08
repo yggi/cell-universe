@@ -16,6 +16,7 @@
   import Glyph from './Glyph.svelte';
   import Popover from './Popover.svelte';
 
+  import { stepIndex } from './keys';
   let {
     label,
     options,
@@ -33,17 +34,25 @@
 
   let open = $state(false);
   const now = $derived(options.find((o) => o.value === value) ?? options[0]);
+  function keys(e: KeyboardEvent) {
+    const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    const to = stepIndex(e.key, items.indexOf(document.activeElement as HTMLElement), items.length, { axis: 'y' });
+    if (to === undefined) return;
+    e.preventDefault();
+    items[to]?.focus();
+  }
   function pick(v: V) {
     value = v;
     open = false;
   }
 </script>
 
-<Popover {label} bind:open {place} width="15rem" title={title ?? label} class="ghost choice">
+<Popover {label} bind:open {place} width="15rem" title={title ?? label} class="ghost cell-ui-choice">
   {#snippet button()}
     <span class="long">{now?.label}</span><span class="short">{now?.short ?? now?.label}</span><Glyph shape="chevron" size="0.9em" />
   {/snippet}
-  <div class="menu" role="menu" aria-label={label}>
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div class="menu" role="menu" aria-label={label} onkeydown={keys}>
     {#each options as o (o.value)}
       <button type="button" role="menuitemradio" aria-checked={o.value === value} onclick={() => pick(o.value)}>
         <span class="tick">
@@ -58,7 +67,7 @@
 </Popover>
 
 <style>
-  :global(.choice) {
+  :global(.cell-ui-choice) {
     gap: 0.3rem;
     max-width: 11rem;
   }
@@ -112,7 +121,7 @@
     .short {
       display: inline;
     }
-    :global(.choice) {
+    :global(.cell-ui-choice) {
       max-width: 6.5rem;
     }
   }

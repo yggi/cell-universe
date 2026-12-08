@@ -14,6 +14,7 @@
   // arrows move it 16 px (Shift 64), Home and End take it to its least and most, a double click or Enter puts it back.
   // It stands in a grid at the `row` and `column` whose start is the edge; `side` is the side of the edge its pane is on.
 
+  import { follow } from './pointer';
   let {
     width,
     side,
@@ -27,21 +28,10 @@
   function down(e: PointerEvent): void {
     if (e.button !== 0) return;
     e.preventDefault();
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
     const x0 = e.clientX;
     const w0 = width.current;
     dragging = true;
-    const move = (m: PointerEvent) => width.set(w0 + (side === 'left' ? m.clientX - x0 : x0 - m.clientX));
-    const up = () => {
-      dragging = false;
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', up);
-    };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    follow(e, { move: (m) => width.set(w0 + (side === 'left' ? m.clientX - x0 : x0 - m.clientX)), end: () => (dragging = false) });
   }
   function keys(e: KeyboardEvent): void {
     const step = e.shiftKey ? 64 : 16;

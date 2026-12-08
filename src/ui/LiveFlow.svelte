@@ -35,6 +35,8 @@
   // the meter, dragged from any of them. The meter runs from blue (silent) through green and amber to red (clipping),
   // says its level in dB and latches a clip: the input's own, or only the gain's.
   import { onMount } from 'svelte';
+  import { clamp } from './num';
+  import { follow } from './pointer';
   import { fit, drawMeter, tonesOf, type Tones } from './meter';
   import { FLOOR, ZONES, ageOfX, ageWord, dbAt, dbOf, dbWord, heightOf, reach, ticksIn, xOfAge } from './levels';
 
@@ -239,17 +241,13 @@
   // the trigger dragged on its line, from the history, the scope or the meter
   function dragFrom(e: PointerEvent) {
     if (compact || trigger === null || !box) return;
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
       const r = box!.getBoundingClientRect();
       const u = Math.abs(ev.clientY - (r.top + r.height / 2)) / (r.height / 2);
-      trigger = Math.round(Math.min(range[1], Math.max(range[0], dbAt(u))));
+      trigger = Math.round(clamp(dbAt(u), range[0], range[1]));
     };
     move(e);
-    const up = () => (el.removeEventListener('pointermove', move), el.removeEventListener('pointerup', up));
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
+    follow(e, { move });
   }
   function nudge(e: KeyboardEvent) {
     if (trigger === null) return;
@@ -258,7 +256,7 @@
     if (to === undefined) return;
     e.preventDefault();
     e.stopPropagation();
-    trigger = Math.min(range[1], Math.max(range[0], to));
+    trigger = clamp(to, range[0], range[1]);
   }
 </script>
 

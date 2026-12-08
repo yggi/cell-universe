@@ -11,6 +11,8 @@
   // A choice of a few, side by side as one control (decision 107): List, Tiles or Atlas; Blocks or Text. Each a button
   // pressed or not, the pressed one in the accent, the arrows moving between them; `options` built by the app, so one
   // appears only where it applies.
+  import { stepIndex } from './keys';
+
   let {
     options,
     value = $bindable(),
@@ -34,11 +36,14 @@
   };
   function keys(e: KeyboardEvent) {
     const on = options.filter((o) => !o.disabled);
-    const at = on.findIndex((o) => o.value === value);
-    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: on.length - 1 }[e.key];
-    if (to === undefined || !on.length) return;
+    const to = stepIndex(
+      e.key,
+      on.findIndex((o) => o.value === value),
+      on.length,
+    );
+    if (to === undefined) return;
     e.preventDefault();
-    const next = on[(to + on.length) % on.length]!;
+    const next = on[to]!;
     choose(next.value);
     group?.querySelectorAll<HTMLButtonElement>('button')[options.indexOf(next)]?.focus();
   }

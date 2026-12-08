@@ -1,6 +1,8 @@
 <script lang="ts">
   // The toggle strip under the pictures (cell-universe decision 100): each section between two marks a cell on the pictures' view, a
   // tap turning it on (a slice, its number and name) or off (dead, left out of every slice). Seconds throughout.
+  import { timeScale } from './scale';
+
   let {
     view,
     sections,
@@ -15,8 +17,8 @@
   } = $props();
 
   let width = $state(1);
-  const span = $derived(Math.max(1e-9, view[1] - view[0]));
-  const px = (t: number) => ((t - view[0]) / span) * width;
+  const scale = $derived(timeScale(view, width));
+  const px = (t: number) => scale.px(t);
   const cells = $derived(
     sections.map((s, i) => {
       const a = Math.max(0, px(s.from));
