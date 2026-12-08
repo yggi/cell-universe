@@ -16,6 +16,7 @@
   import { measurable, suggester } from './suggest.svelte';
   import { selection } from './selection.svelte';
   import AtlasLens from './AtlasLens.svelte';
+  import Segmented from '../ui/Segmented.svelte';
   import { keepText, keptText } from './kept';
 
   let { kinds, view }: { kinds: readonly PageKind[]; view: string } = $props();
@@ -52,22 +53,27 @@
   <span class="num">{pages.length}</span> page{pages.length === 1 ? '' : 's'}{#if total}<span class="sep">·</span><span class="num">{seconds(total)}</span>{/if}
 </ViewHead>
 
-<p class="query soft">
+<div class="query soft">
   <button class="ghost text" title={ran.own ? 'This view’s page: change its query there' : 'This view’s default: made a page of yours to change'} onclick={() => editView(view)}>
     <code>{ran.text}</code>
   </button>
   {#if atlasable}
-    <span class="seg" role="group" aria-label="Shown as">
-      <button aria-pressed={lens === 'atlas'} onclick={() => setLens('atlas')}>Atlas</button>
-      <button aria-pressed={lens === 'table'} onclick={() => setLens('table')}>Table</button>
-    </span>
+    <Segmented
+      label="Shown as"
+      value={lens}
+      onchange={setLens}
+      options={[
+        { value: 'atlas', label: 'Atlas' },
+        { value: 'table', label: 'Table' },
+      ]}
+    />
   {/if}
   {#if reference || every}
     <button class="ghost" aria-pressed={every} onclick={() => (every = !every)}>
       {every ? 'Only what is listed' : `And ${reference} for reference`}
     </button>
   {/if}
-</p>
+</div>
 {#if ran.problem}<p class="warn">{ran.problem}; showing the default.</p>{/if}
 {#if !pages.length}
   <p class="soft">

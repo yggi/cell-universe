@@ -5,6 +5,7 @@
   import { runQuery, tagCounts } from '../core';
   import { columnsFor, FIELDS } from './contrib';
   import PageTable from './PageTable.svelte';
+  import Segmented from '../ui/Segmented.svelte';
   import { route, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
 
@@ -34,19 +35,23 @@
   <ViewHead title="Tags" about="Words you give pages, to find them across kinds and folders. Add them in a page's context; a tag here opens its pages.">
     <span class="num">{counts.length}</span> tag{counts.length === 1 ? '' : 's'} · <span class="num">{untagged}</span> pages untagged
   </ViewHead>
-  <div class="bar">
+  <div class="bar cell-ui-row">
     <input type="search" placeholder="Filter {counts.length}" bind:value={filter} aria-label="Filter tags" />
-    <div class="seg" role="group" aria-label="Order">
-      <button aria-pressed={sortBy === 'count'} onclick={() => (sortBy = 'count')}>Most used</button>
-      <button aria-pressed={sortBy === 'name'} onclick={() => (sortBy = 'name')}>A–Z</button>
-    </div>
+    <Segmented
+      label="Order"
+      bind:value={sortBy}
+      options={[
+        { value: 'count', label: 'Most used' },
+        { value: 'name', label: 'A–Z' },
+      ]}
+    />
   </div>
   {#if !counts.length}
     <p class="soft">No page has a tag yet.</p>
   {:else}
-    <ul class="cloud">
+    <ul class="cell-ui-row">
       {#each sorted as [t, n] (t)}
-        <li><a class="chip big" href={hrefOf('tags', t)} style:--w={0.25 + (0.75 * n) / most}>{t}<span class="num">{n}</span></a></li>
+        <li><a class="cell-ui-chip big" href={hrefOf('tags', t)} style:--w={0.25 + (0.75 * n) / most}>{t}<span class="num">{n}</span></a></li>
       {/each}
     </ul>
   {/if}
@@ -54,9 +59,6 @@
 
 <style>
   .bar {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
     margin: 1.25rem 0 0.75rem;
   }
   .bar input {
@@ -67,33 +69,18 @@
     margin: 0;
     padding: 0;
   }
-  .cloud {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-  .chip {
-    display: inline-flex;
-    gap: 0.4rem;
-    align-items: center;
-    border: 1px solid var(--line-strong);
-    border-radius: 2px;
-    padding: 0.05rem 0.45rem;
-    font-size: 0.75rem;
-    color: var(--soft);
-    text-decoration: none;
-  }
-  .chip.big {
+  .big {
     font-size: 0.875rem;
     padding: 0.3rem 0.6rem;
+    text-decoration: none;
     background: color-mix(in srgb, var(--accent) calc(var(--w) * 22%), transparent);
     color: var(--text);
   }
-  .chip:hover {
+  .big:hover {
     border-color: var(--accent);
     color: var(--accent);
   }
-  .chip .num {
+  .big .num {
     color: var(--faint);
     font-size: 0.72rem;
   }

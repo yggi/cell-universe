@@ -8,6 +8,7 @@
   import { dialogs } from './dialogs.svelte';
   import { KIND_ORDER, pluralOf, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
+  import Segmented from '../ui/Segmented.svelte';
   import TabList from '../ui/TabList.svelte';
   import { addToCrate, crateable, setMembers, sortCrate } from './organize.svelte';
   import { session } from './session.svelte';
@@ -97,11 +98,11 @@
   const LABEL: Record<Order, string> = { title: 'By title', kind: 'By kind', length: 'By length', added: 'Newest first', reverse: 'Turned round' };
 </script>
 
-<div class="head">
+<div class="head cell-ui-bar">
   <p class="soft">
     <span class="num">{members.length}</span> page{members.length === 1 ? '' : 's'}{#if total}<span class="sep">·</span><span class="num">{seconds(total)}</span>{/if}
   </p>
-  <div class="tools">
+  <div class="end">
     <button class="primary" onclick={add} disabled={session.busy}>+ Add pages…</button>
     <select
       aria-label="Put in order"
@@ -121,11 +122,12 @@
       </optgroup>
       {#if kept}<option value="hand:">By hand</option>{/if}
     </select>
-    <div class="seg" role="group" aria-label="Shown as">
-      <button aria-pressed={mode === 'list'} onclick={() => setMode('list')}>List</button>
-      <button aria-pressed={mode === 'tiles'} onclick={() => setMode('tiles')}>Tiles</button>
-      {#if recordings.length}<button aria-pressed={mode === 'atlas'} onclick={() => setMode('atlas')}>Atlas</button>{/if}
-    </div>
+    <Segmented
+      label="Shown as"
+      value={mode}
+      onchange={setMode}
+      options={[{ value: 'list', label: 'List' }, { value: 'tiles', label: 'Tiles' }, ...(recordings.length ? [{ value: 'atlas' as const, label: 'Atlas' }] : [])]}
+    />
   </div>
 </div>
 
@@ -160,7 +162,7 @@
 {:else if mode === 'atlas' && recordings.length}
   <AtlasLens pages={recordings} label="{page.title}'s recordings" bar={false} keep="crate.{page.name}" />
 {:else}
-  <ol class={mode} aria-label="Members">
+  <ol class={mode} class:cell-ui-grid={mode === 'tiles'} style:--lay-min="10.5rem" aria-label="Members">
     {#each rows as r (r.name + r.i)}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <li
@@ -214,13 +216,6 @@
 {/if}
 
 <style>
-  .head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
   .head p {
     margin: 0;
   }
@@ -228,13 +223,7 @@
     margin: 0 0.5rem;
     color: var(--line-strong);
   }
-  .tools {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .tools select {
+  .head select {
     min-height: 34px;
   }
   .tally {
@@ -273,11 +262,6 @@
   }
   ol.list li.over {
     box-shadow: inset 0 2px 0 var(--accent);
-  }
-  ol.tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
-    gap: 6px;
   }
   ol.tiles li {
     position: relative;

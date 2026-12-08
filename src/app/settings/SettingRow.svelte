@@ -14,7 +14,7 @@
   let drag = $state<number | null>(null);
 </script>
 
-<div class="row" data-setting={s.key}>
+<div class="row cell-ui-split" data-setting={s.key}>
   <div class="what">
     <label for={id}>{s.label}</label>
     {#if s.hint}<p class="soft">{s.hint}</p>{/if}
@@ -49,10 +49,10 @@
 </div>
 
 <style>
+  /* what it is beside how it is set, one under the other once either is under 13rem */
   .row {
-    display: grid;
-    grid-template-columns: minmax(12rem, 1fr) minmax(14rem, 1.2fr);
-    gap: 0.5rem 1rem;
+    --lay-min: 13rem;
+    --lay-gap: var(--cell-ui-space-3) var(--cell-ui-space-5);
     align-items: center;
     padding: 0.6rem 0;
     border-top: 1px solid var(--line);
@@ -66,6 +66,7 @@
     margin: 0.15rem 0 0;
   }
   .how {
+    --lay-share: 1.2;
     display: flex;
     gap: 0.6rem;
     align-items: center;
@@ -81,10 +82,5 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     padding: 0 0.35rem;
-  }
-  @media (max-width: 640px) {
-    .row {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

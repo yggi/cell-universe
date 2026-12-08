@@ -16,10 +16,10 @@
 </script>
 
 <div class="card" class:gone={!page}>
-  <div class="top">
+  <div class="cell-ui-row nowrap">
     {@render lead?.()}
     {#if page}<KindTag {page} />{/if}
-    <span class="spacer"></span>
+    <span data-grow></span>
     {@render trail?.()}
   </div>
   {#if page}
@@ -45,18 +45,12 @@
     min-width: 0;
     height: 100%;
   }
-  .top,
   .mid {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
-  }
-  .mid {
     min-height: 40px;
-  }
-  .spacer {
-    flex: 1;
   }
   .wave {
     flex: 1;

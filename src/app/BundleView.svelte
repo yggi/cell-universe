@@ -9,6 +9,7 @@
   import { dialogs } from './dialogs.svelte';
   import ItemCard from './item/ItemCard.svelte';
   import ItemPill from './item/ItemPill.svelte';
+  import Segmented from '../ui/Segmented.svelte';
   import TabList from '../ui/TabList.svelte';
   import { notify } from './notify.svelte';
   import { setSlots } from './organize.svelte';
@@ -145,18 +146,18 @@
   }
 </script>
 
-<div class="head">
+<div class="head cell-ui-bar">
   <p class="soft">
     {layout.title}{#each layout.lists as l (l.key)}<span class="sep">·</span><span class="num">{(slots[l.key] ?? []).filter(Boolean).length}{l.count ? `/${l.count}` : ''}</span>
       {l.key}{/each}
   </p>
-  <div class="tools">
+  <div class="end">
     <button class="primary" onclick={fillMany} disabled={session.busy}>+ Add pages…</button>
-    <div class="seg" role="group" aria-label="Shown as">
-      <button aria-pressed={mode === 'tiles'} onclick={() => (mode = 'tiles')}>Tiles</button>
-      <button aria-pressed={mode === 'rows'} onclick={() => (mode = 'rows')}>Rows</button>
-      {#if atlasable}<button aria-pressed={mode === 'atlas'} onclick={() => (mode = 'atlas')}>Atlas</button>{/if}
-    </div>
+    <Segmented
+      label="Shown as"
+      bind:value={mode}
+      options={[{ value: 'tiles', label: 'Tiles' }, { value: 'rows', label: 'Rows' }, ...(atlasable ? [{ value: 'atlas' as const, label: 'Atlas' }] : [])]}
+    />
   </div>
 </div>
 
@@ -181,7 +182,7 @@
 {#if mode === 'atlas' && atlasable}
   <AtlasLens pages={recordings} label="{page.title}'s {list.key}" bar={false} {arrange} keep="bundle.{page.name}.{list.key}" />
 {:else}
-  <ol class={mode === 'atlas' ? 'tiles' : mode} aria-label="{list.key} slots">
+  <ol class={mode === 'atlas' ? 'tiles' : mode} class:cell-ui-grid={mode !== 'rows'} style:--lay-min="11rem" style:--lay-gap="var(--cell-ui-space-2)" aria-label="{list.key} slots">
     {#each shown as name, i (i)}
       {#if !filledOnly || name}
         {@const p = name ? get(name) : undefined}
@@ -218,32 +219,12 @@
 <p class="hint soft">Drag a page from the tree onto a slot; drag a slot onto another to move or swap them.</p>
 
 <style>
-  .head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
   .head p {
     margin: 0;
   }
   .sep {
     margin: 0 0.5rem;
     color: var(--line-strong);
-  }
-  .tools {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .seg {
-    display: flex;
-  }
-  .seg button[aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
   }
   .only {
     display: flex;
@@ -260,11 +241,6 @@
     list-style: none;
     margin: 0;
     padding: 0;
-  }
-  ol.tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-    gap: 4px;
   }
   ol.rows {
     border-top: 1px solid var(--line);

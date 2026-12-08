@@ -134,7 +134,7 @@
 </script>
 
 {#if filterable}
-  <div class="bar">
+  <div class="bar cell-ui-row">
     <input type="search" placeholder="Filter {pages.length}" bind:value={filter} aria-label="Filter" />
   </div>
 {/if}
@@ -249,9 +249,6 @@
     border-color: var(--accent);
   }
   .bar {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
     margin: 1.25rem 0 0.75rem;
   }
   .bar input {

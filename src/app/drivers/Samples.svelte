@@ -7,6 +7,7 @@
   import { driverOf, isItem, type DevicePage } from '../../core';
   import Icon from '../Icon.svelte';
   import Waveicon from '../Waveicon.svelte';
+  import Meter from '../../ui/Meter.svelte';
   import { devices } from '../devices.svelte';
   import { notify } from '../notify.svelte';
   import { session } from '../session.svelte';
@@ -46,7 +47,7 @@
   {#if pull}
     <div class="progress" aria-live="polite">
       <p class="label">{pull.progress ? PHASE[pull.progress.phase] : 'Starting'} <span class="num">{pull.progress ? `${pull.progress.done}/${pull.progress.total}` : ''}</span></p>
-      <div class="track"><div class="fill" style:width="{pct}%"></div></div>
+      <Meter thin progress value={pct / 100} label="Pulled" text="{pct} %" />
       {#if pull.progress?.current}<p class="soft small num">{pull.progress.current}</p>{/if}
     </div>
   {:else if found && !compact}
@@ -57,7 +58,7 @@
   {/if}
 
   {#if sounds.length && !compact}
-    <ol class="slots">
+    <ol class="slots cell-ui-grid cell-ui-pane" style:--lay-min="13rem">
       {#each sounds as s (s.slot)}
         {@const item = s.item ? items.find((i) => i.hash === s.item) : undefined}
         <li class:kept={item} class:sounding={sounding === s.slot}>
@@ -126,33 +127,16 @@
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
-    align-items: flex-start;
-  }
-  .track {
-    width: 100%;
-    height: 6px;
-    background: var(--raise);
-    border: 1px solid var(--line);
-  }
-  .fill {
-    height: 100%;
-    background: var(--accent);
-    transition: width 200ms linear;
   }
   .small {
     font-size: 0.8rem;
   }
+  /* slots ruled apart by a hairline of the line showing through */
   .slots {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-    gap: 1px;
+    --lay-gap: 1px;
+    --lay-max: 28rem;
     background: var(--line);
     border: 1px solid var(--line);
-    max-height: 28rem;
-    overflow-y: auto;
   }
   .slots li {
     background: var(--bg);

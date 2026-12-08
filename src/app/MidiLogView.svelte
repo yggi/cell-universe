@@ -10,6 +10,8 @@
   import { midiLog, shown, type Entry, type LogFilter } from './midilog.svelte';
   import { session } from './session.svelte';
   import { tapScript, TAP_TOOLS } from './tap';
+  import PlayButton from '../ui/PlayButton.svelte';
+  import Segmented from '../ui/Segmented.svelte';
 
   let filter = $state<LogFilter>({ dir: 'both', stream: false, port: '', kind: '', words: '' });
   const rows = $derived(midiLog.entries.filter((e) => shown(e, filter)));
@@ -75,12 +77,12 @@
 </ViewHead>
 
 {#if !devices.midi}
-  <div class="bar">
+  <div class="bar cell-ui-row">
     <button class="primary" onclick={() => devices.connect()}>Connect MIDI</button>
     {#if devices.error}<span class="warn small">{devices.error}</span>{/if}
   </div>
 {:else}
-  <div class="bar">
+  <div class="bar cell-ui-row">
     {#if midiLog.on}
       <button onclick={() => midiLog.stop()} disabled={!!midiLog.recording}>Stop listening</button>
       <button aria-pressed={midiLog.paused} onclick={() => (midiLog.paused = !midiLog.paused)}>{midiLog.paused ? 'Go on' : 'Pause'}</button>
@@ -88,11 +90,15 @@
       <button class="primary" onclick={() => midiLog.start()}>Listen</button>
     {/if}
     <button onclick={() => midiLog.clear()} disabled={!midiLog.entries.length}>Clear</button>
-    {#if midiLog.recording}
-      <button class="rec on" onclick={() => void keepRecording()}><span class="dot"></span>Stop · {midiLog.recording.count}</button>
-    {:else}
-      <button class="rec" onclick={() => midiLog.record()} disabled={!session.library}><span class="dot"></span>Record a trace</button>
-    {/if}
+    <PlayButton
+      kind="record"
+      playing={!!midiLog.recording}
+      label="Record a trace"
+      stopLabel="Stop · {midiLog.recording?.count ?? 0}"
+      disabled={!midiLog.recording && !session.library}
+      onplay={() => midiLog.record()}
+      onstop={() => void keepRecording()}
+    />
     <button aria-pressed={midiLog.learning} onclick={() => midiLog.learn(!midiLog.learning)}>Learn controls</button>
   </div>
 
@@ -125,12 +131,16 @@
     </section>
   {/if}
 
-  <div class="filters">
-    <div class="seg" role="group" aria-label="Direction">
-      <button aria-pressed={filter.dir === 'both'} onclick={() => (filter.dir = 'both')}>Both</button>
-      <button aria-pressed={filter.dir === 'rx'} onclick={() => (filter.dir = 'rx')}>In</button>
-      <button aria-pressed={filter.dir === 'tx'} onclick={() => (filter.dir = 'tx')}>Out</button>
-    </div>
+  <div class="filters cell-ui-row">
+    <Segmented
+      label="Direction"
+      bind:value={filter.dir}
+      options={[
+        { value: 'both', label: 'Both' },
+        { value: 'rx', label: 'In' },
+        { value: 'tx', label: 'Out' },
+      ]}
+    />
     <select bind:value={filter.port} aria-label="Port">
       <option value="">Every port</option>
       {#each ports as p, i (i)}<option value={p}>{p}</option>{/each}
@@ -186,21 +196,16 @@
     {#each TAP_TOOLS as t (t.tool)}<li><strong>{t.tool}</strong> · {t.device}: {t.unblocks}</li>{/each}
   </ul>
   <p class="small soft">It only listens: the tool's messages go out unchanged, and the tap sends nothing. <code>midiTrace.stop()</code> lets go; reloading the page does too.</p>
-  <div class="bar"><button onclick={copyTap}>{copied ? 'Copied' : 'Copy the tap'}</button></div>
+  <div class="bar cell-ui-row"><button onclick={copyTap}>{copied ? 'Copied' : 'Copy the tap'}</button></div>
   <pre class="script">{tapScript()}</pre>
 </details>
 
 <style>
-  .bar,
-  .filters {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-    align-items: center;
+  .bar {
     margin: 1rem 0 0.6rem;
   }
   .filters {
-    margin-top: 0.4rem;
+    margin: 0.4rem 0 0.6rem;
   }
   .filters input[type='search'] {
     flex: 0 1 14rem;
@@ -210,30 +215,6 @@
     gap: 0.3rem;
     align-items: center;
     color: var(--soft);
-  }
-  button[aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .rec .dot {
-    display: inline-block;
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: 50%;
-    background: var(--warn);
-    margin-right: 0.4rem;
-  }
-  .rec.on {
-    border-color: var(--warn);
-    color: var(--warn);
-  }
-  .rec.on .dot {
-    animation: blink 1s steps(2) infinite;
-  }
-  @keyframes blink {
-    50% {
-      opacity: 0.2;
-    }
   }
   .learn {
     border: 1px solid var(--accent);

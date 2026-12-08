@@ -11,6 +11,8 @@
   import { session } from './session.svelte';
   import Icon from './Icon.svelte';
   import Spinner from '../ui/Spinner.svelte';
+  import Meter from '../ui/Meter.svelte';
+  import Segmented from '../ui/Segmented.svelte';
 
   let filter = $state('');
   let source = $state<'all' | 'mine' | 'seed'>('all');
@@ -84,7 +86,7 @@
         <li>
           <a href={hrefOf('scores', p.name)}>{p.title}</a>
           <span class="soft">{p.name}</span>
-          <span class="ops">
+          <span class="ops cell-ui-row">
             <button class="ghost" disabled={!!cells.busy && cells.busy !== p.name} onclick={() => hearPiece(p.name)}>{@render hearing(p.name)}</button>
             <button class="ghost" disabled={session.busy || !!cells.busy} onclick={() => renderPiece(p.name)}><Icon name="render" />Render</button>
           </span>
@@ -94,13 +96,17 @@
   </section>
 {/if}
 
-<div class="bar">
+<div class="bar cell-ui-row">
   <input type="search" placeholder="Filter {cells.entries.length}" bind:value={filter} aria-label="Filter" />
-  <div class="seg" role="group" aria-label="Source">
-    {#each [['all', 'All'], ['mine', 'Yours'], ['seed', 'Seed']] as [v, l] (v)}
-      <button aria-pressed={source === v} onclick={() => (source = v as typeof source)}>{l}</button>
-    {/each}
-  </div>
+  <Segmented
+    label="Source"
+    bind:value={source}
+    options={[
+      { value: 'all', label: 'All' },
+      { value: 'mine', label: 'Yours' },
+      { value: 'seed', label: 'Seed' },
+    ]}
+  />
   <select bind:value={facet} aria-label="Facet">
     <option value="">Every facet</option>
     {#each facets as f (f)}<option value={f}>{f}</option>{/each}
@@ -110,7 +116,7 @@
   </span>
 </div>
 
-<div class="split" class:opened={!!entry}>
+<div class="cell-ui-split" style:--lay-gap="var(--gap)">
   <ol class="list" aria-label="Fragments">
     {#each shown.slice(0, 400) as e (e.id)}
       <li>
@@ -135,7 +141,7 @@
         {entry.path === null ? 'yours' : `cells' seed, ${entry.path}`}{entry.source ? ` · by ${entry.source}` : ''}{#if entry.page}
           · <a href={hrefOf('scores', entry.page)}>its page</a>{/if}
       </p>
-      <div class="ops">
+      <div class="ops cell-ui-row">
         <button class="primary" disabled={!!cells.busy && cells.busy !== entry.id} onclick={() => cells.hear(entry.id, 'fragment', entry.text)}>{@render hearing(entry.id)}</button>
         <button
           disabled={session.busy || !!cells.busy}
@@ -165,9 +171,7 @@
         <h3 class="label">Its place in style space</h3>
         <div class="axes">
           {#each Object.entries(entry.point) as [axis, v] (axis)}
-            <span class="axis">{axis}</span><span class="track"><span class="fill" style:width="{Math.max(0, Math.min(1, v)) * 100}%"></span></span><span class="num">
-              {v.toFixed(2)}
-            </span>
+            <span class="axis">{axis}</span><Meter thin value={v} label={axis} text={v.toFixed(2)} /><span class="num">{v.toFixed(2)}</span>
           {/each}
         </div>
         <p class="soft">Nearest {entry.styles.map((s) => `${s.name} (${s.distance.toFixed(2)})`).join(', ')}.</p>
@@ -186,23 +190,10 @@
 
 <style>
   .bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
     margin: 0.75rem 0;
   }
   .bar input[type='search'] {
     flex: 1 1 14rem;
-  }
-  .split {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--gap);
-    align-items: start;
-  }
-  .split.opened {
-    grid-template-columns: minmax(16rem, 1fr) minmax(20rem, 1.3fr);
   }
   .list {
     list-style: none;
@@ -252,6 +243,8 @@
     padding: 0.5rem;
   }
   .detail {
+    --lay-share: 1.3;
+    --lay-min: 20rem;
     border: 1px solid var(--line);
     background: var(--panel);
     padding: 0.5rem var(--gap) var(--gap);
@@ -274,9 +267,6 @@
     margin: 0.9rem 0 0.3rem;
   }
   .ops {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
     margin: 0.5rem 0;
   }
   dl {
@@ -297,17 +287,6 @@
     gap: 0.25rem 0.5rem;
     align-items: center;
     font-size: 0.85rem;
-  }
-  .track {
-    height: 0.45rem;
-    background: var(--line);
-    border-radius: 2px;
-    overflow: hidden;
-  }
-  .fill {
-    display: block;
-    height: 100%;
-    background: var(--accent);
   }
   .near {
     margin: 0;
@@ -357,9 +336,6 @@
     color: var(--warn);
   }
   @media (max-width: 900px) {
-    .split.opened {
-      grid-template-columns: 1fr;
-    }
     .detail {
       position: static;
       max-height: none;

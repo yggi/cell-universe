@@ -3,25 +3,33 @@
   // (decision 046), shown in the Settings view beside the declared settings.
   import AudioOutput from '../AudioOutput.svelte';
   import { theme } from '../theme.svelte';
+  import Segmented from '../../ui/Segmented.svelte';
 </script>
 
-<div class="row">
+<div class="row cell-ui-split">
   <span class="label">Light or dark</span>
-  <div class="how" role="radiogroup" aria-label="Light or dark">
-    <button class="ghost" role="radio" aria-checked={theme.mode === 'dark'} onclick={() => theme.mode !== 'dark' && theme.toggle()}>Dark</button>
-    <button class="ghost" role="radio" aria-checked={theme.mode === 'light'} onclick={() => theme.mode !== 'light' && theme.toggle()}>Light</button>
+  <div class="how">
+    <Segmented
+      label="Light or dark"
+      value={theme.mode}
+      onchange={() => theme.toggle()}
+      options={[
+        { value: 'dark', label: 'Dark' },
+        { value: 'light', label: 'Light' },
+      ]}
+    />
   </div>
 </div>
-<div class="row">
+<div class="row cell-ui-split">
   <span class="label">Audio output</span>
   <div class="how"><AudioOutput /></div>
 </div>
 
 <style>
+  /* what it is beside how it is set, one under the other once either is under 13rem */
   .row {
-    display: grid;
-    grid-template-columns: minmax(12rem, 1fr) minmax(14rem, 1.2fr);
-    gap: 0.5rem 1rem;
+    --lay-min: 13rem;
+    --lay-gap: var(--cell-ui-space-3) var(--cell-ui-space-5);
     align-items: center;
     padding: 0.6rem 0;
     border-top: 1px solid var(--line);
@@ -30,17 +38,9 @@
     font-weight: 600;
   }
   .how {
+    --lay-share: 1.2;
     display: flex;
     gap: 0.5rem;
     align-items: center;
-  }
-  [aria-checked='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  @media (max-width: 640px) {
-    .row {
-      grid-template-columns: 1fr;
-    }
   }
 </style>
