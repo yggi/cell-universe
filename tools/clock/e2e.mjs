@@ -12,6 +12,21 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeCircuit } from '../circuit-tracks/fake-device.mjs';
 
+const fileOf = (page, end) =>
+  page.evaluate(async (end) => {
+    const root = await navigator.storage.getDirectory();
+    const walk = async (dir, path) => {
+      for await (const [name, h] of dir.entries()) {
+        if (h.kind === 'directory') {
+          const t = await walk(h, `${path}${name}/`);
+          if (t) return t;
+        } else if (`${path}${name}`.endsWith(end)) return (await h.getFile()).text();
+      }
+      return undefined;
+    };
+    return walk(root, '');
+  }, end);
+
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
@@ -158,6 +173,59 @@ try {
   check(!(await page.evaluate((n) => window.__timed.slice(n), beforeNote)).some((m) => m.b[0] === 0xf8), 'a clock played into it is never passed on');
   await shot(page, '3-patch');
 
+  step("this computer's keys crossed to the Circuit Tracks on channel 3, played from the MIDI tab (decision 106)");
+  await page
+    .getByRole('button', { name: /^Keys to Circuit Tracks/ })
+    .first()
+    .click();
+  await page
+    .getByRole('dialog', { name: /^Channel of/ })
+    .getByRole('button', { name: '3', exact: true })
+    .click();
+  await page
+    .getByRole('button', { name: /^Keys to Circuit Tracks: .*3/ })
+    .first()
+    .waitFor({ timeout: 5000 });
+  const midiTab2 = page.getByRole('button', { name: /^MIDI/ }).first();
+  if ((await midiTab2.getAttribute('aria-pressed')) !== 'true') await midiTab2.click();
+  const beforeKey = await page.evaluate(() => window.__timed.length);
+  await page.locator('#side-pane').getByRole('group', { name: "This computer's keys" }).getByRole('button', { name: 'C4', exact: true }).click({ force: true });
+  await page.waitForTimeout(300);
+  const keyed = await page.evaluate((n) => window.__timed.slice(n).map((m) => m.b), beforeKey);
+  check(
+    keyed.some((b) => b[0] === 0x92 && b[1] === 60) && keyed.some((b) => (b[0] === 0x82 || (b[0] === 0x92 && b[2] === 0)) && b[1] === 60),
+    `C4 on the keys sent on channel 3, then let go (${keyed.map((b) => b.map((x) => x.toString(16)).join(' ')).join(', ')})`,
+  );
+
+  step("the Circuit Tracks' latency set in the matrix's dialog, kept on its page and taken as its clock's offset");
+  await page.getByTitle('Circuit Tracks: its settings').first().click();
+  const latency = page.getByLabel(/^Latency/).first();
+  await latency.fill('25');
+  await latency.blur();
+  await page.getByRole('button', { name: 'Close', exact: true }).first().click();
+  await page.waitForTimeout(800);
+  const devicePage = await fileOf(page, 'devices/circuit-tracks.md');
+  check(/midi:\n\s+latency: 25/.test(devicePage ?? ''), `the device page keeps its latency (${devicePage?.match(/midi:[\s\S]*?(?=\n\S|$)/)?.[0] ?? 'none'})`);
+  check((await page.locator('#side-pane').getByRole('spinbutton', { name: "Circuit Tracks's latency" }).inputValue()) === '25', 'the MIDI tab shows it as the clock’s offset');
+
+  step('its clock heard back: Start, 96 clocks and Stop sent, the fake passing each clock back (cell-universe#105)');
+  await page.evaluate(() => {
+    let seen = window.__timed.length;
+    window.__echo = setInterval(() => {
+      const fresh = window.__timed.slice(seen);
+      seen = window.__timed.length;
+      for (const m of fresh) if (m.b[0] === 0xf8) window.__circuit.deliver([0xf8]);
+    }, 5);
+  });
+  const hear = page.getByRole('button', { name: 'Hear it back' }).first();
+  await hear.click();
+  const back = page.getByText(/\d+ of 96 clocks came back/).first();
+  await back.waitFor({ timeout: 10000 });
+  const backText = await back.textContent();
+  check(Number(backText.match(/(\d+) of 96/)[1]) >= 90, `heard back: ${backText}`);
+  await page.evaluate(() => clearInterval(window.__echo));
+  await shot(page, '3b-keys-and-back');
+
   step('the device sends a clock of its own at 100 BPM: offered to lead, chosen, its tempo shown');
   await page.evaluate(async () => {
     window.__circuit.deliver([0xfa]);
@@ -201,6 +269,20 @@ try {
   check((await pageLeads.inputValue()) === 'devices/circuit-tracks', "the setup's page reads its leader back");
   await page.getByText('The app runs on it.').waitFor({ timeout: 5000 });
   await shot(page, '4-setup-page');
+
+  step('the Circuit Tracks taken out of the saved setup from its matrix, with all that names it, and put back (decision 106)');
+  await page
+    .getByRole('button', { name: /^Remove .*Circuit Tracks$/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
+  await page.waitForTimeout(800);
+  const without = await fileOf(page, 'setups/clocked.md');
+  check(!!without && !without.includes('circuit-tracks') && !/^clock:/m.test(without), 'the page names it nowhere, and its clock went with its leader');
+  await page.getByTitle('Add Circuit Tracks to the patch').first().click();
+  await page.waitForTimeout(800);
+  const readded = await fileOf(page, 'setups/clocked.md');
+  check(!!readded && /devices:.*circuit-tracks/s.test(readded), 'offered over the matrix, it is added back');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

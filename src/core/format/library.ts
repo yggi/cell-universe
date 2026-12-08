@@ -278,6 +278,20 @@ export interface DevicePage extends Common {
   readonly firmware?: string;
   /** The roles the person said it has (decision 102), each once, in the roles' order; a role a later version adds passed by. */
   readonly roles?: readonly DeviceRole[];
+  /** How MIDI is sent to it (decision 106, webmidi's device profile): a reader that doesn't know the key passes it by. */
+  readonly midi?: DeviceMidi;
+}
+
+/**
+ * How MIDI is sent to a device (decision 106), webmidi's `DeviceProfile` kept on its page: the note each General MIDI
+ * drum is sent as (`drums`, written as a list of `gm` and `note`), its pitch-bend range in semitones, the channels MPE rotates over, and its latency in ms
+ * (its clock goes this much earlier). Each optional; one that can't be read is passed by.
+ */
+export interface DeviceMidi {
+  readonly drums?: Readonly<Record<number, number>>;
+  readonly bend?: number;
+  readonly mpe?: readonly [number, number];
+  readonly latency?: number;
 }
 
 /**
@@ -331,7 +345,8 @@ export interface SetupPage extends Common {
 }
 
 /**
- * A crossing of a setup's patch (decision 095, webmidi's `Crossing`): what a device plays into this computer (`from`)
+ * A crossing of a setup's patch (decision 095, webmidi's `Crossing`): what a device plays into this computer (`from`;
+ * `COMPUTER`, what is played on this computer's own keys, decision 106)
  * passed on to a device (`to`), on a channel 1–16, as played (0), or on several channels at once (a sorted list).
  */
 export interface PatchRoute {
@@ -700,12 +715,14 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       bad('firmware', `\`firmware\` is ${JSON.stringify(firmware)}: a release is \`<line>@<version>\`, as \`novation-circuit-tracks@1.2\``);
     const said = words('roles');
     const roles = DEVICE_ROLES.filter((r) => said.includes(r));
+    const midi = deviceMidiOf(fm.midi);
     result = {
       ...common(),
       kind,
       driver: text('driver', true) ?? '',
       ...defined({ port: text('port'), audio: text('audio'), firmware }),
       ...(roles.length ? { roles } : {}),
+      ...(midi ? { midi } : {}),
     };
   } else if (kind === 'crate') {
     const order = (CRATE_ORDERS as readonly unknown[]).includes(fm.order) ? (fm.order as CrateOrder) : undefined;
@@ -1150,11 +1167,41 @@ export function setupPatchOf(v: unknown, linked: (text: string) => string | unde
   for (const r of Array.isArray(v) ? v : []) {
     if (typeof r !== 'object' || r === null || Array.isArray(r)) continue;
     const o = r as Record<string, unknown>;
-    const from = typeof o.from === 'string' ? linked(o.from) : undefined;
+    const from = o.from === COMPUTER ? COMPUTER : typeof o.from === 'string' ? linked(o.from) : undefined;
     const to = typeof o.to === 'string' ? linked(o.to) : undefined;
     const channel = crossingOf(o.channel);
     if (from === undefined || to === undefined || channel === undefined || out.some((x) => x.from === from && x.to === to)) continue;
     out.push({ from, to, channel });
   }
   return out;
+}
+
+const isNote = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 127;
+
+/** A device page's `midi` as written (decision 106); undefined where nothing in it can be read. */
+export function deviceMidiOf(v: unknown): DeviceMidi | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const drums: Record<number, number> = {};
+  for (const d of Array.isArray(o.drums) ? o.drums : []) {
+    const x = typeof d === 'object' && d !== null && !Array.isArray(d) ? (d as Record<string, unknown>) : {};
+    if (isNote(x.gm) && isNote(x.note)) drums[x.gm] = x.note;
+  }
+  const bend = typeof o.bend === 'number' && Number.isInteger(o.bend) && o.bend >= 1 && o.bend <= 96 ? o.bend : undefined;
+  const ch = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= 16;
+  const mpe = Array.isArray(o.mpe) && o.mpe.length === 2 && ch(o.mpe[0]) && ch(o.mpe[1]) && o.mpe[0] <= o.mpe[1] ? ([o.mpe[0], o.mpe[1]] as const) : undefined;
+  const latency = typeof o.latency === 'number' && o.latency >= 0 && o.latency <= 1000 ? Math.round(o.latency) : undefined;
+  const m: DeviceMidi = { ...(Object.keys(drums).length ? { drums } : {}), ...defined({ bend, mpe, latency }) };
+  return Object.keys(m).length ? m : undefined;
+}
+
+/** A device's `midi` as its page writes it: undefined where it says nothing, so the key goes. */
+export function deviceMidiYaml(m: DeviceMidi | undefined): { [key: string]: number | number[] | { gm: number; note: number }[] } | undefined {
+  if (!m) return undefined;
+  const out: { [key: string]: number | number[] | { gm: number; note: number }[] } = {};
+  if (m.drums && Object.keys(m.drums).length) out.drums = Object.entries(m.drums).map(([gm, note]) => ({ gm: Number(gm), note }));
+  if (m.bend !== undefined) out.bend = m.bend;
+  if (m.mpe) out.mpe = [m.mpe[0], m.mpe[1]];
+  if (m.latency !== undefined) out.latency = m.latency;
+  return Object.keys(out).length ? out : undefined;
 }

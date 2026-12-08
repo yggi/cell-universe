@@ -17,6 +17,8 @@ import {
   signalPaths,
   stateOf,
   loadWords,
+  crossingOf,
+  type PatchRoute,
   type Route,
   type SetupPage,
   type Signal,
@@ -27,6 +29,7 @@ import { channelsSet } from '../drivers/channels';
 import { notify } from '../notify.svelte';
 import { deviceNamed, infoOf } from '../sequence.svelte';
 import { session } from '../session.svelte';
+import { patchbay, patchEnds } from '../patch.svelte';
 import { setups, type Edit, type Graph, type SetupShape } from '../setups.svelte';
 import { agentChange, open } from './agent-changes';
 import type { AgentTool } from './types';
@@ -462,4 +465,98 @@ const setupLoad: AgentTool = {
   },
 };
 
-export const agentSetups: readonly AgentTool[] = [setupRead, setupPaths, setupCheck, midiListen, setupSave, setupAddRoute, setupRemoveRoute, setupSetMode, setupLoad];
+const crossingText = (c: number | readonly number[]) => (typeof c === 'number' ? (c === 0 ? 'as played' : `channel ${c}`) : `channels ${c.join(', ')}`);
+
+const patchRead: AgentTool = {
+  name: 'patch_read',
+  title: 'A setup’s patch',
+  description:
+    'Where this computer passes what is played (decisions 095 and 106): each crossing from a device whose MIDI comes in, or "computer" (the keys in the MIDI tab), to a device, on a channel (1–16), as played (0), or several; the devices on each side, plugged in or not, each output’s profile (drum map, bend, MPE, latency), and whether the app runs on it. `setup`: a saved setup, or the current one when left out.',
+  input: { type: 'object', properties: { setup: { type: 'string', description: 'A saved setup’s page or title; the current one when left out' } }, additionalProperties: false },
+  readOnly: true,
+  run: (args) => {
+    open();
+    const s = setupOf(args.setup);
+    const patch = s.shape.patch ?? [];
+    const { inputs, outputs } = patchEnds(s.shape);
+    const runs = JSON.stringify(patch) === JSON.stringify(patchbay.chosen);
+    return said(
+      `${s.title} crosses ${patch.length} time${patch.length === 1 ? '' : 's'}${patch.length ? `: ${patch.map((r) => `${r.from === COMPUTER ? 'the keys' : setups.title(r.from)} to ${setups.title(r.to)} on ${crossingText(r.channel)}`).join('; ')}` : ''}${runs && patch.length ? '; the app runs on it' : ''}.`,
+      {
+        patch,
+        inputs: inputs.map((i) => ({ device: i.page, plugged: !!i.port })),
+        outputs: outputs.map((o) => ({ device: o.page, plugged: !!o.port, ...(o.midi ? { midi: o.midi } : {}) })),
+        runs,
+      },
+    );
+  },
+};
+
+const patchSet: AgentTool = {
+  name: 'patch_set',
+  title: 'Cross or uncross a setup’s patch',
+  description:
+    'Sets crossings of a setup’s patch, each `from` a device whose MIDI comes in (or "computer", the keys in the MIDI tab) `to` a device, on `channel` 1–16, 0 as played, a list of channels, or null to uncross it; the others kept. On a saved setup it is a change of its page, undone with undo_change; on the current one, the app’s own patch, in force at once. What is passed on is notes and controls only, each judged by the person’s allowance as they play.',
+  input: {
+    type: 'object',
+    properties: {
+      setup: { type: 'string', description: 'A saved setup’s page or title; the current one when left out' },
+      crossings: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            from: { type: 'string' },
+            to: { type: 'string' },
+            channel: { description: '1–16, 0 as played, a list of channels, or null to uncross' },
+          },
+          required: ['from', 'to', 'channel'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['crossings'],
+    additionalProperties: false,
+  },
+  run: async (args) => {
+    open();
+    const s = setupOf(args.setup);
+    const page = (n: unknown) => {
+      const name = String(n).replace(/\.md$/, '');
+      if (name === COMPUTER) return COMPUTER;
+      if (!devices.pages().some((p) => p.name === name)) throw new Error(`No device ${name}: device_list names them.`);
+      return name;
+    };
+    let patch: PatchRoute[] = [...(s.shape.patch ?? [])];
+    for (const c of Array.isArray(args.crossings) ? (args.crossings as Record<string, unknown>[]) : []) {
+      const from = page(c.from);
+      const to = page(c.to);
+      if (to === COMPUTER) throw new Error('A crossing goes to a device, not to the computer.');
+      patch = patch.filter((r) => !(r.from === from && r.to === to));
+      if (c.channel === null) continue;
+      const channel = crossingOf(c.channel);
+      if (channel === undefined) throw new Error(`channel is 1–16, 0 as played, or a list of channels (from ${from} to ${to}).`);
+      patch.push({ from, to, channel });
+    }
+    if (!s.page) {
+      patchbay.choose(patch);
+      return said(`The app’s patch crosses ${patch.length} time${patch.length === 1 ? '' : 's'}, in force at once.`, { patch });
+    }
+    const named = [...new Set(patch.flatMap((r) => [r.from, r.to]).filter((n) => n !== COMPUTER && !s.page!.devices.includes(n)))];
+    return edited(s.page, setups.patchEdit(s.page, { patch, ...(named.length ? { devices: [...s.page.devices, ...named] } : {}) }), 'The agent is changing the patch…', { patch });
+  },
+};
+
+export const agentSetups: readonly AgentTool[] = [
+  setupRead,
+  setupPaths,
+  setupCheck,
+  midiListen,
+  setupSave,
+  setupAddRoute,
+  setupRemoveRoute,
+  setupSetMode,
+  setupLoad,
+  patchRead,
+  patchSet,
+];

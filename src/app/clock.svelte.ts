@@ -9,7 +9,11 @@ import { ClockOut } from '@yggi/webmidi/core';
 import {
   ClockFollower,
   COMPUTER,
+  CLOCK_CHECK,
+  clockBackWords,
   continueRun,
+  driverOf,
+  deviceMidiYaml,
   gridFrom,
   mostOf,
   placeAt,
@@ -22,6 +26,8 @@ import {
   stopRun,
   ticksIn,
   TEMPO_RANGE,
+  TICKS_PER_QUARTER,
+  withKey,
   type Actor,
   type ClockState,
   type DevicePage,
@@ -34,6 +40,7 @@ import { devices } from './devices.svelte';
 import { dialogs } from './dialogs.svelte';
 import { verdictFor } from './impacts.svelte';
 import { keepJson, keptJson } from './kept';
+import { editPage } from './pages.svelte';
 import { playback } from './playback.svelte';
 
 /** A clock heard on an input port. */
@@ -69,8 +76,8 @@ class Clocks {
   heard = $state.raw<readonly HeardClock[]>([]);
   /** The clock the app runs on, as chosen in this browser (or by a setup's page): undefined while nobody leads. */
   chosen = $state.raw<SetupClock | undefined>(undefined);
-  /** Each device's offset, in ms, by page: its clock sent this much earlier (negative: later), so it lands with the notes. */
-  offsets = $state.raw<Readonly<Record<string, number>>>({});
+  /** Offsets kept in this browser before a device's page kept its latency (decision 106): read until one is set there. */
+  #kept: Readonly<Record<string, number>> = {};
   /** The run the app sends now, while it leads and something plays. */
   run = $state.raw<ClockRun | null>(null);
   #followers = new Map<string, ClockFollower>();
@@ -93,7 +100,7 @@ class Clocks {
     if (c) this.chosen = c;
     if (c?.tempo !== undefined) this.own = stoppedRun(c.tempo);
     const o = keptJson('clock-offsets');
-    if (o && typeof o === 'object') this.offsets = Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'number' && Math.abs(v) <= 500)) as Record<string, number>;
+    if (o && typeof o === 'object') this.#kept = Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'number' && Math.abs(v) <= 500)) as Record<string, number>;
   }
 
   /** Followed while the returned function hasn't been called; the first watcher starts listening, the last stops it. */
@@ -241,17 +248,84 @@ class Clocks {
     this.#ended = null;
   }
 
-  /** A device's seconds to `performance.now()`'s ms, its offset taken off. */
+  /** A device's seconds to `performance.now()`'s ms, its latency taken off. */
   #ms(device: string): (s: number) => number {
-    return (s) => s * 1000 - (this.offsets[device] ?? 0);
+    return (s) => s * 1000 - this.latency(device);
   }
 
-  setOffset(device: string, ms: number): void {
-    const next = { ...this.offsets };
-    if (ms) next[device] = Math.max(-500, Math.min(500, Math.round(ms)));
-    else delete next[device];
-    this.offsets = next;
-    keepJson('clock-offsets', next);
+  /**
+   * A device's latency in ms (decision 106): its clock and notes sent this much earlier, so they land with the rest. Its
+   * page's `midi.latency`, else an offset this browser kept before, else none.
+   */
+  latency(device: string): number {
+    const page = devices.pages().find((d) => d.name === device);
+    return page?.midi?.latency ?? Math.max(0, this.#kept[device] ?? 0);
+  }
+
+  /** Each clock heard back this visit, by device page (decision 106, cell-universe#105). */
+  backs = $state.raw<Readonly<Record<string, { readonly heard: number; readonly ok: boolean; readonly words: string }>>>({});
+  /** The device whose clock is being heard back now. */
+  hearing = $state<string | null>(null);
+
+  /** Whether a device's driver says it follows a clock and passes it on, so it can be heard back. */
+  passesBack(page: DevicePage): boolean {
+    const c = driverOf(page.driver)?.clock;
+    return !!c?.takes && !!c.sends?.passes;
+  }
+
+  /**
+   * A device's clock heard back (decision 106): Start, 96 clocks at 120 BPM and Stop sent to it, its sequencer running
+   * meanwhile, and the clocks it passes back counted until 2 s after the last; asked first where the actor's allowance
+   * asks. What it says, or why nothing was sent.
+   */
+  async hearBack(page: DevicePage, by: Actor = 'person'): Promise<string> {
+    if (!this.passesBack(page)) return `${page.title}'s driver doesn't say it passes on a clock it follows`;
+    const found = devices.foundFor(page);
+    const port = found?.output && devices.midi?.output(found.output.id);
+    if (!port || !found?.input) return `${page.title} isn't plugged in both ways`;
+    if (this.runs() || this.hearing) return 'A clock is being sent already: stop it first';
+    const verdict = verdictFor(by, CLOCK_IMPACT);
+    if (verdict === 'never' || (verdict === 'ask' && by === 'agent')) return "Not sent: the allowance doesn't reach a clock sent to a device";
+    if (
+      verdict === 'ask' &&
+      !(await dialogs.ask({ title: `Hear ${page.title}'s clock back?`, body: 'It is sent Start, 96 clocks over 2 s and Stop: its sequencer runs meanwhile.', confirm: 'Send' }))
+    )
+      return 'Not sent';
+    this.hearing = page.name;
+    let heard = 0;
+    const stop = devices.listen(page, (d) => {
+      if (d[0] === 0xf8) heard++;
+    });
+    try {
+      const gap = 60_000 / (CLOCK_CHECK.bpm * TICKS_PER_QUARTER);
+      const t0 = performance.now() + 50;
+      port.send([0xfa], t0);
+      for (let k = 0; k < CLOCK_CHECK.ticks; k++) port.send([0xf8], t0 + 2 + k * gap);
+      const last = t0 + 2 + (CLOCK_CHECK.ticks - 1) * gap;
+      port.send([0xfc], last + 1);
+      await new Promise((r) => setTimeout(r, last + CLOCK_CHECK.withinMs - performance.now()));
+    } finally {
+      stop();
+      this.hearing = null;
+    }
+    const said = clockBackWords(heard);
+    this.backs = { ...this.backs, [page.name]: { heard, ...said } };
+    return said.words;
+  }
+
+  /** A device's latency kept on its page, with an Undo; the offset this browser kept for it let go. */
+  setLatency(device: string, ms: number): void {
+    const page = devices.pages().find((d) => d.name === device);
+    if (!page) return;
+    const latency = Math.max(0, Math.min(1000, Math.round(ms)));
+    const { latency: _, ...rest } = page.midi ?? {};
+    const midi = latency ? { ...rest, latency } : rest;
+    void editPage('Keeping its latency…', page, (t) => withKey(t, 'midi', deviceMidiYaml(midi)), `${page.title}'s latency is ${latency} ms.`);
+    if (device in this.#kept) {
+      const { [device]: __, ...others } = this.#kept;
+      this.#kept = others;
+      keepJson('clock-offsets', others);
+    }
   }
 
   /** The leader's Start, Continue and Stop, handed to `take` as heard; a function that stops. */
@@ -275,7 +349,7 @@ class Clocks {
     const grid: Grid = gridFrom(tempo, 0);
     const run = { bpm: Math.round(tempo * 10) / 10, to: outs.map((o) => o.device) };
     this.run = run;
-    const ms = (device: string) => (s: number) => toMs(s) - (this.offsets[device] ?? 0);
+    const ms = (device: string) => (s: number) => toMs(s) - this.latency(device);
     return {
       tick: (from, to) => {
         const ticks = ticksIn(grid, from, to);

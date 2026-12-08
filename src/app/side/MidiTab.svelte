@@ -11,6 +11,8 @@
   import { hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
   import MidiGrid from './MidiGrid.svelte';
+  import { Keys } from '@yggi/webmidi/ui/panels';
+  import { patchbay } from '../patch.svelte';
   import ClockDeck from './ClockDeck.svelte';
   import Section from './Section.svelte';
 
@@ -47,6 +49,15 @@
   <ClockDeck />
 </Section>
 
+<Section title="Keys">
+  <div class="keys">
+    <Keys low={48} high={72} label="This computer's keys" onstrike={(n, v) => patchbay.keys([0x90, n, v])} onunstrike={(n) => patchbay.keys([0x80, n, 0])} />
+  </div>
+  <p class="soft small">
+    {patchbay.keysCrossed() ? 'Played into the devices the patch crosses them to, with the mouse or a finger.' : 'Cross Keys to a device in a setup’s patch to play it from here.'}
+  </p>
+</Section>
+
 <Section title="MIDI log">
   {#snippet actions()}
     {#if devices.midi}
@@ -79,6 +90,10 @@
 </Section>
 
 <style>
+  .keys {
+    --wm-keys-height: 5rem;
+    margin-bottom: 0.4rem;
+  }
   .rec {
     color: var(--warn);
     border-color: var(--warn);
