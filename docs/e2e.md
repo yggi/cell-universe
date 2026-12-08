@@ -1,6 +1,7 @@
 # End-to-end runs
 
-Each script drives the app in headless Chromium against fakes (a device on Web MIDI, a microphone, a folder), by hand and not in `npm run verify`; run one after touching what it covers. `tools/mcp/devices-e2e.mjs` and `tools/mcp/setups-e2e.mjs` run the agent's device and setup tools through the bridge.
+Each script drives the app in headless Chromium against fakes (a device on Web MIDI, a microphone, a folder), by hand and not in `npm run verify`; run one after touching what it covers.
+The editor's, the recorders' and the atlas's also run on a phone's screen with `PHONE=1` (390 × 844 px, touch; `tools/phone.mjs`), and `SHOTS=<dir>` keeps their pictures at that size. `tools/mcp/devices-e2e.mjs` and `tools/mcp/setups-e2e.mjs` run the agent's device and setup tools through the bridge.
 
 - `node tools/record/e2e.mjs`: Record end to end in headless Chromium through the sample recorder's sheet, its fake microphone playing a known file, the page stalled 2000 ms mid-take with the take under way drawn on the flow, then a direct take and the first opened in the editor (about 30 s, by hand, not in verify; decisions 024, 031, 090 and 094).
 - `node tools/sampler/e2e.mjs`: the sample recorder, a fake microphone looping three hits, a 5 s rolling buffer: three slices marked and nothing written while previewing, one soon let go and then let go, no long task over 50 ms; one kept by hand with its margins, three armed each with its margins, a direct take of 7 s cut at its three slices, its row's Edit saying so and its editor opening with them as marks; one named and tagged on its card and kept by Edit, the editor's sheet opening on it, its page tagged (about 50 s, by hand; decisions 090 and 094).

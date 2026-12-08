@@ -299,11 +299,8 @@
     font-size: 0.7rem;
     color: var(--cell-ui-faint);
   }
-  /* on a phone the pictures need the height: the tags are in the Changes tab's list */
+  /* on a phone a card is narrower; its tags stay, one row swiped along, so a slice is tagged there too */
   @media (max-width: 640px) {
-    .tags {
-      display: none;
-    }
     .tagged .card {
       flex-basis: 12rem;
     }

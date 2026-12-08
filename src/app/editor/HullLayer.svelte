@@ -24,6 +24,7 @@
   import { pixelOf, valueAtPixel } from '@yggi/cell-ui/dsp';
   import { envelopeAt, shaped, type Curve, type EnvelopePoint } from '../../core';
   import { heightOf, levelAt, said } from '../../ui/level';
+  import { dbOf as dbOfGain } from '../../ui/levels';
 
   let {
     g,
@@ -73,7 +74,7 @@
     let k = 1;
     if (s.fadeIn && t < s.from + s.fadeIn) k *= shaped(inCurve, (t - s.from) / s.fadeIn);
     if (s.fadeOut && t > s.to - s.fadeOut) k *= shaped(outCurve, (s.to - t) / s.fadeOut);
-    return k <= 0 ? -Infinity : gain + envelopeAt(envelope, t) + 20 * Math.log10(k);
+    return k <= 0 ? -Infinity : gain + envelopeAt(envelope, t) + dbOfGain(k);
   }
 
   /** The hull across the view, a path per slice, and the shade between it and full. */

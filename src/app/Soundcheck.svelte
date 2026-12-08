@@ -9,6 +9,7 @@
   import { setups } from './setups.svelte';
   import { namedTracks, soundcheck, voices } from './soundcheck.svelte';
   import ViewHead from './ViewHead.svelte';
+  import { dbWord } from '../ui/levels';
 
   // the setup it runs in: the page open, if a setup, else what is plugged in now
   const setupPage = $derived.by(() => {
@@ -56,7 +57,7 @@
   let track = $state('');
 
   const seconds = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
-  const db = (v: number) => (v === -Infinity ? '—' : v.toFixed(1));
+  const db = dbWord;
   let title = $state('');
   const keepTitle = $derived(title.trim() || (soundcheck.ran ? `${soundcheck.ran.voice.group} ${soundcheck.ran.voice.label}` : 'Sampled'));
 

@@ -7,6 +7,7 @@
   import { addTags, retitle } from './pages.svelte';
   import { session } from './session.svelte';
   import { featuresFor, freshOf, isGuess } from './suggest.svelte';
+  import { dbWord } from '../ui/levels';
 
   let { page }: { page: ItemPage } = $props();
   let features = $state.raw<Features | undefined | null>(null);
@@ -19,7 +20,7 @@
   const fresh = $derived(features ? freshOf(page, both.tags) : []);
   const names = $derived(both.names.filter((n) => n.title !== page.title).slice(0, 3));
   const add = (tags: string[]) => addTags([{ page, tags }]);
-  const db = (v: number) => (Number.isFinite(v) ? `${v.toFixed(1)} dB` : '−∞');
+  const db = (v: number) => `${dbWord(v)} dB`;
 </script>
 
 <div class="suggest" aria-label="Suggested tags">

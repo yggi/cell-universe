@@ -90,7 +90,7 @@
     <span class="soft">
       {#if drawn.measuring}measuring <span class="num">{drawn.measuring}</span> of <span class="num">{drawn.measuring + drawn.points.length}</span> ·{/if}
       {#if drawn.undrawn}<span class="num">{drawn.undrawn}</span> without a WAV to measure ·{/if}
-      tap to hear, twice to open, Shift-drag to tick
+      tap to hear, twice to open, Shift-drag to tick, arrows to step
     </span>
     {#if keep}<span class="arrange"><Choice label="Arrange" {options} bind:value={() => picked, pick} place="up" /></span>{/if}
   </p>

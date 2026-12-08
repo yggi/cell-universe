@@ -4,7 +4,7 @@
 // dropped or repeated, its pre-roll and length as set, saved as a page as it ended (decision 031) and the take under
 // way drawn while it ran; before that, that previewing keeps nothing; after it, a direct take and a rename, then the
 // first take opened, its edge dragged and a cut placed in the sample editor, its harmonograph and scalogram drawn,
-// and the edit resampled to the EP-133's rate. SHOTS=<dir> keeps pictures.
+// and the edit resampled to the EP-133's rate. SHOTS=<dir> keeps pictures; PHONE=1 runs it on a phone's screen (`tools/phone.mjs`).
 //   node tools/record/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -12,6 +12,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pageOptions, phone } from '../phone.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -55,7 +56,7 @@ const browser = await chromium.launch({
   args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}`, '--autoplay-policy=no-user-gesture-required'],
 });
 try {
-  const page = await browser.newPage(process.env.SHOTS ? { viewport: { width: 1280, height: 1900 } } : {});
+  const page = await browser.newPage(pageOptions(process.env.SHOTS ? { viewport: { width: 1280, height: 1900 } } : {}));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   // The input's track and the context, kept so their own counts can say where a lost frame went (#20): frames the
@@ -304,6 +305,8 @@ try {
   if (process.env.SHOTS) await page.locator('.editor').screenshot({ path: `${process.env.SHOTS}/scalogram-take.png` });
   // Resampled to the EP-133's rate: a new page beside the take, its file 46,875 Hz and 32-bit float (decision 029).
   // the chop taken off by its ×, kept as a bounce at the EP-133's rate (decision 075)
+  // on a phone's rail a mark is a slim grip: a tap on it shows its ×
+  if (phone) await page.getByRole('slider', { name: /^Mark 2 of/ }).click();
   await page.getByRole('button', { name: 'Take mark 2 off' }).click();
   await page.getByRole('button', { name: 'Bounce', exact: true }).click();
   await page.locator('.editor .opts').click();

@@ -451,6 +451,7 @@
             disabled={!canEdit}
             onclick={() => r.edit()}
             title="Edit (E): the slice chosen kept and opened in the sample editor; with none chosen, the last take"
+            aria-label="Edit"
           >
             <Icon name="edit" /><span class="wide">Edit</span>
           </button>
@@ -651,6 +652,7 @@
     /* the foot in one row: hear, stop, arm, record, keep; the monitor is the Input tab's here */
     .monitor,
     .status,
+    .device,
     .device-line,
     .wide {
       display: none;

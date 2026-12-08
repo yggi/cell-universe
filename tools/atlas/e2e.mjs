@@ -1,13 +1,14 @@
 // The recordings' atlas end to end (decision 103), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // The seed is added from the palette and the recordings' view opens on its atlas; every recording is measured and drawn
 // with no long task over 50 ms, the drums at the top left and the pads lower right, few enough that each shows its
-// waveform at the whole atlas; zoomed in about the pad, a region ticked into the selection, the table one tap away and the choice kept across a reload;
+// waveform at the whole atlas; zoomed in about the pad, a region ticked into the selection, a sound chosen by a tap and the arrows, the table one tap away and the choice kept across a reload;
 // the seed's crate drawn in miniature as its icon in the tree, and its features kept so a reload measures nothing.
-// SHOTS=<dir> keeps pictures.
+// SHOTS=<dir> keeps pictures; PHONE=1 runs it on a phone's screen (`tools/phone.mjs`).
 //   node tools/atlas/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { pageOptions, phone } from '../phone.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -25,7 +26,7 @@ const until = async (f, ms = 30000) => {
   return false;
 };
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage(pageOptions({ viewport: { width: 1440, height: 1000 } }));
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   await page.addInitScript(() => {
@@ -98,6 +99,11 @@ try {
   const one = atlas.locator('[data-key]').first();
   await one.click({ force: true });
   check(await until(() => page.locator('main .lens .foot .chosen').isVisible(), 3000), 'the chosen recording’s line under the atlas');
+  // focused, an arrow chooses the nearest sound that way
+  const was = await page.locator('main .lens .foot .chosen').textContent();
+  await atlas.focus();
+  for (const k of ['ArrowRight', 'ArrowDown']) await page.keyboard.press(k);
+  check(await until(async () => (await page.locator('main .lens .foot .chosen').textContent()) !== was, 3000), 'the arrows step the choice to another sound');
 
   step('the table one tap away, kept across a reload');
   await page.getByRole('button', { name: 'Table', exact: true }).click();
@@ -110,7 +116,8 @@ try {
   check(await until(async () => (await drawn()) === recordings, 3000), 'and after a reload the atlas draws from what was kept, measuring nothing');
 
   step('the seed’s crate in miniature');
-  // the tree's Crates opened, and what it holds, so the seed's crate's row is drawn
+  // the tree's Crates opened, and what it holds, so the seed's crate's row is drawn; on a phone the tree is a drawer
+  if (phone) await page.getByRole('button', { name: 'The library' }).click();
   const cratesRow = page.locator('.tree [role=treeitem][aria-level="1"]', { hasText: 'Crates' }).first();
   if ((await cratesRow.getAttribute('aria-expanded')) === 'false') {
     await cratesRow.focus();

@@ -20,7 +20,9 @@ The hull's height was linear to full and stopped there, so it could cut but neve
    The spectrogram is not analysed again: it is darkened by what the hull takes away, a column every 4 px.
 7. **A mark's line is grabbed anywhere along it** on the waveform and the picture under it, 12 px wide; the time rail's handle stays, for a finger and the keys.
 8. **A slice is chosen by a short tap on it** in a picture (5 px of travel at most; a drag pans), by a tap anywhere on its card, or by its card's title.
-9. **The rails say what they do while empty**: the time rail "click here to chop · drag a mark in from either end to trim", the level rail "fade in · gain · fade out" over each slice with no point shown.
+9. **Short of room, a mark is a slim grip** (`TimeRail`): on a rail under 480 px wide, or with its next mark under 110 px on, it shows no time and no ×, so a tap beside it chops; grabbed or focused it shows both until the rail is tapped.
+   On the level rail a point's × shows once chosen when its neighbour is under 40 px on, and an edge's knob stands just outside its slice, so the point beside it never covers it.
+10. **The rails say what they do while empty**: the time rail "click here to chop · drag a mark in from either end to trim", the level rail "fade in · gain · fade out" over each slice with no point shown.
 
 ## Why
 

@@ -48,6 +48,10 @@
   // one pointer at a time: a handle held, a tab dragged in, or a tap on the rail
   let held = $state<{ kind: 'mark'; i: number; id: number } | { kind: 'side'; side: 'start' | 'end'; id: number; at: number; x0: number; moved: boolean } | undefined>();
   let tap: { id: number; x: number } | undefined;
+  /** The mark last grabbed or focused: shown whole (its time, its ×) though its room is short. */
+  let active = $state<number | undefined>(undefined);
+  /** Whether a mark has room for its time and its × beside it: a wide rail, its next mark (or the end) 110 px on. */
+  const roomy = (i: number) => width >= 480 && px(marks[i + 1] ?? duration) - px(marks[i]!) > 110;
 
   function grab(e: PointerEvent, i: number) {
     if (e.button !== 0) return;
@@ -56,6 +60,7 @@
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     (e.currentTarget as HTMLElement).focus({ preventScroll: true });
     held = { kind: 'mark', i, id: e.pointerId };
+    active = i;
   }
   function fromSide(e: PointerEvent, side: 'start' | 'end') {
     if (e.button !== 0) return;
@@ -78,6 +83,7 @@
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
     tap = { id: e.pointerId, x: e.clientX };
+    active = undefined;
   }
   function up(e: PointerEvent) {
     if (!tap || tap.id !== e.pointerId) return;
@@ -113,7 +119,8 @@
   {/if}
   {#each marks as m, i (i)}
     {#if shown(m)}
-      <div class="mark" style:left="{px(m)}px">
+      <!-- a mark short of room a slim grip alone, so a tap beside it chops; grabbed or focused, its time and its × -->
+      <div class="mark" class:slim={!roomy(i) && active !== i} style:left="{px(m)}px">
         <div
           class="handle"
           role="slider"
@@ -129,6 +136,7 @@
           onpointerup={release}
           onpointercancel={release}
           onkeydown={(e) => key(e, i)}
+          onfocus={() => (active = i)}
         >
           <span class="time">{format(m)}</span>
         </div>
@@ -243,6 +251,13 @@
     cursor: ew-resize;
     touch-action: none;
     outline: none;
+  }
+  .slim .handle {
+    padding: 0 4px 0 3px;
+  }
+  .slim .time,
+  .slim .x {
+    display: none;
   }
   .handle:focus-visible {
     box-shadow: 0 0 0 2px var(--cell-ui-accent);
