@@ -40,6 +40,8 @@ export * from './host';
 export * from './firmware';
 export * from './generic';
 export * from './nts-1/driver';
+export * from './nts-1/parameters';
+export * from './nts-1/remote';
 export * from './history';
 export * from './documents';
 export * from './releases';

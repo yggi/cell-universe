@@ -1,0 +1,72 @@
+/**
+ * The NTS-1 digital kit mkII's remote control (decision 020, cell-universe#107): its keys and every CC Korg documents, a
+ * tab per engine, on the one channel set on the unit; each CC sets the program playing, which the unit forgets unless
+ * its program is written on it (decision 073: a parameter). Nothing else is sent: no NRPN, no SysEx, no program change
+ * [read: KORG NTS-1 mkII digital kit MIDI Implementation 1.00, 2026-12-08]. Pure.
+ */
+import type { Panel } from '@yggi/webmidi/panels';
+import type { ImpactClass } from '../impacts';
+import { sectionGroup } from '../parameter-panel';
+import { channelsOf, parameterControls, type RemoteControl } from '../remote-control';
+import { NTS_1_MANUAL, NTS_1_MIDI, NTS_1_PART, NTS_1_SECTIONS } from './parameters';
+
+/** Every CC it documents, by number. */
+const CCS = new Set(NTS_1_SECTIONS.flatMap((s) => s.parameters.map((p) => p.cc!)));
+
+export const NTS_1_CONTROL: RemoteControl = {
+  parts: [NTS_1_PART],
+  panel(given): Panel {
+    const channel = channelsOf(NTS_1_CONTROL, given)[NTS_1_PART.id]!;
+    return {
+      id: 'nts-1-mk2',
+      name: 'NTS-1 digital kit mkII',
+      channel,
+      // its keys above, its engines' tabs below: one column, so neither is squeezed beside the other
+      children: [
+        {
+          group: 'nts-1',
+          columns: 1,
+          children: [
+            { type: 'keyboard', id: 'keys', label: 'Keys', low: 48, high: 72 },
+            { group: 'engines', tabs: true, children: NTS_1_SECTIONS.map((s) => sectionGroup(s, 5)) },
+          ],
+        },
+      ],
+    };
+  },
+  voices: (given) => [
+    {
+      id: NTS_1_PART.id,
+      label: 'NTS-1',
+      part: NTS_1_PART.id,
+      channel: channelsOf(NTS_1_CONTROL, given)[NTS_1_PART.id]!,
+      role: 'pitched',
+      about: 'one monophonic voice: its oscillator, filter and envelope, through its mod, delay and reverb',
+      seen: `${NTS_1_MIDI}, 2-1: Note On and Note Off`,
+    },
+  ],
+  controls: (given) => parameterControls('NTS-1', channelsOf(NTS_1_CONTROL, given)[NTS_1_PART.id]!, NTS_1_SECTIONS),
+  impacts(given) {
+    const channel = channelsOf(NTS_1_CONTROL, given)[NTS_1_PART.id]!;
+    return [
+      {
+        id: 'nts-1-cc',
+        impact: 'parameter',
+        says: 'sets the program playing; the unit forgets it unless the program is written on it',
+        matches: (d) => (d[0]! & 0xf0) === 0xb0 && (d[0]! & 0x0f) === channel - 1 && CCS.has(d[1]!),
+      } satisfies ImpactClass,
+    ];
+  },
+  leftOut: [
+    {
+      what: 'The user units’ edit parameters (NRPN 0:0 … 3:7)',
+      why: 'what each sets is the loaded unit’s, named only in its header (USER MODULE INFO, a SysEx request not sent yet); the unit takes no NRPN until its global "MIDI NRPN messages" is on, off by default',
+    },
+    { what: 'Pitch bend', why: 'recognised, but no panel here bends yet' },
+    {
+      what: 'Its program and global dumps, and its user slots (SysEx 40, 51, 47–4A)',
+      why: 'reads not wired yet; a program or a user unit written to it needs a decision first (decision 004)',
+    },
+  ],
+  sources: [`${NTS_1_MIDI} (cdn.korg.com/us/support/download/files/6b53e7d8bdd72501633c0b78749e04bb.txt)`, `${NTS_1_MANUAL}, its global parameters`],
+};

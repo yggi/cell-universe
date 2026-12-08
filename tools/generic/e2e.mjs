@@ -31,9 +31,10 @@ function fakeAndroid() {
       close: async () => p,
       send: (data) => {
         sent.push([id, ...data]);
-        // the NTS-1 answers the Universal Device Inquiry as a Korg (its own bytes still to be seen on hardware)
+        // the NTS-1 answers the Universal Device Inquiry as Korg's MIDI implementation 1.00 lays it out (1-3): family 73 01,
+        // model 01 00, then minor and major, here 1.3 (the unit's own bytes still to be seen on hardware, cell-universe#60)
         if (id === 'out-nts2' && data[0] === 0xf0 && data[1] === 0x7e && data[3] === 0x06 && data[4] === 0x01) {
-          const reply = new Uint8Array([0xf0, 0x7e, 0x00, 0x06, 0x02, 0x42, 0x57, 0x01, 0x03, 0x00, 0x01, 0x02, 0x00, 0x00, 0xf7]);
+          const reply = new Uint8Array([0xf0, 0x7e, 0x00, 0x06, 0x02, 0x42, 0x73, 0x01, 0x01, 0x00, 0x03, 0x00, 0x01, 0x00, 0xf7]);
           setTimeout(() => listeners.forEach((pid, l) => pid === 'in-nts2' && l({ data: reply })), 5);
         }
       },
@@ -127,7 +128,7 @@ try {
   await firmware.getByText('korg-nts-1-mk2@unread', { exact: true }).waitFor({ timeout: 10000 });
   expect(!/firmware:/.test(await pageText()), 'undone, its page as it was');
 
-  step('Read: the Universal Device Inquiry sent by its second port, the reply named Korg');
+  step('Read: the Universal Device Inquiry sent by its second port, the reply named Korg, its release read as 1.3');
   await page.getByRole('button', { name: /^Read/ }).first().click();
   await page.getByText('Korg', { exact: true }).first().waitFor({ timeout: 10000 });
   const inquiry = await page.evaluate(() => window.__sent.filter((m) => m[1] === 0xf0));
@@ -135,6 +136,12 @@ try {
     inquiry.length === 1 && inquiry[0][0] === 'out-nts2' && inquiry[0].slice(1).join(',') === '240,126,127,6,1,247',
     `one inquiry by its second port, got ${JSON.stringify(inquiry)}`,
   );
+  // its reply's version bytes read as the release it runs, kept on its page (cell-universe#107)
+  await firmware.getByText('korg-nts-1-mk2@1.3', { exact: true }).waitFor({ timeout: 10000 });
+  expect(/read/.test(await firmware.innerText()), 'its release read');
+  let kept = '';
+  for (let i = 0; i < 20 && !/\nfirmware: korg-nts-1-mk2@1\.3\n/.test(kept); i++) kept = await page.waitForTimeout(250).then(pageText);
+  expect(/\nfirmware: korg-nts-1-mk2@1\.3\n/.test(kept), `the release read kept on its page (${(/firmware: .*/.exec(kept) ?? ['none'])[0]})`);
   await shot(page, '2-nts-1');
 
   step('the snapshot Read made opens (it once failed on a duplicate key)');
