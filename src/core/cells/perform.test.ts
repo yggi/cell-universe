@@ -1,0 +1,116 @@
+import { codeShifts, compileSource, pieceAudio, pieceMidi, writeMidi, writePiece } from '@yggi/cells';
+import { resolverOf } from '@yggi/cells/library';
+import { describe, expect, it } from 'vitest';
+import { readMidi } from '../midi/smf';
+import { SEED_KIT_MEMBERS, SEED_PITCHED, seedKit } from '../seed/instruments';
+import { SEED_PPQ, SEED_SCORES } from '../seed/scores';
+import { layerOf } from './cells';
+import { knobCell, membersOf, panelOf, performancePiece, type CellsVoice } from './perform';
+import { instrumentOf } from './through';
+
+const kit = seedKit(
+  (r) =>
+    `sha256:${r
+      .padEnd(64, '0')
+      .replace(/[^0-9a-f]/g, '0')
+      .slice(0, 64)}`,
+);
+const all = [...SEED_PITCHED, kit];
+const pageOf = (i: (typeof all)[number]) => writePiece({ frontmatter: { id: i.id, kind: 'instrument', engine: 'cells' }, text: i.text, prose: i.about });
+const filed = layerOf(all.map((i) => ({ name: `instruments/seed/${i.slug}`, text: pageOf(i) })));
+const resolve = resolverOf(filed.layer);
+const score = (slug: string) => SEED_SCORES.find((s) => s.slug === slug)!;
+const voiceOf = (slug: string, instrument: string, knobs?: Record<string, number>): CellsVoice => {
+  const s = score(slug);
+  const drums = s.tags.includes('drums');
+  return { notes: s.notes.map((n) => ({ ...n, track: 0 })), instrument, drums, ...(knobs ? { knobs } : {}), ...(drums ? { members: membersOf(kit.text) } : {}) };
+};
+const piece = (voices: CellsVoice[]) => {
+  const r = performancePiece({ ppq: SEED_PPQ, micros: 500000, end: Math.max(...voices.map((v) => Math.max(...v.notes.map((n) => n.tick + n.ticks)))), title: 'Test', voices });
+  if ('problem' in r) throw new Error(r.problem);
+  return r.text;
+};
+const compiled = (text: string) => {
+  const r = compileSource(text, undefined, { resolve });
+  const errors = r.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message);
+  if (errors.length) throw new Error(`${errors.join('; ')}\n${text}`);
+  return r;
+};
+const keysOf = (text: string, seconds: number) => {
+  const r = compiled(text);
+  const f = readMidi(writeMidi(pieceMidi(r, codeShifts(r), r.off, 'x', { seconds }).smf));
+  if ('problem' in f) throw new Error(f.problem);
+  return [...new Set(f.notes.map((n) => n.key))].sort((a, b) => a - b);
+};
+const keysIn = (slug: string) => [...new Set(score(slug).notes.map((n) => n.key))].sort((a, b) => a - b);
+/** How bright a render is: the mean step between samples over the mean level. */
+const brightness = (text: string) => {
+  const r = compiled(text);
+  const x = pieceAudio(r, codeShifts(r), { seconds: 2 }).mix[0];
+  let d = 0;
+  let l = 0;
+  for (let i = 1; i < x.length; i++) ((d += Math.abs(x[i]! - x[i - 1]!)), (l += Math.abs(x[i]!)));
+  return d / l;
+};
+
+describe('the seed’s instruments of cells (decision 105)', () => {
+  it('are fragments cells files, each the instrument its page is', () => {
+    expect(filed.left).toEqual([]);
+    for (const i of all) expect(instrumentOf(pageOf(i))).toBe(i.id);
+  });
+  it('each pitched one has a panel of knobs, shares from 0 to 1; the kit none', () => {
+    for (const i of SEED_PITCHED) {
+      const knobs = panelOf(i.text, { resolve });
+      expect(knobs.length, i.slug).toBeGreaterThanOrEqual(2);
+      for (const k of knobs) (expect(k.value).toBeGreaterThanOrEqual(0), expect(k.value).toBeLessThanOrEqual(1));
+    }
+    expect(panelOf(kit.text, { resolve })).toEqual([]);
+    expect(membersOf(kit.text)).toEqual(SEED_KIT_MEMBERS.map((m) => m.name));
+  });
+});
+
+describe('a performance’s cells voices as one piece (decision 105)', () => {
+  it('plays every melodic seed score on every pitched instrument as written, absolute', () => {
+    for (const i of SEED_PITCHED)
+      for (const s of SEED_SCORES.filter((x) => !x.tags.includes('drums'))) expect(keysOf(piece([voiceOf(s.slug, i.id)]), 8), `${s.slug} on ${i.slug}`).toEqual(keysIn(s.slug));
+  });
+  it('plays every drum score on the kit, a drum it lacks taken from cells’ kit', () => {
+    for (const s of SEED_SCORES.filter((x) => x.tags.includes('drums'))) expect(keysOf(piece([voiceOf(s.slug, kit.id)]), 4), s.slug).toEqual(keysIn(s.slug));
+  });
+  it('plays several voices together, each on its own instrument', () => {
+    const text = piece([voiceOf('bassline-root-fifth', 'seed_saw_bass'), voiceOf('chords-am-f-c-g', 'seed_soft_pad'), voiceOf('drums-breakbeat', kit.id)]);
+    expect(text).toMatch(/&v1Voice loop=C4 from seed_saw_bass/);
+    expect(text).toMatch(/&v2Voice loop=C4 from seed_soft_pad/);
+    expect(text).toMatch(/from seed_kit/);
+    expect(keysOf(text, 8)).toEqual([...new Set([...keysIn('bassline-root-fifth'), ...keysIn('chords-am-f-c-g'), ...keysIn('drums-breakbeat')])].sort((a, b) => a - b));
+  });
+  it('passes a voice’s knobs as free() cells of the piece, and a knob’s two ends sound apart', () => {
+    const dark = piece([voiceOf('bassline-root-fifth', 'seed_saw_bass', { cutoff: 0 })]);
+    const bright = piece([voiceOf('bassline-root-fifth', 'seed_saw_bass', { cutoff: 1 })]);
+    expect(dark).toContain(`&${knobCell('v1', 'cutoff')} free(0, 0..1)`);
+    expect(dark).toContain('from seed_saw_bass(cutoff=&v1Cutoff)');
+    expect(brightness(bright)).toBeGreaterThan(brightness(dark) * 1.2);
+  });
+  it('sounds each pitched instrument’s knobs apart at their two ends', () => {
+    const plays: Record<string, string> = {
+      seed_saw_bass: 'bassline-root-fifth',
+      seed_square_lead: 'melody-a-minor',
+      seed_soft_pad: 'chords-am-f-c-g',
+      seed_fm_piano: 'arpeggio-broken-chords',
+    };
+    for (const i of SEED_PITCHED)
+      for (const k of panelOf(i.text, { resolve })) {
+        const at = (v: number) => {
+          const r = compiled(piece([voiceOf(plays[i.id]!, i.id, { [k.name]: v })]));
+          return pieceAudio(r, codeShifts(r), { seconds: 2 }).mix[0];
+        };
+        const [a, b] = [at(0), at(1)];
+        let diff = 0;
+        for (let j = 0; j < a.length; j++) diff += Math.abs(a[j]! - (b[j] ?? 0));
+        expect(diff / a.length, `${i.id}.${k.name}`).toBeGreaterThan(1e-3);
+      }
+  });
+  it('says why when no voice is of cells', () => {
+    expect(performancePiece({ ppq: 96, micros: 500000, end: 0, title: 'x', voices: [] })).toHaveProperty('problem');
+  });
+});

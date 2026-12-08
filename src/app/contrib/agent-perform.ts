@@ -60,7 +60,7 @@ const targetShown = (t: AuditionTarget) => ({
   ...(t.about ? { about: t.about } : {}),
 });
 const performanceShown = (p: Performance) => ({
-  voices: p.voicings.map((v) => ({ part: v.part, to: v.to, ...(v.transpose ? { transpose: v.transpose } : {}) })),
+  voices: p.voicings.map((v) => ({ part: v.part, to: v.to, ...(v.transpose ? { transpose: v.transpose } : {}), ...(v.knobs ? { knobs: v.knobs } : {}) })),
   transpose: p.transpose,
   tempo: p.tempo,
   swing: p.swing,
@@ -78,15 +78,18 @@ function asked(args: Readonly<Record<string, unknown>>, from: Performance, parts
   };
   let voicings = from.voicings;
   if (args.voices !== undefined) {
-    if (!Array.isArray(args.voices)) throw new Error('voices is a list of { part, to, transpose? }.');
+    if (!Array.isArray(args.voices)) throw new Error('voices is a list of { part, to, transpose?, knobs? }.');
     voicings = args.voices.map((v: unknown, i) => {
-      const { part, to, transpose } = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+      const { part, to, transpose, knobs } = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
       if (!parts.some((p) => p.id === part)) throw new Error(`voices[${i}].part is ${JSON.stringify(part)}: the score’s parts are ${parts.map((p) => p.id).join(', ')}.`);
       if (!list.some((t) => t.id === to))
         throw new Error(`voices[${i}].to is ${JSON.stringify(to)}, which is no voice here: score_parts lists them (${list.map((t) => t.id).join(', ')}).`);
       if (transpose !== undefined && (typeof transpose !== 'number' || !Number.isInteger(transpose) || Math.abs(transpose) > TRANSPOSE_RANGE))
         throw new Error(`voices[${i}].transpose is whole semitones from −${TRANSPOSE_RANGE} to ${TRANSPOSE_RANGE}.`);
-      return { part: String(part), to: String(to), ...(transpose ? { transpose } : {}) };
+      if (knobs !== undefined && (!knobs || typeof knobs !== 'object' || Array.isArray(knobs) || Object.values(knobs).some((x) => typeof x !== 'number' || !(x >= 0 && x <= 1))))
+        throw new Error(`voices[${i}].knobs is a knob's name to a share from 0 to 1, on an instrument of cells (decision 105).`);
+      const k = knobs as Record<string, number> | undefined;
+      return { part: String(part), to: String(to), ...(transpose ? { transpose } : {}), ...(k && Object.keys(k).length ? { knobs: k } : {}) };
     });
   }
   const loop = args.loop === undefined ? from.loop : args.loop === true;
@@ -109,6 +112,12 @@ const how: { readonly [name: string]: Schema } = {
         part: { type: 'string', description: 'A part’s id, as score_parts gives it (track:channel, e.g. 1:0)' },
         to: { type: 'string', description: 'A voice’s id, as score_parts gives it' },
         transpose: { type: 'integer', description: `This voice moved by semitones, −${TRANSPOSE_RANGE} to ${TRANSPOSE_RANGE} (12 an octave, 7 a fifth); drums stay as written` },
+        knobs: {
+          type: 'object',
+          description:
+            'On an instrument of cells: its knobs, each a share from 0 to 1 by its name (its page’s optional parameters, e.g. cutoff); one left out rests at its default',
+          additionalProperties: true,
+        },
       },
       required: ['part', 'to'],
       additionalProperties: false,

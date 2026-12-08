@@ -7,7 +7,7 @@ describe('a performance (decision 069)', () => {
   const p = {
     ...plainPerformance([
       { part: '0:0', to: 'devices/circuit-tracks#synth1' },
-      { part: '0:0', to: 'instruments/seed/pad', transpose: 12 },
+      { part: '0:0', to: 'instruments/seed/soft-pad', transpose: 12, knobs: { cutoff: 0.25, attack: 1 } },
       { part: '0:9', to: 'devices/ep-133#ep133:A' },
     ]),
     transpose: -5,
@@ -38,6 +38,21 @@ describe('a performance (decision 069)', () => {
       },
     });
     expect(got).toEqual({ voicings: [{ part: '1:2', to: 'browser', transpose: 3 }], transpose: 48, tempo: 1, swing: 0.75, loop: false });
+  });
+
+  it('keeps a voice’s knobs as shares from 0 to 1 by a word, and passes by what isn’t one (decision 105)', () => {
+    const got = performanceOf({
+      parameters: {
+        voices: [
+          { part: '0:1', to: 'instruments/seed/saw-bass', knobs: { cutoff: 1.5, res: -1, 'no way': 0.5, echo: 'x', tone: 0.12345 } },
+          { part: '0:2', to: 'browser', knobs: [1] },
+        ],
+      },
+    });
+    expect(got.voicings).toEqual([
+      { part: '0:1', to: 'instruments/seed/saw-bass', knobs: { cutoff: 1, res: 0, tone: 0.123 } },
+      { part: '0:2', to: 'browser' },
+    ]);
   });
 
   it('names a transposition', () => {

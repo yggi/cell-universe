@@ -15,10 +15,13 @@ import {
   pointOf,
   renderCells,
   stylesNear,
+  withPages,
   type CatalogueEntry,
   type LearnedLayer,
 } from '../../core/cells/cells';
-import { instrumentOf, scoreThrough } from '../../core/cells/through';
+import { CELLS_KIT, instrumentOf, instrumentText, scoreThrough } from '../../core/cells/through';
+import { isCollection, membersOf, panelOf, performancePiece } from '../../core/cells/perform';
+import { resolverOf } from '@yggi/cells/library';
 import { runCellsProcessor } from '../../core/cells/events';
 import { readPiece, readWav, type Sound } from '@yggi/cells';
 import { readMidi } from '../../core/midi/smf';
@@ -77,16 +80,43 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
       if ('problem' in input) return post({ type: 'problem', id: m.id, problem: input.problem });
       const r = runCellsProcessor(m.midi, piece.text, input, m.title);
       post('problem' in r ? { type: 'problem', id: m.id, problem: r.problem } : { type: 'events', id: m.id, file: r });
+    } else if (m.type === 'panel') {
+      // an instrument's knobs (its signature's optional shares) or a kit's members, read off what cells compiles (decision 105)
+      const text = instrumentText(m.page);
+      if (text === undefined) return post({ type: 'problem', id: m.id, problem: 'the page is no cells page' });
+      const resolve = resolverOf(withPages(layer, [{ name: m.name, text: m.page }]));
+      const kit = isCollection(text);
+      post({ type: 'panel', id: m.id, knobs: kit ? [] : panelOf(text, { resolve }), members: kit ? membersOf(text, { resolve }) : null });
     } else {
       let text: string;
+      let using = layer;
       if (m.type === 'through') {
         const instrument = instrumentOf(m.page);
         if (!instrument) return post({ type: 'problem', id: m.id, problem: 'the page takes no instrument of cells (a from line)' });
-        const t = scoreThrough(m.midi, instrument);
+        // an instrument page that is a fragment is filed for this render, so one written since the layer was filed is heard
+        using = withPages(layer, [{ name: 'instruments/audition', text: m.page }]);
+        const own = instrumentText(m.page);
+        // a kit plays the drums, and the lines it can't on cells' keys; a pitched instrument the lines, the drums on cells' kit
+        const kit = own !== undefined && isCollection(own);
+        const t = kit ? scoreThrough(m.midi, 'keys', instrument, 'Audition', membersOf(own!, { resolve: resolverOf(using) })) : scoreThrough(m.midi, instrument, CELLS_KIT);
+        if ('problem' in t) return post({ type: 'problem', id: m.id, problem: t.problem });
+        text = t.text;
+      } else if (m.type === 'perform') {
+        using = withPages(layer, m.pages);
+        const resolve = resolverOf(using);
+        // a kit's members, read off its page, so a drum it lacks is lent by cells' kit
+        const kits = new Map<string, readonly string[]>();
+        for (const pg of m.pages) {
+          const id = instrumentOf(pg.text);
+          const own = instrumentText(pg.text);
+          if (id && own !== undefined && isCollection(own)) kits.set(id, membersOf(own, { resolve }));
+        }
+        const voices = m.performance.voices.map((v) => (v.drums && !v.members && kits.has(v.instrument) ? { ...v, members: kits.get(v.instrument)! } : v));
+        const t = performancePiece({ ...m.performance, voices });
         if ('problem' in t) return post({ type: 'problem', id: m.id, problem: t.problem });
         text = t.text;
       } else text = m.text;
-      const role = m.type === 'through' ? 'piece' : m.role;
+      const role = m.type === 'through' || m.type === 'perform' ? 'piece' : m.role;
       // the library's recordings its voices name, read as cells reads a WAV (decision 071); one that isn't, said
       const sounds = new Map<string, Sound>();
       const unread: string[] = [];
@@ -100,10 +130,10 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
         role,
         text,
         ...(m.seconds ? { seconds: m.seconds } : {}),
-        ...(layer ? { layer } : {}),
+        ...(using ? { layer: using } : {}),
         ...(sounds.size ? { sounds } : {}),
         ...(m.type === 'render' && m.rate ? { rate: m.rate } : {}),
-        ...(m.type === 'render' && m.tail !== undefined ? { tail: m.tail } : {}),
+        ...((m.type === 'render' || m.type === 'perform') && m.tail !== undefined ? { tail: m.tail } : {}),
       });
       if ('problem' in r) return post({ type: 'problem', id: m.id, problem: r.problem });
       const wav = writeWav(r.channels, r.rate, 'float32');

@@ -1,6 +1,7 @@
 // What the page and the cells worker say to each other (decision 039): the library's cells pages in, cells' catalogue,
 // a fragment's neighbours and a render out.
 import type { MidiFile } from '../../core/midi/smf';
+import type { CellsPerformance, Knob } from '../../core/cells/perform';
 
 /** A fragment as the page lists it: what cells' catalogue says of it, its place, and the presets it is nearest. */
 export interface EntryView {
@@ -52,7 +53,19 @@ export type ToCells =
       readonly seconds?: number;
       readonly sounds?: Readonly<Record<string, Uint8Array>>;
     }
-  | { readonly type: 'events'; readonly id: number; readonly midi: Uint8Array; readonly page: string; readonly title: string };
+  | { readonly type: 'events'; readonly id: number; readonly midi: Uint8Array; readonly page: string; readonly title: string }
+  /** A performance's voices on instruments of cells as one piece (decision 105), the instruments' pages filed with it: a render's answer. */
+  | {
+      readonly type: 'perform';
+      readonly id: number;
+      readonly performance: CellsPerformance;
+      readonly pages: readonly { readonly name: string; readonly text: string }[];
+      readonly seconds?: number;
+      readonly sounds?: Readonly<Record<string, Uint8Array>>;
+      readonly tail?: number;
+    }
+  /** An instrument page's panel (decision 105): its knobs, or a kit's members. */
+  | { readonly type: 'panel'; readonly id: number; readonly name: string; readonly page: string };
 
 export type FromCells =
   | {
@@ -68,4 +81,5 @@ export type FromCells =
   | { readonly type: 'remote'; readonly id: number; readonly pages: readonly RemotePage[]; readonly problems: readonly string[] }
   | { readonly type: 'check'; readonly id: number; readonly diagnostics: readonly CellsDiagnostic[] }
   | { readonly type: 'events'; readonly id: number; readonly file: MidiFile }
+  | { readonly type: 'panel'; readonly id: number; readonly knobs: readonly Knob[]; readonly members: readonly string[] | null }
   | { readonly type: 'problem'; readonly id: number; readonly problem: string };

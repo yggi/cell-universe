@@ -168,7 +168,7 @@ try {
   }
   const partsText = parts.content[0].text;
   check(
-    !parts.isError && /4 parts/.test(partsText) && /"id": ?"browser"/.test(partsText) && /"id": ?"instruments\/seed\/bass"/.test(partsText),
+    !parts.isError && /4 parts/.test(partsText) && /"id": ?"browser"/.test(partsText) && /"id": ?"instruments\/seed\/saw-bass"/.test(partsText),
     'score_parts gives the band’s four parts and the voices there are',
   );
   const ids = [...partsText.matchAll(/"id": ?"(\d+:\d+)"/g)].map((m) => m[1]);
@@ -192,7 +192,7 @@ try {
     title: 'Agent band',
     voices: [
       { part: ids[0], to: 'browser' },
-      { part: ids[1], to: 'instruments/seed/bass' },
+      { part: ids[1], to: 'instruments/seed/saw-bass' },
       { part: ids[1], to: 'browser', transpose: 12 },
     ],
   });
@@ -203,7 +203,7 @@ try {
   const fromKept = await call('perform_score', { performance: keptName });
   check(!fromKept.isError && /Performing Agent band/.test(fromKept.content[0].text), 'perform_score performs a kept performance');
   await call('stop_playing');
-  await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/bass`);
+  await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/saw-bass`);
   check(
     await page
       .getByText('Agent band')

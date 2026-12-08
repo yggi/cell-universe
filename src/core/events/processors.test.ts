@@ -54,7 +54,9 @@ describe('an engine is a cells piece written from its parameters (decision 066)'
 
   it('plays the seed’s scores as the retired engine did', async () => {
     const files = await seedFiles(sha256);
-    const scores = files.filter((f) => f.path.startsWith('scores/seed/') && f.path.endsWith('.mid') && !f.path.includes('drums') && !f.path.includes('band'));
+    const scores = files.filter(
+      (f) => f.path.startsWith('scores/seed/') && f.path.endsWith('.mid') && !f.path.includes('drums') && !f.path.includes('band') && !f.path.includes('/pieces/'),
+    );
     expect(scores.length).toBeGreaterThan(4);
     const seen: string[] = [];
     for (const p of SEED_PROCESSORS) {

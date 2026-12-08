@@ -1,6 +1,7 @@
 // The page's way to the cells worker (decision 039): one worker, made when first asked, each request answered by id.
 import type { CellsDiagnostic, EntryView, FromCells, RemotePage, ToCells } from './messages';
 import { workerRpc } from '../rpc';
+import type { CellsPerformance, Knob } from '../../core/cells/perform';
 
 type Ask = ToCells extends infer T ? (T extends { id: number } ? Omit<T, 'id'> : never) : never;
 const rpc = workerRpc<ToCells, FromCells>(() => new Worker(new URL('./cells.worker.ts', import.meta.url), { type: 'module' }), 'The cells worker');
@@ -48,6 +49,31 @@ export async function effectOf(text: string, sounds: Sounds, rate: number, secon
 export async function throughOf(midi: Uint8Array, page: string, seconds?: number, sounds?: Sounds) {
   const m = await ask({ type: 'through', midi, page, ...(seconds ? { seconds } : {}), ...(sounds && Object.keys(sounds).length ? { sounds } : {}) });
   return m.type === 'render' ? m : fail(m);
+}
+
+/** A performance's voices on instruments of cells rendered as one cells piece (decision 105), the instruments' pages filed for it. */
+export async function performOf(
+  performance: CellsPerformance,
+  pages: readonly { readonly name: string; readonly text: string }[],
+  seconds?: number,
+  sounds?: Sounds,
+  tail?: number,
+) {
+  const m = await ask({
+    type: 'perform',
+    performance,
+    pages,
+    ...(seconds ? { seconds } : {}),
+    ...(sounds && Object.keys(sounds).length ? { sounds } : {}),
+    ...(tail !== undefined ? { tail } : {}),
+  });
+  return m.type === 'render' ? m : fail(m);
+}
+
+/** An instrument page's knobs, or a kit's members (decision 105). */
+export async function panelOfPage(name: string, page: string): Promise<{ readonly knobs: readonly Knob[]; readonly members: readonly string[] | null }> {
+  const m = await ask({ type: 'panel', name, page });
+  return m.type === 'panel' ? { knobs: m.knobs, members: m.members } : fail(m);
 }
 
 /** A score's MIDI file run through a processor page's cells block (decision 059), in the worker: the notes it plays. */
