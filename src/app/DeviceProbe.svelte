@@ -10,6 +10,7 @@
   import { hrefOf, route } from './route.svelte';
   import { session } from './session.svelte';
   import ViewHead from './ViewHead.svelte';
+  import { dbSaid } from '../ui/levels';
 
   const page = $derived.by(() => {
     const p = route.page ? session.library?.pages.get(route.page) : undefined;
@@ -180,7 +181,7 @@
         <thead><tr><th>CC</th><th>Level moved</th><th>Tone moved</th></tr></thead>
         <tbody>
           {#each deviceProbe.profile.ccs.effective as c (c.cc)}
-            <tr><td>CC {c.cc}</td><td class="num">{c.peak.toFixed(1)} dB</td><td class="num">{c.bands.toFixed(1)} dB</td></tr>
+            <tr><td>CC {c.cc}</td><td class="num">{dbSaid(c.peak)}</td><td class="num">{dbSaid(c.bands)}</td></tr>
           {/each}
         </tbody>
       </table>

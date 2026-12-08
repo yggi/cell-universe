@@ -9,6 +9,7 @@
   import { dialogs } from './dialogs.svelte';
   import ItemCard from './item/ItemCard.svelte';
   import ItemPill from './item/ItemPill.svelte';
+  import TabList from '../ui/TabList.svelte';
   import { notify } from './notify.svelte';
   import { setSlots } from './organize.svelte';
   import { session } from './session.svelte';
@@ -159,21 +160,22 @@
   </div>
 </div>
 
-<div class="tabs" role="tablist" aria-label="Lists">
-  {#each layout.lists as l (l.key)}
-    <button role="tab" aria-selected={list.key === l.key} onclick={() => (tab = l.key)}>
-      {l.key} <span class="num">{(slots[l.key] ?? []).filter(Boolean).length}{l.count ? `/${l.count}` : ''}</span>
-    </button>
-  {/each}
-  {#if plain}<button class="ghost" onclick={addList} disabled={session.busy}>+ List</button>{/if}
-  <span class="spacer"></span>
-  {#if list.count !== undefined}<label class="only"><input type="checkbox" bind:checked={filledOnly} /> Filled only</label>{/if}
-  {#if plain}
-    <button class="ghost" onclick={renameList} disabled={session.busy}>Rename list…</button>
-    <button class="ghost" onclick={compact} disabled={session.busy || !shown.includes(null)}>Close gaps</button>
-    <button class="ghost" onclick={dropList} disabled={session.busy}>Take away list…</button>
-  {/if}
-</div>
+<TabList
+  tabs={layout.lists.map((l) => ({ id: l.key, label: l.key, count: `${(slots[l.key] ?? []).filter(Boolean).length}${l.count ? `/${l.count}` : ''}` }))}
+  value={list.key}
+  label="Lists"
+  onselect={(id) => (tab = id)}
+>
+  {#snippet after()}
+    {#if plain}<button class="ghost" onclick={addList} disabled={session.busy}>+ List</button>{/if}
+    {#if list.count !== undefined}<label class="only"><input type="checkbox" bind:checked={filledOnly} /> Filled only</label>{/if}
+    {#if plain}
+      <button class="ghost" onclick={renameList} disabled={session.busy}>Rename list…</button>
+      <button class="ghost" onclick={compact} disabled={session.busy || !shown.includes(null)}>Close gaps</button>
+      <button class="ghost" onclick={dropList} disabled={session.busy}>Take away list…</button>
+    {/if}
+  {/snippet}
+</TabList>
 <p class="takes soft">{list.key} takes {list.holds}{list.count ? `, ${list.count} slots, numbered as the device numbers them` : ', and grows as it fills'}.</p>
 
 {#if mode === 'atlas' && atlasable}
@@ -230,8 +232,7 @@
     margin: 0 0.5rem;
     color: var(--line-strong);
   }
-  .tools,
-  .tabs {
+  .tools {
     display: flex;
     gap: 0.4rem;
     flex-wrap: wrap;
@@ -240,20 +241,9 @@
   .seg {
     display: flex;
   }
-  .seg button[aria-pressed='true'],
-  .tabs button[aria-selected='true'] {
+  .seg button[aria-pressed='true'] {
     border-color: var(--accent);
     color: var(--accent);
-  }
-  .tabs button {
-    min-height: 30px;
-    font-size: 0.8rem;
-  }
-  .tabs .num {
-    color: var(--faint);
-  }
-  .spacer {
-    flex: 1;
   }
   .only {
     display: flex;

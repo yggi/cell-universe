@@ -1,5 +1,8 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { SvelteMap } from 'svelte/reactivity';
+  import Drawing from '../ui/Waveicon.svelte';
+  import { outlineOfWav } from './waveicons.svelte';
   // Bringing things into the library: a Circuit Tracks pack split into its parts, WAV files as samples, the EP-133 later.
   import ViewHead from './ViewHead.svelte';
   import { freeName, packPages, peaksOfWav, readPack, readTrace, readWavInfo, samplePages, scorePages, slug, tracePages, type LibraryFile, type Pack } from '../core';
@@ -14,6 +17,8 @@
   import { importMultitrack } from './multitrack.svelte';
 
   let pack = $state<Pack | null>(null);
+  // the pack's samples' outlines, read as each comes into view
+  const outlines = new SvelteMap<object, Uint8Array | null>();
   let packFile = $state('');
   let folder = $state('recordings/imported');
   let projects = $state('recordings/multitrack');
@@ -188,14 +193,16 @@
         <button disabled={session.busy || !session.library} onclick={addPack}>{session.library ? 'Add to the library' : 'Open a library first'}</button>
       </div>
       <h3>Samples</h3>
-      <ul class="slots">
-        {#each pack.samples as s, i (i)}
-          {#if s}<li>
-              <span class="slot">{i}</span><span class="name">{s.name}</span><span class="soft">{seconds(s.wav)}</span>
-              <button class="play" aria-label="Play {s.name}" onclick={() => play(s.wav)}><Icon name="play" /></button>
-            </li>{/if}
-        {/each}
-      </ul>
+      {#key pack}<ul class="slots">
+          {#each pack.samples as s, i (i)}
+            {#if s}<li>
+                <span class="slot">{i}</span><span class="icon">
+                  <Drawing outline={outlines.get(s) ?? undefined} onseen={() => outlines.set(s, outlineOfWav(s.wav))} width={56} height={18} />
+                </span><span class="name">{s.name}</span><span class="soft">{seconds(s.wav)}</span>
+                <button class="play" aria-label="Play {s.name}" onclick={() => play(s.wav)}><Icon name="play" /></button>
+              </li>{/if}
+          {/each}
+        </ul>{/key}
       <h3>Patches</h3>
       <ul class="slots">
         {#each pack.patches as p, i (i)}
@@ -368,6 +375,10 @@
     align-items: center;
     min-height: 44px;
     border-bottom: 1px solid var(--line);
+  }
+  .icon {
+    display: flex;
+    color: var(--k-static);
   }
   .slot {
     width: 2.5rem;

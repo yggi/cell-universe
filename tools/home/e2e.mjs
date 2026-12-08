@@ -137,7 +137,7 @@ try {
     .then(() => true)
     .catch(() => false);
   expect(rests, `no hairline under the bar once all rests: ${await page.locator('header.bar > .hairline').evaluateAll((hs) => hs.map((h) => h.className).join())}`);
-  expect((await mimic.getByRole('tab', { name: 'Now' }).locator('.hairline').count()) === 1, 'the setup shown stands on the hairline');
+  expect((await mimic.getByRole('tab', { name: 'Now' }).getAttribute('aria-selected')) === 'true', 'the setup shown is the chosen tab');
   const onHome = await greens();
   expect(!onHome.length, `nothing green on the home: ${onHome.join(', ')}`);
   await shot(page, '1-home');

@@ -5,6 +5,7 @@
   // change goes to `onset`, which keeps it and, for a synth, sends it. `from` marks the fields changed since a patch.
   import { LIVE_ONLY, PATCH_EDITOR, fieldValue, shownValue, type Parameter, type PatchField, type PatchFieldGroup } from '../../../core';
   import Slider from '../../../ui/Slider.svelte';
+  import TabList from '../../../ui/TabList.svelte';
   import { keepText, keptText } from '../../kept';
 
   let {
@@ -34,10 +35,7 @@
   const stored = () => keptText(KEY) ?? 'basic';
   let tab = $state(stored());
   const page = $derived(PATCH_EDITOR.find((p) => p.id === tab) ?? PATCH_EDITOR[0]!);
-  function show(id: string): void {
-    tab = id;
-    keepText(KEY, id);
-  }
+  const show = (id: string) => keepText(KEY, id);
   const differs = (f: PatchField) => !!from && from[f.at] !== body[f.at];
   const changedOn = (p: (typeof PATCH_EDITOR)[number]) => (from ? p.groups.reduce((n, g) => n + g.fields.filter(differs).length, 0) : 0);
   const slot = (g: PatchFieldGroup, id: string) => g.fields.find((f) => f.id.endsWith(`.${id}`))!;
@@ -62,14 +60,7 @@
 {/snippet}
 
 <div class="editor" style:--tint={tint}>
-  <div class="tabs" role="tablist" aria-label="Patch">
-    {#each PATCH_EDITOR as p (p.id)}
-      {@const n = changedOn(p)}
-      <button type="button" role="tab" aria-selected={p.id === page.id} onclick={() => show(p.id)}>
-        {p.label}{#if n}<span class="count num">{n}</span>{/if}
-      </button>
-    {/each}
-  </div>
+  <TabList tabs={PATCH_EDITOR.map((p) => ({ id: p.id, label: p.label, count: changedOn(p) }))} value={page.id} label="Patch" onselect={(id) => ((tab = id), show(id))} />
   <p class="note">{page.note} A double click sets a slider to its default.</p>
 
   {#if page.id === 'matrix'}
@@ -145,40 +136,11 @@
 
 <style>
   .editor {
+    --cell-ui-accent: var(--tint);
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
     min-width: 0;
-  }
-  .tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    border-bottom: 1px solid var(--line);
-  }
-  .tabs button {
-    display: inline-flex;
-    gap: 0.35rem;
-    align-items: center;
-    min-height: 36px;
-    padding: 0 0.8rem;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: none;
-    color: var(--soft);
-    font-weight: 600;
-  }
-  .tabs button[aria-selected='true'] {
-    color: var(--text);
-    border-bottom-color: var(--tint);
-  }
-  .count {
-    font-size: 0.7rem;
-    padding: 0 0.35rem;
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--tint) 30%, transparent);
-    color: var(--text);
   }
   .note {
     margin: 0;

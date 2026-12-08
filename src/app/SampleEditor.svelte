@@ -115,6 +115,7 @@
   import SliceCards from '../ui/SliceCards.svelte';
   import HullLayer, { type HullHandle } from './editor/HullLayer.svelte';
   import { said } from '../ui/level';
+  import { dbSaid } from '../ui/levels';
   import SectionLayer from './editor/SectionLayer.svelte';
   import SectionStrip from '../ui/SectionStrip.svelte';
   import TimeRail from '../ui/TimeRail.svelte';
@@ -772,7 +773,7 @@
       start > 0 || end < frames ? 'trimmed' : '',
       compiled.slices.some((p) => p.fadeIn || p.fadeOut) ? 'faded' : '',
       compiled.envelope.length ? 'shaped' : '',
-      draft.gain ? `${draft.gain > 0 ? '+' : ''}${draft.gain.toFixed(1)} dB` : '',
+      draft.gain ? dbSaid(draft.gain) : '',
       draft.reverse ? 'reversed' : '',
       draft.normalise ? 'normalised' : '',
       ...EFFECTS.filter((p) => draft.effect?.[p.key] !== undefined).map((p) => p.label.toLowerCase()),
@@ -1306,7 +1307,7 @@
                           </button>{/if}
                       </div>
                     </Field>
-                    <Field name="Gain" value="{(draft.gain ?? 0) > 0 ? '+' : ''}{(draft.gain ?? 0).toFixed(1)} dB" span={2} changed={changed.has('gain')}>
+                    <Field name="Gain" value={dbSaid(draft.gain ?? 0)} span={2} changed={changed.has('gain')}>
                       <Slider min={-24} max={12} step="0.5" value={draft.gain ?? 0} oninput={(v) => set({ gain: v })} ondblclick={() => set({ gain: 0 })} aria-label="Gain" />
                     </Field>
                     <Field name="Shape" group span={2}>
