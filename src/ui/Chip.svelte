@@ -25,7 +25,7 @@
   } & Omit<HTMLButtonAttributes, 'onclick' | 'title' | 'children'> = $props();
 </script>
 
-{#snippet face()}{@render children()}{#if count !== undefined}<span class="n">{count}</span>{/if}{/snippet}
+{#snippet face()}{@render children()}{#if count !== undefined}{' '}<span class="n">{count}</span>{/if}{/snippet}
 
 {#if href}
   <a class="cell-ui-chip" class:guess {href} {title}>{@render face()}</a>
