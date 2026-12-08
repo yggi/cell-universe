@@ -21,7 +21,7 @@ import {
 
 const RATE = 48000;
 const sine = (hz: number, amp: number) => Float32Array.from({ length: 4800 }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / RATE));
-const plan: DevicePlan = { as: 'instrument', channels: [1, 2, 3], programs: 4, ccs: [7, 74], excite: 'note', key: 60 };
+const plan: DevicePlan = { as: 'synthesizer', channels: [1, 2, 3], programs: 4, ccs: [7, 74], excite: 'note', key: 60 };
 
 /** A fake synth on channel 3, heard on `card#Stereo`: programs 2 and 3 an octave up, program 3 silent; CC 74 its brightness. */
 function observe(tag: string): DeviceObservation {
@@ -78,7 +78,7 @@ describe('the device probe (decision 101)', () => {
     const sweep = [...programs, ...ccSteps(plan, channel, 0).flatMap((s) => (s.kind === 'excite' ? [observe(s.tag)] : []))];
     const identity = [{ label: 'Maker', value: 'Korg' }];
     const p = deviceProfileOf({ device: 'synth', plan, observations: [...finds, ...sweep], identity, answers: 'It sent 4 messages.', sent: true });
-    expect(p.roles).toEqual(['instrument', 'control']);
+    expect(p.roles).toEqual(['control']);
     expect(p.channels).toEqual([3]);
     expect(p.heardOn).toEqual(['card#Stereo']);
     expect(p.programs).toEqual({ tried: 4, changed: [1, 2], silent: [3] });

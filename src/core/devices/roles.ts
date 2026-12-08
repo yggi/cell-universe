@@ -1,28 +1,35 @@
 /**
- * A device's roles (decision 102): what it does with audio and events, several at once (the EP-133 is an instrument, a
- * sampler, a sequencer, a control and an interface). Each role is found where its driver says what it needs: a voice,
- * a sample store, a mixer, a passage from an audio jack in to one out, a clock it follows, a USB audio interface, a MIDI
- * out; else said by the person, or found by the device probe (decision 101). A role keeps why it is held, so a page can
- * say it and a missing fact shows. They are the library's kinds (decision 012) one level up: an instrument turns events
- * into audio, an effect audio into audio, a sequencer holds its events and plays them. Pure.
+ * A device's roles (decision 102): what it does with audio, events and light, several at once (the EP-133 is a
+ * sampler, a sequencer, a control and an interface). Each role is found where its driver says what it needs: a voice
+ * not only its samples, a sample store, a mixer, a passage from an audio jack in to one out, a clock it follows, a USB
+ * audio interface, a MIDI out; else said by the person, or found by the device probe (decision 101). A role keeps why
+ * it is held, so a page can say it and a missing fact shows. They are the library's kinds (decision 012) one level up:
+ * an instrument (a synthesizer, a sampler, an acoustic) turns events into sound, an effect audio into audio, a
+ * sequencer holds its events and plays them. Pure.
  */
 import type { Driver } from './driver';
 import { voicesOf } from './voices';
 
-export const ROLES = ['instrument', 'sampler', 'sequencer', 'effect', 'mixer', 'interface', 'recorder', 'control'] as const;
+export const ROLES = ['synthesizer', 'sampler', 'acoustic', 'sequencer', 'effect', 'mixer', 'interface', 'recorder', 'control', 'visual'] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Each role in a line: what it does, as the owner said it (2026-12-08). */
 export const ROLE_WORDS: Readonly<Record<Role, { readonly label: string; readonly says: string }>> = {
-  instrument: { label: 'Instrument', says: 'makes audio from events: a synthesizer, or a sampler' },
-  sampler: { label: 'Sampler', says: 'an instrument that plays recordings it holds' },
+  synthesizer: { label: 'Synthesizer', says: 'an instrument: makes audio from events by its engines' },
+  sampler: { label: 'Sampler', says: 'an instrument: makes audio from events by recordings it holds' },
+  acoustic: { label: 'Acoustic', says: 'an instrument: makes sound in the air from events, heard by a microphone' },
   sequencer: { label: 'Sequencer', says: 'holds events of its own and plays them on its own, following a clock and its run' },
   effect: { label: 'Effect', says: 'takes audio in and sends it out changed' },
   mixer: { label: 'Mixer', says: 'takes several audio inputs to several outputs, its routing controlled' },
   interface: { label: 'Interface', says: 'turns audio into data for a computer, and back' },
   recorder: { label: 'Recorder', says: 'records audio onboard' },
   control: { label: 'Control', says: 'sends events that play or set other devices' },
+  visual: { label: 'Visual', says: 'makes light from events: lamps, or pads lit in colours' },
 };
+
+/** The instruments: the roles that make sound from events, played by their notes alike (the probe, the soundcheck). */
+export const INSTRUMENTS: readonly Role[] = ['synthesizer', 'sampler', 'acoustic'];
+export const isInstrument = (r: Role): boolean => INSTRUMENTS.includes(r);
 
 /** Where a role was found: the driver's facts, the person's word, or the device probe. */
 export type RoleSource = 'driver' | 'said' | 'probed';
@@ -42,11 +49,9 @@ export function driverRoles(d: Driver): HeldRole[] {
   const outer = streams.filter((x) => !x.jack.usb);
   const voices = voicesOf(d.remoteControl, {}).filter((v) => v.role !== 'passed');
 
-  if (voices.length) add('instrument', `its ${voices.length === 1 ? 'voice' : `${voices.length} voices`}`);
-  if (d.samples) {
-    add('instrument', 'its samples, played');
-    add('sampler', 'its sample slots');
-  }
+  // a voice is a synthesizer's unless the device holds samples and hosts no engine: then its voices play its samples
+  if (voices.length && (d.engines.length || !d.samples)) add('synthesizer', `its ${voices.length === 1 ? 'voice' : `${voices.length} voices`}`);
+  if (d.samples) add('sampler', 'its sample slots');
   if (d.clock?.takes) add('sequencer', 'it follows a clock and its run');
   // audio in to audio out through it, one in at most: an effect; several ins to several outs, a mixer
   const passes = (d.through ?? []).filter((t) => t.from.includes('.audio.in') && t.to.includes('.audio.out') && !/^usb\./.test(t.from) && !/^usb\./.test(t.to));

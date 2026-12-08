@@ -180,7 +180,10 @@ export interface DeviceObservation {
 /** What a probe found a device to be. */
 export interface DeviceProfile {
   readonly device: string;
-  /** The role it was probed as, and the roles the probe found it in: sounding on its notes, passing sound, sending. */
+  /**
+   * The role it was probed as, and the roles the probe found it in: passing sound, sending. Sounding on its notes makes
+   * it an instrument, its channels say it; which one (a synthesizer, a sampler, an acoustic) the probe cannot hear.
+   */
   readonly as: Role;
   readonly roles: readonly Role[];
   /** What it said it is, in its own words (the inquiry's reply, named), or nothing when it said nothing. */
@@ -250,7 +253,7 @@ export function deviceProfileOf(o: {
   return {
     device: o.device,
     as: o.plan.as,
-    roles: [...(channels.length ? (['instrument'] as const) : []), ...(t && heard(t.before, t.sound.peak) ? (['effect'] as const) : []), ...(o.sent ? (['control'] as const) : [])],
+    roles: [...(t && heard(t.before, t.sound.peak) ? (['effect'] as const) : []), ...(o.sent ? (['control'] as const) : [])],
     ...(o.identity ? { identity: o.identity } : {}),
     channels,
     heardOn: taps,
@@ -293,7 +296,9 @@ export function deviceLines(p: DeviceProfile, o: { readonly title: string; reado
       verdict: 'clear',
       says: `${o.title} ${probedThrough(p.as) ? 'passes sound' : `sounds on channel${p.channels.length === 1 ? '' : 's'} ${p.channels.join(', ')}`}, heard on ${p.heardOn.map(o.tapWords).join(', ')}.`,
     });
-  if (p.roles.length) lines.push({ verdict: 'clear', says: `Found to be ${p.roles.map(aRole).join(' and ')}.` });
+  const found = [...(p.channels.length && !probedThrough(p.as) ? ['an instrument'] : []), ...p.roles.map(aRole)];
+  if (found.length) lines.push({ verdict: 'clear', says: `Found to be ${found.join(' and ')}.` });
+  if (p.as === 'visual') lines.push({ verdict: 'look', says: `This computer cannot see ${o.title}'s light: watch it as it runs.` });
   if (p.through)
     lines.push({
       verdict: 'clear',

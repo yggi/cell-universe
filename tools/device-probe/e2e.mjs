@@ -136,7 +136,7 @@ try {
   await page.goto(`http://localhost:${port}/#/probe`);
   await page.getByRole('link', { name: 'Probe Synth' }).click();
   await page.getByLabel('Probe as').waitFor({ timeout: 10000 });
-  expect((await page.getByLabel('Probe as').inputValue()) === 'instrument', 'probed as an instrument, its driver’s voice');
+  expect((await page.getByLabel('Probe as').inputValue()) === 'synthesizer', 'probed as a synthesizer, its driver’s voice');
   await page.getByLabel('Programs').fill('4');
   await page.getByLabel('CCs from').fill('70');
   await page.getByLabel('CCs to').fill('75');

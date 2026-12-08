@@ -3,7 +3,7 @@
   // probed as, how it is excited (its own notes, or a tone or another
   // device's note through it), its channel found or given, how many programs and which CCs swept; then what it was
   // heard to do, kept as its profile, and verified against it later.
-  import { aRole, ROLE_WORDS, ROLES, SWEEPABLE, devicePlanProblem, keyOf, noteName, probedThrough, type DevicePage, type DevicePlan, type Role } from '../core';
+  import { aRole, isInstrument, ROLE_WORDS, ROLES, SWEEPABLE, devicePlanProblem, keyOf, noteName, probedThrough, type DevicePage, type DevicePlan, type Role } from '../core';
   import { deviceProbe, type Exciter } from './device-probe.svelte';
   import { devices } from './devices.svelte';
   import { probe } from './probe.svelte';
@@ -22,7 +22,7 @@
 
   // its roles, and the person's word on them, kept in this browser (decision 102)
   let said = $state<Role[]>([]);
-  let probedAs = $state<Role>('instrument');
+  let probedAs = $state<Role>('synthesizer');
   const held = $derived.by(() => {
     void [said, deviceProbe.result, session.library];
     return page ? deviceProbe.roles(page) : [];
@@ -32,7 +32,7 @@
     if (!page) return;
     said = deviceProbe.said(page);
     const r = deviceProbe.roles(page).map((h) => h.role);
-    probedAs = r.includes('instrument') ? 'instrument' : (r.find(probedThrough) ?? r[0] ?? 'instrument');
+    probedAs = r.find(isInstrument) ?? r.find(probedThrough) ?? r[0] ?? 'synthesizer';
   });
   function say(role: Role, on: boolean) {
     if (!page) return;

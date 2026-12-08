@@ -34,7 +34,7 @@ Part of the connection tier (`src/core/checks/hearing.ts`, "What this computer h
 - **Built:** what the person says it is, chosen on the device probe and kept in this browser by device: `instrument`, `effect`, `mixer`, `controller` or `sequencer`.
   - An instrument, a controller or a sequencer is played by its own notes.
   - An effect or a mixer is played through: by a tone from one of this computer's outputs, or by another device's voice.
-- **Proposed to the format:** a device page's `is:` key, one of the five, so the library keeps it; replaced by 102's `roles:`, the five now roles a device holds several of.
+- **Proposed to the format:** a device page's `is:` key, one of the five, so the library keeps it; replaced by 102's `roles:`, the five now roles a device holds several of, its instrument split in three.
   - `kind:` is the page's own kind (`device`), and `role` is a voice's, so neither can carry it.
 - **Its audio:** in and out, by the setup's routes to and from it (048), as now. "2 in from the L6max's SUB OUT, 2 out to CH 5/6" are two routes, not keys on the device.
 

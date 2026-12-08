@@ -96,7 +96,7 @@ class DeviceProbe {
 
   /** A device's roles: its driver's facts, the person's word, and what its kept profile found (decision 102). */
   roles(page: DevicePage): HeldRole[] {
-    return rolesOf(driverOf(page.driver), this.said(page), this.kept(page)?.profile.roles ?? []);
+    return rolesOf(driverOf(page.driver), this.said(page), (this.kept(page)?.profile.roles ?? []).filter(isRole));
   }
 
   kept(page: DevicePage): KeptProfile | undefined {

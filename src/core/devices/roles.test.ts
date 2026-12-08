@@ -9,10 +9,10 @@ const roles = (id: string) => driverRoles(driverOf(id)!).map((r) => r.role);
  * driver lacks (decision 102): a test names each, so a driver that gains it shows here.
  */
 const OWNER: Record<string, readonly Role[]> = {
-  'circuit-tracks': ['instrument', 'sampler', 'sequencer', 'effect', 'mixer', 'control'],
-  'ep-133': ['instrument', 'sampler', 'sequencer', 'effect', 'control'],
+  'circuit-tracks': ['synthesizer', 'sampler', 'sequencer', 'effect', 'mixer', 'control'],
+  'ep-133': ['sampler', 'sequencer', 'effect', 'control'],
   'zoom-livetrak-l6max': ['effect', 'mixer', 'interface', 'recorder', 'control'],
-  'nts-1-mk2': ['instrument', 'sequencer', 'effect', 'control'],
+  'nts-1-mk2': ['synthesizer', 'sequencer', 'effect', 'control'],
 };
 
 describe("a device's roles (decision 102)", () => {
@@ -42,8 +42,8 @@ describe("a device's roles (decision 102)", () => {
   });
 
   it("adds the person's word and the probe's after the driver's, each once, in the roles' order", () => {
-    expect(rolesOf(driverOf('nts-1-mk2'), ['effect', 'instrument'], ['control', 'effect']).map((r) => `${r.role}:${r.from}`)).toEqual([
-      'instrument:driver',
+    expect(rolesOf(driverOf('nts-1-mk2'), ['effect', 'synthesizer'], ['control', 'effect']).map((r) => `${r.role}:${r.from}`)).toEqual([
+      'synthesizer:driver',
       'effect:said',
       'control:probed',
     ]);
