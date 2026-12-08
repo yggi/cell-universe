@@ -15,7 +15,9 @@ import {
   sweepProgram,
   SWEEPABLE,
   verifyPlan,
+  profileRoutes,
   type DeviceObservation,
+  type DeviceProfile,
   type DevicePlan,
 } from './device';
 
@@ -136,5 +138,22 @@ describe('the device probe (decision 101)', () => {
     expect(p.latencyMs).toBe(11);
     expect(deviceLines(p, { title: 'Synth', tapWords: (t) => t }).map((l) => l.says)).toContain('Its notes sounded 11 ms after they were sent, this input’s own latency in it.');
     expect(deviceProfileOf({ device: 'synth', plan: synth, observations: [{ tag: 'channel:1', heard: [note()] }] }).latencyMs).toBeUndefined();
+  });
+});
+
+describe("a device's routes, from its profile (decision 109)", () => {
+  const taps = Array.from({ length: 8 }, (_, i) => ({ id: `mixer#CH ${i + 1}`, device: 'mixer', label: `CH ${i + 1}`, jack: `input-${i + 1}` }));
+  const profile = (heardOn: string[]): DeviceProfile => ({ device: 'synth', as: 'synthesizer', roles: [], channels: [3], heardOn });
+
+  it('proposes a cable into the input it was heard on, at its jack', () => {
+    expect(profileRoutes(profile(['mixer#CH 2']), taps, [])).toEqual([{ from: 'synth', to: 'mixer', signal: 'audio', in: 'input-2' }]);
+  });
+  it('proposes nothing the setup has, nor what an input heard everywhere, as a microphone does', () => {
+    expect(profileRoutes(profile(['mixer#CH 2']), taps, [{ from: 'synth', to: 'mixer', signal: 'audio' }])).toEqual([]);
+    expect(profileRoutes(profile(taps.map((t) => t.id)), taps, [])).toEqual([]);
+    expect(profileRoutes(profile(['mic#Mono']), [{ id: 'mic#Mono', device: 'mic', label: 'Mono' }], [])).toEqual([{ from: 'synth', to: 'mic', signal: 'audio' }]);
+  });
+  it('proposes nothing from its own USB audio', () => {
+    expect(profileRoutes(profile(['synth#USB']), [{ id: 'synth#USB', device: 'synth', label: 'USB' }], [])).toEqual([]);
   });
 });

@@ -106,6 +106,17 @@ try {
   check(problems === 0, 'the Circuit Tracks follows over USB with its Clock Rx as it leaves the factory, nothing in the way');
   await page.locator('.svelte-flow .role.follows').first().waitFor({ timeout: 5000 });
   check((await page.locator('.svelte-flow .role.leads').count()) === 1, 'the graph says who leads and who follows');
+  // the run over the graph's foot (decision 109): where the clock is, its tempo, Start and Stop
+  const run = page.locator('.svelte-flow').getByRole('group', { name: "The clock's run" });
+  await run.waitFor({ timeout: 5000 });
+  check((await run.innerText()).includes('this computer') && (await run.innerText()).includes('1.1.1'), `the graph's run says who leads and where: ${await run.innerText()}`);
+  await run.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.waitForTimeout(700);
+  await run.getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.waitForTimeout(300);
+  const ran = await page.evaluate(() => window.__timed.filter((m) => m.b[0] === 0xf8).length);
+  check(ran > 10 && !(await run.innerText()).includes('1.1.1'), `started and stopped from the graph: ${ran} ticks, now at ${await run.locator('.place').innerText()}`);
+  await run.getByRole('button', { name: 'Continue', exact: true }).waitFor({ timeout: 2000 });
   await shot(page, '1-setup-clock');
 
   step('the clock started from the MIDI tab at 150 BPM, moved to 100 while it runs, stopped, and continued');

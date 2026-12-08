@@ -4,13 +4,16 @@
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
   // sentence. On a setup's page, routes are added and removed, or drawn on the graph from one node to another. Its
   // clock (decision 080): who leads and who follows, the wires that carry it lit, what stands in its way in words, and
-  // the app run on it; on the current setup, the app's own clock.
+  // the app run on it; on the current setup, the app's own clock. Its run drawn over the graph's foot: who leads, where
+  // the clock is and its tempo, Start, Continue and Stop where this computer leads (decision 109). The audio routes an
+  // evaluation found and the setup lacks drawn on the graph dashed, and added from under it.
   import {
     COMPUTER,
     SIGNAL_NAMES,
     SIGNALS,
     TEMPO_RANGE,
     listenPath,
+    positionText,
     loadWords,
     modeMismatches,
     partOfParameter,
@@ -29,7 +32,11 @@
     type Wire,
     type WireState,
   } from '../../core';
+  import { checks } from '../checks.svelte';
+  import FoundRoutes from '../checks/FoundRoutes.svelte';
   import { clocks } from '../clock.svelte';
+  import NumberField from '../../ui/NumberField.svelte';
+  import PlayButton from '../../ui/PlayButton.svelte';
   import { patchbay } from '../patch.svelte';
   import PatchBlock from '../setups/PatchBlock.svelte';
   import { devices } from '../devices.svelte';
@@ -41,6 +48,17 @@
   let { setup, page }: { setup: SetupShape; page?: SetupPage } = $props();
 
   const graph = $derived(setups.graph(setup));
+  // the routes an evaluation found that it lacks (decision 109), drawn on the graph beside its own until added
+  const scope = $derived({ setup, ...(page ? { page } : {}) });
+  const found = $derived(checks.found(scope));
+  const shown = $derived(found.length ? setups.graph({ ...setup, routes: [...setup.routes, ...found] }) : graph);
+  const proposed = $derived(
+    shown.wires
+      .filter(
+        (w) => w.route && found.some((r) => r.from === w.route!.from && r.to === w.route!.to && r.signal === w.route!.signal && r.out === w.route!.out && r.in === w.route!.in),
+      )
+      .map((w) => w.key),
+  );
   const plugged = $derived.by(() => {
     void [devices.found, devices.audio];
     return setups.plugged();
@@ -204,10 +222,50 @@
     <button class="ghost" disabled={!!setups.checking} onclick={checkAll}>{setups.checking ? 'Checking…' : 'Check all'}</button>
   </p>
 
+  {#snippet clockRun()}
+    {@const c = setup.clock!}
+    {@const own = isApp && c.leader === COMPUTER}
+    {@const runs = isApp && clocks.runs()}
+    {@const heard = isApp && c.leader !== COMPUTER ? clocks.leading() : undefined}
+    <div class="run" role="group" aria-label="The clock's run">
+      <span class="who"><span class="soft">clock</span> {c.leader === COMPUTER ? 'this computer' : setups.title(c.leader)}</span>
+      {#if own}
+        <span class="place num" title="Bar, beat and sixteenth">{positionText(Math.floor(runs ? clocks.place : clocks.own.place))}</span>
+        <NumberField
+          value={runs ? (clocks.run?.bpm ?? clocks.own.bpm) : clocks.own.bpm}
+          min={TEMPO_RANGE.lo}
+          max={TEMPO_RANGE.hi}
+          step={0.1}
+          nudge={1}
+          label="The clock's tempo"
+          down={() => 'Slower'}
+          up={() => 'Faster'}
+          onchange={(v) => clocks.setTempo(v)}
+        />
+        <PlayButton
+          playing={runs}
+          label="Start"
+          title={runs ? 'Send Stop: the followers stop where they are' : 'Send Start and a clock: the followers start from the top'}
+          onplay={() => clocks.begin('top')}
+          onstop={() => clocks.halt()}
+        />
+        {#if !runs && clocks.own.place > 0}<button class="ghost" title="Send Song Position and Continue" onclick={() => clocks.begin('place')}>Continue</button>{/if}
+      {:else if heard}
+        <span class="place num">{heard.position !== undefined ? positionText(heard.position) : '–.–.–'}</span>
+        <span class="num">{heard.bpm ? `${heard.bpm.toFixed(1)} BPM` : '–'}</span>
+        <span class="soft small">{heard.running ? 'running' : 'stopped'}</span>
+      {:else if !isApp && page}
+        <button class="ghost" title="The app runs on this setup's clock and patch" onclick={runOn}>Run the app on it</button>
+      {:else if !isApp}
+        <span class="soft small">not the app's clock</span>
+      {/if}
+    </div>
+  {/snippet}
+
   {#await graphView then { default: SetupGraph }}
     <SetupGraph
-      nodes={graph.nodes}
-      wires={graph.wires}
+      nodes={shown.nodes}
+      wires={shown.wires}
       stateOf={stateOfWire}
       {online}
       title={(n) => setups.title(n)}
@@ -221,10 +279,13 @@
       ticking={isApp && (!!clocks.run || !!clocks.leading()?.running)}
       roles={clockRoles(setup.clock, clock, isApp ? (clocks.run?.bpm ?? clocks.leading()?.bpm) : undefined)}
       beat={isApp ? beatMs : undefined}
+      {proposed}
+      run={setup.clock ? clockRun : undefined}
     />
   {:catch}
     <p class="soft small">The graph couldn't be fetched (offline before it was first shown here): the lists below say the same.</p>
   {/await}
+  <FoundRoutes {scope} />
   {#if page}<p class="soft small tip">Draw a route from an output on a device's right to an input on another's left; choose a wire to find it below.</p>{/if}
 
   {#snippet row(w: Wire)}
@@ -422,6 +483,21 @@
 </section>
 
 <style>
+  .run {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cell-ui-space-3);
+    padding: var(--cell-ui-space-2) var(--cell-ui-space-3);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    font-size: 0.8rem;
+  }
+  .run .place {
+    font-size: 1rem;
+    min-width: 4.5ch;
+  }
   .setup h3 {
     margin: 1.25rem 0 0.5rem;
   }
