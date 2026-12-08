@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-  // What a keep would change, before it is kept (cell-universe decision 110, staged for cell-ui's ui layer, decision
+  // What a keep would change, before it is kept (cell-universe decision 111, staged for cell-ui's ui layer, decision
   // 061): a row a thing, what it was struck through, an arrow, what it becomes; `act` draws what a row offers beside it
   // (put it back). Lifted out of the sample editor's recipe changes, which it now draws too.
   import type { Snippet } from 'svelte';

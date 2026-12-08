@@ -36,7 +36,7 @@ const setupTarget = (s: CheckScope): CheckTarget => ({
 /** A result shown in the tab of its own mode; capture shows what was last run, whatever its mode. */
 const inMode = (r: CheckResult | null | undefined, mode: CheckMode) => (r && (mode === 'capture' || r.mode === mode) ? r : null);
 const pageOf = (name: string): DevicePage | undefined => devices.pages().find((p) => p.name === name);
-/** Where a capture is kept (decision 110): its page beside its owner's, linked; else this browser, which may forget it. */
+/** Where a capture is kept (decision 111): its page beside its owner's, linked; else this browser, which may forget it. */
 const whereKept = (k: { readonly where?: 'page' | 'browser' }, name: string) => {
   const p = k.where === 'page' ? session.library?.pages.get(name) : undefined;
   return p ? { where: p.title, href: pageHref(p) } : { where: 'this browser', local: true };

@@ -1,4 +1,4 @@
-# 110 · A capture is a page beside its owner, its changes shown before it is kept
+# 111 · A capture is a page beside its owner, its changes shown before it is kept
 
 **Date:** 2026-12-08 · **Status:** proposed (the owner, 2026-12-08: "1) one page with a clear delta 'what has changed from the existing setup' list before saving, like the sample editor. 2) with the owner. check is the tool, the pages describe the setup 3) show them 4) keys are good — go ahead") · Builds on [005](005-the-library-is-a-folder-of-pages.md), [098](098-a-setup-checked-in-three-tiers-each-evaluated-captured-and-verified.md), [099](099-the-probe-maps-a-setups-routing-through-its-mixer.md), [101](101-a-device-probed-evaluated-captured-and-verified.md) and [109](109-checks-one-page-of-declared-checks.md)
 

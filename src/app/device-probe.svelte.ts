@@ -2,7 +2,7 @@
 // played through it), its programs switched and its CCs swept one at a time, every track of every input listened to,
 // what it sends back heard. Asked every time, as experimental: an unknown device's program changes and CCs overwrite
 // what it is playing, and some devices keep what is changed. The steps and what they mean are core's
-// (`src/core/checks/device.ts`); its profile is kept on a page beside the device's (decision 110).
+// (`src/core/checks/device.ts`); its profile is kept on a page beside the device's (decision 111).
 import {
   BEFORE_MS,
   closingCcs,
@@ -74,7 +74,7 @@ export type Exciter =
 /** What plays through a device, of the exciters: a tone or another device's voice. */
 export type Through = Exclude<Exciter, { readonly kind: 'self' }>;
 
-/** A device's profile kept: on a page beside the device's (decision 110), or in this browser before there were pages. */
+/** A device's profile kept: on a page beside the device's (decision 111), or in this browser before there were pages. */
 export interface KeptProfile {
   readonly profile: DeviceProfile;
   readonly taps: readonly ProbeTap[];
@@ -123,7 +123,7 @@ class DeviceProbe {
     this.keeps++;
   }
 
-  /** A device's kept profile: its page beside the device's (decision 110), else what this browser kept before there were pages. */
+  /** A device's kept profile: its page beside the device's (decision 111), else what this browser kept before there were pages. */
   kept(page: DevicePage): KeptProfile | undefined {
     void [this.keeps, session.library];
     const p = keptProfile(page.name);
@@ -315,7 +315,7 @@ class DeviceProbe {
     return { tag: step.tag, heard };
   }
 
-  /** What a capture would change from the profile kept beside the device (decision 110), before it is kept; none with nothing to keep. */
+  /** What a capture would change from the profile kept beside the device (decision 111), before it is kept; none with nothing to keep. */
   pending(page: DevicePage): Difference[] | undefined {
     void [this.keeps, session.library];
     const from = this.profile && this.of === page.name ? { profile: this.profile, taps: this.taps } : this.unpaged(page);

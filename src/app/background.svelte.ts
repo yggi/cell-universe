@@ -3,12 +3,13 @@
 // are its driver's where its maker documents them (a LiveTrak's channels), else one channel a mono track and two a
 // stereo one; each track a file in OPFS while it runs, then a recording page, the tracks of more than one a multitrack
 // bundle with a mix (decision 084), the whole one change with one Undo. A reload stops it; what it wrote is kept on
-// disk and offered again.
+// disk and offered again. Before it runs, the inputs ticked can be previewed (decision 110): opened and listened to,
+// each channel's lane, scope and meter live, nothing written.
 
 import { audioName, linkTo, multitrackPage, peaksOfWav, RECORD_BOUNDS, roomSeconds, samplePages, slug, tracksOf, type LibraryFile, type WavFormat } from '../core';
 import { sha256 } from '../web/codec';
 import { keepPeaks } from '../web/peaks';
-import { BACKGROUND_DIR, leftBackground, roomLeft, startBackground, type Background, type BackgroundFile } from '../web/recorder/background';
+import { BACKGROUND_DIR, leftBackground, previewInputs, roomLeft, startBackground, type Background, type BackgroundFile, type Previewing } from '../web/recorder/background';
 import { dropTake, readTake } from '../web/recorder/capture';
 import { change } from './changes.svelte';
 import { devices } from './devices.svelte';
@@ -49,6 +50,9 @@ class BackgroundRecorder {
   chosen = $state<string[]>(readChosen());
   format = $state<WavFormat>('pcm24');
   running = $state<Background | null>(null);
+  /** The inputs ticked, opened to be seen before recording: nothing written. */
+  previewing = $state.raw<Previewing | null>(null);
+  #previewTimer: ReturnType<typeof setInterval> | undefined;
   starting = $state(false);
   /** Seconds recorded, by the first input's frames. */
   seconds = $state(0);
@@ -83,6 +87,8 @@ class BackgroundRecorder {
     } catch {
       // a private window: the choice lasts this visit
     }
+    // a preview follows the inputs ticked
+    if (this.previewing) void this.preview(false).then(() => this.preview(true));
   }
 
   /** The driver's tracks for an input's channels, where it says them. */
@@ -95,6 +101,7 @@ class BackgroundRecorder {
     if (this.running || this.starting) return;
     const ids = this.chosen.filter((id) => id === '' || devices.audio.some((a) => a.input?.id === id));
     if (!ids.length) return void (this.said = 'Choose an input first.');
+    this.#endPreview(); // the inputs are opened again to be recorded
     this.starting = true;
     this.said = '';
     const at = now();
@@ -108,25 +115,7 @@ class BackgroundRecorder {
         onlevel: (k, frames, peaks) => {
           const rate = this.running?.inputs[k]?.rate ?? 48000;
           if (k === 0) this.seconds = frames / rate;
-          const was = this.levels[k] ?? [];
-          // the meters fall by 20 dB a second at 30 frames a second, and jump to a louder peak at once
-          this.levels[k] = Array.from(peaks, (p, c) => Math.max(p, (was[c] ?? 0) * 0.86));
-          // the lanes' history: the loudest of each tenth of a second, the bins skipped silent
-          const bin = Math.floor((frames / rate) * HISTORY_RATE);
-          const h = this.history;
-          const rings = h.rings[k];
-          if (rings) {
-            const end = h.ends[k] ?? 0;
-            for (let c = 0; c < rings.length; c++) {
-              const ring = rings[c]!;
-              for (let b = Math.max(end, bin - ring.length + 1); b < bin; b++) ring[b % ring.length] = 0;
-              const slot = bin % ring.length;
-              ring[slot] = bin >= end ? (peaks[c] ?? 0) : Math.max(ring[slot]!, peaks[c] ?? 0);
-            }
-            const ends = [...h.ends];
-            ends[k] = Math.max(end, bin + 1);
-            this.history = { rings: h.rings, ends };
-          }
+          this.#level(k, frames / rate, peaks);
         },
         onend: (why, message) => {
           this.said = why === 'length' ? 'It reached its longest and stopped; its tracks are kept.' : `It stopped: ${message ?? 'an error'}. Its tracks are kept.`;
@@ -144,6 +133,71 @@ class BackgroundRecorder {
     } finally {
       this.starting = false;
     }
+  }
+
+  /** An input's peaks at a moment (s from its start): its meters, and its lanes' history by tenths of a second. */
+  #level(k: number, seconds: number, peaks: ArrayLike<number>): void {
+    const was = this.levels[k] ?? [];
+    // the meters fall by 20 dB a second at 30 frames a second, and jump to a louder peak at once
+    this.levels[k] = Array.from(peaks, (p, c) => Math.max(p, (was[c] ?? 0) * 0.86));
+    // the lanes' history: the loudest of each tenth of a second, the bins skipped silent
+    const bin = Math.floor(seconds * HISTORY_RATE);
+    const h = this.history;
+    const rings = h.rings[k];
+    if (!rings) return;
+    const end = h.ends[k] ?? 0;
+    for (let c = 0; c < rings.length; c++) {
+      const ring = rings[c]!;
+      for (let b = Math.max(end, bin - ring.length + 1); b < bin; b++) ring[b % ring.length] = 0;
+      const slot = bin % ring.length;
+      ring[slot] = bin >= end ? (peaks[c] ?? 0) : Math.max(ring[slot]!, peaks[c] ?? 0);
+    }
+    const ends = [...h.ends];
+    ends[k] = Math.max(end, bin + 1);
+    this.history = { rings: h.rings, ends };
+  }
+
+  /** The inputs ticked previewed, or let go: their lanes, scopes and meters live, nothing written (decision 110). */
+  async preview(on = !this.previewing): Promise<void> {
+    if (!on || this.running) return this.#endPreview();
+    if (this.previewing || this.starting) return;
+    const ids = this.chosen.filter((id) => id === '' || devices.audio.some((a) => a.input?.id === id));
+    if (!ids.length) return void (this.said = 'Choose an input first.');
+    this.said = '';
+    this.starting = true;
+    try {
+      const p = await previewInputs({ inputs: ids.map((id) => (id ? { deviceId: id } : {})), channels: RECORD_BOUNDS.channels });
+      if (this.running) return p.close();
+      this.previewing = p;
+      this.levels = p.inputs.map((i) => Array.from({ length: i.channels }, () => 0));
+      this.history = { rings: p.inputs.map((i) => Array.from({ length: i.channels }, () => new Float32Array(60 * HISTORY_RATE))), ends: p.inputs.map(() => 0) };
+      const t0 = performance.now();
+      const buf = new Float32Array(4096);
+      // each channel's loudest of its newest 4096 samples, ten times a second, as the worker's levels come while recording
+      this.#previewTimer = setInterval(() => {
+        const s = (performance.now() - t0) / 1000;
+        p.inputs.forEach((input, k) => {
+          const peaks = new Float32Array(input.channels);
+          for (let c = 0; c < input.channels; c++) {
+            input.tap.read(buf, c);
+            let top = 0;
+            for (let i = 0; i < buf.length; i++) top = Math.max(top, Math.abs(buf[i]!));
+            peaks[c] = top;
+          }
+          this.#level(k, s, peaks);
+        });
+      }, 1000 / HISTORY_RATE);
+    } catch (e) {
+      this.said = e instanceof Error ? e.message : String(e);
+    } finally {
+      this.starting = false;
+    }
+  }
+
+  #endPreview(): void {
+    clearInterval(this.#previewTimer);
+    this.previewing?.close();
+    this.previewing = null;
   }
 
   async #measureRoom(): Promise<void> {

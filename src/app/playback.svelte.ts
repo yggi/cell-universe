@@ -1,7 +1,8 @@
 // The app's one playback (decision 067): whatever plays (a recording, a score through a target, a cells piece rendered,
 // a slot on a device's own speaker, a performance) is one thing at a time, said here by what it is and where it goes, its
 // readhead read from it, looping as the person says; starting another stops it. The players (audio.ts, player.ts,
-// a driver's slot) begin here; the transport in the shell's bar, a page's blocks and the agent read it.
+// a driver's slot) begin here; the transport in the shell's bar, a page's blocks and the agent read it. The loop is
+// what plays' own: each sound begins looping or not as its player says, and the transport's loop turns only it.
 
 /** What a player hands over while it plays. */
 export interface Handle {
@@ -35,23 +36,25 @@ export interface Now {
 
 class Playback {
   now = $state<Now | null>(null);
-  /** Whether what plays comes round at its end: the person's, for whatever plays next too. */
+  /** Whether what plays now comes round at its end: its own, never carried over to what plays next. */
   loop = $state(false);
   /** What is being prepared to play (a render in cells' worker): its key, so its button says so. */
   preparing = $state<string | null>(null);
   #handle: Handle | null = null;
 
   /** A player's sound made the one playing: what played before is stopped. */
-  begin(now: Omit<Now, 'from'> & { readonly from?: number }, handle: Handle): void {
+  begin(now: Omit<Now, 'from'> & { readonly from?: number }, handle: Handle, loop = false): void {
     const was = this.#handle;
     this.#handle = handle;
     if (was && was !== handle) was.stop();
     this.preparing = null;
     this.now = { from: 0, ...now };
+    this.loop = loop;
     void handle.ended.then(() => {
       if (this.#handle !== handle) return;
       this.#handle = null;
       this.now = null;
+      this.loop = false;
     });
   }
 
@@ -66,6 +69,7 @@ class Playback {
     this.#handle = null;
     this.now = null;
     this.preparing = null;
+    this.loop = false;
     h?.stop();
   }
 
@@ -93,7 +97,9 @@ class Playback {
     return this.playing(key) && !!this.#handle?.retempo?.(rate);
   }
 
+  /** What plays now looped or not; nothing while nothing plays. */
   setLoop(on: boolean): void {
+    if (!this.#handle) return;
     this.loop = on;
     this.#handle?.loop?.(on);
   }

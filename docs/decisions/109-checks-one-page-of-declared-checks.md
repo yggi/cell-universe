@@ -68,7 +68,7 @@ Compare what is with what was kept …                ● All 5 verified
 
 ### 5. Kept as before
 
-- Where each check keeps its capture is unchanged: the setup's page (connection, the clock), this browser (the routing map, a device's profile); the map's and the profile's pages wait on the format (098 §4, 101 §4); they are pages since 110.
+- Where each check keeps its capture is unchanged: the setup's page (connection, the clock), this browser (the routing map, a device's profile); the map's and the profile's pages wait on the format (098 §4, 101 §4); they are pages since 111.
 - A device's verify is the short probe its profile makes, whatever plan the probe page holds (101 §4; it had taken the page's whole plan).
 
 ## Why

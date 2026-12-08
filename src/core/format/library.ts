@@ -983,7 +983,7 @@ export function linksOf(page: LibraryPage): { readonly key: string; readonly pag
     const ends = new Set([...page.devices, ...page.routes.flatMap((r) => [r.from, r.to])].filter((p) => p !== COMPUTER));
     for (const d of ends) out.push({ key: 'devices', page: d });
   }
-  // a check's capture kept with its owner (decision 110): its setup's or its device's
+  // a check's capture kept with its owner (decision 111): its setup's or its device's
   if (page.kind === 'data')
     for (const key of ['setup', 'device'] as const) {
       const v = page.meta[key];

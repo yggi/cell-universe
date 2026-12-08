@@ -1,4 +1,4 @@
-// A check's capture as a page of its owner (decision 110): a setup's routing map and a device's profile read from the
+// A check's capture as a page of its owner (decision 111): a setup's routing map and a device's profile read from the
 // library, and written as a file whose body the person may have added to is kept as they left it. A capture made before
 // they were pages is still read from this browser until it is kept as one.
 import {

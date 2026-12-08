@@ -32,6 +32,9 @@
     kept.choose(t);
   }
 
+  /** Whether an audition here loops: this view's own, not every sound's. */
+  let loop = $state(false);
+
   async function start(page: ItemPage) {
     problem = '';
     if (!target) return;
@@ -39,7 +42,7 @@
       playback.prepare(key(page));
       const file = await auditionFile(page);
       if (playback.preparing !== key(page)) return; // stopped while its notes were made
-      await perform(file, { ...allOn(scorePartsOf(file), target, transpose), loop: playback.loop }, { key: key(page), title: page.title, page: page.name });
+      await perform(file, { ...allOn(scorePartsOf(file), target, transpose), loop }, { key: key(page), title: page.title, page: page.name });
     } catch (e) {
       playback.prepare(null);
       problem = e instanceof Error ? e.message : String(e);
@@ -56,9 +59,12 @@
       type="button"
       class="icon"
       aria-label="Loop"
-      aria-pressed={playback.loop}
-      title="Loop: what plays comes round at its end"
-      onclick={() => playback.setLoop(!playback.loop)}
+      aria-pressed={loop}
+      title="Loop: an audition here comes round at its end"
+      onclick={() => {
+        loop = !loop;
+        if (list.some((a) => playback.playing(key(a)))) playback.setLoop(loop);
+      }}
     >
       <Icon name="loop" />
     </button>

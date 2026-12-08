@@ -1,5 +1,5 @@
 /**
- * A check's capture as a page of its owner (decision 110): a setup's routing map at `<setup>/routing`, a device's
+ * A check's capture as a page of its owner (decision 111): a setup's routing map at `<setup>/routing`, a device's
  * profile at `<device>/profile`, each a `data` page of its own `format` whose frontmatter holds what was found, every
  * device named by a link so a rename carries it, every tap of an input a link and its track. Silence (−∞ dBFS) is
  * written `null`, which the library's YAML holds where it refuses `.inf`. What a capture changes against the page kept

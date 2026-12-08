@@ -29,7 +29,7 @@ const throughText = (fm: ReturnType<typeof routingMapFrontmatter>) => {
   return back.frontmatter;
 };
 
-describe('a routing map kept as a page (decision 110)', () => {
+describe('a routing map kept as a page (decision 111)', () => {
   it('is written in the library’s YAML and read back the same', () => {
     const fm = routingMapFrontmatter({ setup: 'setups/show', title: 'Show', map, taps, captured: '2026-12-08T12:00:00Z' });
     expect(fm.setup).toBe('[[setups/show]]');
@@ -56,7 +56,7 @@ describe('a routing map kept as a page (decision 110)', () => {
   });
 });
 
-describe('a device profile kept as a page (decision 110)', () => {
+describe('a device profile kept as a page (decision 111)', () => {
   const profile: DeviceProfile = {
     device: CT,
     as: 'synthesizer',

@@ -3,7 +3,7 @@
 // mixer set too, its strips heard one by one, its sends raised one at a time and its faders pulled under them. The steps
 // are core's (`src/core/checks/probe.ts`); here they are sent, played and heard. The mixer's settings are asked for once,
 // as every device's are (decision 073); a send the probe raised that runs away is lowered at once by the feedback guard.
-// What it finds is kept on a page beside the setup's (decision 110), for a later verify, and proposed as the setup's routes.
+// What it finds is kept on a page beside the setup's (decision 111), for a later verify, and proposed as the setup's routes.
 import {
   BEFORE_MS,
   copiesOf,
@@ -81,7 +81,7 @@ export interface Mixer {
   readonly channel: number;
 }
 
-/** A probe kept for a setup: its map, the taps it heard on, when; on a page beside the setup's (decision 110), or in this browser. */
+/** A probe kept for a setup: its map, the taps it heard on, when; on a page beside the setup's (decision 111), or in this browser. */
 export interface KeptProbe {
   readonly map: RoutingMap;
   readonly taps: readonly ProbeTap[];
@@ -186,7 +186,7 @@ class Probe {
   /** Bumped when what is kept changes, so what reads it follows. */
   keeps = $state(0);
 
-  /** The probe kept for a setup: its page beside the setup's (decision 110), else what this browser kept before there were pages. */
+  /** The probe kept for a setup: its page beside the setup's (decision 111), else what this browser kept before there were pages. */
   kept(setup?: SetupPage): KeptProbe | undefined {
     void [this.keeps, session.library];
     const page = setup && keptMap(setup.name);
@@ -465,7 +465,7 @@ class Probe {
     return { tag: step.tag, source: source.id, heard };
   }
 
-  /** What a capture would change from the map kept beside the setup (decision 110), before it is kept; none with nothing to keep. */
+  /** What a capture would change from the map kept beside the setup (decision 111), before it is kept; none with nothing to keep. */
   pending(setup: SetupPage | undefined, title?: string): Difference[] | undefined {
     void [this.keeps, session.library];
     const fresh = this.map && this.of === (setup?.name ?? 'plugged');
@@ -484,7 +484,7 @@ class Probe {
 
   /**
    * The last probe (or, with none of this setup's, the map this browser kept) kept as the setup's routing map, a page
-   * beside its own (decision 110), with the routes it found added to the setup: one change, one Undo. With no setup page,
+   * beside its own (decision 111), with the routes it found added to the setup: one change, one Undo. With no setup page,
    * a new setup is saved with them and its map beside it, the same change.
    */
   async capture(setup: SetupPage | undefined, title?: string): Promise<string | undefined> {

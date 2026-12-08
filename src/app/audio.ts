@@ -7,8 +7,22 @@ import { playback, type Now } from './playback.svelte';
 
 let context: AudioContext | null = null;
 let out: { node: GainNode; tap: Tap } | null = null;
-let playing: AudioBufferSourceNode | null = null;
-let started = { at: 0, from: 0, duration: 0 };
+/** The sound playing: its buffer, the source playing it now (a seek starts another), and where its time began. */
+interface Voice {
+  readonly buffer: AudioBuffer;
+  source: AudioBufferSourceNode;
+  /** The context's time its buffer's first sample was (would have been) sent out at. */
+  at: number;
+  /** Where its playhead is held until the output's lag has passed (s into it): where it started or was moved to. */
+  held: number;
+  /** Where its first sample lies in the recording it was rendered from, s. */
+  readonly from: number;
+  /** A lap's length, s: the buffer's, or where a loop comes round. */
+  readonly duration: number;
+  /** Settles its `ended`, once, when it ends or is stopped (never when a seek replaces its source). */
+  readonly done: () => void;
+}
+let voice: Voice | null = null;
 /** The latest call to `play`: one still decoding when a later one starts plays nothing. */
 let latest = 0;
 
@@ -21,12 +35,37 @@ export interface Playing {
 export type Said = Partial<Pick<Now, 'key' | 'title' | 'through' | 'page' | 'kind'>> & {
   /** Where a loop comes round (s), when it isn't the recording's end: a score's length, its render's tail left out. */
   readonly lap?: number;
+  /** Whether it loops from the start: its own, never the last sound's (the transport's loop turns it while it plays). */
+  readonly loop?: boolean;
+  /** Where in the WAV it starts, s: a tap on a playing recording's picture moves it there. */
+  readonly offset?: number;
 };
 
 /**
+ * The time the output is heard at, by the context's clock: what the context renders now reaches the ears after its
+ * base and output latencies (tens of ms, a Bluetooth headset's hundreds), so a playhead drawn by `currentTime` alone runs
+ * ahead of the sound and a short sound's is gone before it is heard.
+ */
+function heard(c: AudioContext): number {
+  const lag = (c.baseLatency || 0) + ((c as AudioContext & { outputLatency?: number }).outputLatency || 0);
+  return c.currentTime - Math.min(0.5, Math.max(0, lag));
+}
+
+/** A source for a voice's buffer from `offset` s, its loop as asked. */
+function sourceOf(c: AudioContext, node: AudioNode, buffer: AudioBuffer, duration: number, loop: boolean, offset: number): AudioBufferSourceNode {
+  const source = c.createBufferSource();
+  source.buffer = buffer;
+  source.loop = loop;
+  if (duration < buffer.duration) source.loopEnd = duration;
+  source.connect(node);
+  source.start(0, Math.max(0, Math.min(offset, buffer.duration)));
+  return source;
+}
+
+/**
  * Play a WAV file's bytes, stopping whatever played (the app's one playback, decision 067); `from` is where its first
- * sample lies in the recording it was rendered from (s), so `playhead` reads in that recording's time. It loops while
- * the transport says so. Undefined when a later call came first.
+ * sample lies in the recording it was rendered from (s), so `playhead` reads in that recording's time. It loops as
+ * `said` says. Undefined when a later call came first.
  */
 export async function play(wav: Uint8Array, from = 0, said: Said = {}): Promise<Playing | undefined> {
   const call = ++latest;
@@ -36,47 +75,76 @@ export async function play(wav: Uint8Array, from = 0, said: Said = {}): Promise<
   const buffer = await context.decodeAudioData(wav.slice().buffer as ArrayBuffer);
   if (call !== latest) return undefined;
   stop();
-  const source = context.createBufferSource();
-  source.buffer = buffer;
-  source.loop = playback.loop;
   const lap = said.lap && said.lap > 0 && said.lap < buffer.duration ? said.lap : buffer.duration;
-  if (lap < buffer.duration) source.loopEnd = lap;
-  source.connect(node);
-  const ended = new Promise<void>((resolve) => {
-    source.onended = () => {
-      if (playing === source) playing = null;
-      resolve();
-    };
-  });
-  source.start();
-  playing = source;
-  started = { at: context.currentTime, from, duration: lap };
-  const at0 = context.currentTime;
+  const offset = Math.max(0, Math.min(said.offset ?? 0, lap));
+  let done = () => {};
+  const ended = new Promise<void>((resolve) => (done = resolve));
+  const source = sourceOf(context, node, buffer, lap, !!said.loop, offset);
+  const v: Voice = { buffer, source, at: context.currentTime - offset, held: offset, from, duration: lap, done };
+  watch(v);
+  voice = v;
   const ctx = context;
   playback.begin(
     { key: said.key ?? `wav:${call}`, title: said.title ?? 'A recording', kind: said.kind ?? 'recording', seconds: lap, from, ...pick(said) },
     {
       seconds: lap,
       ended,
-      at: () => ctx.currentTime - at0,
+      at: () => heard(ctx) - v.at,
       stop: () => {
-        if (playing === source) stop();
-        else source.stop();
+        if (voice === v) stop();
+        else (v.source.stop(), v.done());
       },
-      loop: (on) => (source.loop = on),
+      loop: (on) => (v.source.loop = on),
     },
+    !!said.loop,
   );
   return { ended };
 }
 
+/** A voice's `ended` settled when its source ends by itself, unless a seek put another in its place. */
+function watch(v: Voice): void {
+  const s = v.source;
+  s.onended = () => {
+    if (v.source !== s) return;
+    if (voice === v) voice = null;
+    v.done();
+  };
+}
+
+/**
+ * What plays moved to `at`, in the recording's seconds (as `playhead` reads): whether it could be, so a tap outside
+ * what plays can start something else instead.
+ */
+export function seek(at: number): boolean {
+  const v = voice;
+  if (!v || !context || !Number.isFinite(at)) return false;
+  const offset = at - v.from;
+  if (offset < 0 || offset >= v.duration) return false;
+  const { node } = outputOf(context);
+  const was = v.source;
+  v.source = sourceOf(context, node, v.buffer, v.duration, was.loop, offset);
+  watch(v);
+  was.onended = null;
+  was.stop();
+  v.at = context.currentTime - offset;
+  v.held = offset;
+  return true;
+}
+
 const pick = (s: Said) => ({ ...(s.through ? { through: s.through } : {}), ...(s.page ? { page: s.page } : {}) });
 
-/** Where playback is, in the recording's seconds (a loop's lap folded back), or undefined when nothing plays. */
+/**
+ * Where playback is heard, in the recording's seconds (a loop's lap folded back), or undefined when nothing plays: held
+ * at its start until the output's lag has passed, so even a short sound's playhead is seen the whole time it sounds.
+ */
 export function playhead(): number | undefined {
-  if (!playing || !context) return undefined;
-  const t = context.currentTime - started.at;
-  if (playing.loop) return started.from + (t % started.duration);
-  return t <= started.duration ? started.from + t : undefined;
+  const v = voice;
+  if (!v || !context) return undefined;
+  const t = Math.max(0, heard(context) - v.at);
+  if (t < v.held) return v.from + v.held;
+  v.held = 0;
+  if (v.source.loop) return v.from + (t % v.duration);
+  return t <= v.duration ? v.from + t : undefined;
 }
 
 /** The app's one audio context and the output everything it plays connects to, made on first use. */
@@ -102,7 +170,10 @@ export function playbackTap(): Tap | undefined {
 
 /** The recording playing stopped; its `ended` settles. */
 export function stop(): void {
-  const was = playing;
-  playing = null;
-  was?.stop();
+  const was = voice;
+  voice = null;
+  if (!was) return;
+  was.source.onended = null;
+  was.source.stop();
+  was.done();
 }

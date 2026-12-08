@@ -92,7 +92,7 @@
     void [deviceProbe.result, captured];
     return page ? deviceProbe.kept(page) : undefined;
   });
-  // what a capture would change on the profile page beside the device's (decision 110), shown before it is kept
+  // what a capture would change on the profile page beside the device's (decision 111), shown before it is kept
   const pending = $derived.by(() => {
     void [deviceProbe.result, deviceProbe.keeps, session.library, captured];
     return page && !captured ? deviceProbe.pending(page) : undefined;

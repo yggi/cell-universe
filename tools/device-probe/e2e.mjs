@@ -188,7 +188,7 @@ try {
     .allInnerTexts();
   expect(
     delta.some((r) => /Sounds on channel/.test(r) && /3/.test(r)),
-    `what a capture changes (decision 110):\n${delta.join('\n')}`,
+    `what a capture changes (decision 111):\n${delta.join('\n')}`,
   );
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await page.getByRole('button', { name: 'Captured' }).waitFor({ timeout: 5000 });

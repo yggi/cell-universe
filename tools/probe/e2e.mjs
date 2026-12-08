@@ -215,7 +215,7 @@ try {
   await tab('Capture').click();
   await row('Audio routes').click();
   await detail.getByLabel("The setup's title").fill('Probed');
-  // what it would change shown before it is kept (decision 110): a new setup, its two routes, where each device is heard
+  // what it would change shown before it is kept (decision 111): a new setup, its two routes, where each device is heard
   const delta = detail.getByRole('table', { name: 'What a capture changes' });
   await delta.waitFor({ timeout: 5000 });
   const changes = await delta.locator('tr').allInnerTexts();
@@ -231,7 +231,7 @@ try {
     return (await (await dir.getFileHandle('probed.md')).getFile()).text();
   });
   expect(/routes:/.test(text) && /in: input-1/.test(text) && /out: aux-1/.test(text), `the routes on the page:\n${text}`);
-  // the map a page beside the setup's (decision 110)
+  // the map a page beside the setup's (decision 111)
   const map = await page.evaluate(async () => {
     const dir = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups')).getDirectoryHandle('probed');
     return (await (await dir.getFileHandle('routing.md')).getFile()).text();
