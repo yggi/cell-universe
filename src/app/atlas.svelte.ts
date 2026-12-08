@@ -3,10 +3,10 @@
 // from them; and its waveform for a cartouche tall enough to show one, from its kept peaks (decision 030) or, until
 // they are read, its icon's outline (decision 023).
 import { SvelteMap } from 'svelte/reactivity';
-import { ATLAS_RULES, downOf, noteWord, placeOf, soundWord, spreadPlaces, type Features, type ItemPage, type LibraryPage, type Peaks } from '../core';
-import type { AtlasPoint } from '../ui/atlas';
-import { known } from './features-kept.svelte';
-import { seconds } from './kinds';
+import { ATLAS_RULES, downOf, noteWord, PAD_GRIDS, placeOf, soundWord, standings, type Arrangement, type Features, type ItemPage, type LibraryPage, type Peaks } from '../core';
+import type { AtlasPoint, Shape } from '../ui/atlas';
+import { known, shades } from './features-kept.svelte';
+import { lengthOf, seconds } from './kinds';
 import { featuresFor, measurable } from './suggest.svelte';
 import { session } from './session.svelte';
 import { keptPeaks } from '../web/peaks';
@@ -44,8 +44,10 @@ export function featuresKnown(page: LibraryPage): Features | null | undefined {
 
 const note = (hz: number | undefined) => (hz === undefined ? undefined : noteWord(hz).replace('s', '♯').toUpperCase());
 
-/** A recording's point on the atlas, from its features, before it is spread. */
-export function pointOf(page: LibraryPage, f: Features): AtlasPoint {
+/** A recording's point on the atlas by its sound, from its features. */
+export function pointOf(page: LibraryPage, measured: Features): AtlasPoint {
+  // its length the page's, the whole of it: its features are its first minute's
+  const f = { ...measured, seconds: lengthOf(page) ?? measured.seconds };
   const p = placeOf(f);
   const tonal = f.pitchHz !== undefined && p.tone >= 0.5;
   // a role names a cluster (`kick`, `pad`), a bare note doesn't
@@ -67,19 +69,45 @@ export function pointOf(page: LibraryPage, f: Features): AtlasPoint {
   };
 }
 
-/** The pages' points, spread so none hides another, and how many of the measurable are still being measured. */
-export function pointsOf(pages: readonly LibraryPage[]): { readonly points: AtlasPoint[]; readonly measuring: number; readonly undrawn: number } {
-  const points: AtlasPoint[] = [];
+/** The shape an arrangement lays its points in, for `rows` many of an album's. */
+export function shapeOf(a: Arrangement, rows: number): Shape {
+  if (a.kind === 'album') return { kind: 'rows', count: Math.max(1, rows), across: a.across };
+  if (a.kind === 'pads') {
+    const g = PAD_GRIDS[a.device];
+    return { kind: 'grid', columns: g.columns, rows: g.rows, gapsAfterColumns: g.gapsAfterColumns, gapsAfterRows: g.gapsAfterRows, ...(g.word ? { word: g.word } : {}) };
+  }
+  return { kind: 'scatter' };
+}
+
+/**
+ * The pages' points in an arrangement (the list's order is a pack's slots or a crate's order), the shape they stand in,
+ * and how many of the measurable are still being measured or can't be drawn.
+ */
+export function pointsOf(
+  pages: readonly (LibraryPage | undefined)[],
+  a: Arrangement = { kind: 'sound' },
+): { readonly points: AtlasPoint[]; readonly shape: Shape; readonly measuring: number; readonly undrawn: number } {
   let measuring = 0;
   let undrawn = 0;
-  for (const p of pages) {
+  const fs = pages.map((p) => {
+    if (!p) return undefined;
     const f = featuresKnown(p);
-    if (f) points.push(pointOf(p, f));
-    else if (f === undefined) measuring++;
-    else undrawn++;
-  }
-  return { points: spreadPlaces(points), measuring, undrawn };
+    if (f === undefined) measuring++;
+    else if (f === null) undrawn++;
+    return f ?? undefined;
+  });
+  const at = standings(fs, a);
+  const points: AtlasPoint[] = [];
+  at.forEach((s, i) => {
+    const f = fs[i];
+    if (s && f) points.push({ ...pointOf(pages[i]!, f), u: s.u, v: s.v });
+    else if (f) undrawn++;
+  });
+  return { points, shape: shapeOf(a, points.length), measuring, undrawn };
 }
+
+/** A page's shade along its time (decision 101): two bytes a column, hue and strength, once it is measured. */
+export const shadeOf = (page: LibraryPage | undefined): Uint8Array | undefined => (page && 'hash' in page && page.hash ? shades.get(page.hash) : undefined);
 
 /** The atlas's ruled rows. */
 export const RULES = ATLAS_RULES.map(([s, label]) => ({ v: downOf(s), label }));

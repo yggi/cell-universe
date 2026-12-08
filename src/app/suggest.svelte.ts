@@ -21,9 +21,9 @@ export function featuresFor(page: ItemPage): Promise<Features | undefined> {
       : (async () => {
           if (!page.attachment) return undefined;
           const r = await measure(await fileOf(page));
-          const f = 'problem' in r ? undefined : r;
-          keepFeatures(page, f);
-          return f;
+          if ('problem' in r) return (keepFeatures(page, undefined), undefined);
+          keepFeatures(page, r.features, r.shade);
+          return r.features;
         })().catch(() => {
           // a read or the worker failed, not the file: asked again next time
           kept.delete(key);

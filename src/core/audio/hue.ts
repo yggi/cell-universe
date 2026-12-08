@@ -71,3 +71,22 @@ export class HueJob {
     return this.next < count;
   }
 }
+
+/** The columns of a recording's shade (decision 101): enough to tint a waveform drawn across a page. */
+export const SHADE_COLUMNS = 64;
+
+/**
+ * A recording's shade along its time, for a waveform drawn small (decision 101): `columns` columns of its pitch's hue and
+ * how strongly it casts it, two bytes each (hue as 0–255 of the turn, saturation 0–255), measured as the waveform's
+ * colour is (`HueJob`), so a note casts its shade and noise or silence stays grey.
+ */
+export function shadeOf(mono: Float32Array, rate: number, columns = SHADE_COLUMNS): Uint8Array {
+  const job = new HueJob(mono, rate, 0, mono.length, columns);
+  job.step(columns);
+  const out = new Uint8Array(columns * 2);
+  job.columns.forEach((c, i) => {
+    out[i * 2] = Math.round(((c?.hue ?? 0) / 360) * 255) & 255;
+    out[i * 2 + 1] = Math.round((c?.sat ?? 0) * 255);
+  });
+  return out;
+}

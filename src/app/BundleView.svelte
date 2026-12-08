@@ -1,9 +1,11 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  // A bundle's slots by its layout (decision 026): a list of slots at a time, as tiles or as rows; an empty slot filled
+  // A bundle's slots by its layout (decision 026): a list of slots at a time, as tiles, as rows, or its recordings on an
+  // atlas (decision 101: a pack's samples on the device's pads, a multitrack's tracks as an album); an empty slot filled
   // from a picker of what it takes, or by a page dropped from the tree; a slot dragged onto another to move or swap; a
   // plain bundle's lists named, added, emptied of gaps and taken away. A pack opens in the composer to be built, from its actions (decision 034).
-  import { layoutOf, putIn, slotsOf, swapSlots, type BundlePage, type SlotMap } from '../core';
+  import { layoutOf, PACK_LAYOUT, putIn, slotsOf, swapSlots, type BundlePage, type LibraryPage, type SlotMap } from '../core';
+  import AtlasLens from './AtlasLens.svelte';
   import { dialogs } from './dialogs.svelte';
   import ItemCard from './item/ItemCard.svelte';
   import ItemPill from './item/ItemPill.svelte';
@@ -22,7 +24,11 @@
   let tab = $state<string | null>(null);
   const list = $derived(layout.lists.find((l) => l.key === tab) ?? layout.lists[0]!);
   const shown = $derived(slots[list.key] ?? []);
-  let mode = $state<'tiles' | 'rows'>('tiles');
+  let mode = $state<'tiles' | 'rows' | 'atlas'>('tiles');
+  // the list's recordings in their slots, a gap for an empty slot or another kind of page
+  const recordings = $derived(shown.map((n) => (n ? get(n) : undefined)).map((p): LibraryPage | undefined => (p?.kind === 'recording' ? p : undefined)));
+  const atlasable = $derived(recordings.some(Boolean));
+  const arrange = $derived(page.layout === PACK_LAYOUT ? 'circuit-tracks' : list.key === 'tracks' ? 'album' : 'sound');
   let filledOnly = $state(false);
   let over = $state<number | null>(null);
 
@@ -148,6 +154,7 @@
     <div class="seg" role="group" aria-label="Shown as">
       <button aria-pressed={mode === 'tiles'} onclick={() => (mode = 'tiles')}>Tiles</button>
       <button aria-pressed={mode === 'rows'} onclick={() => (mode = 'rows')}>Rows</button>
+      {#if atlasable}<button aria-pressed={mode === 'atlas'} onclick={() => (mode = 'atlas')}>Atlas</button>{/if}
     </div>
   </div>
 </div>
@@ -169,39 +176,43 @@
 </div>
 <p class="takes soft">{list.key} takes {list.holds}{list.count ? `, ${list.count} slots, numbered as the device numbers them` : ', and grows as it fills'}.</p>
 
-<ol class={mode} aria-label="{list.key} slots">
-  {#each shown as name, i (i)}
-    {#if !filledOnly || name}
-      {@const p = name ? get(name) : undefined}
-      <li
-        class:empty={!name}
-        class:over={over === i}
-        draggable={name ? 'true' : undefined}
-        ondragstart={(e) => {
-          carry(e, { slot: JSON.stringify([list.key, i]), ...(name ? { page: name } : {}) });
-        }}
-        ondragover={(e) => allow(e, i)}
-        ondragleave={() => (over = null)}
-        ondrop={(e) => drop(e, i)}
-      >
-        {#if name}
-          {#snippet number()}<span class="i num">{i + 1}</span>{/snippet}
-          {#snippet out()}<button class="ghost x" aria-label="Empty slot {i + 1}" disabled={session.busy} onclick={() => clear(i)}><Icon name="close" /></button>{/snippet}
-          {#if mode === 'tiles'}<ItemCard page={p} {name} lead={number} trail={out} />{:else}<ItemPill page={p} {name} facts={3} lead={number} trail={out} />{/if}
-        {:else}
-          <span class="i num">{i + 1}</span>
-          <button class="ghost fill" onclick={() => fill(i)} disabled={session.busy} aria-label="Fill {list.key} slot {i + 1}">+</button>
-        {/if}
+{#if mode === 'atlas' && atlasable}
+  <AtlasLens pages={recordings} label="{page.title}'s {list.key}" bar={false} {arrange} keep="bundle.{page.name}.{list.key}" />
+{:else}
+  <ol class={mode === 'atlas' ? 'tiles' : mode} aria-label="{list.key} slots">
+    {#each shown as name, i (i)}
+      {#if !filledOnly || name}
+        {@const p = name ? get(name) : undefined}
+        <li
+          class:empty={!name}
+          class:over={over === i}
+          draggable={name ? 'true' : undefined}
+          ondragstart={(e) => {
+            carry(e, { slot: JSON.stringify([list.key, i]), ...(name ? { page: name } : {}) });
+          }}
+          ondragover={(e) => allow(e, i)}
+          ondragleave={() => (over = null)}
+          ondrop={(e) => drop(e, i)}
+        >
+          {#if name}
+            {#snippet number()}<span class="i num">{i + 1}</span>{/snippet}
+            {#snippet out()}<button class="ghost x" aria-label="Empty slot {i + 1}" disabled={session.busy} onclick={() => clear(i)}><Icon name="close" /></button>{/snippet}
+            {#if mode === 'tiles'}<ItemCard page={p} {name} lead={number} trail={out} />{:else}<ItemPill page={p} {name} facts={3} lead={number} trail={out} />{/if}
+          {:else}
+            <span class="i num">{i + 1}</span>
+            <button class="ghost fill" onclick={() => fill(i)} disabled={session.busy} aria-label="Fill {list.key} slot {i + 1}">+</button>
+          {/if}
+        </li>
+      {/if}
+    {/each}
+    {#if list.count === undefined}
+      <li class="empty" class:over={over === shown.length} ondragover={(e) => allow(e, shown.length)} ondragleave={() => (over = null)} ondrop={(e) => drop(e, shown.length)}>
+        <span class="i num">{shown.length + 1}</span>
+        <button class="ghost fill" onclick={() => fill(shown.length)} disabled={session.busy} aria-label="Fill a new slot">+</button>
       </li>
     {/if}
-  {/each}
-  {#if list.count === undefined}
-    <li class="empty" class:over={over === shown.length} ondragover={(e) => allow(e, shown.length)} ondragleave={() => (over = null)} ondrop={(e) => drop(e, shown.length)}>
-      <span class="i num">{shown.length + 1}</span>
-      <button class="ghost fill" onclick={() => fill(shown.length)} disabled={session.busy} aria-label="Fill a new slot">+</button>
-    </li>
-  {/if}
-</ol>
+  </ol>
+{/if}
 <p class="hint soft">Drag a page from the tree onto a slot; drag a slot onto another to move or swap them.</p>
 
 <style>

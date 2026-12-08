@@ -156,7 +156,7 @@
     <button onclick={add}>+ Add pages…</button>
   </div>
 {:else if mode === 'atlas' && recordings.length}
-  <AtlasLens pages={recordings} label="{page.title}'s recordings by length and tone" bar={false} />
+  <AtlasLens pages={recordings} label="{page.title}'s recordings" bar={false} keep="crate.{page.name}" />
 {:else}
   <ol class={mode} aria-label="Members">
     {#each rows as r (r.name + r.i)}

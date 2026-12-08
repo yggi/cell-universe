@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colourOf, downOf, noiseTint, placeOf, spreadPlaces as spread, toneOf } from './atlas';
+import { colourOf, downOf, noiseTint, placeOf, toneOf } from './atlas';
 import type { Features } from './features';
 
 const f = (o: Partial<Features>): Features => ({
@@ -56,19 +56,5 @@ describe('a recording’s place on the atlas (decision 101)', () => {
     expect(placeOf(f({ loudnessDb: -3 })).weight).toBe(1);
     expect(placeOf(f({ loudnessDb: -40 })).weight).toBe(0);
     expect(placeOf(f({ loudnessDb: -Infinity })).weight).toBe(0);
-  });
-
-  it('spreads places that overlap, the same way every time, and inside the atlas', () => {
-    const at = Array.from({ length: 50 }, () => ({ u: 0.5, v: 0.5 }));
-    const once = spread(at);
-    expect(spread(at)).toEqual(once);
-    const d = Math.min(...once.flatMap((p, i) => once.slice(i + 1).map((q) => Math.hypot((p.u - q.u) * 1.45, p.v - q.v))));
-    expect(d).toBeGreaterThan(0.004);
-    for (const p of once) for (const x of [p.u, p.v]) expect(x >= 0 && x <= 1).toBe(true);
-    const apart = [
-      { u: 0.1, v: 0.1 },
-      { u: 0.9, v: 0.9 },
-    ];
-    expect(spread(apart)).toEqual(apart);
   });
 });

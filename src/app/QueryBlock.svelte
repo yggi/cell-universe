@@ -8,7 +8,12 @@
   import { session } from './session.svelte';
   import { everyPage } from './remotes.svelte';
 
-  let { text, onchange, lens = 'table' }: { text: string; onchange?: () => void; lens?: 'table' | 'atlas' } = $props();
+  let {
+    text,
+    onchange,
+    lens = 'table',
+    arrange = 'sound',
+  }: { text: string; onchange?: () => void; lens?: 'table' | 'atlas'; /** The atlas's arrangement (`ARRANGEMENTS`' ids). */ arrange?: string } = $props();
   const q = $derived(parseQuery(text));
   // a query reads every page known, the library's and its repositories' (decisions 040 and 043)
   const pages = $derived('problem' in q ? [] : runQuery((void session.library, everyPage()), q, FIELDS));
@@ -24,7 +29,7 @@
   {:else if !pages.length}
     <p class="soft">No page answers it.</p>
   {:else if lens === 'atlas'}
-    <AtlasLens {pages} label="{text}, by length and tone" tickable={false} />
+    <AtlasLens {pages} label={text} tickable={false} {arrange} />
   {:else}
     <PageTable {pages} columns={columnsFor(q.kinds.length ? q.kinds : [...new Set(pages.map((p) => p.kind))], q.select)} filterable={false} tickable={false} group={q.group} />
   {/if}

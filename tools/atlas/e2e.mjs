@@ -1,7 +1,7 @@
 // The recordings' atlas end to end (decision 101), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // The seed is added from the palette and the recordings' view opens on its atlas; every recording is measured and drawn
-// with no long task over 50 ms, the drums at the top left and the pads lower right; zoomed until the cartouches show
-// their waveforms, a region ticked into the selection, the table one tap away and the choice kept across a reload;
+// with no long task over 50 ms, the drums at the top left and the pads lower right, few enough that each shows its
+// waveform at the whole atlas; zoomed in about the pad, a region ticked into the selection, the table one tap away and the choice kept across a reload;
 // the seed's crate drawn in miniature as its icon in the tree, and its features kept so a reload measures nothing.
 // SHOTS=<dir> keeps pictures.
 //   node tools/atlas/e2e.mjs            (starts Vite on a free port, and stops it)
@@ -68,22 +68,17 @@ try {
   const pad = await placeOf('/pads/warm-pad-a3');
   check(!!hat && !!pad, 'the closed hat and the warm pad each drawn alone at the whole atlas');
   if (hat && pad) check(hat.x < pad.x && hat.y < pad.y, `the hat above and left of the pad (${JSON.stringify(hat)} ${JSON.stringify(pad)})`);
+  // few, the marks grow until each shows its waveform at the whole atlas (decision 101)
+  const waves = await atlas.locator('path.wave').count();
+  check(waves === recordings, `a waveform inside each cartouche at the whole atlas (${waves})`);
+  await shot(page, '3-waves');
   const box = await atlas.boundingBox();
-  // zoomed about the warm pad, the pointer kept on it
+  // zoomed about the warm pad, the pointer kept on it, the pad still drawn
   await page.mouse.move(box.x + (pad?.x ?? 0.5) * box.width, box.y + (pad?.y ?? 0.5) * box.height);
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -200);
   await page.waitForTimeout(200);
+  check((await atlas.locator('[data-key$="/pads/warm-pad-a3"]').count()) === 1, 'zoomed in about it, the warm pad still drawn');
   await shot(page, '2-zoomed');
-
-  step('zoomed until the cartouches show their waveforms');
-  let waves = 0;
-  for (let i = 0; i < 20 && !waves; i++) {
-    await page.mouse.wheel(0, -250);
-    await page.waitForTimeout(120);
-    waves = await atlas.locator('path.wave').count();
-  }
-  check(waves > 0, `a waveform inside a cartouche (${waves})`);
-  await shot(page, '3-waves');
   await page.getByRole('button', { name: 'All of it' }).click();
 
   step('a region ticked');

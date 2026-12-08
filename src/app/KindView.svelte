@@ -77,7 +77,7 @@
   </p>
 {:else if atlasable && lens === 'atlas'}
   {#if suggester.open && toSuggest.length}<SuggestAll pages={toSuggest} onclose={() => (suggester.open = false)} />{/if}
-  <AtlasLens {pages} />
+  <AtlasLens {pages} keep="kind.{view}" />
 {:else}
   <PageTable {pages} {columns} group={query.group} bind:shown>
     {#if suggester.open && kinds.includes('recording') && toSuggest.length}

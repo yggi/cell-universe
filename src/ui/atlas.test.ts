@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { cartouche, cut, fitting, held, levelsOf, toScreen, wavePath, WHOLE, wordOf, zoomAbout, type AtlasPoint } from './atlas';
+import { fitting, held, layout, MARK_SIZE, overlap, placed, shadeStops, toScreen, wavePath, WHOLE, wordOf, zoomAbout, type AtlasPoint, type Item, type Shape } from './atlas';
 
-const point = (key: string, u: number, v: number, word?: string): AtlasPoint => ({ key, u, v, seconds: 1, colour: 'red', weight: 0.5, label: key, ...(word ? { word } : {}) });
+const point = (key: string, u: number, v: number, o: Partial<AtlasPoint> = {}): AtlasPoint => ({ key, u, v, seconds: 0.5, colour: 'red', weight: 0.5, label: key, ...o });
 let seed = 3;
 const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32;
-const many = Array.from({ length: 400 }, (_, i) => point(String(i), rnd(), rnd(), i % 3 ? 'kick' : 'hat'));
+const scattered = (n: number) => Array.from({ length: n }, (_, i) => point(String(i), rnd(), rnd(), { word: i % 3 ? 'kick' : 'hat' }));
+const W = 900;
+const H = 640;
+const moving = (i: Item) => ({ ...i, ax: i.x, ay: i.y });
+const overlaps = (items: readonly Item[]) => {
+  let n = 0;
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (overlap(moving(items[i]!), moving(items[j]!), -1).depth > 0) n++;
+  return n;
+};
+const count = (items: readonly Item[]) => items.reduce((s, i) => s + i.points.length, 0);
 
 describe('the atlas’s view (decision 101)', () => {
   it('zooms about the point under the pointer, which stays put', () => {
@@ -22,58 +31,123 @@ describe('the atlas’s view (decision 101)', () => {
     expect(v.y).toBe(600 - 2400 - 180);
   });
 
-  it('fits a cluster’s points, zooming in at least a step', () => {
+  it('fits a group’s points, zooming in at least a step', () => {
     const v = fitting([point('a', 0.4, 0.4), point('b', 0.45, 0.42)], WHOLE, 800, 600);
     expect(v.k).toBeGreaterThan(1.6);
     const [x, y] = toScreen({ u: 0.425, v: 0.41 }, v, 800, 600);
     expect(x).toBeCloseTo(400, 0);
     expect(y).toBeCloseTo(300, 0);
   });
-});
 
-describe('the atlas’s clusters', () => {
-  const levels = levelsOf(many);
-
-  it('keep every point at every level', () => {
-    for (const l of levels) expect([...l.cells.values()].reduce((s, c) => s + c.length, 0)).toBe(400);
-  });
-
-  it('gather many at the whole atlas and resolve them as it zooms', () => {
-    const whole = cut(levels, WHOLE, 900);
-    expect(whole.clusters.length).toBeGreaterThan(0);
-    expect(whole.clusters.every((c) => c.points.length >= 6)).toBe(true);
-    expect(whole.clusters.reduce((s, c) => s + c.points.length, 0) + whole.points.length).toBe(400);
-    const deep = cut(levels, { k: 64, x: 0, y: 0 }, 900);
-    expect(deep.clusters).toEqual([]);
-    expect(deep.points.length).toBe(400);
-  });
-
-  it('name a cluster by the word most share, or its two commonest', () => {
-    expect(wordOf([point('a', 0, 0, 'kick'), point('b', 0, 0, 'kick'), point('c', 0, 0, 'hat')])).toBe('kick');
-    expect(wordOf([point('a', 0, 0, 'kick'), point('b', 0, 0, 'hat'), point('c', 0, 0, 'pad'), point('d', 0, 0, 'pad')])).toBe('pad, hat');
+  it('names a cluster by the word most share, or its two commonest', () => {
+    expect(wordOf([point('a', 0, 0, { word: 'kick' }), point('b', 0, 0, { word: 'kick' }), point('c', 0, 0, { word: 'hat' })])).toBe('kick');
+    expect(wordOf([point('a', 0, 0, { word: 'kick' }), point('b', 0, 0, { word: 'hat' }), point('c', 0, 0, { word: 'pad' }), point('d', 0, 0, { word: 'pad' })])).toBe('pad, hat');
     expect(wordOf([point('a', 0, 0)])).toBeUndefined();
   });
 });
 
-describe('a cartouche', () => {
-  it('is a circle while its length at the zoom is shorter than it is tall', () => {
-    const c = cartouche(1, 1);
-    expect(c.w).toBe(c.h);
+describe('a scatter finds its balance', () => {
+  it('draws at most `max` marks, every point in one, none overlapping', () => {
+    for (const n of [5, 60, 400, 3000]) {
+      const laid = layout(scattered(n), { kind: 'scatter', max: 120 }, WHOLE, W, H);
+      expect(laid.items.length).toBeLessThanOrEqual(120);
+      expect(count(laid.items)).toBe(n);
+      expect(overlaps(laid.items), `${n} points`).toBe(0);
+    }
   });
 
-  it('stretches into a pill as the zoom makes its length wider than its height', () => {
-    const c = cartouche(60, 1);
-    expect(c.w).toBe(30);
-    expect(c.w).toBeGreaterThan(c.h);
-    expect(cartouche(10, 16).w).toBeGreaterThan(cartouche(10, 16).h);
-    expect(cartouche(4, 1).w).toBe(cartouche(4, 1).h);
+  it('grows its marks where there are few, to the most it allows', () => {
+    const few = layout(scattered(6), { kind: 'scatter' }, WHOLE, W, H);
+    const many = layout(scattered(400), { kind: 'scatter' }, WHOLE, W, H);
+    expect(few.size).toBe(MARK_SIZE.max);
+    expect(many.size).toBeLessThan(few.size);
+    expect(many.size).toBeGreaterThanOrEqual(MARK_SIZE.min);
   });
 
-  it('draws a waveform inside, mirrored about its middle, inside its height', () => {
+  it('keeps a mark near where it was placed', () => {
+    const laid = layout(scattered(80), { kind: 'scatter' }, WHOLE, W, H);
+    for (const it of laid.items.filter((i) => !i.cluster)) {
+      const [x, y] = placed(it.points[0]!, { kind: 'scatter' }, W, H);
+      expect(Math.hypot(it.x - x, it.y - y)).toBeLessThanOrEqual(2 * Math.max(it.w, it.h) + 1);
+    }
+  });
+
+  it('pushes two at one place free rather than merging them, when there is room', () => {
+    const laid = layout([point('a', 0.5, 0.5), point('b', 0.5, 0.5)], { kind: 'scatter' }, WHOLE, W, H);
+    expect(laid.items.length).toBe(2);
+    expect(overlaps(laid.items)).toBe(0);
+  });
+
+  it('makes a cluster of a crowd that can’t get free, and resolves it as the view zooms in', () => {
+    const crowd = Array.from({ length: 300 }, (_, i) => point(String(i), 0.5 + (rnd() - 0.5) * 0.02, 0.5 + (rnd() - 0.5) * 0.02));
+    const whole = layout(crowd, { kind: 'scatter' }, WHOLE, W, H);
+    expect(whole.items.some((i) => i.cluster)).toBe(true);
+    const [cx, cy] = toScreen({ u: 0.5, v: 0.5 }, WHOLE, W, H);
+    const deep = layout(crowd, { kind: 'scatter' }, zoomAbout(WHOLE, 64, cx, cy, W, H), W, H);
+    expect(deep.items.filter((i) => !i.cluster).length).toBeGreaterThan(whole.items.filter((i) => !i.cluster).length);
+  });
+
+  it('lays out only what is on or near the screen', () => {
+    const v = zoomAbout(WHOLE, 8, 100, 100, W, H);
+    expect(count(layout(scattered(400), { kind: 'scatter' }, v, W, H).items)).toBeLessThan(80);
+  });
+
+  it('stretches a long sound into a pill, a short one stays a circle', () => {
+    const laid = layout([point('short', 0.2, 0.2), point('long', 0.8, 0.8, { seconds: 400 })], { kind: 'scatter' }, WHOLE, W, H);
+    const by = Object.fromEntries(laid.items.map((i) => [i.key, i]));
+    expect(by.short!.w).toBe(by.short!.h);
+    expect(by.long!.w).toBeGreaterThan(by.long!.h);
+  });
+});
+
+describe('rows, an album’s stack', () => {
+  const shape = (across: 'tone' | 'centre' | 'left'): Shape => ({ kind: 'rows', count: 3, across });
+  const album = [point('a', 0, 0, { seconds: 300 }), point('b', 1, 1, { seconds: 150 }), point('c', 0.5, 2, { seconds: 60 })];
+
+  it('stacks a pill a row, as long as it lasts against the longest', () => {
+    const laid = layout(album, shape('left'), WHOLE, W, H);
+    const [a, b, c] = laid.items;
+    expect(a!.y).toBeLessThan(b!.y);
+    expect(b!.y).toBeLessThan(c!.y);
+    expect(b!.w / a!.w).toBeCloseTo(0.5, 2);
+    expect(a!.x - a!.w / 2).toBeCloseTo(b!.x - b!.w / 2, 6);
+    expect(overlaps(laid.items)).toBe(0);
+  });
+
+  it('centres them, or shifts each by its tone', () => {
+    const centred = layout(album, shape('centre'), WHOLE, W, H).items;
+    expect(centred[0]!.x).toBeCloseTo(centred[1]!.x, 6);
+    const toned = layout(album, shape('tone'), WHOLE, W, H).items;
+    expect(toned[1]!.x + toned[1]!.w / 2).toBeCloseTo(W - 60, 0);
+  });
+});
+
+describe('a grid, a device’s pads', () => {
+  const pads: Shape = { kind: 'grid', columns: 12, rows: 4, gapsAfterColumns: [2, 5, 8], word: (c, r) => `${c},${r}` };
+
+  it('draws every cell, a point in its own, none overlapping', () => {
+    const laid = layout([point('a', 0, 3), point('b', 3, 3), point('c', 11, 0)], pads, WHOLE, W, H);
+    expect(laid.cells.length).toBe(48);
+    expect(laid.cells[0]!.word).toBe('0,0');
+    expect(overlaps(laid.items)).toBe(0);
+    const [a, b] = laid.items;
+    expect(b!.x - a!.x).toBeGreaterThan(3 * laid.size);
+  });
+});
+
+describe('a waveform inside a mark', () => {
+  it('is mirrored about its middle, inside its height', () => {
     const d = wavePath(Uint8Array.from([0, 255, 128, 64]), 100, 50, 120, 40);
     const ys = [...d.matchAll(/M[\d.]+ ([\d.]+)V([\d.]+)/g)].flatMap((m) => [Number(m[1]), Number(m[2])]);
     expect(Math.min(...ys)).toBeGreaterThanOrEqual(30);
     expect(Math.max(...ys)).toBeLessThanOrEqual(70);
     expect(wavePath([], 0, 0, 10, 10)).toBe('');
+  });
+
+  it('is tinted along its time by its shade, grey where it casts none', () => {
+    const stops = shadeStops(Uint8Array.from([0, 255, 128, 0]));
+    expect(stops.map((s) => s.at)).toEqual([0, 1]);
+    expect(stops[0]!.colour).toBe('hsl(0 85% 66%)');
+    expect(stops[1]!.colour).toMatch(/ 0% 66%\)$/);
   });
 });
