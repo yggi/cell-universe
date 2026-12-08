@@ -1,4 +1,4 @@
-# 112 · A line's releases known, kept and checked; kept manuals read here with pdf.js
+# 113 · A line's releases known, kept and checked; kept manuals read here with pdf.js
 
 **Date:** 2026-12-08 · **Status:** proposed (the owner, 2026-12-08: "downloading and management etc, just not flashing. also a PDF viewer for the downloaded manuals", and pdf.js chosen over the browser's own viewer) · Builds on [004](004-writes-follow-others-and-need-a-way-back.md), [014](014-dependencies-earn-their-place.md), [077](077-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), [087](087-a-devices-history-its-page-by-sides-and-its-documents.md) and [091](091-a-device-is-a-page-with-parts.md); its work is cell-universe#81, flashing cell-universe#180
 

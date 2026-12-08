@@ -1,6 +1,6 @@
 // The tree's rows and the MIDI tab's grid end to end (decision 096), run by hand, not by verify: it needs Chromium and
 // takes about 30 s. The seed is added and its kick heard from its row in the tree, without opening it. A fake Circuit
-// Tracks on Web MIDI (tools/circuit-tracks/fake-device.mjs) is added: its row drawn as its icon, with where it is under
+// Tracks on Web MIDI (its model on tools/fakes/midi.mjs) is added: its row drawn as its icon, with where it is under
 // its title. It sends a note, a control change and a clock with Start: the MIDI tab's grid shows each on its in row. This
 // computer made to lead it (decision 095): it follows, and the run shows on its out row. The current setup is saved and expected from its row; the Circuit Tracks unplugged stays at the top of the devices, warned;
 // let go of, it folds under Offline. SHOTS=<dir> keeps pictures.
@@ -8,7 +8,7 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { fakeCircuit } from '../circuit-tracks/fake-device.mjs';
+import { CIRCUIT_TRACKS, fakeMidi } from '../fakes/midi.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -25,7 +25,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(fakeCircuit);
+  await page.addInitScript(fakeMidi, CIRCUIT_TRACKS);
   await page.addInitScript(() => {
     window.__buffers = 0;
     const start = AudioBufferSourceNode.prototype.start;
@@ -85,7 +85,7 @@ try {
   const grid = pane.getByRole('table', { name: "What passes on each device's MIDI, in and out" });
   await grid.waitFor({ timeout: 5000 });
   await page.evaluate(async () => {
-    const d = window.__circuit.deliver;
+    const d = (b) => window.__fakes.emit('circuit-tracks', b);
     d([0x90, 60, 100]);
     d([0xb0, 74, 64]);
     d([0xfa]);

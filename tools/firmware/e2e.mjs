@@ -1,4 +1,4 @@
-// A device's firmware releases and its kept manuals end to end (cell-universe#81, decision 112), run by hand, not by
+// A device's firmware releases and its kept manuals end to end (cell-universe#81, decision 113), run by hand, not by
 // verify: it needs Chromium and takes about 30 s, at a tablet's 1280 × 800. A fake L6max on Web MIDI is added; its
 // firmware page says Zoom's 1.10 is announced and what it runs isn't known, then, 1.00 said, that 1.10 is newer. Zoom's
 // zip is served with no CORS header, as zoomcorp.com serves it, so Keep opens it to be downloaded by hand, and the file

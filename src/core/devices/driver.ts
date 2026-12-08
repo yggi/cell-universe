@@ -20,6 +20,7 @@ import { channelsOf, type ControlPart, type RemoteControl } from './remote-contr
 import type { SampleStore } from './samples';
 import type { DeviceParameter } from './state';
 import type { MixerSpec } from './mixer';
+import type { DeviceModel } from './model';
 
 /** Decision 004's tiers: reading; writing what a vendor documents; writing what a vendor's tool was recorded doing. */
 export type Tier = 'read' | 'spec' | 'replay';
@@ -284,6 +285,11 @@ export interface Driver {
    * passes on a clock it follows, and its pulse jacks' rates. Absent: nothing known, so a setup's check says so.
    */
   readonly clock?: DeviceClock;
+  /**
+   * Its model (decision 112): what the device would do as its maker documents it, the messages it takes and sends back,
+   * its state and what sounds, for the tests, the end-to-end runs and a setup's devices not plugged in. Absent: none yet.
+   */
+  readonly model?: (driver: Driver, options?: Readonly<Record<string, unknown>>) => DeviceModel;
 }
 
 export const emptyState = (): DeviceState => ({ facts: [], held: [], placements: [], problems: [] });

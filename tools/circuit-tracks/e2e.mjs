@@ -1,14 +1,14 @@
 // The Circuit Tracks' face and working memory end to end (decision 045), run by hand, not by verify: it needs Chromium and
-// takes about 20 s. Web MIDI is stubbed with a fake "Circuit Tracks MIDI" that holds a patch per synth, answers the
-// Current Patch Dump Request and takes Replace Current Patch (Programmer's Reference Guide v3, pp. 13–14), and says a
-// track was chosen on it as NC Editor's script reads (F0 00 20 29 01 64 04 03 <track> F7). The device is added as a page;
+// takes about 20 s. Web MIDI is stubbed with the driver's model on "Circuit Tracks MIDI" (decision 112): a patch per synth,
+// the Current Patch Dump Request answered and Replace Current Patch taken (Programmer's Reference Guide v3, pp. 13–14),
+// and a track chosen on it said as NC Editor's script reads (F0 00 20 29 01 64 04 03 <track> F7). The device is added as a page;
 // its face, its synths and the patch editor are checked; a track chosen on the device is followed; a patch is loaded.
 // SHOTS=<dir> keeps pictures.
 //   node tools/circuit-tracks/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { fakeCircuit } from './fake-device.mjs';
+import { CIRCUIT_TRACKS, fakeMidi } from '../fakes/midi.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -24,7 +24,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(fakeCircuit);
+  await page.addInitScript(fakeMidi, CIRCUIT_TRACKS);
 
   step('the devices view, the Circuit Tracks found');
   await page.goto(`http://localhost:${port}/#/devices`);
@@ -54,7 +54,7 @@ try {
   if (dumps < 2) fail.push(`expected both synths read, ${dumps} dump requests`);
 
   step('a track chosen on the device: Drum 2');
-  await page.evaluate(() => window.__circuit.deliver([0xf0, 0, 0x20, 0x29, 1, 0x64, 4, 3, 5, 0xf7]));
+  await page.evaluate(() => window.__fakes.operate('circuit-tracks', { kind: 'track', track: 'drum2' }));
   await page.waitForTimeout(400);
   const checked = await page.getByRole('radio', { checked: true }).allTextContents();
   if (!checked.some((t) => /Drum 2/.test(t))) fail.push(`Drum 2 not chosen after the device said so: ${checked.join(' | ')}`);
@@ -121,6 +121,8 @@ try {
   await page.getByText('Loaded Jam.').first().waitFor({ timeout: 5000 });
   const jam = await page.evaluate((n) => window.__sent.slice(n), beforeJam);
   if (JSON.stringify(jam) !== JSON.stringify([[0xc1, 4]])) fail.push(`the setup's load sent: ${JSON.stringify(jam)}`);
+  const patch5 = await page.evaluate(() => window.__fakes.state('circuit-tracks').values['synth2.patch']?.value);
+  if (patch5 !== 4) fail.push(`the device holds Synth 2's patch 5 after the load (decision 112): ${patch5}`);
   await shot(page, '13-jam');
 
   step(

@@ -1,5 +1,5 @@
 /**
- * A firmware line's releases as its maker announces them (cell-universe#81, decision 112): each version, the file its maker
+ * A firmware line's releases as its maker announces them (cell-universe#81, decision 113): each version, the file its maker
  * serves if any, its notes, and where that was read. A unit's update is the latest of the line it runs against what it
  * runs (decision 077); a release's file is kept in the library as a `data` page with the file beside it, only on the
  * person's click, fetched where the maker's server allows it, else downloaded by hand and taken in. Nothing here flashes

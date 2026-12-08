@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A kept PDF read on its page (cell-universe#81, decision 112): a manual, a reference, an update guide, the same on every
+  // A kept PDF read on its page (cell-universe#81, decision 113): a manual, a reference, an update guide, the same on every
   // browser, a tablet's included. pdf.js is loaded only when one opens; each page is drawn as it nears the view and let go
   // as it leaves, so a manual of 200 pages holds a few canvases, never all.
   import { onDestroy } from 'svelte';
