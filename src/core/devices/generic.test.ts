@@ -184,13 +184,13 @@ describe('ports of one name (Android, decision 081)', () => {
   });
 });
 
-describe('the NTS-1 digital kit mkII on the generic line (decision 081)', () => {
-  it('is found by the name the owner’s tablet gave it, and has what MIDI 1.0 gives until Korg’s line is read', () => {
+describe('the NTS-1 digital kit mkII on Korg’s line (decision 081, cell-universe#107)', () => {
+  it('is found by the name the owner’s tablet gave it, and has what Korg’s MIDI implementation gives', () => {
     const [found] = discover({ inputs: [{ id: 'n', name: 'NTS-1 digital  kit mkII' }], outputs: [{ id: 'm', name: 'NTS-1 digital  kit mkII' }] });
     expect([found?.driver.id, found?.input?.id, found?.output?.id]).toEqual(['nts-1-mk2', 'n', 'm']);
     expect(NTS_1_MK2_DRIVER.firmware?.chain).toEqual([MIDI_1_0.id, 'korg-nts-1-mk2@unread']);
-    expect(NTS_1_MK2_DRIVER.read).toBe(GENERIC_MIDI_DRIVER.read);
-    expect(NTS_1_MK2_DRIVER.capabilities.map((c) => c.standing)).toEqual(['done', 'done', 'done', 'planned']);
+    expect(NTS_1_MK2_DRIVER.read).not.toBe(GENERIC_MIDI_DRIVER.read);
+    expect(NTS_1_MK2_DRIVER.capabilities.map((c) => c.standing)).toEqual(['done', 'done', 'done', 'done']);
     expect(NTS_1_MK2_DRIVER.engines).toEqual(['logue']);
   });
 });

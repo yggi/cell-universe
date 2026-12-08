@@ -1,11 +1,39 @@
 /**
- * The Korg NTS-1 digital kit mkII (decision 081): its hardware, found by its port's name, on Korg's stock line read so
- * far as nothing but its base, MIDI 1.0 (decision 077): played by notes on a channel and asked who it is on Read, its
- * own MIDI implementation (its CCs, its SysEx, its logue engines) still to be read from Korg's documents before anything
- * else is sent. Its port's name was seen on the owner's unit on Chrome for Android (cell-universe#60).
+ * The Korg NTS-1 digital kit mkII (decision 081): its hardware, found by its port's name, on Korg's stock line based on
+ * MIDI 1.0 (decision 077), its own features read from Korg's MIDI implementation 1.00 (cell-universe#107): its keys and
+ * every CC it documents as a remote control and parameters, and its identity reply's version read as the release it
+ * runs. Nothing else is sent: no NRPN, no SysEx but the inquiry, no write. Its port's name was seen on the owner's unit
+ * on Chrome for Android (cell-universe#60).
  */
+import type { DeviceState, Link } from '../driver';
 import { foldFirmware, type Firmware, type Hardware } from '../firmware';
-import { MIDI_1_0 } from '../generic';
+import { MIDI_1_0, namedIdentity } from '../generic';
+import { INQUIRY, isIdentityReply, readIdentity } from '../identity';
+import { NTS_1_MIDI, NTS_1_PARAMETERS } from './parameters';
+import { NTS_1_CONTROL } from './remote';
+
+export const NTS_1_LINE = 'korg-nts-1-mk2';
+
+/**
+ * The release a reply's four version bytes name: minor (LSB, MSB) then major (LSB, MSB), as Korg lays them out (1-3), read
+ * as `<major>.<minor>`, the way Korg's downloads name its System Updater ("1.3"); whether the unit says 1.3 as 1 and 3
+ * is to be seen on one (cell-universe#60).
+ */
+export function ntsRelease(version: readonly number[]): string | undefined {
+  if (version.length < 4) return undefined;
+  const minor = version[0]! | (version[1]! << 7);
+  const major = version[2]! | (version[3]! << 7);
+  return `${NTS_1_LINE}@${major}.${minor}`;
+}
+
+/** Read: the Universal Device Inquiry, who it says it is, and the release its version bytes name. */
+async function readNts(link: Link): Promise<DeviceState> {
+  const reply = await link.request(INQUIRY, isIdentityReply, 1000);
+  const id = reply ? readIdentity(reply) : null;
+  if (!id) return { facts: [{ label: 'Identity', value: 'no reply to the Universal Device Inquiry in a second' }], held: [], placements: [], problems: [] };
+  const firmware = ntsRelease(id.version);
+  return { facts: namedIdentity(id), held: [], placements: [], problems: [], ...(firmware ? { firmware } : {}) };
+}
 
 export const NTS_1_MK2_HARDWARE: Hardware = {
   id: 'nts-1-mk2',
@@ -40,6 +68,16 @@ export const NTS_1_MK2_HARDWARE: Hardware = {
       seen: "Korg's support page, 2026-12-07: no CORS header on the CDN",
     },
   ],
+  // the release Korg's downloads offer, seen 2026-12-08: its System Updater, an app for Windows and macOS, no firmware file
+  releases: [
+    {
+      line: NTS_1_LINE,
+      version: '1.3',
+      date: '2024-09-10',
+      by: "Korg's NTS-1 mkII System Updater 1.3, for Windows or macOS",
+      seen: 'Korg\'s downloads for the NTS-1 mkII, 2026-12-08: "System Updater 1.3", 2024.09.10, a ZIP for Windows and a DMG for macOS',
+    },
+  ],
   recovery: 'to be found before any write',
   ports: [
     // two ports of its name on Android: its own keys' notes arrive on the second (the owner's unit, 2026-12-07), so it speaks by that one
@@ -69,24 +107,51 @@ export const NTS_1_MK2_HARDWARE: Hardware = {
   },
 };
 
-/** Korg's stock line, so far its base alone: what it adds is read from Korg's MIDI implementation first. */
+/**
+ * Korg's stock line, any release so far: what its MIDI implementation 1.00 documents. What a unit runs is read from its
+ * identity reply on Read (`ntsRelease`).
+ */
 export const NTS_1_MK2_STOCK: Firmware = {
-  id: 'korg-nts-1-mk2@unread',
-  line: 'korg-nts-1-mk2',
+  id: `${NTS_1_LINE}@unread`,
+  line: NTS_1_LINE,
   version: 'unread',
-  seen: "nothing yet: Korg's MIDI implementation for the NTS-1 mkII to be read",
+  seen: `${NTS_1_MIDI}, read 2026-12-08; the release a unit runs read from its identity reply`,
   base: MIDI_1_0,
+  replaces: [
+    {
+      id: 'identity',
+      capability: {
+        what: 'Asked who it is on Read, and the release it runs read from its reply',
+        tier: 'read',
+        standing: 'done',
+        needs: ['midi'],
+        via: `the Universal Device Inquiry, its reply's family 73 01, model 01 00 and version bytes (${NTS_1_MIDI}, 1-3)`,
+      },
+      gives: { read: (link) => readNts(link) },
+    },
+    {
+      id: 'notes',
+      capability: {
+        what: 'Played live: its keys and every CC Korg documents, a tab per engine (a remote control), a voice for scores',
+        tier: 'spec',
+        standing: 'done',
+        needs: ['midi'],
+        via: `${NTS_1_MIDI}, 2-1: Note On and Off and its 30 controls by their CCs (the MSBs), received with "MIDI RX/short messages" on, its default (decision 020)`,
+      },
+      gives: { remoteControl: NTS_1_CONTROL },
+    },
+  ],
   adds: [
     {
       id: 'control-surface',
       capability: {
-        what: 'Its knobs and engines named and set, a control surface',
+        what: 'Its engines’ parameters followed and set, each a parameter of its state',
         tier: 'spec',
-        standing: 'planned',
+        standing: 'done',
         needs: ['midi'],
-        via: "Korg's MIDI implementation, webmidi's panels",
+        via: `${NTS_1_MIDI}, 1-1 and 2-1: the CCs it sends as it is played and takes (decision 074)`,
       },
-      gives: { engines: ['logue'] },
+      gives: { engines: ['logue'], parameters: NTS_1_PARAMETERS },
     },
   ],
 };
