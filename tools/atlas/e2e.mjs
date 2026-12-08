@@ -50,6 +50,8 @@ try {
   const recordings = Number(await page.locator('main .view-head .num, main header .num').first().textContent());
   const drawn = async () => (await atlas.locator('[data-key]').count()) + Number((await atlas.locator('.cluster .count').allTextContents()).reduce((s, t) => s + Number(t), 0));
   check(await until(async () => !(await page.getByText(/^measuring/).count())), 'every recording measured');
+  // and the atlas still, its last layout eased into
+  await until(async () => !(await atlas.evaluate((el) => el.hasAttribute('data-moving'))), 5000);
   check((await drawn()) === recordings, `all ${recordings} recordings drawn (${await drawn()})`);
   const long = await page.evaluate((t) => window.__long.filter((e) => e.at > t && e.ms > 50).map((e) => Math.round(e.ms)), since);
   check(!long.length, `no long task while measuring (${long.join(', ') || 'none'})`);
@@ -77,6 +79,7 @@ try {
   await page.mouse.move(box.x + (pad?.x ?? 0.5) * box.width, box.y + (pad?.y ?? 0.5) * box.height);
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -200);
   await page.waitForTimeout(200);
+  await until(async () => !(await atlas.evaluate((el) => el.hasAttribute('data-moving'))), 5000);
   check((await atlas.locator('[data-key$="/pads/warm-pad-a3"]').count()) === 1, 'zoomed in about it, the warm pad still drawn');
   await shot(page, '2-zoomed');
   await page.getByRole('button', { name: 'All of it' }).click();
