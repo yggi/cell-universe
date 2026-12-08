@@ -9,6 +9,9 @@
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
   import { session } from '../session.svelte';
+  import Dot from '../../ui/Dot.svelte';
+  import NumberField from '../../ui/NumberField.svelte';
+  import PlayButton from '../../ui/PlayButton.svelte';
 
   const titleOf = (name: string) => session.library?.pages.get(name)?.title ?? name.split('/').pop() ?? name;
   const chosen = $derived(clocks.chosen);
@@ -56,11 +59,6 @@
     const bpm = tapTempo(taps);
     if (bpm !== undefined && bpm >= TEMPO_RANGE.lo && bpm <= TEMPO_RANGE.hi) clocks.setTempo(bpm);
   }
-  const nudge = (by: number) => clocks.setTempo(tempo + by);
-  function typed(e: Event) {
-    const v = Number((e.currentTarget as HTMLInputElement).value);
-    if (v >= TEMPO_RANGE.lo && v <= TEMPO_RANGE.hi) clocks.setTempo(v);
-  }
 
   // a pulse jack heard on an audio input (decision 106): which input, and how many pulses a quarter it sends
   let inputs = $state<InputDevice[]>([]);
@@ -69,7 +67,7 @@
   const listInputs = () => void inputDevices().then((d) => (inputs = d));
 </script>
 
-<label class="who">
+<label class="who cell-ui-row nowrap">
   <span class="label">Leads</span>
   <select value={chosen?.leader ?? ''} aria-label="Who leads the app's clock" onchange={(e) => lead((e.currentTarget as HTMLSelectElement).value)}>
     <option value="">Nobody</option>
@@ -82,26 +80,38 @@
   <p class="soft small">Nobody leads: the app follows no clock and sends none. Choose this computer to send its followers a clock, Start and Stop.</p>
 {:else if own}
   <div class="deck" class:runs aria-label="This computer's clock">
-    <div class="readout">
+    <div class="readout cell-ui-row">
       <span class="place num" title="Bar, beat and sixteenth" aria-label="Where the clock is">{positionText(place)}</span>
-      <span class="tempo">
-        <button class="ghost nudge" title="A tempo slower" aria-label="Slower" onclick={() => nudge(-1)}>−</button>
-        <input type="number" min={TEMPO_RANGE.lo} max={TEMPO_RANGE.hi} step="0.1" value={tempo} onchange={typed} aria-label="The clock's tempo" />
-        <button class="ghost nudge" title="A tempo faster" aria-label="Faster" onclick={() => nudge(1)}>+</button>
+      <span class="tempo cell-ui-row nowrap">
+        <NumberField
+          value={tempo}
+          min={TEMPO_RANGE.lo}
+          max={TEMPO_RANGE.hi}
+          step={0.1}
+          nudge={1}
+          label="The clock's tempo"
+          down={() => 'Slower'}
+          up={() => 'Faster'}
+          onchange={(v) => clocks.setTempo(v)}
+        />
         <span class="soft small">BPM</span>
         <button class="ghost" title="Tap the tempo: three taps or more" onclick={tap}><Icon name="tap" size="0.9em" /> Tap</button>
       </span>
     </div>
-    <div class="buttons">
+    <div class="buttons cell-ui-row">
       <button class="ghost" disabled={runs || place === 0} title="Back to the top: the next run starts at 1.1.1" aria-label="To the top" onclick={() => clocks.setPlace(0)}>
         <Icon name="top" size="0.9em" />
       </button>
-      {#if runs}
-        <button class="primary" title="Send Stop: the followers stop where they are" onclick={() => clocks.halt()}><Icon name="stop" size="0.9em" /> Stop</button>
-      {:else}
-        <button class="primary" disabled={!plugged.size} title="Send Start and a clock: the followers start from the top" onclick={() => clocks.begin('top')}>
-          <Icon name="play" size="0.9em" /> Start
-        </button>
+      <PlayButton
+        playing={runs}
+        primary
+        label="Start"
+        disabled={!runs && !plugged.size}
+        title={runs ? 'Send Stop: the followers stop where they are' : 'Send Start and a clock: the followers start from the top'}
+        onplay={() => clocks.begin('top')}
+        onstop={() => clocks.halt()}
+      />
+      {#if !runs}
         <button
           disabled={!plugged.size || place === 0}
           title="Send Song Position and Continue: the followers go on from {positionText(place)}"
@@ -120,10 +130,10 @@
         <li>
           <label class="grow">
             <input type="checkbox" checked={on} onchange={(e) => follow(p.name, e.currentTarget.checked)} />
-            <span class="dot" class:on={plugged.has(p.name)} title={plugged.has(p.name) ? 'Plugged in' : 'Not plugged in'}></span>
+            <Dot tone={plugged.has(p.name) ? 'ok' : 'off'} title={plugged.has(p.name) ? 'Plugged in' : 'Not plugged in'} />
             {p.title}
           </label>
-          {#if on}<label class="offset" title="Its latency: its clock and notes sent this much earlier, so they land with the rest; kept on its page">
+          {#if on}<label class="offset cell-ui-row nowrap" title="Its latency: its clock and notes sent this much earlier, so they land with the rest; kept on its page">
               <input
                 type="number"
                 min="0"
@@ -143,9 +153,9 @@
   {/if}
 {:else}
   <div class="deck" class:runs={!!leading?.running} aria-label="The leader's clock">
-    <div class="readout">
+    <div class="readout cell-ui-row">
       <span class="place num" title="Bar, beat and sixteenth">{leading?.position !== undefined ? positionText(leading.position) : '–.–.–'}</span>
-      <span class="tempo"><span class="num">{leading?.bpm !== undefined ? leading.bpm.toFixed(1) : '–'}</span> <span class="soft small">BPM</span></span>
+      <span class="tempo cell-ui-row nowrap"><span class="num">{leading?.bpm !== undefined ? leading.bpm.toFixed(1) : '–'}</span> <span class="soft small">BPM</span></span>
     </div>
     <p class="small">
       {#if !leading}{titleOf(chosen.leader)} leads, and isn't heard: plug it in and let it send its clock.
@@ -176,7 +186,7 @@
 {/if}
 
 <h3 class="label heard">Pulses</h3>
-<div class="pulses" role="group" aria-label="Pulses heard on an audio input">
+<div class="pulses cell-ui-row" role="group" aria-label="Pulses heard on an audio input">
   <select class="input" aria-label="The input its pulse jack is patched to" bind:value={pulseInput} onfocus={listInputs}>
     <option value="">The default input</option>
     {#each inputs as i (i.id)}<option value={i.id}>{i.label}</option>{/each}
@@ -196,12 +206,6 @@
 {#if clocks.pulses}<p class="small" class:soft={clocks.pulses.ok} class:warn={!clocks.pulses.ok} role="status">{clocks.pulses.words}</p>{/if}
 
 <style>
-  .pulses {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-  }
   .pulses select {
     min-width: 0;
     flex: 1 1 6rem;
@@ -210,10 +214,7 @@
     flex-basis: 100%;
   }
   .who {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.6rem;
+    margin-bottom: var(--cell-ui-space-4);
   }
   .who select {
     flex: 1;
@@ -222,18 +223,14 @@
   .deck {
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 0.6rem;
-    margin-bottom: 0.6rem;
+    padding: var(--cell-ui-space-4);
+    margin-bottom: var(--cell-ui-space-4);
   }
   .deck.runs {
     border-color: var(--accent);
   }
   .readout {
-    display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    flex-wrap: wrap;
   }
   .place {
     font-size: 1.5rem;
@@ -242,29 +239,18 @@
   .runs .place {
     color: var(--accent);
   }
-  .tempo {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
+  .tempo,
+  .offset {
+    --lay-gap: var(--cell-ui-space-2);
   }
-  .tempo input {
+  .tempo :global(input) {
     width: 4.5rem;
   }
-  .nudge {
-    padding-inline: 0.45rem;
-  }
   .buttons {
-    display: flex;
-    gap: 0.4rem;
     margin-top: 0.5rem;
   }
   .deck p {
     margin: 0.5rem 0 0;
-  }
-  .offset {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
   }
   .offset input {
     width: 4rem;
@@ -277,15 +263,5 @@
   }
   .heard {
     margin: 0.6rem 0 0.3rem;
-  }
-  .dot {
-    display: inline-block;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    background: var(--line);
-  }
-  .dot.on {
-    background: var(--ok);
   }
 </style>

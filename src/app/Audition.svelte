@@ -16,6 +16,7 @@
   import TargetPicker from './TargetPicker.svelte';
   import { chosen as kept, takesDrums, type AuditionTarget } from './targets.svelte';
   import Icon from './Icon.svelte';
+  import PlayButton from '../ui/PlayButton.svelte';
 
   let { targets, chosen }: { targets: readonly AuditionTarget[]; chosen?: string } = $props();
 
@@ -65,13 +66,18 @@
   {#if list.length}
     <div class="plays">
       {#each list as a (a.name)}
-        {#if playback.preparing === key(a)}
-          <button type="button" class="primary" onclick={() => playback.stop()} aria-busy="true"><Icon name="stop" />{a.title}…</button>
-        {:else if playback.playing(key(a))}
-          <button type="button" class="primary" onclick={() => playback.stop()}><Icon name="stop" />{a.title}</button>
-        {:else}
-          <button type="button" title={a.kind === 'processor' ? `${a.title}, over the chords` : a.title} onclick={() => start(a)}><Icon name="play" />{a.title}</button>
-        {/if}
+        {@const preparing = playback.preparing === key(a)}
+        {@const on = preparing || playback.playing(key(a))}
+        <PlayButton
+          playing={on}
+          busy={preparing}
+          primary={on}
+          label={a.title}
+          stopLabel={preparing ? `${a.title}…` : a.title}
+          title={on ? undefined : a.kind === 'processor' ? `${a.title}, over the chords` : a.title}
+          onplay={() => start(a)}
+          onstop={() => playback.stop()}
+        />
       {/each}
     </div>
     {#if list.some((a) => playback.playing(key(a)))}<Readhead />{/if}
@@ -87,7 +93,7 @@
   .audition {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: var(--cell-ui-space-4);
     padding-top: 0.8rem;
     border-top: 1px solid var(--line);
   }
@@ -95,18 +101,14 @@
   .plays {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem 1rem;
+    gap: var(--cell-ui-space-3) var(--cell-ui-space-5);
     align-items: center;
   }
   .plays {
-    gap: 0.4rem;
+    gap: var(--cell-ui-space-3);
   }
   h4 {
     margin: 0;
-  }
-  button[aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
   }
   .soft {
     color: var(--soft);

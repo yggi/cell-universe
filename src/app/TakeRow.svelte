@@ -14,6 +14,7 @@
   import { session } from './session.svelte';
   import { pictures } from './pictures.svelte';
   import Waveicon from './Waveicon.svelte';
+  import PlayButton from '../ui/PlayButton.svelte';
 
   let { take: t, fresh = false }: { take: SessionTake; fresh?: boolean } = $props();
 
@@ -71,12 +72,10 @@
       aria-label="The take's title"
     />
     <span class="meta">
-      {seconds.toFixed(2)} s · {time} · {WHY[t.why]}{#if t.direct}<span class="tag">direct</span>{/if}
+      {seconds.toFixed(2)} s · {time} · {WHY[t.why]}{#if t.direct}<span class="cell-ui-chip">direct</span>{/if}
     </span>
     <div class="ops">
-      <button class="play" aria-pressed={playing} disabled={!page} onclick={() => (playing ? r.stop() : r.play(t))}>
-        {#if playing}<Icon name="stop" />Stop{:else}<Icon name="play" />Play{/if}
-      </button>
+      <PlayButton {playing} disabled={!page} onplay={() => r.play(t)} onstop={() => r.stop()} />
       <button class="ghost" disabled={!page} onclick={() => r.editTake(t)} title="Trim, chop and shape it in the sample editor">
         <Icon name="edit" />Edit{t.cuts?.length ? ` · ${t.cuts.length + 1} slices` : ''}
       </button>
@@ -126,24 +125,17 @@
     font-size: 0.85em;
     font-variant-numeric: tabular-nums;
   }
-  .tag {
-    margin-left: 0.4rem;
-    padding: 0 0.35rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
+  .meta .cell-ui-chip {
+    min-height: 0;
+    margin-left: var(--cell-ui-space-3);
   }
   .ops {
     display: flex;
-    gap: 0.35rem;
+    gap: var(--cell-ui-space-3);
     margin-left: auto;
   }
-  .play {
+  .ops :global(.cell-ui-play) {
     min-width: 5.5rem;
-  }
-  .play[aria-pressed='true'] {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: var(--accent);
   }
   .drop:hover {
     color: var(--warn);

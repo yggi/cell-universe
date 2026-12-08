@@ -11,7 +11,9 @@
   import KeyList from '../../ui/KeyList.svelte';
   import LevelLanes, { type Lane } from '../../ui/LevelLanes.svelte';
   import { dbOf, reach, ZONES } from '../../ui/levels';
+  import Dot from '../../ui/Dot.svelte';
   import Pill from '../../ui/Pill.svelte';
+  import PlayButton from '../../ui/PlayButton.svelte';
   import Popover from '../../ui/Popover.svelte';
   import Tabs from '../../ui/Tabs.svelte';
   import Workbench from '../../ui/Workbench.svelte';
@@ -97,7 +99,7 @@
 {#snippet left()}
   {#if background.left.length && !rec}
     <p class="small">A closed tab left {background.left.length} track{background.left.length === 1 ? '' : 's'} ({mb(leftSize)}), not yet kept.</p>
-    <p class="row">
+    <p class="row cell-ui-row nowrap">
       <button onclick={() => void background.keepLeft()}>Keep</button>
       <button class="ghost" onclick={() => void background.dropLeft()}>Drop</button>
     </p>
@@ -119,24 +121,20 @@
   {/snippet}
 
   {#if rec}
-    <p class="now">
-      <span class="dot warn"></span>
+    <p class="now cell-ui-row nowrap">
+      <Dot tone="warn" />
       <strong class="num">{clock(background.seconds)}</strong>
-      <span class="soft small">· {rec.inputs.length === 1 ? rec.inputs[0]!.label : `${rec.inputs.length} inputs`}</span>
-      <button class="rec" aria-label="Stop and keep" title="Stop, and keep its tracks in the library" onclick={() => void background.stop()}>
-        <Icon name="stop" size="0.9em" /> Stop
-      </button>
+      <span class="soft small" data-grow>· {rec.inputs.length === 1 ? rec.inputs[0]!.label : `${rec.inputs.length} inputs`}</span>
+      <PlayButton kind="record" playing stopLabel="Stop and keep" title="Stop, and keep its tracks in the library" onplay={toggle} onstop={() => void background.stop()} />
     </p>
     {#if background.room !== undefined}
       <p class="small" class:warn={low}>{low ? 'Room for only' : 'Room for'} {clock(background.room)} more.</p>
     {/if}
   {:else}
     {@render inputs()}
-    <p class="row">
+    <p class="row cell-ui-row nowrap">
       <label class="small">As {@render format()}</label>
-      <button class="rec" disabled={!canStart} onclick={() => void background.start()}>
-        <span class="dot"></span> Record
-      </button>
+      <PlayButton kind="record" playing={false} disabled={!canStart} onplay={() => void background.start()} onstop={toggle} />
     </p>
   {/if}
   {#if background.said}<p class="small">{background.said}</p>{/if}
@@ -149,7 +147,7 @@
           <span class="soft small">
             {rec ? `${lanes.length} lane${lanes.length === 1 ? '' : 's'} from ${rec.inputs.length} input${rec.inputs.length === 1 ? '' : 's'}` : 'Tick the inputs, then Record'}
           </span>
-          <span class="spacer"></span>
+          <span data-grow></span>
           <Popover label="Keys" class="ghost icon" title="Keys">
             {#snippet button()}<Icon name="keyboard" />{/snippet}
             <KeyList keys={keysOf(BACKGROUND_COMMANDS)}>It keeps recording whatever you open meanwhile.</KeyList>
@@ -179,7 +177,7 @@
                 {#if rec}
                   {@render meters(false)}
                 {:else}
-                  <div class="params">
+                  <div class="params cell-ui-grid">
                     {@render inputs()}
                     <Field name="As">{@render format()}</Field>
                   </div>
@@ -201,9 +199,15 @@
           {#if background.left.length && !rec}
             <KeepButton onclick={() => void background.keepLeft()} title="Keep (K) what a closed tab left">Keep {background.left.length}</KeepButton>
           {/if}
-          <button class="rec big" aria-pressed={!!rec} disabled={!rec && !canStart} onclick={toggle} title="Record (R) the inputs ticked, or stop and keep">
-            {#if rec}<Icon name="stop" />Stop recording{:else}<Icon name="record" />Record{/if}
-          </button>
+          <PlayButton
+            kind="record"
+            playing={!!rec}
+            disabled={!rec && !canStart}
+            stopLabel="Stop recording"
+            title="Record (R) the inputs ticked, or stop and keep"
+            onplay={toggle}
+            onstop={toggle}
+          />
         {/snippet}
       </Workbench>
     </div>
@@ -225,9 +229,6 @@
     display: flex;
     flex-direction: column;
   }
-  .spacer {
-    flex: 1;
-  }
   .blank {
     height: 100%;
     display: grid;
@@ -236,31 +237,15 @@
     padding: 1rem;
   }
   .params {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-    gap: 0.5rem 1rem;
+    --lay-gap: var(--cell-ui-space-3) var(--cell-ui-space-5);
   }
   .now,
   .row {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
     margin: 0 0 0.5rem;
   }
-  .now .rec {
-    margin-left: auto;
-  }
-  .rec {
-    color: var(--warn);
-    border-color: var(--warn);
-  }
-  .rec.big {
+  .bg-sheet :global(.cell-ui-play) {
     font-weight: 600;
     min-width: 7rem;
-  }
-  .rec[aria-pressed='true'] {
-    background: var(--warn);
-    color: var(--accent-ink);
   }
   fieldset {
     border: 0;

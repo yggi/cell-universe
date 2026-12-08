@@ -105,11 +105,11 @@
       </label>
     </div>
   </div>
-  <div class="foot">
+  <div class="foot cell-ui-row">
     <button class="primary" onclick={() => hearMix(page, mix)} disabled={session.busy || !tracks.length}><Icon name="play" />Mix</button>
     {#if master}<button onclick={() => master && 'attachment' in master && route.go('recordings', master.name)} title="The device's own mix, on its page">Master</button>{/if}
     <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
-    <span class="spacer"></span>
+    <span data-grow></span>
     {#if dirty}
       <button class="ghost" onclick={() => (mix = structuredClone($state.snapshot(kept)) as Mix)}>Revert</button>
       <button onclick={() => setMix(page, mix)} disabled={session.busy}>Keep the mix</button>
@@ -123,8 +123,8 @@
   .mixer {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    margin-bottom: 1rem;
+    gap: var(--cell-ui-space-4);
+    margin-bottom: var(--cell-ui-space-5);
   }
   .strips {
     display: flex;
@@ -190,6 +190,7 @@
     padding: 0;
     font: 700 0.72rem var(--mono);
   }
+  /* mute and solo filled, not outlined: a strip silenced or singled out is read at a glance across the desk */
   .m[aria-pressed='true'] {
     background: var(--warn);
     border-color: var(--warn);
@@ -226,15 +227,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .foot {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    align-items: center;
-  }
-  .spacer {
-    flex: 1;
   }
   .title {
     width: 12rem;

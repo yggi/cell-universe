@@ -7,6 +7,7 @@
   // drawer, with their names.
   import { background, clock } from '../background.svelte';
   import { devices } from '../devices.svelte';
+  import Count from '../../ui/Count.svelte';
   import Hairline from '../../ui/Hairline.svelte';
   import Icon from '../Icon.svelte';
   import type { IconName } from '../icons';
@@ -59,7 +60,7 @@
         <span class="led" class:on={online > 0} class:idle={!!devices.midi && !online} class:rec={!!midiLog.recording}></span>
       {:else if t === 'system'}
         <span class="led {health}" class:busy={session.busy}></span>
-        {#if problems && !named}<span class="badge num">{problems > 9 ? '9+' : problems}</span>{/if}
+        {#if problems && !named}<span class="badge"><Count n={problems} max={9} /></span>{/if}
       {/if}
     </button>
   {/each}
@@ -85,6 +86,7 @@
   }
   /* the tab showing joins the pane below it, on the hairline */
   .tab[aria-pressed='true'] {
+    border-color: transparent;
     color: var(--text);
     background: var(--bg);
   }
@@ -146,17 +148,17 @@
     position: absolute;
     bottom: 3px;
     right: 1px;
+    display: flex;
+  }
+  /* red, a problem's colour, and small enough to sit in the icon's corner */
+  .badge :global(.cell-ui-count) {
     min-width: 14px;
     height: 14px;
     padding: 0 3px;
-    border-radius: 7px;
     background: var(--warn);
     color: var(--bg);
-    font: 800 0.58rem/14px var(--mono);
-    text-align: center;
-  }
-  .named .badge {
-    position: static;
+    font-size: 0.58rem;
+    line-height: 14px;
   }
   @media (pointer: coarse) {
     .tab {

@@ -1,6 +1,6 @@
 <script lang="ts">
   // A section of a side pane's tab (decision 076): the ui layer's Section (decision 107), padded and ruled as the side
-  // pane's, its rows and dots drawn the pane's way.
+  // pane's, its rows drawn the pane's way.
   import type { Snippet } from 'svelte';
   import Section from '../../ui/Section.svelte';
 
@@ -51,22 +51,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .side :global(.dot) {
-    flex: none;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--faint);
-  }
-  .side :global(.dot.on) {
-    background: var(--text);
-  }
-  .side :global(.dot.warn) {
-    background: var(--warn);
-  }
-  .side :global(.dot.look) {
-    background: var(--look);
   }
   .side :global(.tagline) {
     font: 0.7rem var(--mono);

@@ -15,6 +15,7 @@
   import BackgroundRecord from './BackgroundRecord.svelte';
   import Hear from './Hear.svelte';
   import Section from './Section.svelte';
+  import Dot from '../../ui/Dot.svelte';
 
   const nowPage = $derived(playback.now?.page ? session.library?.pages.get(playback.now.page) : undefined);
   const where = $derived(output.label || "the system's default");
@@ -58,7 +59,7 @@
       {#each devices.audio as a (a.name)}
         {@const page = devices.pageForAudio(a)}
         <li>
-          <span class="dot on"></span>
+          <Dot tone="on" />
           <span class="grow" title={a.name}>
             {#if page}<a href={hrefOf('devices', page.name)}>{page.title}</a>{:else}{a.name}{/if}
           </span>
