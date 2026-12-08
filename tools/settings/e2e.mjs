@@ -117,7 +117,7 @@ try {
   await page.goto(`http://localhost:${port}/#/import`);
   await page.locator('input[type=file][accept^=".wav"]').setInputFiles(wav);
   await page.goto(`http://localhost:${port}/#/recordings`);
-  await page.getByRole('button', { name: 'Table', exact: true }).click({ timeout: 15000 }); // the table lens, not the atlas (decision 101)
+  await page.getByRole('button', { name: 'Table', exact: true }).click({ timeout: 15000 }); // the table lens, not the atlas (decision 103)
   await page.getByRole('link', { name: 'a3' }).first().click({ timeout: 15000 });
   check(await seen(page.getByLabel("a3's scalogram").first()), 'a recording’s page opens with the scalogram');
   await page.getByRole('button', { name: /^Open .* large$/ }).click();

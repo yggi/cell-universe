@@ -1,4 +1,4 @@
-// The recordings' atlas (decision 101): each recording's features measured once and kept in this browser by its file's
+// The recordings' atlas (decision 103): each recording's features measured once and kept in this browser by its file's
 // hash, so an atlas of a thousand draws from what is kept and measures only what is new; a page's point on the atlas
 // from them; and its waveform for a cartouche tall enough to show one, from its kept peaks (decision 030) or, until
 // they are read, its icon's outline (decision 023).
@@ -106,7 +106,7 @@ export function pointsOf(
   return { points, shape: shapeOf(a, points.length), measuring, undrawn };
 }
 
-/** A page's shade along its time (decision 101): two bytes a column, hue and strength, once it is measured. */
+/** A page's shade along its time (decision 103): two bytes a column, hue and strength, once it is measured. */
 export const shadeOf = (page: LibraryPage | undefined): Uint8Array | undefined => (page && 'hash' in page && page.hash ? shades.get(page.hash) : undefined);
 
 /** The atlas's ruled rows. */

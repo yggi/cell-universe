@@ -15,7 +15,7 @@ const overlaps = (items: readonly Item[]) => {
 };
 const count = (items: readonly Item[]) => items.reduce((s, i) => s + i.points.length, 0);
 
-describe('the atlas’s view (decision 101)', () => {
+describe('the atlas’s view (decision 103)', () => {
   it('zooms about the point under the pointer, which stays put', () => {
     const before = toScreen({ u: 0.3, v: 0.6 }, WHOLE, 800, 600);
     const v = zoomAbout(WHOLE, 2, before[0], before[1], 800, 600);

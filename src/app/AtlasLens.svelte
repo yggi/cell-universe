@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Pages of recordings as an atlas (decision 101), the lens beside a table: each measured recording where its length
+  // Pages of recordings as an atlas (decision 103), the lens beside a table: each measured recording where its length
   // and its tone put it, its features measured as it is first shown and kept; a sound tapped is heard and chosen (its
   // line below), twice opened; a region ticked joins the app's one selection (decision 036) and its actions. Arranged by
   // sound, as an album or on a device's pads, the arrangement kept in this browser under `keep`.

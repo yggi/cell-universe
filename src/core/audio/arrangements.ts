@@ -1,5 +1,5 @@
 /**
- * How recordings are arranged on an atlas (decision 101): by their sound (length down, tone across), as an album (a
+ * How recordings are arranged on an atlas (decision 103): by their sound (length down, tone across), as an album (a
  * stack of pieces in their order or by length, each as wide as it is long, shifted by its tone or held at the centre
  * or the left), or as a device's pads (a pack's or a crate's samples where the device would play them). Each gives a
  * recording, by its place in the list, where it stands: a place on the unit square for `sound`, a row for `album`, a

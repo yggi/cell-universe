@@ -1,4 +1,4 @@
-// The recordings' atlas end to end (decision 101), run by hand, not by verify: it needs Chromium and takes about 30 s.
+// The recordings' atlas end to end (decision 103), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // The seed is added from the palette and the recordings' view opens on its atlas; every recording is measured and drawn
 // with no long task over 50 ms, the drums at the top left and the pads lower right, few enough that each shows its
 // waveform at the whole atlas; zoomed in about the pad, a region ticked into the selection, the table one tap away and the choice kept across a reload;
@@ -68,7 +68,7 @@ try {
   const pad = await placeOf('/pads/warm-pad-a3');
   check(!!hat && !!pad, 'the closed hat and the warm pad each drawn alone at the whole atlas');
   if (hat && pad) check(hat.x < pad.x && hat.y < pad.y, `the hat above and left of the pad (${JSON.stringify(hat)} ${JSON.stringify(pad)})`);
-  // few, the marks grow until each shows its waveform at the whole atlas (decision 101)
+  // few, the marks grow until each shows its waveform at the whole atlas (decision 103)
   const waves = await atlas.locator('path.wave').count();
   check(waves === recordings, `a waveform inside each cartouche at the whole atlas (${waves})`);
   await shot(page, '3-waves');

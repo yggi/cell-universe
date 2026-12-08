@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Sounds on an atlas (cell-universe decision 101, staged for cell-ui's ui layer, decision 061): each point a cartouche
+  // Sounds on an atlas (cell-universe decision 103, staged for cell-ui's ui layer, decision 061): each point a cartouche
   // where its shape places it (scattered, a row of a stack, a cell of a grid), a circle while its length at the zoom's
   // scale is shorter than it is tall and a pill once longer, its outline as heavy as it is loud, its waveform inside
   // once it is tall enough, tinted along its time by its shade; a scatter balanced by `layout` (at most so many marks,

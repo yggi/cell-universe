@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An atlas in miniature (cell-universe decision 101, staged for cell-ui's ui layer): the same places at an icon's size,
+  // An atlas in miniature (cell-universe decision 103, staged for cell-ui's ui layer): the same places at an icon's size,
   // each a dot of its colour, a piece a short pill from 48 px up, a faint cross to read where they fall by; the whole
   // atlas's extent kept, so where a crate's sounds stand is what its icon says.
   import type { AtlasPoint } from './atlas';

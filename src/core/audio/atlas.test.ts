@@ -19,7 +19,7 @@ const f = (o: Partial<Features>): Features => ({
   ...o,
 });
 
-describe('a recording’s place on the atlas (decision 101)', () => {
+describe('a recording’s place on the atlas (decision 103)', () => {
   it('sets short at the top and long at the foot, on a log scale', () => {
     expect(downOf(0.04)).toBe(0);
     expect(downOf(400)).toBe(1);

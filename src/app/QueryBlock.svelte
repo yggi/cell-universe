@@ -1,6 +1,6 @@
 <script lang="ts">
   // A ```query block of a page's body, live (decision 035): the pages it reads as a table, as SilverBullet shows its own,
-  // or its recordings on an atlas (decision 101).
+  // or its recordings on an atlas (decision 103).
   import { parseQuery, runQuery } from '../core';
   import { columnsFor, FIELDS } from './contrib';
   import PageTable from './PageTable.svelte';

@@ -35,7 +35,7 @@
   const reference = $derived(every || !asksListed ? 0 : known.filter((p) => !listed(p) && answers(p, query, EVERY)).length);
   const columns = $derived(columnsFor(kinds));
   let shown = $state<LibraryPage[]>([]);
-  // recordings are shown on their atlas first (decision 101), or as their table; the choice kept in this browser per view
+  // recordings are shown on their atlas first (decision 103), or as their table; the choice kept in this browser per view
   const atlasable = $derived(kinds.includes('recording'));
   let lens = $state<'atlas' | 'table'>('atlas');
   $effect(() => {

@@ -18,7 +18,7 @@ const f = (seconds: number, flatness = 0.1): Features => ({
   clips: 0,
 });
 
-describe('arrangements on an atlas (decision 101)', () => {
+describe('arrangements on an atlas (decision 103)', () => {
   it('by sound: length down, tone across', () => {
     const [short, long] = standings([f(0.1), f(100)], { kind: 'sound' });
     expect(short!.v).toBeLessThan(long!.v);

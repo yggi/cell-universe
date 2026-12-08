@@ -1,4 +1,4 @@
-// The atlas's geometry (cell-universe decision 101, staged for cell-ui's ui layer, decision 061): a view zoomed and
+// The atlas's geometry (cell-universe decision 103, staged for cell-ui's ui layer, decision 061): a view zoomed and
 // panned over a shape (points scattered on the unit square, a stack of rows, a grid of cells), and the marks laid out
 // in it. Scattered, the layout finds a balance for any number of points: at most `max` marks on the screen, the
 // nearest groups made clusters until there are no more; each mark as large as the space it has allows; overlapping

@@ -1,5 +1,5 @@
 /**
- * Where a recording stands on the atlas (decision 101), from its measured features: down by its length, on a log scale
+ * Where a recording stands on the atlas (decision 103), from its measured features: down by its length, on a log scale
  * from 40 ms to 400 s; across by its tone, from noise to a sine (its spectrum's flatness and its pitch's clarity
  * together); in the colour its sound casts, a tone its pitch's by the hub's pitch-colour contract, a noise tinted by its
  * slope (brown, pink, white); its outline weighed by its loudness. Overview over exactness: places too close are pushed

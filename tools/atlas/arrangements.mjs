@@ -1,4 +1,4 @@
-// The atlas's arrangements end to end (decision 101), run by hand, not by verify: it needs Chromium and takes about 90 s.
+// The atlas's arrangements end to end (decision 103), run by hand, not by verify: it needs Chromium and takes about 90 s.
 // A library of 240 synthetic sounds (kicks, snares, hats, basses, leads, pads, textures) and an album of eight synthetic
 // pieces is imported, and crates made of them: on the recordings' view the 240 balance into at most 120 marks, none
 // overlapping, the crowds clusters named by their sounds; a crate of twelve drums shows each one's waveform at the whole

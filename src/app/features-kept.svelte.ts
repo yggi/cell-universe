@@ -1,4 +1,4 @@
-// A recording's features kept in this browser by its file's hash (decisions 033 and 101): what `featuresFor` reads
+// A recording's features kept in this browser by its file's hash (decisions 033 and 103): what `featuresFor` reads
 // before measuring and keeps after, so a page, the batch pass or the atlas measures nothing twice, this visit or the next.
 import { SvelteMap } from 'svelte/reactivity';
 import type { Features, ItemPage } from '../core';
@@ -62,7 +62,7 @@ function keep(hash: string, f: Features): void {
 
 /** The features kept for a recording's file, by its hash, if any: what `featuresFor` reads before measuring. */
 export const keptFeatures = (page: ItemPage): Features | undefined => (page.hash ? (known.get(page.hash) ?? undefined) : undefined);
-/** Keeps a recording's features once measured, and its shade (decision 101). */
+/** Keeps a recording's features once measured, and its shade (decision 103). */
 export function keepFeatures(page: ItemPage, f: Features | undefined, shade?: Uint8Array): void {
   if (!page.hash) return;
   if (shade) keepShade(page.hash, shade);
@@ -70,7 +70,7 @@ export function keepFeatures(page: ItemPage, f: Features | undefined, shade?: Ui
   if (f) keep(page.hash, f);
 }
 
-// a recording's shade (decision 101), kept beside its features by hash: its columns' hue and strength, as base64
+// a recording's shade (decision 103), kept beside its features by hash: its columns' hue and strength, as base64
 const SHADES = 'shades';
 const MAX_SHADES = 3000;
 /** By hash: a shade, two bytes a column. */

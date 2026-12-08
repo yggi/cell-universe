@@ -6,7 +6,7 @@ import { workerRpc } from './rpc';
 const ask = workerRpc<ToFeatures, FromFeatures>(() => new Worker(new URL('./features.worker.ts', import.meta.url), { type: 'module' }), 'The features worker');
 
 /**
- * A WAV file's features and its shade (decision 101), measured in a worker, or what is wrong with the file; thrown when the worker failed. Its bytes
+ * A WAV file's features and its shade (decision 103), measured in a worker, or what is wrong with the file; thrown when the worker failed. Its bytes
  * are handed over, so the caller's copy is emptied.
  */
 export async function measure(wav: Uint8Array): Promise<{ readonly features: Features; readonly shade: Uint8Array } | { readonly problem: string }> {
