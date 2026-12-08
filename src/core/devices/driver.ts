@@ -17,6 +17,7 @@ import type { Jack, Through } from './jacks';
 import { channelsOf, type ControlPart, type RemoteControl } from './remote-control';
 import type { SampleStore } from './samples';
 import type { DeviceParameter } from './state';
+import type { MixerSpec } from './mixer';
 
 /** Decision 004's tiers: reading; writing what a vendor documents; writing what a vendor's tool was recorded doing. */
 export type Tier = 'read' | 'spec' | 'replay';
@@ -260,6 +261,8 @@ export interface Driver {
    * selects (cell-universe#62): what a device's one state is kept by. Absent: none declared yet.
    */
   readonly parameters?: readonly DeviceParameter[];
+  /** Its mixer as a probe sees it (decision 099): its strips and sends by their controls, and where each strip is heard. */
+  readonly mixer?: MixerSpec;
   /**
    * The pages it loads whole into a part, beyond what its parameters reach (cell-universe#93): a Circuit Tracks patch page
    * into a synth's working memory by SysEx, what the synth played kept first. A setup's `preset` naming one is so loaded.

@@ -1,0 +1,214 @@
+// The probe end to end (decision 099), run by hand, not by verify: it needs Chromium and takes about 40 s. A fake L6max
+// on Web MIDI (its three ports as Zoom's manual names them on macOS) and on USB audio (14 channels, as its manual says),
+// and a fake Circuit Tracks on Web MIDI cabled into the L6max's CH 1. The mixer is a model driven by the control changes
+// sent to it: CH 1 hears the Circuit Tracks while its note sounds; AUX 1 is cabled back into the Circuit Tracks, so AUX 1
+// raised on CH 1 feeds back and keeps sounding; SUB MIX is cabled through a pedal into CH 3, taken before the fader; AUX 2
+// goes nowhere the computer hears. Checks probes it: the Circuit Tracks found on CH 1, the loop found and lowered at once
+// by the guard, SUB MIX found returning on CH 3 before the fader, AUX 2 on nothing; the mixer left with every level and
+// send off; captured as a new setup with its routes; then verified against the capture.
+// SHOTS=<dir> keeps pictures.
+//   node tools/probe/e2e.mjs            (starts Vite on a free port, and stops it)
+
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+function fakes() {
+  const sent = (window.__sent = []);
+  const core = import('/src/core/index.ts');
+  // the mixer's controls as sent, by id; the Circuit Tracks' note; the loop through AUX 1, once it has started
+  const values = {};
+  let note = false;
+  let loop = false;
+  const v = (id) => values[id] ?? 0;
+  /** Each of the 14 USB channels' amplitude now: the inputs as they reach the mixer, before its faders. */
+  const amps = () => {
+    if (v('aux-1-1') > 0 && note) loop = true;
+    if (!(v('aux-1-1') > 0)) loop = false;
+    const dry = note ? 0.1 : 0;
+    const out = new Array(14).fill(0);
+    out[0] = loop ? 0.5 : dry;
+    // SUB MIX through a pedal into CH 3, taken before CH 1's fader
+    out[2] = v('sub-mix-1') > 0 && (dry || loop) ? 0.05 : 0;
+    return out;
+  };
+  const gains = (window.__gains = []);
+  const update = () => {
+    const a = amps();
+    for (const g of gains) g.forEach((node, k) => node.gain.setValueAtTime(a[k], node.context.currentTime));
+  };
+
+  // the L6max's USB audio: a stand-in stream whose track says 14 channels; the context that opens it gets the model's
+  // channels merged in its own graph (Chromium carries no more than two through a MediaStream)
+  const devices = [
+    { deviceId: 'l6-in', kind: 'audioinput', label: 'ZOOM L6max', groupId: 'l6' },
+    { deviceId: 'l6-out', kind: 'audiooutput', label: 'ZOOM L6max', groupId: 'l6' },
+  ];
+  navigator.mediaDevices.enumerateDevices = async () => devices;
+  navigator.mediaDevices.getUserMedia = async () => {
+    const stream = new MediaStreamAudioDestinationNode(new AudioContext()).stream;
+    const track = stream.getAudioTracks()[0];
+    const settings = track.getSettings.bind(track);
+    track.getSettings = () => ({ ...settings(), channelCount: 14, deviceId: 'l6-in' });
+    Object.defineProperty(track, 'label', { value: 'ZOOM L6max' });
+    stream.__fake = true;
+    return stream;
+  };
+  const source = AudioContext.prototype.createMediaStreamSource;
+  AudioContext.prototype.createMediaStreamSource = function (stream) {
+    if (!stream.__fake) return source.call(this, stream);
+    const merge = this.createChannelMerger(14);
+    const g = [];
+    for (let k = 0; k < 14; k++) {
+      const o = new OscillatorNode(this, { frequency: 220 + 20 * k });
+      const gain = new GainNode(this, { gain: 0 });
+      o.connect(gain).connect(merge, 0, k);
+      o.start();
+      g.push(gain);
+    }
+    gains.push(g);
+    update();
+    return merge;
+  };
+
+  const listeners = new Map();
+  const port = (id, name, type, maker, send) => {
+    const p = {
+      id,
+      name,
+      manufacturer: maker,
+      type,
+      state: 'connected',
+      connection: 'open',
+      addEventListener: (_t, l) => listeners.set(l, id),
+      removeEventListener: (_t, l) => listeners.delete(l),
+      open: async () => p,
+      close: async () => p,
+      send: (data) => (sent.push([id, ...data]), send?.([...data])),
+      clear() {},
+    };
+    return p;
+  };
+  const deliver = (id, bytes) => setTimeout(() => listeners.forEach((at, l) => at === id && l({ data: new Uint8Array(bytes) })), 5);
+  const names = ['L6max MIDI I/O Port', 'L6max Mixer Control Port', 'for L6 Editor Port'];
+  const mixer = async (b) => {
+    if ((b[0] & 0xf0) !== 0xb0) return;
+    const { L6MAX_CONTROLS } = await core;
+    const c = L6MAX_CONTROLS.find((x) => x.cc === b[1]);
+    if (c) values[c.id] = b[2];
+    update();
+  };
+  const tracks = async (b) => {
+    if ((b[0] & 0xf0) === 0x90 && b[2] > 0) note = true;
+    else if ((b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && b[2] === 0)) note = false;
+    update();
+    if (b.slice(0, 7).join(',') === '240,0,32,41,1,100,64') {
+      const { initialPatch, patchSysex } = await core;
+      deliver('ct-in', [...patchSysex(initialPatch(), b[7])]);
+    }
+  };
+  const inputs = new Map(names.map((n, i) => [`in${i + 1}`, port(`in${i + 1}`, n, 'input', 'ZOOM Corporation')]));
+  const outputs = new Map(names.map((n, i) => [`out${i + 1}`, port(`out${i + 1}`, n, 'output', 'ZOOM Corporation', i === 1 ? mixer : undefined)]));
+  inputs.set('ct-in', port('ct-in', 'Circuit Tracks MIDI', 'input', 'Focusrite A.E. Ltd'));
+  outputs.set('ct-out', port('ct-out', 'Circuit Tracks MIDI', 'output', 'Focusrite A.E. Ltd', tracks));
+  const access = { inputs, outputs, sysexEnabled: true, onstatechange: null, addEventListener() {}, removeEventListener() {} };
+  navigator.requestMIDIAccess = async () => access;
+  const query = navigator.permissions.query.bind(navigator.permissions);
+  navigator.permissions.query = (d) => (d.name === 'midi' ? Promise.resolve({ state: 'granted' }) : query(d));
+}
+
+const fail = [];
+const expect = (ok, what) => (console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`), ok || fail.push(what));
+const step = (what) => console.log(`… ${what}`);
+const port = 5300 + Math.floor(Math.random() * 500);
+const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
+await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }));
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+  page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
+  page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+  await page.addInitScript(fakes);
+
+  step('the devices view: the L6max and the Circuit Tracks found, both added');
+  await page.goto(`http://localhost:${port}/#/devices`);
+  for (const name of ['Circuit Tracks', 'L6max']) {
+    const card = page.locator('section.card.fresh').filter({ hasText: name }).first();
+    await card.waitFor({ timeout: 30000 });
+    await card.getByRole('button', { name: /^Add/ }).first().click();
+    await page.waitForTimeout(1000);
+  }
+
+  step('Checks, of what is plugged in: the Circuit Tracks played, the L6max listened to and set');
+  await page.goto(`http://localhost:${port}/#/checks`);
+  const routing = page.getByRole('region', { name: 'Routing' });
+  await routing.getByText(/Plays Circuit Tracks/).waitFor({ timeout: 10000 });
+  expect((await routing.innerText()).includes('listens on LiveTrak L6max'), 'listens on the L6max');
+  expect(await routing.getByText(/Set LiveTrak L6max's levels and sends/).isVisible(), 'the mixer offered');
+  await shot(page, '1-checks');
+
+  step('probed: the room said safe, every phase run');
+  await routing.getByRole('button', { name: 'Probe', exact: true }).click();
+  const dialog = page.locator('dialog.dialog');
+  await dialog.getByText(/Master, monitor and phones down/).waitFor({ timeout: 5000 });
+  await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
+  await routing.locator('ul.says li').first().waitFor({ timeout: 90000 });
+  const says = await routing.locator('ul.says').first().locator('li').allInnerTexts();
+  const has = (re, what) =>
+    expect(
+      says.some((s) => re.test(s)),
+      `${what}:\n  ${says.join('\n  ')}`,
+    );
+  has(/^Circuit Tracks is heard on LiveTrak L6max Input 1\.$/, 'the Circuit Tracks heard on CH 1 alone');
+  has(/^AUX 1 from CH 1 comes back on CH 1 itself/, 'AUX 1 a loop through the Circuit Tracks');
+  has(/^AUX 1 on CH 1 ran away on LiveTrak L6max Input 1: lowered at once\.$/, 'the loop lowered by the guard');
+  has(/^AUX 2 from CH 1 came back on nothing/, 'AUX 2 heard nowhere');
+  has(/^SUB MIX returns on LiveTrak L6max Input 3, taken before the fader\.$/, 'SUB MIX back on CH 3, pre-fader');
+  const proposed = await routing.locator('ul.says').nth(1).locator('li').allInnerTexts();
+  expect(
+    JSON.stringify(proposed) === JSON.stringify(['Circuit Tracks → LiveTrak L6max (input-1)', 'LiveTrak L6max (aux-1) → Circuit Tracks']),
+    `the routes it found: ${proposed.join(' | ')}`,
+  );
+  const last = await page.evaluate(async () => {
+    const { L6MAX_CONTROLS } = await import('/src/core/index.ts');
+    const at = {};
+    for (const [id, s, cc, val] of window.__sent) if (id === 'out2' && (s & 0xf0) === 0xb0) at[L6MAX_CONTROLS.find((c) => c.cc === cc)?.id] = val;
+    return at;
+  });
+  const left = Object.entries(last).filter(([id, val]) => /^(level|aux-1|aux-2|sub-mix)-\d$/.test(id) && val !== 0);
+  expect(Object.keys(last).length > 0 && !left.length, `the mixer left with every level and send off: ${left.map(([k, x]) => `${k}=${x}`).join(', ')}`);
+  await shot(page, '2-probed');
+
+  step('captured as a new setup, its routes on its page');
+  await page.getByLabel("The setup's title").fill('Probed');
+  await routing.getByRole('button', { name: /^Capture with 2 routes/ }).click();
+  await page.waitForURL(/#\/checks\/setups\/probed/, { timeout: 10000 });
+  const text = await page.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
+    return (await (await dir.getFileHandle('probed.md')).getFile()).text();
+  });
+  expect(/routes:/.test(text) && /in: input-1/.test(text) && /out: aux-1/.test(text), `the routes on the page:\n${text}`);
+
+  step('verified against the capture');
+  await routing.getByRole('button', { name: 'Verify', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
+  await routing.locator('h2 .verdict').waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => document.body.innerText.includes('is where it was'), null, { timeout: 60000 });
+  const verified = await routing.locator('ul.says').first().locator('li').allInnerTexts();
+  expect(
+    verified.some((s) => s === 'Circuit Tracks is where it was: LiveTrak L6max Input 1.'),
+    `the Circuit Tracks where it was: ${verified.join(' | ')}`,
+  );
+  await shot(page, '3-verified');
+} finally {
+  await browser.close();
+  process.kill(-vite.pid);
+}
+if (fail.length) {
+  console.error(`✗ ${fail.length} failed:\n- ${fail.join('\n- ')}`);
+  process.exit(1);
+}
+console.log('✓ probe end to end');
