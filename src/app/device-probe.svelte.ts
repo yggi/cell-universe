@@ -12,7 +12,10 @@ import {
   deviceProfileOf,
   deviceVerified,
   driverOf,
+  aRole,
   isRole,
+  ROLES,
+  withKey,
   rolesOf,
   findSteps,
   heardFrom,
@@ -48,6 +51,7 @@ import { dialogs } from './dialogs.svelte';
 import { keepJson, keptJson } from './kept';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
+import { editPage } from './pages.svelte';
 import { hold } from './player';
 import { probe, type Opened } from './probe.svelte';
 import { setups } from './setups.svelte';
@@ -72,7 +76,6 @@ export interface KeptProfile {
 }
 
 const profileKey = (page: DevicePage) => `device-profile.${page.name}`;
-const rolesKey = (page: DevicePage) => `device-roles.${page.name}`;
 
 class DeviceProbe {
   running = $state(false);
@@ -85,13 +88,19 @@ class DeviceProbe {
   of = $state<string | null>(null);
   #stop = false;
 
-  /** The roles the person said a device has, kept in this browser until a device page can say them (decision 102). */
-  said(page: DevicePage): Role[] {
-    const v = keptJson(rolesKey(page));
-    return Array.isArray(v) ? v.filter(isRole) : [];
+  /** The roles the person said a device has, on its page (decision 102). */
+  said(page: DevicePage): readonly Role[] {
+    return page.roles ?? [];
   }
-  setSaid(page: DevicePage, roles: readonly Role[]): void {
-    keepJson(rolesKey(page), roles.length ? roles : undefined);
+  /** The person's word on its roles written to its page, in the roles' order, with an Undo; none takes the key out. */
+  setSaid(page: DevicePage, roles: readonly Role[]): Promise<boolean> {
+    const list = ROLES.filter((r) => roles.includes(r));
+    return editPage(
+      'Saving…',
+      page,
+      (t) => withKey(t, 'roles', list.length ? [...list] : undefined),
+      list.length ? `${page.title} is ${list.map(aRole).join(', ')}.` : `${page.title}’s roles are its driver’s.`,
+    );
   }
 
   /** A device's roles: its driver's facts, the person's word, and what its kept profile found (decision 102). */

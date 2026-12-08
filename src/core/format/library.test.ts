@@ -144,6 +144,12 @@ describe('a page', () => {
     }
   });
 
+  it("reads a device's roles the person said, each once in the roles' order, passing by a role it doesn't know (decision 102)", () => {
+    expect(page('d', `---\nkind: device\ndriver: generic\nroles: [effect, visual, effect, theremin, sampler]\n---\n`)).toMatchObject({ roles: ['sampler', 'effect', 'visual'] });
+    expect(page('d', `---\nkind: device\ndriver: generic\n---\n`)).not.toHaveProperty('roles');
+    expect(problems(`---\nkind: device\ndriver: generic\nroles: effect\n---\n`)).toEqual([{ line: 4, message: expect.stringContaining('not a list of words') }]);
+  });
+
   it('reads the firmware a device runs as <line>@<version>, and names one that isn’t (decision 077)', () => {
     expect(page('d', `---\nkind: device\ndriver: ep-133\nfirmware: te-ep-133@2.5.1\n---\n`)).toMatchObject({ firmware: 'te-ep-133@2.5.1' });
     expect(problems(`---\nkind: device\ndriver: ep-133\nfirmware: OS 2.5\n---\n`)).toEqual([{ line: 4, message: expect.stringContaining('<line>@<version>') }]);

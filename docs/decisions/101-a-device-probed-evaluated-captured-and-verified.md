@@ -1,6 +1,6 @@
 # 101 · A device probed, evaluated, captured and verified, from what the computer hears
 
-**Date:** 2026-12-08 · **Status:** §1 accepted and built (the owner, 2026-12-08: "bottom up: we first have to find out 'are we actually listening to the mixer?' on android chrome it's obscured, we could just as well hearing the onboard microphone. also part of the setup check"); §3 accepted (the owner, 2026-12-08, on its pushback: "agreed. go ahead … go for the probe") and built, its profile kept in this browser; §2's and §4's keys proposed to the format, §2's `is:` since replaced by [102](102-a-device-has-roles.md)'s `roles:` · Builds on [004](004-writes-follow-others-and-need-a-way-back.md), [046](046-the-soundcard-and-audio-ports.md), [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md), [077](077-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), [081](081-a-generic-driver-and-a-devices-ports-told-apart.md), [098](098-a-setup-checked-in-three-tiers-each-evaluated-captured-and-verified.md) and [099](099-the-probe-maps-a-setups-routing-through-its-mixer.md)
+**Date:** 2026-12-08 · **Status:** §1 accepted and built (the owner, 2026-12-08: "bottom up: we first have to find out 'are we actually listening to the mixer?' on android chrome it's obscured, we could just as well hearing the onboard microphone. also part of the setup check"); §3 accepted (the owner, 2026-12-08, on its pushback: "agreed. go ahead … go for the probe") and built, its profile kept in this browser; §2's and §4's keys proposed to the format, §2's `is:` since replaced by [102](102-a-device-has-roles.md)'s `roles:`, accepted and in the format · Builds on [004](004-writes-follow-others-and-need-a-way-back.md), [046](046-the-soundcard-and-audio-ports.md), [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md), [077](077-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), [081](081-a-generic-driver-and-a-devices-ports-told-apart.md), [098](098-a-setup-checked-in-three-tiers-each-evaluated-captured-and-verified.md) and [099](099-the-probe-maps-a-setups-routing-through-its-mixer.md)
 
 ## Context
 
@@ -121,5 +121,5 @@ That is most of what its driver now reads from documents. It is not a goal now, 
 - To check on the owner's gear (cell-universe#60):
   - what Chrome for Android gives when the L6max's input is asked for: its label, its channel count, whether it is the microphone;
   - the device probe on the MS-70CDR, through the L6max's SUB OUT.
-- Awaiting the owner's word on the two keys: the device page's `roles:` (102), and the profile page (`format: device-profile@1`).
+- Awaiting the owner's word on the profile page (`format: device-profile@1`); the device page's `roles:` is in the format (102).
 - #121's output probe is §3's tone seen from the computer: which output it left by.

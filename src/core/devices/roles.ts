@@ -7,11 +7,13 @@
  * an instrument (a synthesizer, a sampler, an acoustic) turns events into sound, an effect audio into audio, a
  * sequencer holds its events and plays them. Pure.
  */
+import { DEVICE_ROLES, type DeviceRole } from '../format/library';
 import type { Driver } from './driver';
 import { voicesOf } from './voices';
 
-export const ROLES = ['synthesizer', 'sampler', 'acoustic', 'sequencer', 'effect', 'mixer', 'interface', 'recorder', 'control', 'visual'] as const;
-export type Role = (typeof ROLES)[number];
+/** The roles, the format's words (`roles` on a device page). */
+export const ROLES = DEVICE_ROLES;
+export type Role = DeviceRole;
 
 /** Each role in a line: what it does, as the owner said it (2026-12-08). */
 export const ROLE_WORDS: Readonly<Record<Role, { readonly label: string; readonly says: string }>> = {

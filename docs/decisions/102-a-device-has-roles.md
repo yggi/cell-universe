@@ -1,6 +1,6 @@
 # 102 · A device has roles, found from its driver, said, or probed
 
-**Date:** 2026-12-08 · **Status:** proposed; roles found and shown on the device probe, the person's word kept in this browser; the device page's `roles:` key proposed to the format, in place of 101's `is:` · Builds on [012](012-what-an-item-is.md), [053](053-jacks-bundles-and-modes.md), [068](068-where-notes-are-heard-by-device.md), [080](080-the-clock-followed-led-sent-and-kept-on-a-setup.md), [091](091-a-device-is-a-page-with-parts.md), [097](097-a-soundcheck-plays-a-voice-where-a-setup-hears-it.md), [099](099-the-probe-maps-a-setups-routing-through-its-mixer.md) and [101](101-a-device-probed-evaluated-captured-and-verified.md)
+**Date:** 2026-12-08 · **Status:** accepted (the owner, 2026-12-08: "roles key accepted, add it to the format") and built: roles found and shown on the device probe, the person's word kept on the device page as `roles:`, in place of 101's `is:` · Builds on [012](012-what-an-item-is.md), [053](053-jacks-bundles-and-modes.md), [068](068-where-notes-are-heard-by-device.md), [080](080-the-clock-followed-led-sent-and-kept-on-a-setup.md), [091](091-a-device-is-a-page-with-parts.md), [097](097-a-soundcheck-plays-a-voice-where-a-setup-hears-it.md), [099](099-the-probe-maps-a-setups-routing-through-its-mixer.md) and [101](101-a-device-probed-evaluated-captured-and-verified.md)
 
 ## Context
 
@@ -81,13 +81,15 @@ Each is a driver fact to add, from a manual, filed as its own issue; until then,
 "capabilities" was weighed and is taken (007, 013: what a driver speaks to a device through, each with its tier), as is "features" (033: what a recording is measured for); "traits" says what a thing is, not what it does in a setup.
 A setup uses some of a device's roles: the L6max can be an effect, and in the owner's setup it is the mixer and the interface.
 
-### 6. Proposed to the format
+### 6. In the format
 
-A device page's `roles:` key, a list of the ten, holding what the person said; what a driver shows is never written.
+A device page's `roles:` key, a list of the ten, holding what the person said; what a driver shows is never written ([format.md](../format.md)).
+It is an optional key a reader of version 7 before it passes by, as `firmware:` and `controls:` were, so it adds no version; a reader passes by a role it doesn't know, so a later version's roles don't stop a page reading.
+The words are the format's (`DEVICE_ROLES` in `src/core/format/library.ts`), and `src/core/devices/roles.ts` reads them from there.
 It replaces 101's proposed `is:`, which held one of five; 101's controller is control, its instrument one of the three, and its kinds are roles.
 
 ## Consequences
 
-- Built: `src/core/devices/roles.ts` and its test; the device probe's plan and profile name a role (`as`) and the roles found (`roles`), its lines saying "Found to be an instrument and a control." and asking the person to watch a visual; the probe view showing each role held, why, and the person's word as checkboxes, kept in this browser by device page; `tools/device-probe/e2e.mjs` checking both.
+- Built: `src/core/devices/roles.ts` and its test; the device probe's plan and profile name a role (`as`) and the roles found (`roles`), its lines saying "Found to be an instrument and a control." and asking the person to watch a visual; the probe view showing each role held, why, and the person's word as checkboxes, written to the device page's `roles:` with an Undo; `tools/device-probe/e2e.mjs` checking both and the pedal's page holding `roles: [effect]`.
 - Not built: §3's table beyond the probe; the badges in the setup graph; §4's driver facts.
-- Awaiting the owner's word on `roles:`.
+- Not built yet: the roles shown on a device's own page (091), beyond the probe.

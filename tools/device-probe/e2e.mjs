@@ -191,6 +191,20 @@ try {
   await page.goto(`http://localhost:${port}/#/probe`);
   await page.getByRole('link', { name: 'FX Pedal' }).click();
   await page.getByRole('group', { name: 'Its roles' }).getByLabel('Effect').check();
+  // the person's word on its page, `roles:` (decision 102)
+  await page.waitForFunction(
+    async () => {
+      const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
+      for await (const [, h] of dir.entries()) {
+        const t = h.kind === 'file' ? await (await h.getFile()).text() : '';
+        if (t.includes('FX Pedal') && /^roles: \[effect\]$/m.test(t)) return true;
+      }
+      return false;
+    },
+    null,
+    { timeout: 10000 },
+  );
+  expect(true, 'its role said on its page: roles: [effect]');
   await page.getByLabel('Probe as').selectOption('effect');
   await page.getByLabel('Played through by').selectOption({ label: "A tone from this computer's output" });
   await page.getByLabel('Programs').fill('0');

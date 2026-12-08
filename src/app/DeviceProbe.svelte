@@ -20,24 +20,28 @@
     return devices.pages().filter((p) => devices.foundFor(p)?.output);
   });
 
-  // its roles, and the person's word on them, kept in this browser (decision 102)
+  // its roles, and the person's word on them, kept on its page (decision 102)
   let said = $state<Role[]>([]);
   let probedAs = $state<Role>('synthesizer');
   const held = $derived.by(() => {
     void [said, deviceProbe.result, session.library];
     return page ? deviceProbe.roles(page) : [];
   });
-  // the person's word, and the role to probe as, when the device changes: an instrument where it is one, else its first
+  // the person's word as its page holds it; the role to probe as when the device changes (not when its page is
+  // written): an instrument where it is one, else its first
+  let shownFor = '';
   $effect(() => {
     if (!page) return;
-    said = deviceProbe.said(page);
+    said = [...deviceProbe.said(page)];
+    if (page.name === shownFor) return;
+    shownFor = page.name;
     const r = deviceProbe.roles(page).map((h) => h.role);
     probedAs = r.find(isInstrument) ?? r.find(probedThrough) ?? r[0] ?? 'synthesizer';
   });
   function say(role: Role, on: boolean) {
     if (!page) return;
     said = on ? [...said, role] : said.filter((r) => r !== role);
-    deviceProbe.setSaid(page, said);
+    void deviceProbe.setSaid(page, said);
   }
   const through = $derived(probedThrough(probedAs));
   const exciters = $derived.by(() => {
