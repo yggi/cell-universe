@@ -41,6 +41,7 @@ export * from './generic';
 export * from './nts-1/driver';
 export * from './history';
 export * from './documents';
+export * from './releases';
 
 export const DRIVERS: readonly Driver[] = [
   CIRCUIT_TRACKS_DRIVER,

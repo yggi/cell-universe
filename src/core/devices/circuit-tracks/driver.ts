@@ -74,6 +74,16 @@ export const CIRCUIT_TRACKS_HARDWARE: Hardware = {
       seen: "Focusrite's downloads, 2026-12-07: Access-Control-Allow-Origin: *",
     },
   ],
+  // the latest release Novation announced; its downloads page serves no firmware file, Components installs it (seen 2026-12-08)
+  releases: [
+    {
+      line: 'novation-circuit-tracks',
+      version: '1.2',
+      date: '2022-12',
+      by: 'Novation Components, components.novationmusic.com',
+      seen: 'novationmusic.com, "Circuit Tracks 1.2 Firmware update"; its downloads page, 2026-12-08: no firmware file listed',
+    },
+  ],
   sampleRate: SAMPLE_RATE,
   recovery: 'the previous pack kept as a backup by Components; a bootloader at power-on with Scales + Preset + Note',
   ports: [
