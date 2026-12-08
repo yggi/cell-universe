@@ -1,8 +1,9 @@
 <script lang="ts">
-  // A device probed (decision 101): what the person says it is, how it is excited (its own notes, or a tone or another
+  // A device probed (decisions 101 and 102): its roles (its driver's, the person's word, the probe's), the one it is
+  // probed as, how it is excited (its own notes, or a tone or another
   // device's note through it), its channel found or given, how many programs and which CCs swept; then what it was
   // heard to do, kept as its profile, and verified against it later.
-  import { DEVICE_KINDS, SWEEPABLE, devicePlanProblem, keyOf, noteName, type DeviceKind, type DevicePage, type DevicePlan } from '../core';
+  import { aRole, ROLE_WORDS, ROLES, SWEEPABLE, devicePlanProblem, keyOf, noteName, probedThrough, type DevicePage, type DevicePlan, type Role } from '../core';
   import { deviceProbe, type Exciter } from './device-probe.svelte';
   import { devices } from './devices.svelte';
   import { probe } from './probe.svelte';
@@ -19,12 +20,26 @@
     return devices.pages().filter((p) => devices.foundFor(p)?.output);
   });
 
-  let kind = $state<DeviceKind>('instrument');
-  // the kind the person said before, when the device changes
-  $effect(() => {
-    if (page) kind = deviceProbe.kindOf(page) ?? 'instrument';
+  // its roles, and the person's word on them, kept in this browser (decision 102)
+  let said = $state<Role[]>([]);
+  let probedAs = $state<Role>('instrument');
+  const held = $derived.by(() => {
+    void [said, deviceProbe.result, session.library];
+    return page ? deviceProbe.roles(page) : [];
   });
-  const through = $derived(kind === 'effect' || kind === 'mixer');
+  // the person's word, and the role to probe as, when the device changes: an instrument where it is one, else its first
+  $effect(() => {
+    if (!page) return;
+    said = deviceProbe.said(page);
+    const r = deviceProbe.roles(page).map((h) => h.role);
+    probedAs = r.includes('instrument') ? 'instrument' : (r.find(probedThrough) ?? r[0] ?? 'instrument');
+  });
+  function say(role: Role, on: boolean) {
+    if (!page) return;
+    said = on ? [...said, role] : said.filter((r) => r !== role);
+    deviceProbe.setSaid(page, said);
+  }
+  const through = $derived(probedThrough(probedAs));
   const exciters = $derived.by(() => {
     void [devices.found, devices.audio, session.library];
     return page ? deviceProbe.exciters(page) : [];
@@ -41,7 +56,7 @@
   let note = $state('C4');
   const ccs = $derived(SWEEPABLE.filter((c) => c >= ccFrom && c <= ccTo));
   const plan = $derived<DevicePlan>({
-    kind,
+    as: probedAs,
     channels: find && !through ? Array.from({ length: 16 }, (_, i) => i + 1) : [channel],
     programs,
     ccs,
@@ -65,7 +80,6 @@
   function run(mode: 'evaluate' | 'verify') {
     if (!page) return;
     captured = false;
-    deviceProbe.setKind(page, kind);
     void deviceProbe.run(page, { mode, plan, exciter });
   }
 </script>
@@ -92,11 +106,21 @@
     <p class="soft">No device is plugged in on MIDI: plug one in and add it on <a href={hrefOf('devices')}>Devices</a>.</p>
   {/if}
 {:else}
+  <div class="roles" role="group" aria-label="Its roles">
+    <span class="label">Its roles</span>
+    {#each ROLES as r (r)}
+      {@const h = held.find((x) => x.role === r)}
+      <label class="role" class:held={!!h} title={h ? `${ROLE_WORDS[r].says}: ${h.why}` : ROLE_WORDS[r].says}>
+        <input type="checkbox" checked={!!h} disabled={deviceProbe.running || (!!h && h.from !== 'said')} onchange={(e) => say(r, e.currentTarget.checked)} />
+        {ROLE_WORDS[r].label}{#if h && h.from !== 'said'}<span class="soft small"> · {h.from === 'driver' ? h.why : 'probed'}</span>{/if}
+      </label>
+    {/each}
+  </div>
   <form class="plan" onsubmit={(e) => (e.preventDefault(), run('evaluate'))}>
     <label>
-      It is
-      <select bind:value={kind} disabled={deviceProbe.running} aria-label="What it is">
-        {#each DEVICE_KINDS as k (k)}<option value={k}>{k === 'instrument' ? 'an instrument' : `a ${k}`}</option>{/each}
+      Probe as
+      <select bind:value={probedAs} disabled={deviceProbe.running} aria-label="Probe as">
+        {#each ROLES as r (r)}<option value={r}>{aRole(r)}{probedThrough(r) ? ', played through' : ''}</option>{/each}
       </select>
     </label>
     {#if through}
@@ -168,6 +192,18 @@
     align-items: center;
     flex-wrap: wrap;
     margin: 0.75rem 0;
+  }
+  .roles {
+    display: flex;
+    gap: 0.25rem 1rem;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0.75rem 0;
+  }
+  .role {
+    display: flex;
+    gap: 0.3rem;
+    align-items: center;
   }
   .plan label {
     display: flex;

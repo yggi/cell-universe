@@ -11,6 +11,9 @@ import {
   devicePlanProblem,
   deviceProfileOf,
   deviceVerified,
+  driverOf,
+  isRole,
+  rolesOf,
   findSteps,
   heardFrom,
   heardSays,
@@ -29,7 +32,8 @@ import {
   verifyPlan,
   type CheckResult,
   type DeviceHeard,
-  type DeviceKind,
+  type HeldRole,
+  type Role,
   type DeviceObservation,
   type DevicePage,
   type DevicePlan,
@@ -68,7 +72,7 @@ export interface KeptProfile {
 }
 
 const profileKey = (page: DevicePage) => `device-profile.${page.name}`;
-const kindKey = (page: DevicePage) => `device-kind.${page.name}`;
+const rolesKey = (page: DevicePage) => `device-roles.${page.name}`;
 
 class DeviceProbe {
   running = $state(false);
@@ -81,13 +85,18 @@ class DeviceProbe {
   of = $state<string | null>(null);
   #stop = false;
 
-  /** What the person said a device is, kept in this browser until a device page says it (decision 101 §2). */
-  kindOf(page: DevicePage): DeviceKind | undefined {
-    const v = keptJson(kindKey(page));
-    return typeof v === 'string' ? (v as DeviceKind) : undefined;
+  /** The roles the person said a device has, kept in this browser until a device page can say them (decision 102). */
+  said(page: DevicePage): Role[] {
+    const v = keptJson(rolesKey(page));
+    return Array.isArray(v) ? v.filter(isRole) : [];
   }
-  setKind(page: DevicePage, kind: DeviceKind): void {
-    keepJson(kindKey(page), kind);
+  setSaid(page: DevicePage, roles: readonly Role[]): void {
+    keepJson(rolesKey(page), roles.length ? roles : undefined);
+  }
+
+  /** A device's roles: its driver's facts, the person's word, and what its kept profile found (decision 102). */
+  roles(page: DevicePage): HeldRole[] {
+    return rolesOf(driverOf(page.driver), this.said(page), this.kept(page)?.profile.roles ?? []);
   }
 
   kept(page: DevicePage): KeptProfile | undefined {
@@ -172,6 +181,7 @@ class DeviceProbe {
         observations,
         ...(identity ? { identity } : {}),
         answers: heardSays(page.title, heardFrom(heard.map((a) => ({ data: a.data, at: a.at })))),
+        sent: heard.length > 0,
         ...(o.exciter.kind === 'tone' ? { inDb: DEVICE_PROBE_BOUNDS.toneDb } : {}),
       });
       this.profile = profile;

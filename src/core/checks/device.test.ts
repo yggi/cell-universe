@@ -21,7 +21,7 @@ import {
 
 const RATE = 48000;
 const sine = (hz: number, amp: number) => Float32Array.from({ length: 4800 }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / RATE));
-const plan: DevicePlan = { kind: 'instrument', channels: [1, 2, 3], programs: 4, ccs: [7, 74], excite: 'note', key: 60 };
+const plan: DevicePlan = { as: 'instrument', channels: [1, 2, 3], programs: 4, ccs: [7, 74], excite: 'note', key: 60 };
 
 /** A fake synth on channel 3, heard on `card#Stereo`: programs 2 and 3 an octave up, program 3 silent; CC 74 its brightness. */
 function observe(tag: string): DeviceObservation {
@@ -77,7 +77,8 @@ describe('the device probe (decision 101)', () => {
     expect(sweepProgram([{ tag: 'program:0', heard: [] }, observe('program:1')])).toBe(1);
     const sweep = [...programs, ...ccSteps(plan, channel, 0).flatMap((s) => (s.kind === 'excite' ? [observe(s.tag)] : []))];
     const identity = [{ label: 'Maker', value: 'Korg' }];
-    const p = deviceProfileOf({ device: 'synth', plan, observations: [...finds, ...sweep], identity, answers: 'It sent nothing.' });
+    const p = deviceProfileOf({ device: 'synth', plan, observations: [...finds, ...sweep], identity, answers: 'It sent 4 messages.', sent: true });
+    expect(p.roles).toEqual(['instrument', 'control']);
     expect(p.channels).toEqual([3]);
     expect(p.heardOn).toEqual(['card#Stereo']);
     expect(p.programs).toEqual({ tried: 4, changed: [1, 2], silent: [3] });
@@ -107,13 +108,14 @@ describe('the device probe (decision 101)', () => {
   });
 
   it('measures what passes through an effect: its gain and its latency', () => {
-    const fx: DevicePlan = { kind: 'effect', channels: [1], programs: 0, ccs: [], excite: 'through', key: 60 };
+    const fx: DevicePlan = { as: 'effect', channels: [1], programs: 0, ccs: [], excite: 'through', key: 60 };
     const p = deviceProfileOf({
       device: 'pedal',
       plan: fx,
       inDb: -20,
       observations: [{ tag: 'through', heard: [{ tap: 'l6#Input 5', before: -90, sound: soundOf(sine(440, 0.05), RATE), onsetMs: 12.4 }] }],
     });
+    expect(p.roles).toEqual(['effect']);
     expect(p.through?.latencyMs).toBe(12);
     expect(p.through?.gainDb).toBeCloseTo(-6, 0);
     expect(deviceLines(p, { title: 'Pedal', tapWords: (t) => t }).map((l) => l.says)).toContain('Pedal passes sound, heard on l6#Input 5.');

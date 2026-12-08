@@ -135,7 +135,8 @@ try {
   step('the device probe of the synth: an instrument, its channel found, 4 programs, CCs 70 to 75');
   await page.goto(`http://localhost:${port}/#/probe`);
   await page.getByRole('link', { name: 'Probe Synth' }).click();
-  await page.getByLabel('What it is').waitFor({ timeout: 10000 });
+  await page.getByLabel('Probe as').waitFor({ timeout: 10000 });
+  expect((await page.getByLabel('Probe as').inputValue()) === 'instrument', 'probed as an instrument, its driver’s voice');
   await page.getByLabel('Programs').fill('4');
   await page.getByLabel('CCs from').fill('70');
   await page.getByLabel('CCs to').fill('75');
@@ -156,6 +157,7 @@ try {
       `${what}:\n  ${lines.join('\n  ')}`,
     );
   has(says, /^Probe Synth says it is /, 'it said who it is');
+  has(says, /^Found to be an instrument and a control\.$/, 'its roles found: an instrument, and a control by what it sent');
   has(says, /^Probe Synth sounds on channel 3, heard on Scarlett 2i2 USB /, 'found on channel 3 alone');
   has(says, /^2 of 4 programs change its sound: 2, 3\.$/, 'programs 2 and 3 change it');
   has(says, /^1 program sounded nothing: 4\.$/, 'program 4 silent');
@@ -188,7 +190,8 @@ try {
   step('the pedal: an effect played through by a tone from the computer, 0 programs, CC 7 alone');
   await page.goto(`http://localhost:${port}/#/probe`);
   await page.getByRole('link', { name: 'FX Pedal' }).click();
-  await page.getByLabel('What it is').selectOption('effect');
+  await page.getByRole('group', { name: 'Its roles' }).getByLabel('Effect').check();
+  await page.getByLabel('Probe as').selectOption('effect');
   await page.getByLabel('Played through by').selectOption({ label: "A tone from this computer's output" });
   await page.getByLabel('Programs').fill('0');
   await page.getByLabel('CCs from').fill('7');
@@ -197,6 +200,7 @@ try {
   has(fx, /^FX Pedal passes sound, heard on Scarlett 2i2 USB /, 'the tone heard through it');
   has(fx, /^Through it: -?\d+\.\d dB, \d+ ms late\.$/, 'its gain and latency');
   has(fx, /^1 of 1 CCs change its sound: CC 7\.$/, 'CC 7 changes it');
+  has(fx, /^Found to be an effect\.$/, 'found to be an effect');
   await shot(page, '3-pedal');
 } finally {
   await browser.close();
