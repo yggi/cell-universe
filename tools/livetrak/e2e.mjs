@@ -1,5 +1,5 @@
 // The LiveTrak L6max's mixer as heard end to end (decision 055), run by hand, not by verify: it needs Chromium and takes
-// about 15 s. Web MIDI is stubbed with a fake L6max's three ports as Zoom's manual names them on macOS; the device is
+// about 15 s. Web MIDI is stubbed with the driver's model of an L6max, its three ports as Zoom's manual names them on macOS; the device is
 // added as a page by its Mixer Control Port alone; the mixer sends control changes by the default CC map as its faders
 // and mutes move and a program change as a scene is switched, and the page follows them, sending nothing; then a heard
 // control set at once, an unheard one asked first, what is heard kept as a preset page and sent from it, and scene B
@@ -9,40 +9,15 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { fakeMidi } from '../fakes/midi.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-function fakeL6max() {
-  const sent = (window.__sent = []);
-  const listeners = new Map();
-  const port = (id, name, type) => {
-    const p = {
-      id,
-      name,
-      manufacturer: 'ZOOM Corporation',
-      type,
-      state: 'connected',
-      connection: 'open',
-      addEventListener: (_t, l) => listeners.set(l, id),
-      removeEventListener: (_t, l) => listeners.delete(l),
-      open: async () => p,
-      close: async () => p,
-      send: (data) => sent.push([id, ...data]),
-      clear() {},
-    };
-    return p;
-  };
-  const names = ['L6max MIDI I/O Port', 'L6max Mixer Control Port', 'for L6 Editor Port'];
-  const inputs = new Map(names.map((n, i) => [`in${i + 1}`, port(`in${i + 1}`, n, 'input')]));
-  const outputs = new Map(names.map((n, i) => [`out${i + 1}`, port(`out${i + 1}`, n, 'output')]));
-  // what the mixer sends from its control port, as a control is operated
-  window.__mixer = (bytes) => setTimeout(() => listeners.forEach((id, l) => id === 'in2' && l({ data: new Uint8Array(bytes) })), 5);
-  const access = { inputs, outputs, sysexEnabled: true, onstatechange: null, addEventListener() {}, removeEventListener() {} };
-  navigator.requestMIDIAccess = async () => access;
-  const query = navigator.permissions.query.bind(navigator.permissions);
-  navigator.permissions.query = (d) => (d.name === 'midi' ? Promise.resolve({ state: 'granted' }) : query(d));
-}
+// the L6max's model (decision 112), its three ports as Zoom's manual names them on macOS; what the app sends, by port
+const L6MAX = [{ driver: 'zoom-livetrak-l6max' }];
+const CONTROL = 'L6max Mixer Control Port';
+const set = (parameter, value) => ({ kind: 'set', parameter, value });
 
 const fail = [];
 const expect = (ok, what) => ok || fail.push(what);
@@ -56,7 +31,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(fakeL6max);
+  await page.addInitScript(fakeMidi, L6MAX);
 
   step('the devices view: one L6max found, by its Mixer Control Port');
   await page.goto(`http://localhost:${port}/#/devices`);
@@ -80,12 +55,10 @@ try {
   await mixer.getByText(/Listening: move a fader/).waitFor({ timeout: 10000 });
 
   step('CH 1 level and CH 4 mute moved on the mixer: followed');
-  await page.evaluate(() => {
-    window.__mixer([0xb0, 81, 100]);
-    window.__mixer([0xb0, 102, 127]);
-    window.__mixer([0xb0, 73, 40]);
-    window.__mixer([0xb0, 117, 30]);
-  });
+  await page.evaluate(
+    (ops) => ops.forEach((op) => window.__fakes.operate('zoom-livetrak-l6max', op)),
+    [set('level-1', 100), set('mute-4', 127), set('pan-1', 40), set('efx-type', 30)],
+  );
   await mixer.getByText(/Heard 4 of 94 controls/).waitFor({ timeout: 5000 });
   expect((await mixer.locator('.strip').nth(3).locator('.mute').textContent()).trim() === 'Muted', 'CH 4 muted');
   expect((await mixer.locator('.strip').nth(0).getAttribute('class')).includes('muted') === false, 'CH 1 not muted');
@@ -112,35 +85,36 @@ try {
   await mixer.getByText(/Heard 4 of 94 controls/).waitFor({ timeout: 5000 });
 
   step('a scene switched on the mixer: Scene C, every control unknown again');
-  await page.evaluate(() => window.__mixer([0xc0, 2]));
+  await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('scene', 2));
   await mixer.getByText('Scene C').waitFor({ timeout: 5000 });
   await mixer.getByText(/Listening: move a fader/).waitFor({ timeout: 5000 });
   await shot(page, '3-scene');
 
   step('another channel ignored until the channel is set to it');
-  await page.evaluate(() => window.__mixer([0xb2, 81, 10]));
+  await page.evaluate(() => window.__fakes.operate('zoom-livetrak-l6max', { kind: 'channel', part: 'mixer', channel: 3 }));
+  await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('level-1', 10));
   await page.waitForTimeout(300);
   expect(!(await mixer.getByText(/Heard/).count()), 'a message on channel 3 ignored on channel 1');
   await mixer.getByLabel('The MIDI channel set in L6 Editor').selectOption('3');
-  await page.evaluate(() => window.__mixer([0xb2, 81, 10]));
+  await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('level-1', 10));
   await mixer.getByText(/Heard 1 of 94/).waitFor({ timeout: 5000 });
 
-  const sent = await page.evaluate(() => window.__sent);
+  const sentSince = (n) => page.evaluate((k) => window.__fakes.log.slice(k).map((m) => [m.to, ...m.bytes]), n);
+  const sent = await sentSince(0);
   expect(sent.length === 0, `nothing sent to the mixer while listening: ${JSON.stringify(sent)}`);
-  const sentSince = (n) => page.evaluate((k) => window.__sent.slice(k), n);
 
   step('CH 1 level, heard, set here: sent at once on the control port and channel 3');
   await mixer.getByLabel('LEVEL CH 1', { exact: true }).fill('100');
   await page.waitForTimeout(200);
   let out = await sentSince(0);
-  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xb2, 81, 100]]), `CH 1's level sent: ${JSON.stringify(out)}`);
+  expect(JSON.stringify(out) === JSON.stringify([[CONTROL, 0xb2, 81, 100]]), `CH 1's level sent: ${JSON.stringify(out)}`);
 
   step('CH 2 EQ hi, never heard, set here: a parameter, sent at once by default (decision 073)');
   await mixer.getByLabel('EQ HI LEVEL CH 2', { exact: true }).fill('90');
   await page.waitForTimeout(200);
   expect((await mixer.getByRole('alertdialog').count()) === 0, 'nothing asked');
   out = await sentSince(1);
-  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xb2, 2, 90]]), `CH 2's EQ hi sent: ${JSON.stringify(out)}`);
+  expect(JSON.stringify(out) === JSON.stringify([[CONTROL, 0xb2, 2, 90]]), `CH 2's EQ hi sent: ${JSON.stringify(out)}`);
 
   step('with the person asked before parameters (Settings → Acting on devices), CH 3 EQ hi held until yes');
   const allow = async (free) => {
@@ -158,7 +132,7 @@ try {
   await mixer.getByRole('alertdialog').getByRole('button', { name: 'Send', exact: true }).click();
   await page.waitForTimeout(200);
   out = await sentSince(2);
-  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xb2, 3, 80]]), `CH 3's EQ hi sent once answered: ${JSON.stringify(out)}`);
+  expect(JSON.stringify(out) === JSON.stringify([[CONTROL, 0xb2, 3, 80]]), `CH 3's EQ hi sent once answered: ${JSON.stringify(out)}`);
   await allow('parameter');
 
   step('what is heard kept as a preset page, then sent from it');
@@ -180,9 +154,9 @@ try {
   expect(
     JSON.stringify(out) ===
       JSON.stringify([
-        ['out2', 0xb2, 2, 90],
-        ['out2', 0xb2, 3, 80],
-        ['out2', 0xb2, 81, 100],
+        [CONTROL, 0xb2, 2, 90],
+        [CONTROL, 0xb2, 3, 80],
+        [CONTROL, 0xb2, 81, 100],
       ]),
     `the preset sent in the map's order: ${JSON.stringify(out)}`,
   );
@@ -196,11 +170,11 @@ try {
   await mixer.getByRole('button', { name: 'B', exact: true }).click();
   await mixer.getByText('Scene B').waitFor({ timeout: 5000 });
   out = await sentSince(6);
-  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xc2, 1]]), `scene B recalled by Program Change 1: ${JSON.stringify(out)}`);
+  expect(JSON.stringify(out) === JSON.stringify([[CONTROL, 0xc2, 1]]), `scene B recalled by Program Change 1: ${JSON.stringify(out)}`);
   await mixer.getByRole('button', { name: 'D', exact: true }).click();
   await mixer.getByText('Scene D').waitFor({ timeout: 5000 });
   out = await sentSince(7);
-  expect(JSON.stringify(out) === JSON.stringify([['out2', 0xc2, 3]]), `scene D recalled by the next Program Change, 3: ${JSON.stringify(out)}`);
+  expect(JSON.stringify(out) === JSON.stringify([[CONTROL, 0xc2, 3]]), `scene D recalled by the next Program Change, 3: ${JSON.stringify(out)}`);
   await mixer.getByRole('button', { name: 'B', exact: true }).click();
   await mixer.getByText('Scene B').waitFor({ timeout: 5000 });
   await shot(page, '6-scene-b');
@@ -215,15 +189,15 @@ try {
   expect(
     JSON.stringify(out) ===
       JSON.stringify([
-        ['out2', 0xb2, 2, 90],
-        ['out2', 0xb2, 3, 80],
-        ['out2', 0xb2, 81, 100],
+        [CONTROL, 0xb2, 2, 90],
+        [CONTROL, 0xb2, 3, 80],
+        [CONTROL, 0xb2, 81, 100],
       ]),
     `the preset sent from the device's page: ${JSON.stringify(out)}`,
   );
 
   step("USB 1/2 lit on the mixer: the current setup says INPUT 7 is the computer's channels now, not its jack (decision 074)");
-  await page.evaluate(() => window.__mixer([0xb2, 113, 127]));
+  await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('usb-1-2', 127));
   await page.waitForTimeout(200);
   await page.goto(`http://localhost:${port}/#/setups`);
   const known = page.getByRole('status').filter({ hasText: 'USB 1/2 in its place' });
@@ -255,12 +229,18 @@ try {
   expect(
     JSON.stringify(out) ===
       JSON.stringify([
-        ['out2', 0xc2, 1],
-        ['out2', 0xb2, 2, 90],
-        ['out2', 0xb2, 3, 80],
-        ['out2', 0xb2, 81, 100],
+        [CONTROL, 0xc2, 1],
+        [CONTROL, 0xb2, 2, 90],
+        [CONTROL, 0xb2, 3, 80],
+        [CONTROL, 0xb2, 81, 100],
       ]),
     `the load sent: ${JSON.stringify(out)}`,
+  );
+  // the mixer's model holds what the load sent: the app's state and the device's agree (decision 112)
+  const holds = await page.evaluate(() => window.__fakes.state('zoom-livetrak-l6max').values);
+  expect(
+    holds.scene?.value === 1 && holds['level-1']?.value === 100 && holds['eq-hi-2']?.value === 90 && holds['eq-hi-3']?.value === 80 && !holds['usb-1-2'],
+    `the mixer holds scene B and the preset, USB 1/2 forgotten by the recall: ${JSON.stringify(holds)}`,
   );
   const beforeUndo = (await sentSince(0)).length;
   await page.keyboard.press('Control+z');

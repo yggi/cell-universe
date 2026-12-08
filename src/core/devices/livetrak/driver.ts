@@ -15,6 +15,7 @@ import { MIDI_1_0 } from '../generic';
 import { L6, L6MAX, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
 import { L6MAX_MIXER, L6MAX_MIXER_SPEC, mixerControls } from './mixer';
 import { L6MAX_PARAMETERS } from './parameters';
+import { l6maxModel } from './model';
 
 const L6MAX_MANUAL: DeviceDocument = {
   id: 'operation-manual',
@@ -198,7 +199,13 @@ export function liveTrakStock(m: LiveTrak): Firmware {
               needs: ['midi'],
               via: "the CCs it sends when operated, by the default map: midi.guide's, the same as the dump Zoom's editor was recorded reading (decision 055)",
             },
-            gives: { parts: [L6MAX_MIXER], controls: (channels) => mixerControls(channels[L6MAX_MIXER.id] ?? L6MAX_MIXER.channel), parameters: L6MAX_PARAMETERS },
+            gives: {
+              parts: [L6MAX_MIXER],
+              controls: (channels) => mixerControls(channels[L6MAX_MIXER.id] ?? L6MAX_MIXER.channel),
+              parameters: L6MAX_PARAMETERS,
+              // what it would do with them, for the tests and the end-to-end runs (decision 112)
+              model: l6maxModel,
+            },
           }
         : {
             id: 'controls',

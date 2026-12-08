@@ -19,27 +19,33 @@ import {
   shownValue,
   withField,
 } from './editor';
-import { currentPatches, loadCurrentPatch, readNotice } from './sysex';
+import { currentPatch, currentPatches, loadCurrentPatch, readNotice } from './sysex';
+import { CIRCUIT_TRACKS_DRIVER } from './driver';
+import { modelLink, modelOf } from '../model';
 
 const hex = (s: string) => s.split(/\s+/).map((h) => parseInt(h, 16));
 const show = (b: ArrayLike<number>) => [...Array.from(b)].map((x) => x.toString(16).padStart(2, '0')).join(' ');
 
-/** A device that holds a patch per synth, takes Replace Current Patch and answers the dump request. */
+/**
+ * The Circuit Tracks' model (decision 112) as a link, what was sent logged: a synth `held` has no patch for answers
+ * nothing, and with `ignoreLoads` it takes no load, so what a driver says then is seen.
+ */
 function fakeCircuit(held: Uint8Array[], options: { ignoreLoads?: boolean } = {}) {
+  const model = modelOf(CIRCUIT_TRACKS_DRIVER, { patches: held })!;
+  const inner = modelLink(model);
   const log: string[] = [];
   const link: Link = {
     send(bytes) {
       log.push(`send ${bytes.length}`);
-      if (!options.ignoreLoads && bytes.length === 350 && bytes[6] === 0) held[bytes[7]!] = bytes.slice(9, 349);
+      if (!options.ignoreLoads) inner.send(bytes);
     },
     pause: async (ms) => void log.push(`pause ${ms}`),
-    request: async (bytes) => {
+    request: async (bytes, fits, ms) => {
       log.push(show(bytes));
-      const body = held[bytes[7]!];
-      return body ? patchSysex(body, bytes[7] as 0 | 1) : null;
+      return held[bytes[7]!] ? inner.request(bytes, fits, ms) : null;
     },
   };
-  return { link, log, held };
+  return { link, log, model };
 }
 
 describe('the Circuit Tracks’ working memory (pp. 13–14)', () => {
@@ -52,14 +58,14 @@ describe('the Circuit Tracks’ working memory (pp. 13–14)', () => {
   });
 
   it('loads a patch into a synth by Replace Current Patch, F0 00 20 29 01 64 00 <synth> 00 <340> F7, then reads it back', async () => {
-    const { link, log, held } = fakeCircuit([initialPatch('One'), initialPatch('Two')]);
+    const { link, log, model } = fakeCircuit([initialPatch('One'), initialPatch('Two')]);
     const sent: number[][] = [];
     const watched = { ...link, send: (b: Uint8Array) => (sent.push([...b.slice(0, 9), b[349]!]), link.send(b)) };
     const patch = renamedPatch(initialPatch(), 'Bass');
     expect(await loadCurrentPatch(watched, 1, patch)).toEqual({ ok: true });
     expect(sent).toEqual([hex('F0 00 20 29 01 64 00 01 00 F7')]);
     expect(log).toEqual(['send 350', 'pause 20', 'f0 00 20 29 01 64 40 01 f7']);
-    expect(readPatchSysex(patchSysex(held[1]!))).toMatchObject({ name: 'Bass' });
+    expect(readPatchSysex((await currentPatch(modelLink(model), 1))!)).toMatchObject({ name: 'Bass' });
   });
 
   it('says so when the synth holds something else after a load, or says nothing', async () => {

@@ -17,6 +17,7 @@ import { readPatchSysex } from '../../circuit/patch';
 import { CIRCUIT_ENGINE, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
+import { circuitTracksModel } from './model';
 
 export async function readCircuitTracks(link: Link): Promise<DeviceState> {
   const held: Held[] = [];
@@ -205,6 +206,8 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
     // its clock (decision 080) and its synths', drums' and patch selects' parameters (decision 074), the guide's
     { id: 'clock', gives: { clock: CIRCUIT_TRACKS_CLOCK, parameters: CIRCUIT_TRACKS_CLOCK_PARAMETERS } },
     { id: 'sound', gives: { parameters: CIRCUIT_TRACKS_SOUND_PARAMETERS } },
+    // what it would do, as the guides document it, for the tests and the end-to-end runs (decision 112)
+    { id: 'model', gives: { model: circuitTracksModel } },
   ],
 };
 
