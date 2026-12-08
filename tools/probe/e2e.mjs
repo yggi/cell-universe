@@ -51,7 +51,7 @@ function fakes() {
     const stream = new MediaStreamAudioDestinationNode(new AudioContext()).stream;
     const track = stream.getAudioTracks()[0];
     const settings = track.getSettings.bind(track);
-    track.getSettings = () => ({ ...settings(), channelCount: 14, deviceId: 'l6-in' });
+    track.getSettings = () => ({ ...settings(), channelCount: window.__mic ? 1 : 14, deviceId: 'l6-in' });
     Object.defineProperty(track, 'label', { value: 'ZOOM L6max' });
     stream.__fake = true;
     return stream;
@@ -150,6 +150,16 @@ try {
   expect(await routing.getByText(/Set LiveTrak L6max's levels and sends/).isVisible(), 'the mixer offered');
   await shot(page, '1-checks');
 
+  step('what this computer hears, listened to: the L6max opened at its 14 channels, not yet told from a microphone');
+  const hears = page.getByRole('group', { name: 'What this computer hears' });
+  await hears.getByRole('button', { name: 'Listen to 1 input' }).click();
+  await hears.locator('ul.says li').first().waitFor({ timeout: 10000 });
+  const heard0 = await hears.locator('ul.says li').allInnerTexts();
+  expect(
+    heard0.some((s) => s.startsWith('LiveTrak L6max is opened as “ZOOM L6max”, 14 channels')) && heard0.some((s) => s.startsWith('Probe to be sure')),
+    `opened at 14 channels, a probe to be sure: ${heard0.join(' | ')}`,
+  );
+
   step('probed: the room said safe, every phase run');
   await routing.getByRole('button', { name: 'Probe', exact: true }).click();
   const dialog = page.locator('dialog.dialog');
@@ -180,6 +190,8 @@ try {
   });
   const left = Object.entries(last).filter(([id, val]) => /^(level|aux-1|aux-2|sub-mix)-\d$/.test(id) && val !== 0);
   expect(Object.keys(last).length > 0 && !left.length, `the mixer left with every level and send off: ${left.map(([k, x]) => `${k}=${x}`).join(', ')}`);
+  const heard1 = await hears.locator('ul.says li').allInnerTexts();
+  expect(heard1.includes('LiveTrak L6max heard Circuit Tracks on one channel alone: its own lines, not a microphone.'), `the L6max told from a microphone: ${heard1.join(' | ')}`);
   await shot(page, '2-probed');
 
   step('captured as a new setup, its routes on its page');
@@ -203,6 +215,16 @@ try {
     `the Circuit Tracks where it was: ${verified.join(' | ')}`,
   );
   await shot(page, '3-verified');
+
+  step("the input swapped for one channel, as a tablet's microphone in its place: warned");
+  await page.evaluate(() => (window.__mic = true));
+  await hears.getByRole('button', { name: 'Listen to 1 input' }).click();
+  await page.waitForFunction(() => document.body.innerText.includes('its USB audio gives 14'), null, { timeout: 10000 });
+  const heard2 = await hears.locator('ul.says li').allInnerTexts();
+  expect(
+    heard2[0] === "LiveTrak L6max gives 1 channel; its USB audio gives 14: probably not it, but a microphone or the system's default input.",
+    `a microphone warned first: ${heard2.join(' | ')}`,
+  );
 } finally {
   await browser.close();
   process.kill(-vite.pid);
