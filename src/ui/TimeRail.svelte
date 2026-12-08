@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The time rail under the waveform (decision 100): the seconds along it, and each vertical mark's handle, its time on
+  // The time rail under the waveform (cell-universe decision 100): the seconds along it, and each vertical mark's handle, its time on
   // it, dragged along the time, its × taking it off. A tap on the rail chops there; a tab at either end is dragged in to
   // make a mark from that side, the first from a side a trim. Keys on a focused handle: the arrows move it (Shift by
   // more), Delete takes it off. Seconds throughout, on the same view as the pictures above and below it.
@@ -109,7 +109,7 @@
     </span>
   {/each}
   {#if !marks.length}
-    <span class="empty" aria-hidden="true">click here to chop · drag a mark in from either end to trim</span>
+    <span class="empty" aria-hidden="true"><span>click here to chop · drag a mark in from either end to trim</span></span>
   {/if}
   {#each marks as m, i (i)}
     {#if shown(m)}
@@ -181,10 +181,10 @@
     cursor: copy;
     touch-action: none;
     user-select: none;
-    background: var(--panel, var(--bg));
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    font: 600 10px/1 var(--mono);
+    background: var(--cell-ui-panel, var(--cell-ui-field));
+    border-top: 1px solid var(--cell-ui-line);
+    border-bottom: 1px solid var(--cell-ui-line);
+    font: 600 10px/1 var(--cell-ui-mono);
     font-variant-numeric: tabular-nums;
   }
   .empty {
@@ -193,23 +193,29 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding-top: 6px;
     pointer-events: none;
-    font: 500 10px/1 var(--sans);
-    color: var(--faint);
+    font: 500 10px/1 var(--cell-ui-sans);
+    color: var(--cell-ui-faint);
+  }
+  .empty span {
+    /* on a ground of its own, over the ticks' words it would cross */
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--cell-ui-panel, var(--cell-ui-field));
+    box-shadow: 0 0 0 1px var(--cell-ui-line);
   }
   .tick {
     position: absolute;
     top: 0;
     height: 5px;
-    border-left: 1px solid var(--line-strong, var(--faint));
+    border-left: 1px solid var(--cell-ui-line-strong, var(--cell-ui-faint));
     pointer-events: none;
   }
   .tw {
     position: absolute;
     top: 6px;
     left: 3px;
-    color: var(--faint);
+    color: var(--cell-ui-faint);
     white-space: nowrap;
   }
   .mark,
@@ -229,17 +235,17 @@
     height: 18px;
     margin-left: -1px;
     padding: 0 5px 0 4px;
-    border-left: 2px solid var(--k-static);
+    border-left: 2px solid var(--cell-ui-cool);
     border-radius: 0 3px 3px 0;
-    background: color-mix(in srgb, var(--k-static) 22%, var(--bg));
-    color: var(--text);
+    background: color-mix(in srgb, var(--cell-ui-cool) 22%, var(--cell-ui-field));
+    color: var(--cell-ui-text);
     white-space: nowrap;
     cursor: ew-resize;
     touch-action: none;
     outline: none;
   }
   .handle:focus-visible {
-    box-shadow: 0 0 0 2px var(--accent);
+    box-shadow: 0 0 0 2px var(--cell-ui-accent);
   }
   .ghost-mark {
     opacity: 0.7;
@@ -255,14 +261,14 @@
     display: grid;
     place-items: center;
     background: transparent;
-    color: var(--soft);
-    font: 600 13px/1 var(--sans);
+    color: var(--cell-ui-soft);
+    font: 600 13px/1 var(--cell-ui-sans);
     cursor: pointer;
   }
   .x:hover,
   .x:focus-visible {
-    background: var(--hover);
-    color: var(--warn, var(--text));
+    background: var(--cell-ui-hover);
+    color: var(--cell-ui-danger, var(--cell-ui-text));
   }
   .side {
     position: absolute;
@@ -272,7 +278,7 @@
     z-index: 2;
     cursor: col-resize;
     touch-action: none;
-    background: color-mix(in srgb, var(--k-static) 30%, var(--bg));
+    background: color-mix(in srgb, var(--cell-ui-cool) 30%, var(--cell-ui-field));
   }
   .side::after {
     content: '';
@@ -288,17 +294,17 @@
   }
   .side.start::after {
     left: 4px;
-    border-left-color: var(--k-static);
+    border-left-color: var(--cell-ui-cool);
   }
   .side.end {
     right: 0;
   }
   .side.end::after {
     right: 4px;
-    border-right-color: var(--k-static);
+    border-right-color: var(--cell-ui-cool);
   }
   .side:hover {
-    background: color-mix(in srgb, var(--k-static) 50%, var(--bg));
+    background: color-mix(in srgb, var(--cell-ui-cool) 50%, var(--cell-ui-field));
   }
   @media (pointer: coarse) {
     .side {

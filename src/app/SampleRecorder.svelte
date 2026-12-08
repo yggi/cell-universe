@@ -391,8 +391,8 @@
                 </div>
                 <p class="soft small hint">
                   {r.triggerOn
-                    ? `A slice starts at the first sample over the trigger (${r.preRoll} ms before it with it) and ${r.releaseOn ? `ends ${r.release} ms below it` : 'runs to its length'}. Armed, each is kept with ${r.margin} ms either side, slices whose margins meet one take. Record keeps everything from now, the slices its cuts.`
-                    : 'With no trigger, Arm and Record both take one take at once, to its length or until stopped.'}
+                    ? `A slice starts ${r.preRoll} ms before the trigger and ${r.releaseOn ? `ends ${r.release} ms below it` : 'runs to its length'}; armed, each is kept with ${r.margin} ms either side. Record keeps everything, the slices its cuts.`
+                    : 'No trigger: Arm and Record take one take now, to its length or until stopped.'}
                 </p>
               {:else}
                 <div class="kept-head">

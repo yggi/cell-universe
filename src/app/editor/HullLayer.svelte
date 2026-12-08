@@ -18,10 +18,12 @@
   // edges are points locked to its marks, moved in level alone (to the foot for a fade); the points between them are
   // dragged anywhere. The line itself is never grabbed. Height is level as `level.ts` says: linear below full,
   // decibels above, snapping at full. Delete on a focused point takes it off (an edge back to full), the arrows move it.
+  // Dimmed (`dim`), it draws no line and no point: the picture under it darkened by what the hull takes away, for a
+  // picture that is not redrawn as the hull leaves it (a spectrogram, whose analysis would start over at each change).
   import type { Geometry } from '@yggi/cell-ui/web';
   import { pixelOf, valueAtPixel } from '@yggi/cell-ui/dsp';
   import { envelopeAt, shaped, type Curve, type EnvelopePoint } from '../../core';
-  import { heightOf, levelAt, said } from './level';
+  import { heightOf, levelAt, said } from '../../ui/level';
 
   let {
     g,
@@ -32,6 +34,7 @@
     outCurve,
     handles = [],
     interactive = false,
+    dim = false,
     chosen,
     onmove,
     onrelease,
@@ -48,6 +51,8 @@
     outCurve?: Curve | undefined;
     handles?: readonly HullHandle[];
     interactive?: boolean;
+    /** Darken the picture by what the hull takes away, instead of drawing it. */
+    dim?: boolean;
     chosen?: string | undefined;
     /** A handle moved: its time (unchanged for an edge) and its level as shown. */
     onmove?: (key: string, at: number, db: number) => void;
@@ -73,6 +78,7 @@
 
   /** The hull across the view, a path per slice, and the shade between it and full. */
   const drawn = $derived.by(() => {
+    if (dim) return { lines: [], shades: [] };
     const lo = secOf(g.box.x);
     const hi = secOf(g.box.x + g.box.w);
     const step = (hi - lo) / Math.max(48, Math.round(g.box.w / 3));
@@ -97,6 +103,25 @@
       shades.push(`M${x(a).toFixed(1)},${full.toFixed(1)} L${under.join(' L')} L${x(b).toFixed(1)},${full.toFixed(1)} Z`);
     }
     return { lines, shades };
+  });
+  /** The picture darkened, a column every 4 px: as much as the hull takes away, nothing where it adds. */
+  const dims = $derived.by(() => {
+    if (!dim) return [];
+    const lo = secOf(g.box.x);
+    const hi = secOf(g.box.x + g.box.w);
+    const cols = Math.max(48, Math.round(g.box.w / 4));
+    const out: { x: number; w: number; o: number }[] = [];
+    for (let i = 0; i < cols; i++) {
+      const t0 = lo + ((hi - lo) * i) / cols;
+      const t1 = lo + ((hi - lo) * (i + 1)) / cols;
+      const t = (t0 + t1) / 2;
+      const s = slices.find((q) => t >= q.from && t < q.to);
+      if (!s) continue;
+      const db = shownAt(t, s);
+      const k = db === -Infinity ? 0 : Math.min(1, 10 ** (db / 20));
+      if (k < 0.98) out.push({ x: x(t0), w: x(t1) - x(t0) + 0.5, o: (1 - k) * 0.85 });
+    }
+    return out;
   });
   const hulled = $derived(!!envelope.length || !!gain || slices.some((s) => s.fadeIn || s.fadeOut));
 
@@ -149,13 +174,15 @@
 
 <div class="hull" class:interactive bind:this={layer}>
   <svg aria-hidden="true">
-    {#if hulled}
+    {#if dim}
+      {#each dims as d, i (i)}<rect class="dim" x={d.x} y={g.box.y} width={d.w} height={g.box.h} fill-opacity={d.o} />{/each}
+    {:else if hulled}
       {#each drawn.shades as d, i (i)}<path class="shade" {d} />{/each}
       <line class="unity" x1={g.box.x} x2={g.box.x + g.box.w} y1={yOf(0)} y2={yOf(0)} />
       {#each drawn.lines as d, i (i)}<path class="line" {d} />{/each}
     {/if}
   </svg>
-  {#each handles as h (h.key)}
+  {#each dim ? [] : handles as h (h.key)}
     {@const px = x(h.at) + nudge(h)}
     {#if !h.hidden && inBox(px)}
       <button
@@ -202,6 +229,9 @@
   .shade {
     fill: var(--cell-ui-shade, var(--cell-ui-look-shade, rgba(10, 11, 13, 0.72)));
     opacity: 0.45;
+  }
+  .dim {
+    fill: var(--cell-ui-shade, var(--cell-ui-look-shade, rgba(10, 11, 13, 0.72)));
   }
   .unity {
     stroke: var(--k-static, #9cf);

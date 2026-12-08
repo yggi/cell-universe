@@ -155,6 +155,10 @@
     display: flex;
     gap: 0.3rem;
     align-items: center;
+    /* over the newest of the history, so said on a ground of its own */
+    padding: 0.1rem 0.15rem 0.1rem 0.3rem;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--cell-ui-field) 88%, transparent);
   }
   output {
     font: 600 0.7rem var(--cell-ui-mono);

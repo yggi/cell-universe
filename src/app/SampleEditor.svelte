@@ -114,11 +114,11 @@
   import { editorAsk } from './editor/open.svelte';
   import SliceCards from '../ui/SliceCards.svelte';
   import HullLayer, { type HullHandle } from './editor/HullLayer.svelte';
-  import { said } from './editor/level';
+  import { said } from '../ui/level';
   import SectionLayer from './editor/SectionLayer.svelte';
-  import SectionStrip from './editor/SectionStrip.svelte';
-  import TimeRail from './editor/TimeRail.svelte';
-  import LevelRail, { type RailPoint } from './editor/LevelRail.svelte';
+  import SectionStrip from '../ui/SectionStrip.svelte';
+  import TimeRail from '../ui/TimeRail.svelte';
+  import LevelRail, { type RailPoint } from '../ui/LevelRail.svelte';
   import MarkLayer from './editor/MarkLayer.svelte';
   import HueLayer from './editor/HueLayer.svelte';
   import { EDITOR_COMMANDS, keysOf, listen, type EditorCommandId } from './commands';
@@ -468,14 +468,21 @@
     if (h && !h.edge) hullMove(key, t, h.db);
   }
   /** The waveform as the hull leaves it, drawn a moment after the hull rests; the take as it is while the hull is flat. */
-  let levelledTake = $state.raw<{ channels: Float32Array[]; sampleRate: number } | null>(null);
+  let levelledTake = $state.raw<typeof take>(null);
   $effect(() => {
     const d = decoded;
     const g = gain;
     const rs = sliceRecipes(draft, sections, points, frames);
     const flatNow = !g && rs.every((r) => !r.fadeIn && !r.fadeOut && !r.envelope?.length);
     if (!d || flatNow) return void (levelledTake = null);
-    const t = setTimeout(() => (levelledTake = { channels: [levelled(d.mono, rs, g)], sampleRate: d.rate }), 120);
+    // its peaks made with it, so a long take draws from blocks as the take does (#27), not from a pass over every frame
+    const t = setTimeout(
+      () => {
+        const mono = levelled(d.mono, rs, g);
+        levelledTake = { channels: [mono], sampleRate: d.rate, peaks: [takePeaks(peaksOf(mono, d.rate), d.frames, d.rate)] };
+      },
+      Math.min(400, 120 + d.frames / 2e5),
+    );
     return () => clearTimeout(t);
   });
   const shownTake = $derived(levelledTake ?? take);
@@ -872,7 +879,10 @@
     {#if labels}{@render hull(g, true)}{/if}
   {/snippet}
   {#snippet waveEdit(g: Geometry)}{@render edit(g, true)}{/snippet}
-  {#snippet underEdit(g: Geometry)}{@render edit(g, false)}{/snippet}
+  {#snippet underEdit(g: Geometry)}
+    <HullLayer {g} slices={hullSlices} envelope={hullEnvelope} {gain} inCurve={draft.fadeInCurve} outCurve={draft.fadeOutCurve} dim />
+    {@render edit(g, false)}
+  {/snippet}
   {#snippet peekEdit(g: Geometry)}<SectionLayer {g} marks={marksSec} spans={spansSec} />{@render hull(g, false)}{/snippet}
   {#snippet outChoice()}
     <Field name="Channels">
@@ -1180,9 +1190,7 @@
                 />
               {:else}
                 <p class="soft note room-hint">
-                  {ons.length
-                    ? 'One slice: tap the time rail to chop, or drag a mark in from either end to trim. Tap the level rail for a fade or a duck.'
-                    : 'Every section is dead: tap one on the strip to make it a slice.'}
+                  {ons.length ? 'One slice: chop it on the time rail and each slice gets a card here.' : 'Every section is dead: tap one on the strip to make it a slice.'}
                 </p>
               {/if}
             </div>
