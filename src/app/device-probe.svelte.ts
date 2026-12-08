@@ -11,6 +11,12 @@ import {
   devicePlanProblem,
   deviceProfileOf,
   deviceVerified,
+  driverOf,
+  aRole,
+  isRole,
+  ROLES,
+  withKey,
+  rolesOf,
   findSteps,
   heardFrom,
   heardSays,
@@ -29,7 +35,8 @@ import {
   verifyPlan,
   type CheckResult,
   type DeviceHeard,
-  type DeviceKind,
+  type HeldRole,
+  type Role,
   type DeviceObservation,
   type DevicePage,
   type DevicePlan,
@@ -44,6 +51,7 @@ import { dialogs } from './dialogs.svelte';
 import { keepJson, keptJson } from './kept';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
+import { editPage } from './pages.svelte';
 import { hold } from './player';
 import { probe, type Opened } from './probe.svelte';
 import { setups } from './setups.svelte';
@@ -68,7 +76,6 @@ export interface KeptProfile {
 }
 
 const profileKey = (page: DevicePage) => `device-profile.${page.name}`;
-const kindKey = (page: DevicePage) => `device-kind.${page.name}`;
 
 class DeviceProbe {
   running = $state(false);
@@ -81,13 +88,24 @@ class DeviceProbe {
   of = $state<string | null>(null);
   #stop = false;
 
-  /** What the person said a device is, kept in this browser until a device page says it (decision 101 §2). */
-  kindOf(page: DevicePage): DeviceKind | undefined {
-    const v = keptJson(kindKey(page));
-    return typeof v === 'string' ? (v as DeviceKind) : undefined;
+  /** The roles the person said a device has, on its page (decision 102). */
+  said(page: DevicePage): readonly Role[] {
+    return page.roles ?? [];
   }
-  setKind(page: DevicePage, kind: DeviceKind): void {
-    keepJson(kindKey(page), kind);
+  /** The person's word on its roles written to its page, in the roles' order, with an Undo; none takes the key out. */
+  setSaid(page: DevicePage, roles: readonly Role[]): Promise<boolean> {
+    const list = ROLES.filter((r) => roles.includes(r));
+    return editPage(
+      'Saving…',
+      page,
+      (t) => withKey(t, 'roles', list.length ? [...list] : undefined),
+      list.length ? `${page.title} is ${list.map(aRole).join(', ')}.` : `${page.title}’s roles are its driver’s.`,
+    );
+  }
+
+  /** A device's roles: its driver's facts, the person's word, and what its kept profile found (decision 102). */
+  roles(page: DevicePage): HeldRole[] {
+    return rolesOf(driverOf(page.driver), this.said(page), (this.kept(page)?.profile.roles ?? []).filter(isRole));
   }
 
   kept(page: DevicePage): KeptProfile | undefined {
@@ -172,6 +190,7 @@ class DeviceProbe {
         observations,
         ...(identity ? { identity } : {}),
         answers: heardSays(page.title, heardFrom(heard.map((a) => ({ data: a.data, at: a.at })))),
+        sent: heard.length > 0,
         ...(o.exciter.kind === 'tone' ? { inDb: DEVICE_PROBE_BOUNDS.toneDb } : {}),
       });
       this.profile = profile;

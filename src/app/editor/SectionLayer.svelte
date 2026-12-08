@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The sections over a picture of the take (decisions 100 and 102): each vertical mark a line through it, grabbed
+  // The sections over a picture of the take (decisions 100 and 104): each vertical mark a line through it, grabbed
   // anywhere along it to move it (its handle on the time rail the one for a finger), a dead section shaded and hatched,
   // the slice chosen outlined. A drag anywhere else on the picture pans. Seconds throughout.
   import type { Geometry } from '@yggi/cell-ui/web';

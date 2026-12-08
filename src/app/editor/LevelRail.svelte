@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-  // The level rail over the waveform (decisions 100 and 102): the hull's points along the time, a point between edges
+  // The level rail over the waveform (decisions 100 and 104): the hull's points along the time, a point between edges
   // dragged along it, an edge shown where it is not at full, each with its × (an edge's sets it back to full); a tap
   // on the rail makes one smartly: near a slice's start a fade in, near its end a fade out, in between a duck
   // (`hullTap` in core), each slice without a point saying so in its place. Levels are dragged on the waveform below.

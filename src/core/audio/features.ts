@@ -29,6 +29,10 @@ export interface Features {
   readonly flatness: number;
   /** The share of the energy under 150 Hz, 0 to 1. */
   readonly lowShare: number;
+  /** How periodic the sound is, 0 to 1: the median of its windows' clarity (McLeod's), a sine near 1, noise near 0. */
+  readonly clarity: number;
+  /** How the spectrum falls with frequency, dB an octave, 40 Hz to 16 kHz: about 0 for white noise, −3 pink, −6 brown. */
+  readonly slopeDb: number;
   /** The pitch most windows agree on, Hz; undefined when fewer than half have a clear one. */
   readonly pitchHz?: number;
   /** Runs of three or more samples at full scale. */
@@ -128,6 +132,16 @@ export function featuresOf(mono: Float32Array, rate: number): Features {
   for (let b = 1; b < bins; b++) if (b * binHz >= 40 && b * binHz <= 16000) arith += mean[b]!;
   arith /= Math.max(1, used);
   const flatness = used && arith > 0 ? Math.min(1, Math.exp(logSum / used) / arith) : 0;
+  // the slope: each third of an octave's mean power, a line fitted to its decibels against its octave
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let lo = 40; lo * 2 ** (1 / 3) <= 16000; lo *= 2 ** (1 / 3)) {
+    const hi = lo * 2 ** (1 / 3);
+    let sum = 0;
+    let bands = 0;
+    for (let b = Math.ceil(lo / binHz); b * binHz < hi && b < bins; b++) ((sum += mean[b]!), bands++);
+    if (bands && sum > 0) (xs.push(Math.log2(Math.sqrt(lo * hi))), ys.push(10 * Math.log10(sum / bands)));
+  }
 
   return {
     seconds,
@@ -140,24 +154,42 @@ export function featuresOf(mono: Float32Array, rate: number): Features {
     centroidHz: total > 0 ? moment / total : 0,
     flatness,
     lowShare: total > 0 ? low / total : 0,
+    slopeDb: slopeOf(xs, ys),
     ...pitchOf(mono, rate, from, to),
     clips,
   };
 }
 
-// The pitch most windows agree on: the median of the clear ones, when at least half the windows have one.
-function pitchOf(mono: Float32Array, rate: number, from: number, to: number): { pitchHz?: number } {
+// The least-squares slope of ys against xs; 0 with fewer than two points.
+function slopeOf(xs: readonly number[], ys: readonly number[]): number {
+  const n = xs.length;
+  if (n < 2) return 0;
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < n; i++) ((num += (xs[i]! - mx) * (ys[i]! - my)), (den += (xs[i]! - mx) ** 2));
+  return den ? num / den : 0;
+}
+
+// How clear the pitch is across the sounding part (the median of every window's clarity, a frame of silence 0), and the
+// pitch most windows agree on: the median of the clear ones, when at least half the windows have one.
+function pitchOf(mono: Float32Array, rate: number, from: number, to: number): { clarity: number; pitchHz?: number } {
   const span = to - from - WINDOW;
-  if (span < 0) return {};
+  if (span < 0) return { clarity: 0 };
   const windows = Math.min(WINDOWS, 1 + Math.floor(span / (WINDOW / 2)));
   const found: number[] = [];
+  const clear: number[] = [];
   for (let w = 0; w < windows; w++) {
     const at = from + Math.round((span * w) / Math.max(1, windows - 1));
-    const p = estimatePitch(mono.subarray(at, at + WINDOW), rate, { minHz: 30, maxHz: 2000, minClarity: 0.85 });
-    if (p) found.push(p.hz);
+    const p = estimatePitch(mono.subarray(at, at + WINDOW), rate, { minHz: 30, maxHz: 2000, minClarity: 0 });
+    clear.push(p ? Math.max(0, Math.min(1, p.clarity)) : 0);
+    if (p && p.clarity >= 0.85) found.push(p.hz);
   }
   found.sort((a, b) => a - b);
-  return found.length * 2 >= windows ? { pitchHz: found[found.length >> 1]! } : {};
+  clear.sort((a, b) => a - b);
+  const clarity = clear[clear.length >> 1]!;
+  return found.length * 2 >= windows ? { clarity, pitchHz: found[found.length >> 1]! } : { clarity };
 }
 
 const NAMES = ['c', 'cs', 'd', 'ds', 'e', 'f', 'fs', 'g', 'gs', 'a', 'as', 'b'];

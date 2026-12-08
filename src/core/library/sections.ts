@@ -1,5 +1,5 @@
 /**
- * A recording's sections and its hull (decisions 100 and 102): vertical marks along its time cut it into sections, each
+ * A recording's sections and its hull (decisions 100 and 104): vertical marks along its time cut it into sections, each
  * on (a slice) or off (dead, left out); the first mark dragged in from either side is a trim, its outer section off,
  * any other a chop that splits a section in two, both keeping its state.
  * The hull is one set of control points: each section's two edge points, locked to its marks and moved only in level

@@ -38,6 +38,14 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
  */
 export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository', 'setup'] as const;
 
+/**
+ * A device's roles (decision 102): what it does with audio, events and light, several at once. A device page's `roles`
+ * holds those the person said; those its driver shows are never written. Synthesizer, sampler and acoustic are the
+ * instruments.
+ */
+export const DEVICE_ROLES = ['synthesizer', 'sampler', 'acoustic', 'sequencer', 'effect', 'mixer', 'interface', 'recorder', 'control', 'visual'] as const;
+export type DeviceRole = (typeof DEVICE_ROLES)[number];
+
 /** What a setup's route carries (decisions 048 and 054): notes and controls, sound, or a clock's pulses (analogue sync). */
 export const SIGNALS = ['midi', 'audio', 'clock'] as const;
 export type Signal = (typeof SIGNALS)[number];
@@ -268,6 +276,8 @@ export interface DevicePage extends Common {
   readonly audio?: string;
   /** The firmware it runs, `<line>@<version>`, as said or last read (decision 077). */
   readonly firmware?: string;
+  /** The roles the person said it has (decision 102), each once, in the roles' order; a role a later version adds passed by. */
+  readonly roles?: readonly DeviceRole[];
 }
 
 /**
@@ -688,7 +698,15 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     const firmware = text('firmware');
     if (firmware !== undefined && !/^[a-z0-9][a-z0-9.-]*@[^\s@]+$/i.test(firmware))
       bad('firmware', `\`firmware\` is ${JSON.stringify(firmware)}: a release is \`<line>@<version>\`, as \`novation-circuit-tracks@1.2\``);
-    result = { ...common(), kind, driver: text('driver', true) ?? '', ...defined({ port: text('port'), audio: text('audio'), firmware }) };
+    const said = words('roles');
+    const roles = DEVICE_ROLES.filter((r) => said.includes(r));
+    result = {
+      ...common(),
+      kind,
+      driver: text('driver', true) ?? '',
+      ...defined({ port: text('port'), audio: text('audio'), firmware }),
+      ...(roles.length ? { roles } : {}),
+    };
   } else if (kind === 'crate') {
     const order = (CRATE_ORDERS as readonly unknown[]).includes(fm.order) ? (fm.order as CrateOrder) : undefined;
     result = { ...common(), kind, members: links('members', true), ...defined({ order }) };

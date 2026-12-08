@@ -31,7 +31,7 @@
   // Trim and chop are one (decision 100): vertical marks cut the take into sections, made by a tap on the time rail or
   // dragged in from its ends (the first from a side a trim), each section a slice or dead on the strip under the
   // pictures; the hull's points made by a tap on the level rail above them, a fade near a slice's ends and a duck in
-  // between; every mark and point taken off by its ×. The hull's control points are one kind (decision 102): each
+  // between; every mark and point taken off by its ×. The hull's control points are one kind (decision 104): each
   // slice's edges locked to its marks and moved in level alone, silent for a fade, and points between them; the
   // waveform drawn as the hull leaves it. Each slice is named from its sound, its tags suggested, and what
   // saving makes said before it is made. Its commands are named (`commands.ts`, decision 092), so keys drive it now and
@@ -182,9 +182,9 @@
     const pick = key.startsWith('c:') ? key.slice(2).split(',').map(Number) : (key as 'mono' | 'left' | 'right');
     draft = { ...rest, channels: pick, ...(key === 'mono' && pan ? { pan } : {}) };
   }
-  /** The marks, frames, and the sections between them, each a slice or dead, with its edges' levels (decisions 100, 102). */
+  /** The marks, frames, and the sections between them, each a slice or dead, with its edges' levels (decisions 100, 104). */
   let sections = $state.raw<Sections>(whole);
-  /** The hull's points between the edges, frames and dB without the gain (decision 102). */
+  /** The hull's points between the edges, frames and dB without the gain (decision 104). */
   let points = $state.raw<EnvelopePoint[]>([]);
   // a direct take's slices, its marks whenever its editor opens (decision 090), the marks made here kept with them
   $effect(() => followSeed(page.name, sections));
@@ -386,7 +386,7 @@
   const spansSec = $derived(spans.map((p) => ({ ...p, from: p.from / rate, to: p.to / rate })));
   const marksSec = $derived(sections.marks.map((m) => m / rate));
 
-  // --- the hull (decision 102) ---
+  // --- the hull (decision 104) ---
   /** The hull as a recipe keeps it: one envelope and each slice's fades. */
   const compiled = $derived(compileHull(sections, points, frames));
   const hullSlices = $derived(compiled.slices.map((p) => ({ from: p.from / rate, to: p.to / rate, fadeIn: p.fadeIn / rate, fadeOut: p.fadeOut / rate })));
@@ -447,7 +447,7 @@
     else points = points.filter((_, k) => k !== i);
     chosen = undefined;
   }
-  /** A tap on the level rail: a fade near a slice's ends, a duck between (decisions 100 and 102). */
+  /** A tap on the level rail: a fade near a slice's ends, a duck between (decisions 100 and 104). */
   function hullAt(s: number) {
     const t = hullTap(sections, points, frames, frameOf(s));
     if (!t) return;

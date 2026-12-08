@@ -13,7 +13,7 @@
 </script>
 
 <script lang="ts">
-  // A recording's hull over its waveform (decisions 084, 100 and 102): one line through every slice's control points,
+  // A recording's hull over its waveform (decisions 084, 100 and 104): one line through every slice's control points,
   // its fades and the overall gain, broken over dead sections; what it takes away below full shaded. Each slice's two
   // edges are points locked to its marks, moved in level alone (to the foot for a fade); the points between them are
   // dragged anywhere. The line itself is never grabbed. Height is level as `level.ts` says: linear below full,
