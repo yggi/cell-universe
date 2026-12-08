@@ -5,7 +5,8 @@ import { readMidi } from '../midi/smf';
 import { SEED_KIT_MEMBERS, SEED_PITCHED, seedKit } from '../seed/instruments';
 import { SEED_PPQ, SEED_SCORES } from '../seed/scores';
 import { layerOf } from './cells';
-import { knobCell, membersOf, panelOf, performancePiece, type CellsVoice } from './perform';
+import { knobsOf } from '@yggi/cells/edit';
+import { knobAddress, membersOf, panelOf, performancePiece, rangeOf, type CellsVoice } from './perform';
 import { instrumentOf } from './through';
 
 const kit = seedKit(
@@ -67,6 +68,17 @@ describe('the seed’s instruments of cells (decision 105)', () => {
     expect(panelOf(kit.text, { resolve })).toEqual([]);
     expect(membersOf(kit.text)).toEqual(SEED_KIT_MEMBERS.map((m) => m.name));
   });
+  it('turns most knobs live, each instrument at least one, and says where each sounds good (cells’ decision 123)', () => {
+    const live = Object.fromEntries(SEED_PITCHED.map((i) => [i.slug, panelOf(i.text, { resolve }).map((k) => `${k.name}${k.live ? '' : ' (a load)'}`)]));
+    expect(live).toEqual({
+      'saw-bass': ['cutoff', 'res'],
+      'square-lead': ['cutoff', 'echo'],
+      'soft-pad': ['cutoff', 'attack (a load)'],
+      'fm-piano': ['tone', 'decay (a load)'],
+    });
+    for (const i of SEED_PITCHED) expect(rangeOf(i.text, { resolve }), i.slug).not.toBeNull();
+    expect(rangeOf(kit.text)).toBeNull();
+  });
 });
 
 describe('a performance’s cells voices as one piece (decision 105)', () => {
@@ -84,11 +96,16 @@ describe('a performance’s cells voices as one piece (decision 105)', () => {
     expect(text).toMatch(/from seed_kit/);
     expect(keysOf(text, 8)).toEqual([...new Set([...keysIn('bassline-root-fifth'), ...keysIn('chords-am-f-c-g'), ...keysIn('drums-breakbeat')])].sort((a, b) => a - b));
   });
-  it('passes a voice’s knobs as free() cells of the piece, and a knob’s two ends sound apart', () => {
+  it('writes a voice’s knobs as its from line’s arguments, each turned by its address, and a knob’s two ends sound apart', () => {
     const dark = piece([voiceOf('bassline-root-fifth', 'seed_saw_bass', { cutoff: 0 })]);
     const bright = piece([voiceOf('bassline-root-fifth', 'seed_saw_bass', { cutoff: 1 })]);
-    expect(dark).toContain(`&${knobCell('v1', 'cutoff')} free(0, 0..1)`);
-    expect(dark).toContain('from seed_saw_bass(cutoff=&v1Cutoff)');
+    expect(dark).toContain('from seed_saw_bass(cutoff=0.001)');
+    expect(dark).not.toMatch(/&v1\w+ free\(/);
+    const knobs = knobsOf(compiled(dark));
+    expect(knobs.map((k) => [k.address, k.value, k.live])).toEqual([
+      [knobAddress('v1', 'cutoff'), 0.001, true],
+      [knobAddress('v1', 'res'), 0.3, true],
+    ]);
     expect(brightness(bright)).toBeGreaterThan(brightness(dark) * 1.2);
   });
   // it renders every knob of four instruments at both ends, 2 s each: seconds on a slow runner, so its own budget
