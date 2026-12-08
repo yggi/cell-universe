@@ -17,7 +17,7 @@
   const valid = $derived(Number.isInteger(port) && port > 0 && port < 65536 && code.trim().length >= 8);
 </script>
 
-<div class="row">
+<div class="row cell-ui-split">
   <span class="label">Link to an agent</span>
   <div class="how">
     <label>Port <input type="number" min="1" max="65535" bind:value={port} style="width: 6.5rem" /></label>
@@ -41,10 +41,10 @@
 </p>
 
 <style>
+  /* what it is beside how it is set, one under the other once either is under 13rem */
   .row {
-    display: grid;
-    grid-template-columns: minmax(12rem, 1fr) minmax(14rem, 1.2fr);
-    gap: 0.5rem 1rem;
+    --lay-min: 13rem;
+    --lay-gap: var(--cell-ui-space-3) var(--cell-ui-space-5);
     align-items: center;
     padding: 0.6rem 0;
     border-top: 1px solid var(--line);
@@ -53,6 +53,7 @@
     font-weight: 600;
   }
   .how {
+    --lay-share: 1.2;
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -62,10 +63,5 @@
     display: inline-flex;
     gap: 0.35rem;
     align-items: center;
-  }
-  @media (max-width: 640px) {
-    .row {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

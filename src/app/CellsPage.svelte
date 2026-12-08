@@ -91,7 +91,7 @@
       it finds as you write (decision 041){/if}.
   </p>
   {#if dirty}
-    <div class="row">
+    <div class="cell-ui-row" style:--lay-gap="var(--gap)">
       <button class="primary" disabled={!text || busy} onclick={() => cells.hear(`${page.name}#draft`, role, text)}>
         {#if cells.busy === `${page.name}#draft`}<Spinner label="Starting" />Starting{:else if cells.heard === `${page.name}#draft`}<Icon name="stop" />Stop{:else}<Icon
             name="play"
@@ -132,11 +132,6 @@
 {/if}
 
 <style>
-  .row {
-    display: flex;
-    gap: var(--gap);
-    flex-wrap: wrap;
-  }
   .warn,
   .error {
     color: var(--warn);

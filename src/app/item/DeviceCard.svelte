@@ -49,7 +49,7 @@
       <dd>
         {#if d.ports.length}
           {#each d.ports as p (p.role + p.label)}
-            <span class="chip" class:main={p.role === 'speaks'} title="{p.about} · {p.ways}">
+            <span class="chip cell-ui-chip" class:main={p.role === 'speaks'} title="{p.about} · {p.ways}">
               <span class="role">{ROLE[p.role] ?? p.role}</span>
               {p.label}<span class="ways">{p.ways}</span>
             </span>
@@ -65,7 +65,7 @@
         {/if}
       </dd>
       {#if d.audio}<dt>Audio</dt>
-        <dd><span class="chip">{d.audio}</span></dd>{/if}
+        <dd><span class="chip cell-ui-chip">{d.audio}</span></dd>{/if}
       {#if d.firmware}<dt>Firmware</dt>
         <dd class="firmware" title="What it can do is its hardware and the firmware it runs (decision 077). Its features: {d.firmware}">
           {#if d.runs}<span class="mono">{d.runs.release}</span> <span class="soft">{d.runs.how}</span>{#if d.runs.note}<span class="warn small"> · {d.runs.note}</span>{/if}
@@ -153,22 +153,17 @@
     align-items: center;
     min-width: 0;
   }
+  /* a port: mono, its role and its ways faint beside its name, the one it speaks by in the accent */
   .chip {
-    display: inline-flex;
-    gap: 0.35rem;
-    align-items: baseline;
-    border: 1px solid var(--line-strong);
-    border-radius: 3px;
-    padding: 0.05rem 0.45rem;
     font-family: var(--mono);
     font-size: 0.75rem;
-    white-space: nowrap;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .chip.main {
     border-color: var(--accent);
+    color: var(--text);
   }
   .role {
     color: var(--faint);

@@ -4,6 +4,7 @@
   // crate's members and a note's mentions are the same question.
   import { isSnapshot, type LibraryPage } from '../core';
   import ItemPill from './item/ItemPill.svelte';
+  import Count from '../ui/Count.svelte';
   import { groupsOf } from './relations.svelte';
 
   let { page, skip = [] }: { page: LibraryPage; skip?: readonly string[] } = $props();
@@ -21,12 +22,12 @@
 {#if groups.length}
   <section class="related" aria-label="Related">
     <h2 class="label">Related</h2>
-    <div class="groups">
+    <div class="groups cell-ui-grid">
       {#each groups as g (`${g.dir}:${g.key}`)}
         {@const id = `${g.dir}:${g.key}`}
         {@const list = opened[id] ? g.pages : g.pages.slice(0, LIMIT)}
         <div class="group">
-          <h3><span class="dir" aria-hidden="true">{g.dir === 'out' ? '→' : '←'}</span>{g.label}<span class="num n">{g.pages.length}</span></h3>
+          <h3><span class="dir" aria-hidden="true">{g.dir === 'out' ? '→' : '←'}</span>{g.label}<Count n={g.pages.length} /></h3>
           <ul>
             {#each list as p (p.name)}
               <li><ItemPill page={p} facts={1} tags={0} /></li>
@@ -49,9 +50,8 @@
     margin: 0 0 0.6rem;
   }
   .groups {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-    gap: 0.6rem 1.5rem;
+    --lay-min: 15rem;
+    --lay-gap: var(--cell-ui-space-4) var(--cell-ui-space-6);
   }
   h3 {
     display: flex;
@@ -65,10 +65,6 @@
   .dir {
     color: var(--faint);
     font-family: var(--mono);
-  }
-  .n {
-    color: var(--faint);
-    font-weight: 500;
   }
   ul {
     list-style: none;

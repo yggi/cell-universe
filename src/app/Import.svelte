@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import Drawing from '../ui/Waveicon.svelte';
+  import Chip from '../ui/Chip.svelte';
   import { outlineOfWav } from './waveicons.svelte';
   // Bringing things into the library: a Circuit Tracks pack split into its parts, WAV files as samples, the EP-133 later.
   import ViewHead from './ViewHead.svelte';
@@ -179,7 +180,7 @@
 
 <ViewHead title="Import">Into the library · files are kept as they are, a page beside each</ViewHead>
 
-<div class="cols">
+<div class="cols cell-ui-grid" style:--lay-min="24rem" style:--lay-gap="var(--gap)">
   <section>
     <h2>A Circuit Tracks pack</h2>
     <p class="soft">
@@ -188,8 +189,8 @@
     </p>
     <label class="file"><input type="file" accept=".circuittrackspack,application/zip" disabled={session.busy} onchange={openPack} /></label>
     {#if pack}
-      <div class="row">
-        <strong>{pack.name}</strong><span class="chip">{pack.color}</span>
+      <div class="cell-ui-row">
+        <strong>{pack.name}</strong><Chip>{pack.color}</Chip>
         <button disabled={session.busy || !session.library} onclick={addPack}>{session.library ? 'Add to the library' : 'Open a library first'}</button>
       </div>
       <h3>Samples</h3>
@@ -307,7 +308,7 @@
         }}
       />
     </label>
-    <div class="row"><button disabled={session.busy || !session.library} onclick={exportLibrary}>Export this library</button></div>
+    <div class="cell-ui-row"><button disabled={session.busy || !session.library} onclick={exportLibrary}>Export this library</button></div>
   </section>
 
   <section>
@@ -316,7 +317,7 @@
       Its samples come in over USB from the device's page: connect MIDI, open the EP-133 under Devices, and pull. What the library holds already is not read again. Its samples are
       46,875 Hz; the composer makes them 48 kHz for a pack.
     </p>
-    <div class="row"><button onclick={() => route.go('devices')}>Devices</button></div>
+    <div class="cell-ui-row"><button onclick={() => route.go('devices')}>Devices</button></div>
   </section>
 </div>
 
@@ -326,9 +327,6 @@
     margin: 1rem 0 0.5rem;
   }
   .cols {
-    display: grid;
-    gap: var(--gap);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
     align-items: start;
   }
   section {
@@ -336,12 +334,6 @@
     background: var(--panel);
     padding: 0 var(--gap) var(--gap);
     min-width: 0;
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
   }
   label {
     display: flex;
@@ -357,12 +349,6 @@
   .soft {
     color: var(--soft);
     font-size: 0.9em;
-  }
-  .chip {
-    border: 1px solid var(--line);
-    border-radius: 2px;
-    padding: 0 0.45rem;
-    font-size: 0.8rem;
   }
   .slots {
     list-style: none;

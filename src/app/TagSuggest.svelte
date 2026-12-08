@@ -30,18 +30,18 @@
     <p class="soft small">Its file couldn't be measured.</p>
   {:else}
     {#if names.length}
-      <div class="chips">
-        <span class="label">Title</span>
+      <div class="chips cell-ui-row">
+        <span class="cell-ui-caps">Title</span>
         {#each names as n (n.title)}
-          <button class="chip name" title={n.why} disabled={session.busy} onclick={() => retitle(page, n.title)}>{n.title}</button>
+          <button class="cell-ui-chip name" title={n.why} disabled={session.busy} onclick={() => retitle(page, n.title)}>{n.title}</button>
         {/each}
       </div>
     {/if}
     {#if fresh.length}
-      <div class="chips">
-        <span class="label">Suggested</span>
+      <div class="chips cell-ui-row">
+        <span class="cell-ui-caps">Suggested</span>
         {#each fresh as s (s.tag)}
-          <button class="chip" class:guess={isGuess(s)} title={s.why} disabled={session.busy} onclick={() => add([s.tag])}>+ {s.tag}</button>
+          <button class="cell-ui-chip guess" class:weak={isGuess(s)} title={s.why} disabled={session.busy} onclick={() => add([s.tag])}>+ {s.tag}</button>
         {/each}
         {#if fresh.some((s) => !isGuess(s))}
           <button class="ghost all" disabled={session.busy} onclick={() => add(fresh.filter((s) => !isGuess(s)).map((s) => s.tag))}>Add all</button>
@@ -78,35 +78,16 @@
     margin-top: 0.5rem;
   }
   .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    align-items: center;
+    --lay-gap: var(--cell-ui-space-2);
   }
-  .label {
-    font-size: 0.7rem;
-    color: var(--soft);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  .chip {
-    min-height: 0;
-    padding: 0.1rem 0.45rem;
-    font-size: 0.75rem;
-    border: 1px dashed var(--look);
-    color: var(--look);
-    background: none;
-    border-radius: 2px;
-  }
-  .chip.name {
-    border-style: solid;
-    border-color: var(--line-strong);
+  .name {
     color: var(--text);
   }
   .chips + .chips {
     margin-top: 0.35rem;
   }
-  .chip.guess {
+  /* every suggestion dashed (a chip's guess); a guess Add all leaves, dimmer than a measure it takes */
+  .weak {
     border-color: var(--line-strong);
     color: var(--soft);
   }
