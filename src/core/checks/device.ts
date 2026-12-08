@@ -1,0 +1,379 @@
+/**
+ * The device probe (decision 101): one device, known or not, evaluated by what it does when it is sent MIDI and
+ * excited (a note on it, or a tone through it), captured as a profile, and verified against one. Its steps: who it says
+ * it is; which MIDI channels it sounds on; what a tone through it comes out as; which programs change its sound; which
+ * CCs do, each from one end to the other. Only notes, program changes and CCs a sweep may send, and the inquiry; the
+ * channel-mode, NRPN, RPN, data entry and bank select CCs never. Pure: steps out, observations in.
+ */
+import { aRole, type Role } from '../devices/roles';
+import { heard, peakDb } from '../setups/listen';
+import { resultOf, type CheckLine, type CheckResult } from './tiers';
+
+/** How a role is probed: played by its own notes, or played through (decision 102). */
+export const probedThrough = (role: Role): boolean => role === 'effect' || role === 'mixer';
+
+export const DEVICE_PROBE_BOUNDS = {
+  /** Programs tried at most: all of MIDI's. */
+  programs: 128,
+  /** ms a note is held, or a tone sounds, to excite it; a step's whole is this, its silence before, its ring and latency. */
+  exciteMs: 250,
+  /** The loudest a note is played and a tone sent. */
+  velocity: 100,
+  toneDb: -20,
+  /** ms a whole probe takes at most. */
+  totalMs: 300_000,
+} as const;
+
+/**
+ * The CCs a sweep never sends: bank select (0, 32: only with a program change, as MIDI 1.0 pairs them), data entry (6,
+ * 38) and NRPN and RPN (98 to 101), which reach a device's global settings, and the channel-mode messages (120 to 127:
+ * Local Off, Omni, Mono and Poly), which some devices keep across a restart.
+ */
+export const NEVER_SWEPT: readonly number[] = [0, 6, 32, 38, 98, 99, 100, 101, 120, 121, 122, 123, 124, 125, 126, 127];
+export const sweepable = (cc: number): boolean => Number.isInteger(cc) && cc >= 0 && cc <= 119 && !NEVER_SWEPT.includes(cc);
+/** Every CC a sweep may send. */
+export const SWEEPABLE: readonly number[] = Array.from({ length: 120 }, (_, i) => i).filter(sweepable);
+
+/** What to probe: the channels to find it on, or its one; how many programs from 0; which CCs; how it is excited. */
+export interface DevicePlan {
+  /** The role it is probed as (decision 102). */
+  readonly as: Role;
+  /** The channels it is played on to find where it sounds (1–16); its channel once found, for the rest. */
+  readonly channels: readonly number[];
+  readonly programs: number;
+  readonly ccs: readonly number[];
+  /** A note on the device itself, or a tone or another device's note through it. */
+  readonly excite: 'note' | 'through';
+  readonly key: number;
+}
+
+export type DeviceStep =
+  | { readonly kind: 'inquiry'; readonly says: string }
+  | {
+      readonly kind: 'excite';
+      /** `channel:<n>`, `through`, `program:<p>`, `cc:<c>:<v>`. */
+      readonly tag: string;
+      /** The MIDI channel the note is played on, where the device's own note excites it. */
+      readonly channel?: number;
+      /** What is sent to the device first: a program change, a CC. */
+      readonly first: readonly (readonly number[])[];
+      readonly says: string;
+    };
+
+/** A problem with a plan, in words, or none. */
+export function devicePlanProblem(p: DevicePlan): string | undefined {
+  if (!p.channels.length || p.channels.some((c) => !Number.isInteger(c) || c < 1 || c > 16)) return 'Channels are 1 to 16.';
+  if (!Number.isInteger(p.programs) || p.programs < 0 || p.programs > DEVICE_PROBE_BOUNDS.programs) return `Programs are 0 to ${DEVICE_PROBE_BOUNDS.programs}.`;
+  const bad = p.ccs.filter((c) => !sweepable(c));
+  if (bad.length) return `CC ${bad.join(', ')} ${bad.length === 1 ? 'is' : 'are'} never swept: bank select, data entry, NRPN and RPN, and the channel modes.`;
+  if (!Number.isInteger(p.key) || p.key < 0 || p.key > 127) return 'The note is 0 to 127.';
+  return undefined;
+}
+
+/** The first phase: who it is, then where it sounds: its own note on each channel, or one tone or note through it. */
+export function findSteps(p: DevicePlan): DeviceStep[] {
+  const out: DeviceStep[] = [{ kind: 'inquiry', says: 'Asked who it is' }];
+  if (p.excite === 'through') out.push({ kind: 'excite', tag: 'through', first: [], says: 'Played through it' });
+  else for (const c of p.channels) out.push({ kind: 'excite', tag: `channel:${c}`, channel: c, first: [], says: `Played on channel ${c}` });
+  return out;
+}
+
+const pc = (program: number, channel: number): number[] => [0xc0 | (channel - 1), program];
+const cc = (n: number, value: number, channel: number): number[] => [0xb0 | (channel - 1), n, value];
+
+/** The second phase, on the channel it sounds on: each program from 0. */
+export function programSteps(p: DevicePlan, channel: number): DeviceStep[] {
+  const note = p.excite === 'note' ? { channel } : {};
+  return Array.from({ length: p.programs }, (_, i): DeviceStep => ({ kind: 'excite', tag: `program:${i}`, ...note, first: [pc(i, channel)], says: `Program ${i + 1}` }));
+}
+
+/**
+ * The third: each CC at 0 and at 127, left at 64 after; on `program` where the programs were switched, so a CC is
+ * not swept on a program that sounds nothing.
+ */
+export function ccSteps(p: DevicePlan, channel: number, program?: number): DeviceStep[] {
+  const note = p.excite === 'note' ? { channel } : {};
+  const out: DeviceStep[] = [];
+  for (const c of p.ccs)
+    for (const v of [0, 127])
+      out.push({
+        kind: 'excite',
+        tag: `cc:${c}:${v}`,
+        ...note,
+        first: [...(program !== undefined && !out.length ? [pc(program, channel)] : []), cc(c, v, channel)],
+        says: `CC ${c} at ${v}`,
+      });
+  return out;
+}
+
+/** The program the CCs are swept on: the first switched to that sounded, else the first; none when none was switched. */
+export function sweepProgram(observations: readonly DeviceObservation[]): number | undefined {
+  const programs = observations.filter((x) => x.tag.startsWith('program:'));
+  if (!programs.length) return undefined;
+  const sounded = programs.find((x) => heardOn(x).length) ?? programs[0]!;
+  return Number(sounded.tag.slice(8));
+}
+
+/** What a sweep leaves its CCs at: the middle, their values before unknown. */
+export const closingCcs = (p: DevicePlan, channel: number): number[][] => p.ccs.map((c) => cc(c, 64, channel));
+
+/** The octave bands a sound is told by, Hz. */
+export const BANDS: readonly number[] = [63, 125, 250, 500, 1000, 2000, 4000, 8000];
+
+/** A sound as the probe tells sounds apart: its peak and its level in each band, dBFS. */
+export interface Sound {
+  readonly peak: number;
+  readonly bands: readonly number[];
+}
+
+/** A sound's level at one frequency (Goertzel's), dBFS of a full-scale sine. */
+function bandDb(x: ArrayLike<number>, rate: number, hz: number): number {
+  const n = x.length;
+  if (!n || hz >= rate / 2) return -Infinity;
+  const w = (2 * Math.PI * hz) / rate;
+  const k = 2 * Math.cos(w);
+  let s1 = 0;
+  let s2 = 0;
+  for (let i = 0; i < n; i++) {
+    const s0 = x[i]! + k * s1 - s2;
+    s2 = s1;
+    s1 = s0;
+  }
+  const power = s1 * s1 + s2 * s2 - k * s1 * s2;
+  const amp = (2 * Math.sqrt(Math.max(0, power))) / n;
+  return amp > 0 ? 20 * Math.log10(amp) : -Infinity;
+}
+
+export function soundOf(x: ArrayLike<number>, rate: number): Sound {
+  return { peak: peakDb(x), bands: BANDS.map((hz) => bandDb(x, rate, hz)) };
+}
+
+/** How far a sound's peak, or its bands on average, must move to count as changed, dB. */
+export const CHANGED = { peak: 3, bands: 6 } as const;
+/** A band below this counts as this, so silence in one band against silence in another is no change. */
+const BAND_FLOOR = -90;
+
+/** How far apart two sounds are: their peaks, and their bands on average, dB. */
+export function distance(a: Sound, b: Sound): { readonly peak: number; readonly bands: number } {
+  const f = (v: number) => Math.max(BAND_FLOOR, v);
+  const bands = a.bands.reduce((t, v, i) => t + Math.abs(f(v) - f(b.bands[i] ?? -Infinity)), 0) / Math.max(1, a.bands.length);
+  return { peak: Math.abs(f(a.peak) - f(b.peak)), bands };
+}
+export const changed = (a: Sound, b: Sound): boolean => {
+  const d = distance(a, b);
+  return d.peak >= CHANGED.peak || d.bands >= CHANGED.bands;
+};
+
+/** What one excitation was heard as on one tap: before it, its sound, and how long after the excitation it began, ms. */
+export interface DeviceHeard {
+  readonly tap: string;
+  readonly before: number;
+  readonly sound: Sound;
+  readonly onsetMs?: number;
+}
+
+export interface DeviceObservation {
+  readonly tag: string;
+  readonly heard: readonly DeviceHeard[];
+}
+
+/** What a probe found a device to be. */
+export interface DeviceProfile {
+  readonly device: string;
+  /**
+   * The role it was probed as, and the roles the probe found it in: passing sound, sending. Sounding on its notes makes
+   * it an instrument, its channels say it; which one (a synthesizer, a sampler, an acoustic) the probe cannot hear.
+   */
+  readonly as: Role;
+  readonly roles: readonly Role[];
+  /** What it said it is, in its own words (the inquiry's reply, named), or nothing when it said nothing. */
+  readonly identity?: readonly { readonly label: string; readonly value: string }[];
+  /** The channels it sounded on, and the taps it was heard on. */
+  readonly channels: readonly number[];
+  readonly heardOn: readonly string[];
+  /** Its sound as first heard, on the tap it was loudest on. */
+  readonly sound?: Sound;
+  /** A tone or note through it: the level it came out at against what went in, and how late, ms. */
+  readonly through?: { readonly gainDb?: number; readonly latencyMs?: number };
+  readonly programs?: { readonly tried: number; readonly changed: readonly number[]; readonly silent: readonly number[] };
+  readonly ccs?: { readonly tried: readonly number[]; readonly effective: readonly { readonly cc: number; readonly peak: number; readonly bands: number }[] };
+  /** What it sent while it was probed, in a line. */
+  readonly answers?: string;
+}
+
+const heardOn = (o: DeviceObservation): DeviceHeard[] => o.heard.filter((h) => heard(h.before, h.sound.peak));
+/** The tap an observation was loudest on, of those it was heard on, else of `on`. */
+function loudest(o: DeviceObservation | undefined, on?: string): DeviceHeard | undefined {
+  if (!o) return undefined;
+  if (on) return o.heard.find((h) => h.tap === on);
+  return heardOn(o).sort((a, b) => b.sound.peak - a.sound.peak)[0];
+}
+
+/** The channel the sweep plays on: the first it sounded on, else the first tried. */
+export function soundingChannel(p: DevicePlan, observations: readonly DeviceObservation[]): number {
+  const found = observations.find((o) => o.tag.startsWith('channel:') && heardOn(o).length);
+  return found ? Number(found.tag.slice(8)) : p.channels[0]!;
+}
+
+/** The observations so far as a profile; `toneDb` the level a tone went in at, where it went through. */
+export function deviceProfileOf(o: {
+  readonly device: string;
+  readonly plan: DevicePlan;
+  readonly observations: readonly DeviceObservation[];
+  readonly identity?: DeviceProfile['identity'];
+  readonly answers?: string;
+  /** Whether it sent anything while probed: a control. */
+  readonly sent?: boolean;
+  readonly inDb?: number;
+}): DeviceProfile {
+  const finds = o.observations.filter((x) => x.tag.startsWith('channel:') || x.tag === 'through');
+  const channels = finds.filter((x) => x.tag.startsWith('channel:') && heardOn(x).length).map((x) => Number(x.tag.slice(8)));
+  const taps = [...new Set(finds.flatMap((x) => heardOn(x).map((h) => h.tap)))];
+  const base = finds.find((x) => heardOn(x).length);
+  const main = loudest(base);
+  const tap = main?.tap;
+  const through = o.observations.find((x) => x.tag === 'through');
+  const t = through && tap ? loudest(through, tap) : undefined;
+
+  const programs = o.observations.filter((x) => x.tag.startsWith('program:'));
+  const ccTags = o.observations.filter((x) => x.tag.startsWith('cc:'));
+  const ccsTried = [...new Set(ccTags.map((x) => Number(x.tag.split(':')[1])))];
+  const effective: { cc: number; peak: number; bands: number }[] = [];
+  for (const c of ccsTried) {
+    const lo = loudest(
+      o.observations.find((x) => x.tag === `cc:${c}:0`),
+      tap,
+    );
+    const hi = loudest(
+      o.observations.find((x) => x.tag === `cc:${c}:127`),
+      tap,
+    );
+    if (lo && hi && changed(lo.sound, hi.sound)) effective.push({ cc: c, ...distance(lo.sound, hi.sound) });
+  }
+  return {
+    device: o.device,
+    as: o.plan.as,
+    roles: [...(t && heard(t.before, t.sound.peak) ? (['effect'] as const) : []), ...(o.sent ? (['control'] as const) : [])],
+    ...(o.identity ? { identity: o.identity } : {}),
+    channels,
+    heardOn: taps,
+    ...(main ? { sound: main.sound } : {}),
+    ...(t && heard(t.before, t.sound.peak)
+      ? {
+          through: {
+            ...(o.inDb !== undefined ? { gainDb: Math.round((t.sound.peak - o.inDb) * 10) / 10 } : {}),
+            ...(t.onsetMs !== undefined ? { latencyMs: Math.round(t.onsetMs) } : {}),
+          },
+        }
+      : {}),
+    ...(programs.length && main
+      ? {
+          programs: {
+            tried: programs.length,
+            changed: programs.filter((x) => ((s) => s && heard(s.before, s.sound.peak) && changed(s.sound, main.sound))(loudest(x, tap))).map((x) => Number(x.tag.slice(8))),
+            silent: programs.filter((x) => ((s) => !s || !heard(s.before, s.sound.peak))(loudest(x, tap))).map((x) => Number(x.tag.slice(8))),
+          },
+        }
+      : {}),
+    ...(ccsTried.length ? { ccs: { tried: ccsTried, effective } } : {}),
+    ...(o.answers ? { answers: o.answers } : {}),
+  };
+}
+
+const list = (ns: readonly number[], word: (n: number) => string): string =>
+  ns.length > 12 ? `${ns.slice(0, 12).map(word).join(', ')} and ${ns.length - 12} more` : ns.map(word).join(', ');
+
+/** A profile in words, a check's lines. */
+export function deviceLines(p: DeviceProfile, o: { readonly title: string; readonly tapWords: (tap: string) => string }): CheckLine[] {
+  const lines: CheckLine[] = [];
+  const id = p.identity?.filter((f) => f.label === 'Maker' || f.label === 'Product').map((f) => f.value);
+  lines.push(
+    id?.length ? { verdict: 'clear', says: `${o.title} says it is ${id.join(', ')}.` } : { verdict: 'look', says: `${o.title} did not say who it is: no reply to the inquiry.` },
+  );
+  if (!p.heardOn.length) lines.push({ verdict: 'warn', says: `${o.title} was heard nowhere: is its output routed to an input this computer hears, and turned up?` });
+  else
+    lines.push({
+      verdict: 'clear',
+      says: `${o.title} ${probedThrough(p.as) ? 'passes sound' : `sounds on channel${p.channels.length === 1 ? '' : 's'} ${p.channels.join(', ')}`}, heard on ${p.heardOn.map(o.tapWords).join(', ')}.`,
+    });
+  const found = [...(p.channels.length && !probedThrough(p.as) ? ['an instrument'] : []), ...p.roles.map(aRole)];
+  if (found.length) lines.push({ verdict: 'clear', says: `Found to be ${found.join(' and ')}.` });
+  if (p.as === 'visual') lines.push({ verdict: 'look', says: `This computer cannot see ${o.title}'s light: watch it as it runs.` });
+  if (p.through)
+    lines.push({
+      verdict: 'clear',
+      says: `Through it: ${p.through.gainDb !== undefined ? `${p.through.gainDb > 0 ? '+' : ''}${p.through.gainDb.toFixed(1)} dB` : 'heard'}${p.through.latencyMs !== undefined ? `, ${p.through.latencyMs} ms late` : ''}.`,
+    });
+  if (p.programs) {
+    const { tried, changed: ch, silent } = p.programs;
+    lines.push(
+      ch.length
+        ? { verdict: 'clear', says: `${ch.length} of ${tried} programs change its sound: ${list(ch, (n) => String(n + 1))}.` }
+        : { verdict: 'look', says: `None of ${tried} programs changed its sound: it takes none on this channel, or they all sound alike.` },
+    );
+    if (silent.length) lines.push({ verdict: 'look', says: `${silent.length} program${silent.length === 1 ? '' : 's'} sounded nothing: ${list(silent, (n) => String(n + 1))}.` });
+  }
+  if (p.ccs) {
+    const e = p.ccs.effective;
+    lines.push(
+      e.length
+        ? {
+            verdict: 'clear',
+            says: `${e.length} of ${p.ccs.tried.length} CCs change its sound: ${list(
+              e.map((x) => x.cc),
+              (n) => `CC ${n}`,
+            )}.`,
+          }
+        : { verdict: 'look', says: `None of ${p.ccs.tried.length} CCs changed its sound.` },
+    );
+    lines.push({ verdict: 'look', says: `Each CC swept was left at 64: its value before is not known.` });
+  }
+  if (p.answers) lines.push({ verdict: 'clear', says: p.answers });
+  return lines;
+}
+
+export const deviceEvaluated = (p: DeviceProfile, o: Parameters<typeof deviceLines>[1]): CheckResult => resultOf('device', 'evaluate', deviceLines(p, o));
+
+/** A verify's plan from a profile kept: its channel, three programs and three CCs it found, each from the start of its list. */
+export function verifyPlan(was: DeviceProfile, plan: Pick<DevicePlan, 'excite' | 'key'>): DevicePlan {
+  return {
+    as: was.as,
+    channels: was.channels.length ? [was.channels[0]!] : [1],
+    programs: was.programs?.changed.length ? Math.min(DEVICE_PROBE_BOUNDS.programs, Math.max(...was.programs.changed.slice(0, 3)) + 1) : 0,
+    ccs: (was.ccs?.effective ?? []).slice(0, 3).map((x) => x.cc),
+    ...plan,
+  };
+}
+
+/** A profile now against one kept: the same device, heard where it was, through it as it was, its programs and CCs doing what they did. */
+export function deviceVerified(was: DeviceProfile, now: DeviceProfile, o: Parameters<typeof deviceLines>[1]): CheckResult {
+  const lines: CheckLine[] = [];
+  const said = (p: DeviceProfile) => JSON.stringify(p.identity ?? null);
+  if (said(was) !== said(now)) lines.push({ verdict: 'warn', says: `${o.title} says it is someone else now: another unit, or another firmware.` });
+  else if (was.identity) lines.push({ verdict: 'clear', says: `${o.title} says it is who it was.` });
+  const gone = was.heardOn.filter((t) => !now.heardOn.includes(t));
+  if (!now.heardOn.length) lines.push({ verdict: 'warn', says: `${o.title} is heard nowhere; it was on ${was.heardOn.map(o.tapWords).join(', ')}.` });
+  else if (gone.length) lines.push({ verdict: 'warn', says: `${o.title} is no longer heard on ${gone.map(o.tapWords).join(', ')}.` });
+  else lines.push({ verdict: 'clear', says: `${o.title} is heard where it was.` });
+  if (was.channels.length && now.channels.length && was.channels[0] !== now.channels[0])
+    lines.push({ verdict: 'warn', says: `${o.title} sounds on channel ${now.channels[0]}; it was on ${was.channels[0]}.` });
+  if (was.through?.gainDb !== undefined && now.through?.gainDb !== undefined && Math.abs(was.through.gainDb - now.through.gainDb) >= CHANGED.peak)
+    lines.push({ verdict: 'look', says: `Through it is ${(now.through.gainDb - was.through.gainDb).toFixed(1)} dB from what it was: a knob moved?` });
+  const pIn = was.programs?.changed.filter((n) => n < (now.programs?.tried ?? 0)) ?? [];
+  const pLost = pIn.filter((n) => !now.programs?.changed.includes(n));
+  if (pIn.length)
+    lines.push(
+      pLost.length
+        ? { verdict: 'warn', says: `Program ${list(pLost, (n) => String(n + 1))} no longer changes its sound.` }
+        : { verdict: 'clear', says: `Its programs change its sound as they did.` },
+    );
+  const cIn = (was.ccs?.effective ?? []).map((x) => x.cc).filter((c) => now.ccs?.tried.includes(c));
+  const cLost = cIn.filter((c) => !now.ccs?.effective.some((x) => x.cc === c));
+  if (cIn.length)
+    lines.push(
+      cLost.length
+        ? { verdict: 'warn', says: `${list(cLost, (n) => `CC ${n}`)} no longer change${cLost.length === 1 ? 's' : ''} its sound.` }
+        : { verdict: 'clear', says: `Its CCs change its sound as they did.` },
+    );
+  return resultOf('device', 'verify', lines);
+}

@@ -297,6 +297,7 @@ export const PROTECTED = new Set([
   'driver',
   'port',
   'firmware',
+  'roles',
 ]);
 
 /** A key of the page's own set, changed or taken out (undefined); quiet, since the field shows it. */

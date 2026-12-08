@@ -6,6 +6,9 @@
 // What it finds is kept in this browser by setup, for a later verify, and proposed as the setup's routes.
 import {
   BEFORE_MS,
+  copiesOf,
+  floorOf,
+  hearingChecked,
   driverOf,
   FeedbackGuard,
   hearingValues,
@@ -28,6 +31,7 @@ import {
   type CheckResult,
   type DevicePage,
   type MixerSpec,
+  type OpenedInput,
   type Observation,
   type ProbeSource,
   type ProbeStep,
@@ -101,6 +105,18 @@ function playable(page: DevicePage, target: AuditionTarget): Playable {
   };
 }
 
+/** An input open for the probe: its page, its listening, its tracks. */
+export type Opened = { page: DevicePage; listening: Listening; tracks: { name: string; channels: readonly number[]; jack?: string }[] };
+
+/** ms of silence an input is listened to when opened. */
+const SILENCE_MS = 400;
+
+/** The channel counts a device's driver names tracks at: what its USB audio gives, where the driver knows. */
+function expectedCounts(page: DevicePage): number[] {
+  const d = driverOf(page.driver);
+  return d?.recordTracks ? Array.from({ length: 32 }, (_, i) => i + 1).filter((n) => d.recordTracks!(n)) : [];
+}
+
 const keyOf = (setup: SetupPage | undefined) => `probe.${setup?.name ?? 'plugged'}`;
 
 class Probe {
@@ -115,6 +131,10 @@ class Probe {
   /** What the guard did, in words. */
   guarded = $state.raw<readonly string[]>([]);
   error = $state('');
+  /** What each input was heard to be (decision 101): opened, by a quick listen or by the probe, and its result. */
+  opened = $state.raw<readonly OpenedInput[]>([]);
+  hearing = $state.raw<CheckResult | null>(null);
+  listening = $state(false);
   #stop = false;
 
   /** Every device online the probe can play, one voice each: the first that sounds. */
@@ -186,24 +206,12 @@ class Probe {
     this.result = null;
     this.proposals = [];
     this.guarded = [];
-    const listenings: { page: DevicePage; listening: Listening; tracks: { name: string; channels: readonly number[]; jack?: string }[] }[] = [];
+    let listenings: Opened[] = [];
     const lines: CheckLine[] = [];
     try {
-      for (const page of inputs) {
-        try {
-          const driver = driverOf(page.driver);
-          let count = 0;
-          const listening = await openListening({
-            deviceId: devices.audioFor(page)!.input!.id,
-            seconds: 15,
-            keep: (channels) => ((count = channels), Array.from({ length: channels }, (_, i) => i)),
-          });
-          const tracks = (driver?.recordTracks?.(count) ?? tracksOf(count)).map((t) => ({ name: t.name, channels: t.channels, ...(t.jack ? { jack: t.jack } : {}) }));
-          listenings.push({ page, listening, tracks });
-        } catch (e) {
-          lines.push({ verdict: 'look', says: `${page.title} was not listened to: ${e instanceof Error ? e.message : String(e)}` });
-        }
-      }
+      const got = await this.open(inputs);
+      listenings = got.open;
+      lines.push(...got.lines);
       if (!listenings.length) throw new Error('No input could be opened.');
       const taps: ProbeTap[] = listenings.flatMap(({ page, tracks }) =>
         tracks.map((t) => {
@@ -237,6 +245,7 @@ class Probe {
       const map = mapNow();
       this.map = map;
       const title = (id: string) => setups.title(id);
+      this.hearing = hearingChecked(this.opened, map, title);
       const checked = o.mode === 'verify' ? routingVerified(was!.map, map, { taps, title }) : routingEvaluated(map, { taps, title, ...(mixer ? { mixer: mixer.spec } : {}) });
       const stopped: CheckLine[] = this.#stop ? [{ verdict: 'look', says: 'Stopped before the end: what it found so far.' }] : [];
       this.result = resultOf('routing', o.mode, [...checked.lines, ...lines, ...stopped, ...this.guarded.map((g) => ({ verdict: 'warn' as const, says: g }))]);
@@ -249,6 +258,58 @@ class Probe {
       if (mixer) this.#close(mixer, o.scene);
       this.running = false;
       this.at = null;
+    }
+  }
+
+  /** Each input opened at all its channels, its tracks named by its driver, and what it gives and holds in a moment's silence. */
+  async open(inputs: readonly DevicePage[]): Promise<{ open: Opened[]; lines: CheckLine[] }> {
+    const open: Opened[] = [];
+    const lines: CheckLine[] = [];
+    const opened: OpenedInput[] = [];
+    for (const page of inputs) {
+      try {
+        const driver = driverOf(page.driver);
+        let count = 0;
+        const listening = await openListening({
+          deviceId: devices.audioFor(page)!.input!.id,
+          seconds: 15,
+          keep: (channels) => ((count = channels), Array.from({ length: channels }, (_, i) => i)),
+        });
+        const tracks = (driver?.recordTracks?.(count) ?? tracksOf(count)).map((t) => ({ name: t.name, channels: t.channels, ...(t.jack ? { jack: t.jack } : {}) }));
+        open.push({ page, listening, tracks });
+        const to = listening.now();
+        await wait(SILENCE_MS);
+        const silence = (await listening.read(to, listening.now())) ?? [];
+        const copies = copiesOf(silence);
+        opened.push({
+          device: page.name,
+          title: page.title,
+          label: listening.label,
+          channels: listening.channels,
+          expected: expectedCounts(page),
+          taps: tracks.map((t) => `${page.name}#${t.name}`),
+          ...(copies !== undefined ? { copies } : {}),
+          ...(silence.length ? { floorDb: floorOf(silence) } : {}),
+        });
+      } catch (e) {
+        lines.push({ verdict: 'look', says: `${page.title} was not listened to: ${e instanceof Error ? e.message : String(e)}` });
+      }
+    }
+    this.opened = opened;
+    return { open, lines };
+  }
+
+  /** Every input listened to for a moment, nothing played: what each gives and holds, the first step of telling it from a microphone. */
+  async listen(): Promise<void> {
+    if (this.running || this.listening) return;
+    this.listening = true;
+    try {
+      const { open, lines } = await this.open(this.inputs());
+      for (const o of open) o.listening.close();
+      const said = hearingChecked(this.opened);
+      this.hearing = resultOf('connection', 'evaluate', [...said.lines, ...lines]);
+    } finally {
+      this.listening = false;
     }
   }
 

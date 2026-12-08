@@ -102,6 +102,22 @@
       </button>
     {/if}
   </div>
+  <div class="hearing" role="group" aria-label="What this computer hears">
+    <h3 class="label">
+      What this computer hears
+      {#if probe.hearing}<span class="verdict {probe.hearing.verdict}">{probe.hearing.verdict}</span>{/if}
+    </h3>
+    <p class="soft small">
+      Whether each input is the interface it is taken for, and not a microphone or the system's default: by its channels, its silence, and a device heard on one channel alone.
+    </p>
+    {#if probe.hearing}{@render lines(probe.hearing)}{/if}
+    <div class="row">
+      <button disabled={probe.running || probe.listening || !inputs.length} onclick={() => void probe.listen()}>
+        {probe.listening ? 'Listening…' : `Listen to ${inputs.length} input${inputs.length === 1 ? '' : 's'}`}
+      </button>
+      <span class="soft small">nothing is played; the probe below tells a line from a microphone for sure</span>
+    </div>
+  </div>
 </section>
 
 <section aria-label="Routing">
