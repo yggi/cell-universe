@@ -3,7 +3,8 @@
   // own run as a deck (where it is, its tempo moved, tapped or typed while it runs, Start from the top, Continue from
   // where it stopped, Stop) and the devices that follow it, each plugged in or not with its offset; while a device
   // leads, its clock as heard; and every clock heard on an input, any of which may lead.
-  import { COMPUTER, positionText, tapTempo, TEMPO_RANGE, type DevicePage, type SetupClock } from '../../core';
+  import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
+  import { COMPUTER, positionText, PULSE_CHECK, tapTempo, TEMPO_RANGE, type DevicePage, type SetupClock } from '../../core';
   import { clocks } from '../clock.svelte';
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
@@ -60,6 +61,12 @@
     const v = Number((e.currentTarget as HTMLInputElement).value);
     if (v >= TEMPO_RANGE.lo && v <= TEMPO_RANGE.hi) clocks.setTempo(v);
   }
+
+  // a pulse jack heard on an audio input (decision 106): which input, and how many pulses a quarter it sends
+  let inputs = $state<InputDevice[]>([]);
+  let pulseInput = $state('');
+  let perQuarter = $state<number>(PULSE_CHECK.rate);
+  const listInputs = () => void inputDevices().then((d) => (inputs = d));
 </script>
 
 <label class="who">
@@ -168,7 +175,40 @@
   <p class="soft small">No clock heard. A device sending MIDI clock shows its tempo, whether it runs and where it is.</p>
 {/if}
 
+<h3 class="label heard">Pulses</h3>
+<div class="pulses" role="group" aria-label="Pulses heard on an audio input">
+  <select class="input" aria-label="The input its pulse jack is patched to" bind:value={pulseInput} onfocus={listInputs}>
+    <option value="">The default input</option>
+    {#each inputs as i (i.id)}<option value={i.id}>{i.label}</option>{/each}
+  </select>
+  <select aria-label="Pulses a quarter" bind:value={perQuarter}>
+    {#each PULSE_CHECK.rates as n (n)}<option value={n}>{n} a quarter</option>{/each}
+  </select>
+  <button
+    class="ghost"
+    disabled={clocks.hearingPulses}
+    title="Listen {PULSE_CHECK.seconds} s for a Sync out's pulses on this input, and say their tempo"
+    onclick={() => void clocks.hearPulses(pulseInput, perQuarter)}
+  >
+    {clocks.hearingPulses ? 'Listening…' : 'Hear pulses'}
+  </button>
+</div>
+{#if clocks.pulses}<p class="small" class:soft={clocks.pulses.ok} class:warn={!clocks.pulses.ok} role="status">{clocks.pulses.words}</p>{/if}
+
 <style>
+  .pulses {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .pulses select {
+    min-width: 0;
+    flex: 1 1 6rem;
+  }
+  .pulses .input {
+    flex-basis: 100%;
+  }
   .who {
     display: flex;
     align-items: center;

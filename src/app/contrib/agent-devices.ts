@@ -5,6 +5,7 @@
 // action's impact is judged by the agent's allowance (decision 073), what is past its free ones asked of the person once,
 // first, for the whole sequence, what is past its asked ones refused; a take is a change in the library's history.
 import {
+  GRID_BAR,
   MAX_SEQUENCE_MS,
   MAX_STEPS,
   NOTE_MS,
@@ -15,6 +16,7 @@ import {
   messageImpact,
   mostOf,
   noteOn,
+  onGrid,
   ownImpact,
   verdictOf,
   type DeviceControl,
@@ -23,9 +25,10 @@ import {
   type Schema,
   type SequenceStep,
 } from '../../core';
+import { clocks } from '../clock.svelte';
 import { devices } from '../devices.svelte';
 import { allowanceOf } from '../impacts.svelte';
-import { deviceNamed, infoOf, playPlan, planHere, type Played } from '../sequence.svelte';
+import { deviceNamed, infoOf, LEAD_MS, playPlan, planHere, type Played } from '../sequence.svelte';
 import { now, session } from '../session.svelte';
 import { agentChange, open } from './agent-changes';
 import type { AgentTool } from './types';
@@ -39,11 +42,19 @@ const devicePage = (name: string): DevicePage => {
 const time = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
 
 /** A plan played as the agent's, its report in words and as data; a problem before anything is sent, thrown. */
-async function play(steps: readonly SequenceStep[], working: (text: string) => void): Promise<Played & { readonly length: number }> {
+async function play(steps: readonly SequenceStep[], working: (text: string) => void, gridded = false): Promise<Played & { readonly length: number }> {
   open();
+  // on the clock's grid (decision 106): in quarters at the leader's tempo, from its next bar once the person has answered
+  let startAt: (() => number) | undefined;
+  if (gridded) {
+    const grid = clocks.grid();
+    if (!grid) throw new Error('No clock runs to put the steps on: a device that leads isn’t running, or this computer’s own run isn’t (clock_read says).');
+    steps = onGrid(steps, grid, performance.now(), LEAD_MS).steps;
+    startAt = () => onGrid([], clocks.grid() ?? grid, performance.now(), LEAD_MS).startMs;
+  }
   const plan = planHere(steps, 'agent');
   if ('problem' in plan) throw new Error(`${plan.problem}.`);
-  return { ...(await playPlan(plan, 'agent', working)), length: plan.length };
+  return { ...(await playPlan(plan, 'agent', working, startAt)), length: plan.length };
 }
 
 const report = (p: Played & { readonly length: number }, extra: Record<string, unknown> = {}) =>
@@ -204,11 +215,16 @@ const recordTake: AgentTool = {
 const step: Schema = {
   type: 'object',
   properties: {
-    at: { type: 'integer', minimum: 0, maximum: MAX_SEQUENCE_MS, description: 'When, in ms from the sequence’s start' },
+    at: { type: 'number', minimum: 0, maximum: MAX_SEQUENCE_MS, description: 'When, in ms from the sequence’s start; in quarter notes with `grid`' },
     do: { type: 'string', enum: ['set', 'note', 'slot', 'record'], description: 'set a control, play a note, play a slot, record a take' },
     device: { type: 'string', description: 'The device’s page (set, note, slot)' },
     ...CONTROL_ARGS,
-    length: { type: 'integer', minimum: 1, maximum: MAX_SEQUENCE_MS, description: `note: how long it sounds (${NOTE_MS} ms); record: how long the take is (${TAKE_MS} ms)` },
+    length: {
+      type: 'number',
+      minimum: 0,
+      maximum: MAX_SEQUENCE_MS,
+      description: `note: how long it sounds (${NOTE_MS} ms); record: how long the take is (${TAKE_MS} ms); in quarter notes with \`grid\``,
+    },
     slot: { type: 'string', description: 'slot: which' },
     input: { type: 'string', description: 'record: a device’s page whose input to record from; the default input if not said' },
   },
@@ -247,13 +263,17 @@ const runSequence: AgentTool = {
     properties: {
       steps: { type: 'array', items: step, description: 'The steps, in any order' },
       crate: { type: 'string', description: 'A title: the takes put in a new crate of it' },
+      grid: {
+        type: 'boolean',
+        description: `On the clock’s grid: each step’s at and length in quarter notes at the tempo of the clock’s leader (a device heard leading and running, or this computer’s own run while it runs), the sequence started on its next bar of ${GRID_BAR}`,
+      },
     },
     required: ['steps'],
     additionalProperties: false,
   },
   run: async (args, working) => {
     const steps = (Array.isArray(args.steps) ? args.steps : []).map((s, i) => stepOf(s as Record<string, unknown>, i));
-    const p = await play(steps, working);
+    const p = await play(steps, working, args.grid === true);
     const title = typeof args.crate === 'string' ? args.crate.trim() : '';
     if (!title || !p.takes.length) return report(p);
     const f = newCrate(title, p.takes, session.taken, now());

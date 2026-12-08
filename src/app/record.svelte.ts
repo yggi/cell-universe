@@ -33,6 +33,7 @@ import { seedCuts } from './editor/seeds';
 import { MicRefused, type Refusal } from '../web/recorder/refused';
 import { output } from './output.svelte';
 import { devices } from './devices.svelte';
+import { clocks } from './clock.svelte';
 import { play, stop } from './audio';
 import { remove, retitle } from './pages.svelte';
 import { changes, type By } from './changes.svelte';
@@ -384,6 +385,24 @@ class Recorder {
   /** A take now, whatever the trigger and the release, until stopped or its length. */
   record(on: boolean): void {
     this.setMode(on ? 'direct' : 'preview');
+  }
+
+  /** Whether a take starts on the leading device's Start (or Continue) and stops on its Stop (decision 106). */
+  onClock = $state(false);
+  #offClock: (() => void) | null = null;
+
+  /** A take armed on the clock's run, or not: while the input is open, the leader's Start records and its Stop stops. */
+  armOnClock(on: boolean): void {
+    this.#offClock?.();
+    this.#offClock = null;
+    this.onClock = on;
+    if (!on) return;
+    this.#offClock = clocks.onRun((what) => {
+      if (!this.capture) return;
+      if (what === 'stop') {
+        if (this.mode === 'direct') this.record(false);
+      } else if (this.mode === 'preview') this.record(true);
+    });
   }
 
   /** The rolling buffer's new peaks kept by block, and its picture made again: the last `capacity` frames, oldest first. */

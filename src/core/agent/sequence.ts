@@ -6,6 +6,7 @@
 // done, gathered so the person is asked once, first, or refused before anything is sent.
 import { controlChange14, parameterMessages } from '@yggi/webmidi/core';
 import { IMPACT_WORDS, messageImpact, verdictOf, type Allowance, type Impact, type ImpactClass } from '../devices/impacts';
+import type { Grid } from '../midi/grid';
 import { ownImpact, type DeviceControl, type NamedControl } from '../midi/controls';
 
 /** The most steps one sequence holds, and how long it may run, so one call stays one the person can follow. */
@@ -240,3 +241,21 @@ export function planSequence(steps: readonly SequenceStep[], info: (device: stri
 }
 
 const rank = (e: SequenceEvent) => (e.kind === 'midi' && (e.data[0]! & 0xf0) === 0x80 ? 0 : 1);
+
+/** The quarters a bar of the leader's grid is taken to be, where a sequence on it starts: its meter isn't heard. */
+export const GRID_BAR = 4;
+
+/**
+ * A sequence on the clock's grid (decision 106): each step's `at` and `length` given in quarter notes at the grid's tempo,
+ * made ms; and when it starts, ms on the grid's clock, the grid's first bar of `GRID_BAR` quarters at least `leadMs` after
+ * `nowMs`. The grid's `origin` is its tick 0, in seconds on the same clock.
+ */
+export function onGrid(steps: readonly SequenceStep[], grid: Grid, nowMs: number, leadMs: number): { readonly steps: SequenceStep[]; readonly startMs: number } {
+  const quarterMs = 60_000 / grid.bpm;
+  const ms = (beats: number) => Math.round(beats * quarterMs);
+  const bars = Math.ceil((nowMs + leadMs - grid.origin * 1000) / (quarterMs * GRID_BAR));
+  return {
+    steps: steps.map((s) => ({ ...s, at: ms(s.at), ...('length' in s && s.length !== undefined ? { length: ms(s.length) } : {}) }) as SequenceStep),
+    startMs: grid.origin * 1000 + bars * GRID_BAR * quarterMs,
+  };
+}
