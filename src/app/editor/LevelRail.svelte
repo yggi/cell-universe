@@ -1,24 +1,26 @@
 <script lang="ts" module>
-  /** A point of the hull as the level rail holds it: a fade's knee or a point of the gain envelope. */
+  /** A control point of the hull as the level rail holds it: a slice's edge, locked to its mark, or a point between. */
   export interface RailPoint {
     readonly key: string;
     /** Seconds. */
     readonly at: number;
-    readonly kind: 'in' | 'out' | 'env';
-    /** What it is, said: `Fade in, 120 ms`, `−12.0 dB`. */
+    readonly kind: 'edge' | 'point';
+    /** What it is, said: `silent`, `−12.0 dB`. */
     readonly says: string;
   }
 </script>
 
 <script lang="ts">
-  // The level rail over the waveform (decision 100): the hull's points along the time, each dragged along it and its ×
-  // taking it off; a tap on the rail makes one where it is smartly: near a slice's start a fade in, near its end a fade
-  // out, in between a duck (`hullTap` in core). Their level is dragged on the waveform below. Seconds throughout, on the
-  // pictures' view.
+  // The level rail over the waveform (decisions 100 and 104): the hull's points along the time, a point between edges
+  // dragged along it, an edge shown where it is not at full, each with its × (an edge's sets it back to full); a tap
+  // on the rail makes one smartly: near a slice's start a fade in, near its end a fade out, in between a duck
+  // (`hullTap` in core), each slice without a point saying so in its place. Levels are dragged on the waveform below.
+  // Seconds throughout, on the pictures' view.
   let {
     view,
     duration,
     points,
+    slices = [],
     chosen,
     onadd,
     onmove,
@@ -28,6 +30,8 @@
     view: readonly [number, number];
     duration: number;
     points: readonly RailPoint[];
+    /** The slices with no point shown, s: their hint in their place. */
+    slices?: readonly (readonly [number, number])[];
     chosen?: string | undefined;
     onadd: (at: number) => void;
     onmove: (key: string, at: number) => void;
@@ -69,7 +73,7 @@
     e.preventDefault();
     onmove(p.key, p.at + by * (e.shiftKey ? span / 20 : span / 400));
   }
-  const NAMES = { in: 'Fade in', out: 'Fade out', env: 'Gain point' } as const;
+  const NAMES = { edge: 'Edge level', point: 'Level point' } as const;
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (a pointer's way to shape the hull; the Edit tab has its fields) -->
@@ -85,33 +89,54 @@
   onpointercancel={() => (tap = undefined)}
   title="Tap: a fade in near a slice's start, a fade out near its end, a duck between"
 >
-  <span class="hint" aria-hidden="true">level</span>
+  {#if !slices.length}<span class="label" aria-hidden="true">level</span>{/if}
+  {#each slices as [a, b], i (i)}
+    {@const x0 = Math.max(0, px(a))}
+    {@const x1 = Math.min(width, px(b))}
+    {#if x1 - x0 > 150}
+      <span class="hints" aria-hidden="true" style:left="{x0}px" style:width="{x1 - x0}px"><i>fade in</i><i>gain</i><i>fade out</i></span>
+    {:else if x1 - x0 > 50}
+      <span class="hints" aria-hidden="true" style:left="{x0}px" style:width="{x1 - x0}px"><i>level</i></span>
+    {/if}
+  {/each}
   {#each points as p (p.key)}
     {@const x = px(p.at)}
     {#if x >= -8 && x <= width + 8}
       <div class="pt {p.kind}" class:chosen={chosen === p.key} style:left="{x}px">
-        <div
-          class="knob"
-          role="slider"
-          tabindex="0"
-          aria-label={NAMES[p.kind]}
-          aria-valuemin={0}
-          aria-valuemax={duration}
-          aria-valuenow={p.at}
-          aria-valuetext={p.says}
-          title="{p.says}: drag along the time; its level on the waveform"
-          onpointerdown={(e) => grab(e, p.key)}
-          onpointermove={drag}
-          onpointerup={release}
-          onpointercancel={release}
-          onkeydown={(e) => key(e, p)}
-          onfocus={() => onchoose?.(p.key)}
-        ></div>
+        {#if p.kind === 'point'}
+          <div
+            class="knob"
+            role="slider"
+            tabindex="0"
+            aria-label={NAMES[p.kind]}
+            aria-valuemin={0}
+            aria-valuemax={duration}
+            aria-valuenow={p.at}
+            aria-valuetext={p.says}
+            title="{p.says}: drag along the time; its level on the waveform"
+            onpointerdown={(e) => grab(e, p.key)}
+            onpointermove={drag}
+            onpointerup={release}
+            onpointercancel={release}
+            onkeydown={(e) => key(e, p)}
+            onfocus={() => onchoose?.(p.key)}
+          ></div>
+        {:else}
+          <button
+            type="button"
+            class="knob"
+            aria-label="{NAMES[p.kind]}, {p.says}"
+            title="{p.says}: locked to its mark; its level on the waveform"
+            onpointerdown={(e) => e.stopPropagation()}
+            onpointerup={(e) => e.stopPropagation()}
+            onclick={() => onchoose?.(p.key)}
+          ></button>
+        {/if}
         <button
           type="button"
           class="x"
-          aria-label="Take the {NAMES[p.kind].toLowerCase()} off"
-          title="Take it off"
+          aria-label={p.kind === 'edge' ? 'Set the edge back to full' : 'Take the level point off'}
+          title={p.kind === 'edge' ? 'Back to full' : 'Take it off'}
           onpointerdown={(e) => e.stopPropagation()}
           onpointerup={(e) => e.stopPropagation()}
           onclick={() => onremove(p.key)}
@@ -134,7 +159,22 @@
     background: var(--panel, var(--bg));
     border-bottom: 1px solid var(--line);
   }
-  .hint {
+  .hints {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 10px;
+    pointer-events: none;
+    font: 500 10px/1 var(--sans);
+    color: var(--faint);
+  }
+  .hints i {
+    font-style: normal;
+  }
+  .label {
     position: absolute;
     right: 6px;
     top: 50%;
@@ -164,10 +204,12 @@
     touch-action: none;
     outline: none;
   }
-  .pt.in .knob,
-  .pt.out .knob {
-    border-radius: 50%;
+  .pt.edge .knob {
+    min-height: 0;
+    padding: 0;
+    border-radius: 2px;
     transform: none;
+    cursor: pointer;
   }
   .pt.chosen .knob,
   .knob:focus-visible {

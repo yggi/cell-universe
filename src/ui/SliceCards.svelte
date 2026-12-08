@@ -86,7 +86,8 @@
 
 <div class="cards" class:tagged={!!ontag} bind:this={strip} role="list" aria-label={label}>
   {#each slices as s, i (s.key)}
-    <div class="card {s.standing ?? ''}" class:sel={selected === i} class:off={s.off} class:open={s.open} role="listitem" data-slice={i}>
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (a tap anywhere on a card chooses it; its own buttons do by key) -->
+    <div class="card {s.standing ?? ''}" class:sel={selected === i} class:off={s.off} class:open={s.open} role="listitem" data-slice={i} onclick={() => onchoose?.(i)}>
       <div class="top">
         <button class="play" onclick={() => onplay(i)} aria-label="Hear slice {i + 1}" title="Hear it{i < 9 ? ` (${i + 1})` : ''}" disabled={s.standing === 'gone'}>
           <Glyph shape="play" /><b>{i + 1}</b>
