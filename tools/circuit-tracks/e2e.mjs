@@ -8,7 +8,7 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { CIRCUIT_TRACKS, fakeMidi } from '../fakes/midi.mjs';
+import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -24,7 +24,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(fakeMidi, CIRCUIT_TRACKS);
+  await page.addInitScript(fakeDevices, CIRCUIT_TRACKS);
 
   step('the devices view, the Circuit Tracks found');
   await page.goto(`http://localhost:${port}/#/devices`);

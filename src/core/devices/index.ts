@@ -32,6 +32,7 @@ export * from './device-face';
 export * from './samples';
 export * from './state';
 export * from './model';
+export { soundcardModel } from './soundcard-model';
 export * from './roles';
 export * from './mixer';
 export * from './clock';

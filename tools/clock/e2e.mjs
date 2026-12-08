@@ -1,5 +1,5 @@
 // The clock end to end (decisions 080 and 095), run by hand, not by verify: it needs Chromium and takes about 30 s. A fake
-// Circuit Tracks on Web MIDI (its model on tools/fakes/midi.mjs), every message sent to it kept with its timestamp. The
+// Circuit Tracks on Web MIDI (its model on tools/fakes/devices.mjs), every message sent to it kept with its timestamp. The
 // device is added; on the current setup this computer is made the leader and the Circuit Tracks follows, each said on
 // the graph; the clock is started from the MIDI tab: Start first, then ticks 24 a quarter note at 150 BPM by their
 // timestamps, moved to 100 BPM while it runs with no tick doubled, Stop when stopped, its place kept; then Continued:
@@ -13,7 +13,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CIRCUIT_TRACKS, fakeMidi } from '../fakes/midi.mjs';
+import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
 
 const fileOf = (page, end) =>
   page.evaluate(async (end) => {
@@ -67,7 +67,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(fakeMidi, CIRCUIT_TRACKS);
+  await page.addInitScript(fakeDevices, CIRCUIT_TRACKS);
   // every message sent kept with its timestamp, as the device would hear it
   await page.addInitScript(() => {
     const was = navigator.requestMIDIAccess;

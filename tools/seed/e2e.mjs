@@ -1,7 +1,7 @@
 // The seed and its tools end to end (decision 049), run by hand, not by verify: it needs Chromium and takes about 30 s.
 // The seed is added from the palette and its crate opened; a recording and a score of it open; the arpeggiator's page
 // runs it over the chords, and its result is saved as a score; the arpeggio written in cells runs over them in cells' worker (decision 059); then a fake Circuit Tracks (its model on
-// tools/fakes/midi.mjs) is added, and its Synth 2 auditioned over the bassline and the arpeggio: notes on Synth 2's channel.
+// tools/fakes/devices.mjs) is added, and its Synth 2 auditioned over the bassline and the arpeggio: notes on Synth 2's channel.
 // Before that, the bassline's page heard through cells' bass with no synth offered, and cells' bass and kit (decision 052): the bassline and a drum score rendered through each in cells' worker,
 // and a buffer of sound started.
 // SHOTS=<dir> keeps pictures.
@@ -9,7 +9,7 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { CIRCUIT_TRACKS, fakeMidi } from '../fakes/midi.mjs';
+import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -25,7 +25,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(fakeMidi, CIRCUIT_TRACKS);
+  await page.addInitScript(fakeDevices, CIRCUIT_TRACKS);
   await page.addInitScript(() => {
     // a desktop's outputs, named, so the app chooses among them (decision 046): headless Chromium lists none, and where
     // none is listed the system chooses and the audio tab offers no choice (cell-universe#182)
