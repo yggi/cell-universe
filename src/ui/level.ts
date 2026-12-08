@@ -2,6 +2,8 @@
 // height, linear in amplitude below it and in decibels above it up to `TOP` dB at the top; a level near full snaps to
 // it. A level is in dB as shown, the overall gain in it; `-Infinity` is silence.
 
+import { dbSaid } from './levels';
+
 /** Where full stands, from the foot, as a fraction of the height. */
 export const FULL = 0.7;
 /** The loudest the hull is drawn, dB. */
@@ -25,4 +27,4 @@ export function levelAt(h: number): number {
 }
 
 /** A level said: `−6.0 dB`, `+3.0 dB`, `silent`, `100 %`. */
-export const said = (db: number) => (db === -Infinity ? 'silent' : Math.abs(db) < 0.05 ? '100 %' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`);
+export const said = (db: number) => (db === -Infinity ? 'silent' : Math.abs(db) < 0.05 ? '100 %' : dbSaid(db));

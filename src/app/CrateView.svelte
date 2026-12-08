@@ -6,8 +6,9 @@
   import { KEPT_ORDERS, orderOf, ORDERS, type CratePage, type LibraryPage, type Order } from '../core';
   import AtlasLens from './AtlasLens.svelte';
   import { dialogs } from './dialogs.svelte';
-  import { KIND_ORDER, pluralOf, lengthOf, seconds } from './kinds';
+  import { KIND_ORDER, pluralOf, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
+  import TabList from '../ui/TabList.svelte';
   import { addToCrate, crateable, setMembers, sortCrate } from './organize.svelte';
   import { session } from './session.svelte';
   import { selection } from './selection.svelte';
@@ -129,15 +130,16 @@
 </div>
 
 {#if present.length > 1}
-  <div class="tabs" role="tablist" aria-label="Kinds">
-    <button role="tab" aria-selected={!only} onclick={() => (only = null)}>All <span class="num">{members.length}</span></button>
-    {#each present as k (k)}
-      <button role="tab" aria-selected={only === k} onclick={() => (only = k)}>
-        <KindTag kind={k} />
-        {pluralOf(k)} <span class="num">{members.filter((m) => get(m)?.kind === k).length}</span>
-      </button>
-    {/each}
-  </div>
+  <TabList
+    tabs={[{ id: '*', label: 'All', count: members.length }, ...present.map((k) => ({ id: k, label: pluralOf(k), count: members.filter((m) => get(m)?.kind === k).length }))]}
+    value={only ?? '*'}
+    label="Kinds"
+    onselect={(id) => (only = id === '*' ? null : id)}
+  >
+    {#snippet tab(t)}
+      {#if t.id !== '*'}<KindTag kind={t.id as PageKind} />{/if}{t.label} <span class="num tally">{t.count}</span>
+    {/snippet}
+  </TabList>
 {/if}
 
 <SelectionBar />
@@ -235,21 +237,7 @@
   .tools select {
     min-height: 34px;
   }
-  .tabs button[aria-selected='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .tabs {
-    display: flex;
-    gap: 0.3rem;
-    flex-wrap: wrap;
-  }
-  .tabs button {
-    min-height: 30px;
-    font-size: 0.8rem;
-    gap: 0.4rem;
-  }
-  .tabs .num {
+  .tally {
     color: var(--faint);
   }
   .empty {

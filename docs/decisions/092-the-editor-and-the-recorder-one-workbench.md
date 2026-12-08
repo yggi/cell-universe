@@ -25,7 +25,7 @@ The editor's New was green as decision 089 keeps a safe New, and the recorder's 
    While the stage is live (armed or playing) it carries the hairline on its top edge; while it records, a red one. On a phone the foot's two sides flow as one row that wraps.
 
 2. **The parts it is made of are the ui layer's** (decision 061: Svelte alone, `--cell-ui-*` tokens):
-   - `Tabs`: a tablist moved through by the arrows, Home and End, with a count and a hot count, over a pane of a fixed height;
+   - `Tabs`: a tablist moved through by the arrows, Home and End, with a count and a hot count, over a pane of a fixed height; its row alone is `TabList`, which a view whose tabs choose what a list below shows uses bare (a patch's pages, a composer's slots, a crate's kinds, a bundle's lists, the setup shown), with a tab's own content and what sits at the row's end;
    - `Popover`: one open at a time, closed by a tap elsewhere or by Escape, which leaves the sheet open;
    - `KeyList`: the keys and what they do;
    - `Field`: a name, its value beside it, a dot where it differs from what is kept, and an optional switch before it;
