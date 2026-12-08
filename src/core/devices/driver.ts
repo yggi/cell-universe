@@ -8,6 +8,7 @@
 
 import type { TrackSpec } from '../audio/tracks';
 import type { DeviceDocument } from './documents';
+import type { Release } from './releases';
 import type { DeviceLook } from './look';
 import type { PadHeld } from './drums';
 import type { HostApi } from './host';
@@ -203,6 +204,8 @@ export interface Driver {
   readonly documents?: readonly DeviceDocument[];
   /** The maker's page for it, its downloads and support: where a document is looked for when its address fails, and its firmware updater. */
   readonly support?: string;
+  /** The releases of its firmware lines its maker announced (`releases.ts`): an update checked against them, their files kept. */
+  readonly releases?: readonly Release[];
   /** Its other MIDI ports (decision 081): known as its, so none is listed as a stranger, and none spoken to. */
   readonly siblings?: readonly SiblingPorts[];
   /**

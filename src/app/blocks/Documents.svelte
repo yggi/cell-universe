@@ -6,6 +6,7 @@
   import { documentFiles, documentPage, driverOf, type DeviceDocument, type DevicePage } from '../../core';
   import { sha256 } from '../../web/codec';
   import { change } from '../changes.svelte';
+  import { chosen, fetchOrOpen, openedWords } from '../fetch-file';
   import { pageHref } from '../route.svelte';
   import { now, session } from '../session.svelte';
 
@@ -25,31 +26,15 @@
     });
 
   async function fetchIt(d: DeviceDocument) {
-    try {
-      const res = await fetch(d.url, { mode: 'cors' });
-      if (!res.ok) throw new Error(`${res.status}`);
-      await keep(d, new Uint8Array(await res.arrayBuffer()));
-    } catch {
-      // refused (the maker's server, a proxy, the network): the document opened to be downloaded, else the maker's page
-      // without `noopener`, whose window.open answers null either way: whether it opened is the question
-      const tab = window.open(d.url, '_blank');
-      if (tab) tab.opener = null;
-      const there = tab ? undefined : lookup(d);
-      if (there) window.open(there, '_blank');
-      waiting = { ...waiting, [d.id]: true };
-      session.said = tab
-        ? `${d.title} could not be fetched here: download it in the tab just opened, then choose the file.`
-        : there
-          ? `${d.title} would not open: look for it on its maker's page, then choose the downloaded file.`
-          : `${d.title} could not be fetched or opened: ${d.url}`;
-    }
+    const got = await fetchOrOpen(d.url, lookup(d));
+    if ('bytes' in got) return void (await keep(d, got.bytes));
+    waiting = { ...waiting, [d.id]: true };
+    session.said = openedWords(d.title, d.url, got.opened);
   }
 
   async function takeIn(d: DeviceDocument, input: HTMLInputElement) {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    if (await keep(d, new Uint8Array(await file.arrayBuffer()), `downloaded by hand from ${d.url} as ${file.name}`)) waiting = { ...waiting, [d.id]: false };
+    const file = await chosen(input);
+    if (file && (await keep(d, file.bytes, `downloaded by hand from ${d.url} as ${file.name}`))) waiting = { ...waiting, [d.id]: false };
   }
 </script>
 

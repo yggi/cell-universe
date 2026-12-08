@@ -1,5 +1,5 @@
 // What a page shows in the centre by what it is (decision 037): a recording's editor, a score, a trace, a crate's members,
-// a bundle's slots, a snapshot; a device's state, what is on it unless its driver shows it, what is for it, its remote control while it is
+// a bundle's slots, a snapshot, a kept PDF read; a device's state, what is on it unless its driver shows it, what is for it, its remote control while it is
 // online, its named controls. A driver adds its own (`src/app/drivers/`).
 import { driverOf, isItem, isMultitrack, isSnapshot, isWav, speaksMidi, type ItemPage } from '../../core';
 import Documents from '../blocks/Documents.svelte';
@@ -12,6 +12,7 @@ import SetupBlock from '../blocks/SetupBlock.svelte';
 import SnapshotBlock from '../blocks/SnapshotBlock.svelte';
 import BundleView from '../BundleView.svelte';
 import CrateView from '../CrateView.svelte';
+import PdfView from '../PdfView.svelte';
 import MixerView from '../MixerView.svelte';
 import DeviceControls from '../DeviceControls.svelte';
 import DevicePanel from '../DevicePanel.svelte';
@@ -54,6 +55,14 @@ export const bodies: Provider = {
     block({ id: 'crate', on: 'page', order: 10, when: (s) => s.page.kind === 'crate', component: CrateView, props: page }),
     block({ id: 'mixer', on: 'page', order: 9, when: (s) => s.page.kind === 'bundle' && !isSnapshot(s.page) && isMultitrack(s.page), component: MixerView, props: page }),
     block({ id: 'bundle', on: 'page', order: 10, when: (s) => s.page.kind === 'bundle' && !isSnapshot(s.page), component: BundleView, props: page }),
+    block({
+      id: 'pdf',
+      on: 'page',
+      order: 10,
+      when: (s) => s.page.kind === 'data' && 'attachment' in s.page && /\.pdf$/i.test(String(s.page.attachment ?? '')),
+      component: PdfView,
+      props: page,
+    }),
     block({ id: 'snapshot', on: 'page', order: 10, when: (s) => isSnapshot(s.page), component: SnapshotBlock, props: page }),
     block({ id: 'device', on: 'page', order: 0, compact: true, when: (s) => s.page.kind === 'device', component: DevicePanel, props: (s, compact) => ({ page: s.page, compact }) }),
     block({
