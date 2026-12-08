@@ -13,17 +13,24 @@ import {
   scorePartsOf,
   secondsAt,
   slug,
-  writeMidi,
   writePage,
   isItem,
+  PEAK_BLOCK,
+  peaksOfWav,
+  samplePages,
   PERFORM_ENGINE,
+  PERFORMANCE_TAG,
   type ItemPage,
   type MidiFile,
   type Performance,
   type ScorePart,
   type YamlValue,
 } from '../core';
-import { throughOf } from '../web/cells/client';
+import type { CellsVoice } from '../core/cells/perform';
+import { instrumentOf } from '../core/cells/through';
+import { performOf, type Sounds } from '../web/cells/client';
+import { sha256 } from '../web/codec';
+import { keepPeaks } from '../web/peaks';
 import { output as audioOutput } from './audio';
 import { clocks, scoreBpm } from './clock.svelte';
 import { keep, type Plan } from './changes.svelte';
@@ -141,14 +148,34 @@ function where(used: readonly AuditionTarget[]): string {
   return places.length <= 2 ? places.join(' and ') : `${places.length} voices`;
 }
 
-/** Plays a score as performed, every voice together; settles once it has begun, or throws why not. */
-export async function perform(file: MidiFile, performed: Performance, said: { key: string; title: string; page?: string }): Promise<void> {
-  const p = followed(file, performed);
+/** A performance's voices on instruments of cells, as cells takes them (decision 105): each part moved, on its instrument's id, a kit's parts its drums. */
+interface CellsVoicing {
+  readonly voices: CellsVoice[];
+  readonly pages: { name: string; text: string }[];
+  readonly sounds: Record<string, Uint8Array>;
+  readonly problems: string[];
+}
+
+async function cellsVoice(into: CellsVoicing, target: AuditionTarget, f: MidiFile, knobs: Readonly<Record<string, number>> | undefined): Promise<void> {
+  const text = await target.cells!();
+  const instrument = instrumentOf(text);
+  if (!instrument) return void into.problems.push(`${target.label} names no instrument of cells.`);
+  if (!into.pages.some((x) => x.name === target.id)) {
+    into.pages.push({ name: target.id, text });
+    const { sounds, problems } = await soundsFor(text);
+    Object.assign(into.sounds, sounds);
+    into.problems.push(...problems);
+  }
+  into.voices.push({ notes: f.notes, instrument, drums: target.role === 'drums', ...(knobs ? { knobs } : {}) });
+}
+
+/** A performance's parts sorted: those a device or this browser plays, timed, and those cells renders, as one piece. */
+async function voicesOf(file: MidiFile, p: Performance) {
   const list = declared();
   const parts = scorePartsOf(file);
   const out: Part[] = [];
-  const renders: Promise<Uint8Array>[] = [];
   const used: AuditionTarget[] = [];
+  const cellsVoices: CellsVoicing = { voices: [], pages: [], sounds: {}, problems: [] };
   for (const v of p.voicings) {
     const part = parts.find((x) => x.id === v.part);
     const target = list.find((t) => t.id === v.to);
@@ -156,9 +183,7 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
     used.push(target);
     const f = moved(partFile(file, part), p.transpose + (v.transpose ?? 0));
     if (target.cells) {
-      const micros = f.tempos[0] ? Math.round(f.tempos[0].micros / p.tempo) : undefined;
-      const bytes = writeMidi({ ppq: f.ppq, ...(micros ? { micros } : {}), notes: f.notes, end: file.end });
-      renders.push(target.cells().then(async (text) => (await throughOf(bytes, text, undefined, (await soundsFor(text)).sounds)).wav));
+      await cellsVoice(cellsVoices, target, f, v.knobs);
       continue;
     }
     const notes = timed(f, p.tempo, p.swing);
@@ -170,18 +195,68 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
       out.push({ notes: sent, output: o });
     }
   }
+  return { out, used, cellsVoices };
+}
+
+/** The cells voices rendered by cells as one piece, at the performance's tempo; for `seconds`, or cells' own window. */
+function renderVoices(file: MidiFile, p: Performance, c: CellsVoicing, title: string, seconds?: number) {
+  const micros = Math.round((file.tempos[0]?.micros ?? 500000) / p.tempo);
+  // (a snapshot: a voice's knobs are the view's state, which a worker's message can't clone)
+  const performance = $state.snapshot({ ppq: file.ppq, micros, ...(file.meters[0] ? { meter: file.meters[0] } : {}), end: file.end, title, voices: c.voices });
+  return performOf(performance, c.pages, seconds, c.sounds as Sounds);
+}
+
+/** Plays a score as performed, every voice together; settles once it has begun, or throws why not. */
+export async function perform(file: MidiFile, performed: Performance, said: { key: string; title: string; page?: string }): Promise<void> {
+  const p = followed(file, performed);
+  const { out, used, cellsVoices } = await voicesOf(file, p);
   if (!used.length) throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
   playback.setLoop(p.loop);
   playback.prepare(said.key);
   try {
     const { context } = audioOutput();
-    const wavs = await Promise.all(renders);
+    // every voice of cells' in one render, so its instruments share one piece and one clock (decision 105)
+    const wavs = cellsVoices.voices.length ? [(await renderVoices(file, p, cellsVoices, said.title)).wav] : [];
     const buffers = await Promise.all(wavs.map((w) => context.decodeAudioData(w.slice().buffer as ArrayBuffer)));
     if (playback.preparing !== said.key) return; // stopped while it rendered
     playParts(out, { ...said, kind: 'performance', through: where(used) }, lengthOf(file, p.tempo), buffers, scoreBpm(file.tempos[0]?.micros, p.tempo));
   } finally {
     if (playback.preparing === said.key) playback.prepare(null);
   }
+}
+
+/**
+ * A performance's voices of cells rendered to a recording (decision 105), headless and whole: its length at its tempo,
+ * the rest rings out; a part on a device or this browser isn't in it, and the note says which. Its source is the score.
+ */
+export async function renderPerformance(file: MidiFile, p: Performance, score: string, title: string): Promise<string | undefined> {
+  let at: string | undefined;
+  await session.task(`Rendering ${title}…`, async () => {
+    const { used, cellsVoices } = await voicesOf(file, { ...p, loop: false });
+    if (!cellsVoices.voices.length) throw new Error('No voice of it is an instrument of cells: only those render.');
+    const left = used.filter((t) => !t.cells).map((t) => `${t.group} ${t.label}`);
+    const r = await renderVoices(file, p, cellsVoices, title, lengthOf(file, p.tempo));
+    const said = [...cellsVoices.problems, ...r.diagnostics];
+    const got = await samplePages(
+      { name: `${title}.wav`, bytes: r.wav },
+      {
+        dir: 'recordings/rendered',
+        sha256,
+        added: now(),
+        tags: ['rendered', 'cells', PERFORMANCE_TAG],
+        title,
+        source: `[[${score}]]`,
+        note: `[[${score}]] performed on instruments of cells and rendered by cells: ${r.seconds.toFixed(2)} s, peak ${r.peakDb.toFixed(1)} dBFS.${left.length ? ` Left out, played elsewhere: ${[...new Set(left)].join(', ')}.` : ''}${said.length ? ` cells said: ${said.slice(0, 5).join('; ')}.` : ''}`,
+        taken: session.taken,
+      },
+    );
+    if ('problem' in got) throw new Error(got.problem);
+    const peaks = peaksOfWav(r.wav);
+    if (!('problem' in peaks) && peaks.block === PEAK_BLOCK) await keepPeaks(session.store!, got.hash, peaks);
+    await keep({ say: `${title} rendered: ${r.seconds.toFixed(2)} s.`, write: got.files });
+    at = got.files[1]!.path.replace(/\.md$/, '');
+  });
+  return at;
 }
 
 /** A performance at the leader's tempo while a device leads and is heard with one (decision 080), else as it is. */

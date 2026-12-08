@@ -1,0 +1,115 @@
+/**
+ * The seed's instruments of cells (decision 105): each a cells fragment, its block the instrument itself, its head the
+ * voice, its optional parameters its knobs (cells' decision 067: a signature is a panel), each a share from 0 to 1 at a
+ * default where it sounds as meant. Built for performances: a part plays on any of them absolute (`loop=C4` on the copy a
+ * performance takes), each keeps its own register as its `loop=` (its key 0), and each knob changes its sound at its two
+ * ends. The kit is a collection of the seed's drum recordings on General MIDI's keys, by their hashes (decision 071).
+ * Written as text here and read by cells; nothing here parses it. Pure.
+ */
+
+/** A seed instrument: its page's slug, its fragment's id, its title and tags, what it is, and its cells text. */
+export interface SeedInstrumentPage {
+  readonly slug: string;
+  readonly id: string;
+  readonly title: string;
+  readonly tags: readonly string[];
+  readonly about: string;
+  /** The seed score its audition plays by default. */
+  readonly plays: string;
+  readonly text: string;
+}
+
+const lines = (...l: string[]) => l.join('\n');
+/** Where the seed's instruments sit in cells' style space: its centre, for every style (cells' decision 089 asks a place). */
+const POINT = '&(map=style sync=.5 harm=.5 bite=.5 mood=.5)';
+
+export const SEED_PITCHED: readonly SeedInstrumentPage[] = [
+  {
+    slug: 'saw-bass',
+    id: 'seed_saw_bass',
+    title: 'Saw bass',
+    tags: ['audition', 'bass'],
+    plays: 'bassline-root-fifth',
+    about: 'A saw through a resonant low-pass that closes on every note. Its knobs: `cutoff` (where the filter opens to, 60 Hz to 3 kHz) and `res` (its resonance). It sits at C2.',
+    text: lines(
+      `&bass from (&cutoff, &res) style=${POINT}`,
+      '&bass s=saw loop=C2 lpf=60..3000 * &cutoff * &contour lpq=1..18 * &res env=&(map=adsr .004 .25 .6 .08)',
+      '&contour map=adsr .003 .3 .35 .08',
+      '&cutoff .4',
+      '&res .3',
+    ),
+  },
+  {
+    slug: 'square-lead',
+    id: 'seed_square_lead',
+    title: 'Square lead',
+    tags: ['audition', 'lead'],
+    plays: 'melody-a-minor',
+    about:
+      'A square wave through a low-pass, with an echo. Its knobs: `cutoff` (300 Hz to 8 kHz) and `echo` (how much goes to the echo, three sixteenths at 120 BPM). It sits at C4.',
+    text: lines(
+      `&lead from (&cutoff, &echo) style=${POINT}`,
+      '&lead s=square loop=C4 lpf=300..8000 * &cutoff lpq=2 env=&(map=adsr .01 .2 .6 .2) delay=0..0.6 * &echo delaytime=.375 delayfeedback=.4',
+      '&cutoff .6',
+      '&echo .3',
+    ),
+  },
+  {
+    slug: 'soft-pad',
+    id: 'seed_soft_pad',
+    title: 'Soft pad',
+    tags: ['audition', 'pad'],
+    plays: 'chords-am-f-c-g',
+    about: 'A saw with a slow swell through a low-pass, in a room. Its knobs: `cutoff` (200 Hz to 5 kHz) and `attack` (10 ms to 2 s). It sits at C3.',
+    text: lines(
+      `&pad from (&cutoff, &attack) style=${POINT}`,
+      '&pad s=saw loop=C3 lpf=200..5000 * &cutoff env=&swell room=.4',
+      '&swell map=adsr attack=.01..2 * &attack decay=.5 sustain=.8 release=.8',
+      '&cutoff .5',
+      '&attack .3',
+    ),
+  },
+  {
+    slug: 'fm-piano',
+    id: 'seed_fm_piano',
+    title: 'FM piano',
+    tags: ['audition', 'keys'],
+    plays: 'arpeggio-broken-chords',
+    about:
+      'A sine with a frequency-modulated strike that dies away, as a piano’s does. Its knobs: `tone` (how bright the strike, the modulation’s index from 0 to 8) and `decay` (300 ms to 3 s). It sits at C4.',
+    text: lines(
+      `&piano from (&tone, &decay) style=${POINT}`,
+      '&piano s=sine loop=C4 fm=&hammer index=0..8 * &tone env=&strike',
+      '&hammer s=sine ratio=1',
+      '&strike map=adsr attack=.002 decay=.3..3 * &decay sustain=0 release=.3',
+      '&tone .4',
+      '&decay .5',
+    ),
+  },
+];
+
+/** The kit's members: a seed drum recording's slug on General MIDI's key, by the short name cells' import writes for it. */
+export const SEED_KIT_MEMBERS: readonly { readonly name: string; readonly note: number; readonly recording: string }[] = [
+  { name: 'bd', note: 36, recording: 'kick' },
+  { name: 'rim', note: 37, recording: 'rim' },
+  { name: 'sd', note: 38, recording: 'snare' },
+  { name: 'cp', note: 39, recording: 'clap' },
+  { name: 'lt', note: 41, recording: 'low-tom' },
+  { name: 'hh', note: 42, recording: 'closed-hat' },
+  { name: 'oh', note: 46, recording: 'open-hat' },
+  { name: 'ht', note: 48, recording: 'high-tom' },
+  { name: 'cb', note: 56, recording: 'cowbell' },
+];
+
+/** The kit: each member a voice playing its recording as recorded (`root=` its own pitch), named by the recording's hash. */
+export function seedKit(hashOf: (recording: string) => string): SeedInstrumentPage {
+  return {
+    slug: 'seed-kit',
+    id: 'seed_kit',
+    title: 'Seed kit',
+    tags: ['audition', 'drums'],
+    plays: 'drums-breakbeat',
+    about: `The seed’s ${SEED_KIT_MEMBERS.length} drum recordings on General MIDI’s keys, each played as recorded; a drum it lacks is taken from cells’ General MIDI kit.`,
+    text: lines(`* from style=${POINT}`, ...SEED_KIT_MEMBERS.map((m) => `&${m.name} note=${m.note} s=sound(${hashOf(m.recording)}) oneshot=1`)),
+  };
+}

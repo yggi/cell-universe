@@ -3,14 +3,29 @@
   // moved by an interval; each part on as many voices as the person adds (a device's voice, an instrument of cells', this
   // browser), each voice moved by semitones of its own; the output the rendered ones are heard on; and the performance
   // kept as a page, a kept one recalled or changed to this. What a score's page was last performed as is kept in this
-  // browser. Changed while it plays, it plays again as changed.
+  // browser. Changed while it plays, it plays again as changed. A voice on an instrument of cells shows its knobs (its
+  // signature's shares, decision 105), and the voices of cells render to a recording, whole.
   import { TRANSPOSE_STEPS, bpm, intervalName, performanceOf, samePerformance, scorePartsOf, type ItemPage, type MidiFile, type Performance, type ScorePart } from '../core';
   import Slider from '../ui/Slider.svelte';
   import Transpose from '../ui/Transpose.svelte';
   import Icon from './Icon.svelte';
   import OutputPicker from './OutputPicker.svelte';
   import { clocks } from './clock.svelte';
-  import { armed, keepPerformance, lastPerformance, openPerformance, perform, performancesOf, savePerformance, updatePerformance, voiceFor } from './perform.svelte';
+  import type { Knob } from '../core/cells/perform';
+  import { panelOfPage } from '../web/cells/client';
+  import {
+    armed,
+    keepPerformance,
+    lastPerformance,
+    openPerformance,
+    perform,
+    performancesOf,
+    renderPerformance,
+    savePerformance,
+    updatePerformance,
+    voiceFor,
+  } from './perform.svelte';
+  import { route } from './route.svelte';
   import { playback } from './playback.svelte';
   import Readhead from './Readhead.svelte';
   import TargetPicker from './TargetPicker.svelte';
@@ -67,13 +82,52 @@
     if (to) set({ ...perf, voicings: [...perf.voicings, { part: part.id, to: to.id }] });
   }
   const removeVoice = (i: number) => set({ ...perf, voicings: perf.voicings.filter((_, j) => j !== i) });
-  const changeVoice = (i: number, change: Partial<{ to: string; transpose: number }>) =>
+  const changeVoice = (i: number, change: Partial<{ to: string; transpose: number; knobs: Readonly<Record<string, number>> }>) =>
     set({
       ...perf,
-      voicings: perf.voicings.map((v, j) =>
-        j === i ? { part: v.part, to: change.to ?? v.to, ...((change.transpose ?? v.transpose) ? { transpose: change.transpose ?? v.transpose } : {}) } : v,
-      ),
+      voicings: perf.voicings.map((v, j) => {
+        if (j !== i) return v;
+        const to = change.to ?? v.to;
+        const transpose = change.transpose ?? v.transpose;
+        // (another instrument has another panel: its knobs start at its defaults)
+        const knobs = to === v.to ? (change.knobs ?? v.knobs) : undefined;
+        return { part: v.part, to, ...(transpose ? { transpose } : {}), ...(knobs && Object.keys(knobs).length ? { knobs } : {}) };
+      }),
     });
+
+  // each instrument of cells' panel, read by cells once a voice is on it (decision 105)
+  let panels = $state<Readonly<Record<string, readonly Knob[]>>>({});
+  $effect(() => {
+    for (const v of perf.voicings) {
+      const t = targetOf(v.to);
+      if (!t?.cells || t.id in panels) continue;
+      panels = { ...panels, [t.id]: [] };
+      void t
+        .cells()
+        .then((text) => panelOfPage(t.id, text))
+        .then((p) => (panels = { ...panels, [t.id]: p.knobs }))
+        .catch(() => {});
+    }
+  });
+  const knobOf = (v: { knobs?: Readonly<Record<string, number>> }, k: Knob) => v.knobs?.[k.name] ?? k.value;
+  const turn = (i: number, v: { knobs?: Readonly<Record<string, number>> }, k: Knob, x: number) => changeVoice(i, { knobs: { ...(v.knobs ?? {}), [k.name]: x } });
+
+  const ofCells = $derived(perf.voicings.some((v) => !!targetOf(v.to)?.cells));
+  let rendering = $state(false);
+  async function renderIt() {
+    const score = page?.name ?? (preset?.source && 'page' in preset.source ? preset.source.page : undefined);
+    if (!score) return;
+    problem = '';
+    rendering = true;
+    try {
+      const at = await renderPerformance(file, perf, score, naming.trim() || preset?.title || `${page?.title ?? title}, performed`);
+      if (at) route.go('recordings', at);
+    } catch (e) {
+      problem = e instanceof Error ? e.message : String(e);
+    } finally {
+      rendering = false;
+    }
+  }
   function toggle(part: ScorePart, on: boolean) {
     if (on) addVoice(part);
     else set({ ...perf, voicings: perf.voicings.filter((v) => v.part !== part.id) });
@@ -180,6 +234,12 @@
                     label="{p.label} on this voice, transposed"
                     onchange={(t) => changeVoice(i, { transpose: t })}
                   />{/if}
+                {#each panels[v.to] ?? [] as k (k.name)}
+                  <label class="knob" title="{k.name}: {Math.round(knobOf(v, k) * 100)} %, at rest {Math.round(k.value * 100)} %">
+                    <span class="soft small">{k.name}</span>
+                    <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {k.name}" oninput={(x) => turn(i, v, k, x)} />
+                  </label>
+                {/each}
                 <button type="button" class="ghost icon" aria-label="Take this voice off {p.label}" onclick={() => removeVoice(i)}><Icon name="close" /></button>
               </span>
             {/each}
@@ -190,6 +250,12 @@
     </tbody>
   </table>
   {#if rendered}<p class="row"><OutputPicker /></p>{/if}
+  {#if ofCells && (page || preset)}
+    <p class="row">
+      <button type="button" onclick={renderIt} disabled={rendering} aria-busy={rendering}><Icon name="import" />{rendering ? 'Rendering…' : 'Render to a recording'}</button>
+      <span class="soft small">Its voices of cells, whole, rendered by cells into a recording; a device’s or this browser’s are left out.</span>
+    </p>
+  {/if}
 
   {#if page || preset}
     <div class="row presets">
@@ -296,6 +362,14 @@
   }
   .add {
     color: var(--soft);
+  }
+  .knob {
+    display: inline-flex;
+    gap: 0.25rem;
+    align-items: center;
+  }
+  .knob :global(input[type='range']) {
+    width: 5rem;
   }
   button[aria-pressed='true'] {
     border-color: var(--accent);

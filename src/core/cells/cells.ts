@@ -112,6 +112,14 @@ export function layerOf(pages: readonly { readonly name: string; readonly text: 
   return problems.length ? { layer: EMPTY_LAYER, left: [...left, ...problems], pageOf: new Map() } : { layer, left, pageOf };
 }
 
+/** A layer with pages' fragments filed beside it, where it lacks their ids: an instrument a request names is heard though the layer was filed before it was written. */
+export function withPages(layer: LearnedLayer | undefined, pages: readonly { readonly name: string; readonly text: string }[]): LearnedLayer {
+  const base = layer ?? EMPTY_LAYER;
+  const has = new Set(base.filed.map((f) => f.fragment.id));
+  const more = layerOf(pages).layer.filed.filter((f) => !has.has(f.fragment.id));
+  return more.length ? { ...base, filed: [...base.filed, ...more] } : base;
+}
+
 /** Every fragment cells knows: the seed's, a document's parts, then the person's, as cells lists them. */
 export const entriesOf = (layer: LearnedLayer): readonly CatalogueEntry[] => catalogue(layer);
 
