@@ -16,6 +16,7 @@ export const VIEWS = [
   { id: 'repositories', label: 'Repositories', group: 'Hold' },
   { id: 'data', label: 'Data & notes', group: 'Hold' },
   { id: 'tags', label: 'Tags', group: 'Hold' },
+  { id: 'folders', label: 'Folders', group: 'Hold' },
   { id: 'compose', label: 'Compose a pack', group: 'Do' },
   { id: 'import', label: 'Import', group: 'Do' },
   { id: 'record', label: 'Record', group: 'Do' },
@@ -59,7 +60,7 @@ class Route {
     const name = cut < 0 ? rest : rest.slice(0, cut);
     this.page = name.length ? name.join('/') : null;
     this.part = cut < 0 ? null : [rest[cut]!.slice(1), ...rest.slice(cut + 1)].join('/') || null;
-    if (this.page && this.view !== 'tags') this.recent = [this.page, ...this.recent.filter((p) => p !== this.page)].slice(0, 8);
+    if (this.page && this.view !== 'tags' && this.view !== 'folders') this.recent = [this.page, ...this.recent.filter((p) => p !== this.page)].slice(0, 8);
   }
 
   go(view: View, page: string | null = null, part: string | null = null): void {

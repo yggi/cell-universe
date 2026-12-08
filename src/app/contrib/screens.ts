@@ -15,6 +15,7 @@ import Soundcheck from '../Soundcheck.svelte';
 import { kindsOf } from '../kinds';
 import { route, VIEWS } from '../route.svelte';
 import TagsView from '../TagsView.svelte';
+import FolderView from '../FolderView.svelte';
 import { action, type Provider, type Screen } from './types';
 
 export const screens: Provider = {
@@ -25,6 +26,7 @@ export const screens: Provider = {
     { view: 'record', component: Record, early: true, owns: true },
     { view: 'midi', component: MidiLogView, early: true, owns: true },
     { view: 'tags', component: TagsView, owns: true },
+    { view: 'folders', component: FolderView, owns: true },
     { view: 'compose', component: Composer, owns: true },
     { view: 'devices', component: Devices },
     { view: 'setups', component: Setups },

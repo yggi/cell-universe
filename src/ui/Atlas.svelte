@@ -26,6 +26,11 @@
     type Frame,
     held,
     layout,
+    slackened,
+    SLACK,
+    stretched,
+    zoomStretched,
+    type Stretch,
     toScreen,
     marginOf,
     NARROW,
@@ -35,7 +40,6 @@
     wavePath,
     WHOLE,
     wordOf,
-    zoomAbout,
     type AtlasPoint,
     type Item,
     type Shape,
@@ -87,6 +91,42 @@
   let w = $state(0);
   let h = $state(0);
   let view = $state<View>(WHOLE);
+  // how far the person pulled the view past its bounds (zoomed out past the whole, in past the deepest, panned past an
+  // edge): drawn as a rubber band gives, and let go back once they stop pulling
+  let stretch = $state.raw<Stretch>(SLACK);
+  const drawn = $derived(stretched(view, stretch, w, h));
+  const LET_GO_MS = 320;
+  let letting = 0;
+  let resting: ReturnType<typeof setTimeout> | undefined;
+  function pull(s: Stretch): void {
+    cancelAnimationFrame(letting);
+    clearTimeout(resting);
+    stretch = s;
+  }
+  function letGo(after = 0): void {
+    clearTimeout(resting);
+    if (stretch === SLACK) return;
+    if (after) {
+      resting = setTimeout(() => letGo(), after);
+      return;
+    }
+    const from = stretch;
+    const t0 = performance.now();
+    cancelAnimationFrame(letting);
+    const step = (ms: number) => {
+      const t = Math.min(1, Math.max(0, (ms - t0) / LET_GO_MS));
+      stretch = t < 1 ? slackened(from, 1 - (1 - t) ** 3) : SLACK;
+      if (t < 1) letting = requestAnimationFrame(step);
+    };
+    letting = requestAnimationFrame(step);
+  }
+  /** The view zoomed by `f` about a point, what goes past its bounds pulled as a stretch. */
+  function zoomTo(from: View, was: Stretch, f: number, cx: number, cy: number): void {
+    const z = zoomStretched(from, was, f, cx, cy, w, h);
+    view = z.view;
+    pull(z.stretch.k === 1 && !z.stretch.dx && !z.stretch.dy ? SLACK : z.stretch);
+  }
+  $effect(() => () => (cancelAnimationFrame(letting), clearTimeout(resting)));
   let tickTool = $state(false);
   let brush = $state<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   let hover = $state<{ p: AtlasPoint; x: number; y: number } | null>(null);
@@ -176,7 +216,7 @@
       const [fx, fy] = focus ?? [w / 2, h / 2];
       const far = Math.max(1, Math.hypot(w, h) * 0.6);
       const after = (f: Frame) => {
-        const s = onScreen(f, view);
+        const s = onScreen(f, drawn);
         return STAGGER_MS * Math.min(1, Math.hypot(s.x - fx, s.y - fy) / far);
       };
       const delay = new Map<string, number>();
@@ -203,11 +243,11 @@
   // what is drawn: each mark at its frame on the screen now
   const shown = $derived(
     (anim?.items ?? []).map((it) => {
-      const f = onScreen(frameAt(it.key)!, view);
+      const f = onScreen(frameAt(it.key)!, drawn);
       return { it, ...f };
     }),
   );
-  const gone = $derived(t < 1 && anim ? anim.leaving.map((l) => ({ it: l.item, ...onScreen(between(l.from, l.to, progress(l.delay)), view) })) : []);
+  const gone = $derived(t < 1 && anim ? anim.leaving.map((l) => ({ it: l.item, ...onScreen(between(l.from, l.to, progress(l.delay)), drawn) })) : []);
   const byKey = $derived(new Map((anim?.items ?? []).map((i) => [i.key, i])));
   const clusters = $derived(anim ? anim.items.filter((i) => i.cluster).length : 0);
   // a cluster's word drawn once in its neighbourhood: the largest first, none within four marks of one of the same word
@@ -255,7 +295,9 @@
       const [cx, cy] = same ? [gesture!.cx, gesture!.cy] : about(e.target, px, py);
       gesture = { at: e.timeStamp, px, py, cx, cy };
       focus = [cx, cy];
-      view = zoomAbout(view, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0012)), cx, cy, w, h);
+      zoomTo(view, stretch, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0012)), cx, cy);
+      // a wheel gives no end: the band is let go once it has been still a moment
+      letGo(160);
     };
     box.addEventListener('wheel', wheel, { passive: false });
     return () => (ro.disconnect(), box!.removeEventListener('wheel', wheel));
@@ -266,7 +308,7 @@
   function about(target: EventTarget | null, x: number, y: number): [number, number] {
     const it = itemAt(target);
     if (!it) return [x, y];
-    const at = it.points.map((p) => toScreen(p, view, w, h, form));
+    const at = it.points.map((p) => toScreen(p, drawn, w, h, form));
     return [at.reduce((s, a) => s + a[0], 0) / at.length, at.reduce((s, a) => s + a[1], 0) / at.length];
   }
 
@@ -342,7 +384,7 @@
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [x, y]);
     if (pinch && fingers.size === 2) {
       const [a, b] = [...fingers.values()] as [[number, number], [number, number]];
-      view = zoomAbout(pinch.from, Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, pinch.cx, pinch.cy, w, h);
+      zoomTo(pinch.from, SLACK, Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, pinch.cx, pinch.cy);
       focus = [pinch.cx, pinch.cy];
       return;
     }
@@ -354,7 +396,11 @@
       if (Math.abs(x - drag.x) + Math.abs(y - drag.y) > 4) drag.moved = true;
       if (drag.moved) {
         focus = null;
-        view = held({ k: drag.from.k, x: drag.from.x + x - drag.x, y: drag.from.y + y - drag.y }, w, h);
+        const want = { k: drag.from.k, x: drag.from.x + x - drag.x, y: drag.from.y + y - drag.y };
+        view = held(want, w, h);
+        const dx = want.x - view.x;
+        const dy = want.y - view.y;
+        pull(dx || dy ? { ...SLACK, dx, dy } : SLACK);
       }
       return;
     }
@@ -363,6 +409,7 @@
   }
   function up(e: PointerEvent): void {
     fingers.delete(e.pointerId);
+    letGo();
     if (fingers.size < 2) pinch = null;
     if (brush) {
       const x0 = Math.min(brush.x0, brush.x1);
@@ -392,7 +439,9 @@
   }
   function zoomBy(f: number): void {
     focus = null;
-    view = zoomAbout(view, f, w / 2, h / 2, w, h);
+    // at a bound, a button or a key pulls the band a step and lets it go, so it is seen that there is no further
+    zoomTo(view, SLACK, f, w / 2, h / 2);
+    letGo(90);
   }
   const STEP: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   /** The sound an arrow moves the choice to: the nearest that way, straying sideways counted twice; the top left first. */
@@ -505,7 +554,7 @@
       {#if form.kind === 'scatter'}
         {#each rules as r (r.label)}
           {@const m = marginOf(w)}
-          {@const y = (m.top + r.v * (h - m.top - m.bottom)) * view.k + view.y}
+          {@const y = (m.top + r.v * (h - m.top - m.bottom)) * drawn.k + drawn.y}
           {#if y > 12 && y < h - 4}
             <line class="rule" x1="0" x2={w} y1={y} y2={y} />
             <text class="rulet" x="8" y={y - 4}>{r.label}</text>
