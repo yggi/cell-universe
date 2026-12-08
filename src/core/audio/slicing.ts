@@ -1,7 +1,7 @@
 /**
  * Where a recording might be cut, and what each slice is (decision 082): cuts spread evenly or found where a sound
- * starts, a cut moved to the nearest zero crossing, the sounding stretch of a span and the dead band after a slice's
- * sound dies, and a slice's measures (its length, its peak, the tags its features suggest) and a name made from them.
+ * starts, a cut moved to the nearest zero crossing, the sounding stretch of a span (what lies outside it made dead,
+ * decision 100), and a slice's measures (its length, its peak, the tags its features suggest) and a name made from them.
  * Every frame is the recording's own; nothing here decides, each is a suggestion the person sees before keeping it.
  */
 import { featuresOf, suggestTags, type Suggestion } from './features';

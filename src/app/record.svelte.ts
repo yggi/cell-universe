@@ -14,7 +14,6 @@ import {
   ROLLING_DEFAULTS,
   samplePages,
   sliceInfo,
-  slices,
   TAKE_DEFAULTS,
   type DevicePage,
   type ItemPage,
@@ -35,7 +34,6 @@ import { MicRefused, type Refusal } from '../web/recorder/refused';
 import { output } from './output.svelte';
 import { devices } from './devices.svelte';
 import { play, stop } from './audio';
-import { chop } from './edits.svelte';
 import { remove, retitle } from './pages.svelte';
 import { changes, type By } from './changes.svelte';
 import { now, session } from './session.svelte';
@@ -315,6 +313,11 @@ class Recorder {
     this.keepSlice(s.id);
   }
 
+  /** A take of the session opened in the sample editor, its direct take's slices its marks there (decisions 090 and 100). */
+  editTake(t: SessionTake): void {
+    this.openEditor(t.page);
+  }
+
   private openEditor(page: string): void {
     const p = session.library?.pages.get(page);
     if (!isItem(p)) return;
@@ -521,14 +524,6 @@ class Recorder {
   stop(): void {
     stop();
     this.playing = null;
-  }
-
-  /** The take chopped at the cuts (frames): an edit a slice beside it, the take unchanged (decision 019). */
-  chop(t: SessionTake, cuts: readonly number[]): Promise<boolean> {
-    const page = this.pageOf(t);
-    if (!page) return Promise.resolve(false);
-    const parts = slices(page.recipe ?? {}, page.frames ?? Infinity, cuts).map((recipe, i) => ({ recipe, title: `${page.title} ${i + 1}` }));
-    return chop(page, parts);
   }
 
   /** Let the session's list go; the pages stay in the library. */
