@@ -4,12 +4,13 @@
   // (decision 015), or the SilverBullet space it is kept in where the app is served beside one (decision 060).
   import { remotes } from './remotes.svelte';
   import Icon from './Icon.svelte';
+  import Meter from '../ui/Meter.svelte';
   import { session } from './session.svelte';
 
   const mb = (n?: number) => (n === undefined ? '?' : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(2)} GB`);
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : 'never');
   const report = $derived(session.backend?.report ?? session.mirror?.report);
-  const share = $derived(session.storage?.used !== undefined && session.storage.quota ? Math.min(100, (100 * session.storage.used) / session.storage.quota) : 0);
+  const share = $derived(session.storage?.used !== undefined && session.storage.quota ? session.storage.used / session.storage.quota : 0);
   // a section of the context, given its subject (decision 034), which it does not need
   let {}: { subject?: unknown } = $props();
 </script>
@@ -17,8 +18,7 @@
 <div class="storage">
   <div class="block">
     <p class="row"><strong>Home</strong><span class="soft">this browser</span></p>
-    <div class="track"><div class="fill" style:width="{Math.max(share, 0.5)}%"></div></div>
-    <p class="row num small"><span>{mb(session.storage?.used)}</span><span class="soft">of {mb(session.storage?.quota)}</span></p>
+    <Meter label="Storage used" value={share} text="{mb(session.storage?.used)} of {mb(session.storage?.quota)}" />
     {#if session.storage?.persisted}
       <p class="ok small">■ Kept by the browser</p>
     {:else}
@@ -36,7 +36,7 @@
         Last synced {when(b.synced)}{b.syncing ? ' · syncing…' : ''}.
       </p>
       {#if b.problem}<p class="warn small">{b.problem}</p>{/if}
-      <div class="actions">
+      <div class="cell-ui-row">
         <button class="primary" disabled={session.busy} onclick={() => session.syncBackend()}><Icon name="sync" />Sync now</button>
         <button class="ghost" onclick={() => window.open(`${b.space}/`, '_blank', 'noreferrer')}>Open SilverBullet</button>
       </div>
@@ -55,7 +55,7 @@
           · <a href={hrefOf('repositories', session.mirrorPage.name)}>its repository page</a>{:else}
           · its repository page comes with the next sync{/if}
       </p>
-      <div class="actions">
+      <div class="cell-ui-row">
         <button class="primary" disabled={session.busy} onclick={() => session.syncNow()}><Icon name="sync" />{session.mirror.granted ? 'Sync now' : 'Allow and sync'}</button>
         <button class="ghost" disabled={session.busy} onclick={() => session.forgetMirror()}>Forget</button>
       </div>
@@ -83,12 +83,12 @@
   .storage {
     display: flex;
     flex-direction: column;
-    gap: 1.1rem;
+    gap: var(--cell-ui-space-5);
   }
   .block {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
+    gap: var(--cell-ui-space-3);
     align-items: flex-start;
   }
   p {
@@ -104,15 +104,8 @@
   .mono {
     overflow-wrap: anywhere;
   }
-  .track {
-    width: 100%;
-    height: 6px;
-    background: var(--raise);
-    border: 1px solid var(--line);
-  }
-  .fill {
-    height: 100%;
-    background: var(--accent);
+  .block > :global([role='meter']) {
+    align-self: stretch;
   }
   .small {
     font-size: 0.8rem;
@@ -126,10 +119,5 @@
   ul {
     margin: 0;
     padding-left: 1rem;
-  }
-  .actions {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
   }
 </style>

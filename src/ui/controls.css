@@ -329,8 +329,9 @@
   outline: none;
 }
 
-/* a pressed toggle: outlined in the accent, the one look every toggle shares unless it draws its own */
-:where(.cell-ui) button[aria-pressed='true'] {
+/* a pressed toggle: outlined in the accent, the one look every toggle shares unless it draws its own; a primary one
+   (a Stop while it plays) stays filled */
+:where(.cell-ui) button[aria-pressed='true']:not(.primary) {
   border-color: var(--cell-ui-accent);
   color: var(--cell-ui-accent);
   background: var(--cell-ui-accent-soft);

@@ -39,7 +39,7 @@
   .transport {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--cell-ui-space-3);
     min-width: 0;
     max-width: 28rem;
   }
@@ -52,9 +52,6 @@
   }
   .soft {
     color: var(--soft);
-  }
-  button[aria-pressed='true'] {
-    color: var(--accent);
   }
   @media (max-width: 700px) {
     .transport :global(.readhead) {

@@ -11,6 +11,8 @@
   import { hrefOf, route } from './route.svelte';
   import { session } from './session.svelte';
   import ViewHead from './ViewHead.svelte';
+  import Says from './Says.svelte';
+  import Verdict from './Verdict.svelte';
   import { dbSaid } from '../ui/levels';
 
   const page = $derived.by(() => {
@@ -90,12 +92,6 @@
   }
 </script>
 
-{#snippet lines(r: NonNullable<typeof deviceProbe.result>)}
-  <ul class="says">
-    {#each r.lines as l, i (i)}<li class={l.verdict}>{l.says}</li>{/each}
-  </ul>
-{/snippet}
-
 <ViewHead
   title="Device probe"
   about="One device asked who it is, played or played through, its programs switched and its CCs swept, every input listened to: kept as its profile, and verified against it."
@@ -112,7 +108,7 @@
     <p class="soft">No device is plugged in on MIDI: plug one in and add it on <a href={hrefOf('devices')}>Devices</a>.</p>
   {/if}
 {:else}
-  <div class="roles" role="group" aria-label="Its roles">
+  <div class="roles cell-ui-row" role="group" aria-label="Its roles">
     <span class="label">Its roles</span>
     {#each ROLES as r (r)}
       {@const h = held.find((x) => x.role === r)}
@@ -122,7 +118,7 @@
       </label>
     {/each}
   </div>
-  <form class="plan" onsubmit={(e) => (e.preventDefault(), run('evaluate'))}>
+  <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), run('evaluate'))}>
     <label>
       Probe as
       <select bind:value={probedAs} disabled={deviceProbe.running} aria-label="Probe as">
@@ -144,13 +140,13 @@
     {/if}
     <label>Note <input class="note" bind:value={note} disabled={deviceProbe.running} aria-invalid={keyOf(note) === undefined} /></label>
   </form>
-  <form class="plan" onsubmit={(e) => (e.preventDefault(), run('evaluate'))}>
+  <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), run('evaluate'))}>
     <label>Programs <input type="number" min="0" max="128" bind:value={programs} disabled={deviceProbe.running} /></label>
     <label>CCs from <input type="number" min="0" max="119" bind:value={ccFrom} disabled={deviceProbe.running} /></label>
     <label>to <input type="number" min="0" max="119" bind:value={ccTo} disabled={deviceProbe.running} aria-label="CCs to" /></label>
     <span class="soft small">{ccs.length} CCs; bank select, data entry, NRPN, RPN and the channel modes never</span>
   </form>
-  <div class="plan">
+  <div class="plan cell-ui-row">
     {#if deviceProbe.running}
       <button type="button" onclick={() => deviceProbe.stop()}>Stop</button>
     {:else}
@@ -186,8 +182,8 @@
   {#if deviceProbe.at}<p class="num">{deviceProbe.at.says} · {deviceProbe.at.n} of {deviceProbe.at.of}</p>{/if}
   {#if deviceProbe.error}<p class="warn" role="alert">{deviceProbe.error}</p>{/if}
   {#if deviceProbe.result && deviceProbe.of === page.name}
-    <h2 class="label">What it found <span class="verdict {deviceProbe.result.verdict}">{deviceProbe.result.verdict}</span></h2>
-    {@render lines(deviceProbe.result)}
+    <h2 class="label">What it found <Verdict verdict={deviceProbe.result.verdict} /></h2>
+    <Says lines={deviceProbe.result.lines} />
     {#if deviceProbe.profile?.ccs?.effective.length}
       <table>
         <thead><tr><th>CC</th><th>Level moved</th><th>Tone moved</th></tr></thead>
@@ -203,28 +199,18 @@
 {/if}
 
 <style>
-  .plan {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
-    flex-wrap: wrap;
+  .plan,
+  .roles {
+    --lay-gap: var(--cell-ui-space-4);
     margin: 0.75rem 0;
   }
   .roles {
-    display: flex;
-    gap: 0.25rem 1rem;
-    flex-wrap: wrap;
-    align-items: center;
-    margin: 0.75rem 0;
+    --lay-gap: var(--cell-ui-space-2) var(--cell-ui-space-5);
   }
-  .role {
-    display: flex;
-    gap: 0.3rem;
-    align-items: center;
-  }
+  .role,
   .plan label {
     display: flex;
-    gap: 0.35rem;
+    gap: var(--cell-ui-space-3);
     align-items: center;
   }
   input[type='number'] {
@@ -236,26 +222,11 @@
   h2 {
     margin: 1.25rem 0 0.5rem;
     display: flex;
-    gap: 0.5rem;
-    align-items: baseline;
+    gap: var(--cell-ui-space-3);
+    align-items: center;
   }
-  .says {
-    margin: 0;
-    padding-left: 1.2rem;
-  }
-  .verdict {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-  }
-  .warn,
-  .blocked {
+  .warn {
     color: var(--warn);
-  }
-  .look {
-    color: var(--look);
-  }
-  .clear {
-    color: var(--ok);
   }
   table {
     border-collapse: collapse;

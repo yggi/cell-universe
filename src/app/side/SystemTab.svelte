@@ -4,6 +4,7 @@
   // with their Undo, how it is doing (long tasks, how long its tasks took, memory and storage) and what build it is.
   import NoticeList from '../../ui/NoticeList.svelte';
   import Spinner from '../../ui/Spinner.svelte';
+  import Dot from '../../ui/Dot.svelte';
   import { FORMAT, RENDITION, SEED_VERSION } from '../../core';
   import { agent } from '../agent.svelte';
   import { BUILD, commitHref } from '../build';
@@ -103,7 +104,7 @@
       {#if playback.preparing}<li><Spinner label="Rendering" /><span class="grow">Rendering to play</span></li>{/if}
       {#if agent.state !== 'off'}
         <li>
-          <span class="dot" class:on={agent.state === 'linked'} class:warn={agent.state === 'refused' || agent.state === 'replaced'}></span>
+          <Dot tone={agent.state === 'linked' ? 'on' : agent.state === 'refused' || agent.state === 'replaced' ? 'warn' : 'off'} />
           <span class="grow">
             {AGENT[agent.state]}{agent.state === 'linked' ? `: ${agent.calls} call${agent.calls === 1 ? '' : 's'}${agent.last ? `, the last ${agent.last}` : ''}` : ''}
           </span>

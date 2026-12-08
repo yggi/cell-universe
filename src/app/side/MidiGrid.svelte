@@ -13,6 +13,7 @@
   import { hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
   import { traffic } from '../traffic.svelte';
+  import Meter from '../../ui/Meter.svelte';
 
   /** Lit this long after it passed; warm until `WARM_MS`, then cold. */
   const HOT_MS = 300;
@@ -175,7 +176,7 @@
                 title={w.cc ? `${named ? `${named}: ` : ''}CC ${w.cc.number} = ${w.cc.value} on channel ${w.cc.channel}, ${ago(w.cc.at)}` : 'No control change'}
               >
                 {#if w.cc}
-                  <span class="num ccn">{w.cc.number}</span><span class="bar"><span style:width="{(w.cc.value / 127) * 100}%"></span></span>
+                  <span class="num ccn">{w.cc.number}</span><span class="bar"><Meter thin value={w.cc.value / 127} label="CC {w.cc.number}'s value" /></span>
                 {:else}<span class="nil">–</span>{/if}
               </span>
             {/if}
@@ -421,17 +422,8 @@
   .bar {
     flex: 1 0 0.9rem;
     max-width: 2rem;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--line);
-    overflow: hidden;
   }
-  .bar span {
-    display: block;
-    height: 100%;
-    background: currentColor;
-  }
-  .cc.hot .bar span {
+  .cc.hot .bar :global(.fill) {
     background: var(--accent);
   }
   .sr {

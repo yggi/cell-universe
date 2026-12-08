@@ -1,6 +1,7 @@
 <script lang="ts">
   // A number to type or step (cell-universe decision 042): figures right-aligned, a − and a + beside them that step it
-  // by its step (ten steps with Shift), kept within its bounds; told of a change when one is made, never on each keystroke.
+  // by its step, or by `nudge` where the buttons move it further than typing does (ten times that with Shift), kept
+  // within its bounds; told of a change when one is made, never on each keystroke.
   import Glyph from './Glyph.svelte';
 
   let {
@@ -8,6 +9,7 @@
     min = -Infinity,
     max = Infinity,
     step = 1,
+    nudge,
     label,
     disabled = false,
     onchange,
@@ -18,6 +20,8 @@
     min?: number;
     max?: number;
     step?: number;
+    /** What − and + move it by; its step where not given. */
+    nudge?: number | undefined;
     label: string;
     disabled?: boolean;
     onchange: (v: number) => void;
@@ -27,7 +31,7 @@
 
   const decimals = $derived((String(step).split('.')[1] ?? '').length);
   const clamp = (v: number) => Math.min(max, Math.max(min, Number(v.toFixed(decimals))));
-  const by = (n: number, e: MouseEvent) => onchange(clamp(value + n * step * (e.shiftKey ? 10 : 1)));
+  const by = (n: number, e: MouseEvent) => onchange(clamp(value + n * (nudge ?? step) * (e.shiftKey ? 10 : 1)));
 </script>
 
 <span class="field" class:disabled>

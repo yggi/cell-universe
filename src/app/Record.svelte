@@ -8,6 +8,7 @@
   import SampleRecorder from './SampleRecorder.svelte';
   import TakeRow from './TakeRow.svelte';
   import { sidebar } from './sidebar.svelte';
+  import Bar from '../ui/Bar.svelte';
 
   onMount(() => void r.recover());
 </script>
@@ -25,10 +26,10 @@
 </section>
 
 <section class="takes" aria-label="This session's takes">
-  <div class="takeshead">
+  <Bar gap={5} class="takeshead">
     <h2>Takes <span class="soft">{r.takes.length ? `· ${r.takes.length} this session, in recordings/takes` : ''}</span></h2>
-    {#if r.takes.length}<button class="ghost" onclick={() => r.clearList()} title="The pages stay in the library">Clear the list</button>{/if}
-  </div>
+    {#snippet end()}{#if r.takes.length}<button class="ghost" onclick={() => r.clearList()} title="The pages stay in the library">Clear the list</button>{/if}{/snippet}
+  </Bar>
   {#each r.takes as t, i (t.page + t.at)}
     <TakeRow take={t} fresh={i === 0 && !r.current} />
   {:else}
@@ -53,11 +54,7 @@
   .recorder p {
     margin: 0.5rem 0 0;
   }
-  .takeshead {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--gap);
+  .takes :global(.takeshead) {
     margin-bottom: 0.5rem;
   }
   .link {

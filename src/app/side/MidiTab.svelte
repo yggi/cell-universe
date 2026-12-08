@@ -15,6 +15,8 @@
   import { patchbay } from '../patch.svelte';
   import ClockDeck from './ClockDeck.svelte';
   import Section from './Section.svelte';
+  import Dot from '../../ui/Dot.svelte';
+  import PlayButton from '../../ui/PlayButton.svelte';
 
   const TAIL = 14;
   const tail = $derived(
@@ -35,7 +37,7 @@
   {#snippet actions()}{#if devices.midi}<button onclick={() => devices.scan()} title="List the MIDI ports again">
         <Icon name="sync" size="0.9em" /> Look again
       </button>{/if}{/snippet}
-  <p><span class="dot" class:on={!!devices.midi}></span> <strong>{devices.midi ? 'Connected' : 'Not connected'}</strong></p>
+  <p><Dot tone={devices.midi ? 'on' : 'off'} /> <strong>{devices.midi ? 'Connected' : 'Not connected'}</strong></p>
   {#if !devices.midi}<button class="primary" onclick={() => devices.connect()}>Connect MIDI</button>{/if}
   {#if devices.error}<p class="warn small">{devices.error}</p>{/if}
 </Section>
@@ -63,11 +65,14 @@
     {#if devices.midi}
       {#if midiLog.on}
         <button aria-pressed={midiLog.paused} onclick={() => (midiLog.paused = !midiLog.paused)}>{midiLog.paused ? 'Go on' : 'Pause'}</button>
-        {#if midiLog.recording}
-          <button class="rec" onclick={() => void keepRecording()}><span class="dot warn"></span> Stop · {midiLog.recording.count}</button>
-        {:else}
-          <button onclick={() => midiLog.record()} disabled={!session.library}><span class="dot"></span> Record</button>
-        {/if}
+        <PlayButton
+          kind="record"
+          playing={!!midiLog.recording}
+          disabled={!midiLog.recording && !session.library}
+          stopLabel="Stop · {midiLog.recording?.count ?? 0}"
+          onplay={() => midiLog.record()}
+          onstop={() => void keepRecording()}
+        />
       {:else}
         <button onclick={() => midiLog.start()}>Listen</button>
       {/if}
@@ -93,10 +98,6 @@
   .keys {
     --wm-keys-height: 5rem;
     margin-bottom: 0.4rem;
-  }
-  .rec {
-    color: var(--warn);
-    border-color: var(--warn);
   }
   .log {
     list-style: none;
