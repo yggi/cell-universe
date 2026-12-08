@@ -41,15 +41,15 @@ export async function listen(inputId: string, play: () => void | Promise<void>):
   }
 }
 
-/** A tone of 440 Hz at −18 dBFS for `ms`, played to the output of this id (the system's default for ''). */
-export async function tone(outputId: string, ms = 600): Promise<void> {
+/** A tone of 440 Hz at `db` dBFS (−18 unless said) for `ms`, played to the output of this id (the system's default for ''). */
+export async function tone(outputId: string, ms = 600, db = -18): Promise<void> {
   const context = new AudioContext();
   try {
     await sendTo(context, outputId);
     await context.resume();
     const osc = context.createOscillator();
     const gain = context.createGain();
-    gain.gain.value = 10 ** (-18 / 20);
+    gain.gain.value = 10 ** (db / 20);
     osc.frequency.value = 440;
     osc.connect(gain).connect(context.destination);
     osc.start();

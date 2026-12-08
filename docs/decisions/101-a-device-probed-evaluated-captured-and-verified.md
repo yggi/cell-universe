@@ -1,6 +1,6 @@
 # 101 · A device probed, evaluated, captured and verified, from what the computer hears
 
-**Date:** 2026-12-08 · **Status:** §1 accepted and built (the owner, 2026-12-08: "bottom up: we first have to find out 'are we actually listening to the mixer?' on android chrome it's obscured, we could just as well hearing the onboard microphone. also part of the setup check"); §3's allowance accepted (the owner, 2026-12-08, on the pushback: "agreed. go ahead … go for the probe"), its probe being built; §2's `kind` and §4's profile page proposals to the format · Builds on [004](004-writes-follow-others-and-need-a-way-back.md), [046](046-the-soundcard-and-audio-ports.md), [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md), [077](077-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), [081](081-a-generic-driver-and-a-devices-ports-told-apart.md), [098](098-a-setup-checked-in-three-tiers-each-evaluated-captured-and-verified.md) and [099](099-the-probe-maps-a-setups-routing-through-its-mixer.md)
+**Date:** 2026-12-08 · **Status:** §1 accepted and built (the owner, 2026-12-08: "bottom up: we first have to find out 'are we actually listening to the mixer?' on android chrome it's obscured, we could just as well hearing the onboard microphone. also part of the setup check"); §3 accepted (the owner, 2026-12-08, on its pushback: "agreed. go ahead … go for the probe") and built, its profile kept in this browser; §2's and §4's keys proposed to the format · Builds on [004](004-writes-follow-others-and-need-a-way-back.md), [046](046-the-soundcard-and-audio-ports.md), [073](073-every-action-has-an-impact-and-each-actor-an-allowance.md), [077](077-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), [081](081-a-generic-driver-and-a-devices-ports-told-apart.md), [098](098-a-setup-checked-in-three-tiers-each-evaluated-captured-and-verified.md) and [099](099-the-probe-maps-a-setups-routing-through-its-mixer.md)
 
 ## Context
 
@@ -31,45 +31,69 @@ Part of the connection tier (`src/core/checks/hearing.ts`, "What this computer h
 
 ### 2. A device described, before it is known
 
-Proposed: a device page on the generic driver says what the person knows.
+- **Built:** what the person says it is, chosen on the device probe and kept in this browser by device: `instrument`, `effect`, `mixer`, `controller` or `sequencer`.
+  - An instrument, a controller or a sequencer is played by its own notes.
+  - An effect or a mixer is played through: by a tone from one of this computer's outputs, or by another device's voice.
+- **Proposed to the format:** a device page's `is:` key, one of the five, so the library keeps it.
+  - `kind:` is the page's own kind (`device`), and `role` is a voice's, so neither can carry it.
+- **Its audio:** in and out, by the setup's routes to and from it (048), as now. "2 in from the L6max's SUB OUT, 2 out to CH 5/6" are two routes, not keys on the device.
 
-- Its **kind**: `instrument`, `effect`, `mixer`, `controller`, `sequencer`. This is a new key on the device page, a change to the format, proposed here.
-- Its **audio**: channels in and out, each by a jack of its own (`audio-in`, `audio-out`), so a setup's routes can name them. "2 in from the L6max's SUB OUT, 2 out to CH 5/6" are then two routes on the setup (048), not keys on the device.
-- Its **ports**, as now (081).
+### 3. The device probe, and what it may send (built)
 
-### 3. The device probe, and what it may send
+`src/core/checks/device.ts` plans the steps and reads what was heard; `src/app/device-probe.svelte.ts` runs them; `src/app/DeviceProbe.svelte` is the view (`#/probe`, "Probe…" on a device's page).
 
-Proposed: the same steps-out, observations-in shape as 099, on one device.
+1. **Asked who it is:** the Universal Device Inquiry, as Read does now (081), with its reply named.
+2. **Where it sounds:**
+   - its own note on each channel, 1 to 16 (or its one channel);
+   - or, played through, one tone or note.
+   - Every track of every input is listened to (099's taps); a track that rises (048's `heard`) hears it.
+3. **Through it:** a tone of 440 Hz at −20 dBFS from the output chosen. The level it comes out at against −20 dBFS is its gain, and the first sample 12 dB over the silence before is its latency, as heard from the computer.
+4. **Switched:** programs from 1, as many as asked, each with its note or tone. A program changes the sound when its peak moves 3 dB, or its octave bands (63 Hz to 8 kHz) 6 dB on average, against the sound as first heard. A program heard as nothing is said.
+5. **Swept:**
+   - Each CC asked for is played at 0 and at 127, with its note or tone. It changes the sound by the same measure, at 0 against 127.
+   - The CCs are swept on the first program that sounded, switched back to first, so none is swept on a silent program.
+   - Each CC swept is left at 64: its value before isn't known.
+6. **Answers:** what it sends while probed, said in a line (027's `heardFrom`): the program changes it echoed, its CCs, its clock.
 
-1. **Asked who it is:** the Universal Device Inquiry, as Read does now (081).
-2. **Played:** a note on each channel, listened for where its routes say it is heard (099's taps); where it sounds, its range and velocity found, a few notes at a time.
-3. **Passed through:** for an `effect`, a test tone (a sine and a sweep, at most −20 dBFS) played from the computer's output into its input, where the setup routes one. Its output is measured: gain, latency, what it does to the spectrum, and whether it passes at all.
-4. **Switched:** program changes 0 to 127, each with a note or the tone, the sound measured against the one before. A program is found where the sound changes.
-5. **Swept:** each CC, one at a time, from its middle to an end and back, with a note or the tone. A CC is found where the sound changes. Its answers on the device's MIDI out are learned as its controls (027).
-6. **Answers:** what it sends while probed (CCs echoed, a program change sent back, its clock) is kept as what it does.
+Its rules (the owner's word, on this pushback):
 
-What I push back on, before any of it is built:
-
-- **Brick-safe isn't state-safe.** A program change or a CC can't brick a device, but each overwrites what it is playing now.
-  - An unsaved patch edit is lost, and some devices keep what is changed: some save as they go, some write a CC to their globals.
-  - So an unknown device's program change and CC are not `parameter` but `experimental` (073), asked every time, with the warning: "anything not saved on it is lost; some devices keep what is changed".
-- **Some CCs are modes, not sounds.**
-  - Never swept: 120 to 127, the channel-mode messages (Local Off, Omni, Mono and Poly), which some devices keep across a restart.
-  - Never swept: 98 to 101, 6 and 38 (NRPN, RPN and data entry), which reach global settings on some devices.
-  - Bank select (0, 32) only with a program change, as MIDI 1.0 pairs them.
-- **SysEx: only the inquiry**, never anything a vendor didn't document; 004 stands for SysEx.
-- **The sound:** the probe's dialog (099) asks for master, monitor and phones down; notes are at velocity 100 at most, test tones at −20 dBFS at most.
-- **Its bounds:** at most 128 programs and 119 CCs, 300 ms each with its note or tone; about 2 minutes for a whole sweep, which can be stopped at any point.
-- **Its way back:** the program it was on, where it answered with one, is sent back after; else the person is told which program to choose.
+- **Brick-safe isn't state-safe.** A program change or a CC can't brick a device, but each overwrites what it is playing now, and some devices keep what is changed.
+  - So an unknown device's program changes and CCs are taken as `experimental` (073).
+  - They are asked about every run, in the probe's dialog: "anything not saved on it is lost; some devices keep what is changed".
+  - It doesn't run where Settings never allows the experimental; an agent's allowance never does.
+- **Never swept:**
+  - 0 and 32 (bank select, sent only with a program change, as MIDI 1.0 pairs them);
+  - 6 and 38 (data entry);
+  - 98 to 101 (NRPN and RPN), which reach global settings on some devices;
+  - 120 to 127 (the channel modes: Local Off, Omni, Mono and Poly), which some devices keep across a restart.
+  - A plan that names one is refused.
+- **SysEx:** only the inquiry. Decision 004 stands for anything else.
+- **The sound:** the dialog asks for master, monitor and phones down. Notes are at velocity 100 and tones at −20 dBFS.
+- **Its bounds:**
+  - 128 programs and 112 CCs at most;
+  - each step 250 ms of note or tone, 400 ms of silence before, 150 ms of ring and 200 ms for latency;
+  - stoppable between steps.
 
 ### 4. Captured as a profile, verified against it
 
-Proposed:
+- **Built: Capture** keeps the last probe's profile in this browser by device:
+  - what it said it is;
+  - the channels it sounds on and where it is heard;
+  - its sound as first heard;
+  - its gain and latency through it;
+  - the programs and CCs that change it;
+  - its answers.
+- **Built: Verify** runs a short probe from the profile:
+  - its channel;
+  - the programs up to the third that changed it;
+  - the first three CCs that did.
 
-- **Capture:** what the probe found is written as the device's driver grows (077), as a delta on `midi@1.0`. Each fact says it was found by the probe on this unit, with a date (the rule that a fact names its source).
-  - The kind, the channels and voices played, the programs found, the CCs learned and their answers, and the pass-through's gain and latency.
-  - Kept on the device's page or a page of its own beside it. Either is a change to the format, proposed to the owner before any page is written.
-- **Verify:** a short probe: the inquiry, a note, the tone through, three programs and three CCs found. It says whether this is the same device behaving the same way.
+  It says whether it is the same device (the same reply), heard where it was, on its channel, within 3 dB through it, and its programs and CCs doing what they did.
+
+- **Proposed to the format:** the profile as a page of its own beside the device, so it syncs and outlives the browser.
+  - `kind: data`, `format: device-profile@1`, `device:` its link, `probed:` the date;
+  - the profile's fields as above in frontmatter, each found by the probe on this unit (the rule that a fact names its source).
+  - A driver's delta on `midi@1.0` (077) then reads it: what the probe learned and what a vendor documents meet in one shape.
 
 ### 5. The black box, the vision
 
@@ -91,7 +115,11 @@ That is most of what its driver now reads from documents. It is not a goal now, 
 
 ## Consequences
 
-- Built now: §1, its tests (`src/core/checks/hearing.test.ts`) and `tools/probe/e2e.mjs`'s check of it (14 channels, a device on one channel alone, a one-channel input warned).
-- To check on the owner's tablet (cell-universe#60): what Chrome for Android gives when the L6max's input is asked for. Its label, its channel count, and whether it is the microphone.
-- Awaiting the owner's word on §3's allowance (`experimental`, the CCs left out, the warning). Then §2's `kind` and §4's profile page as proposals to the format, then the probe's steps in core against a fake effect (a 14-channel fake with a pedal whose CCs change its gain).
-- #121's output probe is §3's step 3 seen from the computer: which output the tone left by. It shares the test tone.
+- Built:
+  - §1, with `src/core/checks/hearing.test.ts`, and `tools/probe/e2e.mjs` checking it: 14 channels, a device on one channel alone, a one-channel input warned.
+  - §2's choice, §3's probe and §4's capture and verify in this browser, with `src/core/checks/device.test.ts` and `tools/device-probe/e2e.mjs`: an unknown synth found on channel 3, its programs and CC 74 found, CC 74 broken and verify warning of it; an unknown pedal played through by a tone, its gain, latency and CC 7 found.
+- To check on the owner's gear (cell-universe#60):
+  - what Chrome for Android gives when the L6max's input is asked for: its label, its channel count, whether it is the microphone;
+  - the device probe on the MS-70CDR, through the L6max's SUB OUT.
+- Awaiting the owner's word on the two keys: the device page's `is:`, and the profile page (`format: device-profile@1`).
+- #121's output probe is §3's tone seen from the computer: which output it left by.

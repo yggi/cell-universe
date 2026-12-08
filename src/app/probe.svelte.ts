@@ -106,7 +106,7 @@ function playable(page: DevicePage, target: AuditionTarget): Playable {
 }
 
 /** An input open for the probe: its page, its listening, its tracks. */
-type Opened = { page: DevicePage; listening: Listening; tracks: { name: string; channels: readonly number[]; jack?: string }[] };
+export type Opened = { page: DevicePage; listening: Listening; tracks: { name: string; channels: readonly number[]; jack?: string }[] };
 
 /** ms of silence an input is listened to when opened. */
 const SILENCE_MS = 400;
@@ -209,7 +209,7 @@ class Probe {
     let listenings: Opened[] = [];
     const lines: CheckLine[] = [];
     try {
-      const got = await this.#open(inputs);
+      const got = await this.open(inputs);
       listenings = got.open;
       lines.push(...got.lines);
       if (!listenings.length) throw new Error('No input could be opened.');
@@ -262,7 +262,7 @@ class Probe {
   }
 
   /** Each input opened at all its channels, its tracks named by its driver, and what it gives and holds in a moment's silence. */
-  async #open(inputs: readonly DevicePage[]): Promise<{ open: Opened[]; lines: CheckLine[] }> {
+  async open(inputs: readonly DevicePage[]): Promise<{ open: Opened[]; lines: CheckLine[] }> {
     const open: Opened[] = [];
     const lines: CheckLine[] = [];
     const opened: OpenedInput[] = [];
@@ -304,7 +304,7 @@ class Probe {
     if (this.running || this.listening) return;
     this.listening = true;
     try {
-      const { open, lines } = await this.#open(this.inputs());
+      const { open, lines } = await this.open(this.inputs());
       for (const o of open) o.listening.close();
       const said = hearingChecked(this.opened);
       this.hearing = resultOf('connection', 'evaluate', [...said.lines, ...lines]);

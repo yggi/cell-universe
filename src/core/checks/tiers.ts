@@ -4,7 +4,8 @@
  * same way: lines in words, each with a verdict on decision 089's wheel, and the worst of them for the check. Pure.
  */
 
-export type CheckTier = 'connection' | 'routing' | 'sound';
+/** A setup's three tiers, and the level below them: one device (decision 101). */
+export type CheckTier = 'connection' | 'routing' | 'sound' | 'device';
 export type CheckMode = 'evaluate' | 'capture' | 'verify';
 
 /** Clear (as it should be), look (amber) or warn (red); a check that could not run is blocked. */
@@ -49,6 +50,15 @@ export const TIERS: readonly { readonly id: CheckTier; readonly label: string; r
       evaluate: 'Each voice played note by note and measured.',
       capture: 'Each note kept as what it should sound like.',
       verify: 'Each note against what was kept.',
+    },
+  },
+  {
+    id: 'device',
+    label: 'Device',
+    modes: {
+      evaluate: 'One device asked who it is, played or played through, its programs switched and its CCs swept, its sound heard.',
+      capture: 'Kept as its profile: where it sounds, what passes through it, which programs and CCs change it.',
+      verify: 'A short probe against its profile: the same device, behaving the same way.',
     },
   },
 ];
