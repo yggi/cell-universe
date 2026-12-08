@@ -7,6 +7,7 @@
 
 import type { DevicePage, LibraryPage } from '../format/library';
 import { fitsPort, pageFor, type Driver } from './driver';
+import { soundcardModel } from './soundcard-model';
 import { inp, jack, outp } from './jacks';
 
 /** An audio input or output as the browser lists it (`MediaDeviceInfo`). */
@@ -95,6 +96,8 @@ export const SOUNDCARD_DRIVER: Driver = {
     { what: 'Plays what the app plays', tier: 'read', standing: 'done', via: 'Web Audio, AudioContext.setSinkId (decision 046)' },
     { what: 'Records takes', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'getUserMedia and the recorder worker (decision 024)' },
   ],
+  // what any interface would do, for the tests and the end-to-end runs (decision 112)
+  model: soundcardModel,
   look: {
     aspect: 2.4,
     body: '#30343b',

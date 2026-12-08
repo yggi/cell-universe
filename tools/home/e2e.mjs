@@ -1,5 +1,5 @@
 // The home end to end (decision 089), run by hand, not by verify: it needs Chromium and takes about 25 s. Web MIDI is
-// stubbed with the fake Circuit Tracks of tools/setups/e2e.mjs and the audio with its fake Scarlett 2i2 USB. Both are
+// stubbed with the Circuit Tracks' model and the audio with a Scarlett 2i2 USB hearing it (tools/fakes/devices.mjs). Both are
 // added; the home draws the current setup as a mimic (a plate for the Circuit Tracks, the Scarlett the computer's), the
 // annunciator's lamps and the gauges, all on one screen with nothing scrolling; its wires are checked from the mimic and
 // the lamps follow; a plate chosen brings the device's actions; nothing is drawn green but a toast; the home's page is
@@ -9,6 +9,7 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { fakeDevices, SCARLETT } from '../fakes/devices.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -25,73 +26,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(() => {
-    // the Scarlett's input: a tone through a gate the Circuit Tracks' notes open, while the cable is in
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gate = ctx.createGain();
-    gate.gain.value = 0;
-    const dest = ctx.createMediaStreamDestination();
-    osc.connect(gate).connect(dest);
-    osc.start();
-    window.__cable = true;
-    const sound = () => {
-      void ctx.resume();
-      gate.gain.setValueAtTime(0.5, ctx.currentTime);
-      gate.gain.setValueAtTime(0, ctx.currentTime + 0.5);
-    };
-    const devices = [
-      { deviceId: 'card-in', kind: 'audioinput', label: 'Scarlett 2i2 USB', groupId: 'g' },
-      { deviceId: 'card-out', kind: 'audiooutput', label: 'Scarlett 2i2 USB', groupId: 'g' },
-    ];
-    navigator.mediaDevices.enumerateDevices = async () => devices;
-    navigator.mediaDevices.getUserMedia = async () => new MediaStream(dest.stream.getAudioTracks().map((t) => t.clone()));
-
-    const sent = (window.__sent = []);
-    const listeners = new Set();
-    const deliver = (bytes) => setTimeout(() => listeners.forEach((l) => l({ data: new Uint8Array(bytes) })), 5);
-    const core = () => import('/src/core/index.ts');
-    const port = (type, extra) => ({
-      id: type === 'input' ? 'in' : 'out',
-      name: 'Circuit Tracks MIDI',
-      manufacturer: 'Focusrite A.E. Ltd',
-      type,
-      state: 'connected',
-      connection: 'open',
-      ...extra,
-    });
-    const input = port('input', {
-      addEventListener: (_t, l) => listeners.add(l),
-      removeEventListener: (_t, l) => listeners.delete(l),
-      open: async () => input,
-      close: async () => input,
-    });
-    const output = port('output', {
-      async send(data) {
-        const b = [...data];
-        sent.push(b);
-        if ((b[0] & 0xf0) === 0x90 && b[2] > 0 && window.__cable) sound();
-        if (b.slice(0, 7).join(',') === '240,0,32,41,1,100,64') {
-          const { initialPatch, patchSysex } = await core();
-          deliver([...patchSysex(initialPatch(), b[7])]);
-        }
-      },
-      open: async () => output,
-      close: async () => output,
-      clear() {},
-    });
-    const access = {
-      inputs: new Map([['in', input]]),
-      outputs: new Map([['out', output]]),
-      sysexEnabled: true,
-      onstatechange: null,
-      addEventListener() {},
-      removeEventListener() {},
-    };
-    navigator.requestMIDIAccess = async () => access;
-    const query = navigator.permissions.query.bind(navigator.permissions);
-    navigator.permissions.query = (d) => (d.name === 'midi' ? Promise.resolve({ state: 'granted' }) : query(d));
-  });
+  // the Circuit Tracks' model and a Scarlett hearing it while their cable is in (decision 112)
+  await page.addInitScript(fakeDevices, [{ driver: 'circuit-tracks' }, SCARLETT]);
 
   step('the devices view: the Circuit Tracks on MIDI and the Scarlett on audio, both added');
   await page.goto(`http://localhost:${port}/#/devices`);

@@ -1,5 +1,5 @@
 // The agent's device tools end to end (decision 063), by hand, not by verify (about 40 s): Vite serves the app, the
-// bridge is started as a client starts it (its wait cut to 12 s), the EP-133's model on Web MIDI (`tools/fakes/midi.mjs`)
+// bridge is started as a client starts it (its wait cut to 12 s), the EP-133's model on Web MIDI (`tools/fakes/devices.mjs`)
 // and Chromium's fake microphone playing a sine. The tab is linked and the EP-133 added; then over stdio its controls
 // are read, a control set and a pad played (timed by Web MIDI's own timestamps), a sweep of knob X asked of the person
 // once and its messages held until yes, a no sending nothing, a slot played on its speaker, a take recorded, and a 13 s
@@ -12,7 +12,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ep133Sent, fakeMidi, ramp } from '../fakes/midi.mjs';
+import { ep133Sent, fakeDevices, ramp } from '../fakes/devices.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -86,7 +86,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   // the EP-133's model (decision 112): what the app sends it kept with the time it was to go out
-  await page.addInitScript(fakeMidi, [{ driver: 'ep-133', latency: 0, options: { sounds: [{ node: 7, name: 'hat', pcm: ramp(300, 7), crc: 33 }] } }]);
+  await page.addInitScript(fakeDevices, [{ driver: 'ep-133', latency: 0, options: { sounds: [{ node: 7, name: 'hat', pcm: ramp(300, 7), crc: 33 }] } }]);
   await page.addInitScript(ep133Sent);
   const sent = (from = 0) => page.evaluate((from) => window.__ep.sent.slice(from), from);
 
@@ -137,6 +137,21 @@ try {
   );
   const wrong = await call('device_send', { device: ep, control: 'Filter', value: 3 });
   check(wrong.isError && /no control Filter/.test(text(wrong)), 'a control the driver doesn’t declare is refused, nothing sent');
+
+  // ── a sequence rehearsed on the EP-133's model: nothing sent, nothing asked (decision 112) ─────────────────────────
+  const allBefore = await page.evaluate(() => window.__sent.length);
+  const dry = await call('rehearse_sequence', {
+    steps: [
+      { at: 0, do: 'set', device: ep, control: 'FX knob X', value: 90 },
+      { at: 100, do: 'note', device: ep, control: 'pad a 1', length: 300 },
+      { at: 200, do: 'record', length: 100 },
+    ],
+  });
+  check(
+    !dry.isError && /nothing sent: 1 would sound, 1 of 1 take would hear something/.test(text(dry)) && (await page.evaluate(() => window.__sent.length)) === allBefore,
+    `rehearse_sequence plays the steps into the EP-133's model, its pad heard by the take, nothing sent: ${dry.isError ? JSON.stringify(dry) : text(dry)}`,
+  );
+  check((await page.getByRole('dialog').count()) === 0, 'and asks the person nothing');
 
   // ── a sweep of knob X: asked once, held until yes ─────────────────────────────────────────────────────────────────
   from = (await sent()).length;

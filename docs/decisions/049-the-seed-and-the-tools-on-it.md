@@ -45,6 +45,6 @@ The Circuit Tracks' driver places it under the patch editor on its device page, 
 ## Consequences
 
 - The format names the `arpeggiator` and `step-sequencer` engines and a processor's `parameters` (format.md); a key a reader keeps without reading, so the format's version is unchanged.
-- `node tools/seed/e2e.mjs` adds the seed, runs the arpeggiator, saves its result and auditions a fake Circuit Tracks' Synth 2; the fake is shared with the Circuit Tracks' e2e, now its driver's model on `tools/fakes/midi.mjs` (decision 112).
+- `node tools/seed/e2e.mjs` adds the seed, runs the arpeggiator, saves its result and auditions a fake Circuit Tracks' Synth 2; the fake is shared with the Circuit Tracks' e2e, now its driver's model on `tools/fakes/devices.mjs` (decision 112).
 - Next: a drum audition on a drum track (the Circuit Tracks' drums by their notes), the event engines' parameters edited on the page as a control surface, a processor played live between a device's keys and its synth, the seed's kit as a Circuit Tracks pack.
 - The word _seed_ and the engines' names belong in the hub's glossary beside cells' seed, the owner's to propose.

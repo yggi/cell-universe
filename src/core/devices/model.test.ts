@@ -3,11 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { patchOf } from '../circuit/patch';
 import { currentPatches, FOLLOWED, loadCurrentPatch, readNotice, renamedPatch, initialPatch, CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/index';
-import { DRIVERS, discover, EP_133_DRIVER } from './index';
+import { DRIVERS, discover, discoverAudio, EP_133_DRIVER } from './index';
 import { LIVETRAK_L6MAX_DRIVER, recallMessage, setMessages } from './livetrak/index';
-import { modelLink, modelOf, portsOf, spokenPort, type DeviceModel } from './model';
+import { audioPortsOf, modelLink, modelOf, portsOf, spokenPort, type DeviceModel } from './model';
 import { follow, UNKNOWN_STATE } from './state';
-import { channelsFor, fitsPort } from './driver';
+import { channelsFor } from './driver';
 
 const AT = '2026-12-08T00:00:00.000Z';
 const ct = (options?: Record<string, unknown>) => modelOf(CIRCUIT_TRACKS_DRIVER, options)!;
@@ -20,11 +20,12 @@ const nameOf = (bytes: Uint8Array) => {
 describe('every model', () => {
   const models = DRIVERS.flatMap((d) => (d.model ? [[d.id, modelOf(d)!] as const] : []));
 
-  it('is the Circuit Tracks’, the EP-133’s and the L6max’s so far', () => {
-    expect(models.map(([id]) => id)).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6max']);
+  it('is the Circuit Tracks’, the EP-133’s, the L6max’s and the soundcard’s so far', () => {
+    expect(models.map(([id]) => id)).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6max', 'soundcard']);
   });
 
-  it.each(models)('%s is found by its driver from its ports alone, its siblings its own', (id, model) => {
+  const midi = models.filter(([, m]) => m.ports.length);
+  it.each(midi)('%s is found by its driver from its ports alone, its siblings its own', (id, model) => {
     const found = discover(portsOf(model));
     expect(found.map((f) => f.driver.id)).toEqual([id]);
     expect(found[0]!.output?.name).toBe(spokenPort(model)!.name);
@@ -36,9 +37,9 @@ describe('every model', () => {
     );
   });
 
-  it.each(models)('%s has an audio label its driver knows it by', (id, model) => {
-    const driver = DRIVERS.find((d) => d.id === id)!;
-    for (const a of model.audio) expect((driver.audio ?? []).some((p) => fitsPort(p, a.label))).toBe(true);
+  it.each(models.filter(([, m]) => m.audio.length))('%s is found as an audio interface by its driver from its label alone', (id, model) => {
+    const found = discoverAudio(audioPortsOf(model), DRIVERS);
+    expect(found.map((f) => [f.driver.id, !!f.input, !!f.output])).toEqual([[id, true, true]]);
   });
 
   it.each(models)('%s names a source for every behaviour, and what it leaves out', (_, model) => {
@@ -47,7 +48,8 @@ describe('every model', () => {
     expect(model.unmodelled.length).toBeGreaterThan(0);
   });
 
-  it.each(models)('%s holds the state the app follows from the same messages', (_, model: DeviceModel) => {
+  const followed = models.filter(([id]) => DRIVERS.find((d) => d.id === id)!.parameters?.some((p) => p.address.kind === 'cc'));
+  it.each(followed)('%s holds the state the app follows from the same messages', (_, model: DeviceModel) => {
     const driver = DRIVERS.find((d) => d.id === model.driver)!;
     const sent = (driver.parameters ?? []).filter((p) => p.address.kind === 'cc').slice(0, 12);
     const link = modelLink(model, () => AT);
@@ -96,6 +98,7 @@ describe('the Circuit Tracks’ model', () => {
     const link = modelLink(model);
     link.send(Uint8Array.from([0x91, 60, 100]));
     expect(model.sounding()).toEqual(['outputs', 'headphones']);
+    expect(model.pitches()).toEqual([60]);
     link.send(Uint8Array.from([0x91, 60, 0]));
     expect(model.sounding()).toEqual([]);
     link.send(Uint8Array.from([0x99, 61, 100]));
