@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { fitting, held, layout, MARK_SIZE, overlap, placed, shadeStops, toScreen, wavePath, WHOLE, wordOf, zoomAbout, type AtlasPoint, type Item, type Shape } from './atlas';
+import {
+  between,
+  fitting,
+  frameOf,
+  held,
+  HOLD,
+  layout,
+  nextBasis,
+  priorOf,
+  transition,
+  MARK_SIZE,
+  overlap,
+  placed,
+  shadeStops,
+  toScreen,
+  wavePath,
+  WHOLE,
+  wordOf,
+  zoomAbout,
+  type AtlasPoint,
+  type Item,
+  type Shape,
+} from './atlas';
 
 const point = (key: string, u: number, v: number, o: Partial<AtlasPoint> = {}): AtlasPoint => ({ key, u, v, seconds: 0.5, colour: 'red', weight: 0.5, label: key, ...o });
 let seed = 3;
@@ -149,5 +171,82 @@ describe('a waveform inside a mark', () => {
     expect(stops.map((s) => s.at)).toEqual([0, 1]);
     expect(stops[0]!.colour).toBe('hsl(0 85% 66%)');
     expect(stops[1]!.colour).toMatch(/ 0% 66%\)$/);
+  });
+});
+
+describe('calm as it moves', () => {
+  it('holds a scatter’s layout while a zoom wavers, and lays it out again once past the band', () => {
+    const b = zoomAbout(WHOLE, 2, 400, 300, W, H);
+    expect(nextBasis(b, zoomAbout(b, 1.1, 400, 300, W, H), W, H)).toBe(b);
+    expect(nextBasis(b, zoomAbout(b, 1 / 1.1, 400, 300, W, H), W, H)).toBe(b);
+    const past = zoomAbout(b, HOLD.zoom * 1.01, 400, 300, W, H);
+    expect(nextBasis(b, past, W, H)).toBe(past);
+    expect(nextBasis(b, WHOLE, W, H)).toBe(WHOLE);
+  });
+
+  it('holds it through a small pan, not a large one', () => {
+    const b = zoomAbout(WHOLE, 4, 400, 300, W, H);
+    expect(nextBasis(b, { ...b, x: b.x + W * 0.1 }, W, H)).toBe(b);
+    const far = { ...b, x: b.x + W * 0.2 };
+    expect(nextBasis(b, far, W, H)).toBe(far);
+  });
+
+  it('starts each mark where its points stood before, so a layout follows the last', () => {
+    const pts = scattered(60);
+    const first = layout(pts, { kind: 'scatter' }, WHOLE, W, H);
+    const prior = priorOf(first, WHOLE, W, H);
+    const more = [...pts, ...scattered(6)];
+    const moved = (l: ReturnType<typeof layout>) => {
+      const d = l.items.flatMap((i) => {
+        const f = first.items.find((j) => j.key === i.key);
+        return f ? [Math.hypot(f.x - i.x, f.y - i.y)] : [];
+      });
+      return d.reduce((s, x) => s + x, 0) / d.length;
+    };
+    const warm = layout(more, { kind: 'scatter' }, WHOLE, W, H, prior);
+    expect(moved(warm)).toBeLessThan(moved(layout(more, { kind: 'scatter' }, WHOLE, W, H)));
+    expect(overlaps(warm.items)).toBe(0);
+  });
+
+  it('keeps a crowd at the atlas’s edge apart, not clustered, as a zoom about it lays it out again and again', () => {
+    const crowd = Array.from({ length: 12 }, (_, i) => point(`t${i}`, 0.88 + rnd() * 0.12, 0.35 + rnd() * 0.25));
+    const [cx, cy] = toScreen(crowd[3]!, WHOLE, W, H);
+    let view = WHOLE;
+    let basis = WHOLE;
+    let prior: ReturnType<typeof priorOf> | undefined;
+    for (let step = 0; step < 6; step++) {
+      const l = layout(crowd, { kind: 'scatter' }, basis, W, H, prior);
+      expect(
+        l.items.filter((i) => i.cluster),
+        `at ×${basis.k.toFixed(2)}`,
+      ).toEqual([]);
+      prior = priorOf(l, basis, W, H);
+      view = zoomAbout(view, 1.27, cx, cy, W, H);
+      basis = nextBasis(basis, view, W, H);
+    }
+  });
+
+  it('eases a split out of its cluster and a join into it', () => {
+    const a = point('a', 0.5, 0.5);
+    const b = point('b', 0.5, 0.5);
+    const cluster: Item = { key: 'cluster:a:2', x: 100, y: 100, w: 30, h: 30, points: [a, b], cluster: true };
+    const apart: Item[] = [
+      { key: 'a', x: 80, y: 100, w: 20, h: 20, points: [a], cluster: false },
+      { key: 'b', x: 120, y: 100, w: 20, h: 20, points: [b], cluster: false },
+    ];
+    const now = new Map([[cluster.key, frameOf(cluster, WHOLE)]]);
+    const to = new Map(apart.map((i) => [i.key, frameOf(i, WHOLE)]));
+    const split = transition(now, [cluster], apart, to);
+    expect(split.from.get('a')).toMatchObject({ x: 100, y: 100 });
+    expect(split.leaving.map((l) => l.item.key)).toEqual(['cluster:a:2']);
+    const back = transition(new Map(apart.map((i) => [i.key, frameOf(i, WHOLE)])), apart, [cluster], new Map([[cluster.key, frameOf(cluster, WHOLE)]]));
+    expect(back.from.get(cluster.key)).toMatchObject({ x: 80 });
+    expect(back.leaving.find((l) => l.item.key === 'b')!.to).toMatchObject({ x: 100, o: 0 });
+    expect(between(back.leaving[0]!.from, back.leaving[0]!.to, 0.5).o).toBe(0.5);
+  });
+
+  it('fades in a mark that comes from nowhere', () => {
+    const c: Item = { key: 'c', x: 10, y: 10, w: 10, h: 10, points: [point('c', 0, 0)], cluster: false };
+    expect(transition(new Map(), [], [c], new Map([['c', frameOf(c, WHOLE)]])).from.get('c')!.o).toBe(0);
   });
 });
