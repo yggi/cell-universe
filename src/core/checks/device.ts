@@ -5,12 +5,12 @@
  * CCs do, each from one end to the other. Only notes, program changes and CCs a sweep may send, and the inquiry; the
  * channel-mode, NRPN, RPN, data entry and bank select CCs never. Pure: steps out, observations in.
  */
+import { aRole, type Role } from '../devices/roles';
 import { heard, peakDb } from '../setups/listen';
 import { resultOf, type CheckLine, type CheckResult } from './tiers';
 
-/** What a person says a device is, before it is known: what it is played as, and what is listened for. */
-export const DEVICE_KINDS = ['instrument', 'effect', 'mixer', 'controller', 'sequencer'] as const;
-export type DeviceKind = (typeof DEVICE_KINDS)[number];
+/** How a role is probed: played by its own notes, or played through (decision 102). */
+export const probedThrough = (role: Role): boolean => role === 'effect' || role === 'mixer';
 
 export const DEVICE_PROBE_BOUNDS = {
   /** Programs tried at most: all of MIDI's. */
@@ -36,7 +36,8 @@ export const SWEEPABLE: readonly number[] = Array.from({ length: 120 }, (_, i) =
 
 /** What to probe: the channels to find it on, or its one; how many programs from 0; which CCs; how it is excited. */
 export interface DevicePlan {
-  readonly kind: DeviceKind;
+  /** The role it is probed as (decision 102). */
+  readonly as: Role;
   /** The channels it is played on to find where it sounds (1–16); its channel once found, for the rest. */
   readonly channels: readonly number[];
   readonly programs: number;
@@ -179,7 +180,12 @@ export interface DeviceObservation {
 /** What a probe found a device to be. */
 export interface DeviceProfile {
   readonly device: string;
-  readonly kind: DeviceKind;
+  /**
+   * The role it was probed as, and the roles the probe found it in: passing sound, sending. Sounding on its notes makes
+   * it an instrument, its channels say it; which one (a synthesizer, a sampler, an acoustic) the probe cannot hear.
+   */
+  readonly as: Role;
+  readonly roles: readonly Role[];
   /** What it said it is, in its own words (the inquiry's reply, named), or nothing when it said nothing. */
   readonly identity?: readonly { readonly label: string; readonly value: string }[];
   /** The channels it sounded on, and the taps it was heard on. */
@@ -216,6 +222,8 @@ export function deviceProfileOf(o: {
   readonly observations: readonly DeviceObservation[];
   readonly identity?: DeviceProfile['identity'];
   readonly answers?: string;
+  /** Whether it sent anything while probed: a control. */
+  readonly sent?: boolean;
   readonly inDb?: number;
 }): DeviceProfile {
   const finds = o.observations.filter((x) => x.tag.startsWith('channel:') || x.tag === 'through');
@@ -244,7 +252,8 @@ export function deviceProfileOf(o: {
   }
   return {
     device: o.device,
-    kind: o.plan.kind,
+    as: o.plan.as,
+    roles: [...(t && heard(t.before, t.sound.peak) ? (['effect'] as const) : []), ...(o.sent ? (['control'] as const) : [])],
     ...(o.identity ? { identity: o.identity } : {}),
     channels,
     heardOn: taps,
@@ -285,8 +294,11 @@ export function deviceLines(p: DeviceProfile, o: { readonly title: string; reado
   else
     lines.push({
       verdict: 'clear',
-      says: `${o.title} ${p.kind === 'effect' || p.kind === 'mixer' ? 'passes sound' : `sounds on channel${p.channels.length === 1 ? '' : 's'} ${p.channels.join(', ')}`}, heard on ${p.heardOn.map(o.tapWords).join(', ')}.`,
+      says: `${o.title} ${probedThrough(p.as) ? 'passes sound' : `sounds on channel${p.channels.length === 1 ? '' : 's'} ${p.channels.join(', ')}`}, heard on ${p.heardOn.map(o.tapWords).join(', ')}.`,
     });
+  const found = [...(p.channels.length && !probedThrough(p.as) ? ['an instrument'] : []), ...p.roles.map(aRole)];
+  if (found.length) lines.push({ verdict: 'clear', says: `Found to be ${found.join(' and ')}.` });
+  if (p.as === 'visual') lines.push({ verdict: 'look', says: `This computer cannot see ${o.title}'s light: watch it as it runs.` });
   if (p.through)
     lines.push({
       verdict: 'clear',
@@ -325,7 +337,7 @@ export const deviceEvaluated = (p: DeviceProfile, o: Parameters<typeof deviceLin
 /** A verify's plan from a profile kept: its channel, three programs and three CCs it found, each from the start of its list. */
 export function verifyPlan(was: DeviceProfile, plan: Pick<DevicePlan, 'excite' | 'key'>): DevicePlan {
   return {
-    kind: was.kind,
+    as: was.as,
     channels: was.channels.length ? [was.channels[0]!] : [1],
     programs: was.programs?.changed.length ? Math.min(DEVICE_PROBE_BOUNDS.programs, Math.max(...was.programs.changed.slice(0, 3)) + 1) : 0,
     ccs: (was.ccs?.effective ?? []).slice(0, 3).map((x) => x.cc),
