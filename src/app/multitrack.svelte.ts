@@ -26,6 +26,7 @@ import { fileOf } from './page-file';
 import { editPage } from './pages.svelte';
 import { route } from './route.svelte';
 import { now, session } from './session.svelte';
+import { dbOf } from '../ui/levels';
 
 const taken = (files: readonly LibraryFile[]) => (name: string) => !!session.library?.pages.has(name) || files.some((f) => f.path === `${name}.md`);
 
@@ -143,7 +144,7 @@ export const bounceMix = (bundle: BundlePage, mix: Mix, title: string) => {
       if (!('problem' in peaks)) void keepPeaks(session.store!, got.hash, peaks);
       route.go('recordings', page);
     };
-    const peakDb = r.peak > 0 ? 20 * Math.log10(r.peak) : -Infinity;
+    const peakDb = dbOf(r.peak);
     return {
       say: `Bounced ${title}: the mix in stereo, peaking at ${peakDb.toFixed(1)} dBFS${r.peak > 1 ? ', over full scale: kept as float, lower the master to fit' : ''}.`,
       write: got.files,

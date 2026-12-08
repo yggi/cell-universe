@@ -1,11 +1,12 @@
 <script lang="ts">
   import { hrefOf } from '../route.svelte';
   // A sampler's slots as last read (decision 047, cell-universe#3), for any driver whose read pulls its samples: how many,
-  // how many the library keeps, a pull's progress, and each slot with its name, a link to its recording when kept, and,
+  // how many the library keeps, a pull's progress, and each slot with its name, a link to its recording and its outline when kept, and,
   // with the device plugged in, pulled alone or played on the device's own speaker. Reads only: nothing is written to the
   // device (decision 004).
   import { driverOf, isItem, type DevicePage } from '../../core';
   import Icon from '../Icon.svelte';
+  import Waveicon from '../Waveicon.svelte';
   import { devices } from '../devices.svelte';
   import { notify } from '../notify.svelte';
   import { session } from '../session.svelte';
@@ -61,7 +62,7 @@
         {@const item = s.item ? items.find((i) => i.hash === s.item) : undefined}
         <li class:kept={item} class:sounding={sounding === s.slot}>
           <span class="n num">{s.slot}</span>
-          {#if item}<a href={hrefOf('recordings', item.name)}>{s.name ?? item.title}</a>{:else}<span class="soft name">{s.name ?? '—'}</span>{/if}
+          {#if item}<a href={hrefOf('recordings', item.name)}><Waveicon page={item} />{s.name ?? item.title}</a>{:else}<span class="soft name">{s.name ?? '—'}</span>{/if}
           {#if found}
             <span class="acts">
               {#if store?.audition}
@@ -178,6 +179,9 @@
     white-space: nowrap;
   }
   .slots a {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
     color: var(--text);
     text-decoration: none;
   }

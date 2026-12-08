@@ -456,7 +456,9 @@
     chosen = `p:${t.points.findIndex((p) => p.at === t.chosen)}`;
   }
   /** The control points on the level rail: each edge shown and each point between. */
-  const railPoints = $derived<RailPoint[]>(handles.filter((h) => !h.hidden).map((h) => ({ key: h.key, at: h.at, kind: h.edge ? 'edge' : 'point', says: said(h.db) })));
+  const railPoints = $derived<RailPoint[]>(
+    handles.filter((h) => !h.hidden).map((h) => ({ key: h.key, at: h.at, kind: h.edge ? 'edge' : 'point', ...(h.edge ? { side: h.edge } : {}), says: said(h.db) })),
+  );
   /** The slices with no control point shown: the rail says what a tap there makes. */
   const quietSlices = $derived(
     ons
@@ -935,8 +937,8 @@
         <Workbench live={at !== undefined ? 'live' : 'rest'} label="The sample editor">
           {#snippet tools()}
             <div class="seg" role="group" aria-label="Zoom">
-              <button class="ghost" onclick={fit} disabled={fitted} title="The whole recording (F)"><Icon name="fit" /><span class="wide">Fit</span></button>
-              <button class="ghost" onclick={zoomToSelection} title="Zoom to the selection, or the slice chosen (Z)">
+              <button class="ghost" onclick={fit} disabled={fitted} title="The whole recording (F)" aria-label="Fit"><Icon name="fit" /><span class="wide">Fit</span></button>
+              <button class="ghost" onclick={zoomToSelection} title="Zoom to the selection, or the slice chosen (Z)" aria-label="Zoom to selection">
                 <Icon name="zoom" /><span class="wide">Zoom to selection</span>
               </button>
             </div>

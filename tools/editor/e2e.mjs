@@ -5,7 +5,7 @@
 // Overwrite asks first, No sends nothing, Yes with "Don't ask again" writes the file shorter and turns the question off;
 // Ctrl Z brings the file back; a second overwrite goes without asking; undone, two taps on the time rail chop it into
 // three slices, a section toggled dead on the strip and back, a mark taken off by its ×, a fade and a duck made on the
-// level rail, a mark's line dragged, a slice chosen by a tap and by its card, and New in Bounce makes three files of their own (decision 100). SHOTS=<dir> keeps pictures.
+// level rail, a mark's line dragged, a slice chosen by a tap and by its card, and New in Bounce makes three files of their own (decision 100). SHOTS=<dir> keeps pictures; PHONE=1 runs it on a phone's screen (`tools/phone.mjs`).
 //   node tools/editor/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -13,6 +13,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pageOptions, phone } from '../phone.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -51,7 +52,7 @@ const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { st
 await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 1100 } });
+  const page = await browser.newPage(pageOptions({ viewport: { width: 1280, height: 1100 } }));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   const text = (path) =>
     page.evaluate(async (p) => {
@@ -244,6 +245,8 @@ try {
   // a third mark, taken off by its ×
   await tapRail(0.85);
   check((await page.locator('dialog .cards .card').count()) === 4, 'a third tap, four slices');
+  // short of room (a phone's rail), a mark is a slim grip: a tap on it shows its ×
+  if (phone) await page.getByRole('slider', { name: 'Mark 4 of 4' }).click();
   await page.getByRole('button', { name: 'Take mark 4 off' }).click();
   check((await page.locator('dialog .cards .card').count()) === 3, 'its × takes it off');
   // the level rail: a fade in near a slice's start, its edge at silence; a duck in its middle, the end edge shown beside it
@@ -257,13 +260,15 @@ try {
   check((await page.locator('dialog .hull .pt.edge').count()) === 2, 'the slice’s two edges shown, the others hidden at full');
   await page.waitForTimeout(300); // the waveform redrawn as the hull leaves it
   await shot('chopped');
+  // a point close to another shows its × once chosen
+  await page.getByRole('button', { name: 'Edge level, silent' }).click();
   await page.getByRole('button', { name: 'Set the edge back to full' }).first().click();
   check((await silentEdge.count()) === 0, 'the edge’s × sets it back to full');
   // a mark's line grabbed on the waveform, away from its handle
   const markSlider = page.getByRole('slider', { name: /^Mark 3 of 3$/ });
   const was = Number(await markSlider.getAttribute('aria-valuenow'));
   const dur = Number(await markSlider.getAttribute('aria-valuemax'));
-  const wb = await page.locator('dialog .wave').boundingBox();
+  const wb = await page.locator('dialog .pics .wave').boundingBox();
   const lx = wb.x + wb.width * (was / dur);
   await page.mouse.move(lx, wb.y + wb.height * 0.9);
   await page.mouse.down();

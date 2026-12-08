@@ -10,6 +10,7 @@
   import KeepButton from '../../ui/KeepButton.svelte';
   import KeyList from '../../ui/KeyList.svelte';
   import LevelLanes, { type Lane } from '../../ui/LevelLanes.svelte';
+  import { dbOf, reach, ZONES } from '../../ui/levels';
   import Pill from '../../ui/Pill.svelte';
   import Popover from '../../ui/Popover.svelte';
   import Tabs from '../../ui/Tabs.svelte';
@@ -72,17 +73,23 @@
   </select>
 {/snippet}
 
-{#snippet meters()}
+<!-- each input's channels on the lanes' scale and zones (`levels.ts`); in the sheet the lanes are the meters, so its name alone -->
+{#snippet meters(bars = true)}
   {#each rec?.inputs ?? [] as input, k (k)}
     <div class="input">
       <span class="soft small" title={input.label}>
         {input.label} · {input.channels} channel{input.channels === 1 ? '' : 's'} · {input.tracks.length} track{input.tracks.length === 1 ? '' : 's'}
       </span>
-      <div class="meters" role="img" aria-label="{input.label}'s levels">
-        {#each background.levels[k] ?? [] as level, c (c)}
-          <span class="meter" class:clip={level >= 0.999} title="Channel {c + 1}"><span style:height="{Math.round(Math.sqrt(level) * 100)}%"></span></span>
-        {/each}
-      </div>
+      {#if bars}
+        <div class="meters" role="img" aria-label="{input.label}'s levels">
+          {#each background.levels[k] ?? [] as level, c (c)}
+            {@const db = dbOf(level)}
+            <span class="meter" class:look={db >= ZONES.look} class:clip={db >= ZONES.hot} title="Channel {c + 1}">
+              <span style:height="{Math.round(reach(db) * 100)}%"></span>
+            </span>
+          {/each}
+        </div>
+      {/if}
     </div>
   {/each}
 {/snippet}
@@ -170,7 +177,7 @@
             {#snippet children(t)}
               {#if t === 'inputs'}
                 {#if rec}
-                  {@render meters()}
+                  {@render meters(false)}
                 {:else}
                   <div class="params">
                     {@render inputs()}
@@ -285,6 +292,9 @@
   .meter > span {
     width: 100%;
     background: var(--ok);
+  }
+  .meter.look > span {
+    background: var(--look);
   }
   .meter.clip > span {
     background: var(--warn);

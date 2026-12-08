@@ -5,6 +5,8 @@
     /** Seconds. */
     readonly at: number;
     readonly kind: 'edge' | 'point';
+    /** An edge's side of its slice: its knob drawn just outside it, so a point beside it never covers it. */
+    readonly side?: 'start' | 'end';
     /** What it is, said: `silent`, `−12.0 dB`. */
     readonly says: string;
   }
@@ -73,6 +75,8 @@
     e.preventDefault();
     onmove(p.key, p.at + by * (e.shiftKey ? span / 20 : span / 400));
   }
+  /** Whether a point has room for its × beside it: a wide rail, the next point 40 px on; else shown once chosen. */
+  const roomy = (i: number) => width >= 480 && (points[i + 1] ? px(points[i + 1]!.at) - px(points[i]!.at) : Infinity) > 40;
   const NAMES = { edge: 'Edge level', point: 'Level point' } as const;
 </script>
 
@@ -93,16 +97,16 @@
   {#each slices as [a, b], i (i)}
     {@const x0 = Math.max(0, px(a))}
     {@const x1 = Math.min(width, px(b))}
-    {#if x1 - x0 > 150}
+    {#if x1 - x0 > 200}
       <span class="hints" aria-hidden="true" style:left="{x0}px" style:width="{x1 - x0}px"><i>fade in</i><i>gain</i><i>fade out</i></span>
-    {:else if x1 - x0 > 50}
+    {:else if x1 - x0 > 100}
       <span class="hints" aria-hidden="true" style:left="{x0}px" style:width="{x1 - x0}px"><i>level</i></span>
     {/if}
   {/each}
-  {#each points as p (p.key)}
-    {@const x = px(p.at)}
+  {#each points as p, i (p.key)}
+    {@const x = px(p.at) + (p.side === 'start' ? -9 : p.side === 'end' ? 9 : 0)}
     {#if x >= -8 && x <= width + 8}
-      <div class="pt {p.kind}" class:chosen={chosen === p.key} style:left="{x}px">
+      <div class="pt {p.kind}" class:chosen={chosen === p.key} class:slim={!roomy(i) && chosen !== p.key} style:left="{x}px">
         {#if p.kind === 'point'}
           <div
             class="knob"
@@ -211,6 +215,12 @@
     border-radius: 2px;
     transform: none;
     cursor: pointer;
+  }
+  .slim .x {
+    display: none;
+  }
+  .pt.chosen {
+    z-index: 2;
   }
   .pt.chosen .knob,
   .knob:focus-visible {

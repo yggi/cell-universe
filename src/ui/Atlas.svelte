@@ -5,10 +5,11 @@
   // once it is tall enough, tinted along its time by its shade; a scatter balanced by `layout` (at most so many marks,
   // pushed free of each other, grown where there is room, a crowd a cluster that opens as the atlas zooms or is tapped).
   // Dragged to pan, wheeled or pinched to zoom, a region ticked by a Shift-drag or the tick tool; a point tapped is
-  // chosen, twice opened. It knows no page: points in, keys out. Calm as it moves: a scatter laid out again only once
-  // the view has moved past `HOLD` (`nextBasis`), between times its marks carried by the view; each new layout started
-  // from the last (`prior`) and eased into over `EASE_MS`, a mark that splits emerging from its cluster, a mark that
-  // joins one moving into it as it fades.
+  // chosen, twice opened; focused, the arrows choose the nearest that way and Enter opens it. On a phone (narrower than
+  // `NARROW`) its margins are slim and its tools a row at its foot. It knows no page: points in, keys out. Calm as it
+  // moves: a scatter laid out again only once the view has moved past `HOLD` (`nextBasis`), between times its marks
+  // carried by the view; each new layout started from the last (`prior`) and eased into over `EASE_MS`, a mark that
+  // splits emerging from its cluster, a mark that joins one moving into it as it fades.
   import { untrack } from 'svelte';
   import {
     between,
@@ -22,7 +23,8 @@
     held,
     layout,
     toScreen,
-    MARGIN,
+    marginOf,
+    NARROW,
     SCATTER,
     shadeStops,
     WAVE_FROM,
@@ -221,6 +223,11 @@
     return [at.reduce((s, a) => s + a[0], 0) / at.length, at.reduce((s, a) => s + a[1], 0) / at.length];
   }
 
+  // a name under its mark kept inside the atlas: about 6 px a letter at 11 px, its middle held that far from each side
+  const nameX = (x: number, name: string) => {
+    const half = Math.min(w / 2, name.length * 3.1 + 3);
+    return Math.min(w - half, Math.max(half, x));
+  };
   const visible = (i: { x: number; y: number; w: number; h: number }) => i.x + i.w / 2 > -8 && i.x - i.w / 2 < w + 8 && i.y + i.h / 2 > -40 && i.y - i.h / 2 < h + 40;
 
   // a cluster's ring: up to 36 of its sounds' colours, in the order of their hues, around it
@@ -304,8 +311,28 @@
     const it = itemAt(e.target);
     if (it && !it.cluster) onopen?.(it.key);
   }
+  const STEP: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  /** The sound an arrow moves the choice to: the nearest that way, straying sideways counted twice; the top left first. */
+  function stepped(dx: number, dy: number): string | undefined {
+    const marks = shown.filter((d) => !d.it.cluster && visible(d));
+    const from = marks.find((d) => d.it.points[0]!.key === chosen);
+    if (!from) return marks.sort((a, b) => a.y + a.x - (b.y + b.x))[0]?.it.points[0]!.key;
+    let best: { key: string; score: number } | undefined;
+    for (const d of marks) {
+      const along = (d.x - from.x) * dx + (d.y - from.y) * dy;
+      if (d === from || along <= 0) continue;
+      const score = along + 2 * Math.abs((d.x - from.x) * dy - (d.y - from.y) * dx);
+      if (!best || score < best.score) best = { key: d.it.points[0]!.key, score };
+    }
+    return best?.key;
+  }
   function keys(e: KeyboardEvent): void {
-    if (e.key === '+' || e.key === '=') view = zoomAbout(view, 1.6, w / 2, h / 2, w, h);
+    const step = STEP[e.key];
+    if (step) {
+      const key = stepped(...step);
+      if (key) onchoose?.(key);
+    } else if (e.key === 'Enter' && chosen) onopen?.(chosen);
+    else if (e.key === '+' || e.key === '=') view = zoomAbout(view, 1.6, w / 2, h / 2, w, h);
     else if (e.key === '-') view = zoomAbout(view, 1 / 1.6, w / 2, h / 2, w, h);
     else if (e.key === '0') view = WHOLE;
     else if (e.key === 'Escape') brush = null;
@@ -368,11 +395,6 @@
         {/if}
         <path class="wave" d={wavePath(peaks, d.x, d.y, d.w, d.h)} stroke={stops.length > 1 ? `url(#${id})` : p.colour} />
       {/if}
-      {#if shape.kind === 'rows'}
-        {#if d.h >= 14}<text class="name" x={d.x - d.w / 2 + d.h / 2} y={d.y - d.h / 2 - 4}>{p.label}</text>{/if}
-      {:else if big && (shape.kind !== 'grid' || d.w >= 56)}
-        <text class="name" x={d.x} y={d.y + d.h / 2 + 13} text-anchor="middle">{p.label}</text>
-      {/if}
     </g>
   {/if}
 {/snippet}
@@ -381,6 +403,7 @@
 <div
   class="atlas"
   class:ticking={tickTool}
+  class:narrow={w > 0 && w < NARROW}
   bind:this={box}
   role="figure"
   aria-label={label}
@@ -399,7 +422,8 @@
     <svg width={w} height={h} viewBox="0 0 {w} {h}" aria-hidden="true">
       {#if shape.kind === 'scatter'}
         {#each rules as r (r.label)}
-          {@const y = (MARGIN.top + r.v * (h - MARGIN.top - MARGIN.bottom)) * view.k + view.y}
+          {@const m = marginOf(w)}
+          {@const y = (m.top + r.v * (h - m.top - m.bottom)) * view.k + view.y}
           {#if y > 12 && y < h - 4}
             <line class="rule" x1="0" x2={w} y1={y} y2={y} />
             <text class="rulet" x="8" y={y - 4}>{r.label}</text>
@@ -428,10 +452,17 @@
         {#if visible(d)}{@render mark(d, true)}{/if}
       {/each}
 
-      <!-- the clusters' words over every mark -->
+      <!-- the names and the clusters' words over every mark, so no mark drawn later covers a name -->
       {#each shown as d (d.it.key)}
         {@const word = clusterWords.get(d.it.key)}
-        {#if word && visible(d)}<text class="name" x={d.x} y={d.y + d.h / 2 + 13} text-anchor="middle" opacity={d.o}>{word}</text>{/if}
+        {@const p = d.it.points[0]!}
+        {#if !d.it.cluster && visible(d)}
+          {#if shape.kind === 'rows'}
+            {#if d.h >= 14}<text class="name" x={d.x - d.w / 2 + d.h / 2} y={d.y - d.h / 2 - 4} opacity={d.o}>{p.label}</text>{/if}
+          {:else if d.h >= WAVE_FROM && (shape.kind !== 'grid' || d.w >= 56)}
+            <text class="name" x={nameX(d.x, p.label)} y={d.y + d.h / 2 + 13} text-anchor="middle" opacity={d.o}>{p.label}</text>
+          {/if}
+        {:else if word && visible(d)}<text class="name" x={nameX(d.x, word)} y={d.y + d.h / 2 + 13} text-anchor="middle" opacity={d.o}>{word}</text>{/if}
       {/each}
 
       {#if brush}
@@ -489,6 +520,9 @@
   .rulet {
     font: 11px var(--cell-ui-mono);
     fill: var(--cell-ui-faint);
+    paint-order: stroke;
+    stroke: var(--cell-ui-field);
+    stroke-width: 3px;
   }
   .edge {
     font-size: 11px;
@@ -569,6 +603,15 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+  }
+  /* on a phone, a row at the foot, where the margin is kept for it, so no mark is under it */
+  .narrow .tools {
+    top: auto;
+    bottom: 8px;
+    flex-direction: row;
+  }
+  .narrow .read {
+    bottom: 14px;
   }
   .tools button {
     width: var(--cell-ui-ctl-s);

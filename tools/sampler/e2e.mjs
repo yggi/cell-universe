@@ -4,7 +4,7 @@
 // soon let go and later gone; one kept by hand while held; armed: three takes, each its slice and its margins; direct:
 // one take of 7 s cut at every slice in it, its cuts the editor's slices; one named and tagged on its card and kept by
 // Edit, the editor's sheet opening on it; no long task over 50 ms while it previews.
-// SHOTS=<dir> keeps pictures.
+// SHOTS=<dir> keeps pictures; PHONE=1 runs it on a phone's screen (`tools/phone.mjs`).
 //   node tools/sampler/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -12,6 +12,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pageOptions } from '../phone.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -55,7 +56,7 @@ const browser = await chromium.launch({
 });
 let shot = () => {};
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const page = await browser.newPage(pageOptions({ viewport: { width: 1280, height: 900 } }));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   shot = (name) => shots && page.screenshot({ path: join(shots, `${name}.png`) });
   const until = async (ok, ms = 15000) => {

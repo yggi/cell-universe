@@ -64,8 +64,17 @@ export const MAX_ZOOM = 64;
 
 /** The margins the atlas keeps inside its box for its rules, its words and (at the right) its tools, px. */
 export const MARGIN = { left: 56, right: 60, top: 26, bottom: 26 } as const;
+/** How narrow an atlas is drawn as on a phone: its tools in a row at its foot, its margins kept small. */
+export const NARROW = 560;
+/** A phone's margins: the words at the edges kept, the tools' row at the foot. */
+const SLIM = { left: 24, right: 24, top: 24, bottom: 48 } as const;
+/** The margins an atlas of this width keeps. */
+export const marginOf = (w: number): { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number } => (w < NARROW ? SLIM : MARGIN);
 
-const inner = (w: number, h: number) => ({ w: Math.max(1, w - MARGIN.left - MARGIN.right), h: Math.max(1, h - MARGIN.top - MARGIN.bottom) });
+const inner = (w: number, h: number) => {
+  const m = marginOf(w);
+  return { w: Math.max(1, w - m.left - m.right), h: Math.max(1, h - m.top - m.bottom) };
+};
 
 /** A grid's cell size and where its first cell's corner stands, at the whole atlas, its gaps half a cell. */
 export function gridFrame(s: Extract<Shape, { kind: 'grid' }>, w: number, h: number): { cell: number; left: number; top: number } {
@@ -73,19 +82,21 @@ export function gridFrame(s: Extract<Shape, { kind: 'grid' }>, w: number, h: num
   const gc = (s.gapsAfterColumns?.length ?? 0) * 0.5;
   const gr = (s.gapsAfterRows?.length ?? 0) * 0.5;
   const cell = Math.min(box.w / (s.columns + gc), box.h / (s.rows + gr));
-  return { cell, left: MARGIN.left + (box.w - cell * (s.columns + gc)) / 2, top: MARGIN.top + (box.h - cell * (s.rows + gr)) / 2 };
+  const m = marginOf(w);
+  return { cell, left: m.left + (box.w - cell * (s.columns + gc)) / 2, top: m.top + (box.h - cell * (s.rows + gr)) / 2 };
 }
 const gapsBefore = (gaps: readonly number[] | undefined, i: number) => (gaps ?? []).filter((g) => g < i).length * 0.5;
 
 /** Where a point is placed at the whole atlas, px: on the unit square, a row's middle, a cell's centre. */
 export function placed(p: { readonly u: number; readonly v: number }, shape: Shape, w: number, h: number): [number, number] {
   const box = inner(w, h);
-  if (shape.kind === 'rows') return [MARGIN.left + p.u * box.w, MARGIN.top + ((p.v + 0.5) * box.h) / Math.max(1, shape.count)];
+  const m = marginOf(w);
+  if (shape.kind === 'rows') return [m.left + p.u * box.w, m.top + ((p.v + 0.5) * box.h) / Math.max(1, shape.count)];
   if (shape.kind === 'grid') {
     const f = gridFrame(shape, w, h);
     return [f.left + (p.u + gapsBefore(shape.gapsAfterColumns, p.u) + 0.5) * f.cell, f.top + (p.v + gapsBefore(shape.gapsAfterRows, p.v) + 0.5) * f.cell];
   }
-  return [MARGIN.left + p.u * box.w, MARGIN.top + p.v * box.h];
+  return [m.left + p.u * box.w, m.top + p.v * box.h];
 }
 
 /** Where a point is placed on the screen, in `view`. */
@@ -324,14 +335,16 @@ export function scatter(
   };
   const near = points.map(at).filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
   const groups = grouped(near, Math.round(max * share), w, h);
-  // the atlas's box at this zoom, clear of the tools at its right and a name under its foot; a mark whose place is on
-  // the screen held on the screen too, so one pushed by its neighbours never leaves the view that shows its place
-  const atlasBox = { x0: 4, x1: w * k - 44, y0: 4, y1: h * k - 18 };
+  // the atlas's box at this zoom, clear of the tools (at its right, or on a phone in a row at its foot) and a name under
+  // its foot; a mark whose place is on the screen held on the screen too, so one pushed by its neighbours never leaves
+  // the view that shows its place
+  const [right, foot] = w < NARROW ? [4, 44] : [44, 18];
+  const atlasBox = { x0: 4, x1: w * k - right, y0: 4, y1: h * k - foot };
   const screenBox = {
     x0: Math.max(atlasBox.x0, -view.x + 4),
-    x1: Math.min(atlasBox.x1, -view.x + w - 44),
+    x1: Math.min(atlasBox.x1, -view.x + w - right),
     y0: Math.max(atlasBox.y0, -view.y + 4),
-    y1: Math.min(atlasBox.y1, -view.y + h - 18),
+    y1: Math.min(atlasBox.y1, -view.y + h - foot),
   };
   const inside = (m: Moving) => (m.ax >= screenBox.x0 && m.ax <= screenBox.x1 && m.ay >= screenBox.y0 && m.ay <= screenBox.y1 ? screenBox : atlasBox);
   let size = Math.min(MARK_SIZE.max, Math.max(MARK_SIZE.min, Math.sqrt((w * h * share) / Math.max(1, groups.length)) * 0.45));
@@ -417,16 +430,17 @@ export function scatter(
  */
 export function rows(points: readonly AtlasPoint[], shape: Extract<Shape, { kind: 'rows' }>, view: View, w: number, h: number): Laid {
   const box = inner(w, h);
+  const m = marginOf(w);
   const k = view.k;
   const rowH = (box.h / Math.max(1, shape.count)) * k;
   const ph = Math.min(72, Math.max(4, rowH * 0.68));
   const longest = Math.max(1e-6, ...points.map((p) => p.seconds));
   const items = points.map((p): Item => {
     const pw = Math.max(ph, (p.seconds / longest) * box.w * 0.86 * k);
-    const left = MARGIN.left * k + view.x;
+    const left = m.left * k + view.x;
     const span = box.w * k;
     const x = shape.across === 'left' ? left + pw / 2 : shape.across === 'centre' ? left + span / 2 : left + p.u * (span - pw) + pw / 2;
-    return { key: p.key, x, y: (MARGIN.top + ((p.v + 0.5) * box.h) / Math.max(1, shape.count)) * k + view.y, w: pw, h: ph, points: [p], cluster: false };
+    return { key: p.key, x, y: (m.top + ((p.v + 0.5) * box.h) / Math.max(1, shape.count)) * k + view.y, w: pw, h: ph, points: [p], cluster: false };
   });
   return { items, cells: [], size: ph };
 }

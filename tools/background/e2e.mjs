@@ -3,13 +3,14 @@
 // tones made in the recording's context, as Chromium's streams carry two channels at most); Record
 // started from the audio tab, the bar's audio icon saying it records while the person goes elsewhere, the meters lit;
 // stopped and kept: four mono recordings of the same length, each its own tone, and a multitrack bundle of them with a
-// mix, one change undone by Ctrl Z; its lanes large, a lane each channel and the loudest said in dB; then a recording left by a reload offered again and kept. SHOTS=<dir> keeps pictures.
+// mix, one change undone by Ctrl Z; its lanes large, a lane each channel and the loudest said in dB; then a recording left by a reload offered again and kept. SHOTS=<dir> keeps pictures; PHONE=1 runs it on a phone's screen (`tools/phone.mjs`).
 //   node tools/background/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pageOptions } from '../phone.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -26,7 +27,7 @@ await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes(
 const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 let shot = () => {};
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+  const page = await browser.newPage(pageOptions({ viewport: { width: 1280, height: 1000 } }));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   // the input: four tones, one a channel. Chromium carries no more than two channels through a MediaStream, so the
   // stream is a stand-in whose track says four, and the context that opens it gets the tones merged in its own graph:
@@ -124,7 +125,14 @@ try {
   await record.getByRole('button', { name: 'Record' }).click();
   await page.getByRole('region', { name: 'Recording' }).waitFor({ timeout: 10000 });
   check(
-    await until(async () => /Audio, recording 0:00:0[1-9]/.test((await page.getByRole('button', { name: /^Audio, recording/ }).getAttribute('aria-label')) ?? '')),
+    await until(async () =>
+      /Audio, recording 0:00:0[1-9]/.test(
+        (await page
+          .getByRole('button', { name: /^Audio, recording/ })
+          .first()
+          .getAttribute('aria-label')) ?? '',
+      ),
+    ),
     "the bar's audio icon says it records",
   );
   const meters = await page.locator('.meters .meter').count();

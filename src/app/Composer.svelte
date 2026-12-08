@@ -31,6 +31,7 @@
   import { download } from './files';
   import { composer } from './composer.svelte';
   import PageList from './PageList.svelte';
+  import Waveicon from './Waveicon.svelte';
   import { carry, taken, takenPages } from './dnd';
   import { now, session } from './session.svelte';
   import { change } from './changes.svelte';
@@ -197,6 +198,7 @@
               onclick={() => tapSlot(i)}
             >
               <span class="n">{i}</span>
+              {#if what === 'samples' && name && library?.pages.get(name)}<Waveicon page={library.pages.get(name)!} />{/if}
               <span class="name">{name ? titleOf(name) : ''}</span>
             </button>
             {#if name && selected === i}
