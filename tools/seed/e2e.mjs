@@ -68,8 +68,9 @@ try {
     if (await page.locator('section.audition').count()) fail.push('the bassline’s page still has an Audition beside Perform');
     const voice = perform.getByLabel('on', { exact: true }).first();
     const through = await voice.locator('option').allTextContents();
-    if (!through.includes('Bass (cells)') || through.some((t) => /Synth \d/.test(t))) fail.push(`the bassline is offered through ${JSON.stringify(through)}`);
-    if ((await voice.evaluate((s) => s.selectedOptions[0]?.textContent)) !== 'Bass (cells)') fail.push('the bassline is not first on cells’ bass');
+    if (!through.includes('Saw bass') || through.some((t) => /Synth \d/.test(t))) fail.push(`the bassline is offered through ${JSON.stringify(through)}`);
+    const first = await voice.evaluate((s) => s.selectedOptions[0]?.textContent);
+    if (first !== 'Saw bass') fail.push(`the bassline is first on ${first}, not the seed’s saw bass`);
     const before = await page.evaluate(() => window.__buffers);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForFunction((n) => window.__buffers > n, before, { timeout: 30000 }).catch(() => fail.push('the bassline’s page: not heard through cells’ bass'));
@@ -115,10 +116,10 @@ try {
   if (!/\b(1[0-9]{2}|[4-9][0-9]) notes/.test(inCells ?? '')) fail.push(`the cells arpeggio gave few notes: ${inCells}`);
   await shot(page, '5b-arpeggio-in-cells');
 
-  step('cells’ bass and kit auditioned');
+  step('the seed’s saw bass and kit auditioned');
   for (const [name, play] of [
-    ['bass', 'Bassline'],
-    ['gm-kit', 'Drums, a breakbeat'],
+    ['saw-bass', 'Bassline'],
+    ['seed-kit', 'Drums, a breakbeat'],
   ]) {
     await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/${name}`);
     const section = page.locator('section.audition');
@@ -148,7 +149,7 @@ try {
     if (rows.join('|') !== 'Channel 1|Channel 2|Channel 3|Drums') fail.push(`the band’s parts: ${JSON.stringify(rows)}`);
     const pickers = perform.getByLabel('on', { exact: true });
     const on = await pickers.evaluateAll((all) => all.map((s) => s.selectedOptions[0]?.textContent));
-    if (on.join('|') !== 'Lead (cells)|Bass (cells)|Pad (cells)|GM kit (cells) · drums') fail.push(`the band's parts first go to ${JSON.stringify(on)}`);
+    if (on.join('|') !== 'Square lead|Saw bass|Soft pad|Seed kit · drums') fail.push(`the band's parts first go to ${JSON.stringify(on)}`);
     await perform.getByRole('checkbox', { name: 'Play Channel 3' }).uncheck();
     // the bassline doubled an octave up in this browser
     await perform.getByRole('button', { name: 'Add a voice to Channel 2' }).click();
@@ -164,7 +165,8 @@ try {
     await perform.getByRole('button', { name: 'Loop' }).click();
     const before = await page.evaluate(() => window.__buffers);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
-    await page.waitForFunction((n) => window.__buffers >= n + 2, before, { timeout: 45000 }).catch(() => fail.push('the band: its two cells parts not started'));
+    // (its parts on instruments of cells rendered together, one piece, decision 105)
+    await page.waitForFunction((n) => window.__buffers >= n + 1, before, { timeout: 45000 }).catch(() => fail.push('the band: its cells parts not started'));
     const bar = page.locator('header.bar [aria-label="Playing"]');
     if (!(await bar.textContent().catch(() => ''))?.includes('Band, four parts')) fail.push(`the bar says ${await bar.textContent().catch(() => '')}`);
     await shot(page, '6-perform');
@@ -205,12 +207,45 @@ try {
     const kept = page.locator('section[aria-label="Perform"]');
     await kept.waitFor({ timeout: 10000 }).catch(() => fail.push('the performance’s page performs nothing'));
     const keptOn = await kept.getByLabel('on', { exact: true }).evaluateAll((all) => all.map((s) => s.selectedOptions[0]?.textContent));
-    if (keptOn.join('|') !== 'Lead (cells)|Bass (cells)|Synth|GM kit (cells) · drums') fail.push(`the performance kept ${JSON.stringify(keptOn)}`);
+    if (keptOn.join('|') !== 'Square lead|Saw bass|Synth|Seed kit · drums') fail.push(`the performance kept ${JSON.stringify(keptOn)}`);
     if (!(await kept.getByText('a fourth up', { exact: true }).isVisible())) fail.push('the performance lost its transposition');
     const keptBy = await kept.getByLabel('Channel 2 on this voice, transposed').evaluateAll((all) => all.map((s) => s.value));
     if (keptBy.join('|') !== '0|12') fail.push(`the bassline's voices kept transposed by ${JSON.stringify(keptBy)}`);
     await shot(page, '6c-kept');
     await kept.getByRole('button', { name: 'Loop' }).click();
+  }
+
+  step('one of cells’ pieces performed on the seed’s instruments: a knob turned, kept, rendered whole to a recording (decision 105)');
+  {
+    await page.goto(`http://localhost:${port}/#/processors/processors/seed/zellulaere-aktivitaet-performed`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    await perform.waitFor({ timeout: 10000 }).catch(() => fail.push('the piece’s performance performs nothing'));
+    const on = await perform.getByLabel('on', { exact: true }).evaluateAll((all) => all.map((s) => s.selectedOptions[0]?.textContent));
+    if (on.length < 4 || !on.includes('Seed kit · drums') || !on.includes('Saw bass')) fail.push(`the piece's parts are on ${JSON.stringify(on)}`);
+    const cutoff = perform.getByRole('slider', { name: /: cutoff$/ }).first();
+    await cutoff.waitFor({ timeout: 15000 }).catch(() => fail.push('no cutoff knob on a voice of cells'));
+    await cutoff.fill('0.9').catch(() => fail.push('the cutoff knob does not turn'));
+    await perform.getByRole('button', { name: 'Keep as it plays now' }).click();
+    await page.waitForTimeout(500);
+    await page.reload();
+    await perform.waitFor({ timeout: 10000 });
+    const kept = await perform
+      .getByRole('slider', { name: /: cutoff$/ })
+      .first()
+      .inputValue({ timeout: 15000 })
+      .catch(() => '');
+    if (kept !== '0.9') fail.push(`the cutoff kept as ${kept}`);
+    await shot(page, '6d-piece-knobs');
+    await perform.getByRole('button', { name: 'Render to a recording' }).click();
+    await page.waitForURL(/#\/recordings\/recordings\/rendered\//, { timeout: 120000 }).catch(async () =>
+      fail.push(
+        `the piece not rendered to a recording: ${page.url()} ${await page
+          .locator('.warn, [role=alert], .toast')
+          .allTextContents()
+          .catch(() => [])}`,
+      ),
+    );
+    await shot(page, '6e-piece-rendered');
   }
 
   step('a Circuit Tracks added, Synth 2 auditioned');
@@ -228,7 +263,7 @@ try {
   await audition.waitFor({ timeout: 10000 });
   const through = await audition.getByLabel('Through').locator('option').allTextContents();
   // its voices by the device (decision 068): the synths, its drums and the MIDI tracks, beside cells' and this browser
-  for (const want of ['Synth 1', 'Synth 2', 'Drums · drums', 'MIDI 1 · passed on', 'Pad (cells)', 'Synth'])
+  for (const want of ['Synth 1', 'Synth 2', 'Drums · drums', 'MIDI 1 · passed on', 'Soft pad', 'Synth'])
     if (!through.includes(want)) fail.push(`the Circuit Tracks’ audition is offered through ${JSON.stringify(through)}, no ${want}`);
   await audition.getByLabel('Through').selectOption({ label: 'Synth 2' });
   for (const name of ['Bassline', 'Arpeggio']) {

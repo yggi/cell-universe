@@ -13,18 +13,33 @@ import { readCells } from './cells';
 /** The kit a score's drums are heard on when none is named: cells' General MIDI kit. */
 export const CELLS_KIT = 'gm_kit';
 
-/** The fragment of cells' library a cells page's text takes first (`&bassV from bass` → `bass`), or none. */
+/**
+ * The instrument a cells page is (decision 105): a fragment page is one itself, by its id; a piece (seed 2 to 4's pages,
+ * decision 052) takes it by its first `from` line (`&bassV from bass` → `bass`); or none.
+ */
 export function instrumentOf(markdown: string): string | undefined {
   const r = readCells(markdown);
-  const text = 'problems' in r ? undefined : r.role === 'fragment' ? r.file.fragment.text : r.file.text;
-  return text === undefined ? undefined : references(text)[0]?.id;
+  if ('problems' in r) return undefined;
+  return r.role === 'fragment' ? r.file.fragment.id : references(r.file.text)[0]?.id;
+}
+
+/** An instrument page's cells text: a fragment's own, a piece's whole; or none. */
+export function instrumentText(markdown: string): string | undefined {
+  const r = readCells(markdown);
+  return 'problems' in r ? undefined : r.role === 'fragment' ? r.file.fragment.text : r.file.text;
 }
 
 const VOICE = /^&(\w+Voice) s=\w+ loop=C4\b.*$/;
 const DRUM = /^&(\w+) note=\d+ .*$/;
 
 /** A MIDI file as a cells piece played by `instrument` (an id of cells' library), its drums by `kit`; or why not. */
-export function scoreThrough(midi: Uint8Array, instrument: string, kit: string = CELLS_KIT, title = 'Audition'): { readonly text: string } | { readonly problem: string } {
+export function scoreThrough(
+  midi: Uint8Array,
+  instrument: string,
+  kit: string = CELLS_KIT,
+  title = 'Audition',
+  members?: readonly string[],
+): { readonly text: string } | { readonly problem: string } {
   let source: string;
   try {
     source = cellsFromMidi(readCellsMidi(midi), title).source;
@@ -46,7 +61,15 @@ export function scoreThrough(midi: Uint8Array, instrument: string, kit: string =
       drums.push(`&${d[1]!}`);
     } else lines.push(line);
   }
-  if (kitAt >= 0) lines[kitAt] = fromLine({ names: drums, id: kit });
+  if (kitAt >= 0) {
+    // (a drum the kit lacks is taken from cells' own kit, so a kit of a few recordings plays every score)
+    const has = members ? new Set(members.map((m) => `&${m.replace(/^&/, '')}`)) : null;
+    const own = drums.filter((d) => !has || has.has(d));
+    const lent = drums.filter((d) => has && !has.has(d));
+    lines[kitAt] = [own.length ? fromLine({ names: own, id: kit }) : '', lent.length && kit !== CELLS_KIT ? fromLine({ names: lent, id: CELLS_KIT }) : '']
+      .filter(Boolean)
+      .join('\n');
+  }
   if (!voices && !drums.length) return { problem: 'no line to play' };
   return { text: lines.join('\n') };
 }

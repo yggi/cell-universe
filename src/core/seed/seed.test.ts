@@ -8,7 +8,9 @@ import { runCellsProcessor } from '../cells/events';
 import { featuresOf, suggestTags } from '../audio/features';
 import { readCells } from '../cells/cells';
 import { instrumentOf } from '../cells/through';
-import { SEED_CELLS_PROCESSORS, SEED_INSTRUMENTS, SEED_PROCESSORS, SEED_RECORDINGS, SEED_SCORES, SEED_SOURCE, isSeed, seedFiles, seedToAdd } from '.';
+import { scorePartsOf } from '../midi/parts';
+import { performanceOf } from '../perform/performance';
+import { SEED_CELLS_PROCESSORS, SEED_INSTRUMENTS, SEED_PIECES, SEED_PROCESSORS, SEED_RECORDINGS, SEED_SCORES, SEED_SOURCE, isSeed, seedFiles, seedToAdd } from '.';
 
 const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
@@ -33,17 +35,20 @@ describe('the seed', () => {
     const pages = [...library.pages.values()];
     const kinds = (k: string) => pages.filter((p) => p.kind === k);
     expect(kinds('recording')).toHaveLength(SEED_RECORDINGS.length);
-    expect(kinds('score')).toHaveLength(SEED_SCORES.length);
-    expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length);
+    expect(kinds('score')).toHaveLength(SEED_SCORES.length + SEED_PIECES.length);
+    expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_PIECES.length);
     expect(kinds('instrument')).toHaveLength(SEED_INSTRUMENTS.length);
     const crate = library.pages.get('crates/seed');
     expect(crate?.kind === 'crate' && crate.members.length).toBe(
-      SEED_RECORDINGS.length + SEED_SCORES.length + SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_INSTRUMENTS.length,
+      SEED_RECORDINGS.length + SEED_SCORES.length + SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_INSTRUMENTS.length + 2 * SEED_PIECES.length,
     );
-    expect(pages.every((p) => isSeed(p) && p.meta.source === SEED_SOURCE)).toBe(true);
+    // (a performance's source is the score it performs, decision 069: the seed's are of the seed's pieces)
+    const performances = pages.filter((p) => isItem(p) && p.engine === 'perform');
+    expect(performances.map((p) => p.meta.source)).toEqual(SEED_PIECES.map((x) => `[[scores/seed/pieces/${x.slug}]]`));
+    expect(pages.filter((p) => !performances.includes(p)).every((p) => isSeed(p) && p.meta.source === SEED_SOURCE)).toBe(true);
   });
 
-  it('its instruments are cells pieces of cells’ library: each read by cells, an instrument of engine cells, taking its id', async () => {
+  it('its instruments are fragments of cells, each read by cells, an instrument of engine cells, filed by its id (decision 105)', async () => {
     const { files, library } = await seedLibrary();
     for (const i of SEED_INSTRUMENTS) {
       const text = files.find((f) => f.path === `instruments/seed/${i.slug}.md`)!.data as string;
@@ -51,7 +56,25 @@ describe('the seed', () => {
       expect('problems' in read ? read.problems : [], i.slug).toEqual([]);
       expect(instrumentOf(text)).toBe(i.id);
       const page = library.pages.get(`instruments/seed/${i.slug}`);
-      expect(page && isItem(page) && [page.kind, page.engine, page.cells?.role]).toEqual(['instrument', 'cells', 'piece']);
+      expect(page && isItem(page) && [page.kind, page.engine, page.cells?.role]).toEqual(['instrument', 'cells', 'fragment']);
+    }
+  });
+
+  it('performs each of cells’ pieces on its instruments: every part of the score on a seed instrument, the drums on the kit (decision 105)', async () => {
+    const { files, library } = await seedLibrary();
+    for (const p of SEED_PIECES) {
+      const midi = readMidi(files.find((f) => f.path === `scores/seed/pieces/${p.slug}.mid`)!.data as Uint8Array);
+      if ('problem' in midi) throw new Error(midi.problem);
+      const parts = scorePartsOf(midi);
+      expect(parts.length, p.slug).toBeGreaterThanOrEqual(3);
+      const page = library.pages.get(`processors/seed/${p.slug}-performed`)!;
+      const { voicings } = performanceOf(page.meta);
+      expect(
+        voicings.map((v) => v.part),
+        p.slug,
+      ).toEqual(parts.map((x) => x.id));
+      for (const v of voicings) expect(library.pages.get(v.to)?.kind, `${p.slug} ${v.part}`).toBe('instrument');
+      for (const x of parts.filter((x) => x.drums)) expect(voicings.find((v) => v.part === x.id)?.to).toBe('instruments/seed/seed-kit');
     }
   });
 
