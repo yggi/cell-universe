@@ -40,6 +40,13 @@
   --cell-ui-radius: 4px;
   --cell-ui-ctl: 34px;
   --cell-ui-ctl-s: 28px;
+  /* the one spacing scale: a hairline, tight, a control's, a group's, a section's, a page's */
+  --cell-ui-space-1: 0.15rem;
+  --cell-ui-space-2: 0.25rem;
+  --cell-ui-space-3: 0.4rem;
+  --cell-ui-space-4: 0.6rem;
+  --cell-ui-space-5: 1rem;
+  --cell-ui-space-6: 1.5rem;
   --cell-ui-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --cell-ui-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --cell-ui-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
@@ -313,6 +320,22 @@
   outline: none;
 }
 
+/* focus seen from the keyboard alone, the same ring on every control; a field shows its border instead */
+:where(.cell-ui) :focus-visible {
+  outline: 2px solid var(--cell-ui-accent);
+  outline-offset: 2px;
+}
+:where(.cell-ui) :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea):focus-visible {
+  outline: none;
+}
+
+/* a pressed toggle: outlined in the accent, the one look every toggle shares unless it draws its own */
+:where(.cell-ui) button[aria-pressed='true'] {
+  border-color: var(--cell-ui-accent);
+  color: var(--cell-ui-accent);
+  background: var(--cell-ui-accent-soft);
+}
+
 @media (pointer: coarse) {
   :where(.cell-ui) input[type='file']::file-selector-button {
     min-height: 44px;
@@ -371,4 +394,106 @@
   border-color: var(--cell-ui-accent);
   color: var(--cell-ui-accent);
   background: var(--cell-ui-accent-soft);
+}
+
+/* small shared marks: a count in a bubble (hot when it wants looking at), a chip (a tag, a filter that is pressed, a
+   guess dashed), a status dot, words in small capitals, a key, and an × that takes something away */
+:where(.cell-ui) .cell-ui-count {
+  display: inline-block;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--cell-ui-hover);
+  color: var(--cell-ui-soft);
+  font: 600 0.68rem/1.15rem var(--cell-ui-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+:where(.cell-ui) .cell-ui-count.hot {
+  background: var(--cell-ui-accent);
+  color: var(--cell-ui-accent-ink);
+}
+:where(.cell-ui) .cell-ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cell-ui-space-2);
+  min-height: 1.6rem;
+  padding: 0 var(--cell-ui-space-3);
+  border: 1px solid var(--cell-ui-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cell-ui-soft);
+  font-size: 0.78rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+:where(.cell-ui) button.cell-ui-chip {
+  min-height: 1.6rem;
+  padding: 0 var(--cell-ui-space-3);
+}
+:where(.cell-ui) .cell-ui-chip.guess {
+  border-style: dashed;
+  border-color: var(--cell-ui-look);
+  color: var(--cell-ui-text);
+}
+:where(.cell-ui) .cell-ui-chip[aria-pressed='true'] {
+  border-color: var(--cell-ui-accent);
+  color: var(--cell-ui-accent);
+  background: var(--cell-ui-accent-soft);
+}
+:where(.cell-ui) .cell-ui-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--cell-ui-faint);
+}
+:where(.cell-ui) .cell-ui-dot.on {
+  background: var(--cell-ui-text);
+}
+:where(.cell-ui) .cell-ui-dot.ok {
+  background: var(--cell-ui-ok);
+}
+:where(.cell-ui) .cell-ui-dot.look {
+  background: var(--cell-ui-look);
+}
+:where(.cell-ui) .cell-ui-dot.warn {
+  background: var(--cell-ui-danger);
+}
+:where(.cell-ui) .cell-ui-dot.live {
+  background: var(--cell-ui-accent);
+}
+:where(.cell-ui) .cell-ui-caps {
+  color: var(--cell-ui-faint);
+  font: 650 0.7rem/1 var(--cell-ui-sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+:where(.cell-ui) kbd {
+  display: inline-block;
+  min-width: 1.3em;
+  padding: 0 0.35em;
+  border: 1px solid var(--cell-ui-line-strong);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  color: var(--cell-ui-soft);
+  font: 0.72rem/1.4 var(--cell-ui-mono);
+  text-align: center;
+}
+:where(.cell-ui) button.cell-ui-x {
+  min-width: 0;
+  min-height: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cell-ui-faint);
+}
+:where(.cell-ui) button.cell-ui-x:hover:not(:disabled) {
+  background: var(--cell-ui-hover);
+  color: var(--cell-ui-danger);
 }

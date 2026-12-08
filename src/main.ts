@@ -3,6 +3,7 @@ import '@fontsource-variable/ibm-plex-sans';
 import '@fontsource-variable/jetbrains-mono';
 import './app/theme.css';
 import './ui/controls.css';
+import './ui/layout.css';
 import App from './App.svelte';
 import { watchErrors } from './app/alarms';
 import { update } from './app/update.svelte';

@@ -1,61 +1,39 @@
 <script lang="ts">
-  // A section of a side pane's tab (decision 076): a head, what it can do beside it, and what it shows.
+  // A section of a side pane's tab (decision 076): the ui layer's Section (decision 107), padded and ruled as the side
+  // pane's, its rows and dots drawn the pane's way.
   import type { Snippet } from 'svelte';
+  import Section from '../../ui/Section.svelte';
 
   let { title, actions, children }: { title: string; actions?: Snippet; children: Snippet } = $props();
 </script>
 
-<section aria-label={title}>
-  <div class="head">
-    <h2 class="label">{title}</h2>
-    {#if actions}<div class="actions">{@render actions()}</div>{/if}
-  </div>
-  {@render children()}
-</section>
+<div class="side">
+  <Section {title} {actions} {children} />
+</div>
 
 <style>
-  section {
+  .side > :global(section) {
     padding: 0.8rem 1rem 0.9rem;
     border-bottom: 1px solid var(--line);
   }
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin: 0 0 0.6rem;
-    min-height: 1.6rem;
-  }
-  h2 {
-    margin: 0;
-  }
-  .actions {
-    display: flex;
-    gap: 0.3rem;
-  }
-  .actions :global(button) {
-    min-height: 1.6rem;
-    padding: 0 0.5rem;
-    font-size: 0.78rem;
-  }
-  section :global(p) {
+  .side :global(p) {
     margin: 0 0 0.4rem;
   }
-  section :global(.small) {
+  .side :global(.small) {
     font-size: 0.8rem;
   }
-  section :global(.soft) {
+  .side :global(.soft) {
     color: var(--soft);
   }
-  section :global(.warn) {
+  .side :global(.warn) {
     color: var(--warn);
   }
-  section :global(ul.rows) {
+  .side :global(ul.rows) {
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  section :global(ul.rows > li) {
+  .side :global(ul.rows > li) {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -64,33 +42,33 @@
     font-size: 0.84rem;
     min-width: 0;
   }
-  section :global(ul.rows > li:first-child) {
+  .side :global(ul.rows > li:first-child) {
     border-top: 0;
   }
-  section :global(.grow) {
+  .side :global(.grow) {
     flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  section :global(.dot) {
+  .side :global(.dot) {
     flex: none;
     width: 7px;
     height: 7px;
     border-radius: 50%;
     background: var(--faint);
   }
-  section :global(.dot.on) {
+  .side :global(.dot.on) {
     background: var(--text);
   }
-  section :global(.dot.warn) {
+  .side :global(.dot.warn) {
     background: var(--warn);
   }
-  section :global(.dot.look) {
+  .side :global(.dot.look) {
     background: var(--look);
   }
-  section :global(.tagline) {
+  .side :global(.tagline) {
     font: 0.7rem var(--mono);
     color: var(--faint);
     flex: none;

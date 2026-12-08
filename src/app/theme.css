@@ -72,6 +72,12 @@
   --cell-ui-radius: var(--radius);
   --cell-ui-ctl: var(--ctl);
   --cell-ui-ctl-s: var(--ctl-s);
+  --cell-ui-space-1: 0.15rem;
+  --cell-ui-space-2: 0.25rem;
+  --cell-ui-space-3: 0.4rem;
+  --cell-ui-space-4: 0.6rem;
+  --cell-ui-space-5: var(--gap);
+  --cell-ui-space-6: 1.5rem;
   --cell-ui-ease: var(--ease);
   --cell-ui-sans: var(--sans);
   --cell-ui-mono: var(--mono);
