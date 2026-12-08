@@ -1,12 +1,13 @@
 // A soundcheck end to end (decision 097), run by hand, not by verify: it needs Chromium and takes about 30 s. The fakes
-// are the setups e2e's (tools/setups/e2e.mjs): a "Circuit Tracks MIDI" on Web MIDI and a "Scarlett 2i2 USB" whose input
-// sounds each note the Circuit Tracks is sent, here at its pitch 20 cents sharp and at −26 dBFS, from note on to note off.
+// are the setups e2e's (tools/fakes/devices.mjs): the Circuit Tracks' model on Web MIDI and a "Scarlett 2i2 USB" whose
+// input sounds each note the Circuit Tracks sounds, here at its pitch 20 cents sharp and at −26 dBFS, while it is held.
 // Both added, a setup saved with a route from the Circuit Tracks to the Scarlett; its Soundcheck plays Synth 1 over four
 // notes, finds them quiet and sharp, and keeps them as recordings and a crate. SHOTS=<dir> keeps pictures.
 //   node tools/soundcheck/e2e.mjs        (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { fakeDevices, SCARLETT } from '../fakes/devices.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -28,74 +29,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(() => {
-    // the Scarlett's input: a sine at each note's pitch, 20 cents sharp, at −26 dBFS, sounding from note on to note off
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gate = ctx.createGain();
-    gate.gain.value = 0;
-    const dest = ctx.createMediaStreamDestination();
-    osc.connect(gate).connect(dest);
-    osc.start();
-    window.__cable = true;
-    const sound = (key, on) => {
-      void ctx.resume();
-      if (on) osc.frequency.setValueAtTime(440 * 2 ** ((key - 69 + 0.2) / 12), ctx.currentTime);
-      gate.gain.setValueAtTime(on ? 0.05 : 0, ctx.currentTime);
-    };
-    const devices = [
-      { deviceId: 'card-in', kind: 'audioinput', label: 'Scarlett 2i2 USB', groupId: 'g' },
-      { deviceId: 'card-out', kind: 'audiooutput', label: 'Scarlett 2i2 USB', groupId: 'g' },
-    ];
-    navigator.mediaDevices.enumerateDevices = async () => devices;
-    navigator.mediaDevices.getUserMedia = async () => new MediaStream(dest.stream.getAudioTracks().map((t) => t.clone()));
-
-    const sent = (window.__sent = []);
-    const listeners = new Set();
-    const deliver = (bytes) => setTimeout(() => listeners.forEach((l) => l({ data: new Uint8Array(bytes) })), 5);
-    const core = () => import('/src/core/index.ts');
-    const port = (type, extra) => ({
-      id: type === 'input' ? 'in' : 'out',
-      name: 'Circuit Tracks MIDI',
-      manufacturer: 'Focusrite A.E. Ltd',
-      type,
-      state: 'connected',
-      connection: 'open',
-      ...extra,
-    });
-    const input = port('input', {
-      addEventListener: (_t, l) => listeners.add(l),
-      removeEventListener: (_t, l) => listeners.delete(l),
-      open: async () => input,
-      close: async () => input,
-    });
-    const output = port('output', {
-      async send(data) {
-        const b = [...data];
-        sent.push(b);
-        if ((b[0] & 0xf0) === 0x90 && b[2] > 0 && window.__cable) sound(b[1], true);
-        else if ((b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && b[2] === 0)) sound(b[1], false);
-        if (b.slice(0, 7).join(',') === '240,0,32,41,1,100,64') {
-          const { initialPatch, patchSysex } = await core();
-          deliver([...patchSysex(initialPatch(), b[7])]);
-        }
-      },
-      open: async () => output,
-      close: async () => output,
-      clear() {},
-    });
-    const access = {
-      inputs: new Map([['in', input]]),
-      outputs: new Map([['out', output]]),
-      sysexEnabled: true,
-      onstatechange: null,
-      addEventListener() {},
-      removeEventListener() {},
-    };
-    navigator.requestMIDIAccess = async () => access;
-    const query = navigator.permissions.query.bind(navigator.permissions);
-    navigator.permissions.query = (d) => (d.name === 'midi' ? Promise.resolve({ state: 'granted' }) : query(d));
-  });
+  // the Circuit Tracks' model and a Scarlett hearing it while their cable is in, each note at its pitch 20 cents sharp at −26 dBFS (decision 112)
+  await page.addInitScript(fakeDevices, [{ driver: 'circuit-tracks' }, { ...SCARLETT, tone: { pitch: true, cents: 20, level: 0.05 } }]);
 
   step('the devices view: the Circuit Tracks on MIDI and the Scarlett on audio, both added');
   await page.goto(`http://localhost:${port}/#/devices`);

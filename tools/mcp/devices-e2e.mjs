@@ -1,5 +1,5 @@
 // The agent's device tools end to end (decision 063), by hand, not by verify (about 40 s): Vite serves the app, the
-// bridge is started as a client starts it (its wait cut to 12 s), the EP-133's model on Web MIDI (`tools/fakes/midi.mjs`)
+// bridge is started as a client starts it (its wait cut to 12 s), the EP-133's model on Web MIDI (`tools/fakes/devices.mjs`)
 // and Chromium's fake microphone playing a sine. The tab is linked and the EP-133 added; then over stdio its controls
 // are read, a control set and a pad played (timed by Web MIDI's own timestamps), a sweep of knob X asked of the person
 // once and its messages held until yes, a no sending nothing, a slot played on its speaker, a take recorded, and a 13 s
@@ -12,7 +12,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ep133Sent, fakeMidi, ramp } from '../fakes/midi.mjs';
+import { ep133Sent, fakeDevices, ramp } from '../fakes/devices.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -86,7 +86,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   // the EP-133's model (decision 112): what the app sends it kept with the time it was to go out
-  await page.addInitScript(fakeMidi, [{ driver: 'ep-133', latency: 0, options: { sounds: [{ node: 7, name: 'hat', pcm: ramp(300, 7), crc: 33 }] } }]);
+  await page.addInitScript(fakeDevices, [{ driver: 'ep-133', latency: 0, options: { sounds: [{ node: 7, name: 'hat', pcm: ramp(300, 7), crc: 33 }] } }]);
   await page.addInitScript(ep133Sent);
   const sent = (from = 0) => page.evaluate((from) => window.__ep.sent.slice(from), from);
 

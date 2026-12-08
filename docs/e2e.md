@@ -1,7 +1,7 @@
 # End-to-end runs
 
 Each script drives the app in headless Chromium against fakes (a device on Web MIDI, a microphone, a folder), by hand and not in `npm run verify`; run one after touching what it covers.
-A device with a driver's model is put on Web MIDI by `tools/fakes/midi.mjs` (decision 112): the Circuit Tracks' in its run, the seed's, the overview's and the clock's, the L6max's in its own, the EP-133's in its own and the agent's device tools'.
+A device with a driver's model is put on Web MIDI, and an interface hearing it among the media devices, by `tools/fakes/devices.mjs` (decision 112): the Circuit Tracks' in its run, the seed's, the overview's and the clock's, the L6max's in its own, the EP-133's in its own and the agent's device tools', a Scarlett on the soundcard's hearing the Circuit Tracks in the setups', soundcheck's, home's and the agent's setup tools'.
 The editor's, the recorders' and the atlas's also run on a phone's screen with `PHONE=1` (390 × 844 px, touch; `tools/phone.mjs`), and `SHOTS=<dir>` keeps their pictures at that size. `tools/mcp/devices-e2e.mjs` and `tools/mcp/setups-e2e.mjs` run the agent's device and setup tools through the bridge.
 
 - `node tools/record/e2e.mjs`: Record end to end in headless Chromium through the sample recorder's sheet, its fake microphone playing a known file, the page stalled 2000 ms mid-take with the take under way drawn on the flow, then a direct take and the first opened in the editor (about 30 s, by hand, not in verify; decisions 024, 031, 090 and 094).

@@ -9,7 +9,7 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { fakeMidi } from '../fakes/midi.mjs';
+import { fakeDevices } from '../fakes/devices.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -31,7 +31,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(fakeMidi, L6MAX);
+  await page.addInitScript(fakeDevices, L6MAX);
 
   step('the devices view: one L6max found, by its Mixer Control Port');
   await page.goto(`http://localhost:${port}/#/devices`);
