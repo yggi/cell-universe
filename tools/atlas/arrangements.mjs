@@ -207,6 +207,8 @@ try {
   await page.waitForTimeout(500);
   const loading = await watched(page);
   check(loading.worst < 24, `no mark jumps as the recordings arrive, measured one by one (${loading.frames} frames; the most a frame moved one: ${loading.worst.toFixed(0)} px)`);
+  // the last arrival's layout eased into, its marks setting off one after another
+  await until(async () => !(await atlas.evaluate((el) => el.hasAttribute('data-moving'))), 5000);
   const marks = await atlas.locator('[data-item]').count();
   check(marks <= 120, `at most 120 marks drawn (${marks})`);
   check((await atlas.locator('.cluster').count()) > 0, 'the crowds clusters');

@@ -10,22 +10,23 @@ import { known, shades } from './features-kept.svelte';
 import { lengthOf, seconds } from './kinds';
 import { featuresFor, measurable } from './suggest.svelte';
 import { session } from './session.svelte';
+import { MEASURERS } from '../web/features';
 import { keptPeaks } from '../web/peaks';
 import { outlineOf } from './waveicons.svelte';
 
-// one measured at a time: the worker takes one anyway, and a thousand asked at once would hold the files they read
+// as many measured at once as there are workers to measure them: a thousand asked at once would hold the files they read
 const queue: ItemPage[] = [];
 const asked = new Set<string>();
-let running = false;
+let running = 0;
 async function next(): Promise<void> {
-  if (running) return;
+  if (running >= MEASURERS) return;
   const page = queue.shift();
   if (!page) return;
-  running = true;
+  running++;
   try {
     await featuresFor(page);
   } finally {
-    running = false;
+    running--;
     void next();
   }
 }
@@ -70,14 +71,24 @@ export function pointOf(page: LibraryPage, measured: Features): AtlasPoint {
   };
 }
 
-/** The shape an arrangement lays its points in, for `rows` many of an album's. */
+/**
+ * The shape an arrangement lays its points in, for `rows` many of an album's: the same object for the same shape, so a
+ * point measured doesn't hand the atlas a new shape, which it takes for another atlas (its view reset, its easing begun
+ * again).
+ */
+const shapes = new Map<string, Shape>();
 export function shapeOf(a: Arrangement, rows: number): Shape {
-  if (a.kind === 'album') return { kind: 'rows', count: Math.max(1, rows), across: a.across };
-  if (a.kind === 'pads') {
-    const g = PAD_GRIDS[a.device];
-    return { kind: 'grid', columns: g.columns, rows: g.rows, gapsAfterColumns: g.gapsAfterColumns, gapsAfterRows: g.gapsAfterRows, ...(g.word ? { word: g.word } : {}) };
+  const key = a.kind === 'album' ? `album:${Math.max(1, rows)}:${a.across}` : a.kind === 'pads' ? `pads:${a.device}` : 'scatter';
+  let s = shapes.get(key);
+  if (!s) {
+    if (a.kind === 'album') s = { kind: 'rows', count: Math.max(1, rows), across: a.across };
+    else if (a.kind === 'pads') {
+      const g = PAD_GRIDS[a.device];
+      s = { kind: 'grid', columns: g.columns, rows: g.rows, gapsAfterColumns: g.gapsAfterColumns, gapsAfterRows: g.gapsAfterRows, ...(g.word ? { word: g.word } : {}) };
+    } else s = { kind: 'scatter' };
+    shapes.set(key, s);
   }
-  return { kind: 'scatter' };
+  return s;
 }
 
 /**
@@ -132,6 +143,17 @@ function columnsOf(p: Peaks): Uint8Array {
   return out;
 }
 
+// waveforms read as a zoom shows them arrive together, every 80 ms, so the atlas draws them in one go rather than one by one
+const arriving = new Map<string, Uint8Array>();
+function arrived(hash: string, w: Uint8Array): void {
+  if (!arriving.size)
+    setTimeout(() => {
+      for (const [k, v] of arriving) waves.set(k, v);
+      arriving.clear();
+    }, 80);
+  arriving.set(hash, w);
+}
+
 /** A page's waveform as peaks 0 to 255: its kept peaks once read, its icon's outline meanwhile. */
 export function waveOf(page: LibraryPage | undefined): ArrayLike<number> | undefined {
   if (!page || !measurable(page) || !page.hash) return undefined;
@@ -141,7 +163,7 @@ export function waveOf(page: LibraryPage | undefined): ArrayLike<number> | undef
   if (!wanted.has(hash) && session.store) {
     wanted.add(hash);
     const store = session.store;
-    queueMicrotask(() => void keptPeaks(store, hash).then((p) => p && waves.set(hash, columnsOf(p))));
+    queueMicrotask(() => void keptPeaks(store, hash).then((p) => p && arrived(hash, columnsOf(p))));
   }
   return outlineOf(page) ?? undefined;
 }

@@ -9,7 +9,11 @@
   // `NARROW`) its margins are slim and its tools a row at its foot. It knows no page: points in, keys out. Calm as it
   // moves: a scatter laid out again only once the view has moved past `HOLD` (`nextBasis`), between times its marks
   // carried by the view; each new layout started from the last (`prior`) and eased into over `EASE_MS`, a mark that
-  // splits emerging from its cluster, a mark that joins one moving into it as it fades.
+  // splits emerging from its cluster, a mark that joins one moving into it as it fades, the marks setting off one after
+  // another from where the zoom is about (`STAGGER_MS`), so a step's splits ripple outward rather than burst at once; while
+  // a gesture goes on, laid again at most every `RELAYOUT_MS`. Each mark drawn about its own centre and moved by a
+  // translate, so a view moving rewrites one attribute a mark; its ring, its waveform's path and its shade's stops kept
+  // while its size holds. While its points are still arriving (`busy`), a bar and a line say how far along they are.
   import { untrack } from 'svelte';
   import {
     between,
@@ -38,6 +42,7 @@
     type View,
   } from './atlas';
   import Glyph from './Glyph.svelte';
+  import Spinner from './Spinner.svelte';
 
   let {
     points,
@@ -52,6 +57,7 @@
     onchoose,
     onopen,
     ontick,
+    busy,
   }: {
     points: readonly AtlasPoint[];
     /** What the atlas shows, for a screen reader. */
@@ -72,6 +78,8 @@
     onopen?: (key: string) => void;
     /** Keys ticked by a region, added to what is ticked or in its place. */
     ontick?: (keys: string[], add: boolean) => void;
+    /** Points still arriving: how many of how many are in, and what is being done to the rest ("Measuring"). */
+    busy?: { readonly done: number; readonly of: number; readonly what: string } | undefined;
   } = $props();
 
   const uid = $props.id();
@@ -83,28 +91,55 @@
   let brush = $state<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   let hover = $state<{ p: AtlasPoint; x: number; y: number } | null>(null);
 
-  // the view the layout was made at: a scatter's held while the view moves a little, the others' always the view's
+  // the shape as a value of its own: a prop is read through its parent's getter, so what reads `shape` would run again
+  // whenever what the parent made it from changes (every point measured), though the shape is the same
+  const form = $derived(shape);
+
+  // the view the layout was made at: a scatter's held while the view moves a little, and laid again at most every
+  // `RELAYOUT_MS` while it keeps moving (the last view laid once it rests); the others' always the view's
+  const RELAYOUT_MS = 240;
   let basis = $state.raw<View>(WHOLE);
+  let laidAt = 0;
+  let rebasing: ReturnType<typeof setTimeout> | undefined;
+  function rebase(): void {
+    rebasing = undefined;
+    const next = nextBasis(basis, view, w, h);
+    if (next === basis) return;
+    const wait = laidAt + RELAYOUT_MS - performance.now();
+    if (wait > 0) rebasing ??= setTimeout(rebase, wait);
+    else ((laidAt = performance.now()), (basis = next));
+  }
   $effect.pre(() => {
     const v = view;
-    const scattered = shape.kind === 'scatter';
-    untrack(() => (basis = scattered ? nextBasis(basis, v, w, h) : v));
+    const scattered = form.kind === 'scatter';
+    untrack(() => {
+      if (scattered) rebase();
+      else basis = v;
+    });
   });
+  $effect(() => () => clearTimeout(rebasing));
+  // where the last zoom was about, on the screen: a new layout's marks set off from there outward
+  let focus: [number, number] | null = null;
   // how far each point's mark stood from its place in the layout before, px
   let prior = new Map<string, readonly [number, number]>();
   // the points laid out: those given, but while a layout is being eased into, what arrives waits for it to end, so
   // points measured one by one move the atlas in calm steps rather than retargeting it every few frames
   let settled = $state.raw<readonly AtlasPoint[]>(untrack(() => points));
   let waiting = false;
-  const laid = $derived(w ? layout(settled, shape, basis, w, h, prior) : null);
+  const laid = $derived(w ? layout(settled, form, basis, w, h, prior) : null);
 
-  // one layout eased into from what is drawn, `t` from 0 to 1 over `EASE_MS`, in and out, so a mark sets off gently
-  // rather than lurching at the start
+  // one layout eased into from what is drawn, each mark over `EASE_MS`, in and out, so it sets off gently rather than
+  // lurching at the start; each mark setting off up to `STAGGER_MS` after the first, the further from the zoom's focus
+  // the later; `t` from 0 to 1 over the whole
   const EASE_MS = 360;
+  const STAGGER_MS = 260;
   const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
-  type Leaving = { readonly item: Item; readonly from: Frame; readonly to: Frame };
-  let anim = $state.raw<{ items: readonly Item[]; from: Map<string, Frame>; to: Map<string, Frame>; leaving: Leaving[] } | null>(null);
+  type Leaving = { readonly item: Item; readonly from: Frame; readonly to: Frame; readonly delay: number };
+  type Anim = { items: readonly Item[]; from: Map<string, Frame>; to: Map<string, Frame>; leaving: Leaving[]; delay: Map<string, number>; span: number };
+  let anim = $state.raw<Anim | null>(null);
   let t = $state(1);
+  /** A mark's own progress, 0 to 1, eased, when the whole is at `t`. */
+  const progress = (delay: number) => (anim && t < 1 ? ease(Math.min(1, Math.max(0, (t * anim.span - delay) / EASE_MS))) : 1);
   let raf = 0;
   $effect.pre(() => {
     const p = points;
@@ -117,32 +152,43 @@
   const frameAt = (key: string): Frame | undefined => {
     const a = anim?.from.get(key);
     const b = anim?.to.get(key);
-    return a && b ? between(a, b, ease(t)) : b;
+    return a && b ? between(a, b, progress(anim!.delay.get(key) ?? 0)) : b;
   };
   $effect(() => {
     const l = laid;
     if (!l) return;
     untrack(() => {
       const to = new Map(l.items.map((i) => [i.key, frameOf(i, basis)]));
-      if (shape.kind === 'scatter') prior = priorOf(l, basis, w, h);
+      if (form.kind === 'scatter') prior = priorOf(l, basis, w, h);
       // a stack or a grid only follows the view, which carries it already: no easing unless what it shows changed
-      const still = shape.kind !== 'scatter' && last?.points === settled && last?.shape === shape;
-      last = { points: settled, shape };
+      const still = form.kind !== 'scatter' && last?.points === settled && last?.shape === form;
+      last = { points: settled, shape: form };
       const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!anim || still || reduce) {
-        anim = { items: l.items, from: to, to, leaving: [] };
+        anim = { items: l.items, from: to, to, leaving: [], delay: new Map(), span: EASE_MS };
         t = 1;
         return;
       }
       const now = new Map<string, Frame>();
       for (const it of anim.items) now.set(it.key, frameAt(it.key)!);
-      const { from, leaving } = transition(now, anim.items, l.items, to);
-      anim = { items: l.items, from, to, leaving };
+      const { from, leaving: going } = transition(now, anim.items, l.items, to);
+      // the further a mark's place on the screen from the focus, the later it sets off; the screen's middle without one
+      const [fx, fy] = focus ?? [w / 2, h / 2];
+      const far = Math.max(1, Math.hypot(w, h) * 0.6);
+      const after = (f: Frame) => {
+        const s = onScreen(f, view);
+        return STAGGER_MS * Math.min(1, Math.hypot(s.x - fx, s.y - fy) / far);
+      };
+      const delay = new Map<string, number>();
+      for (const it of l.items) delay.set(it.key, after(to.get(it.key)!));
+      const leaving = going.map((g) => ({ ...g, delay: after(g.from) }));
+      anim = { items: l.items, from, to, leaving, delay, span: EASE_MS + STAGGER_MS };
       cancelAnimationFrame(raf);
       t = 0;
       const t0 = performance.now();
+      const span = anim.span;
       const step = (ms: number) => {
-        t = Math.min(1, (ms - t0) / EASE_MS);
+        t = Math.min(1, (ms - t0) / span);
         if (t < 1) raf = requestAnimationFrame(step);
         else {
           anim = anim && { ...anim, leaving: [] };
@@ -161,7 +207,7 @@
       return { it, ...f };
     }),
   );
-  const gone = $derived(t < 1 && anim ? anim.leaving.map((l) => ({ it: l.item, ...onScreen(between(l.from, l.to, ease(t)), view) })) : []);
+  const gone = $derived(t < 1 && anim ? anim.leaving.map((l) => ({ it: l.item, ...onScreen(between(l.from, l.to, progress(l.delay)), view) })) : []);
   const byKey = $derived(new Map((anim?.items ?? []).map((i) => [i.key, i])));
   const clusters = $derived(anim ? anim.items.filter((i) => i.cluster).length : 0);
   // a cluster's word drawn once in its neighbourhood: the largest first, none within four marks of one of the same word
@@ -184,7 +230,7 @@
   // arriving as they are measured leave the view where it is
   $effect(() => {
     void label;
-    void shape;
+    void form;
     untrack(() => {
       view = WHOLE;
       prior = new Map();
@@ -208,6 +254,7 @@
       const same = gesture && e.timeStamp - gesture.at < 400 && Math.hypot(px - gesture.px, py - gesture.py) < 8;
       const [cx, cy] = same ? [gesture!.cx, gesture!.cy] : about(e.target, px, py);
       gesture = { at: e.timeStamp, px, py, cx, cy };
+      focus = [cx, cy];
       view = zoomAbout(view, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0012)), cx, cy, w, h);
     };
     box.addEventListener('wheel', wheel, { passive: false });
@@ -219,7 +266,7 @@
   function about(target: EventTarget | null, x: number, y: number): [number, number] {
     const it = itemAt(target);
     if (!it) return [x, y];
-    const at = it.points.map((p) => toScreen(p, view, w, h, shape));
+    const at = it.points.map((p) => toScreen(p, view, w, h, form));
     return [at.reduce((s, a) => s + a[0], 0) / at.length, at.reduce((s, a) => s + a[1], 0) / at.length];
   }
 
@@ -230,11 +277,37 @@
   };
   const visible = (i: { x: number; y: number; w: number; h: number }) => i.x + i.w / 2 > -8 && i.x - i.w / 2 < w + 8 && i.y + i.h / 2 > -40 && i.y - i.h / 2 < h + 40;
 
-  // a cluster's ring: up to 36 of its sounds' colours, in the order of their hues, around it
-  function ring(c: readonly AtlasPoint[]): string[] {
-    const s = [...c].sort((a, b) => (a.hue ?? 999) - (b.hue ?? 999));
-    const n = Math.min(36, s.length);
-    return Array.from({ length: n }, (_, i) => s[Math.floor((i * s.length) / n)]!.colour);
+  // a cluster's ring: up to 24 of its sounds' colours, in the order of their hues, around it; worked out once a cluster
+  const rings = new WeakMap<Item, string[]>();
+  function ring(it: Item): string[] {
+    let r = rings.get(it);
+    if (!r) {
+      const s = [...it.points].sort((a, b) => (a.hue ?? 999) - (b.hue ?? 999));
+      const n = Math.min(24, s.length);
+      r = Array.from({ length: n }, (_, i) => s[Math.floor((i * s.length) / n)]!.colour);
+      rings.set(it, r);
+    }
+    return r;
+  }
+  // a waveform's path about its mark's centre and a shade's stops, kept while the mark's size and its peaks hold, so a
+  // view moving redraws neither; forgotten past 600 of each
+  const paths = new Map<string, { peaks: ArrayLike<number>; w: number; h: number; d: string }>();
+  function pathOf(key: string, peaks: ArrayLike<number>, pw: number, ph: number): string {
+    const was = paths.get(key);
+    if (was && was.peaks === peaks && Math.abs(was.w - pw) < 0.5 && Math.abs(was.h - ph) < 0.5) return was.d;
+    if (paths.size > 600) paths.clear();
+    const d = wavePath(peaks, 0, 0, pw, ph);
+    paths.set(key, { peaks, w: pw, h: ph, d });
+    return d;
+  }
+  const stopsKept = new Map<string, { shade: ArrayLike<number> | undefined; stops: ReturnType<typeof shadeStops> }>();
+  function stopsOf(key: string, s: ArrayLike<number> | undefined): ReturnType<typeof shadeStops> {
+    const was = stopsKept.get(key);
+    if (was && was.shade === s) return was.stops;
+    if (stopsKept.size > 600) stopsKept.clear();
+    const stops = shadeStops(s ?? []);
+    stopsKept.set(key, { shade: s, stops });
+    return stops;
   }
 
   // pointers: one drags or ticks, two pinch
@@ -270,6 +343,7 @@
     if (pinch && fingers.size === 2) {
       const [a, b] = [...fingers.values()] as [[number, number], [number, number]];
       view = zoomAbout(pinch.from, Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, pinch.cx, pinch.cy, w, h);
+      focus = [pinch.cx, pinch.cy];
       return;
     }
     if (brush) {
@@ -278,7 +352,10 @@
     }
     if (drag) {
       if (Math.abs(x - drag.x) + Math.abs(y - drag.y) > 4) drag.moved = true;
-      if (drag.moved) view = held({ k: drag.from.k, x: drag.from.x + x - drag.x, y: drag.from.y + y - drag.y }, w, h);
+      if (drag.moved) {
+        focus = null;
+        view = held({ k: drag.from.k, x: drag.from.x + x - drag.x, y: drag.from.y + y - drag.y }, w, h);
+      }
       return;
     }
     const it = itemAt(e.target);
@@ -302,14 +379,20 @@
     }
     if (drag && !drag.moved) {
       const it = itemAt(drag.target);
-      if (it?.cluster) view = fitting(it.points, view, w, h, shape);
-      else if (it) onchoose?.(it.key);
+      if (it?.cluster) {
+        view = fitting(it.points, view, w, h, form);
+        focus = [w / 2, h / 2];
+      } else if (it) onchoose?.(it.key);
     }
     drag = null;
   }
   function dbl(e: MouseEvent): void {
     const it = itemAt(e.target);
     if (it && !it.cluster) onopen?.(it.key);
+  }
+  function zoomBy(f: number): void {
+    focus = null;
+    view = zoomAbout(view, f, w / 2, h / 2, w, h);
   }
   const STEP: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   /** The sound an arrow moves the choice to: the nearest that way, straying sideways counted twice; the top left first. */
@@ -332,8 +415,8 @@
       const key = stepped(...step);
       if (key) onchoose?.(key);
     } else if (e.key === 'Enter' && chosen) onopen?.(chosen);
-    else if (e.key === '+' || e.key === '=') view = zoomAbout(view, 1.6, w / 2, h / 2, w, h);
-    else if (e.key === '-') view = zoomAbout(view, 1 / 1.6, w / 2, h / 2, w, h);
+    else if (e.key === '+' || e.key === '=') zoomBy(1.6);
+    else if (e.key === '-') zoomBy(1 / 1.6);
     else if (e.key === '0') view = WHOLE;
     else if (e.key === 'Escape') brush = null;
     else return;
@@ -345,38 +428,37 @@
   {@const it = d.it}
   {#if it.cluster}
     {@const r = d.w / 2}
-    {@const colours = ring(it.points)}
+    {@const colours = ring(it)}
     {@const C = 2 * Math.PI * r}
     {@const some = it.points.some((p) => ticked(p.key))}
-    <g data-item={live ? it.key : undefined} class="cluster" opacity={d.o}>
-      <circle class="disc" class:some cx={d.x} cy={d.y} {r} />
-      {#each colours as col, i (i)}
-        <circle
-          cx={d.x}
-          cy={d.y}
-          {r}
-          fill="none"
-          stroke={col}
-          stroke-width="3.5"
-          stroke-dasharray="{C / colours.length} {C}"
-          stroke-dashoffset={(-C * i) / colours.length}
-          transform="rotate(-90 {d.x} {d.y})"
-        />
-      {/each}
-      <text class="count" x={d.x} y={d.y + 4} text-anchor="middle">{it.points.length}</text>
+    <g data-item={live ? it.key : undefined} class="cluster" opacity={d.o} transform="translate({d.x.toFixed(1)} {d.y.toFixed(1)})">
+      <circle class="disc" class:some {r} />
+      <g transform="rotate(-90)">
+        {#each colours as col, i (i)}
+          <circle {r} fill="none" stroke={col} stroke-width="3.5" stroke-dasharray="{C / colours.length} {C}" stroke-dashoffset={(-C * i) / colours.length} />
+        {/each}
+      </g>
+      <text class="count" y="4" text-anchor="middle">{it.points.length}</text>
     </g>
   {:else}
     {@const p = it.points[0]!}
     {@const on = ticked(p.key)}
     {@const big = d.h >= WAVE_FROM}
     {@const peaks = big && wave ? wave(p.key) : undefined}
-    {@const stops = peaks && shade ? shadeStops(shade(p.key) ?? []) : []}
+    {@const stops = peaks && shade ? stopsOf(p.key, shade(p.key)) : []}
     {@const id = `${uid}-${it.key.replace(/[^\w-]/g, '_')}`}
-    <g data-item={live ? it.key : undefined} data-key={live ? p.key : undefined} class="mark" class:chosen={chosen === p.key} opacity={d.o}>
-      {#if on || chosen === p.key}<rect class="halo" x={d.x - d.w / 2 - 4} y={d.y - d.h / 2 - 4} width={d.w + 8} height={d.h + 8} rx={d.h / 2 + 4} />{/if}
+    <g
+      data-item={live ? it.key : undefined}
+      data-key={live ? p.key : undefined}
+      class="mark"
+      class:chosen={chosen === p.key}
+      opacity={d.o}
+      transform="translate({d.x.toFixed(1)} {d.y.toFixed(1)})"
+    >
+      {#if on || chosen === p.key}<rect class="halo" x={-d.w / 2 - 4} y={-d.h / 2 - 4} width={d.w + 8} height={d.h + 8} rx={d.h / 2 + 4} />{/if}
       <rect
-        x={d.x - d.w / 2}
-        y={d.y - d.h / 2}
+        x={-d.w / 2}
+        y={-d.h / 2}
         width={d.w}
         height={d.h}
         rx={d.h / 2}
@@ -388,12 +470,12 @@
       {#if peaks}
         {#if stops.length > 1}
           <defs>
-            <linearGradient {id} gradientUnits="userSpaceOnUse" x1={d.x - d.w / 2} x2={d.x + d.w / 2} y1="0" y2="0">
+            <linearGradient {id} gradientUnits="userSpaceOnUse" x1={-d.w / 2} x2={d.w / 2} y1="0" y2="0">
               {#each stops as s, i (i)}<stop offset={s.at} stop-color={s.colour} />{/each}
             </linearGradient>
           </defs>
         {/if}
-        <path class="wave" d={wavePath(peaks, d.x, d.y, d.w, d.h)} stroke={stops.length > 1 ? `url(#${id})` : p.colour} />
+        <path class="wave" d={pathOf(p.key, peaks, d.w, d.h)} stroke={stops.length > 1 ? `url(#${id})` : p.colour} />
       {/if}
     </g>
   {/if}
@@ -420,7 +502,7 @@
 >
   {#if w && laid}
     <svg width={w} height={h} viewBox="0 0 {w} {h}" aria-hidden="true">
-      {#if shape.kind === 'scatter'}
+      {#if form.kind === 'scatter'}
         {#each rules as r (r.label)}
           {@const m = marginOf(w)}
           {@const y = (m.top + r.v * (h - m.top - m.bottom)) * view.k + view.y}
@@ -457,9 +539,9 @@
         {@const word = clusterWords.get(d.it.key)}
         {@const p = d.it.points[0]!}
         {#if !d.it.cluster && visible(d)}
-          {#if shape.kind === 'rows'}
+          {#if form.kind === 'rows'}
             {#if d.h >= 14}<text class="name" x={d.x - d.w / 2 + d.h / 2} y={d.y - d.h / 2 - 4} opacity={d.o}>{p.label}</text>{/if}
-          {:else if d.h >= WAVE_FROM && (shape.kind !== 'grid' || d.w >= 56)}
+          {:else if d.h >= WAVE_FROM && (form.kind !== 'grid' || d.w >= 56)}
             <text class="name" x={nameX(d.x, p.label)} y={d.y + d.h / 2 + 13} text-anchor="middle" opacity={d.o}>{p.label}</text>
           {/if}
         {:else if word && visible(d)}<text class="name" x={nameX(d.x, word)} y={d.y + d.h / 2 + 13} text-anchor="middle" opacity={d.o}>{word}</text>{/if}
@@ -472,9 +554,16 @@
     <span class="read">×{view.k.toFixed(1)} · {shown.length} drawn{clusters ? ` · ${clusters} cluster${clusters > 1 ? 's' : ''}` : ''}</span>
   {/if}
 
+  {#if busy && busy.done < busy.of}
+    <div class="busy" class:empty={!points.length} role="status">
+      <div class="track"><div class="fill" style:width="{(100 * busy.done) / Math.max(1, busy.of)}%"></div></div>
+      <span class="said"><Spinner label={busy.what} /> {busy.what} <span class="num">{busy.done}</span> of <span class="num">{busy.of}</span></span>
+    </div>
+  {/if}
+
   <div class="tools">
-    <button title="Zoom in (+)" aria-label="Zoom in" onclick={() => (view = zoomAbout(view, 1.6, w / 2, h / 2, w, h))}><Glyph shape="plus" /></button>
-    <button title="Zoom out (−)" aria-label="Zoom out" onclick={() => (view = zoomAbout(view, 1 / 1.6, w / 2, h / 2, w, h))}><Glyph shape="minus" /></button>
+    <button title="Zoom in (+)" aria-label="Zoom in" onclick={() => zoomBy(1.6)}><Glyph shape="plus" /></button>
+    <button title="Zoom out (−)" aria-label="Zoom out" onclick={() => zoomBy(1 / 1.6)}><Glyph shape="minus" /></button>
     <button title="All of it (0)" aria-label="All of it" onclick={() => (view = WHOLE)}><Glyph shape="expand" /></button>
     <button title="Tick a region (or Shift-drag)" aria-label="Tick a region" aria-pressed={tickTool} onclick={() => (tickTool = !tickTool)}>
       <Glyph shape="M5 5h3M11 5h2M16 5h3v3M19 11v2M19 16v3h-3M13 19h-2M8 19H5v-3M5 13v-2M5 8V5" />
@@ -595,6 +684,52 @@
     font: 11px var(--cell-ui-mono);
     color: var(--cell-ui-faint);
     pointer-events: none;
+  }
+  /* the points still arriving: a bar along the top and a line under it; over the middle while none are drawn */
+  .busy {
+    position: absolute;
+    inset: 0 0 auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .busy.empty {
+    inset: 0;
+    justify-content: center;
+  }
+  .track {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--cell-ui-line);
+  }
+  .fill {
+    height: 100%;
+    background: var(--cell-ui-accent);
+    transition: width 0.3s var(--cell-ui-ease, ease-out);
+  }
+  .said {
+    margin-top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--cell-ui-line-strong);
+    border-radius: 999px;
+    background: var(--cell-ui-panel);
+    box-shadow: var(--cell-ui-shadow);
+    font-size: 12px;
+    color: var(--cell-ui-soft);
+  }
+  .busy.empty .said {
+    margin-top: 0;
+    font-size: 13px;
+  }
+  .said .num {
+    font-family: var(--cell-ui-mono);
+    color: var(--cell-ui-text);
   }
   .tools {
     position: absolute;

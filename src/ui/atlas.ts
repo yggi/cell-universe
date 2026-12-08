@@ -204,16 +204,26 @@ export function overlap(a: Moving, b: Moving, pad = 0): { readonly depth: number
   return oy < ox ? { depth: oy, dx: 0, dy: ey < 0 ? -1 : 1 } : { depth: ox, dx: ex < 0 ? -1 : 1, dy: 0 };
 }
 
-/** Every pair of marks whose boxes come within `pad`, found by a sweep along x. */
-function pairs(ms: readonly Moving[], pad: number): [number, number][] {
-  const order = ms.map((_, i) => i).sort((i, j) => ms[i]!.x - ms[i]!.w / 2 - (ms[j]!.x - ms[j]!.w / 2));
+/**
+ * Every pair of marks whose boxes come within `pad`, found by a sweep along x; `order` (the marks' indices) kept sorted
+ * by their left edges in place, by an insertion sort, as a round moves them only a little.
+ */
+function pairs(ms: readonly Moving[], pad: number, order: number[] = ms.map((_, i) => i)): [number, number][] {
+  const left = (i: number) => ms[i]!.x - ms[i]!.w / 2;
+  for (let a = 1; a < order.length; a++) {
+    const i = order[a]!;
+    const l = left(i);
+    let b = a - 1;
+    for (; b >= 0 && left(order[b]!) > l; b--) order[b + 1] = order[b]!;
+    order[b + 1] = i;
+  }
   const out: [number, number][] = [];
   for (let a = 0; a < order.length; a++) {
     const i = order[a]!;
     const right = ms[i]!.x + ms[i]!.w / 2 + pad;
     for (let b = a + 1; b < order.length; b++) {
       const j = order[b]!;
-      if (ms[j]!.x - ms[j]!.w / 2 > right) break;
+      if (left(j) > right) break;
       if (Math.abs(ms[j]!.y - ms[i]!.y) < (ms[i]!.h + ms[j]!.h) / 2 + pad) out.push(i < j ? [i, j] : [j, i]);
     }
   }
@@ -229,12 +239,13 @@ function pairs(ms: readonly Moving[], pad: number): [number, number][] {
  */
 type Box = { readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number };
 export function relax(ms: Moving[], rounds = 48, pad = 2, spring = 0.08, bounds?: Box | ((m: Moving) => Box)): void {
+  const order = ms.map((_, i) => i);
   for (let r = 0; r < rounds; r++) {
     let moved = false;
     // the spring eases off round by round, so the last rounds only part what still overlaps
     const pull = spring * (1 - r / rounds);
     if (r) for (const m of ms) ((m.x += (m.ax - m.x) * pull), (m.y += (m.ay - m.y) * pull));
-    for (const [i, j] of pairs(ms, pad)) {
+    for (const [i, j] of pairs(ms, pad, order)) {
       const a = ms[i]!;
       const b = ms[j]!;
       const o = overlap(a, b, pad);
@@ -265,7 +276,9 @@ export const STRAY = 3;
 
 /**
  * Points made at most `max` groups, the nearest first: each group merged with its nearest (single linkage) until few
- * enough remain; above four times `max`, first gathered by a grid grown until they are that few.
+ * enough remain; above four times `max`, first gathered by a grid grown until they are that few. The links are only
+ * those between groups within a reach, found by a grid of that reach and doubled until the merging is done, so a
+ * zoom's layout weighs a few thousand links rather than every pair.
  */
 function grouped<T extends { readonly x: number; readonly y: number }>(near: readonly T[], max: number, w: number, h: number): T[][] {
   let groups: T[][] = near.map((n) => [n]);
@@ -281,22 +294,51 @@ function grouped<T extends { readonly x: number; readonly y: number }>(near: rea
     groups = [...by.values()];
   }
   const at = groups.map(centreOf);
-  const links: [number, number, number][] = [];
-  for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) links.push([Math.hypot(at[i]![0] - at[j]![0], at[i]![1] - at[j]![1]), i, j]);
-  links.sort((a, b) => a[0] - b[0]);
-  const parent = groups.map((_, i) => i);
+  const n = at.length;
+  const xs = at.map((a) => a[0]);
+  const ys = at.map((a) => a[1]);
+  const span = Math.max(1, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const parent = new Int32Array(n);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
-  let left = groups.length;
-  for (const [, i, j] of links) {
-    if (left <= max) break;
-    const a = find(i);
-    const b = find(j);
-    if (a !== b) ((parent[a] = b), left--);
+  for (let reach = (span / Math.sqrt(max)) * 0.5; ; reach *= 2) {
+    // the links within reach, by a grid of cells that wide: each group against its own cell and the next ones
+    const cells = new Map<string, number[]>();
+    at.forEach(([x, y], i) => {
+      const key = `${Math.floor(x / reach)},${Math.floor(y / reach)}`;
+      const c = cells.get(key);
+      if (c) c.push(i);
+      else cells.set(key, [i]);
+    });
+    const links: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const cx = Math.floor(xs[i]! / reach);
+      const cy = Math.floor(ys[i]! / reach);
+      for (let dx = -1; dx <= 1; dx++)
+        for (let dy = -1; dy <= 1; dy++)
+          for (const j of cells.get(`${cx + dx},${cy + dy}`) ?? []) {
+            if (j <= i) continue;
+            const d = Math.hypot(xs[i]! - xs[j]!, ys[i]! - ys[j]!);
+            if (d <= reach) links.push(d, i, j);
+          }
+    }
+    const order = Array.from({ length: links.length / 3 }, (_, l) => l).sort((a, b) => links[a * 3]! - links[b * 3]!);
+    for (let i = 0; i < n; i++) parent[i] = i;
+    let left = n;
+    for (const l of order) {
+      if (left <= max) break;
+      const a = find(links[l * 3 + 1]!);
+      const b = find(links[l * 3 + 2]!);
+      if (a !== b) ((parent[a] = b), left--);
+    }
+    // every group within one reach of another at the span: all were linked, so no reach further is needed
+    if (left <= max || reach > span * 2) break;
   }
   const out = new Map<number, T[]>();
   groups.forEach((g, i) => {
     const r = find(i);
-    out.set(r, [...(out.get(r) ?? []), ...g]);
+    const o = out.get(r);
+    if (o) o.push(...g);
+    else out.set(r, [...g]);
   });
   return [...out.values()];
 }
@@ -404,7 +446,9 @@ export function scatter(
     const joined = new Map<number, Near[]>();
     ms.forEach((m, i) => {
       const r = find(i);
-      joined.set(r, [...(joined.get(r) ?? []), ...m.points.map(at)]);
+      const j = joined.get(r);
+      if (j) j.push(...m.points.map(at));
+      else joined.set(r, m.points.map(at));
     });
     ms = [...joined.values()].map((g) => mark(g));
   }
