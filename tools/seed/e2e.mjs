@@ -288,6 +288,35 @@ try {
     const decay = perform.getByRole('slider', { name: /: decay$/ }).first();
     if (await decay.count()) await decay.fill('0.8');
     await page.waitForTimeout(800);
+    // a controller's knob learned onto the cutoff (decision 115): the next control change binds it, the next turns it
+    await perform
+      .getByRole('button', { name: /Learn cutoff from/ })
+      .first()
+      .click();
+    await perform
+      .getByRole('button', { name: /Move a control/ })
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('the cutoff never waited for a control'));
+    await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0xb0, 74, 10]));
+    await perform
+      .getByRole('button', { name: /cutoff turned by CC 74 · ch 1/ })
+      .first()
+      .waitFor({ timeout: 5000 })
+      .catch(() => fail.push('the cutoff not bound to CC 74'));
+    await page.evaluate(async () => {
+      for (let v = 0; v <= 127; v += 4) {
+        window.__fakes.emit('circuit-tracks', [0xb0, 74, v]);
+        await new Promise((r) => setTimeout(r, 33));
+      }
+      window.__fakes.emit('circuit-tracks', [0xb0, 74, 127]);
+    });
+    await page.waitForTimeout(300);
+    const turned = await perform
+      .getByRole('slider', { name: /: cutoff$/ })
+      .first()
+      .inputValue();
+    if (turned !== '1') fail.push(`CC 74 at 127 left the cutoff at ${turned}`);
     if ((await page.evaluate(() => window.__live)) !== started) fail.push('a knob turned while it played live started it again');
     if (!(await page.locator('header.bar [aria-label="Playing"]').isVisible())) fail.push('it stopped playing as a knob turned');
     await shot(page, '6d2-piece-live');
