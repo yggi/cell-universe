@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isItem, readLibrary, type ItemPage } from '../format/library';
-import { bouncedPage, editPage, overwrittenPage, slicePages, slices, withRecipe } from './editing';
+import { bouncedPage, editPage, overwrittenPage, slicePages, withRecipe } from './editing';
 
 const A = `sha256:${'a'.repeat(64)}`;
 const B = `sha256:${'b'.repeat(64)}`;
@@ -101,29 +101,6 @@ describe('the file overwritten', () => {
 });
 
 describe('a recording chopped', () => {
-  it('slices the stretch the recipe keeps at the cuts inside it, keeping its other edits', () => {
-    expect(slices({ start: 100, end: 900, gain: -2, fadeOut: 500 }, 1000, [50, 300, 600, 300, 950])).toEqual([
-      { start: 100, end: 300, gain: -2, fadeOut: 200 },
-      { start: 300, end: 600, gain: -2, fadeOut: 300 },
-      { start: 600, end: 900, gain: -2, fadeOut: 300 },
-    ]);
-    expect(slices({}, 1000, [])).toEqual([{ start: 0, end: 1000 }]);
-  });
-
-  it('leaves a dead band out, its edges the slices either side, and lays `each` over every slice', () => {
-    expect(slices({ start: 100, end: 900 }, 1000, [[300, 400], 600, [550, 650], [50, 150]], { normalise: true, fadeIn: 30 })).toEqual([
-      { start: 150, end: 300, normalise: true, fadeIn: 30 },
-      { start: 400, end: 550, normalise: true, fadeIn: 30 },
-      { start: 650, end: 900, normalise: true, fadeIn: 30 },
-    ]);
-    expect(
-      slices({}, 1000, [
-        [0, 200],
-        [800, 1000],
-      ]),
-    ).toEqual([{ start: 200, end: 800 }]);
-  });
-
   it("takes each slice's own title and tags", () => {
     const files = slicePages(kick(), KICK, [{ recipe: { end: 500 }, title: 'Kick 1 kick', tags: ['drum', 'kick'] }], { title: 'Kick', taken: () => false });
     if ('problem' in files) throw new Error(files.problem);
@@ -132,7 +109,15 @@ describe('a recording chopped', () => {
   });
 
   it('becomes an edit per slice, numbered, none named twice', () => {
-    const files = slicePages(kick(), KICK, slices({}, 1000, [500]), { title: 'Kick', taken: (n) => n === 'recordings/kick' });
+    const files = slicePages(
+      kick(),
+      KICK,
+      [
+        { start: 0, end: 500 },
+        { start: 500, end: 1000 },
+      ],
+      { title: 'Kick', taken: (n) => n === 'recordings/kick' },
+    );
     if ('problem' in files) throw new Error(files.problem);
     expect(files.map((f) => f.path)).toEqual(['recordings/kick-1.md', 'recordings/kick-2.md']);
     const lib = read(Object.fromEntries([['recordings/kick.md', KICK], ...files.map((f) => [f.path, text(f)])]));

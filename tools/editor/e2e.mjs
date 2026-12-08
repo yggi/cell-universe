@@ -1,10 +1,11 @@
 // The sample editor's keeping (decision 075) in headless Chromium, run by hand, not by verify (about 30 s): a two-second
-// take imported and opened; two fingers part on the waveform and it zooms, Fit takes it back; the start's grip dragged
-// moves the trim; a low-pass switched on and the edit heard, rendered by cells; New in Recipe keeps a page beside it
+// take imported and opened; two fingers part on the waveform and it zooms, Fit takes it back; a mark dragged in from the
+// time rail's start trims; a low-pass switched on and the edit heard, rendered by cells; New in Recipe keeps a page beside it
 // whose recipe has the effect; Overwrite in Recipe replaces the take's recipe, the file as it was; Bounce's red
 // Overwrite asks first, No sends nothing, Yes with "Don't ask again" writes the file shorter and turns the question off;
-// Ctrl Z brings the file back; a second overwrite goes without asking; undone, two cuts in Bounce make three files of
-// their own. SHOTS=<dir> keeps pictures.
+// Ctrl Z brings the file back; a second overwrite goes without asking; undone, two taps on the time rail chop it into
+// three slices, a section toggled dead on the strip and back, a mark taken off by its ×, a fade and a duck made on the
+// level rail, and New in Bounce makes three files of their own (decision 100). SHOTS=<dir> keeps pictures.
 //   node tools/editor/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -111,16 +112,17 @@ try {
   check(await until(async () => !(await fit.isDisabled()), 3000), 'two fingers parting zoom the waveform in');
   await fit.click();
 
-  // the start's grip dragged a quarter of the way in
+  // a mark dragged in from the time rail's start, a quarter of the way: the first from a side trims
   const start = page.getByRole('spinbutton', { name: 'Start ms' });
-  const grip = page.locator('[data-grip="start"]').first();
-  const g = await grip.boundingBox();
+  const tab = page.getByRole('button', { name: 'Drag in a mark from the start' });
+  const g = await tab.boundingBox();
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 4, g.y + g.height / 2, { steps: 8 });
   await page.mouse.up();
   const startMs = Number(await start.inputValue());
-  check(startMs > 400 && startMs < 600, `the start's grip moved the trim to ${startMs} ms`);
+  check(startMs > 400 && startMs < 600, `a mark dragged in from the start trimmed to ${startMs} ms`);
+  check((await page.locator('dialog .strip .cell:not(.on)').count()) === 1, 'the lead a dead section on the strip');
   await start.fill('500');
   await start.press('Enter');
 
@@ -226,23 +228,41 @@ try {
   await page.keyboard.press('Control+z');
   check(await until(async () => (await sizeOf()) === before), 'Ctrl Z brings the file back again');
   await sheet();
-  await page.getByRole('button', { name: 'Place' }).click();
-  for (const f of [0.4, 0.7]) await page.mouse.click(box.x + box.width * f, box.y + box.height * 0.3);
-  check((await page.locator('dialog .cards .card').count()) === 3, 'two cuts placed, three slices in the legend');
+  const rail = await page.getByTitle('Tap to chop here').boundingBox();
+  const tapRail = async (f) => (await page.mouse.click(rail.x + rail.width * f, rail.y + rail.height * 0.8), await page.waitForTimeout(250));
+  for (const f of [0.4, 0.7]) await tapRail(f);
+  if (shots) await page.screenshot({ path: join(shots, 'debug-chop.png') });
+  check((await page.locator('dialog .cards .card').count()) === 3, 'two taps on the time rail, three slices in the legend');
+  // a section turned dead on the strip and back
+  const cells = page.locator('dialog .strip .cell');
+  const middle = cells.nth(2);
+  await middle.click();
+  check((await page.locator('dialog .cards .card').count()) === 2, 'a section turned dead leaves two slices');
+  await middle.click();
+  check((await page.locator('dialog .cards .card').count()) === 3, 'and back on, three');
+  // a third mark, taken off by its ×
+  await tapRail(0.85);
+  check((await page.locator('dialog .cards .card').count()) === 4, 'a third tap, four slices');
+  await page.getByRole('button', { name: 'Take mark 4 off' }).click();
+  check((await page.locator('dialog .cards .card').count()) === 3, 'its × takes it off');
+  // the level rail: a fade in near a slice's start, a duck in its middle with a point at each end
+  const level = await page.getByTitle(/^Tap: a fade in/).boundingBox();
+  const tapLevel = (f) => page.mouse.click(level.x + level.width * f, level.y + level.height / 2);
+  await tapLevel(0.43);
+  check((await page.getByRole('slider', { name: 'Fade in' }).count()) >= 1, 'a tap near a slice’s start fades it in');
+  await tapLevel(0.55);
+  check((await page.locator('dialog .hull .pt:not(.knee)').count()) === 3, 'a tap in its middle ducks it, a point at each end');
+  await shot('chopped');
+  await page.getByRole('button', { name: 'Take the fade in off' }).first().click();
+  check((await page.getByRole('slider', { name: 'Fade in' }).count()) === 0, 'the fade’s × takes it off');
   const name1 = page.getByRole('textbox', { name: "Slice 1's title" });
   // a tone under noise has no clear word: it is numbered, from the recording's title while the title is the one suggested
   check(await until(async () => (await page.locator('dialog .cards .card').first().getByText(/dB$/).count()) > 0, 3000), 'each slice measured');
   const named = await name1.inputValue();
   check(/^take 1( \S+)?$/.test(named), `a slice named from the recording and its sound: ${named}`);
-  // the second cut widened into a dead band by its foot
-  const foot = await page.locator('dialog .wave .widen').nth(1).boundingBox();
-  await page.mouse.move(foot.x + foot.width / 2, foot.y + foot.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(foot.x + 80, foot.y + foot.height / 2, { steps: 6 });
-  await page.mouse.up();
-  check((await page.locator('dialog .wave .band').count()) === 1, 'a cut widened into a dead band');
-  await page.getByRole('tab', { name: /Slices/ }).click();
+  await page.getByRole('button', { name: 'Chop', exact: true }).click();
   await page.getByRole('button', { name: 'Name by sound' }).click();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Bounce', exact: true }).click();
   await page.getByLabel('New title').fill('take slice');
   await page.getByRole('button', { name: /^New · 3/ }).click();

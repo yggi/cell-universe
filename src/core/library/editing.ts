@@ -85,54 +85,6 @@ export function withRecipe(text: string, recipe: Recipe, frames?: number): { rea
   return { text: writePage({ frontmatter: fm, body: page.body, fenced: true }) };
 }
 
-/** Where a recording is cut: at one frame, or a stretch of frames `[from, to]` left out between the slices either side (a dead band). */
-export type Cut = number | readonly [number, number];
-
-/** Cuts as stretches inside `[start, end]`, in order, the ones that touch or overlap made one. */
-export function cutSpans(cuts: readonly Cut[], start: number, end: number): [number, number][] {
-  const spans = cuts
-    .map((c): [number, number] => (typeof c === 'number' ? [Math.round(c), Math.round(c)] : [Math.round(Math.min(c[0], c[1])), Math.round(Math.max(c[0], c[1]))]))
-    .filter(([a, b]) => (a === b ? a > start && a < end : b > start && a < end))
-    .map(([a, b]): [number, number] => [Math.max(a, start), Math.min(b, end)])
-    .sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-  const out: [number, number][] = [];
-  for (const s of spans) {
-    const last = out[out.length - 1];
-    if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
-    else out.push(s);
-  }
-  return out;
-}
-
-/**
- * A recording cut at frames into slices, each the recipe trimmed to its stretch (fades kept within it, reverse and
- * gain kept): the stretch between the recipe's start and end, cut where the cuts fall inside it, a cut's dead band
- * belonging to no slice. `each` is laid over every slice's recipe (each normalised, each faded).
- */
-export function slices(recipe: Recipe, frames: number, cuts: readonly Cut[], each: Recipe = {}): Recipe[] {
-  const start = recipe.start ?? 0;
-  const end = Math.min(recipe.end ?? frames, frames);
-  const spans = cutSpans(cuts, start, end);
-  const edges: [number, number][] = [];
-  let from = start;
-  for (const [a, b] of spans) {
-    edges.push([from, a]);
-    from = b;
-  }
-  edges.push([from, end]);
-  const out: Recipe[] = [];
-  for (const [a, b] of edges) {
-    const n = b - a;
-    if (n <= 0) continue;
-    const r: Recipe = { ...recipe, ...each, start: a, end: b };
-    const fadeIn = r.fadeIn ? Math.min(r.fadeIn, n) : 0;
-    const fadeOut = r.fadeOut ? Math.min(r.fadeOut, n) : 0;
-    const { fadeIn: _i, fadeOut: _o, ...rest } = r;
-    out.push({ ...rest, ...(fadeIn ? { fadeIn } : {}), ...(fadeOut ? { fadeOut } : {}) });
-  }
-  return out;
-}
-
 /** A slice as the person named it, with the tags they took for it. */
 export interface NamedSlice {
   readonly recipe: Recipe;

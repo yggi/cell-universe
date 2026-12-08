@@ -1,11 +1,10 @@
 <script lang="ts">
   // A take of this session in the Record view (#31, decision 031): already a recording page, so its title renames it,
-  // and it plays, is chopped at markers placed on its waveform (each slice an edit beside it, decision 019), opens as
-  // its page, or is dropped with the toast's Undo. Its waveform is drawn from peaks, never from its file (decision 030).
+  // and it plays, opens in the sample editor to be trimmed and chopped there (a direct take's slices its marks,
+  // decision 100), opens as its page, or is dropped with the toast's Undo. Its waveform is drawn from peaks, never from
+  // its file (decision 030).
   import Icon from './Icon.svelte';
-  import { untrack } from 'svelte';
-  import type { Geometry } from '@yggi/cell-ui/web';
-  import { Markers, Waveform } from '@yggi/cell-ui/widgets';
+  import { Waveform } from '@yggi/cell-ui/widgets';
   import { peaksTake, type Peaks } from '../core';
   import { keptPeaks } from '../web/peaks';
   import { playhead } from './audio';
@@ -27,8 +26,6 @@
   const rate = $derived(peaks?.rate ?? page?.rate ?? 48000);
   const frames = $derived(peaks?.frames ?? page?.frames ?? 0);
   const seconds = $derived(frames / rate);
-  const sec = (f: number) => f / rate;
-  const frameOf = (s: number) => Math.round(s * rate);
 
   let title = $state('');
   $effect(() => {
@@ -40,13 +37,7 @@
     if (!(await r.rename(t, next))) title = page.title;
   }
 
-  // a direct take opens with its slices as cuts, ready to chop (decision 090)
-  let chopping = $state(untrack(() => !!t.cuts?.length));
-  let cuts = $state<number[]>(untrack(() => [...(t.cuts ?? [])]));
   let view = $state<[number, number] | undefined>(undefined);
-  async function chopNow() {
-    if (await r.chop(t, cuts)) ((cuts = []), (chopping = false));
-  }
 
   // the playhead while this take plays
   let at = $state<number | undefined>(undefined);
@@ -83,38 +74,22 @@
       <button class="play" aria-pressed={playing} disabled={!page} onclick={() => (playing ? r.stop() : r.play(t))}>
         {#if playing}<Icon name="stop" />Stop{:else}<Icon name="play" />Play{/if}
       </button>
-      <button class="ghost" aria-pressed={chopping} disabled={!page || !peaks} onclick={() => ((chopping = !chopping), chopping || (cuts = []))}>
-        Chop{cuts.length ? ` · ${cuts.length}` : ''}
+      <button class="ghost" disabled={!page} onclick={() => r.editTake(t)} title="Trim, chop and shape it in the sample editor">
+        <Icon name="edit" />Edit{t.cuts?.length ? ` · ${t.cuts.length + 1} slices` : ''}
       </button>
       <button class="ghost" disabled={!page} onclick={() => page && ((r.sheet = false), route.go(viewOf(page.kind), page.name))}>Open</button>
       <button class="ghost drop" onclick={() => r.drop(t)}>Drop</button>
     </div>
   </div>
-  {#snippet edit(g: Geometry)}
-    <Markers {g} at={cuts.map(sec)} bounds={[0, seconds]} placing={chopping} label="Cut" format={(s) => `${s.toFixed(3)} s`} onchange={(c) => (cuts = c.map(frameOf))} />
-  {/snippet}
   <div class="wave">
     {#if peaks}
-      <Waveform take={peaksTake(peaks, 4096)} playhead={at} bind:view look={pictures.look} label="{title}'s waveform" overlay={edit} />
+      <Waveform take={peaksTake(peaks, 4096)} playhead={at} bind:view look={pictures.look} label="{title}'s waveform" />
     {:else if page}
       <p class="soft">The waveform comes once the take's peaks are read.</p>
     {:else}
       <p class="soft">Its page is no longer in the library.</p>
     {/if}
   </div>
-  {#if chopping}
-    <div class="chop">
-      <span class="soft">
-        {cuts.length
-          ? `${cuts.length} cut${cuts.length > 1 ? 's' : ''}: each slice saved as a recording beside the take, which stays as it is.`
-          : 'Tap the waveform to place a cut; drag one to move it, Delete removes it.'}
-      </span>
-      {#if cuts.length}
-        <button class="ghost" onclick={() => (cuts = [])}>Clear</button>
-        <button class="primary" disabled={session.busy} onclick={chopNow}>Chop into {cuts.length + 1}</button>
-      {/if}
-    </div>
-  {/if}
 </article>
 
 <style>
@@ -174,16 +149,6 @@
     margin: 0;
     padding-top: 2rem;
     text-align: center;
-  }
-  .chop {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin-top: 0.4rem;
-  }
-  .chop .soft {
-    flex: 1 1 14rem;
   }
   .soft {
     color: var(--soft);

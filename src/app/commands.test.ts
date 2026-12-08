@@ -9,8 +9,8 @@ const button = { closest: (s: string) => (s.includes('button') && !s.includes('i
 
 describe('commands by name (decisions 082, 092 and 093)', () => {
   it('finds the editor’s commands by their keys', () => {
-    expect(commandOfKey(EDITOR_COMMANDS, press('c'))).toEqual({ id: 'cut' });
-    expect(commandOfKey(EDITOR_COMMANDS, press('C'))).toEqual({ id: 'cut' });
+    expect(commandOfKey(EDITOR_COMMANDS, press('c'))).toEqual({ id: 'chop' });
+    expect(commandOfKey(EDITOR_COMMANDS, press('C'))).toEqual({ id: 'chop' });
     expect(commandOfKey(EDITOR_COMMANDS, press(' '))).toEqual({ id: 'play' });
     expect(commandOfKey(EDITOR_COMMANDS, press('3'))).toEqual({ id: 'slice', value: 2 });
     expect(commandOfKey(EDITOR_COMMANDS, press('Enter', { ctrlKey: true }))).toEqual({ id: 'new' });

@@ -23,7 +23,7 @@ export function runCommand(surface: Surface, id: string, value?: number): boolea
 // --- the sample editor (decision 082) ---
 
 export type EditorCommandId =
-  'play' | 'original' | 'stop' | 'cut' | 'place' | 'shape' | 'slice' | 'slice-next' | 'slice-prev' | 'fit' | 'zoom' | 'normalise' | 'reverse' | 'new' | 'gain' | 'start' | 'end';
+  'play' | 'original' | 'stop' | 'chop' | 'toggle' | 'slice' | 'slice-next' | 'slice-prev' | 'fit' | 'zoom' | 'normalise' | 'reverse' | 'new' | 'gain' | 'start' | 'end';
 
 export const EDITOR_COMMANDS: readonly Command<EditorCommandId>[] = [
   { id: 'play', label: 'Play the edit, or stop', keys: 'Space', bind: ['space'] },
@@ -32,9 +32,8 @@ export const EDITOR_COMMANDS: readonly Command<EditorCommandId>[] = [
   { id: 'slice', label: 'Play slice 1 to 9', keys: '1–9', bind: ['digit'] },
   { id: 'slice-prev', label: 'The slice before, played', keys: '[', bind: ['['] },
   { id: 'slice-next', label: 'The slice after, played', keys: ']', bind: [']'] },
-  { id: 'cut', label: 'Cut at the playhead, or mid-view', keys: 'C', bind: ['c'] },
-  { id: 'place', label: 'Place cuts by tapping', keys: 'P', bind: ['p'] },
-  { id: 'shape', label: 'Place gain points by tapping', keys: 'G', bind: ['g'] },
+  { id: 'chop', label: 'A mark at the playhead, or mid-view', keys: 'C', bind: ['c'] },
+  { id: 'toggle', label: 'The section at the playhead, else the slice chosen, turned on or off', keys: 'X', bind: ['x'] },
   { id: 'fit', label: 'The whole recording', keys: 'F', bind: ['f'] },
   { id: 'zoom', label: 'Zoom to the selection or slice', keys: 'Z', bind: ['z'] },
   { id: 'normalise', label: 'Normalise', keys: 'N', bind: ['n'] },
