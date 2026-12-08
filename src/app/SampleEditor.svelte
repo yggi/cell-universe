@@ -13,7 +13,10 @@
   import Field from '../ui/Field.svelte';
   import KeepButton from '../ui/KeepButton.svelte';
   import KeyList from '../ui/KeyList.svelte';
+  import Count from '../ui/Count.svelte';
+  import Dot from '../ui/Dot.svelte';
   import Pill from '../ui/Pill.svelte';
+  import Segmented from '../ui/Segmented.svelte';
   import Popover from '../ui/Popover.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import Workbench from '../ui/Workbench.svelte';
@@ -912,13 +915,13 @@
         <div class="peek-graph"><Scalogram take={take!} playhead={at} {view} look={pictures.look} label="{page.title}'s scalogram" /></div>
       {/if}
     {/snippet}
-    <div class="small-row">
+    <div class="small-row cell-ui-row">
       <button class="primary" onclick={hearDraft} disabled={rendering} aria-busy={rendering}>
         <Icon name="play" />{rendering ? 'Rendering…' : dirty ? 'The edit' : 'Play'}
       </button>
       <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
       <span class="num soft">{length} s{dirty || chopped ? ` · ${doing.join(', ')}` : ''}</span>
-      <span class="spacer"></span>
+      <span data-grow></span>
       <button class="ghost" onclick={() => (open = true)}>Edit</button>
     </div>
     {#snippet head()}
@@ -944,9 +947,9 @@
               </button>
             </div>
             <Popover label="Chop" width="19rem" title="Marks found, and what each slice gets">
-              {#snippet button()}<Icon name="cut" /><span class="wide">Chop</span>{#if chopped}<span class="count">{ons.length}</span>{/if}{/snippet}
-              <div class="menu">
-                <div class="row">
+              {#snippet button()}<Icon name="cut" /><span class="wide">Chop</span>{#if chopped}<Count n={ons.length} />{/if}{/snippet}
+              <div class="cell-ui-stack">
+                <div class="cell-ui-row">
                   <button onclick={atHits} title="A mark ahead of each hit, inside the trim">At hits</button>
                   <span class="sens" title="Sensitivity: how small a rise counts as a hit">
                     <Slider min={0} max={1} step="0.05" bind:value={sensitivity} aria-label="Sensitivity" />
@@ -955,13 +958,13 @@
                 <div class="seg" role="group" aria-label="Equal slices">
                   {#each [2, 4, 8, 16] as n (n)}<button onclick={() => evenly(n)} title="{n} equal slices inside the trim">÷{n}</button>{/each}
                 </div>
-                <div class="row">
+                <div class="cell-ui-row">
                   <button disabled={!sections.marks.length} onclick={snapped} title="Each mark moved to the nearest zero crossing, so no slice clicks">Snap to zero</button>
                   <button onclick={tightened} title="The silence before and after each slice's sound made dead">Silence dead</button>
                   <button disabled={!sections.marks.length} onclick={clearChops} title="Every chop taken off, the trim kept">Clear</button>
                 </div>
                 <p class="soft note">Each slice:</p>
-                <div class="row">
+                <div class="cell-ui-row">
                   <button class="flag" aria-pressed={eachNormalise} onclick={() => (eachNormalise = !eachNormalise)} title="Each slice normalised on its own">Normalise</button>
                   <button
                     class="flag"
@@ -981,14 +984,14 @@
                   </button>
                 </div>
                 <p class="soft note">In one go:</p>
-                <div class="row">
+                <div class="cell-ui-row">
                   {#each WORKFLOWS as w (w.id)}<button onclick={w.run}>{w.label}</button>{/each}
                 </div>
               </div>
             </Popover>
             <Popover label="Marks" width="16rem" title="What the waveform marks and how it is coloured">
-              {#snippet button()}<Icon name="flag" /><span class="wide">Marks</span>{#if marks.length}<span class="count">{marks.length}</span>{/if}{/snippet}
-              <div class="checks">
+              {#snippet button()}<Icon name="flag" /><span class="wide">Marks</span><Count n={marks.length} />{/snippet}
+              <div class="cell-ui-stack">
                 {#each MARKER_KINDS as k (k)}
                   <label class="check {k}">
                     <input
@@ -1022,7 +1025,7 @@
                           : outKey === 'right'
                             ? 'Right'
                             : `Ch ${(draft.channels as readonly number[]).join('+')}`}
-                  </span>{#if suggestion}<i class="dot"></i>{/if}
+                  </span>{#if suggestion}<Dot tone="look" />{/if}
                 {/snippet}
                 {#if reading}<p class="soft note">{reading.why[0]!.toUpperCase() + reading.why.slice(1)}.</p>{/if}
                 {#if suggestion}<button class="suggest" onclick={() => (suggestion.act(), suggestion.act !== split || (channelsOpen = false))}>
@@ -1039,7 +1042,7 @@
                 {/if}
               </Popover>
             {/if}
-            <span class="spacer"></span>
+            <span data-grow></span>
             <Choice
               label="Under the waveform"
               bind:value={under}
@@ -1212,7 +1215,7 @@
             >
               {#snippet children(t)}
                 {#if t === 'edit'}
-                  <div class="params">
+                  <div class="params cell-ui-grid">
                     <Field name="Start ms" changed={changed.has('start')}>
                       <NumberField
                         label="Start ms"
@@ -1232,7 +1235,7 @@
                       />
                     </Field>
                     <Field name="Fade curves" group span={2} changed={changed.has('fadeInCurve') || changed.has('fadeOutCurve')}>
-                      <div class="row curves">
+                      <div class="cell-ui-row curves">
                         <select
                           aria-label="Fade in curve"
                           value={draft.fadeInCurve ?? 'linear'}
@@ -1258,7 +1261,7 @@
                       span={2}
                       changed={changed.has('envelope') || changed.has('fadeIn') || changed.has('fadeOut')}
                     >
-                      <div class="row points">
+                      <div class="cell-ui-row points">
                         {#if point !== undefined && points[point]}
                           {@const p = points[point]!}
                           {@const k = point}
@@ -1311,7 +1314,7 @@
                       <Slider min={-24} max={12} step="0.5" value={draft.gain ?? 0} oninput={(v) => set({ gain: v })} ondblclick={() => set({ gain: 0 })} aria-label="Gain" />
                     </Field>
                     <Field name="Shape" group span={2}>
-                      <div class="row">
+                      <div class="cell-ui-row">
                         <button class="flag" class:changed={changed.has('reverse')} aria-pressed={!!draft.reverse} onclick={() => set({ reverse: !draft.reverse })} title="R">
                           Reverse
                         </button>
@@ -1329,12 +1332,12 @@
                     </Field>
                   </div>
                 {:else if t === 'effect'}
-                  <div class="fx" aria-label="Effect, rendered by cells">
-                    <div class="row chips">
+                  <div class="fx cell-ui-stack" aria-label="Effect, rendered by cells">
+                    <div class="cell-ui-row">
                       {#each EFFECTS as p (p.key)}
                         {@const v = draft.effect?.[p.key]}
                         <button
-                          class="flag chip"
+                          class="flag cell-ui-chip"
                           class:changed={changed.has(`effect.${p.key}`)}
                           aria-pressed={v !== undefined}
                           onclick={() => setEffect(p.key, v === undefined ? p.start : undefined)}
@@ -1345,7 +1348,7 @@
                       <span class="soft note by">rendered by cells</span>
                     </div>
                     {#if draft.effect}
-                      <div class="params">
+                      <div class="params cell-ui-grid">
                         {#each EFFECTS.filter((p) => draft.effect?.[p.key] !== undefined) as p (p.key)}
                           {@const v = draft.effect![p.key]!}
                           <Field name={p.label} value={shown(p, v)} changed={changed.has(`effect.${p.key}`)}>
@@ -1420,10 +1423,16 @@
             <span class="says soft" title={doing.join(', ')}>{doing.length ? doing.join(' · ') : 'No changes yet'}</span>
           {/snippet}
           {#snippet actions()}
-            <div class="seg kept-as" role="group" aria-label="Kept as">
-              <button aria-pressed={keep === 'recipe'} onclick={() => (keep = 'recipe')} title="Kept as a recipe over this file">Recipe</button>
-              <button aria-pressed={keep === 'bounce'} onclick={() => (keep = 'bounce')} title="Made into a file">Bounce</button>
-            </div>
+            <span class="kept-as">
+              <Segmented
+                label="Kept as"
+                bind:value={keep}
+                options={[
+                  { value: 'recipe', label: 'Recipe', title: 'Kept as a recipe over this file' },
+                  { value: 'bounce', label: 'Bounce', title: 'Made into a file' },
+                ]}
+              />
+            </span>
             {#if keep === 'bounce'}
               <Popover label="The bounce" place="up" width="15rem" class="opts" title="The bounce's rate, depth and channels">
                 {#snippet button()}
@@ -1472,9 +1481,6 @@
 {/if}
 
 <style>
-  .spacer {
-    flex: 1;
-  }
   .note {
     font-size: 0.78rem;
     margin: 0;
@@ -1503,12 +1509,6 @@
   .peek-graph {
     height: 44px;
     border-top: 1px solid var(--line);
-  }
-  .small-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    align-items: center;
   }
   .small-row .num {
     font-size: 0.85rem;
@@ -1540,16 +1540,6 @@
     min-width: var(--ctl);
     min-height: var(--ctl);
     color: var(--soft);
-  }
-  .count {
-    min-width: 1.15rem;
-    height: 1.15rem;
-    padding: 0 0.3rem;
-    border-radius: 999px;
-    background: var(--hover);
-    color: var(--soft);
-    font: 600 0.68rem/1.15rem var(--mono);
-    text-align: center;
   }
   /* the stack (decision 100): the level rail, the waveform, the time rail, the picture under it when it shares the
      time, the sections' strip, and a picture that does not share it last */
@@ -1636,16 +1626,9 @@
   }
 
   /* the panel's panes: fields in a grid, as the recorder's are */
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    align-items: center;
-  }
   .params {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-    gap: 0.5rem 0.9rem;
+    --lay-min: 8.5rem;
+    --lay-gap: var(--cell-ui-space-3) var(--cell-ui-space-5);
     align-items: start;
   }
   .curves select {
@@ -1654,11 +1637,6 @@
   }
   .points :global(input) {
     width: 5.5rem;
-  }
-  .flag[aria-pressed='true'] {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: var(--accent);
   }
   .flag.changed::after {
     content: '';
@@ -1670,20 +1648,12 @@
     background: var(--accent);
     vertical-align: middle;
   }
-  .flag.changed[aria-pressed='true']::after {
-    background: var(--accent-ink);
-  }
   .cards-room {
     height: 6.4rem;
     overflow: hidden;
   }
   .room-hint {
     padding: 0.5rem 0.2rem;
-  }
-  .menu {
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
   }
   .sens {
     display: inline-flex;
@@ -1692,18 +1662,8 @@
   .sens :global(input) {
     width: 6rem;
   }
-  .fx {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
   .fx .params {
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  }
-  .chip {
-    min-height: var(--ctl-s);
-    padding: 0 0.6rem;
-    font-size: 0.78rem;
+    --lay-min: 13rem;
   }
   .by {
     margin-left: auto;
@@ -1811,11 +1771,6 @@
   }
 
   /* the menus' insides */
-  .checks {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
   label.check {
     display: flex;
     flex-direction: row;
@@ -1861,13 +1816,6 @@
     gap: 0.4rem;
     border-color: var(--line-strong);
   }
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--look);
-    align-self: flex-start;
-  }
 
   @media (max-width: 900px) {
     .sheet-editor {
@@ -1883,7 +1831,7 @@
     .seg > button {
       padding: 0 0.45rem;
     }
-    .count {
+    .sheet-editor :global(.cell-ui-count) {
       display: none;
     }
     .sheet-editor {

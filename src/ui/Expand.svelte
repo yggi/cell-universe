@@ -44,7 +44,7 @@
 
 <div class="expand">
   <button type="button" class="peek" aria-label={expand(label)} title={expand(label)} onclick={() => (open = true)}>
-    {#if !open}{@render peek()}{/if}
+    {#if !open}<span class="inert" inert>{@render peek()}</span>{/if}
     <span class="badge" aria-hidden="true"><Glyph shape="expand" size="0.9em" /></span>
   </button>
   {#if !open}{@render children?.()}{/if}
@@ -87,6 +87,9 @@
   /* the pictures inside are seen, not touched: the tap is the button's */
   .peek > :global(*:not(.badge)) {
     pointer-events: none;
+  }
+  .inert {
+    display: contents;
   }
   .peek:hover,
   .peek:focus-visible {

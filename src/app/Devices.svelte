@@ -43,7 +43,7 @@
 
 {#if fresh.length}
   <h2 class="label">Found, not in the library</h2>
-  <div class="panels">
+  <div class="panels cell-ui-grid">
     {#each fresh as f (f.midi ? `midi:${(f.midi.output ?? f.midi.input)!.id}` : `audio:${(f.audio!.input ?? f.audio!.output)!.id}`)}
       <section class="card fresh">
         <DeviceCard found={f}>
@@ -56,7 +56,7 @@
 
 <h2 class="label">In the library</h2>
 {#if mine.length}
-  <div class="panels">
+  <div class="panels cell-ui-grid">
     {#each mine as page (page.name)}<section class="card"><Blocks subject={{ type: 'page', page }} compact /></section>{/each}
   </div>
 {:else}
@@ -70,9 +70,8 @@
     margin: 1.75rem 0 0.75rem;
   }
   .panels {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
-    gap: var(--gap);
+    --lay-min: 26rem;
+    --lay-gap: var(--gap);
     align-items: start;
   }
   .warn {

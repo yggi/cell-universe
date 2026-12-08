@@ -13,6 +13,9 @@
   import { slotted, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
   import CrateIcon from './CrateIcon.svelte';
   import TreeEntry from '../ui/TreeEntry.svelte';
+  import Chip from '../ui/Chip.svelte';
+  import Count from '../ui/Count.svelte';
+  import Dot from '../ui/Dot.svelte';
   import DeviceIcon from './item/DeviceIcon.svelte';
   import { deviceAtAGlance } from './item/device';
   import { audible, hearing } from './item/hearing.svelte';
@@ -371,7 +374,7 @@
 <svelte:window onkeydown={keys} />
 
 <div class="tree">
-  <div class="find">
+  <div class="find cell-ui-stack">
     <div class="searchrow">
       <div class="searchbox">
         <input
@@ -393,34 +396,34 @@
         onclick={() => (showFilters = !showFilters)}
       >
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
-        {#if filters}<span class="badge num">{filters}</span>{/if}
+        <Count n={filters} />
         <span class="sr">Filters</span>
       </button>
     </div>
     {#if showFilters}
-      <div class="filters" id="tree-filters">
+      <div class="cell-ui-stack" id="tree-filters">
         {#if present.length}
-          <div class="chips" role="group" aria-label="Kinds">
+          <div class="chips cell-ui-row" role="group" aria-label="Kinds">
             {#each present as k (k)}
               <button class="kf" aria-pressed={find.kinds.includes(k)} onclick={() => toggleKind(k)} title={pluralOf(k)}><KindTag kind={k} /></button>
             {/each}
           </div>
         {/if}
         {#if tagsCounted.length}
-          <div class="chips" role="group" aria-label="Tags">
+          <div class="chips cell-ui-row" role="group" aria-label="Tags">
             {#each tagsCounted.slice(0, 16) as [t, n] (t)}
-              <button class="chip" aria-pressed={find.tag === t} onclick={() => (find.tag = find.tag === t ? null : t)}>{t}<span class="n">{n}</span></button>
+              <Chip pressed={find.tag === t} count={n} onclick={() => (find.tag = find.tag === t ? null : t)}>{t}</Chip>
             {/each}
           </div>
         {/if}
       </div>
     {/if}
     {#if filtering}
-      <p class="matched">
+      <p class="matched cell-ui-row">
         <span class="num">{shownCount}</span> of <span class="num">{all.length}</span>
-        {#if find.folder}<button class="pill" onclick={() => (find.folder = null)} title="Remove">in {find.folder}/ ✕</button>{/if}
-        {#each find.kinds as k (k)}<button class="pill" onclick={() => toggleKind(k)} title="Remove">{pluralOf(k)} ✕</button>{/each}
-        {#if find.tag}<button class="pill" onclick={() => (find.tag = null)} title="Remove">#{find.tag} ✕</button>{/if}
+        {#if find.folder}<Chip onclick={() => (find.folder = null)} title="Remove">in {find.folder}/ ✕</Chip>{/if}
+        {#each find.kinds as k (k)}<Chip onclick={() => toggleKind(k)} title="Remove">{pluralOf(k)} ✕</Chip>{/each}
+        {#if find.tag}<Chip onclick={() => (find.tag = null)} title="Remove">#{find.tag} ✕</Chip>{/if}
         <button class="ghost clear" onclick={clear}>Clear</button>
       </p>
     {/if}
@@ -464,7 +467,7 @@
                 {/snippet}
               </TreeEntry>
               {#if devs && devices.onlineCount()}<span class="live" title="{devices.onlineCount()} online">
-                  <span class="dot"></span>{devices.onlineCount()}
+                  <Dot tone="on" />{devices.onlineCount()}
                 </span>{/if}
               {#if devs}<span class="n num">{d.count}</span>{/if}
             </span>
@@ -472,9 +475,9 @@
             <span class="head doing" class:here={route.view === d.view && !route.page}>
               <span class="glyph"><Icon name={d.icon} size="0.95em" /></span>
               <span class="t">{d.label}</span>
-              {#if d.live}<span class="live" title="{d.count ?? 0} online"><span class="dot" class:off={!d.count}></span>{d.count ?? 0}</span>{:else if d.count !== undefined}<span
-                  class="n num"
-                >
+              {#if d.live}<span class="live" class:off={!d.count} title="{d.count ?? 0} online">
+                  <Dot tone={d.count ? 'on' : 'off'} />{d.count ?? 0}
+                </span>{:else if d.count !== undefined}<span class="n num">
                   {d.count}
                 </span>{/if}
             </span>
@@ -560,9 +563,6 @@
   }
   .find {
     padding: 0.5rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
     border-bottom: 1px solid var(--line);
   }
   .searchrow {
@@ -585,11 +585,6 @@
     right: 0.5rem;
     top: 50%;
     transform: translateY(-50%);
-    font: 600 0.7rem var(--mono);
-    color: var(--faint);
-    border: 1px solid var(--line-strong);
-    border-radius: 3px;
-    padding: 0 0.3rem;
     pointer-events: none;
   }
   .filterbtn {
@@ -610,9 +605,6 @@
     color: var(--accent);
     border-color: var(--accent);
   }
-  .badge {
-    font: 700 0.68rem var(--mono);
-  }
   .sr {
     position: absolute;
     width: 1px;
@@ -620,15 +612,8 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .filters {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
   .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
+    --lay-gap: var(--cell-ui-space-2);
   }
   .kf {
     min-height: 0;
@@ -645,43 +630,11 @@
   .kf:hover {
     opacity: 1;
   }
-  .chip {
-    min-height: 24px;
-    padding: 0 0.5rem;
-    border-radius: 2px;
-    font: 500 0.75rem var(--sans);
-    border-color: var(--line);
-    background: transparent;
-    color: var(--soft);
-    display: inline-flex;
-    gap: 0.35rem;
-    align-items: center;
-  }
-  .chip[aria-pressed='true'] {
-    color: var(--accent-ink);
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-  .chip .n {
-    opacity: 0.7;
-    font-family: var(--mono);
-  }
   .matched {
+    --lay-gap: var(--cell-ui-space-2);
     margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem;
     color: var(--soft);
     font-size: 0.8rem;
-  }
-  .pill {
-    min-height: 20px;
-    padding: 0 0.4rem;
-    font-size: 0.72rem;
-    border-radius: 2px;
-    background: var(--raise);
-    color: var(--text);
   }
   .clear {
     margin-left: auto;
@@ -800,12 +753,8 @@
     color: var(--text);
     font: 700 0.72rem var(--mono);
   }
-  .live:has(.off) {
+  .live.off {
     color: var(--faint);
-  }
-  .dot.off {
-    background: var(--faint);
-    box-shadow: none;
   }
   .doing .t {
     font-weight: 500;
@@ -814,15 +763,8 @@
   .doing.here .t {
     color: var(--text);
   }
-  .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--text);
-    flex: none;
-  }
   @media (pointer: coarse) {
-    .chip,
+    .chips :global(.cell-ui-chip),
     .kf,
     .filterbtn {
       min-height: 36px;

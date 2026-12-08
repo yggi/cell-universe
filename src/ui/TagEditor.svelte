@@ -32,7 +32,7 @@
   } = $props();
   let typed = $state('');
   const offered = $derived(known.filter(([t]) => !tags.includes(t)).slice(0, 50));
-  const id = `tags-${Math.random().toString(36).slice(2, 8)}`;
+  const id = $props.id();
 
   function put(): void {
     const t = normalize(typed);
@@ -54,7 +54,7 @@
   {#each tags as t, i (i)}
     <span class="chip">
       {#if href}<a href={href(t)} title={every(t)}>{t}</a>{:else}<span class="t">{t}</span>{/if}
-      <button class="x" aria-label={takeOff(t)} {disabled} onclick={() => onchange(tags.filter((x) => x !== t))}><Glyph shape="close" /></button>
+      <button type="button" class="x" aria-label={takeOff(t)} {disabled} onclick={() => onchange(tags.filter((x) => x !== t))}><Glyph shape="close" /></button>
     </span>
   {/each}
   <input bind:value={typed} onkeydown={keys} onblur={() => typed.trim() && put()} list={id} placeholder={placeholder(tags.length)} aria-label={add} {disabled} />

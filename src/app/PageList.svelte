@@ -4,6 +4,7 @@
   import type { LibraryPage } from '../core';
   import Waveicon from './Waveicon.svelte';
   import { carry } from './dnd';
+  import Chip from '../ui/Chip.svelte';
 
   let {
     pages,
@@ -28,12 +29,12 @@
   });
 </script>
 
-<div class="list">
+<div class="list cell-ui-stack">
   <input type="search" placeholder="Search {pages.length} pages" bind:value={query} aria-label="Search" />
   {#if tags.length > 1}
-    <div class="tags">
+    <div class="tags cell-ui-row" style:--lay-gap="var(--cell-ui-space-2)">
       {#each tags as [t, n] (t)}
-        <button class="chip" aria-pressed={tag === t} onclick={() => (tag = tag === t ? null : t)}>{t} <span class="n">{n}</span></button>
+        <Chip pressed={tag === t} count={n} onclick={() => (tag = tag === t ? null : t)}>{t}</Chip>
       {/each}
     </div>
   {/if}
@@ -60,12 +61,6 @@
 </div>
 
 <style>
-  .list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-width: 0;
-  }
   input[type='search'] {
     min-height: 44px;
     font: inherit;
@@ -74,21 +69,6 @@
     border: 1px solid var(--line);
     background: var(--bg);
     color: inherit;
-  }
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-  .chip {
-    min-height: 32px;
-    border-radius: 2px;
-    padding: 0 0.75rem;
-  }
-  .chip[aria-pressed='true'] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-ink);
   }
   summary {
     min-height: 36px;
@@ -131,7 +111,7 @@
     font-size: 0.85em;
   }
   @media (pointer: coarse) {
-    .chip {
+    .tags :global(.cell-ui-chip) {
       min-height: 40px;
     }
     summary {

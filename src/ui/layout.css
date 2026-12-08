@@ -1,0 +1,69 @@
+/* The layout set (cell-universe decision 107, staged for cell-ui's ui layer, decision 061): a few arrangements named
+   once, each a class an element carries (so a list stays a list) and a component that is the class and nothing more
+   (`Stack`, `Row`, `Grid`, `Split`, `Pane`, `Bar`). Gaps come from the one spacing scale (`--cell-ui-space-1` to `-6`);
+   what a use changes is a custom property on the element (`--lay-gap`, `--lay-min`, `--lay-max`). A child marked
+   `data-grow` takes what room is left. Under `:where()`, so an app's own rule wins. Narrow is 40rem (640 px): the
+   width below which a row stacks; a Split and a Grid need no query, their parts wrap by their least width. */
+:where(.cell-ui-stack, .cell-ui-row, .cell-ui-grid, .cell-ui-split, .cell-ui-bar) {
+  --lay-gap: var(--cell-ui-space-3);
+  gap: var(--lay-gap);
+  min-width: 0;
+}
+:where(.cell-ui-stack) {
+  display: flex;
+  flex-direction: column;
+}
+:where(.cell-ui-row) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+:where(.cell-ui-row.nowrap) {
+  flex-wrap: nowrap;
+}
+/* cards as many to a line as fit, never narrower than --lay-min nor wider than the line */
+:where(.cell-ui-grid) {
+  --lay-min: 12rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--lay-min)), 1fr));
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+/* two or more parts side by side, each its share of the room, wrapping to a column once one is under --lay-min */
+:where(.cell-ui-split) {
+  --lay-min: 16rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+:where(.cell-ui-split) > :where(*) {
+  --lay-share: 1;
+  flex: var(--lay-share) 1 var(--lay-min);
+  min-width: 0;
+}
+/* a pane that scrolls inside itself, its scroll kept from the page around it */
+:where(.cell-ui-pane) {
+  --lay-max: none;
+  min-height: 0;
+  max-height: var(--lay-max);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* a bar: what starts it, what grows in the middle, what ends it, on one line while it fits */
+:where(.cell-ui-bar) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+:where(.cell-ui-bar) > :where(.end) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lay-gap);
+  margin-left: auto;
+}
+:where(.cell-ui-stack, .cell-ui-row, .cell-ui-bar, .cell-ui-split) > :where([data-grow]) {
+  flex: 1 1 0;
+  min-width: 0;
+}

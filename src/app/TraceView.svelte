@@ -2,6 +2,9 @@
   // A trace read (decision 027): its messages by direction, kind, port and SysEx maker, then each told in words, filtered,
   // a SysEx shown whole on a click: an analyzer for what a vendor's tool was recorded doing.
   import { bytesOf, describe, readTrace, summarize } from '../core';
+  import Chip from '../ui/Chip.svelte';
+  import Row from '../ui/Row.svelte';
+  import Segmented from '../ui/Segmented.svelte';
 
   let { bytes }: { bytes: Uint8Array } = $props();
 
@@ -36,18 +39,20 @@
       <dd>{trace.app}{trace.origin ? ` · ${trace.origin}` : ''}</dd>
     </div>
   </dl>
-  <div class="chips">
-    {#each sorted(summary.kinds) as [k, n] (k)}<button class="chip" aria-pressed={kind === k} onclick={() => (kind = kind === k ? '' : k)}>
-        {k}<span class="num">{n}</span>
-      </button>{/each}
-    {#each sorted(summary.makers) as [m, n] (m)}<span class="chip">SysEx · {m}<span class="num">{n}</span></span>{/each}
-    {#each sorted(summary.ports) as [p, n] (p)}<span class="chip">{p}<span class="num">{n}</span></span>{/each}
-  </div>
-  <div class="seg" role="group" aria-label="Direction">
-    <button aria-pressed={dir === 'both'} onclick={() => (dir = 'both')}>Both</button>
-    <button aria-pressed={dir === 'tx'} onclick={() => (dir = 'tx')}>Sent</button>
-    <button aria-pressed={dir === 'rx'} onclick={() => (dir = 'rx')}>Received</button>
-  </div>
+  <Row gap={2}>
+    {#each sorted(summary.kinds) as [k, n] (k)}<Chip pressed={kind === k} count={n} onclick={() => (kind = kind === k ? '' : k)}>{k}</Chip>{/each}
+    {#each sorted(summary.makers) as [m, n] (m)}<Chip count={n}>SysEx · {m}</Chip>{/each}
+    {#each sorted(summary.ports) as [p, n] (p)}<Chip count={n}>{p}</Chip>{/each}
+  </Row>
+  <Segmented
+    label="Direction"
+    bind:value={dir}
+    options={[
+      { value: 'both', label: 'Both' },
+      { value: 'tx', label: 'Sent' },
+      { value: 'rx', label: 'Received' },
+    ]}
+  />
   <ol class="msgs">
     {#each shown as r (r.i)}
       <li class={r.m.dir}>
@@ -73,29 +78,6 @@
     font-size: 1.1rem;
     font-weight: 600;
     overflow-wrap: anywhere;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-  }
-  .chip {
-    display: inline-flex;
-    gap: 0.4rem;
-    align-items: center;
-    border: 1px solid var(--line-strong);
-    border-radius: 2px;
-    padding: 0.05rem 0.45rem;
-    font-size: 0.75rem;
-    color: var(--soft);
-    min-height: 0;
-  }
-  .chip .num {
-    color: var(--faint);
-  }
-  [aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
   }
   .msgs {
     list-style: none;

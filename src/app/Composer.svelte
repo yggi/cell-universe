@@ -33,6 +33,7 @@
   import PageList from './PageList.svelte';
   import Waveicon from './Waveicon.svelte';
   import TabList from '../ui/TabList.svelte';
+  import Meter from '../ui/Meter.svelte';
   import { carry, taken, takenPages } from './dnd';
   import { now, session } from './session.svelte';
   import { change } from './changes.svelte';
@@ -141,7 +142,7 @@
   <ViewHead title={c.title || 'Compose a pack'}>
     Circuit Tracks pack · {used('samples')} samples · {used('patches')} patches · {used('projects')} projects
   </ViewHead>
-  <div class="bar">
+  <div class="bar cell-ui-row">
     <label>
       From <select onchange={openSet} value={c.bundle ?? ''}>
         <option value="">A new pack</option>
@@ -155,9 +156,8 @@
     {#if composer.dirty}<span class="soft">unsaved</span>{/if}
   </div>
 
-  <div class="meter" title="Sample time against the {SAMPLE_SECONDS} s a pack is said to hold">
-    <div class="fill" class:over={check.seconds > SAMPLE_SECONDS} style="width: {Math.min(100, (check.seconds / SAMPLE_SECONDS) * 100)}%"></div>
-    <span class="num">{check.seconds.toFixed(1)} s of {SAMPLE_SECONDS} s sample time</span>
+  <div class="time" title="Sample time against the {SAMPLE_SECONDS} s a pack is said to hold">
+    <Meter value={check.seconds / SAMPLE_SECONDS} label="Sample time" text="{check.seconds.toFixed(1)} s of {SAMPLE_SECONDS} s sample time" />
   </div>
   {#if check.problems.length || check.warnings.length}
     <ul class="checks">
@@ -180,10 +180,10 @@
     />
   </div>
 
-  <div class="work">
+  <div class="cell-ui-split" style:--lay-gap="var(--gap)">
     <div class="slots">
       {#if moving !== null}<p class="hint">Tap the slot to move {what} slot {moving} to. <button onclick={() => (moving = null)}>Cancel</button></p>{/if}
-      <ol>
+      <ol class="cell-ui-grid" style:--lay-min="13rem" style:--lay-gap="var(--cell-ui-space-1)">
         {#each c.slots[what] as name, i (i)}
           <li>
             <button
@@ -221,12 +221,6 @@
 {/if}
 
 <style>
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-  }
   label {
     display: flex;
     gap: 0.4rem;
@@ -245,29 +239,8 @@
     color: var(--soft);
     font-size: 0.9em;
   }
-  .meter {
-    position: relative;
-    height: 1.7rem;
-    border: 1px solid var(--line);
-    background: var(--panel);
+  .time {
     margin: 1rem 0 0.75rem;
-    overflow: hidden;
-  }
-  .fill {
-    position: absolute;
-    inset: 0 auto 0 0;
-    background: var(--accent-soft);
-    box-shadow: inset -2px 0 0 var(--accent);
-  }
-  .fill.over {
-    background: var(--warn-soft);
-    box-shadow: inset -2px 0 0 var(--warn);
-  }
-  .meter span {
-    position: relative;
-    padding: 0 0.6rem;
-    line-height: 1.7rem;
-    font-size: 0.78rem;
   }
   .checks {
     margin: 0 0 0.75rem;
@@ -282,25 +255,16 @@
   .kinds {
     margin-bottom: 0.9rem;
   }
-  .work {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: var(--gap);
-    align-items: start;
+  /* the slots three fifths, the picker two, one under the other once either is under 16rem */
+  .slots {
+    --lay-share: 3;
   }
   .picker {
+    --lay-share: 2;
     position: sticky;
     top: 0;
     max-height: calc(100vh - 4rem);
     overflow: auto;
-  }
-  ol {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-    gap: 3px;
   }
   li {
     display: flex;
@@ -346,9 +310,6 @@
     margin: 0 0 0.5rem;
   }
   @media (max-width: 720px) {
-    .work {
-      grid-template-columns: minmax(0, 1fr);
-    }
     .bar label {
       flex: 1 1 100%;
     }

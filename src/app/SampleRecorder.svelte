@@ -21,7 +21,9 @@
   import KeepButton from '../ui/KeepButton.svelte';
   import KeyList from '../ui/KeyList.svelte';
   import LiveFlow, { type FlowSpan } from '../ui/LiveFlow.svelte';
+  import Bar from '../ui/Bar.svelte';
   import Pill from '../ui/Pill.svelte';
+  import PlayButton from '../ui/PlayButton.svelte';
   import Popover from '../ui/Popover.svelte';
   import SliceCards, { type SliceCard } from '../ui/SliceCards.svelte';
   import Slider from '../ui/Slider.svelte';
@@ -230,7 +232,7 @@
       <Workbench live={recording ? 'recording' : r.mode === 'armed' ? 'live' : 'rest'} label="The sample recorder">
         {#snippet tools()}
           {#if r.capture}<span class="soft small device-line">{r.triggerOn ? `Trigger ${r.trigger} dBFS: drag its line` : 'Trigger off'}</span>{/if}
-          <span class="spacer"></span>
+          <span data-grow></span>
           <Choice label="Under the flow" bind:value={under} options={unders} />
           <Popover label="Keys" class="ghost icon" title="Keys">
             {#snippet button()}<Icon name="keyboard" />{/snippet}
@@ -312,10 +314,10 @@
           >
             {#snippet children(t)}
               {#if t === 'input'}
-                <div class="params">
+                <div class="params cell-ui-grid">
                   {#if r.capture}
                     <Field name="Input" group span={2}>
-                      <div class="row">
+                      <div class="row cell-ui-row">
                         <span class="device-name" title={r.capture.label}>{r.capture.label}</span>
                         <span class="soft small">{rate / 1000} kHz · {r.capture.channels === 1 ? 'mono' : 'stereo'} · the last {Math.round(r.ring.capacity / rate)} s held</span>
                       </div>
@@ -364,7 +366,7 @@
                   </Field>
                 </div>
               {:else if t === 'trigger'}
-                <div class="params">
+                <div class="params cell-ui-grid">
                   <Field name="Gain" value={dbSaid(r.gain)}>
                     <Slider min={TAKE_BOUNDS.gain[0]} max={TAKE_BOUNDS.gain[1]} step="0.5" bind:value={r.gain} ondblclick={() => (r.gain = 0)} aria-label="Gain" />
                   </Field>
@@ -399,10 +401,12 @@
                     : 'No trigger: Arm and Record take one take now, to its length or until stopped.'}
                 </p>
               {:else}
-                <div class="kept-head">
+                <Bar>
                   <span class="soft small">{r.takes.length ? `${r.takes.length} this session, in recordings/takes` : 'Every take is a recording the moment it ends.'}</span>
-                  {#if r.takes.length}<button class="ghost" onclick={() => r.clearList()} title="The pages stay in the library">Clear the list</button>{/if}
-                </div>
+                  {#snippet end()}{#if r.takes.length}<button class="ghost" onclick={() => r.clearList()} title="The pages stay in the library">
+                        Clear the list
+                      </button>{/if}{/snippet}
+                </Bar>
                 {#each r.takes as tk, i (tk.page + tk.at)}<TakeRow take={tk} fresh={i === 0 && !r.current} />{/each}
               {/if}
             {/snippet}
@@ -447,9 +451,14 @@
           <button class="arm" aria-pressed={r.mode === 'armed'} onclick={arm} title="Arm (A): each slice kept with its margin">
             <span class="lamp"></span>{r.mode === 'armed' ? 'Armed' : 'Arm'}
           </button>
-          <button class="rec" aria-pressed={r.mode === 'direct'} onclick={record} title="Record (R): everything from now, the slices only cutting it">
-            {#if r.mode === 'direct'}<Icon name="stop" />Stop recording{:else}<Icon name="record" />Record{/if}
-          </button>
+          <PlayButton
+            kind="record"
+            playing={r.mode === 'direct'}
+            stopLabel="Stop recording"
+            title="Record (R): everything from now, the slices only cutting it"
+            onplay={record}
+            onstop={record}
+          />
           {#if leader || r.onClock}
             <button class="arm" aria-pressed={r.onClock} onclick={onStart} title={`A take on ${leader?.title ?? 'the leader'}'s Start, to its Stop: armed on the clock`}>
               <span class="lamp"></span>{r.onClock ? 'On its Start' : 'On Start'}
@@ -489,17 +498,11 @@
     white-space: nowrap;
     min-width: 0;
   }
-  .spacer {
-    flex: 1;
-  }
   .device-line {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .input[aria-pressed='true'] {
-    color: var(--soft);
   }
   .edit {
     font-weight: 600;
@@ -561,14 +564,9 @@
     pointer-events: none;
   }
   .params {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-    gap: 0.5rem 1rem;
+    --lay-gap: var(--cell-ui-space-3) var(--cell-ui-space-5);
   }
   .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
     align-items: baseline;
   }
   .device-name {
@@ -581,13 +579,8 @@
   .hint {
     margin: 0.5rem 0 0;
   }
-  .kept-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
   .arm,
-  .rec {
+  .recorder-sheet :global(.cell-ui-play.record) {
     font-weight: 600;
     min-width: 6.5rem;
   }
@@ -606,24 +599,13 @@
     background: var(--text);
     box-shadow: 0 0 6px var(--text);
   }
-  .rec {
-    color: var(--warn);
-  }
-  .rec[aria-pressed='true'] {
-    background: var(--warn);
-    border-color: var(--warn);
-    color: var(--accent-ink);
-  }
   .monitor {
     display: flex;
-    gap: 0.3rem;
+    gap: var(--cell-ui-space-2);
     align-items: center;
   }
   .monitor :global(input) {
     width: 5rem;
-  }
-  .monitor button[aria-pressed='true'] {
-    border-color: var(--text);
   }
   .status {
     margin: 0 0 0 0.3rem;
@@ -667,7 +649,7 @@
       display: none;
     }
     .arm,
-    .rec {
+    .recorder-sheet :global(.cell-ui-play.record) {
       min-width: 0;
       flex: 1;
     }

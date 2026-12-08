@@ -8,6 +8,7 @@
   import { TRANSPOSE_STEPS, bpm, intervalName, performanceOf, samePerformance, scorePartsOf, type ItemPage, type MidiFile, type Performance, type ScorePart } from '../core';
   import Slider from '../ui/Slider.svelte';
   import Transpose from '../ui/Transpose.svelte';
+  import PlayButton from '../ui/PlayButton.svelte';
   import Icon from './Icon.svelte';
   import OutputPicker from './OutputPicker.svelte';
   import { clocks } from './clock.svelte';
@@ -183,11 +184,7 @@
 
 <section class="performer" aria-label="Perform">
   <div class="transport">
-    {#if playing || busy}
-      <button type="button" class="primary" onclick={() => playback.stop()} aria-busy={busy}><Icon name="stop" />{busy ? 'Rendering…' : 'Stop'}</button>
-    {:else}
-      <button type="button" class="primary" onclick={play}><Icon name="play" />Play</button>
-    {/if}
+    <PlayButton playing={playing || busy} {busy} primary stopLabel={busy ? 'Rendering…' : 'Stop'} onplay={play} onstop={() => playback.stop()} />
     <button type="button" class="icon" aria-label="Loop" aria-pressed={perf.loop} title="Loop: it comes round at its end" onclick={() => set({ ...perf, loop: !perf.loop })}>
       <Icon name="loop" />
     </button>
@@ -370,10 +367,6 @@
   }
   .knob :global(input[type='range']) {
     width: 5rem;
-  }
-  button[aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
   }
   .num {
     font-variant-numeric: tabular-nums;

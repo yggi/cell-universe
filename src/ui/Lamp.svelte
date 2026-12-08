@@ -46,7 +46,7 @@
 </script>
 
 {#snippet face()}
-  <span class="label">{label}</span>
+  <span class="cell-ui-caps">{label}</span>
   <span class="value">{value}</span>
   {#if cleared}<Hairline verdict="clear" />
   {:else if tone === 'working'}<Hairline motion="rotating" />

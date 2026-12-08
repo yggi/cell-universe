@@ -9,6 +9,8 @@
   import { session } from './session.svelte';
   import { setups } from './setups.svelte';
   import ViewHead from './ViewHead.svelte';
+  import Says from './Says.svelte';
+  import Verdict from './Verdict.svelte';
 
   // the setup it checks: the page open, if a setup, else what is plugged in now
   const setupPage = $derived.by(() => {
@@ -68,12 +70,6 @@
   }
 </script>
 
-{#snippet lines(r: CheckResult)}
-  <ul class="says">
-    {#each r.lines as l, i (i)}<li class={l.verdict}>{l.says}</li>{/each}
-  </ul>
-{/snippet}
-
 <ViewHead
   title="Checks"
   about="A setup checked in three tiers: its connections, its audio's routing, its sound. Each evaluated, captured as what should be, and verified against it."
@@ -82,10 +78,10 @@
 </ViewHead>
 
 <section aria-label="Connection">
-  <h2 class="label">1 · {tier('connection').label} <span class="verdict {connection.verdict}">{connection.verdict}</span></h2>
+  <h2 class="label">1 · {tier('connection').label} <Verdict verdict={connection.verdict} /></h2>
   <p class="soft small">{setupPage ? tier('connection').modes.verify : tier('connection').modes.evaluate}</p>
-  {@render lines(connection)}
-  <div class="row">
+  <Says lines={connection.lines} />
+  <div class="row cell-ui-row">
     <button disabled={!!setups.checking || !checkable.length} onclick={checkAll}>
       {setups.checking ? 'Checking…' : `Check ${checkable.length} wire${checkable.length === 1 ? '' : 's'}`}
     </button>
@@ -105,13 +101,13 @@
   <div class="hearing" role="group" aria-label="What this computer hears">
     <h3 class="label">
       What this computer hears
-      {#if probe.hearing}<span class="verdict {probe.hearing.verdict}">{probe.hearing.verdict}</span>{/if}
+      {#if probe.hearing}<Verdict verdict={probe.hearing.verdict} />{/if}
     </h3>
     <p class="soft small">
       Whether each input is the interface it is taken for, and not a microphone or the system's default: by its channels, its silence, and a device heard on one channel alone.
     </p>
-    {#if probe.hearing}{@render lines(probe.hearing)}{/if}
-    <div class="row">
+    {#if probe.hearing}<Says lines={probe.hearing.lines} />{/if}
+    <div class="row cell-ui-row">
       <button disabled={probe.running || probe.listening || !inputs.length} onclick={() => void probe.listen()}>
         {probe.listening ? 'Listening…' : `Listen to ${inputs.length} input${inputs.length === 1 ? '' : 's'}`}
       </button>
@@ -123,7 +119,7 @@
 <section aria-label="Routing">
   <h2 class="label">
     2 · {tier('routing').label}
-    {#if probe.result}<span class="verdict {probe.result.verdict}">{probe.result.verdict}</span>{/if}
+    {#if probe.result}<Verdict verdict={probe.result.verdict} />{/if}
   </h2>
   <p class="soft small">{tier('routing').modes.evaluate}</p>
   <p class="small">
@@ -131,7 +127,7 @@
       ? inputs.map((p) => p.title).join(', ')
       : 'nothing: no input is plugged in or allowed (allow one in Record)'}.
   </p>
-  <div class="row">
+  <div class="row cell-ui-row">
     {#if mixer}
       <label><input type="checkbox" bind:checked={useMixer} disabled={probe.running} /> Set {mixer.page.title}'s levels and sends</label>
       {#if useMixer && mixer.spec.scenes?.length}
@@ -147,7 +143,7 @@
       <span class="soft small">No mixer whose controls a driver declares is plugged in: the probe plays and listens only.</span>
     {/if}
   </div>
-  <div class="row">
+  <div class="row cell-ui-row">
     {#if probe.running}
       <button onclick={() => probe.stop()}>Stop</button>
     {:else}
@@ -164,14 +160,10 @@
   {#if probe.at}<p class="num">{probe.at.says} · {probe.at.n} of {probe.at.of}</p>{/if}
   {#if probe.error}<p class="warn" role="alert">{probe.error}</p>{/if}
   {#if probe.result}
-    {@render lines(probe.result)}
+    <Says lines={probe.result.lines} />
     {#if probe.proposals.length}
       <h3 class="label">Routes it found that {setupPage ? setupPage.title : 'the setup'} lacks</h3>
-      <ul class="says">
-        {#each probe.proposals as r, i (i)}
-          <li>{setups.title(r.from)}{r.out ? ` (${r.out})` : ''} → {setups.title(r.to)}{r.in ? ` (${r.in})` : ''}</li>
-        {/each}
-      </ul>
+      <Says lines={probe.proposals.map((r) => ({ says: `${setups.title(r.from)}${r.out ? ` (${r.out})` : ''} → ${setups.title(r.to)}${r.in ? ` (${r.in})` : ''}` }))} />
     {/if}
   {/if}
 </section>
@@ -179,7 +171,7 @@
 <section aria-label="Sound">
   <h2 class="label">3 · {tier('sound').label}</h2>
   <p class="soft small">{tier('sound').modes.evaluate}</p>
-  <div class="row">
+  <div class="row cell-ui-row">
     <button onclick={() => route.go('soundcheck', setupPage?.name ?? null)}>Soundcheck…</button>
     <span class="soft small">its capture and verify, a voice's fingerprint, come with decision 098's sound tier.</span>
   </div>
@@ -192,41 +184,23 @@
   h2 {
     margin: 0 0 0.35rem;
     display: flex;
-    gap: 0.5rem;
-    align-items: baseline;
+    gap: var(--cell-ui-space-3);
+    align-items: center;
   }
   h3 {
     margin: 0.75rem 0 0.25rem;
   }
   .row {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
-    flex-wrap: wrap;
+    --lay-gap: var(--cell-ui-space-4);
     margin: 0.5rem 0;
   }
   .row label {
     display: flex;
-    gap: 0.35rem;
+    gap: var(--cell-ui-space-3);
     align-items: center;
   }
-  .says {
-    margin: 0.25rem 0;
-    padding-left: 1.2rem;
-  }
-  .verdict {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-  }
-  .warn,
-  .blocked {
+  .warn {
     color: var(--warn);
-  }
-  .look {
-    color: var(--look);
-  }
-  .clear {
-    color: var(--ok);
   }
   .small {
     font-size: 0.8rem;

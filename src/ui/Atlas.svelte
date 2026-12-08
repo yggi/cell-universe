@@ -74,7 +74,7 @@
     ontick?: (keys: string[], add: boolean) => void;
   } = $props();
 
-  const uid = Math.random().toString(36).slice(2, 8);
+  const uid = $props.id();
   let box = $state<HTMLDivElement>();
   let w = $state(0);
   let h = $state(0);

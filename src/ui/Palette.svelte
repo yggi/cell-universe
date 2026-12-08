@@ -36,7 +36,7 @@
     keys?: { readonly move: string; readonly go: string; readonly close: string };
   } = $props();
 
-  const uid = `palette-${Math.random().toString(36).slice(2, 8)}`;
+  const uid = $props.id();
   let dialog = $state<HTMLDialogElement>();
   let query = $state('');
   let at = $state(0);

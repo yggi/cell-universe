@@ -132,7 +132,7 @@
         <strong>{IMPACT_WORDS[pendingImpact].label}.</strong>
         {asking.join(', ')}: it {IMPACT_WORDS[pendingImpact].says}. Your allowance asks first (Settings → Acting on devices); a yes holds for this visit.
       </p>
-      <div class="answers">
+      <div class="answers cell-ui-row">
         <button type="button" class="primary" onclick={() => answer(true)}>Send</button>
         <button type="button" onclick={() => answer(false)}>Don’t send</button>
       </div>
@@ -142,7 +142,7 @@
   <Strips values={mix.values} onset={online ? set : undefined} />
 
   {#if online}
-    <div class="scenes">
+    <div class="scenes cell-ui-row">
       <span class="small soft">Recall a scene on the mixer:</span>
       {#each L6MAX_SCENES as s (s.label)}
         <button
@@ -157,7 +157,7 @@
     </div>
   {/if}
 
-  <form class="keep" onsubmit={(e) => (e.preventDefault(), keep())}>
+  <form class="keep cell-ui-row" onsubmit={(e) => (e.preventDefault(), keep())}>
     <span class="small soft">Keep what is heard as a preset:</span>
     {#each PARTS as p (p.id)}
       <label class="small"><input type="checkbox" value={p.id} bind:group={parts} />{p.label}</label>
@@ -206,14 +206,6 @@
   }
   .ask p {
     margin: 0 0 0.5rem;
-  }
-  .answers,
-  .scenes,
-  .keep {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    flex-wrap: wrap;
   }
   .scenes,
   .keep {

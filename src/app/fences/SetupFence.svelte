@@ -43,7 +43,7 @@
 </script>
 
 <section class="setup" class:fill aria-label="Mimic">
-  <div class="head">
+  <div class="head cell-ui-row nowrap">
     <h2 class="label">Mimic</h2>
     <div class="tabs">
       <TabList
@@ -54,7 +54,7 @@
         onselect={(id) => ((shown = id || null), (chosen = null))}
       />
     </div>
-    <span class="grow"></span>
+    <span data-grow></span>
     {#if unchecked.length || setups.checking}
       <button class="ghost check" disabled={!!setups.checking} onclick={checkAll}>
         {setups.checking ? 'Checking…' : `Check ${unchecked.length} wire${unchecked.length === 1 ? '' : 's'}`}
@@ -94,9 +94,7 @@
     height: 100%;
   }
   .head {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
+    --lay-gap: var(--cell-ui-space-2);
     min-height: 38px;
     padding: 0 0.5rem 0 0.75rem;
     border-bottom: 1px solid var(--line);
@@ -119,9 +117,6 @@
     color: var(--soft);
     font-size: 0.8rem;
     white-space: nowrap;
-  }
-  .grow {
-    flex: 1;
   }
   .check {
     color: var(--text);

@@ -28,7 +28,7 @@
 </script>
 
 <svelte:element this={href ? 'a' : 'div'} class="gauge {state}" {href} title={says} role={href ? undefined : 'group'} aria-label="{label}: {says}">
-  <span class="label">{label}</span>
+  <span class="name">{label}</span>
   <span class="reading">
     <b>{value}</b>{#if unit}<span class="unit">{unit}</span>{/if}
   </span>
@@ -54,7 +54,7 @@
   a.gauge:hover {
     background: var(--cell-ui-hover);
   }
-  .label {
+  .name {
     font: 650 0.62rem/1 var(--cell-ui-sans);
     letter-spacing: 0.14em;
     text-transform: uppercase;

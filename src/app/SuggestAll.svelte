@@ -7,6 +7,7 @@
   import { session } from './session.svelte';
   import { suggestFor } from '../core';
   import { featuresFor, freshOf, isGuess } from './suggest.svelte';
+  import Meter from '../ui/Meter.svelte';
 
   let { pages, onclose }: { pages: readonly ItemPage[]; onclose: () => void } = $props();
 
@@ -49,26 +50,26 @@
 </script>
 
 <section class="suggest" aria-label="Suggest tags">
-  <header>
+  <header class="cell-ui-bar">
     <h2>Suggest tags</h2>
     <span class="soft">
       {done < pages.length ? `Measuring ${done + 1} of ${pages.length}…` : `${pages.length} measured, ${shown.length} with something to add`} · measures ticked, guesses left for you
     </span>
-    <div class="ops">
+    <div class="end">
       <button class="primary" disabled={!count || session.busy} onclick={apply}>Add {count} tag{count === 1 ? '' : 's'}</button>
       <button class="ghost" onclick={onclose}>Close</button>
     </div>
   </header>
-  <progress max={pages.length} value={done}></progress>
-  <ul>
+  <div class="measured"><Meter thin progress value={pages.length ? done / pages.length : 0} label="Measured" text="{done} of {pages.length}" /></div>
+  <ul class="cell-ui-pane" style:--lay-max="22rem">
     {#each shown as r (r.page.name)}
-      <li>
+      <li class="cell-ui-row">
         <a href={hrefOf('recordings', r.page.name)}>{r.page.title}</a>
         {#if r.failed}
           <span class="soft">couldn't be measured</span>
         {:else}
           {#each r.fresh as s (s.tag)}
-            <label class="chip" class:guess={isGuess(s)} title={s.why}><input type="checkbox" bind:checked={on[key(r.page, s.tag)]} />{s.tag}</label>
+            <label class="cell-ui-chip guess" class:weak={isGuess(s)} title={s.why}><input type="checkbox" bind:checked={on[key(r.page, s.tag)]} />{s.tag}</label>
           {/each}
         {/if}
       </li>
@@ -83,38 +84,20 @@
     padding: 0.6rem var(--gap);
     margin: 0 0 var(--gap);
   }
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 0.8rem;
-    align-items: center;
-  }
   h2 {
     font-size: 1rem;
     margin: 0;
   }
-  .ops {
-    margin-left: auto;
-    display: flex;
-    gap: 0.4rem;
-  }
-  progress {
-    width: 100%;
-    height: 3px;
+  .measured {
     margin: 0.4rem 0;
   }
   ul {
     list-style: none;
     margin: 0;
     padding: 0;
-    max-height: 22rem;
-    overflow: auto;
   }
   li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    align-items: center;
+    --lay-gap: var(--cell-ui-space-2);
     padding: 0.3rem 0;
     border-top: 1px solid var(--line);
   }
@@ -125,21 +108,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .chip {
-    display: inline-flex;
-    gap: 0.25rem;
-    align-items: center;
-    font-size: 0.75rem;
-    padding: 0.05rem 0.4rem;
-    border: 1px dashed var(--look);
-    border-radius: 2px;
+  /* every chip a suggestion (dashed); a guess, left unticked, dimmer than a measure */
+  label {
     cursor: pointer;
   }
-  .chip.guess {
+  .weak {
     border-color: var(--line-strong);
     color: var(--soft);
   }
-  .chip input {
+  label input {
     margin: 0;
   }
   .soft {

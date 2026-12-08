@@ -190,7 +190,7 @@ try {
   await page.reload();
   await page.getByRole('region', { name: 'Mimic' }).waitFor({ timeout: 15000 });
   expect(!(await page.getByRole('region', { name: 'Journal' }).count()), 'the journal gone with its block');
-  const gauges = await page.getByRole('region', { name: 'Gauges' }).locator('.gauge .label').allInnerTexts();
+  const gauges = await page.getByRole('region', { name: 'Gauges' }).locator('.gauge .name').allInnerTexts();
   expect(gauges.join() === 'MIDI,LIBRARY', `the gauges as the page names them: ${gauges.join()}`);
 
   step('on a phone: the areas stacked, the annunciator first, nothing sideways');

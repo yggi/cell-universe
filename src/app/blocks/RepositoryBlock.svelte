@@ -2,6 +2,7 @@
   // A repository's page (decision 040): what it is, how its pages come in, what may be written, and for the folder that
   // mirrors the library its state here: connected or not, its last sync, what it left for the person to settle.
   import Icon from '../Icon.svelte';
+  import Dot from '../../ui/Dot.svelte';
   import { adapterOf, CELLS, mayWrite, SILVERBULLET, type RepositoryPage } from '../../core';
   import { KIND_ORDER, pluralOf, type PageKind } from '../kinds';
   import { relist } from '../pages.svelte';
@@ -54,8 +55,8 @@
 
 {#if page.adapter === 'folder'}
   {#if isMirror && session.mirror}
-    <p><span class="led on"></span> Connected in this browser to <span class="mono">{session.mirror.folder.name}</span>; last synced {when(session.mirror.synced)}.</p>
-    <div class="row">
+    <p><Dot tone="ok" /> Connected in this browser to <span class="mono">{session.mirror.folder.name}</span>; last synced {when(session.mirror.synced)}.</p>
+    <div class="row cell-ui-row">
       <button class="primary" disabled={session.busy} onclick={() => session.syncNow()}><Icon name="sync" />{session.mirror.granted ? 'Sync now' : 'Allow and sync'}</button>
     </div>
     {#if report?.conflicts.length}
@@ -68,7 +69,7 @@
     <p class="soft">This browser mirrors the library to <span class="mono">{session.mirror.folder.name}</span>, not to this folder; one folder mirrors it at a time.</p>
   {:else if session.canMirror}
     <p class="soft">Not connected in this browser: its folder is picked here once, and then synced.</p>
-    <div class="row"><button class="primary" disabled={session.busy} onclick={() => session.pickMirror(page)}>Connect the folder…</button></div>
+    <div class="row cell-ui-row"><button class="primary" disabled={session.busy} onclick={() => session.pickMirror(page)}>Connect the folder…</button></div>
   {:else}
     <p class="soft">This browser can't pick a folder; the library reaches it by a sync on a desktop.</p>
   {/if}
@@ -107,7 +108,7 @@
 {:else if page.adapter === SILVERBULLET.id}
   {#if remote?.problem}
     <p class="warn">{remote.problem}</p>
-    <div class="row"><button class="primary" onclick={() => remotes.reread(page.name)}><Icon name="sync" />Read again</button></div>
+    <div class="row cell-ui-row"><button class="primary" onclick={() => remotes.reread(page.name)}><Icon name="sync" />Read again</button></div>
   {:else if !remote || remote.reading}
     <p class="soft">
       Reading the space{#if remote?.address}&nbsp;<code>{remote.address}</code>{/if}…{#if remote?.fetched}&nbsp;<span class="num">{remote.fetched[0]}</span> of
@@ -118,7 +119,7 @@
       <span class="num">{remote.count}</span> pages read from <a href="{remote.address}/" target="_blank" rel="noopener">{remote.address}</a>, where they are; nothing is copied,
       and SilverBullet edits them. A query reads them as <code>from {page.name}</code>.
     </p>
-    <div class="row"><button onclick={() => remotes.reread(page.name)}><Icon name="sync" />Read again</button></div>
+    <div class="row cell-ui-row"><button onclick={() => remotes.reread(page.name)}><Icon name="sync" />Read again</button></div>
     {#if remote.skipped.length}<p class="warn">
         Not read: {remote.skipped.slice(0, 5).join('; ')}{remote.skipped.length > 5 ? `; and ${remote.skipped.length - 5} more` : ''}
       </p>{/if}
@@ -130,8 +131,7 @@
 
 <style>
   .row {
-    display: flex;
-    gap: var(--gap);
+    --lay-gap: var(--gap);
     margin: 0.5rem 0;
   }
   .warn {
@@ -153,13 +153,5 @@
     display: flex;
     gap: 0.5rem;
     align-items: center;
-  }
-  .led {
-    display: inline-block;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    background: var(--ok, #3c6);
-    margin-right: 0.25rem;
   }
 </style>

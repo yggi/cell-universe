@@ -9,6 +9,7 @@
   import { setups } from './setups.svelte';
   import { namedTracks, soundcheck, voices } from './soundcheck.svelte';
   import ViewHead from './ViewHead.svelte';
+  import Says from './Says.svelte';
   import { dbWord } from '../ui/levels';
 
   // the setup it runs in: the page open, if a setup, else what is plugged in now
@@ -82,7 +83,7 @@
 {#if !list.length}
   <p class="soft">No device with voices is plugged in on MIDI: plug one in and add it on the Devices view.</p>
 {:else}
-  <form class="plan" onsubmit={(e) => (e.preventDefault(), start())}>
+  <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), start())}>
     <label>
       Voice
       <select bind:value={voiceId} disabled={soundcheck.running}>
@@ -101,7 +102,7 @@
     <label>Ring <input type="number" min="0" max="10000" step="50" bind:value={tailMs} disabled={soundcheck.running} /> ms</label>
   </form>
 
-  <form class="plan" onsubmit={(e) => (e.preventDefault(), start())}>
+  <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), start())}>
     <label>
       Heard on
       <select bind:value={inputName} disabled={soundcheck.running}>
@@ -137,9 +138,7 @@
 {#if soundcheck.summary}
   <h2 class="label">What it found</h2>
   {#if soundcheck.summary.says.length}
-    <ul class="says">
-      {#each soundcheck.summary.says as s, i (i)}<li class={s.verdict}>{s.says}</li>{/each}
-    </ul>
+    <Says lines={soundcheck.summary.says} />
   {:else}
     <p class="clear">Every note heard, in its window, in tune, over a quiet floor.</p>
   {/if}
@@ -166,7 +165,7 @@
     </tbody>
   </table>
   {#if !soundcheck.running}
-    <form class="plan" onsubmit={(e) => (e.preventDefault(), void soundcheck.keep(keepTitle))}>
+    <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), void soundcheck.keep(keepTitle))}>
       <input bind:value={title} placeholder={keepTitle} aria-label="The crate's title" />
       <button disabled={session.busy || !session.library || !soundcheck.results.some((r) => r.measure.heard)}>Keep the notes heard</button>
       <span class="soft small">each a recording, and a crate of them</span>
@@ -176,15 +175,12 @@
 
 <style>
   .plan {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
-    flex-wrap: wrap;
+    --lay-gap: var(--cell-ui-space-4);
     margin: 0.75rem 0;
   }
   .plan label {
     display: flex;
-    gap: 0.35rem;
+    gap: var(--cell-ui-space-3);
     align-items: center;
   }
   input[type='number'] {
@@ -195,10 +191,6 @@
   }
   h2 {
     margin: 1.5rem 0 0.5rem;
-  }
-  .says {
-    margin: 0;
-    padding-left: 1.2rem;
   }
   .finding {
     display: block;
