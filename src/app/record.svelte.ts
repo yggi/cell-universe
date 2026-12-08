@@ -66,7 +66,7 @@ export interface LiveTake {
 export type Mode = SamplerMode;
 
 /**
- * How a slice stands in the rolling buffer (decisions 090 and 108): held, soon let go, gone, kept in a take, or in limbo:
+ * How a slice stands in the rolling buffer (decisions 090 and 110): held, soon let go, gone, kept in a take, or in limbo:
  * gone from the ring but held while it is chosen, dropped once another is.
  */
 export type SliceStanding = 'held' | 'soon' | 'gone' | 'kept' | 'limbo';
@@ -101,7 +101,7 @@ class Recorder {
   /** The monitor's volume, 0 to 1. */
   volume = $state(0.7);
   mode = $state<Mode>('preview');
-  /** The ring held as it is, nothing going in, the scope and the meter still live (decision 108). */
+  /** The ring held as it is, nothing going in, the scope and the meter still live (decision 110). */
   paused = $state(false);
   /** The page's arms and disarms, counted, so a state from before the last is not taken for its end (#20). */
   private arming = 0;
@@ -119,7 +119,7 @@ class Recorder {
   slices = $state.raw<readonly SliceSeen[]>([]);
   /** The slice chosen, by its id: heard and kept by hand; `choose` changes it, so its limbo follows. */
   chosen = $state<number | undefined>(undefined);
-  /** Slices the worker holds out of the ring while chosen (decision 108). */
+  /** Slices the worker holds out of the ring while chosen (decision 110). */
   held = $state.raw<ReadonlySet<number>>(new Set());
   /** Slices to be kept once they end, asked while they sounded. */
   wanted = $state.raw<ReadonlySet<number>>(new Set());
@@ -269,7 +269,7 @@ class Recorder {
     this.capture?.mode(mode, this.format, ++this.arming);
   }
 
-  /** The ring held as it is, or let go on (decision 108): only while previewing; Arm and Record let it go on. */
+  /** The ring held as it is, or let go on (decision 110): only while previewing; Arm and Record let it go on. */
   pause(on = !this.paused): void {
     if (!this.capture || (on && this.mode !== 'preview')) return;
     this.paused = on;
@@ -330,7 +330,7 @@ class Recorder {
   }
 
   /**
-   * A slice's keep or drop (decision 108): one not kept is kept (once it ends, if it still sounds); one asked for while
+   * A slice's keep or drop (decision 110): one not kept is kept (once it ends, if it still sounds); one asked for while
    * it sounds is not; one kept is dropped, its page and file deleted, once the person says so.
    */
   async toggle(id = this.chosen): Promise<void> {

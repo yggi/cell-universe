@@ -122,7 +122,7 @@ try {
     .click();
   const record = page.getByRole('region', { name: 'Record' });
   await record.waitFor({ timeout: 15000 });
-  // previewed first: the inputs ticked opened and metered, each with a scope, nothing written (decision 108)
+  // previewed first: the inputs ticked opened and metered, each with a scope, nothing written (decision 110)
   const litNow = () => page.locator('.meters .meter > span').evaluateAll((s) => s.filter((x) => parseFloat(x.style.getPropertyValue('--share')) > 10).length);
   await record.getByRole('button', { name: 'Preview' }).click();
   check(await until(async () => (await litNow()) === 4), `previewed, each channel lit before anything is recorded (${await litNow()})`);

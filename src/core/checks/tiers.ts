@@ -4,8 +4,8 @@
  * same way: lines in words, each with a verdict on decision 089's wheel, and the worst of them for the check. Pure.
  */
 
-/** A setup's three tiers, and the level below them: one device (decision 101). */
-export type CheckTier = 'connection' | 'routing' | 'sound' | 'device';
+/** A setup's tiers, its clock between its routing and its sound (decision 109), and the level below them: one device (decision 101). */
+export type CheckTier = 'connection' | 'routing' | 'clock' | 'sound' | 'device';
 export type CheckMode = 'evaluate' | 'capture' | 'verify';
 
 /** Clear (as it should be), look (amber) or warn (red); a check that could not run is blocked. */
@@ -41,6 +41,15 @@ export const TIERS: readonly { readonly id: CheckTier; readonly label: string; r
       evaluate: 'Each device played and heard on the channels it reaches; each send raised to find where it returns.',
       capture: 'The routes found written to the setup; the map kept.',
       verify: 'Each device heard again where the map says.',
+    },
+  },
+  {
+    id: 'clock',
+    label: 'Clock',
+    modes: {
+      evaluate: 'Where the clock goes from its leader, and what stands in its way.',
+      capture: "The app's clock kept as the setup's: who leads, who follows, its tempo.",
+      verify: 'Each follower that passes the clock on sent Start, 96 clocks and Stop, and heard back.',
     },
   },
   {

@@ -8,7 +8,7 @@
  *   take; the ring runs on after the last.
  * - **direct**: one take from now until stopped or its length, nothing let go, each slice that starts in it a cut.
  *
- * Paused (decision 108), it holds the ring as it is: blocks pass it by, nothing goes in, nothing is found or let go,
+ * Paused (decision 110), it holds the ring as it is: blocks pass it by, nothing goes in, nothing is found or let go,
  * until it is let go or armed. Every frame is named by its place since the input opened (decision 086), a paused one
  * not counted. Pure: blocks in, writes and slices out.
  */
@@ -79,7 +79,7 @@ export class Sampler {
   private readonly spot: TakeMachine;
   private settings: TakeSettings;
   mode: SamplerMode = 'preview';
-  /** Holding the ring: what comes in passes it by (decision 108). */
+  /** Holding the ring: what comes in passes it by (decision 110). */
   paused = false;
   /** Frames of margin either side of an armed slice and of a slice kept by hand. */
   margin: number;

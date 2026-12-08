@@ -23,7 +23,7 @@ export interface OpenedInput {
   readonly channels: number;
   readonly rate: number;
   readonly tracks: readonly TrackSpec[];
-  /** Its live samples, each channel's, for a scope and a meter on the page (decision 108). */
+  /** Its live samples, each channel's, for a scope and a meter on the page (decision 110). */
   readonly tap: Tap;
 }
 
@@ -114,7 +114,7 @@ export async function startBackground(o: BackgroundOptions): Promise<Background>
   }
 }
 
-/** Inputs opened and only listened to (decision 108): each one's live samples for its lanes, nothing written. */
+/** Inputs opened and only listened to (decision 110): each one's live samples for its lanes, nothing written. */
 export interface Previewing {
   readonly inputs: readonly (Omit<OpenedInput, 'tracks'> & { readonly tracks?: undefined })[];
   close(): void;

@@ -4,7 +4,7 @@
   // recorder's workbench (decision 092): each channel a lane of its last minute flowing left into its meter at the
   // right, in the flow's colours, one readout and one clip for them all (`LevelLanes`), the inputs and what a closed tab
   // left in tabs, the clock and the room at the foot's left and Record or Stop at its right. Each input's level is metered
-  // in the tab while it records or is previewed, and each lane has the sample recorder's layout (decision 108): its
+  // in the tab while it records or is previewed, and each lane has the sample recorder's layout (decision 110): its
   // history, a scope of what comes in now and its meter at the right; Preview opens the inputs ticked to be seen first.
   import { RECORD_BOUNDS } from '../../core';
   import Expand from '../../ui/Expand.svelte';

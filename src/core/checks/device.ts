@@ -7,6 +7,8 @@
  */
 import { aRole, type Role } from '../devices/roles';
 import { heard, peakDb } from '../setups/listen';
+import type { Route } from '../format/library';
+import type { ProbeTap } from './probe';
 import { resultOf, type CheckLine, type CheckResult } from './tiers';
 
 /** How a role is probed: played by its own notes, or played through (decision 102). */
@@ -397,4 +399,25 @@ export function deviceVerified(was: DeviceProfile, now: DeviceProfile, o: Parame
         : { verdict: 'clear', says: `Its CCs change its sound as they did.` },
     );
   return resultOf('device', 'verify', lines);
+}
+
+/**
+ * The audio routes a device's profile shows (decision 109): its sound heard on an input's tracks, a cable from it into
+ * that input at the jack the track carries, unless the setup has one already. Nothing from an input that heard it on
+ * more than two tracks, or on all of them, as a microphone does, nor from a device's own USB audio of itself; one
+ * route an input, at the first jack it was heard at.
+ */
+export function profileRoutes(p: DeviceProfile, taps: readonly ProbeTap[], has: readonly Pick<Route, 'from' | 'to' | 'signal'>[]): Route[] {
+  const out: Route[] = [];
+  const heardTaps = p.heardOn.map((id) => taps.find((t) => t.id === id)).filter((t): t is ProbeTap => !!t);
+  for (const input of [...new Set(heardTaps.map((t) => t.device))]) {
+    if (input === p.device) continue;
+    const on = heardTaps.filter((t) => t.device === input);
+    const all = taps.filter((t) => t.device === input);
+    if (on.length > 2 || (all.length > 1 && on.length === all.length)) continue;
+    if (has.some((r) => r.from === p.device && r.to === input && r.signal === 'audio')) continue;
+    const jack = on.find((t) => t.jack)?.jack;
+    out.push({ from: p.device, to: input, signal: 'audio', ...(jack ? { in: jack } : {}) });
+  }
+  return out;
 }

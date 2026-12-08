@@ -270,7 +270,7 @@ try {
   const startField = page.getByLabel('Start ms', { exact: true });
   const before = Number(await startField.inputValue());
   const rail = await page.getByTitle('Tap: a trim near either end, a chop between').boundingBox();
-  // a tap near the rail's start trims there, as the level rail's fades (decision 108)
+  // a tap near the rail's start trims there, as the level rail's fades (decision 110)
   await page.mouse.click(box.x + box.width * 0.2, rail.y + rail.height * 0.8);
   const after = Number(await startField.inputValue());
   const want = 0.2 * length * 1000;

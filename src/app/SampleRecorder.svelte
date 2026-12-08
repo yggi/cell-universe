@@ -12,7 +12,7 @@
   // spectrogram. The slices as cards, each heard and kept by hand while the buffer holds it (held grey, soon let go
   // amber, gone faint, kept solid: decision 089's verdicts). Its foot: what is heard and the monitor on the left, Arm,
   // Record and Keep on the right. Its tabs: the input, the trigger, and what this session kept.
-  // Each slice is kept or dropped by its toggle (decision 108): dropped by default while previewing, kept while armed; a
+  // Each slice is kept or dropped by its toggle (decision 110): dropped by default while previewing, kept while armed; a
   // drop is let go with the buffer, warning as it nears its edge, and a kept slice the buffer let go stays at the
   // flow's left, the buffer running on their right. The slice chosen that the buffer lets go is in limbo, held until
   // another is chosen and said so; dropping a kept one asks first. Pause holds the buffer as it is.
@@ -90,7 +90,7 @@
   const history = $derived(
     r.ringPeaks.length ? { minmax: r.ringPeaks, blockSeconds: PEAK_BLOCK / rate, newest: (r.ring.end - Math.floor(r.ring.end / PEAK_BLOCK) * PEAK_BLOCK) / rate } : undefined,
   );
-  /** The keep area's slices: kept, or the one in limbo, that the ring has let go, oldest first (decision 108). */
+  /** The keep area's slices: kept, or the one in limbo, that the ring has let go, oldest first (decision 110). */
   const keptArea = $derived(r.slices.filter((s) => s.from < r.ring.start && (r.standing(s) === 'kept' || r.standing(s) === 'limbo')));
   /** The slices the picture holds, oldest first, numbered by their place in it: the picture's, the cards' and the keys'. */
   const shown = $derived([...keptArea, ...r.slices.filter((s) => !keptArea.includes(s) && (s.to ?? r.ring.end) > base)]);

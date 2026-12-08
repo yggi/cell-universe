@@ -3,7 +3,7 @@
 // sheet opened, a rolling buffer of 5 s, a margin of 100 ms. Unarmed: three slices marked and nothing written, one
 // soon let go and later gone; one kept by hand while held; armed: three takes, each its slice and its margins; direct:
 // one take of 7 s cut at every slice in it, its cuts the editor's slices; one named and tagged on its card and kept by
-// Edit, the editor's sheet opening on it; no long task over 50 ms while it previews. Then (decision 108) the slice kept
+// Edit, the editor's sheet opening on it; no long task over 50 ms while it previews. Then (decision 110) the slice kept
 // stays at the flow's left, dropping it asks, a slice chosen to be dropped is in limbo once let go and dropped when
 // another is chosen, and Pause holds the buffer.
 // SHOTS=<dir> keeps pictures; PHONE=1 runs it on a phone's screen (`tools/phone.mjs`).
@@ -145,7 +145,7 @@ try {
   check(Math.abs(hand.frames / RATE - 0.75) < 0.03, `kept with its margins: ${(hand.frames / RATE).toFixed(3)} s, about 0.75`);
   await shot('2-kept');
 
-  // the slice kept stays in view once the ring lets it go: the keep area at the flow's left (decision 108)
+  // the slice kept stays in view once the ring lets it go: the keep area at the flow's left (decision 110)
   const keptCells = page.locator('dialog .flow .kept-cell.kept');
   check(await until(() => keptCells.count().then((n) => n === 1), 12000), 'the slice kept stays at the flow’s left once the buffer lets it go');
   // dropping it asks first; No leaves it kept

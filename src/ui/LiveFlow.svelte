@@ -46,7 +46,7 @@
   // their decibels mirrored about the middle (`levels.ts`), so the trigger is one line across the scope, the history and
   // the meter, dragged from any of them. The meter runs from blue (silent) through green and amber to red (clipping),
   // says its level in dB and latches a clip: the input's own, or only the gain's. The slices kept that the history has
-  // let go stay at its left, side by side, the history starting on their right (decision 108); held, the history stands
+  // let go stay at its left, side by side, the history starting on their right (decision 110); held, the history stands
   // still and says so while the scope and the meter run on.
   import { onMount } from 'svelte';
   import { clamp } from './num';

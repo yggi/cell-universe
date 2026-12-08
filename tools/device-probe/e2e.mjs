@@ -175,7 +175,8 @@ try {
   );
   has(says, /^Its notes sounded \d+ ms after they were sent, this input’s own latency in it\.$/, 'how late its notes sound, measured');
   const late = Number(says.find((x) => x.startsWith('Its notes sounded')).match(/(\d+) ms/)[1]);
-  await page.getByRole('button', { name: `Keep ${late} ms as its latency` }).click();
+  // the fake's notes are heard a block of its input late or none (0 ms, already its latency): kept where it differs
+  if (late) await page.getByRole('button', { name: `Keep ${late} ms as its latency` }).click();
   await page.getByRole('button', { name: `Its latency is ${late} ms` }).waitFor({ timeout: 5000 });
   expect(true, `kept as its latency, ${late} ms (decision 106)`);
   await shot(page, '1-synth');

@@ -3,7 +3,7 @@
 // are its driver's where its maker documents them (a LiveTrak's channels), else one channel a mono track and two a
 // stereo one; each track a file in OPFS while it runs, then a recording page, the tracks of more than one a multitrack
 // bundle with a mix (decision 084), the whole one change with one Undo. A reload stops it; what it wrote is kept on
-// disk and offered again. Before it runs, the inputs ticked can be previewed (decision 108): opened and listened to,
+// disk and offered again. Before it runs, the inputs ticked can be previewed (decision 110): opened and listened to,
 // each channel's lane, scope and meter live, nothing written.
 
 import { audioName, linkTo, multitrackPage, peaksOfWav, RECORD_BOUNDS, roomSeconds, samplePages, slug, tracksOf, type LibraryFile, type WavFormat } from '../core';
@@ -157,7 +157,7 @@ class BackgroundRecorder {
     this.history = { rings: h.rings, ends };
   }
 
-  /** The inputs ticked previewed, or let go: their lanes, scopes and meters live, nothing written (decision 108). */
+  /** The inputs ticked previewed, or let go: their lanes, scopes and meters live, nothing written (decision 110). */
   async preview(on = !this.previewing): Promise<void> {
     if (!on || this.running) return this.#endPreview();
     if (this.previewing || this.starting) return;

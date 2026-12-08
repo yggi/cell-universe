@@ -1,4 +1,4 @@
-# 108 · Playing, trimming and keeping slices: a sound's own loop, a heard playhead, one rail mechanism, a keep area
+# 110 · Playing, trimming and keeping slices: a sound's own loop, a heard playhead, one rail mechanism, a keep area
 
 **Date:** 2026-12-08 · **Status:** proposed (the owner, 2026-12-08: "various playing and recording samples improvements") · Builds on [067](067-one-playback.md), [090](090-the-sample-recorder-one-sheet-over-a-rolling-buffer.md), [094](094-the-recorders-live-flow-and-the-border-with-the-editor.md), [100](100-marks-sections-and-rails.md) and [104](104-one-hull-of-locked-edges-and-points.md)
 

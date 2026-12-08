@@ -108,7 +108,16 @@ class DeviceProbe {
     return rolesOf(driverOf(page.driver), this.said(page), (this.kept(page)?.profile.roles ?? []).filter(isRole));
   }
 
+  /** Bumped when what is kept changes, so what reads it follows. */
+  keeps = $state(0);
+  /** A device's kept profile forgotten (decision 109). */
+  forget(page: DevicePage): void {
+    keepJson(profileKey(page), undefined);
+    this.keeps++;
+  }
+
   kept(page: DevicePage): KeptProfile | undefined {
+    void this.keeps;
     const v = keptJson(profileKey(page));
     return v && typeof v === 'object' && 'profile' in v ? (v as KeptProfile) : undefined;
   }
@@ -146,7 +155,8 @@ class DeviceProbe {
       this.error = 'Nothing kept to verify against: probe and capture first.';
       return;
     }
-    const plan = was ? verifyPlan(was.profile, o.plan) : o.plan;
+    // a verify is the short probe its profile makes (decision 101 §4): only how it is excited is the run's
+    const plan = was ? verifyPlan(was.profile, { excite: o.plan.excite, key: o.plan.key }) : o.plan;
     const problem = devicePlanProblem(plan);
     const found = devices.foundFor(page);
     const inputs = probe.inputs();
@@ -291,6 +301,7 @@ class DeviceProbe {
   capture(page: DevicePage): boolean {
     if (!this.profile || this.of !== page.name) return false;
     keepJson(profileKey(page), { profile: this.profile, taps: this.taps, at: new Date().toISOString() } satisfies KeptProfile);
+    this.keeps++;
     return true;
   }
 }

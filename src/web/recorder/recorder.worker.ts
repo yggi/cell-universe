@@ -70,7 +70,7 @@ let input = new PeakMaker(0, false);
 let lastPost = 0;
 let arming = 0;
 let slicesChanged = true;
-/** Slices copied out of the ring while chosen (decision 108): heard and kept from here once the ring lets them go. */
+/** Slices copied out of the ring while chosen (decision 110): heard and kept from here once the ring lets them go. */
 const held = new Map<number, { readonly from: number; readonly data: Float32Array[]; readonly trigger: number }>();
 
 /** A slice's frames with its margin: from the ring while it holds them, else from what was held. */

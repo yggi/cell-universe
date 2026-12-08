@@ -114,7 +114,7 @@ try {
   check(await until(async () => !(await fit.isDisabled()), 3000), 'two fingers parting zoom the waveform in');
   await fit.click();
 
-  // a tap on the time rail a fifth of the way: near the start it trims (decision 108)
+  // a tap on the time rail a fifth of the way: near the start it trims (decision 110)
   const start = page.getByRole('spinbutton', { name: 'Start ms' });
   const g = await page.getByTitle('Tap: a trim near either end, a chop between').boundingBox();
   await page.mouse.click(box.x + box.width / 5, g.y + g.height * 0.8);
@@ -228,7 +228,7 @@ try {
   await sheet();
   const rail = await page.getByTitle('Tap: a trim near either end, a chop between').boundingBox();
   const tapRail = async (f) => (await page.mouse.click(rail.x + rail.width * f, rail.y + rail.height * 0.8), await page.waitForTimeout(250));
-  // the trim runs from a quarter: its first and last quarter trim (decision 108), so the chops fall between
+  // the trim runs from a quarter: its first and last quarter trim (decision 110), so the chops fall between
   for (const f of [0.5, 0.65]) await tapRail(f);
   if (shots) await page.screenshot({ path: join(shots, 'debug-chop.png') });
   check((await page.locator('dialog .cards .card').count()) === 3, 'two taps on the time rail, three slices in the legend');

@@ -3,8 +3,8 @@
   import { inView } from '../ui/inView';
   import Icon from './Icon.svelte';
   // Where the app is, as a trail across the bar after the signet, which is the library's: the view or the device a page belongs under, its folders,
-  // then the page, whose ▾ lists the pages beside it to step to. A folder's crumb filters nothing: it says where the page
-  // is kept, and its whole path is its title.
+  // then the page, whose ▾ lists the pages beside it to step to. A folder's crumb opens the folder's own page (decision
+  // 108), and its whole path is its title; on a folder's page, the folders it is in.
   import type { LibraryPage } from '../core';
   import { folderOf } from './kinds';
   import KindTag from './KindTag.svelte';
@@ -12,13 +12,12 @@
   import { route, VIEWS, viewOf, hrefOf, pageHref, partHref } from './route.svelte';
   import { activitiesHere } from './contrib';
   import { session } from './session.svelte';
-  import { find } from './find.svelte';
 
   interface Crumb {
     readonly label: string;
     readonly href?: string;
     readonly title?: string;
-    /** A folder: a click narrows the tree to it. */
+    /** A folder's path: its crumb is drawn dimmer. */
     readonly folder?: string;
   }
 
@@ -38,6 +37,19 @@
     }
     if (!route.page) return out;
     out.push({ label: view.label, href: hrefOf(view.id) });
+    if (route.view === 'folders') {
+      // a folder's page: the folders it is in, each its own page
+      const all = route.page.split('/').slice(0, -1);
+      return [
+        ...out,
+        ...all.map((label, i) => ({
+          label,
+          folder: all.slice(0, i + 1).join('/'),
+          href: hrefOf('folders', all.slice(0, i + 1).join('/')),
+          title: `${all.slice(0, i + 1).join('/')}/`,
+        })),
+      ];
+    }
     if (page) {
       const dir = folderOf(page.name);
       // a folder named as its view (recordings/ under Recordings) says nothing the view's crumb did not
@@ -45,7 +57,7 @@
       const folders = all.map((p, i) => ({ label: p, folder: all.slice(0, i + 1).join('/') })).filter((f, i) => !(i === 0 && f.label === view.id));
       // a long path shows its first and last folder; the rest is in the title of the dots
       const shown = folders.length > 3 ? [folders[0]!, { label: '…', folder: folders.at(-2)!.folder }, folders.at(-1)!] : folders;
-      for (const f of shown) out.push({ ...f, title: `${f.folder}/: narrow the tree to it` });
+      for (const f of shown) out.push({ ...f, href: hrefOf('folders', f.folder), title: `${f.folder}/` });
       // a part of the page (decision 091): the page, then the side a thing done with it is under
       if (partLabel) {
         out.push({ label: page.title, href: pageHref(page) });
@@ -68,11 +80,13 @@
         ? page.title
         : route.view === 'tags' && route.page
           ? `#${route.page}`
-          : route.page
-            ? route.page
-            : route.view === 'overview'
-              ? 'Library'
-              : view.label,
+          : route.view === 'folders' && route.page
+            ? `${route.page.slice(route.page.lastIndexOf('/') + 1)}/`
+            : route.page
+              ? route.page
+              : route.view === 'overview'
+                ? 'Library'
+                : view.label,
   );
   const siblings = $derived.by(() => {
     if (!page) return [];
@@ -106,9 +120,7 @@
     <ol>
       {#each trail as c, i (i)}
         <li class:dim={!!c.folder}>
-          {#if c.href}<a href={c.href}>{c.label}</a>{:else if c.folder}<button class="ghost folder" title={c.title} onclick={() => (find.folder = c.folder!)}>
-              {c.label}
-            </button>{:else}<span>{c.label}</span>{/if}
+          {#if c.href}<a href={c.href} title={c.title}>{c.label}</a>{:else}<span>{c.label}</span>{/if}
         </li>
       {/each}
       <li class="here" bind:this={box}>
@@ -184,16 +196,14 @@
     color: var(--text);
     background: var(--hover);
   }
-  .folder {
-    min-height: 0;
-    padding: 0.15rem 0.3rem;
-    border: 0;
+  /* a folder's crumb in the path's own type, dimmer */
+  li.dim > a {
     font: 500 0.78rem var(--mono);
     color: var(--faint);
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .folder:hover {
+  li.dim > a:hover {
     color: var(--text);
   }
   .here {

@@ -7,8 +7,8 @@
   // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
   // every page by kind and folder, a crate or a bundle opening onto what it holds, and the tags as a folder. A head opens
-  // its view, a page opens in the view, a page can be dragged onto a crate, a bundle or the composer's slots. Each row
-  // reads as decision 096 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
+  // its view, a page opens in the view, a folder its own page (decision 108), a page can be dragged onto a crate, a
+  // bundle or the composer's slots. Each row reads as decision 096 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
   // setup expects them, then warned; a recording or a score heard from its row; a setup's devices counted, the loaded one marked.
   import { slotted, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
   import CrateIcon from './CrateIcon.svelte';
@@ -314,6 +314,13 @@
   /** The row that stands for the open page: the one chosen, else its home (its kind's, or its device's). */
   const current = $derived.by(() => {
     if (route.view === 'tags') return route.page ? `tags/${route.page}` : null;
+    if (route.view === 'folders') {
+      const path = route.page ?? '';
+      const c = chosen && nodes.get(chosen);
+      if (c && c.data.t === 'folder' && c.data.path === path) return c.id;
+      for (const n of nodes.values()) if (n.data.t === 'folder' && n.data.path === path) return n.id;
+      return null;
+    }
     if (!route.page) return null;
     if (route.part) {
       for (const n of nodes.values()) if (n.data.t === 'part' && n.data.page.name === route.page && n.data.part === route.part) return n.id;
@@ -348,7 +355,12 @@
     else if (d.t === 'group' || d.t === 'view') route.go(d.view);
     else if (d.t === 'tag') route.go('tags', d.tag);
     else if (d.t === 'more') route.go(d.view, d.page);
-    else {
+    else if (d.t === 'folder') {
+      // a folder opens its own page (decision 108), and opens in the tree to show what it holds
+      chosen = n.id;
+      if (!isOpen(n)) flip(n);
+      route.go('folders', d.path || null);
+    } else {
       flip(n);
       return;
     }
@@ -488,7 +500,7 @@
           {:else if d.t === 'sub'}
             <span class="sub">{d.label}</span><span class="n num">{d.count}</span>
           {:else if d.t === 'folder'}
-            <span class="path">{d.path || '/'}</span><span class="n num">{d.count}</span>
+            <span class="path"><Icon name="folder" size="0.85em" />{d.path || '/'}</span><span class="n num">{d.count}</span>
           {:else if d.t === 'more'}
             <span class="more">and <span class="num">{d.count}</span> more</span>
           {:else if d.t === 'tag'}
@@ -740,6 +752,10 @@
     font-style: italic;
   }
   .path {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    min-width: 0;
     font: 500 0.75rem var(--mono);
     color: var(--soft);
     overflow: hidden;

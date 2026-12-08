@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a tap on a rail makes along a span (cell-universe decisions 104 and 108): its first `near` acting on its start,
+  // What a tap on a rail makes along a span (cell-universe decisions 104 and 110): its first `near` acting on its start,
   // its last on its end, the middle between: on the level rail a fade in, a gain and a fade out, on the time rail a trim,
   // a chop and a trim. Each zone's word in its middle and a faint line where it turns; one word where the span is narrow.
   let {

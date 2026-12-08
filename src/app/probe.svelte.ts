@@ -128,6 +128,8 @@ class Probe {
   result = $state.raw<CheckResult | null>(null);
   /** The routes the last probe shows that its setup lacks. */
   proposals = $state.raw<readonly Route[]>([]);
+  /** The setup the last probe was of, by its page's name, or `plugged` for what was plugged in (decision 109). */
+  of = $state<string | null>(null);
   /** What the guard did, in words. */
   guarded = $state.raw<readonly string[]>([]);
   error = $state('');
@@ -171,7 +173,16 @@ class Probe {
   }
 
   /** The probe kept for a setup (or for what is plugged in), if any. */
+  /** The map kept for a setup forgotten (decision 109): its verify has nothing to verify against until the next capture. */
+  forget(setup?: SetupPage): void {
+    keepJson(keyOf(setup), undefined);
+    this.keeps++;
+  }
+  /** Bumped when what is kept changes, so what reads it follows. */
+  keeps = $state(0);
+
   kept(setup?: SetupPage): KeptProbe | undefined {
+    void this.keeps;
     const v = keptJson(keyOf(setup));
     return v && typeof v === 'object' && 'map' in v && 'taps' in v ? (v as KeptProbe) : undefined;
   }
@@ -202,6 +213,7 @@ class Probe {
 
     this.running = true;
     this.#stop = false;
+    this.of = o.setup?.name ?? 'plugged';
     this.map = null;
     this.result = null;
     this.proposals = [];
@@ -441,6 +453,7 @@ class Probe {
   async capture(setup: SetupPage | undefined, title?: string): Promise<string | undefined> {
     if (!this.map) return undefined;
     keepJson(keyOf(setup), { map: this.map, taps: this.taps, at: new Date().toISOString() } satisfies KeptProbe);
+    this.keeps++;
     if (setup) {
       if (this.proposals.length) await setups.addRoutes(setup, this.proposals);
       this.proposals = [];
@@ -453,6 +466,7 @@ class Probe {
       // kept under the new page's name too, so its verify finds it
       keepJson(`probe.${name}`, keptJson(keyOf(undefined)));
       this.proposals = [];
+      this.of = name;
     }
     return name;
   }

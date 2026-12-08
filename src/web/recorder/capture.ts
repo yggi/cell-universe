@@ -21,9 +21,9 @@ export interface Capture {
   mode(mode: SamplerMode, format: WavFormat, arming: number): void;
   /** A slice still in the rolling buffer kept by hand, as a take. */
   keep(slice: number, format: WavFormat): void;
-  /** The ring held as it is, or let go on (decision 108). */
+  /** The ring held as it is, or let go on (decision 110). */
   pause(on: boolean): void;
-  /** A slice copied out of the ring while it is chosen, or let go (its limbo, decision 108). */
+  /** A slice copied out of the ring while it is chosen, or let go (its limbo, decision 110). */
   hold(slice: number, on: boolean): void;
   /** A slice's frames, its margin with them, to be heard; or why not. */
   hear(slice: number): Promise<Float32Array[] | { readonly problem: string }>;

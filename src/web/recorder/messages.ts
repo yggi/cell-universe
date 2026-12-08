@@ -36,11 +36,11 @@ export type ToRecorder =
   | { readonly type: 'keep'; readonly slice: number; readonly format: WavFormat }
   /** A slice's frames asked for, to be heard: answered by `heard` with `ask`. */
   | { readonly type: 'hear'; readonly slice: number; readonly ask: number }
-  /** The ring held as it is, nothing going in, or let go on (decision 108): only while previewing. */
+  /** The ring held as it is, nothing going in, or let go on (decision 110): only while previewing. */
   | { readonly type: 'pause'; readonly on: boolean }
   /**
    * A slice's frames (its margin with them) copied out of the ring while it is chosen, so it can still be heard and kept
-   * once the ring lets it go (its limbo, decision 108); let go again with `on` false.
+   * once the ring lets it go (its limbo, decision 110); let go again with `on` false.
    */
   | { readonly type: 'hold'; readonly slice: number; readonly on: boolean }
   | { readonly type: 'stop' };
@@ -80,7 +80,7 @@ export type FromRecorder =
       readonly type: 'state';
       readonly state: TakeState;
       readonly mode: SamplerMode;
-      /** Whether the ring is held (decision 108). */
+      /** Whether the ring is held (decision 110). */
       readonly paused: boolean;
       readonly frame: number;
       readonly arming: number;

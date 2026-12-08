@@ -298,7 +298,7 @@ export function sliceRecipes(draft: Recipe, s: Sections, points: readonly Envelo
 export const DUCK_DB = -12;
 
 /**
- * The share of a span either end of which a tap on a rail acts on that end (decisions 100, 104 and 108): a fade on the
+ * The share of a span either end of which a tap on a rail acts on that end (decisions 100, 104 and 110): a fade on the
  * level rail, a trim on the time rail; in between, a duck or a chop.
  */
 export const EDGE_NEAR = 0.25;
@@ -312,7 +312,7 @@ export function zoneOf(from: number, to: number, at: number, near = EDGE_NEAR): 
 }
 
 /**
- * A tap on the time rail at a frame (decision 108), as the level rail's: near the trim's start (its first `near`, and no
+ * A tap on the time rail at a frame (decision 110), as the level rail's: near the trim's start (its first `near`, and no
  * chop before it) the trim's start moved there, near its end its end, outside it the trim widened to it, in between a
  * chop with its edges at `level` dB. Nothing at an end or on a mark.
  */

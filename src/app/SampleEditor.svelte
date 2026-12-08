@@ -31,7 +31,7 @@
   // under the waveform, the spectrum of what plays, or a harmonograph tuned to the selection's pitch and a fifth.
   // In its sheet (decision 082) nothing scrolls: the pictures take what is left over by the tools above them, the
   // slices' legend, a panel of tabs (the edit, the slices, the effect, what changed) and the keeping always at its foot.
-  // Trim and chop are one (decisions 100 and 108): vertical marks cut the take into sections, made by a tap on the time
+  // Trim and chop are one (decisions 100 and 110): vertical marks cut the take into sections, made by a tap on the time
   // rail, a trim near the trim's ends and a chop between, as the level rail's tap fades and ducks, each section a slice or dead on the strip under the
   // pictures; the hull's points made by a tap on the level rail above them, a fade near a slice's ends and a duck in
   // between; every mark and point taken off by its ×. The hull's control points are one kind (decision 104): each
@@ -634,7 +634,7 @@
   });
 
   // the marks (decision 100): made on the time rail, by the chop menu, by C; each taken off by its ×
-  /** A tap on the time rail (decision 108): a trim near the trim's ends, a chop between, as the level rail fades and ducks. */
+  /** A tap on the time rail (decision 110): a trim near the trim's ends, a chop between, as the level rail fades and ducks. */
   const mark = (at: number) => (sections = timeTap(sections, frames, frameOf(at), levelOf(frameOf(at))));
   /** A mark at the playhead while it plays, else mid-view. */
   function chopHere() {

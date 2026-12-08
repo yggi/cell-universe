@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The time rail under the waveform (cell-universe decisions 100 and 108): the seconds along it, and each vertical mark's handle, its
+  // The time rail under the waveform (cell-universe decisions 100 and 110): the seconds along it, and each vertical mark's handle, its
   // time on it, dragged along the time, its × taking it off. A tap on the rail works as the level rail's: near the
   // trim's start or end it trims, in between it chops (what it makes is the app's: cell-universe's `timeTap`), the
   // trim's span saying so in its place. Keys on a focused handle: the arrows move it (Shift by more), Delete takes it

@@ -18,7 +18,7 @@
   // the sample recorder's flow draws a waveform, and its meter at the far right in the same colours (`meter.ts`). One
   // readout says the loudest lane's level, and one clip latches for them all, naming the lanes that clipped. A lane with
   // live samples has a scope of its last 40 ms between its history and its meter, as the sample recorder's flow does
-  // (decision 108).
+  // (decision 110).
   import { onMount } from 'svelte';
   import { dbOf, dbWord, heightOf, reach, ZONES } from './levels';
   import { drawMeter, fit, tonesOf, type Tones } from './meter';
