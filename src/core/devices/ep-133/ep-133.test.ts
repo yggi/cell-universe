@@ -1,11 +1,40 @@
-import { Cmd, FileOp, parseMessage, Session, type Transport } from '@yggi/ep133-sysex';
+import { Cmd, FileOp, pack7, parseMessage, Session, type Transport } from '@yggi/ep133-sysex';
 import { FakeDevice } from '@yggi/ep133-sysex/testing';
-import { ramp, SoundsDevice, type Sound } from '../../../../tools/ep-133/sounds-device';
 import { describe, expect, it } from 'vitest';
 import { decodeWav } from '../../wav';
 import { slotLayout } from './driver';
 import { isSnapshot, readEntry, readLibrary, FORMAT, type DevicePage, type LibraryPage } from '../../format/library';
 import { devicePage, discover, EP_133_DRIVER, keptFrom, readEp133, snapshotFiles, type Link, type Progress, type ReadOptions } from '../index';
+import { modelOf, modelTransport } from '../model';
+import type { Ep133Pads, Ep133Sound as Sound } from './model';
+
+/** A sound's PCM: s16 little-endian, a ramp, so every byte is known. */
+const ramp = (frames: number, step: number) => {
+  const pcm = new Uint8Array(frames * 2);
+  const view = new DataView(pcm.buffer);
+  for (let i = 0; i < frames; i++) view.setInt16(i * 2, (i * step) % 30000, true);
+  return pcm;
+};
+
+/** The EP-133's model (decision 112) holding `sounds`, and `pads` where given, as a transport a session opens over. */
+const ep133 = (sounds: readonly Sound[], pads?: Ep133Pads) => modelTransport(modelOf(EP_133_DRIVER, { sounds, ...(pads ? { pads } : {}) })!);
+
+/**
+ * A device in a state it shouldn't be in, the test's and not the model's: a STAT of one of `nodes` answered for the
+ * next node, which holds no sound of its own.
+ */
+function statsAnother(inner: ReturnType<typeof ep133>, nodes: readonly number[]): ReturnType<typeof ep133> {
+  return {
+    ...inner,
+    send(bytes) {
+      const m = parseMessage(bytes);
+      const p = m.kind === 'te' && m.cmd === Cmd.FILE ? m.payload : undefined;
+      const node = p && p[0] === FileOp.STAT ? (p[1]! << 8) | p[2]! : -1;
+      if (!p || !nodes.includes(node)) return inner.send(bytes);
+      inner.send(Uint8Array.from([...bytes.slice(0, 9), ...pack7(Uint8Array.from([p[0]!, ((node + 1) >> 8) & 0xff, (node + 1) & 0xff, ...p.slice(3)])), 0xf7]));
+    },
+  };
+}
 
 const sha256 = async (b: Uint8Array) => Buffer.from(await crypto.subtle.digest('SHA-256', b as BufferSource)).toString('hex');
 
@@ -32,7 +61,7 @@ function linkOver(transport: Transport): Link & { close(): void } {
 }
 
 /** The ops of the file commands a fake was sent, as ep133-sysex numbers them. */
-const fileOps = (device: FakeDevice) =>
+const fileOps = (device: { readonly sent: readonly Uint8Array[] }) =>
   device.sent.flatMap((b) => {
     const m = parseMessage(b);
     return m.kind === 'te' && m.cmd === Cmd.FILE ? [m.payload[0]!] : [];
@@ -77,7 +106,7 @@ function library(files: readonly { path: string; data: string | Uint8Array }[]) 
   );
 }
 
-const read = async (transport: SoundsDevice | FakeDevice, options: ReadOptions = {}) => {
+const read = async (transport: Transport, options: ReadOptions = {}) => {
   const link = linkOver(transport);
   try {
     return await readEp133(link, options);
@@ -112,7 +141,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
       { node: 1, name: 'micro kick', pcm: ramp(350, 7) },
       { node: 205, name: 'Snare / Rim', pcm: ramp(90, 331) },
     ];
-    const fake = new SoundsDevice(sounds);
+    const fake = ep133(sounds);
     const progress: Progress[] = [];
     const state = await read(fake, { download: true, onProgress: (p) => progress.push(p) });
     expect(state.problems).toEqual([]);
@@ -170,7 +199,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
       { node: 1, name: 'mono kick', pcm: ramp(80, 7), end: 80 },
       { node: 2, name: 'stereo pad', pcm, channels: 2, end: frames },
     ];
-    const state = await read(new SoundsDevice(sounds), { download: true });
+    const state = await read(ep133(sounds), { download: true });
     expect(state.problems).toEqual([]);
     expect(state.held.map((h) => h.audio)).toEqual([
       { rate: 46875, channels: 1, bits: 16, frames: 80 },
@@ -188,7 +217,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
       { node: 1, name: 'said mono', pcm: ramp(100, 3), end: 50 },
       { node: 2, name: 'floaty', pcm: ramp(40, 3), format: 'f32' },
     ];
-    const state = await read(new SoundsDevice(sounds), { download: true });
+    const state = await read(ep133(sounds), { download: true });
     expect(state.problems).toEqual([
       'slot 001: its metadata says 1 channel, but its 200 bytes hold its 50 frames as 2; read as 1',
       'slot 002: its format is f32, not s16, so it is not read',
@@ -210,7 +239,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
       { node: 2, name: 'hat', pcm: ramp(40, 3) },
     ];
     const page = device();
-    const first = await read(new SoundsDevice(sounds), { download: true });
+    const first = await read(ep133(sounds), { download: true });
     const snap = await snapshotFiles(page, first, { taken: '2026-12-05T15:01:02Z', sha256, known: new Set(), keep: true });
     const lib = library([{ path: 'devices/ep-133-ko-ii.md', data: `---\nkind: device\ntitle: EP-133 KO II\ndriver: ep-133\n---\n` }, ...snap.files]);
     const pages: LibraryPage[] = [...lib.pages.values()];
@@ -221,7 +250,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
       ['002', 'hat', 40],
     ]);
 
-    const unchanged = new SoundsDevice(sounds);
+    const unchanged = ep133(sounds);
     const again = await read(unchanged, { download: true, kept });
     expect(fileOps(unchanged)).not.toContain(FileOp.GET);
     expect(again.held).toEqual([]);
@@ -232,7 +261,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
     expect(second.files[0]!.data).toContain(`item: ${kept[0]!.item}`);
 
     sounds[1]!.pcm = ramp(41, 3);
-    const changed = new SoundsDevice(sounds);
+    const changed = ep133(sounds);
     const third = await read(changed, { download: true, kept });
     expect(third.held.map((h) => h.slot)).toEqual(['002']);
     expect(fileOps(changed).filter((op) => op === FileOp.GET)).toHaveLength(2);
@@ -241,9 +270,9 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
   it('opens no slot without a clean STAT of its node first', async () => {
     const sounds: Sound[] = [
       { node: 1, name: 'kick', pcm: ramp(30, 1) },
-      { node: 2, name: 'odd', pcm: ramp(30, 2), badStat: true },
+      { node: 2, name: 'odd', pcm: ramp(30, 2) },
     ];
-    const fake = new SoundsDevice(sounds);
+    const fake = statsAnother(ep133(sounds), [2]);
     const state = await read(fake, { download: true });
     expect(state.held.map((h) => h.slot)).toEqual(['001']);
     expect(state.problems).toEqual(['slot 002: no clean STAT of its node, so it is not opened']);
@@ -260,7 +289,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
       { node: 2, name: 'hat', pcm: ramp(40, 3), crc: 22 },
     ];
     const page = device();
-    const first = await read(new SoundsDevice(sounds), { download: true });
+    const first = await read(ep133(sounds), { download: true });
     expect(first.placements.map((p) => p.crc)).toEqual(['11', '22']);
     const snap = await snapshotFiles(page, first, { taken: '2026-12-05T15:01:02Z', sha256, known: new Set(), keep: true });
     expect(snap.files.find((f) => f.path.startsWith('snapshots/'))!.data).toContain('crc: "11"');
@@ -269,9 +298,9 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
     const kept = keptFrom(pages.find(isSnapshot), pages);
     expect(kept.map((k) => k.crc)).toEqual(['11', '22']);
 
-    sounds[0]!.name = 'big kick';
+    sounds[0] = { ...sounds[0]!, name: 'big kick' };
     sounds[1] = { ...sounds[1]!, pcm: ramp(40, 9), crc: 23 };
-    const changed = new SoundsDevice(sounds);
+    const changed = ep133(sounds);
     const again = await read(changed, { download: true, kept });
     expect(again.held.map((h) => h.slot)).toEqual(['002']);
     expect(again.placements[0]).toEqual({ slot: '001', name: 'big kick', item: kept[0]!.item, crc: '11' });
@@ -280,7 +309,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
   it('stops when asked, keeping what it pulled and placing every slot', async () => {
     const sounds = [1, 2, 3].map((node) => ({ node, name: `s${node}`, pcm: ramp(10, node) }));
     const signal = { aborted: false };
-    const state = await read(new SoundsDevice(sounds), {
+    const state = await read(ep133(sounds), {
       download: true,
       signal,
       onProgress: (p) => void (p.phase === 'pulling' && p.done === 1 && (signal.aborted = true)),
@@ -292,7 +321,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
 
   it('pulls one slot alone, naming only it, and places every other slot as the last snapshot did', async () => {
     const sounds = [1, 2, 3].map((node) => ({ node, name: `s${node}`, pcm: ramp(10, node) }));
-    const fake = new SoundsDevice(sounds);
+    const fake = ep133(sounds);
     const placed = [
       { slot: '001', name: 'kick', item: 'sha256:aa' },
       { slot: '003', name: 'hat' },
@@ -316,7 +345,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
 
   it('plays a slot on its own speaker after a clean STAT, and stops that slot, writing nothing (decision 047)', async () => {
     const sounds = [{ node: 5, name: 'snare', pcm: ramp(30, 3) }];
-    const fake = new SoundsDevice(sounds);
+    const fake = ep133(sounds);
     const link = linkOver(fake);
     try {
       expect(await EP_133_DRIVER.samples!.audition!(link, '005')).toBeNull();
@@ -344,7 +373,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
     ];
     // project 2: group A's "." (PadNum 10) plays slot 1, its "7" (PadNum 1) slot 7; group B's "." slot 7
     const p2 = 4000;
-    const fake = new SoundsDevice(sounds, { project: 2, pads: { [p2 + 200 + 10]: 1, [p2 + 200 + 1]: 7, [p2 + 300 + 10]: 7 } });
+    const fake = ep133(sounds, { project: 2, pads: { [p2 + 200 + 10]: 1, [p2 + 200 + 1]: 7, [p2 + 300 + 10]: 7 } });
     const link = linkOver(fake);
     try {
       const read = await EP_133_DRIVER.pads!(link);
@@ -364,7 +393,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
   });
 
   it('plays no slot whose STAT names another node', async () => {
-    const fake = new SoundsDevice([{ node: 4, name: 'x', pcm: ramp(4, 1), badStat: true }]);
+    const fake = statsAnother(ep133([{ node: 4, name: 'x', pcm: ramp(4, 1) }]), [4]);
     const link = linkOver(fake);
     try {
       expect(await EP_133_DRIVER.samples!.audition!(link, '004')).toBe('slot 004: no clean STAT of its node, so it is not played');
