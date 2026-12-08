@@ -83,12 +83,14 @@
       onchoose={hear}
       onopen={open}
       {...tickable ? { ontick: tick } : {}}
+      busy={drawn.measuring ? { done: drawn.points.length, of: drawn.points.length + drawn.measuring, what: 'Measuring' } : undefined}
     />
   </div>
   <p class="foot">
     {#if chosenPage}<span class="chosen"><ItemPill page={chosenPage} facts={3} /></span>{/if}
     <span class="soft">
-      {#if drawn.measuring}measuring <span class="num">{drawn.measuring}</span> of <span class="num">{drawn.measuring + drawn.points.length}</span> ·{/if}
+      {#if drawn.measuring}measuring <span class="num">{drawn.measuring}</span> of <span class="num">{drawn.measuring + drawn.points.length}</span>, each once, then kept in this
+        browser ·{/if}
       {#if drawn.undrawn}<span class="num">{drawn.undrawn}</span> without a WAV to measure ·{/if}
       tap to hear, twice to open, Shift-drag to tick, arrows to step
     </span>

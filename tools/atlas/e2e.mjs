@@ -99,6 +99,7 @@ try {
   await ticked.getByRole('button', { name: 'Clear' }).click();
 
   step('a tap hears and chooses one');
+  await until(async () => !(await atlas.evaluate((el) => el.hasAttribute('data-moving'))), 5000);
   const one = atlas.locator('[data-key]').first();
   await one.click({ force: true });
   check(await until(() => page.locator('main .lens .foot .chosen').isVisible(), 3000), 'the chosen recording’s line under the atlas');
