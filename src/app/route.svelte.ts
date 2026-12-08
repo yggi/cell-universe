@@ -21,6 +21,7 @@ export const VIEWS = [
   { id: 'record', label: 'Record', group: 'Do' },
   { id: 'midi', label: 'MIDI log', group: 'Do' },
   { id: 'checks', label: 'Checks', group: 'Do' },
+  { id: 'probe', label: 'Device probe', group: 'Do' },
   { id: 'soundcheck', label: 'Soundcheck', group: 'Do' },
   { id: 'settings', label: 'Settings', group: 'Do' },
 ] as const satisfies readonly { id: string; label: string; group: string }[];
