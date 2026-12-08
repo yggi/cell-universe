@@ -108,6 +108,9 @@
       {#if !covered(px(t))}<span class="tw">{tickWord(t)}</span>{/if}
     </span>
   {/each}
+  {#if !marks.length}
+    <span class="empty" aria-hidden="true">click here to chop · drag a mark in from either end to trim</span>
+  {/if}
   {#each marks as m, i (i)}
     {#if shown(m)}
       <div class="mark" style:left="{px(m)}px">
@@ -183,6 +186,17 @@
     border-bottom: 1px solid var(--line);
     font: 600 10px/1 var(--mono);
     font-variant-numeric: tabular-nums;
+  }
+  .empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 6px;
+    pointer-events: none;
+    font: 500 10px/1 var(--sans);
+    color: var(--faint);
   }
   .tick {
     position: absolute;

@@ -1,228 +1,186 @@
 <script lang="ts" module>
-  /** A gain envelope's point as the layer takes it: seconds and dB. */
-  export interface HullPoint {
+  /** A control point of the hull as the layer takes it: seconds and its level as shown, dB (`-Infinity` silent). */
+  export interface HullHandle {
+    /** `p:<i>` a point between edges, `s:<section>` or `e:<section>` an edge. */
+    readonly key: string;
     readonly at: number;
     readonly db: number;
-    readonly curve?: Curve;
+    /** An edge: locked to its mark, moved in level alone. */
+    readonly edge?: 'start' | 'end';
+    /** At full beside a neighbour at full: not drawn. */
+    readonly hidden?: boolean;
   }
-  import type { Curve } from '../../core';
 </script>
 
 <script lang="ts">
-  // A recording's hull over its waveform (decisions 084 and 100): one line, the gain envelope with each slice's fades in
-  // and out folded in, broken over dead sections, what it takes away shaded above it; +12 dB at the top, −48 dB and
-  // silence at the foot. A fade is two points, silence at the slice's edge and full at its knee, the knee dragged along
-  // the time; an envelope's point is dragged anywhere, its level by its height. Points are made and taken off on the
-  // level rail above; here, Delete takes a focused one off and the arrows move it (Shift by more). Seconds and dB.
+  // A recording's hull over its waveform (decisions 084, 100 and 102): one line through every slice's control points,
+  // its fades and the overall gain, broken over dead sections; what it takes away below full shaded. Each slice's two
+  // edges are points locked to its marks, moved in level alone (to the foot for a fade); the points between them are
+  // dragged anywhere. The line itself is never grabbed. Height is level as `level.ts` says: linear below full,
+  // decibels above, snapping at full. Delete on a focused point takes it off (an edge back to full), the arrows move it.
   import type { Geometry } from '@yggi/cell-ui/web';
   import { pixelOf, valueAtPixel } from '@yggi/cell-ui/dsp';
-  import { envelopeAt, shaped } from '../../core';
+  import { envelopeAt, shaped, type Curve, type EnvelopePoint } from '../../core';
+  import { heightOf, levelAt, said } from './level';
 
   let {
     g,
-    spans,
-    inCurve = 'linear',
-    outCurve = 'linear',
-    points = [],
+    slices,
+    envelope,
+    gain = 0,
+    inCurve,
+    outCurve,
+    handles = [],
     interactive = false,
     chosen,
-    onpoints,
-    onfade,
+    onmove,
+    onrelease,
+    onremove,
     onchoose,
   }: {
     g: Geometry;
-    /** Each section, s, with its fades. */
-    spans: readonly { readonly index: number; readonly from: number; readonly to: number; readonly on: boolean; readonly fadeIn?: number; readonly fadeOut?: number }[];
+    /** Each slice as the hull makes it, s. */
+    slices: readonly { readonly from: number; readonly to: number; readonly fadeIn: number; readonly fadeOut: number }[];
+    /** The envelope the hull makes, s and dB. */
+    envelope: readonly EnvelopePoint[];
+    gain?: number;
     inCurve?: Curve | undefined;
     outCurve?: Curve | undefined;
-    points?: readonly HullPoint[];
+    handles?: readonly HullHandle[];
     interactive?: boolean;
-    /** The point chosen: `env:<i>`, `in:<section>` or `out:<section>`. */
     chosen?: string | undefined;
-    onpoints?: (points: HullPoint[]) => void;
-    onfade?: (section: number, which: 'in' | 'out', length: number) => void;
+    /** A handle moved: its time (unchanged for an edge) and its level as shown. */
+    onmove?: (key: string, at: number, db: number) => void;
+    /** A hand let go: points that change nothing tidied away. */
+    onrelease?: () => void;
+    onremove?: (key: string) => void;
     onchoose?: (key: string | undefined) => void;
   } = $props();
 
-  const TOP = 12;
-  const FOOT = -48;
   let layer = $state<HTMLDivElement>();
   const x = (s: number) => g.box.x + pixelOf(g.x, s, g.box.w);
-  const yOf = (db: number) => g.box.y + ((TOP - Math.min(TOP, Math.max(FOOT, db))) / (TOP - FOOT)) * g.box.h;
-  const dbOf = (y: number) => Math.round((TOP - ((y - g.box.y) / g.box.h) * (TOP - FOOT)) * 2) / 2;
+  const yOf = (db: number) => g.box.y + (1 - heightOf(db)) * g.box.h;
+  const dbOf = (y: number) => levelAt(1 - (y - g.box.y) / g.box.h);
   const secOf = (px: number) => valueAtPixel(g.x, px - g.box.x, g.box.w);
 
-  /** The hull's level at a time inside a section that is on: the envelope's, less its fades. */
-  function levelAt(t: number, s: (typeof spans)[number]): number {
+  /** The level shown at a time inside a slice: the gain, the envelope, the fades. */
+  function shownAt(t: number, s: (typeof slices)[number]): number {
     let k = 1;
     if (s.fadeIn && t < s.from + s.fadeIn) k *= shaped(inCurve, (t - s.from) / s.fadeIn);
     if (s.fadeOut && t > s.to - s.fadeOut) k *= shaped(outCurve, (s.to - t) / s.fadeOut);
-    return envelopeAt(points, t) + (k <= 0 ? -200 : 20 * Math.log10(k));
+    return k <= 0 ? -Infinity : gain + envelopeAt(envelope, t) + 20 * Math.log10(k);
   }
 
-  /** The hull across the view, a path per section that is on, and the shade between it and full above each. */
+  /** The hull across the view, a path per slice, and the shade between it and full. */
   const drawn = $derived.by(() => {
-    const unity = yOf(0);
     const lo = secOf(g.box.x);
     const hi = secOf(g.box.x + g.box.w);
     const step = (hi - lo) / Math.max(48, Math.round(g.box.w / 3));
+    const full = yOf(0);
     const lines: string[] = [];
     const shades: string[] = [];
-    for (const s of spans) {
-      if (!s.on || s.to <= lo || s.from >= hi) continue;
+    for (const s of slices) {
+      if (s.to <= lo || s.from >= hi) continue;
       const a = Math.max(lo, s.from);
       const b = Math.min(hi, s.to);
       const ts = new Set<number>([a, b]);
       for (let t = a; t < b; t += step) ts.add(t);
-      for (const k of [s.from + (s.fadeIn ?? 0), s.to - (s.fadeOut ?? 0), ...points.map((p) => p.at)]) if (k > a && k < b) ts.add(k);
-      // a fade's steep foot drawn closely
+      for (const p of envelope) if (p.at > a && p.at < b) ts.add(p.at);
       for (const [f, n] of [
         [s.from, s.fadeIn],
-        [s.to - (s.fadeOut ?? 0), s.fadeOut],
+        [s.to - s.fadeOut, s.fadeOut],
       ] as const)
-        if (n) for (let i = 1; i < 12; i++) ts.add(Math.min(b, Math.max(a, f + (n * i) / 12)));
-      const sorted = [...ts].sort((p, q) => p - q);
-      const at = sorted.map((t) => [x(t).toFixed(1), yOf(levelAt(t, s))] as const);
-      lines.push(`M${at.map(([px, py]) => `${px},${py.toFixed(1)}`).join(' L')}`);
-      // what the hull takes away below full: from the unity line down to it
-      const under = at.map(([px, py]) => `${px},${Math.max(py, unity).toFixed(1)}`);
-      shades.push(`M${x(a).toFixed(1)},${unity.toFixed(1)} L${under.join(' L')} L${x(b).toFixed(1)},${unity.toFixed(1)} Z`);
+        if (n) for (let i = 0; i <= 16; i++) ts.add(Math.min(b, Math.max(a, f + (n * i) / 16)));
+      const pts = [...ts].sort((p, q) => p - q).map((t) => [x(t).toFixed(1), yOf(shownAt(t, s))] as const);
+      lines.push(`M${pts.map(([px, py]) => `${px},${py.toFixed(1)}`).join(' L')}`);
+      const under = pts.map(([px, py]) => `${px},${Math.max(py, full).toFixed(1)}`);
+      shades.push(`M${x(a).toFixed(1)},${full.toFixed(1)} L${under.join(' L')} L${x(b).toFixed(1)},${full.toFixed(1)} Z`);
     }
     return { lines, shades };
   });
+  const hulled = $derived(!!envelope.length || !!gain || slices.some((s) => s.fadeIn || s.fadeOut));
 
-  /** The fades' points: silence at the slice's edge, full at the knee dragged. */
-  const knees = $derived(
-    spans.flatMap((s) => [
-      ...(s.on && s.fadeIn ? [{ key: `in:${s.index}`, which: 'in' as const, s, edge: s.from, knee: s.from + s.fadeIn }] : []),
-      ...(s.on && s.fadeOut ? [{ key: `out:${s.index}`, which: 'out' as const, s, edge: s.to, knee: s.to - s.fadeOut }] : []),
-    ]),
-  );
-
-  let held: { key: string; id: number } | undefined;
+  let held: { key: string; id: number; edge: boolean } | undefined;
   const local = (e: PointerEvent) => {
     const r = layer!.getBoundingClientRect();
     return { px: e.clientX - r.left, py: e.clientY - r.top };
   };
-  function grab(e: PointerEvent, key: string) {
+  function grab(e: PointerEvent, h: HullHandle) {
     if (!interactive || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     (e.currentTarget as HTMLElement).focus({ preventScroll: true });
-    held = { key, id: e.pointerId };
-    onchoose?.(key);
-  }
-  function putPoint(i: number, at: number, db: number) {
-    const lo = i > 0 ? points[i - 1]!.at : 0;
-    const hi = i + 1 < points.length ? points[i + 1]!.at : Infinity;
-    onpoints?.(points.map((p, k) => (k === i ? { ...p, at: Math.min(hi, Math.max(lo, at)), db: Math.min(TOP, Math.max(-120, db)) } : { ...p })));
-  }
-  function putKnee(key: string, at: number) {
-    const k = knees.find((n) => n.key === key);
-    if (k) onfade?.(k.s.index, k.which, k.which === 'in' ? at - k.s.from : k.s.to - at);
+    held = { key: h.key, id: e.pointerId, edge: !!h.edge };
+    onchoose?.(h.key);
   }
   function drag(e: PointerEvent) {
     if (!held || held.id !== e.pointerId) return;
     const { px, py } = local(e);
-    if (held.key.startsWith('env:')) putPoint(Number(held.key.slice(4)), secOf(px), dbOf(py));
-    else putKnee(held.key, secOf(px));
+    const h = handles.find((q) => q.key === held!.key);
+    if (h) onmove?.(h.key, held.edge ? h.at : secOf(px), dbOf(py));
   }
-  const release = (e: PointerEvent) => held?.id === e.pointerId && (held = undefined);
-  function key(e: KeyboardEvent, k: string) {
+  function release(e: PointerEvent) {
+    if (held?.id !== e.pointerId) return;
+    held = undefined;
+    onrelease?.();
+  }
+  function key(e: KeyboardEvent, h: HullHandle) {
     const span = secOf(g.box.x + g.box.w) - secOf(g.box.x);
     const big = e.shiftKey;
-    const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] ?? 0;
-    const dy = { ArrowUp: 1, ArrowDown: -1 }[e.key] ?? 0;
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       e.stopPropagation();
-      if (k.startsWith('env:')) onpoints?.(points.filter((_, i) => `env:${i}` !== k).map((p) => ({ ...p })));
-      else {
-        const n = knees.find((q) => q.key === k);
-        if (n) onfade?.(n.s.index, n.which, 0);
-      }
-      return onchoose?.(undefined);
+      return onremove?.(h.key);
     }
+    const dx = h.edge ? 0 : ({ ArrowLeft: -1, ArrowRight: 1 }[e.key] ?? 0);
+    const dy = { ArrowUp: 1, ArrowDown: -1 }[e.key] ?? 0;
     if (!dx && !dy) return;
     e.preventDefault();
     e.stopPropagation();
-    if (k.startsWith('env:')) {
-      const i = Number(k.slice(4));
-      const p = points[i]!;
-      putPoint(i, p.at + dx * (big ? 0.1 : 0.01) * span, p.db + dy * (big ? 6 : 0.5));
-    } else {
-      const n = knees.find((q) => q.key === k);
-      if (n) putKnee(k, n.knee + dx * (big ? 0.1 : 0.01) * span);
-    }
+    const from = h.db === -Infinity ? -60 : h.db;
+    onmove?.(h.key, h.at + dx * (big ? 0.1 : 0.01) * span, dy ? from + dy * (big ? 6 : 0.5) : h.db);
+    onrelease?.();
   }
-  const zero = $derived(yOf(0));
-  const said = (db: number) => `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`;
   const inBox = (px: number) => px >= g.box.x - 8 && px <= g.box.x + g.box.w + 8;
+  // an edge drawn a little inside its slice, so two meeting at a chop sit side by side
+  const nudge = (h: HullHandle) => (h.edge === 'start' ? 6 : h.edge === 'end' ? -6 : 0);
 </script>
 
 <div class="hull" class:interactive bind:this={layer}>
   <svg aria-hidden="true">
-    {#if points.length || knees.length}
+    {#if hulled}
       {#each drawn.shades as d, i (i)}<path class="shade" {d} />{/each}
-      <line class="unity" x1={g.box.x} x2={g.box.x + g.box.w} y1={zero} y2={zero} />
+      <line class="unity" x1={g.box.x} x2={g.box.x + g.box.w} y1={yOf(0)} y2={yOf(0)} />
       {#each drawn.lines as d, i (i)}<path class="line" {d} />{/each}
     {/if}
-    {#each knees as k (k.key)}
-      {#if inBox(x(k.edge))}<circle class="edge" cx={x(k.edge)} cy={g.box.y + g.box.h - 4} r="3" />{/if}
-    {/each}
   </svg>
-  {#each knees as k (k.key)}
-    {@const px = x(k.knee)}
-    {#if inBox(px)}
-      <button
-        class="pt knee"
-        class:chosen={chosen === k.key}
-        style:left="{px}px"
-        style:top="{yOf(envelopeAt(points, k.knee))}px"
-        role="slider"
-        aria-label={k.which === 'in' ? 'Fade in' : 'Fade out'}
-        aria-valuemin={0}
-        aria-valuemax={k.s.to - k.s.from}
-        aria-valuenow={k.knee - k.s.from}
-        aria-valuetext="{(Math.abs(k.knee - k.edge) * 1000).toFixed(0)} ms"
-        title="{k.which === 'in' ? 'Fade in' : 'Fade out'}, {(Math.abs(k.knee - k.edge) * 1000).toFixed(0)} ms: drag along the time"
-        tabindex={interactive ? 0 : -1}
-        data-handle
-        onpointerdown={(e) => grab(e, k.key)}
-        onpointermove={drag}
-        onpointerup={release}
-        onpointercancel={release}
-        onkeydown={(e) => key(e, k.key)}
-        onfocus={() => onchoose?.(k.key)}
-      ></button>
-    {/if}
-  {/each}
-  {#each points as p, i (i)}
-    {@const px = x(p.at)}
-    {#if inBox(px)}
+  {#each handles as h (h.key)}
+    {@const px = x(h.at) + nudge(h)}
+    {#if !h.hidden && inBox(px)}
       <button
         class="pt"
-        class:chosen={chosen === `env:${i}`}
+        class:edge={!!h.edge}
+        class:chosen={chosen === h.key}
         style:left="{px}px"
-        style:top="{yOf(p.db)}px"
+        style:top="{yOf(h.db)}px"
         role="slider"
-        aria-label="Gain point {i + 1}"
+        aria-label={h.edge ? `The slice's ${h.edge} level` : 'Level point'}
         aria-valuemin={-120}
-        aria-valuemax={TOP}
-        aria-valuenow={p.db}
-        aria-valuetext="{said(p.db)} at {p.at.toFixed(3)} s"
-        title="{said(p.db)}: drag; its level by its height"
+        aria-valuemax={12}
+        aria-valuenow={h.db === -Infinity ? -120 : h.db}
+        aria-valuetext={said(h.db)}
+        title="{said(h.db)}: {h.edge ? 'drag up or down, to the foot for a fade' : 'drag anywhere'}"
         tabindex={interactive ? 0 : -1}
         data-handle
-        onpointerdown={(e) => grab(e, `env:${i}`)}
+        onpointerdown={(e) => grab(e, h)}
         onpointermove={drag}
         onpointerup={release}
         onpointercancel={release}
-        onkeydown={(e) => key(e, `env:${i}`)}
-        onfocus={() => onchoose?.(`env:${i}`)}
+        onkeydown={(e) => key(e, h)}
+        onfocus={() => onchoose?.(h.key)}
       ></button>
-      {#if chosen === `env:${i}` && interactive}<span class="tip num" style:left="{px}px" style:top="{yOf(p.db)}px">{said(p.db)}</span>{/if}
+      {#if chosen === h.key && interactive}<span class="tip num" style:left="{px}px" style:top="{yOf(h.db)}px">{said(h.db)}</span>{/if}
     {/if}
   {/each}
 </div>
@@ -243,7 +201,7 @@
   }
   .shade {
     fill: var(--cell-ui-shade, var(--cell-ui-look-shade, rgba(10, 11, 13, 0.72)));
-    opacity: 0.55;
+    opacity: 0.45;
   }
   .unity {
     stroke: var(--k-static, #9cf);
@@ -255,10 +213,6 @@
     stroke: var(--k-static, #9cf);
     stroke-width: 1.5;
     opacity: 0.9;
-  }
-  .edge {
-    fill: var(--k-static, #9cf);
-    opacity: 0.8;
   }
   .pt {
     position: absolute;
@@ -273,15 +227,15 @@
     pointer-events: none;
     touch-action: none;
   }
-  .pt.knee {
+  .pt.edge {
     border-radius: 2px;
   }
   .interactive .pt {
     pointer-events: auto;
     cursor: grab;
   }
-  .interactive .pt.knee {
-    cursor: ew-resize;
+  .interactive .pt.edge {
+    cursor: ns-resize;
   }
   .interactive .pt::after {
     /* a finger's reach */

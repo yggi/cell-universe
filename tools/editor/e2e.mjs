@@ -5,7 +5,7 @@
 // Overwrite asks first, No sends nothing, Yes with "Don't ask again" writes the file shorter and turns the question off;
 // Ctrl Z brings the file back; a second overwrite goes without asking; undone, two taps on the time rail chop it into
 // three slices, a section toggled dead on the strip and back, a mark taken off by its ×, a fade and a duck made on the
-// level rail, and New in Bounce makes three files of their own (decision 100). SHOTS=<dir> keeps pictures.
+// level rail, a mark's line dragged, a slice chosen by a tap and by its card, and New in Bounce makes three files of their own (decision 100). SHOTS=<dir> keeps pictures.
 //   node tools/editor/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -245,16 +245,36 @@ try {
   check((await page.locator('dialog .cards .card').count()) === 4, 'a third tap, four slices');
   await page.getByRole('button', { name: 'Take mark 4 off' }).click();
   check((await page.locator('dialog .cards .card').count()) === 3, 'its × takes it off');
-  // the level rail: a fade in near a slice's start, a duck in its middle with a point at each end
+  // the level rail: a fade in near a slice's start, its edge at silence; a duck in its middle, the end edge shown beside it
   const level = await page.getByTitle(/^Tap: a fade in/).boundingBox();
   const tapLevel = (f) => page.mouse.click(level.x + level.width * f, level.y + level.height / 2);
+  const silentEdge = page.locator('dialog .hull [aria-valuetext="silent"]');
   await tapLevel(0.43);
-  check((await page.getByRole('slider', { name: 'Fade in' }).count()) >= 1, 'a tap near a slice’s start fades it in');
+  check((await silentEdge.count()) === 1, 'a tap near a slice’s start fades it in: its start edge silent');
   await tapLevel(0.55);
-  check((await page.locator('dialog .hull .pt:not(.knee)').count()) === 3, 'a tap in its middle ducks it, a point at each end');
+  check((await page.locator('dialog .hull .pt:not(.edge)').count()) === 2, 'a tap in its middle ducks it: a knee and a duck between the edges');
+  check((await page.locator('dialog .hull .pt.edge').count()) === 2, 'the slice’s two edges shown, the others hidden at full');
+  await page.waitForTimeout(300); // the waveform redrawn as the hull leaves it
   await shot('chopped');
-  await page.getByRole('button', { name: 'Take the fade in off' }).first().click();
-  check((await page.getByRole('slider', { name: 'Fade in' }).count()) === 0, 'the fade’s × takes it off');
+  await page.getByRole('button', { name: 'Set the edge back to full' }).first().click();
+  check((await silentEdge.count()) === 0, 'the edge’s × sets it back to full');
+  // a mark's line grabbed on the waveform, away from its handle
+  const markSlider = page.getByRole('slider', { name: /^Mark 3 of 3$/ });
+  const was = Number(await markSlider.getAttribute('aria-valuenow'));
+  const dur = Number(await markSlider.getAttribute('aria-valuemax'));
+  const wb = await page.locator('dialog .wave').boundingBox();
+  const lx = wb.x + wb.width * (was / dur);
+  await page.mouse.move(lx, wb.y + wb.height * 0.9);
+  await page.mouse.down();
+  await page.mouse.move(lx + wb.width * 0.05, wb.y + wb.height * 0.9, { steps: 6 });
+  await page.mouse.up();
+  const now = Number(await markSlider.getAttribute('aria-valuenow'));
+  check(now > was + dur * 0.03, `a mark's line dragged anywhere along it moves it: ${was.toFixed(3)} s to ${now.toFixed(3)} s`);
+  // a short tap on a slice in the waveform chooses it; a tap anywhere on its card too
+  await page.mouse.click(wb.x + wb.width * 0.9, wb.y + wb.height * 0.9);
+  check(await until(async () => (await page.locator('dialog .cards .card').nth(2).getAttribute('class')).includes('sel'), 2000), 'a tap on a slice chooses it');
+  await page.locator('dialog .cards .card').nth(0).dispatchEvent('click');
+  check(await until(async () => (await page.locator('dialog .cards .card').nth(0).getAttribute('class')).includes('sel'), 2000), 'a tap on a card chooses its slice');
   const name1 = page.getByRole('textbox', { name: "Slice 1's title" });
   // a tone under noise has no clear word: it is numbered, from the recording's title while the title is the one suggested
   check(await until(async () => (await page.locator('dialog .cards .card').first().getByText(/dB$/).count()) > 0, 3000), 'each slice measured');

@@ -31,7 +31,9 @@
   // Trim and chop are one (decision 100): vertical marks cut the take into sections, made by a tap on the time rail or
   // dragged in from its ends (the first from a side a trim), each section a slice or dead on the strip under the
   // pictures; the hull's points made by a tap on the level rail above them, a fade near a slice's ends and a duck in
-  // between; every mark and point taken off by its ×. Each slice is named from its sound, its tags suggested, and what
+  // between; every mark and point taken off by its ×. The hull's control points are one kind (decision 102): each
+  // slice's edges locked to its marks and moved in level alone, silent for a fade, and points between them; the
+  // waveform drawn as the hull leaves it. Each slice is named from its sound, its tags suggested, and what
   // saving makes said before it is made. Its commands are named (`commands.ts`, decision 092), so keys drive it now and
   // a MIDI binding can later.
   import { qOf } from '@yggi/cell-ui/dsp';
@@ -45,8 +47,16 @@
     MARKER_KINDS,
     EFFECTS,
     addMark,
-    addMarks,
+    compileHull,
     editedRecipe,
+    envelopeAt,
+    flat,
+    hullOfSpan,
+    levelled,
+    pointsOf,
+    setEdge,
+    SILENT,
+    tidied,
     effectClamped,
     evenCuts,
     MarkerJob,
@@ -62,7 +72,6 @@
     onSpans,
     removeMark,
     sectionsOf,
-    setFade,
     sliceRecipes,
     spansOf,
     toggle,
@@ -81,6 +90,7 @@
     takePeaks,
     type Curve,
     type Depth,
+    type EnvelopePoint,
     type Features,
     type Marker,
     type MarkerKind,
@@ -103,7 +113,8 @@
   import Choice from '../ui/Choice.svelte';
   import { editorAsk } from './editor/open.svelte';
   import SliceCards from '../ui/SliceCards.svelte';
-  import HullLayer, { type HullPoint } from './editor/HullLayer.svelte';
+  import HullLayer, { type HullHandle } from './editor/HullLayer.svelte';
+  import { said } from './editor/level';
   import SectionLayer from './editor/SectionLayer.svelte';
   import SectionStrip from './editor/SectionStrip.svelte';
   import TimeRail from './editor/TimeRail.svelte';
@@ -137,7 +148,8 @@
   const sidesTake = $derived(decoded && channels > 1 ? { channels: [...decoded.channels], sampleRate: decoded.rate } : null);
   /** What the two sides are, read once the file is: the same sound, one side silent, two voices, or a stereo picture. */
   const reading = $derived(decoded && channels === 2 ? readStereo(decoded.channels[0]!, decoded.channels[1]!, decoded.rate) : undefined);
-  // the draft: the page's recipe until it is changed here, less its trim and fades, which the sections hold
+  // the draft: the page's recipe until it is changed here, less its trim, fades and envelope, which the sections and
+  // the hull's points hold
   let draft = $state<Recipe>({});
   /** The recipe's pick of channels as one word for the menu: `keep`, `mono`, `left`, `right`, or `c:5,6` (decision 088). */
   const outKey = $derived(draft.channels === undefined ? 'keep' : typeof draft.channels === 'string' ? draft.channels : `c:${draft.channels.join(',')}`);
@@ -170,8 +182,10 @@
     const pick = key.startsWith('c:') ? key.slice(2).split(',').map(Number) : (key as 'mono' | 'left' | 'right');
     draft = { ...rest, channels: pick, ...(key === 'mono' && pan ? { pan } : {}) };
   }
-  /** The marks, frames, and the sections between them, each a slice or dead, with its fades (decision 100). */
+  /** The marks, frames, and the sections between them, each a slice or dead, with its edges' levels (decisions 100, 102). */
   let sections = $state.raw<Sections>(whole);
+  /** The hull's points between the edges, frames and dB without the gain (decision 102). */
+  let points = $state.raw<EnvelopePoint[]>([]);
   // a direct take's slices, its marks whenever its editor opens (decision 090), the marks made here kept with them
   $effect(() => followSeed(page.name, sections));
   /** The slice chosen: heard, outlined, zoomed to. */
@@ -186,14 +200,13 @@
   /** The person's own word on each slice by its section: its title and its tags; forgotten when the marks change in number. */
   let sliceEdits = $state<{ count: number; list: { name?: string; tags?: Set<string> }[] }>({ count: 0, list: [] });
   let tab = $state<string>('edit');
-  /** The hull's point chosen (`env:<i>`, `in:<section>`, `out:<section>`): an envelope point's curve and level in the Edit tab. */
+  /** The hull's control point chosen (`p:<i>` a point, `s:<section>` or `e:<section>` an edge): its level in the Edit tab. */
   let chosen = $state<string | undefined>(undefined);
-  const point = $derived(chosen?.startsWith('env:') ? Number(chosen.slice(4)) : undefined);
-  /** The fade chosen, by its section: its length in the Edit tab. */
-  const chosenFade = $derived.by(() => {
+  const point = $derived(chosen?.startsWith('p:') ? Number(chosen.slice(2)) : undefined);
+  /** The edge chosen, by its section. */
+  const chosenEdge = $derived.by(() => {
     const [kind, n] = chosen?.split(':') ?? [];
-    const p = kind === 'in' || kind === 'out' ? spans[Number(n)] : undefined;
-    return p && kind !== 'env' ? { index: p.index, which: kind as 'in' | 'out', length: (kind === 'in' ? p.fadeIn : p.fadeOut) ?? 0 } : undefined;
+    return kind === 's' || kind === 'e' ? { index: Number(n), which: kind === 's' ? ('start' as const) : ('end' as const) } : undefined;
   });
   /** The markers shown on the waveform, and whether its pitches cast their shade. */
   let marking = $state<Set<MarkerKind>>(new Set(['peak', 'clip']));
@@ -266,9 +279,10 @@
   $effect.pre(() => {
     drawn = false;
     const n = untrack(() => decoded?.frames ?? page.frames ?? 1);
-    const { start: _s, end: _e, fadeIn: _i, fadeOut: _o, ...others } = page.recipe;
+    const { start: _s, end: _e, fadeIn: _i, fadeOut: _o, envelope: _v, ...others } = page.recipe;
     draft = others;
     sections = untrack(() => seededSections(page.name, page.recipe, n)) ?? sectionsOf(page.recipe, n);
+    points = pointsOf(page.recipe, n);
     selected = undefined;
     sliceEdits = { count: 0, list: [] };
     resampleTo = 0;
@@ -286,8 +300,8 @@
   const trim = $derived<[number, number]>(trimOf(sections, frames) ?? [0, frames]);
   const start = $derived(trim[0]);
   const end = $derived(trim[1]);
-  /** The draft as the sections make it: its trim and, while one section is on, its fades. */
-  const edited = $derived(editedRecipe(draft, sections, frames));
+  /** The draft as the sections and the hull make it: its trim, its envelope and, while one section is on, its fades. */
+  const edited = $derived(editedRecipe(draft, sections, points, frames));
   /** A recipe as it changes the sound: no edit that does nothing, its effect in order. */
   const plain = (r: Recipe): Recipe => {
     const e = effectClamped(r.effect);
@@ -298,22 +312,37 @@
   const dirty = $derived(!same(edited, page.recipe));
   /** Each edit that differs from the page's recipe, before and after, in words. */
   const changes = $derived(recipeChanges(page.recipe, edited, frames, rate));
-  /** An edit put back as kept: the trim and fades through the sections, the rest on the draft. */
+  const tenth = (db: number) => Math.round(db * 10) / 10;
+  /** The edges of the sections that are on as a recipe has them: silent where it fades (one slice alone), else its level. */
+  function edgesOf(r: Recipe, s: Sections): Sections {
+    const env = r.envelope ?? [];
+    const on = onSpans(s, frames);
+    const one = on.length === 1;
+    for (const p of on) {
+      s = setEdge(s, p.index, 'start', (one ? r.fadeIn : p.startDb === SILENT) ? SILENT : tenth(envelopeAt(env, p.from)));
+      s = setEdge(s, p.index, 'end', (one ? r.fadeOut : p.endDb === SILENT) ? SILENT : tenth(envelopeAt(env, p.to - 1)));
+    }
+    return s;
+  }
+  /** An edit put back as kept: the trim and the hull through the sections and points, the rest on the draft. */
   function revert(key: string) {
     const r = revertChange(edited, page.recipe, key);
-    const { start: a, end: b, fadeIn: i, fadeOut: o, ...others } = r;
+    const { start: a, end: b, fadeIn: _i, fadeOut: _o, envelope: _v, ...others } = r;
     draft = others;
     let s = trimmed(sections, frames, a ?? 0, Math.min(b ?? frames, frames));
-    if (!chopped) {
-      const k = s.parts.findIndex((p) => p.on);
-      s = setFade(setFade(s, frames, k, 'in', i ?? 0), frames, k, 'out', o ?? 0);
+    if (key === 'envelope' || key === 'fadeIn' || key === 'fadeOut') {
+      s = edgesOf(r, s);
+      points = pointsOf(r, frames);
     }
     sections = s;
+    chosen = undefined;
   }
   function resetAll() {
-    const { start: _s, end: _e, fadeIn: _i, fadeOut: _o, ...others } = page.recipe;
+    const { start: _s, end: _e, fadeIn: _i, fadeOut: _o, envelope: _v, ...others } = page.recipe;
     draft = others;
     sections = sectionsOf(page.recipe, frames);
+    points = pointsOf(page.recipe, frames);
+    chosen = undefined;
   }
   const changed = $derived(new Set(changes.map((c) => c.key)));
   // The selection's pitch, for the harmonograph's fork across; worked out only while the harmonograph shows.
@@ -348,57 +377,122 @@
   const titles = $derived(suggestNames(features, { title: page.title }).map((n) => n.title));
   /** A marker tapped: a span or a peak zoomed to, a start of a sound chopped at. */
   function pick(m: Marker) {
-    if (m.kind === 'onset' && m.at > start && m.at < end) sections = addMark(sections, frames, m.at);
+    if (m.kind === 'onset' && m.at > start && m.at < end) sections = addMark(sections, frames, m.at, undefined, levelOf(m.at));
     else if (m.to !== undefined && m.kind !== 'dc') zoomTo(m.at, m.to);
     else if (m.kind !== 'dc') zoomTo(Math.max(0, m.at - Math.round(rate * 0.025)), Math.min(frames, m.at + Math.round(rate * 0.025)));
   }
   const set = (patch: Partial<Recipe>) => (draft = { ...draft, ...patch });
-  /** The envelope's points in seconds, as the layer takes them; kept in frames. */
-  const shapePoints = $derived<HullPoint[]>((draft.envelope ?? []).map((p) => ({ at: p.at / rate, db: p.db, ...(p.curve ? { curve: p.curve } : {}) })));
-  function setPoints(ps: readonly HullPoint[]) {
-    const { envelope: _, ...rest } = draft;
-    const envelope = ps.map((p) => ({ at: Math.max(0, Math.round(p.at * rate)), db: Math.round(p.db * 10) / 10, ...(p.curve && p.curve !== 'linear' ? { curve: p.curve } : {}) }));
-    draft = envelope.length ? { ...rest, envelope } : rest;
-  }
-  const setPoint = (i: number, patch: Partial<HullPoint>) => setPoints(shapePoints.map((p, k) => (k === i ? { ...p, ...patch } : p)));
   /** The sections where they fall in seconds, as the layers take them. */
-  const spansSec = $derived(spans.map((p) => ({ ...p, from: p.from / rate, to: p.to / rate, fadeIn: (p.fadeIn ?? 0) / rate, fadeOut: (p.fadeOut ?? 0) / rate })));
+  const spansSec = $derived(spans.map((p) => ({ ...p, from: p.from / rate, to: p.to / rate })));
   const marksSec = $derived(sections.marks.map((m) => m / rate));
-  /** A tap on the level rail: a fade near a slice's ends, a duck between (decision 100). */
-  function hullAt(s: number) {
-    const t = hullTap(sections, frames, draft.envelope ?? [], frameOf(s));
-    if (!t) return;
-    if (t.kind === 'fade') {
-      sections = t.sections;
-      const span = spansOf(t.sections, frames).find((p) => frameOf(s) >= p.from && frameOf(s) < p.to);
-      chosen = span ? `${t.which}:${span.index}` : undefined;
-    } else {
-      const { envelope: _, ...others } = draft;
-      draft = { ...others, envelope: t.envelope };
-      chosen = `env:${t.chosen}`;
+
+  // --- the hull (decision 102) ---
+  /** The hull as a recipe keeps it: one envelope and each slice's fades. */
+  const compiled = $derived(compileHull(sections, points, frames));
+  const hullSlices = $derived(compiled.slices.map((p) => ({ from: p.from / rate, to: p.to / rate, fadeIn: p.fadeIn / rate, fadeOut: p.fadeOut / rate })));
+  const hullEnvelope = $derived(compiled.envelope.map((p) => ({ ...p, at: p.at / rate })));
+  /** The hull's level at a frame, dB without the gain: what a chop made there starts and ends at. */
+  const levelOf = (f: number) => tenth(envelopeAt(compiled.envelope, f));
+  const gain = $derived(draft.gain ?? 0);
+  /** A level kept as it is shown, the gain on top; silence as itself. */
+  const shownOf = (db: number) => (db === SILENT ? -Infinity : db + gain);
+  /** The section a point lies inside, between its edges. */
+  const spanOf = (f: number) => ons.find((p) => f > p.from && f < p.to - 1);
+  /** Every control point as the layer takes it: each slice's two edges, hidden at full beside a neighbour at full, and the points between. */
+  const handles = $derived.by<HullHandle[]>(() => {
+    const full = (db: number) => Math.abs(db) < 0.05;
+    const out: HullHandle[] = [];
+    for (const p of ons) {
+      const { inner, startDb, endDb } = hullOfSpan(p, points);
+      const a = shownOf(startDb);
+      const b = shownOf(endDb);
+      const next = inner[0] ? shownOf(inner[0].db) : b;
+      const prev = inner.length ? shownOf(inner.at(-1)!.db) : a;
+      const sKey = `s:${p.index}`;
+      const eKey = `e:${p.index}`;
+      out.push({ key: sKey, at: sec(p.from), db: a, edge: 'start', hidden: chosen !== sKey && full(a) && full(next) });
+      out.push({ key: eKey, at: sec(p.to), db: b, edge: 'end', hidden: chosen !== eKey && full(b) && full(prev) });
+    }
+    points.forEach((q, i) => spanOf(q.at) && out.push({ key: `p:${i}`, at: sec(q.at), db: shownOf(q.db) }));
+    return out;
+  });
+  const clampDb = (db: number) => Math.min(24, Math.max(-120, tenth(db)));
+  /** A control point moved to a time and a level as shown: an edge in level alone, silent at the foot; a point between its neighbours. */
+  function hullMove(key: string, t: number, db: number) {
+    const [kind, n] = key.split(':');
+    const i = Number(n);
+    if (kind === 's' || kind === 'e') return void (sections = setEdge(sections, i, kind === 's' ? 'start' : 'end', db === -Infinity ? SILENT : clampDb(db - gain)));
+    const q = points[i];
+    const p = q && spanOf(q.at);
+    if (!q || !p) return;
+    const lo = Math.max(p.from, points[i - 1]?.at ?? 0) + 1;
+    const hi = Math.min(p.to - 1, points[i + 1]?.at ?? frames) - 1;
+    const f = Math.min(hi, Math.max(lo, frameOf(t)));
+    points = points.map((x, k) => (k === i ? { ...x, at: f, db: db === -Infinity ? -120 : clampDb(db - gain) } : x));
+  }
+  /** Once a hand lets go: a point on top of another, or on the line between its neighbours, let go. */
+  function tidy() {
+    const was = point !== undefined ? points[point] : undefined;
+    points = tidied(sections, points, frames, Math.max(1, frameOf((view[1] - view[0]) / 200)));
+    if (was) {
+      const k = points.indexOf(was);
+      chosen = k < 0 ? undefined : `p:${k}`;
     }
   }
-  const fadeTo = (i: number, which: 'in' | 'out', length: number) => (sections = setFade(sections, frames, i, which, frameOf(length)));
-  /** The hull's points on the level rail: each fade's knee and each envelope point. */
-  const railPoints = $derived<RailPoint[]>([
-    ...spansSec.flatMap((p) => [
-      ...(p.on && p.fadeIn ? [{ key: `in:${p.index}`, at: p.from + p.fadeIn, kind: 'in' as const, says: `Fade in, ${stamp(p.fadeIn)}` }] : []),
-      ...(p.on && p.fadeOut ? [{ key: `out:${p.index}`, at: p.to - p.fadeOut, kind: 'out' as const, says: `Fade out, ${stamp(p.fadeOut)}` }] : []),
-    ]),
-    ...shapePoints.map((p, i) => ({ key: `env:${i}`, at: p.at, kind: 'env' as const, says: `${p.db > 0 ? '+' : ''}${p.db.toFixed(1)} dB at ${stamp(p.at)}` })),
-  ]);
-  function railMove(key: string, at: number) {
-    const [kind, n] = key.split(':') as ['in' | 'out' | 'env', string];
+  /** A point's × or Delete: a point taken off, an edge back to full. */
+  function hullRemove(key: string) {
+    const [kind, n] = key.split(':');
     const i = Number(n);
-    if (kind === 'env') return setPoint(i, { at: Math.min(i + 1 < shapePoints.length ? shapePoints[i + 1]!.at : Infinity, Math.max(i > 0 ? shapePoints[i - 1]!.at : 0, at)) });
-    const p = spansSec[i];
-    if (p) fadeTo(i, kind, kind === 'in' ? at - p.from : p.to - at);
-  }
-  function railRemove(key: string) {
-    const [kind, n] = key.split(':') as ['in' | 'out' | 'env', string];
-    if (kind === 'env') setPoints(shapePoints.filter((_, k) => k !== Number(n)));
-    else fadeTo(Number(n), kind, 0);
+    if (kind === 's' || kind === 'e') sections = setEdge(sections, i, kind === 's' ? 'start' : 'end', 0);
+    else points = points.filter((_, k) => k !== i);
     chosen = undefined;
+  }
+  /** A tap on the level rail: a fade near a slice's ends, a duck between (decisions 100 and 102). */
+  function hullAt(s: number) {
+    const t = hullTap(sections, points, frames, frameOf(s));
+    if (!t) return;
+    sections = t.sections;
+    points = t.points;
+    chosen = `p:${t.points.findIndex((p) => p.at === t.chosen)}`;
+  }
+  /** The control points on the level rail: each edge shown and each point between. */
+  const railPoints = $derived<RailPoint[]>(handles.filter((h) => !h.hidden).map((h) => ({ key: h.key, at: h.at, kind: h.edge ? 'edge' : 'point', says: said(h.db) })));
+  /** The slices with no control point shown: the rail says what a tap there makes. */
+  const quietSlices = $derived(
+    ons
+      .filter((p) => !handles.some((h) => !h.hidden && (h.edge ? h.key.endsWith(`:${p.index}`) : spanOf(frameOf(h.at))?.index === p.index)))
+      .map((p) => [sec(p.from), sec(p.to)] as const),
+  );
+  function railMove(key: string, t: number) {
+    const h = handles.find((q) => q.key === key);
+    if (h && !h.edge) hullMove(key, t, h.db);
+  }
+  /** The waveform as the hull leaves it, drawn a moment after the hull rests; the take as it is while the hull is flat. */
+  let levelledTake = $state.raw<{ channels: Float32Array[]; sampleRate: number } | null>(null);
+  $effect(() => {
+    const d = decoded;
+    const g = gain;
+    const rs = sliceRecipes(draft, sections, points, frames);
+    const flatNow = !g && rs.every((r) => !r.fadeIn && !r.fadeOut && !r.envelope?.length);
+    if (!d || flatNow) return void (levelledTake = null);
+    const t = setTimeout(() => (levelledTake = { channels: [levelled(d.mono, rs, g)], sampleRate: d.rate }), 120);
+    return () => clearTimeout(t);
+  });
+  const shownTake = $derived(levelledTake ?? take);
+
+  /** A short tap on a picture, not a drag: the slice under it chosen, none on a dead section. */
+  let press: { id: number; x: number; y: number } | undefined;
+  function pressed(e: PointerEvent) {
+    press = e.button === 0 && !(e.target as Element).closest('[data-handle], button, input, select') ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined;
+  }
+  function released(e: PointerEvent) {
+    const p = press;
+    press = undefined;
+    if (p?.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const f = frameOf(view[0] + ((e.clientX - r.left) / r.width) * (view[1] - view[0]));
+    const k = slicesNow.findIndex((q) => f >= q.from && f < q.to);
+    selected = k < 0 ? undefined : k;
   }
   const CURVE_NAMES: Record<Curve, string> = { linear: 'Linear', power: 'Equal power', exp: 'Exponential', log: 'Logarithmic', s: 'S-curve', hold: 'Hold' };
   const MARK_NAMES: Record<MarkerKind, string> = { peak: 'Peak', clip: 'Clipping', silence: 'Silence', onset: 'Hits', dc: 'DC offset' };
@@ -447,7 +541,7 @@
   });
   /** Each section that is on a slice, while more than one is. */
   const slicesNow = $derived(chopped ? ons : []);
-  const recipes = $derived(chopped ? sliceRecipes(draft, sections, frames, each) : []);
+  const recipes = $derived(chopped ? sliceRecipes(draft, sections, points, frames, each) : []);
   /** The slices' stretches, frames. */
   const ranges = $derived(slicesNow.map((p) => [p.from, p.to] as const));
   const rangesKey = $derived(ranges.map(([a, b]) => `${a}-${b}`).join(','));
@@ -508,11 +602,11 @@
   const selectedSpan = $derived(selected !== undefined ? slicesNow[selected] : undefined);
 
   // the marks (decision 100): made on the time rail, by the chop menu, by C; each taken off by its ×
-  const mark = (at: number, side?: 'start' | 'end') => (sections = addMark(sections, frames, frameOf(at), side));
+  const mark = (at: number, side?: 'start' | 'end') => (sections = addMark(sections, frames, frameOf(at), side, levelOf(frameOf(at))));
   /** A mark at the playhead while it plays, else mid-view. */
   function chopHere() {
     const f = at !== undefined ? frameOf(at) : frameOf((view[0] + view[1]) / 2);
-    sections = addMark(sections, frames, f);
+    sections = addMark(sections, frames, f, undefined, levelOf(f));
   }
   /** The section at the playhead turned on or off, else the slice chosen's. */
   function toggleHere() {
@@ -520,8 +614,17 @@
     const p = f !== undefined ? spans.find((q) => f >= q.from && f < q.to) : selectedSpan;
     if (p) sections = toggle(sections, p.index);
   }
-  /** The trim kept, its inside chopped anew at frames, every section on. */
-  const rechop = (at: readonly number[]) => (sections = addMarks(trimmed(whole, frames, start, end), frames, at));
+  /** The trim kept with its outer edges, no chop inside it. */
+  function unchopped(): Sections {
+    let s = trimmed(whole, frames, start, end);
+    const k = s.parts.findIndex((p) => p.on);
+    const [first, last] = [ons[0], ons.at(-1)];
+    if (first?.startDb !== undefined) s = setEdge(s, k, 'start', first.startDb);
+    if (last?.endDb !== undefined) s = setEdge(s, k, 'end', last.endDb);
+    return s;
+  }
+  /** The trim kept, its inside chopped anew at frames, every section on, each chop at the hull's level there. */
+  const rechop = (at: readonly number[]) => (sections = at.reduce((s, f) => addMark(s, frames, f, undefined, levelOf(f)), unchopped()));
   const evenly = (n: number) => rechop(evenCuts(start, end, n));
   const atHits = () => decoded && rechop(onsets(decoded.mono, rate, start, end, sensitivity));
   function snapped() {
@@ -548,7 +651,7 @@
     sections = trimmed(sections, frames, a, b);
   }
   /** Every chop taken off, the trim kept. */
-  const clearChops = () => ((sections = trimmed(whole, frames, start, end)), (selected = undefined));
+  const clearChops = () => ((sections = unchopped()), (selected = undefined));
   /** Ready-made ways through: marks found and what each slice gets, in one. */
   const WORKFLOWS: readonly { id: string; label: string; run: () => void }[] = [
     { id: 'hits', label: 'At hits, normalise each', run: () => (atHits(), snapped(), (eachNormalise = true), (eachDeclick = true)) },
@@ -658,8 +761,8 @@
   const doing = $derived(
     [
       start > 0 || end < frames ? 'trimmed' : '',
-      spans.some((p) => p.on && (p.fadeIn || p.fadeOut)) ? 'faded' : '',
-      draft.envelope?.length ? 'shaped' : '',
+      compiled.slices.some((p) => p.fadeIn || p.fadeOut) ? 'faded' : '',
+      compiled.envelope.length ? 'shaped' : '',
       draft.gain ? `${draft.gain > 0 ? '+' : ''}${draft.gain.toFixed(1)} dB` : '',
       draft.reverse ? 'reversed' : '',
       draft.normalise ? 'normalised' : '',
@@ -742,20 +845,29 @@
   {#snippet hull(g: Geometry, interactive = false)}
     <HullLayer
       {g}
-      spans={spansSec}
+      slices={hullSlices}
+      envelope={hullEnvelope}
+      {gain}
       inCurve={draft.fadeInCurve}
       outCurve={draft.fadeOutCurve}
-      points={shapePoints}
+      {handles}
       {interactive}
       {chosen}
-      onpoints={setPoints}
-      onfade={fadeTo}
-      onchoose={(k) => ((chosen = k), k?.startsWith('env:') && (tab = 'edit'))}
+      onmove={hullMove}
+      onrelease={tidy}
+      onremove={hullRemove}
+      onchoose={(k) => ((chosen = k), k && (tab = 'edit'))}
     />
   {/snippet}
   {#snippet edit(g: Geometry, labels = false)}
     {#if labels && shade}<HueLayer {g} mono={under === 'sides' ? decoded!.channels[0]! : decoded!.mono} {rate} />{/if}
-    <SectionLayer {g} marks={marksSec} spans={spansSec} selected={selectedSpan ? [sec(selectedSpan.from), sec(selectedSpan.to)] : undefined} />
+    <SectionLayer
+      {g}
+      marks={marksSec}
+      spans={spansSec}
+      selected={selectedSpan ? [sec(selectedSpan.from), sec(selectedSpan.to)] : undefined}
+      onmove={(i, t) => (sections = moveMark(sections, frames, i, frameOf(t)))}
+    />
     {#if labels && marks.length}<MarkLayer {g} {marks} {rate} onpick={pick} />{/if}
     {#if labels}{@render hull(g, true)}{/if}
   {/snippet}
@@ -777,7 +889,7 @@
   <Expand bind:open label="{page.title}, edited" fill>
     {#snippet peek()}
       <div class="peek-wave">
-        <Waveform take={take!} playhead={at} {view} look={pictures.look} label="{page.title}'s waveform" overlay={peekEdit} onframe={waveDrawn} />
+        <Waveform take={shownTake!} playhead={at} {view} look={pictures.look} label="{page.title}'s waveform" overlay={peekEdit} onframe={waveDrawn} />
       </div>
       {#if under === 'spectrogram'}
         <div class="peek-graph">
@@ -932,6 +1044,7 @@
                 {#snippet button()}<Icon name="keyboard" />{/snippet}
                 <KeyList keys={keysOf(EDITOR_COMMANDS)}>
                   Tap the time rail to chop, or drag a mark in from either end: the first from a side trims. Tap the level rail for a fade near a slice's ends or a duck between.
+                  Drag a slice's edges up or down on the waveform, to the foot for a fade, and its points anywhere; drag a mark's line anywhere along it. Tap a slice to choose it.
                   Tap the strip under the pictures to turn a section on or off. Each mark and point has its ×; focused, Delete takes it off and the arrows move it.
                 </KeyList>
               </Popover>
@@ -945,14 +1058,24 @@
             {/snippet}
             <div class="pics" class:alone={under === 'none'} class:timed class:figure-row={under === 'harmonograph'}>
               <div class="rail-row">
-                <LevelRail {view} duration={sec(frames)} points={railPoints} {chosen} onadd={hullAt} onmove={railMove} onremove={railRemove} onchoose={(k) => (chosen = k)} />
+                <LevelRail
+                  {view}
+                  duration={sec(frames)}
+                  points={railPoints}
+                  slices={quietSlices}
+                  {chosen}
+                  onadd={hullAt}
+                  onmove={railMove}
+                  onremove={hullRemove}
+                  onchoose={(k) => (chosen = k)}
+                />
               </div>
-              <div class="wave" use:pinch={pinching}>
+              <div class="wave" use:pinch={pinching} onpointerdowncapture={pressed} onpointerupcapture={released}>
                 {#if under === 'sides' && sidesTake}
                   <Waveform take={sidesTake} channel={0} playhead={at} bind:view look={pictures.look} label="{page.title}'s left" overlay={waveEdit} onframe={waveDrawn} />
                   <span class="side-name" aria-hidden="true">L</span>
                 {:else}
-                  <Waveform take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={waveEdit} onframe={waveDrawn} />
+                  <Waveform take={shownTake!} playhead={at} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={waveEdit} onframe={waveDrawn} />
                 {/if}
               </div>
               <div class="rail-row">
@@ -968,12 +1091,12 @@
               </div>
               {#if !timed}{@render sectionStrip()}{/if}
               {#if under === 'sides' && sidesTake}
-                <div class="graph" use:pinch={pinching}>
+                <div class="graph" use:pinch={pinching} onpointerdowncapture={pressed} onpointerupcapture={released}>
                   <Waveform take={sidesTake} channel={1} playhead={at} bind:view look={pictures.look} label="{page.title}'s right" overlay={underEdit} />
                   <span class="side-name" aria-hidden="true">R</span>
                 </div>
               {:else if under === 'spectrogram'}
-                <div class="graph" use:pinch={pinching}>
+                <div class="graph" use:pinch={pinching} onpointerdowncapture={pressed} onpointerupcapture={released}>
                   <Spectrograph
                     take={take!}
                     playhead={at}
@@ -985,7 +1108,7 @@
                   />
                 </div>
               {:else if under === 'scalogram'}
-                <div class="graph" use:pinch={pinching}>
+                <div class="graph" use:pinch={pinching} onpointerdowncapture={pressed} onpointerupcapture={released}>
                   <Scalogram take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s scalogram" overlay={underEdit} />
                 </div>
               {:else if under === 'spectrum'}
@@ -1043,6 +1166,7 @@
                   slices={legend}
                   {selected}
                   onplay={hearSlice}
+                  onchoose={(i) => (selected = i)}
                   onname={(i, name) => editSlice(i, { name })}
                   ontag={(i, t) => {
                     const tags = new Set(legend[i]!.tags);
@@ -1101,7 +1225,7 @@
                         <select
                           aria-label="Fade in curve"
                           value={draft.fadeInCurve ?? 'linear'}
-                          disabled={!spans.some((p) => p.on && p.fadeIn)}
+                          disabled={!compiled.slices.some((p) => p.fadeIn)}
                           onchange={(e) => set({ fadeInCurve: e.currentTarget.value as Curve })}
                         >
                           {#each CURVES as c (c)}<option value={c}>In: {CURVE_NAMES[c]}</option>{/each}
@@ -1109,7 +1233,7 @@
                         <select
                           aria-label="Fade out curve"
                           value={draft.fadeOutCurve ?? 'linear'}
-                          disabled={!spans.some((p) => p.on && p.fadeOut)}
+                          disabled={!compiled.slices.some((p) => p.fadeOut)}
                           onchange={(e) => set({ fadeOutCurve: e.currentTarget.value as Curve })}
                         >
                           {#each CURVES as c (c)}<option value={c}>Out: {CURVE_NAMES[c]}</option>{/each}
@@ -1124,19 +1248,37 @@
                       changed={changed.has('envelope') || changed.has('fadeIn') || changed.has('fadeOut')}
                     >
                       <div class="row points">
-                        {#if point !== undefined && shapePoints[point]}
-                          {@const p = shapePoints[point]!}
-                          <NumberField label="Point dB" min={-120} max={12} step={0.5} value={p.db} onchange={(v) => setPoint(point!, { db: v })} />
-                          <select aria-label="The curve to this point" value={p.curve ?? 'linear'} onchange={(e) => setPoint(point!, { curve: e.currentTarget.value as Curve })}>
+                        {#if point !== undefined && points[point]}
+                          {@const p = points[point]!}
+                          {@const k = point}
+                          <NumberField
+                            label="Point dB"
+                            min={-120}
+                            max={24}
+                            step={0.5}
+                            value={tenth(p.db + gain)}
+                            onchange={(v) => (points = points.map((q, j) => (j === k ? { ...q, db: clampDb(v - gain) } : q)))}
+                          />
+                          <select
+                            aria-label="The curve to this point"
+                            value={p.curve ?? 'linear'}
+                            onchange={(e) => {
+                              const c = e.currentTarget.value as Curve;
+                              points = points.map((q, j) => (j === k ? { at: q.at, db: q.db, ...(c !== 'linear' ? { curve: c } : {}) } : q));
+                            }}
+                          >
                             {#each CURVES as c (c)}<option value={c}>{CURVE_NAMES[c]}</option>{/each}
                           </select>
-                        {:else if chosenFade}
+                        {:else if chosenEdge && sections.parts[chosenEdge.index]}
+                          {@const e = chosenEdge}
+                          {@const db = sections.parts[e.index]![e.which === 'start' ? 'startDb' : 'endDb'] ?? 0}
                           <NumberField
-                            label="{chosenFade.which === 'in' ? 'Fade in' : 'Fade out'} ms"
-                            min={0}
-                            step={0.1}
-                            value={ms(chosenFade.length)}
-                            onchange={(v) => (sections = setFade(sections, frames, chosenFade!.index, chosenFade!.which, toFrames(String(v))))}
+                            label="{e.which === 'start' ? 'Start' : 'End'} dB, −120 silent"
+                            min={-120}
+                            max={24}
+                            step={0.5}
+                            value={db === SILENT ? -120 : tenth(db + gain)}
+                            onchange={(v) => (sections = setEdge(sections, e.index, e.which, v <= -120 ? SILENT : clampDb(v - gain)))}
                           />
                         {:else}
                           <span class="soft note">Tap the level rail: a fade near a slice's ends, a duck between.</span>
@@ -1145,10 +1287,10 @@
                             class="ghost"
                             onclick={() => {
                               chosen = undefined;
-                              setPoints([]);
-                              sections = spans.reduce((s, p) => setFade(setFade(s, frames, p.index, 'in', 0), frames, p.index, 'out', 0), sections);
+                              points = [];
+                              sections = flat(sections);
                             }}
-                            title="Every fade and gain point taken off"
+                            title="Every fade and level point taken off, every edge at full"
                           >
                             Clear
                           </button>{/if}

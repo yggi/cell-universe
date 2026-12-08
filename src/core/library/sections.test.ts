@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SILENT,
   addMark,
+  compileHull,
   editedRecipe,
   hullTap,
   keepWithin,
+  levelled,
   moveMark,
   onSpans,
+  pointsOf,
   removeMark,
   sectionsOf,
-  setFade,
+  setEdge,
+  simplified,
   sliceRecipes,
   spansOf,
+  tidied,
   toggle,
   trimmed,
   trimOf,
@@ -28,13 +34,11 @@ describe("a recording's sections", () => {
     s = addMark(s, 1000, 900, 'end');
     expect(states(s)).toEqual([0, 1, 0]);
     expect(trimOf(s, 1000)).toEqual([100, 900]);
-    // a second from the left lands in the dead lead or the kept middle: a chop either way
     s = addMark(s, 1000, 50, 'start');
     expect(states(s)).toEqual([0, 0, 1, 0]);
     s = addMark(s, 1000, 500, 'start');
     expect(s.marks).toEqual([50, 100, 500, 900]);
     expect(states(s)).toEqual([0, 0, 1, 1, 0]);
-    // a tap on the time rail is a chop
     expect(states(addMark(whole, 1000, 400))).toEqual([1, 1]);
   });
 
@@ -62,25 +66,25 @@ describe("a recording's sections", () => {
     expect(moveMark(s, 1000, 1, 2000).marks).toEqual([300, 999]);
   });
 
-  it('carries the fades with the parts that keep them', () => {
-    let s = setFade(setFade(whole, 1000, 0, 'in', 50), 1000, 0, 'out', 80);
-    s = addMark(s, 1000, 500);
+  it('carries the edges with the parts that keep them, new edges at the hull’s level', () => {
+    let s = setEdge(setEdge(whole, 0, 'start', SILENT), 0, 'end', -6);
+    s = addMark(s, 1000, 500, undefined, -3);
     expect(s.parts).toEqual([
-      { on: true, fadeIn: 50 },
-      { on: true, fadeOut: 80 },
+      { on: true, startDb: SILENT, endDb: -3 },
+      { on: true, startDb: -3, endDb: -6 },
     ]);
-    expect(removeMark(s, 0).parts).toEqual([{ on: true, fadeIn: 50, fadeOut: 80 }]);
-    // a trim keeps the fades on the part that stays
-    expect(addMark(setFade(whole, 1000, 0, 'in', 50), 1000, 100, 'start').parts).toEqual([{ on: false }, { on: true, fadeIn: 50 }]);
-    expect(setFade(s, 1000, 0, 'in', 9999).parts[0]).toEqual({ on: true, fadeIn: 500 });
+    expect(removeMark(s, 0).parts).toEqual([{ on: true, startDb: SILENT, endDb: -6 }]);
+    // a trim keeps the edges on the part that stays: a fade moves with it
+    expect(addMark(setEdge(whole, 0, 'start', SILENT), 1000, 100, 'start').parts).toEqual([{ on: false }, { on: true, startDb: SILENT }]);
   });
 
   it('reads a recipe and the chops a take was seeded with', () => {
     const s = sectionsOf({ start: 100, end: 900, fadeIn: 20 }, 1000, [50, 500]);
     expect(s.marks).toEqual([100, 500, 900]);
     expect(states(s)).toEqual([0, 1, 1, 0]);
-    expect(s.parts[1]).toEqual({ on: true, fadeIn: 20 });
+    expect(s.parts[1]).toEqual({ on: true, startDb: SILENT });
     expect(sectionsOf({}, 1000)).toEqual(whole);
+    expect(pointsOf({ start: 100, end: 900, fadeIn: 20, envelope: [{ at: 50, db: -3 }] }, 1000)).toEqual([{ at: 120, db: -3 }]);
   });
 
   it('is trimmed anew, what the old trim left out brought back on and its marks gone', () => {
@@ -92,23 +96,99 @@ describe("a recording's sections", () => {
     expect(s.marks).toEqual([200, 500]);
     expect(states(s)).toEqual([0, 1, 1]);
   });
+});
 
-  it('makes a recipe while one section is on, and a slice per section when more are', () => {
-    let s = setFade(sectionsOf({ start: 100, end: 900 }, 1000), 1000, 1, 'out', 40);
-    expect(editedRecipe({ gain: -3, fadeIn: 7, start: 1 }, s, 1000)).toEqual({ gain: -3, start: 100, end: 900, fadeOut: 40 });
-    s = addMark(s, 1000, 400);
-    s = addMark(s, 1000, 600);
-    s = toggle(s, 2);
+describe("a recording's hull", () => {
+  it('gives back the recipe it was read from', () => {
+    for (const r of [
+      { start: 100, end: 900, fadeIn: 40, fadeOut: 100 },
+      {
+        envelope: [
+          { at: 200, db: 0 },
+          { at: 500, db: -12 },
+          { at: 800, db: 0 },
+        ],
+      },
+      { start: 100, fadeIn: 50, envelope: [{ at: 600, db: -6 }] },
+    ]) {
+      const s = sectionsOf(r, 1000);
+      expect(editedRecipe({}, s, pointsOf(r, 1000), 1000)).toEqual(r);
+    }
+  });
+
+  it('fades a slice from a silent edge to its first point, and across it when it has none', () => {
+    const s = setEdge(sectionsOf({ start: 100, end: 900 }, 1000), 1, 'start', SILENT);
+    expect(compileHull(s, [{ at: 300, db: 0 }], 1000).slices[0]).toMatchObject({ fadeIn: 200, fadeOut: 0 });
+    expect(compileHull(s, [], 1000).slices[0]).toMatchObject({ fadeIn: 800, fadeOut: 0 });
+    // a level of its own at an edge is a point of the envelope there
+    const e = editedRecipe({}, setEdge(s, 1, 'end', -6), [{ at: 300, db: 0 }], 1000);
+    expect(e).toEqual({
+      start: 100,
+      end: 900,
+      fadeIn: 200,
+      envelope: [
+        { at: 300, db: 0 },
+        { at: 899, db: -6 },
+      ],
+    });
+  });
+
+  it('lets an envelope point go that changes nothing', () => {
+    expect(
+      simplified([
+        { at: 0, db: 0 },
+        { at: 100, db: -5 },
+        { at: 200, db: -10 },
+        { at: 300, db: -10 },
+      ]),
+    ).toEqual([
+      { at: 0, db: 0 },
+      { at: 200, db: -10 },
+    ]);
+    expect(simplified([{ at: 10, db: 0 }])).toEqual([]);
+  });
+
+  it('makes a slice per on section, each with its fades, the envelope whole', () => {
+    let s = sectionsOf({ start: 100, end: 900 }, 1000);
+    s = addMark(addMark(s, 1000, 400), 1000, 600);
+    s = setEdge(toggle(s, 2), 3, 'end', SILENT);
     expect(onSpans(s, 1000).map((p) => [p.from, p.to])).toEqual([
       [100, 400],
       [600, 900],
     ]);
-    expect(editedRecipe({ gain: -3 }, s, 1000)).toEqual({ gain: -3, start: 100, end: 900 });
-    expect(sliceRecipes({ gain: -3, envelope: [{ at: 0, db: -6 }] }, s, 1000, { normalise: true, fadeIn: 5, fadeOut: 10 })).toEqual([
-      { gain: -3, envelope: [{ at: 0, db: -6 }], normalise: true, start: 100, end: 400, fadeIn: 5, fadeOut: 10 },
-      { gain: -3, envelope: [{ at: 0, db: -6 }], normalise: true, start: 600, end: 900, fadeIn: 5, fadeOut: 40 },
+    expect(sliceRecipes({ gain: -3 }, s, [{ at: 800, db: 0 }], 1000, { normalise: true, fadeIn: 5, fadeOut: 10 })).toEqual([
+      { gain: -3, normalise: true, start: 100, end: 400, fadeIn: 5, fadeOut: 10 },
+      { gain: -3, normalise: true, start: 600, end: 900, fadeIn: 5, fadeOut: 100 },
     ]);
     expect(spansOf(s, 1000).map((p) => p.to)).toEqual([100, 400, 600, 900, 1000]);
+  });
+
+  it('tidies away a point on the line between its neighbours, or on top of another', () => {
+    const s = sectionsOf({}, 1000);
+    expect(
+      tidied(
+        s,
+        [
+          { at: 300, db: -6 },
+          { at: 500, db: -6 },
+          { at: 700, db: -6 },
+          { at: 702, db: -3 },
+        ],
+        1000,
+        5,
+      ),
+    ).toEqual([
+      { at: 300, db: -6 },
+      { at: 702, db: -3 },
+    ]);
+    // a fade's knee stays
+    expect(tidied(setEdge(s, 0, 'start', SILENT), [{ at: 200, db: 0 }], 1000, 5)).toEqual([{ at: 200, db: 0 }]);
+  });
+
+  it('draws the take as the hull leaves it', () => {
+    const mono = new Float32Array(10).fill(1);
+    const out = levelled(mono, [{ start: 2, end: 8, fadeIn: 2 }], -6);
+    expect([...out].map((v) => +v.toFixed(2))).toEqual([1, 1, 0, 0.25, 0.5, 0.5, 0.5, 0.5, 1, 1]);
   });
 });
 
@@ -124,36 +204,27 @@ describe('silence left out', () => {
 describe('a tap on the level rail', () => {
   const s = sectionsOf({ start: 100, end: 900 }, 1000);
 
-  it('fades in near a slice’s start and out near its end', () => {
-    const a = hullTap(s, 1000, [], 200);
-    expect(a?.kind === 'fade' && [a.which, a.sections.parts[1]]).toEqual(['in', { on: true, fadeIn: 100 }]);
-    const b = hullTap(s, 1000, [], 850);
-    expect(b?.kind === 'fade' && [b.which, b.sections.parts[1]]).toEqual(['out', { on: true, fadeOut: 50 }]);
+  it('fades in near a slice’s start and out near its end: its edge silent, a point at full where tapped', () => {
+    const a = hullTap(s, [], 1000, 200)!;
+    expect(a.sections.parts[1]).toEqual({ on: true, startDb: SILENT });
+    expect(a.points).toEqual([{ at: 200, db: 0 }]);
+    expect(editedRecipe({}, a.sections, a.points, 1000)).toEqual({ start: 100, end: 900, fadeIn: 100 });
+    const b = hullTap(s, [], 1000, 850)!;
+    expect(b.sections.parts[1]).toEqual({ on: true, endDb: SILENT });
   });
 
-  it('ducks in between, with a point at each end of the slice at full', () => {
-    const d = hullTap(s, 1000, [], 500);
-    expect(d).toEqual({
-      kind: 'duck',
-      envelope: [
-        { at: 100, db: 0 },
-        { at: 500, db: -12 },
-        { at: 900, db: 0 },
-      ],
-      chosen: 1,
-    });
-    // a slice with points already takes one more on the hull, to be dragged
-    if (d?.kind !== 'duck') throw new Error('a duck');
-    const e = hullTap(s, 1000, d.envelope, 650);
-    expect(e?.kind === 'duck' && e.envelope.map((p) => [p.at, p.db])).toEqual([
-      [100, 0],
-      [500, -12],
-      [650, -7.5],
-      [900, 0],
+  it('ducks in between, its edges the anchors at full', () => {
+    const d = hullTap(s, [], 1000, 500)!;
+    expect(d.points).toEqual([{ at: 500, db: -12 }]);
+    expect(d.chosen).toBe(500);
+    expect(editedRecipe({}, d.sections, d.points, 1000).envelope).toEqual([
+      { at: 100, db: 0 },
+      { at: 500, db: -12 },
+      { at: 899, db: 0 },
     ]);
   });
 
   it('does nothing on a dead section', () => {
-    expect(hullTap(s, 1000, [], 50)).toBeUndefined();
+    expect(hullTap(s, [], 1000, 50)).toBeUndefined();
   });
 });
