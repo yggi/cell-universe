@@ -220,11 +220,21 @@ export interface Captured {
   readonly says: string;
   readonly where: string;
   readonly href?: string;
+  /** Kept in this browser alone, before captures were pages (decision 111): forgettable, and keepable as a page. */
+  readonly local?: boolean;
+}
+
+/** One thing a capture would change from what is kept, in words (decision 111). */
+export interface Pending {
+  readonly key: string;
+  readonly label: string;
+  readonly from: string;
+  readonly to: string;
 }
 
 /** A mode a check offers: its word on the button, why it can't run now (a sentence), and what running it does. */
 export interface CheckRun {
-  readonly label?: string;
+  readonly label?: string | ((s: CheckScope, t: CheckTarget) => string);
   readonly blocked?: (s: CheckScope, t: CheckTarget) => string | undefined;
   /** What running it does; none where its result is read as it stands and there is nothing to run. */
   readonly run?: (s: CheckScope, t: CheckTarget) => unknown;
@@ -253,6 +263,8 @@ export interface Check {
   readonly error?: (s: CheckScope, t: CheckTarget) => string | undefined;
   readonly stop?: () => void;
   readonly captured?: (s: CheckScope, t: CheckTarget) => Captured | undefined;
+  /** What a capture would change from what is kept, shown before it is kept (decision 111); none where it would keep nothing. */
+  readonly pending?: (s: CheckScope, t: CheckTarget) => readonly Pending[] | undefined;
   /** What it kept forgotten, where it is this browser's to forget. */
   readonly forget?: (s: CheckScope, t: CheckTarget) => unknown;
   /** About how long a mode takes, ms, where it is long enough to say. */

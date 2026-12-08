@@ -19,6 +19,7 @@
   import Verdict from './Verdict.svelte';
   import ViewHead from './ViewHead.svelte';
   import Bar from '../ui/Bar.svelte';
+  import Delta from '../ui/Delta.svelte';
   import Dot from '../ui/Dot.svelte';
   import Meter from '../ui/Meter.svelte';
   import Pill from '../ui/Pill.svelte';
@@ -73,7 +74,11 @@
 
   const MODES: readonly { id: CheckMode; label: string; about: string }[] = [
     { id: 'evaluate', label: 'Evaluate', about: 'See what is going on: each check run on what is plugged in now, nothing kept.' },
-    { id: 'capture', label: 'Capture', about: 'Keep what was evaluated as what should be: on the setup’s page where it belongs there, else in this browser.' },
+    {
+      id: 'capture',
+      label: 'Capture',
+      about: 'Keep what was evaluated as what should be, on pages beside the setup’s and each device’s: what it would change is shown before it is kept, and Undo takes it back.',
+    },
     { id: 'verify', label: 'Verify', about: 'Compare what is with what was kept. Verify all runs every check in order and stops at the first that warns.' },
   ];
   const tabs = $derived(
@@ -88,7 +93,10 @@
   const TONE: Record<CheckResult['verdict'], Tone> = { clear: 'ok', look: 'look', warn: 'warn', blocked: 'warn' };
   const toneOf = (r: Row): Tone => (runningOf(r) ? 'live' : results.get(r.id) ? TONE[results.get(r.id)!.verdict] : 'off');
   const firstLine = (r: Row) => results.get(r.id)?.lines[0]?.says ?? (offered(r) ? (blockedOf(r) ?? 'Not run yet.') : 'Not offered in this mode.');
-  const labelOf = (r: Row, m: CheckMode = mode) => offered(r, m)?.label ?? MODES.find((x) => x.id === m)!.label;
+  const labelOf = (r: Row, m: CheckMode = mode) => {
+    const l = offered(r, m)?.label;
+    return (typeof l === 'function' ? l(scope, r.target) : l) ?? MODES.find((x) => x.id === m)!.label;
+  };
   const when = (at: string | undefined) => {
     if (!at) return '';
     const s = (Date.now() - Date.parse(at)) / 1000;
@@ -211,7 +219,7 @@
           {:else if c.id === 'act'}
             <span class="acts">
               {#if !k || !blockedOf(r, 'capture')}{@render act(r, 'capture')}{/if}
-              {#if k && r.check.forget}<button
+              {#if k?.local && r.check.forget}<button
                   class="ghost small-btn"
                   disabled={busy}
                   title="Forget what it kept in this browser"
@@ -250,6 +258,7 @@
       {@const kept = captures.get(chosen.id)}
       {@const est = chosen.check.estimateMs?.(scope, chosen.target, mode)}
       {@const Detail = chosen.check.detail}
+      {@const pending = chosen.check.pending?.(scope, chosen.target)}
       <aside class="detail" aria-label="The check chosen">
         <Section
           title={chosen.target.key === 'setup' || chosen.target.label === chosen.check.label ? chosen.check.label : `${chosen.check.label} · ${chosen.target.label}`}
@@ -271,6 +280,12 @@
               <span class="cell-ui-caps">Kept</span>
               {kept.says}{kept.at ? `, ${when(kept.at)}` : ''}, in {#if kept.href}<a href={kept.href}>{kept.where}</a>{:else}{kept.where}{/if}.
             </p>
+          {/if}
+          {#if mode === 'capture' && pending?.length}
+            <div class="pending">
+              <span class="cell-ui-caps">A capture would change</span>
+              <Delta rows={pending} label="What a capture changes" />
+            </div>
           {/if}
           {#if Detail}<Detail {scope} target={chosen.target} {mode} />{/if}
         </Section>
@@ -319,6 +334,12 @@
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+  .pending {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cell-ui-space-2);
+    margin: var(--cell-ui-space-3) 0;
   }
   .where {
     display: block;

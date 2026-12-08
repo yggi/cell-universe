@@ -215,6 +215,15 @@ try {
   await tab('Capture').click();
   await row('Audio routes').click();
   await detail.getByLabel("The setup's title").fill('Probed');
+  // what it would change shown before it is kept (decision 111): a new setup, its two routes, where each device is heard
+  const delta = detail.getByRole('table', { name: 'What a capture changes' });
+  await delta.waitFor({ timeout: 5000 });
+  const changes = await delta.locator('tr').allInnerTexts();
+  expect(
+    changes.some((r) => /A new setup/.test(r) && /Probed/.test(r)) && changes.some((r) => /^2 routes/.test(r)) && changes.some((r) => /Circuit Tracks heard on/.test(r)),
+    `the capture's changes shown first:\n${changes.join('\n')}`,
+  );
+  await shot(page, '4-before-capture');
   await detail.getByRole('button', { name: 'Capture', exact: true }).click();
   await page.waitForURL(/#\/checks\/setups\/probed/, { timeout: 10000 });
   const text = await page.evaluate(async () => {
@@ -222,12 +231,21 @@ try {
     return (await (await dir.getFileHandle('probed.md')).getFile()).text();
   });
   expect(/routes:/.test(text) && /in: input-1/.test(text) && /out: aux-1/.test(text), `the routes on the page:\n${text}`);
+  // the map a page beside the setup's (decision 111)
+  const map = await page.evaluate(async () => {
+    const dir = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups')).getDirectoryHandle('probed');
+    return (await (await dir.getFileHandle('routing.md')).getFile()).text();
+  });
+  expect(
+    /^format: routing-map@1$/m.test(map) && /^setup: .*\[\[setups\/probed\]\]/m.test(map) && /^heard:$/m.test(map) && /^sends:$/m.test(map),
+    `the routing map's page:\n${map}`,
+  );
   await row('Audio routes').waitFor({ timeout: 10000 });
   const kept = await row('Audio routes').innerText();
-  expect(/heard/.test(kept) && /this browser/.test(kept), `the capture in the table: ${kept}`);
+  expect(/heard/.test(kept) && /Probed · routing/.test(kept), `the capture in the table, on its page: ${kept}`);
   const conn = await row('Devices and wires').innerText();
   expect(/2 devices, 2 routes/.test(conn) && /its page/.test(conn), `the setup's page as the connection's capture: ${conn}`);
-  await shot(page, '4-captures');
+  await shot(page, '5-captures');
 
   step('verified against the capture');
   await tab('Verify').click();

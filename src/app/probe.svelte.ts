@@ -3,7 +3,7 @@
 // mixer set too, its strips heard one by one, its sends raised one at a time and its faders pulled under them. The steps
 // are core's (`src/core/checks/probe.ts`); here they are sent, played and heard. The mixer's settings are asked for once,
 // as every device's are (decision 073); a send the probe raised that runs away is lowered at once by the feedback guard.
-// What it finds is kept in this browser by setup, for a later verify, and proposed as the setup's routes.
+// What it finds is kept on a page beside the setup's (decision 111), for a later verify, and proposed as the setup's routes.
 import {
   BEFORE_MS,
   copiesOf,
@@ -27,9 +27,11 @@ import {
   silenceOf,
   silentValues,
   tracksOf,
+  routingDifferences,
   type CheckLine,
   type CheckResult,
   type DevicePage,
+  type Difference,
   type MixerSpec,
   type OpenedInput,
   type Observation,
@@ -46,7 +48,10 @@ import { openListening, type Listening } from '../web/recorder/listening';
 import { deviceTargets } from './device-targets';
 import { devices } from './devices.svelte';
 import { channelsSet } from './drivers/channels';
+import { keptMap, mapFile, tapWords } from './captures';
+import { change } from './changes.svelte';
 import { keepJson, keptJson } from './kept';
+import { session } from './session.svelte';
 import { hold } from './player';
 import { setups, type SetupShape } from './setups.svelte';
 import type { AuditionTarget } from './targets.svelte';
@@ -76,11 +81,12 @@ export interface Mixer {
   readonly channel: number;
 }
 
-/** A probe kept for a setup: its map, the taps it heard on, when. */
+/** A probe kept for a setup: its map, the taps it heard on, when; on a page beside the setup's (decision 111), or in this browser. */
 export interface KeptProbe {
   readonly map: RoutingMap;
   readonly taps: readonly ProbeTap[];
   readonly at: string;
+  readonly where?: 'page' | 'browser';
 }
 
 /** Whether audio can pass through a device: a jack of its, not its USB, that takes audio in. */
@@ -172,8 +178,7 @@ class Probe {
     return probeMs(inputSteps(m?.spec, sources), play) + (m ? m.spec.sends.length * 2 * (play + SETTLE_MS) : 0);
   }
 
-  /** The probe kept for a setup (or for what is plugged in), if any. */
-  /** The map kept for a setup forgotten (decision 109): its verify has nothing to verify against until the next capture. */
+  /** What is kept in this browser for a setup forgotten (decision 109); a page is the library's, taken away as any page is. */
   forget(setup?: SetupPage): void {
     keepJson(keyOf(setup), undefined);
     this.keeps++;
@@ -181,10 +186,21 @@ class Probe {
   /** Bumped when what is kept changes, so what reads it follows. */
   keeps = $state(0);
 
+  /** The probe kept for a setup: its page beside the setup's (decision 111), else what this browser kept before there were pages. */
   kept(setup?: SetupPage): KeptProbe | undefined {
-    void this.keeps;
+    void [this.keeps, session.library];
+    const page = setup && keptMap(setup.name);
+    if (page) return { map: page.map, taps: page.taps, at: page.captured, where: 'page' };
+    return this.#browser(setup);
+  }
+  #browser(setup?: SetupPage): KeptProbe | undefined {
     const v = keptJson(keyOf(setup));
-    return v && typeof v === 'object' && 'map' in v && 'taps' in v ? (v as KeptProbe) : undefined;
+    return v && typeof v === 'object' && 'map' in v && 'taps' in v ? { ...(v as KeptProbe), where: 'browser' } : undefined;
+  }
+  /** A map kept in this browser alone, before there were pages, which a capture can keep as one. */
+  unpaged(setup?: SetupPage): KeptProbe | undefined {
+    void [this.keeps, session.library];
+    return setup && keptMap(setup.name) ? undefined : this.#browser(setup);
   }
 
   stop() {
@@ -449,25 +465,58 @@ class Probe {
     return { tag: step.tag, source: source.id, heard };
   }
 
-  /** The last probe kept for its setup, for a verify, and its routes added to the setup's page (one change, one Undo), or a new setup saved with them. */
+  /** What a capture would change from the map kept beside the setup (decision 111), before it is kept; none with nothing to keep. */
+  pending(setup: SetupPage | undefined, title?: string): Difference[] | undefined {
+    void [this.keeps, session.library];
+    const fresh = this.map && this.of === (setup?.name ?? 'plugged');
+    const from = fresh ? { map: this.map!, taps: this.taps } : this.unpaged(setup);
+    if (!from) return undefined;
+    const was = setup ? keptMap(setup.name) : undefined;
+    const rows = routingDifferences(was?.map, from.map, { tap: tapWords(from.taps, was?.taps ?? []), title: (n) => setups.title(n) });
+    const routes = fresh ? this.proposals : [];
+    const ways = routes.map((r) => `${setups.title(r.from)} → ${setups.title(r.to)}`).join(', ');
+    return [
+      ...(setup ? [] : [{ key: 'setup', label: 'A new setup', from: '—', to: title ?? 'Probed' }]),
+      ...(routes.length ? [{ key: 'routes', label: routes.length === 1 ? 'A route' : `${routes.length} routes`, from: '—', to: ways }] : []),
+      ...rows,
+    ];
+  }
+
+  /**
+   * The last probe (or, with none of this setup's, the map this browser kept) kept as the setup's routing map, a page
+   * beside its own (decision 111), with the routes it found added to the setup: one change, one Undo. With no setup page,
+   * a new setup is saved with them and its map beside it, the same change.
+   */
   async capture(setup: SetupPage | undefined, title?: string): Promise<string | undefined> {
-    if (!this.map) return undefined;
-    keepJson(keyOf(setup), { map: this.map, taps: this.taps, at: new Date().toISOString() } satisfies KeptProbe);
+    const fresh = this.map && this.of === (setup?.name ?? 'plugged');
+    const from = fresh ? { map: this.map!, taps: this.taps } : this.unpaged(setup);
+    if (!from) return undefined;
+    const captured = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    const routes = fresh ? this.proposals : [];
+    let name: string | undefined;
+    const ok = await change('Capturing the routing…', async () => {
+      if (setup) {
+        const write = [mapFile({ setup: setup.name, title: setup.title, ...from, captured })];
+        if (routes.length) {
+          const r = setups.routesAdded(setup, routes).rule(await session.textOf(setup.name));
+          if ('problem' in r) throw new Error(`${setup.title}: ${r.problem}`);
+          write.push({ path: `${setup.name}.md`, data: r.text });
+        }
+        name = setup.name;
+        return { say: `Kept ${setup.title}'s routing${routes.length ? `, and added ${routes.length} route${routes.length === 1 ? '' : 's'}` : ''}.`, write };
+      }
+      const now: SetupShape = setups.current();
+      const t = title ?? 'Probed';
+      const saved = setups.saved(t, { ...now, routes: [...now.routes, ...routes] });
+      name = saved.name;
+      return { say: `Saved ${t} with its routing.`, write: [saved.file, mapFile({ setup: saved.name, title: t, ...from, captured })] };
+    });
+    if (!ok || !name) return undefined;
+    // kept on its page now: the browser's copy goes
+    keepJson(keyOf(setup), undefined);
     this.keeps++;
-    if (setup) {
-      if (this.proposals.length) await setups.addRoutes(setup, this.proposals);
-      this.proposals = [];
-      return setup.name;
-    }
-    const now: SetupShape = setups.current();
-    const shape = { ...now, routes: [...now.routes, ...this.proposals] };
-    const name = await setups.save(title ?? 'Probed', shape);
-    if (name) {
-      // kept under the new page's name too, so its verify finds it
-      keepJson(`probe.${name}`, keptJson(keyOf(undefined)));
-      this.proposals = [];
-      this.of = name;
-    }
+    if (fresh) this.proposals = [];
+    this.of = name;
     return name;
   }
 }

@@ -181,9 +181,31 @@ try {
   expect(true, `kept as its latency, ${late} ms (decision 106)`);
   await shot(page, '1-synth');
 
-  step('captured; CC 74 broken; verify warns');
+  step('captured, what it changes shown first, kept on a page beside the device; CC 74 broken; verify warns');
+  const delta = await page
+    .getByRole('table', { name: /What a capture changes/ })
+    .locator('tr')
+    .allInnerTexts();
+  expect(
+    delta.some((r) => /Sounds on channel/.test(r) && /3/.test(r)),
+    `what a capture changes (decision 111):\n${delta.join('\n')}`,
+  );
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await page.getByRole('button', { name: 'Captured' }).waitFor({ timeout: 5000 });
+  const profile = await page.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
+    for await (const [, h] of dir.entries())
+      if (h.kind === 'directory')
+        try {
+          const t = await (await (await h.getFileHandle('profile.md')).getFile()).text();
+          if (t.includes('Probe Synth')) return t;
+        } catch {
+          // not this one
+        }
+    return '';
+  });
+  expect(/^format: device-profile@1$/m.test(profile) && /^midi-channels: \[3\]$/m.test(profile) && /^as: synthesizer$/m.test(profile), `the profile's page:\n${profile}`);
+  await page.getByText('its profile page').waitFor({ timeout: 5000 });
   await page.evaluate(() => (window.__synth.broken = true));
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
   await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
