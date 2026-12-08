@@ -8,7 +8,9 @@
  *   take; the ring runs on after the last.
  * - **direct**: one take from now until stopped or its length, nothing let go, each slice that starts in it a cut.
  *
- * Every frame is named by its place since the input opened (decision 086). Pure: blocks in, writes and slices out.
+ * Paused (decision 108), it holds the ring as it is: blocks pass it by, nothing goes in, nothing is found or let go,
+ * until it is let go or armed. Every frame is named by its place since the input opened (decision 086), a paused one
+ * not counted. Pure: blocks in, writes and slices out.
  */
 
 import { RollingBuffer, ROLLING_DEFAULTS, type FrameSpan } from './rolling';
@@ -77,6 +79,8 @@ export class Sampler {
   private readonly spot: TakeMachine;
   private settings: TakeSettings;
   mode: SamplerMode = 'preview';
+  /** Holding the ring: what comes in passes it by (decision 108). */
+  paused = false;
   /** Frames of margin either side of an armed slice and of a slice kept by hand. */
   margin: number;
   readonly slices: SliceSeen[] = [];
@@ -118,6 +122,7 @@ export class Sampler {
    */
   setMode(mode: SamplerMode): SamplerWrite[] {
     const next: SamplerMode = mode === 'armed' && this.settings.trigger === null ? 'direct' : mode;
+    if (next !== 'preview') this.paused = false;
     if (next === this.mode && !(next === 'direct' && !this.writing)) return [];
     const writes: SamplerWrite[] = [];
     if (this.writing) this.finish(writes, this.ring.end, 'disarm');
@@ -134,7 +139,14 @@ export class Sampler {
     return writes;
   }
 
+  /** The ring held, or let go on: only while previewing, a take under way is never paused. */
+  pause(on: boolean): boolean {
+    this.paused = on && this.mode === 'preview' && !this.writing;
+    return this.paused;
+  }
+
   push(block: readonly Float32Array[]): SamplerStep {
+    if (this.paused) return { writes: [], state: this.state, changed: false };
     const writes: SamplerWrite[] = [];
     this.ring.push(block);
     const step = this.spot.push(block);

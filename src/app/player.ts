@@ -111,7 +111,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     recordings.reduce((m, r) => Math.max(m, r.duration), 0),
   );
   const seconds = lap && lap > 0 ? lap : last;
-  let loop = playback.loop && seconds > 0;
+  let loop = !!said.loop && seconds > 0;
   let next = 0;
   let laps = 0;
   const browser = recordings.length > 0 || parts.some((p) => !p.output && p.notes.length);
@@ -227,7 +227,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
       bus?.disconnect(); // what was already scheduled plays on into nothing and ends
     },
   };
-  playback.begin({ key: said.key ?? `notes:${Math.random()}`, title: said.title ?? 'A score', kind: said.kind ?? 'notes', seconds, ...pickSaid(said) }, handle);
+  playback.begin({ key: said.key ?? `notes:${Math.random()}`, title: said.title ?? 'A score', kind: said.kind ?? 'notes', seconds, ...pickSaid(said) }, handle, loop);
   return handle;
 }
 

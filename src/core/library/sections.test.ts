@@ -18,6 +18,8 @@ import {
   spansOf,
   tidied,
   toggle,
+  timeTap,
+  zoneOf,
   trimmed,
   trimOf,
   whole,
@@ -226,5 +228,34 @@ describe('a tap on the level rail', () => {
 
   it('does nothing on a dead section', () => {
     expect(hullTap(s, [], 1000, 50)).toBeUndefined();
+  });
+});
+
+describe('a tap on the time rail', () => {
+  it('trims near the ends and chops between, as the level rail fades and ducks', () => {
+    const s = whole;
+    expect(timeTap(s, 1000, 100)).toEqual({ marks: [100], parts: [{ on: false }, { on: true }] });
+    expect(timeTap(s, 1000, 900)).toEqual({ marks: [900], parts: [{ on: true }, { on: false }] });
+    expect(timeTap(s, 1000, 500)).toEqual({ marks: [500], parts: [{ on: true }, { on: true }] });
+    expect(zoneOf(0, 1000, 250)).toBe('start');
+    expect(zoneOf(0, 1000, 260)).toBe('between');
+    expect(zoneOf(0, 1000, 750)).toBe('end');
+  });
+
+  it('moves a trim in its zone, widens it from outside, and chops past a chop near an end', () => {
+    const t = sectionsOf({ start: 100, end: 900 }, 1000);
+    expect(trimOf(timeTap(t, 1000, 200), 1000)).toEqual([200, 900]);
+    expect(trimOf(timeTap(t, 1000, 50), 1000)).toEqual([50, 900]);
+    expect(trimOf(timeTap(t, 1000, 950), 1000)).toEqual([100, 950]);
+    const c = timeTap(timeTap(t, 1000, 150 + 300), 1000, 150);
+    expect(trimOf(c, 1000)).toEqual([150, 900]);
+    const chopped = addMark(t, 1000, 200);
+    expect(timeTap(chopped, 1000, 250).marks).toEqual([100, 200, 250, 900]);
+  });
+
+  it('does nothing at an end or on a mark', () => {
+    const t = sectionsOf({ start: 100, end: 900 }, 1000);
+    expect(timeTap(t, 1000, 0)).toBe(t);
+    expect(timeTap(t, 1000, 100)).toBe(t);
   });
 });

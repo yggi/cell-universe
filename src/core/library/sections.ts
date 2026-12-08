@@ -298,6 +298,38 @@ export function sliceRecipes(draft: Recipe, s: Sections, points: readonly Envelo
 export const DUCK_DB = -12;
 
 /**
+ * The share of a span either end of which a tap on a rail acts on that end (decisions 100, 104 and 108): a fade on the
+ * level rail, a trim on the time rail; in between, a duck or a chop.
+ */
+export const EDGE_NEAR = 0.25;
+
+/** Where a frame falls in `[from, to)` as a rail's tap reads it: in its first `near` of it, its last, or between. */
+export function zoneOf(from: number, to: number, at: number, near = EDGE_NEAR): 'start' | 'between' | 'end' {
+  const n = to - from;
+  if (at - from <= n * near) return 'start';
+  if (to - at <= n * near) return 'end';
+  return 'between';
+}
+
+/**
+ * A tap on the time rail at a frame (decision 108), as the level rail's: near the trim's start (its first `near`, and no
+ * chop before it) the trim's start moved there, near its end its end, outside it the trim widened to it, in between a
+ * chop with its edges at `level` dB. Nothing at an end or on a mark.
+ */
+export function timeTap(s: Sections, frames: number, at: number, level = 0, near = EDGE_NEAR): Sections {
+  const f = Math.round(at);
+  if (f <= 0 || f >= frames || s.marks.includes(f)) return s;
+  const [a, b] = trimOf(s, frames) ?? [0, frames];
+  if (f < a) return trimmed(s, frames, f, b);
+  if (f > b) return trimmed(s, frames, a, f);
+  const inner = s.marks.filter((m) => m > a && m < b);
+  const z = zoneOf(a, b, f, near);
+  if (z === 'start' && !inner.some((m) => m < f)) return trimmed(s, frames, f, b);
+  if (z === 'end' && !inner.some((m) => m > f)) return trimmed(s, frames, a, f);
+  return addMark(s, frames, f, undefined, level);
+}
+
+/**
  * A tap on the level rail at a frame: near a slice's start (its first `near` of it) a fade in, its start edge silent
  * and a point at the hull's level where tapped; near its end a fade out alike; in between a duck, a point `DUCK_DB`
  * below the hull, its edges the anchors. Nothing on a dead section. The point made is `chosen`, by its frame.
@@ -307,16 +339,16 @@ export function hullTap(
   points: readonly EnvelopePoint[],
   frames: number,
   at: number,
-  near = 0.25,
+  near = EDGE_NEAR,
 ): { sections: Sections; points: EnvelopePoint[]; chosen: number } | undefined {
   const f = Math.round(at);
   const span = onSpans(s, frames).find((p) => f >= p.from && f < p.to);
   if (!span || f <= span.from || f >= span.to - 1) return undefined;
   const level = tenth(envelopeAt(compileHull(s, points, frames).envelope, f));
-  const n = span.to - span.from;
   const add = (db: number) => [...points.filter((p) => p.at !== f), { at: f, db }].sort((a, b) => a.at - b.at);
-  if (f - span.from <= n * near) return { sections: setEdge(s, span.index, 'start', SILENT), points: add(level), chosen: f };
-  if (span.to - f <= n * near) return { sections: setEdge(s, span.index, 'end', SILENT), points: add(level), chosen: f };
+  const z = zoneOf(span.from, span.to, f, near);
+  if (z === 'start') return { sections: setEdge(s, span.index, 'start', SILENT), points: add(level), chosen: f };
+  if (z === 'end') return { sections: setEdge(s, span.index, 'end', SILENT), points: add(level), chosen: f };
   return { sections: s, points: add(Math.max(-120, level + DUCK_DB)), chosen: f };
 }
 

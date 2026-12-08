@@ -20,6 +20,7 @@
   // Seconds throughout, on the pictures' view.
   import { nudgeOf } from './keys';
   import { timeScale } from './scale';
+  import RailHints from './RailHints.svelte';
 
   let {
     view,
@@ -95,11 +96,7 @@
   {#each slices as [a, b], i (i)}
     {@const x0 = Math.max(0, px(a))}
     {@const x1 = Math.min(width, px(b))}
-    {#if x1 - x0 > 200}
-      <span class="hints" aria-hidden="true" style:left="{x0}px" style:width="{x1 - x0}px"><i>fade in</i><i>gain</i><i>fade out</i></span>
-    {:else if x1 - x0 > 100}
-      <span class="hints" aria-hidden="true" style:left="{x0}px" style:width="{x1 - x0}px"><i>level</i></span>
-    {/if}
+    <RailHints {x0} {x1} words={['fade in', 'duck', 'fade out']} one="level" />
   {/each}
   {#each points as p, i (p.key)}
     {@const x = px(p.at) + (p.side === 'start' ? -9 : p.side === 'end' ? 9 : 0)}
@@ -160,22 +157,6 @@
     user-select: none;
     background: var(--cell-ui-panel, var(--cell-ui-field));
     border-bottom: 1px solid var(--cell-ui-line);
-  }
-  .hints {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    /* clear of an edge's point at either end */
-    padding: 0 24px;
-    pointer-events: none;
-    font: 500 10px/1 var(--cell-ui-sans);
-    color: var(--cell-ui-faint);
-  }
-  .hints i {
-    font-style: normal;
   }
   .word {
     position: absolute;

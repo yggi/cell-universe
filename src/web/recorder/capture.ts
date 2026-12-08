@@ -21,6 +21,10 @@ export interface Capture {
   mode(mode: SamplerMode, format: WavFormat, arming: number): void;
   /** A slice still in the rolling buffer kept by hand, as a take. */
   keep(slice: number, format: WavFormat): void;
+  /** The ring held as it is, or let go on (decision 108). */
+  pause(on: boolean): void;
+  /** A slice copied out of the ring while it is chosen, or let go (its limbo, decision 108). */
+  hold(slice: number, on: boolean): void;
   /** A slice's frames, its margin with them, to be heard; or why not. */
   hear(slice: number): Promise<Float32Array[] | { readonly problem: string }>;
   /** The input heard on the output at `volume` (0 to 1), or not: through the audio graph, never the page. */
@@ -79,6 +83,8 @@ export async function openCapture(o: CaptureOptions): Promise<Capture> {
       set: (settings, margin) => send({ type: 'settings', settings, margin }),
       mode: (mode, format, arming) => send({ type: 'mode', mode, format, arming }),
       keep: (slice, format) => send({ type: 'keep', slice, format }),
+      pause: (on) => send({ type: 'pause', on }),
+      hold: (slice, on) => send({ type: 'hold', slice, on }),
       hear: (slice) =>
         new Promise((resolve) => {
           const ask = ++asks;

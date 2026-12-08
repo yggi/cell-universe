@@ -70,6 +70,19 @@ let input = new PeakMaker(0, false);
 let lastPost = 0;
 let arming = 0;
 let slicesChanged = true;
+/** Slices copied out of the ring while chosen (decision 108): heard and kept from here once the ring lets them go. */
+const held = new Map<number, { readonly from: number; readonly data: Float32Array[]; readonly trigger: number }>();
+
+/** A slice's frames with its margin: from the ring while it holds them, else from what was held. */
+function framesOf(id: number): { readonly from: number; readonly data: Float32Array[]; readonly trigger: number } | { readonly problem: string } {
+  const s = sampler;
+  const slice = s?.slices.find((x) => x.id === id);
+  if (s && slice) {
+    const got = s.hand(slice.from, slice.to);
+    if (!('problem' in got)) return { ...got, trigger: slice.trigger };
+  }
+  return held.get(id) ?? { problem: slice ? 'it has left the rolling buffer' : 'it is no longer remembered' };
+}
 
 const fileName = () => `take-${new Date().toISOString().replace(/[:.]/g, '-')}.wav`;
 
@@ -120,6 +133,7 @@ function state(): void {
     type: 'state',
     state: s.state,
     mode: s.mode,
+    paused: s.paused,
     frame: s.ring.end,
     arming,
     ring: { start: s.ring.start, end: s.ring.end, capacity: s.ring.capacity },
@@ -133,6 +147,7 @@ function state(): void {
 
 async function block(data: Float32Array[]): Promise<void> {
   if (!sampler) return;
+  if (sampler.paused) return; // the ring held: the page's scope and meter read the input's own tap
   input.add(data);
   const step = sampler.push(data);
   slicesChanged ||= step.changed;
@@ -144,14 +159,12 @@ async function block(data: Float32Array[]): Promise<void> {
 /** A slice kept by hand: its frames, its margin with them, from the ring into a take's file of its own. */
 async function keep(id: number): Promise<void> {
   const s = sampler!;
-  const slice = s.slices.find((x) => x.id === id);
-  if (!slice) return post({ type: 'error', message: 'That slice is no longer remembered.' });
-  const got = s.hand(slice.from, slice.to);
+  const got = framesOf(id);
   if ('problem' in got) return post({ type: 'error', message: `The slice was not kept: ${got.problem}.` });
   const take = s.nextTake();
   const t: Writing = {
     file: await WavFile.open(TAKES_DIR, fileName(), format, channels, rate),
-    trigger: slice.trigger,
+    trigger: got.trigger,
     from: got.from,
     direct: false,
     peaks: new PeakMaker(0, true),
@@ -159,6 +172,7 @@ async function keep(id: number): Promise<void> {
   t.file.append(got.data);
   t.peaks.add(got.data);
   s.keptByHand(id, take);
+  held.delete(id);
   closeTake(take, t, 'hand', []);
   slicesChanged = true;
   state();
@@ -199,15 +213,31 @@ onmessage = (e: MessageEvent<ToRecorder>) => {
       });
     else if (m.type === 'hear')
       then(() => {
+        const got = framesOf(m.slice);
+        if ('problem' in got) post({ type: 'heard', ask: m.ask, problem: got.problem });
+        // a copy, so what is held stays whole
+        else {
+          const data = got.data.map((d) => d.slice());
+          post(
+            { type: 'heard', ask: m.ask, data },
+            data.map((d) => d.buffer),
+          );
+        }
+      });
+    else if (m.type === 'pause')
+      then(() => {
+        sampler?.pause(m.on);
+        slicesChanged = true;
+        if (sampler) state();
+      });
+    else if (m.type === 'hold')
+      then(() => {
+        if (!m.on) return void held.delete(m.slice);
         const s = sampler;
         const slice = s?.slices.find((x) => x.id === m.slice);
-        const got = s && slice ? s.hand(slice.from, slice.to) : { problem: 'it is no longer remembered' };
-        if ('problem' in got) post({ type: 'heard', ask: m.ask, problem: got.problem });
-        else
-          post(
-            { type: 'heard', ask: m.ask, data: got.data },
-            got.data.map((d) => d.buffer),
-          );
+        if (!s || !slice || slice.to === undefined || held.has(m.slice)) return;
+        const got = s.hand(slice.from, slice.to);
+        if (!('problem' in got)) held.set(m.slice, { ...got, trigger: slice.trigger });
       });
     else if (m.type === 'stop')
       // the worker closes even when a step before failed, so it never outlives its capture

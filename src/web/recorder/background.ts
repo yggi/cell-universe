@@ -3,6 +3,7 @@
 // moment 250 ms ahead, read from its clock, so the tracks of different devices begin together (within a render quantum
 // and each device's own input latency, which no browser reports; they drift apart by their clocks over a long take).
 
+import { analyserTap, type Tap } from '@yggi/cell-ui/web';
 import { longestSeconds, type TrackSpec, type WavFormat } from '../../core';
 import { openRecordInput, type RecordInput } from './input';
 import type { BackgroundFile, FromBackground, ToBackground } from './background.worker';
@@ -22,6 +23,8 @@ export interface OpenedInput {
   readonly channels: number;
   readonly rate: number;
   readonly tracks: readonly TrackSpec[];
+  /** Its live samples, each channel's, for a scope and a meter on the page (decision 108). */
+  readonly tap: Tap;
 }
 
 export interface Background {
@@ -47,6 +50,7 @@ export interface BackgroundOptions {
 export async function startBackground(o: BackgroundOptions): Promise<Background> {
   const opened: RecordInput[] = [];
   const workers: Worker[] = [];
+  const taps: (Tap & { stop(): void })[] = [];
   try {
     for (const i of o.inputs) opened.push(await openRecordInput({ channels: o.channels, ...(i.deviceId ? { deviceId: i.deviceId } : {}) }));
     for (const input of opened) await input.context.resume();
@@ -87,7 +91,9 @@ export async function startBackground(o: BackgroundOptions): Promise<Background>
         prefix: `${o.prefix}_${k + 1}`,
       };
       worker.postMessage(init, [input.audio]);
-      return { label: input.label, ...(input.deviceId ? { deviceId: input.deviceId } : {}), channels: input.channels, rate, tracks };
+      const tap = analyserTap(input.source, input.channels);
+      taps.push(tap);
+      return { label: input.label, ...(input.deviceId ? { deviceId: input.deviceId } : {}), channels: input.channels, rate, tracks, tap };
     });
     return {
       inputs,
@@ -96,6 +102,7 @@ export async function startBackground(o: BackgroundOptions): Promise<Background>
         for (const w of workers) w.postMessage({ type: 'stop' } satisfies ToBackground);
         const files = await Promise.all(done);
         for (const w of workers) w.terminate();
+        for (const t of taps) t.stop();
         for (const input of opened) input.close();
         return files;
       },
@@ -105,6 +112,40 @@ export async function startBackground(o: BackgroundOptions): Promise<Background>
     for (const input of opened) input.close();
     throw error;
   }
+}
+
+/** Inputs opened and only listened to (decision 108): each one's live samples for its lanes, nothing written. */
+export interface Previewing {
+  readonly inputs: readonly (Omit<OpenedInput, 'tracks'> & { readonly tracks?: undefined })[];
+  close(): void;
+}
+
+/** The inputs asked for opened to be seen before anything is recorded: their channels on the page, by a tap each. */
+export async function previewInputs(o: { readonly inputs: readonly { readonly deviceId?: string }[]; readonly channels: number }): Promise<Previewing> {
+  const opened: RecordInput[] = [];
+  try {
+    for (const i of o.inputs) opened.push(await openRecordInput({ channels: o.channels, ...(i.deviceId ? { deviceId: i.deviceId } : {}) }));
+    for (const input of opened) await input.context.resume();
+  } catch (error) {
+    for (const input of opened) input.close();
+    throw error;
+  }
+  const taps = opened.map((input) => analyserTap(input.source, input.channels));
+  // the worklet's blocks are not wanted: its port let go, so nothing piles up
+  for (const input of opened) input.audio.close();
+  return {
+    inputs: opened.map((input, k) => ({
+      label: input.label,
+      ...(input.deviceId ? { deviceId: input.deviceId } : {}),
+      channels: input.channels,
+      rate: input.context.sampleRate,
+      tap: taps[k]!,
+    })),
+    close() {
+      for (const t of taps) t.stop();
+      for (const input of opened) input.close();
+    },
+  };
 }
 
 /** Files a background recording left in OPFS: unsaved, or a crashed tab's; each with its size. */

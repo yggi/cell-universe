@@ -36,6 +36,7 @@ import { devices } from './devices.svelte';
 import { clocks } from './clock.svelte';
 import { play, stop } from './audio';
 import { remove, retitle } from './pages.svelte';
+import { dialogs } from './dialogs.svelte';
 import { changes, type By } from './changes.svelte';
 import { now, session } from './session.svelte';
 import { fileOf } from './page-file';
@@ -64,8 +65,14 @@ export interface LiveTake {
 /** How the recorder stands: previewing, armed to keep a take on each trigger, or recording directly. */
 export type Mode = SamplerMode;
 
-/** How a slice stands in the rolling buffer (decision 090): held, soon let go, gone, or kept in a take. */
-export type SliceStanding = 'held' | 'soon' | 'gone' | 'kept';
+/**
+ * How a slice stands in the rolling buffer (decisions 090 and 108): held, soon let go, gone, kept in a take, or in limbo:
+ * gone from the ring but held while it is chosen, dropped once another is.
+ */
+export type SliceStanding = 'held' | 'soon' | 'gone' | 'kept' | 'limbo';
+
+/** The longest slice held in limbo while chosen, s: a longer one is let go with the ring. */
+const LIMBO_SECONDS = 60;
 
 const KEPT = 'cell-universe:record:takes';
 
@@ -94,6 +101,8 @@ class Recorder {
   /** The monitor's volume, 0 to 1. */
   volume = $state(0.7);
   mode = $state<Mode>('preview');
+  /** The ring held as it is, nothing going in, the scope and the meter still live (decision 108). */
+  paused = $state(false);
   /** The page's arms and disarms, counted, so a state from before the last is not taken for its end (#20). */
   private arming = 0;
   state = $state<TakeState>('waiting');
@@ -108,8 +117,16 @@ class Recorder {
   ring = $state.raw<RingPlace>({ start: 0, end: 0, capacity: 1 });
   ringPeaks = $state.raw<Float32Array>(new Float32Array(0));
   slices = $state.raw<readonly SliceSeen[]>([]);
-  /** The slice chosen, by its id: heard and kept by hand. */
+  /** The slice chosen, by its id: heard and kept by hand; `choose` changes it, so its limbo follows. */
   chosen = $state<number | undefined>(undefined);
+  /** Slices the worker holds out of the ring while chosen (decision 108). */
+  held = $state.raw<ReadonlySet<number>>(new Set());
+  /** Slices to be kept once they end, asked while they sounded. */
+  wanted = $state.raw<ReadonlySet<number>>(new Set());
+  /** Slices kept and then dropped again: their pages gone, so they stand as any slice not kept. */
+  dropped = $state.raw<ReadonlySet<number>>(new Set());
+  /** Each slice's peaks, a min and a max a block, copied as it ends: the keep area draws them once the ring has let go. */
+  slicePeaks = $state.raw<ReadonlyMap<number, Float32Array>>(new Map());
   /** The take being written, and its first frame. */
   current = $state.raw<{ take: number; from: number; direct: boolean } | undefined>(undefined);
   live = $state.raw<LiveTake | null>(null);
@@ -143,9 +160,19 @@ class Recorder {
 
   /** How a slice stands now. */
   standing(s: SliceSeen): SliceStanding {
-    if (s.take !== undefined) return 'kept';
-    if (s.from < this.ring.start) return 'gone';
+    if (this.isKept(s)) return 'kept';
+    if (s.from < this.ring.start) return this.held.has(s.id) ? 'limbo' : 'gone';
     return this.ring.end - s.from > this.ring.capacity * 0.75 ? 'soon' : 'held';
+  }
+
+  /** Whether a slice went into a take that is still kept. */
+  isKept(s: SliceSeen): boolean {
+    return s.take !== undefined && !this.dropped.has(s.id);
+  }
+
+  /** Whether a slice is to be kept (kept, being written, or asked for while it sounds), else it is let go with the ring. */
+  keeps(s: SliceSeen): boolean {
+    return this.isKept(s) || this.wanted.has(s.id);
   }
 
   /** Seconds until a slice's first frame is let go, at the input's pace. */
@@ -177,11 +204,12 @@ class Recorder {
         margin: this.margin,
         onstate: (m) => {
           this.state = m.state;
+          this.paused = m.paused;
           // a direct take ended at its length; a state from before the last change of mode says nothing (#20)
           if (m.arming === this.arming) this.mode = m.mode;
           this.ring = m.ring;
           this.ringPeaks_(m.ring, m.peaks);
-          if (m.slices) ((this.slices = m.slices), void this.measure());
+          if (m.slices) this.slices_(m.slices);
           this.current = m.current;
           if (m.live) this.grow_(m.live, !!m.current?.direct);
         },
@@ -203,8 +231,14 @@ class Recorder {
     this.capture?.stop();
     this.capture = undefined;
     this.mode = 'preview';
+    this.paused = false;
     this.state = 'waiting';
     this.slices = [];
+    this.chosen = undefined;
+    this.held = new Set();
+    this.wanted = new Set();
+    this.dropped = new Set();
+    this.slicePeaks = new Map();
     this.current = undefined;
     this.ringPeaks = new Float32Array(0);
     this.peakRing = new Float32Array(0);
@@ -235,13 +269,98 @@ class Recorder {
     this.capture?.mode(mode, this.format, ++this.arming);
   }
 
-  /** The chosen slice, or one by its id, kept by hand as a take while the rolling buffer holds it (decision 090). */
+  /** The ring held as it is, or let go on (decision 108): only while previewing; Arm and Record let it go on. */
+  pause(on = !this.paused): void {
+    if (!this.capture || (on && this.mode !== 'preview')) return;
+    this.paused = on;
+    this.capture.pause(on);
+  }
+
+  /**
+   * The slices the worker sent, with those it forgot that this page still needs (one kept, for the keep area, or the
+   * one chosen, in limbo); a slice asked for while it sounded kept once it ends; the one chosen held once it ends.
+   */
+  private slices_(list: readonly SliceSeen[]): void {
+    const ids = new Set(list.map((x) => x.id));
+    const kept = this.slices.filter((x) => !ids.has(x.id) && (this.isKept(x) || (x.id === this.chosen && this.held.has(x.id))));
+    this.slices = [...kept, ...list];
+    for (const id of this.wanted) {
+      const s = list.find((x) => x.id === id);
+      if (s?.to === undefined) continue;
+      this.wanted = new Set([...this.wanted].filter((x) => x !== id));
+      if (s.take === undefined) this.keepSlice(id);
+    }
+    this.hold_();
+    void this.measure();
+  }
+
+  /** A slice chosen: the one before let go from its limbo (dropped, if the ring has let it go), this one held. */
+  choose(id: number | undefined): void {
+    const was = this.chosen;
+    if (was === id) return;
+    this.chosen = id;
+    if (was !== undefined && this.held.has(was)) {
+      this.capture?.hold(was, false);
+      this.held = new Set([...this.held].filter((x) => x !== was));
+      const s = this.slices.find((x) => x.id === was);
+      if (s && !this.isKept(s) && s.from < this.ring.start) this.slices = this.slices.filter((x) => x !== s);
+    }
+    this.hold_();
+  }
+
+  /** The slice chosen copied out of the ring once it has ended, unless kept: so the ring letting it go is its limbo, not its end. */
+  private hold_(): void {
+    const s = this.slices.find((x) => x.id === this.chosen);
+    const rate = this.capture?.rate ?? 48000;
+    if (!s || !this.capture || s.to === undefined || this.held.has(s.id) || this.isKept(s) || s.from < this.ring.start) return;
+    if (s.to - s.from > LIMBO_SECONDS * rate) return;
+    this.capture.hold(s.id, true);
+    this.held = new Set([...this.held, s.id]);
+  }
+
+  /** The chosen slice, or one by its id, kept by hand as a take while the rolling buffer (or its limbo) holds it (decision 090). */
   keepSlice(id = this.chosen): void {
     const s = this.slices.find((x) => x.id === id);
     if (!s || !this.capture) return;
     if (this.standing(s) === 'gone') return void (this.error = 'That slice has left the rolling buffer: a longer buffer keeps more.');
     this.error = '';
+    if (this.dropped.has(s.id)) this.dropped = new Set([...this.dropped].filter((x) => x !== s.id));
+    if (this.held.has(s.id)) this.held = new Set([...this.held].filter((x) => x !== s.id)); // the worker lets go what it held once kept
     this.capture.keep(s.id, this.format);
+  }
+
+  /**
+   * A slice's keep or drop (decision 108): one not kept is kept (once it ends, if it still sounds); one asked for while
+   * it sounds is not; one kept is dropped, its page and file deleted, once the person says so.
+   */
+  async toggle(id = this.chosen): Promise<void> {
+    const s = this.slices.find((x) => x.id === id);
+    if (!s) return;
+    if (this.wanted.has(s.id)) return void (this.wanted = new Set([...this.wanted].filter((x) => x !== s.id)));
+    if (!this.isKept(s)) {
+      if (s.to === undefined) return void (this.wanted = new Set([...this.wanted, s.id]));
+      return this.keepSlice(s.id);
+    }
+    const page = this.keptAs.get(s.id);
+    const take = page ? this.takes.find((t) => t.page === page) : undefined;
+    if (!page || !take) return void (this.error = 'It is still being written: drop it once it is kept.');
+    const sharing = this.slices.filter((x) => x.take === s.take && this.isKept(x));
+    const title = this.pageOf(take)?.title ?? 'the take';
+    const inRing = s.from >= this.ring.start;
+    const yes = await dialogs.ask({
+      title: `Drop ${title}?`,
+      body: `Its page and its file are deleted${sharing.length > 1 ? `, and with it the ${sharing.length} slices it holds` : ''}; the toast's Undo brings them back.${inRing ? ' While the rolling buffer holds it, it can be kept again.' : ' It has left the rolling buffer: once dropped it is gone.'}`,
+      confirm: 'Drop it',
+      danger: true,
+    });
+    if (!yes) return;
+    if (!(await this.drop(take))) return;
+    this.dropped = new Set([...this.dropped, ...sharing.map((x) => x.id)]);
+    const keptAs = new Map(this.keptAs);
+    for (const x of sharing) keptAs.delete(x.id);
+    this.keptAs = keptAs;
+    // a slice dropped that the ring has let go is gone with its page
+    this.slices = this.slices.filter((x) => !(sharing.includes(x) && x.from < this.ring.start && x.id !== this.chosen));
   }
 
   /** A slice heard from the rolling buffer, its margin with it. */
@@ -423,6 +542,7 @@ class Recorder {
       out[k * 2 + 1] = this.peakRing[(b % blocks) * 2 + 1]!;
     }
     this.ringPeaks = out;
+    this.peaksOfSlices(ring, blocks);
   }
 
   /** The take under way's peaks, appended as the worker posts them. */
@@ -446,6 +566,26 @@ class Recorder {
     const label = this.capture?.label;
     const found = label ? devices.audio.find((a) => a.input?.label === label || (!!a.input && a.name === audioName(label))) : undefined;
     return found && devices.pageForAudio(found);
+  }
+
+  /** Each slice that has ended whole in the ring, its peaks copied for the keep area; those of slices forgotten let go. */
+  private peaksOfSlices(ring: RingPlace, blocks: number): void {
+    let next: Map<number, Float32Array> | undefined;
+    const ids = new Set(this.slices.map((x) => x.id));
+    for (const k of this.slicePeaks.keys()) if (!ids.has(k)) (next ??= new Map(this.slicePeaks)).delete(k);
+    for (const s of this.slices) {
+      if (s.to === undefined || this.slicePeaks.has(s.id) || s.from < ring.start || s.to > ring.end) continue;
+      const a = Math.floor(s.from / PEAK_BLOCK);
+      const b = Math.max(a + 1, Math.ceil(s.to / PEAK_BLOCK));
+      if (b - a > blocks) continue;
+      const out = new Float32Array((b - a) * 2);
+      for (let k = a; k < b; k++) {
+        out[(k - a) * 2] = this.peakRing[(k % blocks) * 2]!;
+        out[(k - a) * 2 + 1] = this.peakRing[(k % blocks) * 2 + 1]!;
+      }
+      (next ??= new Map(this.slicePeaks)).set(s.id, out);
+    }
+    if (next) this.slicePeaks = next;
   }
 
   /** A take ended: saved as a recording page at once, its file in OPFS let go once the page holds it (decision 031). */
@@ -489,7 +629,12 @@ class Recorder {
         const page = got.files[1]!.path.replace(/\.md$/, '');
         // a direct take's slices, made its cuts where the editor and the take's row open it (decision 090)
         if (t.cuts.length) seedCuts(page, t.cuts);
-        if (from) this.keptAs = new Map(this.keptAs).set(from.id, page);
+        // every slice that went into it is kept as it (an armed take whose margins met holds several)
+        if (from) {
+          const keptAs = new Map(this.keptAs);
+          for (const x of this.slices) if (x.take === t.id) keptAs.set(x.id, page);
+          this.keptAs = keptAs;
+        }
         if (from && this.#editing === from.id) ((this.#editing = undefined), this.openEditor(page));
         this.takes = [{ page, at, why: recovered ? 'recovered' : t.why, direct: t.direct, ...(peaks ? { peaks } : {}), ...(t.cuts.length ? { cuts: t.cuts } : {}) }, ...this.takes];
         writeKept(this.takes);
@@ -523,13 +668,14 @@ class Recorder {
     return page ? retitle(page, title) : Promise.resolve(false);
   }
 
-  /** The take's page and file deleted, with the toast's Undo; it leaves the session's list. */
-  async drop(t: SessionTake): Promise<void> {
+  /** The take's page and file deleted, with the toast's Undo; it leaves the session's list. Whether it went. */
+  async drop(t: SessionTake): Promise<boolean> {
     const page = this.pageOf(t);
     if (this.playing === t.page) this.stop();
-    if (page && !(await remove(page))) return;
+    if (page && !(await remove(page))) return false;
     this.takes = this.takes.filter((x) => x !== t);
     writeKept(this.takes);
+    return true;
   }
 
   async play(t: SessionTake): Promise<void> {

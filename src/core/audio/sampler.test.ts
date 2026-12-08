@@ -63,6 +63,20 @@ describe('the sample recorder (decision 090)', () => {
     expect(s.slices.map((x) => x.take)).toEqual([1, 2, 2, 3]);
   });
 
+  it('paused, holds the ring: nothing goes in or is found, until let go; armed lets it go', () => {
+    const s = new Sampler(RATE, 1, SETTINGS, { seconds: 5, marginMs: 100 });
+    run(s, input(1, [0.5]));
+    expect(s.pause(true)).toBe(true);
+    run(s, input(2, [0.5, 1.5]));
+    expect([s.ring.end, s.slices.length]).toEqual([1000, 1]);
+    s.pause(false);
+    run(s, input(1, [0.5]));
+    expect([s.ring.end, s.slices.length]).toEqual([2000, 2]);
+    s.pause(true);
+    s.setMode('armed');
+    expect(s.paused).toBe(false);
+  });
+
   it('armed while a slice sounds keeps it from its start', () => {
     const s = new Sampler(RATE, 1, SETTINGS, { seconds: 10, marginMs: 100 });
     const takes = run(s, input(2, [0.5], 0.6), (i) => (i === 14 ? s.setMode('armed') : []));

@@ -1,5 +1,5 @@
 // The sample editor's keeping (decision 075) in headless Chromium, run by hand, not by verify (about 30 s): a two-second
-// take imported and opened; two fingers part on the waveform and it zooms, Fit takes it back; a mark dragged in from the
+// take imported and opened; two fingers part on the waveform and it zooms, Fit takes it back; a tap near the
 // time rail's start trims; a low-pass switched on and the edit heard, rendered by cells; New in Recipe keeps a page beside it
 // whose recipe has the effect; Overwrite in Recipe replaces the take's recipe, the file as it was; Bounce's red
 // Overwrite asks first, No sends nothing, Yes with "Don't ask again" writes the file shorter and turns the question off;
@@ -114,16 +114,12 @@ try {
   check(await until(async () => !(await fit.isDisabled()), 3000), 'two fingers parting zoom the waveform in');
   await fit.click();
 
-  // a mark dragged in from the time rail's start, a quarter of the way: the first from a side trims
+  // a tap on the time rail a fifth of the way: near the start it trims (decision 108)
   const start = page.getByRole('spinbutton', { name: 'Start ms' });
-  const tab = page.getByRole('button', { name: 'Drag in a mark from the start' });
-  const g = await tab.boundingBox();
-  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 4, g.y + g.height / 2, { steps: 8 });
-  await page.mouse.up();
+  const g = await page.getByTitle('Tap: a trim near either end, a chop between').boundingBox();
+  await page.mouse.click(box.x + box.width / 5, g.y + g.height * 0.8);
   const startMs = Number(await start.inputValue());
-  check(startMs > 400 && startMs < 600, `a mark dragged in from the start trimmed to ${startMs} ms`);
+  check(startMs > 300 && startMs < 500, `a tap near the time rail's start trimmed to ${startMs} ms`);
   check((await page.locator('dialog .strip .cell:not(.on)').count()) === 1, 'the lead a dead section on the strip');
   await start.fill('500');
   await start.press('Enter');
@@ -230,9 +226,10 @@ try {
   await page.keyboard.press('Control+z');
   check(await until(async () => (await sizeOf()) === before), 'Ctrl Z brings the file back again');
   await sheet();
-  const rail = await page.getByTitle('Tap to chop here').boundingBox();
+  const rail = await page.getByTitle('Tap: a trim near either end, a chop between').boundingBox();
   const tapRail = async (f) => (await page.mouse.click(rail.x + rail.width * f, rail.y + rail.height * 0.8), await page.waitForTimeout(250));
-  for (const f of [0.4, 0.7]) await tapRail(f);
+  // the trim runs from a quarter: its first and last quarter trim (decision 108), so the chops fall between
+  for (const f of [0.5, 0.65]) await tapRail(f);
   if (shots) await page.screenshot({ path: join(shots, 'debug-chop.png') });
   check((await page.locator('dialog .cards .card').count()) === 3, 'two taps on the time rail, three slices in the legend');
   // a section turned dead on the strip and back
@@ -243,7 +240,7 @@ try {
   await middle.click();
   check((await page.locator('dialog .cards .card').count()) === 3, 'and back on, three');
   // a third mark, taken off by its ×
-  await tapRail(0.85);
+  await tapRail(0.75);
   check((await page.locator('dialog .cards .card').count()) === 4, 'a third tap, four slices');
   // short of room (a phone's rail), a mark is a slim grip: a tap on it shows its ×
   if (phone) await page.getByRole('slider', { name: 'Mark 4 of 4' }).click();
@@ -253,9 +250,9 @@ try {
   const level = await page.getByTitle(/^Tap: a fade in/).boundingBox();
   const tapLevel = (f) => page.mouse.click(level.x + level.width * f, level.y + level.height / 2);
   const silentEdge = page.locator('dialog .hull [aria-valuetext="silent"]');
-  await tapLevel(0.43);
+  await tapLevel(0.51);
   check((await silentEdge.count()) === 1, 'a tap near a slice’s start fades it in: its start edge silent');
-  await tapLevel(0.55);
+  await tapLevel(0.575);
   check((await page.locator('dialog .hull .pt:not(.edge)').count()) === 2, 'a tap in its middle ducks it: a knee and a duck between the edges');
   check((await page.locator('dialog .hull .pt.edge').count()) === 2, 'the slice’s two edges shown, the others hidden at full');
   await page.waitForTimeout(300); // the waveform redrawn as the hull leaves it

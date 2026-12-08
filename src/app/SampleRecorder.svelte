@@ -12,6 +12,10 @@
   // spectrogram. The slices as cards, each heard and kept by hand while the buffer holds it (held grey, soon let go
   // amber, gone faint, kept solid: decision 089's verdicts). Its foot: what is heard and the monitor on the left, Arm,
   // Record and Keep on the right. Its tabs: the input, the trigger, and what this session kept.
+  // Each slice is kept or dropped by its toggle (decision 108): dropped by default while previewing, kept while armed; a
+  // drop is let go with the buffer, warning as it nears its edge, and a kept slice the buffer let go stays at the
+  // flow's left, the buffer running on their right. The slice chosen that the buffer lets go is in limbo, held until
+  // another is chosen and said so; dropping a kept one asks first. Pause holds the buffer as it is.
   import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
   import { Spectrum, Tuner, Waterfall } from '@yggi/cell-ui/widgets';
   import { PEAK_BLOCK, ROLLING_BOUNDS, TAKE_BOUNDS, type SliceSeen } from '../core';
@@ -20,7 +24,7 @@
   import Field from '../ui/Field.svelte';
   import KeepButton from '../ui/KeepButton.svelte';
   import KeyList from '../ui/KeyList.svelte';
-  import LiveFlow, { type FlowSpan } from '../ui/LiveFlow.svelte';
+  import LiveFlow, { type FlowKept, type FlowSpan } from '../ui/LiveFlow.svelte';
   import Bar from '../ui/Bar.svelte';
   import Pill from '../ui/Pill.svelte';
   import PlayButton from '../ui/PlayButton.svelte';
@@ -86,8 +90,10 @@
   const history = $derived(
     r.ringPeaks.length ? { minmax: r.ringPeaks, blockSeconds: PEAK_BLOCK / rate, newest: (r.ring.end - Math.floor(r.ring.end / PEAK_BLOCK) * PEAK_BLOCK) / rate } : undefined,
   );
+  /** The keep area's slices: kept, or the one in limbo, that the ring has let go, oldest first (decision 108). */
+  const keptArea = $derived(r.slices.filter((s) => s.from < r.ring.start && (r.standing(s) === 'kept' || r.standing(s) === 'limbo')));
   /** The slices the picture holds, oldest first, numbered by their place in it: the picture's, the cards' and the keys'. */
-  const shown = $derived(r.slices.filter((s) => (s.to ?? r.ring.end) > base));
+  const shown = $derived([...keptArea, ...r.slices.filter((s) => !keptArea.includes(s) && (s.to ?? r.ring.end) > base)]);
   const chosenAt = $derived(shown.findIndex((s) => s.id === r.chosen));
   const chosen = $derived(chosenAt >= 0 ? shown[chosenAt] : undefined);
   const len = (s: SliceSeen) => ((s.to ?? r.ring.end) - s.from) / rate;
@@ -106,18 +112,30 @@
         info,
         tags: r.ticked.get(s.id) ?? new Set(),
         standing: st,
-        says: st === 'soon' ? `${Math.ceil(r.leftOf(s))} s left` : undefined,
+        keep: r.keeps(s),
+        says: st === 'soon' ? `${r.keeps(s) ? '' : 'dropped in '}${Math.ceil(r.leftOf(s))} s${r.keeps(s) ? ' left' : ''}` : undefined,
         open: s.to === undefined,
       };
     }),
   );
+  const kept = $derived<FlowKept[]>(
+    keptArea.map((s, i) => ({
+      key: s.id,
+      minmax: r.slicePeaks.get(s.id) ?? new Float32Array(0),
+      tone: r.standing(s) === 'limbo' ? 'limbo' : 'kept',
+      label: String(i + 1),
+      name: r.names.get(s.id) ?? called(s),
+      chosen: r.chosen === s.id,
+    })),
+  );
   const spans = $derived<FlowSpan[]>(
-    shown.map((s, i) => ({
+    shown.slice(keptArea.length).map((s, j) => ({
       key: s.id,
       from: (r.ring.end - s.from) / rate,
       to: s.to === undefined ? 0 : (r.ring.end - s.to) / rate,
       tone: r.standing(s),
-      label: String(i + 1),
+      keep: r.keeps(s),
+      label: String(keptArea.length + j + 1),
       name: r.names.get(s.id) ?? called(s),
       chosen: r.chosen === s.id,
       open: s.to === undefined,
@@ -136,9 +154,11 @@
   /** Edit: the slice chosen kept and opened, or one kept opened, or with none chosen the last take. */
   const canEdit = $derived(chosen ? canKeep || r.standing(chosen) === 'kept' : r.takes.length > 0);
   const toggleInput = () => (r.capture ? !r.armed && r.close() : void open());
-  const choose = (i: number) => shown[i] && (r.chosen = shown[i]!.id);
-  const hear = (i: number) => shown[i] && r.standing(shown[i]!) !== 'gone' && ((r.chosen = shown[i]!.id), void r.hearSlice(shown[i]!.id));
-  const keepAt = (i: number) => shown[i] && ((r.chosen = shown[i]!.id), r.keepSlice(shown[i]!.id));
+  const choose = (i: number) => shown[i] && r.choose(shown[i]!.id);
+  const hear = (i: number) => shown[i] && r.standing(shown[i]!) !== 'gone' && (r.choose(shown[i]!.id), void r.hearSlice(shown[i]!.id));
+  const toggleAt = (i: number) => shown[i] && (r.choose(shown[i]!.id), void r.toggle(shown[i]!.id));
+  /** The slice chosen, in limbo: gone from the buffer, held only while it stays chosen. */
+  const limbo = $derived(chosen && r.standing(chosen) === 'limbo' ? chosen : undefined);
 
   /** A command by name, from a key now and a MIDI binding later (decision 092). */
   function run(id: RecorderCommandId, value?: number) {
@@ -155,7 +175,7 @@
         if (!live.length) return;
         const at = live.findIndex((s) => s.id === r.chosen);
         const next = at < 0 ? live.length - 1 : Math.min(live.length - 1, Math.max(0, at + (id === 'slice-prev' ? -1 : 1)));
-        return void (r.chosen = live[next]!.id);
+        return r.choose(live[next]!.id);
       }
       case 'arm':
         return void arm();
@@ -163,6 +183,10 @@
         return void record();
       case 'keep':
         return r.keepSlice();
+      case 'drop':
+        return void r.toggle();
+      case 'pause':
+        return r.pause();
       case 'monitor':
         return monitor();
       case 'edit':
@@ -189,16 +213,18 @@
   const status = $derived(
     !r.capture
       ? 'Closed'
-      : r.mode === 'direct'
-        ? 'Recording directly'
-        : r.mode === 'armed'
-          ? r.state === 'waiting'
-            ? 'Armed: waiting for the trigger'
-            : `Armed: ${STATE[r.state]}`
-          : `Preview: ${STATE[r.state]}`,
+      : r.paused
+        ? 'Paused: the buffer held'
+        : r.mode === 'direct'
+          ? 'Recording directly'
+          : r.mode === 'armed'
+            ? r.state === 'waiting'
+              ? 'Armed: waiting for the trigger'
+              : `Armed: ${STATE[r.state]}`
+            : `Preview: ${STATE[r.state]}`,
   );
   const recording = $derived(r.mode === 'direct' || (r.mode === 'armed' && (r.state === 'recording' || r.state === 'releasing')));
-  const tone = $derived(!r.capture ? 'quiet' : recording ? 'warn' : r.mode === 'armed' ? 'live' : 'normal');
+  const tone = $derived(!r.capture || r.paused ? 'quiet' : recording ? 'warn' : r.mode === 'armed' ? 'live' : 'normal');
   const under_ = $derived(r.current ? (r.ring.end - r.current.from) / rate : 0);
 </script>
 
@@ -213,10 +239,12 @@
           {history}
           seconds={duration}
           {spans}
+          {kept}
+          paused={r.paused}
           trigger={trigger.on}
           bind:clip={r.clip}
           label="The input now and its last {Math.round(duration)} s"
-          onchoose={(k) => (r.chosen = Number(k))}
+          onchoose={(k) => r.choose(Number(k))}
         />
       {:else}
         <p class="soft">Open the sample recorder: the input's last {r.seconds} s always in view, each sound found marked, kept by hand or armed.</p>
@@ -236,7 +264,10 @@
           <Choice label="Under the flow" bind:value={under} options={unders} />
           <Popover label="Keys" class="ghost icon" title="Keys">
             {#snippet button()}<Icon name="keyboard" />{/snippet}
-            <KeyList keys={keysOf(RECORDER_COMMANDS)}>Tap a slice on the picture or its card to choose it; its card's arrow keeps it. Drag the trigger's line.</KeyList>
+            <KeyList keys={keysOf(RECORDER_COMMANDS)}>
+              Tap a slice on the picture or its card to choose it; its card's Keep or Drop says what happens to it. Kept slices stay at the left once the buffer lets them go. Drag
+              the trigger's line.
+            </KeyList>
           </Popover>
           <a class="tune" href="#/settings/record" title="Which pictures run here, and how they look" aria-label="The recorder's settings"><Icon name="settings" /></a>
         {/snippet}
@@ -251,12 +282,14 @@
                   {history}
                   seconds={duration}
                   {spans}
+                  {kept}
+                  paused={r.paused}
                   writing={r.current ? under_ : undefined}
                   bind:trigger={trigger.on}
                   range={TAKE_BOUNDS.trigger}
                   bind:clip={r.clip}
                   label="The input now at the right, flowing left into its last {Math.round(duration)} s"
-                  onchoose={(k) => (r.chosen = Number(k))}
+                  onchoose={(k) => r.choose(Number(k))}
                 />
                 {#if r.current}<span class="badge">{r.current.direct ? '● direct' : '● take'} · {under_.toFixed(1)} s</span>{/if}
               {:else}
@@ -297,7 +330,7 @@
             onchoose={choose}
             onname={(i, name) => shown[i] && r.name(shown[i]!.id, name)}
             ontag={(i, tag) => shown[i] && r.tag(shown[i]!.id, tag)}
-            onkeep={keepAt}
+            ontoggle={toggleAt}
           />
         {/snippet}
 
@@ -426,9 +459,16 @@
             <Slider min="0" max="1" step="0.01" bind:value={r.volume} disabled={!r.monitoring} aria-label="Monitor volume" />
           </div>
           <p class="status" aria-live="polite">
-            {#if chosen}<span class={r.standing(chosen)}>
+            {#if limbo}<span class="limbo" role="alert">
+                Slice {chosenAt + 1} has left the buffer: held only while chosen. Keep it, or it is dropped when you choose another.
+              </span>
+            {:else if chosen}<span class={r.standing(chosen)}>
                 Slice {chosenAt + 1}: {r.standing(chosen) === 'held' || r.standing(chosen) === 'soon'
-                  ? `let go in ${Math.ceil(r.leftOf(chosen))} s`
+                  ? r.keeps(chosen)
+                    ? chosen.to === undefined
+                      ? 'kept once it ends'
+                      : 'kept'
+                    : `dropped in ${Math.ceil(r.leftOf(chosen))} s unless kept`
                   : r.standing(chosen) === 'kept'
                     ? 'kept'
                     : 'let go'}
@@ -447,6 +487,16 @@
             aria-label={r.capture ? 'Close the input' : 'Open the input'}
           >
             <Icon name="plug" /><span class="wide">{r.capture ? 'Close' : 'Open'}</span>
+          </button>
+          <button
+            class="ghost pause"
+            aria-pressed={r.paused}
+            onclick={() => r.pause()}
+            disabled={!r.capture || r.armed}
+            title={r.paused ? 'Let the buffer run on (P)' : 'Pause (P): the buffer held as it is, nothing going in; the scope and the meter run on'}
+            aria-label={r.paused ? 'Let the buffer run on' : 'Pause the buffer'}
+          >
+            <Icon name={r.paused ? 'play' : 'pause'} /><span class="wide">{r.paused ? 'Run on' : 'Pause'}</span>
           </button>
           <button class="arm" aria-pressed={r.mode === 'armed'} onclick={arm} title="Arm (A): each slice kept with its margin">
             <span class="lamp"></span>{r.mode === 'armed' ? 'Armed' : 'Arm'}
@@ -622,6 +672,11 @@
   }
   .status .gone {
     color: var(--soft);
+  }
+  .status .limbo {
+    color: var(--warn);
+    font-weight: 600;
+    white-space: normal;
   }
   .clip,
   .warn {

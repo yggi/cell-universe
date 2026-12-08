@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import type { LiveSource } from './LiveFlow.svelte';
   /** A lane: a channel's levels over time (a ring of peaks, 0 to 1, `end` the next to be written) and its level now. */
   export interface Lane {
     readonly label: string;
@@ -6,6 +7,8 @@
     readonly end: number;
     /** Its peak now, 0 to 1, falling as a meter's does. */
     readonly level: number;
+    /** Its live samples, for a scope between its history and its meter, as the sample recorder's flow has. */
+    readonly scope?: { readonly source: LiveSource; readonly channel: number } | undefined;
   }
 </script>
 
@@ -13,9 +16,11 @@
   // Many channels at once, each a lane (cell-universe decision 093, staged for cell-ui's ui layer, decision 061): its
   // last minute of levels flowing left, the newest at the right, drawn by their decibels mirrored about its middle as
   // the sample recorder's flow draws a waveform, and its meter at the far right in the same colours (`meter.ts`). One
-  // readout says the loudest lane's level, and one clip latches for them all, naming the lanes that clipped.
+  // readout says the loudest lane's level, and one clip latches for them all, naming the lanes that clipped. A lane with
+  // live samples has a scope of its last 40 ms between its history and its meter, as the sample recorder's flow does
+  // (decision 108).
   import { onMount } from 'svelte';
-  import { dbOf, dbWord, reach, ZONES } from './levels';
+  import { dbOf, dbWord, heightOf, reach, ZONES } from './levels';
   import { drawMeter, fit, tonesOf, type Tones } from './meter';
 
   let {
@@ -50,6 +55,7 @@
     let last = 0;
     const held: number[] = [];
     const heldAt: number[] = [];
+    let scope = new Float32Array(0);
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame);
       if (t - last < 33) return;
@@ -60,7 +66,8 @@
       const n = Math.max(1, lanes.length);
       const lh = h / n;
       const mw = Math.min(28, Math.max(10, w * 0.04));
-      const hw = w - mw - 4;
+      const sw = lanes.some((l) => l.scope) ? Math.round(Math.min(160, Math.max(48, w * 0.16))) : 0;
+      const hw = w - mw - sw - 4;
       const bins = Math.max(1, Math.round(seconds * perSecond));
       lanes.forEach((l, i) => {
         const y = i * lh;
@@ -82,6 +89,29 @@
           }
           const r = reach(dbOf(top)) * (lh / 2 - 2);
           if (r > 0.5) g.fillRect(px, m - r, 1, r * 2);
+        }
+        // the scope: the last 40 ms, bright, flowing into the history at its left
+        if (l.scope && sw) {
+          const want = Math.max(64, Math.round(0.04 * l.scope.source.sampleRate));
+          if (scope.length !== want) scope = new Float32Array(want);
+          l.scope.source.read(scope, l.scope.channel);
+          g.fillStyle = tone.text;
+          const per = want / sw;
+          const half = lh / 2 - 2;
+          for (let px = 0; px < sw; px++) {
+            let lo = 0;
+            let hi = 0;
+            for (let k = Math.floor(px * per), e = Math.min(want, Math.floor((px + 1) * per) + 1); k < e; k++) {
+              const v = scope[k]!;
+              if (v < lo) lo = v;
+              if (v > hi) hi = v;
+            }
+            const yHi = m - heightOf(hi) * half;
+            const yLo = m - heightOf(lo) * half;
+            g.fillRect(hw + px, yHi, 1, Math.max(1, yLo - yHi));
+          }
+          g.fillStyle = tone.faint;
+          g.fillRect(hw, y, 1, lh);
         }
         const db = dbOf(l.level);
         if (!(db <= (held[i] ?? -Infinity)) || t - (heldAt[i] ?? 0) > 1500) ((held[i] = db), (heldAt[i] = t));

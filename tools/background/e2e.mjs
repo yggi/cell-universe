@@ -122,6 +122,11 @@ try {
     .click();
   const record = page.getByRole('region', { name: 'Record' });
   await record.waitFor({ timeout: 15000 });
+  // previewed first: the inputs ticked opened and metered, each with a scope, nothing written (decision 108)
+  const litNow = () => page.locator('.meters .meter > span').evaluateAll((s) => s.filter((x) => parseFloat(x.style.getPropertyValue('--share')) > 10).length);
+  await record.getByRole('button', { name: 'Preview' }).click();
+  check(await until(async () => (await litNow()) === 4), `previewed, each channel lit before anything is recorded (${await litNow()})`);
+  check((await names('recordings')).length === 0, 'and nothing written while previewed');
   await record.getByRole('button', { name: 'Record' }).click();
   await page.getByRole('region', { name: 'Recording' }).waitFor({ timeout: 10000 });
   check(
@@ -137,7 +142,7 @@ try {
   );
   const meters = await page.locator('.meters .meter').count();
   check(meters === 4, `a meter each channel (${meters})`);
-  const lit = await page.locator('.meters .meter > span').evaluateAll((s) => s.filter((x) => parseFloat(x.style.height) > 10).length);
+  const lit = await page.locator('.meters .meter > span').evaluateAll((s) => s.filter((x) => parseFloat(x.style.getPropertyValue('--share')) > 10).length);
   check(lit === 4, `each lit (${lit})`);
   await shot('1-recording');
   // large: the workbench, a lane each channel flowing into its meter, one readout (decision 093)

@@ -3,7 +3,9 @@
 // sheet opened, a rolling buffer of 5 s, a margin of 100 ms. Unarmed: three slices marked and nothing written, one
 // soon let go and later gone; one kept by hand while held; armed: three takes, each its slice and its margins; direct:
 // one take of 7 s cut at every slice in it, its cuts the editor's slices; one named and tagged on its card and kept by
-// Edit, the editor's sheet opening on it; no long task over 50 ms while it previews.
+// Edit, the editor's sheet opening on it; no long task over 50 ms while it previews. Then (decision 108) the slice kept
+// stays at the flow's left, dropping it asks, a slice chosen to be dropped is in limbo once let go and dropped when
+// another is chosen, and Pause holds the buffer.
 // SHOTS=<dir> keeps pictures; PHONE=1 runs it on a phone's screen (`tools/phone.mjs`).
 //   node tools/sampler/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -142,6 +144,67 @@ try {
   const hand = (await saved())[0];
   check(Math.abs(hand.frames / RATE - 0.75) < 0.03, `kept with its margins: ${(hand.frames / RATE).toFixed(3)} s, about 0.75`);
   await shot('2-kept');
+
+  // the slice kept stays in view once the ring lets it go: the keep area at the flow's left (decision 108)
+  const keptCells = page.locator('dialog .flow .kept-cell.kept');
+  check(await until(() => keptCells.count().then((n) => n === 1), 12000), 'the slice kept stays at the flow’s left once the buffer lets it go');
+  // dropping it asks first; No leaves it kept
+  await page
+    .locator('dialog .card.kept')
+    .first()
+    .getByRole('button', { name: /kept, press to drop it/ })
+    .click();
+  const ask = page.getByRole('dialog', { name: /^Drop / });
+  check(await until(() => ask.isVisible(), 5000), 'dropping a kept slice asks first');
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  check((await saved()).length === 1, 'and No leaves it kept');
+
+  // the slice chosen, to be dropped, is in limbo once the ring lets it go: held and said so until another is chosen
+  const drop = page.locator('dialog .card.drop:not(.gone):not(.open):not(.limbo)');
+  await until(() => drop.count().then((n) => n > 0));
+  await drop
+    .first()
+    .getByRole('button', { name: /^Choose slice/ })
+    .click();
+  check(
+    await until(
+      () =>
+        page
+          .locator('dialog .card.limbo')
+          .count()
+          .then((n) => n === 1),
+      12000,
+    ),
+    'the slice chosen in limbo once the buffer lets it go',
+  );
+  check(/has left the buffer/.test((await page.locator('dialog .status').textContent()) ?? ''), 'and said so at the foot');
+  check((await page.locator('dialog .flow .kept-cell.limbo').count()) === 1, 'and shown at the flow’s left, in limbo');
+  await page
+    .locator('dialog .card:not(.limbo):not(.gone)')
+    .last()
+    .getByRole('button', { name: /^Choose slice/ })
+    .click();
+  check(
+    await until(
+      () =>
+        page
+          .locator('dialog .card.limbo')
+          .count()
+          .then((n) => n === 0),
+      3000,
+    ),
+    'choosing another drops it',
+  );
+
+  // paused, the buffer holds: no slice comes, the flow says so; let go, they come again
+  await page.getByRole('button', { name: 'Pause the buffer' }).click();
+  check(await until(() => page.locator('dialog .flow .held-word').isVisible(), 3000), 'Pause holds the buffer, the flow saying so');
+  const pausedCount = await chips.count();
+  await page.waitForTimeout(3000);
+  check((await chips.count()) === pausedCount, `nothing comes while it is held (${pausedCount} slices)`);
+  await page.getByRole('button', { name: 'Let the buffer run on' }).click();
+  check(await until(() => chips.count().then((n) => n > pausedCount), 8000), 'let go, slices come again');
+  await shot('2-keep-area');
 
   // armed: three slices kept, each with its margins
   await page.getByRole('button', { name: 'Arm', exact: true }).click();
