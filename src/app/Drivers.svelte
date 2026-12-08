@@ -1,6 +1,6 @@
 <script lang="ts">
   // Every driver, each capability with its write tier (decision 004) and where it stands.
-  import { DRIVERS, LOCAL_DRIVER, hostFacts, type Driver } from '../core';
+  import { DRIVERS, LOCAL_DRIVER, hostFacts, unmet, type Driver } from '../core';
   import { readHost } from '../web/local/host';
 
   const TIER = { read: 'read only', spec: "vendor's spec", replay: 'replays vendor traces' } as const;
@@ -9,7 +9,8 @@
       .filter(Boolean)
       .join(' · ');
   // this computer's browser, read once: what it offers the drivers (decision 078)
-  const host = hostFacts(readHost());
+  const read = readHost();
+  const host = hostFacts(read);
   const issue = (ref: string) => {
     const [repo, n] = ref.includes('#') && !ref.startsWith('#') ? ref.split('#') : ['yggi/cell-universe', ref.slice(1)];
     return `https://github.com/${repo}/issues/${n}`;
@@ -29,6 +30,7 @@
         <li>
           <span class="standing {c.standing}">{c.standing}</span>
           <span class="what">{c.what}<br /><span class="soft small">{TIER[c.tier]} · {c.via}</span></span>
+          {#if unmet(c.needs, read).length}<span class="lacks">not in this browser: needs {unmet(c.needs, read).join(', ')}</span>{/if}
           {#if c.issue}<a href={issue(c.issue)} target="_blank" rel="noreferrer">{c.issue}</a>{/if}
         </li>
       {/each}
@@ -87,7 +89,11 @@
   .next {
     color: var(--accent);
   }
-  .blocked {
+  .blocked,
+  .lacks {
     color: var(--warn);
+  }
+  .lacks {
+    font-size: 0.72rem;
   }
 </style>

@@ -93,7 +93,7 @@ export const SOUNDCARD_DRIVER: Driver = {
   ],
   capabilities: [
     { what: 'Plays what the app plays', tier: 'read', standing: 'done', via: 'Web Audio, AudioContext.setSinkId (decision 046)' },
-    { what: 'Records takes', tier: 'read', standing: 'done', via: 'getUserMedia and the recorder worker (decision 024)' },
+    { what: 'Records takes', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'getUserMedia and the recorder worker (decision 024)' },
   ],
   look: {
     aspect: 2.4,

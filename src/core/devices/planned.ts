@@ -10,7 +10,7 @@ export const PLANNED: readonly Driver[] = [
     engines: ['zoom-ms'],
     recovery: 'to be found before any write',
     ports: [],
-    capabilities: [{ what: 'Patch banks read and written', tier: 'replay', standing: 'planned', via: "what g200kg's zoom-ms-utility does" }],
+    capabilities: [{ what: 'Patch banks read and written', tier: 'replay', standing: 'planned', needs: ['midi'], via: "what g200kg's zoom-ms-utility does" }],
   },
   {
     id: 'fm-1',
@@ -19,7 +19,7 @@ export const PLANNED: readonly Driver[] = [
     engines: ['dx7'],
     recovery: 'to be found before any write',
     ports: [],
-    capabilities: [{ what: 'Patch banks read and written', tier: 'replay', standing: 'planned', via: 'what its browser librarian does, if it takes DX7 SysEx' }],
+    capabilities: [{ what: 'Patch banks read and written', tier: 'replay', standing: 'planned', needs: ['midi'], via: 'what its browser librarian does, if it takes DX7 SysEx' }],
   },
   {
     id: 'cells',

@@ -49,6 +49,5 @@ The computer's browser APIs (Web MIDI, `enumerateDevices`, `getUserMedia`, `setS
 
 - A setup's wire may carry `port`, and a node `ports`. Code that listens or plays at a wire's end uses `port ?? from` (or `port ?? to`).
 - A proposed cable may end at one of the computer's ports. An ask naming an interface answers by that interface's jacks alone, e.g. "card has no MIDI output (its jacks: Inputs, Outputs)".
-- Still to do on #80:
-  - `Capability.needs` (the `HostApi`s a capability needs), so each capability says what this browser lacks;
-  - the library mirror's folder picker moved behind `src/web/local/`.
+- A capability says the browser APIs it needs (`Capability.needs`, `HostApi`s); the drivers' list shows each one this browser lacks beside it, never tried.
+- The library mirror's folder picker is in `src/web/local/folder.ts`, held by the same test.

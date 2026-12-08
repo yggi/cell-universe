@@ -79,7 +79,13 @@ export const NTS_1_MK2_STOCK: Firmware = {
   adds: [
     {
       id: 'control-surface',
-      capability: { what: 'Its knobs and engines named and set, a control surface', tier: 'spec', standing: 'planned', via: "Korg's MIDI implementation, webmidi's panels" },
+      capability: {
+        what: 'Its knobs and engines named and set, a control surface',
+        tier: 'spec',
+        standing: 'planned',
+        needs: ['midi'],
+        via: "Korg's MIDI implementation, webmidi's panels",
+      },
       gives: { engines: ['logue'] },
     },
   ],

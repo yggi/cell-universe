@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, GENERIC_MIDI_DRIVER, LIVETRAK_L6MAX_DRIVER, LOCAL_DRIVER, outputRouting, playsFromUsb, type HostApi } from './index';
+import {
+  CIRCUIT_TRACKS_DRIVER,
+  DRIVERS,
+  EP_133_DRIVER,
+  GENERIC_MIDI_DRIVER,
+  HOST_APIS,
+  LIVETRAK_L6MAX_DRIVER,
+  LOCAL_DRIVER,
+  outputRouting,
+  playsFromUsb,
+  unmet,
+  type HostApi,
+} from './index';
 
 const apis = (choice: boolean) => ({ 'audio-out-choice': choice }) as Record<HostApi, boolean>;
 const android = { apis: apis(true), platform: 'Android' };
@@ -43,5 +55,28 @@ describe('who chooses the output (decision 046)', () => {
       'EP-133 takes audio over USB, so the system may play through it, or through its own speaker.',
     ]);
     expect(outputRouting(android, { outputs: 0, unnamed: false }, []).words).toHaveLength(1);
+  });
+});
+
+describe('what a capability needs of this browser (cell-universe#80)', () => {
+  const host = (has: Partial<Record<HostApi, boolean>>) => ({
+    apis: { ...Object.fromEntries(HOST_APIS.map((a) => [a, false])), ...has } as Record<HostApi, boolean>,
+    browser: 'Safari 18',
+    platform: 'macOS',
+    touch: false,
+  });
+
+  it('names what Safari lacks for a MIDI device, and nothing for a file', () => {
+    const [live] = CIRCUIT_TRACKS_DRIVER.capabilities;
+    expect(unmet(live!.needs, host({ 'audio-in': true }))).toEqual(['Web MIDI']);
+    const packs = CIRCUIT_TRACKS_DRIVER.capabilities.find((c) => c.what === 'Packs read into the library')!;
+    expect(unmet(packs.needs, host({}))).toEqual([]);
+  });
+
+  it('says every done capability that reaches a device by MIDI needs it', () => {
+    for (const d of DRIVERS)
+      for (const c of d.capabilities)
+        if (c.standing === 'done' && /SysEx|Note On|Control Change|Universal Device Inquiry|Programmer|ep133-sysex|MIDI log|CCs/.test(c.via))
+          expect(c.needs, `${d.name}: ${c.what}`).toContain('midi');
   });
 });

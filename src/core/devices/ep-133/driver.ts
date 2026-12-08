@@ -348,7 +348,7 @@ export const EP_133_STOCK: Firmware = {
   replaces: [
     {
       id: 'identity',
-      capability: { what: 'Found and identified', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry, as TE’s tool sends it' },
+      capability: { what: 'Found and identified', tier: 'read', standing: 'done', needs: ['midi'], via: 'the Universal Device Inquiry, as TE’s tool sends it' },
       gives: { protocol: EP_133_PROTOCOL, read: readEp133, probe: async (link) => !!(await link.request(INQUIRY, isIdentityReply, 1000)) },
     },
     {
@@ -357,6 +357,7 @@ export const EP_133_STOCK: Firmware = {
         what: "Played live: the pads' notes, vibrato and sustain (a remote control)",
         tier: 'spec',
         standing: 'done',
+        needs: ['midi'],
         via: "TE's EP-133 guide, 14.1, 14.2 and 14.5 (decision 020)",
       },
       gives: {
@@ -369,17 +370,30 @@ export const EP_133_STOCK: Firmware = {
   adds: [
     {
       id: 'samples',
-      capability: { what: 'Samples listed, and pulled into the library', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: LIST, METADATA GET, STAT, GET', issue: '#3' },
+      capability: {
+        what: 'Samples listed, and pulled into the library',
+        tier: 'read',
+        standing: 'done',
+        needs: ['midi'],
+        via: 'ep133-sysex v0.3.0: LIST, METADATA GET, STAT, GET',
+        issue: '#3',
+      },
       gives: { samples: EP_133_SAMPLES },
     },
     {
       id: 'slot-heard',
-      capability: { what: 'A slot heard on its own speaker', tier: 'read', standing: 'done', via: 'ep133-sysex v0.3.0: STAT, PLAYBACK (its audition)' },
+      capability: { what: 'A slot heard on its own speaker', tier: 'read', standing: 'done', needs: ['midi'], via: 'ep133-sysex v0.3.0: STAT, PLAYBACK (its audition)' },
       gives: {},
     },
     {
       id: 'slot-pulled',
-      capability: { what: 'One slot pulled, the rest left as they were', tier: 'read', standing: 'done', via: 'the same reads, named and pulled for that slot alone' },
+      capability: {
+        what: 'One slot pulled, the rest left as they were',
+        tier: 'read',
+        standing: 'done',
+        needs: ['midi'],
+        via: 'the same reads, named and pulled for that slot alone',
+      },
       gives: {},
     },
     {
@@ -388,6 +402,7 @@ export const EP_133_STOCK: Firmware = {
         what: 'An audio interface: stereo in and out over USB, from OS 2.5',
         tier: 'read',
         standing: 'done',
+        needs: ['audio-in'],
         via: "class-compliant USB audio, TE's guide (what's new, OS 2.5); played to and recorded from as a soundcard (decision 046)",
       },
       gives: {},
@@ -398,12 +413,17 @@ export const EP_133_STOCK: Firmware = {
         what: 'What each pad of the project it is on plays',
         tier: 'read',
         standing: 'done',
+        needs: ['midi'],
         via: 'ep133-sysex v0.3.0: METADATA GET of /projects, each pad and its slot (decision 070)',
       },
       gives: { pads: readEp133Pads },
     },
-    { id: 'backup', capability: { what: 'A backup of projects', tier: 'read', standing: 'planned', via: 'ep133-sysex at a tag' }, gives: {} },
-    { id: 'samples-sent', capability: { what: 'Samples sent', tier: 'replay', standing: 'planned', via: "TE's Sample Tool's traffic, ep133-sysex's write tier" }, gives: {} },
+    { id: 'backup', capability: { what: 'A backup of projects', tier: 'read', standing: 'planned', needs: ['midi'], via: 'ep133-sysex at a tag' }, gives: {} },
+    {
+      id: 'samples-sent',
+      capability: { what: 'Samples sent', tier: 'replay', standing: 'planned', needs: ['midi'], via: "TE's Sample Tool's traffic, ep133-sysex's write tier" },
+      gives: {},
+    },
     // its knobs X and Y (decision 074) and its clock (decision 080), TE's guide's
     { id: 'knobs', gives: { parameters: EP133_PARAMETERS } },
     { id: 'clock', gives: { clock: EP133_CLOCK, parameters: EP133_CLOCK_PARAMETERS } },

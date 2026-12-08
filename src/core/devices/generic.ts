@@ -93,7 +93,13 @@ export const GENERIC_CONTROL: RemoteControl = {
 const MIDI_FEATURES: readonly Feature[] = [
   {
     id: 'identity',
-    capability: { what: 'Asked who it is on Read', tier: 'read', standing: 'done', via: 'the Universal Device Inquiry (F0 7E 7F 06 01 F7), sent only when the person reads it' },
+    capability: {
+      what: 'Asked who it is on Read',
+      tier: 'read',
+      standing: 'done',
+      needs: ['midi'],
+      via: 'the Universal Device Inquiry (F0 7E 7F 06 01 F7), sent only when the person reads it',
+    },
     gives: { read: (link) => askIdentity(link) },
   },
   {
@@ -102,6 +108,7 @@ const MIDI_FEATURES: readonly Feature[] = [
       what: 'Played by notes on a channel set on its page, a voice for scores and auditions',
       tier: 'spec',
       standing: 'done',
+      needs: ['midi'],
       via: 'Note On and Note Off (decisions 020 and 068)',
     },
     gives: { remoteControl: GENERIC_CONTROL },
@@ -112,6 +119,7 @@ const MIDI_FEATURES: readonly Feature[] = [
       what: 'What it sends heard in the MIDI log, its controls learned on its page',
       tier: 'read',
       standing: 'done',
+      needs: ['midi'],
       via: 'the MIDI log and learned controls (decision 027)',
     },
     gives: {},

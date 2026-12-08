@@ -30,15 +30,21 @@ export const LOCAL_DRIVER: Driver = {
     seen: 'a computer, any',
   },
   capabilities: [
-    { what: 'Its own audio interfaces as its ports', tier: 'read', standing: 'done', via: 'the soundcard’s device pages folded into it (cell-universe#80)' },
-    { what: 'Plays what the app plays, on the output chosen in this browser', tier: 'read', standing: 'done', via: 'Web Audio, AudioContext.setSinkId (decision 046)' },
+    { what: 'Its own audio interfaces as its ports', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'the soundcard’s device pages folded into it (cell-universe#80)' },
+    {
+      what: 'Plays what the app plays, on the output chosen in this browser',
+      tier: 'read',
+      standing: 'done',
+      needs: ['audio-out-choice'],
+      via: 'Web Audio, AudioContext.setSinkId (decision 046)',
+    },
     {
       what: 'Says who chooses its output, the app or the system, and which devices online may be playing it',
       tier: 'read',
       standing: 'done',
       via: 'the outputs the browser lists, and the drivers’ USB jacks (decision 046)',
     },
-    { what: 'Records takes from its inputs', tier: 'read', standing: 'done', via: 'getUserMedia and the recorder worker (decision 024)' },
+    { what: 'Records takes from its inputs', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'getUserMedia and the recorder worker (decision 024)' },
   ],
 };
 
