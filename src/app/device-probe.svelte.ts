@@ -2,7 +2,7 @@
 // played through it), its programs switched and its CCs swept one at a time, every track of every input listened to,
 // what it sends back heard. Asked every time, as experimental: an unknown device's program changes and CCs overwrite
 // what it is playing, and some devices keep what is changed. The steps and what they mean are core's
-// (`src/core/checks/device.ts`); its profile is kept in this browser by device until its page is agreed.
+// (`src/core/checks/device.ts`); its profile is kept on a page beside the device's (decision 110).
 import {
   BEFORE_MS,
   closingCcs,
@@ -18,6 +18,7 @@ import {
   withKey,
   rolesOf,
   findSteps,
+  profileDifferences,
   heardFrom,
   heardSays,
   INQUIRY,
@@ -34,6 +35,7 @@ import {
   sweepProgram,
   verifyPlan,
   type CheckResult,
+  type Difference,
   type DeviceHeard,
   type HeldRole,
   type Role,
@@ -48,12 +50,15 @@ import { tone } from '../web/local/listen';
 import { deviceTargets } from './device-targets';
 import { devices } from './devices.svelte';
 import { dialogs } from './dialogs.svelte';
+import { keptProfile, profileFile, tapWords } from './captures';
+import { change } from './changes.svelte';
 import { keepJson, keptJson } from './kept';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
 import { editPage } from './pages.svelte';
 import { hold } from './player';
 import { probe, type Opened } from './probe.svelte';
+import { session } from './session.svelte';
 import { setups } from './setups.svelte';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -69,10 +74,12 @@ export type Exciter =
 /** What plays through a device, of the exciters: a tone or another device's voice. */
 export type Through = Exclude<Exciter, { readonly kind: 'self' }>;
 
+/** A device's profile kept: on a page beside the device's (decision 110), or in this browser before there were pages. */
 export interface KeptProfile {
   readonly profile: DeviceProfile;
   readonly taps: readonly ProbeTap[];
   readonly at: string;
+  readonly where?: 'page' | 'browser';
 }
 
 const profileKey = (page: DevicePage) => `device-profile.${page.name}`;
@@ -110,16 +117,27 @@ class DeviceProbe {
 
   /** Bumped when what is kept changes, so what reads it follows. */
   keeps = $state(0);
-  /** A device's kept profile forgotten (decision 109). */
+  /** What this browser kept of a device's profile forgotten (decision 109); a page is the library's, taken away as any page is. */
   forget(page: DevicePage): void {
     keepJson(profileKey(page), undefined);
     this.keeps++;
   }
 
+  /** A device's kept profile: its page beside the device's (decision 110), else what this browser kept before there were pages. */
   kept(page: DevicePage): KeptProfile | undefined {
-    void this.keeps;
+    void [this.keeps, session.library];
+    const p = keptProfile(page.name);
+    if (p) return { profile: p.profile, taps: p.taps, at: p.captured, where: 'page' };
+    return this.#browser(page);
+  }
+  #browser(page: DevicePage): KeptProfile | undefined {
     const v = keptJson(profileKey(page));
-    return v && typeof v === 'object' && 'profile' in v ? (v as KeptProfile) : undefined;
+    return v && typeof v === 'object' && 'profile' in v ? { ...(v as KeptProfile), where: 'browser' } : undefined;
+  }
+  /** A profile kept in this browser alone, which a capture can keep as a page. */
+  unpaged(page: DevicePage): KeptProfile | undefined {
+    void [this.keeps, session.library];
+    return keptProfile(page.name) ? undefined : this.#browser(page);
   }
 
   /** What can excite a device played through: this computer's outputs, and the voices of the other devices online. */
@@ -297,10 +315,27 @@ class DeviceProbe {
     return { tag: step.tag, heard };
   }
 
-  /** The last run's profile kept for its device, for a later verify. */
-  capture(page: DevicePage): boolean {
-    if (!this.profile || this.of !== page.name) return false;
-    keepJson(profileKey(page), { profile: this.profile, taps: this.taps, at: new Date().toISOString() } satisfies KeptProfile);
+  /** What a capture would change from the profile kept beside the device (decision 110), before it is kept; none with nothing to keep. */
+  pending(page: DevicePage): Difference[] | undefined {
+    void [this.keeps, session.library];
+    const from = this.profile && this.of === page.name ? { profile: this.profile, taps: this.taps } : this.unpaged(page);
+    if (!from) return undefined;
+    const was = keptProfile(page.name);
+    return profileDifferences(was?.profile, from.profile, { tap: tapWords(from.taps, was?.taps ?? []) });
+  }
+
+  /** The last run's profile (or, with none, what this browser kept) kept on a page beside the device's, for a later verify: one change, one Undo. */
+  async capture(page: DevicePage): Promise<boolean> {
+    const fresh = this.profile && this.of === page.name;
+    const from = fresh ? { profile: this.profile!, taps: this.taps } : this.unpaged(page);
+    if (!from) return false;
+    const captured = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    const ok = await change('Capturing the profile…', () => ({
+      say: `Kept ${page.title}'s profile.`,
+      write: [profileFile({ title: page.title, profile: from.profile, taps: from.taps, captured })],
+    }));
+    if (!ok) return false;
+    keepJson(profileKey(page), undefined);
     this.keeps++;
     return true;
   }

@@ -1,7 +1,18 @@
 // What can be checked in a setup, declared (decision 109): its connections and what this computer hears, its routing
 // probed, its clock, each device's profile and its sound, each in its tier, evaluated, captured and verified as the
 // stores that run them already do (decisions 098, 099, 101 and 106). The Checks page draws them and names none.
-import { COMPUTER, connectionCheck, resultOf, type CheckLine, type CheckMode, type CheckResult, type DevicePage, type SetupClock } from '../../core';
+import {
+  COMPUTER,
+  connectionCheck,
+  profilePageName,
+  routingPageName,
+  resultOf,
+  type CheckLine,
+  type CheckMode,
+  type CheckResult,
+  type DevicePage,
+  type SetupClock,
+} from '../../core';
 import { checks, scopeKey } from '../checks.svelte';
 import ClockDetail from '../checks/ClockDetail.svelte';
 import ConnectionDetail from '../checks/ConnectionDetail.svelte';
@@ -11,7 +22,8 @@ import { clocks } from '../clock.svelte';
 import { deviceProbe } from '../device-probe.svelte';
 import { devices } from '../devices.svelte';
 import { probe } from '../probe.svelte';
-import { hrefOf, route } from '../route.svelte';
+import { hrefOf, pageHref, route } from '../route.svelte';
+import { session } from '../session.svelte';
 import { setups } from '../setups.svelte';
 import type { Check, CheckScope, CheckTarget, Provider } from './types';
 
@@ -24,6 +36,11 @@ const setupTarget = (s: CheckScope): CheckTarget => ({
 /** A result shown in the tab of its own mode; capture shows what was last run, whatever its mode. */
 const inMode = (r: CheckResult | null | undefined, mode: CheckMode) => (r && (mode === 'capture' || r.mode === mode) ? r : null);
 const pageOf = (name: string): DevicePage | undefined => devices.pages().find((p) => p.name === name);
+/** Where a capture is kept (decision 110): its page beside its owner's, linked; else this browser, which may forget it. */
+const whereKept = (k: { readonly where?: 'page' | 'browser' }, name: string) => {
+  const p = k.where === 'page' ? session.library?.pages.get(name) : undefined;
+  return p ? { where: p.title, href: pageHref(p) } : { where: 'this browser', local: true };
+};
 
 // ── connection: the setup's devices and wires (decisions 048 and 099)
 const wiresOf = (s: CheckScope) => {
@@ -123,7 +140,15 @@ const routing: Check = {
   modes: {
     evaluate: { label: 'Probe', blocked: (s) => routingBlocked(s, 'evaluate'), run: (s) => runProbe(s, 'evaluate') },
     capture: {
-      blocked: (s) => (probe.running ? 'The probe is running.' : !probe.map || probe.of !== scopeKey(s) ? 'Probe it first: capture keeps what the last probe found.' : undefined),
+      label: (s) => (probe.of !== scopeKey(s) && probe.unpaged(s.page) ? 'Keep as a page' : 'Capture'),
+      blocked: (s) =>
+        probe.running
+          ? 'The probe is running.'
+          : !probe.pending(s.page)
+            ? 'Probe it first: capture keeps what the last probe found.'
+            : !probe.pending(s.page)!.length
+              ? 'What is kept says the same.'
+              : undefined,
       run: async (s) => {
         const name = await probe.capture(s.page, checks.title.trim() || undefined);
         if (name && !s.page) route.go('checks', name);
@@ -141,8 +166,9 @@ const routing: Check = {
     const k = probe.kept(s.page);
     if (!k) return undefined;
     const heard = Object.values(k.map.heard).filter((t) => t.length).length;
-    return { at: k.at, says: `${plural(heard, 'device')} heard, ${plural(k.map.sends.length, 'send')} mapped`, where: 'this browser' };
+    return { at: k.at, says: `${plural(heard, 'device')} heard, ${plural(k.map.sends.length, 'send')} mapped`, ...whereKept(k, routingPageName(s.page?.name ?? '')) };
   },
+  pending: (s) => (probe.running ? undefined : probe.pending(s.page, checks.title.trim() || undefined)),
   forget: (s) => probe.forget(s.page),
   detail: RoutingDetail,
 };
@@ -217,6 +243,10 @@ const clock: Check = {
   },
   running: () => !!clocks.hearing,
   captured: (s) => (s.page?.clock ? { says: clockWords(s.page.clock), where: 'its page', href: hrefOf('setups', s.page.name) } : undefined),
+  pending: (s) =>
+    s.page && clocks.chosen && !same(s.page.clock, clocks.chosen)
+      ? [{ key: 'clock', label: 'The clock', from: s.page.clock ? clockWords(s.page.clock) : '—', to: clockWords(clocks.chosen) }]
+      : undefined,
   detail: ClockDetail,
 };
 
@@ -239,8 +269,15 @@ const device: Check = {
       run: (_s, t) => route.go('probe', t.key),
     },
     capture: {
+      label: (_s, t) => (deviceProbe.of !== t.key && deviceProbe.unpaged(pageOf(t.key)!) ? 'Keep as a page' : 'Capture'),
       blocked: (_s, t) =>
-        deviceProbe.running ? 'A device is being probed.' : deviceProbe.of !== t.key || !deviceProbe.profile ? 'Probe it first: capture keeps its last probe.' : undefined,
+        deviceProbe.running
+          ? 'A device is being probed.'
+          : !deviceProbe.pending(pageOf(t.key)!)
+            ? 'Probe it first: capture keeps its last probe.'
+            : !deviceProbe.pending(pageOf(t.key)!)!.length
+              ? 'What is kept says the same.'
+              : undefined,
       run: (_s, t) => deviceProbe.capture(pageOf(t.key)!),
     },
     verify: {
@@ -277,8 +314,9 @@ const device: Check = {
       p.programs?.changed.length ? plural(p.programs.changed.length, 'program') : undefined,
       p.ccs?.effective.length ? plural(p.ccs.effective.length, 'CC') : undefined,
     ].filter(Boolean);
-    return { at: k.at, says: bits.length ? bits.join(', ') : 'heard nowhere', where: 'this browser', href: hrefOf('probe', t.key) };
+    return { at: k.at, says: bits.length ? bits.join(', ') : 'heard nowhere', ...whereKept(k, profilePageName(t.key)) };
   },
+  pending: (_s, t) => (deviceProbe.running ? undefined : deviceProbe.pending(pageOf(t.key)!)),
   forget: (_s, t) => deviceProbe.forget(pageOf(t.key)!),
   detail: DeviceDetail,
 };

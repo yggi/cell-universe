@@ -20,6 +20,7 @@
   import Popover from '../ui/Popover.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import Workbench from '../ui/Workbench.svelte';
+  import Delta from '../ui/Delta.svelte';
   import Icon from './Icon.svelte';
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles or a finger's grips,
   // fades, gain, reverse, normalise, an effect rendered by cells), heard as it will sound, zoomed by wheel or two
@@ -1368,23 +1369,13 @@
                   <div class="changes">
                     <div class="was-now">
                       {#if changes.length}
-                        <table>
-                          <tbody>
-                            {#each changes as c (c.key)}
-                              <tr>
-                                <th>{c.label}</th>
-                                <td class="num was">{c.from}</td>
-                                <td class="arrow" aria-hidden="true">→</td>
-                                <td class="num now">{c.to}</td>
-                                <td>
-                                  <button class="ghost undo" onclick={() => revert(c.key)} aria-label="Put {c.label} back" title="Put it back as kept">
-                                    <Icon name="undo" />
-                                  </button>
-                                </td>
-                              </tr>
-                            {/each}
-                          </tbody>
-                        </table>
+                        <Delta rows={changes} label="What changes from the recipe kept">
+                          {#snippet act(c)}
+                            <button class="ghost undo" onclick={() => revert(c.key)} aria-label="Put {c.label} back" title="Put it back as kept">
+                              <Icon name="undo" />
+                            </button>
+                          {/snippet}
+                        </Delta>
                       {:else}
                         <p class="soft note">The recipe is as {page.title} keeps it.</p>
                       {/if}
@@ -1685,31 +1676,6 @@
     padding: 0 0.4rem;
     font-size: 0.75rem;
     color: var(--soft);
-  }
-  .changes table {
-    border-collapse: collapse;
-    font-size: 0.8rem;
-  }
-  .changes th {
-    text-align: left;
-    font-weight: 600;
-    padding: 0 0.8rem 0 0;
-    white-space: nowrap;
-  }
-  .changes td {
-    padding: 0.05rem 0.25rem;
-    white-space: nowrap;
-  }
-  .was {
-    color: var(--faint);
-    text-decoration: line-through;
-  }
-  .now {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .arrow {
-    color: var(--faint);
   }
   .undo {
     min-height: 1.6rem;

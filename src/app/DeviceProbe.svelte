@@ -3,17 +3,32 @@
   // probed as, how it is excited (its own notes, or a tone or another
   // device's note through it), its channel found or given, how many programs and which CCs swept; then what it was
   // heard to do, kept as its profile, and verified against it later.
-  import { aRole, isInstrument, ROLE_WORDS, ROLES, SWEEPABLE, devicePlanProblem, keyOf, noteName, probedThrough, type DevicePage, type DevicePlan, type Role } from '../core';
+  import {
+    aRole,
+    isInstrument,
+    profilePageName,
+    ROLE_WORDS,
+    ROLES,
+    SWEEPABLE,
+    devicePlanProblem,
+    keyOf,
+    noteName,
+    probedThrough,
+    type DevicePage,
+    type DevicePlan,
+    type Role,
+  } from '../core';
   import { clocks } from './clock.svelte';
   import { deviceProbe, type Exciter } from './device-probe.svelte';
   import { devices } from './devices.svelte';
   import { probe } from './probe.svelte';
-  import { hrefOf, route } from './route.svelte';
+  import { hrefOf, pageHref, route } from './route.svelte';
   import { session } from './session.svelte';
   import ViewHead from './ViewHead.svelte';
   import Says from './Says.svelte';
   import Verdict from './Verdict.svelte';
   import { dbSaid } from '../ui/levels';
+  import Delta from '../ui/Delta.svelte';
 
   const page = $derived.by(() => {
     const p = route.page ? session.library?.pages.get(route.page) : undefined;
@@ -77,6 +92,12 @@
     void [deviceProbe.result, captured];
     return page ? deviceProbe.kept(page) : undefined;
   });
+  // what a capture would change on the profile page beside the device's (decision 110), shown before it is kept
+  const pending = $derived.by(() => {
+    void [deviceProbe.result, deviceProbe.keeps, session.library, captured];
+    return page && !captured ? deviceProbe.pending(page) : undefined;
+  });
+  const profilePage = $derived(page ? session.library?.pages.get(profilePageName(page.name)) : undefined);
   const inputs = $derived.by(() => {
     void [devices.audio, session.library];
     return probe.inputs();
@@ -152,12 +173,13 @@
     {:else}
       <button class="primary" disabled={!!problem || !inputs.length} onclick={() => run('evaluate')}>Probe</button>
       <button
-        disabled={!deviceProbe.profile || deviceProbe.of !== page.name || captured}
-        onclick={() => {
-          captured = deviceProbe.capture(page!);
+        disabled={!pending || captured}
+        title={kept?.where === 'browser' && deviceProbe.of !== page.name ? 'Keep what this browser kept as a page beside it' : undefined}
+        onclick={async () => {
+          captured = await deviceProbe.capture(page!);
         }}
       >
-        {captured ? 'Captured' : 'Capture'}
+        {captured ? 'Captured' : kept?.where === 'browser' && deviceProbe.of !== page.name ? 'Keep as a page' : 'Capture'}
       </button>
       <button disabled={!kept || !inputs.length} onclick={() => run('verify')}>Verify</button>
       {@const late = deviceProbe.of === page.name ? deviceProbe.profile?.latencyMs : undefined}
@@ -176,7 +198,7 @@
       {#if problem}{problem}{:else if !inputs.length}no input is plugged in or allowed: allow one in Record{:else}{steps} steps, about {seconds(steps)}; listens on {inputs
           .map((p) => p.title)
           .join(', ')}{/if}
-      {#if kept}· captured {new Date(kept.at).toLocaleString()}{/if}
+      {#if kept}· captured {new Date(kept.at).toLocaleString()}, {#if profilePage}on <a href={pageHref(profilePage)}>its profile page</a>{:else}in this browser{/if}{/if}
     </span>
   </div>
   {#if deviceProbe.at}<p class="num">{deviceProbe.at.says} · {deviceProbe.at.n} of {deviceProbe.at.of}</p>{/if}
@@ -194,7 +216,12 @@
         </tbody>
       </table>
     {/if}
-    <p class="soft small">Played at {noteName(plan.key)}; a profile is kept in this browser until a device's page can hold it.</p>
+    <p class="soft small">Played at {noteName(plan.key)}; a capture keeps the profile on a page beside {page.title}'s, which a verify compares against.</p>
+  {/if}
+  {#if pending}
+    <h2 class="label">A capture would change</h2>
+    {#if pending.length}<Delta rows={pending} label="What a capture changes on {page.title}'s profile page" />
+    {:else}<p class="soft small">Nothing: the profile kept says the same.</p>{/if}
   {/if}
 {/if}
 
