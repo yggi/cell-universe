@@ -163,9 +163,9 @@ try {
   check(Math.abs(direct.frames / RATE - 7) < 0.3, `of about 7 s (${(direct.frames / RATE).toFixed(2)} s), longer than the ring`);
   await page.keyboard.press('Escape');
   const row = page.locator('.takes article.take').first();
-  const chop = await row.getByRole('button', { name: /^Chop ·/ }).textContent();
-  const cuts = Number(chop.match(/· (\d+)/)?.[1] ?? 0);
-  check(cuts >= 3 && cuts <= 5, `its row open to chop at its ${cuts} slices`);
+  const edit = await row.getByRole('button', { name: /^Edit ·/ }).textContent();
+  const cuts = Number(edit.match(/· (\d+)/)?.[1] ?? 0) - 1;
+  check(cuts >= 3 && cuts <= 5, `its row's Edit says its ${cuts + 1} slices`);
   await shot('4-direct');
   await row.getByRole('button', { name: 'Open', exact: true }).click();
   await page.getByRole('button', { name: /^Open .* large$/ }).click({ timeout: 15000 });

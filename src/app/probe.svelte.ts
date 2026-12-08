@@ -131,7 +131,7 @@ class Probe {
   /** What the guard did, in words. */
   guarded = $state.raw<readonly string[]>([]);
   error = $state('');
-  /** What each input was heard to be (decision 100): opened, by a quick listen or by the probe, and its result. */
+  /** What each input was heard to be (decision 101): opened, by a quick listen or by the probe, and its result. */
   opened = $state.raw<readonly OpenedInput[]>([]);
   hearing = $state.raw<CheckResult | null>(null);
   listening = $state(false);

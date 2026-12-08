@@ -257,8 +257,8 @@ try {
   if ((await titleField.inputValue()) !== 'A direct one') fail.push(`the rename did not hold: ${await titleField.inputValue()}`);
   if (process.env.SHOTS) await page.locator('section.takes').screenshot({ path: `${process.env.SHOTS}/takes.png` });
 
-  // The take saved opens as its page, where the editor's edge is dragged on the waveform and a cut placed, and its
-  // harmonograph drawn as it plays (decision 028).
+  // The take saved opens as its page, where a mark is dragged in from the time rail's start to trim, a tap on the rail
+  // chops, and its harmonograph drawn as it plays (decisions 028 and 100).
   step('editing the take');
   await page.locator('.takes article.take').nth(1).getByRole('button', { name: 'Open' }).click();
   await page.getByRole('button', { name: /^Open .* large$/ }).click({ timeout: 15000 }); // the editor's sheet (decision 079)
@@ -268,18 +268,18 @@ try {
   const box = await wave.boundingBox();
   const startField = page.getByLabel('Start ms', { exact: true });
   const before = Number(await startField.inputValue());
-  await page.mouse.move(box.x + 1, box.y + box.height / 2);
+  const side = await page.getByRole('button', { name: 'Drag in a mark from the start' }).boundingBox();
+  await page.mouse.move(side.x + side.width / 2, side.y + side.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.move(box.x + box.width * 0.25, side.y + side.height / 2, { steps: 8 });
   await page.mouse.up();
   const after = Number(await startField.inputValue());
   const want = 0.25 * length * 1000;
-  console.log(`edit: the start edge dragged from ${before} ms to ${after} ms (a quarter of the view is ${want.toFixed(0)} ms)`);
-  if (Math.abs(after - want) > length * 1000 * 0.02) fail.push(`the start edge landed at ${after} ms, not about ${want.toFixed(0)} ms`);
-  await page.getByRole('button', { name: 'Place' }).click();
-  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
-  if ((await page.locator('.editor .cards .card').count()) !== 2) fail.push('a tap with Place on placed no cut');
-  await page.getByRole('button', { name: 'Place' }).click();
+  console.log(`edit: a mark dragged in from ${before} ms to ${after} ms (a quarter of the view is ${want.toFixed(0)} ms)`);
+  if (Math.abs(after - want) > length * 1000 * 0.02) fail.push(`the trim landed at ${after} ms, not about ${want.toFixed(0)} ms`);
+  const rail = await page.getByTitle('Tap to chop here').boundingBox();
+  await page.mouse.click(rail.x + rail.width * 0.6, rail.y + rail.height * 0.8);
+  if ((await page.locator('.editor .cards .card').count()) !== 2) fail.push('a tap on the time rail made no chop');
   if (!(await page.locator('.editor .graph canvas').isVisible())) fail.push('the editor shows no spectrogram');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/editor.png`, fullPage: true });
   // The harmonograph under the waveform: the take is noise, so its forks stay on C4 and G4, and it draws what plays.
@@ -303,8 +303,8 @@ try {
   step('scalogram: drawn');
   if (process.env.SHOTS) await page.locator('.editor').screenshot({ path: `${process.env.SHOTS}/scalogram-take.png` });
   // Resampled to the EP-133's rate: a new page beside the take, its file 46,875 Hz and 32-bit float (decision 029).
-  // the cut taken off, kept as a bounce at the EP-133's rate (decision 075)
-  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  // the chop taken off by its ×, kept as a bounce at the EP-133's rate (decision 075)
+  await page.getByRole('button', { name: 'Take mark 2 off' }).click();
   await page.getByRole('button', { name: 'Bounce', exact: true }).click();
   await page.locator('.editor .opts').click();
   await page.getByLabel('Resample to').selectOption('46875');

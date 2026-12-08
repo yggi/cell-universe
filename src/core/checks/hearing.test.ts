@@ -7,7 +7,7 @@ const l6 = (o: Partial<OpenedInput> = {}): OpenedInput => ({ device: 'l6', title
 const map = (heard: Record<string, string[]>): RoutingMap => ({ heard, strips: [], sends: [], silent: [] });
 const noise = (n: number, seed: number) => Float32Array.from({ length: n }, (_, i) => Math.sin(i * seed) * 1e-3);
 
-describe('what this computer hears (decision 100)', () => {
+describe('what this computer hears (decision 101)', () => {
   it('tells copies of one signal from channels of their own', () => {
     const a = noise(256, 1.3);
     expect(copiesOf([a, a.slice()])).toBe(true);

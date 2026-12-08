@@ -1,5 +1,5 @@
 /**
- * Whether the computer hears the interface it means to (decision 100): an input opened by an interface's label may be
+ * Whether the computer hears the interface it means to (decision 101): an input opened by an interface's label may be
  * something else. Chrome for Android, for one, hides which input it gives, and the tablet's microphone is always there.
  * Told by what the input gives (how many channels, against the counts its driver names tracks for), by what it holds
  * in silence (one signal copied to every channel is a microphone's or a stereo pair of one, not a mixer's channels),

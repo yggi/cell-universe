@@ -26,6 +26,7 @@ export * from './library/changes';
 export * from './library/compose';
 export * from './library/crates';
 export * from './library/editing';
+export * from './library/sections';
 export * from './library/recipe-changes';
 export * from './library/pages';
 export * from './library/samples';
