@@ -23,7 +23,8 @@ Each stubbed Web MIDI itself, held what its run needed and said nothing of where
 ### 2. One harness
 
 - `modelLink(model)` is a model as a driver's `Link`, for vitest: a request answered at once by the first reply that fits.
-- `tools/fakes/midi.mjs`'s `fakeMidi` is any models on Web MIDI for Playwright: each port an input and an output of its name, what is sent kept in `window.__sent` and, by port, `window.__fakes.log`; `window.__fakes.operate`, `emit` (what the device sends that its model doesn't, such as its sequencer's clock), `state` and `sounding`.
+- `tools/fakes/devices.mjs`'s `fakeDevices` is any models on Web MIDI for Playwright: each port an input and an output of its name, what is sent kept in `window.__sent` and, by port, `window.__fakes.log`; `window.__fakes.operate`, `emit` (what the device sends that its model doesn't, such as its sequencer's clock), `state` and `sounding`.
+- It lists an interface's model by its audio label (`enumerateDevices`), its input (`getUserMedia`) a tone while a model cabled into it sounds on the jacks named: at 440 Hz, or at the held key's pitch some cents off, at a level the run says; `window.__fakes.plug` pulls a cable or plugs it in. A model's `pitches` are the keys it holds that sound.
 - A fault a test needs (a synth that answers nothing, a load not taken) is the test's wrapper around the model, never the model.
 
 ### 3. The first models, and what follows
@@ -33,7 +34,8 @@ Each stubbed Web MIDI itself, held what its run needed and said nothing of where
 - The EP-133's, around ep133-sysex's captures: the identity inquiry and GREET answered as a unit was recorded answering, its file commands (LIST, STAT, METADATA GET, GET, PLAYBACK) over the sounds and pads it is given, its 48 keys sounding on its output and over USB; its driver's tests, its run and the agent's device tools' run on it, a STAT answered for another node a test's wrapper; `tools/ep-133/sounds-device.ts` goes.
 - `modelTransport(model)` is a model as the byte transport a protocol's session opens over, its replies on a promise; a device's replies reach Web MIDI after its `latency`, 5 ms by default and 0 for the EP-133, whose reads are many round trips, as its fake answered.
 - Its Circuit Tracks and L6max runs, the seed's, the overview's and the clock's run on them, as before; the Circuit Tracks' working-memory tests run against its model.
-- Still to come (cell-universe#82): the soundcard's media devices, the setups' and the agent's runs; a sequence rehearsed against a model as a dry run (063); a model added to a setup as a device not plugged in, its paths found and a failing check compared with what it says should arrive.
+- The soundcard's, any interface by the label it is given, its inputs the computer's and the computer's its outputs, as its `through` says; the setups', soundcheck's, home's and the agent's setup tools' runs on it with the Circuit Tracks', their four copies of one Scarlett gone.
+- Still to come (cell-universe#82): the probe's and the device probe's fakes, the setups' and the agent's runs; a sequence rehearsed against a model as a dry run (063); a model added to a setup as a device not plugged in, its paths found and a failing check compared with what it says should arrive.
 
 ## Consequences
 

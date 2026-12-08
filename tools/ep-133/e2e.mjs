@@ -1,6 +1,6 @@
 // The EP-133's face and samples end to end (decision 047), run by hand, not by verify: it needs Chromium and takes about
 // 25 s. Web MIDI is stubbed with the driver's model on "EP-133 KO II MIDI 1" (decision 112), around ep133-sysex's
-// captures and holding three sounds, put on Web MIDI by tools/fakes/midi.mjs. The device is added as a page; its
+// captures and holding three sounds, put on Web MIDI by tools/fakes/devices.mjs. The device is added as a page; its
 // face stands with the group buttons A–D, the pads following the group chosen; its pads are read and where a drum
 // score's drums land guessed from their sounds, a kick heard on its pad (decision 070); its samples are listed, one slot pulled
 // alone, another played on its speaker and stopped, and a recording saved for it. SHOTS=<dir> keeps pictures.
@@ -8,7 +8,7 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { ep133Sent, fakeMidi, ramp } from '../fakes/midi.mjs';
+import { ep133Sent, fakeDevices, ramp } from '../fakes/devices.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -28,7 +28,7 @@ try {
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   // project 1, group A: "." the snare, "0" the kick, "7" the hat
-  await page.addInitScript(fakeMidi, [
+  await page.addInitScript(fakeDevices, [
     {
       driver: 'ep-133',
       latency: 0,

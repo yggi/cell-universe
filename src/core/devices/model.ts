@@ -7,6 +7,7 @@
  * said. Pure: messages and times come in, messages go out, no timers; one model is one device, changed in place.
  */
 import { channelsFor, type Driver, type Link, type PortSystem } from './driver';
+import type { AudioPort } from './audio';
 import type { Port } from './index';
 import { assign, clampTo, follow, messagesFor, UNKNOWN_STATE, type ParameterState } from './state';
 
@@ -68,6 +69,8 @@ export interface DeviceModel {
   operate(op: Operation, at: string): Emitted[];
   /** Its audio outputs sounding now, by jack id: those a held note sounds on. */
   sounding(): readonly string[];
+  /** The keys held that sound, in the order they were pressed: what a tone at their pitch stands for. */
+  pitches(): readonly number[];
 }
 
 /** Notes on some of its parts sound on some of its outputs; only `notes` where given (a drum's keys). */
@@ -100,6 +103,11 @@ export function parameterModel(driver: Driver, spec: ModelSpec): DeviceModel {
   const spoken = spec.ports.find((p) => p.spoken)?.id;
   const held = new Set<string>();
   let state: ParameterState = UNKNOWN_STATE;
+  // what a held key sounds on: the sounds whose parts are on its channel and whose keys it is
+  const soundsOf = (key: string) => {
+    const [channel, note] = key.split(':').map(Number);
+    return (spec.sounds ?? []).filter((s) => s.parts.some((part) => channels[part] === channel) && (!s.notes || s.notes.includes(note!)));
+  };
   const on = (out: (readonly number[])[]): Emitted[] => (spoken ? out.map((bytes) => ({ port: spoken, bytes })) : []);
   return {
     driver: driver.id,
@@ -146,11 +154,11 @@ export function parameterModel(driver: Driver, spec: ModelSpec): DeviceModel {
     },
     sounding() {
       const out = new Set<string>();
-      for (const key of held) {
-        const [channel, note] = key.split(':').map(Number);
-        for (const s of spec.sounds ?? []) if (s.parts.some((part) => channels[part] === channel) && (!s.notes || s.notes.includes(note!))) s.jacks.forEach((j) => out.add(j));
-      }
+      for (const key of held) for (const s of soundsOf(key)) s.jacks.forEach((j) => out.add(j));
       return [...out];
+    },
+    pitches() {
+      return [...held].filter((key) => soundsOf(key).length).map((key) => Number(key.split(':')[1]));
     },
   };
 }
@@ -216,3 +224,10 @@ export function modelTransport(model: DeviceModel, at: () => string = () => '197
     },
   };
 }
+
+/** Its audio interface as the browser would list it, an input and an output of its label: what `discoverAudio` finds it by. */
+export const audioPortsOf = (model: DeviceModel): readonly AudioPort[] =>
+  model.audio.flatMap((a, i) => [
+    { id: `${model.driver}:${i}:in`, label: a.label, kind: 'input' as const },
+    { id: `${model.driver}:${i}:out`, label: a.label, kind: 'output' as const },
+  ]);
