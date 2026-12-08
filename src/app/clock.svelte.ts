@@ -18,6 +18,9 @@ import {
   mostOf,
   placeAt,
   placeRun,
+  PULSE_CHECK,
+  pulseEdges,
+  pulsesHeard,
   retempoRun,
   running,
   setupClockOf,
@@ -32,10 +35,12 @@ import {
   type ClockState,
   type DevicePage,
   type Grid,
+  type PulsesHeard,
   type Run,
   type SetupClock,
 } from '../core';
 import type { Tapped } from '../web/local/midi';
+import { openListening } from '../web/recorder/listening';
 import { devices } from './devices.svelte';
 import { dialogs } from './dialogs.svelte';
 import { verdictFor } from './impacts.svelte';
@@ -59,6 +64,8 @@ export interface ClockRun {
 }
 
 const SAY_MS = 250;
+/** How far, in BPM, the leading device's tempo moves before what plays follows it: under its jitter as heard, 0.5. */
+const TEMPO_MOVES = 0.5;
 /** The own run's ticks are sent this far ahead (seconds), each `RUN_MS`. */
 const AHEAD = 0.3;
 const RUN_MS = 50;
@@ -85,6 +92,9 @@ class Clocks {
   #untap: (() => void) | null = null;
   #tick: ReturnType<typeof setInterval> | undefined;
   #onRun = new Set<(what: 'start' | 'continue' | 'stop') => void>();
+  /** Those following the leading device's tempo as it moves (decision 106), and the tempo last handed them. */
+  #onTempo = new Set<(bpm: number) => void>();
+  #told: number | undefined;
   /** This computer's own run (decision 095): stopped at a place until started. */
   own = $state.raw<Run>(stoppedRun(DEFAULT_BPM));
   /** Where the own run is, in sixteenths, said a few times a second while it runs. */
@@ -134,6 +144,16 @@ class Clocks {
     const page = this.leader();
     const id = page && devices.foundFor(page)?.input?.id;
     return id ? this.heard.find((h) => h.id === id) : undefined;
+  }
+
+  /**
+   * The grid the clock's leader runs on now, its origin in seconds on `performance.now()`'s clock (decision 106): a
+   * device's as heard while it runs and its tempo is known, or this computer's own run while it runs; none otherwise.
+   */
+  grid(): Grid | undefined {
+    const heard = this.leading();
+    if (heard) return heard.running && heard.bpm && heard.origin !== undefined ? { bpm: heard.bpm, origin: heard.origin / 1000 } : undefined;
+    return this.chosen?.leader === COMPUTER && running(this.own) ? this.own.grid : undefined;
   }
 
   /** Whether this computer leads devices that follow it. */
@@ -262,6 +282,36 @@ class Clocks {
     return page?.midi?.latency ?? Math.max(0, this.#kept[device] ?? 0);
   }
 
+  /** Pulses last heard on an audio input (decision 106), in words, and whether one is listened to now. */
+  pulses = $state<PulsesHeard | null>(null);
+  hearingPulses = $state(false);
+
+  /**
+   * A pulse jack heard on an audio input (decision 106): `PULSE_CHECK.seconds` listened to on every channel it gives,
+   * the channel with the most pulses taken, its tempo at `perQuarter` pulses a quarter. Nothing is sent.
+   */
+  async hearPulses(inputId: string, perQuarter: number): Promise<PulsesHeard> {
+    this.hearingPulses = true;
+    try {
+      const l = await openListening({ ...(inputId ? { deviceId: inputId } : {}), seconds: PULSE_CHECK.seconds + 2 });
+      try {
+        const from = l.now();
+        await new Promise((r) => setTimeout(r, PULSE_CHECK.seconds * 1000));
+        const span = await l.read(from, l.now());
+        if (!span) throw new Error(`${l.label} fell behind: try again.`);
+        const edges = span.map((c) => pulseEdges(c, l.rate)).sort((a, b) => b.length - a.length)[0] ?? [];
+        return (this.pulses = pulsesHeard(edges, perQuarter));
+      } finally {
+        l.close();
+      }
+    } catch (e) {
+      const words = e instanceof Error ? e.message : String(e);
+      return (this.pulses = { pulses: 0, steady: false, ok: false, words });
+    } finally {
+      this.hearingPulses = false;
+    }
+  }
+
   /** Each clock heard back this visit, by device page (decision 106, cell-universe#105). */
   backs = $state.raw<Readonly<Record<string, { readonly heard: number; readonly ok: boolean; readonly words: string }>>>({});
   /** The device whose clock is being heard back now. */
@@ -332,6 +382,16 @@ class Clocks {
   onRun(take: (what: 'start' | 'continue' | 'stop') => void): () => void {
     this.#onRun.add(take);
     return () => this.#onRun.delete(take);
+  }
+
+  /**
+   * The leading device's tempo handed to `take` each time it moves by `TEMPO_MOVES` BPM or more from the last handed on
+   * (decision 106), as heard; a function that stops.
+   */
+  onTempo(take: (bpm: number) => void): () => void {
+    this.#told = this.leading()?.bpm;
+    this.#onTempo.add(take);
+    return () => this.#onTempo.delete(take);
   }
 
   /**
@@ -415,6 +475,11 @@ class Clocks {
   #say(): void {
     const now = performance.now();
     this.heard = [...this.#followers].map(([id, f]) => ({ id, port: this.#labels.get(id) ?? id, ...f.state(now) }));
+    const bpm = this.#onTempo.size ? this.leading()?.bpm : undefined;
+    if (bpm && (this.#told === undefined || Math.abs(bpm - this.#told) >= TEMPO_MOVES)) {
+      this.#told = bpm;
+      for (const take of this.#onTempo) take(bpm);
+    }
   }
 }
 

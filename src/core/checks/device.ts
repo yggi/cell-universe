@@ -195,6 +195,11 @@ export interface DeviceProfile {
   readonly sound?: Sound;
   /** A tone or note through it: the level it came out at against what went in, and how late, ms. */
   readonly through?: { readonly gainDb?: number; readonly latencyMs?: number };
+  /**
+   * How late its own notes sounded, ms, the middle of those heard on its loudest tap: a note sent to its sound arriving
+   * here, the input's own latency in it. What its clock and notes are sent earlier by (`midi.latency`, decision 106).
+   */
+  readonly latencyMs?: number;
   readonly programs?: { readonly tried: number; readonly changed: readonly number[]; readonly silent: readonly number[] };
   readonly ccs?: { readonly tried: readonly number[]; readonly effective: readonly { readonly cc: number; readonly peak: number; readonly bands: number }[] };
   /** What it sent while it was probed, in a line. */
@@ -207,6 +212,19 @@ function loudest(o: DeviceObservation | undefined, on?: string): DeviceHeard | u
   if (!o) return undefined;
   if (on) return o.heard.find((h) => h.tap === on);
   return heardOn(o).sort((a, b) => b.sound.peak - a.sound.peak)[0];
+}
+
+/** The middle of a device's notes' onsets on a tap, ms, rounded; none where no note of its own was heard begin there. */
+function noteLatency(finds: readonly DeviceObservation[], tap: string | undefined): number | undefined {
+  if (!tap) return undefined;
+  const ms = finds
+    .filter((x) => x.tag.startsWith('channel:'))
+    .flatMap((x) => heardOn(x).filter((h) => h.tap === tap && h.onsetMs !== undefined))
+    .map((h) => h.onsetMs!)
+    .sort((a, b) => a - b);
+  if (!ms.length) return undefined;
+  const mid = ms.length >> 1;
+  return Math.round(ms.length % 2 ? ms[mid]! : (ms[mid - 1]! + ms[mid]!) / 2);
 }
 
 /** The channel the sweep plays on: the first it sounded on, else the first tried. */
@@ -258,6 +276,7 @@ export function deviceProfileOf(o: {
     channels,
     heardOn: taps,
     ...(main ? { sound: main.sound } : {}),
+    ...((l) => (l !== undefined ? { latencyMs: l } : {}))(noteLatency(finds, tap)),
     ...(t && heard(t.before, t.sound.peak)
       ? {
           through: {
@@ -299,6 +318,8 @@ export function deviceLines(p: DeviceProfile, o: { readonly title: string; reado
   const found = [...(p.channels.length && !probedThrough(p.as) ? ['an instrument'] : []), ...p.roles.map(aRole)];
   if (found.length) lines.push({ verdict: 'clear', says: `Found to be ${found.join(' and ')}.` });
   if (p.as === 'visual') lines.push({ verdict: 'look', says: `This computer cannot see ${o.title}'s light: watch it as it runs.` });
+  if (p.latencyMs !== undefined && !probedThrough(p.as))
+    lines.push({ verdict: 'clear', says: `Its notes sounded ${p.latencyMs} ms after they were sent, this input’s own latency in it.` });
   if (p.through)
     lines.push({
       verdict: 'clear',

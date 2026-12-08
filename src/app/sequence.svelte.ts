@@ -27,7 +27,7 @@ import { recorder } from './record.svelte';
 import { session } from './session.svelte';
 
 /** How far ahead of its first step a sequence is scheduled, so the first message isn't late. */
-const LEAD_MS = 150;
+export const LEAD_MS = 150;
 
 /** A promise's value or its error in words, never a rejection: a step that fails is a problem said, not a sequence left hanging. */
 const settled = <T>(p: Promise<T>): Promise<{ readonly value: T } | { readonly error: string }> =>
@@ -97,10 +97,10 @@ export function planHere(steps: readonly SequenceStep[], by: By): SequencePlan |
 }
 
 /**
- * A plan played: asked first where an impact is past the actor's free ones (once, for the whole; decision 073), then run to its end. `working` is told each
+ * A plan played, from the time `startAt` gives on `performance.now()`'s clock where given (a bar of the clock's grid): asked first where an impact is past the actor's free ones (once, for the whole; decision 073), then run to its end. `working` is told each
  * step as it happens. Throws when the person says no or something it needs isn't there; what was done is said.
  */
-export async function playPlan(plan: SequencePlan, by: By, working: (text: string) => void = () => {}): Promise<Played> {
+export async function playPlan(plan: SequencePlan, by: By, working: (text: string) => void = () => {}, startAt?: () => number): Promise<Played> {
   // what the person said never to be asked again stands for the person alone; an agent's questions follow its allowance
   const quiet = by === 'person' ? unasked() : [];
   // one input for every take, said before anything is asked
@@ -126,7 +126,8 @@ export async function playPlan(plan: SequencePlan, by: By, working: (text: strin
   const done: { at: number; what: string }[] = [];
   const takes: string[] = [];
   const problems: string[] = [];
-  const t0 = performance.now() + LEAD_MS;
+  // (on the clock's grid, its next bar's start once the person has answered, decision 106; else a moment from now)
+  const t0 = Math.max(startAt?.() ?? 0, performance.now() + LEAD_MS);
   const timers: ReturnType<typeof setTimeout>[] = [];
   const later = (at: number, run: () => void) => timers.push(setTimeout(run, Math.max(0, t0 + at - performance.now())));
   const waits: Promise<void>[] = [];

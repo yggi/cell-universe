@@ -9,7 +9,10 @@
 //   node tools/clock/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fakeCircuit } from '../circuit-tracks/fake-device.mjs';
 
 const fileOf = (page, end) =>
@@ -30,13 +33,35 @@ const fileOf = (page, end) =>
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
+// the microphone a Sync out patched to an input: pulses of 5 ms each 250 ms, 120 BPM at 2 a quarter (decision 106)
+const RATE = 48000;
+const pcm = new Int16Array(8 * RATE);
+for (let at = 0.01 * RATE; at < pcm.length - RATE * 0.005; at += RATE / 4) for (let i = 0; i < RATE * 0.005; i++) pcm[at + i] = 24000;
+const wav = join(mkdtempSync(join(tmpdir(), 'clock-e2e-')), 'pulses.wav');
+const head = Buffer.alloc(44);
+head.write('RIFF', 0);
+head.writeUInt32LE(36 + pcm.byteLength, 4);
+head.write('WAVEfmt ', 8);
+head.writeUInt32LE(16, 16);
+head.writeUInt16LE(1, 20);
+head.writeUInt16LE(1, 22);
+head.writeUInt32LE(RATE, 24);
+head.writeUInt32LE(RATE * 2, 28);
+head.writeUInt16LE(2, 32);
+head.writeUInt16LE(16, 34);
+head.write('data', 36);
+head.writeUInt32LE(pcm.byteLength, 40);
+writeFileSync(wav, Buffer.concat([head, Buffer.from(pcm.buffer)]));
+
 const fail = [];
 const check = (ok, what) => (ok ? console.log(`ok ${what}`) : fail.push(what));
 const step = (what) => console.log(`… ${what}`);
 const port = 5300 + Math.floor(Math.random() * 500);
 const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
 await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}`, '--autoplay-policy=no-user-gesture-required'],
+});
 const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }));
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -65,8 +90,10 @@ try {
   const add = page.getByRole('button', { name: 'Add to the library' }).first();
   await add.waitFor({ timeout: 30000 });
   for (let i = 0; i < 100 && (await add.isDisabled().catch(() => false)); i++) await page.waitForTimeout(100);
+  // (the fake audio devices are offered too: the Circuit Tracks is the first, and one fewer is offered once it is added)
+  const offered = await page.getByRole('button', { name: 'Add to the library' }).count();
   await add.click();
-  await add.waitFor({ state: 'detached', timeout: 15000 });
+  for (let i = 0; i < 150 && (await page.getByRole('button', { name: 'Add to the library' }).count()) >= offered; i++) await page.waitForTimeout(100);
 
   step('this computer leads the current setup, the Circuit Tracks following');
   await page.goto(`http://localhost:${port}/#/setups`);
@@ -241,6 +268,70 @@ try {
   await pane.getByRole('button', { name: 'Lead', exact: true }).click();
   await pane.getByText(/Circuit Tracks (runs|is stopped)/).waitFor({ timeout: 5000 });
   await shot(page, '4-device-leads');
+
+  step('a Sync out heard on an audio input: its pulses found, 120 BPM at 2 a quarter (cell-universe#105)');
+  await pane.getByRole('button', { name: 'Hear pulses' }).click();
+  const pulsed = pane.getByRole('status').filter({ hasText: /pulse/ });
+  await pulsed.waitFor({ timeout: 15000 });
+  const pulseText = await pulsed.textContent();
+  check(/pulses heard: 1(19\.\d|20(\.\d)?) BPM at 2 a quarter\.$/.test(pulseText), `the pulses' tempo: ${pulseText}`);
+
+  step('the leading device runs at 100 BPM: a sequence on its grid starts on its next bar, its steps in quarters (decision 106)');
+  await page.evaluate(() => {
+    window.__circuit.deliver([0xfa]);
+    window.__run = setInterval(() => window.__circuit.deliver([0xf8]), 25);
+  });
+  await page.waitForTimeout(1500);
+  const gridded = await page.evaluate(async () => {
+    const { clocks } = await import('/src/app/clock.svelte.ts');
+    const { agentDevices } = await import('/src/app/contrib/agent-devices.ts');
+    const grid = clocks.grid();
+    const run = agentDevices.find((t) => t.name === 'run_sequence');
+    const from = window.__timed.length;
+    await run.run({ grid: true, steps: [0, 1].map((at) => ({ at, do: 'note', device: 'devices/circuit-tracks', note: 60, length: 0.5 })) }, () => {});
+    const ons = window.__timed.slice(from).filter((m) => (m.b[0] & 0xf0) === 0x90);
+    return { grid, ons: ons.map((m) => m.at) };
+  });
+  const bar = (60_000 / gridded.grid.bpm) * 4;
+  const into = (((gridded.ons[0] - gridded.grid.origin * 1000) % bar) + bar) % bar;
+  check(gridded.ons.length === 2 && Math.min(into, bar - into) < 2, `its first note on a bar (${into.toFixed(1)} ms into one of ${bar.toFixed(0)} ms)`);
+  check(Math.abs(gridded.ons[1] - gridded.ons[0] - bar / 4) < 2, `its second a quarter later (${(gridded.ons[1] - gridded.ons[0]).toFixed(1)} ms)`);
+
+  step("a take armed on the leader's Start, recorded until its Stop (decision 106)");
+  await page.evaluate(() => (clearInterval(window.__run), window.__circuit.deliver([0xfc])));
+  await page.goto(`http://localhost:${port}/#/record`);
+  await page.getByRole('button', { name: 'Open the sample recorder' }).click();
+  const onStart = page.getByRole('button', { name: 'On Start' });
+  await onStart.waitFor({ timeout: 15000 });
+  await onStart.click();
+  await page.getByRole('button', { name: 'On its Start' }).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.__circuit.deliver([0xfa]));
+  const stopRec = page.getByRole('button', { name: 'Stop recording' });
+  await stopRec.waitFor({ timeout: 5000 });
+  check(true, 'its Start started a take');
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.__circuit.deliver([0xfc]));
+  await stopRec.waitFor({ state: 'detached', timeout: 5000 });
+  await page.locator('.takes article.take').first().waitFor({ timeout: 15000 });
+  check(true, 'its Stop stopped it, and the take was kept');
+  await page.getByRole('button', { name: 'On its Start' }).click();
+
+  step('what plays retempoed as the leader moves: twice as fast from what is queued on (decision 106)');
+  const warped = await page.evaluate(async () => {
+    const { playParts } = await import('/src/app/player.ts');
+    const sent = [];
+    const output = { send: (b, at) => (b[0] & 0xf0) === 0x90 && sent.push(at) };
+    const notes = Array.from({ length: 16 }, (_, i) => ({ at: i * 0.2, length: 0.1, key: 60, velocity: 100, channel: 0 }));
+    const playing = playParts([{ notes, output }], { key: 'warp', title: 'Warp' });
+    await new Promise((r) => setTimeout(r, 600));
+    const moved = playing.retempo(2);
+    await playing.ended;
+    return { moved, gaps: sent.slice(1).map((t, i) => t - sent[i]) };
+  });
+  check(warped.moved && warped.gaps.length === 15, `retempoed (${warped.gaps.length + 1} notes)`);
+  check(Math.abs(warped.gaps[0] - 200) < 1 && Math.abs(warped.gaps.at(-1) - 100) < 1, `200 ms apart, then 100 (${warped.gaps.map((g) => g.toFixed(0)).join(' ')})`);
+  await page.goto(`http://localhost:${port}/#/setups`);
 
   step('the current setup saved as a page, its clock with it');
   await page.getByRole('textbox', { name: "The setup's title" }).fill('Clocked');

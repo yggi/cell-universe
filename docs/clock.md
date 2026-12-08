@@ -42,11 +42,12 @@ Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-
 ## Built (decision 106)
 
 - **A clock heard back**: a follower whose driver passes on the clock it follows is sent Start, 96 clocks and Stop from its line on a setup's clock, and passes when 90 come back within 2 s.
-- **The offset is the device's latency**, kept on its page (`midi.latency`), set in the MIDI tab's deck or the matrix's device dialog.
+- **The offset is the device's latency**, kept on its page (`midi.latency`), set in the MIDI tab's deck or the matrix's device dialog, or measured by the device probe and kept from it.
+- **Pulses heard**: a Sync out patched to an audio input, listened to for 4 s from the MIDI tab's deck, its tempo at the pulses a quarter the person says (`src/core/midi/pulses.ts`).
+- **The leader followed**: a performance moves with a leading device's tempo while it plays (`playParts`' `retempo`), a part cells rendered keeping it where it began; the agent's `run_sequence` takes `grid`, its steps in quarters from the leader's next bar; Record's "On Start" takes a take from the leader's Start to its Stop.
 
 ## Left
 
-- **A check that hears the clock** on a pulse wire, by listening on an audio input; a MIDI follower that passes the clock on is heard back already (decision 106).
 - **The state said**: a setup's clock is checked against each device's state (decision 074), but its clock switches are menus nothing hears, and the app has no way yet for the person to say them, so they stay assumed as the device leaves the factory (cell-universe#62).
-- **Pulses**: heard on an audio input; sent on an output when a device needs it, its own decision.
-- **A performance retempoed** while it plays (the clock's own run moves already), a sequence's steps on the leader's grid, a take armed to start on Start, and the latency measured rather than said.
+- **Pulses sent** on an output for a device that takes them on a jack: its own decision, when wanted.
+- **A pulse wire checked from a setup**: pulses are heard on an input the person picks; a setup's wires don't yet say which input a pulse jack reaches.

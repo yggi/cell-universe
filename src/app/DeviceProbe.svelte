@@ -4,6 +4,7 @@
   // device's note through it), its channel found or given, how many programs and which CCs swept; then what it was
   // heard to do, kept as its profile, and verified against it later.
   import { aRole, isInstrument, ROLE_WORDS, ROLES, SWEEPABLE, devicePlanProblem, keyOf, noteName, probedThrough, type DevicePage, type DevicePlan, type Role } from '../core';
+  import { clocks } from './clock.svelte';
   import { deviceProbe, type Exciter } from './device-probe.svelte';
   import { devices } from './devices.svelte';
   import { probe } from './probe.svelte';
@@ -163,6 +164,17 @@
         {captured ? 'Captured' : 'Capture'}
       </button>
       <button disabled={!kept || !inputs.length} onclick={() => run('verify')}>Verify</button>
+      {@const late = deviceProbe.of === page.name ? deviceProbe.profile?.latencyMs : undefined}
+      {#if late !== undefined}
+        <!-- the latency measured kept as its own (decision 106): its clock and notes sent this much earlier -->
+        <button
+          disabled={clocks.latency(page.name) === late}
+          title="Its clock and notes sent this much earlier, so they land with the rest"
+          onclick={() => void clocks.setLatency(page!.name, late)}
+        >
+          {clocks.latency(page.name) === late ? `Its latency is ${late} ms` : `Keep ${late} ms as its latency`}
+        </button>
+      {/if}
     {/if}
     <span class="soft small">
       {#if problem}{problem}{:else if !inputs.length}no input is plugged in or allowed: allow one in Record{:else}{steps} steps, about {seconds(steps)}; listens on {inputs

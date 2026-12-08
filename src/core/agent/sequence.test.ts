@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EP_133_CONTROL } from '../devices/ep-133/remote';
 import { ALLOWANCES, type Allowance } from '../devices/impacts';
-import { MAX_STEPS, planSequence, type SequenceDevice, type SequenceStep } from './sequence';
+import { GRID_BAR, MAX_STEPS, onGrid, planSequence, type SequenceDevice, type SequenceStep } from './sequence';
 
 const channels = { ep133: 1 };
 const ep133: SequenceDevice = {
@@ -145,5 +145,31 @@ describe('a sequence planned', () => {
     expect(plan([{ at: 0, do: 'record', input: 'devices/ep-133' }])).toMatchObject({ problem: 'step 1: EP-133 has no audio input to record from' });
     expect(plan([{ at: 0, do: 'note', device: 'devices/nope', control: 'x' }])).toMatchObject({ problem: 'step 1: No device devices/nope' });
     expect(plan([{ at: 299_900, do: 'record', length: 1000 }])).toMatchObject({ problem: expect.stringContaining('past 5 minutes') });
+  });
+});
+
+describe("a sequence on the clock's grid (decision 106)", () => {
+  it('takes its steps in quarters at the leader’s tempo, and starts on its next bar past the lead', () => {
+    // 120 BPM, tick 0 at 10 s: a quarter 500 ms, a bar 2 s
+    const grid = { bpm: 120, origin: 10 };
+    const { steps, startMs } = onGrid(
+      [
+        { at: 0, do: 'note', device: 'd', note: 60, length: 0.5 },
+        { at: 1.5, do: 'record', length: 4 },
+        { at: 2, do: 'slot', device: 'd', slot: '1' },
+      ],
+      grid,
+      13_900,
+      150,
+    );
+    expect(steps).toEqual([
+      { at: 0, do: 'note', device: 'd', note: 60, length: 250 },
+      { at: 750, do: 'record', length: 2000 },
+      { at: 1000, do: 'slot', device: 'd', slot: '1' },
+    ]);
+    // 13.9 s + 150 ms is past the bar at 14 s: the next, at 16 s
+    expect(startMs).toBe(16_000);
+    expect(GRID_BAR).toBe(4);
+    expect(onGrid([], grid, 11_000, 150).startMs).toBe(12_000);
   });
 });

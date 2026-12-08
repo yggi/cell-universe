@@ -14,6 +14,8 @@ export interface Handle {
   readonly ended: Promise<void>;
   /** Looping turned on or off while it plays, where the player can. */
   loop?(on: boolean): void;
+  /** Its speed moved to `rate` times the speed it began at, where the player can (decision 106): whether it moved. */
+  retempo?(rate: number): boolean;
 }
 
 /** What plays now, as the transport says it. */
@@ -84,6 +86,11 @@ class Playback {
     const t = this.at();
     if (!now || t === undefined || !(now.seconds > 0)) return undefined;
     return Math.max(0, Math.min(1, (t - now.from) / now.seconds));
+  }
+
+  /** What plays under this key moved to `rate` times the speed it began at (decision 106): whether it moved. */
+  retempo(key: string, rate: number): boolean {
+    return this.playing(key) && !!this.#handle?.retempo?.(rate);
   }
 
   setLoop(on: boolean): void {

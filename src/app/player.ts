@@ -14,6 +14,11 @@ export interface Playing {
   /** Where the score is now, seconds from its start, every lap counted (negative while the first lookahead waits). */
   at(): number;
   loop(on: boolean): void;
+  /**
+   * Its speed moved to `rate` times the speed it began at (decision 106), from what is already sent on: the notes and clocks queued
+   * stand. False where it can't be, a part rendered to a recording (cells') playing with it.
+   */
+  retempo(rate: number): boolean;
 }
 
 interface Note {
@@ -136,19 +141,26 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
       sources.push(src);
     }
   }
+  // the score's time against the play's (decision 106): `rate` times as written from `anchor` on, moved by `retempo`
+  let anchor = { wall: 0, score: 0 };
+  let rate = 1;
+  let sentTo = 0;
+  const wallOf = (s: number) => anchor.wall + (s - anchor.score) / rate;
+  const scoreAt = (w: number) => anchor.score + (w - anchor.wall) * rate;
   const send = (n: Note, part: number, t: number) => {
     const out = parts[part]!.output;
     if (out) {
-      out.send([0x90 | n.channel, n.key, n.velocity], tp0 + t * 1000);
-      out.send([0x80 | n.channel, n.key, 0], tp0 + (t + n.length) * 1000);
-    } else if (ctx && bus) browserVoice(ctx, bus, n, tc0 + t);
+      out.send([0x90 | n.channel, n.key, n.velocity], tp0 + wallOf(t) * 1000);
+      out.send([0x80 | n.channel, n.key, 0], tp0 + wallOf(t + n.length) * 1000);
+    } else if (ctx && bus) browserVoice(ctx, bus, { ...n, length: wallOf(t + n.length) - wallOf(t) }, tc0 + wallOf(t));
   };
   // the clock the app leads its followers with (decision 080), while what plays is in musical time: tick 0 at time 0
-  const clock = bpm ? clocks.start(bpm, (s) => tp0 + s * 1000) : undefined;
+  const clock = bpm ? clocks.start(bpm, (s) => tp0 + wallOf(s) * 1000) : undefined;
   let clocked = 0;
   // what is due within the lookahead, lap after lap while it loops
   const tick = () => {
-    const until = now() + 0.3;
+    const until = scoreAt(now() + 0.3);
+    sentTo = Math.max(sentTo, until);
     if (clock && (loop || clocked < seconds)) {
       clock.tick(clocked, Math.min(until, loop ? Infinity : seconds));
       clocked = Math.max(clocked, until);
@@ -172,20 +184,28 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   // (each 100 ms: what is due, and its end once its last lap has sounded, after its release)
   const timer = setInterval(() => {
     tick();
-    if (!loop && next >= sorted.length && now() > laps * seconds + last + 0.3) finish();
+    if (!loop && next >= sorted.length && scoreAt(now()) > laps * seconds + last + 0.3) finish();
   }, 100);
   let done = false;
   function finish() {
     if (done) return;
     done = true;
-    clock?.stop(now());
+    clock?.stop(scoreAt(now()));
     clearInterval(timer);
     end();
   }
   const handle = {
     seconds,
-    at: now,
+    at: () => scoreAt(now()),
     ended,
+    retempo(to: number) {
+      if (sources.length || !(to > 0) || done) return false;
+      // from where the lookahead has sent up to: what is queued plays at the speed it was sent at
+      const s = Math.max(scoreAt(now()), sentTo);
+      anchor = { wall: wallOf(s), score: s };
+      rate = to;
+      return true;
+    },
     loop(on: boolean) {
       loop = on && seconds > 0;
       sources.forEach((s) => (s.loop = loop));

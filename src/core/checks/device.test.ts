@@ -120,4 +120,21 @@ describe('the device probe (decision 101)', () => {
     expect(p.through?.gainDb).toBeCloseTo(-6, 0);
     expect(deviceLines(p, { title: 'Pedal', tapWords: (t) => t }).map((l) => l.says)).toContain('Pedal passes sound, heard on l6#Input 5.');
   });
+
+  it("measures how late an instrument's own notes sound: the middle of their onsets on its loudest tap (decision 106)", () => {
+    const synth: DevicePlan = { as: 'synthesizer', channels: [1, 2, 3], programs: 0, ccs: [], excite: 'note', key: 60 };
+    const note = (onsetMs?: number, tap = 'l6#Input 1') => ({ tap, before: -90, sound: soundOf(sine(440, 0.05), RATE), ...(onsetMs !== undefined ? { onsetMs } : {}) });
+    const p = deviceProfileOf({
+      device: 'synth',
+      plan: synth,
+      observations: [
+        { tag: 'channel:1', heard: [note(9.6), note(2, 'l6#Input 2')] },
+        { tag: 'channel:2', heard: [note(14.2)] },
+        { tag: 'channel:3', heard: [note(11)] },
+      ],
+    });
+    expect(p.latencyMs).toBe(11);
+    expect(deviceLines(p, { title: 'Synth', tapWords: (t) => t }).map((l) => l.says)).toContain('Its notes sounded 11 ms after they were sent, this input’s own latency in it.');
+    expect(deviceProfileOf({ device: 'synth', plan: synth, observations: [{ tag: 'channel:1', heard: [note()] }] }).latencyMs).toBeUndefined();
+  });
 });

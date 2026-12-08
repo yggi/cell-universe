@@ -29,6 +29,7 @@
   import Workbench from '../ui/Workbench.svelte';
   import { dbSaid } from '../ui/levels';
   import { playhead, stop } from './audio';
+  import { clocks } from './clock.svelte';
   import { RECORDER_COMMANDS, keysOf, listen, type RecorderCommandId } from './commands';
   import Icon from './Icon.svelte';
   import MicHelp from './MicHelp.svelte';
@@ -67,6 +68,9 @@
   }
   const arm = async () => (r.mode === 'armed' ? r.arm(false) : (await ready()) && r.arm(true));
   const record = async () => (r.mode === 'direct' ? r.record(false) : (await ready()) && r.record(true));
+  /** A take on the leading device's Start, to its Stop (decision 106): the input opened first. */
+  const onStart = async () => (r.onClock ? r.armOnClock(false) : (await ready()) && r.armOnClock(true));
+  const leader = $derived(clocks.leader());
   const monitor = () => (r.monitoring = !r.monitoring);
   /** The ring made again at its new length, while nothing is recorded. */
   const resize = () => r.capture && r.mode === 'preview' && void r.open();
@@ -446,6 +450,11 @@
           <button class="rec" aria-pressed={r.mode === 'direct'} onclick={record} title="Record (R): everything from now, the slices only cutting it">
             {#if r.mode === 'direct'}<Icon name="stop" />Stop recording{:else}<Icon name="record" />Record{/if}
           </button>
+          {#if leader || r.onClock}
+            <button class="arm" aria-pressed={r.onClock} onclick={onStart} title={`A take on ${leader?.title ?? 'the leader'}'s Start, to its Stop: armed on the clock`}>
+              <span class="lamp"></span>{r.onClock ? 'On its Start' : 'On Start'}
+            </button>
+          {/if}
           <button
             class="edit"
             disabled={!canEdit}
