@@ -1,7 +1,7 @@
 /**
  * The seed's instruments of cells (decision 105): each a cells fragment, its block the instrument itself, its head the
  * voice, its optional parameters its knobs (cells' decision 067: a signature is a panel), each a share from 0 to 1 at a
- * default where it sounds as meant. Built for performances: a part plays on any of them absolute (`loop=C4` on the copy a
+ * default where it sounds as meant, most of them moved live (cells' decision 123), and a `range=` where each sounds good. Built for performances: a part plays on any of them absolute (`loop=C4` on the copy a
  * performance takes), each keeps its own register as its `loop=` (its key 0), and each knob changes its sound at its two
  * ends. The kit is a collection of the seed's drum recordings on General MIDI's keys, by their hashes (decision 071).
  * Written as text here and read by cells; nothing here parses it. Pure.
@@ -30,10 +30,11 @@ export const SEED_PITCHED: readonly SeedInstrumentPage[] = [
     title: 'Saw bass',
     tags: ['audition', 'bass'],
     plays: 'bassline-root-fifth',
-    about: 'A saw through a resonant low-pass that closes on every note. Its knobs: `cutoff` (where the filter opens to, 60 Hz to 3 kHz) and `res` (its resonance). It sits at C2.',
+    about:
+      'A saw through a resonant low-pass that closes on every note. Its knobs: `cutoff` (where the filter opens to, 60 Hz to 3 kHz) and `res` (its resonance). It sits at C2 and sounds from E1 to G3.',
     text: lines(
       `&bass from (&cutoff, &res) style=${POINT}`,
-      '&bass s=saw loop=C2 lpf=60..3000 * &cutoff * &contour lpq=1..18 * &res env=&(map=adsr .004 .25 .6 .08)',
+      '&bass s=saw loop=C2 range=E1..G3 lpf=60..3000 * &cutoff * &contour lpq=1..18 * &res env=&(map=adsr .004 .25 .6 .08)',
       '&contour map=adsr .003 .3 .35 .08',
       '&cutoff .4',
       '&res .3',
@@ -46,10 +47,10 @@ export const SEED_PITCHED: readonly SeedInstrumentPage[] = [
     tags: ['audition', 'lead'],
     plays: 'melody-a-minor',
     about:
-      'A square wave through a low-pass, with an echo. Its knobs: `cutoff` (300 Hz to 8 kHz) and `echo` (how much goes to the echo, three sixteenths at 120 BPM). It sits at C4.',
+      'A square wave through a low-pass, with an echo. Its knobs: `cutoff` (300 Hz to 8 kHz) and `echo` (how much goes to the echo, three sixteenths at 120 BPM). It sits at C4 and sounds from C3 to C7.',
     text: lines(
       `&lead from (&cutoff, &echo) style=${POINT}`,
-      '&lead s=square loop=C4 lpf=300..8000 * &cutoff lpq=2 env=&(map=adsr .01 .2 .6 .2) delay=0..0.6 * &echo delaytime=.375 delayfeedback=.4',
+      '&lead s=square loop=C4 range=C3..C7 lpf=300..8000 * &cutoff lpq=2 env=&(map=adsr .01 .2 .6 .2) delay=0..0.6 * &echo delaytime=.375 delayfeedback=.4',
       '&cutoff .6',
       '&echo .3',
     ),
@@ -60,10 +61,11 @@ export const SEED_PITCHED: readonly SeedInstrumentPage[] = [
     title: 'Soft pad',
     tags: ['audition', 'pad'],
     plays: 'chords-am-f-c-g',
-    about: 'A saw with a slow swell through a low-pass, in a room. Its knobs: `cutoff` (200 Hz to 5 kHz) and `attack` (10 ms to 2 s). It sits at C3.',
+    about:
+      'A saw with a slow swell through a low-pass, in a room. Its knobs: `cutoff` (200 Hz to 5 kHz) and `attack` (10 ms to 2 s, which a load moves). It sits at C3 and sounds from C2 to C6.',
     text: lines(
       `&pad from (&cutoff, &attack) style=${POINT}`,
-      '&pad s=saw loop=C3 lpf=200..5000 * &cutoff env=&swell room=.4',
+      '&pad s=saw loop=C3 range=C2..C6 lpf=200..5000 * &cutoff env=&swell room=.4',
       '&swell map=adsr attack=.01..2 * &attack decay=.5 sustain=.8 release=.8',
       '&cutoff .5',
       '&attack .3',
@@ -76,13 +78,13 @@ export const SEED_PITCHED: readonly SeedInstrumentPage[] = [
     tags: ['audition', 'keys'],
     plays: 'arpeggio-broken-chords',
     about:
-      'A sine with a frequency-modulated strike that dies away, as a piano’s does. Its knobs: `tone` (how bright the strike, the modulation’s index from 0 to 8) and `decay` (300 ms to 3 s). It sits at C4.',
+      'A sine with a frequency-modulated strike that dies away, as a piano’s does. Its knobs: `tone` (how bright, a low-pass from 600 Hz to 9 kHz) and `decay` (300 ms to 3 s, which a load moves). It sits at C4 and sounds from A0 to C8.',
     text: lines(
       `&piano from (&tone, &decay) style=${POINT}`,
-      '&piano s=sine loop=C4 fm=&hammer index=0..8 * &tone env=&strike',
+      '&piano s=sine loop=C4 range=A0..C8 fm=&hammer index=3 lpf=600..9000 * &tone env=&strike',
       '&hammer s=sine ratio=1',
       '&strike map=adsr attack=.002 decay=.3..3 * &decay sustain=0 release=.3',
-      '&tone .4',
+      '&tone .5',
       '&decay .5',
     ),
   },

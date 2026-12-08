@@ -232,7 +232,7 @@
                     onchange={(t) => changeVoice(i, { transpose: t })}
                   />{/if}
                 {#each panels[v.to] ?? [] as k (k.name)}
-                  <label class="knob" title="{k.name}: {Math.round(knobOf(v, k) * 100)} %, at rest {Math.round(k.value * 100)} %">
+                  <label class="knob" title="{k.name}: {Math.round(knobOf(v, k) * 100)} %, at rest {Math.round(k.value * 100)} %{k.live ? '' : ` · ${k.why ?? 'a load moves it'}`}">
                     <span class="soft small">{k.name}</span>
                     <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {k.name}" oninput={(x) => turn(i, v, k, x)} />
                   </label>

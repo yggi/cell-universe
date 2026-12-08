@@ -2,39 +2,31 @@
  * A performance's parts on instruments of cells, as one cells piece (decision 105): every voice of a performance that a
  * cells instrument plays is a track of one MIDI file, read by cells (`cellsFromMidi`), each track's voice line replaced
  * by the instrument's `from` line written by cells (`fromLine`), its head `loop=C4` (the part absolute: semitones from
- * C4, as the import writes them, so an instrument swapped never transposes it), its knobs passed as `free()` cells of the
- * piece's own (`&v1Cutoff free(.4, 0..1)`), so the piece, not the fragment, holds what moves. Drums are a kit's members
- * by their General MIDI names; a member the kit lacks is taken from cells' `gm_kit`. Nothing of the language is parsed
- * here: an instrument's panel is read off what cells compiles (its signature's optional parameters that hold one number
- * from 0 to 1), and the import's lines are replaced as cells writes them (`midiimport.ts` @ v0.35.1). Pure.
+ * C4, as the import writes them, so an instrument swapped never transposes it), its knobs the line's arguments
+ * (`from seed_saw_bass(cutoff=0.9)`, cells' decision 123), so the text is what the performance holds and a live player
+ * turns them by their addresses (`v1Voice.cutoff`) with no `free()` written. Drums are a kit's members by their General
+ * MIDI names; a member the kit lacks is taken from cells' `gm_kit`. Nothing of the language is parsed here: an
+ * instrument's panel and range are cells' (`instrumentOf`), and the import's lines are replaced as cells writes them
+ * (`midiimport.ts` @ v0.35.2). Pure.
  */
 import { cellsFromMidi, compileSource, fromLine, signatureOf, type CompileOptions } from '@yggi/cells';
+import { instrumentOf, type Knob } from '@yggi/cells/edit';
 import type { MidiNote, Meter } from '../midi/smf';
 import { CELLS_KIT } from './through';
 
-/** A knob of an instrument's panel: one of its optional parameters, a share from 0 to 1, and where it rests. */
-export interface Knob {
-  readonly name: string;
-  readonly value: number;
-}
+export type { Knob };
 
 /**
- * An instrument's panel (cells' decision 067: a module's signature is its panel): each optional parameter of its
- * signature whose line holds one number from 0 to 1, its default. A collection (a kit) has none.
+ * An instrument's panel (cells' decision 123): each optional parameter of its signature with a number default, its
+ * value, and whether a live player turns it (where not, why: a load moves it). A collection (a kit) has none.
  */
 export function panelOf(text: string, options: CompileOptions = {}): readonly Knob[] {
-  const sig = signatureOf(text);
-  if (!sig?.optional.length) return [];
-  const r = compileSource(text, undefined, options);
-  const knobs: Knob[] = [];
-  for (const name of sig.optional) {
-    const cell = r.cells.get(name.replace(/^&/, ''));
-    const unit = cell?.units.length === 1 ? cell.units[0] : undefined;
-    const atom = unit && unit.repeat === 1 ? unit.atom : undefined;
-    if (atom?.kind === 'note' && typeof atom.value === 'number' && !atom.alter && atom.value >= 0 && atom.value <= 1)
-      knobs.push({ name: name.replace(/^&/, ''), value: atom.value });
-  }
-  return knobs;
+  return signatureOf(text) ? instrumentOf(text, options).panel : [];
+}
+
+/** Where an instrument sounds good (its head's `range=`), as MIDI notes; null where it says nothing. */
+export function rangeOf(text: string, options: CompileOptions = {}): { readonly lo: number; readonly hi: number } | null {
+  return signatureOf(text) ? instrumentOf(text, options).range : null;
 }
 
 /** Whether a fragment's text is a collection (no signature): a kit, its members taken by name. */
@@ -69,9 +61,15 @@ export interface CellsPerformance {
   readonly voices: readonly CellsVoice[];
 }
 
-/** The piece's own cell for a voice's knob: `&v1` and `cutoff` give `&v1Cutoff`. */
-export const knobCell = (line: string, knob: string): string => `${line}${knob[0]!.toUpperCase()}${knob.slice(1)}`;
-const share = (v: number) => String(Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000);
+/** The line of the piece a performance's cells voice is, by its place among them: the first `v1`. */
+export const voiceLine = (index: number): string => `v${index + 1}`;
+/** A voice's knob's address in the piece (cells' #1077, decision 123): `v1` and `cutoff` give `v1Voice.cutoff`. */
+export const knobAddress = (line: string, knob: string): string => `${line}Voice.${knob}`;
+/**
+ * A knob's share as its argument, at three places; 0 written as 0.001, since cells folds a knob written 0 into its range's
+ * bottom and a live player can't turn it from there (a load can, cells @ v0.35.2).
+ */
+const share = (v: number) => String(Math.max(0.001, Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000));
 
 const VOICE = /^&(v\d+)Voice s=\w+ loop=C4\b.*$/;
 const DRUM = /^&(\w+) note=\d+ .*$/;
@@ -85,7 +83,7 @@ export function performancePiece(p: CellsPerformance): { readonly text: string }
     const k = v.drums ? -1 : pitched++ % 15;
     const ch = k < 0 ? 10 : k < 9 ? k + 1 : k + 2;
     return {
-      name: `v${i + 1}`,
+      name: voiceLine(i),
       bends: [],
       programs: [],
       notes: v.notes.map((n) => ({ channel: ch, key: n.key, velocity: n.velocity, tick: n.tick, end: n.tick + Math.max(1, n.ticks) })),
@@ -118,10 +116,9 @@ export function performancePiece(p: CellsPerformance): { readonly text: string }
           names: [`&${name}Voice`],
           head: ['loop=C4'],
           id: voice.instrument,
-          args: knobs.length ? knobs.map(([k]) => ({ name: k, value: `&${knobCell(name, k)}` })) : null,
+          args: knobs.length ? knobs.map(([k, x]) => ({ name: k, value: share(x) })) : null,
         }),
       );
-      for (const [k, x] of knobs) lines.push(`&${knobCell(name, k)} free(${share(x)}, 0..1)`);
     } else if (d) {
       if (kitAt < 0) kitAt = lines.push('') - 1;
       drums.push(d[1]!);
