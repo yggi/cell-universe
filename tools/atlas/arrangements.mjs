@@ -131,6 +131,41 @@ const until = async (f, ms = 30000) => {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) if (await f()) return true;
   return false;
 };
+// every frame the atlas draws, sampled in the page: its zoom and each mark's centre, until `watched` stops it
+const watch = (atlas) =>
+  atlas.evaluate((el) => {
+    const frames = (window.__frames = []);
+    const r = el.getBoundingClientRect();
+    const tick = () => {
+      const at = {};
+      for (const g of el.querySelectorAll('[data-item]')) {
+        const b = g.querySelector('rect:not(.halo), circle.disc')?.getBoundingClientRect();
+        if (b) at[g.getAttribute('data-item')] = [b.x + b.width / 2 - r.x, b.y + b.height / 2 - r.y];
+      }
+      frames.push({ k: Number(el.dataset.zoom), at });
+      if (!window.__stop) requestAnimationFrame(tick);
+    };
+    window.__stop = false;
+    requestAnimationFrame(tick);
+  });
+// the most a mark moved on its own in one frame: against the view's own move that frame (its zoom, and the shift most
+// marks share), so a zoom or a pan carrying every mark doesn't count
+const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+async function watched(page) {
+  const frames = await page.evaluate(() => ((window.__stop = true), window.__frames));
+  let worst = 0;
+  for (let i = 1; i < frames.length; i++) {
+    const f = frames[i].k / frames[i - 1].k;
+    const both = Object.entries(frames[i].at).filter(([key]) => frames[i - 1].at[key]);
+    const tx = median(both.map(([key, [x]]) => x - frames[i - 1].at[key][0] * f));
+    const ty = median(both.map(([key, [, y]]) => y - frames[i - 1].at[key][1] * f));
+    for (const [key, [x, y]] of both) {
+      const [wx, wy] = frames[i - 1].at[key];
+      worst = Math.max(worst, Math.hypot(x - wx * f - tx, y - wy * f - ty));
+    }
+  }
+  return { frames: frames.length, worst };
+}
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
@@ -167,8 +202,11 @@ try {
   await page.evaluate(() => (location.hash = '#/recordings'));
   const atlas = page.locator('main .atlas');
   await atlas.waitFor({ timeout: 15000 });
+  await watch(atlas);
   check(await until(async () => !(await page.getByText(/^measuring/).count()), 180000), 'every recording measured');
   await page.waitForTimeout(500);
+  const loading = await watched(page);
+  check(loading.worst < 24, `no mark jumps as the recordings arrive, measured one by one (${loading.frames} frames; the most a frame moved one: ${loading.worst.toFixed(0)} px)`);
   const marks = await atlas.locator('[data-item]').count();
   check(marks <= 120, `at most 120 marks drawn (${marks})`);
   check((await atlas.locator('.cluster').count()) > 0, 'the crowds clusters');
@@ -192,9 +230,18 @@ try {
   check(overlapping === 0, `no marks overlapping (${overlapping})`);
   await shot(page, '1-library');
   const box = await atlas.boundingBox();
+  // a slow zoom in and back out, in small steps
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.35);
+  await watch(atlas);
+  for (const dy of [...Array(24).fill(-30), ...Array(24).fill(30)]) {
+    await page.mouse.wheel(0, dy);
+    await page.waitForTimeout(40);
+  }
+  await page.waitForTimeout(500);
+  const zooming = await watched(page);
+  check(zooming.worst < 24, `no mark jumps as the zoom moves in small steps (${zooming.frames} frames; the most a frame moved one on its own: ${zooming.worst.toFixed(0)} px)`);
   for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -200);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(500);
   await shot(page, '2-library-zoomed');
 
   const crate = async (name, title) => {

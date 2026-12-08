@@ -91,6 +91,7 @@ describe('a performance’s cells voices as one piece (decision 105)', () => {
     expect(dark).toContain('from seed_saw_bass(cutoff=&v1Cutoff)');
     expect(brightness(bright)).toBeGreaterThan(brightness(dark) * 1.2);
   });
+  // it renders every knob of four instruments at both ends, 2 s each: seconds on a slow runner, so its own budget
   it('sounds each pitched instrument’s knobs apart at their two ends', () => {
     const plays: Record<string, string> = {
       seed_saw_bass: 'bassline-root-fifth',
@@ -109,7 +110,7 @@ describe('a performance’s cells voices as one piece (decision 105)', () => {
         for (let j = 0; j < a.length; j++) diff += Math.abs(a[j]! - (b[j] ?? 0));
         expect(diff / a.length, `${i.id}.${k.name}`).toBeGreaterThan(1e-3);
       }
-  });
+  }, 30_000);
   it('says why when no voice is of cells', () => {
     expect(performancePiece({ ppq: 96, micros: 500000, end: 0, title: 'x', voices: [] })).toHaveProperty('problem');
   });
