@@ -67,6 +67,7 @@ const performanceShown = (p: Performance) => ({
     ...(v.transpose ? { transpose: v.transpose } : {}),
     ...(v.knobs ? { knobs: v.knobs } : {}),
     ...(v.chosen ? { chosen: v.chosen } : {}),
+    ...(v.sweeps ? { swept: Object.entries(v.sweeps).map(([k, w]) => `${k}: ${w.values.length} steps of ${w.step}`) } : {}),
   })),
   transpose: p.transpose,
   tempo: p.tempo,
@@ -105,12 +106,16 @@ function asked(args: Readonly<Record<string, unknown>>, from: Performance, parts
         throw new Error(`voices[${i}].chosen is a choice's name to the choice as the device labels it, on a device's voice (its patch: 6; decision 119).`);
       const k = knobs as Record<string, number> | undefined;
       const c = chosen as Record<string, Choice> | undefined;
+      // (a voice's sweeps, kept from a take (decision 124), stay on it where the agent names it again and sets no knob of theirs)
+      const was = from.voicings.find((x) => x.part === part && x.to === to)?.sweeps;
+      const w = was ? Object.fromEntries(Object.entries(was).filter(([n]) => !(k && n in k))) : undefined;
       return {
         part: String(part),
         to: String(to),
         ...(transpose ? { transpose } : {}),
         ...(k && Object.keys(k).length ? { knobs: k } : {}),
         ...(c && Object.keys(c).length ? { chosen: c } : {}),
+        ...(w && Object.keys(w).length ? { sweeps: w } : {}),
       };
     });
   }

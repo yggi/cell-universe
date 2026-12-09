@@ -16,7 +16,7 @@ export interface Handle {
   /** Looping turned on or off while it plays, where the player can. */
   loop?(on: boolean): void;
   /** Its speed moved to `rate` times the speed it began at, where the player can (decision 106): whether it moved. */
-  retempo?(rate: number): boolean;
+  retempo?(rate: number, from?: number): boolean;
 }
 
 /** What plays now, as the transport says it. */
@@ -93,8 +93,8 @@ class Playback {
   }
 
   /** What plays under this key moved to `rate` times the speed it began at (decision 106): whether it moved. */
-  retempo(key: string, rate: number): boolean {
-    return this.playing(key) && !!this.#handle?.retempo?.(rate);
+  retempo(key: string, rate: number, from?: number): boolean {
+    return this.playing(key) && !!this.#handle?.retempo?.(rate, from);
   }
 
   /** What plays now looped or not; nothing while nothing plays. */
