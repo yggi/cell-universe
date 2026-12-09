@@ -247,39 +247,3 @@ kbd {
     inset 1px 1px 0 var(--line),
     1px 0 0 var(--line);
 }
-
-/* a view's head, kept to a line: its title, then its label beside it, then a line of what it is */
-.viewhead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.15rem 0.9rem;
-  margin-bottom: 0.9rem;
-  min-width: 0;
-}
-.viewhead h1 {
-  order: -1;
-  margin: 0;
-  font-size: clamp(1.15rem, 1.5vw, 1.4rem);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-.viewhead > .label {
-  margin: 0;
-}
-.viewhead > .about {
-  flex-basis: 100%;
-  margin: 0;
-  max-width: 52rem;
-  color: var(--soft);
-  font-size: 0.85rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.viewhead > .about:hover,
-.viewhead > .about:focus {
-  white-space: normal;
-}

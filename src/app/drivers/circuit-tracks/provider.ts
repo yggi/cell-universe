@@ -137,7 +137,7 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-face',
       side: 'do',
-      do: { group: 'control', label: 'Remote control', icon: 'play', roles: ['synthesizer', 'sampler', 'control'] },
+      do: { group: 'control', label: 'Remote', icon: 'play', roles: ['synthesizer', 'sampler', 'control'] },
       on: 'page',
       when: (s) => isCircuit(s.page) && !!devices.foundFor(s.page),
       replaces: 'remote',

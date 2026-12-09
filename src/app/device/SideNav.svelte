@@ -1,10 +1,11 @@
 <script lang="ts">
   // Where a device's parts are (decisions 091, 130 and 134), in one row under its head: its overview, then 091's groups by
   // when each is safe (Control while performing, Edit while preparing, Manage never in front of an audience) and what is
-  // on it and for it. The group open lays its tools out after its name in the same row, the tool open marked; the others
+  // on it and for it, each group drawn as its icon (decision 135). The group open lays its tools out after its name in the same row, the tool open marked; the others
   // stay a name, a tap from their first tool. Wider than its room, the row scrolls sideways inside itself alone.
   import type { LibraryPage } from '../../core';
   import { activitiesHere, DO_GROUPS, PART_LABELS, partsHere, type DevicePart } from '../contrib';
+  import Icon from '../Icon.svelte';
   import { pageHref, partHref, route } from '../route.svelte';
 
   let { page }: { page: LibraryPage } = $props();
@@ -40,9 +41,10 @@
           class:group={!!when(p)}
           href={hrefOf(p)}
           title={when(p) ? `${when(p)!.label}: ${when(p)!.when}` : undefined}
+          aria-label={when(p) ? PART_LABELS[p] : undefined}
           aria-current={open && (!sub || !own.length) ? 'page' : undefined}
         >
-          {PART_LABELS[p]}
+          {#if when(p)}<Icon name={when(p)!.icon} size="1.15em" />{:else}{PART_LABELS[p]}{/if}
         </a>
         {#each own as t (t.id)}
           <a class="tool" href={partHref(page, `${p}/${t.id}`)} aria-current={sub === t.id || (!sub && p !== 'manage' && t === own[0]) ? 'page' : undefined}>{t.label}</a>
@@ -107,5 +109,16 @@
   }
   .tool {
     padding: 0 0.55rem;
+  }
+  /* a group's icon is its name; a tap target as wide as it is tall */
+  .name.group {
+    justify-content: center;
+    min-width: 36px;
+    padding: 0 0.45rem;
+  }
+  @media (pointer: coarse) {
+    .name.group {
+      min-width: 44px;
+    }
   }
 </style>

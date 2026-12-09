@@ -163,10 +163,15 @@
         return part(where, PART_LABELS[where], here.length, nodes);
       };
       const slots = p.kind === 'device' ? devices.onIt(p).length : 0;
+      // what is on it and for it are what Edit works on, so under Edit when it is there (decision 135), else beside it
+      const worked: Node[] = [];
+      if (sides.includes('on')) worked.push(part('on', 'On it', slots, kids(held, `${id}/on`)));
+      if (sides.includes('for')) worked.push(part('for', 'For it', forIt.length, kids(forIt, `${id}/for`)));
       if (sides.includes('control')) out.push(things('control'));
-      if (sides.includes('edit')) out.push(things('edit'));
-      if (sides.includes('on')) out.push(part('on', 'On it', slots, kids(held, `${id}/on`)));
-      if (sides.includes('for')) out.push(part('for', 'For it', forIt.length, kids(forIt, `${id}/for`)));
+      if (sides.includes('edit')) {
+        const edit = things('edit');
+        out.push({ ...edit, children: [...(edit.children ?? []), ...worked] });
+      } else out.push(...worked);
       if (sides.includes('manage')) out.push(things('manage'));
       return out;
     };
