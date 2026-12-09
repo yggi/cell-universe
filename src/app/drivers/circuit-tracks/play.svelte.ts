@@ -1,0 +1,78 @@
+// A Circuit Tracks patch played from its page (decision 123): the device plugged in, the patch in one of its synths'
+// working memory, notes allowed; each fix the page's own (MIDI connected, the synths read, the patch loaded as its Load
+// into Synth does, notes allowed this visit), and once they hold, keys on the synth that holds it, on that synth's channel.
+import { FIX_ALLOW, FIX_CONNECT, FIX_READ, loadOf, loadableReadiness, patchOf, type ItemPage } from '../../../core';
+import type { Playable } from '../../contrib/types';
+import { devices } from '../../devices.svelte';
+import { verdictFor } from '../../impacts.svelte';
+import { channelsFor, memory, onlineCircuits, type Synth } from './memory.svelte';
+
+/** The keys shown: two octaves from C3, where a patch of either synth sounds as made. */
+const LOW = 48;
+const HIGH = 72;
+
+/** The devices notes were allowed to this visit, where the person's allowance asks first. */
+const allowed = $state<Record<string, true>>({});
+
+const nameOf = (body: Uint8Array | null) => {
+  const p = body && patchOf(body);
+  return p && !('problem' in p) ? p.name : undefined;
+};
+
+/** A patch page played, its body as the page's editor stands (a draft, else its file). */
+export function patchPlayable(page: ItemPage, body: () => Promise<Uint8Array | null>): Playable {
+  const device = onlineCircuits()[0];
+  const synths = device ? memory.of(device).synths : undefined;
+  const channels = device ? channelsFor(device) : {};
+  const parts = ([0, 1] as const).map((i) => {
+    const s = synths?.[i];
+    const playing = nameOf(s?.body ?? null);
+    return {
+      label: `Synth ${i + 1}`,
+      channel: channels[`synth${i + 1}`] ?? i + 1,
+      known: !!s?.body,
+      holds: s?.item === page.name,
+      ...(s?.edited ? { edited: true } : {}),
+      ...(playing ? { playing } : {}),
+    };
+  });
+  const note = [0x90, 60, 100];
+  const notes = device ? verdictFor('person', devices.impactOf(device, note).impact) : 'do';
+  const asked = !!device && !!allowed[device.name];
+  const { lines, part } = loadableReadiness({
+    kind: 'Circuit Tracks',
+    midi: !!devices.midi,
+    ...(device ? { device: device.title } : {}),
+    parts,
+    notes,
+    asked,
+  });
+  const at = part !== undefined ? parts[part] : undefined;
+  return {
+    lines,
+    async fix(id) {
+      if (id === FIX_CONNECT) return devices.connect();
+      if (!device) return;
+      if (id === FIX_READ) return memory.read(device);
+      if (id === FIX_ALLOW) {
+        if (await devices.allows(device, [note], 'person', `Play ${page.title} on ${device.title}`)) allowed[device.name] = true;
+        return;
+      }
+      const synth = loadOf(id);
+      if (synth !== 0 && synth !== 1) return;
+      const b = await body();
+      if (!b) throw new Error(`${page.title} isn’t a patch the Circuit Tracks reads.`);
+      return memory.load(device, synth as Synth, b, page);
+    },
+    ...(device && at
+      ? {
+          keys: {
+            low: LOW,
+            high: HIGH,
+            label: `${page.title} on ${at.label}`,
+            send: (d: readonly number[]) => void devices.play(device, [(d[0]! & 0xf0) | (at.channel - 1), d[1]!, d[2]!], undefined, 'person', asked),
+          },
+        }
+      : {}),
+  };
+}

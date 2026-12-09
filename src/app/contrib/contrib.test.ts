@@ -15,6 +15,7 @@ import {
   FIELDS,
   PROVIDERS,
   sectionsHere,
+  playableOf,
 } from './index';
 import { hrefOf, VIEWS } from '../route.svelte';
 
@@ -26,6 +27,7 @@ const lib = readLibrary({
   'repositories/studio.md': '---\nkind: repository\ntitle: Studio\nadapter: folder\naddress: Studio\nmode: sync\naccess: write\n---\n',
   'cells/hum.md': '---\ntitle: hum\n---\n\n```cells\n&a loop=A3\n```\n',
   'cells/low.md': '---\nid: low\n---\n\n```cells\n&low saw\n```\n',
+  'instruments/wobble.md': '---\nkind: instrument\ntitle: Wobble\nengine: circuit\nformat: syx\nfile: wobble.syx\n---\n',
   'cells/bass.md': '---\nid: bass\nkind: instrument\nengine: cells\ntags: [bass]\n---\n\n```cells\n&bass from (&cutoff)\n&bass s=saw lpf=60..3000 * &cutoff\n&cutoff .4\n```\n',
 });
 const page = (n: string) => ({ type: 'page', page: lib.pages.get(n)! }) as const;
@@ -142,6 +144,14 @@ describe('what the providers offer where', () => {
     expect(ids(actionsHere(page('cells/hum')))).not.toContain('cells-near');
     expect(ids(actionsHere(page('cells/low')))).toEqual(expect.arrayContaining(['cells-hear', 'cells-render', 'cells-near']));
     expect(ids(actionsHere(page('s/kick')))).not.toContain('cells-hear');
+  });
+
+  it('plays a Circuit Tracks patch from its page: MIDI asked for first, no keys until it is loaded (decision 123)', () => {
+    expect(ids(blocksHere(page('instruments/wobble')))).toContain('play');
+    expect(ids(blocksHere(page('s/kick')))).not.toContain('play');
+    const p = playableOf(lib.pages.get('instruments/wobble')!)!;
+    expect(p.lines.map((l) => l.fixes?.map((f) => f.id))).toEqual([['connect-midi']]);
+    expect(p.keys).toBeUndefined();
   });
 
   it('plays an instrument of cells from its page: Hear over its audition, its panel above its folded text (decision 122)', () => {
