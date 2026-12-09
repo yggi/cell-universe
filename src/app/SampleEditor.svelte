@@ -88,6 +88,11 @@
     channelsSaid,
     recipeChanges,
     recipeKey,
+    HEAD_SECONDS,
+    headOf,
+    headPath,
+    headRecipe,
+    type Head,
     sliceInfo,
     sliceTitles,
     soundingSpan,
@@ -110,7 +115,8 @@
   } from '../core';
   import { bouncedThrough, renderedThrough } from '../web/effect';
   import { keepPeaks } from '../web/peaks';
-  import { bufferOf, output, play, playBuffer, playbackTap, playhead, seek, stop } from './audio';
+  import { keepHead, keptHead } from '../web/heads';
+  import { bufferOf, output, play, playBuffer, playHead, playbackTap, playhead, seek, stop } from './audio';
   import { playback } from './playback.svelte';
   import { dialogs } from './dialogs.svelte';
   import { pictures } from './pictures.svelte';
@@ -777,28 +783,71 @@
    */
   type Ready = AudioBuffer | { readonly problem: string };
   let prepared = new Map<string, Promise<Ready>>();
+  /** What `prepared` has made, to play in the tap itself. */
+  let ready = new Map<string, AudioBuffer>();
+  /** Each recipe's head (decision 121), to play while its whole is made; `whole` when it is all there is. */
+  let heads = new Map<string, { buffer: AudioBuffer; whole: boolean }>();
   $effect.pre(() => {
     void wav;
     void pageName;
     prepared = new Map();
+    ready = new Map();
+    heads = new Map();
   });
   /** The rate a recipe is heard at: the bounce's, so a resample is heard through its filter. */
   const heardRate = $derived((keep === 'bounce' && resampleTo) || rate);
+  const keyOf = (recipe: Recipe) => `${heardRate}|${channels}|${recipeKey(recipe)}`;
   function prepare(recipe: Recipe): Promise<Ready> {
     const w = wav;
     if (!w) return Promise.resolve({ problem: 'The file is not read yet' });
     const to = heardRate;
-    const key = `${to}|${channels}|${recipeKey(recipe)}`;
+    const key = keyOf(recipe);
     const had = prepared.get(key);
     if (had) return had;
     const multi = channels > 1;
+    const [n, r, hash, store, into] = [frames, rate, page.hash, session.store, ready];
     const made: Promise<Ready> = (async () => {
       // a stereo file heard in stereo, as its bounce would be: folded or a side alone where the bounce says so
-      const r = multi ? await bouncedThrough(w, recipe, to, 'float32') : await renderedThrough(w, recipe, { rate: to });
-      return 'problem' in r ? r : await bufferOf(r.wav);
+      const out = multi ? await bouncedThrough(w, recipe, to, 'float32') : await renderedThrough(w, recipe, { rate: to });
+      if ('problem' in out) return out;
+      const b = await bufferOf(out.wav);
+      into.set(key, b);
+      // a head only the whole could give kept for the next time this recording opens
+      if (hash && store && !headRecipe(recipe, n, r) && b.duration > HEAD_SECONDS) {
+        const k = Math.round(HEAD_SECONDS * b.sampleRate);
+        const head = { channels: Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c).slice(0, k)), rate: b.sampleRate, whole: false };
+        void keepHead(store, headPath(hash, recipe, to, multi), head).catch(() => undefined);
+      }
+      return b;
     })().catch((e: unknown) => ({ problem: e instanceof Error ? e.message : String(e) }));
     prepared.set(key, made);
-    if (prepared.size > 32) prepared.delete(prepared.keys().next().value!);
+    if (prepared.size > 32) {
+      const first = prepared.keys().next().value!;
+      prepared.delete(first);
+      ready.delete(first);
+    }
+    return made;
+  }
+  /** A head as Web Audio plays it. */
+  function bufferOfHead(h: Head): AudioBuffer {
+    const b = output().context.createBuffer(h.channels.length, Math.max(1, h.channels[0]?.length ?? 1), h.rate);
+    h.channels.forEach((c, i) => b.copyToChannel(c as Float32Array<ArrayBuffer>, i));
+    return b;
+  }
+  /** A recipe's head: made from the channels read when the recipe allows, else the one kept when its whole was made. */
+  async function headFor(recipe: Recipe): Promise<{ buffer: AudioBuffer; whole: boolean } | undefined> {
+    const key = keyOf(recipe);
+    const had = heads.get(key);
+    if (had) return had;
+    const d = decoded;
+    if (!d) return undefined;
+    const [into, to, multi, hash, store] = [heads, heardRate, channels > 1, page.hash, session.store];
+    let h: Head | { problem: string } | undefined = headOf(d.channels, d.rate, recipe, to, multi);
+    if (!h && hash && store) h = await keptHead(store, headPath(hash, recipe, to, multi));
+    if (!h || 'problem' in h) return undefined;
+    const made = { buffer: bufferOfHead(h), whole: h.whole };
+    into.set(key, made);
+    if (into.size > 64) into.delete(into.keys().next().value!);
     return made;
   }
   // every card's sound made ready a moment after the edit rests, one at a time, none longer than a minute, no effect
@@ -808,11 +857,15 @@
     void heardRate;
     if (!open || !wav) return;
     const todo = list.filter((r) => !r.effect && (r.end ?? frames) - (r.start ?? 0) <= rate * 60).slice(0, 16);
+    // the heads first, which are quick (or a kept one read), so any card plays at once; then the wholes
+    const firsts = list.slice(0, 16);
     let timer = setTimeout(function next() {
+      const h = firsts.shift();
+      if (h) return void headFor(h).then(() => (timer = setTimeout(next, 0)));
       const r = todo.shift();
       if (!r) return;
       void prepare(r).then(() => (timer = setTimeout(next, 0)));
-    }, 350);
+    }, 50);
     return () => clearTimeout(timer);
   });
   /** The card whose slice plays. */
@@ -828,6 +881,38 @@
     const from = recipe.reverse ? Number.NaN : sec(recipe.start ?? 0);
     const said = { key: playKey, title: page.title, page: page.name, loop, offset };
     pendingAt = Number.isNaN(from) ? undefined : from + offset;
+    // made already: at once
+    const full = ready.get(keyOf(recipe));
+    if (full) {
+      playBuffer(full, from, said);
+      pendingAt = undefined;
+      return;
+    }
+    // its head at once, the whole made behind it (after this frame is painted) to take over where the head ends
+    const head = await headFor(recipe);
+    if (call !== hearing) return;
+    if (head?.whole) {
+      ready.set(keyOf(recipe), head.buffer);
+      playBuffer(head.buffer, from, said);
+      pendingAt = undefined;
+      return;
+    }
+    if (head && offset < head.buffer.duration - 0.05) {
+      const whole = new Promise<AudioBuffer | undefined>((resolve) =>
+        setTimeout(
+          () =>
+            void prepare(recipe).then((b) => {
+              if ('problem' in b) session.problems = [b.problem];
+              resolve('problem' in b ? undefined : b);
+            }),
+          0,
+        ),
+      );
+      const seconds = (Math.min(recipe.end ?? frames, frames) - (recipe.start ?? 0)) / rate;
+      playHead(head.buffer, whole, seconds, from, said);
+      pendingAt = undefined;
+      return;
+    }
     const slow = setTimeout(() => call === hearing && (rendering = true), 120);
     try {
       const b = await prepare(recipe);

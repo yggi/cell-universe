@@ -7,6 +7,7 @@ export * from './zip';
 export * from './wav';
 export * from './audio/resample';
 export * from './audio/render';
+export * from './audio/heads';
 export * from './audio/mix';
 export * from './audio/stereo';
 export * from './audio/rolling';

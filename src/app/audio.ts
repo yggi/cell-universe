@@ -10,7 +10,8 @@ let context: AudioContext | null = null;
 let out: { node: GainNode; tap: Tap } | null = null;
 /** The sound playing: its buffer, the source playing it now (a seek starts another), and where its time began. */
 interface Voice {
-  readonly buffer: AudioBuffer;
+  /** What it plays: its head alone until the whole takes over (`playHead`). */
+  buffer: AudioBuffer;
   source: AudioBufferSourceNode;
   /** The context's time its buffer's first sample was (would have been) sent out at. */
   at: number;
@@ -18,8 +19,12 @@ interface Voice {
   held: number;
   /** Where its first sample lies in the recording it was rendered from, s. */
   readonly from: number;
-  /** A lap's length, s: the buffer's, or where a loop comes round. */
-  readonly duration: number;
+  /** A lap's length, s: the buffer's, or where a loop comes round; the whole one's, as expected, while its head plays. */
+  duration: number;
+  /** Whether its head plays while the whole is still made: its source ending then is not its end. */
+  waiting?: boolean;
+  /** Whether it comes round at its end (its head never does: the whole takes the loop over). */
+  loop: boolean;
   /** Settles its `ended`, once, when it ends or is stopped (never when a seek replaces its source). */
   readonly done: () => void;
 }
@@ -94,15 +99,60 @@ export function playBuffer(buffer: AudioBuffer, from = 0, said: Said = {}): Play
   return started(buffer, from, said, call);
 }
 
-function started(buffer: AudioBuffer, from: number, said: Said, call: number): Playing {
+/**
+ * A sound's head played at once while its whole is made (decision 121): the whole, when it comes, starts where the head
+ * ends, on the context's clock, sample for sample the same sound, so the take-over is not heard; when it comes late the
+ * head's end waits for it, and when it does not come the head is all that plays. `seconds` is how long the whole is
+ * expected to be, for the playhead until it comes.
+ */
+export function playHead(head: AudioBuffer, whole: Promise<AudioBuffer | undefined>, seconds: number, from = 0, said: Said = {}): Playing {
+  const call = ++latest;
+  const { context } = output();
+  void context.resume();
+  const playing = started(head, from, { ...said, lap: undefined, loop: false }, call, Math.max(seconds, head.duration), !!said.loop);
+  const v = voice!;
+  v.waiting = true;
+  void whole.then((full) => {
+    if (voice !== v || !v.waiting) return;
+    v.waiting = false;
+    const was = v.source;
+    if (!full) {
+      v.duration = head.duration;
+      if (context.currentTime >= v.at + head.duration) stop();
+      return;
+    }
+    const lap = said.lap && said.lap > 0 && said.lap < full.duration ? said.lap : full.duration;
+    // where the head ends, on the context's clock, or now when it has (the playhead held back to meet it)
+    let when = v.at + head.duration;
+    if (when < context.currentTime + 0.005) {
+      when = context.currentTime + 0.005;
+      v.at = when - head.duration;
+    }
+    const s = context.createBufferSource();
+    s.buffer = full;
+    s.loop = v.loop;
+    if (lap < full.duration) s.loopEnd = lap;
+    s.connect(outputOf(context).node);
+    s.start(when, Math.min(head.duration, full.duration));
+    was.onended = null;
+    was.stop(when);
+    v.buffer = full;
+    v.duration = lap;
+    v.source = s;
+    watch(v);
+  });
+  return playing;
+}
+
+function started(buffer: AudioBuffer, from: number, said: Said, call: number, expected?: number, loop = !!said.loop): Playing {
   const { context, node } = output();
   stop();
-  const lap = said.lap && said.lap > 0 && said.lap < buffer.duration ? said.lap : buffer.duration;
+  const lap = expected ?? (said.lap && said.lap > 0 && said.lap < buffer.duration ? said.lap : buffer.duration);
   const offset = Math.max(0, Math.min(said.offset ?? 0, lap));
   let done = () => {};
   const ended = new Promise<void>((resolve) => (done = resolve));
-  const source = sourceOf(context, node, buffer, lap, !!said.loop, offset);
-  const v: Voice = { buffer, source, at: context.currentTime - offset, held: offset, from, duration: lap, done };
+  const source = sourceOf(context, node, buffer, Math.min(lap, buffer.duration), !!said.loop, offset);
+  const v: Voice = { buffer, source, at: context.currentTime - offset, held: offset, from, duration: lap, done, loop };
   watch(v);
   voice = v;
   const ctx = context;
@@ -116,9 +166,12 @@ function started(buffer: AudioBuffer, from: number, said: Said, call: number): P
         if (voice === v) stop();
         else (v.source.stop(), v.done());
       },
-      loop: (on) => (v.source.loop = on),
+      loop: (on) => {
+        v.loop = on;
+        if (!v.waiting) v.source.loop = on;
+      },
     },
-    !!said.loop,
+    loop,
   );
   return { ended };
 }
@@ -127,7 +180,7 @@ function started(buffer: AudioBuffer, from: number, said: Said, call: number): P
 function watch(v: Voice): void {
   const s = v.source;
   s.onended = () => {
-    if (v.source !== s) return;
+    if (v.source !== s || v.waiting) return;
     if (voice === v) voice = null;
     v.done();
   };
@@ -141,10 +194,10 @@ export function seek(at: number): boolean {
   const v = voice;
   if (!v || !context || !Number.isFinite(at)) return false;
   const offset = at - v.from;
-  if (offset < 0 || offset >= v.duration) return false;
+  if (offset < 0 || offset >= v.duration || (v.waiting && offset >= v.buffer.duration)) return false;
   const { node } = outputOf(context);
   const was = v.source;
-  v.source = sourceOf(context, node, v.buffer, v.duration, was.loop, offset);
+  v.source = sourceOf(context, node, v.buffer, Math.min(v.duration, v.buffer.duration), v.waiting ? false : was.loop, offset);
   watch(v);
   was.onended = null;
   was.stop();
@@ -166,6 +219,7 @@ export function playhead(): number | undefined {
   if (t < v.held) return v.from + v.held;
   v.held = 0;
   if (v.source.loop) return v.from + (t % v.duration);
+  if (v.waiting) return v.from + Math.min(t, v.buffer.duration);
   return t <= v.duration ? v.from + t : undefined;
 }
 

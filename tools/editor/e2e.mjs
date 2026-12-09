@@ -190,6 +190,8 @@ try {
       .count()) === 0,
     'with nothing said against it',
   );
+  // its head kept, so the next time it opens it starts at once (decision 121)
+  check(await until(async () => /\.wav":\{"size":\d+/.test((await text('.heads/kept.json')) ?? '')), 'the effect’s head is kept in .heads/');
   await shot('editor');
 
   // New in Recipe: a page beside it with the effect, named on its card
