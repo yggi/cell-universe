@@ -18,7 +18,7 @@ export interface Voicing {
    */
   readonly chosen?: Readonly<Record<string, Choice>>;
   /**
-   * An instrument of cells' knobs moved over time (decision 120): each by its name, its line as cells writes a take
+   * An instrument of cells' knobs moved over time (decision 124): each by its name, its line as cells writes a take
    * (cells' decision 126), a value a step of its grid; the knob plays the line, not its share.
    */
   readonly sweeps?: Readonly<Record<string, Sweep>>;

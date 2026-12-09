@@ -302,7 +302,7 @@
       renderingTake = false;
     }
   }
-  // the take's knob moves kept as sweeps (decision 120): on the voices, and on the performance's page where it is one
+  // the take's knob moves kept as sweeps (decision 124): on the voices, and on the performance's page where it is one
   let sweeping = $state(false);
   const takeSweeps = $derived(lastTake ? lastTake.take.moves.filter((m) => 'knob' in m && m.knob !== undefined && m.voicing !== undefined).length : 0);
   async function keepSweeps() {

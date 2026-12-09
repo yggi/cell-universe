@@ -15,6 +15,7 @@ import { deviceProvider } from './devices';
 import { features } from './features';
 import { fences } from './fences';
 import { status } from './status';
+import { playProvider } from './play';
 import { library } from './library';
 import { page } from './page';
 import { sections } from './sections';
@@ -41,6 +42,7 @@ import type {
   Fence,
   Lamp,
   Layout,
+  Playable,
   Rank,
   Screen,
   SettingGroup,
@@ -76,6 +78,7 @@ export const PROVIDERS = [
   impactsProvider,
   fences,
   status,
+  playProvider,
   ...DRIVER_PROVIDERS,
 ];
 
@@ -189,6 +192,15 @@ export const auditionTargets = (): readonly AuditionTarget[] => [
   BROWSER,
 ];
 declareTargets(auditionTargets);
+
+/** How a page is played from it, by the first provider that plays it (decision 123); none where nothing does. */
+export const playableOf = (page: LibraryPage): Playable | undefined => {
+  for (const p of PROVIDERS) {
+    const got = p.playables?.(page);
+    if (got) return got;
+  }
+  return undefined;
+};
 
 export const declaredSettings = (): readonly Setting[] => PROVIDERS.flatMap((p) => p.settings ?? []);
 

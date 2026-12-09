@@ -31,6 +31,7 @@ import SynthEditor from './SynthEditor.svelte';
 import WorkingMemory from './WorkingMemory.svelte';
 import { registerWhole } from '../wholes';
 import { fileOf } from '../../page-file';
+import { patchPlayable } from './play.svelte';
 
 const isCircuit = (p: { kind: string; driver?: string }): p is DevicePage => p.kind === 'device' && p.driver === CIRCUIT_TRACKS_DRIVER.id;
 const isPatch = isCircuitPatch;
@@ -63,7 +64,8 @@ const loadInto = (synth: Synth) =>
     hint: 'the Circuit Tracks’ working memory; what it plays is kept first',
     rank: synth ? 'shown' : 'primary',
     remote: true,
-    when: (s) => isPatch(s.page) && onlineCircuits().length > 0 && !!patchOfOpen(s.page),
+    // (until a synth holds it, the page's play panel offers the load, decision 123; then this loads it again, as edited)
+    when: (s) => isPatch(s.page) && onlineCircuits().length > 0 && !!patchOfOpen(s.page) && memory.of(onlineCircuits()[0]!).synths.some((x) => x.item === s.page.name),
     run: (s) => {
       const body = isPatch(s.page) ? patchOfOpen(s.page) : null;
       const device = onlineCircuits()[0];
@@ -74,8 +76,18 @@ const loadInto = (synth: Synth) =>
 /** Every target declared now (decision 052), the synth chosen on this Circuit Tracks first. */
 const auditionOn = (page: DevicePage) => ({ targets: auditionTargets(), chosen: `${page.name}#${memory.track(page) === 'synth2' ? 'synth2' : 'synth1'}` });
 
+/** A patch page's patch to load: its editor's draft, else its file read. */
+async function bodyOf(page: ItemPage): Promise<Uint8Array | null> {
+  const open = patchOfOpen(page);
+  if (open) return open;
+  const read = readPatchSysex(await fileOf(page));
+  return 'problem' in read ? null : read.body;
+}
+
 export const circuitTracks: Provider = {
   id: 'circuit-tracks',
+  // a patch page played from it (decision 123): plugged in, loaded into a synth, then keys on that synth
+  playables: (page) => (isPatch(page) ? patchPlayable(page, () => bodyOf(page)) : undefined),
   blocks: [
     block({
       id: 'ct-synths',

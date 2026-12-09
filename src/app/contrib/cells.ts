@@ -1,14 +1,15 @@
 // The person's cells pages (decision 039): the Cells view offered from the scores and the home, a line beside it in the
 // context, a cells page's body read by cells in place of the line that only named it, and its actions: heard, rendered,
-// opened among its neighbours (decision 042); a cells instrument's page auditioned, the library's auditions heard
-// through it (decision 052).
-import { isItem, type ItemPage } from '../../core';
-import Audition from '../Audition.svelte';
+// opened among the fragments nearest it (decision 042); an instrument of cells heard over an audition chosen on its page,
+// its knobs there (decision 122).
+import { isItem } from '../../core';
 import { cellsTargets } from '../auditions.svelte';
-import { auditionTargets } from './index';
 import CellsPage from '../CellsPage.svelte';
+import InstrumentPanel from '../InstrumentPanel.svelte';
+import { instrument, isCellsInstrument } from '../instrument.svelte';
 import CellsView from '../CellsView.svelte';
 import { cells, HEAR_SECONDS } from '../cells.svelte';
+import { playback } from '../playback.svelte';
 import { route } from '../route.svelte';
 import { action, block, section, type Provider } from './types';
 
@@ -34,8 +35,31 @@ export const cellsProvider: Provider = {
       hint: `${HEAR_SECONDS} s, by cells`,
       rank: 'primary',
       idle: true,
-      when: (s) => isItem(s.page) && !!s.page.cells && cells.heard !== s.page.name,
+      when: (s) => isItem(s.page) && !!s.page.cells && !isCellsInstrument(s.page) && cells.heard !== s.page.name,
       run: (s) => isItem(s.page) && cells.hearPage(s.page),
+    }),
+    action({
+      id: 'instrument-hear',
+      on: 'page',
+      remote: true,
+      label: 'Hear',
+      icon: 'play',
+      hint: 'over what its panel names, its knobs as set there',
+      rank: 'primary',
+      idle: true,
+      when: (s) => isItem(s.page) && isCellsInstrument(s.page) && !instrument.playing(s.page),
+      run: (s) => isItem(s.page) && instrument.hear(s.page),
+    }),
+    action({
+      id: 'instrument-stop',
+      on: 'page',
+      remote: true,
+      label: 'Stop',
+      icon: 'stop',
+      rank: 'primary',
+      idle: true,
+      when: (s) => isItem(s.page) && isCellsInstrument(s.page) && instrument.playing(s.page),
+      run: () => playback.stop(),
     }),
     action({
       id: 'cells-stop',
@@ -62,8 +86,9 @@ export const cellsProvider: Provider = {
       id: 'cells-near',
       on: 'page',
       remote: true,
-      label: 'Its neighbours in Cells',
+      label: 'Similar in Cells',
       icon: 'cells',
+      hint: 'the Cells view opened on it: the fragments nearest it by sound, each heard there',
       idle: true,
       when: (s) => isItem(s.page) && s.page.cells?.role === 'fragment' && typeof s.page.meta.id === 'string',
       run: (s) => {
@@ -90,16 +115,12 @@ export const cellsProvider: Provider = {
   blocks: [
     block({ id: 'cells-page', on: 'page', order: 10, replaces: 'cells', when: (s) => isItem(s.page) && !!s.page.cells, component: CellsPage, props: (s) => ({ page: s.page }) }),
     block({
-      id: 'cells-audition',
+      id: 'cells-instrument',
       on: 'page',
-      order: 20,
-      // the library's auditions through the instrument of cells' library the page takes, rendered by cells, the other targets beside it; a kit's, its drum scores
-      when: (s) => isItem(s.page) && s.page.kind === 'instrument' && !!s.page.cells,
-      component: Audition,
-      props: (s) => {
-        const page = s.page as ItemPage;
-        return { targets: auditionTargets(), chosen: page.name };
-      },
+      order: 5,
+      when: (s) => isItem(s.page) && isCellsInstrument(s.page),
+      component: InstrumentPanel,
+      props: (s) => ({ page: s.page }),
     }),
   ],
 };

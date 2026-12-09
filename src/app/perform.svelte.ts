@@ -242,7 +242,7 @@ function livePerformance(file: MidiFile, p: Performance, c: CellsVoicing, title:
   return { ppq: file.ppq, micros, ...(file.meters[0] ? { meter: file.meters[0] } : {}), end: file.end, title, voices, endless: true };
 }
 
-/** The piece a performance's voices of cells play live: round and round, its knobs and sweeps those of `p` (decision 120). */
+/** The piece a performance's voices of cells play live: round and round, its knobs and sweeps those of `p` (decision 124). */
 function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: string) {
   const performance = livePerformance(file, p, c, title);
   // (a sweep written by cells on the piece, its instruments resolved from the pages the live player is given; with none, nothing compiles here)
@@ -259,7 +259,7 @@ interface LiveTake {
   readonly recording: OutputRecording | null;
   /** The context's frame its recording starts on: before the piece's first, cut to it when kept. */
   readonly from: number;
-  /** What it began as, so its knob moves are written as sweeps on it (decision 120). */
+  /** What it began as, so its knob moves are written as sweeps on it (decision 124). */
   readonly began: Began;
 }
 
@@ -513,7 +513,7 @@ export async function renderTake(): Promise<string | undefined> {
 }
 
 /**
- * The last take's knob moves as sweeps (decision 120): each knob's moves written by cells on the piece it began as, a knob
+ * The last take's knob moves as sweeps (decision 124): each knob's moves written by cells on the piece it began as, a knob
  * not set then given its rest, every sweep cut to whole laps; by voicing, and what cells couldn't write.
  */
 export async function sweepsOfTake(k: KeptTake): Promise<{ readonly sweeps: ReadonlyMap<number, Readonly<Record<string, Sweep>>>; readonly problems: readonly string[] }> {

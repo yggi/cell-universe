@@ -178,8 +178,24 @@
       {/if}
       {#if near.length}
         <h3 class="label">Its neighbours</h3>
+        <p class="soft">The fragments nearest it by sound, cells' repository says: hear one beside it, open it here, or go to its page.</p>
         <ol class="near">
-          {#each near as n (n.id)}<li><button class="link" onclick={() => (open = n.id)}>{n.id}</button> <span class="num soft">{n.distance.toFixed(3)}</span></li>{/each}
+          {#each near as n (n.id)}
+            {@const other = cells.entries.find((e) => e.id === n.id)}
+            <li>
+              {#if other}<button
+                  class="ghost icon"
+                  aria-label="Hear {n.id}"
+                  disabled={!!cells.busy && cells.busy !== n.id}
+                  onclick={() => cells.hear(n.id, 'fragment', other.text)}
+                >
+                  <Icon name={cells.heard === n.id ? 'stop' : 'play'} />
+                </button>{/if}
+              <button class="link" onclick={() => (open = n.id)}>{n.id}</button>
+              <span class="num soft">{n.distance.toFixed(3)}</span>
+              {#if other?.page}<a href={hrefOf('scores', other.page)}>its page</a>{/if}
+            </li>
+          {/each}
         </ol>
       {/if}
       <h3 class="label">Its text</h3>

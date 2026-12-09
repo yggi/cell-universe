@@ -30,7 +30,7 @@ const performance = (voices: CellsVoice[], micros = 500000): CellsPerformance =>
 const sweep = Array.from({ length: 8 * 30 }, (_, i) => ({ at: i / 30, value: Math.round((i < 120 ? i / 120 : (240 - i) / 120) * 1000) / 1000 }));
 const heldAt = (moves: readonly { at: number; value: number }[], t: number) => moves.reduce((v, m) => (m.at <= t ? m.value : v), moves[0]!.value);
 
-describe('a take’s knob moves kept as sweeps (decision 120, #159)', () => {
+describe('a take’s knob moves kept as sweeps (decision 124, #159)', () => {
   it('reads the grid in seconds at the tempo: a 64th of a whole note, or steps a second', () => {
     expect(stepSeconds('64n', 500000)).toBeCloseTo(2 / 64, 12);
     expect(stepSeconds('64n', 1000000)).toBeCloseTo(4 / 64, 12);

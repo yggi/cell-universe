@@ -153,28 +153,46 @@ try {
     await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
   }
 
-  step('the seed’s saw bass and kit auditioned');
-  for (const [name, play] of [
+  step('the seed’s saw bass and kit heard from their pages, over what suits each, a knob turned as it plays (decision 122)');
+  for (const [name, over] of [
     ['saw-bass', 'Bassline'],
     ['seed-kit', 'Drums, a breakbeat'],
   ]) {
     await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/${name}`);
-    const section = page.locator('section.audition');
-    await section.waitFor({ timeout: 10000 }).catch(() => fail.push(`${name}: no audition`));
+    const panel = page.locator('section[aria-label="Play"]');
+    await panel.waitFor({ timeout: 10000 }).catch(() => fail.push(`${name}: no panel to play it`));
+    if (await page.locator('section.audition').count()) fail.push(`${name}: still an Audition below its text`);
+    const chosen = await panel.getByLabel('Heard over').evaluate((s) => s.selectedOptions[0]?.textContent ?? '');
+    if (name === 'saw-bass' && chosen !== over) fail.push(`${name}: heard over ${chosen} first, not ${over}`);
+    await panel.getByLabel('Heard over').selectOption({ label: over });
+    if (name === 'saw-bass') {
+      const knobs = await panel
+        .getByRole('group', { name: 'Knobs' })
+        .getByRole('slider')
+        .evaluateAll((all) => all.map((k) => k.getAttribute('aria-label')));
+      if (knobs.join() !== 'cutoff,res') fail.push(`${name}: its knobs are ${knobs.join(', ')}, not cutoff and res`);
+    }
     const before = await page.evaluate(() => window.__buffers + window.__live);
-    await section.getByRole('button', { name: play, exact: true }).click();
+    const actions = page.getByRole('toolbar', { name: 'Actions' });
+    await actions.getByRole('button', { name: 'Hear', exact: true }).click();
     await page
       .waitForFunction((n) => window.__buffers + window.__live > n, before, { timeout: 30000 })
       .catch(async () =>
         fail.push(
-          `${name}: ${play} not heard through cells ${await section
+          `${name}: ${over} not heard through cells ${await panel
             .locator('.warn')
             .textContent()
             .catch(() => '')}`,
         ),
       );
+    if (name === 'saw-bass') {
+      const lives = await page.evaluate(() => window.__live);
+      await panel.getByRole('slider', { name: 'cutoff' }).fill('0.8');
+      await page.waitForTimeout(600);
+      if ((await page.evaluate(() => window.__live)) !== lives) fail.push(`${name}: the cutoff turned started it again`);
+    }
     await shot(page, `6-cells-${name}`);
-    await section.getByRole('button', { name: play, exact: true }).click(); // stop
+    await actions.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
   step('a drum score as steps on the seed kit: steps struck as it plays live, heard where struck with no new start, saved as a pattern of my own (decision 118)');
@@ -441,7 +459,7 @@ try {
     console.log(`  (the take against its moves rendered headless: ${db === -Infinity ? 'sample for sample the same' : `${db.toFixed(1)} dB`})`);
     if (!(db <= -60) && Number(got.late) === 0) fail.push(`the take is ${db} dB from its moves rendered headless, over −60 dB with no quantum late`);
     await shot(page, '6d3-piece-take');
-    // its knob moves kept as sweeps (decision 120, #159): written by cells as lines on the piece's grid, kept on the page
+    // its knob moves kept as sweeps (decision 124, #159): written by cells as lines on the piece's grid, kept on the page
     await take
       .getByRole('button', { name: 'Keep its sweeps' })
       .click({ timeout: 5000 })

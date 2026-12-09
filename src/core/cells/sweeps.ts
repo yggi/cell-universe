@@ -1,5 +1,5 @@
 /**
- * A take's knob moves kept on its performance as sweeps (decision 120, #159): each knob's moves written by cells as a
+ * A take's knob moves kept on its performance as sweeps (decision 124, #159): each knob's moves written by cells as a
  * line on the piece's grid (`withTake`, cells' decision 126), its values kept on the voicing, and given back to
  * `withTake` on the grid wherever the piece is written again, so a sweep plays at the performance's tempo as it was
  * turned. Nothing of the language is written here: the lines are cells'. Pure.
@@ -98,7 +98,7 @@ export function sweepMoves(w: Sweep, micros: number): Moved[] {
 }
 
 /**
- * A performance's piece with its voices' sweeps written on it by cells (decision 120): `performancePiece`, then each
+ * A performance's piece with its voices' sweeps written on it by cells (decision 124): `performancePiece`, then each
  * sweep given to `withTake` as moves on the grid it was kept on. A piece with no sweep is compiled by nobody here.
  */
 export function sweptPiece(

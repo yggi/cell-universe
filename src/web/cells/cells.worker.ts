@@ -129,7 +129,7 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
           if (id && own !== undefined && isCollection(own)) kits.set(id, membersOf(own, { resolve }));
         }
         const voices = m.performance.voices.map((v) => (v.drums && !v.members && kits.has(v.instrument) ? { ...v, members: kits.get(v.instrument)! } : v));
-        // (its voices' sweeps written on it by cells, decision 120)
+        // (its voices' sweeps written on it by cells, decision 124)
         const t = sweptPiece({ ...m.performance, voices }, { resolve });
         if ('problem' in t) return post({ type: 'problem', id: m.id, problem: t.problem });
         text = t.text;

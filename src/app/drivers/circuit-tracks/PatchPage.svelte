@@ -58,15 +58,12 @@
   <p class="warn">{file.problem}</p>
 {:else if body}
   <div class="patch-page">
-    <p class="load soft small">
-      {#if playing.length}
-        Synth {playing.map((p) => p.synth + 1).join(' and ')} of {playing[0]!.device.title} plays it: edits here are sent there too.
-      {:else if circuits.length}
-        Load it into a synth of {circuits[0]!.title} from the actions above; what the synth plays is kept first.
-      {:else}
-        Plug in a Circuit Tracks to load this patch into a synth and hear edits as they are made.
-      {/if}
-    </p>
+    <!-- (whether it is loaded, and the load, are the play panel's above it: decision 123) -->
+    {#if playing.length}
+      <p class="load soft small">Synth {playing.map((p) => p.synth + 1).join(' and ')} of {playing[0]!.device.title} plays it: edits here are sent there too.</p>
+    {:else if circuits.length}
+      <p class="load soft small">Loading it keeps what the synth plays first; edits here are then sent there too.</p>
+    {/if}
 
     <Readout
       facts={[

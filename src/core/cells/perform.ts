@@ -47,7 +47,7 @@ export interface CellsVoice {
   readonly drums: boolean;
   /** Its panel's knobs, each a share from 0 to 1; a knob not set rests at its default (the fragment's own line). */
   readonly knobs?: Readonly<Record<string, number>>;
-  /** Its knobs moved over time (decision 120): each an argument of its line, the sweep written on it (`sweptPiece`). */
+  /** Its knobs moved over time (decision 124): each an argument of its line, the sweep written on it (`sweptPiece`). */
   readonly sweeps?: Readonly<Record<string, Sweep>>;
   /** The names a kit defines, so a drum it lacks is taken from `gm_kit`; every drum where left out. */
   readonly members?: readonly string[];

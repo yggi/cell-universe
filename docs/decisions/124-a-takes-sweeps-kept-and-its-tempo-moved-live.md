@@ -1,4 +1,4 @@
-# 122 · A take's sweeps kept on its performance, and its tempo moved live
+# 124 · A take's sweeps kept on its performance, and its tempo moved live
 
 **Date:** 2026-12-09 · **Status:** accepted, built ([#159](https://github.com/yggi/cell-universe/issues/159), epic [#160](https://github.com/yggi/cell-universe/issues/160); the owner, 2026-12-09: "merged, go ahead", to a voicing's `sweeps` and the live tempo) · Builds on [062](062-one-history-of-the-librarys-changes.md), [105](105-instruments-of-cells-with-knobs-and-pieces-performed-on-them.md) and [116](116-a-take-recorded-as-it-plays-its-moves-kept.md); cells' decisions 126 (a take written) and 127 (a played `free()` moved live)
 
