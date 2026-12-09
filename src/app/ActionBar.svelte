@@ -2,7 +2,8 @@
   import { typing } from '../ui/typing';
   import { inView } from '../ui/inView';
   // The actions for where the person is (decision 034), as providers declared them: the primary filled and first,
-  // those shown beside it, the rest behind ⋯, the dangerous last. A key an action names runs it here.
+  // those shown beside it, the rest behind ⋯, the dangerous last. A key an action names runs it here. In a head that runs
+  // out of room (decision 134) those shown are their icons; on a phone's (decision 135) they fold behind ⋯ too, first.
   import { actionsHere, type AnyAction as Action, type Subject } from './contrib';
   import { here } from './here.svelte';
   import Icon from './Icon.svelte';
@@ -15,6 +16,8 @@
   const all = $derived(actionsHere(subject).filter((a) => !only || only.includes(a.rank ?? 'shown')));
   const bar = $derived(all.filter((a) => (a.rank ?? 'shown') !== 'more'));
   const more = $derived(all.filter((a) => a.rank === 'more').sort((a, b) => Number(!!a.danger) - Number(!!b.danger)));
+  /** Those shown beside the primary, which a phone's head folds behind ⋯. */
+  const folds = $derived(bar.filter((a) => a.rank !== 'primary'));
   const off = (a: Action) => session.busy && !a.idle;
   const run = (a: Action) => {
     open = false;
@@ -25,13 +28,13 @@
   let box = $state<HTMLElement>();
   $effect(() => {
     if (!open) return;
-    box?.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus();
+    [...(box?.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)') ?? [])].find((b) => b.offsetParent !== null)?.focus();
     const away = (e: PointerEvent) => !box?.contains(e.target as Node) && (open = false);
     addEventListener('pointerdown', away);
     return () => removeEventListener('pointerdown', away);
   });
   function menuKeys(e: KeyboardEvent): void {
-    const items = [...(box?.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)') ?? [])];
+    const items = [...(box?.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)') ?? [])].filter((b) => b.offsetParent !== null);
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === 'Escape') open = false;
     else if (e.key === 'ArrowDown') items[(i + 1) % items.length]?.focus();
@@ -58,6 +61,7 @@
       <button
         class:primary={a.rank === 'primary'}
         class:iconed={!!a.icon}
+        class:folds={a.rank !== 'primary'}
         aria-label={a.label}
         disabled={off(a)}
         title={a.hint ? `${a.label}: ${a.hint}` : a.label}
@@ -66,12 +70,17 @@
         {#if a.icon}<Icon name={a.icon} />{/if}<span class="name">{a.label}</span>
       </button>
     {/each}
-    {#if more.length}
-      <span class="more" bind:this={box}>
+    {#if more.length || folds.length}
+      <span class="more" class:only-folds={!more.length} bind:this={box}>
         <button class="dots" aria-haspopup="menu" aria-expanded={open} aria-label="More actions" title="More" onclick={() => (open = !open)}><Icon name="more" /></button>
         {#if open}
           <!-- svelte-ignore a11y_interactive_supports_focus -->
           <div class="menu" role="menu" tabindex="-1" onkeydown={menuKeys} use:inView>
+            {#each folds as a (a.id)}
+              <button role="menuitem" class="folded" disabled={off(a)} onclick={() => run(a)}>
+                <span>{a.label}</span>{#if a.key}<kbd>{a.key}</kbd>{:else if a.hint}<span class="hint">{a.hint}</span>{/if}
+              </button>
+            {/each}
             {#each more as a (a.id)}
               <button role="menuitem" class:danger={a.danger} disabled={off(a)} onclick={() => run(a)}>
                 <span>{a.label}</span>{#if a.key}<kbd>{a.key}</kbd>{:else if a.hint}<span class="hint">{a.hint}</span>{/if}
@@ -154,12 +163,28 @@
     color: var(--soft);
   }
   /* in a compact head that runs out of room (decision 134), an action with an icon is its icon, its name its title */
-  @container viewhead (max-width: 56rem) {
+  @container cell-ui-head (max-width: 56rem) {
     .actions > button.iconed:not(.primary) .name {
       display: none;
     }
     .actions > button.iconed:not(.primary) {
       padding: 0 0.55rem;
+    }
+  }
+  /* on a phone's head (decision 135), the primary and ⋯ alone: what was shown beside the primary is first behind ⋯ */
+  .menu .folded,
+  .more.only-folds {
+    display: none;
+  }
+  @container cell-ui-head (max-width: 30rem) {
+    .actions > button.folds {
+      display: none;
+    }
+    .more.only-folds {
+      display: inline;
+    }
+    .menu .folded {
+      display: flex;
     }
   }
   @media (pointer: coarse) {

@@ -8,8 +8,10 @@
   import { activitiesHere, DO_GROUPS, partOfActivity, type Activity } from '../contrib';
   import { deviceProbe } from '../device-probe.svelte';
   import { devices } from '../devices.svelte';
-  import Icon from '../Icon.svelte';
-  import type { IconName } from '../icons';
+  import Act from '../../ui/Act.svelte';
+  import Card from '../../ui/Card.svelte';
+  import Facts, { type Fact } from '../../ui/Facts.svelte';
+  import { ICONS, type IconName } from '../icons';
   import { groupsOf } from '../relations.svelte';
   import { hrefOf, partHref } from '../route.svelte';
   import { session } from '../session.svelte';
@@ -52,45 +54,52 @@
   const run = (a: Activity) => (a.action!.run as (s: typeof subject) => unknown)(subject);
   const label = (g: string) => DO_GROUPS.find((d) => d.id === g)?.label ?? g;
   const FROM = { driver: 'driver', said: 'you said so', probed: 'probed' } as const;
+  /** Its stats under the cards: its last change, its parts counted (each a link), its documents kept. */
+  const stats = $derived<Fact[]>([
+    {
+      text: last
+        ? `${changeWords(last.changes[0]!, driver?.parameters ?? [])}${last.changes.length > 1 ? `, and ${last.changes.length - 1} more` : ''} · changed ${when(last.from)}`
+        : spans.length
+          ? `unchanged since ${when(spans.at(-1)!.from)}`
+          : 'no history yet',
+    },
+    { text: `On it ${holding?.placements.length ?? 0}`, href: partHref(page, 'on') },
+    { text: `For it ${forIt.length - kept}`, href: partHref(page, 'for') },
+    ...(docs.length ? [{ text: `${kept} of ${docs.length} documents kept` }] : []),
+  ]);
 </script>
 
 {#if roles.length}
   <section class="roles" aria-label="Its roles">
     {#each roles as r (r.role)}
-      <article class="role">
-        <header>
-          <h2>{ROLE_WORDS[r.role].label}</h2>
-          <span class="from" class:said={r.from !== 'driver'} title={r.why}>{r.from === 'driver' ? r.why : FROM[r.from]}</span>
-        </header>
-        <p class="says">{ROLE_WORDS[r.role].says}</p>
-        <div class="quick">
-          {#each quick(r.role) as q (q.id)}
-            {#if q.activity?.action}
-              <button type="button" class="act" title={q.activity.brief} onclick={() => run(q.activity!)} disabled={session.busy && !q.activity.action.idle}>
-                {#if q.icon}<Icon name={q.icon} size="0.95em" />{/if}<span class="t">{q.label}</span><span class="g">{label(q.group)}</span>
-              </button>
-            {:else}
-              <a class="act" href={q.activity ? partHref(page, `${partOfActivity(q.activity)}/${q.activity.id}`) : q.href}>
-                {#if q.icon}<Icon name={q.icon} size="0.95em" />{/if}<span class="t">{q.label}</span><span class="g">{label(q.group)}</span>
-              </a>
-            {/if}
+      <Card title={ROLE_WORDS[r.role].label} note={r.from === 'driver' ? r.why : FROM[r.from]} noted={r.from !== 'driver'} noteTitle={r.why} says={ROLE_WORDS[r.role].says}>
+        {#each quick(r.role) as q (q.id)}
+          {#if q.activity?.action}
+            <Act
+              label={q.label}
+              glyph={q.icon && ICONS[q.icon]}
+              tag={label(q.group)}
+              title={q.activity.brief}
+              onclick={() => run(q.activity!)}
+              disabled={session.busy && !q.activity.action.idle}
+            />
           {:else}
-            <p class="soft none">Nothing here does it yet.</p>
-          {/each}
-        </div>
-      </article>
+            <Act
+              label={q.label}
+              glyph={q.icon && ICONS[q.icon]}
+              tag={label(q.group)}
+              href={q.activity ? partHref(page, `${partOfActivity(q.activity)}/${q.activity.id}`) : q.href}
+            />
+          {/if}
+        {:else}
+          <p class="soft none">Nothing here does it yet.</p>
+        {/each}
+      </Card>
     {/each}
   </section>
 {/if}
 
-<p class="line soft">
-  {#if last}
-    <span>{changeWords(last.changes[0]!, driver?.parameters ?? [])}{last.changes.length > 1 ? `, and ${last.changes.length - 1} more` : ''} · changed {when(last.from)}</span>
-  {:else}<span>{spans.length ? `unchanged since ${when(spans.at(-1)!.from)}` : 'no history yet'}</span>{/if}
-  <a href={partHref(page, 'on')}>On it {holding?.placements.length ?? 0}</a>
-  <a href={partHref(page, 'for')}>For it {forIt.length - kept}</a>
-  {#if docs.length}<span>{kept} of {docs.length} documents kept</span>{/if}
-</p>
+<p class="line soft"><Facts facts={stats} /></p>
 
 <style>
   .roles {
@@ -98,88 +107,12 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
     gap: 0.7rem;
   }
-  .role {
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 0.7rem 0.8rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    min-width: 0;
-  }
-  header {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-  h2 {
-    margin: 0;
-    font-size: 0.95rem;
-  }
-  .from {
-    margin-left: auto;
-    font: 0.68rem var(--mono);
-    color: var(--faint);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .from.said {
-    color: var(--look);
-  }
-  p {
-    margin: 0;
-  }
-  .says {
-    font-size: 0.8rem;
-    color: var(--soft);
-  }
-  .quick {
-    display: grid;
-    gap: 0.4rem;
-    margin-top: auto;
-  }
-  .act {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    min-height: 36px;
-    padding: 0 0.6rem;
-    border: 1px solid var(--line-strong);
-    border-radius: 4px;
-    color: var(--text);
-    text-decoration: none;
-    background: none;
-    font-size: 0.85rem;
-    min-width: 0;
-  }
-  a.act:hover {
-    border-color: var(--accent);
-  }
-  .t {
-    flex: 1;
-    text-align: left;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .g {
-    font: 0.6rem var(--mono);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--faint);
-  }
   .none {
+    margin: 0;
     font-size: 0.8rem;
   }
   .line {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem 1rem;
+    margin: 0;
     font-size: 0.82rem;
-  }
-  .line a {
-    color: var(--soft);
   }
 </style>

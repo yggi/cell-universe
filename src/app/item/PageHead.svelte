@@ -9,6 +9,7 @@
   import { driverOf, isCircuitPatch, isReady, isSnapshot, ROLE_WORDS, type LibraryPage } from '../../core';
   import Chip from '../../ui/Chip.svelte';
   import Dot from '../../ui/Dot.svelte';
+  import Facts from '../../ui/Facts.svelte';
   import type { Tone } from '../../ui/tone';
   import { playableOf } from '../contrib';
   import { deviceProbe } from '../device-probe.svelte';
@@ -45,7 +46,7 @@
 <ViewHead title={page.title} compact picture={pictured ? drawn : undefined}>
   <span class="line">
     <PlayButton {page} />
-    <KindTag {page} />{#each facts as f, i (i)}<span class="sep">·</span><span class="num">{f}</span>{/each}
+    <KindTag {page} />{#if facts.length}<span class="sep">·</span><Facts dots num facts={facts.map((text) => ({ text }))} />{/if}
     {#if roles.length}
       <span class="roles" aria-label="Its roles">
         {#each roles as r (r.role)}<Chip guess={r.from !== 'driver'} title="{ROLE_WORDS[r.role].says}: {r.why}">{ROLE_WORDS[r.role].label}</Chip>{/each}
@@ -92,7 +93,7 @@
     border-color: var(--line-strong);
   }
   /* where the head runs out of room (decision 134), how it stands is its dot, its words its title */
-  @container viewhead (max-width: 46rem) {
+  @container cell-ui-head (max-width: 46rem) {
     .said {
       display: none;
     }

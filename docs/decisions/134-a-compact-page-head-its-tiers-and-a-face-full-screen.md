@@ -38,5 +38,5 @@ The owner asked for the head as a compact and informative unit, the tiers kept, 
 - A head is about 75 px and the parts' row 32 px on a tablet held sideways, where they were about 280 px; the Circuit Tracks' face is whole under them with the context pane open.
 - The tree lists Control, Edit and Manage each with its tools.
 - The e2e runs address Edit tools at `edit/<id>`.
-- A page head in the ui layer (#222's first item) stays the app's for now: `Fit` is the ui layer's piece of it.
+- A page head in the ui layer (#222's first item) was moved there by [135](135-a-pages-head-its-cards-and-actions-shared.md), with its cards, actions and facts.
 - Pinch zoom is no accessibility setting here: a browser's own "force zoom" still wins, and the text size follows the browser's.

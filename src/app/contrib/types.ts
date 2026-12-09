@@ -80,10 +80,10 @@ export type DoGroup = 'control' | 'edit' | 'manage';
  * The Do side's groups (decision 091), by when they are safe: Control while performing, Edit while preparing, Manage
  * never in front of an audience.
  */
-export const DO_GROUPS: readonly { readonly id: DoGroup; readonly label: string; readonly hint: string; readonly when: string }[] = [
-  { id: 'control', label: 'Control', hint: 'play it, mix it, its effects', when: 'performance tools, while it is connected' },
-  { id: 'edit', label: 'Edit', hint: 'its samples and voices, packs and patches', when: 'preparation, offline too; careful while performing' },
-  { id: 'manage', label: 'Manage', hint: 'backup and restore, firmware, its modes', when: 'not in front of an audience' },
+export const DO_GROUPS: readonly { readonly id: DoGroup; readonly label: string; readonly icon: IconName; readonly hint: string; readonly when: string }[] = [
+  { id: 'control', label: 'Control', icon: 'play', hint: 'play it, mix it, its effects', when: 'performance tools, while it is connected' },
+  { id: 'edit', label: 'Edit', icon: 'edit', hint: 'its samples and voices, packs and patches', when: 'preparation, offline too; careful while performing' },
+  { id: 'manage', label: 'Manage', icon: 'settings', hint: 'backup and restore, firmware, its modes', when: 'not in front of an audience' },
 ];
 
 /** What a block of a device's Do side is (decision 091): a page of its own under the device's Do, in its group. */

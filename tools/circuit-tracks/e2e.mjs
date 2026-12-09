@@ -53,12 +53,12 @@ try {
   const dumps = await page.evaluate(() => window.__sent.filter((b) => b[6] === 64).length);
   if (dumps < 2) fail.push(`expected both synths read, ${dumps} dump requests`);
 
-  step('one row of parts, the open tier its tools; the face full screen, nothing scrolled; the page not zoomed (decision 134)');
+  step('one row of parts, the tiers as icons, the open tier its tools; the face full screen, nothing scrolled; the page not zoomed (decision 134)');
   {
     const row = page.getByRole('navigation', { name: 'Its parts' });
-    const tabs = (await row.getByRole('link').allTextContents()).map((t) => t.trim());
-    for (const want of ['Overview', 'Control', 'Remote control', 'Patches', 'Edit', 'Manage'])
-      if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
+    // a tier drawn as its icon, named by its label (decision 135)
+    const tabs = await row.getByRole('link').evaluateAll((as) => as.map((a) => (a.getAttribute('aria-label') ?? a.textContent ?? '').trim()));
+    for (const want of ['Overview', 'Control', 'Remote', 'Patches', 'Edit', 'Manage']) if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
     if (tabs.includes('Patch editor')) fail.push('Edit’s tools laid out while Control is open');
     if (await page.getByRole('tablist', { name: 'Its tools' }).count()) fail.push('a second row of tabs under the parts');
     await page.getByRole('button', { name: 'Full screen' }).click();

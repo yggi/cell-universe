@@ -106,7 +106,7 @@ export const bodies: Provider = {
     block({
       id: 'remote',
       side: 'do',
-      do: { group: 'control', label: 'Remote control', icon: 'play', roles: ['synthesizer', 'sampler', 'effect', 'control'] },
+      do: { group: 'control', label: 'Remote', icon: 'play', roles: ['synthesizer', 'sampler', 'effect', 'control'] },
       on: 'page',
       order: 30,
       when: (s) => s.page.kind === 'device' && !!devices.foundFor(s.page) && !!driverOf(s.page.driver)?.remoteControl,
