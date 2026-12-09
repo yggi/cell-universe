@@ -367,7 +367,26 @@ export interface SetupPage extends Common {
   readonly loads?: readonly Load[];
   /** Where this computer passes what each device plays (decision 095): a reader that doesn't know the key passes it by. */
   readonly patch?: readonly PatchRoute[];
+  /** A controller's controls bound to instruments' knobs (decision 129): a reader that doesn't know the key passes it by. */
+  readonly controls?: readonly SetupControl[];
 }
+
+/**
+ * A control of a setup (decision 129): a controller's control change (`from` a device's page, its `channel` 1–16 and
+ * `cc` 0–119) turns a knob of an instrument (`to` its page, and `voice` where it is a device's voice, the Circuit Tracks'
+ * `synth2`), wherever that instrument plays while the setup is the one the app runs on.
+ */
+export interface SetupControl {
+  readonly from: string;
+  readonly channel: number;
+  readonly cc: number;
+  readonly to: string;
+  readonly voice?: string;
+  readonly knob: string;
+}
+
+/** What a control turns as a voice's id, as a performance names it: an instrument's page, or a device's `<page>#<voice>`. */
+export const controlTarget = (c: Pick<SetupControl, 'to' | 'voice'>): string => (c.voice ? `${c.to}#${c.voice}` : c.to);
 
 /**
  * A crossing of a setup's patch (decision 095, webmidi's `Crossing`): what a device plays into this computer (`from`;
@@ -698,6 +717,8 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     const clock = setupClockOf(fm.clock, linkedPage);
     // where this computer passes what is played: a crossing that can't be read is passed by, as a mode is
     const patch = setupPatchOf(fm.patch, linkedPage);
+    // which controls turn which knobs: the person's, so a control that can't be read is passed by, as a mode is
+    const controls = setupControlsOf(fm.controls, linkedPage);
     result = {
       ...common(),
       kind,
@@ -708,6 +729,7 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       ...(loads.length ? { loads } : {}),
       ...(clock ? { clock } : {}),
       ...(patch.length ? { patch } : {}),
+      ...(controls.length ? { controls } : {}),
     };
   } else if (kind === 'repository') {
     const mode = text('mode') ?? 'remote';
@@ -1204,6 +1226,31 @@ export function setupPatchOf(v: unknown, linked: (text: string) => string | unde
     const channel = crossingOf(o.channel);
     if (from === undefined || to === undefined || channel === undefined || out.some((x) => x.from === from && x.to === to)) continue;
     out.push({ from, to, channel });
+  }
+  return out;
+}
+
+const WORD = /^[A-Za-z]\w*$/;
+
+/**
+ * A setup's `controls` as written (decision 129): those that can be read, a control turning one knob and a knob turned by
+ * one control, the later of two passed by.
+ */
+export function setupControlsOf(v: unknown, linked: (text: string) => string | undefined): SetupControl[] {
+  const out: SetupControl[] = [];
+  for (const r of Array.isArray(v) ? v : []) {
+    if (typeof r !== 'object' || r === null || Array.isArray(r)) continue;
+    const o = r as Record<string, unknown>;
+    const from = typeof o.from === 'string' ? linked(o.from) : undefined;
+    const to = typeof o.to === 'string' ? linked(o.to) : undefined;
+    const { channel, cc, knob, voice } = o;
+    if (from === undefined || to === undefined) continue;
+    if (typeof channel !== 'number' || !Number.isInteger(channel) || channel < 1 || channel > 16) continue;
+    if (typeof cc !== 'number' || !Number.isInteger(cc) || cc < 0 || cc > 119) continue;
+    if (typeof knob !== 'string' || !WORD.test(knob) || (voice !== undefined && (typeof voice !== 'string' || !WORD.test(voice)))) continue;
+    const c: SetupControl = { from, channel, cc, to, ...(voice ? { voice } : {}), knob };
+    if (out.some((x) => (x.from === from && x.channel === channel && x.cc === cc) || (controlTarget(x) === controlTarget(c) && x.knob === knob))) continue;
+    out.push(c);
   }
   return out;
 }

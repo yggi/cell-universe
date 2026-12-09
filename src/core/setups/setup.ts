@@ -351,7 +351,7 @@ export function narrow(
 export function setupFrontmatter(
   title: string,
   added: string,
-  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch'>,
+  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'controls'>,
 ): { [key: string]: YamlValue } {
   const end = (n: string) => (n === COMPUTER ? COMPUTER : linkTo(n));
   return {
@@ -385,6 +385,18 @@ export function setupFrontmatter(
       : {}),
     ...(setup.patch?.length
       ? { patch: setup.patch.map((r) => ({ from: end(r.from), to: linkTo(r.to), channel: typeof r.channel === 'number' ? r.channel : [...r.channel] })) }
+      : {}),
+    ...(setup.controls?.length
+      ? {
+          controls: setup.controls.map((c) => ({
+            from: linkTo(c.from),
+            channel: c.channel,
+            cc: c.cc,
+            to: linkTo(c.to),
+            ...(c.voice ? { voice: c.voice } : {}),
+            knob: c.knob,
+          })),
+        }
       : {}),
   };
 }

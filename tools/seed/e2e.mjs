@@ -424,7 +424,7 @@ try {
     const decay = perform.getByRole('slider', { name: /: decay$/ }).first();
     if (await decay.count()) await decay.fill('0.8');
     await page.waitForTimeout(800);
-    // a controller's knob learned onto the cutoff (decision 115): the next control change binds it, the next turns it
+    // a controller's knob learned onto the cutoff (decisions 115 and 129): the next control change binds it, the next turns it
     await perform
       .getByRole('button', { name: /Learn cutoff from/ })
       .first()
@@ -440,6 +440,9 @@ try {
       .first()
       .waitFor({ timeout: 5000 })
       .catch(() => fail.push('the cutoff not bound to CC 74'));
+    // kept on the setup the app runs on (decision 129): with none loaded, the controller added and a setup made and loaded
+    const loadedSetup = await page.evaluate(() => localStorage.getItem('cell-universe.setup-loaded'));
+    if (!loadedSetup?.startsWith('setups/')) fail.push(`the control was kept on no setup loaded (${loadedSetup})`);
     await page.evaluate(async () => {
       for (let v = 0; v <= 127; v += 4) {
         window.__fakes.emit('circuit-tracks', [0xb0, 74, v]);
@@ -570,8 +573,10 @@ try {
 
   step('a Circuit Tracks added, Synth 2 auditioned');
   await page.goto(`http://localhost:${port}/#/devices`);
+  // (added already where a control was learned from it, decision 129)
   await page
     .getByText(/Circuit Tracks/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   const add = page.getByRole('button', { name: /^Add/ }).first();

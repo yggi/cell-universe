@@ -3,6 +3,7 @@
  * its own, the whole moved, at a tempo and a swing, looping or not; kept as a page like a mixer's preset (decision 056),
  * a processor of events whose engine is `perform`, its source the score. Pure.
  */
+import { linkedPage, linkTo } from '../format/library';
 import type { YamlValue } from '../format/yaml';
 
 /** A part played on a voice: the part's id (`track:channel`), the target's (`devices/circuit-tracks#synth2`, an instrument's page, `browser`), semitones of its own. */
@@ -48,6 +49,8 @@ export interface Performance {
   /** 0.5 is straight, to 0.75. */
   readonly swing: number;
   readonly loop: boolean;
+  /** The setup it is performed with (decision 129), by its page: its controls, clock and patch; any setup where none. */
+  readonly setup?: string;
 }
 
 /** The engine a performance's page names. */
@@ -119,6 +122,7 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>): Performa
     tempo: clamp(p.tempo, 0.25, 4, 1),
     swing: clamp(p.swing, 0.5, 0.75, 0.5),
     loop: p.loop === true,
+    ...(typeof p.setup === 'string' && linkedPage(p.setup) ? { setup: linkedPage(p.setup)! } : {}),
   };
 }
 
@@ -137,6 +141,7 @@ export function performanceFrontmatter(title: string, added: string, score: stri
       tempo: Math.round(p.tempo * 100) / 100,
       swing: Math.round(p.swing * 100) / 100,
       loop: p.loop,
+      ...(p.setup ? { setup: linkTo(p.setup) } : {}),
       voices: p.voicings.map((v) => ({
         part: v.part,
         to: v.to,

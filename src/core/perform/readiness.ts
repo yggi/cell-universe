@@ -84,3 +84,20 @@ export function loadableReadiness(s: LoadableState): { readonly lines: readonly 
   else if (s.notes === 'ask' && !s.asked) lines.push({ verdict: 'look', says: 'Notes on it are asked for first.', fixes: [{ id: FIX_ALLOW, label: 'Allow this visit' }] });
   return part < 0 ? { lines } : { lines, part };
 }
+
+/** The fix of a setup line: the app run on the setup a performance names. */
+export const FIX_SETUP = 'run-setup';
+
+/**
+ * A performance that names its setup (decision 129): clear while the app runs on it, else one step away, the app run on
+ * it the fix; null where it names none, and any setup the app runs on will do.
+ */
+export function setupReadiness(needs: { readonly name: string; readonly title: string } | undefined, runsOn: string | undefined): ReadyLine | null {
+  if (!needs) return null;
+  if (runsOn === needs.name) return { verdict: 'clear', says: `The app runs on ${needs.title}, the setup it is performed with.` };
+  return {
+    verdict: 'look',
+    says: `It is performed with ${needs.title}: its controls, clock and patch are that setup's.`,
+    fixes: [{ id: FIX_SETUP, label: `Run the app on ${needs.title}` }],
+  };
+}

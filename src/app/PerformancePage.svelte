@@ -1,6 +1,7 @@
 <script lang="ts">
   // A kept performance's page (decision 069): the score it performs, drawn and performed as kept; changed here, kept
   // back into the page with an Undo. Its score's own page performs it too, recalled from its list.
+  import { untrack } from 'svelte';
   import { isItem, type ItemPage } from '../core';
   import { fileOf } from './page-file';
   import { pageNamed } from './remotes.svelte';
@@ -11,10 +12,14 @@
 
   const scoreName = $derived(page.source && 'page' in page.source ? page.source.page : undefined);
   const score = $derived(scoreName ? pageNamed(scoreName) : undefined);
+  // read again only when the score itself changes, not as the library around it does: a page written while it plays
+  // (a control bound onto a setup) leaves it playing
+  const scoreFile = $derived(score && isItem(score) && score.kind === 'score' ? `${score.name} ${score.hash ?? ''}` : '');
   let bytes = $state.raw<Uint8Array | null>(null);
   let problem = $state('');
   $effect(() => {
-    const s = score;
+    void scoreFile;
+    const s = untrack(() => score);
     bytes = null;
     problem = '';
     if (!s || !isItem(s) || s.kind !== 'score') return;

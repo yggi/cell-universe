@@ -64,7 +64,7 @@ export interface PatchChange {
   readonly clock?: SetupClock;
 }
 
-export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch'>;
+export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'controls'>;
 /** A change to a setup's page: its text's rule, and what it says. */
 export type Edit = { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string };
 /** A setup's graph: its nodes and wires. */
@@ -97,6 +97,13 @@ class Setups {
   setLoaded(name: string | undefined): void {
     this.loaded = name;
     keepText('setup-loaded', name);
+  }
+
+  /** The app run on a setup: its clock and its patch chosen, and it loaded, its devices expected in the tree (decision 096). */
+  runOn(page: SetupPage): void {
+    void clocks.choose(page.clock);
+    patchbay.choose(page.patch ?? []);
+    this.setLoaded(page.name);
   }
 
   /** The setup of what is plugged in now: every device page online, on the clock and the patch the app runs on (decisions 080 and 095). */

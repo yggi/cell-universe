@@ -24,6 +24,15 @@ describe('a performance (decision 069)', () => {
     expect(samePerformance(performanceOf(read.page.meta), p)).toBe(true);
   });
 
+  it('names the setup it is performed with, as a link, and passes by one that is no link (decision 129)', () => {
+    const q = { ...p, setup: 'setups/studio' };
+    const fm = performanceFrontmatter('Band, live', '2026-12-09T12:00:00Z', 'scores/seed/band-a-minor', q);
+    expect((fm.parameters as Record<string, unknown>).setup).toBe('[[setups/studio]]');
+    expect(performanceOf(fm)).toEqual(q);
+    expect(samePerformance(performanceOf(fm), p)).toBe(false);
+    expect(performanceOf({ parameters: { setup: 'studio' } }).setup).toBeUndefined();
+  });
+
   it('passes by what is no voicing, and keeps numbers in range', () => {
     const got = performanceOf({
       parameters: {

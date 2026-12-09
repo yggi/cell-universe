@@ -41,6 +41,51 @@ describe('a setup (decision 048)', () => {
     expect(lib.problems.map((p) => p.message)).toEqual([expect.stringContaining('devices/ep'), expect.stringContaining('devices/card')]);
   });
 
+  it('keeps a controller’s controls bound to instruments’ knobs, passing by one it can’t read or that binds twice (decision 129)', () => {
+    const controls = [
+      { from: 'devices/launchkey', channel: 1, cc: 42, to: 'instruments/seed/saw-bass', knob: 'cutoff' },
+      { from: 'devices/launchkey', channel: 1, cc: 43, to: 'devices/ct', voice: 'synth2', knob: 'synth2_cutoff' },
+    ];
+    const text = writePage({ frontmatter: setupFrontmatter('Studio', '2026-12-09T12:00:00Z', { ...studio, controls }), body: '' });
+    expect(text).toContain('to: "[[instruments/seed/saw-bass]]"');
+    expect((page('setups/studio', text) as SetupPage).controls).toEqual(controls);
+    const odd = page(
+      'setups/odd',
+      [
+        '---',
+        'kind: setup',
+        'controls:',
+        '  - from: "[[devices/k]]"', // no knob
+        '    channel: 1',
+        '    cc: 1',
+        '    to: "[[instruments/a]]"',
+        '  - from: "[[devices/k]]"', // a channel mode message, not a control
+        '    channel: 1',
+        '    cc: 123',
+        '    to: "[[instruments/a]]"',
+        '    knob: cutoff',
+        '  - from: "[[devices/k]]"',
+        '    channel: 2',
+        '    cc: 7',
+        '    to: "[[instruments/a]]"',
+        '    knob: cutoff',
+        '  - from: "[[devices/k]]"', // the same knob again
+        '    channel: 3',
+        '    cc: 8',
+        '    to: "[[instruments/a]]"',
+        '    knob: cutoff',
+        '  - from: "[[devices/k]]"', // the same control again
+        '    channel: 2',
+        '    cc: 7',
+        '    to: "[[instruments/b]]"',
+        '    knob: res',
+        '---',
+        '',
+      ].join('\n'),
+    ) as SetupPage;
+    expect(odd.controls).toEqual([{ from: 'devices/k', channel: 2, cc: 7, to: 'instruments/a', knob: 'cutoff' }]);
+  });
+
   it('keeps where its graph’s nodes stand, passing by a place it can’t read (decision 053)', () => {
     const places = [
       { node: COMPUTER, x: 720, y: -46 },
