@@ -29,6 +29,10 @@ export interface LivePiece {
   load(text: string): Promise<LiveMoved>;
   /** A played `free()` of the piece, by its place among them, held at `value` from now (cells' decision 127): no compile. */
   set(free: number, value: number): Promise<LiveMoved>;
+  /** A key pressed into a voice of the piece (cells' decision 129), from now: its key from C4, its velocity 0 to 1. */
+  press(voice: string, key: number | undefined, velocity: number): Promise<LiveMoved>;
+  /** A key let go, from now. */
+  release(voice: string, key: number | undefined): Promise<LiveMoved>;
   /** Late quanta so far: render quanta the worklet had to play as silence. */
   late(): Promise<number>;
   /** The piece's frame playing out of the worklet now, by the context's clock. */
@@ -49,6 +53,8 @@ export interface LiveAsk {
 
 /** The ring's depth in frames: what a turn waits to be heard, against the quanta played late when the worker falls behind. */
 export const LIVE_RING = 2048;
+/** The ring for keys played by hand (cells' decision 129, `HANDS_RING`): 1536 frames, 32 ms at 48 kHz, no late quantum over 60 s of 16 keys where cells measured it. */
+export { HANDS_RING } from '@yggi/cells/web';
 
 /** The piece playing live, once its first frame has been heard; or the problem thrown (it doesn't compile). */
 export async function playLive(ask: LiveAsk): Promise<LivePiece> {
@@ -108,6 +114,16 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
     async set(free, value) {
       const asked = playing();
       const m = await shell.set(free, value);
+      return moved(asked, m.ok, m.frame);
+    },
+    async press(voice, key, velocity) {
+      const asked = playing();
+      const m = await shell.press(voice, key, velocity);
+      return moved(asked, m.ok, m.frame ?? asked);
+    },
+    async release(voice, key) {
+      const asked = playing();
+      const m = await shell.release(voice, key);
       return moved(asked, m.ok, m.frame);
     },
     late: async () => (await shell.stats()).late,

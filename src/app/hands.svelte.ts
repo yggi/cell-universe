@@ -1,0 +1,164 @@
+// An instrument of cells played by hand on its page (cell-universe#202 rung 3, cells' decision 129): its keys pressed into
+// the instrument loaded alone on cells' live shell, at the ring for hands, note for note with no render; a kit's pads its
+// members by General MIDI note. The shell opens at the first key struck (a gesture: the audio context may start), is the
+// page's while it shows, turns with its knobs, and closes when the page goes. Its keys may go through an arpeggiator
+// instead (#158, cells' decision 128): the keys held written as `&held` and loaded at each key struck or let go.
+import type { Knob } from '../core/cells/perform';
+import { handsKnobCell, handsPiece, handsPress, heldPiece, type HandsPiece } from '../core/cells/hands';
+import { instrumentOf } from '../core/cells/through';
+import { panelOfPage } from '../web/cells/client';
+import { HANDS_RING, playLive, type LivePiece } from '../web/cells/live';
+import { output as audioOutput } from './audio';
+import { soundsFor } from './cells-sounds';
+import type { AuditionTarget } from './targets.svelte';
+
+interface Open {
+  readonly page: string;
+  readonly target: AuditionTarget;
+  readonly piece: Promise<LivePiece>;
+  readonly drums: boolean;
+  /** The arpeggiator its keys go through, where they do. */
+  readonly through?: string;
+  /** The instrument's fragment and the piece its keys are pressed into, once its text is read. */
+  instrument: string;
+  hands: HandsPiece;
+  /** The keys held, in the order struck: an arpeggiator's `&held`. */
+  order: number[];
+}
+
+class Hands {
+  problem = $state('');
+  /** The keys held now on the page whose shell is open, as MIDI notes. */
+  held = $state.raw<ReadonlySet<number>>(new Set());
+  /** Seconds from a key struck to the frame it sounds from, the last one (the shell's ring and the ask). */
+  waited = $state<number | null>(null);
+  /** The page whose shell is open. */
+  page = $state<string | null>(null);
+  #open: Open | null = null;
+  /** The arpeggiator each page's keys go through, where the person chose one (`held_arp`). */
+  through = $state<Record<string, string>>({});
+
+  /** Its keys through an arpeggiator, or (none) note for note: the shell opened anew at the next key. */
+  choose(page: string, through: string | undefined): void {
+    const { [page]: _, ...rest } = this.through;
+    this.through = through ? { ...rest, [page]: through } : rest;
+    this.close(page);
+  }
+
+  /** Whether a page's keys are played by hand now: its shell open. */
+  playing(page: string): boolean {
+    return this.page === page;
+  }
+
+  /** MIDI bytes from the page's keys: a note on pressed, a note off (or on at 0) let go; nothing else. */
+  send(page: string, target: AuditionTarget, data: readonly number[], knobs: Readonly<Record<string, number>> | undefined): void {
+    const [status = 0, note = 0, velocity = 0] = data;
+    const kind = status & 0xf0;
+    if (kind === 0x90 && velocity > 0) void this.strike(page, target, note, velocity, knobs);
+    else if (kind === 0x80 || kind === 0x90) void this.unstrike(page, note);
+  }
+
+  async strike(page: string, target: AuditionTarget, note: number, velocity: number, knobs?: Readonly<Record<string, number>>): Promise<void> {
+    const open = this.#openFor(page, target, knobs);
+    this.held = new Set([...this.held, note]);
+    if (!open.order.includes(note)) open.order.push(note);
+    try {
+      const piece = await open.piece;
+      if (open.hands.held) {
+        const m = await piece.load(heldPiece(open.hands, open.order));
+        if (!m.ok) this.problem = 'The arpeggiator didn’t take the keys held: cells refused them.';
+        else this.waited = m.wait;
+        return;
+      }
+      const press = handsPress(open.hands, note, velocity);
+      if (!press) return;
+      const m = await piece.press(press.voice, press.key, press.velocity);
+      if (!m.ok) this.problem = `${note} wasn’t pressed: cells refused it.`;
+      else this.waited = m.wait;
+    } catch (e) {
+      // (a shell closed meanwhile, its page gone or its keys' way chosen anew, is no problem)
+      if (this.#open !== open) return;
+      this.problem = e instanceof Error ? e.message : String(e);
+      this.close(page);
+    }
+  }
+
+  async unstrike(page: string, note: number): Promise<void> {
+    const open = this.#open;
+    if (open?.page !== page || !this.held.has(note)) return;
+    this.held = new Set([...this.held].filter((n) => n !== note));
+    open.order = open.order.filter((n) => n !== note);
+    try {
+      const piece = await open.piece;
+      if (open.hands.held) return void (await piece.load(heldPiece(open.hands, open.order)));
+      const press = handsPress(open.hands, note);
+      if (press) await piece.release(press.voice, press.key);
+    } catch {
+      // (its shell closed meanwhile, or never opened: what it held went with it)
+    }
+  }
+
+  /** A knob turned on the page: moved in place where cells moves it live, else the piece loaded anew, its keys held on. */
+  turned(page: string, k: Knob, x: number, knobs: Readonly<Record<string, number>>): void {
+    const open = this.#open;
+    if (open?.page !== page || open.drums) return;
+    void open.piece
+      .then(async (piece) => {
+        if (k.live && (await piece.knob(handsKnobCell(k.name), x)).ok) return;
+        open.hands = handsPiece({ instrument: open.instrument, drums: false, knobs, ...(open.through ? { through: open.through } : {}) });
+        await piece.load(open.hands.held ? heldPiece(open.hands, open.order) : open.hands.text);
+      })
+      .catch(() => {});
+  }
+
+  /** The page's shell closed, its keys let go. */
+  close(page?: string): void {
+    const open = this.#open;
+    if (!open || (page && open.page !== page)) return;
+    this.#open = null;
+    this.page = null;
+    this.waited = null;
+    this.held = new Set();
+    void open.piece.then((p) => p.close()).catch(() => {});
+  }
+
+  #openFor(page: string, target: AuditionTarget, knobs?: Readonly<Record<string, number>>): Open {
+    if (this.#open?.page === page) return this.#open;
+    this.close();
+    this.problem = '';
+    const drums = target.role === 'drums';
+    const through = drums ? undefined : this.through[page];
+    // (its text, its instrument and its kit's members read before the shell can load: the first key waits for them)
+    const ready = (async () => {
+      const text = await target.cells!();
+      const instrument = instrumentOf(text);
+      if (!instrument) throw new Error(`${target.label} names no instrument of cells.`);
+      const members = drums ? ((await panelOfPage(target.id, text).catch(() => null))?.members ?? undefined) : undefined;
+      const hands = handsPiece({ instrument, drums, ...(members ? { members } : {}), ...(knobs ? { knobs } : {}), ...(through ? { through } : {}) });
+      const { sounds } = await soundsFor(text);
+      return { text, instrument, hands, sounds };
+    })();
+    const { context, node } = audioOutput();
+    void context.resume();
+    const open: Open = {
+      page,
+      target,
+      drums,
+      ...(through ? { through } : {}),
+      order: [],
+      // (both set once its text is read: every key waits behind it)
+      instrument: '',
+      hands: { text: '' },
+      piece: ready.then(({ text, instrument, hands, sounds }) => {
+        open.instrument = instrument;
+        open.hands = hands;
+        return playLive({ text: hands.text, pages: [{ name: target.id, text }], sounds, context, destination: node, ring: HANDS_RING });
+      }),
+    };
+    this.#open = open;
+    this.page = page;
+    return open;
+  }
+}
+
+export const hands = new Hands();

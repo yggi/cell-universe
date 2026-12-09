@@ -9,6 +9,7 @@ import { auditionFile, auditions, drumAuditions } from './auditions.svelte';
 import { cells } from './cells.svelte';
 import { playableOf } from './contrib/index';
 import { allOn, perform, playsLive, turnLive } from './perform.svelte';
+import { hands } from './hands.svelte';
 import { playback } from './playback.svelte';
 import { timed } from './player';
 import { takesDrums, type AuditionTarget } from './targets.svelte';
@@ -159,13 +160,17 @@ class InstrumentPlay {
   turn(page: ItemPage, k: Knob, x: number): void {
     this.knobs = { ...this.knobs, [page.name]: { ...(this.knobs[page.name] ?? {}), [k.name]: x } };
     this.heardTurned(page, k, x);
+    hands.turned(page.name, k, x, this.knobs[page.name]!);
   }
 
   /** Every knob back at its default. */
   reset(page: ItemPage): void {
     const { [page.name]: _, ...rest } = this.knobs;
     this.knobs = rest;
-    for (const k of this.panels[page.name] ?? []) this.heardTurned(page, k, k.value);
+    for (const k of this.panels[page.name] ?? []) {
+      this.heardTurned(page, k, k.value);
+      hands.turned(page.name, k, k.value, {});
+    }
   }
 
   private heardTurned(page: ItemPage, k: Knob, x: number): void {

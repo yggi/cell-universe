@@ -1,0 +1,92 @@
+/**
+ * An instrument of cells played by hand (cell-universe#202 rung 3, cells' decision 129): the instrument alone as a piece
+ * no line plays, loaded on cells' live shell, its keys pressed into it note for note. A pitched instrument is the voice
+ * `v1Voice` at `loop=C4`, so a key is the semitones from C4 that cells takes (a MIDI key less 60); a kit is its members,
+ * each a pad by the General MIDI note it answers to, pressed by its name. Pure.
+ */
+import { fromLine } from '@yggi/cells';
+import { withHeldNotes } from '@yggi/cells/edit';
+import { gmDrumNote, kitNotes } from '@yggi/cells/midi';
+import { knobCellOf, voiceLine } from './perform';
+
+/** The voice a pitched instrument is pressed as: the first line's, as a performance names it, so its knobs' cells are a performance's. */
+export const HANDS_LINE = voiceLine(0);
+export const HANDS_VOICE = `${HANDS_LINE}Voice`;
+/** A voice's level in the mix, as a performance's import writes it: keys pressed sound as loud as the voice auto-plays. */
+const HANDS_LEVEL = 0.25;
+
+/** An instrument to play by hand: its fragment's id, whether it is a kit (and its members), its knobs as turned. */
+export interface HandsInstrument {
+  readonly instrument: string;
+  readonly drums: boolean;
+  /** A kit's members by name (`bd`, `sd`); the kit's own where left out of a drum kit: `bd`, `sd`, `hh`. */
+  readonly members?: readonly string[];
+  readonly knobs?: Readonly<Record<string, number>>;
+  /**
+   * An arpeggiator its keys go through (#158, cells' decision 128): a fragment over `&held`, the keys held now, by its id
+   * (`held_arp`); keys pressed note for note where left out. A kit's pads are struck as they are.
+   */
+  readonly through?: string;
+}
+
+/** cells' arpeggiator over the keys held (its seed library's `held_arp`): up in the order struck, a sixteenth each. */
+export const HELD_ARP = 'held_arp';
+
+export interface HandsPiece {
+  readonly text: string;
+  /** A kit's pads: each MIDI note to the member it strikes. */
+  readonly pads?: ReadonlyMap<number, string>;
+  /** Whether its keys go through an arpeggiator: each key struck or let go writes `&held` anew (`heldPiece`), none pressed. */
+  readonly held?: boolean;
+}
+
+const share = (v: number) => String(Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000);
+const name = (m: string) => m.replace(/^&/, '');
+
+/** The piece an instrument is played by hand in: its `from` line, nothing playing until a key is pressed. */
+export function handsPiece(i: HandsInstrument): HandsPiece {
+  if (i.drums) {
+    const members = (i.members?.length ? i.members : ['bd', 'sd', 'hh']).map(name);
+    const notes = kitNotes(members, gmDrumNote);
+    const pads = new Map<number, string>();
+    for (const m of members) {
+      const n = notes.get(m);
+      if (n !== undefined && !pads.has(n)) pads.set(n, m);
+    }
+    return { text: fromLine({ names: members.map((m) => `&${m}`), id: i.instrument }), pads };
+  }
+  const knobs = Object.entries(i.knobs ?? {}).filter(([, x]) => Number.isFinite(x));
+  // (a line resting on it, so the voice is a line's and takes its level in the mix, a performance's voice's; a voice no
+  // line plays would play its own 0 round and round)
+  const line = i.through ? [`&held ~`, `&${HANDS_LINE} from ${i.through} &held`] : [`&${HANDS_LINE} step=4n ~`];
+  return {
+    ...(i.through ? { held: true } : {}),
+    text: [
+      '&bar meter("4/4") step=120bpm',
+      ...line,
+      fromLine({
+        names: [`&${HANDS_VOICE}`],
+        head: ['loop=C4'],
+        id: i.instrument,
+        args: knobs.length ? knobs.map(([k, x]) => ({ name: k, value: share(x) })) : null,
+      }),
+      `&out map=sample [&${HANDS_LINE} * &${HANDS_VOICE} * ${HANDS_LEVEL}]`,
+    ].join('\n'),
+  };
+}
+
+/** A key struck, as cells presses it: the voice, its key from C4 (none for a pad: the member's own), its velocity 0 to 1; null for a pad no member answers. */
+export function handsPress(piece: HandsPiece, note: number, velocity = 100): { readonly voice: string; readonly key?: number; readonly velocity: number } | null {
+  const v = Math.max(0, Math.min(1, velocity / 127));
+  if (piece.pads) {
+    const member = piece.pads.get(note);
+    return member ? { voice: member, velocity: v } : null;
+  }
+  return { voice: HANDS_VOICE, key: note - 60, velocity: v };
+}
+
+/** The cell a knob of the instrument is turned by on the hands piece. */
+export const handsKnobCell = (knob: string): string => knobCellOf(HANDS_LINE, knob);
+
+/** The piece with the keys held now (MIDI keys, in the order struck) as its `&held`, loaded at each key struck or let go. */
+export const heldPiece = (piece: HandsPiece, keys: readonly number[]): string => withHeldNotes(piece.text, keys);

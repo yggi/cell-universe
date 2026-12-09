@@ -6,7 +6,9 @@ import { isItem } from '../../core';
 import { cellsTarget, cellsTargets } from '../auditions.svelte';
 import CellsPage from '../CellsPage.svelte';
 import InstrumentPanel from '../InstrumentPanel.svelte';
-import { isCellsInstrument } from '../instrument.svelte';
+import { instrument, isCellsInstrument } from '../instrument.svelte';
+import { hands } from '../hands.svelte';
+import { HELD_ARP } from '../../core/cells/hands';
 import CellsView from '../CellsView.svelte';
 import { cells, HEAR_SECONDS } from '../cells.svelte';
 import { route } from '../route.svelte';
@@ -88,11 +90,27 @@ export const cellsProvider: Provider = {
     }),
   ],
   auditionTargets: cellsTargets,
-  // an instrument of cells plays here at once: no precondition, its keys auto-playing on it (decisions 123 and 125)
+  // an instrument of cells plays here at once: no precondition, its keys auto-playing on it (decisions 123 and 125) and
+  // played by hand, pressed into it on cells' live shell note for note (#202 rung 3, cells' decision 129)
   playables: (page) => {
     if (!isItem(page) || !isCellsInstrument(page)) return undefined;
     const low = page.tags.includes('drums') || page.tags.includes('bass') ? 36 : 48;
-    return { lines: [], fix: () => {}, keys: { low, high: low + 24, label: `${page.title}’s keys` }, voice: cellsTarget(page) };
+    const voice = cellsTarget(page);
+    const send = (data: readonly number[]) => hands.send(page.name, voice, data, instrument.knobs[page.name]);
+    const drums = page.tags.includes('drums');
+    // (a pitched one's keys may go through cells' arpeggiator over the keys held, #158)
+    const choices = drums
+      ? undefined
+      : {
+          label: 'Its keys play',
+          options: [
+            { value: '', label: 'note for note' },
+            { value: HELD_ARP, label: 'through the arpeggiator' },
+          ],
+          value: hands.through[page.name] ?? '',
+          choose: (v: string) => hands.choose(page.name, v || undefined),
+        };
+    return { lines: [], fix: () => {}, keys: { low, high: low + 24, label: `${page.title}’s keys`, send }, voice, ...(choices ? { choices } : {}) };
   },
   screens: [{ view: 'cells', component: CellsView, holds: (p) => isItem(p) && !!p.cells, icon: 'cells' }],
   blocks: [
