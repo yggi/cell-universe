@@ -203,13 +203,15 @@ export interface Provider {
 }
 
 /**
- * An instrument played from its page (decision 123): its preconditions as lines, each fix run by its id, and once every
- * line is clear, where its keys play: notes sent as MIDI bytes, between two notes.
+ * An instrument played from its page (decisions 123 and 124): its preconditions as lines, each fix run by its id, and
+ * once every line is clear, its keys between two notes, where they play by hand (notes sent as MIDI bytes; none yet
+ * where only their auto-play sounds) and the voice their auto-play performs on, this instrument alone.
  */
 export interface Playable {
   readonly lines: readonly ReadyLine[];
   readonly fix: (id: string) => unknown;
-  readonly keys?: { readonly low: number; readonly high: number; readonly label: string; readonly send: (data: readonly number[]) => void };
+  readonly keys?: { readonly low: number; readonly high: number; readonly label: string; readonly send?: (data: readonly number[]) => void };
+  readonly voice?: AuditionTarget;
 }
 
 /** What the Checks page checks (decision 109): a setup, its page where it has one, else what is plugged in now. */

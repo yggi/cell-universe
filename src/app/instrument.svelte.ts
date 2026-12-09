@@ -1,13 +1,17 @@
-// An instrument of cells played from its own page (decision 122): heard over one audition, chosen in a list whose default
-// suits it (a bass over the bassline), with its knobs as the page sets them; a knob turned while it plays is heard
-// live (decision 114), or the audition plays again as turned. The knobs are this visit's, by page; nothing is written.
-import { scorePartsOf, type ItemPage, type Performance } from '../core';
+// An instrument played from its own page (decisions 122 and 124): once its preconditions hold (decision 123), its keys
+// auto-play an audition on it and on nothing else, chosen in a list whose default suits it (a bass over the bassline),
+// the notes sounding lit on its keys; an instrument of cells' with its knobs as the page sets them, a knob turned while
+// it plays heard live (decision 114), or the audition played again as turned. The knobs are this visit's, by page.
+import { isReady, scorePartsOf, type ItemPage, type LibraryPage, type MidiFile, type Performance } from '../core';
 import type { Knob } from '../core/cells/perform';
 import { panelOfPage } from '../web/cells/client';
-import { auditionFile, auditions, cellsTargets, drumAuditions } from './auditions.svelte';
+import { auditionFile, auditions, drumAuditions } from './auditions.svelte';
 import { cells } from './cells.svelte';
+import { playableOf } from './contrib/index';
 import { allOn, perform, playsLive, turnLive } from './perform.svelte';
 import { playback } from './playback.svelte';
+import { timed } from './player';
+import { takesDrums, type AuditionTarget } from './targets.svelte';
 
 /** The audition an instrument's tag asks for first, by the audition's tag: a bass over the bassline, a pad over the chords. */
 const SUITS: readonly (readonly [string, string])[] = [
@@ -23,6 +27,13 @@ export const isCellsInstrument = (p: { kind: string; cells?: unknown }): boolean
 /** How long after the last turn a knob a load moves is loaded, in ms: a drag settles first. */
 const LOAD_AFTER = 200;
 
+/** A note of what auto-plays, in seconds from its start. */
+interface Sounding {
+  readonly at: number;
+  readonly length: number;
+  readonly key: number;
+}
+
 class InstrumentPlay {
   /** Each page's knobs as turned in this visit, by page and knob; a knob not here rests at its default. */
   knobs = $state<Record<string, Record<string, number>>>({});
@@ -31,22 +42,32 @@ class InstrumentPlay {
   /** The audition each page is heard over, where the person chose one. */
   picked = $state<Record<string, string>>({});
   problem = $state('');
-  /** What plays now: its page, and the performance it plays as. */
-  private now: { page: string; performance: Performance } | null = null;
+  /** What auto-plays now: its page, the performance it plays as, and its notes in seconds. */
+  #now = $state.raw<{ page: string; performance: Performance; notes: readonly Sounding[] } | null>(null);
   private loadLater: ReturnType<typeof setTimeout> | undefined;
 
   /** The key its playback goes by. */
-  key = (page: ItemPage): string => `instrument:${page.name}`;
-  playing = (page: ItemPage): boolean => playback.preparing === this.key(page) || playback.playing(this.key(page));
-  drums = (page: ItemPage): boolean => page.tags.includes('drums');
+  key = (page: LibraryPage): string => `instrument:${page.name}`;
+  playing = (page: LibraryPage): boolean => playback.preparing === this.key(page) || playback.playing(this.key(page));
+
+  /** Where it plays, once every precondition holds: its voice; none before (decision 123). */
+  voiceOf(page: LibraryPage): AuditionTarget | undefined {
+    const p = playableOf(page);
+    return p && isReady(p.lines) ? p.voice : undefined;
+  }
+
+  drums = (page: LibraryPage): boolean => {
+    const v = this.voiceOf(page);
+    return v ? takesDrums(v) : page.tags.includes('drums');
+  };
 
   /** What it may be heard over: drum scores for a kit, else the auditions (decision 049). */
-  list(page: ItemPage): ItemPage[] {
+  list(page: LibraryPage): ItemPage[] {
     return this.drums(page) ? drumAuditions() : auditions();
   }
 
   /** The audition it is heard over: the one chosen, else the first its tag suits, else the first. */
-  chosen(page: ItemPage): ItemPage | undefined {
+  chosen(page: LibraryPage): ItemPage | undefined {
     const all = this.list(page);
     const picked = all.find((a) => a.name === this.picked[page.name]);
     if (picked) return picked;
@@ -66,31 +87,43 @@ class InstrumentPlay {
     }
   }
 
-  value(page: ItemPage, k: Knob): number {
+  value(page: LibraryPage, k: Knob): number {
     return this.knobs[page.name]?.[k.name] ?? k.value;
   }
 
   /** Whether any knob is away from its default. */
-  turned(page: ItemPage): boolean {
+  turned(page: LibraryPage): boolean {
     return Object.keys(this.knobs[page.name] ?? {}).length > 0;
   }
 
-  /** Heard over its audition, or stopped when it plays. */
-  async hear(page: ItemPage): Promise<void> {
+  /** The knobs a voice of it takes: an instrument of cells' as turned here; none for a device's. */
+  knobsFor(page: LibraryPage, voice: AuditionTarget): Record<string, number> | undefined {
+    const knobs = this.knobs[page.name];
+    return voice.cells && knobs && Object.keys(knobs).length ? { ...knobs } : undefined;
+  }
+
+  /** Every part of a score on it: the performance its keys auto-play, or a score is given to perform on it. */
+  performanceOn(page: LibraryPage, voice: AuditionTarget, file: MidiFile): Performance {
+    const all = allOn(scorePartsOf(file), voice);
+    const knobs = this.knobsFor(page, voice);
+    return { ...all, voicings: all.voicings.map((v) => (knobs ? { ...v, knobs } : v)) };
+  }
+
+  /** Its keys auto-playing its audition, or stopped when they do; nothing where its preconditions don't hold. */
+  async hear(page: LibraryPage): Promise<void> {
     if (this.playing(page)) return playback.stop();
     this.problem = '';
+    const voice = this.voiceOf(page);
+    if (!voice) return void (this.problem = 'It can’t be played yet: see what stands in the way above.');
     const audition = this.chosen(page);
-    const target = cellsTargets().find((t) => t.id === page.name);
-    if (!audition || !target) return void (this.problem = 'Nothing to hear it over: add the seed (in the palette, Ctrl K), or tag a score `audition`.');
+    if (!audition) return void (this.problem = 'Nothing to play on it: add the seed (in the palette, Ctrl K), or tag a score `audition`.');
     const key = this.key(page);
     try {
       playback.prepare(key);
       const file = await auditionFile(audition);
       if (playback.preparing !== key) return; // stopped while its notes were made
-      const knobs = { ...(this.knobs[page.name] ?? {}) };
-      const all = allOn(scorePartsOf(file), target);
-      const performance: Performance = { ...all, loop: true, voicings: all.voicings.map((v) => (Object.keys(knobs).length ? { ...v, knobs } : v)) };
-      this.now = { page: page.name, performance };
+      const performance: Performance = { ...this.performanceOn(page, voice, file), loop: true };
+      this.#now = { page: page.name, performance, notes: timed(file, performance.tempo, performance.swing).map((n) => ({ at: n.at, length: n.length, key: n.key })) };
       await perform(file, performance, { key, title: `${audition.title} on ${page.title}`, page: page.name });
     } catch (e) {
       playback.prepare(null);
@@ -98,8 +131,23 @@ class InstrumentPlay {
     }
   }
 
+  /** The keys sounding now in what auto-plays on it, by where its readhead is; none while it doesn't. */
+  sounding(page: LibraryPage): Set<number> {
+    const now = this.#now;
+    const t = playback.playing(this.key(page)) && now?.page === page.name ? playback.at() : undefined;
+    if (t === undefined || !now) return new Set();
+    return new Set(now.notes.filter((n) => n.at <= t && t < n.at + n.length).map((n) => n.key));
+  }
+
+  /** The lowest and highest key of what auto-plays on it; none while nothing does. */
+  span(page: LibraryPage): { readonly low: number; readonly high: number } | undefined {
+    const notes = this.#now?.page === page.name ? this.#now.notes : [];
+    if (!notes.length) return undefined;
+    return { low: Math.min(...notes.map((n) => n.key)), high: Math.max(...notes.map((n) => n.key)) };
+  }
+
   /** Heard over another audition: again from its start where it plays. */
-  pick(page: ItemPage, audition: string): void {
+  pick(page: LibraryPage, audition: string): void {
     this.picked = { ...this.picked, [page.name]: audition };
     if (playback.playing(this.key(page))) {
       playback.stop();
@@ -122,11 +170,11 @@ class InstrumentPlay {
 
   private heardTurned(page: ItemPage, k: Knob, x: number): void {
     const key = this.key(page);
-    const now = this.now;
+    const now = this.#now;
     if (!now || now.page !== page.name || !playsLive(key)) return;
     const knobs = { ...(this.knobs[page.name] ?? {}) };
     const performance: Performance = { ...now.performance, voicings: now.performance.voicings.map((v) => ({ ...v, knobs })) };
-    this.now = { page: page.name, performance };
+    this.#now = { ...now, performance };
     const go = async () => {
       for (const i of performance.voicings.keys()) if (!(await turnLive(key, performance, i, k.name, x, k.live))) return this.again(page);
     };

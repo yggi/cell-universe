@@ -1,15 +1,14 @@
 // The person's cells pages (decision 039): the Cells view offered from the scores and the home, a line beside it in the
 // context, a cells page's body read by cells in place of the line that only named it, and its actions: heard, rendered,
-// opened among the fragments nearest it (decision 042); an instrument of cells heard over an audition chosen on its page,
-// its knobs there (decision 122).
+// opened among the fragments nearest it (decision 042); an instrument of cells played from its page, its keys auto-playing
+// an audition on it, its knobs there (decisions 122 and 124).
 import { isItem } from '../../core';
-import { cellsTargets } from '../auditions.svelte';
+import { cellsTarget, cellsTargets } from '../auditions.svelte';
 import CellsPage from '../CellsPage.svelte';
 import InstrumentPanel from '../InstrumentPanel.svelte';
-import { instrument, isCellsInstrument } from '../instrument.svelte';
+import { isCellsInstrument } from '../instrument.svelte';
 import CellsView from '../CellsView.svelte';
 import { cells, HEAR_SECONDS } from '../cells.svelte';
-import { playback } from '../playback.svelte';
 import { route } from '../route.svelte';
 import { action, block, section, type Provider } from './types';
 
@@ -37,40 +36,6 @@ export const cellsProvider: Provider = {
       idle: true,
       when: (s) => isItem(s.page) && !!s.page.cells && !isCellsInstrument(s.page) && cells.heard !== s.page.name,
       run: (s) => isItem(s.page) && cells.hearPage(s.page),
-    }),
-    action({
-      id: 'instrument-hear',
-      on: 'page',
-      remote: true,
-      label: 'Hear',
-      icon: 'play',
-      hint: 'over what its panel names, its knobs as set there',
-      rank: 'primary',
-      idle: true,
-      when: (s) => isItem(s.page) && isCellsInstrument(s.page) && !instrument.playing(s.page),
-      run: (s) => isItem(s.page) && instrument.hear(s.page),
-    }),
-    action({
-      id: 'instrument-stop',
-      on: 'page',
-      remote: true,
-      label: 'Stop',
-      icon: 'stop',
-      rank: 'primary',
-      idle: true,
-      when: (s) => isItem(s.page) && isCellsInstrument(s.page) && instrument.playing(s.page),
-      run: () => playback.stop(),
-    }),
-    action({
-      id: 'cells-stop',
-      on: 'page',
-      remote: true,
-      label: 'Stop',
-      icon: 'stop',
-      rank: 'primary',
-      idle: true,
-      when: (s) => cells.heard === s.page.name,
-      run: () => cells.quiet(),
     }),
     action({
       id: 'cells-render',
@@ -111,6 +76,12 @@ export const cellsProvider: Provider = {
     }),
   ],
   auditionTargets: cellsTargets,
+  // an instrument of cells plays here at once: no precondition, its keys auto-playing on it (decisions 123 and 124)
+  playables: (page) => {
+    if (!isItem(page) || !isCellsInstrument(page)) return undefined;
+    const low = page.tags.includes('drums') || page.tags.includes('bass') ? 36 : 48;
+    return { lines: [], fix: () => {}, keys: { low, high: low + 24, label: `${page.title}’s keys` }, voice: cellsTarget(page) };
+  },
   screens: [{ view: 'cells', component: CellsView, holds: (p) => isItem(p) && !!p.cells, icon: 'cells' }],
   blocks: [
     block({ id: 'cells-page', on: 'page', order: 10, replaces: 'cells', when: (s) => isItem(s.page) && !!s.page.cells, component: CellsPage, props: (s) => ({ page: s.page }) }),

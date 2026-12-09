@@ -153,24 +153,23 @@ try {
     await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
   }
 
-  step('the seed’s saw bass and kit heard from their pages, over what suits each, a knob turned as it plays (decision 122)');
+  step('the seed’s saw bass and kit auto-played on their keys, over what suits each, the notes lit as they sound, a knob turned as it plays (decisions 122 and 124)');
   for (const [name, over] of [
     ['saw-bass', 'Bassline'],
     ['seed-kit', 'Drums, a breakbeat'],
   ]) {
     await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/${name}`);
-    const panel = page.locator('section[aria-label="Play"]');
+    const panel = page.locator('section[aria-label="Play it"]');
     await panel.waitFor({ timeout: 10000 }).catch(() => fail.push(`${name}: no panel to play it`));
     if (await page.locator('section.audition').count()) fail.push(`${name}: still an Audition below its text`);
-    const chosen = await panel.getByLabel('Heard over').evaluate((s) => s.selectedOptions[0]?.textContent ?? '');
-    if (name === 'saw-bass' && chosen !== over) fail.push(`${name}: heard over ${chosen} first, not ${over}`);
-    await panel.getByLabel('Heard over').selectOption({ label: over });
+    const auto = panel.getByRole('group', { name: 'Auto-play' });
+    const chosen = await auto.getByLabel('Auto-play over').evaluate((s) => s.selectedOptions[0]?.textContent ?? '');
+    if (name === 'saw-bass' && chosen !== over) fail.push(`${name}: auto-plays over ${chosen} first, not ${over}`);
+    await auto.getByLabel('Auto-play over').selectOption({ label: over });
+    const knobs = page.locator('section[aria-label="Knobs"]');
     if (name === 'saw-bass') {
-      const knobs = await panel
-        .getByRole('group', { name: 'Knobs' })
-        .getByRole('slider')
-        .evaluateAll((all) => all.map((k) => k.getAttribute('aria-label')));
-      if (knobs.join() !== 'cutoff,res') fail.push(`${name}: its knobs are ${knobs.join(', ')}, not cutoff and res`);
+      const names = await knobs.getByRole('slider').evaluateAll((all) => all.map((k) => k.getAttribute('aria-label')));
+      if (names.join() !== 'cutoff,res') fail.push(`${name}: its knobs are ${names.join(', ')}, not cutoff and res`);
     }
     const before = await page.evaluate(() => window.__buffers + window.__live);
     const actions = page.getByRole('toolbar', { name: 'Actions' });
@@ -185,9 +184,16 @@ try {
             .catch(() => '')}`,
         ),
       );
+    // (its keys light what sounds, as the readhead passes it)
+    await panel
+      .getByRole('group', { name: /keys$/ })
+      .locator('button[aria-pressed="true"]')
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push(`${name}: no key lit while ${over} plays on it`));
     if (name === 'saw-bass') {
       const lives = await page.evaluate(() => window.__live);
-      await panel.getByRole('slider', { name: 'cutoff' }).fill('0.8');
+      await knobs.getByRole('slider', { name: 'cutoff' }).fill('0.8');
       await page.waitForTimeout(600);
       if ((await page.evaluate(() => window.__live)) !== lives) fail.push(`${name}: the cutoff turned started it again`);
     }
@@ -498,6 +504,30 @@ try {
     if (!ons.length || !ons.every((b) => (b[0] & 0x0f) === 1)) fail.push(`${name}: expected notes on channel 2, saw ${JSON.stringify(sent.slice(0, 6))}`);
     await shot(page, `7-audition-${name.toLowerCase()}`);
     await audition.getByRole('button', { name, exact: true }).click(); // stop
+  }
+
+  step('a Circuit Tracks patch auto-played on its keys once loaded into Synth 2, on Synth 2 alone, its notes lit (decisions 123 and 124)');
+  {
+    await page.goto(`http://localhost:${port}/#/devices`);
+    await page.getByRole('button', { name: /New Circuit Tracks patch/ }).click();
+    const play = page.locator('section[aria-label="Play it"]');
+    await play.getByRole('button', { name: 'Load into Synth 2', exact: true }).click();
+    const auto = play.getByRole('group', { name: 'Auto-play' });
+    await auto.waitFor({ timeout: 10000 }).catch(() => fail.push('no auto-play on the patch once loaded'));
+    await auto.getByLabel('Auto-play over').selectOption({ label: 'Bassline' });
+    const before = await page.evaluate(() => window.__sent.length);
+    await auto.getByRole('button', { name: 'Auto-play', exact: true }).click();
+    await play
+      .getByRole('group', { name: /on Synth 2$/ })
+      .locator('button[aria-pressed="true"]')
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('no key of the patch lit while the bassline plays on it'));
+    const sent = await page.evaluate((n) => window.__sent.slice(n), before);
+    const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90);
+    if (!ons.length || !ons.every((b) => (b[0] & 0x0f) === 1)) fail.push(`the patch auto-played: expected notes on channel 2 alone, saw ${JSON.stringify(sent.slice(0, 6))}`);
+    await shot(page, '7b-patch-auto-play');
+    await auto.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
   step(
