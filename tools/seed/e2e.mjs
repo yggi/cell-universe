@@ -732,7 +732,7 @@ try {
     const text = [
       '&bar meter("4/4") step=110bpm',
       '&tune over=scale(minor, A) step=8n 0 2 4 7 4 2 0 ~',
-      '&open ramp loop=&bar/8 .2 .9',
+      '&open ramp loop=cycle(&bar)/2 .2 .9',
       '&lead s=saw loop=A2 program=12 bank=1 cc74=&open cc71=.4',
       '&synth map=midi [&tune * &lead]',
     ].join('\n');
