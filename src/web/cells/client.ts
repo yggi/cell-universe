@@ -72,8 +72,8 @@ export async function performOf(
 }
 
 /** A take played live rendered again headless, its moves where they were made (decision 116). */
-export async function replayOf(take: Take, frames: number, pages: readonly { readonly name: string; readonly text: string }[]) {
-  const m = await ask({ type: 'replay', take, frames, pages });
+export async function replayOf(take: Take, frames: number, pages: readonly { readonly name: string; readonly text: string }[], sounds?: Sounds) {
+  const m = await ask({ type: 'replay', take, frames, pages, ...(sounds && Object.keys(sounds).length ? { sounds } : {}) });
   return m.type === 'render' ? m : fail(m);
 }
 

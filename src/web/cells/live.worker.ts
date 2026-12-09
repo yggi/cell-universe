@@ -27,6 +27,6 @@ self.addEventListener('message', (e: MessageEvent) => {
   }
 });
 
-// (`sounds` is read by a shell that takes it, yggi/cells#1097; one that doesn't passes it by, its voices silent)
-const options: ServeOptions = Object.assign({ resolve: (id: string, hash?: string) => resolve(id, hash) }, { sounds });
+// (the recordings are read as the shell asks for them: those posted before its first load are heard from its start)
+const options: ServeOptions = { resolve: (id: string, hash?: string) => resolve(id, hash), sounds };
 serve(self, options);

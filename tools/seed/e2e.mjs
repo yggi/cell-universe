@@ -193,8 +193,8 @@ try {
     const before = await page.evaluate(() => window.__buffers + window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
     // (its parts on instruments of cells rendered together, one piece, decision 105)
-    // (its pitched parts on cells' live shell, its kit rendered beside it, decision 105 and #156)
-    await page.waitForFunction((n) => window.__buffers + window.__live >= n + 2, before, { timeout: 45000 }).catch(() => fail.push('the band: its cells parts not started'));
+    // (its parts on cells' live shell, the kit's recordings heard by it: decision 105, #156 and yggi/cells#1097)
+    await page.waitForFunction((n) => window.__buffers + window.__live >= n + 1, before, { timeout: 45000 }).catch(() => fail.push('the band: its cells parts not started'));
     const bar = page.locator('header.bar [aria-label="Playing"]');
     await bar
       .getByText('Band, four parts')
@@ -321,23 +321,9 @@ try {
     if (!(await page.locator('header.bar [aria-label="Playing"]').isVisible())) fail.push('it stopped playing as a knob turned');
     await shot(page, '6d2-piece-live');
     await perform.getByRole('button', { name: 'Stop' }).click();
-    // a take (decision 116): its kit off, so all it plays is cells' live piece; recorded from its first frame as knobs
-    // turn, kept, its moves rendered headless and set against it (#156: within −60 dB, its length within a block)
-    const voiceEls = perform.locator('.voice');
-    for (let i = 0, n = await voiceEls.count(); i < n && !process.env.KEEP_KIT; i++)
-      if (
-        (await voiceEls
-          .nth(i)
-          .locator('select')
-          .first()
-          .evaluate((s) => s.selectedOptions[0]?.textContent)) === 'Seed kit · drums'
-      ) {
-        await voiceEls
-          .nth(i)
-          .getByRole('button', { name: /Take this voice off/ })
-          .click();
-        break;
-      }
+    // a take (decision 116): every voice on cells' shell, the kit's recordings with them (yggi/cells#1097); recorded
+    // from its first frame as knobs turn, kept, its moves rendered headless and set against it (#156: within −60 dB, its
+    // length within a block)
     console.log(`  (the take's voices: ${await perform.getByLabel('on', { exact: true }).evaluateAll((all) => all.map((s) => s.selectedOptions[0]?.textContent).join(', '))})`);
     const takeSeconds = Number(process.env.TAKE_SECONDS ?? 8);
     await perform.getByRole('button', { name: 'Play and record a take' }).click();

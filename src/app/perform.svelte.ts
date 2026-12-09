@@ -158,14 +158,10 @@ interface CellsVoicing {
   readonly voices: CellsVoice[];
   /** Each voice's place among the performance's voicings, and whether its instrument plays recordings. */
   readonly of: number[];
-  readonly recorded: boolean[];
   readonly pages: { name: string; text: string }[];
   readonly sounds: Record<string, Uint8Array>;
   readonly problems: string[];
 }
-
-/** Whether cells' live shell plays a host's recordings (yggi/cells#1097); until it does, a voice that plays them is rendered beside it. */
-const SHELL_HEARS_SOUNDS = false;
 
 async function cellsVoice(into: CellsVoicing, at: number, target: AuditionTarget, f: MidiFile, knobs: Readonly<Record<string, number>> | undefined): Promise<void> {
   const text = await target.cells!();
@@ -182,7 +178,6 @@ async function cellsVoice(into: CellsVoicing, at: number, target: AuditionTarget
   const members = drums ? ((await panelOfPage(target.id, text).catch(() => null))?.members ?? undefined) : undefined;
   into.voices.push({ notes: f.notes, instrument, drums, ...(knobs ? { knobs } : {}), ...(members ? { members } : {}) });
   into.of.push(at);
-  into.recorded.push(Object.keys(sounds).length > 0);
 }
 
 /** A performance's parts sorted: those a device or this browser plays, timed, and those cells renders, as one piece. */
@@ -191,7 +186,7 @@ async function voicesOf(file: MidiFile, p: Performance) {
   const parts = scorePartsOf(file);
   const out: Part[] = [];
   const used: AuditionTarget[] = [];
-  const cellsVoices: CellsVoicing = { voices: [], of: [], recorded: [], pages: [], sounds: {}, problems: [] };
+  const cellsVoices: CellsVoicing = { voices: [], of: [], pages: [], sounds: {}, problems: [] };
   for (const [at, v] of p.voicings.entries()) {
     const part = parts.find((x) => x.id === v.part);
     const target = list.find((t) => t.id === v.to);
@@ -221,14 +216,6 @@ function renderVoices(file: MidiFile, p: Performance, c: CellsVoicing, title: st
   const performance = $state.snapshot({ ppq: file.ppq, micros, ...(file.meters[0] ? { meter: file.meters[0] } : {}), end: file.end, title, voices: c.voices });
   return performOf(performance, c.pages, seconds, c.sounds as Sounds);
 }
-
-/** The voices of cells of a performance whose indices are `which`, as a voicing of their own. */
-const some = (c: CellsVoicing, which: readonly number[]): CellsVoicing => ({
-  ...c,
-  voices: which.map((i) => c.voices[i]!),
-  of: which.map((i) => c.of[i]!),
-  recorded: which.map((i) => c.recorded[i]!),
-});
 
 /** The piece a performance's voices of cells play live: round and round, its knobs those of `p`. */
 function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: string) {
@@ -285,17 +272,17 @@ export async function turnLive(key: string, p: Performance, voicing: number, kno
   return l.ok;
 }
 
-/** What a take was heard as: the score, its voices and the parts rendered beside the live piece. */
+/** What a take was heard as: the score, its voices, and the recordings its kit plays. */
 interface Heard {
   readonly score: string | undefined;
   readonly title: string;
   readonly names: (voicing: number) => string;
-  /** Its voices that play elsewhere (a device's), and those rendered beside the live piece. */
+  /** Its voices that play elsewhere (a device's). */
   readonly elsewhere: readonly string[];
-  readonly beside: readonly string[];
   /** Its voices on this browser's synth: in the take, not in its moves rendered headless. */
   readonly browser: readonly string[];
   readonly pages: readonly { readonly name: string; readonly text: string }[];
+  readonly sounds: Readonly<Record<string, Uint8Array>>;
 }
 
 /** The last take kept in this visit: its page, its moves, and how it measured (decision 116). */
@@ -313,7 +300,8 @@ export interface KeptTake {
   /** The longest a turn waited to be heard, s; null with no turns. */
   readonly worstWait: number | null;
   readonly pages: Heard['pages'];
-  /** Parts not in a replay of its moves: rendered beside it, on a device. */
+  readonly sounds: Heard['sounds'];
+  /** Parts not in a replay of its moves: on a device, on this browser's synth. */
   readonly outside: number;
   /** Its WAV, as recorded, for this visit. */
   readonly bytes: Uint8Array;
@@ -350,7 +338,7 @@ async function keepTake(it: LivePiece, context: AudioContext, t: LiveTake, heard
     const meanWait = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null;
     const moved = movesTold(t.take, heard.names);
     const note = [
-      `${heard.score ? `[[${heard.score}]]` : heard.title} performed live, recorded from the app's output as it played: ${seconds.toFixed(2)} s, its voices of cells on cells' shell${heard.beside.length ? `, ${heard.beside.join(', ')} rendered beside it` : ''}${heard.browser.length ? `, ${heard.browser.join(', ')} on this browser's synth` : ''}.`,
+      `${heard.score ? `[[${heard.score}]]` : heard.title} performed live, recorded from the app's output as it played: ${seconds.toFixed(2)} s, its voices of cells on cells' shell${heard.browser.length ? `, ${heard.browser.join(', ')} on this browser's synth` : ''}.`,
       heard.elsewhere.length ? ` Not in it, played elsewhere: ${heard.elsewhere.join(', ')}.` : '',
       late ? ` ${late} render quanta played late, as silence.` : ' No quantum played late.',
       worstWait !== null && meanWait !== null ? ` Its ${waits.length} turns waited ${ms(meanWait)} to be heard, ${ms(worstWait)} at most.` : '',
@@ -386,7 +374,8 @@ async function keepTake(it: LivePiece, context: AudioContext, t: LiveTake, heard
       late,
       worstWait,
       pages: heard.pages,
-      outside: heard.elsewhere.length + heard.beside.length + heard.browser.length,
+      outside: heard.elsewhere.length + heard.browser.length,
+      sounds: heard.sounds,
       bytes,
     };
     takes.rendered = null;
@@ -402,7 +391,7 @@ export async function renderTake(): Promise<string | undefined> {
   if (!k) return undefined;
   let at: string | undefined;
   await session.task(`Rendering ${k.title}'s take headless…`, async () => {
-    const r = await replayOf(k.take, k.frames, k.pages);
+    const r = await replayOf(k.take, k.frames, k.pages, k.sounds);
     const recorded = readWav(k.bytes);
     const db = differenceDb(recorded.channels, readWav(r.wav).channels);
     const told = db === -Infinity ? 'sample for sample the same' : `${db.toFixed(1)} dB from it, the loudest difference against its loudest sample`;
@@ -415,7 +404,7 @@ export async function renderTake(): Promise<string | undefined> {
         tags: ['rendered', 'cells', PERFORMANCE_TAG],
         title: `${k.title}, its take rendered`,
         source: `[[${k.page}]]`,
-        note: `The moves of [[${k.page}]] made again headless on cells' own player, where they were made live: ${told}${k.outside ? ' (the parts rendered beside it or played elsewhere are not in this one)' : ''}.${r.diagnostics.length ? ` cells said: ${r.diagnostics.slice(0, 5).join('; ')}.` : ''}`,
+        note: `The moves of [[${k.page}]] made again headless on cells' own player, where they were made live: ${told}${k.outside ? ' (the parts played on a device or this browser’s synth are not in this one)' : ''}.${r.diagnostics.length ? ` cells said: ${r.diagnostics.slice(0, 5).join('; ')}.` : ''}`,
         taken: session.taken,
       },
     );
@@ -441,18 +430,11 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
   try {
     const { context, node } = audioOutput();
     void context.resume();
-    // the voices of cells live, on cells' shell (#156); one that plays recordings rendered beside it until the shell hears them
-    const all = cellsVoices.voices.map((_, i) => i);
-    const liveOnes = all.filter((i) => SHELL_HEARS_SOUNDS || !cellsVoices.recorded[i]);
-    const renderOnes = all.filter((i) => !liveOnes.includes(i));
-    const liveVoices = some(cellsVoices, liveOnes);
-    const written = liveOnes.length ? livePiece(file, p, liveVoices, said.title) : null;
+    // the voices of cells live, on cells' shell (#156), a kit's recordings heard by it (yggi/cells#1097)
+    const liveVoices = cellsVoices;
+    const written = liveVoices.voices.length ? livePiece(file, p, liveVoices, said.title) : null;
     if (written && 'problem' in written) throw new Error(written.problem);
     const lap = written ? written.lap : lengthOf(file, p.tempo);
-    const renderVoicing = some(cellsVoices, renderOnes);
-    const wavs = renderOnes.length ? [(await renderVoices(file, p, renderVoicing, said.title, lap)).wav] : [];
-    const buffers = await Promise.all(wavs.map((w) => context.decodeAudioData(w.slice().buffer as ArrayBuffer)));
-    if (playback.preparing !== said.key) return; // stopped while it rendered
     // a take recorded from before the piece begins, and kept from its first frame (decision 116)
     if (record && !written) throw new Error('Only a performance with a voice of cells records as it plays: render it instead.');
     recording = record ? await recordOutput({ context, node, format: 'float32', prefix: `take-${Date.now()}` }) : null;
@@ -488,15 +470,15 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
       title: said.title,
       names: named,
       elsewhere: p.voicings.flatMap((v, i) => (used.find((t) => t.id === v.to)?.kind === 'midi' ? [named(i)] : [])),
-      beside: renderVoicing.of.map(named),
       browser: p.voicings.flatMap((v, i) => (used.find((t) => t.id === v.to)?.kind === 'browser' ? [named(i)] : [])),
       pages: cellsVoices.pages,
+      sounds: cellsVoices.sounds,
     };
     const playing = playParts(
       out,
       { ...said, kind: 'performance', through: where(used), loop: p.loop },
       lap,
-      buffers,
+      [],
       scoreBpm(file.tempos[0]?.micros, p.tempo),
       it
         ? {
@@ -514,7 +496,7 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
     piece = null;
     // a device leading: its tempo followed while it plays (decision 106), a part cells renders keeping it where it began
     const began = clocks.leading()?.bpm;
-    if (began && !buffers.length && !it) void playing.ended.then(clocks.onTempo((bpm) => playback.retempo(said.key, bpm / began)));
+    if (began && !it) void playing.ended.then(clocks.onTempo((bpm) => playback.retempo(said.key, bpm / began)));
   } finally {
     piece?.close();
     void recording?.stop().then((f) => dropTake(f.path));

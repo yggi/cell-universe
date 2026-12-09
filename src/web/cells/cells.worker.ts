@@ -83,7 +83,14 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
       post('problem' in r ? { type: 'problem', id: m.id, problem: r.problem } : { type: 'events', id: m.id, file: r });
     } else if (m.type === 'replay') {
       // a take's moves made again where they were made live, on the player the shell runs (decision 116)
-      const r = replayTake(m.take, m.frames, { compile: { resolve: resolverOf(withPages(layer, m.pages)) } });
+      const sounds = new Map<string, Sound>();
+      for (const [ref, bytes] of Object.entries(m.sounds ?? {}))
+        try {
+          sounds.set(ref, readWav(bytes));
+        } catch {
+          // (a recording cells can't read stays silent, live and here alike)
+        }
+      const r = replayTake(m.take, m.frames, { compile: { resolve: resolverOf(withPages(layer, m.pages)) }, ...(sounds.size ? { sounds } : {}) });
       if (!r.channels[0].length) return post({ type: 'problem', id: m.id, problem: r.problems.join('; ') || 'the take’s piece did not compile' });
       let peak = 0;
       for (const ch of r.channels) for (let i = 0; i < ch.length; i++) peak = Math.max(peak, Math.abs(ch[i]!));
