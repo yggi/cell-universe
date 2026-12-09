@@ -726,13 +726,13 @@ try {
 
   step('a score’s own controls on the Circuit Tracks’ Synth 2: a cells piece’s program and its cc74 moving, written to MIDI by cells, sent on its channel (decision 132)');
   {
-    // (cells' midi-knobs, its lead's program=12 bank=1 cc74=&open cc71=.4, as cells writes its MIDI: at e4fd566 its ramp
-    // is written a value a sixteenth, 25 and 70 by turns)
+    // (cells' midi-knobs, its lead's program=12 bank=1 cc74=&open cc71=.4, as cells writes its MIDI: its filter opening
+    // over a bar and closing over the next, yggi/cells#1122)
     const { codeShifts, compileSource, pieceMidi, writeMidi } = await import('@yggi/cells');
     const text = [
       '&bar meter("4/4") step=110bpm',
       '&tune over=scale(minor, A) step=8n 0 2 4 7 4 2 0 ~',
-      '&open ramp loop=&bar*2 .2 .9 .2',
+      '&open ramp loop=cycle(&bar)/2 .2 .9',
       '&lead s=saw loop=A2 program=12 bank=1 cc74=&open cc71=.4',
       '&synth map=midi [&tune * &lead]',
     ].join('\n');
@@ -759,7 +759,7 @@ try {
     const cutoff = sent.filter((b) => b[0] === 0xb1 && b[1] === 74).map((b) => b[2]);
     console.log(`  (its own controls sent: program ${JSON.stringify(program)}, cc74 ${cutoff.length} times from ${Math.min(...cutoff)} to ${Math.max(...cutoff)})`);
     if (JSON.stringify(program) !== '[193,12]') fail.push(`the score's program sent as ${JSON.stringify(program)}, not [193,12]`);
-    if (cutoff.length < 4 || new Set(cutoff).size < 2) fail.push(`the score's cc74 sent as ${JSON.stringify(cutoff)}`);
+    if (cutoff.length < 4 || new Set(cutoff).size < 5 || Math.max(...cutoff) < 100) fail.push(`the score's cc74 sent as ${JSON.stringify(cutoff)}`);
     if (!sent.some((b) => b[0] === 0xb1 && b[1] === 71 && b[2] === 51)) fail.push(`the score's cc71=.4 not sent as 51: ${JSON.stringify(sent.slice(0, 8))}`);
     if (sent.some((b) => (b[0] & 0x0f) !== 1 && (b[1] ?? 0) < 120))
       fail.push(`a score's control went out off channel 2: ${JSON.stringify(sent.filter((b) => (b[0] & 0x0f) !== 1).slice(0, 3))}`);
