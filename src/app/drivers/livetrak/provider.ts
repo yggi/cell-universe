@@ -14,7 +14,7 @@ export const liveTrak: Provider = {
     block({
       id: 'livetrak-mixer',
       side: 'do',
-      do: { group: 'control', label: 'Mixer', icon: 'gain' },
+      do: { group: 'control', label: 'Mixer', icon: 'gain', roles: ['mixer', 'effect'] },
       on: 'page',
       when: (s) => isL6max(s.page),
       order: 30,

@@ -47,7 +47,7 @@ try {
   await at('on');
   await page.getByText('Wobble Bass').first().waitFor({ timeout: 20000 });
   await page.getByText('Glass Pad').first().waitFor({ timeout: 5000 });
-  await at('do/ct-face');
+  await at('control/ct-face');
   await page.waitForTimeout(500);
   await shot(page, '3-page');
   const dumps = await page.evaluate(() => window.__sent.filter((b) => b[6] === 64).length);
@@ -67,7 +67,7 @@ try {
     .click();
   await page.waitForTimeout(300);
   await shot(page, '5-synth2');
-  await at('do/ct-editor');
+  await at('control/ct-editor');
   const editor = page.locator('section.synth-editor');
   await editor.waitFor({ timeout: 10000 });
   const before = await page.evaluate(() => window.__sent.length);
@@ -153,6 +153,20 @@ try {
   const reset = await page.evaluate((n) => window.__sent.slice(n), beforeReset);
   if (!reset.length) fail.push('Reset put the slider back but sent nothing to Synth 1');
   if ((await own.getByRole('slider').first().inputValue()) !== was) fail.push('Reset did not put the slider back');
+
+  step('its Patches tool: the patch pages listed, the new one loaded into Synth 2 from its row (decision 130)');
+  await at('control/ct-patches');
+  const rows = page.getByRole('table', { name: 'Patches in the library' });
+  await rows.waitFor({ timeout: 10000 });
+  const row = rows.getByRole('row').filter({ hasText: 'Initial' }).first();
+  const beforeRow = await page.evaluate(() => window.__sent.length);
+  await row.getByRole('button', { name: 'Synth 2', exact: true }).click();
+  const askLoad = page.getByRole('button', { name: 'Load', exact: true });
+  if (await askLoad.isVisible({ timeout: 1000 }).catch(() => false)) await askLoad.click();
+  await page.locator('section[aria-label="Synth 2"]').getByText('loaded from Initial').waitFor({ timeout: 10000 });
+  const rowLoads = await page.evaluate((n) => window.__sent.slice(n).filter((b) => b.length === 350 && b[6] === 0 && b[7] === 1).length, beforeRow);
+  if (rowLoads !== 1) fail.push(`expected one Replace Current Patch to Synth 2 from the row, saw ${rowLoads}`);
+  await shot(page, '13-patches');
 
   step("a setup loading Synth 2's patch 5: a load row for each synth, asked once, its program change sent (decision 074)");
   await page.goto(`http://localhost:${port}/#/setups`);

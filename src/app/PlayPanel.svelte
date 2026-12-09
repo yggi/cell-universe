@@ -9,6 +9,7 @@
   import { instrument } from './instrument.svelte';
   import { playback } from './playback.svelte';
   import Dot from '../ui/Dot.svelte';
+  import Segmented from '../ui/Segmented.svelte';
   import PlayButton from '../ui/PlayButton.svelte';
 
   let { page }: { page: LibraryPage } = $props();
@@ -78,6 +79,9 @@
 
 {#if playable}
   <section class="play" aria-label="Play it">
+    {#if playable.choices && playable.choices.options.length > 1}
+      <Segmented small label={playable.choices.label} options={playable.choices.options} value={playable.choices.value} onchange={(v) => playable.choices?.choose(v)} />
+    {/if}
     {#if !ready || playable.lines.length}
       <ul class="lines">
         {#each playable.lines as l, i (i)}

@@ -106,7 +106,7 @@ export const bodies: Provider = {
     block({
       id: 'remote',
       side: 'do',
-      do: { group: 'control', label: 'Remote control', icon: 'play' },
+      do: { group: 'control', label: 'Remote control', icon: 'play', roles: ['synthesizer', 'sampler', 'effect', 'control'] },
       on: 'page',
       order: 30,
       when: (s) => s.page.kind === 'device' && !!devices.foundFor(s.page) && !!driverOf(s.page.driver)?.remoteControl,
@@ -124,7 +124,7 @@ export const bodies: Provider = {
     block({
       id: 'controls',
       side: 'do',
-      do: { group: 'edit', label: 'Controls', icon: 'settings' },
+      do: { group: 'edit', label: 'Controls', icon: 'settings', roles: ['control'] },
       on: 'page',
       order: 80,
       when: (s) => s.page.kind === 'device' && speaksMidi(driverOf(s.page.driver)),

@@ -27,6 +27,7 @@ import RemoteControl from '../RemoteControl.svelte';
 import Screen from './Screen.svelte';
 import { drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
 import PatchPage from './PatchPage.svelte';
+import Patches from './Patches.svelte';
 import SynthEditor from './SynthEditor.svelte';
 import WorkingMemory from './WorkingMemory.svelte';
 import { registerWhole } from '../wholes';
@@ -136,7 +137,7 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-face',
       side: 'do',
-      do: { group: 'control', label: 'Remote control', icon: 'play' },
+      do: { group: 'control', label: 'Remote control', icon: 'play', roles: ['synthesizer', 'sampler', 'control'] },
       on: 'page',
       when: (s) => isCircuit(s.page) && !!devices.foundFor(s.page),
       replaces: 'remote',
@@ -145,9 +146,20 @@ export const circuitTracks: Provider = {
       props: (s) => ({ page: s.page, control: CIRCUIT_TRACKS_CONTROL, Screen }),
     }),
     block({
+      id: 'ct-patches',
+      side: 'do',
+      do: { group: 'control', label: 'Patches', icon: 'import', roles: ['synthesizer'] },
+      on: 'page',
+      // every patch page, loaded into a synth in a tap (decision 130)
+      when: (s) => isCircuit(s.page),
+      order: 35,
+      component: Patches,
+      props: (s) => ({ page: s.page }),
+    }),
+    block({
       id: 'ct-editor',
       side: 'do',
-      do: { group: 'edit', label: 'Patch editor', icon: 'edit' },
+      do: { group: 'edit', label: 'Patch editor', icon: 'edit', roles: ['synthesizer'] },
       on: 'page',
       // with the device, or what it was last heard playing this visit
       when: (s) => isCircuit(s.page) && (!!devices.foundFor(s.page) || memory.of(s.page).synths.some((x) => !!x.body)),
@@ -158,7 +170,7 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-audition',
       side: 'do',
-      do: { group: 'control', label: 'Audition', icon: 'play' },
+      do: { group: 'control', label: 'Audition', icon: 'play', roles: ['synthesizer', 'sampler'] },
       on: 'page',
       replaces: 'audition',
       // the synths' patches heard over the pages tagged `audition` (decision 049), on the synth chosen
@@ -192,6 +204,7 @@ export const circuitTracks: Provider = {
     loadInto(1),
     action({
       id: 'ct-read-synths',
+      roles: ['synthesizer'],
       do: 'edit',
       on: 'page',
       label: 'Read the synths',
@@ -219,6 +232,7 @@ export const circuitTracks: Provider = {
     // on a Circuit Tracks' Do page (decision 091): a patch made for it, a pack composed for it
     action({
       id: 'ct-new-patch-for',
+      roles: ['synthesizer'],
       do: 'edit',
       on: 'page',
       label: 'New patch',
@@ -234,6 +248,7 @@ export const circuitTracks: Provider = {
     }),
     action({
       id: 'ct-compose-for',
+      roles: ['sampler'],
       do: 'edit',
       on: 'page',
       label: 'Compose a pack',

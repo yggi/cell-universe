@@ -59,6 +59,7 @@ export const samplers: Provider = {
   actions: [
     action({
       id: 'pull',
+      roles: ['sampler'],
       do: 'manage',
       on: 'page',
       label: 'Pull samples',
@@ -70,6 +71,7 @@ export const samplers: Provider = {
     }),
     action({
       id: 'list',
+      roles: ['sampler'],
       do: 'edit',
       on: 'page',
       label: 'List samples only',

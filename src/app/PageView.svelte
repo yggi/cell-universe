@@ -9,11 +9,12 @@
   import { isItem, type LibraryPage } from '../core';
   import { opened } from './opened.svelte';
   import { session } from './session.svelte';
-  import { activitiesHere, sidesHere, type Side } from './contrib';
+  import { activitiesHere, movedPart, partsHere } from './contrib';
+  import ControlPage from './device/ControlPage.svelte';
   import DeviceOverview from './device/DeviceOverview.svelte';
   import DoPage from './device/DoPage.svelte';
   import SideNav from './device/SideNav.svelte';
-  import { route } from './route.svelte';
+  import { partHref, route } from './route.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
@@ -31,13 +32,19 @@
   // its fenced blocks each drawn by its provider (decision 089), a query changed there on a page at home only
   const mine = $derived((void session.library, !!session.library?.pages.has(page.name)));
 
-  // a device's parts (decision 091): its own page, each side a page of its own, each thing done with it a page under Do
+  // a device's parts (decisions 091 and 130): its own page, then Control (a tab a tool, `control/<id>`), On it, For it
+  // and Manage (`manage/<id>` for one thing there), each a page of its own
   const device = $derived(page.kind === 'device' ? page : null);
-  const sides = $derived(device ? sidesHere({ type: 'page', page }) : []);
-  const part = $derived(sides.length ? route.part : null);
-  const side = $derived(part ? (part.split('/')[0] as Side) : null);
-  const doing = $derived(part?.startsWith('do/') ? part.slice(3) : null);
-  const activity = $derived(doing ? activitiesHere({ type: 'page', page }).find((a) => a.id === doing && a.block) : undefined);
+  const subject = $derived({ type: 'page' as const, page });
+  const parts = $derived(device ? partsHere(subject) : []);
+  const part = $derived(parts.length ? route.part : null);
+  // an address of decision 091's Do, moved where it went, in place of it in the history
+  $effect(() => {
+    if (device && part && (part === 'do' || part.startsWith('do/'))) location.replace(partHref(page, movedPart(subject, part)));
+  });
+  const top = $derived(part ? part.split('/')[0]! : null);
+  const sub = $derived(part && part.includes('/') ? part.slice(part.indexOf('/') + 1) : undefined);
+  const activity = $derived(top === 'manage' && sub ? activitiesHere(subject).find((a) => a.id === sub && a.block) : undefined);
 </script>
 
 {#snippet notesOf()}
@@ -48,22 +55,25 @@
   {/if}
 {/snippet}
 
-{#if device && sides.length}
+{#if device && parts.length}
   <article class:fit={!!part}>
-    <PageHead {page} />
+    <!-- its overview draws its face large in its card; its parts draw it small in the head -->
+    <PageHead {page} picture={!!part} />
     <SideNav {page} />
     {#if !part}
       <Blocks subject={{ type: 'page', page }} side={null} />
       <DeviceOverview page={device} />
       {@render notesOf()}
+    {:else if top === 'control'}
+      <ControlPage page={device} tool={sub} />
     {:else if activity}
       <Blocks subject={{ type: 'page', page }} only={activity.id} panels />
-    {:else if side === 'do'}
-      <div class="scroll"><DoPage page={device} /></div>
-    {:else if side === 'on' || side === 'for'}
-      <Blocks subject={{ type: 'page', page }} {side} panels />
+    {:else if top === 'manage'}
+      <div class="scroll"><DoPage page={device} groups={['manage']} /></div>
+    {:else if top === 'on' || top === 'for'}
+      <Blocks subject={{ type: 'page', page }} side={top} panels />
       <!-- what relates to it, past what For it already lists (decision 087) -->
-      {#if side === 'for'}<Related {page} skip={['in:device', 'in:for']} />{/if}
+      {#if top === 'for'}<Related {page} skip={['in:device', 'in:for']} />{/if}
     {:else}
       <p class="soft">{page.title} has no part {part}.</p>
     {/if}

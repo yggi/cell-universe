@@ -50,7 +50,7 @@ try {
     for await (const [n] of dir.entries()) if (n.endsWith('.md')) return n.slice(0, -3);
   });
   // the mixer is a thing done with it, a page of its own under its Do (decision 091)
-  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~do/livetrak-mixer`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~control/livetrak-mixer`);
   const mixer = page.locator('section.mixer');
   await mixer.getByText(/Listening: move a fader/).waitFor({ timeout: 10000 });
 
@@ -80,8 +80,8 @@ try {
   await page.getByRole('link', { name: 'On it' }).first().click();
   await page.getByText(/Began with 0 slots and 4 parameters known/).waitFor({ timeout: 5000 });
   await shot(page, '2b-history');
-  await page.getByRole('link', { name: 'Do', exact: true }).first().click();
-  await page.getByRole('link', { name: /Mixer/ }).first().click();
+  // its Control part opens on its first tool, the mixer (decision 130)
+  await page.getByRole('link', { name: 'Control', exact: true }).first().click();
   await mixer.getByText(/Heard 4 of 94 controls/).waitFor({ timeout: 5000 });
 
   step('a scene switched on the mixer: Scene C, every control unknown again');
@@ -121,7 +121,7 @@ try {
     await page.goto(`http://localhost:${port}/#/settings`);
     await page.getByLabel('You: done at once, up to').selectOption(free);
     await page.waitForTimeout(100);
-    await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~do/livetrak-mixer`);
+    await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~control/livetrak-mixer`);
     await mixer.getByLabel('EQ HI LEVEL CH 3', { exact: true }).waitFor({ timeout: 10000 });
   };
   await allow('toggle');
@@ -166,7 +166,7 @@ try {
     .waitFor({ timeout: 5000 });
 
   step('scene B recalled on the mixer: a parameter, at once by default (decision 073)');
-  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~do/livetrak-mixer`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~control/livetrak-mixer`);
   await mixer.getByRole('button', { name: 'B', exact: true }).click();
   await mixer.getByText('Scene B').waitFor({ timeout: 5000 });
   out = await sentSince(6);

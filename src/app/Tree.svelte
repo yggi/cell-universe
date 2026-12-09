@@ -2,7 +2,7 @@
   import { typing } from '../ui/typing';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
-  import { activitiesHere, dropOn, holdingScreens, sidesHere, takesHere, type Subject } from './contrib';
+  import { activitiesHere, dropOn, holdingScreens, partOfActivity, partsHere, takesHere, type Subject } from './contrib';
   import { selection } from './selection.svelte';
   // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
@@ -131,9 +131,9 @@
       return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
     };
     /**
-     * A device's parts, each a page of its own under it (decision 091): On it, what it holds as last read (the library's
-     * pages kept for its slots, in their order) and its history; For it, the pages made or kept for it; Do, each thing done
-     * with it that has a page. Each part is there while its side is, even with nothing under it. Each a branch of its own, so the person always finds them where they are.
+     * A device's parts, each a page of its own under it (decisions 091 and 130): Control, each of its tools; On it, what it
+     * holds as last read (the library's pages kept for its slots, in their order) and its history; For it, the pages made
+     * or kept for it; Manage, each thing there that has a page. Each part is there while its side is, even with nothing under it. Each a branch of its own, so the person always finds them where they are.
      */
     const deviceKids = (p: LibraryPage, id: string, within: ReadonlySet<string>): Node[] => {
       const groups = heldGroups(p);
@@ -142,25 +142,31 @@
       const kids = (list: readonly LibraryPage[], at: string) => list.map((x) => node(x, at)).filter((x): x is Node => !!x);
       const out: Node[] = [];
       const held = p.kind === 'device' ? devices.onIt(p).flatMap((x) => (x.page && !within.has(x.page.name) ? [x.page] : [])) : [];
-      const sides = sidesHere({ type: 'page', page: p });
+      const sides = partsHere({ type: 'page', page: p });
       const part = (side: string, label: string, count: number, children: Node[]): Node => ({
         id: `${id}/${side}`,
         label,
         data: { t: 'part', page: p, part: side, label, count },
         ...(children.length ? { children } : {}),
       });
+      const done = activitiesHere({ type: 'page', page: p });
+      // what is done there, each thing with a page of its own (decision 130): a tool of Control, a page under Manage
+      const things = (where: 'control' | 'manage') => {
+        const here = done.filter((a) => partOfActivity(a) === where);
+        const nodes = here
+          .filter((a) => a.block)
+          .map((a): Node => ({
+            id: `${id}/${where}/${a.id}`,
+            label: a.label,
+            data: { t: 'part', page: p, part: `${where}/${a.id}`, label: a.label, ...(a.icon ? { icon: a.icon } : {}) },
+          }));
+        return part(where, where === 'control' ? 'Control' : 'Manage', here.length, nodes);
+      };
       const slots = p.kind === 'device' ? devices.onIt(p).length : 0;
+      if (sides.includes('control')) out.push(things('control'));
       if (sides.includes('on')) out.push(part('on', 'On it', slots, kids(held, `${id}/on`)));
       if (sides.includes('for')) out.push(part('for', 'For it', forIt.length, kids(forIt, `${id}/for`)));
-      if (sides.includes('do')) {
-        const pages = activitiesHere({ type: 'page', page: p }).filter((a) => a.block);
-        const things = pages.map((a): Node => ({
-          id: `${id}/do/${a.id}`,
-          label: a.label,
-          data: { t: 'part', page: p, part: `do/${a.id}`, label: a.label, ...(a.icon ? { icon: a.icon } : {}) },
-        }));
-        out.push(part('do', 'Do', activitiesHere({ type: 'page', page: p }).length, things));
-      }
+      if (sides.includes('manage')) out.push(things('manage'));
       return out;
     };
     /** A remote repository's pages (decision 040): its crates and bundles, each with its pages; pruned to what matches. */

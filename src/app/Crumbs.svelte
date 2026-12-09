@@ -10,7 +10,7 @@
   import KindTag from './KindTag.svelte';
   import { ownerOf } from './relations.svelte';
   import { route, VIEWS, viewOf, hrefOf, pageHref, partHref } from './route.svelte';
-  import { activitiesHere } from './contrib';
+  import { activitiesHere, PART_LABELS } from './contrib';
   import { session } from './session.svelte';
 
   interface Crumb {
@@ -61,16 +61,17 @@
       // a part of the page (decision 091): the page, then the side a thing done with it is under
       if (partLabel) {
         out.push({ label: page.title, href: pageHref(page) });
-        if (route.part!.startsWith('do/')) out.push({ label: 'Do', href: partHref(page, 'do') });
+        const top = route.part!.split('/')[0]!;
+        if (route.part!.includes('/') && SIDES[top]) out.push({ label: SIDES[top]!, href: partHref(page, top) });
       }
     }
     return out;
   });
-  const SIDES: Readonly<Record<string, string>> = { on: 'On it', for: 'For it', do: 'Do' };
+  const SIDES: Readonly<Record<string, string>> = PART_LABELS;
   const partLabel = $derived.by(() => {
     if (!page || !route.part) return undefined;
-    if (!route.part.startsWith('do/')) return SIDES[route.part];
-    const id = route.part.slice(3);
+    if (!route.part.includes('/')) return SIDES[route.part];
+    const id = route.part.slice(route.part.indexOf('/') + 1);
     return activitiesHere({ type: 'page', page }).find((a) => a.id === id)?.label ?? id;
   });
   const here = $derived(

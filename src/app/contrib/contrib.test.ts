@@ -7,6 +7,8 @@ import {
   activitiesHere,
   blocksHere,
   sidesHere,
+  partsHere,
+  movedPart,
   columnsFor,
   holdingScreens,
   screenOf,
@@ -97,7 +99,19 @@ describe('what the providers offer where', () => {
   });
 
   it("draws a page's body from its blocks, a driver's standing in for the generic, a card only the compact", () => {
-    expect(ids(blocksHere(page('devices/ct')))).toEqual(['device', 'ct-synths', 'for-it', 'documents', 'sample-routes', 'history', 'drums', 'firmware', 'controls']);
+    expect(ids(blocksHere(page('devices/ct')))).toEqual([
+      'device',
+      'play',
+      'ct-synths',
+      'for-it',
+      'documents',
+      'sample-routes',
+      'history',
+      'ct-patches',
+      'drums',
+      'firmware',
+      'controls',
+    ]);
     expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths']);
     expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
     expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw
@@ -109,6 +123,7 @@ describe('what the providers offer where', () => {
     const ct = page('devices/ct');
     expect(sidesHere(ct)).toEqual(['on', 'for', 'do']);
     expect(activitiesHere(ct).map((a) => [a.group, a.id, a.block ? 'page' : 'action'])).toEqual([
+      ['control', 'ct-patches', 'page'],
       ['edit', 'controls', 'page'],
       ['edit', 'ct-new-patch-for', 'action'],
       ['edit', 'ct-compose-for', 'action'],
@@ -118,6 +133,18 @@ describe('what the providers offer where', () => {
     expect(sidesHere(page('packs/a'))).toEqual([]);
     expect(hrefOf('devices', 'devices/ct', 'do/ct-editor')).toBe('#/devices/devices/ct/~do/ct-editor');
     expect(hrefOf('devices', 'devices/ct')).toBe('#/devices/devices/ct');
+  });
+
+  it("gives a device its parts, Control and Manage in place of Do, each thing's roles, and Do's addresses moved (decision 130)", () => {
+    const ct = page('devices/ct');
+    expect(partsHere(ct)).toEqual(['control', 'on', 'for', 'manage']);
+    expect(activitiesHere(ct).find((a) => a.id === 'ct-new-patch-for')?.roles).toEqual(['synthesizer']);
+    expect(activitiesHere(ct).find((a) => a.id === 'controls')?.roles).toEqual(['control']);
+    expect(movedPart(ct, 'do')).toBe('control');
+    expect(movedPart(ct, 'do/controls')).toBe('control/controls');
+    expect(movedPart(ct, 'do/firmware')).toBe('manage/firmware');
+    expect(movedPart(ct, 'on')).toBe('on');
+    expect(partsHere(page('packs/a'))).toEqual([]);
   });
 
   it('offers a repository its removal, and nothing a repository can’t be', () => {
