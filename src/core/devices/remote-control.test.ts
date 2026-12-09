@@ -90,6 +90,20 @@ describe('the Circuit Tracks remote control', () => {
   });
 });
 
+describe('the NTS-1 remote control', () => {
+  it('stands its face as the unit does: its section buttons choosing the knobs beside them, VOLUME and its keys below (decision 047)', () => {
+    const face = NTS_1_CONTROL.face!({ 'nts-1': 5 });
+    expect(faceProblems(face)).toEqual([]);
+    expect(face.choices.map((c) => c.id)).toEqual(['osc', 'filter', 'eg', 'mod', 'delay', 'reverb', 'arp']);
+    expect(partsOf(face, 'filter')).toEqual(['filter-knobs']);
+    const knobs = new PanelRuntime(face.parts['filter-knobs']!);
+    expect(knobs.move('filter/CUTOFF', { x: 1 })).toEqual([hex('B4 2B 7F')]);
+    expect(new PanelRuntime(face.parts['volume']!).move('master/MASTER_VOLUME', { x: 1 })).toEqual([hex('B4 07 7F')]);
+    expect(new PanelRuntime(face.parts['keys']!).strike('keys', 60, 100)).toEqual([hex('94 3C 64')]);
+    for (const p of Object.values(face.parts)) expect(new PanelRuntime(p).panel.errors).toEqual([]);
+  });
+});
+
 describe('the EP-133 remote control', () => {
   it('stands its face as the device does: the group buttons A–D in their column choosing the pads beside them (decision 047)', () => {
     const face = EP_133_CONTROL.face!({ ep133: 3 });

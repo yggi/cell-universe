@@ -8,6 +8,7 @@ import type { Panel } from '@yggi/webmidi/panels';
 import type { ImpactClass } from '../impacts';
 import { sectionGroup } from '../parameter-panel';
 import { channelsOf, parameterControls, type RemoteControl } from '../remote-control';
+import { nts1Face } from './face';
 import { NTS_1_MANUAL, NTS_1_MIDI, NTS_1_PART, NTS_1_SECTIONS } from './parameters';
 
 /** Every CC it documents, by number. */
@@ -34,6 +35,7 @@ export const NTS_1_CONTROL: RemoteControl = {
       ],
     };
   },
+  face: (given) => nts1Face(channelsOf(NTS_1_CONTROL, given)[NTS_1_PART.id]!),
   voices: (given) => [
     {
       id: NTS_1_PART.id,
