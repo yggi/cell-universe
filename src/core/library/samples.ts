@@ -24,6 +24,8 @@ export async function samplePages(
     readonly source?: string;
     /** The body's line under the embed: `Imported from <name>.` by default. */
     readonly note?: string;
+    /** The MIDI note it sounds when sampled from an instrument (decision 128), kept as its `note`. */
+    readonly pitch?: number;
     /** Whether a page name is taken: a name in use gets `-2`, `-3`… (two takes in one second, #31; a second `kick.wav`). */
     readonly taken: (name: string) => boolean;
   },
@@ -51,6 +53,7 @@ export async function samplePages(
   const recipe = options.recipe ? recipeValue(options.recipe, info.frames) : undefined;
   if (recipe) frontmatter.recipe = recipe;
   if (options.source) frontmatter.source = options.source;
+  if (options.pitch !== undefined) frontmatter.note = options.pitch;
   return {
     hash,
     files: [

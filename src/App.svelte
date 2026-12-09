@@ -36,6 +36,8 @@
   import { here } from './app/here.svelte';
   import Dialogs from './ui/Dialogs.svelte';
   import PagePick from './app/PagePick.svelte';
+  import SamplesPick from './app/SamplesPick.svelte';
+  import type { SamplesOptions } from './app/samples.svelte';
   import { dialogs, type PickOptions } from './app/dialogs.svelte';
   import Toaster from './ui/Toaster.svelte';
   import { notices } from './app/notify.svelte';
@@ -245,7 +247,7 @@
 <Toaster {notices} />
 <Dialogs {dialogs}>
   {#snippet custom(o, take)}
-    {#if o.kind === 'pick'}<PagePick o={o as PickOptions & typeof o} {take} />{/if}
+    {#if o.kind === 'pick'}<PagePick o={o as PickOptions & typeof o} {take} />{:else if o.kind === 'samples'}<SamplesPick o={o as SamplesOptions & typeof o} {take} />{/if}
   {/snippet}
 </Dialogs>
 <LibraryPalette {actions} bind:open={palette} />

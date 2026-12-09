@@ -91,5 +91,12 @@ export type FromCells =
   | { readonly type: 'remote'; readonly id: number; readonly pages: readonly RemotePage[]; readonly problems: readonly string[] }
   | { readonly type: 'check'; readonly id: number; readonly diagnostics: readonly CellsDiagnostic[] }
   | { readonly type: 'events'; readonly id: number; readonly file: MidiFile }
-  | { readonly type: 'panel'; readonly id: number; readonly knobs: readonly Knob[]; readonly members: readonly string[] | null }
+  | {
+      readonly type: 'panel';
+      readonly id: number;
+      readonly knobs: readonly Knob[];
+      readonly members: readonly string[] | null;
+      /** Where it sounds good, its head's `range=`, as MIDI notes; null where it says nothing (decision 128). */
+      readonly range: { readonly lo: number; readonly hi: number } | null;
+    }
   | { readonly type: 'problem'; readonly id: number; readonly problem: string };

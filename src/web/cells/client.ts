@@ -78,9 +78,12 @@ export async function replayOf(take: Take, frames: number, pages: readonly { rea
 }
 
 /** An instrument page's knobs, or a kit's members (decision 105). */
-export async function panelOfPage(name: string, page: string): Promise<{ readonly knobs: readonly Knob[]; readonly members: readonly string[] | null }> {
+export async function panelOfPage(
+  name: string,
+  page: string,
+): Promise<{ readonly knobs: readonly Knob[]; readonly members: readonly string[] | null; readonly range: { readonly lo: number; readonly hi: number } | null }> {
   const m = await ask({ type: 'panel', name, page });
-  return m.type === 'panel' ? { knobs: m.knobs, members: m.members } : fail(m);
+  return m.type === 'panel' ? { knobs: m.knobs, members: m.members, range: m.range } : fail(m);
 }
 
 /** A score's MIDI file run through a processor page's cells block (decision 059), in the worker: the notes it plays. */

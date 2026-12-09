@@ -22,6 +22,7 @@ export * from './audio/hue';
 export * from './audio/atlas';
 export * from './audio/arrangements';
 export * from './cells/effect';
+export * from './cells/samples';
 export * from './circuit/patch';
 export * from './circuit/pack';
 export * from './library/archive';
