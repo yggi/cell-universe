@@ -192,7 +192,10 @@ try {
   await at('control/remote');
 
   const play = async () => {
-    const key = page.locator('[data-note], .key, [role="button"][aria-label*="C"]').first();
+    const key = page
+      .locator('section[aria-label="Remote"]')
+      .getByRole('button', { name: /^C-?\d+$/ })
+      .first();
     const box = await key.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.8);
     await page.mouse.down();
