@@ -1,7 +1,7 @@
 // The person's cells pages (decision 039): the Cells view offered from the scores and the home, a line beside it in the
 // context, a cells page's body read by cells in place of the line that only named it, and its actions: heard, rendered,
 // opened among the fragments nearest it (decision 042); an instrument of cells played from its page, its keys auto-playing
-// an audition on it, its knobs there (decisions 122 and 124).
+// an audition on it, its knobs there (decisions 122 and 125).
 import { isItem } from '../../core';
 import { cellsTarget, cellsTargets } from '../auditions.svelte';
 import CellsPage from '../CellsPage.svelte';
@@ -76,7 +76,7 @@ export const cellsProvider: Provider = {
     }),
   ],
   auditionTargets: cellsTargets,
-  // an instrument of cells plays here at once: no precondition, its keys auto-playing on it (decisions 123 and 124)
+  // an instrument of cells plays here at once: no precondition, its keys auto-playing on it (decisions 123 and 125)
   playables: (page) => {
     if (!isItem(page) || !isCellsInstrument(page)) return undefined;
     const low = page.tags.includes('drums') || page.tags.includes('bass') ? 36 : 48;

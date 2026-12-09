@@ -20,7 +20,8 @@ import {
   type LearnedLayer,
 } from '../../core/cells/cells';
 import { CELLS_KIT, instrumentOf, instrumentText, scoreThrough } from '../../core/cells/through';
-import { isCollection, membersOf, panelOf, performancePiece } from '../../core/cells/perform';
+import { isCollection, membersOf, panelOf } from '../../core/cells/perform';
+import { sweptPiece } from '../../core/cells/sweeps';
 import { replayTake } from '../../core/cells/take';
 import { resolverOf } from '@yggi/cells/library';
 import { runCellsProcessor } from '../../core/cells/events';
@@ -128,7 +129,8 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
           if (id && own !== undefined && isCollection(own)) kits.set(id, membersOf(own, { resolve }));
         }
         const voices = m.performance.voices.map((v) => (v.drums && !v.members && kits.has(v.instrument) ? { ...v, members: kits.get(v.instrument)! } : v));
-        const t = performancePiece({ ...m.performance, voices });
+        // (its voices' sweeps written on it by cells, decision 124)
+        const t = sweptPiece({ ...m.performance, voices }, { resolve });
         if ('problem' in t) return post({ type: 'problem', id: m.id, problem: t.problem });
         text = t.text;
       } else text = m.text;

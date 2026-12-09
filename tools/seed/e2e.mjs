@@ -153,7 +153,7 @@ try {
     await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
   }
 
-  step('the seed’s saw bass and kit auto-played on their keys, over what suits each, the notes lit as they sound, a knob turned as it plays (decisions 122 and 124)');
+  step('the seed’s saw bass and kit auto-played on their keys, over what suits each, the notes lit as they sound, a knob turned as it plays (decisions 122 and 125)');
   for (const [name, over] of [
     ['saw-bass', 'Bassline'],
     ['seed-kit', 'Drums, a breakbeat'],
@@ -465,6 +465,54 @@ try {
     console.log(`  (the take against its moves rendered headless: ${db === -Infinity ? 'sample for sample the same' : `${db.toFixed(1)} dB`})`);
     if (!(db <= -60) && Number(got.late) === 0) fail.push(`the take is ${db} dB from its moves rendered headless, over −60 dB with no quantum late`);
     await shot(page, '6d3-piece-take');
+    // its knob moves kept as sweeps (decision 124, #159): written by cells as lines on the piece's grid, kept on the page
+    await take
+      .getByRole('button', { name: 'Keep its sweeps' })
+      .click({ timeout: 5000 })
+      .catch(() => fail.push('no Keep its sweeps on the take'));
+    await perform
+      .getByRole('button', { name: /: cutoff swept; let its sweep go$/ })
+      .first()
+      .waitFor({ timeout: 15000 })
+      .catch(async () =>
+        fail.push(
+          `the cutoff not swept: ${await perform
+            .locator('.warn')
+            .allTextContents()
+            .catch(() => [])}`,
+        ),
+      );
+    await page.waitForTimeout(500);
+    const swept = await page.evaluate(async () => {
+      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+      for (const d of ['processors', 'seed']) dir = await dir.getDirectoryHandle(d);
+      return (await (await dir.getFileHandle('zellulaere-aktivitaet-performed.md')).getFile()).text();
+    });
+    const line = /sweeps:\s*\n\s*cutoff:\s*\n\s*step: 64n\n\s*values: \[([^\]]*)\]/.exec(swept);
+    const values = line ? line[1].split(',').map(Number) : [];
+    console.log(`  (the cutoff's sweep: ${values.length} steps of 64n, ${new Set(values).size} values)`);
+    if (!values.length || values.length % 64 || new Set(values).size < 8)
+      fail.push(`the page keeps the cutoff's sweep as ${JSON.stringify(swept.match(/sweeps:[^]{0,300}/)?.[0] ?? 'nothing')}`);
+    await page.reload();
+    await perform.waitFor({ timeout: 10000 });
+    await perform
+      .getByRole('button', { name: /: cutoff swept; let its sweep go$/ })
+      .first()
+      .waitFor({ timeout: 15000 })
+      .catch(() => fail.push('the sweep not read back after a reload'));
+    // played live with its sweep, the tempo moved in place (cells' decision 127): nothing starts again
+    const live1 = await page.evaluate(() => window.__live);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction((n) => window.__live > n, live1, { timeout: 30000 }).catch(() => fail.push('the swept piece is not played live'));
+    await page.waitForTimeout(1500);
+    const sweptStarted = await page.evaluate(() => window.__live);
+    const tempo = perform.getByRole('slider', { name: 'Tempo' }).or(perform.locator('label.slide', { hasText: 'Tempo' }).getByRole('slider'));
+    await tempo.first().fill('1.2');
+    await page.waitForTimeout(1200);
+    if ((await page.evaluate(() => window.__live)) !== sweptStarted) fail.push('a tempo moved while it played live started it again');
+    if (!(await page.locator('header.bar [aria-label="Playing"]').isVisible())) fail.push('it stopped playing as its tempo moved');
+    await shot(page, '6d4-piece-swept');
+    await perform.getByRole('button', { name: 'Stop' }).click();
     await perform.getByRole('button', { name: 'Render to a recording' }).click();
     await page.waitForURL(/#\/recordings\/recordings\/rendered\//, { timeout: 120000 }).catch(async () =>
       fail.push(
@@ -506,7 +554,7 @@ try {
     await audition.getByRole('button', { name, exact: true }).click(); // stop
   }
 
-  step('a Circuit Tracks patch auto-played on its keys once loaded into Synth 2, on Synth 2 alone, its notes lit (decisions 123 and 124)');
+  step('a Circuit Tracks patch auto-played on its keys once loaded into Synth 2, on Synth 2 alone, its notes lit (decisions 123 and 125)');
   {
     await page.goto(`http://localhost:${port}/#/devices`);
     await page.getByRole('button', { name: /New Circuit Tracks patch/ }).click();

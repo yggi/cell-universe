@@ -16,9 +16,10 @@ export interface Playing {
   loop(on: boolean): void;
   /**
    * Its speed moved to `rate` times the speed it began at (decision 106), from what is already sent on: the notes and clocks queued
-   * stand. False where it can't be, a part rendered to a recording (cells') playing with it.
+   * stand. False where it can't be, a part rendered to a recording (cells') playing with it. A live piece playing alone
+   * moves from `from`, its seconds from its first frame, where cells' shell says its tempo moved.
    */
-  retempo(rate: number): boolean;
+  retempo(rate: number, from?: number): boolean;
 }
 
 interface Note {
@@ -216,10 +217,11 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     seconds,
     at: () => scoreAt(now()),
     ended,
-    retempo(to: number) {
-      if (sources.length || live || !(to > 0) || done) return false;
+    retempo(to: number, from?: number) {
+      // (a live piece alone moves its own tempo, cells' decision 127: the transport follows from the second it is heard)
+      if (sources.length || (live && (sorted.length || from === undefined)) || !(to > 0) || done) return false;
       // from where the lookahead has sent up to: what is queued plays at the speed it was sent at
-      const s = Math.max(scoreAt(now()), sentTo);
+      const s = live && from !== undefined ? scoreAt(from) : Math.max(scoreAt(now()), sentTo);
       anchor = { wall: wallOf(s), score: s };
       rate = to;
       return true;

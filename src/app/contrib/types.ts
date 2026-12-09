@@ -203,7 +203,7 @@ export interface Provider {
 }
 
 /**
- * An instrument played from its page (decisions 123 and 124): its preconditions as lines, each fix run by its id, and
+ * An instrument played from its page (decisions 123 and 125): its preconditions as lines, each fix run by its id, and
  * once every line is clear, its keys between two notes, where they play by hand (notes sent as MIDI bytes; none yet
  * where only their auto-play sounds) and the voice their auto-play performs on, this instrument alone.
  */

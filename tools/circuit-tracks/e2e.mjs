@@ -91,7 +91,7 @@ try {
   await shot(page, '9-macros');
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  step('a new patch, its page, loaded into Synth 1 from its play panel at once, then played on its keys, auto-play offered only then (decisions 073, 123 and 124)');
+  step('a new patch, its page, loaded into Synth 1 from its play panel at once, then played on its keys, auto-play offered only then (decisions 073, 123 and 125)');
   await page.goto(`http://localhost:${port}/#/devices`);
   await page.getByRole('button', { name: /New Circuit Tracks patch/ }).click();
   const play = page.locator('section[aria-label="Play it"]');

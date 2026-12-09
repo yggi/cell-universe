@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An instrument played from its page (decisions 123 and 124): what stands in the way, a line each with its verdict and
+  // An instrument played from its page (decisions 123 and 125): what stands in the way, a line each with its verdict and
   // its fixes, and once every line holds, its keys (webmidi's), each note sent where the instrument plays, whatever is
   // held let go as the keys go away; and their auto-play, an audition on this instrument alone, its notes lit on the keys
   // as they sound, the keys widened to reach them.

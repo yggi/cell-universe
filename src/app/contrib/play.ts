@@ -1,4 +1,4 @@
-// An instrument played from its page (decisions 123 and 124): whatever provider plays a page says what stands in the
+// An instrument played from its page (decisions 123 and 125): whatever provider plays a page says what stands in the
 // way, each line with its fixes, and once they hold, its keys, which auto-play an audition on it alone; one panel draws
 // them for every instrument and names none. Its head's Hear is that auto-play; a score is given to it as a performance.
 import { isReady, type LibraryPage } from '../../core';
@@ -14,7 +14,7 @@ import { playableOf } from './index';
 import { action, block, type Provider } from './types';
 
 /**
- * A score performed on an instrument (decision 124): a score picked, every part of it on this instrument (its knobs as
+ * A score performed on an instrument (decision 125): a score picked, every part of it on this instrument (its knobs as
  * turned here), kept as that score's performance in this browser, and the score opened to play it, change it or keep it.
  */
 async function useInPerformance(page: LibraryPage): Promise<void> {

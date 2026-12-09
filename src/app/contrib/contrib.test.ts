@@ -160,7 +160,7 @@ describe('what the providers offer where', () => {
     expect(ids(blocksHere(page('instruments/wobble')))).not.toContain('ct-patch-audition');
   });
 
-  it('plays an instrument of cells from its page: its keys auto-play on it, its knobs above its folded text (decisions 122 and 124)', () => {
+  it('plays an instrument of cells from its page: its keys auto-play on it, its knobs above its folded text (decisions 122 and 125)', () => {
     const here = ids(actionsHere(page('cells/bass')));
     expect(here).toEqual(expect.arrayContaining(['instrument-hear', 'use-in-performance']));
     expect(here).not.toContain('cells-hear');

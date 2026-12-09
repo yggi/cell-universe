@@ -17,7 +17,21 @@ export interface Voicing {
    * label is one (a Circuit Tracks' patch `6`), else its words; one left out is left as the device has it.
    */
   readonly chosen?: Readonly<Record<string, Choice>>;
+  /**
+   * An instrument of cells' knobs moved over time (decision 124): each by its name, its line as cells writes a take
+   * (cells' decision 126), a value a step of its grid; the knob plays the line, not its share.
+   */
+  readonly sweeps?: Readonly<Record<string, Sweep>>;
 }
+
+/** A knob's moves as a line on the piece's grid: `64n`, 64 steps to a whole note, each step's value a share from 0 to 1. */
+export interface Sweep {
+  readonly step: string;
+  readonly values: readonly number[];
+}
+
+/** The most steps a sweep keeps: 256 bars of 4/4 on cells' grid of 64 a whole note. */
+export const SWEEP_STEPS = 16384;
 
 /** A choice as its device labels it: a number where the label is one. */
 export type Choice = number | string;
@@ -56,6 +70,20 @@ function knobsOf(v: unknown): Readonly<Record<string, number>> | undefined {
 }
 const shareOf = (x: number) => Math.round(Math.max(0, Math.min(1, x)) * 1000) / 1000;
 
+/** A voice's sweeps from a page: each a word, a grid (`64n`, or steps a second) and its values, shares at three places; none, none. */
+function sweepsOf(v: unknown): Readonly<Record<string, Sweep>> | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const out: Record<string, Sweep> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+    if (!/^[A-Za-z]\w*$/.test(k) || !x || typeof x !== 'object' || Array.isArray(x)) continue;
+    const { step, values } = x as Record<string, unknown>;
+    if (typeof step !== 'string' || !/^[1-9]\d{0,3}n?$/.test(step) || !Array.isArray(values) || !values.length || values.length > SWEEP_STEPS) continue;
+    if (!values.every((y) => typeof y === 'number' && Number.isFinite(y))) continue;
+    out[k] = { step, values: (values as number[]).map(shareOf) };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** A voice's choices from a page: each a word and a label (a whole number, or words up to 64 characters); none, none. */
 function chosenOf(v: unknown): Readonly<Record<string, Choice>> | undefined {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -77,12 +105,13 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>): Performa
   const voicings: Voicing[] = [];
   for (const v of voices) {
     if (!v || typeof v !== 'object') continue;
-    const { part, to, transpose, knobs, chosen } = v as Record<string, unknown>;
+    const { part, to, transpose, knobs, chosen, sweeps } = v as Record<string, unknown>;
     if (typeof part !== 'string' || !/^\d+:\d+$/.test(part) || typeof to !== 'string' || !to) continue;
     const t = clampInt(transpose, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0);
     const k = knobsOf(knobs);
     const c = chosenOf(chosen);
-    voicings.push({ part, to, ...(t ? { transpose: t } : {}), ...(k ? { knobs: k } : {}), ...(c ? { chosen: c } : {}) });
+    const w = sweepsOf(sweeps);
+    voicings.push({ part, to, ...(t ? { transpose: t } : {}), ...(k ? { knobs: k } : {}), ...(c ? { chosen: c } : {}), ...(w ? { sweeps: w } : {}) });
   }
   return {
     voicings,
@@ -114,6 +143,9 @@ export function performanceFrontmatter(title: string, added: string, score: stri
         ...(v.transpose ? { transpose: v.transpose } : {}),
         ...(v.knobs && Object.keys(v.knobs).length ? { knobs: Object.fromEntries(Object.entries(v.knobs).map(([k, x]) => [k, shareOf(x)])) } : {}),
         ...(v.chosen && Object.keys(v.chosen).length ? { chosen: { ...v.chosen } } : {}),
+        ...(v.sweeps && Object.keys(v.sweeps).length
+          ? { sweeps: Object.fromEntries(Object.entries(v.sweeps).map(([k, w]) => [k, { step: w.step, values: w.values.map(shareOf) }])) }
+          : {}),
       })),
     },
   };

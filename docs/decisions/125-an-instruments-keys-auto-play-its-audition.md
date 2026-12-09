@@ -1,4 +1,4 @@
-# 124 · An instrument's keys auto-play its audition
+# 125 · An instrument's keys auto-play its audition
 
 **Date:** 2026-12-09 · **Status:** proposed (the owner, 2026-12-09: "improve the audition mechanism first. conceptually, it belongs behind the same preconditions check as the piano, one can't audition an instrument that has not met the preconditions. it also should show the notes it's playing on the piano naturally. audition interface may even become part of the piano, its auto-play mode … it should just be locked to the current instrument"; and "context actions available on an instrument page: 'use this instrument in a performance' and 'use this instrument in a setup'") · Builds on [049](049-the-seed-and-the-tools-on-it.md), [074](074-a-devices-state-is-its-parameters-with-provenance.md), [122](122-an-instrument-is-played-from-its-page.md) and [123](123-an-instrument-plays-once-its-preconditions-hold.md)
 

@@ -1,4 +1,4 @@
-// An instrument played from its own page (decisions 122 and 124): once its preconditions hold (decision 123), its keys
+// An instrument played from its own page (decisions 122 and 125): once its preconditions hold (decision 123), its keys
 // auto-play an audition on it and on nothing else, chosen in a list whose default suits it (a bass over the bassline),
 // the notes sounding lit on its keys; an instrument of cells' with its knobs as the page sets them, a knob turned while
 // it plays heard live (decision 114), or the audition played again as turned. The knobs are this visit's, by page.

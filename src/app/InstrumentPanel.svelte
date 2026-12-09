@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An instrument of cells' knobs on its page (decisions 122 and 124): its signature's optional parameters (decision
+  // An instrument of cells' knobs on its page (decisions 122 and 125): its signature's optional parameters (decision
   // 105), heard as they turn while its keys auto-play; what they auto-play is the play panel's, above.
   import type { ItemPage } from '../core';
   import { instrument } from './instrument.svelte';

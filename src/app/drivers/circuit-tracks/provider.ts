@@ -91,7 +91,7 @@ async function bodyOf(page: ItemPage): Promise<Uint8Array | null> {
 const circuitIn = (setup: SetupPage): DevicePage | undefined => setup.devices.map((d) => session.library?.pages.get(d)).find((p): p is DevicePage => !!p && isCircuit(p));
 
 /**
- * A patch page used in a setup (decision 124): a setup naming a Circuit Tracks picked, a synth chosen, and the setup's
+ * A patch page used in a setup (decision 125): a setup naming a Circuit Tracks picked, a synth chosen, and the setup's
  * load of that synth set to the patch (decision 074, cell-universe#93), with an Undo; the setup opened.
  */
 async function useInSetup(page: ItemPage): Promise<void> {

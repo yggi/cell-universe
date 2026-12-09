@@ -1,7 +1,7 @@
 // A Circuit Tracks patch played from its page (decision 123): the device plugged in, the patch in one of its synths'
 // working memory, notes allowed; each fix the page's own (MIDI connected, the synths read, the patch loaded as its Load
 // into Synth does, notes allowed this visit), and once they hold, keys on the synth that holds it, on that synth's channel,
-// and that synth as the voice their auto-play performs on (decision 124).
+// and that synth as the voice their auto-play performs on (decision 125).
 import { FIX_ALLOW, FIX_CONNECT, FIX_READ, loadOf, loadableReadiness, patchOf, type ItemPage } from '../../../core';
 import type { Playable } from '../../contrib/types';
 import { devices } from '../../devices.svelte';
@@ -51,7 +51,7 @@ export function patchPlayable(page: ItemPage, body: () => Promise<Uint8Array | n
   });
   const at = part !== undefined ? parts[part] : undefined;
   const send = (d: readonly number[], when?: number) => devices.play(device!, [...d], when, 'person', asked);
-  // (the synth's voice, its notes let through as its keys' are: auto-play performs on it alone, decision 124)
+  // (the synth's voice, its notes let through as its keys' are: auto-play performs on it alone, decision 125)
   const target = device && part !== undefined ? voiceTargets(device).find((t) => t.id === `${device.name}#synth${part + 1}`) : undefined;
   const voice = target && { ...target, output: () => (devices.foundFor(device!)?.output ? { send: (d: number[], when?: number) => void send(d, when) } : undefined) };
   return {
