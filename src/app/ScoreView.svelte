@@ -6,13 +6,15 @@
   import { Roll } from '@yggi/cell-ui/widgets';
   import Expand from '../ui/Expand.svelte';
   import { onDestroy } from 'svelte';
-  import { bpm, readMidi, type ItemPage, type Performance } from '../core';
+  import { bpm, isDrumScore, readMidi, type ItemPage, type Performance } from '../core';
   import { hold, timed } from './player';
   import { pictures } from './pictures.svelte';
   import { playback } from './playback.svelte';
   import Performer from './Performer.svelte';
   import { targets as declared } from './targets.svelte';
   import Icon from './Icon.svelte';
+  import StepGrid from './StepGrid.svelte';
+  import { contentOf, stepEdits } from './step-edits.svelte';
 
   // `page`: the score's page, where there is one; `preset`: a kept performance of it, which it starts from; `key`: who plays it
   let {
@@ -23,7 +25,14 @@
     key = `score:${page?.name ?? preset?.name ?? Math.random().toString(36).slice(2)}`,
   }: { bytes: Uint8Array; title?: string; page?: ItemPage; preset?: ItemPage; key?: string } = $props();
 
-  const file = $derived(readMidi(bytes));
+  // a drum score's steps changed here (decision 118): what is heard and drawn till they are saved or reverted
+  // (an edit of the file as it was: a file saved or read anew leaves it behind)
+  // (by its content: the library changing elsewhere hands the view the same file anew)
+  const content = $derived(contentOf(bytes));
+  const edited = $derived(stepEdits.get(key));
+  const saved = $derived(readMidi(bytes));
+  const file = $derived(edited?.of === content ? readMidi(edited.bytes) : saved);
+  const drums = $derived(!('problem' in saved) && isDrumScore(saved));
   let perf = $state<Performance | undefined>();
   const tempo = $derived(perf?.tempo ?? 1);
   const swingAmount = $derived(perf?.swing ?? 0.5);
@@ -121,6 +130,16 @@
       : ''}
     <a class="tune" href="#/settings/pictures" title="How pictures look" aria-label="The pictures' settings"><Icon name="settings" /></a>
   </p>
+  {#if drums && !('problem' in saved)}
+    {#key content}<StepGrid
+        {file}
+        {saved}
+        {page}
+        at={playhead === undefined ? undefined : Math.floor((playhead * tempo) / ((saved.tempos[0]?.micros ?? 500000) / 4e6) + 1e-6)}
+        edit={key}
+        of={content}
+      />{/key}
+  {/if}
   <Performer {file} {key} {title} {page} {preset} bind:performance={perf} />
 {/if}
 
