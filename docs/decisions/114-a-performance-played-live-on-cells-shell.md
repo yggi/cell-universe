@@ -5,7 +5,7 @@
 ## Context
 
 Decision 105 played a performance's voices of cells by rendering them offline, up to 30 s, and played the render again whenever a knob turned.
-cells v0.35.2 brought a live player and a host shell for the browser (its decisions 122 to 124): a worker renders blocks, an AudioWorklet plays them from a ring about 70 ms deep, and a knob turns from the next block with nothing compiled again.
+cells v0.35.2 brought a live player and a host shell for the browser (its decisions 122 to 124): a worker renders blocks, an AudioWorklet plays them from a ring (cells' default about 70 ms deep, this app's 46 ms since decision 116), and a knob turns from the next block with nothing compiled again.
 cell-universe is the first host to take the shell (yggi/cells#1074 rung 3).
 
 ## Decision

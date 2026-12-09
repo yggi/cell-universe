@@ -2,6 +2,7 @@
 // a fragment's neighbours and a render out.
 import type { MidiFile } from '../../core/midi/smf';
 import type { CellsPerformance, Knob } from '../../core/cells/perform';
+import type { Take } from '../../core/cells/take';
 
 /** A fragment as the page lists it: what cells' catalogue says of it, its place, and the presets it is nearest. */
 export interface EntryView {
@@ -63,6 +64,14 @@ export type ToCells =
       readonly seconds?: number;
       readonly sounds?: Readonly<Record<string, Uint8Array>>;
       readonly tail?: number;
+    }
+  /** A take played live, its moves made again headless on cells' own player (decision 116): a render's answer. */
+  | {
+      readonly type: 'replay';
+      readonly id: number;
+      readonly take: Take;
+      readonly frames: number;
+      readonly pages: readonly { readonly name: string; readonly text: string }[];
     }
   /** An instrument page's panel (decision 105): its knobs, or a kit's members. */
   | { readonly type: 'panel'; readonly id: number; readonly name: string; readonly page: string };

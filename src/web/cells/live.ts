@@ -5,19 +5,32 @@
 import { createLivePlayer, type LivePlayer } from '@yggi/cells/web';
 import type { ToLiveWorker } from './live-messages';
 
+/** A move as the shell made it: whether it took, the player's frame it is heard from, and how long after it was asked. */
+export interface LiveMoved {
+  readonly ok: boolean;
+  readonly frame: number;
+  /** Seconds from the ask to the frame it holds from playing out of the worklet: what a turn waits to be heard. */
+  readonly wait: number;
+}
+
 export interface LivePiece {
   /** The context's time the piece's first frame plays at: where the rest of a performance is laid against it. */
   readonly start: number;
+  /** The context's frame the piece's first frame plays at: a recording of the output starts there. */
+  readonly startFrame: number;
+  readonly rate: number;
   /** Seconds a turn or a load waits to be heard: the ring's depth. */
   readonly latency: number;
   /** Why it plays on the page's thread, not a worklet; null on the worklet. */
   readonly fallback: string | null;
-  /** A knob of the piece, by the cell that holds it, from now: false where the shell can't move it live. */
-  knob(cell: string, value: number): Promise<boolean>;
-  /** The piece written anew, swapped in on its beat (a knob a load moves, cells' decision 123). */
-  load(text: string): Promise<boolean>;
-  /** Late quanta so far: blocks the worklet had to play as silence. */
+  /** A knob of the piece, by the cell that holds it, from now: not ok where the shell can't move it live. */
+  knob(cell: string, value: number): Promise<LiveMoved>;
+  /** The piece written anew, swapped in on its beat (a knob a load moves, cells' decision 123): its frame the one it is heard from. */
+  load(text: string): Promise<LiveMoved>;
+  /** Late quanta so far: render quanta the worklet had to play as silence. */
   late(): Promise<number>;
+  /** The piece's frame playing out of the worklet now, by the context's clock. */
+  playing(): number;
   close(): void;
 }
 
@@ -28,7 +41,12 @@ export interface LiveAsk {
   readonly sounds: Readonly<Record<string, Uint8Array>>;
   readonly context: AudioContext;
   readonly destination: AudioNode;
+  /** The ring's depth in frames (`LIVE_RING` where left out). */
+  readonly ring?: number;
 }
+
+/** The ring's depth in frames: what a turn waits to be heard, against the quanta played late when the worker falls behind. */
+export const LIVE_RING = 2048;
 
 /** The piece playing live, once its first frame has been heard; or the problem thrown (it doesn't compile). */
 export async function playLive(ask: LiveAsk): Promise<LivePiece> {
@@ -38,7 +56,7 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
   tell({ type: 'universe:sounds', sounds: ask.sounds });
   let shell: LivePlayer;
   try {
-    shell = await createLivePlayer({ worker, context: ask.context, destination: ask.destination });
+    shell = await createLivePlayer({ worker, context: ask.context, destination: ask.destination, ring: ask.ring ?? LIVE_RING });
   } catch (e) {
     worker.terminate();
     throw e;
@@ -56,23 +74,37 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
   }
   // (the worklet says which player frame it played at which of the context's: the piece's first frame is then known)
   const rate = shell.sampleRate;
-  let start: number | null = null;
-  for (let i = 0; i < 200 && start === null; i++) {
+  let startFrame: number | null = null;
+  for (let i = 0; i < 200 && startFrame === null; i++) {
     const clock = (await shell.stats()).clock;
-    if (clock && clock.frame > 0) start = (clock.context - clock.frame) / rate;
+    if (clock && clock.frame > 0) startFrame = clock.context - clock.frame;
     else await new Promise((r) => setTimeout(r, 5));
   }
-  if (start === null) {
+  if (startFrame === null) {
     close();
     throw new Error('The live player didn’t start: its worklet never reported.');
   }
+  const first = startFrame;
+  const playing = () => Math.round(ask.context.currentTime * rate) - first;
+  const moved = (asked: number, ok: boolean, frame: number): LiveMoved => ({ ok, frame, wait: Math.max(0, frame - asked) / rate });
   return {
-    start,
+    start: first / rate,
+    startFrame: first,
+    rate,
     latency: shell.latency,
     fallback: shell.fallback,
-    knob: async (cell, value) => (await shell.knob(cell, value)).ok,
-    load: async (text) => (await shell.load(text)).ok,
+    async knob(cell, value) {
+      const asked = playing();
+      const m = await shell.knob(cell, value);
+      return moved(asked, m.ok, m.frame);
+    },
+    async load(text) {
+      const asked = playing();
+      const l = await shell.load(text);
+      return moved(asked, l.ok, l.at === null ? asked : Math.round(l.at * rate));
+    },
     late: async () => (await shell.stats()).late,
+    playing,
     close,
   };
 }

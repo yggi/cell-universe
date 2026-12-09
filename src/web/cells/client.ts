@@ -2,6 +2,7 @@
 import type { CellsDiagnostic, EntryView, FromCells, RemotePage, ToCells } from './messages';
 import { workerRpc } from '../rpc';
 import type { CellsPerformance, Knob } from '../../core/cells/perform';
+import type { Take } from '../../core/cells/take';
 
 type Ask = ToCells extends infer T ? (T extends { id: number } ? Omit<T, 'id'> : never) : never;
 const rpc = workerRpc<ToCells, FromCells>(() => new Worker(new URL('./cells.worker.ts', import.meta.url), { type: 'module' }), 'The cells worker');
@@ -67,6 +68,12 @@ export async function performOf(
     ...(sounds && Object.keys(sounds).length ? { sounds } : {}),
     ...(tail !== undefined ? { tail } : {}),
   });
+  return m.type === 'render' ? m : fail(m);
+}
+
+/** A take played live rendered again headless, its moves where they were made (decision 116). */
+export async function replayOf(take: Take, frames: number, pages: readonly { readonly name: string; readonly text: string }[]) {
+  const m = await ask({ type: 'replay', take, frames, pages });
   return m.type === 'render' ? m : fail(m);
 }
 
