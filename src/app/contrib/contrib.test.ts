@@ -26,6 +26,7 @@ const lib = readLibrary({
   'repositories/studio.md': '---\nkind: repository\ntitle: Studio\nadapter: folder\naddress: Studio\nmode: sync\naccess: write\n---\n',
   'cells/hum.md': '---\ntitle: hum\n---\n\n```cells\n&a loop=A3\n```\n',
   'cells/low.md': '---\nid: low\n---\n\n```cells\n&low saw\n```\n',
+  'cells/bass.md': '---\nid: bass\nkind: instrument\nengine: cells\ntags: [bass]\n---\n\n```cells\n&bass from (&cutoff)\n&bass s=saw lpf=60..3000 * &cutoff\n&cutoff .4\n```\n',
 });
 const page = (n: string) => ({ type: 'page', page: lib.pages.get(n)! }) as const;
 const ids = (list: readonly { id: string }[]) => list.map((a) => a.id);
@@ -141,6 +142,14 @@ describe('what the providers offer where', () => {
     expect(ids(actionsHere(page('cells/hum')))).not.toContain('cells-near');
     expect(ids(actionsHere(page('cells/low')))).toEqual(expect.arrayContaining(['cells-hear', 'cells-render', 'cells-near']));
     expect(ids(actionsHere(page('s/kick')))).not.toContain('cells-hear');
+  });
+
+  it('plays an instrument of cells from its page: Hear over its audition, its panel above its folded text (decision 122)', () => {
+    const here = ids(actionsHere(page('cells/bass')));
+    expect(here).toContain('instrument-hear');
+    expect(here).not.toContain('cells-hear');
+    expect(ids(blocksHere(page('cells/bass')))).toEqual(['cells-instrument', 'cells-page']);
+    expect(ids(actionsHere(page('cells/low')))).not.toContain('instrument-hear');
   });
 
   it('draws every view by a screen of its own, and lists cells pages under the Cells head', () => {
