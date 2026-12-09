@@ -18,6 +18,9 @@ import {
   spansOf,
   tidied,
   toggle,
+  flat,
+  ownOf,
+  withOwn,
   timeTap,
   zoneOf,
   trimmed,
@@ -191,6 +194,12 @@ describe("a recording's hull", () => {
     const mono = new Float32Array(10).fill(1);
     const out = levelled(mono, [{ start: 2, end: 8, fadeIn: 2 }], -6);
     expect([...out].map((v) => +v.toFixed(2))).toEqual([1, 1, 0, 0.25, 0.5, 0.5, 0.5, 0.5, 1, 1]);
+    // each slice with a gain of its own on top of the overall one
+    const two = levelled(mono, [
+      { start: 0, end: 5, gain: -6 },
+      { start: 5, end: 10 },
+    ]);
+    expect([...two].map((v) => +v.toFixed(2))).toEqual([0.5, 0.5, 0.5, 0.5, 0.5, 1, 1, 1, 1, 1]);
   });
 });
 
@@ -257,5 +266,34 @@ describe('a tap on the time rail', () => {
     const t = sectionsOf({ start: 100, end: 900 }, 1000);
     expect(timeTap(t, 1000, 0)).toBe(t);
     expect(timeTap(t, 1000, 100)).toBe(t);
+  });
+});
+
+describe('a slice’s own edits (decision 118)', () => {
+  const louder = withOwn(whole, 0, { gain: 6, normalise: true });
+  it('are kept by both halves of a chop, by the slice that stays on a merge, and by a trim widened', () => {
+    const two = addMark(louder, 1000, 500);
+    expect(two.parts.map((p) => p.own)).toEqual([
+      { gain: 6, normalise: true },
+      { gain: 6, normalise: true },
+    ]);
+    const quieter = withOwn(two, 1, { gain: -3, normalise: undefined });
+    expect(quieter.parts[1]!.own).toEqual({ gain: -3 });
+    expect(removeMark(quieter, 0).parts[0]!.own).toEqual({ gain: 6, normalise: true });
+    expect(removeMark(toggle(quieter, 0), 0).parts[0]!.own).toEqual({ gain: -3 });
+    const t = trimmed(louder, 1000, 200, 800);
+    expect(trimmed(t, 1000, 0, 800).parts.find((p) => p.on)!.own).toEqual({ gain: 6, normalise: true });
+    expect(setEdge(louder, 0, 'start', SILENT).parts[0]!.own).toEqual({ gain: 6, normalise: true });
+    expect(flat(louder).parts[0]!.own).toEqual({ gain: 6, normalise: true });
+  });
+  it('go into each slice’s recipe, its de-click its least fades, and into the one slice’s edit', () => {
+    const two = withOwn(addMark(withOwn(whole, 0, { declick: [2, 8] }), 1000, 500), 1, { reverse: true, declick: undefined });
+    expect(sliceRecipes({ channels: 'mono' }, two, [], 1000)).toEqual([
+      { channels: 'mono', start: 0, end: 500, fadeIn: 2, fadeOut: 8 },
+      { channels: 'mono', start: 500, end: 1000, reverse: true },
+    ]);
+    expect(editedRecipe({}, trimmed(louder, 1000, 100, 1000), [], 1000)).toEqual({ gain: 6, normalise: true, start: 100 });
+    expect(sectionsOf({ start: 100, gain: -2, fadeIn: 10 }, 1000).parts.find((p) => p.on)!.own).toEqual({ gain: -2 });
+    expect(ownOf({ start: 1, gain: 0, reverse: false, normalise: true, channels: 'left' })).toEqual({ normalise: true });
   });
 });

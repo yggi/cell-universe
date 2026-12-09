@@ -50,13 +50,13 @@ export const downloadPage = (page: LibraryPage) =>
 
 const titleTaken = (n: string) => !!session.library?.pages.has(n);
 
-/** The edit saved as a new page beside the original, which is left as it is. */
-export const saveEdit = (page: ItemPage, recipe: Recipe, title: string) => {
+/** The edit saved as a new page beside the original, which is left as it is, with the tags a person ticked for it. */
+export const saveEdit = (page: ItemPage, recipe: Recipe, title: string, tags?: readonly string[]) => {
   let name = '';
   return change(
     'Saving the edit…',
     async () => {
-      const f = editPage(page, await text(page.name), recipe, { title, taken: titleTaken, added: now() });
+      const f = editPage(page, await text(page.name), recipe, { title, taken: titleTaken, added: now(), ...(tags?.length ? { tags } : {}) });
       if ('problem' in f) throw new Error(f.problem);
       name = f.path.slice(0, -3);
       return { say: `Saved ${title} beside ${page.title}, which is unchanged.`, write: [f] };
@@ -86,7 +86,7 @@ export const chop = (page: ItemPage, parts: readonly NamedSlice[]) =>
  * the renditions' resampler) and written at `depth` (32-bit float by default), as a new page with its own file; its
  * effect rendered by cells first (decision 075); its channels the ones its recipe plays (decision 088).
  */
-export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: number, depth: Depth = 'float32') => {
+export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: number, depth: Depth = 'float32', tags?: readonly string[]) => {
   let after = () => {};
   return change(
     rate ? 'Resampling…' : 'Bouncing…',
@@ -98,7 +98,12 @@ export const bounce = (page: ItemPage, recipe: Recipe, title: string, rate?: num
       const r = await bouncedThrough(source, recipe, to, depth);
       if ('problem' in r) throw new Error(r.problem);
       const hash = await pageHash(sha256, r.wav);
-      const files = bouncedPage(page, await text(page.name), { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] }, { title, taken: titleTaken, added: now() });
+      const files = bouncedPage(
+        page,
+        await text(page.name),
+        { bytes: r.wav, hash, rate: to, frames: r.frames, bits: BITS[depth] },
+        { title, taken: titleTaken, added: now(), ...(tags?.length ? { tags } : {}) },
+      );
       if ('problem' in files) throw new Error(files.problem);
       after = () => {
         const peaks = peaksOfWav(r.wav);

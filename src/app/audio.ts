@@ -70,11 +70,32 @@ function sourceOf(c: AudioContext, node: AudioNode, buffer: AudioBuffer, duratio
  */
 export async function play(wav: Uint8Array, from = 0, said: Said = {}): Promise<Playing | undefined> {
   const call = ++latest;
-  const { context, node } = output();
+  const { context } = output();
   stop();
   await context.resume();
   const buffer = await context.decodeAudioData(wav.slice().buffer as ArrayBuffer);
   if (call !== latest) return undefined;
+  return started(buffer, from, said, call);
+}
+
+/** A WAV file's bytes decoded for `playBuffer`, ahead of the tap that plays them. */
+export function bufferOf(wav: Uint8Array): Promise<AudioBuffer> {
+  return output().context.decodeAudioData(wav.slice().buffer as ArrayBuffer);
+}
+
+/**
+ * A sound decoded ahead (`bufferOf`) played at once, as `play` plays its bytes: nothing awaited between the tap and its
+ * start, so what was made ready sounds and shows its playhead in the same frame.
+ */
+export function playBuffer(buffer: AudioBuffer, from = 0, said: Said = {}): Playing {
+  const call = ++latest;
+  const { context } = output();
+  void context.resume();
+  return started(buffer, from, said, call);
+}
+
+function started(buffer: AudioBuffer, from: number, said: Said, call: number): Playing {
+  const { context, node } = output();
   stop();
   const lap = said.lap && said.lap > 0 && said.lap < buffer.duration ? said.lap : buffer.duration;
   const offset = Math.max(0, Math.min(said.offset ?? 0, lap));

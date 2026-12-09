@@ -43,8 +43,16 @@
     onchoose,
   }: {
     g: Geometry;
-    /** Each slice as the hull makes it, s. */
-    slices: readonly { readonly from: number; readonly to: number; readonly fadeIn: number; readonly fadeOut: number }[];
+    /** Each slice as the hull makes it, s, with its own gain and fade curves where it has them (decision 118). */
+    slices: readonly {
+      readonly from: number;
+      readonly to: number;
+      readonly fadeIn: number;
+      readonly fadeOut: number;
+      readonly gain?: number | undefined;
+      readonly inCurve?: Curve | undefined;
+      readonly outCurve?: Curve | undefined;
+    }[];
     /** The envelope the hull makes, s and dB. */
     envelope: readonly EnvelopePoint[];
     gain?: number;
@@ -72,9 +80,9 @@
   /** The level shown at a time inside a slice: the gain, the envelope, the fades. */
   function shownAt(t: number, s: (typeof slices)[number]): number {
     let k = 1;
-    if (s.fadeIn && t < s.from + s.fadeIn) k *= shaped(inCurve, (t - s.from) / s.fadeIn);
-    if (s.fadeOut && t > s.to - s.fadeOut) k *= shaped(outCurve, (s.to - t) / s.fadeOut);
-    return k <= 0 ? -Infinity : gain + envelopeAt(envelope, t) + dbOfGain(k);
+    if (s.fadeIn && t < s.from + s.fadeIn) k *= shaped(s.inCurve ?? inCurve, (t - s.from) / s.fadeIn);
+    if (s.fadeOut && t > s.to - s.fadeOut) k *= shaped(s.outCurve ?? outCurve, (s.to - t) / s.fadeOut);
+    return k <= 0 ? -Infinity : gain + (s.gain ?? 0) + envelopeAt(envelope, t) + dbOfGain(k);
   }
 
   /** The hull across the view, a path per slice, and the shade between it and full. */
@@ -124,7 +132,7 @@
     }
     return out;
   });
-  const hulled = $derived(!!envelope.length || !!gain || slices.some((s) => s.fadeIn || s.fadeOut));
+  const hulled = $derived(!!envelope.length || !!gain || slices.some((s) => s.fadeIn || s.fadeOut || s.gain));
 
   let held: { key: string; id: number; edge: boolean } | undefined;
   const local = (e: PointerEvent) => {

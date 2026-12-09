@@ -1,6 +1,6 @@
 # 092 · The editor and the recorder, one workbench
 
-**Date:** 2026-12-07 · **Status:** proposed (the owner, 2026-12-07: "refactor and abstract edit and record to a set of generalized shared components, gentle alignment and improvement of their ui and functionality") · Builds on [061](061-a-ui-layer-staged-for-cell-ui.md), [079](079-a-picture-small-on-its-page-and-large-on-a-tap.md), [082](082-the-editor-held-in-view-its-cuts-named-by-sound.md), [089](089-grey-a-chromatic-hairline-and-the-home-a-control-room.md) and [090](090-the-sample-recorder-one-sheet-over-a-rolling-buffer.md)
+**Date:** 2026-12-07 · **Status:** proposed, the editor's panel and foot superseded by [118](118-each-slice-a-card-of-its-own.md) (the owner, 2026-12-07: "refactor and abstract edit and record to a set of generalized shared components, gentle alignment and improvement of their ui and functionality") · Builds on [061](061-a-ui-layer-staged-for-cell-ui.md), [079](079-a-picture-small-on-its-page-and-large-on-a-tap.md), [082](082-the-editor-held-in-view-its-cuts-named-by-sound.md), [089](089-grey-a-chromatic-hairline-and-the-home-a-control-room.md) and [090](090-the-sample-recorder-one-sheet-over-a-rolling-buffer.md)
 
 ## Context
 

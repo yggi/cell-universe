@@ -13,25 +13,26 @@
   import Field from '../ui/Field.svelte';
   import KeepButton from '../ui/KeepButton.svelte';
   import KeyList from '../ui/KeyList.svelte';
-  import Count from '../ui/Count.svelte';
   import Dot from '../ui/Dot.svelte';
   import Pill from '../ui/Pill.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import Popover from '../ui/Popover.svelte';
-  import Tabs from '../ui/Tabs.svelte';
   import Workbench from '../ui/Workbench.svelte';
-  import Delta from '../ui/Delta.svelte';
   import Icon from './Icon.svelte';
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles or a finger's grips,
   // fades, gain, reverse, normalise, an effect rendered by cells), heard as it will sound, zoomed by wheel or two
-  // fingers, chopped at marks. Then kept (decision 075): as a recipe or a bounce, one switch; New beside it, titled, or
+  // fingers, chopped at marks. Then kept (decision 075): as a recipe or a bounce, one switch; New beside it, or
   // Overwrite it: its recipe (amber), or its file (red, asked once more unless the person said not to), Undo either way.
   // A bounce is at its rate or resampled, 32-bit float by default (decision 029).
   // The pictures are cell-ui's Waveform and, on the same view, its Spectrograph or Scalogram, the edit drawn over both by
   // cell-ui's edit layers (decision 028); small on the page and the whole editor in a sheet on a tap (decision 079); or
   // under the waveform, the spectrum of what plays, or a harmonograph tuned to the selection's pitch and a fifth.
-  // In its sheet (decision 082) nothing scrolls: the pictures take what is left over by the tools above them, the
-  // slices' legend, a panel of tabs (the edit, the slices, the effect, what changed) and the keeping always at its foot.
+  // In its sheet (decisions 082 and 118) nothing scrolls but a card's own list: one narrow row of tools in the sheet's
+  // head, the pictures a fixed share of the sheet, and below them a card for every slice, always at least one, each
+  // leaning under its slice. A card holds everything of its slice: its play, name, toggle, measures and tags; what it
+  // does, in the order the recipe applies it, each step edited or taken off where it stands; the next steps its sound
+  // suggests as pills and every other behind "More"; and at its foot how it is kept, New, and Overwrite while it is the
+  // only slice.
   // Trim and chop are one (decisions 100 and 110): vertical marks cut the take into sections, made by a tap on the time
   // rail, a trim near the trim's ends and a chop between, as the level rail's tap fades and ducks, each section a slice or dead on the strip under the
   // pictures; the hull's points made by a tap on the level rail above them, a fade near a slice's ends and a duck in
@@ -54,7 +55,6 @@
     compileHull,
     editedRecipe,
     envelopeAt,
-    flat,
     hullOfSpan,
     levelled,
     pointsOf,
@@ -83,11 +83,11 @@
     trimOf,
     timeTap,
     whole,
+    withOwn,
     readStereo,
     channelsSaid,
     recipeChanges,
     recipeKey,
-    revertChange,
     sliceInfo,
     sliceTitles,
     soundingSpan,
@@ -104,11 +104,13 @@
     type Peaks,
     type Recipe,
     type Sections,
+    type SectionSpan,
     type SliceInfo,
+    type SliceOwn,
   } from '../core';
   import { bouncedThrough, renderedThrough } from '../web/effect';
   import { keepPeaks } from '../web/peaks';
-  import { play, playbackTap, playhead, seek, stop } from './audio';
+  import { bufferOf, output, play, playBuffer, playbackTap, playhead, seek, stop } from './audio';
   import { playback } from './playback.svelte';
   import { dialogs } from './dialogs.svelte';
   import { pictures } from './pictures.svelte';
@@ -155,8 +157,8 @@
   const sidesTake = $derived(decoded && channels > 1 ? { channels: [...decoded.channels], sampleRate: decoded.rate } : null);
   /** What the two sides are, read once the file is: the same sound, one side silent, two voices, or a stereo picture. */
   const reading = $derived(decoded && channels === 2 ? readStereo(decoded.channels[0]!, decoded.channels[1]!, decoded.rate) : undefined);
-  // the draft: the page's recipe until it is changed here, less its trim, fades and envelope, which the sections and
-  // the hull's points hold
+  // the draft: what the whole recording plays (its channels and a fold's pan); everything else a slice's own, which its
+  // section carries (decision 118), and the trim, fades and envelope the sections and the hull's points hold
   let draft = $state<Recipe>({});
   /** The recipe's pick of channels as one word for the menu: `keep`, `mono`, `left`, `right`, or `c:5,6` (decision 088). */
   const outKey = $derived(draft.channels === undefined ? 'keep' : typeof draft.channels === 'string' ? draft.channels : `c:${draft.channels.join(',')}`);
@@ -189,7 +191,7 @@
     const pick = key.startsWith('c:') ? key.slice(2).split(',').map(Number) : (key as 'mono' | 'left' | 'right');
     draft = { ...rest, channels: pick, ...(key === 'mono' && pan ? { pan } : {}) };
   }
-  /** The marks, frames, and the sections between them, each a slice or dead, with its edges' levels (decisions 100, 104). */
+  /** The marks, frames, and the sections between them, each a slice or dead, with its edges' levels and its own edits (decisions 100, 104, 118). */
   let sections = $state.raw<Sections>(whole);
   /** The hull's points between the edges, frames and dB without the gain (decision 104). */
   let points = $state.raw<EnvelopePoint[]>([]);
@@ -197,17 +199,13 @@
   $effect(() => followSeed(page.name, sections));
   /** The slice chosen: heard, outlined, zoomed to. */
   let selected = $state<number | undefined>(undefined);
-  /** What every slice gets on top of the edit: each normalised, each faded a little so it does not click. */
-  let eachNormalise = $state(false);
-  let eachDeclick = $state(false);
   /** Slices named from their sound, or numbered alone. */
   let smartNames = $state(true);
   /** How small a rise counts as a hit, 0 to 1. */
   let sensitivity = $state(0.5);
   /** The person's own word on each slice by its section: its title and its tags; forgotten when the marks change in number. */
   let sliceEdits = $state<{ count: number; list: { name?: string; tags?: Set<string> }[] }>({ count: 0, list: [] });
-  let tab = $state<string>('edit');
-  /** The hull's control point chosen (`p:<i>` a point, `s:<section>` or `e:<section>` an edge): its level in the Edit tab. */
+  /** The hull's control point chosen (`p:<i>` a point, `s:<section>` or `e:<section>` an edge): its level on its slice's card. */
   let chosen = $state<string | undefined>(undefined);
   const point = $derived(chosen?.startsWith('p:') ? Number(chosen.slice(2)) : undefined);
   /** The edge chosen, by its section. */
@@ -215,6 +213,12 @@
     const [kind, n] = chosen?.split(':') ?? [];
     return kind === 's' || kind === 'e' ? { index: Number(n), which: kind === 's' ? ('start' as const) : ('end' as const) } : undefined;
   });
+  /** The card showing every step it could take, in place of its own (decision 118). */
+  let moreFor = $state<number | undefined>(undefined);
+  /** Steps shown on a card before they do anything, so their fields can be set: the trim, the gain. */
+  let opened = $state<Set<string>>(new Set());
+  /** The step whose fields are unfolded on its card (`<section>:<step>`): one at a time, so a card stays short. */
+  let editing = $state<string | undefined>(undefined);
   /** The markers shown on the waveform, and whether its pitches cast their shade. */
   let marking = $state<Set<MarkerKind>>(new Set(['peak', 'clip']));
   let shade = $state(pictures.byPitch);
@@ -223,6 +227,7 @@
   /** The picture under the waveform: the take's spectrogram or scalogram, the spectrum of what plays, or the harmonograph. */
   let under = $state<'spectrogram' | 'scalogram' | 'spectrum' | 'harmonograph' | 'sides' | 'none'>(settings.get('editor-picture') as 'spectrogram');
   let tap = $state.raw(playbackTap());
+  /** The one slice's title, while there is one: what New names it. */
   let title = $state('');
   /** A bounce's rate, when it resamples (decision 029): 0 keeps the file's own. */
   let resampleTo = $state(0);
@@ -230,7 +235,7 @@
   let depth = $state<Depth>('float32');
   /** How an edit is kept: as a recipe over the same file, or bounced into a file (decision 075). */
   let keep = $state<'recipe' | 'bounce'>('recipe');
-  /** The effect being rendered to be heard. */
+  /** What plays being made ready, said once it takes long enough to be noticed. */
   let rendering = $state(false);
   /** Whether the whole editor is open in its sheet; on the page it is a small picture and its play. */
   let open = $state(false);
@@ -283,19 +288,21 @@
     drawn = true;
     performance.mark('cell-universe:waveform', { detail: page.name });
   };
+  /** The recipe's channels and pan alone: the draft a page opens with. */
+  const channelsOf = (r: Recipe): Recipe => ({ ...(r.channels !== undefined ? { channels: r.channels } : {}), ...(r.pan !== undefined ? { pan: r.pan } : {}) });
   $effect.pre(() => {
     drawn = false;
     const n = untrack(() => decoded?.frames ?? page.frames ?? 1);
-    const { start: _s, end: _e, fadeIn: _i, fadeOut: _o, envelope: _v, ...others } = page.recipe;
-    draft = others;
+    draft = channelsOf(page.recipe);
     sections = untrack(() => seededSections(page.name, page.recipe, n)) ?? sectionsOf(page.recipe, n);
     points = pointsOf(page.recipe, n);
     selected = undefined;
     sliceEdits = { count: 0, list: [] };
     resampleTo = 0;
     keep = 'recipe';
-    tab = 'edit';
     chosen = undefined;
+    moreFor = undefined;
+    opened = new Set();
     view = [0, (decoded?.frames ?? 1) / (decoded?.rate ?? 48000)];
     title = `${page.title} edit`;
   });
@@ -307,7 +314,7 @@
   const trim = $derived<[number, number]>(trimOf(sections, frames) ?? [0, frames]);
   const start = $derived(trim[0]);
   const end = $derived(trim[1]);
-  /** The draft as the sections and the hull make it: its trim, its envelope and, while one section is on, its fades. */
+  /** The draft as the sections and the hull make it: its trim, its envelope and, while one section is on, its fades and own edits. */
   const edited = $derived(editedRecipe(draft, sections, points, frames));
   /** A recipe as it changes the sound: no edit that does nothing, its effect in order. */
   const plain = (r: Recipe): Recipe => {
@@ -319,39 +326,15 @@
   const dirty = $derived(!same(edited, page.recipe));
   /** Each edit that differs from the page's recipe, before and after, in words. */
   const changes = $derived(recipeChanges(page.recipe, edited, frames, rate));
+  const changed = $derived(new Set(changes.map((c) => c.key)));
   const tenth = (db: number) => Math.round(db * 10) / 10;
-  /** The edges of the sections that are on as a recipe has them: silent where it fades (one slice alone), else its level. */
-  function edgesOf(r: Recipe, s: Sections): Sections {
-    const env = r.envelope ?? [];
-    const on = onSpans(s, frames);
-    const one = on.length === 1;
-    for (const p of on) {
-      s = setEdge(s, p.index, 'start', (one ? r.fadeIn : p.startDb === SILENT) ? SILENT : tenth(envelopeAt(env, p.from)));
-      s = setEdge(s, p.index, 'end', (one ? r.fadeOut : p.endDb === SILENT) ? SILENT : tenth(envelopeAt(env, p.to - 1)));
-    }
-    return s;
-  }
-  /** An edit put back as kept: the trim and the hull through the sections and points, the rest on the draft. */
-  function revert(key: string) {
-    const r = revertChange(edited, page.recipe, key);
-    const { start: a, end: b, fadeIn: _i, fadeOut: _o, envelope: _v, ...others } = r;
-    draft = others;
-    let s = trimmed(sections, frames, a ?? 0, Math.min(b ?? frames, frames));
-    if (key === 'envelope' || key === 'fadeIn' || key === 'fadeOut') {
-      s = edgesOf(r, s);
-      points = pointsOf(r, frames);
-    }
-    sections = s;
-    chosen = undefined;
-  }
   function resetAll() {
-    const { start: _s, end: _e, fadeIn: _i, fadeOut: _o, envelope: _v, ...others } = page.recipe;
-    draft = others;
+    draft = channelsOf(page.recipe);
     sections = sectionsOf(page.recipe, frames);
     points = pointsOf(page.recipe, frames);
     chosen = undefined;
+    opened = new Set();
   }
-  const changed = $derived(new Set(changes.map((c) => c.key)));
   // The selection's pitch, for the harmonograph's fork across; worked out only while the harmonograph shows.
   const pitch = $derived(under === 'harmonograph' && decoded ? selectionPitch(decoded.mono, rate, start, end) : undefined);
   /** The recording's markers, found a stretch at a time once the sheet is open and the kinds rest (decision 084). */
@@ -388,7 +371,6 @@
     else if (m.to !== undefined && m.kind !== 'dc') zoomTo(m.at, m.to);
     else if (m.kind !== 'dc') zoomTo(Math.max(0, m.at - Math.round(rate * 0.025)), Math.min(frames, m.at + Math.round(rate * 0.025)));
   }
-  const set = (patch: Partial<Recipe>) => (draft = { ...draft, ...patch });
   /** The sections where they fall in seconds, as the layers take them. */
   const spansSec = $derived(spans.map((p) => ({ ...p, from: p.from / rate, to: p.to / rate })));
   const marksSec = $derived(sections.marks.map((m) => m / rate));
@@ -396,13 +378,19 @@
   // --- the hull (decision 104) ---
   /** The hull as a recipe keeps it: one envelope and each slice's fades. */
   const compiled = $derived(compileHull(sections, points, frames));
-  const hullSlices = $derived(compiled.slices.map((p) => ({ from: p.from / rate, to: p.to / rate, fadeIn: p.fadeIn / rate, fadeOut: p.fadeOut / rate })));
+  const hullSlices = $derived(
+    compiled.slices.map((p) => {
+      const o = sections.parts[p.index]?.own;
+      return { from: p.from / rate, to: p.to / rate, fadeIn: p.fadeIn / rate, fadeOut: p.fadeOut / rate, gain: o?.gain, inCurve: o?.fadeInCurve, outCurve: o?.fadeOutCurve };
+    }),
+  );
   const hullEnvelope = $derived(compiled.envelope.map((p) => ({ ...p, at: p.at / rate })));
   /** The hull's level at a frame, dB without the gain: what a chop made there starts and ends at. */
   const levelOf = (f: number) => tenth(envelopeAt(compiled.envelope, f));
-  const gain = $derived(draft.gain ?? 0);
-  /** A level kept as it is shown, the gain on top; silence as itself. */
-  const shownOf = (db: number) => (db === SILENT ? -Infinity : db + gain);
+  /** A slice's own gain, by its section. */
+  const gainOf = (index: number) => sections.parts[index]?.own?.gain ?? 0;
+  /** A level kept as it is shown, its slice's gain on top; silence as itself. */
+  const shownOf = (db: number, g: number) => (db === SILENT ? -Infinity : db + g);
   /** The section a point lies inside, between its edges. */
   const spanOf = (f: number) => ons.find((p) => f > p.from && f < p.to - 1);
   /** Every control point as the layer takes it: each slice's two edges, hidden at full beside a neighbour at full, and the points between. */
@@ -410,17 +398,21 @@
     const full = (db: number) => Math.abs(db) < 0.05;
     const out: HullHandle[] = [];
     for (const p of ons) {
+      const g = gainOf(p.index);
       const { inner, startDb, endDb } = hullOfSpan(p, points);
-      const a = shownOf(startDb);
-      const b = shownOf(endDb);
-      const next = inner[0] ? shownOf(inner[0].db) : b;
-      const prev = inner.length ? shownOf(inner.at(-1)!.db) : a;
+      const a = shownOf(startDb, g);
+      const b = shownOf(endDb, g);
+      const next = inner[0] ? shownOf(inner[0].db, g) : b;
+      const prev = inner.length ? shownOf(inner.at(-1)!.db, g) : a;
       const sKey = `s:${p.index}`;
       const eKey = `e:${p.index}`;
       out.push({ key: sKey, at: sec(p.from), db: a, edge: 'start', hidden: chosen !== sKey && full(a) && full(next) });
       out.push({ key: eKey, at: sec(p.to), db: b, edge: 'end', hidden: chosen !== eKey && full(b) && full(prev) });
     }
-    points.forEach((q, i) => spanOf(q.at) && out.push({ key: `p:${i}`, at: sec(q.at), db: shownOf(q.db) }));
+    points.forEach((q, i) => {
+      const p = spanOf(q.at);
+      if (p) out.push({ key: `p:${i}`, at: sec(q.at), db: shownOf(q.db, gainOf(p.index)) });
+    });
     return out;
   });
   const clampDb = (db: number) => Math.min(24, Math.max(-120, tenth(db)));
@@ -428,14 +420,14 @@
   function hullMove(key: string, t: number, db: number) {
     const [kind, n] = key.split(':');
     const i = Number(n);
-    if (kind === 's' || kind === 'e') return void (sections = setEdge(sections, i, kind === 's' ? 'start' : 'end', db === -Infinity ? SILENT : clampDb(db - gain)));
+    if (kind === 's' || kind === 'e') return void (sections = setEdge(sections, i, kind === 's' ? 'start' : 'end', db === -Infinity ? SILENT : clampDb(db - gainOf(i))));
     const q = points[i];
     const p = q && spanOf(q.at);
     if (!q || !p) return;
     const lo = Math.max(p.from, points[i - 1]?.at ?? 0) + 1;
     const hi = Math.min(p.to - 1, points[i + 1]?.at ?? frames) - 1;
     const f = Math.min(hi, Math.max(lo, frameOf(t)));
-    points = points.map((x, k) => (k === i ? { ...x, at: f, db: db === -Infinity ? -120 : clampDb(db - gain) } : x));
+    points = points.map((x, k) => (k === i ? { ...x, at: f, db: db === -Infinity ? -120 : clampDb(db - gainOf(p.index)) } : x));
   }
   /** Once a hand lets go: a point on top of another, or on the line between its neighbours, let go. */
   function tidy() {
@@ -460,7 +452,16 @@
     if (!t) return;
     sections = t.sections;
     points = t.points;
-    chosen = `p:${t.points.findIndex((p) => p.at === t.chosen)}`;
+    chooseHull(`p:${t.points.findIndex((p) => p.at === t.chosen)}`);
+  }
+  /** A control point chosen: its slice chosen with it, so its card shows its level. */
+  function chooseHull(k: string | undefined) {
+    chosen = k;
+    if (!k) return;
+    const [kind, n] = k.split(':');
+    const f = kind === 'p' ? points[Number(n)]?.at : spans[Number(n)]?.from;
+    const i = f === undefined ? -1 : ons.findIndex((q) => f >= q.from && f < q.to);
+    if (i >= 0) selected = i;
   }
   /** The control points on the level rail: each edge shown and each point between. */
   const railPoints = $derived<RailPoint[]>(
@@ -480,14 +481,13 @@
   let levelledTake = $state.raw<typeof take>(null);
   $effect(() => {
     const d = decoded;
-    const g = gain;
     const rs = sliceRecipes(draft, sections, points, frames);
-    const flatNow = !g && rs.every((r) => !r.fadeIn && !r.fadeOut && !r.envelope?.length);
+    const flatNow = rs.every((r) => !r.gain && !r.fadeIn && !r.fadeOut && !r.envelope?.length);
     if (!d || flatNow) return void (levelledTake = null);
     // its peaks made with it, so a long take draws from blocks as the take does (#27), not from a pass over every frame
     const t = setTimeout(
       () => {
-        const mono = levelled(d.mono, rs, g);
+        const mono = levelled(d.mono, rs);
         levelledTake = { channels: [mono], sampleRate: d.rate, peaks: [takePeaks(peaksOf(mono, d.rate), d.frames, d.rate)] };
       },
       Math.min(400, 120 + d.frames / 2e5),
@@ -508,24 +508,16 @@
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const t = view[0] + ((e.clientX - r.left) / r.width) * (view[1] - view[0]);
     const f = frameOf(t);
-    const k = slicesNow.findIndex((q) => f >= q.from && f < q.to);
+    const k = ons.findIndex((q) => f >= q.from && f < q.to);
     // while it plays, a tap moves the playhead there: within what plays at once, on another slice by playing it from there
     if (at !== undefined && playback.playing(playKey)) {
       if (seek(t)) return void (k >= 0 && (selected = k));
-      if (k >= 0) return hearSlice(k, sec(f - slicesNow[k]!.from));
-      if (!chopped && f >= start && f < end && !edited.reverse) return void hear(edited, sec(f - start));
+      if (k >= 0) return hearSlice(k, sec(f - ons[k]!.from));
     }
     selected = k < 0 ? undefined : k;
   }
   const CURVE_NAMES: Record<Curve, string> = { linear: 'Linear', power: 'Equal power', exp: 'Exponential', log: 'Logarithmic', s: 'S-curve', hold: 'Hold' };
   const MARK_NAMES: Record<MarkerKind, string> = { peak: 'Peak', clip: 'Clipping', silence: 'Silence', onset: 'Hits', dc: 'DC offset' };
-  /** One parameter of the effect set, or taken off (`undefined`); the effect gone with its last. */
-  function setEffect(key: string, value: number | undefined) {
-    const { [key]: _, ...rest } = draft.effect ?? {};
-    const e = effectClamped(value === undefined ? rest : { ...rest, [key]: value });
-    const { effect: _e, ...others } = draft;
-    draft = e ? { ...others, effect: e } : others;
-  }
   // a frequency's slider moves by octaves: its place 0–1000 along the log of the range
   const logOf = (p: (typeof EFFECTS)[number], v: number) => Math.round((Math.log(v / p.min) / Math.log(p.max / p.min)) * 1000);
   const ofLog = (p: (typeof EFFECTS)[number], x: number) => Math.round(p.min * (p.max / p.min) ** (x / 1000));
@@ -537,9 +529,14 @@
   const frameOf = (s: number) => Math.round(s * rate);
   /** A time as the picture's labels say it: ms under ten seconds, else seconds. */
   const stamp = (s: number) => (Math.abs(s) < 10 ? `${(s * 1000).toFixed(1)} ms` : `${s.toFixed(3)} s`);
+  /** A length as a card says it. */
+  const lengthSaid = (f: number) => (f >= rate ? `${(f / rate).toFixed(2)} s` : `${Math.round((f / rate) * 1000)} ms`);
 
-  // the playhead while something plays: where in this recording it is
+  // the playhead while something plays: where in this recording it is; from the tap that plays until the sound starts,
+  // where it will start, so a tap is answered in the frame it lands in
   let at = $state<number | undefined>(undefined);
+  let pendingAt = $state<number | undefined>(undefined);
+  const headAt = $derived(at ?? pendingAt);
   onMount(() => {
     let raf = 0;
     const tick = () => {
@@ -553,66 +550,85 @@
 
   // numbers shown in ms, kept in frames
   const ms = (f: number | undefined) => Math.round(((f ?? 0) / rate) * 10000) / 10;
-  const toFrames = (v: string) => Math.max(0, Math.round((Number(v) / 1000) * rate));
+  const toFrames = (v: number) => Math.max(0, Math.round((v / 1000) * rate));
   const length = $derived(((end - start) / rate).toFixed(3));
 
-  // --- the slices (decisions 082 and 100) ---
-  /** What each slice gets on top of the edit: normalised, and a fade at least a de-click's (2 ms in, 8 ms out). */
-  const each = $derived<Recipe>({
-    ...(eachNormalise ? { normalise: true } : {}),
-    ...(eachDeclick ? { fadeIn: Math.round(rate * 0.002), fadeOut: Math.round(rate * 0.008) } : {}),
-  });
-  /** Each section that is on a slice, while more than one is. */
-  const slicesNow = $derived(chopped ? ons : []);
-  const recipes = $derived(chopped ? sliceRecipes(draft, sections, points, frames, each) : []);
+  // --- the slices (decisions 082, 100 and 118): every section that is on a card, the one slice too ---
+  /** Each card's recipe: the edit while one section is on, each slice's own while more are. */
+  const recipes = $derived(chopped ? sliceRecipes(draft, sections, points, frames) : ons.length ? [edited] : []);
   /** The slices' stretches, frames. */
-  const ranges = $derived(slicesNow.map((p) => [p.from, p.to] as const));
-  const rangesKey = $derived(ranges.map(([a, b]) => `${a}-${b}`).join(','));
-  /** What each slice sounds like, measured once the marks rest a moment. */
-  let infos = $state.raw<{ key: string; list: SliceInfo[] }>({ key: '', list: [] });
+  const ranges = $derived(ons.map((p) => [p.from, p.to] as const));
+  const rangesKey = $derived(`${sensitivity}:${ranges.map(([a, b]) => `${a}-${b}`).join(',')}`);
+  /** What each slice is, measured once the marks rest a moment: its sound, its hits, where it sounds and whether its ends click. */
+  interface Measured {
+    readonly info?: SliceInfo | undefined;
+    readonly hits: readonly number[];
+    readonly sounding: readonly [number, number];
+    readonly clicks: boolean;
+  }
+  let infos = $state.raw<{ key: string; list: Measured[] }>({ key: '', list: [] });
   $effect(() => {
     const key = rangesKey;
     const mono = decoded?.mono;
     const r = rate;
     const list = ranges;
-    if (!mono || !key || infos.key === key) return;
-    const t = setTimeout(() => (infos = { key, list: list.length <= 128 ? list.map(([a, b]) => sliceInfo(mono, r, a, b)) : [] }), 180);
-    return () => clearTimeout(t);
+    const s = sensitivity;
+    // measured only while the sheet is open (the small editor shows no card), a slice a task so none holds the page up,
+    // and none longer than 20 s, which the page's own features (measured in a worker) speak for
+    if (!open || !mono || !list.length || infos.key === key) return;
+    if (list.length > 128) return void (infos = { key, list: [] });
+    const gap = Math.round(r * 0.03);
+    const out: Measured[] = [];
+    let timer = setTimeout(function next() {
+      const [a, b] = list[out.length]!;
+      const long = b - a > r * 20;
+      out.push({
+        info: long ? undefined : sliceInfo(mono, r, a, b),
+        hits: long ? [] : onsets(mono, r, a, b, s).filter((f) => f > a + gap && f < b - gap),
+        sounding: long ? [a, b] : soundingSpan(mono, r, a, b),
+        clicks: Math.abs(mono[a] ?? 0) > 0.02 || Math.abs(mono[b - 1] ?? 0) > 0.02,
+      });
+      if (out.length < list.length) timer = setTimeout(next, 0);
+      else infos = { key, list: out };
+    }, 180);
+    return () => clearTimeout(timer);
   });
-  const sliceInfos = $derived(infos.key === rangesKey ? infos.list : []);
+  const measured = $derived(infos.key === rangesKey ? infos.list : []);
   /** The person's word on each section's slice, while the sections are as many as when it was said. */
   const edits = $derived(sliceEdits.count === sections.parts.length ? sliceEdits.list : []);
   function editSlice(i: number, patch: { name?: string; tags?: Set<string> }) {
-    const k = slicesNow[i]?.index;
+    const k = ons[i]?.index;
     if (k === undefined) return;
+    if (!chopped && patch.name !== undefined) title = patch.name;
     const list = sliceEdits.count === sections.parts.length ? [...sliceEdits.list] : [];
     list[k] = { ...list[k], ...patch };
     sliceEdits = { count: sections.parts.length, list };
   }
-  /** What slices are named from: the title, or the recording's own while the title is still the one suggested. */
+  /** What slices are named from: the recording's title, or the one slice's while it was renamed. */
   const base = $derived(title.trim() === `${page.title} edit` ? page.title : title.trim() || page.title);
   const madeNames = $derived(
     sliceTitles(
       base,
-      ranges.map((_, i) => (smartNames ? sliceInfos[i] : undefined)),
+      ranges.map((_, i) => (smartNames ? measured[i]?.info : undefined)),
     ),
   );
   const legend = $derived(
-    slicesNow.map((p, i) => {
-      const made = madeNames[i]!;
-      const info = sliceInfos[i];
+    ons.map((p, i) => {
+      const made = chopped ? madeNames[i]! : `${page.title} edit`;
+      const info = measured[i]?.info;
       const e = edits[p.index];
       return {
         key: p.index,
         seconds: (p.to - p.from) / rate,
         made,
-        name: e?.name?.trim() || made,
+        name: chopped ? e?.name?.trim() || made : title,
+        placeholder: made,
         info,
         tags: e?.tags ?? new Set((info?.tags ?? []).map((t) => t.tag).filter(ticked)),
       };
     }),
   );
-  /** The slices New makes: each its recipe, its title and its ticked tags. */
+  /** The slices Keep all makes: each its recipe, its title and its ticked tags. */
   const parts = $derived<NamedSlice[]>(legend.map((s, i) => ({ recipe: recipes[i]!, title: s.name, tags: [...s.tags] })));
   /** The strip's cells: each section, a slice numbered and named or dead. */
   const cells = $derived.by(() => {
@@ -621,20 +637,26 @@
   });
   $effect.pre(() => {
     if (selected !== undefined && selected >= ranges.length) selected = ranges.length ? ranges.length - 1 : undefined;
+    if (moreFor !== undefined && moreFor >= ranges.length) moreFor = undefined;
   });
-  const selectedSpan = $derived(selected !== undefined ? slicesNow[selected] : undefined);
+  /** The slice chosen, outlined on the pictures while there are more than one. */
+  const selectedSpan = $derived(chopped && selected !== undefined ? ons[selected] : undefined);
+  /** The card a step without a slice of its own acts on: the one chosen, else the first. */
+  const current = $derived(selected ?? 0);
   // while it plays, the slice under the playhead is the one chosen, as the playhead crosses into it; chosen by hand
   // meanwhile, it stays until the playhead crosses into another
   let under_: number | undefined;
   $effect(() => {
     const f = at === undefined ? undefined : frameOf(at);
-    const k = f === undefined ? -1 : slicesNow.findIndex((q) => f >= q.from && f < q.to);
+    const k = f === undefined ? -1 : ons.findIndex((q) => f >= q.from && f < q.to);
     if (k < 0 || k === under_) return void (under_ = k < 0 ? undefined : k);
     under_ = k;
     untrack(() => selected !== k && (selected = k));
   });
+  /** Where each slice lies across the view, 0 to 1: its card leans under it. */
+  const cardSpans = $derived(ons.map((p) => [(sec(p.from) - view[0]) / (view[1] - view[0]), (sec(p.to) - view[0]) / (view[1] - view[0])] as const));
 
-  // the marks (decision 100): made on the time rail, by the chop menu, by C; each taken off by its ×
+  // the marks (decision 100): made on the time rail, by a card's chop, by C; each taken off by its ×
   /** A tap on the time rail (decision 110): a trim near the trim's ends, a chop between, as the level rail fades and ducks. */
   const mark = (at: number) => (sections = timeTap(sections, frames, frameOf(at), levelOf(frameOf(at))));
   /** A mark at the playhead while it plays, else mid-view. */
@@ -648,19 +670,25 @@
     const p = f !== undefined ? spans.find((q) => f >= q.from && f < q.to) : selectedSpan;
     if (p) sections = toggle(sections, p.index);
   }
-  /** The trim kept with its outer edges, no chop inside it. */
+  /** The trim kept with its outer edges and the first slice's own edits, no chop inside it. */
   function unchopped(): Sections {
     let s = trimmed(whole, frames, start, end);
     const k = s.parts.findIndex((p) => p.on);
     const [first, last] = [ons[0], ons.at(-1)];
     if (first?.startDb !== undefined) s = setEdge(s, k, 'start', first.startDb);
     if (last?.endDb !== undefined) s = setEdge(s, k, 'end', last.endDb);
-    return s;
+    return first?.own ? withOwn(s, k, first.own) : s;
   }
   /** The trim kept, its inside chopped anew at frames, every section on, each chop at the hull's level there. */
   const rechop = (at: readonly number[]) => (sections = at.reduce((s, f) => addMark(s, frames, f, undefined, levelOf(f)), unchopped()));
-  const evenly = (n: number) => rechop(evenCuts(start, end, n));
   const atHits = () => decoded && rechop(onsets(decoded.mono, rate, start, end, sensitivity));
+  /** One slice chopped at frames inside it, each new slice keeping its own edits. */
+  function chopSlice(i: number, at: readonly number[]) {
+    const p = ons[i];
+    if (!p) return;
+    sections = at.filter((f) => f > p.from && f < p.to).reduce((s, f) => addMark(s, frames, f, undefined, levelOf(f)), sections);
+    selected = i;
+  }
   function snapped() {
     if (!decoded) return;
     const reach = Math.round(rate * 0.005);
@@ -678,19 +706,55 @@
     }
     sections = s;
   }
-  /** The trim set to where the recording sounds. */
-  function trimSilence() {
-    if (!decoded) return;
-    const [a, b] = soundingSpan(decoded.mono, rate, 0, frames);
-    sections = trimmed(sections, frames, a, b);
+  /** One slice's silence before and after its sound left out: the trim while it is the only one, dead sections while more are. */
+  function trimSilence(i: number) {
+    const p = ons[i];
+    if (!decoded || !p) return;
+    const [a, b] = measured[i]?.sounding ?? soundingSpan(decoded.mono, rate, p.from, p.to);
+    sections = chopped ? keepWithin(sections, frames, p.index, a, b) : trimmed(sections, frames, a, b);
   }
   /** Every chop taken off, the trim kept. */
   const clearChops = () => ((sections = unchopped()), (selected = undefined));
+  /** A slice's own edits changed (decision 118). */
+  const setOwn = (i: number, patch: Partial<Record<keyof SliceOwn, unknown>>) => {
+    const p = ons[i];
+    if (p) sections = withOwn(sections, p.index, patch);
+  };
+  /** Every slice's own edits changed alike. */
+  const setEach = (patch: Partial<Record<keyof SliceOwn, unknown>>) => (sections = ons.reduce((s, p) => withOwn(s, p.index, patch), sections));
+  /** A de-click: at least 2 ms in and 8 ms out. */
+  const declick = $derived([Math.round(rate * 0.002), Math.round(rate * 0.008)] as const);
+  /** One parameter of a slice's effect set, or taken off (`undefined`); the effect gone with its last. */
+  function setEffect(i: number, key: string, value: number | undefined) {
+    const own = ons[i]?.own;
+    const { [key]: _, ...rest } = own?.effect ?? {};
+    setOwn(i, { effect: effectClamped(value === undefined ? rest : { ...rest, [key]: value }) });
+  }
+  /** A fade made on a slice as the level rail's tap near its end makes one: its edge silent, its knee a tenth in, at most 50 ms. */
+  function fadeSlice(i: number, side: 'start' | 'end') {
+    const p = ons[i];
+    if (!p) return;
+    const k = Math.max(1, Math.min(Math.round((p.to - p.from) * 0.1), Math.round(rate * 0.05)));
+    const t = hullTap(sections, points, frames, side === 'start' ? p.from + k : p.to - 1 - k);
+    if (!t) return;
+    sections = t.sections;
+    points = t.points;
+  }
+  /** A slice's fade taken off: its edge back at the hull's level next to it, its knee let go. */
+  function unfade(i: number, side: 'start' | 'end') {
+    const p = ons[i];
+    if (!p) return;
+    const { inner } = hullOfSpan(p, points);
+    const knee = side === 'start' ? inner[0] : inner.at(-1);
+    sections = setEdge(sections, p.index, side, knee ? knee.db : 0);
+    if (knee) points = points.filter((q) => q !== knee);
+    setOwn(i, side === 'start' ? { fadeInCurve: undefined } : { fadeOutCurve: undefined });
+  }
   /** Ready-made ways through: marks found and what each slice gets, in one. */
   const WORKFLOWS: readonly { id: string; label: string; run: () => void }[] = [
-    { id: 'hits', label: 'At hits, normalise each', run: () => (atHits(), snapped(), (eachNormalise = true), (eachDeclick = true)) },
-    { id: 'tight', label: 'At hits, silence dead', run: () => (atHits(), tightened(), (eachDeclick = true)) },
-    { id: 'even16', label: '16 equal, de-clicked', run: () => (evenly(16), snapped(), (eachDeclick = true)) },
+    { id: 'hits', label: 'At hits, normalise each', run: () => (atHits(), snapped(), setEach({ normalise: true, declick })) },
+    { id: 'tight', label: 'At hits, silence dead', run: () => (atHits(), tightened(), setEach({ declick })) },
+    { id: 'even16', label: '16 equal, de-clicked', run: () => (rechop(evenCuts(start, end, 16)), snapped(), setEach({ declick })) },
   ];
 
   function resampling(to: number) {
@@ -707,33 +771,89 @@
     loop = on;
     if (playback.playing(playKey)) playback.setLoop(on);
   }
-  /** A recipe rendered and played from where it starts in the recording; from `offset` s into it when said. */
-  async function hear(recipe: Recipe, offset = 0) {
-    // heard at the rate it will be bounced at, so a resample is heard through its filter; an effect rendered by cells first
-    if (!wav || rendering) return;
-    rendering = !!recipe.effect;
-    // where it plays from, read now: the page may be another by the time it is rendered
-    const from = recipe.reverse ? Number.NaN : sec(recipe.start ?? 0); // reversed, it has no place in the recording's time
-    // and what it is said as, read now too: the editor may be gone once it is rendered
-    const said = { key: playKey, title: page.title, page: page.name, loop, offset };
-    try {
+  /**
+   * What plays made ready ahead of the tap (decision 118): each recipe rendered (an effect by cells) and decoded once,
+   * kept by its recipe and rate while the page is open, so a tap plays it at once.
+   */
+  type Ready = AudioBuffer | { readonly problem: string };
+  let prepared = new Map<string, Promise<Ready>>();
+  $effect.pre(() => {
+    void wav;
+    void pageName;
+    prepared = new Map();
+  });
+  /** The rate a recipe is heard at: the bounce's, so a resample is heard through its filter. */
+  const heardRate = $derived((keep === 'bounce' && resampleTo) || rate);
+  function prepare(recipe: Recipe): Promise<Ready> {
+    const w = wav;
+    if (!w) return Promise.resolve({ problem: 'The file is not read yet' });
+    const to = heardRate;
+    const key = `${to}|${channels}|${recipeKey(recipe)}`;
+    const had = prepared.get(key);
+    if (had) return had;
+    const multi = channels > 1;
+    const made: Promise<Ready> = (async () => {
       // a stereo file heard in stereo, as its bounce would be: folded or a side alone where the bounce says so
-      const to = (keep === 'bounce' && resampleTo) || rate;
-      const r = channels > 1 ? await bouncedThrough(wav, recipe, to, 'float32') : await renderedThrough(wav, recipe, { rate: to });
-      if ('problem' in r) session.problems = [r.problem];
-      else await play(r.wav, from, said);
-    } catch (e) {
-      session.problems = [e instanceof Error ? e.message : String(e)];
+      const r = multi ? await bouncedThrough(w, recipe, to, 'float32') : await renderedThrough(w, recipe, { rate: to });
+      return 'problem' in r ? r : await bufferOf(r.wav);
+    })().catch((e: unknown) => ({ problem: e instanceof Error ? e.message : String(e) }));
+    prepared.set(key, made);
+    if (prepared.size > 32) prepared.delete(prepared.keys().next().value!);
+    return made;
+  }
+  // every card's sound made ready a moment after the edit rests, one at a time, none longer than a minute, no effect
+  // (cells renders those when asked)
+  $effect(() => {
+    const list = recipes;
+    void heardRate;
+    if (!open || !wav) return;
+    const todo = list.filter((r) => !r.effect && (r.end ?? frames) - (r.start ?? 0) <= rate * 60).slice(0, 16);
+    let timer = setTimeout(function next() {
+      const r = todo.shift();
+      if (!r) return;
+      void prepare(r).then(() => (timer = setTimeout(next, 0)));
+    }, 350);
+    return () => clearTimeout(timer);
+  });
+  /** The card whose slice plays. */
+  let playingCard = $state<number | undefined>(undefined);
+  const playingNow = $derived(at !== undefined && playback.playing(playKey) ? playingCard : undefined);
+  let hearing = 0;
+  /** A recipe played from where it starts in the recording, from `offset` s into it when said; its playhead shown at once. */
+  async function hear(recipe: Recipe, offset = 0) {
+    if (!wav) return;
+    const call = ++hearing;
+    void output().context.resume(); // inside the tap, as a browser asks
+    // where it plays from, read now: the page may be another by the time it is ready; reversed, it has no place in the recording's time
+    const from = recipe.reverse ? Number.NaN : sec(recipe.start ?? 0);
+    const said = { key: playKey, title: page.title, page: page.name, loop, offset };
+    pendingAt = Number.isNaN(from) ? undefined : from + offset;
+    const slow = setTimeout(() => call === hearing && (rendering = true), 120);
+    try {
+      const b = await prepare(recipe);
+      if (call !== hearing) return;
+      if ('problem' in b) session.problems = [b.problem];
+      else playBuffer(b, from, said);
     } finally {
-      rendering = false;
+      clearTimeout(slow);
+      if (call === hearing) {
+        rendering = false;
+        pendingAt = undefined;
+      }
     }
   }
-  const hearDraft = () => hear(edited);
   function hearSlice(i: number, offset = 0) {
     const r = recipes[i];
     if (!r) return;
     selected = i;
+    playingCard = i;
     void hear(r, offset);
+  }
+  function halt() {
+    hearing++;
+    pendingAt = undefined;
+    rendering = false;
+    stop();
   }
   const zoomTo = (a: number, b: number) => {
     const pad = Math.round((b - a) * 0.05);
@@ -741,7 +861,7 @@
   };
   const zoomToSelection = () => {
     const r = selected !== undefined ? ranges[selected] : undefined;
-    if (r) zoomTo(r[0], r[1]);
+    if (r && chopped) zoomTo(r[0], r[1]);
     else zoomTo(start, end);
   };
   const fit = () => (view = [0, sec(frames)]);
@@ -750,17 +870,25 @@
   const timed = $derived(under === 'spectrogram' || under === 'scalogram' || (under === 'sides' && !!sidesTake));
   const pinching = $derived({ view: () => view, set: (v: [number, number]) => (view = v), duration: () => sec(frames), narrowest: () => 64 / rate });
 
-  /** What New makes: the edit chopped into its slices, saved as a recipe beside it, or bounced into a file beside it. */
-  function makeNew() {
-    if (!canNew) return;
-    const t = title.trim();
+  /** What New makes of a card: that slice alone, as a recipe beside it or bounced into a file, its name and ticked tags. */
+  function makeNew(i: number = current) {
+    const s = legend[i];
+    const r = recipes[i];
+    if (!s || !r || !canNew(i)) return;
+    const t = s.name.trim();
+    const tags = [...s.tags];
     open = false; // its toast and its Undo on the page
-    if (chopped && keep === 'recipe') chop(page, parts);
-    else if (chopped) chopBounced(page, parts, resampleTo || undefined, depth);
-    else if (keep === 'recipe') saveEdit(page, edited, t);
-    else bounce(page, edited, t, resampleTo || undefined, depth);
+    if (keep === 'recipe') saveEdit(page, r, t, tags);
+    else bounce(page, r, t, resampleTo || undefined, depth, tags);
   }
-  const canNew = $derived(!session.busy && !!title.trim() && ons.length > 0 && (chopped || keep === 'bounce' || dirty));
+  const canNew = (i: number) => !session.busy && !!legend[i]?.name.trim() && (chopped || keep === 'bounce' || dirty);
+  /** Every slice made at once, one change with one Undo. */
+  function keepAll() {
+    if (!chopped || session.busy) return;
+    open = false;
+    if (keep === 'recipe') chop(page, parts);
+    else chopBounced(page, parts, resampleTo || undefined, depth);
+  }
   /** Whether Overwrite would change anything: a recipe that differs, or a file the edit, the rate or the depth makes anew. */
   const overwrites = $derived(!chopped && ons.length > 0 && (keep === 'recipe' ? dirty : dirty || !!resampleTo || BITS[depth] !== page.bits));
   async function overwrite() {
@@ -801,46 +929,156 @@
           : undefined,
   );
 
-  /** What the draft does, in a few words: for the page's small editor and the sheet's foot. */
+  /** What the draft does, in a few words: for the page's small editor. */
   const doing = $derived(
     [
       start > 0 || end < frames ? 'trimmed' : '',
       compiled.slices.some((p) => p.fadeIn || p.fadeOut) ? 'faded' : '',
       compiled.envelope.length ? 'shaped' : '',
-      draft.gain ? dbSaid(draft.gain) : '',
-      draft.reverse ? 'reversed' : '',
-      draft.normalise ? 'normalised' : '',
-      ...EFFECTS.filter((p) => draft.effect?.[p.key] !== undefined).map((p) => p.label.toLowerCase()),
+      ons.some((p) => p.own?.gain) ? 'gain' : '',
+      ons.some((p) => p.own?.reverse) ? 'reversed' : '',
+      ons.some((p) => p.own?.normalise) ? 'normalised' : '',
+      ...EFFECTS.filter((p) => ons.some((q) => q.own?.effect?.[p.key] !== undefined)).map((p) => p.label.toLowerCase()),
       chopped ? `${parts.length} slices` : '',
-      chopped && eachNormalise ? 'each normalised' : '',
     ].filter(Boolean),
   );
-  /** What New would make, in words. */
-  const makes = $derived(
-    chopped
-      ? `${parts.length} ${keep === 'recipe' ? 'recording' : 'file'}${parts.length === 1 ? '' : 's'}${keep === 'recipe' ? ', each a recipe over this file' : `${resampleTo ? ` at ${kHz(resampleTo)}` : ''}, ${DEPTHS[depth]}`}`
-      : keep === 'recipe'
-        ? `a recording beside ${page.title}, its own recipe over this file`
-        : `a file of its own${resampleTo ? ` at ${kHz(resampleTo)}` : ''}, ${DEPTHS[depth]}${outWord ? `, ${outWord}` : ''}`,
-  );
+  /** What New makes of a card, in words. */
+  const makes = (i: number) =>
+    keep === 'recipe'
+      ? `${legend[i]?.name ?? 'a recording'} beside ${page.title}, its own recipe over this file`
+      : `${legend[i]?.name ?? 'a recording'}, a file of its own${resampleTo ? ` at ${kHz(resampleTo)}` : ''}, ${DEPTHS[depth]}${outWord ? `, ${outWord}` : ''}`;
   const overwriteSays = $derived(
-    chopped
-      ? 'Slices make new recordings: one section on to overwrite'
-      : keep === 'recipe'
-        ? `${page.title}'s recipe replaced; its file as it is`
-        : `${page.title}'s file replaced by the edit, ${DEPTHS[depth]}${outWord ? `, ${outWord}` : ''}`,
+    keep === 'recipe' ? `${page.title}'s recipe replaced; its file as it is` : `${page.title}'s file replaced by the edit, ${DEPTHS[depth]}${outWord ? `, ${outWord}` : ''}`,
   );
+
+  // --- each card's steps (decision 118) ---
+  /** A step a slice takes, in the order its recipe applies it: what it is, how it stands, and whether it differs from what is kept. */
+  interface Step {
+    readonly key: string;
+    readonly label: string;
+    readonly value: string;
+    readonly changed: boolean;
+    readonly off?: () => void;
+  }
+  /** The steps of a card's slice. */
+  function stepsOf(i: number): Step[] {
+    const p = ons[i];
+    const r = recipes[i];
+    if (!p || !r) return [];
+    const own = p.own ?? {};
+    const hull = compiled.slices.find((q) => q.index === p.index);
+    const { inner } = hullOfSpan(p, points);
+    const one = !chopped;
+    const ch = (k: string) => one && changed.has(k);
+    const out: Step[] = [];
+    if (channels > 1 && draft.channels !== undefined) out.push({ key: 'channels', label: 'Channels', value: outWord, changed: ch('channels'), off: () => setOut('keep') });
+    if (chopped) out.push({ key: 'span', label: 'Slice', value: `${stamp(sec(p.from))} – ${stamp(sec(p.to))}`, changed: false });
+    else if (p.from > 0 || p.to < frames || opened.has('trim'))
+      out.push({
+        key: 'span',
+        label: 'Trim',
+        value: `${stamp(sec(p.from))} – ${stamp(sec(p.to))}`,
+        changed: ch('start') || ch('end'),
+        off: () => ((sections = trimmed(sections, frames, 0, frames)), toggleOpened('trim', false)),
+      });
+    if (hull?.fadeIn) out.push({ key: 'fadeIn', label: 'Fade in', value: lengthSaid(hull.fadeIn), changed: ch('fadeIn') || ch('fadeInCurve'), off: () => unfade(i, 'start') });
+    if (hull?.fadeOut) out.push({ key: 'fadeOut', label: 'Fade out', value: lengthSaid(hull.fadeOut), changed: ch('fadeOut') || ch('fadeOutCurve'), off: () => unfade(i, 'end') });
+    const ownPoints = inner.filter((q) => !(p.startDb === SILENT && q === inner[0]) && !(p.endDb === SILENT && q === inner.at(-1)));
+    const edgeLevels = [p.startDb, p.endDb].filter((d) => d !== undefined && d !== SILENT && d !== 0).length;
+    if (ownPoints.length || edgeLevels)
+      out.push({
+        key: 'points',
+        label: 'Shape',
+        value: `${ownPoints.length + edgeLevels} point${ownPoints.length + edgeLevels === 1 ? '' : 's'}`,
+        changed: ch('envelope'),
+        off: () => {
+          points = points.filter((q) => !ownPoints.includes(q));
+          let s = sections;
+          if (p.startDb !== SILENT) s = setEdge(s, p.index, 'start', 0);
+          if (p.endDb !== SILENT) s = setEdge(s, p.index, 'end', 0);
+          sections = s;
+          chosen = undefined;
+        },
+      });
+    if (own.declick) out.push({ key: 'declick', label: 'De-click', value: '2 ms in, 8 ms out', changed: false, off: () => setOwn(i, { declick: undefined }) });
+    if (own.gain || opened.has(`gain:${p.index}`))
+      out.push({
+        key: 'gain',
+        label: 'Gain',
+        value: dbSaid(own.gain ?? 0),
+        changed: ch('gain'),
+        off: () => (setOwn(i, { gain: undefined }), toggleOpened(`gain:${p.index}`, false)),
+      });
+    if (own.reverse) out.push({ key: 'reverse', label: 'Reverse', value: 'back to front', changed: ch('reverse'), off: () => setOwn(i, { reverse: undefined }) });
+    if (own.normalise) out.push({ key: 'normalise', label: 'Normalise', value: 'its peak to full', changed: ch('normalise'), off: () => setOwn(i, { normalise: undefined }) });
+    for (const e of EFFECTS) {
+      const v = own.effect?.[e.key];
+      if (v !== undefined) out.push({ key: `effect.${e.key}`, label: e.label, value: shown(e, v), changed: ch(`effect.${e.key}`), off: () => setEffect(i, e.key, undefined) });
+    }
+    return out;
+  }
+  const toggleOpened = (k: string, on: boolean) => {
+    const next = new Set(opened);
+    if (on) next.add(k);
+    else next.delete(k);
+    opened = next;
+  };
+  /** A next step a card suggests: a pill. */
+  interface Offer {
+    readonly key: string;
+    readonly label: string;
+    readonly title: string;
+    readonly run: () => void;
+  }
+  /** The next steps a slice's sound suggests: a chop at its hits or in half, its silence trimmed, fades, a de-click, normalised. */
+  function offersOf(i: number): Offer[] {
+    const p = ons[i];
+    if (!p) return [];
+    const m = measured[i];
+    const own = p.own ?? {};
+    const hull = compiled.slices.find((q) => q.index === p.index);
+    const out: Offer[] = [];
+    const n = p.to - p.from;
+    const hits = m?.hits ?? [];
+    if (hits.length && hits.length <= 15)
+      out.push({
+        key: 'chop',
+        label: `Chop into ${hits.length + 1}`,
+        title: `A chop ahead of each of its ${hits.length} hit${hits.length === 1 ? '' : 's'}`,
+        run: () => chopSlice(i, hits),
+      });
+    else if (n > rate * 0.02) out.push({ key: 'chop', label: 'Chop in half', title: 'A chop in its middle', run: () => chopSlice(i, [p.from + Math.round(n / 2)]) });
+    if (m) {
+      const near = Math.round(rate * 0.01);
+      const lead = m.sounding[0] - p.from > near;
+      const tail = p.to - m.sounding[1] > near;
+      const label = lead && tail ? 'Trim silence' : lead ? 'Trim silent start' : tail ? 'Trim silent end' : '';
+      if (label) out.push({ key: 'trim', label, title: `From ${stamp(sec(m.sounding[0]))} to ${stamp(sec(m.sounding[1]))}, where it sounds`, run: () => trimSilence(i) });
+    }
+    if (!chopped && !(p.from > 0 || p.to < frames) && !opened.has('trim') && !out.some((o) => o.key === 'trim'))
+      out.push({ key: 'trim', label: 'Trim', title: 'Its start and end, set by hand', run: () => (toggleOpened('trim', true), (editing = `${p.index}:span`)) });
+    if (!hull?.fadeIn) out.push({ key: 'fadeIn', label: 'Fade in', title: 'From silence, a tenth of it in, at most 50 ms', run: () => fadeSlice(i, 'start') });
+    if (!hull?.fadeOut) out.push({ key: 'fadeOut', label: 'Fade out', title: 'To silence, over its last tenth, at most 50 ms', run: () => fadeSlice(i, 'end') });
+    if (m?.clicks && !own.declick && !hull?.fadeIn && !hull?.fadeOut)
+      out.push({ key: 'declick', label: 'De-click', title: 'Its ends start and stop loud: a 2 ms fade in and an 8 ms fade out', run: () => setOwn(i, { declick }) });
+    if (!own.normalise) {
+      const peak = m?.info?.peakDb;
+      const lift = peak !== undefined && peak < -1 && peak > -Infinity ? ` +${Math.round(-peak)} dB` : '';
+      out.push({ key: 'normalise', label: `Normalise${lift}`, title: 'Its peak to full scale', run: () => setOwn(i, { normalise: true }) });
+    }
+    return out;
+  }
 
   /** A command by name, from a key now, a MIDI binding later; a value 0 to 1 for a knob's. */
   function run(id: EditorCommandId, value?: number) {
     const v = Math.min(1, Math.max(0, value ?? 0));
     switch (id) {
       case 'play':
-        return at !== undefined ? stop() : selected !== undefined && ranges.length ? hearSlice(selected) : void hearDraft();
+        return at !== undefined ? halt() : hearSlice(current);
       case 'original':
         return wav && void play(wav);
       case 'stop':
-        return stop();
+        return halt();
       case 'slice':
         return hearSlice(value ?? 0);
       case 'slice-next':
@@ -856,13 +1094,13 @@
       case 'zoom':
         return zoomToSelection();
       case 'normalise':
-        return set({ normalise: !draft.normalise });
+        return setOwn(current, { normalise: !ons[current]?.own?.normalise });
       case 'reverse':
-        return set({ reverse: !draft.reverse });
+        return setOwn(current, { reverse: !ons[current]?.own?.reverse });
       case 'new':
         return makeNew();
       case 'gain':
-        return set({ gain: Math.round((-24 + 36 * v) * 2) / 2 });
+        return setOwn(current, { gain: Math.round((-24 + 36 * v) * 2) / 2 });
       case 'start':
         return void (sections = trimmed(sections, frames, Math.min(Math.round(v * frames), end - 1), end));
       case 'end':
@@ -875,6 +1113,15 @@
   });
   /** The channels' menu, open: closed by the suggestion it acts on. */
   let channelsOpen = $state(false);
+  /** A slice's start or end moved from its card: the trim's while it is the only one, else the mark there. */
+  function moveEdge(p: SectionSpan, which: 'from' | 'to', f: number) {
+    if (!chopped) {
+      sections = which === 'from' ? trimmed(sections, frames, Math.min(f, end - 1), end) : trimmed(sections, frames, start, Math.min(frames, Math.max(f, start + 1)));
+      return;
+    }
+    const k = sections.marks.indexOf(which === 'from' ? p.from : p.to);
+    if (k >= 0) sections = moveMark(sections, frames, k, f);
+  }
 </script>
 
 {#if !decoded && peaks}
@@ -887,21 +1134,7 @@
   </div>
 {:else if decoded}
   {#snippet hull(g: Geometry, interactive = false)}
-    <HullLayer
-      {g}
-      slices={hullSlices}
-      envelope={hullEnvelope}
-      {gain}
-      inCurve={draft.fadeInCurve}
-      outCurve={draft.fadeOutCurve}
-      {handles}
-      {interactive}
-      {chosen}
-      onmove={hullMove}
-      onrelease={tidy}
-      onremove={hullRemove}
-      onchoose={(k) => ((chosen = k), k && (tab = 'edit'))}
-    />
+    <HullLayer {g} slices={hullSlices} envelope={hullEnvelope} {handles} {interactive} {chosen} onmove={hullMove} onrelease={tidy} onremove={hullRemove} onchoose={chooseHull} />
   {/snippet}
   {#snippet edit(g: Geometry, labels = false)}
     {#if labels && shade}<HueLayer {g} mono={under === 'sides' ? decoded!.channels[0]! : decoded!.mono} {rate} />{/if}
@@ -917,7 +1150,7 @@
   {/snippet}
   {#snippet waveEdit(g: Geometry)}{@render edit(g, true)}{/snippet}
   {#snippet underEdit(g: Geometry)}
-    <HullLayer {g} slices={hullSlices} envelope={hullEnvelope} {gain} inCurve={draft.fadeInCurve} outCurve={draft.fadeOutCurve} dim />
+    <HullLayer {g} slices={hullSlices} envelope={hullEnvelope} dim />
     {@render edit(g, false)}
   {/snippet}
   {#snippet peekEdit(g: Geometry)}<SectionLayer {g} marks={marksSec} spans={spansSec} />{@render hull(g, false)}{/snippet}
@@ -936,21 +1169,21 @@
   <Expand bind:open label="{page.title}, edited" fill>
     {#snippet peek()}
       <div class="peek-wave">
-        <Waveform take={shownTake!} playhead={at} {view} look={pictures.look} label="{page.title}'s waveform" overlay={peekEdit} onframe={waveDrawn} />
+        <Waveform take={shownTake!} playhead={headAt} {view} look={pictures.look} label="{page.title}'s waveform" overlay={peekEdit} onframe={waveDrawn} />
       </div>
       {#if under === 'spectrogram'}
         <div class="peek-graph">
-          <Spectrograph take={take!} playhead={at} {view} look={pictures.look} colour={pictures.byPitch ? 'pitch' : 'ramp'} label="{page.title}'s spectrogram" />
+          <Spectrograph take={take!} playhead={headAt} {view} look={pictures.look} colour={pictures.byPitch ? 'pitch' : 'ramp'} label="{page.title}'s spectrogram" />
         </div>
       {:else if under === 'scalogram'}
-        <div class="peek-graph"><Scalogram take={take!} playhead={at} {view} look={pictures.look} label="{page.title}'s scalogram" /></div>
+        <div class="peek-graph"><Scalogram take={take!} playhead={headAt} {view} look={pictures.look} label="{page.title}'s scalogram" /></div>
       {/if}
     {/snippet}
     <div class="small-row cell-ui-row">
-      <button class="primary" onclick={hearDraft} disabled={rendering} aria-busy={rendering}>
+      <button class="primary" onclick={() => hearSlice(0)} disabled={rendering} aria-busy={rendering}>
         <Icon name="play" />{rendering ? 'Rendering…' : dirty ? 'The edit' : 'Play'}
       </button>
-      <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
+      <button onclick={halt} aria-label="Stop"><Icon name="stop" /></button>
       <button class="ghost icon" aria-label="Loop" aria-pressed={loop} onclick={() => setLoop(!loop)} title="Loop: what the editor plays comes round at its end">
         <Icon name="loop" />
       </button>
@@ -959,149 +1192,104 @@
       <button class="ghost" onclick={() => (open = true)}>Edit</button>
     </div>
     {#snippet head()}
-      <span class="num soft head-len">{length} s of {(frames / rate).toFixed(3)} s</span>
-      {#if changes.length || chopped}
-        <Pill onclick={() => (tab = 'changes')} title="What would be saved">
-          {changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'}` : ''}{changes.length && chopped ? ' · ' : ''}{chopped
-            ? `${parts.length} slice${parts.length === 1 ? '' : 's'}`
-            : ''}
-        </Pill>
-      {:else}
-        <Pill tone="quiet">Unchanged</Pill>
-      {/if}
+      <!-- the sheet's one row of tools (decision 118): what it holds, the pictures' tools, what plays, and the keeping of every slice at once -->
+      <div class="toolbar">
+        <span class="num soft head-len">{length} s</span>
+        {#if changes.length || chopped}
+          <Pill title={changes.map((c) => `${c.label}: ${c.from} → ${c.to}`).join('\n') || 'What would be saved'}>
+            {changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'}` : ''}{changes.length && chopped ? ' · ' : ''}{chopped ? `${parts.length} slices` : ''}
+          </Pill>
+          {#if changes.length}<button class="ghost icon" onclick={resetAll} aria-label="Reset every change" title="Every change put back as kept"><Icon name="undo" /></button>{/if}
+        {:else}
+          <Pill tone="quiet">Unchanged</Pill>
+        {/if}
+        <span class="sep"></span>
+        <button class="ghost icon" onclick={fit} disabled={fitted} title="The whole recording (F)" aria-label="Fit"><Icon name="fit" /></button>
+        <button class="ghost icon" onclick={zoomToSelection} title="Zoom to the selection, or the slice chosen (Z)" aria-label="Zoom to selection"><Icon name="zoom" /></button>
+        <Popover label="Marks" class="ghost icon" width="16rem" title="What the waveform marks and how it is coloured">
+          {#snippet button()}<Icon name="flag" />{/snippet}
+          <div class="cell-ui-stack">
+            {#each MARKER_KINDS as k (k)}
+              <label class="check {k}">
+                <input
+                  type="checkbox"
+                  checked={marking.has(k)}
+                  onchange={() => {
+                    const next = new Set(marking);
+                    if (!next.delete(k)) next.add(k);
+                    marking = next;
+                  }}
+                /><i></i>{MARK_NAMES[k]}
+                <span class="soft num">{marks.filter((m) => m.kind === k).length || ''}</span>
+              </label>
+            {/each}
+            <label class="check"><input type="checkbox" bind:checked={shade} />Shade by pitch</label>
+          </div>
+          <p class="soft note">Tap a mark: a span or a peak is zoomed to, a hit chopped at. Pitches cast their hue; noise stays grey.</p>
+        </Popover>
+        {#if channels > 1}
+          <Popover label="Channels" class="ghost icon" width="18rem" title={reading ? `Stereo: ${reading.why}` : 'Stereo'} bind:open={channelsOpen}>
+            {#snippet button()}<Icon name="stereo" />{#if suggestion}<Dot tone="look" />{/if}{/snippet}
+            {#if reading}<p class="soft note">{reading.why[0]!.toUpperCase() + reading.why.slice(1)}.</p>{/if}
+            {#if suggestion}<button class="suggest" onclick={() => (suggestion.act(), suggestion.act !== split || (channelsOpen = false))}>
+                <Icon name="sparkle" />{suggestion.say}
+              </button>{/if}
+            {@render outChoice()}
+            {#if channels === 2}
+              <button class="ghost" onclick={split} disabled={session.busy} title="Two recordings beside this one, the left and the right each a mono file">
+                Split into left and right
+              </button>
+              <label class="check">
+                <input type="checkbox" checked={under === 'sides'} onchange={(e) => (under = e.currentTarget.checked ? 'sides' : 'spectrogram')} />Show each side
+              </label>
+            {/if}
+          </Popover>
+        {/if}
+        <Choice
+          label="Under the waveform"
+          bind:value={under}
+          options={[
+            { value: 'spectrogram', label: 'Spectrogram', short: 'Spect.', hint: 'frequency over time' },
+            { value: 'scalogram', label: 'Scalogram', short: 'Scalo.', hint: 'by octaves, sharp in time' },
+            { value: 'spectrum', label: 'Spectrum', short: 'Spectr.', hint: 'of the selection' },
+            { value: 'harmonograph', label: 'Harmonograph', short: 'Harm.', hint: "the selection's pitch, drawn" },
+            ...(channels === 2 ? [{ value: 'sides' as const, label: 'Left and right', short: 'L/R', hint: 'the two sides as lanes' }] : []),
+            { value: 'none', label: 'Waveform alone', short: 'None' },
+          ]}
+        />
+        <span class="sep"></span>
+        {#if wav}<button class="ghost orig" onclick={() => play(wav)} disabled={!dirty && !chopped} title="The original, as kept (O)">Original</button>{/if}
+        <button class="ghost icon" aria-label="Loop" aria-pressed={loop} onclick={() => setLoop(!loop)} title="Loop: what the editor plays comes round at its end">
+          <Icon name="loop" />
+        </button>
+        <span class="keys">
+          <Popover label="Keys" class="ghost icon" title="Keys">
+            {#snippet button()}<Icon name="keyboard" />{/snippet}
+            <KeyList keys={keysOf(EDITOR_COMMANDS)}>
+              Tap the time rail near the trim's ends to trim, between them to chop; tap the level rail near a slice's ends for a fade, between them for a duck. Drag a slice's edges
+              up or down on the waveform, to the foot for a fade, and its points anywhere; drag a mark's line anywhere along it. Tap a slice to choose it. Tap the strip under the
+              pictures to turn a section on or off. Each mark and point has its ×; focused, Delete takes it off and the arrows move it. Each slice's card lists what it does, each
+              step edited or taken off there, and offers what to do next.
+            </KeyList>
+          </Popover>
+        </span>
+        <a class="tune" href="#/settings/editor" title="What a page opens with, and how pictures look" aria-label="The editor's settings"><Icon name="settings" /></a>
+        {#if chopped}
+          <span class="all">
+            <KeepButton
+              disabled={session.busy}
+              onclick={keepAll}
+              title="Every slice made at once, {keep === 'recipe' ? 'each a recipe over this file' : 'each a file of its own'}: one Undo"
+            >
+              Keep all {parts.length}
+            </KeepButton>
+          </span>
+        {/if}
+      </div>
     {/snippet}
     {#snippet large()}
-      <div class="editor sheet-editor">
-        <Workbench live={at !== undefined ? 'live' : 'rest'} label="The sample editor">
-          {#snippet tools()}
-            <div class="seg" role="group" aria-label="Zoom">
-              <button class="ghost" onclick={fit} disabled={fitted} title="The whole recording (F)" aria-label="Fit"><Icon name="fit" /><span class="wide">Fit</span></button>
-              <button class="ghost" onclick={zoomToSelection} title="Zoom to the selection, or the slice chosen (Z)" aria-label="Zoom to selection">
-                <Icon name="zoom" /><span class="wide">Zoom to selection</span>
-              </button>
-            </div>
-            <Popover label="Chop" width="19rem" title="Marks found, and what each slice gets">
-              {#snippet button()}<Icon name="cut" /><span class="wide">Chop</span>{#if chopped}<Count n={ons.length} />{/if}{/snippet}
-              <div class="cell-ui-stack">
-                <div class="cell-ui-row">
-                  <button onclick={atHits} title="A mark ahead of each hit, inside the trim">At hits</button>
-                  <span class="sens" title="Sensitivity: how small a rise counts as a hit">
-                    <Slider min={0} max={1} step="0.05" bind:value={sensitivity} aria-label="Sensitivity" />
-                  </span>
-                </div>
-                <div class="seg" role="group" aria-label="Equal slices">
-                  {#each [2, 4, 8, 16] as n (n)}<button onclick={() => evenly(n)} title="{n} equal slices inside the trim">÷{n}</button>{/each}
-                </div>
-                <div class="cell-ui-row">
-                  <button disabled={!sections.marks.length} onclick={snapped} title="Each mark moved to the nearest zero crossing, so no slice clicks">Snap to zero</button>
-                  <button onclick={tightened} title="The silence before and after each slice's sound made dead">Silence dead</button>
-                  <button disabled={!sections.marks.length} onclick={clearChops} title="Every chop taken off, the trim kept">Clear</button>
-                </div>
-                <p class="soft note">Each slice:</p>
-                <div class="cell-ui-row">
-                  <button class="flag" aria-pressed={eachNormalise} onclick={() => (eachNormalise = !eachNormalise)} title="Each slice normalised on its own">Normalise</button>
-                  <button
-                    class="flag"
-                    aria-pressed={eachDeclick}
-                    onclick={() => (eachDeclick = !eachDeclick)}
-                    title="At least a 2 ms fade in and an 8 ms fade out on each, so none clicks"
-                  >
-                    De-click
-                  </button>
-                  <button
-                    class="flag"
-                    aria-pressed={smartNames}
-                    onclick={() => (smartNames = !smartNames)}
-                    title="Each named from its sound (kick, hat, a note), or numbered alone"
-                  >
-                    Name by sound
-                  </button>
-                </div>
-                <p class="soft note">In one go:</p>
-                <div class="cell-ui-row">
-                  {#each WORKFLOWS as w (w.id)}<button onclick={w.run}>{w.label}</button>{/each}
-                </div>
-              </div>
-            </Popover>
-            <Popover label="Marks" width="16rem" title="What the waveform marks and how it is coloured">
-              {#snippet button()}<Icon name="flag" /><span class="wide">Marks</span><Count n={marks.length} />{/snippet}
-              <div class="cell-ui-stack">
-                {#each MARKER_KINDS as k (k)}
-                  <label class="check {k}">
-                    <input
-                      type="checkbox"
-                      checked={marking.has(k)}
-                      onchange={() => {
-                        const next = new Set(marking);
-                        if (!next.delete(k)) next.add(k);
-                        marking = next;
-                      }}
-                    /><i></i>{MARK_NAMES[k]}
-                    <span class="soft num">{marks.filter((m) => m.kind === k).length || ''}</span>
-                  </label>
-                {/each}
-                <label class="check"><input type="checkbox" bind:checked={shade} />Shade by pitch</label>
-              </div>
-              <p class="soft note">Tap a mark: a span or a peak is zoomed to, a hit chopped at. Pitches cast their hue; noise stays grey.</p>
-            </Popover>
-            {#if channels > 1}
-              <Popover label="Channels" width="18rem" title={reading ? `Stereo: ${reading.why}` : 'Stereo'} bind:open={channelsOpen}>
-                {#snippet button()}
-                  <Icon name="stereo" /><span class="wide">
-                    {outKey === 'keep'
-                      ? channels === 2
-                        ? 'Stereo'
-                        : `${channels} ch`
-                      : outKey === 'mono'
-                        ? 'Mono'
-                        : outKey === 'left'
-                          ? 'Left'
-                          : outKey === 'right'
-                            ? 'Right'
-                            : `Ch ${(draft.channels as readonly number[]).join('+')}`}
-                  </span>{#if suggestion}<Dot tone="look" />{/if}
-                {/snippet}
-                {#if reading}<p class="soft note">{reading.why[0]!.toUpperCase() + reading.why.slice(1)}.</p>{/if}
-                {#if suggestion}<button class="suggest" onclick={() => (suggestion.act(), suggestion.act !== split || (channelsOpen = false))}>
-                    <Icon name="sparkle" />{suggestion.say}
-                  </button>{/if}
-                {@render outChoice()}
-                {#if channels === 2}
-                  <button class="ghost" onclick={split} disabled={session.busy} title="Two recordings beside this one, the left and the right each a mono file">
-                    Split into left and right
-                  </button>
-                  <label class="check">
-                    <input type="checkbox" checked={under === 'sides'} onchange={(e) => (under = e.currentTarget.checked ? 'sides' : 'spectrogram')} />Show each side
-                  </label>
-                {/if}
-              </Popover>
-            {/if}
-            <span data-grow></span>
-            <Choice
-              label="Under the waveform"
-              bind:value={under}
-              options={[
-                { value: 'spectrogram', label: 'Spectrogram', short: 'Spect.', hint: 'frequency over time' },
-                { value: 'scalogram', label: 'Scalogram', short: 'Scalo.', hint: 'by octaves, sharp in time' },
-                { value: 'spectrum', label: 'Spectrum', short: 'Spectr.', hint: 'of the selection' },
-                { value: 'harmonograph', label: 'Harmonograph', short: 'Harm.', hint: "the selection's pitch, drawn" },
-                ...(channels === 2 ? [{ value: 'sides' as const, label: 'Left and right', short: 'L/R', hint: 'the two sides as lanes' }] : []),
-                { value: 'none', label: 'Waveform alone', short: 'None' },
-              ]}
-            />
-            <span class="keys">
-              <Popover label="Keys" class="ghost icon" title="Keys">
-                {#snippet button()}<Icon name="keyboard" />{/snippet}
-                <KeyList keys={keysOf(EDITOR_COMMANDS)}>
-                  Tap the time rail near the trim's ends to trim, between them to chop; tap the level rail near a slice's ends for a fade, between them for a duck. Drag a slice's
-                  edges up or down on the waveform, to the foot for a fade, and its points anywhere; drag a mark's line anywhere along it. Tap a slice to choose it. Tap the strip
-                  under the pictures to turn a section on or off. Each mark and point has its ×; focused, Delete takes it off and the arrows move it.
-                </KeyList>
-              </Popover>
-            </span>
-            <a class="tune" href="#/settings/editor" title="What a page opens with, and how pictures look" aria-label="The editor's settings"><Icon name="settings" /></a>
-          {/snippet}
-
+      <div class="editor sheet-editor" class:timed class:alone={under === 'none'}>
+        <Workbench live={at !== undefined ? 'live' : 'rest'} label="The sample editor" share="var(--stage)">
           {#snippet stage()}
             {#snippet sectionStrip()}
               <div class="rail-row"><SectionStrip {view} sections={cells} selected={selectedSpan?.index} ontoggle={(i) => (sections = toggle(sections, i))} /></div>
@@ -1117,15 +1305,15 @@
                   onadd={hullAt}
                   onmove={railMove}
                   onremove={hullRemove}
-                  onchoose={(k) => (chosen = k)}
+                  onchoose={chooseHull}
                 />
               </div>
               <div class="wave" use:pinch={pinching} onpointerdowncapture={pressed} onpointerupcapture={released}>
                 {#if under === 'sides' && sidesTake}
-                  <Waveform take={sidesTake} channel={0} playhead={at} bind:view look={pictures.look} label="{page.title}'s left" overlay={waveEdit} onframe={waveDrawn} />
+                  <Waveform take={sidesTake} channel={0} playhead={headAt} bind:view look={pictures.look} label="{page.title}'s left" overlay={waveEdit} onframe={waveDrawn} />
                   <span class="side-name" aria-hidden="true">L</span>
                 {:else}
-                  <Waveform take={shownTake!} playhead={at} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={waveEdit} onframe={waveDrawn} />
+                  <Waveform take={shownTake!} playhead={headAt} bind:view look={pictures.look} label="{page.title}'s waveform" overlay={waveEdit} onframe={waveDrawn} />
                 {/if}
               </div>
               <div class="rail-row">
@@ -1143,14 +1331,14 @@
               {#if !timed}{@render sectionStrip()}{/if}
               {#if under === 'sides' && sidesTake}
                 <div class="graph" use:pinch={pinching} onpointerdowncapture={pressed} onpointerupcapture={released}>
-                  <Waveform take={sidesTake} channel={1} playhead={at} bind:view look={pictures.look} label="{page.title}'s right" overlay={underEdit} />
+                  <Waveform take={sidesTake} channel={1} playhead={headAt} bind:view look={pictures.look} label="{page.title}'s right" overlay={underEdit} />
                   <span class="side-name" aria-hidden="true">R</span>
                 </div>
               {:else if under === 'spectrogram'}
                 <div class="graph" use:pinch={pinching} onpointerdowncapture={pressed} onpointerupcapture={released}>
                   <Spectrograph
                     take={take!}
-                    playhead={at}
+                    playhead={headAt}
                     bind:view
                     look={pictures.look}
                     colour={pictures.byPitch ? 'pitch' : 'ramp'}
@@ -1160,7 +1348,7 @@
                 </div>
               {:else if under === 'scalogram'}
                 <div class="graph" use:pinch={pinching} onpointerdowncapture={pressed} onpointerupcapture={released}>
-                  <Scalogram take={take!} playhead={at} bind:view look={pictures.look} label="{page.title}'s scalogram" overlay={underEdit} />
+                  <Scalogram take={take!} playhead={headAt} bind:view look={pictures.look} label="{page.title}'s scalogram" overlay={underEdit} />
                 </div>
               {:else if under === 'spectrum'}
                 <div class="graph">
@@ -1210,302 +1398,278 @@
           {/snippet}
 
           {#snippet strip()}
-            <!-- a fixed room, so a first chop never moves the rails under the finger -->
-            <div class="cards-room">
-              {#if ranges.length}
-                <SliceCards
-                  slices={legend}
-                  {selected}
-                  onplay={hearSlice}
-                  onchoose={(i) => (selected = i)}
-                  onname={(i, name) => editSlice(i, { name })}
-                  ontag={(i, t) => {
-                    const tags = new Set(legend[i]!.tags);
-                    if (!tags.delete(t)) tags.add(t);
-                    editSlice(i, { tags });
-                  }}
-                  onoff={(i) => {
-                    const k = slicesNow[i]?.index;
-                    if (k !== undefined) sections = toggle(sections, k);
-                  }}
-                />
-              {:else}
-                <p class="soft note room-hint">
-                  {ons.length ? 'One slice: chop it on the time rail and each slice gets a card here.' : 'Every section is dead: tap one on the strip to make it a slice.'}
-                </p>
-              {/if}
-            </div>
-          {/snippet}
-
-          {#snippet panel()}
-            <Tabs
-              label="The editor's panels"
-              bind:value={tab}
-              height="var(--pane)"
-              tabs={[
-                { id: 'edit', label: 'Edit' },
-                { id: 'effect', label: 'Effect', count: draft.effect ? Object.keys(draft.effect).length : 0 },
-                { id: 'changes', label: 'Changes', count: changes.length, hot: true },
-              ]}
-            >
-              {#snippet children(t)}
-                {#if t === 'edit'}
-                  <div class="params cell-ui-grid">
-                    <Field name="Start ms" changed={changed.has('start')}>
-                      <NumberField
-                        label="Start ms"
-                        min={0}
-                        step={0.1}
-                        value={ms(start)}
-                        onchange={(v) => (sections = trimmed(sections, frames, Math.min(toFrames(String(v)), end - 1), end))}
-                      />
-                    </Field>
-                    <Field name="End ms" changed={changed.has('end')}>
-                      <NumberField
-                        label="End ms"
-                        min={0}
-                        step={0.1}
-                        value={ms(end)}
-                        onchange={(v) => (sections = trimmed(sections, frames, start, Math.min(frames, Math.max(toFrames(String(v)), start + 1))))}
-                      />
-                    </Field>
-                    <Field name="Fade curves" group span={2} changed={changed.has('fadeInCurve') || changed.has('fadeOutCurve')}>
-                      <div class="cell-ui-row curves">
-                        <select
-                          aria-label="Fade in curve"
-                          value={draft.fadeInCurve ?? 'linear'}
-                          disabled={!compiled.slices.some((p) => p.fadeIn)}
-                          onchange={(e) => set({ fadeInCurve: e.currentTarget.value as Curve })}
-                        >
-                          {#each CURVES as c (c)}<option value={c}>In: {CURVE_NAMES[c]}</option>{/each}
-                        </select>
-                        <select
-                          aria-label="Fade out curve"
-                          value={draft.fadeOutCurve ?? 'linear'}
-                          disabled={!compiled.slices.some((p) => p.fadeOut)}
-                          onchange={(e) => set({ fadeOutCurve: e.currentTarget.value as Curve })}
-                        >
-                          {#each CURVES as c (c)}<option value={c}>Out: {CURVE_NAMES[c]}</option>{/each}
-                        </select>
-                      </div>
-                    </Field>
-                    <Field
-                      name="Hull"
-                      value={railPoints.length ? String(railPoints.length) : undefined}
-                      group
-                      span={2}
-                      changed={changed.has('envelope') || changed.has('fadeIn') || changed.has('fadeOut')}
-                    >
-                      <div class="cell-ui-row points">
-                        {#if point !== undefined && points[point]}
-                          {@const p = points[point]!}
-                          {@const k = point}
-                          <NumberField
-                            label="Point dB"
-                            min={-120}
-                            max={24}
-                            step={0.5}
-                            value={tenth(p.db + gain)}
-                            onchange={(v) => (points = points.map((q, j) => (j === k ? { ...q, db: clampDb(v - gain) } : q)))}
-                          />
-                          <select
-                            aria-label="The curve to this point"
-                            value={p.curve ?? 'linear'}
-                            onchange={(e) => {
-                              const c = e.currentTarget.value as Curve;
-                              points = points.map((q, j) => (j === k ? { at: q.at, db: q.db, ...(c !== 'linear' ? { curve: c } : {}) } : q));
-                            }}
-                          >
-                            {#each CURVES as c (c)}<option value={c}>{CURVE_NAMES[c]}</option>{/each}
-                          </select>
-                        {:else if chosenEdge && sections.parts[chosenEdge.index]}
-                          {@const e = chosenEdge}
-                          {@const db = sections.parts[e.index]![e.which === 'start' ? 'startDb' : 'endDb'] ?? 0}
-                          <NumberField
-                            label="{e.which === 'start' ? 'Start' : 'End'} dB, −120 silent"
-                            min={-120}
-                            max={24}
-                            step={0.5}
-                            value={db === SILENT ? -120 : tenth(db + gain)}
-                            onchange={(v) => (sections = setEdge(sections, e.index, e.which, v <= -120 ? SILENT : clampDb(v - gain)))}
-                          />
-                        {:else}
-                          <span class="soft note">Tap the level rail: a fade near a slice's ends, a duck between.</span>
-                        {/if}
-                        {#if railPoints.length}<button
-                            class="ghost"
-                            onclick={() => {
-                              chosen = undefined;
-                              points = [];
-                              sections = flat(sections);
-                            }}
-                            title="Every fade and level point taken off, every edge at full"
-                          >
-                            Clear
-                          </button>{/if}
-                      </div>
-                    </Field>
-                    <Field name="Gain" value={dbSaid(draft.gain ?? 0)} span={2} changed={changed.has('gain')}>
-                      <Slider min={-24} max={12} step="0.5" value={draft.gain ?? 0} oninput={(v) => set({ gain: v })} ondblclick={() => set({ gain: 0 })} aria-label="Gain" />
-                    </Field>
-                    <Field name="Shape" group span={2}>
-                      <div class="cell-ui-row">
-                        <button class="flag" class:changed={changed.has('reverse')} aria-pressed={!!draft.reverse} onclick={() => set({ reverse: !draft.reverse })} title="R">
-                          Reverse
-                        </button>
-                        <button
-                          class="flag"
-                          class:changed={changed.has('normalise')}
-                          aria-pressed={!!draft.normalise}
-                          onclick={() => set({ normalise: !draft.normalise })}
-                          title="N"
-                        >
-                          Normalise
-                        </button>
-                        <button onclick={trimSilence} title="The trim set to where it sounds: from its first to its last moment within 50 dB of its loudest">Trim silence</button>
-                      </div>
-                    </Field>
-                  </div>
-                {:else if t === 'effect'}
-                  <div class="fx cell-ui-stack" aria-label="Effect, rendered by cells">
-                    <div class="cell-ui-row">
-                      {#each EFFECTS as p (p.key)}
-                        {@const v = draft.effect?.[p.key]}
-                        <button
-                          class="flag cell-ui-chip"
-                          class:changed={changed.has(`effect.${p.key}`)}
-                          aria-pressed={v !== undefined}
-                          onclick={() => setEffect(p.key, v === undefined ? p.start : undefined)}
-                        >
-                          {p.label}
-                        </button>
-                      {/each}
-                      <span class="soft note by">rendered by cells</span>
-                    </div>
-                    {#if draft.effect}
-                      <div class="params cell-ui-grid">
-                        {#each EFFECTS.filter((p) => draft.effect?.[p.key] !== undefined) as p (p.key)}
-                          {@const v = draft.effect![p.key]!}
-                          <Field name={p.label} value={shown(p, v)} changed={changed.has(`effect.${p.key}`)}>
-                            {#if p.unit === 'Hz'}
-                              <Slider min={0} max={1000} step="1" value={logOf(p, v)} oninput={(x) => setEffect(p.key, ofLog(p, x))} aria-label={p.label} />
-                            {:else}
-                              <Slider min={p.min} max={p.max} step={String(p.step)} value={v} oninput={(x) => setEffect(p.key, x)} aria-label={p.label} />
-                            {/if}
-                          </Field>
-                        {/each}
-                      </div>
-                    {:else}
-                      <p class="soft note">Switch one on to shape the sound after the edit; it is heard as cells renders it.</p>
-                    {/if}
-                  </div>
-                {:else}
-                  <div class="changes">
-                    <div class="was-now">
-                      {#if changes.length}
-                        <Delta rows={changes} label="What changes from the recipe kept">
-                          {#snippet act(c)}
-                            <button class="ghost undo" onclick={() => revert(c.key)} aria-label="Put {c.label} back" title="Put it back as kept">
-                              <Icon name="undo" />
-                            </button>
-                          {/snippet}
-                        </Delta>
-                      {:else}
-                        <p class="soft note">The recipe is as {page.title} keeps it.</p>
-                      {/if}
-                      {#if changes.length > 1}<button class="ghost reset" onclick={resetAll}><Icon name="undo" />Reset every change</button>{/if}
-                    </div>
-                    <div class="saves">
-                      <p><b class="new-word">New</b> makes {makes}.</p>
-                      {#if chopped}
-                        <ol class="names">
-                          {#each legend as s (s.key)}<li title={[...s.tags].join(', ')}>
-                              {s.name}{#if s.tags.size}<span class="soft">{' · '}{[...s.tags].join(', ')}</span>{/if}
-                            </li>{/each}
-                        </ol>
-                      {/if}
-                      <p>
-                        <b class="over-word" class:file={keep === 'bounce'}>Overwrite</b>
-                        {chopped
-                          ? 'is off while more than one section is on.'
-                          : keep === 'recipe'
-                            ? `replaces ${page.title}'s recipe; its file is as it is.`
-                            : `replaces ${page.title}'s file with the edit.`} Undo takes any of them back.
-                      </p>
-                    </div>
-                  </div>
-                {/if}
-              {/snippet}
-            </Tabs>
-          {/snippet}
-
-          {#snippet transport()}
-            <button class="primary" onclick={hearDraft} disabled={rendering} aria-busy={rendering} title="Space">
-              <Icon name="play" />{rendering ? 'Rendering…' : dirty ? 'The edit' : 'Play'}
-            </button>
-            {#if wav}<button class="orig" onclick={() => play(wav)} disabled={!dirty} title="The original, as kept (O)">Original</button>{/if}
-            <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
-            <button class="ghost icon" aria-label="Loop" aria-pressed={loop} onclick={() => setLoop(!loop)} title="Loop: what the editor plays comes round at its end">
-              <Icon name="loop" />
-            </button>
-            <span class="says soft" title={doing.join(', ')}>{doing.length ? doing.join(' · ') : 'No changes yet'}</span>
-          {/snippet}
-          {#snippet actions()}
-            <span class="kept-as">
-              <Segmented
-                label="Kept as"
-                bind:value={keep}
-                options={[
-                  { value: 'recipe', label: 'Recipe', title: 'Kept as a recipe over this file' },
-                  { value: 'bounce', label: 'Bounce', title: 'Made into a file' },
-                ]}
+            {#if ranges.length}
+              <SliceCards
+                slices={legend}
+                selected={chopped ? selected : 0}
+                spans={cardSpans}
+                playing={playingNow}
+                onstop={halt}
+                onplay={hearSlice}
+                onchoose={(i) => (selected = i)}
+                onname={(i, name) => editSlice(i, { name })}
+                ontag={(i, t) => {
+                  const tags = new Set(legend[i]!.tags);
+                  if (!tags.delete(t)) tags.add(t);
+                  editSlice(i, { tags });
+                }}
+                onoff={chopped
+                  ? (i) => {
+                      const k = ons[i]?.index;
+                      if (k !== undefined) sections = toggle(sections, k);
+                    }
+                  : undefined}
+                body={card}
+                least={168}
+                names={chopped ? undefined : [`${page.title} edit`, ...titles]}
               />
-            </span>
-            {#if keep === 'bounce'}
-              <Popover label="The bounce" place="up" width="15rem" class="opts" title="The bounce's rate, depth and channels">
-                {#snippet button()}
-                  <span class="num">
-                    {kHz(resampleTo || rate)} · {depth === 'float32' ? '32f' : depth === 'pcm24' ? '24' : '16'}{channels > 1
-                      ? ` · ${outKey === 'keep' ? (channels === 2 ? 'st' : `${channels}ch`) : outKey === 'mono' ? 'mono' : outKey === 'left' ? 'L' : outKey === 'right' ? 'R' : `ch${(draft.channels as readonly number[]).join('+')}`}`
-                      : ''}
-                  </span><Icon name="down" />
-                {/snippet}
-                <Field name="Rate">
-                  <select value={resampleTo} onchange={(e) => resampling(Number(e.currentTarget.value))} aria-label="Resample to">
-                    <option value={0}>Its own, {kHz(rate)}</option>
-                    {#each RATES.filter(([r]) => r !== rate) as [r, name] (r)}<option value={r}>{name}</option>{/each}
-                  </select>
-                </Field>
-                <Field name="As">
-                  <select bind:value={depth} aria-label="Depth">
-                    {#each Object.entries(DEPTHS) as [d, name] (d)}<option value={d}>{name}</option>{/each}
-                  </select>
-                </Field>
-                {#if channels > 1}{@render outChoice()}{/if}
-              </Popover>
+            {:else}
+              <p class="soft note room-hint">Every section is dead: tap one on the strip under the pictures to make it a slice.</p>
             {/if}
-            <input
-              class="title"
-              bind:value={title}
-              aria-label="New title"
-              placeholder="New title"
-              list="edit-titles"
-              title={chopped ? 'Each slice is named from this' : 'The new recording’s title'}
-            />
-            <datalist id="edit-titles">
-              {#each [`${page.title} edit`, ...titles] as t (t)}<option value={t}></option>{/each}
-            </datalist>
-            <span class="new"><KeepButton disabled={!canNew} onclick={makeNew} title="New: {makes} (Ctrl Enter)">{chopped ? `New · ${parts.length}` : 'New'}</KeepButton></span>
-            <span class="overwrite">
-              <KeepButton tone={keep === 'recipe' ? 'change' : 'danger'} disabled={session.busy || !overwrites} onclick={overwrite} title={overwriteSays}>
-                {keep === 'recipe' ? 'Overwrite' : 'Overwrite the file'}
-              </KeepButton>
-            </span>
           {/snippet}
         </Workbench>
       </div>
     {/snippet}
   </Expand>
+
+  {#snippet card(i: number)}
+    {@const p = ons[i]!}
+    {@const own = p.own ?? {}}
+    <div class="card-body">
+      {#if moreFor === i}
+        <!-- every step a slice can take, grouped, in place of its own (decision 118) -->
+        <div class="more" role="group" aria-label="Every step for slice {i + 1}">
+          <div class="more-head">
+            <b>Every step</b>
+            <button class="ghost done" onclick={() => (moreFor = undefined)}>Done</button>
+          </div>
+          <p class="group-name">Edit</p>
+          <div class="chips">
+            {#if !chopped}<button class="cell-ui-chip" onclick={() => (toggleOpened('trim', true), (editing = `${p.index}:span`), (moreFor = undefined))}>Trim</button>{/if}
+            <button class="cell-ui-chip" onclick={() => trimSilence(i)}>Trim silence</button>
+            <button class="cell-ui-chip" onclick={() => fadeSlice(i, 'start')}>Fade in</button>
+            <button class="cell-ui-chip" onclick={() => fadeSlice(i, 'end')}>Fade out</button>
+            <button class="cell-ui-chip" aria-pressed={!!own.declick} onclick={() => setOwn(i, { declick: own.declick ? undefined : declick })}>De-click</button>
+            <button class="cell-ui-chip" aria-pressed={!!own.gain || opened.has(`gain:${p.index}`)} onclick={() => toggleOpened(`gain:${p.index}`, true)}>Gain</button>
+            <button class="cell-ui-chip" aria-pressed={!!own.reverse} onclick={() => setOwn(i, { reverse: !own.reverse })} title="R">Reverse</button>
+            <button class="cell-ui-chip" aria-pressed={!!own.normalise} onclick={() => setOwn(i, { normalise: !own.normalise })} title="N">Normalise</button>
+          </div>
+          <p class="group-name">Chop</p>
+          <div class="chips">
+            {#each [2, 3, 4, 8, 16] as n (n)}<button class="cell-ui-chip" onclick={() => chopSlice(i, evenCuts(p.from, p.to, n))} title="{n} equal slices of it">
+                ÷{n}
+              </button>{/each}
+            <button class="cell-ui-chip" onclick={() => decoded && chopSlice(i, onsets(decoded.mono, rate, p.from, p.to, sensitivity))} title="A chop ahead of each of its hits">
+              At hits
+            </button>
+            <span class="sens" title="Sensitivity: how small a rise counts as a hit">
+              <Slider min={0} max={1} step="0.05" bind:value={sensitivity} aria-label="Sensitivity" />
+            </span>
+          </div>
+          <div class="chips">
+            {#if chopped}<button class="cell-ui-chip" onclick={clearChops} title="Every chop taken off, the trim kept">Join all</button>{/if}
+            <button class="cell-ui-chip" disabled={!sections.marks.length} onclick={snapped} title="Each mark moved to the nearest zero crossing, so no slice clicks">
+              Snap marks to zero
+            </button>
+            <button class="cell-ui-chip" onclick={tightened} title="The silence before and after each slice's sound made dead">Silence dead</button>
+          </div>
+          <div class="chips">
+            {#each WORKFLOWS as w (w.id)}<button class="cell-ui-chip" onclick={w.run}>{w.label}</button>{/each}
+          </div>
+          {#if chopped}
+            <p class="group-name">Every slice</p>
+            <div class="chips">
+              <button class="cell-ui-chip" onclick={() => setEach({ normalise: true })}>Normalise each</button>
+              <button class="cell-ui-chip" onclick={() => setEach({ declick })}>De-click each</button>
+              <button
+                class="cell-ui-chip"
+                aria-pressed={smartNames}
+                onclick={() => (smartNames = !smartNames)}
+                title="Each named from its sound (kick, hat, a note), or numbered alone"
+              >
+                Name by sound
+              </button>
+            </div>
+          {/if}
+          <p class="group-name">Effect <span class="soft">rendered by cells</span></p>
+          <div class="chips">
+            {#each EFFECTS as e (e.key)}
+              {@const v = own.effect?.[e.key]}
+              <button class="cell-ui-chip" aria-pressed={v !== undefined} onclick={() => setEffect(i, e.key, v === undefined ? e.start : undefined)}>{e.label}</button>
+            {/each}
+          </div>
+          <p class="group-name">Kept as</p>
+          <div class="params cell-ui-grid">
+            <Field name="Rate">
+              <select value={resampleTo} onchange={(e) => resampling(Number(e.currentTarget.value))} aria-label="Resample to">
+                <option value={0}>Its own, {kHz(rate)}</option>
+                {#each RATES.filter(([r]) => r !== rate) as [r, name] (r)}<option value={r}>{name}</option>{/each}
+              </select>
+            </Field>
+            <Field name="As">
+              <select bind:value={depth} aria-label="Depth">
+                {#each Object.entries(DEPTHS) as [d, name] (d)}<option value={d}>{name}</option>{/each}
+              </select>
+            </Field>
+            {#if channels > 1}{@render outChoice()}{/if}
+          </div>
+        </div>
+      {:else}
+        <ol class="steps" aria-label="What slice {i + 1} does">
+          {#each stepsOf(i) as s (s.key)}
+            {@const folds = s.key === 'span' || s.key === 'fadeIn' || s.key === 'fadeOut' || s.key === 'channels'}
+            {@const unfolded = editing === `${p.index}:${s.key}`}
+            <li class="step" class:changed={s.changed}>
+              <div class="step-head">
+                {#if folds}
+                  <button
+                    class="ghost fold"
+                    aria-expanded={unfolded}
+                    onclick={() => (editing = unfolded ? undefined : `${p.index}:${s.key}`)}
+                    title={unfolded ? 'Fold it' : 'Set it'}
+                  >
+                    <span class="step-name">{s.label}</span>
+                    <span class="step-value num soft">{s.value}</span>
+                  </button>
+                {:else}
+                  <span class="step-name">{s.label}</span>
+                  <span class="step-value num soft">{s.value}</span>
+                {/if}
+                {#if s.off}<button class="ghost x" onclick={s.off} aria-label="Take {s.label} off slice {i + 1}" title="Take it off"><Icon name="close" /></button>{/if}
+              </div>
+              {#if folds && !unfolded}
+                <!-- folded: its name and value alone -->
+              {:else if s.key === 'span'}
+                <div class="step-edit two">
+                  <NumberField label="Start ms" min={0} step={0.1} value={ms(p.from)} onchange={(v) => moveEdge(p, 'from', toFrames(v))} />
+                  <NumberField label="End ms" min={0} step={0.1} value={ms(p.to)} onchange={(v) => moveEdge(p, 'to', toFrames(v))} />
+                </div>
+              {:else if s.key === 'fadeIn' || s.key === 'fadeOut'}
+                {@const k = s.key === 'fadeIn' ? 'fadeInCurve' : 'fadeOutCurve'}
+                <div class="step-edit">
+                  <select
+                    aria-label="{s.label} curve"
+                    value={own[k] ?? 'linear'}
+                    onchange={(e) => setOwn(i, { [k]: e.currentTarget.value === 'linear' ? undefined : e.currentTarget.value })}
+                  >
+                    {#each CURVES as c (c)}<option value={c}>{CURVE_NAMES[c]}</option>{/each}
+                  </select>
+                </div>
+              {:else if s.key === 'points'}
+                <div class="step-edit">
+                  {#if point !== undefined && points[point] && spanOf(points[point]!.at)?.index === p.index}
+                    {@const q = points[point]!}
+                    {@const k = point}
+                    <NumberField
+                      label="Point dB"
+                      min={-120}
+                      max={24}
+                      step={0.5}
+                      value={tenth(q.db + (own.gain ?? 0))}
+                      onchange={(v) => (points = points.map((x, j) => (j === k ? { ...x, db: clampDb(v - (own.gain ?? 0)) } : x)))}
+                    />
+                    <select
+                      aria-label="The curve to this point"
+                      value={q.curve ?? 'linear'}
+                      onchange={(e) => {
+                        const c = e.currentTarget.value as Curve;
+                        points = points.map((x, j) => (j === k ? { at: x.at, db: x.db, ...(c !== 'linear' ? { curve: c } : {}) } : x));
+                      }}
+                    >
+                      {#each CURVES as c (c)}<option value={c}>{CURVE_NAMES[c]}</option>{/each}
+                    </select>
+                  {:else if chosenEdge && chosenEdge.index === p.index}
+                    {@const e = chosenEdge}
+                    {@const db = sections.parts[e.index]![e.which === 'start' ? 'startDb' : 'endDb'] ?? 0}
+                    <NumberField
+                      label="{e.which === 'start' ? 'Start' : 'End'} dB, −120 silent"
+                      min={-120}
+                      max={24}
+                      step={0.5}
+                      value={db === SILENT ? -120 : tenth(db + (own.gain ?? 0))}
+                      onchange={(v) => (sections = setEdge(sections, e.index, e.which, v <= -120 ? SILENT : clampDb(v - (own.gain ?? 0))))}
+                    />
+                  {:else}
+                    <span class="soft note">A point on the waveform, chosen, is set here.</span>
+                  {/if}
+                </div>
+              {:else if s.key === 'gain'}
+                <div class="step-edit">
+                  <Slider
+                    min={-24}
+                    max={12}
+                    step="0.5"
+                    value={own.gain ?? 0}
+                    oninput={(v) => setOwn(i, { gain: v })}
+                    ondblclick={() => setOwn(i, { gain: undefined })}
+                    aria-label="Slice {i + 1}'s gain"
+                  />
+                </div>
+              {:else if s.key.startsWith('effect.')}
+                {@const e = EFFECTS.find((x) => `effect.${x.key}` === s.key)!}
+                {@const v = own.effect?.[e.key] ?? e.start}
+                <div class="step-edit">
+                  {#if e.unit === 'Hz'}
+                    <Slider min={0} max={1000} step="1" value={logOf(e, v)} oninput={(x) => setEffect(i, e.key, ofLog(e, x))} aria-label={e.label} />
+                  {:else}
+                    <Slider min={e.min} max={e.max} step={String(e.step)} value={v} oninput={(x) => setEffect(i, e.key, x)} aria-label={e.label} />
+                  {/if}
+                </div>
+              {:else if s.key === 'channels'}
+                <div class="step-edit">
+                  <select value={outKey} onchange={(e) => setOut(e.currentTarget.value)} aria-label="Channels of every slice">
+                    {#each outs as [o, name] (o)}<option value={o}>{name}</option>{/each}
+                  </select>
+                </div>
+              {/if}
+            </li>
+          {:else}
+            <li class="soft note none">{chopped ? 'Its stretch as it is.' : 'As it was recorded: nothing changed yet.'}</li>
+          {/each}
+        </ol>
+        <div class="offers" role="group" aria-label="Next for slice {i + 1}">
+          {#each offersOf(i) as o (o.key)}<button class="cell-ui-chip offer" onclick={o.run} title={o.title}>{o.label}</button>{/each}
+          <button class="cell-ui-chip offer more-button" onclick={() => (moreFor = i)} aria-label="More for slice {i + 1}" title="Every step, grouped">… More</button>
+        </div>
+      {/if}
+      <!-- how it is kept: as a recipe or a file, New, and Overwrite while it is the only slice -->
+      <div class="out">
+        {#if chopped}
+          <button
+            class="ghost kept"
+            onclick={() => (keep = keep === 'recipe' ? 'bounce' : 'recipe')}
+            aria-label="Kept as a {keep === 'recipe' ? 'recipe' : 'file'}: switch"
+            title="Kept as a recipe over this file, or bounced into a file of its own, for every slice"
+          >
+            {keep === 'recipe' ? 'Recipe' : 'Bounce'}<Icon name="sync" />
+          </button>
+        {:else}
+          <Segmented
+            label="Kept as"
+            bind:value={keep}
+            options={[
+              { value: 'recipe', label: 'Recipe', title: 'Kept as a recipe over this file' },
+              { value: 'bounce', label: 'Bounce', title: 'Made into a file' },
+            ]}
+          />
+        {/if}
+        {#if keep === 'bounce'}
+          <button class="ghost opts num" onclick={() => (moreFor = i)} title="The bounce's rate, depth and channels">
+            {kHz(resampleTo || rate)} · {depth === 'float32' ? '32f' : depth === 'pcm24' ? '24' : '16'}
+          </button>
+        {/if}
+        <span data-grow></span>
+        <span class="new"><KeepButton disabled={!canNew(i)} onclick={() => makeNew(i)} title="New: {makes(i)} (Ctrl Enter)">New</KeepButton></span>
+        {#if !chopped}
+          <span class="overwrite">
+            <KeepButton tone={keep === 'recipe' ? 'change' : 'danger'} disabled={session.busy || !overwrites} onclick={overwrite} title={overwriteSays}>
+              {keep === 'recipe' ? 'Overwrite' : 'Overwrite the file'}
+            </KeepButton>
+          </span>
+        {/if}
+      </div>
+    </div>
+  {/snippet}
 {/if}
 
 <style>
@@ -1546,20 +1710,63 @@
     font-size: 0.8rem;
   }
 
-  /* large in its sheet: the workbench (decisions 082 and 092), its panel's pane this tall */
+  /* large in its sheet (decisions 082, 092 and 118): the pictures a fixed share of it, the waveform between a quarter and
+     a third of the sheet, the slice cards taking the rest */
   .sheet-editor {
-    --pane: 8.4rem;
+    --rail: 22px;
+    --time: 28px;
+    --cells: 26px;
+    --wave: clamp(7rem, 31cqh, 22rem);
+    --under: clamp(3.5rem, 13cqh, 9rem);
+    --stage: calc(var(--rail) + var(--wave) + var(--time) + var(--cells) + var(--under) + 2px);
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
+    container-type: size;
   }
-  .sheet-editor :global(.trigger.icon) {
+  .sheet-editor.alone {
+    --under: 0px;
+  }
+  .sheet-editor:not(.timed):not(.alone) {
+    --under: clamp(5rem, 18cqh, 12rem);
+  }
+  @media (pointer: coarse) {
+    .sheet-editor {
+      --rail: 30px;
+      --time: 36px;
+      --cells: 34px;
+    }
+  }
+  /* the sheet's head: its one row of tools */
+  .toolbar {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .toolbar > :global(*) {
+    flex: none;
+  }
+  .toolbar :global(button.icon),
+  .toolbar :global(.trigger.icon) {
     padding: 0;
     min-width: var(--ctl);
   }
-  .seg > button {
-    padding: 0 0.65rem;
+  .sep {
+    width: 1px;
+    align-self: stretch;
+    margin: 0.4rem 0.35rem;
+    background: var(--line);
+  }
+  .orig {
+    padding: 0 0.6rem;
+  }
+  .all {
+    margin-left: 0.4rem;
   }
   .tune {
     display: inline-flex;
@@ -1572,36 +1779,23 @@
   /* the stack (decision 100): the level rail, the waveform, the time rail, the picture under it when it shares the
      time, the sections' strip, and a picture that does not share it last */
   .pics {
-    --rail: 22px;
-    --time: 28px;
-    --cells: 26px;
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-rows: var(--rail) minmax(0, 3fr) var(--time) var(--cells) minmax(0, 2fr);
+    grid-template-rows: var(--rail) minmax(0, 1fr) var(--time) var(--cells) var(--under);
     border: 1px solid var(--line);
     border-radius: var(--radius);
     overflow: hidden;
   }
   .pics.timed {
-    grid-template-rows: var(--rail) minmax(0, 3fr) var(--time) minmax(0, 2fr) var(--cells);
+    grid-template-rows: var(--rail) minmax(0, 1fr) var(--time) var(--under) var(--cells);
   }
   .pics.alone {
     grid-template-rows: var(--rail) minmax(0, 1fr) var(--time) var(--cells);
   }
-  .pics.figure-row {
-    grid-template-rows: var(--rail) minmax(0, 1fr) var(--time) var(--cells) minmax(0, 1fr);
-  }
   .rail-row {
     min-height: 0;
     position: relative;
-  }
-  @media (pointer: coarse) {
-    .pics {
-      --rail: 30px;
-      --time: 36px;
-      --cells: 34px;
-    }
   }
   .wave {
     min-height: 0;
@@ -1653,35 +1847,156 @@
     align-self: flex-start;
   }
 
-  /* the panel's panes: fields in a grid, as the recorder's are */
   .params {
     --lay-min: 8.5rem;
     --lay-gap: var(--cell-ui-space-3) var(--cell-ui-space-5);
     align-items: start;
   }
-  .curves select {
+  .room-hint {
+    padding: 0.5rem 0.2rem;
+  }
+
+  /* a card's body (decision 118): what it does, step by step; what it might do next; how it is kept, at its foot */
+  .card-body {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+    gap: 0.3rem 0.8rem;
+  }
+  .step {
+    position: relative;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.25rem 0 0.3rem 0.55rem;
+    border-left: 2px solid var(--line-strong);
+  }
+  .step.changed {
+    border-left-color: var(--accent);
+  }
+  .step-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 1.6rem;
+    font-size: 0.8rem;
+  }
+  .step-name {
+    font-weight: 600;
+  }
+  .step-value {
+    font-size: 0.75rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fold {
+    flex: 1;
+    min-width: 0;
+    min-height: 1.6rem;
+    padding: 0;
+    gap: 0.5rem;
+    justify-content: flex-start;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 0.8rem;
+  }
+  .fold:hover .step-value {
+    color: var(--text);
+  }
+  .step .x {
+    margin-left: auto;
+    min-height: 1.6rem;
+    min-width: 1.8rem;
+    padding: 0;
+    color: var(--soft);
+  }
+  .step-edit {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    min-width: 0;
+  }
+  .step-edit > :global(*) {
     flex: 1;
     min-width: 0;
   }
-  .points :global(input) {
-    width: 5.5rem;
+  .step-edit.two :global(input) {
+    width: 100%;
   }
-  .flag.changed::after {
-    content: '';
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-left: 0.35rem;
-    border-radius: 50%;
-    background: var(--accent);
-    vertical-align: middle;
+  .none {
+    padding: 0.2rem 0;
   }
-  .cards-room {
-    height: 6.4rem;
-    overflow: hidden;
+  .offers,
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    align-items: center;
   }
-  .room-hint {
-    padding: 0.5rem 0.2rem;
+  .offer {
+    min-height: var(--cell-ui-ctl-s, 2rem);
+  }
+  .more-button {
+    color: var(--soft);
+  }
+  .more {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .more-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.85rem;
+  }
+  .done {
+    min-height: 1.8rem;
+  }
+  .group-name {
+    margin: 0.2rem 0 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--soft);
+  }
+  .group-name .soft {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+  }
+  .out {
+    position: sticky;
+    bottom: -0.45rem;
+    margin: auto -0.45rem -0.45rem;
+    padding: 0.4rem 0.45rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    background: var(--raise);
+  }
+  .kept {
+    gap: 0.3rem;
+    padding: 0 0.5rem;
+    font-size: 0.78rem;
+  }
+  .out .opts {
+    font-size: 0.75rem;
+    padding: 0 0.5rem;
   }
   .sens {
     display: inline-flex;
@@ -1690,89 +2005,6 @@
   .sens :global(input) {
     width: 6rem;
   }
-  .fx .params {
-    --lay-min: 13rem;
-  }
-  .by {
-    margin-left: auto;
-  }
-  .changes {
-    display: grid;
-    grid-template-columns: minmax(0, auto) minmax(14rem, 1fr);
-    gap: 0.4rem 2rem;
-    align-items: start;
-  }
-  .was-now {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.3rem;
-  }
-  .reset {
-    min-height: 1.7rem;
-    padding: 0 0.4rem;
-    font-size: 0.75rem;
-    color: var(--soft);
-  }
-  .undo {
-    min-height: 1.6rem;
-    padding: 0 0.35rem;
-    color: var(--soft);
-  }
-  .saves {
-    font-size: 0.8rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    align-items: flex-start;
-  }
-  .saves p {
-    margin: 0;
-  }
-  .new-word {
-    color: var(--ok);
-  }
-  .over-word {
-    color: var(--text);
-  }
-  .over-word.file {
-    color: var(--warn);
-  }
-  .names {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-    gap: 0.1rem 1.6rem;
-    width: 100%;
-    margin: 0;
-    padding-left: 1.4rem;
-    font-size: 0.75rem;
-  }
-  .names li {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* the foot */
-  .says {
-    font-size: 0.78rem;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    margin-left: 0.3rem;
-  }
-  .title {
-    flex: 1 1 10rem;
-    width: 14rem;
-    min-width: 7rem;
-  }
-  .sheet-editor :global(.trigger.opts) {
-    gap: 0.3rem;
-    padding: 0 0.5rem 0 0.65rem;
-    font-size: 0.78rem;
-  }
-
   /* the menus' insides */
   label.check {
     display: flex;
@@ -1820,52 +2052,19 @@
     border-color: var(--line-strong);
   }
 
-  @media (max-width: 900px) {
-    .sheet-editor {
-      --pane: 10rem;
-    }
-  }
-  @media (max-width: 640px) {
+  @media (max-width: 1100px) {
     .orig,
-    .says,
-    .keys {
-      display: none;
-    }
-    .seg > button {
-      padding: 0 0.45rem;
-    }
-    .sheet-editor :global(.cell-ui-count) {
-      display: none;
-    }
-    .sheet-editor {
-      --pane: 9rem;
-    }
-    .wide,
     .head-len {
       display: none;
     }
-    .params {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (max-width: 640px) {
+    .keys,
+    .tune {
+      display: none;
     }
-    .changes {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    /* the foot in two rows: play, stop and the title; then how it is kept and the two that keep it */
-    .title {
-      order: 1;
-      flex: 1 1 6rem;
-      width: auto;
-      min-width: 0;
-    }
-    .kept-as {
-      order: 2;
-    }
-    .sheet-editor :global(.foot .pop) {
-      order: 3;
-    }
-    .sheet-editor :global(.foot .keep) {
-      order: 4;
-      flex: 1;
+    .sheet-editor :global(.cell-ui-count) {
+      display: none;
     }
     .figure-controls {
       min-width: 0;
