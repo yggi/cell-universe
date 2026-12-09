@@ -37,6 +37,11 @@
   // and pitch, and what it does: heard from its number, chosen by a tap, named and tagged, left out in an editor, kept by
   // hand in a recorder while its buffer holds it, where a card soon let go is amber and one gone faint. The card chosen
   // carries the hairline and is kept in view as it changes; with `follow`, the newest is kept in view as cards come.
+  // Given where each slice lies across the picture above (`spans`), the cards fill the row's width and each leans under
+  // its slice, its edge halfway between its slice and the next and no card narrower than its least (decision 120): a
+  // chop in halves keeps each card under its half; short of room they keep their least and the row scrolls. A `body`
+  // fills each card below its head, scrolled on its own: an editor's changes, what it offers and its keeping.
+  import type { Snippet } from 'svelte';
   import { dbSaid } from './levels';
   import Glyph from './Glyph.svelte';
   import Hairline from './Hairline.svelte';
@@ -54,6 +59,12 @@
     onoff,
     onkeep,
     ontoggle,
+    spans,
+    least = 240,
+    playing,
+    onstop,
+    body,
+    names,
   }: {
     slices: readonly SliceCard[];
     /** The card chosen, by its place. */
@@ -71,11 +82,52 @@
     onkeep?: (i: number) => void;
     /** A recorder's keep or drop, one toggle a card. */
     ontoggle?: (i: number) => void;
+    /** Where each slice lies across the picture above, 0 to 1 of its width: the cards fill the row, each under its slice. */
+    spans?: readonly (readonly [number, number])[] | undefined;
+    /** The least a card is wide, px, while the cards fill the row. */
+    least?: number;
+    /** The card whose slice plays: its play button stops it. */
+    playing?: number | undefined;
+    onstop?: () => void;
+    /** What each card holds below its head, by its place. */
+    body?: Snippet<[number]>;
+    /** Names offered in a card's name field as it is typed in. */
+    names?: readonly string[] | undefined;
   } = $props();
+  const uid = $props.id();
 
   const len = (s: number) => (s >= 1 ? `${s.toFixed(2)} s` : `${Math.round(s * 1000)} ms`);
   const WORD = { held: 'held', soon: 'soon let go', gone: 'let go', kept: 'kept', limbo: 'in limbo' } as const;
   let strip = $state<HTMLDivElement>();
+  let width = $state(0);
+  /** Each card's width, px, while the cards fill the row under their slices; none when they do not fit or no spans are given. */
+  const widths = $derived.by(() => {
+    const n = slices.length;
+    if (!spans || spans.length !== n || !width || !n) return undefined;
+    const gap = 6;
+    const room = width - gap * (n - 1);
+    if (n * least > room) return undefined;
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    // each edge halfway between a slice's end and the next one's start
+    const edges = [0, ...spans.slice(1).map(([a], i) => clamp((spans[i]![1] + a) / 2)), 1];
+    const wanted = spans.map((_, i) => Math.max(0, edges[i + 1]! - edges[i]!) * room);
+    // the least given to any that would be narrower, the rest shared as wanted
+    const fixed = new Set<number>();
+    let out = wanted;
+    for (let again = true; again;) {
+      again = false;
+      const free = room - fixed.size * least;
+      const sum = wanted.reduce((t, w, i) => (fixed.has(i) ? t : t + w), 0);
+      const left = n - fixed.size;
+      out = wanted.map((w, i) => (fixed.has(i) ? least : sum > 0 ? (w / sum) * free : free / left));
+      for (const [i, w] of out.entries())
+        if (!fixed.has(i) && w < least) {
+          fixed.add(i);
+          again = true;
+        }
+    }
+    return out;
+  });
   // the chosen card kept in view as it changes, by a key, a pad or a tap on the picture
   $effect(() => {
     if (selected === undefined || !strip) return;
@@ -90,7 +142,12 @@
   });
 </script>
 
-<div class="cards" class:tagged={!!ontag} bind:this={strip} role="list" aria-label={label}>
+{#if names?.length}
+  <datalist id="{uid}-names">
+    {#each names as n (n)}<option value={n}></option>{/each}
+  </datalist>
+{/if}
+<div class="cards" class:tagged={!!ontag} class:bodied={!!body} class:fitted={!!widths} bind:this={strip} bind:clientWidth={width} role="list" aria-label={label}>
   {#each slices as s, i (s.key)}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (a tap anywhere on a card chooses it; its own buttons do by key) -->
     <div
@@ -101,18 +158,26 @@
       class:open={s.open}
       role="listitem"
       data-slice={i}
+      style:flex-basis={widths ? `${widths[i]}px` : undefined}
       onclick={() => onchoose?.(i)}
     >
       <div class="top">
-        <button class="play" onclick={() => onplay(i)} aria-label="Hear slice {i + 1}" title="Hear it{i < 9 ? ` (${i + 1})` : ''}" disabled={s.standing === 'gone'}>
-          <Glyph shape="play" /><b>{i + 1}</b>
-        </button>
+        {#if playing === i && onstop}
+          <button class="play on" onclick={(e) => (e.stopPropagation(), onstop())} aria-label="Stop slice {i + 1}" title="Stop it">
+            <Glyph shape="stop" /><b>{i + 1}</b>
+          </button>
+        {:else}
+          <button class="play" onclick={() => onplay(i)} aria-label="Hear slice {i + 1}" title="Hear it{i < 9 ? ` (${i + 1})` : ''}" disabled={s.standing === 'gone'}>
+            <Glyph shape="play" /><b>{i + 1}</b>
+          </button>
+        {/if}
         {#if onname}
           <input
             class="name"
             value={s.name}
             placeholder={s.placeholder}
             aria-label="Slice {i + 1}'s title"
+            list={names?.length ? `${uid}-names` : undefined}
             onfocus={() => onchoose?.(i)}
             onchange={(e) => onname(i, e.currentTarget.value)}
             title={s.made && s.name !== s.made ? `Made: ${s.made}` : 'Named from its sound'}
@@ -182,6 +247,7 @@
           {/if}
         </div>
       {/if}
+      {#if body}<div class="inside">{@render body(i)}</div>{/if}
       {#if selected === i}<Hairline intensity="bright" />{/if}
     </div>
   {:else}
@@ -192,7 +258,7 @@
 <style>
   .cards {
     display: flex;
-    gap: 0.4rem;
+    gap: 6px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
@@ -220,6 +286,37 @@
   .tagged .card {
     flex: 1 0 13.5rem;
     max-width: 19rem;
+  }
+  /* a card with a body: as tall as the row, its body scrolled on its own */
+  .bodied {
+    height: 100%;
+  }
+  .bodied .card {
+    flex: 0 0 18rem;
+    max-width: none;
+    min-height: 0;
+  }
+  /* filling the row under their slices: each its width, eased as marks move */
+  .fitted {
+    overflow-x: hidden;
+  }
+  .fitted .card {
+    flex-grow: 0;
+    flex-shrink: 0;
+    max-width: none;
+    transition:
+      flex-basis 180ms var(--cell-ui-ease),
+      border-color 120ms var(--cell-ui-ease),
+      opacity 200ms var(--cell-ui-ease);
+  }
+  .inside {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    margin: 0 -0.45rem -0.45rem;
+    padding: 0.1rem 0.45rem 0.45rem;
   }
   .card.sel {
     border-color: var(--cell-ui-line-strong);
@@ -276,6 +373,9 @@
     gap: 0.3rem;
     align-items: center;
   }
+  .play.on {
+    border-color: var(--cell-ui-text);
+  }
   .play {
     flex: none;
     min-height: var(--cell-ui-ctl-s);
@@ -323,7 +423,8 @@
   .says {
     margin-left: auto;
   }
-  .as-choose {
+  .as-choose,
+  .as-choose[aria-pressed='true'] {
     min-height: 0;
     padding: 0 0.1rem;
     border: 0;

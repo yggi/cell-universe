@@ -1,11 +1,13 @@
 // The sample editor's keeping (decision 075) in headless Chromium, run by hand, not by verify (about 30 s): a two-second
-// take imported and opened; two fingers part on the waveform and it zooms, Fit takes it back; a tap near the
-// time rail's start trims; a low-pass switched on and the edit heard, rendered by cells; New in Recipe keeps a page beside it
-// whose recipe has the effect; Overwrite in Recipe replaces the take's recipe, the file as it was; Bounce's red
+// take imported and opened; the waveform a quarter to a third of the sheet, its one card under it (decision 120); two
+// fingers part on the waveform and it zooms, Fit takes it back; a tap near the time rail's start trims, the trim a step
+// on the card; a low-pass switched on from the card's More and the edit heard, rendered by cells, its playhead shown at
+// once; New in Recipe keeps a page beside it whose recipe has the effect; Overwrite in Recipe replaces the take's recipe, the file as it was; Bounce's red
 // Overwrite asks first, No sends nothing, Yes with "Don't ask again" writes the file shorter and turns the question off;
 // Ctrl Z brings the file back; a second overwrite goes without asking; undone, two taps on the time rail chop it into
-// three slices, a section toggled dead on the strip and back, a mark taken off by its ×, a fade and a duck made on the
-// level rail, a mark's line dragged, a slice chosen by a tap and by its card, and New in Bounce makes three files of their own (decision 100). SHOTS=<dir> keeps pictures; PHONE=1 runs it on a phone's screen (`tools/phone.mjs`).
+// three slices, each card under its slice, a section toggled dead on the strip and back, a mark taken off by its ×, a
+// fade and a duck made on the level rail, a mark's line dragged, a slice chosen by a tap and by its card, one slice's
+// gain its own, a card's suggested chop making a fourth, and Keep all in Bounce makes files of their own (decision 100). SHOTS=<dir> keeps pictures; PHONE=1 runs it on a phone's screen (`tools/phone.mjs`).
 //   node tools/editor/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -91,6 +93,12 @@ try {
   };
   await shot('small');
   await sheet();
+  // the pictures a fixed share of the sheet, the waveform a quarter to a third of it; one card, the whole take (decision 120)
+  const sheetBox = await page.locator('dialog.sheet').boundingBox();
+  const waveBox = await wave.boundingBox();
+  const share = waveBox.height / sheetBox.height;
+  check(share >= 0.24 && share <= 0.34, `the waveform is ${(share * 100).toFixed(0)} % of the sheet`);
+  check((await page.locator('dialog .cards .card').count()) === 1, 'one card, for the one slice');
   const md = (await page.evaluate(() => location.hash)).replace(/^#\/recordings\//, '');
   const pagePath = `${decodeURIComponent(md)}.md`;
   const folder = pagePath.split('/').slice(0, -1).join('/');
@@ -114,10 +122,18 @@ try {
   check(await until(async () => !(await fit.isDisabled()), 3000), 'two fingers parting zoom the waveform in');
   await fit.click();
 
-  // a tap on the time rail a fifth of the way: near the start it trims (decision 110)
+  // a tap on the time rail a fifth of the way: near the start it trims (decision 110), a step on the card, unfolded to set it
   const start = page.getByRole('spinbutton', { name: 'Start ms' });
+  // the trim's fields: its step unfolded, or the step made by the card's Trim where there is none yet
+  const trimStep = async () => {
+    if (await start.isVisible()) return;
+    const step = page.locator('dialog .card .fold').filter({ hasText: 'Trim' });
+    if (await step.count()) await step.click();
+    else await page.getByRole('button', { name: 'Trim', exact: true }).click();
+  };
   const g = await page.getByTitle('Tap: a trim near either end, a chop between').boundingBox();
   await page.mouse.click(box.x + box.width / 5, g.y + g.height * 0.8);
+  await trimStep();
   const startMs = Number(await start.inputValue());
   check(startMs > 300 && startMs < 500, `a tap near the time rail's start trimmed to ${startMs} ms`);
   check((await page.locator('dialog .strip .cell:not(.on)').count()) === 1, 'the lead a dead section on the strip');
@@ -131,28 +147,42 @@ try {
   check((await page.getByRole('button', { name: 'Level' }).getAttribute('aria-pressed')) === 'true', 'and levels by default');
   const tuned = (await page.locator('dialog .figure p.tuned').last().textContent()) ?? '';
   check(/pitch, 2(19|20|21)\.\d Hz/.test(tuned), `its forks tuned to the take's 220 Hz through its noise: ${tuned.trim()}`);
-  await page.getByRole('button', { name: 'The edit' }).click();
+  const hear = page.getByRole('button', { name: 'Hear slice 1' });
+  await hear.click();
   await page.waitForTimeout(1200);
   if (shots) await page.locator('dialog .figure').screenshot({ path: join(shots, 'harmonograph.png') });
   await page.getByRole('button', { name: 'Level' }).click();
-  await page.getByRole('button', { name: 'The edit' }).click();
+  await hear.click();
   await page.waitForTimeout(1200);
   if (shots) await page.locator('dialog .figure').screenshot({ path: join(shots, 'harmonograph-unlevelled.png') });
   await page.getByRole('button', { name: 'Level' }).click();
   await page.getByRole('button', { name: 'Under the waveform' }).click();
   await page.getByRole('menuitemradio', { name: /^Spectrogram/ }).click();
 
-  // nothing scrolls in the sheet, and its keeping is in view (decision 082)
+  // nothing scrolls in the sheet, and its keeping is in view (decisions 082 and 120)
   check(await page.locator('dialog .body').evaluate((b) => b.scrollHeight <= b.clientHeight + 1), 'the sheet does not scroll');
-  check(await page.getByRole('button', { name: 'New', exact: true }).isVisible(), 'New is in view');
+  check(await page.getByRole('button', { name: 'New', exact: true }).isVisible(), 'New is in view, on the card');
   check(/1 change/.test((await page.locator('dialog header .pill').textContent()) ?? ''), 'the head says one change');
+  const offers = (await page.getByRole('group', { name: 'Next for slice 1' }).getByRole('button').allTextContents()).map((t) => t.trim());
+  check(offers.some((t) => /^Chop /.test(t)) && offers.includes('Fade in') && offers.some((t) => /^Normalise/.test(t)), `the card offers what next: ${offers.join(', ')}`);
 
-  // a low-pass, heard
-  await page.getByRole('tab', { name: /Effect/ }).click();
+  // a low-pass from the card's More, heard, its playhead shown in the frame the tap lands in
+  await page.getByRole('button', { name: 'More for slice 1' }).click();
   await page.getByRole('button', { name: 'Low-pass' }).click();
-  check(await page.getByRole('slider', { name: 'Low-pass' }).isVisible(), 'the low-pass has its slider');
-  await page.getByRole('button', { name: 'The edit' }).click();
-  check(await until(async () => (await page.getByRole('button', { name: 'Rendering the effect…' }).count()) === 0, 20000), 'the edit is heard, rendered by cells');
+  await page.getByRole('button', { name: 'Done' }).click();
+  check(await page.getByRole('slider', { name: 'Low-pass' }).isVisible(), 'the low-pass a step on the card, with its slider');
+  const playheadAt = page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const b = document.querySelector('dialog [aria-label="Hear slice 1"]');
+        b.addEventListener('click', () => requestAnimationFrame(() => requestAnimationFrame(() => resolve(document.querySelector('dialog .wave')?.innerHTML.length ?? 0))), {
+          once: true,
+        });
+      }),
+  );
+  await hear.click();
+  await playheadAt;
+  check(await until(async () => (await page.getByRole('button', { name: 'Stop slice 1' }).count()) === 1, 20000), 'the edit is heard, rendered by cells, its card’s play a stop');
   check(
     (await page
       .locator('.problems, [role=alert]')
@@ -160,20 +190,24 @@ try {
       .count()) === 0,
     'with nothing said against it',
   );
+  // its head kept, so the next time it opens it starts at once (decision 121)
+  check(await until(async () => /\.wav":\{"size":\d+/.test((await text('.heads/kept.json')) ?? '')), 'the effect’s head is kept in .heads/');
   await shot('editor');
 
-  // New in Recipe: a page beside it with the effect
-  await page.getByLabel('New title').fill('take dark');
+  // New in Recipe: a page beside it with the effect, named on its card
+  await page.getByLabel("Slice 1's title").fill('take dark');
   await page.getByRole('button', { name: 'New', exact: true }).click();
   const darkPath = `${folder ? `${folder}/` : ''}take-dark.md`;
   check(await until(async () => /effect:\n\s+lpf: \d+/.test((await text(darkPath)) ?? '')), 'New keeps a page beside it, its recipe with the effect');
   check(!(await wave.isVisible()), 'New puts the sheet away');
   await page.goBack();
   await sheet();
+  await trimStep();
   await start.fill('500');
   await start.press('Enter');
-  await page.getByRole('tab', { name: /Effect/ }).click();
+  await page.getByRole('button', { name: 'More for slice 1' }).click();
   await page.getByRole('button', { name: 'Low-pass' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
 
   // Overwrite in Recipe: amber, the recipe replaced, the file as it was
   await page.getByRole('button', { name: 'Overwrite', exact: true }).click();
@@ -214,6 +248,7 @@ try {
   // a second overwrite goes without asking
   await sheet();
   await page.getByRole('button', { name: 'Bounce', exact: true }).click();
+  await trimStep();
   await start.fill('1500');
   await start.press('Enter');
   await red.click();
@@ -231,7 +266,23 @@ try {
   // the trim runs from a quarter: its first and last quarter trim (decision 110), so the chops fall between
   for (const f of [0.5, 0.65]) await tapRail(f);
   if (shots) await page.screenshot({ path: join(shots, 'debug-chop.png') });
-  check((await page.locator('dialog .cards .card').count()) === 3, 'two taps on the time rail, three slices in the legend');
+  check((await page.locator('dialog .cards .card').count()) === 3, 'two taps on the time rail, three slices, a card each');
+  // each card leans under its slice: its middle within a card's width of its slice's middle
+  const under = await page.evaluate(() => {
+    const w = document.querySelector('dialog .pics .wave').getBoundingClientRect();
+    const marks = [...document.querySelectorAll('dialog [role=slider][aria-label^="Mark "]')].map(
+      (m) => Number(m.getAttribute('aria-valuenow')) / Number(m.getAttribute('aria-valuemax')),
+    );
+    const edges = [Math.min(...marks), ...marks.slice(1), 1].sort((a, b) => a - b);
+    return [...document.querySelectorAll('dialog .cards .card')].map((c, i) => {
+      const r = c.getBoundingClientRect();
+      const mid = w.left + w.width * ((edges[i] + (edges[i + 1] ?? 1)) / 2);
+      return Math.abs(r.left + r.width / 2 - mid) <= r.width / 2 + 1;
+    });
+  });
+  // short of room (a phone's), the cards keep their least width and the row scrolls instead
+  if (await page.locator('dialog .cards.fitted').count()) check(under.length === 3 && under.every(Boolean), `each card under its slice: ${under.join(', ')}`);
+  else check(!!phone, 'the cards scroll only where they do not fit');
   // a section turned dead on the strip and back
   const cells = page.locator('dialog .strip .cell');
   const middle = cells.nth(2);
@@ -278,26 +329,41 @@ try {
   check(await until(async () => (await page.locator('dialog .cards .card').nth(2).getAttribute('class')).includes('sel'), 2000), 'a tap on a slice chooses it');
   await page.locator('dialog .cards .card').nth(0).dispatchEvent('click');
   check(await until(async () => (await page.locator('dialog .cards .card').nth(0).getAttribute('class')).includes('sel'), 2000), 'a tap on a card chooses its slice');
-  const name1 = page.getByRole('textbox', { name: "Slice 1's title" });
+  const name1 = page.getByLabel("Slice 1's title");
   // a tone under noise has no clear word: it is numbered, from the recording's title while the title is the one suggested
   check(await until(async () => (await page.locator('dialog .cards .card').first().getByText(/dB$/).count()) > 0, 3000), 'each slice measured');
   const named = await name1.inputValue();
   check(/^take 1( \S+)?$/.test(named), `a slice named from the recording and its sound: ${named}`);
-  await page.getByRole('button', { name: 'Chop', exact: true }).click();
+  // one slice's gain its own: a step on its card alone
+  await page.getByRole('button', { name: 'More for slice 2' }).click();
+  await page.getByRole('button', { name: 'Gain', exact: true }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  const gain2 = page.getByRole('slider', { name: "Slice 2's gain" });
+  await gain2.fill('-6');
+  check((await page.getByRole('slider', { name: /'s gain$/ }).count()) === 1, 'a gain on slice 2 alone');
+  check(/−6\.0 dB|-6\.0 dB/.test((await page.locator('dialog .cards .card').nth(1).locator('.step').filter({ hasText: 'Gain' }).textContent()) ?? ''), 'its step says −6 dB');
+  // a card's suggested chop: its slice in two, both halves keeping its gain
+  await page
+    .getByRole('group', { name: 'Next for slice 2' })
+    .getByRole('button', { name: /^Chop / })
+    .click();
+  check((await page.locator('dialog .cards .card').count()) === 4, 'the card’s chop makes four slices');
+  check((await page.getByRole('slider', { name: /'s gain$/ }).count()) === 2, 'both halves keep its gain');
+  await page.getByRole('button', { name: 'More for slice 1' }).click();
   await page.getByRole('button', { name: 'Name by sound' }).click();
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Bounce', exact: true }).click();
-  await page.getByLabel('New title').fill('take slice');
-  await page.getByRole('button', { name: /^New · 3/ }).click();
-  const slice = (n) => `${folder ? `${folder}/` : ''}take-slice-${n}`;
-  check(await until(async () => !!(await text(`${slice(3)}.md`)), 20000), 'New in Bounce chops it into three pages');
-  const sizes = await Promise.all([1, 2, 3].map((n) => text(`${slice(n)}.wav`).then(Number)));
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.locator('dialog .card .kept').first().click();
+  check((await page.locator('dialog .card .kept').first().textContent()).includes('Bounce'), 'every card kept as a bounce');
+  await page.getByRole('button', { name: 'Keep all 4' }).click();
+  const slice = (n) => `${folder ? `${folder}/` : ''}take-${n}`;
+  check(await until(async () => !!(await text(`${slice(4)}.md`)), 20000), 'Keep all in Bounce chops it into four pages');
+  const sizes = await Promise.all([1, 2, 3, 4].map((n) => text(`${slice(n)}.wav`).then(Number)));
   check(
     sizes.every((b) => b > 44),
     `each slice a file of its own: ${sizes.join(', ')} bytes`,
   );
   const sliceMd = (await text(`${slice(1)}.md`)) ?? '';
-  check(!sliceMd.includes('recipe:') && sliceMd.includes('attachment: take-slice-1.wav'), 'a slice has no recipe and its own attachment');
+  check(!sliceMd.includes('recipe:') && sliceMd.includes('attachment: take-1.wav'), 'a slice has no recipe and its own attachment');
   check((await sizeOf()) === before, 'and the take is as it was');
 } catch (e) {
   fail.push(String(e));

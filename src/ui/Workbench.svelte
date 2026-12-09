@@ -3,7 +3,8 @@
   // the sample editor's and the sample recorder's one layout. From the top: its tools, the stage (its pictures, taking
   // whatever the rest leaves), a strip (the slices), a panel (tabs, fixed in height), what needs saying, and its foot
   // (what plays on the left, what keeps on the right), always in view. The stage carries the hairline while it is live
-  // and a red edge while it records.
+  // and a red edge while it records. Given a `share`, the stage is that tall and the strip takes what is left instead
+  // (the editor's slice cards, decision 120).
   import type { Snippet } from 'svelte';
   import Hairline from './Hairline.svelte';
 
@@ -17,6 +18,7 @@
     children,
     transport,
     actions,
+    share,
   }: {
     /** How the stage stands: at rest, live (armed, playing) or recording. */
     live?: 'rest' | 'live' | 'recording';
@@ -31,12 +33,14 @@
     transport?: Snippet;
     /** The foot's right: what keeps. */
     actions?: Snippet;
+    /** The stage's height (a CSS length), the strip then taking what is left. */
+    share?: string | undefined;
   } = $props();
 </script>
 
-<div class="bench" data-live={live} role="region" aria-label={label}>
+<div class="bench" class:shared={!!share} data-live={live} role="region" aria-label={label}>
   {#if tools}<div class="tools cell-ui-row nowrap">{@render tools()}</div>{/if}
-  <div class="stage">
+  <div class="stage" style:height={share}>
     {@render stage()}
     {#if live === 'live'}<Hairline intensity="bright" edge="top" />{:else if live === 'recording'}<Hairline verdict="warn" edge="top" />{/if}
   </div>
@@ -81,6 +85,14 @@
   .strip {
     flex: none;
     min-width: 0;
+  }
+  .shared .stage {
+    flex: none;
+  }
+  .shared .strip {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: calc(0.6rem + env(safe-area-inset-bottom));
   }
   .panel {
     flex: none;

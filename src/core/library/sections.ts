@@ -6,7 +6,8 @@
  * (silent at an edge is a fade), and points between them, free in time; the overall gain lifts them all. A tap on the
  * level rail fades in or out near a slice's ends and ducks in between; a point that changes nothing is let go.
  * What they make is a recipe's trim, fades and envelope when one section is on, and a slice's recipe per on section when
- * more are; the format is the recipe's as it was.
+ * more are; the format is the recipe's as it was. Each section carries what its slice does on top (decision 120): its
+ * gain, reverse, normalise, effect and fade curves, kept by both halves of a chop and by the slice that stays on a merge.
  */
 
 import type { EnvelopePoint, Recipe } from '../format/library';
@@ -15,11 +16,20 @@ import { envelopeAt, shaped } from '../audio/render';
 /** An edge's level when it is silence: the slice fades in or out to its first or last point. */
 export const SILENT = -Infinity;
 
-/** A section between two marks: on (a slice) or off (dead), with its edges' levels in dB (0 when absent, `SILENT`). */
+/**
+ * What a slice does on top of its stretch and its hull (decision 120): a recipe's own edits (gain, reverse, normalise,
+ * effect, fade curves) and a de-click, its least fade in and out, frames.
+ */
+export interface SliceOwn extends Omit<Recipe, 'start' | 'end' | 'fadeIn' | 'fadeOut' | 'envelope' | 'channels' | 'pan'> {
+  readonly declick?: readonly [number, number];
+}
+
+/** A section between two marks: on (a slice) or off (dead), with its edges' levels in dB (0 when absent, `SILENT`) and its slice's own edits. */
 export interface Section {
   readonly on: boolean;
   readonly startDb?: number;
   readonly endDb?: number;
+  readonly own?: SliceOwn;
 }
 
 /** Marks in frames, strictly inside the recording and in order; one section more than marks. */
@@ -38,11 +48,30 @@ export interface SectionSpan extends Section {
 /** The whole recording, one section, on. */
 export const whole: Sections = { marks: [], parts: [{ on: true }] };
 
-const part = (on: boolean, startDb?: number, endDb?: number): Section => ({
+const part = (on: boolean, startDb?: number, endDb?: number, own?: SliceOwn): Section => ({
   on,
   ...(startDb !== undefined && startDb !== 0 ? { startDb } : {}),
   ...(endDb !== undefined && endDb !== 0 ? { endDb } : {}),
+  ...(own && Object.keys(own).length ? { own } : {}),
 });
+
+/** A recipe's own edits, as a slice carries them: everything but its trim, its hull and its channels. */
+export function ownOf(recipe: Recipe): SliceOwn {
+  const { start: _s, end: _e, fadeIn: _i, fadeOut: _o, envelope: _v, channels: _c, pan: _p, ...own } = recipe;
+  return Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined && v !== false && v !== 0)) as SliceOwn;
+}
+
+/** A section's own edits changed: a key set, or taken off by `undefined`. */
+export function withOwn(s: Sections, i: number, patch: Partial<Record<keyof SliceOwn, unknown>>): Sections {
+  const p = s.parts[i];
+  if (!p) return s;
+  const own = Object.fromEntries(
+    Object.entries({ ...p.own, ...patch }).filter(
+      ([, v]) => v !== undefined && v !== false && v !== 0 && !(typeof v === 'object' && v && !Array.isArray(v) && !Object.keys(v).length),
+    ),
+  ) as SliceOwn;
+  return { marks: s.marks, parts: s.parts.map((q, k) => (k === i ? part(q.on, q.startDb, q.endDb, own) : q)) };
+}
 
 /** Each section where it falls. */
 export function spansOf(s: Sections, frames: number): SectionSpan[] {
@@ -69,21 +98,21 @@ export function addMark(s: Sections, frames: number, at: number, side?: 'start' 
   if (f <= 0 || f >= frames || s.marks.includes(f)) return s;
   const i = s.marks.filter((m) => m < f).length;
   const p = s.parts[i]!;
-  let pair: [Section, Section] = [part(p.on, p.startDb, level), part(p.on, level, p.endDb)];
-  if (p.on && side === 'start' && i === 0) pair = [part(false), part(true, p.startDb, p.endDb)];
-  if (p.on && side === 'end' && i === s.marks.length) pair = [part(true, p.startDb, p.endDb), part(false)];
+  let pair: [Section, Section] = [part(p.on, p.startDb, level, p.own), part(p.on, level, p.endDb, p.own)];
+  if (p.on && side === 'start' && i === 0) pair = [part(false, undefined, undefined, p.own), part(true, p.startDb, p.endDb, p.own)];
+  if (p.on && side === 'end' && i === s.marks.length) pair = [part(true, p.startDb, p.endDb, p.own), part(false, undefined, undefined, p.own)];
   return { marks: [...s.marks.slice(0, i), f, ...s.marks.slice(i)], parts: [...s.parts.slice(0, i), ...pair, ...s.parts.slice(i + 1)] };
 }
 
 /** Marks added at frames, each a chop. */
 export const addMarks = (s: Sections, frames: number, at: readonly number[]): Sections => at.reduce((acc, f) => addMark(acc, frames, f), s);
 
-/** A mark taken off: its two sections one, on if either was, with the start of the first on and the end of the last. */
+/** A mark taken off: its two sections one, on if either was, with the start of the first on and the end of the last, and the first on's own edits. */
 export function removeMark(s: Sections, i: number): Sections {
   if (i < 0 || i >= s.marks.length) return s;
   const a = s.parts[i]!;
   const b = s.parts[i + 1]!;
-  const merged = part(a.on || b.on, a.on ? a.startDb : b.startDb, b.on ? b.endDb : a.endDb);
+  const merged = part(a.on || b.on, a.on ? a.startDb : b.startDb, b.on ? b.endDb : a.endDb, a.on || !b.on ? a.own : b.own);
   return { marks: s.marks.filter((_, k) => k !== i), parts: [...s.parts.slice(0, i), merged, ...s.parts.slice(i + 2)] };
 }
 
@@ -107,23 +136,24 @@ export function toggle(s: Sections, i: number): Sections {
 export function setEdge(s: Sections, i: number, which: 'start' | 'end', db: number): Sections {
   const p = s.parts[i];
   if (!p) return s;
-  const next = which === 'start' ? part(p.on, db, p.endDb) : part(p.on, p.startDb, db);
+  const next = which === 'start' ? part(p.on, db, p.endDb, p.own) : part(p.on, p.startDb, db, p.own);
   return { marks: s.marks, parts: s.parts.map((q, k) => (k === i ? next : q)) };
 }
 
 /** Every edge at full: no fade, no level of its own. */
-export const flat = (s: Sections): Sections => ({ marks: s.marks, parts: s.parts.map((p) => part(p.on)) });
+export const flat = (s: Sections): Sections => ({ marks: s.marks, parts: s.parts.map((p) => part(p.on, undefined, undefined, p.own)) });
 
 /**
  * The sections trimmed to `[start, end]`: everything outside off behind a mark at each end that is not the recording's,
- * the marks inside kept with their sections' states; a section brought in from outside the old trim on, and the old
- * trim's own marks gone.
+ * the marks inside kept with their sections' states; a section brought in from outside the old trim on, with the own
+ * edits of the slice nearest it, and the old trim's own marks gone.
  */
 export function trimmed(s: Sections, frames: number, start: number, end: number): Sections {
   const a = Math.max(0, Math.min(frames - 1, Math.round(start)));
   const b = Math.max(a + 1, Math.min(frames, Math.round(end)));
   const old = trimOf(s, frames) ?? [0, frames];
   const spans = spansOf(s, frames);
+  const on = spans.filter((p) => p.on);
   const inner = s.marks.filter((m) => m > a && m < b && m !== old[0] && m !== old[1]);
   const marks = [...(a > 0 ? [a] : []), ...inner, ...(b < frames ? [b] : [])];
   const edges = [0, ...marks, frames];
@@ -137,7 +167,8 @@ export function trimmed(s: Sections, frames: number, start: number, end: number)
     }
     const mid = (from + to) / 2;
     const was = spans.find((p) => mid >= p.from && mid < p.to);
-    out.push(was && was.from >= old[0] && was.to <= old[1] ? part(was.on, was.startDb, was.endDb) : part(true));
+    const near = mid < old[0] ? on[0] : on.at(-1);
+    out.push(was && was.from >= old[0] && was.to <= old[1] ? part(was.on, was.startDb, was.endDb, was.own) : part(true, undefined, undefined, near?.own));
   }
   return { marks, parts: out };
 }
@@ -146,7 +177,7 @@ const tenth = (db: number) => Math.round(db * 10) / 10;
 
 /**
  * A recipe's trim and hull as sections, with chops at frames inside the trim, every one on (a seeded take's): its
- * fades silent edges, its envelope's level at each other edge.
+ * fades silent edges, its envelope's level at each other edge, its own edits every slice's.
  */
 export function sectionsOf(recipe: Recipe, frames: number, chops: readonly number[] = []): Sections {
   const start = recipe.start ?? 0;
@@ -154,6 +185,7 @@ export function sectionsOf(recipe: Recipe, frames: number, chops: readonly numbe
   const env = recipe.envelope ?? [];
   let s = trimmed(whole, frames, start, end);
   const i = s.parts.findIndex((p) => p.on);
+  s = withOwn(s, i, ownOf(recipe));
   s = setEdge(s, i, 'start', recipe.fadeIn ? SILENT : tenth(envelopeAt(env, start)));
   s = setEdge(s, i, 'end', recipe.fadeOut ? SILENT : tenth(envelopeAt(env, end - 1)));
   for (const f of chops) if (f > start && f < end) s = addMark(s, frames, f, undefined, tenth(envelopeAt(env, f)));
@@ -253,37 +285,50 @@ const rest = (r: Recipe): Recipe => {
   const { start: _s, end: _e, fadeIn: _i, fadeOut: _o, envelope: _v, ...others } = r;
   return others;
 };
+/** A slice's own edits as a recipe has them: its de-click is its fades'. */
+const ownRecipe = (o: SliceOwn | undefined): Recipe => {
+  if (!o) return {};
+  const { declick: _d, ...r } = o;
+  return r;
+};
 
 /**
  * The recipe the sections and the hull make of a draft: its trim from the first on section to the last, its envelope,
- * and, while one alone is on, that section's fades. With more on, each is a slice of its own (`sliceRecipes`).
+ * and, while one alone is on, that section's fades and own edits. With more on, each is a slice of its own (`sliceRecipes`).
  */
 export function editedRecipe(draft: Recipe, s: Sections, points: readonly EnvelopePoint[], frames: number): Recipe {
   const [start, end] = trimOf(s, frames) ?? [0, frames];
   const { envelope, slices } = compileHull(s, points, frames);
   const one = slices.length === 1 ? slices[0]! : undefined;
+  const own = one ? s.parts[one.index]?.own : undefined;
+  const n = one ? one.to - one.from : 0;
+  const fadeIn = one ? Math.min(n, Math.max(one.fadeIn, own?.declick?.[0] ?? 0)) : 0;
+  const fadeOut = one ? Math.min(n, Math.max(one.fadeOut, own?.declick?.[1] ?? 0)) : 0;
   return {
     ...rest(draft),
+    ...ownRecipe(own),
     ...(start > 0 ? { start } : {}),
     ...(end < frames ? { end } : {}),
-    ...(one?.fadeIn ? { fadeIn: one.fadeIn } : {}),
-    ...(one?.fadeOut ? { fadeOut: one.fadeOut } : {}),
+    ...(fadeIn ? { fadeIn } : {}),
+    ...(fadeOut ? { fadeOut } : {}),
     ...(envelope.length ? { envelope } : {}),
   };
 }
 
 /**
- * Each on section a slice: the draft trimmed to it with its own fades, `each` laid over every one (normalised, a fade
- * at least as long as a de-click's); the envelope kept whole, as it lies in the recording's time.
+ * Each on section a slice: the draft trimmed to it with its own fades and edits, `each` laid over every one
+ * (normalised, a fade at least as long as a de-click's); the envelope kept whole, as it lies in the recording's time.
  */
 export function sliceRecipes(draft: Recipe, s: Sections, points: readonly EnvelopePoint[], frames: number, each: Recipe = {}): Recipe[] {
   const { envelope, slices } = compileHull(s, points, frames);
   return slices.map((p) => {
     const n = p.to - p.from;
-    const fadeIn = Math.min(n, Math.max(p.fadeIn, each.fadeIn ?? 0));
-    const fadeOut = Math.min(n, Math.max(p.fadeOut, each.fadeOut ?? 0));
+    const own = s.parts[p.index]?.own;
+    const fadeIn = Math.min(n, Math.max(p.fadeIn, each.fadeIn ?? 0, own?.declick?.[0] ?? 0));
+    const fadeOut = Math.min(n, Math.max(p.fadeOut, each.fadeOut ?? 0, own?.declick?.[1] ?? 0));
     return {
       ...rest(draft),
+      ...ownRecipe(own),
       ...rest(each),
       start: p.from,
       end: p.to,
@@ -394,13 +439,13 @@ export function keepWithin(s: Sections, frames: number, i: number, a: number, b:
 export const flatHull = (r: Recipe): boolean => !r.fadeIn && !r.fadeOut && !r.envelope?.length && !r.gain;
 
 /**
- * A mono take as the hull leaves it, for its picture: each slice through its envelope, fades and the gain, the dead
- * sections as they are. One pass, the envelope walked rather than searched.
+ * A mono take as the hull leaves it, for its picture: each slice through its envelope, fades, its own gain and the
+ * overall one, the dead sections as they are. One pass, the envelope walked rather than searched.
  */
 export function levelled(mono: Float32Array, slices: readonly Recipe[], gainDb = 0): Float32Array {
   const out = new Float32Array(mono);
-  const k = 10 ** (gainDb / 20);
   for (const r of slices) {
+    const k = 10 ** ((gainDb + (r.gain ?? 0)) / 20);
     const from = r.start ?? 0;
     const to = Math.min(r.end ?? mono.length, mono.length);
     const env = r.envelope ?? [];

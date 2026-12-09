@@ -268,11 +268,18 @@ try {
   await page.waitForTimeout(500);
   const box = await wave.boundingBox();
   const startField = page.getByLabel('Start ms', { exact: true });
-  const before = Number(await startField.inputValue());
+  // the trim a step on the take's card, its fields unfolded by a tap (decision 120); none yet, it starts at 0
+  const trimStep = page.locator('.editor .card .fold').filter({ hasText: 'Trim' });
+  const startNow = async () => {
+    if (!(await trimStep.count())) return 0;
+    if (!(await startField.isVisible())) await trimStep.click();
+    return Number(await startField.inputValue());
+  };
+  const before = await startNow();
   const rail = await page.getByTitle('Tap: a trim near either end, a chop between').boundingBox();
   // a tap near the rail's start trims there, as the level rail's fades (decision 110)
   await page.mouse.click(box.x + box.width * 0.2, rail.y + rail.height * 0.8);
-  const after = Number(await startField.inputValue());
+  const after = await startNow();
   const want = 0.2 * length * 1000;
   console.log(`edit: a tap trimmed from ${before} ms to ${after} ms (a fifth of the view is ${want.toFixed(0)} ms)`);
   if (Math.abs(after - want) > length * 1000 * 0.02) fail.push(`the trim landed at ${after} ms, not about ${want.toFixed(0)} ms`);
@@ -283,7 +290,7 @@ try {
   // The harmonograph under the waveform: the take is noise, so its forks stay on C4 and G4, and it draws what plays.
   await page.getByRole('button', { name: 'Under the waveform' }).click();
   await page.getByRole('menuitemradio', { name: /^Harmonograph/ }).click();
-  await page.getByRole('button', { name: /^(The edit|Play)$/ }).click();
+  await page.getByRole('button', { name: 'Hear slice 1' }).click();
   await page.locator('.editor .figure canvas').first().waitFor();
   const tuned = await page.locator('.editor .figure p.tuned').textContent();
   if (!/No clear pitch/.test(tuned)) fail.push(`the harmonograph found a pitch in noise: ${tuned}`);
