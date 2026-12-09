@@ -91,20 +91,47 @@ try {
   await shot(page, '9-macros');
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  step('a new patch, its page, loaded into Synth 1 at once: a patch is a parameter set, done without asking by default (decision 073)');
+  step('a new patch, its page, loaded into Synth 1 from its play panel at once, then played on its keys (decisions 073 and 123)');
   await page.goto(`http://localhost:${port}/#/devices`);
   await page.getByRole('button', { name: /New Circuit Tracks patch/ }).click();
-  await page.getByRole('button', { name: 'Load into Synth 1', exact: true }).waitFor({ timeout: 10000 });
+  const play = page.locator('section[aria-label="Play it"]');
+  await play.getByText(/^Not loaded on Circuit Tracks/).waitFor({ timeout: 10000 });
+  if (await play.getByRole('group', { name: /on Synth/ }).count()) fail.push('keys shown before the patch is loaded');
+  if (
+    await page
+      .getByRole('toolbar', { name: 'Actions' })
+      .getByRole('button', { name: /^Load into Synth/ })
+      .count()
+  )
+    fail.push('the head offers the load the play panel offers');
   await shot(page, '10-patch-page');
   const sentBefore = await page.evaluate(() => window.__sent.length);
-  await page.getByRole('button', { name: 'Load into Synth 1', exact: true }).click();
-  await page.waitForTimeout(1500);
+  await play.getByRole('button', { name: 'Load into Synth 1', exact: true }).click();
+  await play
+    .getByText(/^In Synth 1 of Circuit Tracks, on channel 1/)
+    .waitFor({ timeout: 10000 })
+    .catch(() => fail.push('the play panel does not say Synth 1 holds it'));
   const loads = await page.evaluate((n) => window.__sent.slice(n).filter((b) => b.length === 350 && b[6] === 0 && b[7] === 0).length, sentBefore);
   if (loads !== 1) fail.push(`expected one Replace Current Patch to synth 1, saw ${loads}`);
   await page
     .getByText(/Synth 1 of Circuit Tracks plays it/)
     .waitFor({ timeout: 5000 })
     .catch(() => fail.push('the page does not say Synth 1 plays it'));
+  const keys = play.getByRole('group', { name: /on Synth 1$/ });
+  await keys.waitFor({ timeout: 5000 }).catch(() => fail.push('no keys once it is loaded'));
+  const beforeKeys = await page.evaluate(() => window.__sent.length);
+  const c4 = keys.getByRole('button', { name: 'C4', exact: true });
+  // (the keyboard takes the pointer, not its keys: pressed where C4 is, low on it, where no black key reaches)
+  const box = await c4.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.9);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const struck = await page.evaluate((n) => window.__sent.slice(n), beforeKeys);
+  if (struck.length !== 2 || struck[0][0] !== 0x90 || struck[0][1] !== 60 || struck[1][0] !== 0x80 || struck[1][1] !== 60)
+    fail.push(`C4 on its keys sent ${JSON.stringify(struck)}, not a note on and off on channel 1`);
+  if (!(await page.getByRole('toolbar', { name: 'Actions' }).getByRole('button', { name: 'Load into Synth 1', exact: true }).count()))
+    fail.push('once loaded, the head offers no load again');
   await shot(page, '12-loaded');
 
   step("a setup loading Synth 2's patch 5: a load row for each synth, asked once, its program change sent (decision 074)");

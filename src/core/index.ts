@@ -37,6 +37,7 @@ export * from './library/scores';
 export * from './midi/smf';
 export * from './midi/parts';
 export * from './perform/performance';
+export * from './perform/readiness';
 export * from './devices';
 export * from './setups';
 export * from './soundcheck';

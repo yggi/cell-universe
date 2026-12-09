@@ -4,7 +4,7 @@
 // and places each where its rank says. Nothing in the shell names a provider.
 import type { AuditionTarget } from '../auditions.svelte';
 import type { Component } from 'svelte';
-import type { CheckMode, CheckResult, CheckTier, LibraryPage, Schema, Setting, SetupPage } from '../../core';
+import type { CheckMode, CheckResult, CheckTier, LibraryPage, ReadyLine, Schema, Setting, SetupPage } from '../../core';
 import type { SetupShape } from '../setups.svelte';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
@@ -188,6 +188,8 @@ export interface Provider {
   readonly settingGroups?: readonly SettingGroup[];
   /** Where an audition may play, now (decision 052): cells' instruments always, a device's synths while it is online. */
   readonly auditionTargets?: () => readonly AuditionTarget[];
+  /** How an instrument's page plays it (decision 123): its preconditions, their fixes, and its keys once they hold. */
+  readonly playables?: (page: LibraryPage) => Playable | undefined;
   /** What an agent may do here, through the bridge (decision 057). */
   readonly agentTools?: readonly AgentTool[];
   /** The fenced blocks a page's notes draw (decision 089): ` ```query `, ` ```setup `, … */
@@ -198,6 +200,16 @@ export interface Provider {
   readonly layouts?: readonly Layout[];
   /** What can be checked, each in a tier, evaluated, captured and verified (decision 109). */
   readonly checks?: readonly Check[];
+}
+
+/**
+ * An instrument played from its page (decision 123): its preconditions as lines, each fix run by its id, and once every
+ * line is clear, where its keys play: notes sent as MIDI bytes, between two notes.
+ */
+export interface Playable {
+  readonly lines: readonly ReadyLine[];
+  readonly fix: (id: string) => unknown;
+  readonly keys?: { readonly low: number; readonly high: number; readonly label: string; readonly send: (data: readonly number[]) => void };
 }
 
 /** What the Checks page checks (decision 109): a setup, its page where it has one, else what is plugged in now. */
