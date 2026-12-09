@@ -152,13 +152,20 @@ describe('what the providers offer where', () => {
     const p = playableOf(lib.pages.get('instruments/wobble')!)!;
     expect(p.lines.map((l) => l.fixes?.map((f) => f.id))).toEqual([['connect-midi']]);
     expect(p.keys).toBeUndefined();
+    expect(p.voice).toBeUndefined();
+    const here = ids(actionsHere(page('instruments/wobble')));
+    expect(here).toContain('ct-use-in-setup');
+    expect(here).not.toEqual(expect.arrayContaining(['instrument-hear']));
+    expect(here).not.toContain('use-in-performance');
+    expect(ids(blocksHere(page('instruments/wobble')))).not.toContain('ct-patch-audition');
   });
 
-  it('plays an instrument of cells from its page: Hear over its audition, its panel above its folded text (decision 122)', () => {
+  it('plays an instrument of cells from its page: its keys auto-play on it, its knobs above its folded text (decisions 122 and 125)', () => {
     const here = ids(actionsHere(page('cells/bass')));
-    expect(here).toContain('instrument-hear');
+    expect(here).toEqual(expect.arrayContaining(['instrument-hear', 'use-in-performance']));
     expect(here).not.toContain('cells-hear');
-    expect(ids(blocksHere(page('cells/bass')))).toEqual(['cells-instrument', 'cells-page']);
+    expect(ids(blocksHere(page('cells/bass')))).toEqual(['play', 'cells-instrument', 'cells-page']);
+    expect(playableOf(lib.pages.get('cells/bass')!)).toMatchObject({ lines: [], voice: { id: 'cells/bass', kind: 'cells' }, keys: { low: 36, high: 60 } });
     expect(ids(actionsHere(page('cells/low')))).not.toContain('instrument-hear');
   });
 

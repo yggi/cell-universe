@@ -91,12 +91,14 @@ try {
   await shot(page, '9-macros');
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  step('a new patch, its page, loaded into Synth 1 from its play panel at once, then played on its keys (decisions 073 and 123)');
+  step('a new patch, its page, loaded into Synth 1 from its play panel at once, then played on its keys, auto-play offered only then (decisions 073, 123 and 125)');
   await page.goto(`http://localhost:${port}/#/devices`);
   await page.getByRole('button', { name: /New Circuit Tracks patch/ }).click();
   const play = page.locator('section[aria-label="Play it"]');
   await play.getByText(/^Not loaded on Circuit Tracks/).waitFor({ timeout: 10000 });
   if (await play.getByRole('group', { name: /on Synth/ }).count()) fail.push('keys shown before the patch is loaded');
+  if (await play.getByRole('group', { name: 'Auto-play' }).count()) fail.push('auto-play offered before the patch is loaded');
+  if (await page.getByRole('toolbar', { name: 'Actions' }).getByRole('button', { name: 'Hear', exact: true }).count()) fail.push('Hear offered before the patch is loaded');
   if (
     await page
       .getByRole('toolbar', { name: 'Actions' })
@@ -119,6 +121,7 @@ try {
     .catch(() => fail.push('the page does not say Synth 1 plays it'));
   const keys = play.getByRole('group', { name: /on Synth 1$/ });
   await keys.waitFor({ timeout: 5000 }).catch(() => fail.push('no keys once it is loaded'));
+  if (!(await play.getByRole('group', { name: 'Auto-play' }).count())) fail.push('no auto-play once it is loaded');
   const beforeKeys = await page.evaluate(() => window.__sent.length);
   const c4 = keys.getByRole('button', { name: 'C4', exact: true });
   // (the keyboard takes the pointer, not its keys: pressed where C4 is, low on it, where no black key reaches)
