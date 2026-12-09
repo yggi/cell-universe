@@ -17,6 +17,8 @@ export interface JackStream {
   readonly signal: PortSignal;
   readonly direction: Direction;
   readonly channels?: number;
+  /** Its channels' own names, where not L and R (the Circuit Tracks' Inputs 1 and 2). */
+  readonly names?: readonly string[];
   readonly label?: string;
   /** Its own name on its jack, where the jack carries more than one stream of a signal one way (an interface's two USB MIDI ports). */
   readonly id?: string;

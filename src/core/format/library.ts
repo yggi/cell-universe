@@ -112,6 +112,23 @@ export function wikiLinks(text: string): { readonly page: string; readonly label
   return [...text.matchAll(/\[\[([^[\]]+)\]\]/g)].map((m) => wikiTarget(m[1]!)).filter((l) => l.page !== '');
 }
 
+/**
+ * A route's `channels` (cell-universe#204): `out` and `in`, each a channel from 1 or a list of them; chosen by the
+ * person, so one that can't be read is passed by and the route takes every channel, as before.
+ */
+export function routeChannelsOf(v: YamlValue | undefined): RouteChannels | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+  const m = v as { readonly [key: string]: YamlValue };
+  const side = (x: YamlValue | undefined): number[] | undefined => {
+    const list = Array.isArray(x) ? x : x === undefined ? [] : [x];
+    const ok = list.every((c) => typeof c === 'number' && Number.isInteger(c) && c >= 1);
+    return ok && list.length ? (list as number[]) : undefined;
+  };
+  const out = side(m.out);
+  const into = side(m.in);
+  return out || into ? { ...(out ? { out } : {}), ...(into ? { in: into } : {}) } : undefined;
+}
+
 /** The page a wiki link names, or undefined when the text is no single wiki link to a page alone (a frontmatter value). */
 export function linkedPage(text: string): string | undefined {
   const m = /^\[\[([^\[\]|#@]+)\]\]$/.exec(text.trim());
@@ -321,7 +338,15 @@ export interface Route {
   readonly signal: Signal;
   readonly out?: string;
   readonly in?: string;
+  /** Which of its ends' channels an audio route takes, where not all (cell-universe#204): a reader that doesn't know the key passes it by. */
+  readonly channels?: RouteChannels;
   readonly note?: string;
+}
+
+/** The channels a route takes at its out end and its in end, each from 1; an end not named takes all its jack's. */
+export interface RouteChannels {
+  readonly out?: readonly number[];
+  readonly in?: readonly number[];
 }
 
 /**
@@ -643,7 +668,7 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       const signal = r.signal;
       const words = (k: string) => (typeof r[k] === 'string' ? (r[k] as string) : undefined);
       if (from !== undefined && to !== undefined && (SIGNALS as readonly unknown[]).includes(signal))
-        routes.push({ from, to, signal: signal as Signal, ...defined({ out: words('out'), in: words('in'), note: words('note') }) });
+        routes.push({ from, to, signal: signal as Signal, ...defined({ out: words('out'), in: words('in'), channels: routeChannelsOf(r.channels), note: words('note') }) });
     }
     // where the nodes stand: kept by the person, a convenience, so a place that can't be read is passed by, not a problem
     const places: Place[] = [];

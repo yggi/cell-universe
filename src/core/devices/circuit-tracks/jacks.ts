@@ -27,7 +27,7 @@ export const CIRCUIT_TRACKS_JACKS: readonly Jack[] = [
     'inputs',
     'Inputs 1 and 2',
     '¼″ TS ×2, unbalanced',
-    [inp('audio', 2)],
+    [{ ...inp('audio', 2), names: ['1', '2'] }],
     `${GUIDE}: "two external audio inputs: line level signals … mixed with the internally-generated sounds"`,
   ),
   jack('outputs', 'Outputs L/Mono and R', '¼″ TS ×2', [outp('audio', 2)], `${GUIDE}: "main audio outputs on two ¼" TS jack sockets"`),

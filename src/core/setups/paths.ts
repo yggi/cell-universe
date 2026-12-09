@@ -6,7 +6,8 @@
  * states come in, paths and sentences go out.
  */
 
-import { COMPUTER, type Signal } from '../format/library';
+import { COMPUTER, type RouteChannels, type Signal } from '../format/library';
+import { channelNames } from './channels';
 import { passes, type Anchor } from '../devices/jacks';
 import type { Node, Wire, WireState } from './setup';
 
@@ -26,6 +27,8 @@ export interface PathStep {
   /** The stream it leaves and the one it enters, by key, and in words with the jack's connector. */
   readonly out?: string;
   readonly in?: string;
+  /** A cable proposed into, or out of, a jack whose other channels a route takes already (cell-universe#204). */
+  readonly channels?: RouteChannels;
   readonly says: string;
   /** A wire that is there: its key and state. A cable proposed has neither, and `add` true. */
   readonly wire?: string;
@@ -67,6 +70,7 @@ interface Edge {
   readonly to: string;
   readonly out?: string;
   readonly in?: string;
+  readonly channels?: RouteChannels;
   readonly wire?: Wire;
 }
 
@@ -132,17 +136,43 @@ export function signalPaths(
   if (problems.length) return { paths: [], proposals: [], problems };
 
   // the edges: each wire of the signal there now, and each cable that could be added between jacks no route takes
-  const taken = new Set(wires.filter((w) => w.via === 'cable').flatMap((w) => [`${w.from}|${w.out}`, `${w.to}|${w.in}`]));
+  // the channels each jack's routes take: a jack is free for a cable while one of its channels is (a stereo input split, cell-universe#204)
+  const taken = new Map<string, Set<number> | 'all'>();
+  const take = (at: string, cs: readonly number[] | undefined) => {
+    const was = taken.get(at);
+    if (was === 'all') return;
+    if (!cs) return void taken.set(at, 'all');
+    taken.set(at, new Set([...(was ?? []), ...cs]));
+  };
+  for (const w of wires.filter((w) => w.via === 'cable')) {
+    take(`${w.from}|${w.out}`, w.channels?.out ?? w.route?.channels?.out);
+    take(`${w.to}|${w.in}`, w.channels?.in ?? w.route?.channels?.in);
+  }
+  // the channels of a stream no route takes: all of them where none is taken, none where all are
+  const freeChannels = (n: Node, a: Anchor): number[] | 'all' => {
+    const t = taken.get(`${n.id}|${a.key}`);
+    if (!t) return 'all';
+    if (t === 'all') return [];
+    return Array.from({ length: a.stream.channels ?? 1 }, (_, i) => i + 1).filter((c) => !t.has(c));
+  };
   const edges: Edge[] = wires
     .filter((w) => w.signal === ask.signal)
     .map((w) => ({ from: w.from, to: w.to, ...(w.out ? { out: w.out } : {}), ...(w.in ? { in: w.in } : {}), wire: w }));
-  const free = (n: Node, direction: 'in' | 'out') =>
-    n.anchors.filter((a) => a.stream.signal === ask.signal && a.stream.direction === direction && !a.jack.usb && !taken.has(`${n.id}|${a.key}`));
+  const free = (n: Node, direction: 'in' | 'out'): { readonly a: Anchor; readonly first?: number }[] =>
+    n.anchors.flatMap((a) => {
+      if (a.stream.signal !== ask.signal || a.stream.direction !== direction || a.jack.usb) return [];
+      const cs = freeChannels(n, a);
+      return cs === 'all' ? [{ a }] : cs.length ? [{ a, first: cs[0]! }] : [];
+    });
   // the computer's own interfaces' jacks take a cable as a device's do (cell-universe#80); its USB is no jack for one
   for (const a of nodes) {
     for (const b of nodes) {
       if (b.id === a.id) continue;
-      for (const o of free(a, 'out')) for (const i of free(b, 'in')) edges.push({ from: a.id, to: b.id, out: o.key, in: i.key });
+      for (const o of free(a, 'out'))
+        for (const i of free(b, 'in')) {
+          const channels = o.first || i.first ? { ...(o.first ? { out: [o.first] } : {}), ...(i.first ? { in: [i.first] } : {}) } : undefined;
+          edges.push({ from: a.id, to: b.id, out: o.a.key, in: i.a.key, ...(channels ? { channels } : {}) });
+        }
     }
   }
 
@@ -175,12 +205,14 @@ export function signalPaths(
   walk([], new Set([ask.from]));
 
   const anchorOf = (id: string, key: string | undefined): Anchor | undefined => (key ? node(id)?.anchors.find((a) => a.key === key) : undefined);
-  const end = (id: string, key: string | undefined) => {
+  const end = (id: string, key: string | undefined, channels?: readonly number[]) => {
     const a = anchorOf(id, key);
+    const names = channelNames(a?.stream);
+    const which = channels ? ` ${channels.map((c) => names[c - 1] ?? String(c)).join(' ')}` : '';
     // one of the computer's own interfaces is said as itself, as its page names it
     const port = a && node(id)?.ports?.[a.jack.id];
-    if (a && port) return `${port.title} ${port.label} (${a.jack.connector})`;
-    return a ? `${title(id)} ${a.label}${a.jack.usb ? '' : ` (${a.jack.connector})`}` : title(id);
+    if (a && port) return `${port.title} ${port.label}${which} (${a.jack.connector})`;
+    return a ? `${title(id)} ${a.label}${which}${a.jack.usb ? '' : ` (${a.jack.connector})`}` : title(id);
   };
   const pathOf = (edges: readonly Edge[]): SignalPath => {
     const steps: PathStep[] = edges.map((e) => ({
@@ -188,8 +220,11 @@ export function signalPaths(
       to: e.to,
       ...(e.out ? { out: e.out } : {}),
       ...(e.in ? { in: e.in } : {}),
+      ...(e.channels ? { channels: e.channels } : {}),
       says:
-        e.wire?.via === 'usb' ? `${title(e.from)} to ${title(e.to)} over ${title(e.from === COMPUTER ? e.to : e.from)}’s USB cable` : `${end(e.from, e.out)} to ${end(e.to, e.in)}`,
+        e.wire?.via === 'usb'
+          ? `${title(e.from)} to ${title(e.to)} over ${title(e.from === COMPUTER ? e.to : e.from)}’s USB cable`
+          : `${end(e.from, e.out, e.channels?.out)} to ${end(e.to, e.in, e.channels?.in)}`,
       ...(e.wire ? { wire: e.wire.key, state: state(e.wire) } : { add: true as const }),
     }));
     const passed: PassedBy[] = edges.slice(1).map((e, i) => {

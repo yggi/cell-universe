@@ -5,3 +5,4 @@ export * from './paths';
 export * from './loads';
 export * from './clock';
 export * from './patch';
+export * from './channels';
