@@ -1,4 +1,4 @@
-// The device pages' mockups (cell-universe, 2026-12-09): proposals drawn with the app's own components and its drivers'
+// The mockups (decision 130; how to add one: .claude/skills/mockups/SKILL.md): proposals drawn with the app's own components and its drivers'
 // data, served by the dev server alone at /tools/mockups/ and never built into the app. `shots.mjs` keeps their pictures.
 import { mount } from 'svelte';
 // the device's state before the devices it follows, as the app's own import order has it
