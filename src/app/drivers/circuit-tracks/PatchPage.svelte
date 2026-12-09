@@ -1,10 +1,9 @@
 <script lang="ts">
-  // A Circuit Tracks patch kept as a page (decision 045): what it is (its category, genre and size, CIRCUIT-HACKS-RC,
-  // read), which synth of a Circuit Tracks plugged in plays it (loaded by the page's actions), and edited. Its edits are a draft of this
+  // A Circuit Tracks patch kept as a page (decision 045): what it is (its name and category as edited, its genre and size
+  // beside them, CIRCUIT-HACKS-RC, read; the head says the rest), which synth of a Circuit Tracks plugged in plays it (loaded by the page's actions), and edited. Its edits are a draft of this
   // visit until saved as a page of its own beside it (decision 019); while a synth plays it, they are sent there live too.
-  import { categoryName, CATEGORIES, readPatchSysex, renamedPatch, withCategory, withField, patchPageFiles, type ItemPage, type PatchField } from '../../../core';
+  import { CATEGORIES, changedFields, fieldValue, readPatchSysex, renamedPatch, withCategory, withField, patchPageFiles, type ItemPage, type PatchField } from '../../../core';
   import { sha256 } from '../../../web/codec';
-  import Readout from '../../blocks/Readout.svelte';
   import Icon from '../../Icon.svelte';
   import { dialogs } from '../../dialogs.svelte';
   import { opened } from '../../opened.svelte';
@@ -33,6 +32,14 @@
     if (!body) return;
     draft(withField(body, f, v));
     for (const p of playing) memory.set(p.device, p.synth, f, v);
+  }
+
+  /** The draft dropped, and what a playing synth was sent of it sent back as the page has it, so the sound follows the sliders. */
+  function reset(): void {
+    const was = body;
+    drafts.set(page.name, undefined);
+    if (!was || !original) return;
+    for (const f of changedFields(was, original)) for (const p of playing) memory.set(p.device, p.synth, f, fieldValue(original, f));
   }
 
   async function save(): Promise<void> {
@@ -65,15 +72,6 @@
       <p class="load soft small">Loading it keeps what the synth plays first; edits here are then sent there too.</p>
     {/if}
 
-    <Readout
-      facts={[
-        ['Name', name || '—'],
-        ['Category', categoryName(body[16]!) ?? String(body[16])],
-        ['Genre', String(body[17])],
-        ['Size', `${body.length} B`],
-      ]}
-    />
-
     <div class="meta">
       <label>
         <span class="label">Name</span>
@@ -85,10 +83,11 @@
           {#each CATEGORIES as c, i (i)}<option value={String(i)}>{c}</option>{/each}
         </select>
       </label>
+      <span class="soft small num">genre {body[17]} · {body.length} B</span>
       {#if edited}
         <span class="edits">
           <button type="button" class="primary" onclick={save} disabled={session.busy}><Icon name="copy" size="0.9em" /> Save as a new page</button>
-          <button type="button" onclick={() => drafts.set(page.name, undefined)}><Icon name="undo" size="0.9em" /> Reset</button>
+          <button type="button" onclick={reset}><Icon name="undo" size="0.9em" /> Reset</button>
         </span>
       {/if}
     </div>

@@ -137,6 +137,23 @@ try {
     fail.push('once loaded, the head offers no load again');
   await shot(page, '12-loaded');
 
+  step('a field of the loaded patch moved on its page and Reset: the slider and Synth 1 both back where the page has it');
+  const own = page.locator('.patch-page');
+  const field = own.getByRole('slider').first();
+  const was = await field.inputValue();
+  const beforeMove = await page.evaluate(() => window.__sent.length);
+  await field.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(400);
+  const moved = await page.evaluate((n) => window.__sent.slice(n), beforeMove);
+  if (!moved.length) fail.push('a field moved on the loaded patch sent nothing to Synth 1');
+  const beforeReset = await page.evaluate(() => window.__sent.length);
+  await own.getByRole('button', { name: 'Reset' }).click();
+  await page.waitForTimeout(400);
+  const reset = await page.evaluate((n) => window.__sent.slice(n), beforeReset);
+  if (!reset.length) fail.push('Reset put the slider back but sent nothing to Synth 1');
+  if ((await own.getByRole('slider').first().inputValue()) !== was) fail.push('Reset did not put the slider back');
+
   step("a setup loading Synth 2's patch 5: a load row for each synth, asked once, its program change sent (decision 074)");
   await page.goto(`http://localhost:${port}/#/setups`);
   await page.locator('form.save input').fill('Jam');
