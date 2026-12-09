@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firmwareKnown, messageImpact, NTS_1_CONTROL, NTS_1_MK2_DRIVER, NTS_1_PARAMETERS, ntsRelease, updateFor, type Link } from '../index';
+import { firmwareKnown, switchOn, pulseRate, messageImpact, NTS_1_CONTROL, NTS_1_MK2_DRIVER, NTS_1_PARAMETERS, ntsRelease, updateFor, type Link } from '../index';
 import { follow } from '../state';
 
 describe('the NTS-1 digital kit mkII from Korg’s MIDI implementation 1.00 (cell-universe#107)', () => {
@@ -48,5 +48,15 @@ describe('the NTS-1 digital kit mkII from Korg’s MIDI implementation 1.00 (cel
     const known = firmwareKnown(NTS_1_MK2_DRIVER, {}, state.firmware)!;
     expect([known.how, known.note]).toEqual(['read', undefined]);
     expect(updateFor(NTS_1_MK2_DRIVER, known)?.words).toBe('1.3 read: the latest announced');
+  });
+
+  it('follows a clock on its USB and MIDI In when its source is on auto, and sends its own; its sync pulses’ rate is not known', () => {
+    const clock = NTS_1_MK2_DRIVER.clock!;
+    const parameters = NTS_1_MK2_DRIVER.parameters!;
+    expect(clock.takes!.jacks).toEqual(['usb', 'midi-in']);
+    expect(clock.sends!.jacks).toEqual(['usb', 'midi-out']);
+    expect(switchOn(clock.takes!.when, parameters, undefined)).toBe(true);
+    expect(switchOn(clock.takes!.when, parameters, { values: { 'clock-source': { value: 0, how: 'sent', at: 't' } } })).toBe(false);
+    expect(clock.pulses!.map((p) => pulseRate(p.rate, parameters, undefined))).toEqual([undefined, undefined]);
   });
 });
