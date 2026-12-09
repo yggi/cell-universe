@@ -13,6 +13,7 @@ In short: the library's format, version 7 ([docs/format.md](docs/format.md)), a 
 - `npm run dev`: the app; `npm run build`: the app as Pages serves it, in `dist/`; `npx vitest run src/core/format/library.test.ts`: one file while iterating.
 - `node tools/<area>/e2e.mjs`: an area end to end in headless Chromium against fakes, by hand, 20 to 60 s each; which covers what is [docs/e2e.md](docs/e2e.md).
 - `npm run vectors`: rewrites `fixtures/vectors/rendition.json` from `src/core/audio/vectors.ts` and `fixtures/vectors/seed.json` from the seed; a test fails when either is stale. Run it with any change to a rendition's steps, and bump `RENDITION` (decision 010); with any change to a seed file, and bump `SEED_VERSION` (decision 049).
+- `node tools/mockups/shots.mjs`: a page proposed before it is built, drawn with the app's components at `/tools/mockups/` and pictured into `docs/decisions/<NNN>/`; how, in the `mockups` skill (`.claude/skills/mockups/SKILL.md`, decision 130).
 - The agent's bridge: `claude mcp add cell-universe -- node <clone>/tools/mcp/bridge.mjs`. The local stack: `nix-shell`, then `node tools/local/up.mjs [library folder]`.
 
 ## Layers
