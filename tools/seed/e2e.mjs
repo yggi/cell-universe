@@ -482,7 +482,9 @@ try {
     await audition.getByRole('button', { name, exact: true }).click(); // stop
   }
 
-  step('a performance’s knobs on the Circuit Tracks’ Synth 2: added, turned, sent as its maker documents them, one a sixteenth (decision 117)');
+  step(
+    'a performance’s knobs on the Circuit Tracks’ Synth 2: added, turned, sent as its maker documents them, one a sixteenth; its patch picked and recalled as it starts (decisions 117 and 119)',
+  );
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
     const perform = page.locator('section[aria-label="Perform"]');
@@ -492,8 +494,10 @@ try {
     await adder.waitFor({ timeout: 5000 }).catch(() => fail.push('no knob of Synth 2 offered on its voice'));
     const offered = await adder.locator('option').allTextContents();
     if (offered.length < 3) fail.push(`Synth 2's knobs offered: ${JSON.stringify(offered)}`);
-    const name = offered[1];
-    await adder.selectOption({ index: 1 });
+    // (its patch first, decision 119; then its knobs)
+    if (offered[1] !== 'patch') fail.push(`Synth 2's first knob offered is ${offered[1]}, not its patch`);
+    const name = 'Interpolate';
+    await adder.selectOption({ label: name });
     const slider = perform.getByRole('slider', { name: `Channel 2: ${name}` });
     await slider.waitFor({ timeout: 5000 }).catch(() => fail.push(`no slider for ${name} on Channel 2`));
     const before = await page.evaluate(() => window.__sent.length);
@@ -508,6 +512,22 @@ try {
     if (!values.length || values.length > 3 || values.at(-1) === 0) fail.push(`${name}: eleven turns sent as ${JSON.stringify(values)}`);
     await perform.getByRole('button', { name: `Take ${name} off Channel 2's voice` }).click();
     if (await slider.isVisible().catch(() => false)) fail.push(`${name} not taken off`);
+    // its patch (decision 119): picked, a program change on its channel, and recalled as it starts, before its knobs
+    await adder.selectOption({ label: 'patch' });
+    const patch = perform.getByLabel('Channel 2: patch', { exact: true });
+    await patch.waitFor({ timeout: 5000 }).catch(() => fail.push('no patch on Synth 2’s voice'));
+    const picked = await page.evaluate(() => window.__sent.length);
+    await patch.selectOption({ label: '6' });
+    await page.waitForTimeout(300);
+    const programs = (await page.evaluate((n) => window.__sent.slice(n), picked)).filter((b) => (b[0] & 0xf0) === 0xc0);
+    if (JSON.stringify(programs) !== '[[193,5]]') fail.push(`patch 6 sent as ${JSON.stringify(programs)}`);
+    await adder.selectOption({ label: name });
+    const started = await page.evaluate(() => window.__sent.length);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForTimeout(1500);
+    const first = (await page.evaluate((n) => window.__sent.slice(n), started)).filter((b) => (b[0] & 0x0f) === 1 && (b[0] & 0xf0) !== 0x90 && (b[0] & 0xf0) !== 0x80);
+    if (JSON.stringify(first[0]) !== '[193,5]' || (first[1]?.[0] ?? 0) !== 0xb1) fail.push(`Synth 2 began with ${JSON.stringify(first.slice(0, 3))}`);
+    await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
     await shot(page, '7b-device-knob');
   }
 } finally {

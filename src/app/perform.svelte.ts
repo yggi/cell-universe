@@ -450,15 +450,19 @@ export async function renderTake(): Promise<string | undefined> {
   return at;
 }
 
-/** A performance's knobs on devices' voices sent (decision 117); the voices whose messages the person's allowance refused. */
-export function setDeviceKnobs(p: Performance, used: readonly AuditionTarget[]): string[] {
-  const refused = new Set<string>();
+/**
+ * A performance's knobs on devices' voices sent as it starts (decisions 117 and 119), each voice's patch recalled first,
+ * asked where the person's allowance says to; the voices whose messages didn't go.
+ */
+export async function sendDeviceKnobs(p: Performance, used: readonly AuditionTarget[], title: string): Promise<string[]> {
+  const refused: string[] = [];
   for (const v of p.voicings) {
     const t = used.find((u) => u.id === v.to);
     if (t?.kind !== 'midi' || !t.knobs?.length || !v.knobs || !t.channel || !t.control) continue;
-    for (const m of knobMessages(t.knobs, v.knobs, t.channel)) if (!t.control(m)) refused.add(`${t.group} ${t.label}`);
+    const messages = knobMessages(t.knobs, v.knobs, t.channel);
+    if (messages.length && !(await t.control(messages, `${title} starts with ${t.label}’s sound as it was kept.`))) refused.push(`${t.group} ${t.label}`);
   }
-  return [...refused];
+  return refused;
 }
 
 /** Whether a performance plays live now, by its key. */
@@ -469,6 +473,9 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
   const p = followed(file, performed);
   const { out, used, cellsVoices } = await voicesOf(file, p);
   if (!used.length) throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
+  // a device's voice's patch and knobs set before it begins (decisions 117 and 119), asked first where that is the rule
+  const refused = await sendDeviceKnobs(p, used, said.title);
+  if (refused.length) notify(`Not sent: ${refused.join(', ')}’s patch and knobs. It plays on with the sound the device has.`, 'warn');
   playback.prepare(said.key);
   let piece: LivePiece | null = null;
   let recording: OutputRecording | null = null;
@@ -522,9 +529,6 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
       pages: cellsVoices.pages,
       sounds: cellsVoices.sounds,
     };
-    // a device's voice's knobs set as the performance begins (decision 117), each as its driver documents it
-    const refused = setDeviceKnobs(p, used);
-    if (refused.length) notify(`Not sent, past what Settings → Acting on devices allows: ${refused.join(', ')}’s knobs.`, 'warn');
     const playing = playParts(
       out,
       { ...said, kind: 'performance', through: where(used), loop: p.loop },

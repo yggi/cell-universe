@@ -35,7 +35,7 @@
   import { route } from './route.svelte';
   import { knobLearn } from './knob-learn.svelte';
   import { controlName, latest, voicesTurned, type KnobBinding } from '../core/perform/learn';
-  import { knobMessages, sixteenthMs, waitFor } from '../core/perform/device-knobs';
+  import { choiceAt, choiceShare, knobMessages, sixteenthMs, waitFor } from '../core/perform/device-knobs';
   import { playback } from './playback.svelte';
   import Readhead from './Readhead.svelte';
   import TargetPicker from './TargetPicker.svelte';
@@ -123,8 +123,13 @@
   // a device's voice's knobs (decision 117): its driver's sound parameters on its part, each turned live, as many as added
   const deviceKnob = (to: string, name: string) => targetOf(to)?.knobs?.find((k) => k.name === name);
   const asKnob = (k: { name: string; value: number }): Knob => ({ name: k.name, value: k.value, live: true });
-  /** Every knob a voice's target has: an instrument's panel, or a device voice's parameters. */
-  const knobsOfTarget = (to: string): readonly Knob[] => targetOf(to)?.knobs?.map(asKnob) ?? panels[to] ?? [];
+  /** Every knob a voice's target has that a controller may sweep: an instrument's panel, or a device voice's parameters but its choices. */
+  const knobsOfTarget = (to: string): readonly Knob[] =>
+    targetOf(to)
+      ?.knobs?.filter((k) => !k.choices)
+      .map(asKnob) ??
+    panels[to] ??
+    [];
   /** The knobs shown on a voice: an instrument's panel whole; of a device's, those the person added. */
   const shownKnobs = (v: { to: string; knobs?: Readonly<Record<string, number>> }): readonly Knob[] =>
     targetOf(v.to)?.knobs ? (targetOf(v.to)!.knobs ?? []).filter((k) => v.knobs?.[k.name] !== undefined).map(asKnob) : (panels[v.to] ?? []);
@@ -141,8 +146,9 @@
       const s = sent.get(id)!;
       s.timer = undefined;
       s.at = globalThis.performance.now();
-      for (const m of knobMessages([k], { [name]: s.value }, t.channel!))
-        if (!t.control!(m)) problem = `${t.group} ${t.label}: ${k.label} not sent, past what Settings → Acting on devices allows.`;
+      void t.control!(knobMessages([k], { [name]: s.value }, t.channel!), `${k.label} on ${t.label}, turned.`).then(
+        (ok) => ok || (problem = `${t.group} ${t.label}: ${k.label} not sent.`),
+      );
     };
     const wait = waitFor(was?.at, globalThis.performance.now(), sixteenthMs(bpm(file.tempos[0]!) * perf.tempo));
     sent.set(id, { at: was?.at ?? 0, value: x, ...(was?.timer ? { timer: was.timer } : {}) });
@@ -387,28 +393,43 @@
                   />{/if}
                 {#each shownKnobs(v) as k (k.name)}
                   {@const dk = deviceKnob(v.to, k.name)}
-                  <label
-                    class="knob"
-                    title="{dk ? `${dk.label}, sent as ${dk.parameter.seen}` : k.name}: {Math.round(knobOf(v, k) * 100)} %, at rest {Math.round(k.value * 100)} %{k.live
-                      ? ''
-                      : ` · ${k.why ?? 'a load moves it'}`}"
-                  >
-                    <span class="soft small">{knobLabel(v.to, k.name)}</span>
-                    <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {knobLabel(v.to, k.name)}" oninput={(x) => void turn(i, v, k, x)} />
-                  </label>
-                  <button
-                    type="button"
-                    class="ghost learn"
-                    class:bound={!!knobLearn.bindingOf(score, { part: p.id, to: v.to, knob: k.name })}
-                    aria-pressed={knobLearn.isLearning(score, { part: p.id, to: v.to, knob: k.name })}
-                    aria-label="{p.label}: {learnTitle(p, v.to, k)}"
-                    title={learnTitle(p, v.to, k)}
-                    onclick={() => learnClick(p, v.to, k)}
-                  >
-                    {knobLearn.isLearning(score, { part: p.id, to: v.to, knob: k.name })
-                      ? 'move…'
-                      : (knobLearn.bindingOf(score, { part: p.id, to: v.to, knob: k.name })?.control.cc ?? 'learn')}
-                  </button>
+                  {#if dk?.choices}
+                    <!-- a choice (decision 119): a patch a program change recalls, a type; picked, not swept -->
+                    <label class="knob" title="{dk.label}, sent as {dk.parameter.seen}">
+                      <span class="soft small">{dk.label}</span>
+                      <select
+                        class="ghost small"
+                        aria-label="{p.label}: {dk.label}"
+                        value={String(choiceAt(dk, knobOf(v, k)))}
+                        onchange={(e) => void turn(i, v, k, choiceShare(dk, Number(e.currentTarget.value)))}
+                      >
+                        {#each dk.choices as c, at (at)}<option value={String(at)}>{c}</option>{/each}
+                      </select>
+                    </label>
+                  {:else}
+                    <label
+                      class="knob"
+                      title="{dk ? `${dk.label}, sent as ${dk.parameter.seen}` : k.name}: {Math.round(knobOf(v, k) * 100)} %, at rest {Math.round(k.value * 100)} %{k.live
+                        ? ''
+                        : ` · ${k.why ?? 'a load moves it'}`}"
+                    >
+                      <span class="soft small">{knobLabel(v.to, k.name)}</span>
+                      <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {knobLabel(v.to, k.name)}" oninput={(x) => void turn(i, v, k, x)} />
+                    </label>
+                  {/if}
+                  {#if !dk?.choices}<button
+                      type="button"
+                      class="ghost learn"
+                      class:bound={!!knobLearn.bindingOf(score, { part: p.id, to: v.to, knob: k.name })}
+                      aria-pressed={knobLearn.isLearning(score, { part: p.id, to: v.to, knob: k.name })}
+                      aria-label="{p.label}: {learnTitle(p, v.to, k)}"
+                      title={learnTitle(p, v.to, k)}
+                      onclick={() => learnClick(p, v.to, k)}
+                    >
+                      {knobLearn.isLearning(score, { part: p.id, to: v.to, knob: k.name })
+                        ? 'move…'
+                        : (knobLearn.bindingOf(score, { part: p.id, to: v.to, knob: k.name })?.control.cc ?? 'learn')}
+                    </button>{/if}
                   {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, k.name)}>
                       ×
                     </button>{/if}
@@ -419,7 +440,7 @@
                     <select
                       class="ghost small"
                       aria-label="Add a knob of {targetOf(v.to)!.label} to {p.label}"
-                      title="Its driver's sound parameters on this voice, each sent as its maker documents it"
+                      title="Its driver's sound parameters on this voice, its patch first, each sent as its maker documents it, then the controls learned on its device's page"
                       onchange={(e) => {
                         addDeviceKnob(i, v, e.currentTarget.value);
                         e.currentTarget.value = '';
