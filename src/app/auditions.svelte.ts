@@ -22,16 +22,21 @@ export function cellsTargets(): AuditionTarget[] {
   return everyPage()
     .filter(isCellsInstrument)
     .sort((a, b) => a.title.localeCompare(b.title))
-    .map((p) => ({
-      id: p.name,
-      label: p.title,
-      group: 'cells',
-      kind: 'cells' as const,
-      role: p.tags.includes('drums') ? ('drums' as const) : ('pitched' as const),
-      about: p.tags.includes('drums') ? 'A kit of cells’, rendered in its worker; drum scores are heard on it.' : 'An instrument of cells’, rendered in its worker.',
-      page: p.name,
-      cells: () => cells.textOf(p),
-    }));
+    .map(cellsTarget);
+}
+
+/** An instrument of cells' page as where notes play: rendered by cells, a kit's drums on their keys. */
+export function cellsTarget(p: ItemPage): AuditionTarget {
+  return {
+    id: p.name,
+    label: p.title,
+    group: 'cells',
+    kind: 'cells' as const,
+    role: p.tags.includes('drums') ? ('drums' as const) : ('pitched' as const),
+    about: p.tags.includes('drums') ? 'A kit of cells’, rendered in its worker; drum scores are heard on it.' : 'An instrument of cells’, rendered in its worker.',
+    page: p.name,
+    cells: () => cells.textOf(p),
+  };
 }
 
 /** Whether a page is an event processor this app runs. */

@@ -1,17 +1,44 @@
 <script lang="ts">
-  // An instrument played from its page (decision 123): what stands in the way, a line each with its verdict and its
-  // fixes, and once every line holds, its keys (webmidi's), each note sent where the instrument plays; whatever is
-  // held is let go as the keys go away.
+  // An instrument played from its page (decisions 123 and 125): what stands in the way, a line each with its verdict and
+  // its fixes, and once every line holds, its keys (webmidi's), each note sent where the instrument plays, whatever is
+  // held let go as the keys go away; and their auto-play, an audition on this instrument alone, its notes lit on the keys
+  // as they sound, the keys widened to reach them.
   import { Keys } from '@yggi/webmidi/ui/panels';
   import { isReady, type LibraryPage } from '../core';
   import { playableOf } from './contrib/index';
+  import { instrument } from './instrument.svelte';
+  import { playback } from './playback.svelte';
   import Dot from '../ui/Dot.svelte';
+  import PlayButton from '../ui/PlayButton.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
   const playable = $derived(playableOf(page));
   const ready = $derived(!!playable && isReady(playable.lines));
   const keys = $derived(ready ? playable?.keys : undefined);
+  const list = $derived(instrument.list(page));
+  const chosen = $derived(instrument.chosen(page));
+  const playing = $derived(instrument.playing(page));
+  const preparing = $derived(playback.preparing === instrument.key(page));
+  /** Its keys from the C at or below the lowest note it plays or auto-plays, to the C at or above the highest. */
+  const span = $derived.by(() => {
+    const k = keys;
+    if (!k) return undefined;
+    const s = instrument.span(page);
+    return { low: Math.min(k.low, s ? s.low - (s.low % 12) : k.low), high: Math.max(k.high, s ? s.high + ((12 - (s.high % 12)) % 12) : k.high) };
+  });
+
+  // the notes auto-play sounds, lit as the readhead passes them
+  let lit = $state<ReadonlySet<number>>(new Set());
+  $effect(() => {
+    if (!playing) return void (lit = new Set());
+    let frame = requestAnimationFrame(function tick() {
+      const now = instrument.sounding(page);
+      if (now.size !== lit.size || [...now].some((n) => !lit.has(n))) lit = now;
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
   const TONE = { clear: 'ok', look: 'look', warn: 'warn' } as const;
 
   /** The notes held now, by where they were sent: each let go where it went. */
@@ -64,12 +91,38 @@
         {/each}
       </ul>
     {/if}
-    {#if keys}
-      <div class="keys">
-        <Keys low={keys.low} high={keys.high} label={keys.label} onstrike={strike} onunstrike={unstrike} />
+    {#if keys && span}
+      <div class="keys" title={keys.send ? undefined : 'Its keys show what auto-play sounds; played by hand next (cell-universe#202).'}>
+        <Keys low={span.low} high={span.high} label={keys.label} {lit} onstrike={strike} onunstrike={unstrike} />
       </div>
     {/if}
-    {#if problem}<p class="warn">{problem}</p>{/if}
+    {#if playable.voice && ready}
+      <div class="auto" role="group" aria-label="Auto-play">
+        <PlayButton
+          {playing}
+          busy={preparing}
+          primary={playing}
+          label="Auto-play"
+          stopLabel={preparing ? 'Auto-play…' : 'Stop'}
+          title={chosen ? `${chosen.title} on ${page.title}, round and round` : undefined}
+          onplay={() => instrument.hear(page)}
+          onstop={() => playback.stop()}
+        />
+        {#if list.length}
+          <label>
+            <span class="soft">over</span>
+            <select aria-label="Auto-play over" value={chosen?.name} onchange={(e) => instrument.pick(page, e.currentTarget.value)}>
+              {#each list as a (a.name)}<option value={a.name}>{a.title}</option>{/each}
+            </select>
+          </label>
+        {:else}
+          <span class="soft">
+            nothing to play yet: add the seed (in the palette, Ctrl K), or tag a score {#if instrument.drums(page)}<code>drums</code>{:else}<code>audition</code>{/if}.
+          </span>
+        {/if}
+      </div>
+    {/if}
+    {#if problem || instrument.problem}<p class="warn">{problem || instrument.problem}</p>{/if}
   </section>
 {/if}
 
@@ -94,6 +147,16 @@
     align-items: center;
   }
   .lines li.clear {
+    color: var(--soft);
+  }
+  .auto,
+  .auto label {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cell-ui-space-3);
+    align-items: center;
+  }
+  .soft {
     color: var(--soft);
   }
   .keys {

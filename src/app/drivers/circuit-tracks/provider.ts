@@ -32,6 +32,9 @@ import WorkingMemory from './WorkingMemory.svelte';
 import { registerWhole } from '../wholes';
 import { fileOf } from '../../page-file';
 import { patchPlayable } from './play.svelte';
+import { dialogs } from '../../dialogs.svelte';
+import { setups } from '../../setups.svelte';
+import type { SetupPage } from '../../../core';
 
 const isCircuit = (p: { kind: string; driver?: string }): p is DevicePage => p.kind === 'device' && p.driver === CIRCUIT_TRACKS_DRIVER.id;
 const isPatch = isCircuitPatch;
@@ -84,6 +87,36 @@ async function bodyOf(page: ItemPage): Promise<Uint8Array | null> {
   return 'problem' in read ? null : read.body;
 }
 
+/** The Circuit Tracks a setup names, by page; none where it names none. */
+const circuitIn = (setup: SetupPage): DevicePage | undefined => setup.devices.map((d) => session.library?.pages.get(d)).find((p): p is DevicePage => !!p && isCircuit(p));
+
+/**
+ * A patch page used in a setup (decision 125): a setup naming a Circuit Tracks picked, a synth chosen, and the setup's
+ * load of that synth set to the patch (decision 074, cell-universe#93), with an Undo; the setup opened.
+ */
+async function useInSetup(page: ItemPage): Promise<void> {
+  const names = await dialogs.pick({
+    title: `Use ${page.title} in a setup`,
+    body: 'A setup that names a Circuit Tracks: the synth chosen next loads this patch whenever the setup is applied.',
+    fits: (p) => p.kind === 'setup' && !!circuitIn(p as SetupPage),
+    confirm: 'Next',
+  });
+  const setup = names?.[0] ? (session.library?.pages.get(names[0]) as SetupPage | undefined) : undefined;
+  const device = setup && circuitIn(setup);
+  if (!setup || !device) return;
+  const part = await dialogs.choose({
+    title: `Which synth of ${device.title} loads ${page.title}?`,
+    body: `When ${setup.title} is applied, the synth chosen takes this patch whole into its working memory, what it played kept first.`,
+    choices: [
+      { id: 'synth1', label: 'Synth 1' },
+      { id: 'synth2', label: 'Synth 2' },
+    ],
+    confirm: 'Use it',
+  });
+  if (!part) return;
+  if (await setups.setLoad(setup, device.name, part, { preset: page.name })) route.go('setups', setup.name);
+}
+
 export const circuitTracks: Provider = {
   id: 'circuit-tracks',
   // a patch page played from it (decision 123): plugged in, loaded into a synth, then keys on that synth
@@ -134,15 +167,6 @@ export const circuitTracks: Provider = {
       component: Audition,
       props: (s) => auditionOn(s.page as DevicePage),
     }),
-    block({
-      id: 'ct-patch-audition',
-      on: 'page',
-      // a patch page's: heard on the synth it is loaded into
-      when: (s) => isPatch(s.page) && onlineCircuits().length > 0,
-      order: 20,
-      component: Audition,
-      props: () => auditionOn(onlineCircuits()[0]!),
-    }),
     block({ id: 'ct-patch', on: 'page', when: (s) => isPatch(s.page), order: 10, component: PatchPage, props: (s) => ({ page: s.page }) }),
     block({
       id: 'ct-project',
@@ -154,6 +178,16 @@ export const circuitTracks: Provider = {
     }),
   ],
   actions: [
+    action({
+      id: 'ct-use-in-setup',
+      on: 'page',
+      label: 'Use in a setup',
+      icon: 'plug',
+      hint: 'a synth of a setup’s Circuit Tracks loads it whenever the setup is applied',
+      rank: 'more',
+      when: (s) => isPatch(s.page),
+      run: (s) => isPatch(s.page) && useInSetup(s.page),
+    }),
     loadInto(0),
     loadInto(1),
     action({
