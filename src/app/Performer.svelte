@@ -21,12 +21,16 @@
     openPerformance,
     perform,
     performancesOf,
+    playsLive,
     renderPerformance,
     savePerformance,
+    turnLive,
     updatePerformance,
     voiceFor,
   } from './perform.svelte';
   import { route } from './route.svelte';
+  import { knobLearn } from './knob-learn.svelte';
+  import { controlName, latest, voicesTurned, type KnobBinding } from '../core/perform/learn';
   import { playback } from './playback.svelte';
   import Readhead from './Readhead.svelte';
   import TargetPicker from './TargetPicker.svelte';
@@ -111,7 +115,56 @@
     }
   });
   const knobOf = (v: { knobs?: Readonly<Record<string, number>> }, k: Knob) => v.knobs?.[k.name] ?? k.value;
-  const turn = (i: number, v: { knobs?: Readonly<Record<string, number>> }, k: Knob, x: number) => changeVoice(i, { knobs: { ...(v.knobs ?? {}), [k.name]: x } });
+  // a knob turned while it plays live (#156): heard a ring's depth later, in place, or the piece swapped on its beat for a
+  // knob a load moves (those settle first); nothing plays again from the top
+  let liveTurn = '';
+  let loadLater: ReturnType<typeof setTimeout> | undefined;
+  function turn(i: number, v: { knobs?: Readonly<Record<string, number>> }, k: Knob, x: number): Promise<unknown> {
+    changeVoice(i, { knobs: { ...(v.knobs ?? {}), [k.name]: x } });
+    if (!playsLive(key)) return Promise.resolve();
+    liveTurn = JSON.stringify(perf);
+    const now = $state.snapshot(perf) as Performance;
+    const go = () => turnLive(key, now, i, k.name, x, k.live).then((ok) => ok || void play());
+    clearTimeout(loadLater);
+    if (k.live) return go();
+    loadLater = setTimeout(go, 200);
+    return Promise.resolve();
+  }
+
+  // a controller's knob bound to one of these (decision 115): turned as the slider turns it, one turn at a time, ending on
+  // the last value it sent
+  const score = $derived(page?.name ?? key);
+  const turners = new Map<string, (x: number) => void>();
+  function turnBound(b: KnobBinding, x: number) {
+    const id = `${b.part} ${b.to} ${b.knob}`;
+    let push = turners.get(id);
+    if (!push)
+      turners.set(
+        id,
+        (push = latest(async (share: number) => {
+          const k = panels[b.to]?.find((k) => k.name === b.knob);
+          if (!k) return;
+          for (const i of voicesTurned(perf, b)) await turn(i, perf.voicings[i]!, k, Math.round(share * 1000) / 1000);
+        })),
+      );
+    push(x);
+  }
+  // (attached again as MIDI arrives or a binding changes: it listens only while something is bound or learning)
+  $effect(() => knobLearn.attach(score, turnBound));
+  const learnTitle = (p: ScorePart, to: string, k: Knob): string => {
+    const b = knobLearn.bindingOf(score, { part: p.id, to, knob: k.name });
+    return knobLearn.isLearning(score, { part: p.id, to, knob: k.name })
+      ? 'Move a control on a controller… (click to stop learning)'
+      : b
+        ? `${k.name} turned by ${controlName(b.control)} (click to let it go)`
+        : `Learn ${k.name} from a controller's knob`;
+  };
+  function learnClick(p: ScorePart, to: string, k: Knob) {
+    const t = { part: p.id, to, knob: k.name };
+    if (knobLearn.isLearning(score, t)) knobLearn.cancel();
+    else if (knobLearn.bindingOf(score, t)) knobLearn.unbind(score, t);
+    else void knobLearn.learn(score, t);
+  }
 
   const ofCells = $derived(perf.voicings.some((v) => !!targetOf(v.to)?.cells));
   let rendering = $state(false);
@@ -149,6 +202,7 @@
     const was = last;
     last = now;
     if (!was || now === was) return;
+    if (now === liveTurn) return; // (turned live: heard already)
     if (!playback.playing(key)) return;
     const t = setTimeout(() => void play(), 200);
     return () => clearTimeout(t);
@@ -234,8 +288,21 @@
                 {#each panels[v.to] ?? [] as k (k.name)}
                   <label class="knob" title="{k.name}: {Math.round(knobOf(v, k) * 100)} %, at rest {Math.round(k.value * 100)} %{k.live ? '' : ` · ${k.why ?? 'a load moves it'}`}">
                     <span class="soft small">{k.name}</span>
-                    <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {k.name}" oninput={(x) => turn(i, v, k, x)} />
+                    <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {k.name}" oninput={(x) => void turn(i, v, k, x)} />
                   </label>
+                  <button
+                    type="button"
+                    class="ghost learn"
+                    class:bound={!!knobLearn.bindingOf(score, { part: p.id, to: v.to, knob: k.name })}
+                    aria-pressed={knobLearn.isLearning(score, { part: p.id, to: v.to, knob: k.name })}
+                    aria-label="{p.label}: {learnTitle(p, v.to, k)}"
+                    title={learnTitle(p, v.to, k)}
+                    onclick={() => learnClick(p, v.to, k)}
+                  >
+                    {knobLearn.isLearning(score, { part: p.id, to: v.to, knob: k.name })
+                      ? 'move…'
+                      : (knobLearn.bindingOf(score, { part: p.id, to: v.to, knob: k.name })?.control.cc ?? 'learn')}
+                  </button>
                 {/each}
                 <button type="button" class="ghost icon" aria-label="Take this voice off {p.label}" onclick={() => removeVoice(i)}><Icon name="close" /></button>
               </span>
@@ -367,6 +434,18 @@
   }
   .knob :global(input[type='range']) {
     width: 5rem;
+  }
+  .learn {
+    font-size: 0.7rem;
+    padding: 0 0.25rem;
+    color: var(--soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .learn.bound {
+    color: var(--ok);
+  }
+  .learn[aria-pressed='true'] {
+    color: var(--warn);
   }
   .num {
     font-variant-numeric: tabular-nums;

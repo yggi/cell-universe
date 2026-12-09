@@ -59,10 +59,14 @@ export interface CellsPerformance {
   readonly end: number;
   readonly title: string;
   readonly voices: readonly CellsVoice[];
+  /** Round and round with no end, its lap its bars (the import's `laps=` left out): a piece a live player loops. */
+  readonly endless?: boolean;
 }
 
 /** The line of the piece a performance's cells voice is, by its place among them: the first `v1`. */
 export const voiceLine = (index: number): string => `v${index + 1}`;
+/** The cell that holds a voice's knob in the piece, as cells names it (`knobsOf`'s `cell`): `v1` and `cutoff` give `v1Voice_cutoff`. */
+export const knobCellOf = (line: string, knob: string): string => `${line}Voice_${knob}`;
 /** A voice's knob's address in the piece (cells' #1077, decision 123): `v1` and `cutoff` give `v1Voice.cutoff`. */
 export const knobAddress = (line: string, knob: string): string => `${line}Voice.${knob}`;
 /**
@@ -73,9 +77,10 @@ const share = (v: number) => String(Math.max(0.001, Math.round(Math.max(0, Math.
 
 const VOICE = /^&(v\d+)Voice s=\w+ loop=C4\b.*$/;
 const DRUM = /^&(\w+) note=\d+ .*$/;
+const LAPS = / laps=(\d+)/;
 
 /** A performance's voices on instruments of cells as one cells piece, or why not. */
-export function performancePiece(p: CellsPerformance): { readonly text: string } | { readonly problem: string } {
+export function performancePiece(p: CellsPerformance): { readonly text: string; readonly lap: number } | { readonly problem: string } {
   if (!p.voices.length) return { problem: 'no voice is on an instrument of cells' };
   // (a track a voice, named v1, v2 …, so the import's lines are the voices'; drums on channel 10, the rest round the other 15)
   let pitched = 0;
@@ -103,7 +108,11 @@ export function performancePiece(p: CellsPerformance): { readonly text: string }
   const drums: string[] = [];
   const lines: string[] = [];
   let kitAt = -1;
-  for (const line of source.split('\n')) {
+  // (its lap, the import's bars: `laps=` on its bar line, the meter's bars over the notes)
+  const laps = Number(LAPS.exec(source)?.[1] ?? 0);
+  const lap = (laps * meter.numerator * (4 / meter.denominator) * p.micros) / 1e6;
+  for (const raw of source.split('\n')) {
+    const line = p.endless && LAPS.test(raw) ? raw.replace(LAPS, '') : raw;
     const v = VOICE.exec(line);
     const d = DRUM.exec(line);
     if (v) {
@@ -136,5 +145,5 @@ export function performancePiece(p: CellsPerformance): { readonly text: string }
       .filter(Boolean)
       .join('\n');
   }
-  return { text: lines.join('\n') };
+  return { text: lines.join('\n'), lap };
 }
