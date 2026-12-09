@@ -36,7 +36,12 @@
   } from './perform.svelte';
   import { route } from './route.svelte';
   import { knobLearn } from './knob-learn.svelte';
-  import { controlName, latest, voicesTurned, type KnobBinding } from '../core/perform/learn';
+  import { controlName, latest, voicesTurned } from '../core/perform/learn';
+  import { setupReadiness } from '../core/perform/readiness';
+  import { setups } from './setups.svelte';
+  import { session } from './session.svelte';
+  import Dot from '../ui/Dot.svelte';
+  import type { SetupControl, SetupPage } from '../core';
   import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../core/perform/device-knobs';
   import { choiceOf, type Choice, type Sweep, type Voicing } from '../core/perform/performance';
   import { playback } from './playback.svelte';
@@ -218,40 +223,44 @@
     return Promise.resolve();
   }
 
-  // a controller's knob bound to one of these (decision 115): turned as the slider turns it, one turn at a time, ending on
-  // the last value it sent
-  const score = $derived(page?.name ?? key);
+  // a controller's control bound to a knob on the setup the app runs on (decision 129): turned as the slider turns it, one
+  // turn at a time, ending on the last value it sent, on every voice of its instrument whatever part it plays
   const turners = new Map<string, (x: number) => void>();
-  function turnBound(b: KnobBinding, x: number) {
-    const id = `${b.part} ${b.to} ${b.knob}`;
+  function turnBound(c: SetupControl, x: number) {
+    const id = `${c.to}#${c.voice ?? ''} ${c.knob}`;
     let push = turners.get(id);
     if (!push)
       turners.set(
         id,
         (push = latest(async (share: number) => {
-          const k = knobsOfTarget(b.to).find((k) => k.name === b.knob);
-          if (!k) return;
-          for (const i of voicesTurned(perf, b)) await turn(i, perf.voicings[i]!, k, Math.round(share * 1000) / 1000);
+          for (const i of voicesTurned(perf, c)) {
+            const k = knobsOfTarget(perf.voicings[i]!.to).find((k) => k.name === c.knob);
+            if (k) await turn(i, perf.voicings[i]!, k, Math.round(share * 1000) / 1000);
+          }
         })),
       );
     push(x);
   }
-  // (attached again as MIDI arrives or a binding changes: it listens only while something is bound or learning)
-  $effect(() => knobLearn.attach(score, turnBound));
-  const learnTitle = (p: ScorePart, to: string, k: Knob): string => {
-    const b = knobLearn.bindingOf(score, { part: p.id, to, knob: k.name });
-    return knobLearn.isLearning(score, { part: p.id, to, knob: k.name })
+  $effect(() => knobLearn.attach(turnBound));
+  const learnTitle = (to: string, k: Knob): string => {
+    const c = knobLearn.controlOf({ to, knob: k.name });
+    return knobLearn.isLearning({ to, knob: k.name })
       ? 'Move a control on a controller… (click to stop learning)'
-      : b
-        ? `${k.name} turned by ${controlName(b.control)} (click to let it go)`
-        : `Learn ${k.name} from a controller's knob`;
+      : c
+        ? `${k.name} turned by ${controlName(c, knobLearn.deviceTitle(c))}, on every voice of this instrument (click to let it go)`
+        : `Learn ${k.name} from a controller's knob, kept on ${setups.loadedPage()?.title ?? 'a setup of what is plugged in'}`;
   };
-  function learnClick(p: ScorePart, to: string, k: Knob) {
-    const t = { part: p.id, to, knob: k.name };
-    if (knobLearn.isLearning(score, t)) knobLearn.cancel();
-    else if (knobLearn.bindingOf(score, t)) knobLearn.unbind(score, t);
-    else void knobLearn.learn(score, t);
+  function learnClick(to: string, k: Knob) {
+    const t = { to, knob: k.name };
+    if (knobLearn.isLearning(t)) knobLearn.cancel();
+    else if (knobLearn.controlOf(t)) void knobLearn.unbind(t);
+    else void knobLearn.learn(t);
   }
+
+  // the setup it is performed with (decision 129): played once the app runs on it
+  const setupPages = $derived(session.pages.filter((p): p is SetupPage => p.kind === 'setup'));
+  const needs = $derived(perf.setup ? setupPages.find((p) => p.name === perf.setup) : undefined);
+  const setupLine = $derived(perf.setup ? setupReadiness({ name: perf.setup, title: needs?.title ?? perf.setup }, setups.loaded) : null);
 
   const ofCells = $derived(perf.voicings.some((v) => !!targetOf(v.to)?.cells));
   let rendering = $state(false);
@@ -276,6 +285,10 @@
 
   async function play(record = false) {
     problem = '';
+    if (setupLine && setupLine.verdict !== 'clear') {
+      problem = setupLine.says;
+      return;
+    }
     try {
       await perform(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record);
       recording = record && playsLive(key);
@@ -396,6 +409,15 @@
 </script>
 
 <section class="performer" aria-label="Perform">
+  {#if setupLine && setupLine.verdict !== 'clear'}
+    <p class="row needs">
+      <Dot tone="look" title={setupLine.verdict} />
+      <span>{setupLine.says}</span>
+      {#if needs}<button type="button" onclick={() => needs && setups.runOn(needs)}>{setupLine.fixes?.[0]?.label}</button>{:else}<span class="soft small">
+          It is not in the library.
+        </span>{/if}
+    </p>
+  {/if}
   <div class="transport">
     <PlayButton playing={playing || busy} {busy} primary stopLabel={busy ? 'Rendering…' : 'Stop'} onplay={() => play()} onstop={() => playback.stop()} />
     {#if ofCells}
@@ -503,15 +525,13 @@
                   {#if !dk?.choices}<button
                       type="button"
                       class="ghost learn"
-                      class:bound={!!knobLearn.bindingOf(score, { part: p.id, to: v.to, knob: k.name })}
-                      aria-pressed={knobLearn.isLearning(score, { part: p.id, to: v.to, knob: k.name })}
-                      aria-label="{p.label}: {learnTitle(p, v.to, k)}"
-                      title={learnTitle(p, v.to, k)}
-                      onclick={() => learnClick(p, v.to, k)}
+                      class:bound={!!knobLearn.controlOf({ to: v.to, knob: k.name })}
+                      aria-pressed={knobLearn.isLearning({ to: v.to, knob: k.name })}
+                      aria-label="{p.label}: {learnTitle(v.to, k)}"
+                      title={learnTitle(v.to, k)}
+                      onclick={() => learnClick(v.to, k)}
                     >
-                      {knobLearn.isLearning(score, { part: p.id, to: v.to, knob: k.name })
-                        ? 'move…'
-                        : (knobLearn.bindingOf(score, { part: p.id, to: v.to, knob: k.name })?.control.cc ?? 'learn')}
+                      {knobLearn.isLearning({ to: v.to, knob: k.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: k.name })?.cc ?? 'learn')}
                     </button>{/if}
                   {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, k.name)}>
                       ×
@@ -577,6 +597,27 @@
     </p>
   {/if}
 
+  {#if setupPages.length || perf.setup}
+    <p class="row">
+      <label class="soft small">
+        Performed with
+        <select
+          aria-label="The setup it is performed with"
+          value={perf.setup ?? ''}
+          onchange={(e) => {
+            const { setup: _, ...rest } = perf;
+            const name = e.currentTarget.value;
+            set(name ? { ...rest, setup: name } : rest);
+          }}
+        >
+          <option value="">any setup</option>
+          {#each setupPages as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
+          {#if perf.setup && !needs}<option value={perf.setup}>{perf.setup}</option>{/if}
+        </select>
+      </label>
+      {#if setupLine?.verdict === 'clear'}<span class="soft small">its controls, clock and patch are this setup's</span>{/if}
+    </p>
+  {/if}
   {#if page || preset}
     <div class="row presets">
       <span class="label">Kept</span>

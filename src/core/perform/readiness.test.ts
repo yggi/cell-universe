@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FIX_SETUP, setupReadiness } from './readiness';
 import { FIX_ALLOW, FIX_CONNECT, FIX_READ, fixLoad, isReady, loadOf, loadableReadiness, type LoadableState } from './readiness';
 
 const synths = (holds: number | null, known = true) =>
@@ -38,5 +39,17 @@ describe('a page loaded into a device’s part, as lines (decision 123)', () => 
     expect(fixes(at({ parts: synths(0), notes: 'ask' }))).toEqual([FIX_ALLOW]);
     expect(isReady(loadableReadiness(at({ parts: synths(0), notes: 'ask', asked: true })).lines)).toBe(true);
     expect(loadableReadiness(at({ parts: synths(0), notes: 'never' })).lines[1]!.verdict).toBe('warn');
+  });
+});
+
+describe('a performance’s setup, as a line (decision 129)', () => {
+  const studio = { name: 'setups/studio', title: 'Studio' };
+  it('says nothing where it names none, clear where the app runs on it, and the app run on it as the fix where not', () => {
+    expect(setupReadiness(undefined, 'setups/live')).toBeNull();
+    expect(setupReadiness(studio, 'setups/studio')?.verdict).toBe('clear');
+    const away = setupReadiness(studio, 'setups/live');
+    expect(away?.verdict).toBe('look');
+    expect(away?.fixes).toEqual([{ id: FIX_SETUP, label: 'Run the app on Studio' }]);
+    expect(setupReadiness(studio, undefined)?.verdict).toBe('look');
   });
 });

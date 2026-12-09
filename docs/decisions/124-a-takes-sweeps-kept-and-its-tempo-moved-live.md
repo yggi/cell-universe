@@ -34,5 +34,5 @@ cells' decision 127 gave a played `free()` moved live with no compile (`set`), w
 
 - A sweep is long: a step a 64th note, held to a whole lap, on one line of the page's frontmatter; shortening a line that repeats is left to cells' Shorten.
 - A take whose tempo moved writes its sweeps on the grid of the tempo it began at; a sweep made across a tempo move is placed by seconds there.
-- A take's tempo moves are not kept on the performance: cells' decision 126 leaves a `free()` read as notes start unwritten until cells#1081.
+- A take's tempo moves are not kept on the performance: cells' decision 126 leaves a `free()` read as notes start unwritten; writing one is yggi/cells#1102.
 - Swing is not in the text (it is the app's timing of a score's notes), so a swing moved plays the performance again.

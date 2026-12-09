@@ -1,6 +1,6 @@
 # 115 · A controller's knob learned onto a performance's
 
-**Date:** 2026-12-08 · **Status:** accepted, built ([#155](https://github.com/yggi/cell-universe/issues/155), epic [#160](https://github.com/yggi/cell-universe/issues/160); the owner, 2026-12-08: "go ahead 155 and or 156") · Builds on [027](027-the-wire-logged-traced-and-named.md), [105](105-instruments-of-cells-with-knobs-and-pieces-performed-on-them.md) and [114](114-a-performance-played-live-on-cells-shell.md)
+**Date:** 2026-12-08 · **Status:** accepted, built, its keeping replaced by [129](129-a-setups-controls-turn-instruments-knobs.md) ([#155](https://github.com/yggi/cell-universe/issues/155), epic [#160](https://github.com/yggi/cell-universe/issues/160); the owner, 2026-12-08: "go ahead 155 and or 156") · Builds on [027](027-the-wire-logged-traced-and-named.md), [105](105-instruments-of-cells-with-knobs-and-pieces-performed-on-them.md) and [114](114-a-performance-played-live-on-cells-shell.md)
 
 ## Context
 
