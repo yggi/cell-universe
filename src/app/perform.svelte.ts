@@ -458,8 +458,8 @@ export async function sendDeviceKnobs(p: Performance, used: readonly AuditionTar
   const refused: string[] = [];
   for (const v of p.voicings) {
     const t = used.find((u) => u.id === v.to);
-    if (t?.kind !== 'midi' || !t.knobs?.length || !v.knobs || !t.channel || !t.control) continue;
-    const messages = knobMessages(t.knobs, v.knobs, t.channel);
+    if (t?.kind !== 'midi' || !t.knobs?.length || (!v.knobs && !v.chosen) || !t.channel || !t.control) continue;
+    const messages = knobMessages(t.knobs, v.knobs, t.channel, v.chosen);
     if (messages.length && !(await t.control(messages, `${title} starts with ${t.label}’s sound as it was kept.`))) refused.push(`${t.group} ${t.label}`);
   }
   return refused;

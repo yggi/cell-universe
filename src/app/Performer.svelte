@@ -35,7 +35,8 @@
   import { route } from './route.svelte';
   import { knobLearn } from './knob-learn.svelte';
   import { controlName, latest, voicesTurned, type KnobBinding } from '../core/perform/learn';
-  import { choiceAt, choiceShare, knobMessages, sixteenthMs, waitFor } from '../core/perform/device-knobs';
+  import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../core/perform/device-knobs';
+  import { choiceOf, type Choice, type Voicing } from '../core/perform/performance';
   import { playback } from './playback.svelte';
   import Readhead from './Readhead.svelte';
   import TargetPicker from './TargetPicker.svelte';
@@ -92,7 +93,7 @@
     if (to) set({ ...perf, voicings: [...perf.voicings, { part: part.id, to: to.id }] });
   }
   const removeVoice = (i: number) => set({ ...perf, voicings: perf.voicings.filter((_, j) => j !== i) });
-  const changeVoice = (i: number, change: Partial<{ to: string; transpose: number; knobs: Readonly<Record<string, number>> }>) =>
+  const changeVoice = (i: number, change: Partial<{ to: string; transpose: number; knobs: Readonly<Record<string, number>>; chosen: Readonly<Record<string, Choice>> }>) =>
     set({
       ...perf,
       voicings: perf.voicings.map((v, j) => {
@@ -101,7 +102,14 @@
         const transpose = change.transpose ?? v.transpose;
         // (another instrument has another panel: its knobs start at its defaults)
         const knobs = to === v.to ? (change.knobs ?? v.knobs) : undefined;
-        return { part: v.part, to, ...(transpose ? { transpose } : {}), ...(knobs && Object.keys(knobs).length ? { knobs } : {}) };
+        const chosen = to === v.to ? (change.chosen ?? v.chosen) : undefined;
+        return {
+          part: v.part,
+          to,
+          ...(transpose ? { transpose } : {}),
+          ...(knobs && Object.keys(knobs).length ? { knobs } : {}),
+          ...(chosen && Object.keys(chosen).length ? { chosen } : {}),
+        };
       }),
     });
 
@@ -131,8 +139,9 @@
     panels[to] ??
     [];
   /** The knobs shown on a voice: an instrument's panel whole; of a device's, those the person added. */
-  const shownKnobs = (v: { to: string; knobs?: Readonly<Record<string, number>> }): readonly Knob[] =>
-    targetOf(v.to)?.knobs ? (targetOf(v.to)!.knobs ?? []).filter((k) => v.knobs?.[k.name] !== undefined).map(asKnob) : (panels[v.to] ?? []);
+  const shownKnobs = (v: Voicing): readonly Knob[] => (targetOf(v.to)?.knobs ? (targetOf(v.to)!.knobs ?? []).filter((k) => holds(v, k)).map(asKnob) : (panels[v.to] ?? []));
+  /** Whether a voice holds a device's knob: a share, or a choice (decision 119). */
+  const holds = (v: Voicing, k: DeviceKnob) => (k.choices ? v.chosen?.[k.name] : v.knobs?.[k.name]) !== undefined;
   const knobLabel = (to: string, name: string) => deviceKnob(to, name)?.label ?? name;
   // (a sweep sends at most one message a knob a sixteenth at the tempo, its latest value when the wait is over)
   const sent = new Map<string, { at: number; timer?: ReturnType<typeof setTimeout>; value: number }>();
@@ -156,13 +165,25 @@
     if (wait === 0) go();
     else sent.get(id)!.timer = setTimeout(go, wait);
   }
-  function addDeviceKnob(i: number, v: { to: string; knobs?: Readonly<Record<string, number>> }, name: string) {
+  function addDeviceKnob(i: number, v: Voicing, name: string) {
     const k = deviceKnob(v.to, name);
-    if (k) changeVoice(i, { knobs: { ...(v.knobs ?? {}), [name]: Math.round(k.value * 1000) / 1000 } });
+    if (k?.choices) changeVoice(i, { chosen: { ...(v.chosen ?? {}), [name]: restingChoice(k) } });
+    else if (k) changeVoice(i, { knobs: { ...(v.knobs ?? {}), [name]: Math.round(k.value * 1000) / 1000 } });
   }
-  function removeDeviceKnob(i: number, v: { knobs?: Readonly<Record<string, number>> }, name: string) {
-    const { [name]: _, ...rest } = v.knobs ?? {};
-    changeVoice(i, { knobs: rest });
+  function removeDeviceKnob(i: number, v: Voicing, name: string) {
+    const { [name]: _, ...knobs } = v.knobs ?? {};
+    const { [name]: __, ...chosen } = v.chosen ?? {};
+    changeVoice(i, { knobs, chosen });
+  }
+  // a device's choice picked (decision 119): kept as the device labels it, and sent at once, as the person's
+  function pickChoice(i: number, v: Voicing, k: DeviceKnob, choice: Choice) {
+    changeVoice(i, { chosen: { ...(v.chosen ?? {}), [k.name]: choice } });
+    liveTurn = JSON.stringify(perf);
+    const t = targetOf(v.to);
+    if (!t?.control || !t.channel) return;
+    void t
+      .control(knobMessages([k], {}, t.channel, { [k.name]: choice }), `${k.label} ${choice} on ${t.label}, picked.`)
+      .then((ok) => ok || (problem = `${t.group} ${t.label}: ${k.label} not sent.`));
   }
   // a knob turned while it plays live (#156): heard a ring's depth later, in place, or the piece swapped on its beat for a
   // knob a load moves (those settle first); nothing plays again from the top
@@ -400,10 +421,10 @@
                       <select
                         class="ghost small"
                         aria-label="{p.label}: {dk.label}"
-                        value={String(choiceAt(dk, knobOf(v, k)))}
-                        onchange={(e) => void turn(i, v, k, choiceShare(dk, Number(e.currentTarget.value)))}
+                        value={String(v.chosen?.[k.name] ?? '')}
+                        onchange={(e) => pickChoice(i, v, dk, choiceOf(e.currentTarget.value))}
                       >
-                        {#each dk.choices as c, at (at)}<option value={String(at)}>{c}</option>{/each}
+                        {#each dk.choices as c, at (at)}<option value={c}>{c}</option>{/each}
                       </select>
                     </label>
                   {:else}
@@ -435,7 +456,7 @@
                     </button>{/if}
                 {/each}
                 {#if targetOf(v.to)?.knobs?.length}
-                  {@const left = targetOf(v.to)!.knobs!.filter((k) => v.knobs?.[k.name] === undefined)}
+                  {@const left = targetOf(v.to)!.knobs!.filter((k) => !holds(v, k))}
                   {#if left.length}
                     <select
                       class="ghost small"

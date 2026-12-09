@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from '../devices/circuit-tracks/sound';
 import { NTS_1_PARAMETERS } from '../devices/nts-1/parameters';
-import { choiceAt, choiceShare, deviceKnobs, knobKey, knobMessages, learnedKnobs, sixteenthMs, valueOf, waitFor } from './device-knobs';
+import { choiceValue, deviceKnobs, knobKey, knobMessages, learnedKnobs, restingChoice, sixteenthMs, valueOf, waitFor } from './device-knobs';
 import { learnedControls } from '../midi/controls';
 
 describe("a device's voice with knobs of its own (decision 117)", () => {
@@ -27,20 +27,20 @@ describe("a device's voice with knobs of its own (decision 117)", () => {
     expect(knobKey('drums.drum-1.pitch')).toBe('drums_drum_1_pitch');
   });
 
-  it('keeps a choice as a share of its choices, and recalls a patch before the knobs it would reset (decision 119)', () => {
+  it('keeps a choice as the device labels it, and recalls a patch before the knobs it would reset (decision 119)', () => {
     const synth2 = deviceKnobs(CIRCUIT_TRACKS_SOUND_PARAMETERS, 'synth2', 'Synth 2');
     const patch = synth2[0]!;
-    expect(choiceShare(patch, 0)).toBe(0);
-    expect(choiceShare(patch, 63)).toBe(1);
-    for (let at = 0; at < 64; at++) {
-      expect(choiceAt(patch, choiceShare(patch, at))).toBe(at);
-      expect(valueOf(patch, choiceShare(patch, at))).toBe(at);
-    }
+    expect(restingChoice(patch)).toBe(1);
+    for (let n = 1; n <= 64; n++) expect(choiceValue(patch, n)).toBe(n - 1);
+    expect(choiceValue(patch, 65)).toBeUndefined();
+    expect(choiceValue(patch, 'six')).toBeUndefined();
     const cutoff = synth2.find((k) => k.parameter.address.kind === 'cc' && !k.choices)!;
     // the patch first, whatever order the voicing keeps them in
-    const sent = knobMessages([...synth2].reverse(), { [cutoff.name]: 1, synth2_patch: choiceShare(patch, 5) }, 2);
+    const sent = knobMessages([...synth2].reverse(), { [cutoff.name]: 1 }, 2, { synth2_patch: 6 });
     expect(sent[0]).toEqual([0xc1, 5]);
     expect(sent[1]![0]).toBe(0xb1);
+    // a choice not among the device's sends nothing
+    expect(knobMessages(synth2, {}, 2, { synth2_patch: 99 })).toEqual([]);
   });
 
   it('offers the controls the person learned on its page, on its channel, where no driver documents them (decision 119)', () => {
