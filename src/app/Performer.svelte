@@ -33,6 +33,7 @@
   import { route } from './route.svelte';
   import { knobLearn } from './knob-learn.svelte';
   import { controlName, latest, voicesTurned, type KnobBinding } from '../core/perform/learn';
+  import { knobMessages, sixteenthMs, waitFor } from '../core/perform/device-knobs';
   import { playback } from './playback.svelte';
   import Readhead from './Readhead.svelte';
   import TargetPicker from './TargetPicker.svelte';
@@ -117,12 +118,57 @@
     }
   });
   const knobOf = (v: { knobs?: Readonly<Record<string, number>> }, k: Knob) => v.knobs?.[k.name] ?? k.value;
+  // a device's voice's knobs (decision 117): its driver's sound parameters on its part, each turned live, as many as added
+  const deviceKnob = (to: string, name: string) => targetOf(to)?.knobs?.find((k) => k.name === name);
+  const asKnob = (k: { name: string; value: number }): Knob => ({ name: k.name, value: k.value, live: true });
+  /** Every knob a voice's target has: an instrument's panel, or a device voice's parameters. */
+  const knobsOfTarget = (to: string): readonly Knob[] => targetOf(to)?.knobs?.map(asKnob) ?? panels[to] ?? [];
+  /** The knobs shown on a voice: an instrument's panel whole; of a device's, those the person added. */
+  const shownKnobs = (v: { to: string; knobs?: Readonly<Record<string, number>> }): readonly Knob[] =>
+    targetOf(v.to)?.knobs ? (targetOf(v.to)!.knobs ?? []).filter((k) => v.knobs?.[k.name] !== undefined).map(asKnob) : (panels[v.to] ?? []);
+  const knobLabel = (to: string, name: string) => deviceKnob(to, name)?.label ?? name;
+  // (a sweep sends at most one message a knob a sixteenth at the tempo, its latest value when the wait is over)
+  const sent = new Map<string, { at: number; timer?: ReturnType<typeof setTimeout>; value: number }>();
+  function sendDeviceKnob(i: number, to: string, name: string, x: number) {
+    const t = targetOf(to);
+    const k = deviceKnob(to, name);
+    if (!t?.control || !t.channel || !k) return;
+    const id = `${i} ${name}`;
+    const was = sent.get(id);
+    const go = () => {
+      const s = sent.get(id)!;
+      s.timer = undefined;
+      s.at = globalThis.performance.now();
+      for (const m of knobMessages([k], { [name]: s.value }, t.channel!))
+        if (!t.control!(m)) problem = `${t.group} ${t.label}: ${k.label} not sent, past what Settings → Acting on devices allows.`;
+    };
+    const wait = waitFor(was?.at, globalThis.performance.now(), sixteenthMs(bpm(file.tempos[0]!) * perf.tempo));
+    sent.set(id, { at: was?.at ?? 0, value: x, ...(was?.timer ? { timer: was.timer } : {}) });
+    if (was?.timer) return;
+    if (wait === 0) go();
+    else sent.get(id)!.timer = setTimeout(go, wait);
+  }
+  function addDeviceKnob(i: number, v: { to: string; knobs?: Readonly<Record<string, number>> }, name: string) {
+    const k = deviceKnob(v.to, name);
+    if (k) changeVoice(i, { knobs: { ...(v.knobs ?? {}), [name]: Math.round(k.value * 1000) / 1000 } });
+  }
+  function removeDeviceKnob(i: number, v: { knobs?: Readonly<Record<string, number>> }, name: string) {
+    const { [name]: _, ...rest } = v.knobs ?? {};
+    changeVoice(i, { knobs: rest });
+  }
   // a knob turned while it plays live (#156): heard a ring's depth later, in place, or the piece swapped on its beat for a
   // knob a load moves (those settle first); nothing plays again from the top
   let liveTurn = '';
   let loadLater: ReturnType<typeof setTimeout> | undefined;
-  function turn(i: number, v: { knobs?: Readonly<Record<string, number>> }, k: Knob, x: number): Promise<unknown> {
+  function turn(i: number, v: { to?: string; knobs?: Readonly<Record<string, number>> }, k: Knob, x: number): Promise<unknown> {
     changeVoice(i, { knobs: { ...(v.knobs ?? {}), [k.name]: x } });
+    const to = perf.voicings[i]?.to;
+    if (to && deviceKnob(to, k.name)) {
+      // (a device's knob is sent, not played again: the device turns it as it plays)
+      liveTurn = JSON.stringify(perf);
+      sendDeviceKnob(i, to, k.name, x);
+      return Promise.resolve();
+    }
     if (!playsLive(key)) return Promise.resolve();
     liveTurn = JSON.stringify(perf);
     const now = $state.snapshot(perf) as Performance;
@@ -144,7 +190,7 @@
       turners.set(
         id,
         (push = latest(async (share: number) => {
-          const k = panels[b.to]?.find((k) => k.name === b.knob);
+          const k = knobsOfTarget(b.to).find((k) => k.name === b.knob);
           if (!k) return;
           for (const i of voicesTurned(perf, b)) await turn(i, perf.voicings[i]!, k, Math.round(share * 1000) / 1000);
         })),
@@ -323,10 +369,16 @@
                     label="{p.label} on this voice, transposed"
                     onchange={(t) => changeVoice(i, { transpose: t })}
                   />{/if}
-                {#each panels[v.to] ?? [] as k (k.name)}
-                  <label class="knob" title="{k.name}: {Math.round(knobOf(v, k) * 100)} %, at rest {Math.round(k.value * 100)} %{k.live ? '' : ` · ${k.why ?? 'a load moves it'}`}">
-                    <span class="soft small">{k.name}</span>
-                    <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {k.name}" oninput={(x) => void turn(i, v, k, x)} />
+                {#each shownKnobs(v) as k (k.name)}
+                  {@const dk = deviceKnob(v.to, k.name)}
+                  <label
+                    class="knob"
+                    title="{dk ? `${dk.label}, sent as ${dk.parameter.seen}` : k.name}: {Math.round(knobOf(v, k) * 100)} %, at rest {Math.round(k.value * 100)} %{k.live
+                      ? ''
+                      : ` · ${k.why ?? 'a load moves it'}`}"
+                  >
+                    <span class="soft small">{knobLabel(v.to, k.name)}</span>
+                    <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {knobLabel(v.to, k.name)}" oninput={(x) => void turn(i, v, k, x)} />
                   </label>
                   <button
                     type="button"
@@ -341,7 +393,27 @@
                       ? 'move…'
                       : (knobLearn.bindingOf(score, { part: p.id, to: v.to, knob: k.name })?.control.cc ?? 'learn')}
                   </button>
+                  {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, k.name)}>
+                      ×
+                    </button>{/if}
                 {/each}
+                {#if targetOf(v.to)?.knobs?.length}
+                  {@const left = targetOf(v.to)!.knobs!.filter((k) => v.knobs?.[k.name] === undefined)}
+                  {#if left.length}
+                    <select
+                      class="ghost small"
+                      aria-label="Add a knob of {targetOf(v.to)!.label} to {p.label}"
+                      title="Its driver's sound parameters on this voice, each sent as its maker documents it"
+                      onchange={(e) => {
+                        addDeviceKnob(i, v, e.currentTarget.value);
+                        e.currentTarget.value = '';
+                      }}
+                    >
+                      <option value="">+ knob</option>
+                      {#each left as k (k.name)}<option value={k.name}>{k.label}</option>{/each}
+                    </select>
+                  {/if}
+                {/if}
                 <button type="button" class="ghost icon" aria-label="Take this voice off {p.label}" onclick={() => removeVoice(i)}><Icon name="close" /></button>
               </span>
             {/each}

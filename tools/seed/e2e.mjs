@@ -412,6 +412,35 @@ try {
     await shot(page, `7-audition-${name.toLowerCase()}`);
     await audition.getByRole('button', { name, exact: true }).click(); // stop
   }
+
+  step('a performance’s knobs on the Circuit Tracks’ Synth 2: added, turned, sent as its maker documents them, one a sixteenth (decision 117)');
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    await perform.waitFor({ timeout: 10000 }).catch(() => fail.push('the band’s page has no Perform'));
+    await perform.getByLabel('on', { exact: true }).nth(1).selectOption({ label: 'Synth 2' });
+    const adder = perform.getByLabel('Add a knob of Synth 2 to Channel 2');
+    await adder.waitFor({ timeout: 5000 }).catch(() => fail.push('no knob of Synth 2 offered on its voice'));
+    const offered = await adder.locator('option').allTextContents();
+    if (offered.length < 3) fail.push(`Synth 2's knobs offered: ${JSON.stringify(offered)}`);
+    const name = offered[1];
+    await adder.selectOption({ index: 1 });
+    const slider = perform.getByRole('slider', { name: `Channel 2: ${name}` });
+    await slider.waitFor({ timeout: 5000 }).catch(() => fail.push(`no slider for ${name} on Channel 2`));
+    const before = await page.evaluate(() => window.__sent.length);
+    for (let x = 0; x <= 10; x++) await slider.fill(String(x / 10));
+    await page.waitForTimeout(600);
+    const sent = await page.evaluate((n) => window.__sent.slice(n), before);
+    // (the audition's stop, its all notes off, a channel mode message, aside)
+    const ccs = sent.filter((b) => (b[0] & 0xf0) === 0xb0 && b[1] < 120);
+    if (!ccs.length || !ccs.every((b) => (b[0] & 0x0f) === 1)) fail.push(`${name}: expected controls on channel 2, saw ${JSON.stringify(sent.slice(0, 6))}`);
+    // eleven turns at once are paced: the first sent, the last after a sixteenth, nothing between
+    const values = ccs.filter((b) => ![99, 98, 38].includes(b[1])).map((b) => b[2]);
+    if (!values.length || values.length > 3 || values.at(-1) === 0) fail.push(`${name}: eleven turns sent as ${JSON.stringify(values)}`);
+    await perform.getByRole('button', { name: `Take ${name} off Channel 2's voice` }).click();
+    if (await slider.isVisible().catch(() => false)) fail.push(`${name} not taken off`);
+    await shot(page, '7b-device-knob');
+  }
 } finally {
   await browser.close();
   process.kill(-vite.pid);

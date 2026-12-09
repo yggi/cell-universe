@@ -4,6 +4,7 @@
 // (decision 046), which a device's "Play through it" chooses; a device's own voices are heard from the device. The last
 // target chosen for pitches and for drums is kept in this browser, so a score is heard where it was last.
 import type { DeviceVoice } from '../core';
+import type { DeviceKnob } from '../core/perform/device-knobs';
 import { keepJson, keptJson } from './kept';
 
 export interface AuditionTarget {
@@ -26,6 +27,10 @@ export interface AuditionTarget {
   readonly channel?: number;
   /** A device's voice: where its drums go. */
   readonly voice?: DeviceVoice;
+  /** A device's voice's knobs: its driver's sound parameters on its part (decision 117). */
+  readonly knobs?: readonly DeviceKnob[];
+  /** Sends a device's voice a control change or an NRPN's part, as far as the person's allowance goes; whether it went. */
+  readonly control?: (data: number[]) => boolean;
   /** An instrument of cells': the text of the page that takes it. */
   readonly cells?: () => Promise<string>;
   /** The page it is (an instrument's), so a picker links to it. */

@@ -27,6 +27,7 @@ import {
   type YamlValue,
 } from '../core';
 import { knobCellOf, performancePiece, voiceLine, type CellsVoice } from '../core/cells/perform';
+import { knobMessages } from '../core/perform/device-knobs';
 import { differenceDb, LIVE_CHUNK, movesTold, type Take, type TakeMove } from '../core/cells/take';
 import { readWav, writeWav } from '@yggi/cells';
 import { instrumentOf } from '../core/cells/through';
@@ -45,6 +46,7 @@ import { playback } from './playback.svelte';
 import { playParts, timed, type Part } from './player';
 import { everyPage } from './remotes.svelte';
 import { route } from './route.svelte';
+import { notify } from './notify.svelte';
 import { now, session } from './session.svelte';
 import { chosen, targets as declared, type AuditionTarget } from './targets.svelte';
 
@@ -416,6 +418,17 @@ export async function renderTake(): Promise<string | undefined> {
   return at;
 }
 
+/** A performance's knobs on devices' voices sent (decision 117); the voices whose messages the person's allowance refused. */
+export function setDeviceKnobs(p: Performance, used: readonly AuditionTarget[]): string[] {
+  const refused = new Set<string>();
+  for (const v of p.voicings) {
+    const t = used.find((u) => u.id === v.to);
+    if (t?.kind !== 'midi' || !t.knobs?.length || !v.knobs || !t.channel || !t.control) continue;
+    for (const m of knobMessages(t.knobs, v.knobs, t.channel)) if (!t.control(m)) refused.add(`${t.group} ${t.label}`);
+  }
+  return [...refused];
+}
+
 /** Whether a performance plays live now, by its key. */
 export const playsLive = (key: string): boolean => live?.key === key;
 
@@ -474,6 +487,9 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
       pages: cellsVoices.pages,
       sounds: cellsVoices.sounds,
     };
+    // a device's voice's knobs set as the performance begins (decision 117), each as its driver documents it
+    const refused = setDeviceKnobs(p, used);
+    if (refused.length) notify(`Not sent, past what Settings → Acting on devices allows: ${refused.join(', ')}’s knobs.`, 'warn');
     const playing = playParts(
       out,
       { ...said, kind: 'performance', through: where(used), loop: p.loop },
