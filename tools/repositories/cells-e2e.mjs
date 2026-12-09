@@ -67,7 +67,7 @@ try {
   const home = await listing('library/repositories');
   if (home.join() !== 'cells.md') fail.push(`home holds ${home.join(', ')} under repositories/, not only cells.md`);
   const text = await opfs('library/repositories/cells.md');
-  if (!/adapter: cells/.test(text ?? '') || !/address: "?github:yggi\/cells#v0\.35\.1/.test(text ?? '')) fail.push(`its page: ${text}`);
+  if (!/adapter: cells/.test(text ?? '') || !/address: "?github:yggi\/cells#v0\.35\.2/.test(text ?? '')) fail.push(`its page: ${text}`);
 
   step('a seed fragment, read-only, heard');
   await page.evaluate(() => (location.hash = '#/scores/repositories/cells/fragments/bass/01-root-bass'));
@@ -83,6 +83,8 @@ try {
   step('made mine');
   await actions.getByRole('button', { name: /Make it mine/ }).click();
   const editor = page.locator('textarea[aria-label="Its cells text"]');
+  // (its text folded under its signature, decision 122)
+  await page.getByLabel('Its cells text, folded').click();
   await editor.waitFor({ timeout: 15000 });
   const mine = await opfs('library/cells/bass/01-root-bass.md');
   if (!/^id: root_bass_mine$/m.test(mine ?? '')) fail.push(`its id: ${mine?.split('\n').slice(0, 6).join(' | ')}`);
