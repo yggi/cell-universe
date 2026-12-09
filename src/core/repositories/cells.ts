@@ -20,8 +20,14 @@ export const CELLS: Adapter = {
   lists: [],
 };
 
-/** The tag of cells this app is built with (package.json's pin): its files are here with no network. */
+/** The tag of cells whose files this app is built with: they are here with no network. */
 export const CELLS_TAG = 'v0.35.2';
+
+/**
+ * What package.json installs: the tag, or a commit past it whose seed and examples are the tag's. Now yggi/cells#1097's
+ * merge, v0.35.2 and the host shell hearing a host's recordings, untagged yet.
+ */
+export const CELLS_PIN = '2c51aae9562bb07fd23e7fdd4922fd02a901218d';
 
 /** A cells repository's address, `github:yggi/cells#v0.35.2`, and back. */
 export const cellsAddress = (tag: string): string => `github:yggi/cells#${tag}`;

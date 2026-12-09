@@ -72,6 +72,7 @@ export type ToCells =
       readonly take: Take;
       readonly frames: number;
       readonly pages: readonly { readonly name: string; readonly text: string }[];
+      readonly sounds?: Readonly<Record<string, Uint8Array>>;
     }
   /** An instrument page's panel (decision 105): its knobs, or a kit's members. */
   | { readonly type: 'panel'; readonly id: number; readonly name: string; readonly page: string };

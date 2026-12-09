@@ -193,8 +193,8 @@ try {
     const before = await page.evaluate(() => window.__buffers + window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
     // (its parts on instruments of cells rendered together, one piece, decision 105)
-    // (its pitched parts on cells' live shell, its kit rendered beside it, decision 105 and #156)
-    await page.waitForFunction((n) => window.__buffers + window.__live >= n + 2, before, { timeout: 45000 }).catch(() => fail.push('the band: its cells parts not started'));
+    // (its parts on cells' live shell, the kit's recordings heard by it: decision 105, #156 and yggi/cells#1097)
+    await page.waitForFunction((n) => window.__buffers + window.__live >= n + 1, before, { timeout: 45000 }).catch(() => fail.push('the band: its cells parts not started'));
     const bar = page.locator('header.bar [aria-label="Playing"]');
     await bar
       .getByText('Band, four parts')
@@ -321,23 +321,9 @@ try {
     if (!(await page.locator('header.bar [aria-label="Playing"]').isVisible())) fail.push('it stopped playing as a knob turned');
     await shot(page, '6d2-piece-live');
     await perform.getByRole('button', { name: 'Stop' }).click();
-    // a take (decision 116): its kit off, so all it plays is cells' live piece; recorded from its first frame as knobs
-    // turn, kept, its moves rendered headless and set against it (#156: within −60 dB, its length within a block)
-    const voiceEls = perform.locator('.voice');
-    for (let i = 0, n = await voiceEls.count(); i < n && !process.env.KEEP_KIT; i++)
-      if (
-        (await voiceEls
-          .nth(i)
-          .locator('select')
-          .first()
-          .evaluate((s) => s.selectedOptions[0]?.textContent)) === 'Seed kit · drums'
-      ) {
-        await voiceEls
-          .nth(i)
-          .getByRole('button', { name: /Take this voice off/ })
-          .click();
-        break;
-      }
+    // a take (decision 116): every voice on cells' shell, the kit's recordings with them (yggi/cells#1097); recorded
+    // from its first frame as knobs turn, kept, its moves rendered headless and set against it (#156: within −60 dB, its
+    // length within a block)
     console.log(`  (the take's voices: ${await perform.getByLabel('on', { exact: true }).evaluateAll((all) => all.map((s) => s.selectedOptions[0]?.textContent).join(', '))})`);
     const takeSeconds = Number(process.env.TAKE_SECONDS ?? 8);
     await perform.getByRole('button', { name: 'Play and record a take' }).click();
@@ -425,6 +411,35 @@ try {
     if (!ons.length || !ons.every((b) => (b[0] & 0x0f) === 1)) fail.push(`${name}: expected notes on channel 2, saw ${JSON.stringify(sent.slice(0, 6))}`);
     await shot(page, `7-audition-${name.toLowerCase()}`);
     await audition.getByRole('button', { name, exact: true }).click(); // stop
+  }
+
+  step('a performance’s knobs on the Circuit Tracks’ Synth 2: added, turned, sent as its maker documents them, one a sixteenth (decision 117)');
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    await perform.waitFor({ timeout: 10000 }).catch(() => fail.push('the band’s page has no Perform'));
+    await perform.getByLabel('on', { exact: true }).nth(1).selectOption({ label: 'Synth 2' });
+    const adder = perform.getByLabel('Add a knob of Synth 2 to Channel 2');
+    await adder.waitFor({ timeout: 5000 }).catch(() => fail.push('no knob of Synth 2 offered on its voice'));
+    const offered = await adder.locator('option').allTextContents();
+    if (offered.length < 3) fail.push(`Synth 2's knobs offered: ${JSON.stringify(offered)}`);
+    const name = offered[1];
+    await adder.selectOption({ index: 1 });
+    const slider = perform.getByRole('slider', { name: `Channel 2: ${name}` });
+    await slider.waitFor({ timeout: 5000 }).catch(() => fail.push(`no slider for ${name} on Channel 2`));
+    const before = await page.evaluate(() => window.__sent.length);
+    for (let x = 0; x <= 10; x++) await slider.fill(String(x / 10));
+    await page.waitForTimeout(600);
+    const sent = await page.evaluate((n) => window.__sent.slice(n), before);
+    // (the audition's stop, its all notes off, a channel mode message, aside)
+    const ccs = sent.filter((b) => (b[0] & 0xf0) === 0xb0 && b[1] < 120);
+    if (!ccs.length || !ccs.every((b) => (b[0] & 0x0f) === 1)) fail.push(`${name}: expected controls on channel 2, saw ${JSON.stringify(sent.slice(0, 6))}`);
+    // eleven turns at once are paced: the first sent, the last after a sixteenth, nothing between
+    const values = ccs.filter((b) => ![99, 98, 38].includes(b[1])).map((b) => b[2]);
+    if (!values.length || values.length > 3 || values.at(-1) === 0) fail.push(`${name}: eleven turns sent as ${JSON.stringify(values)}`);
+    await perform.getByRole('button', { name: `Take ${name} off Channel 2's voice` }).click();
+    if (await slider.isVisible().catch(() => false)) fail.push(`${name} not taken off`);
+    await shot(page, '7b-device-knob');
   }
 } finally {
   await browser.close();

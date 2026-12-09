@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readEntry } from '../format/library';
-import { cellsAddress, cellsPages, CELLS_TAG, freshId, homeOf, tagOf, treePaths } from './cells';
+import { cellsAddress, cellsPages, CELLS_PIN, CELLS_TAG, freshId, homeOf, tagOf, treePaths } from './cells';
 
 const files = [
   { path: 'fragments/bass/01-root.md', text: '---\nid: root\n---\n\n```cells\n&bassline 0\n```\n' },
@@ -60,9 +60,11 @@ describe('the cells adapter', () => {
 });
 
 describe('the pin', () => {
-  it('is the tag package.json installs', async () => {
+  it('is what package.json installs: the tag, or a commit past it', async () => {
     const { readFileSync } = await import('node:fs');
     const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-    expect({ ...pkg.dependencies, ...pkg.devDependencies }['@yggi/cells']).toBe(`github:yggi/cells#${CELLS_TAG}`);
+    expect({ ...pkg.dependencies, ...pkg.devDependencies }['@yggi/cells']).toBe(`github:yggi/cells#${CELLS_PIN}`);
+    // (a commit's seed and examples are the tag's: the version it installs is the tag's)
+    expect(`v${JSON.parse(readFileSync('node_modules/@yggi/cells/package.json', 'utf8')).version}`).toBe(CELLS_TAG);
   });
 });
