@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { SEED_PITCHED } from '../seed/instruments';
 import { SEED_PPQ, SEED_SCORES } from '../seed/scores';
 import { layerOf } from './cells';
-import { knobCellOf, performancePiece } from './perform';
+import { knobCellOf, performancePiece, tempoOf } from './perform';
 import { differenceDb, LIVE_CHUNK, movesTold, replayTake, type TakeMove } from './take';
 
 const filed = layerOf(
@@ -39,6 +39,8 @@ describe('a take played live, replayed headless (#156, decision 116)', () => {
     const heard = [new Float32Array(frames), new Float32Array(frames)];
     const moves: TakeMove[] = [];
     const cell = knobCellOf('v1', 'cutoff');
+    const tempo = tempoOf(text, { resolve })!;
+    expect(tempo).toEqual({ free: 0, lo: 72, hi: 180 });
     while (live.position < frames) {
       const at = live.position;
       const block = at / LIVE_CHUNK;
@@ -46,6 +48,11 @@ describe('a take played live, replayed headless (#156, decision 116)', () => {
         const value = ((block * 37) % 100) / 100;
         expect(live.knob(cell, value)).toBe(true);
         moves.push({ frame: at, cell, value, knob: 'cutoff', voicing: 0 });
+      }
+      if (block === 150) {
+        // the tempo moved with no compile (cells' decision 127), and held on through the load below
+        expect(live.set(tempo.free, 150)).toBe(true);
+        moves.push({ frame: at, free: tempo.free, value: 150, tempo: true });
       }
       if (block === 211) {
         // a knob a load moves: the piece written anew, heard from the second the player says
@@ -67,6 +74,7 @@ describe('a take played live, replayed headless (#156, decision 116)', () => {
     const still = replayTake({ ...take, moves: [] }, frames, { compile: { resolve } });
     expect(differenceDb(heard, still.channels)).toBeGreaterThan(-20);
     expect(movesTold(take, () => 'Bass')[0]).toMatch(/^0\.075 s: Bass cutoff to \d+ %$/);
+    expect(movesTold(take, () => 'Bass')).toContain('1.600 s: the tempo to 150 BPM');
     expect(movesTold(take, () => 'Bass').find((l) => l.includes('loaded'))).toMatch(/res to 70 % \(loaded on its beat\)$/);
   }, 60_000);
 

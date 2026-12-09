@@ -27,6 +27,8 @@ export interface LivePiece {
   knob(cell: string, value: number): Promise<LiveMoved>;
   /** The piece written anew, swapped in on its beat (a knob a load moves, cells' decision 123): its frame the one it is heard from. */
   load(text: string): Promise<LiveMoved>;
+  /** A played `free()` of the piece, by its place among them, held at `value` from now (cells' decision 127): no compile. */
+  set(free: number, value: number): Promise<LiveMoved>;
   /** Late quanta so far: render quanta the worklet had to play as silence. */
   late(): Promise<number>;
   /** The piece's frame playing out of the worklet now, by the context's clock. */
@@ -102,6 +104,11 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
       const asked = playing();
       const l = await shell.load(text);
       return moved(asked, l.ok, l.at === null ? asked : Math.round(l.at * rate));
+    },
+    async set(free, value) {
+      const asked = playing();
+      const m = await shell.set(free, value);
+      return moved(asked, m.ok, m.frame);
     },
     late: async () => (await shell.stats()).late,
     playing,

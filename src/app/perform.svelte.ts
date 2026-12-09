@@ -24,9 +24,14 @@ import {
   type MidiFile,
   type Performance,
   type ScorePart,
+  type Sweep,
+  type Voicing,
   type YamlValue,
 } from '../core';
-import { knobCellOf, performancePiece, voiceLine, type CellsVoice } from '../core/cells/perform';
+import { knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
+import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
+import { withPages } from '../core/cells/cells';
+import { resolverOf } from '@yggi/cells/library';
 import { knobMessages } from '../core/perform/device-knobs';
 import { differenceDb, LIVE_CHUNK, movesTold, type Take, type TakeMove } from '../core/cells/take';
 import { readWav, writeWav } from '@yggi/cells';
@@ -165,7 +170,8 @@ interface CellsVoicing {
   readonly problems: string[];
 }
 
-async function cellsVoice(into: CellsVoicing, at: number, target: AuditionTarget, f: MidiFile, knobs: Readonly<Record<string, number>> | undefined): Promise<void> {
+async function cellsVoice(into: CellsVoicing, at: number, target: AuditionTarget, f: MidiFile, v: Voicing): Promise<void> {
+  const { knobs, sweeps } = v;
   const text = await target.cells!();
   const instrument = instrumentOf(text);
   if (!instrument) return void into.problems.push(`${target.label} names no instrument of cells.`);
@@ -178,7 +184,7 @@ async function cellsVoice(into: CellsVoicing, at: number, target: AuditionTarget
   const drums = target.role === 'drums';
   // (a kit's members, read by cells, so a drum it lacks is lent by cells' kit wherever the piece is written)
   const members = drums ? ((await panelOfPage(target.id, text).catch(() => null))?.members ?? undefined) : undefined;
-  into.voices.push({ notes: f.notes, instrument, drums, ...(knobs ? { knobs } : {}), ...(members ? { members } : {}) });
+  into.voices.push({ notes: f.notes, instrument, drums, ...(knobs ? { knobs } : {}), ...(sweeps ? { sweeps } : {}), ...(members ? { members } : {}) });
   into.of.push(at);
 }
 
@@ -196,7 +202,7 @@ async function voicesOf(file: MidiFile, p: Performance) {
     used.push(target);
     const f = moved(partFile(file, part), p.transpose + (v.transpose ?? 0));
     if (target.cells) {
-      await cellsVoice(cellsVoices, at, target, f, v.knobs);
+      await cellsVoice(cellsVoices, at, target, f, v);
       continue;
     }
     const notes = timed(f, p.tempo, p.swing);
@@ -219,14 +225,30 @@ function renderVoices(file: MidiFile, p: Performance, c: CellsVoicing, title: st
   return performOf(performance, c.pages, seconds, c.sounds as Sounds);
 }
 
-/** The piece a performance's voices of cells play live: round and round, its knobs those of `p`. */
-function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: string) {
+/** A performance's voices of cells as the live piece takes them: round and round, its knobs and sweeps those of `p`. */
+function livePerformance(file: MidiFile, p: Performance, c: CellsVoicing, title: string): CellsPerformance {
   const micros = Math.round((file.tempos[0]?.micros ?? 500000) / p.tempo);
   const voices = c.voices.map((v, i) => {
-    const knobs = p.voicings[c.of[i]!]?.knobs;
-    return { notes: v.notes, instrument: v.instrument, drums: v.drums, ...(v.members ? { members: v.members } : {}), ...(knobs ? { knobs: { ...knobs } } : {}) };
+    const { knobs, sweeps } = p.voicings[c.of[i]!] ?? {};
+    return {
+      notes: v.notes,
+      instrument: v.instrument,
+      drums: v.drums,
+      ...(v.members ? { members: v.members } : {}),
+      ...(knobs ? { knobs: { ...knobs } } : {}),
+      ...(sweeps ? { sweeps: $state.snapshot(sweeps) } : {}),
+    };
   });
-  return performancePiece({ ppq: file.ppq, micros, ...(file.meters[0] ? { meter: file.meters[0] } : {}), end: file.end, title, voices, endless: true });
+  return { ppq: file.ppq, micros, ...(file.meters[0] ? { meter: file.meters[0] } : {}), end: file.end, title, voices, endless: true };
+}
+
+/** The piece a performance's voices of cells play live: round and round, its knobs and sweeps those of `p` (decision 120). */
+function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: string) {
+  const performance = livePerformance(file, p, c, title);
+  // (a sweep written by cells on the piece, its instruments resolved from the pages the live player is given; with none, nothing compiles here)
+  const r = sweptPiece(performance, { resolve: resolverOf(withPages(undefined, c.pages)) });
+  if (!('problem' in r) && r.problems.length) notify(`Not every sweep plays: ${r.problems.join('; ')}.`, 'warn');
+  return r;
 }
 
 /** A take of what plays live (decision 116): the piece and its moves, and the output recorded from its first frame. */
@@ -237,6 +259,16 @@ interface LiveTake {
   readonly recording: OutputRecording | null;
   /** The context's frame its recording starts on: before the piece's first, cut to it when kept. */
   readonly from: number;
+  /** What it began as, so its knob moves are written as sweeps on it (decision 120). */
+  readonly began: Began;
+}
+
+/** A take's performance as it began: its voices of cells as the piece took them, each one's voicing, and their pages. */
+interface Began {
+  readonly performance: CellsPerformance;
+  readonly voicings: readonly Voicing[];
+  readonly of: readonly number[];
+  readonly pages: readonly { readonly name: string; readonly text: string }[];
 }
 
 /** What plays live now: the performance's key, the piece, how its voicings are its lines, and its take (#156). */
@@ -250,6 +282,13 @@ let live: {
   readonly lap: number;
   readonly title: string;
   readonly take: LiveTake;
+  /** The performance's tempo it began at, every load written at it, so a tempo set goes on through them (cells' decision 127). */
+  readonly tempo: number;
+  /** The pages its `from` lines name, as the live player was given them. */
+  readonly pages: readonly { readonly name: string; readonly text: string }[];
+  /** Its bpm as it began, and its tempo as a control (found once a tempo moves). */
+  readonly bpm: number;
+  control?: { readonly free: number; readonly lo: number; readonly hi: number } | null;
 } | null = null;
 
 /**
@@ -286,7 +325,7 @@ export async function turnLive(key: string, p: Performance, voicing: number, kno
 export async function reloadLive(key: string, file: MidiFile, p: Performance): Promise<boolean> {
   const now = live;
   if (!now || now.key !== key || !now.alone) return false;
-  const q = followed(file, p);
+  const q = { ...followed(file, p), tempo: now.tempo };
   const { out, cellsVoices } = await voicesOf(file, q);
   if (out.length || cellsVoices.problems.length || live !== now) return false;
   const r = livePiece(file, q, cellsVoices, now.title);
@@ -303,6 +342,27 @@ export async function reloadLive(key: string, file: MidiFile, p: Performance): P
         return 'problem' in b ? null : b;
       },
     };
+  return true;
+}
+
+/**
+ * The tempo moved while its performance plays live, alone on cells' shell (cells' decision 127): the piece's tempo set
+ * with no compile, from the bar it is heard on, the transport following; false where it can't be (a part laid from the
+ * score, a device leading, a tempo past the range the piece was written with), and it plays again as changed. The move is
+ * kept in the take.
+ */
+export async function tempoLive(key: string, file: MidiFile, p: Performance): Promise<boolean> {
+  const now = live;
+  if (!now || now.key !== key || !now.alone || clocks.leading()) return false;
+  if (now.control === undefined) now.control = tempoOf(now.take.take.text, { resolve: resolverOf(withPages(undefined, now.pages)) });
+  const c = now.control;
+  const to = scoreBpm(file.tempos[0]?.micros, p.tempo);
+  if (!c || !(to >= c.lo && to <= c.hi)) return false;
+  const m = await now.piece.set(c.free, to);
+  if (!m.ok || live !== now) return false;
+  now.take.take.moves.push({ frame: m.frame, free: c.free, value: to, tempo: true });
+  now.take.waits.push(m.wait);
+  playback.retempo(key, to / now.bpm, m.frame / now.piece.rate);
   return true;
 }
 
@@ -339,6 +399,7 @@ export interface KeptTake {
   readonly outside: number;
   /** Its WAV, as recorded, for this visit. */
   readonly bytes: Uint8Array;
+  readonly began: Began;
 }
 /** The last take kept in this visit, and its moves rendered headless, how far from it. */
 export const takes = new (class {
@@ -411,6 +472,7 @@ async function keepTake(it: LivePiece, context: AudioContext, t: LiveTake, heard
       outside: heard.elsewhere.length + heard.browser.length,
       sounds: heard.sounds,
       bytes,
+      began: t.began,
     };
     takes.rendered = null;
   });
@@ -448,6 +510,31 @@ export async function renderTake(): Promise<string | undefined> {
     takes.rendered = { page: at, differenceDb: db };
   });
   return at;
+}
+
+/**
+ * The last take's knob moves as sweeps (decision 120): each knob's moves written by cells on the piece it began as, a knob
+ * not set then given its rest, every sweep cut to whole laps; by voicing, and what cells couldn't write.
+ */
+export async function sweepsOfTake(k: KeptTake): Promise<{ readonly sweeps: ReadonlyMap<number, Readonly<Record<string, Sweep>>>; readonly problems: readonly string[] }> {
+  const { performance, voicings, of, pages } = k.began;
+  const taken = knobTakesOf(k.take, (v) => (of.includes(v) ? of.indexOf(v) : undefined));
+  if (!taken.length) return { sweeps: new Map(), problems: [] };
+  const voices = await Promise.all(
+    performance.voices.map(async (v, i) => {
+      const mine = taken.filter((t) => t.voice === i);
+      if (!mine.length) return v;
+      // (a knob this take swept starts from where it was set, its own sweep let go; one not set from its panel's rest)
+      const sweeps = Object.fromEntries(Object.entries(v.sweeps ?? {}).filter(([n]) => !mine.some((t) => t.knob === n)));
+      const unset = mine.filter((t) => !(t.knob in (v.knobs ?? {})));
+      const page = pages.find((x) => x.name === voicings[of[i]!]?.to);
+      const panel = unset.length && page ? (await panelOfPage(page.name, page.text)).knobs : [];
+      const rest = Object.fromEntries(unset.map((t) => [t.knob, v.sweeps?.[t.knob]?.values[0] ?? panel.find((x) => x.name === t.knob)?.value ?? t.moves[0]!.value]));
+      return { ...v, knobs: { ...(v.knobs ?? {}), ...rest }, sweeps };
+    }),
+  );
+  const r = sweepsOf({ ...performance, voices }, taken, k.frames / k.take.rate, { resolve: resolverOf(withPages(undefined, pages)) });
+  return { sweeps: new Map([...r.sweeps].map(([voice, w]) => [of[voice]!, w])), problems: r.problems };
 }
 
 /**
@@ -507,7 +594,16 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
         alone: !out.length,
         lap: written.lap,
         title: said.title,
-        take: { take: { text: written.text, rate: it.rate, chunk: LIVE_CHUNK, moves: [] }, waits: [], recording, from: recordedFrom },
+        tempo: p.tempo,
+        bpm: scoreBpm(file.tempos[0]?.micros, p.tempo),
+        pages: cellsVoices.pages,
+        take: {
+          take: { text: written.text, rate: it.rate, chunk: LIVE_CHUNK, moves: [] },
+          waits: [],
+          recording,
+          from: recordedFrom,
+          began: { performance: livePerformance(file, p, liveVoices, said.title), voicings: $state.snapshot(p.voicings) as Voicing[], of: liveVoices.of, pages: liveVoices.pages },
+        },
       };
       recording = null;
     }

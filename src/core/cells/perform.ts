@@ -10,8 +10,9 @@
  * (`midiimport.ts` @ v0.35.2). Pure.
  */
 import { cellsFromMidi, compileSource, fromLine, signatureOf, type CompileOptions } from '@yggi/cells';
-import { instrumentOf, type Knob } from '@yggi/cells/edit';
+import { controlsOf, instrumentOf, type Knob } from '@yggi/cells/edit';
 import type { MidiNote, Meter } from '../midi/smf';
+import type { Sweep } from '../perform/performance';
 import { CELLS_KIT } from './through';
 
 export type { Knob };
@@ -46,6 +47,8 @@ export interface CellsVoice {
   readonly drums: boolean;
   /** Its panel's knobs, each a share from 0 to 1; a knob not set rests at its default (the fragment's own line). */
   readonly knobs?: Readonly<Record<string, number>>;
+  /** Its knobs moved over time (decision 120): each an argument of its line, the sweep written on it (`sweptPiece`). */
+  readonly sweeps?: Readonly<Record<string, Sweep>>;
   /** The names a kit defines, so a drum it lacks is taken from `gm_kit`; every drum where left out. */
   readonly members?: readonly string[];
 }
@@ -116,7 +119,9 @@ export function performancePiece(p: CellsPerformance): { readonly text: string; 
       const name = v[1]!;
       const voice = p.voices[Number(name.slice(1)) - 1];
       if (!voice) return { problem: `the import wrote a voice for ${name}, which no voice is` };
-      const knobs = Object.entries(voice.knobs ?? {}).filter(([, x]) => Number.isFinite(x));
+      // (a knob swept is an argument, so cells has a knob to give the line: at its share, else the sweep's first value)
+      const swept = Object.entries(voice.sweeps ?? {}).filter(([k, w]) => !(k in (voice.knobs ?? {})) && w.values.length);
+      const knobs = [...Object.entries(voice.knobs ?? {}), ...swept.map(([k, w]): [string, number] => [k, w.values[0]!])].filter(([, x]) => Number.isFinite(x));
       lines.push(
         fromLine({
           names: [`&${name}Voice`],
@@ -143,4 +148,13 @@ export function performancePiece(p: CellsPerformance): { readonly text: string; 
       .join('\n');
   }
   return { text: lines.join('\n'), lap };
+}
+
+/**
+ * A piece's tempo as a control a live player sets (cells' decision 127): the bar's played `free()` the import writes
+ * (`step=free(120bpm, 72..180)`), its place among the piece's free()s and its range in bpm; null where it has none.
+ */
+export function tempoOf(text: string, options: CompileOptions = {}): { readonly free: number; readonly lo: number; readonly hi: number } | null {
+  const c = controlsOf(compileSource(text, undefined, options), text).find((x) => x.address === 'bar/step' && x.played);
+  return c ? { free: c.index, lo: c.lo, hi: c.hi } : null;
 }

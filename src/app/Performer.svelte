@@ -28,6 +28,8 @@
     renderTake,
     savePerformance,
     takes,
+    sweepsOfTake,
+    tempoLive,
     turnLive,
     updatePerformance,
     voiceFor,
@@ -36,7 +38,7 @@
   import { knobLearn } from './knob-learn.svelte';
   import { controlName, latest, voicesTurned, type KnobBinding } from '../core/perform/learn';
   import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../core/perform/device-knobs';
-  import { choiceOf, type Choice, type Voicing } from '../core/perform/performance';
+  import { choiceOf, type Choice, type Sweep, type Voicing } from '../core/perform/performance';
   import { playback } from './playback.svelte';
   import Readhead from './Readhead.svelte';
   import TargetPicker from './TargetPicker.svelte';
@@ -93,7 +95,10 @@
     if (to) set({ ...perf, voicings: [...perf.voicings, { part: part.id, to: to.id }] });
   }
   const removeVoice = (i: number) => set({ ...perf, voicings: perf.voicings.filter((_, j) => j !== i) });
-  const changeVoice = (i: number, change: Partial<{ to: string; transpose: number; knobs: Readonly<Record<string, number>>; chosen: Readonly<Record<string, Choice>> }>) =>
+  const changeVoice = (
+    i: number,
+    change: Partial<{ to: string; transpose: number; knobs: Readonly<Record<string, number>>; chosen: Readonly<Record<string, Choice>>; sweeps: Readonly<Record<string, Sweep>> }>,
+  ) =>
     set({
       ...perf,
       voicings: perf.voicings.map((v, j) => {
@@ -103,12 +108,14 @@
         // (another instrument has another panel: its knobs start at its defaults)
         const knobs = to === v.to ? (change.knobs ?? v.knobs) : undefined;
         const chosen = to === v.to ? (change.chosen ?? v.chosen) : undefined;
+        const sweeps = to === v.to ? (change.sweeps ?? v.sweeps) : undefined;
         return {
           part: v.part,
           to,
           ...(transpose ? { transpose } : {}),
           ...(knobs && Object.keys(knobs).length ? { knobs } : {}),
           ...(chosen && Object.keys(chosen).length ? { chosen } : {}),
+          ...(sweeps && Object.keys(sweeps).length ? { sweeps } : {}),
         };
       }),
     });
@@ -189,8 +196,11 @@
   // knob a load moves (those settle first); nothing plays again from the top
   let liveTurn = '';
   let loadLater: ReturnType<typeof setTimeout> | undefined;
-  function turn(i: number, v: { to?: string; knobs?: Readonly<Record<string, number>> }, k: Knob, x: number): Promise<unknown> {
-    changeVoice(i, { knobs: { ...(v.knobs ?? {}), [k.name]: x } });
+  function turn(i: number, v: { to?: string; knobs?: Readonly<Record<string, number>>; sweeps?: Readonly<Record<string, Sweep>> }, k: Knob, x: number): Promise<unknown> {
+    // (a knob swept, turned by hand, is the person's again: its sweep let go, the piece written anew without it)
+    const swept = !!v.sweeps?.[k.name];
+    const { [k.name]: _, ...sweeps } = v.sweeps ?? {};
+    changeVoice(i, { knobs: { ...(v.knobs ?? {}), [k.name]: x }, ...(swept ? { sweeps } : {}) });
     const to = perf.voicings[i]?.to;
     if (to && deviceKnob(to, k.name)) {
       // (a device's knob is sent, not played again: the device turns it as it plays)
@@ -201,9 +211,9 @@
     if (!playsLive(key)) return Promise.resolve();
     liveTurn = JSON.stringify(perf);
     const now = $state.snapshot(perf) as Performance;
-    const go = () => turnLive(key, now, i, k.name, x, k.live).then((ok) => ok || void play());
+    const go = () => turnLive(key, now, i, k.name, x, k.live && !swept).then((ok) => ok || void play());
     clearTimeout(loadLater);
-    if (k.live) return go();
+    if (k.live && !swept) return go();
     loadLater = setTimeout(go, 200);
     return Promise.resolve();
   }
@@ -292,6 +302,44 @@
       renderingTake = false;
     }
   }
+  // the take's knob moves kept as sweeps (decision 120): on the voices, and on the performance's page where it is one
+  let sweeping = $state(false);
+  const takeSweeps = $derived(lastTake ? lastTake.take.moves.filter((m) => 'knob' in m && m.knob !== undefined && m.voicing !== undefined).length : 0);
+  async function keepSweeps() {
+    if (!lastTake) return;
+    problem = '';
+    sweeping = true;
+    try {
+      const r = await sweepsOfTake(lastTake);
+      if (!r.sweeps.size) return void (problem = r.problems.length ? `No sweep kept: ${r.problems.join('; ')}.` : 'No knob of cells moved in that take.');
+      const next = { ...perf, voicings: perf.voicings.map((v, i) => (r.sweeps.has(i) ? { ...v, sweeps: { ...(v.sweeps ?? {}), ...r.sweeps.get(i)! } } : v)) };
+      set(next);
+      if (preset) await updatePerformance(preset, preset.source && 'page' in preset.source ? preset.source.page : key, next);
+      if (r.problems.length) problem = `Not every move kept: ${r.problems.join('; ')}.`;
+    } catch (e) {
+      problem = e instanceof Error ? e.message : String(e);
+    } finally {
+      sweeping = false;
+    }
+  }
+  const letGo = (i: number, v: Voicing, name: string) => {
+    const { [name]: _, ...sweeps } = v.sweeps ?? {};
+    changeVoice(i, { sweeps });
+  };
+  // the tempo moved while it plays live (cells' decision 127): set in place, one move at a time, ending on the last
+  let tempoLater: ReturnType<typeof setTimeout> | undefined;
+  const tempoTo = latest(async (now: Performance) => {
+    clearTimeout(tempoLater);
+    // (where it can't move in place, played again as changed once the slider settles)
+    if (!(await tempoLive(key, file, now))) tempoLater = setTimeout(() => void play(), 200);
+  });
+  function setTempo(v: number) {
+    set({ ...perf, tempo: v });
+    if (!playsLive(key)) return;
+    liveTurn = JSON.stringify(perf);
+    tempoTo($state.snapshot(perf) as Performance);
+  }
+
   // changed while it plays: played again as changed, once the changes settle
   let last = '';
   $effect(() => {
@@ -370,7 +418,7 @@
       <Icon name="loop" />
     </button>
     <label class="slide">
-      Tempo <Slider min="0.5" max="2" step="0.01" value={perf.tempo} oninput={(v) => set({ ...perf, tempo: v })} />
+      Tempo <Slider min="0.5" max="2" step="0.01" value={perf.tempo} oninput={setTempo} />
       <span class="num">{Math.round(bpm(file.tempos[0]!) * perf.tempo)} BPM</span>
     </label>
     <label class="slide">
@@ -437,6 +485,20 @@
                       <span class="soft small">{knobLabel(v.to, k.name)}</span>
                       <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {knobLabel(v.to, k.name)}" oninput={(x) => void turn(i, v, k, x)} />
                     </label>
+                    {#if v.sweeps?.[k.name]}
+                      {@const w = v.sweeps[k.name]!}
+                      <button
+                        type="button"
+                        class="ghost learn swept"
+                        aria-label="{p.label}: {k.name} swept; let its sweep go"
+                        title="{k.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
+                          Math.max(...w.values) * 100,
+                        )} %. Turning it takes it back; click to let the sweep go."
+                        onclick={() => letGo(i, v, k.name)}
+                      >
+                        swept ×
+                      </button>
+                    {/if}
                   {/if}
                   {#if !dk?.choices}<button
                       type="button"
@@ -493,6 +555,16 @@
       <button type="button" class="ghost" onclick={renderTakeIt} disabled={renderingTake} aria-busy={renderingTake}>
         <Icon name="render" />{renderingTake ? 'Rendering…' : 'Render its moves headless'}
       </button>
+      {#if takeSweeps && ofCells}<button
+          type="button"
+          class="ghost"
+          onclick={keepSweeps}
+          disabled={sweeping}
+          aria-busy={sweeping}
+          title="Its knob moves written by cells as lines on the piece's grid, kept on the voices{preset ? ` and on ${preset.title}` : ''}: they play as they were turned"
+        >
+          <Icon name="import" />{sweeping ? 'Keeping…' : 'Keep its sweeps'}
+        </button>{/if}
       {#if renderedTake}<span class="soft small num" aria-label="The take against its render" data-db={renderedTake.differenceDb}>
           {renderedTake.differenceDb === -Infinity ? 'the same, sample for sample' : `${renderedTake.differenceDb.toFixed(1)} dB apart`}
         </span>{/if}
