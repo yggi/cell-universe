@@ -10,6 +10,7 @@ import { isCellsInstrument } from '../instrument.svelte';
 import CellsView from '../CellsView.svelte';
 import { cells, HEAR_SECONDS } from '../cells.svelte';
 import { route } from '../route.svelte';
+import { renderSamples } from '../samples.svelte';
 import { action, block, section, type Provider } from './types';
 
 export const cellsProvider: Provider = {
@@ -44,8 +45,19 @@ export const cellsProvider: Provider = {
       label: 'Render to a recording',
       icon: 'render',
       hint: 'up to 30 s, under recordings/rendered',
-      when: (s) => isItem(s.page) && !!s.page.cells,
+      // (an instrument is rendered note by note instead, a kit whole until its drums are, decision 128)
+      when: (s) => isItem(s.page) && !!s.page.cells && !(isCellsInstrument(s.page) && !s.page.tags.includes('drums')),
       run: (s) => isItem(s.page) && cells.renderPage(s.page),
+    }),
+    action({
+      id: 'cells-samples',
+      on: 'page',
+      remote: true,
+      label: 'Render samples',
+      icon: 'render',
+      hint: 'each note over its range, a recording with its note, gathered in a crate',
+      when: (s) => isItem(s.page) && isCellsInstrument(s.page) && !s.page.tags.includes('drums'),
+      run: (s) => isItem(s.page) && renderSamples(s.page),
     }),
     action({
       id: 'cells-near',

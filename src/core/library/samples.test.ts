@@ -33,6 +33,17 @@ describe('a take as a recording page', () => {
     expect(page!.data).toContain('Recorded from USB Audio.');
   });
 
+  it('keeps the note an instrument was sampled at (decision 128)', async () => {
+    const bytes = encodeWavFloat32([Float32Array.of(0, 0.25)], 48000);
+    const got = await samplePages({ name: 'c2.wav', bytes }, { dir: 'recordings/rendered/saw-bass', sha256, title: 'Saw bass C2', pitch: 36, taken: () => false });
+    if ('problem' in got) throw new Error(got.problem);
+    const page = got.files[1]!;
+    expect(page.data).toContain('note: 36');
+    const library = readLibrary({ 'universe.md': `---\nformat: ${FORMAT}\n---\n`, [page.path]: page.data as string }, [got.files[0]!.path]);
+    expect(library.problems).toEqual([]);
+    expect([...library.pages.values()].find((p) => p.title === 'Saw bass C2')?.meta.note).toBe(36);
+  });
+
   it('takes a free name when given what is taken: two takes in one second', async () => {
     const bytes = encodeWavFloat32([Float32Array.of(0, 0.25)], 48000);
     const options = { dir: 'recordings/takes', sha256, title: 'Take 2026-12-06 14.03.22', taken: () => false };

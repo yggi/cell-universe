@@ -201,7 +201,50 @@ try {
     await actions.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
-  step('a drum score as steps on the seed kit: steps struck as it plays live, heard where struck with no new start, saved as a pattern of my own (decision 118)');
+  step('the seed’s saw bass rendered into samples over a range asked for, each a recording with its note, gathered in a crate (decision 128)');
+  {
+    await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/saw-bass`);
+    await page.getByRole('toolbar', { name: 'Actions' }).getByRole('button', { name: 'Render samples', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor({ timeout: 10000 }).catch(() => fail.push('no dialog to render samples in'));
+    for (const [label, value] of [
+      ['Lowest note', '36'],
+      ['Highest note', '42'],
+      ['Held', '0.5'],
+      ['Tail', '0.25'],
+    ]) {
+      await dialog.getByLabel(label, { exact: true }).fill(value);
+      await dialog.getByLabel(label, { exact: true }).press('Tab');
+    }
+    const counted = await dialog.getByText(/notes, \d+ s$/).textContent();
+    if (counted !== '3 notes, 2 s') fail.push(`the samples dialog counts ${counted}`);
+    const keys = await dialog.getByLabel('Notes rendered').textContent();
+    if (!keys?.includes('C2 D#2 F#2')) fail.push(`the samples dialog renders ${keys}`);
+    await shot(page, '6a-saw-bass-samples');
+    await dialog.getByRole('button', { name: 'Render', exact: true }).click();
+    await page.waitForURL(/#\/crates\/crates\/saw-bass-samples/, { timeout: 60000 }).catch(() => fail.push('the samples not gathered in a crate'));
+    for (const t of ['Saw bass C2', 'Saw bass D#2', 'Saw bass F#2'])
+      await page
+        .getByText(t, { exact: true })
+        .first()
+        .waitFor({ timeout: 10000 })
+        .catch(() => fail.push(`the crate has no ${t}`));
+    const md = await page
+      .evaluate(async () => {
+        const root = await navigator.storage.getDirectory();
+        const lib = await root.getDirectoryHandle('library');
+        let dir = lib;
+        for (const d of ['recordings', 'rendered', 'saw-bass']) dir = await dir.getDirectoryHandle(d);
+        const texts = [];
+        for await (const [n, h] of dir.entries()) if (n.endsWith('.md')) texts.push(await (await h.getFile()).text());
+        return texts.find((t) => t.includes('title: Saw bass D#2')) ?? `none of ${texts.length} pages is D#2`;
+      })
+      .catch((e) => `unread: ${e}`);
+    if (!/^note: 39$/m.test(md) || !md.includes('[[instruments/seed/saw-bass]]')) fail.push(`Saw bass D#2's page: ${md.slice(0, 400)}`);
+    await shot(page, '6b-saw-bass-samples-crate');
+  }
+
+  step('a drum score as steps on the seed kit:steps struck as it plays live, heard where struck with no new start, saved as a pattern of my own (decision 118)');
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/drums-breakbeat`);
     const steps = page.locator('section[aria-label="Steps"]');

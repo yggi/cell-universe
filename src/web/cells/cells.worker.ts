@@ -20,7 +20,7 @@ import {
   type LearnedLayer,
 } from '../../core/cells/cells';
 import { CELLS_KIT, instrumentOf, instrumentText, scoreThrough } from '../../core/cells/through';
-import { isCollection, membersOf, panelOf } from '../../core/cells/perform';
+import { isCollection, membersOf, panelOf, rangeOf } from '../../core/cells/perform';
 import { sweptPiece } from '../../core/cells/sweeps';
 import { replayTake } from '../../core/cells/take';
 import { resolverOf } from '@yggi/cells/library';
@@ -103,7 +103,13 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
       if (text === undefined) return post({ type: 'problem', id: m.id, problem: 'the page is no cells page' });
       const resolve = resolverOf(withPages(layer, [{ name: m.name, text: m.page }]));
       const kit = isCollection(text);
-      post({ type: 'panel', id: m.id, knobs: kit ? [] : panelOf(text, { resolve }), members: kit ? membersOf(text, { resolve }) : null });
+      post({
+        type: 'panel',
+        id: m.id,
+        knobs: kit ? [] : panelOf(text, { resolve }),
+        members: kit ? membersOf(text, { resolve }) : null,
+        range: kit ? null : rangeOf(text, { resolve }),
+      });
     } else {
       let text: string;
       let using = layer;
