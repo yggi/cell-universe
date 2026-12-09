@@ -23,7 +23,8 @@ export type ToBackground =
       readonly dir: string;
       readonly prefix: string;
     }
-  | { readonly type: 'stop' };
+  /** Stopped now, or once the context's frame `at` is written (what came before it still on its way). */
+  | { readonly type: 'stop'; readonly at?: number };
 
 export interface BackgroundFile {
   readonly path: string;
@@ -46,6 +47,8 @@ let peaks = new Float32Array(0);
 let lastPost = 0;
 let done = false;
 let chain = Promise.resolve();
+/** Frames to write in all, once a stop waits for its frame; Infinity until one does. */
+let until = Infinity;
 
 const safe = (name: string) => name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'track';
 
@@ -62,7 +65,7 @@ function block({ frame, data }: Block): void {
   const n = data[0]?.length ?? 0;
   const { skip } = fromStart(frame, n, init.start);
   if (skip >= n) return;
-  const take = Math.min(n - skip, init.longest - frames);
+  const take = Math.max(0, Math.min(n - skip, init.longest - frames, until - frames));
   for (const { file, spec } of files) file.append(spec.channels.map((c) => (data[c] ?? data[0]!).subarray(skip, skip + take)));
   for (let c = 0; c < peaks.length; c++) {
     const ch = data[c];
@@ -80,6 +83,7 @@ function block({ frame, data }: Block): void {
     post({ type: 'level', frames, peaks: out }, [out.buffer]);
   }
   if (frames >= init.longest) finish('length');
+  else if (frames >= until) finish('stop');
 }
 
 onmessage = (e: MessageEvent<ToBackground>) => {
@@ -97,7 +101,14 @@ onmessage = (e: MessageEvent<ToBackground>) => {
         };
       })
       .catch(failed);
-  } else if (m.type === 'stop') chain = chain.then(() => finish('stop')).catch(failed);
+  } else if (m.type === 'stop')
+    chain = chain
+      .then(() => {
+        if (m.at === undefined || !init) return finish('stop');
+        until = Math.max(0, m.at - init.start);
+        if (frames >= until) finish('stop');
+      })
+      .catch(failed);
 };
 
 function failed(err: unknown): void {

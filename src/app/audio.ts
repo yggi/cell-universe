@@ -2,6 +2,7 @@
 // view can show what plays (yggi/cell-universe#15). Everything the app plays goes out through this context and its
 // output, a score's browser voices too, so there is one place that chooses where sound goes.
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
+import { clockOffset, type ClockOffset } from '@yggi/webmidi/core';
 import { output as chosen } from './output.svelte';
 import { playback, type Now } from './playback.svelte';
 
@@ -161,6 +162,27 @@ function outputOf(c: AudioContext): { node: GainNode; tap: Tap } {
   const node = c.createGain();
   node.connect(c.destination);
   return (out = { node, tap: analyserTap(node, 1) });
+}
+
+let heardClock: ClockOffset | null = null;
+/**
+ * The output's clock against the page's (webmidi's `clockOffset`, #156): when what the context plays at a time is heard,
+ * as a `performance.now()` timestamp, so a device's MIDI goes out to sound with it. Read again each time it is asked.
+ */
+export function heardAt(seconds: number): number {
+  const c = output().context;
+  heardClock ??= clockOffset({
+    get currentTime() {
+      return c.currentTime;
+    },
+    get latency() {
+      return (c.baseLatency || 0) + ((c as AudioContext & { outputLatency?: number }).outputLatency || 0);
+    },
+    outputTimestamp: () => (typeof c.getOutputTimestamp === 'function' ? c.getOutputTimestamp() : undefined),
+  });
+  heardClock.update();
+  // (until the estimate is trusted: the moment it is scheduled, read off both clocks at once)
+  return heardClock.heardOffset() !== null ? heardClock.toDeviceMs(seconds) : performance.now() + (seconds - c.currentTime) * 1000;
 }
 
 /** A tap on what plays, for a live view; made with the audio context, so none until something has played. */

@@ -23,7 +23,9 @@
     performancesOf,
     playsLive,
     renderPerformance,
+    renderTake,
     savePerformance,
+    takes,
     turnLive,
     updatePerformance,
     voiceFor,
@@ -187,12 +189,32 @@
     else set({ ...perf, voicings: perf.voicings.filter((v) => v.part !== part.id) });
   }
 
-  async function play() {
+  async function play(record = false) {
     problem = '';
     try {
-      await perform(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) });
+      await perform(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record);
+      recording = record && playsLive(key);
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
+    }
+  }
+  // a take (decision 116): played live and recorded from its first frame, its moves kept, until Stop keeps it
+  let recording = $state(false);
+  $effect(() => {
+    if (!playing && !busy) recording = false;
+  });
+  const lastTake = $derived(takes.last?.key === key ? takes.last : null);
+  const renderedTake = $derived(lastTake && takes.rendered ? takes.rendered : null);
+  let renderingTake = $state(false);
+  async function renderTakeIt() {
+    problem = '';
+    renderingTake = true;
+    try {
+      await renderTake();
+    } catch (e) {
+      problem = e instanceof Error ? e.message : String(e);
+    } finally {
+      renderingTake = false;
     }
   }
   // changed while it plays: played again as changed, once the changes settle
@@ -238,7 +260,23 @@
 
 <section class="performer" aria-label="Perform">
   <div class="transport">
-    <PlayButton playing={playing || busy} {busy} primary stopLabel={busy ? 'Rendering…' : 'Stop'} onplay={play} onstop={() => playback.stop()} />
+    <PlayButton playing={playing || busy} {busy} primary stopLabel={busy ? 'Rendering…' : 'Stop'} onplay={() => play()} onstop={() => playback.stop()} />
+    {#if ofCells}
+      <button
+        type="button"
+        class="icon"
+        class:taking={recording}
+        aria-label={recording ? 'Recording a take as it plays' : 'Play and record a take'}
+        aria-pressed={recording}
+        title={recording
+          ? 'Recording what plays, its knobs turned and all: Stop keeps it as a recording'
+          : 'Play it live and record what plays, its knobs turned and all, from its first frame'}
+        disabled={playing || busy}
+        onclick={() => play(true)}
+      >
+        <Icon name="record" />
+      </button>
+    {/if}
     <button type="button" class="icon" aria-label="Loop" aria-pressed={perf.loop} title="Loop: it comes round at its end" onclick={() => set({ ...perf, loop: !perf.loop })}>
       <Icon name="loop" />
     </button>
@@ -314,6 +352,22 @@
     </tbody>
   </table>
   {#if rendered}<p class="row"><OutputPicker /></p>{/if}
+  {#if lastTake}
+    <p class="row take" data-frames={lastTake.frames} data-rate={lastTake.take.rate} data-played={lastTake.played} data-late={lastTake.late} data-wait={lastTake.worstWait ?? ''}>
+      <span>Take kept: <a href="#/recordings/{lastTake.page}">{lastTake.page.split('/').pop()}</a></span>
+      <span class="soft small num">
+        {(lastTake.frames / lastTake.take.rate).toFixed(1)} s · {lastTake.take.moves.length} moves · {lastTake.late} late{lastTake.worstWait !== null
+          ? ` · turns heard within ${Math.round(lastTake.worstWait * 1000)} ms`
+          : ''}
+      </span>
+      <button type="button" class="ghost" onclick={renderTakeIt} disabled={renderingTake} aria-busy={renderingTake}>
+        <Icon name="render" />{renderingTake ? 'Rendering…' : 'Render its moves headless'}
+      </button>
+      {#if renderedTake}<span class="soft small num" aria-label="The take against its render" data-db={renderedTake.differenceDb}>
+          {renderedTake.differenceDb === -Infinity ? 'the same, sample for sample' : `${renderedTake.differenceDb.toFixed(1)} dB apart`}
+        </span>{/if}
+    </p>
+  {/if}
   {#if ofCells && (page || preset)}
     <p class="row">
       <button type="button" onclick={renderIt} disabled={rendering} aria-busy={rendering}><Icon name="import" />{rendering ? 'Rendering…' : 'Render to a recording'}</button>
@@ -434,6 +488,14 @@
   }
   .knob :global(input[type='range']) {
     width: 5rem;
+  }
+  .taking {
+    color: var(--warn);
+  }
+  .take {
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
   }
   .learn {
     font-size: 0.7rem;

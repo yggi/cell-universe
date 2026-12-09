@@ -2,7 +2,7 @@
 // plain synth in the browser or a MIDI output, at a tempo and a swing the person chooses (decision 012's play freedom),
 // as the app's one playback, looping while it says so (decision 067).
 import { secondsAt, swing, type MidiFile } from '../core';
-import { output as audioOutput, type Said } from './audio';
+import { heardAt, output as audioOutput, type Said } from './audio';
 import { clocks } from './clock.svelte';
 import { playback } from './playback.svelte';
 
@@ -137,10 +137,11 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     bus = c.createGain();
     bus.connect(o.node);
     void c.resume();
-    // (laid against a live piece where one plays: its first frame is the score's 0, and MIDI goes out at the same moment)
+    // (laid against a live piece where one plays: its first frame is the score's 0, and MIDI goes out as it is heard,
+    // by webmidi's clock of the output against the page's)
     tc0 = live ? live.start : c.currentTime + 0.1;
     now = () => c.currentTime - tc0;
-    if (live) tp0 = performance.now() + (tc0 - c.currentTime) * 1000;
+    if (live) tp0 = heardAt(tc0);
     for (const r of recordings) {
       const src = c.createBufferSource();
       src.buffer = r;
@@ -195,6 +196,8 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   tick();
   // (each 100 ms: what is due, and its end once its last lap has sounded, after its release)
   const timer = setInterval(() => {
+    // (the heard clock read again: its estimate settles over the first readings, and the two clocks drift)
+    if (live) tp0 = heardAt(tc0);
     tick();
     // (the lap it is in, where no note counts them: a live piece alone, its loop let go mid-lap, ends with that lap)
     const lapNow = live && seconds > 0 ? Math.max(laps, Math.floor(scoreAt(now()) / seconds)) : laps;

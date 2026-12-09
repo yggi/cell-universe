@@ -27,10 +27,14 @@ import {
   type YamlValue,
 } from '../core';
 import { knobCellOf, performancePiece, voiceLine, type CellsVoice } from '../core/cells/perform';
+import { differenceDb, LIVE_CHUNK, movesTold, type Take, type TakeMove } from '../core/cells/take';
+import { readWav, writeWav } from '@yggi/cells';
 import { instrumentOf } from '../core/cells/through';
-import { panelOfPage, performOf, type Sounds } from '../web/cells/client';
+import { panelOfPage, performOf, replayOf, type Sounds } from '../web/cells/client';
 import { playLive, type LivePiece } from '../web/cells/live';
 import { sha256 } from '../web/codec';
+import { dropTake, readTake } from '../web/recorder/capture';
+import { recordOutput, type OutputRecording } from '../web/recorder/output';
 import { keepPeaks } from '../web/peaks';
 import { output as audioOutput } from './audio';
 import { clocks, scoreBpm } from './clock.svelte';
@@ -236,32 +240,204 @@ function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: strin
   return performancePiece({ ppq: file.ppq, micros, ...(file.meters[0] ? { meter: file.meters[0] } : {}), end: file.end, title, voices, endless: true });
 }
 
-/** What plays live now: the performance's key, the piece, and how its voicings are its lines (#156). */
-let live: { readonly key: string; readonly piece: LivePiece; rebuild(p: Performance): string | null; line(voicing: number): string | undefined } | null = null;
+/** A take of what plays live (decision 116): the piece and its moves, and the output recorded from its first frame. */
+interface LiveTake {
+  readonly take: Take & { moves: TakeMove[] };
+  /** Seconds each turn waited to be heard. */
+  readonly waits: number[];
+  readonly recording: OutputRecording | null;
+  /** The context's frame its recording starts on: before the piece's first, cut to it when kept. */
+  readonly from: number;
+}
+
+/** What plays live now: the performance's key, the piece, how its voicings are its lines, and its take (#156). */
+let live: {
+  readonly key: string;
+  readonly piece: LivePiece;
+  rebuild(p: Performance): string | null;
+  line(voicing: number): string | undefined;
+  readonly take: LiveTake;
+} | null = null;
 
 /**
  * A knob of a voicing turned while its performance plays live (#156): turned in place where cells moves it live, else
- * the piece written anew and swapped in on its beat; false where it doesn't play live (it plays again as changed).
+ * the piece written anew and swapped in on its beat; false where it doesn't play live (it plays again as changed). Each
+ * move is kept in the take by the frame it is heard from.
  */
 export async function turnLive(key: string, p: Performance, voicing: number, knob: string, value: number, moves: boolean): Promise<boolean> {
   const now = live;
   const line = now?.key === key ? now.line(voicing) : undefined;
   if (!now || !line) return false;
-  if (moves && (await now.piece.knob(knobCellOf(line, knob), value))) return true;
+  const { take, waits } = now.take;
+  if (moves) {
+    const cell = knobCellOf(line, knob);
+    const m = await now.piece.knob(cell, value);
+    if (m.ok) {
+      take.moves.push({ frame: m.frame, cell, value, knob, voicing });
+      waits.push(m.wait);
+      return true;
+    }
+  }
   const text = now.rebuild(p);
-  return text !== null && now.piece.load(text);
+  if (text === null) return false;
+  const l = await now.piece.load(text);
+  if (l.ok) take.moves.push({ frame: l.frame, load: text, knob, value, voicing });
+  return l.ok;
+}
+
+/** What a take was heard as: the score, its voices and the parts rendered beside the live piece. */
+interface Heard {
+  readonly score: string | undefined;
+  readonly title: string;
+  readonly names: (voicing: number) => string;
+  /** Its voices that play elsewhere (a device's), and those rendered beside the live piece. */
+  readonly elsewhere: readonly string[];
+  readonly beside: readonly string[];
+  /** Its voices on this browser's synth: in the take, not in its moves rendered headless. */
+  readonly browser: readonly string[];
+  readonly pages: readonly { readonly name: string; readonly text: string }[];
+}
+
+/** The last take kept in this visit: its page, its moves, and how it measured (decision 116). */
+export interface KeptTake {
+  readonly key: string;
+  readonly page: string;
+  readonly title: string;
+  readonly score: string | undefined;
+  readonly take: Take;
+  /** Frames recorded, and the live piece's frames played when it stopped. */
+  readonly frames: number;
+  readonly played: number;
+  /** Render quanta the worklet played as silence. */
+  readonly late: number;
+  /** The longest a turn waited to be heard, s; null with no turns. */
+  readonly worstWait: number | null;
+  readonly pages: Heard['pages'];
+  /** Parts not in a replay of its moves: rendered beside it, on a device. */
+  readonly outside: number;
+  /** Its WAV, as recorded, for this visit. */
+  readonly bytes: Uint8Array;
+}
+/** The last take kept in this visit, and its moves rendered headless, how far from it. */
+export const takes = new (class {
+  last = $state.raw<KeptTake | null>(null);
+  rendered = $state.raw<{ readonly page: string; readonly differenceDb: number } | null>(null);
+})();
+
+const ms = (s: number) => `${Math.round(s * 1000)} ms`;
+
+/** A take ended: the live piece stopped where it stood, its recording closed at that frame and kept as a recording page. */
+async function keepTake(it: LivePiece, context: AudioContext, t: LiveTake, heard: Heard, key: string): Promise<void> {
+  const late = await it.late().catch(() => 0);
+  const end = Math.round(context.currentTime * it.rate);
+  const played = it.playing();
+  // (the piece sounds on until its recording has its last frame: the quantum being rendered as Stop came is in it)
+  const stopped = t.recording!.stop(end).finally(() => it.close());
+  await session.task(`Keeping ${heard.title} as it played…`, async () => {
+    const f = await stopped;
+    // (cut to the piece's first frame: what came before it is the moment it took to start)
+    const whole = readWav(await readTake(f.path));
+    const lead = Math.max(0, Math.min(it.startFrame - t.from, f.frames));
+    const frames = f.frames - lead;
+    const bytes = writeWav(
+      whole.channels.map((c) => c.slice(lead)),
+      f.rate,
+      'float32',
+    );
+    const seconds = frames / f.rate;
+    const waits = t.waits;
+    const worstWait = waits.length ? Math.max(...waits) : null;
+    const meanWait = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null;
+    const moved = movesTold(t.take, heard.names);
+    const note = [
+      `${heard.score ? `[[${heard.score}]]` : heard.title} performed live, recorded from the app's output as it played: ${seconds.toFixed(2)} s, its voices of cells on cells' shell${heard.beside.length ? `, ${heard.beside.join(', ')} rendered beside it` : ''}${heard.browser.length ? `, ${heard.browser.join(', ')} on this browser's synth` : ''}.`,
+      heard.elsewhere.length ? ` Not in it, played elsewhere: ${heard.elsewhere.join(', ')}.` : '',
+      late ? ` ${late} render quanta played late, as silence.` : ' No quantum played late.',
+      worstWait !== null && meanWait !== null ? ` Its ${waits.length} turns waited ${ms(meanWait)} to be heard, ${ms(worstWait)} at most.` : '',
+      moved.length ? `\n\nMoved as it played:\n\n${moved.map((m) => `- ${m}`).join('\n')}` : '\n\nNothing was moved as it played.',
+    ].join('');
+    const got = await samplePages(
+      { name: `${heard.title}.wav`, bytes },
+      {
+        dir: 'recordings/performed',
+        sha256,
+        added: now(),
+        tags: ['performed', 'live', 'cells', PERFORMANCE_TAG],
+        title: `${heard.title}, live`,
+        ...(heard.score ? { source: `[[${heard.score}]]` } : {}),
+        note,
+        taken: session.taken,
+      },
+    );
+    if ('problem' in got) throw new Error(got.problem);
+    const peaks = peaksOfWav(bytes);
+    if (!('problem' in peaks) && peaks.block === PEAK_BLOCK) await keepPeaks(session.store!, got.hash, peaks);
+    await keep({ say: `${heard.title} kept as it played: ${seconds.toFixed(2)} s.`, write: got.files });
+    await dropTake(f.path).catch(() => {});
+    const page = got.files[1]!.path.replace(/\.md$/, '');
+    takes.last = {
+      key,
+      page,
+      title: heard.title,
+      score: heard.score,
+      take: { ...t.take, moves: [...t.take.moves] },
+      frames,
+      played,
+      late,
+      worstWait,
+      pages: heard.pages,
+      outside: heard.elsewhere.length + heard.beside.length + heard.browser.length,
+      bytes,
+    };
+    takes.rendered = null;
+  });
+}
+
+/**
+ * The last take's moves made again headless, on the player cells' shell runs (decision 116), as a recording of its own:
+ * how far it is from the take, as the loudest difference against the loudest sample, is said on its page.
+ */
+export async function renderTake(): Promise<string | undefined> {
+  const k = takes.last;
+  if (!k) return undefined;
+  let at: string | undefined;
+  await session.task(`Rendering ${k.title}'s take headless…`, async () => {
+    const r = await replayOf(k.take, k.frames, k.pages);
+    const recorded = readWav(k.bytes);
+    const db = differenceDb(recorded.channels, readWav(r.wav).channels);
+    const told = db === -Infinity ? 'sample for sample the same' : `${db.toFixed(1)} dB from it, the loudest difference against its loudest sample`;
+    const got = await samplePages(
+      { name: `${k.title}.wav`, bytes: r.wav },
+      {
+        dir: 'recordings/rendered',
+        sha256,
+        added: now(),
+        tags: ['rendered', 'cells', PERFORMANCE_TAG],
+        title: `${k.title}, its take rendered`,
+        source: `[[${k.page}]]`,
+        note: `The moves of [[${k.page}]] made again headless on cells' own player, where they were made live: ${told}${k.outside ? ' (the parts rendered beside it or played elsewhere are not in this one)' : ''}.${r.diagnostics.length ? ` cells said: ${r.diagnostics.slice(0, 5).join('; ')}.` : ''}`,
+        taken: session.taken,
+      },
+    );
+    if ('problem' in got) throw new Error(got.problem);
+    await keep({ say: `${k.title}'s take rendered: ${told}.`, write: got.files });
+    at = got.files[1]!.path.replace(/\.md$/, '');
+    takes.rendered = { page: at, differenceDb: db };
+  });
+  return at;
 }
 
 /** Whether a performance plays live now, by its key. */
 export const playsLive = (key: string): boolean => live?.key === key;
 
 /** Plays a score as performed, every voice together; settles once it has begun, or throws why not. */
-export async function perform(file: MidiFile, performed: Performance, said: { key: string; title: string; page?: string }): Promise<void> {
+export async function perform(file: MidiFile, performed: Performance, said: { key: string; title: string; page?: string }, record = false): Promise<void> {
   const p = followed(file, performed);
   const { out, used, cellsVoices } = await voicesOf(file, p);
   if (!used.length) throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
   playback.prepare(said.key);
   let piece: LivePiece | null = null;
+  let recording: OutputRecording | null = null;
   try {
     const { context, node } = audioOutput();
     void context.resume();
@@ -277,6 +453,10 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
     const wavs = renderOnes.length ? [(await renderVoices(file, p, renderVoicing, said.title, lap)).wav] : [];
     const buffers = await Promise.all(wavs.map((w) => context.decodeAudioData(w.slice().buffer as ArrayBuffer)));
     if (playback.preparing !== said.key) return; // stopped while it rendered
+    // a take recorded from before the piece begins, and kept from its first frame (decision 116)
+    if (record && !written) throw new Error('Only a performance with a voice of cells records as it plays: render it instead.');
+    recording = record ? await recordOutput({ context, node, format: 'float32', prefix: `take-${Date.now()}` }) : null;
+    const recordedFrom = recording?.start ?? 0;
     if (written) {
       piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: node });
       if (playback.preparing !== said.key) return piece.close(); // stopped while it started
@@ -290,9 +470,28 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
           const r = livePiece(file, { ...p, voicings: next.voicings }, liveVoices, said.title);
           return 'problem' in r ? null : r.text;
         },
+        take: { take: { text: written.text, rate: it.rate, chunk: LIVE_CHUNK, moves: [] }, waits: [], recording, from: recordedFrom },
       };
+      recording = null;
     }
     const it = piece;
+    const taken = live?.piece === it ? live.take : null;
+    let closed = false;
+    const partNames = new Map(scorePartsOf(file).map((x) => [x.id, x.label]));
+    const named = (i: number) => {
+      const v = p.voicings[i];
+      const t = v && used.find((u) => u.id === v.to);
+      return `${(v && partNames.get(v.part)) ?? 'a part'} on ${t?.label ?? v?.to ?? 'a voice'}`;
+    };
+    const heard: Heard = {
+      score: said.page,
+      title: said.title,
+      names: named,
+      elsewhere: p.voicings.flatMap((v, i) => (used.find((t) => t.id === v.to)?.kind === 'midi' ? [named(i)] : [])),
+      beside: renderVoicing.of.map(named),
+      browser: p.voicings.flatMap((v, i) => (used.find((t) => t.id === v.to)?.kind === 'browser' ? [named(i)] : [])),
+      pages: cellsVoices.pages,
+    };
     const playing = playParts(
       out,
       { ...said, kind: 'performance', through: where(used), loop: p.loop },
@@ -303,8 +502,11 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
         ? {
             start: it.start,
             close: () => {
-              it.close();
+              if (closed) return;
+              closed = true;
               if (live?.piece === it) live = null;
+              if (!taken?.recording) return it.close();
+              void keepTake(it, context, taken, heard, said.key);
             },
           }
         : undefined,
@@ -315,6 +517,7 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
     if (began && !buffers.length && !it) void playing.ended.then(clocks.onTempo((bpm) => playback.retempo(said.key, bpm / began)));
   } finally {
     piece?.close();
+    void recording?.stop().then((f) => dropTake(f.path));
     if (playback.preparing === said.key) playback.prepare(null);
   }
 }

@@ -321,6 +321,71 @@ try {
     if (!(await page.locator('header.bar [aria-label="Playing"]').isVisible())) fail.push('it stopped playing as a knob turned');
     await shot(page, '6d2-piece-live');
     await perform.getByRole('button', { name: 'Stop' }).click();
+    // a take (decision 116): its kit off, so all it plays is cells' live piece; recorded from its first frame as knobs
+    // turn, kept, its moves rendered headless and set against it (#156: within −60 dB, its length within a block)
+    const voiceEls = perform.locator('.voice');
+    for (let i = 0, n = await voiceEls.count(); i < n && !process.env.KEEP_KIT; i++)
+      if (
+        (await voiceEls
+          .nth(i)
+          .locator('select')
+          .first()
+          .evaluate((s) => s.selectedOptions[0]?.textContent)) === 'Seed kit · drums'
+      ) {
+        await voiceEls
+          .nth(i)
+          .getByRole('button', { name: /Take this voice off/ })
+          .click();
+        break;
+      }
+    console.log(`  (the take's voices: ${await perform.getByLabel('on', { exact: true }).evaluateAll((all) => all.map((s) => s.selectedOptions[0]?.textContent).join(', '))})`);
+    const takeSeconds = Number(process.env.TAKE_SECONDS ?? 8);
+    await perform.getByRole('button', { name: 'Play and record a take' }).click();
+    await perform
+      .getByRole('button', { name: /Recording a take as it plays/ })
+      .waitFor({ timeout: 30000 })
+      .catch(() => fail.push('the take never began recording'));
+    const t1 = Date.now();
+    for (let i = 0; Date.now() - t1 < takeSeconds * 1000; i++) {
+      await page.evaluate((v) => window.__fakes.emit('circuit-tracks', [0xb0, 74, v]), (i * 17) % 128);
+      if (i % 25 === 12)
+        await perform
+          .getByRole('slider', { name: /: res$|: decay$/ })
+          .first()
+          .fill(String((i % 10) / 10))
+          .catch(() => {});
+      await page.waitForTimeout(40);
+    }
+    await perform.getByRole('button', { name: 'Stop' }).click();
+    const take = perform.locator('.take');
+    await take.waitFor({ timeout: 30000 }).catch(async () =>
+      fail.push(
+        `the take was not kept: ${await page
+          .locator('.warn, [role=alert], .toast')
+          .allTextContents()
+          .catch(() => [])}`,
+      ),
+    );
+    if (!(await take.isVisible())) console.log(`  (${fail.join(' | ')})`);
+    const got = await take.evaluate((el) => ({ ...el.dataset }), undefined, { timeout: 1000 }).catch(() => ({}));
+    const frames = Number(got.frames);
+    const played = Number(got.played);
+    console.log(
+      `  (take: ${(frames / Number(got.rate)).toFixed(2)} s, ${frames - played} frames from what played, ${got.late} late quanta, turns heard within ${Math.round(Number(got.wait) * 1000)} ms)`,
+    );
+    if (!(Number(got.wait) <= 0.05)) fail.push(`a turn waited ${Math.round(Number(got.wait) * 1000)} ms to be heard, over 50`);
+    if (!(Math.abs(frames - played) <= 512)) fail.push(`the take's length ${frames} is not within a block of what played, ${played}`);
+    if (!(frames > (takeSeconds - 1) * Number(got.rate))) fail.push(`the take is ${frames} frames, short of ${takeSeconds} s`);
+    await take
+      .getByRole('button', { name: 'Render its moves headless' })
+      .click({ timeout: 5000 })
+      .catch(() => {});
+    const apart = take.getByLabel('The take against its render');
+    await apart.waitFor({ timeout: 120000 }).catch(() => fail.push('the take’s moves not rendered headless'));
+    const db = Number(await apart.getAttribute('data-db').catch(() => 'NaN'));
+    console.log(`  (the take against its moves rendered headless: ${db === -Infinity ? 'sample for sample the same' : `${db.toFixed(1)} dB`})`);
+    if (!(db <= -60) && Number(got.late) === 0) fail.push(`the take is ${db} dB from its moves rendered headless, over −60 dB with no quantum late`);
+    await shot(page, '6d3-piece-take');
     await perform.getByRole('button', { name: 'Render to a recording' }).click();
     await page.waitForURL(/#\/recordings\/recordings\/rendered\//, { timeout: 120000 }).catch(async () =>
       fail.push(
