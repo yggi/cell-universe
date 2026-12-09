@@ -33,8 +33,8 @@ describe("a device's roles (decision 102)", () => {
       'ep-133': ['effect'],
       // its EFX is not a passage, and its recording onboard is a capability, not a fact roles read
       'zoom-livetrak-l6max': ['effect', 'recorder'],
-      // its jacks and clock are not declared yet (decision 081: read as nothing more than MIDI 1.0)
-      'nts-1-mk2': ['sequencer', 'effect', 'control'],
+      // its clock is not declared yet; its jacks are (cell-universe#206)
+      'nts-1-mk2': ['sequencer'],
     });
     // and those its driver shows that the owner did not name
     const more = Object.fromEntries(Object.entries(OWNER).map(([id, want]) => [id, roles(id).filter((r) => !want.includes(r))]));
@@ -42,10 +42,12 @@ describe("a device's roles (decision 102)", () => {
   });
 
   it("adds the person's word and the probe's after the driver's, each once, in the roles' order", () => {
-    expect(rolesOf(driverOf('nts-1-mk2'), ['effect', 'synthesizer'], ['control', 'effect']).map((r) => `${r.role}:${r.from}`)).toEqual([
+    expect(rolesOf(driverOf('nts-1-mk2'), ['sequencer', 'synthesizer'], ['sampler', 'sequencer']).map((r) => `${r.role}:${r.from}`)).toEqual([
       'synthesizer:driver',
-      'effect:said',
-      'control:probed',
+      'sampler:probed',
+      'sequencer:said',
+      'effect:driver',
+      'control:driver',
     ]);
     expect(rolesOf(undefined, ['mixer']).map((r) => r.role)).toEqual(['mixer']);
   });

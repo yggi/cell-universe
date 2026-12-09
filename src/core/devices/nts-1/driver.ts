@@ -9,6 +9,7 @@ import type { DeviceState, Link } from '../driver';
 import { foldFirmware, type Firmware, type Hardware } from '../firmware';
 import { MIDI_1_0, namedIdentity } from '../generic';
 import { INQUIRY, isIdentityReply, readIdentity } from '../identity';
+import { NTS_1_JACKS, NTS_1_THROUGH } from './jacks';
 import { NTS_1_MIDI, NTS_1_PARAMETERS } from './parameters';
 import { NTS_1_CONTROL } from './remote';
 
@@ -79,6 +80,8 @@ export const NTS_1_MK2_HARDWARE: Hardware = {
     },
   ],
   recovery: 'to be found before any write',
+  jacks: NTS_1_JACKS,
+  through: NTS_1_THROUGH,
   ports: [
     // two ports of its name on Android: its own keys' notes arrive on the second (the owner's unit, 2026-12-07), so it speaks by that one
     {

@@ -12,7 +12,8 @@ const ct = device('ct', 'circuit-tracks', 'port: Circuit Tracks\n');
 const ep = device('ep', 'ep-133', 'port: EP-133 KO II\n');
 const card = device('card', 'soundcard', 'audio: Scarlett 2i2 USB\n');
 const mixer = device('l6max', 'zoom-livetrak-l6max', 'port: L6max Mixer Control Port\naudio: ZOOM L6max\n');
-const pages = new Map([ct, ep, card, mixer].map((d) => [d.name, d]));
+const nts = device('nts', 'nts-1-mk2', 'port: NTS-1 digital kit mkII\n');
+const pages = new Map([ct, ep, card, mixer, nts].map((d) => [d.name, d]));
 const graph = (s: Pick<SetupPage, 'devices' | 'routes' | 'modes'>) => graphOf(s, (n) => pages.get(n), driverOf);
 const title = (n: string) => (n === COMPUTER ? 'the computer' : (pages.get(n)?.title ?? n));
 
@@ -138,6 +139,19 @@ describe('a setup (decision 048)', () => {
     // a route naming the computer itself still ends at its USB, as before
     const played = graph({ devices: ['devices/ep'], routes: [{ from: COMPUTER, to: 'devices/ep', signal: 'audio' }] });
     expect(played.wires.find((w) => w.via === 'cable')?.out).toBe('usb.audio.out');
+  });
+
+  it("anchors the NTS-1 mkII's audio at its audio out, and hears it through the Circuit Tracks", () => {
+    const g = graph({
+      devices: ['devices/ct', 'devices/nts', 'devices/card'],
+      routes: [
+        { from: 'devices/nts', to: 'devices/ct', signal: 'audio' as const, in: 'inputs 1/2' },
+        { from: 'devices/ct', to: 'devices/card', signal: 'audio' as const, in: 'inputs 1/2' },
+      ],
+    });
+    const wire = g.wires.find((w) => w.from === 'devices/nts' && w.via === 'cable')!;
+    expect(wire.out).toBe('audio-out.audio.out');
+    expect(listenPath(g.wires, wire, g.nodes)!.map((w) => w.to)).toEqual(['devices/ct', COMPUTER]);
   });
 
   it('states each wire as plugged and checked', () => {
