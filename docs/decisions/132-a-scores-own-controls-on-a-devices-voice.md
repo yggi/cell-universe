@@ -17,6 +17,6 @@ cells now writes a voice's `program=`, `bank=` and `ccN=` into its MIDI (`pieceM
 
 ## Consequences
 
-- cells' `midi-knobs` example performed on a fake Circuit Tracks' Synth 2 sends program 12 on channel 2, its `cc74=&open` moving (a value a sixteenth, as cells writes it), its `cc71=.4` as 51, nothing off channel 2 (`tools/seed/e2e.mjs`).
+- cells' `midi-knobs` example performed on a fake Circuit Tracks' Synth 2 sends program 12 on channel 2, its `cc74=&open` opening the filter a sixteenth at a time (spelt `loop=&bar/8` as yggi/cells#1122 corrects the example), its `cc71=.4` as 51, nothing off channel 2 (`tools/seed/e2e.mjs`).
 - What goes on the wire changes: a score with controls now moves a device's knobs, and its program changes its patch; both behind the ask.
 - A score's pitch bend, aftertouch and SysEx are still read past.
