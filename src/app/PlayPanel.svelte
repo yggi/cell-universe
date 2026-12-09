@@ -7,6 +7,8 @@
   import { isReady, type LibraryPage } from '../core';
   import { playableOf } from './contrib/index';
   import { instrument } from './instrument.svelte';
+  import { hands } from './hands.svelte';
+  import { devices } from './devices.svelte';
   import { playback } from './playback.svelte';
   import Dot from '../ui/Dot.svelte';
   import Segmented from '../ui/Segmented.svelte';
@@ -40,6 +42,7 @@
     });
     return () => cancelAnimationFrame(frame);
   });
+  const byHand = $derived(hands.playing(page.name));
   const TONE = { clear: 'ok', look: 'look', warn: 'warn' } as const;
 
   /** The notes held now, by where they were sent: each let go where it went. */
@@ -61,6 +64,24 @@
   $effect(() => {
     void keys;
     return letGo;
+  });
+  // a keyboard's or a device's pads, heard on any MIDI input, play an instrument of cells as its keys do (#158): only
+  // listened to, nothing sent
+  $effect(() => {
+    const midi = devices.midi;
+    if (!midi || !keys?.send || !playable?.voice?.cells) return;
+    return midi.tap((m) => {
+      if (m.dir !== 'rx') return;
+      const [status = 0, note = 0, velocity = 0] = m.data;
+      const kind = status & 0xf0;
+      if (kind === 0x90 && velocity > 0) strike(note, velocity);
+      else if (kind === 0x80 || kind === 0x90) unstrike(note);
+    });
+  });
+  // (keys played by hand on cells' shell: its shell closed as the page goes)
+  $effect(() => {
+    const name = page.name;
+    return () => hands.close(name);
   });
 
   async function fix(id: string) {
@@ -97,8 +118,12 @@
     {/if}
     {#if keys && span}
       <div class="keys" title={keys.send ? undefined : 'Its keys show what auto-play sounds; played by hand next (cell-universe#202).'}>
-        <Keys low={span.low} high={span.high} label={keys.label} {lit} onstrike={strike} onunstrike={unstrike} />
+        <Keys low={span.low} high={span.high} label={keys.label} lit={byHand ? new Set([...lit, ...hands.held]) : lit} onstrike={strike} onunstrike={unstrike} />
       </div>
+      {#if byHand && hands.waited !== null}<p class="soft small" data-waited={hands.waited}>
+          Played by hand on cells’ live player: a key heard {Math.round(hands.waited * 1000)} ms after it is struck.
+        </p>{/if}
+      {#if hands.problem}<p class="warn">{hands.problem}</p>{/if}
     {/if}
     {#if playable.voice && ready}
       <div class="auto" role="group" aria-label="Auto-play">

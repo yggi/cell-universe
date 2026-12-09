@@ -153,7 +153,9 @@ try {
     await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
   }
 
-  step('the seed’s saw bass and kit auto-played on their keys, over what suits each, the notes lit as they sound, a knob turned as it plays (decisions 122 and 125)');
+  step(
+    'the seed’s saw bass and kit auto-played on their keys, over what suits each, the notes lit as they sound, a knob turned as it plays, then played by hand, the saw bass through the arpeggiator (decisions 122, 125 and 131)',
+  );
   for (const [name, over] of [
     ['saw-bass', 'Bassline'],
     ['seed-kit', 'Drums, a breakbeat'],
@@ -199,6 +201,35 @@ try {
     }
     await shot(page, `6-cells-${name}`);
     await actions.getByRole('button', { name: 'Stop', exact: true }).click();
+    // (played by hand: a key pressed into it on cells' shell at the ring for hands, heard a ring's depth later; #202 rung 3)
+    const key = panel.getByRole('group', { name: /keys$/ }).locator('button.key').first();
+    await key.focus();
+    await page.keyboard.down(' ');
+    const waited = await panel
+      .locator('[data-waited]')
+      .getAttribute('data-waited', { timeout: 20000 })
+      .catch(() => null);
+    await page.waitForTimeout(300);
+    await page.keyboard.up(' ');
+    if (waited === null) fail.push(`${name}: a key struck by hand was not pressed into it: ${await panel.locator('.warn').allTextContents()}`);
+    else {
+      console.log(`  (${name} by hand: a key heard ${Math.round(Number(waited) * 1000)} ms after it is struck)`);
+      if (!(Number(waited) <= 0.1)) fail.push(`${name}: a key struck by hand waited ${Math.round(Number(waited) * 1000)} ms, over 100`);
+    }
+    if (name === 'saw-bass') {
+      // (through cells' arpeggiator over the keys held, its &held loaded at each key struck: #158)
+      await panel.getByRole('button', { name: 'through the arpeggiator' }).click();
+      await key.focus();
+      await page.keyboard.down(' ');
+      const loaded = await panel
+        .locator('[data-waited]')
+        .getAttribute('data-waited', { timeout: 20000 })
+        .catch(() => null);
+      await page.waitForTimeout(600);
+      await page.keyboard.up(' ');
+      if (loaded === null) fail.push(`${name}: a key held was not taken by the arpeggiator: ${await panel.locator('.warn').allTextContents()}`);
+      else console.log(`  (${name} through the arpeggiator: the keys held heard ${Math.round(Number(loaded) * 1000)} ms after a key is struck)`);
+    }
   }
 
   step('the seed’s saw bass rendered into samples over a range asked for, each a recording with its note, gathered in a crate (decision 128)');
