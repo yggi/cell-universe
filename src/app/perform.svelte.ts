@@ -243,8 +243,12 @@ interface LiveTake {
 let live: {
   readonly key: string;
   readonly piece: LivePiece;
-  rebuild(p: Performance): string | null;
+  rebuild(p: Performance): { readonly text: string; readonly lap: number } | null;
   line(voicing: number): string | undefined;
+  /** Every part it plays is of cells, in the live piece: nothing else was laid from the score. */
+  readonly alone: boolean;
+  readonly lap: number;
+  readonly title: string;
   readonly take: LiveTake;
 } | null = null;
 
@@ -267,11 +271,39 @@ export async function turnLive(key: string, p: Performance, voicing: number, kno
       return true;
     }
   }
-  const text = now.rebuild(p);
-  if (text === null) return false;
+  const text = now.rebuild(p)?.text;
+  if (text === undefined) return false;
   const l = await now.piece.load(text);
   if (l.ok) take.moves.push({ frame: l.frame, load: text, knob, value, voicing });
   return l.ok;
+}
+
+/**
+ * A score changed while its performance plays live (a drum pattern's steps, decision 118): the piece written anew from it
+ * and swapped in on its beat, as a knob a load moves; false where it can't be (a part on a device or this browser, laid
+ * from the score as it was, or a new length), and it plays again as changed. The load is kept in the take.
+ */
+export async function reloadLive(key: string, file: MidiFile, p: Performance): Promise<boolean> {
+  const now = live;
+  if (!now || now.key !== key || !now.alone) return false;
+  const q = followed(file, p);
+  const { out, cellsVoices } = await voicesOf(file, q);
+  if (out.length || cellsVoices.problems.length || live !== now) return false;
+  const r = livePiece(file, q, cellsVoices, now.title);
+  if ('problem' in r || r.lap !== now.lap) return false;
+  const l = await now.piece.load(r.text);
+  if (!l.ok) return false;
+  now.take.take.moves.push({ frame: l.frame, load: r.text });
+  // (a knob turned after it rebuilt from this score)
+  if (live === now)
+    live = {
+      ...now,
+      rebuild: (next) => {
+        const b = livePiece(file, { ...q, voicings: next.voicings }, cellsVoices, now.title);
+        return 'problem' in b ? null : b;
+      },
+    };
+  return true;
 }
 
 /** What a take was heard as: the score, its voices, and the recordings its kit plays. */
@@ -463,8 +495,11 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
         line: (v) => lines.get(v),
         rebuild: (next) => {
           const r = livePiece(file, { ...p, voicings: next.voicings }, liveVoices, said.title);
-          return 'problem' in r ? null : r.text;
+          return 'problem' in r ? null : r;
         },
+        alone: !out.length,
+        lap: written.lap,
+        title: said.title,
         take: { take: { text: written.text, rate: it.rate, chunk: LIVE_CHUNK, moves: [] }, waits: [], recording, from: recordedFrom },
       };
       recording = null;

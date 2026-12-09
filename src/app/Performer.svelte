@@ -6,6 +6,7 @@
   // browser. Changed while it plays, it plays again as changed. A voice on an instrument of cells shows its knobs (its
   // signature's shares, decision 105), and the voices of cells render to a recording, whole.
   import { TRANSPOSE_STEPS, bpm, intervalName, performanceOf, samePerformance, scorePartsOf, type ItemPage, type MidiFile, type Performance, type ScorePart } from '../core';
+  import { untrack } from 'svelte';
   import Slider from '../ui/Slider.svelte';
   import Transpose from '../ui/Transpose.svelte';
   import PlayButton from '../ui/PlayButton.svelte';
@@ -22,6 +23,7 @@
     perform,
     performancesOf,
     playsLive,
+    reloadLive,
     renderPerformance,
     renderTake,
     savePerformance,
@@ -273,6 +275,20 @@
     if (now === liveTurn) return; // (turned live: heard already)
     if (!playback.playing(key)) return;
     const t = setTimeout(() => void play(), 200);
+    return () => clearTimeout(t);
+  });
+
+  // its score changed while it plays (a drum pattern's steps, decision 118): swapped in on its beat where it plays live,
+  // else played again as changed, once the changes settle
+  let lastFile = untrack(() => file);
+  $effect(() => {
+    const f = file;
+    if (f === lastFile) return;
+    lastFile = f;
+    if (!untrack(() => playback.playing(key))) return;
+    const t = setTimeout(() => {
+      void reloadLive(key, f, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || void play());
+    }, 120);
     return () => clearTimeout(t);
   });
 
