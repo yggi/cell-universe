@@ -3,10 +3,12 @@
  * device are its driver's sound parameters on that voice's part (decision 074), and the controls the person learned on
  * its page on that voice's channel (decision 027), each a share from 0 to 1 kept by a word made of the parameter's id,
  * sent as the control change, NRPN or program change documented or learned. A choice (a patch, an oscillator's type)
- * is kept as a share of its choices, the first 0 and the last 1, and picked, not swept; a switch is no knob. Pure.
+ * is picked, not swept, and kept in a voicing's `chosen` as the device labels it (`synth2_patch: 6`); a switch is no
+ * knob. Pure.
  */
 import { messagesFor, type DeviceParameter } from '../devices/state';
 import { addressOf, learnedImpact, type DeviceControl } from '../midi/controls';
+import { choiceOf, type Choice } from './performance';
 
 /** A knob on a device's voice: its key in a voicing's `knobs`, the parameter's name, and where it rests. */
 export interface DeviceKnob {
@@ -74,28 +76,40 @@ export function learnedKnobs(controls: readonly DeviceControl[], part: string, c
   });
 }
 
-/** A share of a knob's range as the value its message carries; a choice's nearest. */
+/** A share of a knob's range as the value its message carries. */
 export function valueOf(k: DeviceKnob, share: number): number {
-  const x = Math.max(0, Math.min(1, share));
-  const c = choicesOf(k.parameter);
-  if (c) return c[Math.round(x * (c.length - 1))]!.from;
   const r = rangeOf(k.parameter)!;
-  return Math.round(r.lo + x * (r.hi - r.lo));
+  return Math.round(r.lo + Math.max(0, Math.min(1, share)) * (r.hi - r.lo));
 }
 
-/** A choice's share, by its place: what a voicing keeps for it, at three places as a performance keeps a share. */
-export const choiceShare = (k: DeviceKnob, at: number): number => (k.choices && k.choices.length > 1 ? Math.round((at / (k.choices.length - 1)) * 1000) / 1000 : 0);
+/** The choice a knob rests on, as a voicing keeps it: the factory's where its source says one, else the first. */
+export const restingChoice = (k: DeviceKnob): Choice => choiceOf(k.choices?.[Math.round(k.value * ((k.choices?.length ?? 1) - 1))] ?? '');
 
-/** A choice's place, from its share. */
-export const choiceAt = (k: DeviceKnob, share: number): number => (k.choices ? Math.round(Math.max(0, Math.min(1, share)) * (k.choices.length - 1)) : 0);
+/** The value a choice's message carries, by its label; undefined where the knob has no such choice. */
+export function choiceValue(k: DeviceKnob, chosen: Choice): number | undefined {
+  const c = choicesOf(k.parameter);
+  const at = k.choices?.indexOf(String(chosen)) ?? -1;
+  return c && at >= 0 ? c[at]!.from : undefined;
+}
 
 /**
  * The messages that set a voice's knobs, each as its driver documents it, on the voice's channel (1–16): a patch
  * recalled first, since a recall sets every other parameter of its part, then the rest over it.
  */
-export function knobMessages(knobs: readonly DeviceKnob[], shares: Readonly<Record<string, number>>, channel: number): number[][] {
+export function knobMessages(
+  knobs: readonly DeviceKnob[],
+  shares: Readonly<Record<string, number>> = {},
+  channel: number,
+  chosen: Readonly<Record<string, Choice>> = {},
+): number[][] {
   const ordered = [...knobs.filter((k) => k.parameter.recalls), ...knobs.filter((k) => !k.parameter.recalls)];
-  const changes = ordered.flatMap((k) => (shares[k.name] === undefined ? [] : [{ parameter: k.parameter, to: valueOf(k, shares[k.name]!) }]));
+  const changes = ordered.flatMap((k) => {
+    if (k.choices) {
+      const to = chosen[k.name] === undefined ? undefined : choiceValue(k, chosen[k.name]!);
+      return to === undefined ? [] : [{ parameter: k.parameter, to }];
+    }
+    return shares[k.name] === undefined ? [] : [{ parameter: k.parameter, to: valueOf(k, shares[k.name]!) }];
+  });
   return messagesFor(changes, Object.fromEntries(knobs.map((k) => [(k.parameter.address as { part: string }).part, channel])));
 }
 

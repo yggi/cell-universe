@@ -55,6 +55,27 @@ describe('a performance (decision 069)', () => {
     ]);
   });
 
+  it('keeps a device voice’s choices as the device labels them, a number where the label is one (decision 119)', () => {
+    const meta = {
+      parameters: {
+        voices: [
+          {
+            part: '0:2',
+            to: 'devices/circuit-tracks#synth2',
+            knobs: { synth2_cutoff: 0.4 },
+            chosen: { synth2_patch: 6, osc_type: 'saw', named: '12', 'no way': 3, half: 1.5, empty: ' ' },
+          },
+        ],
+      },
+    };
+    const got = performanceOf(meta);
+    expect(got.voicings[0]!.chosen).toEqual({ synth2_patch: 6, osc_type: 'saw', named: 12 });
+    // written as it was read
+    const written = performanceFrontmatter('A', '2026-12-09', 'scores/a', got).parameters as { voices: { chosen?: unknown }[] };
+    expect(written.voices[0]!.chosen).toEqual({ synth2_patch: 6, osc_type: 'saw', named: 12 });
+    expect(performanceOf({ parameters: written })).toEqual(got);
+  });
+
   it('names a transposition', () => {
     expect([0, 7, -5, 12, -12, 16, 24, -1].map(intervalName)).toEqual([
       'as written',

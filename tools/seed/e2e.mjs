@@ -529,6 +529,21 @@ try {
     if (JSON.stringify(first[0]) !== '[193,5]' || (first[1]?.[0] ?? 0) !== 0xb1) fail.push(`Synth 2 began with ${JSON.stringify(first.slice(0, 3))}`);
     await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
     await shot(page, '7b-device-knob');
+    // kept, its patch written as the device labels it, read back after a reload
+    await perform.getByLabel('The performance’s title').or(perform.getByLabel("The performance's title")).fill('Band on Synth 2');
+    await perform.getByRole('button', { name: 'Keep this performance' }).click();
+    await page.waitForURL(/#\/processors\/processors\/performances\/band-on-synth-2/, { timeout: 10000 }).catch(() => fail.push(`the performance not opened: ${page.url()}`));
+    const text = await page.evaluate(async () => {
+      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+      for (const d of ['processors', 'performances']) dir = await dir.getDirectoryHandle(d);
+      return (await (await dir.getFileHandle('band-on-synth-2.md')).getFile()).text();
+    });
+    if (!/chosen:\s*\n\s*synth2_patch: 6\n/.test(text))
+      fail.push(`the performance's page keeps its patch as ${JSON.stringify(text.match(/chosen[^]*?\n\s*\w+:.*\n/)?.[0] ?? text.slice(0, 600))}`);
+    await page.reload();
+    const keptPatch = page.locator('section[aria-label="Perform"]').getByLabel('Channel 2: patch', { exact: true });
+    await keptPatch.waitFor({ timeout: 10000 }).catch(() => fail.push('the kept performance has no patch'));
+    if ((await keptPatch.inputValue().catch(() => '')) !== '6') fail.push(`the kept patch reads ${await keptPatch.inputValue().catch(() => '')}`);
   }
 } finally {
   await browser.close();

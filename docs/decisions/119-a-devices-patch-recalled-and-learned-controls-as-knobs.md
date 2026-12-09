@@ -10,7 +10,7 @@ Decision 117 gave a device's voice its driver's knobs over a range; a patch, a p
 ## Decision
 
 1. **A choice is a knob picked, not swept**: a driver's sound parameter of a choice on the voice's part (a patch a program change recalls, an oscillator's type by CC) is offered with the knobs, shown as a picker of its choices (`deviceKnobs`, `src/core/perform/device-knobs.ts`).
-2. **A choice is kept as a share of its choices**, the first 0 and the last 1, at three places as a voicing keeps every knob (`choiceShare`, `choiceAt`): a voicing's `knobs` keeps its form, and the library's format is unchanged; a patch of the Circuit Tracks' 64 is its place in 63ths.
+2. **A choice is kept as the device labels it**, in the voicing's `chosen`, a number where the label is one (`synth2_patch: 6`, the Circuit Tracks' patch 6), else its words; one left out is left as the device has it (`Voicing.chosen`, `choiceValue`). The owner, 2026-12-09: "do the format change, numbers read much better", over a share of the choices in `knobs` (patch 6 as 0.079), which kept the format but read as nothing.
 3. **A patch comes first**: offered first, and sent first, since a recall sets every other parameter of its part; the knobs go over it (`knobMessages`).
 4. **As a performance starts, each device voice's patch and knobs are sent before anything plays**, judged by their greatest impact and asked where the person's allowance says (decision 073, `devices.allows`), once a visit for a device and an impact; one not sent is said, and the performance plays on with the sound the device has.
 5. **A control learned on a device's page is a knob of its voice on that control's channel**: a controller or an NRPN, swept 0 to 127 (an NRPN by Data Entry's coarse half), named as the person named it, keyed `learned_` and its address (`learnedKnobs`); a driver's parameter at the same address keeps its place; a device no driver covers, on the generic driver's voice ([decision 081](081-a-generic-driver-and-a-devices-ports-told-apart.md)), has knobs this way.
@@ -18,6 +18,9 @@ Decision 117 gave a device's voice its driver's knobs over a range; a patch, a p
 7. **A controller learned onto a knob (decision 115) sweeps ranges only**: a choice is picked by hand.
 
 ## Consequences
+
+- `chosen` is a key of a performance's `parameters`, which a reader keeps without reading (as decision 105's `knobs` are), so the format stays version 7; a version 7 app from before it drops a voice's `chosen` when it saves the performance again, and plays it with the device's own patch.
+- A patch kept as a share in `knobs` while that was the form (a day, 2026-12-09) is passed over, and the device plays its own patch until one is picked again.
 
 - The seed's end-to-end run picks Synth 2's patch 6 on a fake Circuit Tracks and sees program change 5 on channel 2; played, the voice's first messages are that program change, then its knob's CC.
 - A Circuit Tracks patch is sent without asking by default (decision 073's amendment); a project, on channel 16, is no voice's part, so no performance recalls it.
