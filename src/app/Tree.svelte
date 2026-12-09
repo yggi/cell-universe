@@ -2,7 +2,7 @@
   import { typing } from '../ui/typing';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
-  import { activitiesHere, dropOn, holdingScreens, partOfActivity, partsHere, takesHere, type Subject } from './contrib';
+  import { activitiesHere, dropOn, holdingScreens, PART_LABELS, partOfActivity, partsHere, takesHere, type DoGroup, type Subject } from './contrib';
   import { selection } from './selection.svelte';
   // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
@@ -150,8 +150,8 @@
         ...(children.length ? { children } : {}),
       });
       const done = activitiesHere({ type: 'page', page: p });
-      // what is done there, each thing with a page of its own (decision 130): a tool of Control, a page under Manage
-      const things = (where: 'control' | 'manage') => {
+      // what is done there, each thing with a page of its own (decisions 130 and 134): a tool of Control or Edit, a page under Manage
+      const things = (where: DoGroup) => {
         const here = done.filter((a) => partOfActivity(a) === where);
         const nodes = here
           .filter((a) => a.block)
@@ -160,10 +160,11 @@
             label: a.label,
             data: { t: 'part', page: p, part: `${where}/${a.id}`, label: a.label, ...(a.icon ? { icon: a.icon } : {}) },
           }));
-        return part(where, where === 'control' ? 'Control' : 'Manage', here.length, nodes);
+        return part(where, PART_LABELS[where], here.length, nodes);
       };
       const slots = p.kind === 'device' ? devices.onIt(p).length : 0;
       if (sides.includes('control')) out.push(things('control'));
+      if (sides.includes('edit')) out.push(things('edit'));
       if (sides.includes('on')) out.push(part('on', 'On it', slots, kids(held, `${id}/on`)));
       if (sides.includes('for')) out.push(part('for', 'For it', forIt.length, kids(forIt, `${id}/for`)));
       if (sides.includes('manage')) out.push(things('manage'));

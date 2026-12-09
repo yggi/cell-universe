@@ -36,6 +36,8 @@ export function pinched(
 /** A Svelte action: pinch to zoom on the element's pictures. */
 export function pinch(el: HTMLElement, o: PinchOptions) {
   let opts = o;
+  // it zooms itself: the page's refusal of a pinch passes it by (decision 134)
+  el.dataset.zoomable = '';
   const fingers = new Map<number, number>();
   let began: { view: readonly [number, number]; at: [number, number] } | undefined;
   /** A pinch happened since the first finger went down: the picture's drag sits out until all are up. */

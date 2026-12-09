@@ -72,6 +72,17 @@ export const COLUMN_LIST: readonly Column[] = [
     for: ['instrument'],
     order: 12,
   },
+  // a patch's genre as its engine numbers it: Components' names for them have no source here yet, so the number
+  {
+    id: 'genre',
+    label: 'Genre',
+    value: (p) => (typeof p.meta.genre === 'number' ? p.meta.genre : undefined),
+    brief: (p) => (typeof p.meta.genre === 'number' && p.meta.genre ? `genre ${p.meta.genre}` : undefined),
+    num: true,
+    yields: 3,
+    for: ['instrument'],
+    order: 13,
+  },
   {
     id: 'rate',
     label: 'Rate',

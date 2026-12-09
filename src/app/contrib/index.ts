@@ -169,27 +169,34 @@ export function sidesHere(s: Subject): Side[] {
   return (['on', 'for', 'do'] as const).filter((x) => named.has(x));
 }
 
-/** A device's parts past its overview (decision 130): Control (091's Control and Edit), On it, For it, Manage. */
-export type DevicePart = 'control' | 'on' | 'for' | 'manage';
-export const PART_LABELS: Readonly<Record<DevicePart, string>> = { control: 'Control', on: 'On it', for: 'For it', manage: 'Manage' };
+/**
+ * A device's parts past its overview (decisions 130 and 134): 091's groups each a part, Control (while performing), Edit
+ * (while preparing) and Manage (never in front of an audience), and On it and For it.
+ */
+export type DevicePart = DoGroup | 'on' | 'for';
+export const PART_LABELS: Readonly<Record<DevicePart, string>> = { control: 'Control', edit: 'Edit', on: 'On it', for: 'For it', manage: 'Manage' };
 
-/** The part a thing done with a device is under (decision 130): Manage's group is Manage's, the rest Control's. */
-export const partOfActivity = (a: Pick<Activity, 'group'>): 'control' | 'manage' => (a.group === 'manage' ? 'manage' : 'control');
+/** The part a thing done with a device is under (decision 134): its group's. */
+export const partOfActivity = (a: Pick<Activity, 'group'>): DoGroup => a.group;
 
-/** The parts a page has (decision 130), in their order: Control and Manage where something is done in them. */
+/** The parts a page has (decision 134), in their order: a group's where something is done in it. */
 export function partsHere(s: Subject): DevicePart[] {
   const sides = sidesHere(s);
-  const done = new Set(activitiesHere(s).map(partOfActivity));
-  return (['control', 'on', 'for', 'manage'] as const).filter((p) => (p === 'on' || p === 'for' ? sides.includes(p) : done.has(p)));
+  const done = new Set<DevicePart>(activitiesHere(s).map(partOfActivity));
+  return (['control', 'edit', 'on', 'for', 'manage'] as const).filter((p) => (p === 'on' || p === 'for' ? sides.includes(p) : done.has(p)));
 }
 
-/** A part's address as decision 091 wrote it, moved (decision 130): `do` to `control`, `do/<id>` under its part; else as it is. */
+/**
+ * A part's address as an earlier decision wrote it, moved: 091's `do` to `control` and `do/<id>` under its group's part;
+ * 130's `control/<id>` of an Edit tool to `edit/<id>` (decision 134); else as it is.
+ */
 export function movedPart(s: Subject, part: string): string {
   if (part === 'do') return 'control';
-  if (!part.startsWith('do/')) return part;
-  const id = part.slice(3);
+  const [top, ...rest] = part.split('/');
+  const id = rest.join('/');
+  if (!id || !['do', 'control', 'edit', 'manage'].includes(top!)) return part;
   const a = activitiesHere(s).find((x) => x.id === id);
-  return `${a ? partOfActivity(a) : 'control'}/${id}`;
+  return a ? `${partOfActivity(a)}/${id}` : top === 'do' ? `control/${id}` : part;
 }
 
 /** What a subject takes when pages are dropped on it, asked while dragging (decision 038). */

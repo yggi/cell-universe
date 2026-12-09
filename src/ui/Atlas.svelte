@@ -533,6 +533,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
   class="atlas"
+  data-zoomable
   class:ticking={tickTool}
   class:narrow={w > 0 && w < NARROW}
   bind:this={box}

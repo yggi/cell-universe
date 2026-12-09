@@ -7,13 +7,15 @@
   // included while they are closed, and nothing heard is sent back. Each part's MIDI channel is a setting here, the
   // vendor's default until changed, kept in this browser per device. A remote control that declares its face as the
   // device stands (`RemoteControl.face`, decision 047) is drawn so, each of its parts a runtime kept here; a driver may
-  // give the face its screen line (`Screen`).
+  // give the face its screen line (`Screen`). The face is drawn whole in the room it has, scaled down to fit (decision
+  // 134), and full screen on a tap: the whole screen its own, scaled to fit it, nothing scrolled, Escape or Close back.
   import { PanelRuntime } from '@yggi/webmidi/panels';
   import { PanelView } from '@yggi/webmidi/ui/panels';
   import { untrack, type Component } from 'svelte';
   import type { ScreenProps } from './face';
   import DeviceFace from './DeviceFace.svelte';
   import Popover from '../../ui/Popover.svelte';
+  import Fit from '../../ui/Fit.svelte';
   import Icon from '../Icon.svelte';
   import { channelsOf, IMPACT_WORDS, programChange, type DevicePage, type Impact, type RemoteControl } from '../../core';
   import { verdictFor } from '../impacts.svelte';
@@ -25,6 +27,13 @@
   let { page, control, Screen }: { page: DevicePage; control: RemoteControl; Screen?: Component<ScreenProps> } = $props();
 
   let picked = $derived(channelsSet(page));
+  /** Full screen (decision 134): the face alone in a modal dialog, the inline one not drawn meanwhile. */
+  let full = $state<HTMLDialogElement>();
+  let whole = $state(false);
+  const fullScreen = () => {
+    whole = true;
+    full?.showModal();
+  };
   const channels = $derived(channelsOf(control, picked));
   const laid = $derived(control.face?.(channels));
   const parts = $derived(laid?.parts);
@@ -146,6 +155,17 @@
   const range = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 </script>
 
+{#snippet ask(waiting: NonNullable<typeof pending>)}
+  <div class="ask" role="alertdialog" aria-labelledby="ask-says" aria-live="assertive">
+    <p id="ask-says"><strong>{IMPACT_WORDS[waiting.ask.impact].label}.</strong> {waiting.ask.says}</p>
+    <div class="answers">
+      <button type="button" class="primary" onclick={() => answer(true)}>Send</button>
+      <button type="button" onclick={() => answer(true, true)}>Send, and don’t ask again</button>
+      <button type="button" onclick={() => answer(false)}>Don’t send</button>
+    </div>
+  </div>
+{/snippet}
+
 <section class="remote" aria-label="Remote">
   <header>
     <h4 class="label">Remote</h4>
@@ -187,17 +207,9 @@
         {/if}
       </div>
     </Popover>
+    {#if laid}<button type="button" class="ghost" title="The face full screen" onclick={fullScreen}><Icon name="expand" size="0.9em" /> Full screen</button>{/if}
   </header>
-  {#if pending}
-    <div class="ask" role="alertdialog" aria-labelledby="ask-says" aria-live="assertive">
-      <p id="ask-says"><strong>{IMPACT_WORDS[pending.ask.impact].label}.</strong> {pending.ask.says}</p>
-      <div class="answers">
-        <button type="button" class="primary" onclick={() => answer(true)}>Send</button>
-        <button type="button" onclick={() => answer(true, true)}>Send, and don’t ask again</button>
-        <button type="button" onclick={() => answer(false)}>Don’t send</button>
-      </div>
-    </div>
-  {/if}
+  {#if pending && !whole}{@render ask(pending)}{/if}
   {#if quietHere}
     <p class="quiet">
       {quietHere === 1 ? 'One question' : `${quietHere} questions`} before a change the device keeps or loses won’t be asked here.
@@ -205,7 +217,17 @@
     </p>
   {/if}
   {#if laid}
-    <DeviceFace {page} face={laid} {channels} runtimes={faceParts} onsend={send} {Screen} />
+    {#if !whole}<Fit min={0.55}><DeviceFace {page} face={laid} {channels} runtimes={faceParts} onsend={send} {Screen} /></Fit>{/if}
+    <dialog class="whole" bind:this={full} aria-label="{page.title}, full screen" onclose={() => (whole = false)}>
+      {#if whole}
+        <header>
+          <span class="label">{page.title}</span>
+          <button type="button" class="ghost" onclick={() => full?.close()}><Icon name="close" size="0.9em" /> Close</button>
+        </header>
+        {#if pending}{@render ask(pending)}{/if}
+        <Fit min={0.1} max={2.5} middle><DeviceFace {page} face={laid} {channels} runtimes={faceParts} onsend={send} {Screen} /></Fit>
+      {/if}
+    </dialog>
   {:else}
     <PanelView runtime={face} bar={false} onsend={send} />
   {/if}
@@ -225,9 +247,9 @@
   .remote {
     display: flex;
     flex-direction: column;
-    gap: 0.7rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--line);
+    gap: 0.6rem;
+    flex: 1;
+    min-height: 0;
     /* webmidi's panels drawn in the app's tokens, so they follow its theme switch rather than the system's */
     --wm-text: var(--text);
     --wm-muted: var(--soft);
@@ -313,6 +335,28 @@
   }
   .more {
     border-top: 1px solid var(--line);
+  }
+  /* the face full screen (decision 134): the whole viewport, nothing in it scrolls, the face scaled to what is left */
+  .whole {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0.6rem 0.8rem 0.8rem;
+    border: 0;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  .whole[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .whole::backdrop {
+    background: var(--bg);
   }
   .more summary {
     display: flex;

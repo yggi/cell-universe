@@ -9,8 +9,20 @@
   import { here } from './here.svelte';
   import { session } from './session.svelte';
 
-  /** `below`: the label on a line of its own under the title and the actions, for a page's longer line of facts. */
-  let { title, about, below = false, children }: { title: string; about?: string; below?: boolean; children?: Snippet } = $props();
+  /**
+   * `below`: the label on a line of its own under the title and the actions, for a page's longer line of facts.
+   * `compact` (decision 134): one row, the title, the label cut where the row runs out, `end` (how it stands) and the
+   * actions, their names folded into their icons where the row is narrow; on a phone the label takes a row of its own.
+   */
+  let {
+    title,
+    about,
+    below = false,
+    compact = false,
+    picture,
+    end,
+    children,
+  }: { title: string; about?: string; below?: boolean; compact?: boolean; picture?: Snippet; end?: Snippet; children?: Snippet } = $props();
   const take = $derived(takesHere(here.subject)[0]);
   const label = $derived(take ? (take.label as (s: typeof here.subject) => string)(here.subject) : '');
   let over = $state(false);
@@ -18,6 +30,7 @@
 
 <header
   class="viewhead"
+  class:compact
   class:over
   role="group"
   aria-label={title}
@@ -34,8 +47,10 @@
     dropOn(here.subject, takenPages(e), (n) => session.library?.pages.get(n));
   }}
 >
-  <h1>{title}</h1>
+  {#if picture}<span class="picture">{@render picture()}</span>{/if}
+  <h1 title={compact ? title : undefined}>{title}</h1>
   {#if children}<p class="label" class:below>{@render children()}</p>{/if}
+  {#if end}<span class="end">{@render end()}</span>{/if}
   <div class="act"><ActionBar /></div>
   {#if about}<p class="about" tabindex="-1" title={about}>{about}</p>{/if}
   {#if over}<p class="drop" aria-hidden="true">{label}</p>{/if}
@@ -58,6 +73,50 @@
   .act {
     margin-left: auto;
     align-self: center;
+  }
+  /* one row (decision 134): what doesn't fit of the label fades out; the actions keep their icons */
+  .compact {
+    container: viewhead / inline-size;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.7rem;
+    margin-bottom: 0.35rem;
+  }
+  .picture {
+    order: -2;
+    display: flex;
+    flex-shrink: 0;
+  }
+  .compact h1 {
+    flex: 0 1 auto;
+    min-width: min(9rem, 30%);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .compact > .label {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+  }
+  .end {
+    flex-shrink: 0;
+    max-width: 16rem;
+    overflow: hidden;
+  }
+  .compact .act {
+    flex-shrink: 0;
+  }
+  /* where the row runs out of room, the label takes a slim row of its own under it, still cut where it runs out */
+  @container viewhead (max-width: 56rem) {
+    .compact > .label {
+      order: 1;
+      flex-basis: 100%;
+      font-size: 0.92em;
+    }
   }
   .over {
     outline: 1px dashed var(--accent);

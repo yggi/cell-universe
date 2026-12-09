@@ -45,6 +45,7 @@ const patch = (name: string, category = 2) => {
   const body = new Uint8Array(PATCH_BYTES);
   body.set(new TextEncoder().encode(name));
   body[16] = category;
+  body[17] = 3;
   return body;
 };
 
@@ -148,7 +149,7 @@ describe('the device framework', () => {
       title: 'Bass One',
       added: '2026-12-05T15:01:02Z',
       source: { page: 'devices/circuit-tracks' },
-      meta: { category: 2 },
+      meta: { category: 2, genre: 3 },
     });
     expect(kept.data).toContain('source: "[[devices/circuit-tracks]]"');
     expect(library.pages.get(snap.name)).toMatchObject({

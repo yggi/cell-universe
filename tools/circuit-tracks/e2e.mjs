@@ -42,7 +42,7 @@ try {
   await shot(page, '2-added');
 
   step('its page: the face, the synths read, the editor');
-  // each part of it a page of its own (decision 091): what its synths hold On it, its face and its editor under Do
+  // each part of it a page of its own (decisions 091 and 134): what its synths hold On it, its face under Control, its editor under Edit
   const at = (part) => page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks${part ? `/~${part}` : ''}`);
   await at('on');
   await page.getByText('Wobble Bass').first().waitFor({ timeout: 20000 });
@@ -52,6 +52,49 @@ try {
   await shot(page, '3-page');
   const dumps = await page.evaluate(() => window.__sent.filter((b) => b[6] === 64).length);
   if (dumps < 2) fail.push(`expected both synths read, ${dumps} dump requests`);
+
+  step('one row of parts, the open tier its tools; the face full screen, nothing scrolled; the page not zoomed (decision 134)');
+  {
+    const row = page.getByRole('navigation', { name: 'Its parts' });
+    const tabs = (await row.getByRole('link').allTextContents()).map((t) => t.trim());
+    for (const want of ['Overview', 'Control', 'Remote control', 'Patches', 'Edit', 'Manage'])
+      if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
+    if (tabs.includes('Patch editor')) fail.push('Edit’s tools laid out while Control is open');
+    if (await page.getByRole('tablist', { name: 'Its tools' }).count()) fail.push('a second row of tabs under the parts');
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    const whole = page.getByRole('dialog', { name: /full screen/ });
+    await whole.waitFor({ timeout: 5000 });
+    const fits = await whole.evaluate((d) => {
+      const r = d.getBoundingClientRect();
+      const scrolls = [d, ...d.querySelectorAll('*')].some(
+        (e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'hidden' && getComputedStyle(e).overflowY !== 'visible',
+      );
+      const face = d.querySelector('.face')?.getBoundingClientRect();
+      return { full: r.width >= innerWidth - 1 && r.height >= innerHeight - 1, scrolls, inside: !!face && face.bottom <= innerHeight + 1 && face.right <= innerWidth + 1 };
+    });
+    if (!fits.full || fits.scrolls || !fits.inside) fail.push(`the face full screen: ${JSON.stringify(fits)}`);
+    await shot(page, '3b-full');
+    await page.keyboard.press('Escape');
+    await whole.waitFor({ state: 'hidden', timeout: 5000 });
+    const zoom = await page.evaluate(() => {
+      const wheel = (el) => {
+        const e = new WheelEvent('wheel', { ctrlKey: true, deltaY: -10, bubbles: true, cancelable: true });
+        el.dispatchEvent(e);
+        return e.defaultPrevented;
+      };
+      const zoomable = document.createElement('div');
+      zoomable.dataset.zoomable = '';
+      document.body.append(zoomable);
+      const out = {
+        page: wheel(document.querySelector('main') ?? document.body),
+        zoomable: wheel(zoomable),
+        touch: getComputedStyle(document.querySelector('nav') ?? document.body).touchAction,
+      };
+      zoomable.remove();
+      return out;
+    });
+    if (!zoom.page || zoom.zoomable || zoom.touch !== 'pan-x pan-y') fail.push(`the page zoomed or what zooms itself refused: ${JSON.stringify(zoom)}`);
+  }
 
   step('a track chosen on the device: Drum 2');
   await page.evaluate(() => window.__fakes.operate('circuit-tracks', { kind: 'track', track: 'drum2' }));
@@ -67,7 +110,7 @@ try {
     .click();
   await page.waitForTimeout(300);
   await shot(page, '5-synth2');
-  await at('control/ct-editor');
+  await at('edit/ct-editor');
   const editor = page.locator('section.synth-editor');
   await editor.waitFor({ timeout: 10000 });
   const before = await page.evaluate(() => window.__sent.length);

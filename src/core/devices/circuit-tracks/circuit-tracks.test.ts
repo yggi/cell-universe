@@ -150,6 +150,7 @@ describe('the patch editor (decision 045)', () => {
     expect(made.files.map((f) => f.path)).toEqual(['instruments/circuit-tracks/wobble-abababab.syx', 'instruments/circuit-tracks/wobble-abababab.md']);
     expect(made.files[1]!.data).toContain('source: "[[instruments/circuit-tracks/bass]]"');
     expect(made.files[1]!.data).toContain('engine: circuit');
+    expect(made.files[1]!.data).toContain('category: 0\ngenre: 0\n');
     expect((made.files[0]!.data as Uint8Array).length).toBe(350);
   });
 });

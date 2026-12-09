@@ -71,4 +71,5 @@ Solid is built and on the device's page now; elsewhere is built but reached from
 - Built after: the Circuit Tracks' Patches tool, every patch page by its engine loaded into a synth from its row, gap 4 (`Patches.svelte`, checked in `tools/circuit-tracks/e2e.mjs`); no link to a device was needed, a patch fitting any Circuit Tracks.
 - Built after: the remote control's channel and program selects in a popover above the face, gap 9 (`RemoteControl.svelte`).
 - Left: gaps 5, 6 and 7 in cell-universe#220 (6 a format change, waiting on the owner), gap 8 in #221, gap 10 in #222, gap 11 on #113.
+- Its parts' row and head made compact by [134](134-a-compact-page-head-its-tiers-and-a-face-full-screen.md): Edit a part again, one row of tabs, the head one row; gap 6 built there, gap 10 in part (`Fit`).
 - The mockup tool stays for later proposals (`.claude/skills/mockups/SKILL.md`); these mockups go once their pages are built.

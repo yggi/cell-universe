@@ -398,6 +398,7 @@ export async function patchPageFiles(
             ...(o.source ? { source: linkTo(o.source) } : {}),
             engine: CIRCUIT_ENGINE,
             category: patch.category,
+            genre: patch.genre,
             format: 'syx',
             attachment: `${base}.syx`,
             hash,

@@ -27,18 +27,19 @@ export async function readCircuitTracks(link: Link): Promise<DeviceState> {
     if (!reply) return;
     const patch = readPatchSysex(reply);
     if ('problem' in patch) problems.push(`synth ${synth + 1}: ${patch.problem}`);
-    else held.push(heldPatch(synth as 0 | 1, reply, patch.name, patch.category));
+    else held.push(heldPatch(synth as 0 | 1, reply, patch.name, patch.category, patch.genre));
   });
   return { facts: [], held, placements: held.map((h) => ({ slot: h.slot, name: h.name })), problems };
 }
 
 /** A synth's patch as something the device holds, to be kept: its slot `synth-1` or `synth-2`, its 350-byte message. */
-export const heldPatch = (synth: 0 | 1, bytes: Uint8Array, name: string, category: number): Held => ({
+export const heldPatch = (synth: 0 | 1, bytes: Uint8Array, name: string, category: number, genre?: number): Held => ({
   slot: `synth-${synth + 1}`,
   name: name || `Synth ${synth + 1}`,
   kind: 'instrument',
   engine: CIRCUIT_ENGINE,
   category,
+  ...(genre !== undefined ? { genre } : {}),
   format: 'syx',
   ext: 'syx',
   bytes,
