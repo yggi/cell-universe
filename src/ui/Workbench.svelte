@@ -4,7 +4,7 @@
   // whatever the rest leaves), a strip (the slices), a panel (tabs, fixed in height), what needs saying, and its foot
   // (what plays on the left, what keeps on the right), always in view. The stage carries the hairline while it is live
   // and a red edge while it records. Given a `share`, the stage is that tall and the strip takes what is left instead
-  // (the editor's slice cards, decision 118).
+  // (the editor's slice cards, decision 120).
   import type { Snippet } from 'svelte';
   import Hairline from './Hairline.svelte';
 

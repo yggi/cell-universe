@@ -38,7 +38,7 @@
   // hand in a recorder while its buffer holds it, where a card soon let go is amber and one gone faint. The card chosen
   // carries the hairline and is kept in view as it changes; with `follow`, the newest is kept in view as cards come.
   // Given where each slice lies across the picture above (`spans`), the cards fill the row's width and each leans under
-  // its slice, its edge halfway between its slice and the next and no card narrower than its least (decision 118): a
+  // its slice, its edge halfway between its slice and the next and no card narrower than its least (decision 120): a
   // chop in halves keeps each card under its half; short of room they keep their least and the row scrolls. A `body`
   // fills each card below its head, scrolled on its own: an editor's changes, what it offers and its keeping.
   import type { Snippet } from 'svelte';

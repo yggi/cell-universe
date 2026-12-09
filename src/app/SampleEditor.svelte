@@ -27,7 +27,7 @@
   // The pictures are cell-ui's Waveform and, on the same view, its Spectrograph or Scalogram, the edit drawn over both by
   // cell-ui's edit layers (decision 028); small on the page and the whole editor in a sheet on a tap (decision 079); or
   // under the waveform, the spectrum of what plays, or a harmonograph tuned to the selection's pitch and a fifth.
-  // In its sheet (decisions 082 and 118) nothing scrolls but a card's own list: one narrow row of tools in the sheet's
+  // In its sheet (decisions 082 and 120) nothing scrolls but a card's own list: one narrow row of tools in the sheet's
   // head, the pictures a fixed share of the sheet, and below them a card for every slice, always at least one, each
   // leaning under its slice. A card holds everything of its slice: its play, name, toggle, measures and tags; what it
   // does, in the order the recipe applies it, each step edited or taken off where it stands; the next steps its sound
@@ -158,7 +158,7 @@
   /** What the two sides are, read once the file is: the same sound, one side silent, two voices, or a stereo picture. */
   const reading = $derived(decoded && channels === 2 ? readStereo(decoded.channels[0]!, decoded.channels[1]!, decoded.rate) : undefined);
   // the draft: what the whole recording plays (its channels and a fold's pan); everything else a slice's own, which its
-  // section carries (decision 118), and the trim, fades and envelope the sections and the hull's points hold
+  // section carries (decision 120), and the trim, fades and envelope the sections and the hull's points hold
   let draft = $state<Recipe>({});
   /** The recipe's pick of channels as one word for the menu: `keep`, `mono`, `left`, `right`, or `c:5,6` (decision 088). */
   const outKey = $derived(draft.channels === undefined ? 'keep' : typeof draft.channels === 'string' ? draft.channels : `c:${draft.channels.join(',')}`);
@@ -191,7 +191,7 @@
     const pick = key.startsWith('c:') ? key.slice(2).split(',').map(Number) : (key as 'mono' | 'left' | 'right');
     draft = { ...rest, channels: pick, ...(key === 'mono' && pan ? { pan } : {}) };
   }
-  /** The marks, frames, and the sections between them, each a slice or dead, with its edges' levels and its own edits (decisions 100, 104, 118). */
+  /** The marks, frames, and the sections between them, each a slice or dead, with its edges' levels and its own edits (decisions 100, 104, 120). */
   let sections = $state.raw<Sections>(whole);
   /** The hull's points between the edges, frames and dB without the gain (decision 104). */
   let points = $state.raw<EnvelopePoint[]>([]);
@@ -213,7 +213,7 @@
     const [kind, n] = chosen?.split(':') ?? [];
     return kind === 's' || kind === 'e' ? { index: Number(n), which: kind === 's' ? ('start' as const) : ('end' as const) } : undefined;
   });
-  /** The card showing every step it could take, in place of its own (decision 118). */
+  /** The card showing every step it could take, in place of its own (decision 120). */
   let moreFor = $state<number | undefined>(undefined);
   /** Steps shown on a card before they do anything, so their fields can be set: the trim, the gain. */
   let opened = $state<Set<string>>(new Set());
@@ -553,7 +553,7 @@
   const toFrames = (v: number) => Math.max(0, Math.round((v / 1000) * rate));
   const length = $derived(((end - start) / rate).toFixed(3));
 
-  // --- the slices (decisions 082, 100 and 118): every section that is on a card, the one slice too ---
+  // --- the slices (decisions 082, 100 and 120): every section that is on a card, the one slice too ---
   /** Each card's recipe: the edit while one section is on, each slice's own while more are. */
   const recipes = $derived(chopped ? sliceRecipes(draft, sections, points, frames) : ons.length ? [edited] : []);
   /** The slices' stretches, frames. */
@@ -715,7 +715,7 @@
   }
   /** Every chop taken off, the trim kept. */
   const clearChops = () => ((sections = unchopped()), (selected = undefined));
-  /** A slice's own edits changed (decision 118). */
+  /** A slice's own edits changed (decision 120). */
   const setOwn = (i: number, patch: Partial<Record<keyof SliceOwn, unknown>>) => {
     const p = ons[i];
     if (p) sections = withOwn(sections, p.index, patch);
@@ -772,7 +772,7 @@
     if (playback.playing(playKey)) playback.setLoop(on);
   }
   /**
-   * What plays made ready ahead of the tap (decision 118): each recipe rendered (an effect by cells) and decoded once,
+   * What plays made ready ahead of the tap (decision 120): each recipe rendered (an effect by cells) and decoded once,
    * kept by its recipe and rate while the page is open, so a tap plays it at once.
    */
   type Ready = AudioBuffer | { readonly problem: string };
@@ -951,7 +951,7 @@
     keep === 'recipe' ? `${page.title}'s recipe replaced; its file as it is` : `${page.title}'s file replaced by the edit, ${DEPTHS[depth]}${outWord ? `, ${outWord}` : ''}`,
   );
 
-  // --- each card's steps (decision 118) ---
+  // --- each card's steps (decision 120) ---
   /** A step a slice takes, in the order its recipe applies it: what it is, how it stands, and whether it differs from what is kept. */
   interface Step {
     readonly key: string;
@@ -1192,7 +1192,7 @@
       <button class="ghost" onclick={() => (open = true)}>Edit</button>
     </div>
     {#snippet head()}
-      <!-- the sheet's one row of tools (decision 118): what it holds, the pictures' tools, what plays, and the keeping of every slice at once -->
+      <!-- the sheet's one row of tools (decision 120): what it holds, the pictures' tools, what plays, and the keeping of every slice at once -->
       <div class="toolbar">
         <span class="num soft head-len">{length} s</span>
         {#if changes.length || chopped}
@@ -1437,7 +1437,7 @@
     {@const own = p.own ?? {}}
     <div class="card-body">
       {#if moreFor === i}
-        <!-- every step a slice can take, grouped, in place of its own (decision 118) -->
+        <!-- every step a slice can take, grouped, in place of its own (decision 120) -->
         <div class="more" role="group" aria-label="Every step for slice {i + 1}">
           <div class="more-head">
             <b>Every step</b>
@@ -1710,7 +1710,7 @@
     font-size: 0.8rem;
   }
 
-  /* large in its sheet (decisions 082, 092 and 118): the pictures a fixed share of it, the waveform between a quarter and
+  /* large in its sheet (decisions 082, 092 and 120): the pictures a fixed share of it, the waveform between a quarter and
      a third of the sheet, the slice cards taking the rest */
   .sheet-editor {
     --rail: 22px;
@@ -1856,7 +1856,7 @@
     padding: 0.5rem 0.2rem;
   }
 
-  /* a card's body (decision 118): what it does, step by step; what it might do next; how it is kept, at its foot */
+  /* a card's body (decision 120): what it does, step by step; what it might do next; how it is kept, at its foot */
   .card-body {
     min-height: 100%;
     display: flex;

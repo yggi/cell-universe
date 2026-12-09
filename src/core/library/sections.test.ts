@@ -269,7 +269,7 @@ describe('a tap on the time rail', () => {
   });
 });
 
-describe('a slice’s own edits (decision 118)', () => {
+describe('a slice’s own edits (decision 120)', () => {
   const louder = withOwn(whole, 0, { gain: 6, normalise: true });
   it('are kept by both halves of a chop, by the slice that stays on a merge, and by a trim widened', () => {
     const two = addMark(louder, 1000, 500);

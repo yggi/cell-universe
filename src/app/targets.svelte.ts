@@ -27,10 +27,13 @@ export interface AuditionTarget {
   readonly channel?: number;
   /** A device's voice: where its drums go. */
   readonly voice?: DeviceVoice;
-  /** A device's voice's knobs: its driver's sound parameters on its part (decision 117). */
+  /** A device's voice's knobs: its driver's sound parameters on its part, its patch first, and the controls learned on its channel (decisions 117 and 119). */
   readonly knobs?: readonly DeviceKnob[];
-  /** Sends a device's voice a control change or an NRPN's part, as far as the person's allowance goes; whether it went. */
-  readonly control?: (data: number[]) => boolean;
+  /**
+   * Sends a device's voice its knobs' messages as far as the person's allowance goes, asking first where it says to
+   * (decision 073), `context` opening the question; whether they went.
+   */
+  readonly control?: (messages: readonly number[][], context: string) => Promise<boolean>;
   /** An instrument of cells': the text of the page that takes it. */
   readonly cells?: () => Promise<string>;
   /** The page it is (an instrument's), so a picker links to it. */

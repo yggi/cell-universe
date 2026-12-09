@@ -1,5 +1,5 @@
 // The sample editor's keeping (decision 075) in headless Chromium, run by hand, not by verify (about 30 s): a two-second
-// take imported and opened; the waveform a quarter to a third of the sheet, its one card under it (decision 118); two
+// take imported and opened; the waveform a quarter to a third of the sheet, its one card under it (decision 120); two
 // fingers part on the waveform and it zooms, Fit takes it back; a tap near the time rail's start trims, the trim a step
 // on the card; a low-pass switched on from the card's More and the edit heard, rendered by cells, its playhead shown at
 // once; New in Recipe keeps a page beside it whose recipe has the effect; Overwrite in Recipe replaces the take's recipe, the file as it was; Bounce's red
@@ -93,7 +93,7 @@ try {
   };
   await shot('small');
   await sheet();
-  // the pictures a fixed share of the sheet, the waveform a quarter to a third of it; one card, the whole take (decision 118)
+  // the pictures a fixed share of the sheet, the waveform a quarter to a third of it; one card, the whole take (decision 120)
   const sheetBox = await page.locator('dialog.sheet').boundingBox();
   const waveBox = await wave.boundingBox();
   const share = waveBox.height / sheetBox.height;
@@ -159,7 +159,7 @@ try {
   await page.getByRole('button', { name: 'Under the waveform' }).click();
   await page.getByRole('menuitemradio', { name: /^Spectrogram/ }).click();
 
-  // nothing scrolls in the sheet, and its keeping is in view (decisions 082 and 118)
+  // nothing scrolls in the sheet, and its keeping is in view (decisions 082 and 120)
   check(await page.locator('dialog .body').evaluate((b) => b.scrollHeight <= b.clientHeight + 1), 'the sheet does not scroll');
   check(await page.getByRole('button', { name: 'New', exact: true }).isVisible(), 'New is in view, on the card');
   check(/1 change/.test((await page.locator('dialog header .pill').textContent()) ?? ''), 'the head says one change');

@@ -18,6 +18,7 @@ import {
   type ScorePart,
   type Schema,
 } from '../../core';
+import type { Choice } from '../../core/perform/performance';
 import { fileOf } from '../page-file';
 import { lastPerformance, perform, performancePlan, performancesOf } from '../perform.svelte';
 import { playback } from '../playback.svelte';
@@ -60,7 +61,13 @@ const targetShown = (t: AuditionTarget) => ({
   ...(t.about ? { about: t.about } : {}),
 });
 const performanceShown = (p: Performance) => ({
-  voices: p.voicings.map((v) => ({ part: v.part, to: v.to, ...(v.transpose ? { transpose: v.transpose } : {}), ...(v.knobs ? { knobs: v.knobs } : {}) })),
+  voices: p.voicings.map((v) => ({
+    part: v.part,
+    to: v.to,
+    ...(v.transpose ? { transpose: v.transpose } : {}),
+    ...(v.knobs ? { knobs: v.knobs } : {}),
+    ...(v.chosen ? { chosen: v.chosen } : {}),
+  })),
   transpose: p.transpose,
   tempo: p.tempo,
   swing: p.swing,
@@ -78,18 +85,33 @@ function asked(args: Readonly<Record<string, unknown>>, from: Performance, parts
   };
   let voicings = from.voicings;
   if (args.voices !== undefined) {
-    if (!Array.isArray(args.voices)) throw new Error('voices is a list of { part, to, transpose?, knobs? }.');
+    if (!Array.isArray(args.voices)) throw new Error('voices is a list of { part, to, transpose?, knobs?, chosen? }.');
     voicings = args.voices.map((v: unknown, i) => {
-      const { part, to, transpose, knobs } = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+      const { part, to, transpose, knobs, chosen } = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
       if (!parts.some((p) => p.id === part)) throw new Error(`voices[${i}].part is ${JSON.stringify(part)}: the score’s parts are ${parts.map((p) => p.id).join(', ')}.`);
       if (!list.some((t) => t.id === to))
         throw new Error(`voices[${i}].to is ${JSON.stringify(to)}, which is no voice here: score_parts lists them (${list.map((t) => t.id).join(', ')}).`);
       if (transpose !== undefined && (typeof transpose !== 'number' || !Number.isInteger(transpose) || Math.abs(transpose) > TRANSPOSE_RANGE))
         throw new Error(`voices[${i}].transpose is whole semitones from −${TRANSPOSE_RANGE} to ${TRANSPOSE_RANGE}.`);
       if (knobs !== undefined && (!knobs || typeof knobs !== 'object' || Array.isArray(knobs) || Object.values(knobs).some((x) => typeof x !== 'number' || !(x >= 0 && x <= 1))))
-        throw new Error(`voices[${i}].knobs is a knob's name to a share from 0 to 1, on an instrument of cells (decision 105).`);
+        throw new Error(`voices[${i}].knobs is a knob's name to a share from 0 to 1, on an instrument of cells or a device's voice (decisions 105 and 117).`);
+      if (
+        chosen !== undefined &&
+        (!chosen ||
+          typeof chosen !== 'object' ||
+          Array.isArray(chosen) ||
+          Object.values(chosen).some((x) => !(typeof x === 'number' && Number.isInteger(x)) && typeof x !== 'string'))
+      )
+        throw new Error(`voices[${i}].chosen is a choice's name to the choice as the device labels it, on a device's voice (its patch: 6; decision 119).`);
       const k = knobs as Record<string, number> | undefined;
-      return { part: String(part), to: String(to), ...(transpose ? { transpose } : {}), ...(k && Object.keys(k).length ? { knobs: k } : {}) };
+      const c = chosen as Record<string, Choice> | undefined;
+      return {
+        part: String(part),
+        to: String(to),
+        ...(transpose ? { transpose } : {}),
+        ...(k && Object.keys(k).length ? { knobs: k } : {}),
+        ...(c && Object.keys(c).length ? { chosen: c } : {}),
+      };
     });
   }
   const loop = args.loop === undefined ? from.loop : args.loop === true;
@@ -115,7 +137,13 @@ const how: { readonly [name: string]: Schema } = {
         knobs: {
           type: 'object',
           description:
-            'On an instrument of cells: its knobs, each a share from 0 to 1 by its name (its page’s optional parameters, e.g. cutoff); one left out rests at its default',
+            'On an instrument of cells: its knobs, each a share from 0 to 1 by its name (its page’s optional parameters, e.g. cutoff); one left out rests at its default. On a device’s voice: its driver’s sound parameters swept over a range (e.g. synth2_cutoff)',
+          additionalProperties: true,
+        },
+        chosen: {
+          type: 'object',
+          description:
+            'On a device’s voice: its choices, each the choice as the device labels it by its name, a number where the label is one (synth2_patch: 6, its patch recalled first as it starts)',
           additionalProperties: true,
         },
       },

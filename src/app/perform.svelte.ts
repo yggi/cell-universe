@@ -243,8 +243,12 @@ interface LiveTake {
 let live: {
   readonly key: string;
   readonly piece: LivePiece;
-  rebuild(p: Performance): string | null;
+  rebuild(p: Performance): { readonly text: string; readonly lap: number } | null;
   line(voicing: number): string | undefined;
+  /** Every part it plays is of cells, in the live piece: nothing else was laid from the score. */
+  readonly alone: boolean;
+  readonly lap: number;
+  readonly title: string;
   readonly take: LiveTake;
 } | null = null;
 
@@ -267,11 +271,39 @@ export async function turnLive(key: string, p: Performance, voicing: number, kno
       return true;
     }
   }
-  const text = now.rebuild(p);
-  if (text === null) return false;
+  const text = now.rebuild(p)?.text;
+  if (text === undefined) return false;
   const l = await now.piece.load(text);
   if (l.ok) take.moves.push({ frame: l.frame, load: text, knob, value, voicing });
   return l.ok;
+}
+
+/**
+ * A score changed while its performance plays live (a drum pattern's steps, decision 118): the piece written anew from it
+ * and swapped in on its beat, as a knob a load moves; false where it can't be (a part on a device or this browser, laid
+ * from the score as it was, or a new length), and it plays again as changed. The load is kept in the take.
+ */
+export async function reloadLive(key: string, file: MidiFile, p: Performance): Promise<boolean> {
+  const now = live;
+  if (!now || now.key !== key || !now.alone) return false;
+  const q = followed(file, p);
+  const { out, cellsVoices } = await voicesOf(file, q);
+  if (out.length || cellsVoices.problems.length || live !== now) return false;
+  const r = livePiece(file, q, cellsVoices, now.title);
+  if ('problem' in r || r.lap !== now.lap) return false;
+  const l = await now.piece.load(r.text);
+  if (!l.ok) return false;
+  now.take.take.moves.push({ frame: l.frame, load: r.text });
+  // (a knob turned after it rebuilt from this score)
+  if (live === now)
+    live = {
+      ...now,
+      rebuild: (next) => {
+        const b = livePiece(file, { ...q, voicings: next.voicings }, cellsVoices, now.title);
+        return 'problem' in b ? null : b;
+      },
+    };
+  return true;
 }
 
 /** What a take was heard as: the score, its voices, and the recordings its kit plays. */
@@ -418,15 +450,19 @@ export async function renderTake(): Promise<string | undefined> {
   return at;
 }
 
-/** A performance's knobs on devices' voices sent (decision 117); the voices whose messages the person's allowance refused. */
-export function setDeviceKnobs(p: Performance, used: readonly AuditionTarget[]): string[] {
-  const refused = new Set<string>();
+/**
+ * A performance's knobs on devices' voices sent as it starts (decisions 117 and 119), each voice's patch recalled first,
+ * asked where the person's allowance says to; the voices whose messages didn't go.
+ */
+export async function sendDeviceKnobs(p: Performance, used: readonly AuditionTarget[], title: string): Promise<string[]> {
+  const refused: string[] = [];
   for (const v of p.voicings) {
     const t = used.find((u) => u.id === v.to);
-    if (t?.kind !== 'midi' || !t.knobs?.length || !v.knobs || !t.channel || !t.control) continue;
-    for (const m of knobMessages(t.knobs, v.knobs, t.channel)) if (!t.control(m)) refused.add(`${t.group} ${t.label}`);
+    if (t?.kind !== 'midi' || !t.knobs?.length || (!v.knobs && !v.chosen) || !t.channel || !t.control) continue;
+    const messages = knobMessages(t.knobs, v.knobs, t.channel, v.chosen);
+    if (messages.length && !(await t.control(messages, `${title} starts with ${t.label}’s sound as it was kept.`))) refused.push(`${t.group} ${t.label}`);
   }
-  return [...refused];
+  return refused;
 }
 
 /** Whether a performance plays live now, by its key. */
@@ -437,6 +473,9 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
   const p = followed(file, performed);
   const { out, used, cellsVoices } = await voicesOf(file, p);
   if (!used.length) throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
+  // a device's voice's patch and knobs set before it begins (decisions 117 and 119), asked first where that is the rule
+  const refused = await sendDeviceKnobs(p, used, said.title);
+  if (refused.length) notify(`Not sent: ${refused.join(', ')}’s patch and knobs. It plays on with the sound the device has.`, 'warn');
   playback.prepare(said.key);
   let piece: LivePiece | null = null;
   let recording: OutputRecording | null = null;
@@ -463,8 +502,11 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
         line: (v) => lines.get(v),
         rebuild: (next) => {
           const r = livePiece(file, { ...p, voicings: next.voicings }, liveVoices, said.title);
-          return 'problem' in r ? null : r.text;
+          return 'problem' in r ? null : r;
         },
+        alone: !out.length,
+        lap: written.lap,
+        title: said.title,
         take: { take: { text: written.text, rate: it.rate, chunk: LIVE_CHUNK, moves: [] }, waits: [], recording, from: recordedFrom },
       };
       recording = null;
@@ -487,9 +529,6 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
       pages: cellsVoices.pages,
       sounds: cellsVoices.sounds,
     };
-    // a device's voice's knobs set as the performance begins (decision 117), each as its driver documents it
-    const refused = setDeviceKnobs(p, used);
-    if (refused.length) notify(`Not sent, past what Settings → Acting on devices allows: ${refused.join(', ')}’s knobs.`, 'warn');
     const playing = playParts(
       out,
       { ...said, kind: 'performance', through: where(used), loop: p.loop },

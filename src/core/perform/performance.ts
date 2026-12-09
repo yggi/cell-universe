@@ -12,7 +12,18 @@ export interface Voicing {
   readonly transpose?: number;
   /** An instrument of cells' knobs (decision 105), each a share from 0 to 1 by its name; one left out rests at the instrument's default. */
   readonly knobs?: Readonly<Record<string, number>>;
+  /**
+   * A device's voice's choices (decision 119): each by its name, the choice as the device labels it, a number where the
+   * label is one (a Circuit Tracks' patch `6`), else its words; one left out is left as the device has it.
+   */
+  readonly chosen?: Readonly<Record<string, Choice>>;
 }
+
+/** A choice as its device labels it: a number where the label is one. */
+export type Choice = number | string;
+
+/** A choice's label as a voicing keeps it: `6`, not `"6"`. */
+export const choiceOf = (label: string): Choice => (/^\d+$/.test(label) ? Number(label) : label);
 
 export interface Performance {
   readonly voicings: readonly Voicing[];
@@ -45,6 +56,18 @@ function knobsOf(v: unknown): Readonly<Record<string, number>> | undefined {
 }
 const shareOf = (x: number) => Math.round(Math.max(0, Math.min(1, x)) * 1000) / 1000;
 
+/** A voice's choices from a page: each a word and a label (a whole number, or words up to 64 characters); none, none. */
+function chosenOf(v: unknown): Readonly<Record<string, Choice>> | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const out: Record<string, Choice> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+    if (!/^[A-Za-z]\w*$/.test(k)) continue;
+    if (typeof x === 'number' && Number.isInteger(x)) out[k] = x;
+    else if (typeof x === 'string' && x.trim() && x.length <= 64) out[k] = choiceOf(x.trim());
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export const plainPerformance = (voicings: readonly Voicing[] = []): Performance => ({ voicings, transpose: 0, tempo: 1, swing: 0.5, loop: false });
 
 /** A performance from a page's `parameters`; what isn't one passed by, every number kept in its range. */
@@ -54,11 +77,12 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>): Performa
   const voicings: Voicing[] = [];
   for (const v of voices) {
     if (!v || typeof v !== 'object') continue;
-    const { part, to, transpose, knobs } = v as Record<string, unknown>;
+    const { part, to, transpose, knobs, chosen } = v as Record<string, unknown>;
     if (typeof part !== 'string' || !/^\d+:\d+$/.test(part) || typeof to !== 'string' || !to) continue;
     const t = clampInt(transpose, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0);
     const k = knobsOf(knobs);
-    voicings.push({ part, to, ...(t ? { transpose: t } : {}), ...(k ? { knobs: k } : {}) });
+    const c = chosenOf(chosen);
+    voicings.push({ part, to, ...(t ? { transpose: t } : {}), ...(k ? { knobs: k } : {}), ...(c ? { chosen: c } : {}) });
   }
   return {
     voicings,
@@ -89,6 +113,7 @@ export function performanceFrontmatter(title: string, added: string, score: stri
         to: v.to,
         ...(v.transpose ? { transpose: v.transpose } : {}),
         ...(v.knobs && Object.keys(v.knobs).length ? { knobs: Object.fromEntries(Object.entries(v.knobs).map(([k, x]) => [k, shareOf(x)])) } : {}),
+        ...(v.chosen && Object.keys(v.chosen).length ? { chosen: { ...v.chosen } } : {}),
       })),
     },
   };

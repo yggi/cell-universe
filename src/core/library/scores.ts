@@ -1,6 +1,7 @@
 /** Scores brought into the library: a MIDI file kept as it is, beside a page that records what it holds. */
 
-import { writePage } from '../format/page';
+import { readPage, writePage } from '../format/page';
+import { attachmentPath } from '../format/library';
 import type { YamlValue } from '../format/yaml';
 import { freeName, slug, type LibraryFile, type Sha256, pageHash } from '../format/names';
 import { midiFacts, readMidi } from '../midi/smf';
@@ -81,4 +82,25 @@ export async function madeScorePages(o: {
       { path: `${name}.md`, data: writePage({ frontmatter, body: `\n${o.about}\n` }) },
     ],
   };
+}
+
+/**
+ * A score's MIDI file written anew in place (a drum pattern's steps, decision 118): the file at its attachment, and its
+ * page's `hash` and facts as the new file reads; every other key and its prose kept.
+ */
+export async function rewrittenScore(
+  page: { readonly name: string; readonly attachment: string },
+  original: string,
+  bytes: Uint8Array,
+  sha256: Sha256,
+): Promise<readonly LibraryFile[] | { readonly problem: string }> {
+  const midi = readMidi(bytes);
+  if ('problem' in midi) return midi;
+  const read = readPage(original);
+  if ('problems' in read) return { problem: `${page.name}: ${read.problems[0]!.message}` };
+  const frontmatter: { [key: string]: YamlValue } = { ...read.frontmatter, hash: await pageHash(sha256, bytes), ...midiFacts(midi) };
+  return [
+    { path: attachmentPath(page.name, page.attachment), data: bytes },
+    { path: `${page.name}.md`, data: writePage({ frontmatter, body: read.body }) },
+  ];
 }

@@ -6,7 +6,7 @@
  * (silent at an edge is a fade), and points between them, free in time; the overall gain lifts them all. A tap on the
  * level rail fades in or out near a slice's ends and ducks in between; a point that changes nothing is let go.
  * What they make is a recipe's trim, fades and envelope when one section is on, and a slice's recipe per on section when
- * more are; the format is the recipe's as it was. Each section carries what its slice does on top (decision 118): its
+ * more are; the format is the recipe's as it was. Each section carries what its slice does on top (decision 120): its
  * gain, reverse, normalise, effect and fade curves, kept by both halves of a chop and by the slice that stays on a merge.
  */
 
@@ -17,7 +17,7 @@ import { envelopeAt, shaped } from '../audio/render';
 export const SILENT = -Infinity;
 
 /**
- * What a slice does on top of its stretch and its hull (decision 118): a recipe's own edits (gain, reverse, normalise,
+ * What a slice does on top of its stretch and its hull (decision 120): a recipe's own edits (gain, reverse, normalise,
  * effect, fade curves) and a de-click, its least fade in and out, frames.
  */
 export interface SliceOwn extends Omit<Recipe, 'start' | 'end' | 'fadeIn' | 'fadeOut' | 'envelope' | 'channels' | 'pan'> {

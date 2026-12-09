@@ -43,7 +43,7 @@
     onchoose,
   }: {
     g: Geometry;
-    /** Each slice as the hull makes it, s, with its own gain and fade curves where it has them (decision 118). */
+    /** Each slice as the hull makes it, s, with its own gain and fade curves where it has them (decision 120). */
     slices: readonly {
       readonly from: number;
       readonly to: number;

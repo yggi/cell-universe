@@ -268,7 +268,7 @@ try {
   await page.waitForTimeout(500);
   const box = await wave.boundingBox();
   const startField = page.getByLabel('Start ms', { exact: true });
-  // the trim a step on the take's card, its fields unfolded by a tap (decision 118); none yet, it starts at 0
+  // the trim a step on the take's card, its fields unfolded by a tap (decision 120); none yet, it starts at 0
   const trimStep = page.locator('.editor .card .fold').filter({ hasText: 'Trim' });
   const startNow = async () => {
     if (!(await trimStep.count())) return 0;

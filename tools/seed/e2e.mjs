@@ -122,7 +122,7 @@ try {
   await page.waitForURL(/#\/scores\/scores\/arpeggio-over-chords/, { timeout: 10000 }).catch(() => fail.push(`the result not opened as a score: ${page.url()}`));
   await shot(page, '5-saved');
 
-  step('the arpeggio written in cells over the chords, run in cells’ worker');
+  step('the arpeggio written in cells over the chords, run in cells’ worker, played on the FM piano');
   await page.goto(`http://localhost:${port}/#/processors/processors/seed/arpeggio-in-cells`);
   await page
     .locator('section.processor .roll')
@@ -142,6 +142,16 @@ try {
     .catch(() => '');
   if (!/\b(1[0-9]{2}|[4-9][0-9]) notes/.test(inCells ?? '')) fail.push(`the cells arpeggio gave few notes: ${inCells}`);
   await shot(page, '5b-arpeggio-in-cells');
+  // an arpeggiator on a piano (#158): the arpeggio in cells over the chords, played live on the seed's FM piano
+  {
+    const perform = page.locator('section[aria-label="Perform"]');
+    await perform.getByLabel('on', { exact: true }).first().selectOption({ label: 'FM piano' });
+    const before = await page.evaluate(() => window.__live);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('the arpeggio not played on the FM piano'));
+    await page.waitForTimeout(800);
+    await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
+  }
 
   step('the seed’s saw bass and kit auditioned');
   for (const [name, play] of [
@@ -165,6 +175,65 @@ try {
       );
     await shot(page, `6-cells-${name}`);
     await section.getByRole('button', { name: play, exact: true }).click(); // stop
+  }
+
+  step('a drum score as steps on the seed kit: steps struck as it plays live, heard where struck with no new start, saved as a pattern of my own (decision 118)');
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/drums-breakbeat`);
+    const steps = page.locator('section[aria-label="Steps"]');
+    await steps.waitFor({ timeout: 10000 }).catch(() => fail.push('the breakbeat has no steps'));
+    const rows = await steps.getByRole('group').evaluateAll((all) => all.map((g) => `${g.getAttribute('aria-label')} ${g.querySelectorAll('button').length}`));
+    if (rows.length !== 9 || !rows.every((r) => r.endsWith(' 32'))) fail.push(`the breakbeat's steps: ${JSON.stringify(rows)}`);
+    const struck = await steps.getByRole('group', { name: 'Kick' }).getByRole('button', { pressed: true }).count();
+    if (struck !== 7) fail.push(`the breakbeat's kick struck ${struck} times`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    const on = await perform.getByLabel('on', { exact: true }).evaluateAll((all) => all.map((s) => s.selectedOptions[0]?.textContent));
+    if (on.join('|') !== 'Seed kit · drums') fail.push(`the breakbeat is on ${JSON.stringify(on)}`);
+    await perform.getByRole('button', { name: 'Loop' }).click();
+    // recorded as a take (decision 116), so what played live is set against its moves rendered headless: the steps
+    // struck as it plays are loads among them, heard where they were struck
+    const live0 = await page.evaluate(() => window.__live);
+    await perform.getByRole('button', { name: 'Play and record a take' }).click();
+    await page.waitForFunction((n) => window.__live > n, live0, { timeout: 30000 }).catch(() => fail.push('the breakbeat not played live'));
+    await page.waitForTimeout(1500);
+    const started = await page.evaluate(() => window.__live);
+    const now = await steps.locator('.step.now').count();
+    if (now !== 9) fail.push(`the step heard now is not shown: ${now} cells`);
+    await steps.getByRole('button', { name: 'Cowbell, step 3', exact: true }).click();
+    await page.waitForTimeout(700);
+    await steps.getByRole('button', { name: 'Clap, step 13', exact: true }).click();
+    await page.waitForTimeout(2500);
+    if ((await page.evaluate(() => window.__live)) !== started) fail.push('a step struck started the breakbeat again');
+    await shot(page, '6a-steps');
+    await perform.getByRole('button', { name: 'Stop' }).click();
+    const take = perform.locator('.take');
+    await take.waitFor({ timeout: 30000 }).catch(() => fail.push('the breakbeat’s take was not kept'));
+    const moves = Number((/(\d+) moves/.exec((await take.textContent().catch(() => '')) ?? '') ?? [])[1]);
+    if (moves !== 2) fail.push(`the breakbeat's take kept ${moves} moves, not its two steps`);
+    await take
+      .getByRole('button', { name: 'Render its moves headless' })
+      .click({ timeout: 5000 })
+      .catch(() => {});
+    const apart = take.getByLabel('The take against its render');
+    await apart.waitFor({ timeout: 120000 }).catch(() => fail.push('the breakbeat’s take not rendered headless'));
+    const db = Number(await apart.getAttribute('data-db').catch(() => 'NaN'));
+    const late = Number(await take.getAttribute('data-late'));
+    console.log(
+      `  (the steps struck as it played, against them rendered headless: ${db === -Infinity ? 'sample for sample the same' : `${db.toFixed(1)} dB`}, ${late} late quanta)`,
+    );
+    if (!(db <= -60) && late === 0) fail.push(`the breakbeat's take is ${db} dB from its steps rendered headless`);
+    await steps.getByRole('button', { name: 'Save as a pattern of my own' }).click();
+    await page.waitForURL(/#\/scores\/scores\/patterns\//, { timeout: 10000 }).catch(() => fail.push(`the pattern not opened: ${page.url()}`));
+    const mine = page.locator('section[aria-label="Steps"]');
+    await mine.waitFor({ timeout: 10000 }).catch(() => fail.push('the pattern has no steps'));
+    if (!(await mine.getByRole('button', { name: 'Cowbell, step 3', exact: true, pressed: true }).count())) fail.push('the pattern lost its cowbell');
+    // the person's own pattern saved in place, an Undo away
+    await mine.getByRole('button', { name: 'Kick, step 1', exact: true }).click();
+    await mine.getByRole('button', { name: 'Save steps' }).click();
+    await page.waitForTimeout(800);
+    await page.reload();
+    await mine.waitFor({ timeout: 10000 });
+    if (await mine.getByRole('button', { name: 'Kick, step 1', exact: true, pressed: true }).count()) fail.push('the pattern’s steps not saved in place');
   }
 
   step('the band performed: each part on its voices, a voice added, transposed, looped, kept as a performance (decision 069)');
@@ -413,7 +482,9 @@ try {
     await audition.getByRole('button', { name, exact: true }).click(); // stop
   }
 
-  step('a performance’s knobs on the Circuit Tracks’ Synth 2: added, turned, sent as its maker documents them, one a sixteenth (decision 117)');
+  step(
+    'a performance’s knobs on the Circuit Tracks’ Synth 2: added, turned, sent as its maker documents them, one a sixteenth; its patch picked and recalled as it starts (decisions 117 and 119)',
+  );
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
     const perform = page.locator('section[aria-label="Perform"]');
@@ -423,8 +494,10 @@ try {
     await adder.waitFor({ timeout: 5000 }).catch(() => fail.push('no knob of Synth 2 offered on its voice'));
     const offered = await adder.locator('option').allTextContents();
     if (offered.length < 3) fail.push(`Synth 2's knobs offered: ${JSON.stringify(offered)}`);
-    const name = offered[1];
-    await adder.selectOption({ index: 1 });
+    // (its patch first, decision 119; then its knobs)
+    if (offered[1] !== 'patch') fail.push(`Synth 2's first knob offered is ${offered[1]}, not its patch`);
+    const name = 'Interpolate';
+    await adder.selectOption({ label: name });
     const slider = perform.getByRole('slider', { name: `Channel 2: ${name}` });
     await slider.waitFor({ timeout: 5000 }).catch(() => fail.push(`no slider for ${name} on Channel 2`));
     const before = await page.evaluate(() => window.__sent.length);
@@ -439,7 +512,38 @@ try {
     if (!values.length || values.length > 3 || values.at(-1) === 0) fail.push(`${name}: eleven turns sent as ${JSON.stringify(values)}`);
     await perform.getByRole('button', { name: `Take ${name} off Channel 2's voice` }).click();
     if (await slider.isVisible().catch(() => false)) fail.push(`${name} not taken off`);
+    // its patch (decision 119): picked, a program change on its channel, and recalled as it starts, before its knobs
+    await adder.selectOption({ label: 'patch' });
+    const patch = perform.getByLabel('Channel 2: patch', { exact: true });
+    await patch.waitFor({ timeout: 5000 }).catch(() => fail.push('no patch on Synth 2’s voice'));
+    const picked = await page.evaluate(() => window.__sent.length);
+    await patch.selectOption({ label: '6' });
+    await page.waitForTimeout(300);
+    const programs = (await page.evaluate((n) => window.__sent.slice(n), picked)).filter((b) => (b[0] & 0xf0) === 0xc0);
+    if (JSON.stringify(programs) !== '[[193,5]]') fail.push(`patch 6 sent as ${JSON.stringify(programs)}`);
+    await adder.selectOption({ label: name });
+    const started = await page.evaluate(() => window.__sent.length);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForTimeout(1500);
+    const first = (await page.evaluate((n) => window.__sent.slice(n), started)).filter((b) => (b[0] & 0x0f) === 1 && (b[0] & 0xf0) !== 0x90 && (b[0] & 0xf0) !== 0x80);
+    if (JSON.stringify(first[0]) !== '[193,5]' || (first[1]?.[0] ?? 0) !== 0xb1) fail.push(`Synth 2 began with ${JSON.stringify(first.slice(0, 3))}`);
+    await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
     await shot(page, '7b-device-knob');
+    // kept, its patch written as the device labels it, read back after a reload
+    await perform.getByLabel('The performance’s title').or(perform.getByLabel("The performance's title")).fill('Band on Synth 2');
+    await perform.getByRole('button', { name: 'Keep this performance' }).click();
+    await page.waitForURL(/#\/processors\/processors\/performances\/band-on-synth-2/, { timeout: 10000 }).catch(() => fail.push(`the performance not opened: ${page.url()}`));
+    const text = await page.evaluate(async () => {
+      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+      for (const d of ['processors', 'performances']) dir = await dir.getDirectoryHandle(d);
+      return (await (await dir.getFileHandle('band-on-synth-2.md')).getFile()).text();
+    });
+    if (!/chosen:\s*\n\s*synth2_patch: 6\n/.test(text))
+      fail.push(`the performance's page keeps its patch as ${JSON.stringify(text.match(/chosen[^]*?\n\s*\w+:.*\n/)?.[0] ?? text.slice(0, 600))}`);
+    await page.reload();
+    const keptPatch = page.locator('section[aria-label="Perform"]').getByLabel('Channel 2: patch', { exact: true });
+    await keptPatch.waitFor({ timeout: 10000 }).catch(() => fail.push('the kept performance has no patch'));
+    if ((await keptPatch.inputValue().catch(() => '')) !== '6') fail.push(`the kept patch reads ${await keptPatch.inputValue().catch(() => '')}`);
   }
 } finally {
   await browser.close();
