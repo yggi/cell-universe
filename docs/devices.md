@@ -88,11 +88,15 @@ Each driver names its maker's page for the device (`support`): Korg's downloads 
 
 ## Extensions
 
-### Zoom MultiStomp (MS-50G, MS-60B, MS-70CDR, the MS+ pedals)
+### Zoom MultiStomp (MS-50G, MS-60B, MS-70CDR; the MS+ pedals a family of their own)
 
-- **Prior art:** g200kg's zoom-ms-utility, a Web MIDI patch editor, with protocol notes in its `midimessage.md` [searched: [repository](https://github.com/g200kg/zoom-ms-utility)]; a newer community editor for MS and MS+ [searched].
-- **Engine:** Zoom MS effects, shared across the models.
-- **First capability:** `PatchBank`, by what the editors already do.
+- **Hierarchy:** a hardware family `zoom-ms`, its models by identity byte, a stock line per model, community firmware a line on a stock release ([decision 126](decisions/126-a-hardware-family-its-models-and-the-firmware-on-them.md)); the owner runs an original MS-70CDR.
+- **MS-70CDR jacks:** "Standard monaural phone jack x 2" in and out, "Use the MONO jack for a mono connection", powered on by a cable in the L input; USB "Firmware update", entered by both cursor keys held while USB is plugged in [read: Zoom's MS-70CDR operation manual, zoomcorp.com/media/documents/MS-70CDR_operationManual_English.pdf, 2026-12-09].
+- **MIDI:** Zoom documents none on the originals; the community's, by experiment: the inquiry answered `F0 7E 00 06 02 52 <model> 00 00 00 <version ASCII> F7`, model `58` MS-50G, `5F` MS-60B, `61` MS-70CDR; program change 0–49; CC 74 the tuner; SysEx `F0 52 00 <model>`: `33` current program, `50`/`51` editor mode, `29` edit buffer requested, `28` sent, `31` a parameter, `32 01 00 00 pp …` a forced store, `07` patch count and size (50 of 122 bytes at 2.x; 146 at 1.00) [read in docs: g200kg/zoom-ms-utility `midimessage.md`, shooking/ZoomPedalFun wiki "De re MS 70 CDR", thammer/zoom-explorer README, 2026-12-09]; its port's name not found; nothing yet run on the owner's unit (cell-universe#60).
+- **Firmware:** Zoom's 2.x added effects, 2.10 on its support page [searched]; Zoom Firmware Editor rewrites Zoom's Windows updaters to add, remove or swap `ZDL` effects on all three [read: Barsik-Barbosik/Zoom-Firmware-Editor README, 2026-12-09].
+- **Prior art:** g200kg's zoom-ms-utility, a Web MIDI patch editor; zoom-explorer for the MS+ pedals.
+- **MS+:** program change by USB MIDI on a receive channel, documented [read: MS-70CDR+ operation manual; MS-50G+ v1.30 supplement, 2026-12-09].
+- **First capability:** its jacks for setups, its identity and program change (cell-universe#207); `PatchBank` once a write is covered by decision 004.
 
 ### Generic: any MIDI device
 

@@ -186,7 +186,8 @@
         data: {
           state,
           signal: w.signal,
-          label: proposed.includes(w.key) ? 'found' : '',
+          // how its channels meet where it isn't each to its own (cell-universe#204), or what is wrong with them
+          label: proposed.includes(w.key) ? 'found' : w.channels?.problem ? `⚠ ${w.channels.words}` : (w.channels?.words ?? ''),
           proposed: proposed.includes(w.key),
           flowing: state === 'verified' || checking === w.key || (ticking && clocked.includes(w.key)),
           clock: clocked.includes(w.key),

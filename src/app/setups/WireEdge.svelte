@@ -4,7 +4,7 @@
   // being checked. A USB cable is one line with no arrow, its streams going both ways (cell-universe#80). A wire that
   // carries the setup's clock glows (decision 080). A wire an evaluation found and the setup lacks is dashed in the
   // accent, its label `found` (decision 109).
-  import { BaseEdge, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
+  import { BaseEdge, EdgeLabel, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
 
   type Data = {
     state: string;
@@ -41,8 +41,9 @@
         <animateMotion dur={data.signal === 'audio' ? '1.4s' : '1s'} repeatCount="indefinite" path={drawn[0]} />
       </circle>
     {/if}
-    {#if data.label}<text x={drawn[1]} y={drawn[2] - 5} text-anchor="middle">{data.label}</text>{/if}
   </g>
+  <!-- above every wire, so a label stays read where wires cross (a route's channels, cell-universe#204) -->
+  {#if data.label}<EdgeLabel x={drawn[1]} y={drawn[2] - 8} class="wire-label {data.state}{data.proposed ? ' proposed' : ''}">{data.label}</EdgeLabel>{/if}
 {/if}
 
 <style>
@@ -82,22 +83,26 @@
     stroke-dasharray: 7 5;
     opacity: 0.85;
   }
-  .wire.proposed text {
-    fill: var(--accent);
-  }
+
   .pulse {
     fill: var(--accent);
   }
-  text {
+  :global(.wire-label) {
     font-family: var(--mono);
     font-size: 9px;
-    fill: var(--soft);
-    paint-order: stroke;
-    stroke: var(--bg);
-    stroke-width: 3px;
-    pointer-events: none;
+    color: var(--soft);
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+    padding: 0 3px;
+    border-radius: 3px;
+    pointer-events: none !important;
+    white-space: nowrap;
+    /* above a chosen wire too, which the graph lifts */
+    z-index: 5000 !important;
   }
-  .wire.failed text {
-    fill: var(--warn);
+  :global(.wire-label.proposed) {
+    color: var(--accent);
+  }
+  :global(.wire-label.failed) {
+    color: var(--warn);
   }
 </style>

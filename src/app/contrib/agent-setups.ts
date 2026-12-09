@@ -18,6 +18,8 @@ import {
   stateOf,
   loadWords,
   crossingOf,
+  routeChannelsOf,
+  type YamlValue,
   type PatchRoute,
   type Route,
   type SetupPage,
@@ -126,6 +128,8 @@ const setupRead: AgentTool = {
         state: stateOf(w, plugged, check),
         ...(check ? { checked: check.detail } : {}),
         ...(setups.findings[w.key] ? { finding: setups.findings[w.key] } : {}),
+        ...(w.channels?.words ? { channels: w.channels.words } : {}),
+        ...(w.channels?.problem ? { channelsProblem: w.channels.problem } : {}),
         ...(w.route?.note ? { note: w.route.note } : {}),
       };
     });
@@ -302,6 +306,13 @@ const setupAddRoute: AgentTool = {
       signal: { type: 'string', enum: ['audio', 'midi', 'clock'] },
       out: { type: 'string', description: 'The jack it leaves on `from`, by its id or label; the first that carries the signal if not said' },
       in: { type: 'string', description: 'The jack it enters on `to`' },
+      channels: {
+        type: 'object',
+        description:
+          'Audio only: which channels it takes, each from 1, where not all (a stereo input split into two mono inputs: in [1] or [2]). Several out into one in are summed; one out into several in is the same signal on each.',
+        properties: { out: { type: 'array', items: { type: 'integer', minimum: 1 } }, in: { type: 'array', items: { type: 'integer', minimum: 1 } } },
+        additionalProperties: false,
+      },
       note: { type: 'string', description: 'What it is for, in words' },
     },
     required: ['setup', 'from', 'to', 'signal'],
@@ -350,6 +361,8 @@ const setupAddRoute: AgentTool = {
       const port = at === computer ? computer.ports?.[a.jack.id] : undefined;
       return port ? { node: port.device, jack: port.jack } : { node: id, jack: a.jack.id };
     };
+    const channels = signal === 'audio' ? routeChannelsOf(args.channels as YamlValue | undefined) : undefined;
+    if (args.channels !== undefined && !channels) throw new Error('`channels` is `out` and `in`, each a list of channels from 1.');
     const a = endFor(from, args.out, 'out');
     const b = endFor(to, args.in, 'in');
     if (a.node === b.node) throw new Error('A route goes from one device to another.');
@@ -359,10 +372,19 @@ const setupAddRoute: AgentTool = {
       signal,
       ...(a.jack ? { out: a.jack } : {}),
       ...(b.jack ? { in: b.jack } : {}),
+      ...(channels ? { channels } : {}),
       ...(typeof args.note === 'string' && args.note.trim() ? { note: args.note.trim() } : {}),
     };
     if (
-      page.routes.some((r) => r.from === route.from && r.to === route.to && r.signal === route.signal && (r.out ?? '') === (route.out ?? '') && (r.in ?? '') === (route.in ?? ''))
+      page.routes.some(
+        (r) =>
+          r.from === route.from &&
+          r.to === route.to &&
+          r.signal === route.signal &&
+          (r.out ?? '') === (route.out ?? '') &&
+          (r.in ?? '') === (route.in ?? '') &&
+          JSON.stringify(r.channels ?? null) === JSON.stringify(route.channels ?? null),
+      )
     )
       return said(`${page.title} has that route already.`, {});
     return edited(page, setups.routeAdded(page, route), 'The agent is adding a route…', { route });

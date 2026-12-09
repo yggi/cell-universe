@@ -10,6 +10,7 @@ import { speaksMidi } from '../devices/audio';
 import type { Driver } from '../devices/driver';
 import { COMPUTER_JACKS, anchorFor, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Anchor, type Jack } from '../devices/jacks';
 import { LOCAL_DRIVER, isOwnInterface } from '../devices/local';
+import { channelPlan, type ChannelPlan } from './channels';
 import type { YamlValue } from '../format/yaml';
 
 /** How a wire is carried: over USB between the computer and a device, else a cable the person declared. */
@@ -31,6 +32,8 @@ export interface Wire {
   readonly route?: Route;
   /** Where an end is one of the computer's own audio interfaces: its device page (cell-universe#80). */
   readonly port?: string;
+  /** An audio cable's channels as they meet (cell-universe#204), where its ends' channels are known. */
+  readonly channels?: ChannelPlan;
 }
 
 /** A node: the computer, or a device by its page; its jacks, and their streams as anchors for its wires. */
@@ -205,15 +208,29 @@ export function graphOf(
     const a = anchorFor(fits, signal, direction, words);
     return { node: n, ...(a ? { key: a.key } : {}) };
   };
+  // the stream an end anchors to, by its node's anchors (the computer's, an interface's among them)
+  const streamOf = (e: { node: string; key?: string }) => (e.key ? nodes.find((x) => x.id === e.node)?.anchors.find((x) => x.key === e.key)?.stream : undefined);
   for (const route of setup.routes) {
     const a = endOf(route.from, route.signal, 'out', route.out);
     const b = endOf(route.to, route.signal, 'in', route.in);
     if (a.node === b.node) continue;
     const wire = { from: a.node, to: b.node, signal: route.signal, via: 'cable' as const };
-    const key = `${wireKey(wire)}:${a.key ?? '?'}>${b.key ?? '?'}`;
+    // two cables between the same jacks are told apart by the channels they take (a stereo input split)
+    const taken = route.channels ? `:${route.channels.out?.join('+') ?? '*'}>${route.channels.in?.join('+') ?? '*'}` : '';
+    const key = `${wireKey(wire)}:${a.key ?? '?'}>${b.key ?? '?'}${taken}`;
     const port = a.port ?? b.port;
+    const channels = route.signal === 'audio' ? channelPlan(streamOf(a), streamOf(b), route.channels) : undefined;
     if (!wires.some((w) => w.key === key))
-      wires.push({ ...wire, key, route, cable: key, ...(a.key ? { out: a.key } : {}), ...(b.key ? { in: b.key } : {}), ...(port ? { port } : {}) });
+      wires.push({
+        ...wire,
+        key,
+        route,
+        cable: key,
+        ...(a.key ? { out: a.key } : {}),
+        ...(b.key ? { in: b.key } : {}),
+        ...(port ? { port } : {}),
+        ...(channels ? { channels } : {}),
+      });
   }
   return { nodes, wires };
 }
@@ -348,6 +365,7 @@ export function setupFrontmatter(
       signal: r.signal,
       ...(r.out ? { out: r.out } : {}),
       ...(r.in ? { in: r.in } : {}),
+      ...(r.channels ? { channels: { ...(r.channels.out ? { out: [...r.channels.out] } : {}), ...(r.channels.in ? { in: [...r.channels.in] } : {}) } } : {}),
       ...(r.note ? { note: r.note } : {}),
     })),
     ...(setup.places?.length ? { places: setup.places.map((p) => ({ node: end(p.node), x: Math.round(p.x), y: Math.round(p.y) })) } : {}),

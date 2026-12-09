@@ -163,6 +163,17 @@ try {
   const moded = await studio();
   expect(moded.includes('jack: midi-thru') && moded.includes('device: "[[devices/circuit-tracks]]"'), `the mode written:\n${moded}`);
 
+  step("the headphones route takes its left channel into both of the Scarlett's inputs: written as `channels`, said on the wire (cell-universe#204)");
+  await phones.getByLabel('Which channels it takes').selectOption({ label: 'L → L R, the same on each' });
+  for (let t = Date.now(); !(await studio()).includes('channels:');) {
+    if (Date.now() - t > 10000) throw new Error('the channels never written');
+    await page.waitForTimeout(100);
+  }
+  const chosen = await studio();
+  expect(/channels:\s+out: \[1\]/.test(chosen), `the channels written:\n${chosen}`);
+  await page.locator('.svelte-flow__edge-label', { hasText: 'L → L R' }).first().waitFor({ timeout: 10000 });
+  await shot(page, '5-channels');
+
   const text = await studio();
   expect(
     text.includes('kind: setup') && text.includes('from: "[[devices/circuit-tracks]]"') && text.includes('in: inputs 1/2') && text.includes('out: Headphones'),
