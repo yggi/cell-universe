@@ -24,10 +24,12 @@ export const CELLS: Adapter = {
 export const CELLS_TAG = 'v0.35.2';
 
 /**
- * What package.json installs: the tag, or a commit past it whose seed and examples are the tag's. Now yggi/cells#1097's
- * merge, v0.35.2 and the host shell hearing a host's recordings, untagged yet.
+ * What package.json installs: the tag, or a commit past it. Now yggi/cells#1115's merge, untagged yet: v0.35.2, the host
+ * shell hearing a host's recordings (#1097), a MIDI voice's programs and controllers (#1106), the keys held as `&held`
+ * (#1107) and keys pressed into an instrument on the live player (#1115); its examples gain `midi-knobs`, its fragments
+ * `held_arp`.
  */
-export const CELLS_PIN = 'a3b4d51fd2d66b4e8c69347b478cfd911ad3f96d';
+export const CELLS_PIN = 'e4fd566ff0d753f9cd79c78e2ee98128bc70c418';
 
 /** A cells repository's address, `github:yggi/cells#v0.35.2`, and back. */
 export const cellsAddress = (tag: string): string => `github:yggi/cells#${tag}`;
