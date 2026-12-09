@@ -33,6 +33,7 @@ import {
   type Place,
   type PatchRoute,
   type Route,
+  type RouteChannels,
   type Plugged,
   type SetupClock,
   type SetupPage,
@@ -406,6 +407,25 @@ class Setups {
     const label = jack.modes.find((m) => m.id === mode)?.label ?? mode;
     const yaml = modes.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, modes }).modes : undefined;
     return { rule: (t) => withKey(t, 'modes', yaml), say: `${node.title}'s ${jack.label} is used as ${label} in ${page.title}.` };
+  }
+
+  /** The channels a route takes set on a setup's page (cell-universe#204), none for all of each, with an Undo. */
+  setChannels(page: SetupPage, route: Route, channels: RouteChannels | undefined) {
+    const { rule, say } = this.channelsSet(page, route, channels);
+    return editPage('Setting the channels…', page, rule, say);
+  }
+
+  /** What setting a route's channels does to a setup's page's text, and says. */
+  channelsSet(page: SetupPage, route: Route, channels: RouteChannels | undefined): Edit {
+    const routes = page.routes.map((r) => {
+      if (r !== route) return r;
+      const { channels: _, ...rest } = r;
+      return channels ? { ...rest, channels } : rest;
+    });
+    return {
+      rule: (t) => withKey(t, 'routes', setupFrontmatter(page.title, '', { devices: page.devices, routes }).routes),
+      say: `The route from ${this.title(route.from)} to ${this.title(route.to)} takes ${channels ? 'the channels chosen' : 'every channel, each to its own'}.`,
+    };
   }
 
   /** A route taken off a setup's page, with an Undo. */

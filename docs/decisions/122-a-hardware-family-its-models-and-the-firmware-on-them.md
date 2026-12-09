@@ -1,6 +1,6 @@
 # 122 · A hardware family, its models, and the firmware on them: the Zoom MultiStomp first
 
-**Date:** 2026-12-09 · **Status:** proposed (the owner, 2026-12-09: "I have the original ms70. check online if there is a hidden midi functionality or community mods for it. do the multistomp driver as part of the firmware/driver stack approach: a template/Hardware base, and functionality layered on top. ms series has slightly different input/output configurations, so this is a good example to work it out. propose a hierarchy for this. manual 'add device' is a good extension, we will need it. should go into devices page action bar (replacing the new circuit tracks patch entry, which is only relevant for one device) and the setup page") · Builds on [053](053-jacks-bundles-and-modes.md), [077](077-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), [081](081-a-generic-driver-and-a-devices-ports-told-apart.md) and [102](102-a-device-has-roles.md); cell-universe#204, #207, #196.
+**Date:** 2026-12-09 · **Status:** accepted (the owner, 2026-12-09: "community notes accepted, decision 122 accepted"; asked as: "I have the original ms70. check online if there is a hidden midi functionality or community mods for it. do the multistomp driver as part of the firmware/driver stack approach: a template/Hardware base, and functionality layered on top. ms series has slightly different input/output configurations, so this is a good example to work it out. propose a hierarchy for this. manual 'add device' is a good extension, we will need it. should go into devices page action bar (replacing the new circuit tracks patch entry, which is only relevant for one device) and the setup page") · Builds on [053](053-jacks-bundles-and-modes.md), [077](077-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), [081](081-a-generic-driver-and-a-devices-ports-told-apart.md) and [102](102-a-device-has-roles.md); cell-universe#204, #207, #196.
 
 ## Context
 
@@ -67,10 +67,12 @@ firmware lines    midi@1.0                      the root (decision 081)
   - **identity:** the inquiry read as model `61` and its version; a read, so it may be sent;
   - **program change** 0–49: a parameter (decision 074), sent within the person's allowance (decision 073), a patch number recalled, nothing written;
   - **the current program read** (`33`).
-- **Not yet, by decision 004:** editor mode, the edit buffer sent (`28`), a parameter (`31`) and a store (`32`).
-  - Zoom documents none of them, and no vendor tool of Zoom's has been recorded doing them. The community's notes are experiments.
-  - They wait for a recording of what Zoom's own tool sends, or for the owner to accept the community's notes as the source, each a decision of its own.
-  - Reading the edit buffer (`29`, after `50`) is a read, but it leaves the pedal in editor mode. That is said and asked first, and `51` is always sent after.
+- **Writes, by the community's notes** (the owner, 2026-12-09: "community notes accepted", so g200kg's and shooking's notes are the source decision 004 asks for):
+  - editor mode, the edit buffer sent (`28`), a parameter (`31`) and a store (`32`) may be built;
+  - each needs its way back first: the edit buffer read (`29`) before it is sent or edited, the patch a store overwrites read (`09`) and kept as a snapshot before it is stored;
+  - each is said in the community's words with its source, run first on the owner's unit (cell-universe#60), and is experimental (decision 073) until it has been;
+  - editor mode is always left (`51`) after a read or an edit;
+  - nothing beyond the commands those notes name is sent: zoom-explorer warns that unknown longer messages can brick a pedal.
 - **Found:** a port of any name that answers the inquiry as `52 61` is a MS-70CDR. The generic driver (decision 081) hands it over on Read. Its port's name is written in `docs/devices.md` once seen.
 - **Roles** (decision 102): `effect`. It has no voice, so the probe (decision 099) hears it only through a send that returns.
 
@@ -88,7 +90,7 @@ firmware lines    midi@1.0                      the root (decision 081)
 - **Families, not copies:** the MS-50G, MS-60B and MS-70CDR share an enclosure and a protocol and differ in jacks and slots. Written once, a fix in the family reaches every model. The LiveTrak's spec function is the same idea, unnamed.
 - **The MS+ a family of its own:** its USB, its jacks and its documented MIDI differ from the originals'. Treating it as a model of `zoom-ms` would make the family the union of two.
 - **A stock line per model:** Zoom releases per model, at different versions (g200kg's MS-50G answered 3.00 and its MS-70CDR 1.00), and the patch size changed with the 70CDR's firmware. A shared line would assert a sameness no source shows.
-- **The community's MIDI read only:** what it reads is harmless, and an identity says which firmware a unit runs. A store forced into a slot, with no way back but the edit buffer read first, is exactly what decision 004 waits on.
+- **The community's MIDI as the source:** no vendor documents it, and the owner accepts the community's notes in its place; reading first is what gives a store its way back.
 - **Add device in the Devices view and on a setup:** those are where the owner meets a device that isn't plugged in. A patch made for one driver is not the Devices view's business.
 
 ## Consequences
@@ -98,4 +100,4 @@ firmware lines    midi@1.0                      the root (decision 081)
 - The generic driver hands a port over to a driver whose identity it answers to; the MS-70CDR is the first.
 - The Devices view's and a setup's **Add device…**: an app action and a dialog, with a test that its page is claimed when plugged in.
 - The hub's glossary gains _hardware family_ and _model_ (this sense) before files carry them (rule 11).
-- Writes to the pedal (editor mode, a patch sent or stored) are left for a decision of their own.
+- Writes to the pedal (editor mode, a patch sent or stored) follow the community's notes, each with its way back first and experimental until run on the owner's unit.

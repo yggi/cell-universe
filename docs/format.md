@@ -188,6 +188,7 @@ What is plugged in and how it is wired ([decision 048](decisions/048-setups.md))
 
 What links a device to the computer over USB is derived and never written: its driver's USB jack in its mode ([decision 053](decisions/053-jacks-bundles-and-modes.md)), else MIDI both ways by its `port` and audio both ways where it is an audio interface; a check's outcome is the session's, never written.
 A route's `out` and `in` name a jack as its device's driver does (`Outputs L/Mono and R`, `Headphones`, `Input`); words no jack is named by stay the person's, and the route is drawn from the first jack that carries its signal.
+An audio route's optional `channels` says which of its jacks' channels it takes where not all ([decision 123](decisions/123-a-routes-channels.md)): a map of `out` and `in`, each a channel from 1 or a list of them, an end not named taking all its jack's; several out into one in are summed, one out into several in is the same signal on each, as many each to its own; a reader that doesn't know the key passes it by, and one it can't read is passed by, the route taking every channel.
 
 ```yaml
 kind: setup

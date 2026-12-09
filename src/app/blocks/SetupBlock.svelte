@@ -19,6 +19,7 @@
     partOfParameter,
     presetFor,
     clockRoles,
+    channelChoices,
     routeEnd,
     valueWords,
     stateOf,
@@ -48,6 +49,8 @@
   let { setup, page }: { setup: SetupShape; page?: SetupPage } = $props();
 
   const graph = $derived(setups.graph(setup));
+  // the stream a wire's end anchors to, for its channels' choices (cell-universe#204)
+  const streamAt = (node: string, key: string | undefined) => (key ? graph.nodes.find((n) => n.id === node)?.anchors.find((a) => a.key === key)?.stream : undefined);
   // the routes an evaluation found that it lacks (decision 109), drawn on the graph beside its own until added
   const scope = $derived({ setup, ...(page ? { page } : {}) });
   const found = $derived(checks.found(scope));
@@ -297,6 +300,7 @@
         <span class="sig">{SIGNAL_NAMES[w.signal]}</span>
         {#if clock.carries.includes(w.key)}<span class="sig" title="It carries the setup's clock">clock</span>{/if}
         {end(w, w.from)}{w.route?.out ? ` (${w.route.out})` : ''} → {end(w, w.to)}{w.route?.in ? ` (${w.route.in})` : ''}
+        {#if w.channels?.words}<span class="sig" class:warn={!!w.channels.problem} title={w.channels.problem ?? 'How its channels meet'}>{w.channels.words}</span>{/if}
         {#if check && check.detail !== setups.findings[w.key]}<span class="soft small" title={check.at}> · {check.detail}</span>{/if}
         {#if setups.findings[w.key]}<span class="finding">{setups.findings[w.key]}</span>{/if}
       </span>
@@ -309,6 +313,24 @@
         {#if s !== 'absent'}
           <button class="ghost" title="It gets through: checked by ear or by eye" onclick={() => setups.mark(w, true)}>Works</button>
           <button class="ghost" title="It doesn't get through" onclick={() => setups.mark(w, false)}>Doesn't</button>
+        {/if}
+        {#if page && w.route && w.signal === 'audio' && w.channels}
+          {@const choices = channelChoices(streamAt(w.from, w.out), streamAt(w.to, w.in))}
+          {#if choices.length > 1}
+            {@const now = JSON.stringify(w.route.channels ?? null)}
+            <select
+              aria-label="Which channels it takes"
+              title="Which channels it takes: a stereo output into a mono input summed, a mono output into a stereo input the same on both, or one channel of each"
+              value={choices.some((c) => JSON.stringify(c.channels ?? null) === now) ? now : ''}
+              onchange={(e) => {
+                const v = (e.currentTarget as HTMLSelectElement).value;
+                if (v) void setups.setChannels(page, w.route!, JSON.parse(v) ?? undefined);
+              }}
+            >
+              {#if !choices.some((c) => JSON.stringify(c.channels ?? null) === now)}<option value="">{w.channels.words}</option>{/if}
+              {#each choices as c (c.words)}<option value={JSON.stringify(c.channels ?? null)}>{c.words}</option>{/each}
+            </select>
+          {/if}
         {/if}
         {#if page && w.route}<button class="ghost" title="Take this route off the setup" onclick={() => setups.removeRoute(page, w.route!)}>Remove</button>{/if}
       </span>
@@ -566,6 +588,9 @@
     font-size: var(--fs-xs);
     color: var(--soft);
     margin-right: 0.4rem;
+  }
+  .sig.warn {
+    color: var(--warn);
   }
   .finding {
     display: block;
