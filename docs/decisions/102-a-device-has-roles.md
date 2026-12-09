@@ -71,7 +71,7 @@ None of these uses is built yet but the probe's; each is a place a role, once on
 - **Circuit Tracks:** a synthesizer by its engine and a sampler by its samples; mixer missing; its internal mix is not declared (its tracks to its outs).
 - **EP-133:** a sampler, its voices its samples; effect missing (its input through its effects is not declared); interface more than the owner said (its driver declares USB audio, OS 2.5).
 - **L6max:** effect and recorder missing; its EFX is no jack's passage, and recording to its card is a capability no driver fact holds.
-- **NTS-1 mk2:** sequencer missing; its jacks are declared (cell-universe#206, so effect and control follow), its clock is not.
+- **NTS-1 mk2:** nothing missing: its jacks (cell-universe#206) and its clock are declared.
 
 Each is a driver fact to add, from a manual, filed as its own issue; until then, the person says it.
 

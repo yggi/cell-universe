@@ -9,6 +9,7 @@ import type { DeviceState, Link } from '../driver';
 import { foldFirmware, type Firmware, type Hardware } from '../firmware';
 import { MIDI_1_0, namedIdentity } from '../generic';
 import { INQUIRY, isIdentityReply, readIdentity } from '../identity';
+import { NTS_1_CLOCK, NTS_1_CLOCK_PARAMETERS } from './clock';
 import { NTS_1_JACKS, NTS_1_THROUGH } from './jacks';
 import { NTS_1_MIDI, NTS_1_PARAMETERS } from './parameters';
 import { NTS_1_CONTROL } from './remote';
@@ -145,6 +146,7 @@ export const NTS_1_MK2_STOCK: Firmware = {
     },
   ],
   adds: [
+    { id: 'clock', gives: { clock: NTS_1_CLOCK, parameters: NTS_1_CLOCK_PARAMETERS } },
     {
       id: 'control-surface',
       capability: {
