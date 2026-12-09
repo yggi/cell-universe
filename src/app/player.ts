@@ -30,6 +30,11 @@ interface Note {
   readonly channel: number;
 }
 
+/** Controls' times in seconds, as their notes' are. */
+export function timedControls(file: MidiFile, controls: readonly { readonly tick: number; readonly data: readonly number[] }[], tempo: number, swingAmount: number) {
+  return controls.map((c) => ({ at: secondsAt(file, swing(c.tick, file.ppq, swingAmount)) / tempo, data: c.data }));
+}
+
 /** The notes' times in seconds, swung and scaled by the tempo (1 is as written). */
 export function timed(file: MidiFile, tempo: number, swingAmount: number): Note[] {
   const at = (tick: number) => secondsAt(file, swing(tick, file.ppq, swingAmount)) / tempo;
@@ -88,6 +93,9 @@ type Out = Pick<MIDIOutput, 'send'>;
 export interface Part {
   readonly notes: readonly Note[];
   readonly output?: Out;
+  /** Its score's own controllers and program changes (decision 132), each at its second, sent through `controlOutput` once asked for. */
+  readonly controls?: readonly { readonly at: number; readonly data: readonly number[] }[];
+  readonly controlOutput?: Out;
 }
 
 /**
@@ -112,7 +120,14 @@ export interface LiveStart {
 }
 
 export function playParts(parts: readonly Part[], said: Said = {}, lap?: number, recordings: readonly AudioBuffer[] = [], bpm?: number, live?: LiveStart): Playing {
-  const sorted = parts.flatMap((p, i) => p.notes.map((n) => ({ n, i }))).sort((a, b) => a.n.at - b.n.at);
+  // (a part's notes and its controls on one timeline: a control as a note of no length, sent before a note at its second)
+  type Due = { readonly n: Note; readonly i: number; readonly c?: readonly number[] };
+  const sorted: Due[] = parts
+    .flatMap((p, i): Due[] => [
+      ...(p.controlOutput ? (p.controls ?? []).map((c) => ({ n: { at: c.at, length: 0, key: 0, velocity: 0, channel: 0 }, i, c: c.data })) : []),
+      ...p.notes.map((n) => ({ n, i })),
+    ])
+    .sort((a, b) => a.n.at - b.n.at || (a.c ? -1 : 0) - (b.c ? -1 : 0));
   const last = Math.max(
     sorted.reduce((m, { n }) => Math.max(m, n.at + n.length), 0),
     recordings.reduce((m, r) => Math.max(m, r.duration), 0),
@@ -185,10 +200,11 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
         laps++;
         next = 0;
       }
-      const { n, i } = sorted[next]!;
+      const { n, i, c } = sorted[next]!;
       const t = laps * seconds + n.at;
       if (t > until) return;
-      send(n, i, t);
+      if (c) parts[i]!.controlOutput?.send([...c], tp0 + wallOf(t) * 1000);
+      else send(n, i, t);
       next++;
     }
   };

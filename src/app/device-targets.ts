@@ -19,13 +19,19 @@ const yes = new Set<string>();
  */
 async function sendAsked(page: DevicePage, messages: readonly number[][], context: string): Promise<boolean> {
   if (!messages.length) return true;
+  if (!(await askOnce(page, messages, context))) return false;
+  return messages.map((m) => devices.play(page, m, undefined, 'person', true)).every(Boolean);
+}
+
+/** Messages judged by their greatest impact and asked for once a visit where the person's allowance says to; whether they may go. */
+async function askOnce(page: DevicePage, messages: readonly number[][], context: string): Promise<boolean> {
+  if (!messages.length) return true;
   const impact: Impact = mostOf(messages.map((m) => devices.impactOf(page, m).impact));
   const said = `${page.name} ${impact}`;
-  if (!yes.has(said)) {
-    if (!(await devices.allows(page, messages, 'person', context))) return false;
-    if (verdictFor('person', impact) === 'ask') yes.add(said);
-  }
-  return messages.map((m) => devices.play(page, m, undefined, 'person', true)).every(Boolean);
+  if (yes.has(said)) return true;
+  if (!(await devices.allows(page, messages, 'person', context))) return false;
+  if (verdictFor('person', impact) === 'ask') yes.add(said);
+  return true;
 }
 
 /** A device page's voices as targets, while it is plugged in on MIDI. */
@@ -52,6 +58,9 @@ export function voiceTargets(page: DevicePage): AuditionTarget[] {
       // controls the person learned on its channel, sent as the person's
       knobs: [...documented, ...learnedKnobs(learnedControls(page.meta), voice.part, voice.channel, documented)],
       control: (messages: readonly number[][], context: string) => sendAsked(page, messages, context),
+      // a score's own controllers and programs (decision 132): asked for as it starts, then sent as the person's
+      allow: (messages: readonly number[][], context: string) => askOnce(page, messages, context),
+      controlOutput: () => (devices.foundFor(page)?.output ? { send: (data: number[], at?: number) => void devices.play(page, data, at, 'person', true) } : undefined),
     };
   });
 }

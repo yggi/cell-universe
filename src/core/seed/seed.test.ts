@@ -10,7 +10,19 @@ import { readCells } from '../cells/cells';
 import { instrumentOf } from '../cells/through';
 import { scorePartsOf } from '../midi/parts';
 import { performanceOf } from '../perform/performance';
-import { SEED_CELLS_PROCESSORS, SEED_INSTRUMENTS, SEED_PIECES, SEED_PROCESSORS, SEED_RECORDINGS, SEED_SCORES, SEED_SOURCE, isSeed, seedFiles, seedToAdd } from '.';
+import {
+  SEED_CELLS_PROCESSORS,
+  SEED_INSTRUMENTS,
+  SEED_KEYS_PROCESSORS,
+  SEED_PIECES,
+  SEED_PROCESSORS,
+  SEED_RECORDINGS,
+  SEED_SCORES,
+  SEED_SOURCE,
+  isSeed,
+  seedFiles,
+  seedToAdd,
+} from '.';
 
 const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
@@ -36,11 +48,17 @@ describe('the seed', () => {
     const kinds = (k: string) => pages.filter((p) => p.kind === k);
     expect(kinds('recording')).toHaveLength(SEED_RECORDINGS.length);
     expect(kinds('score')).toHaveLength(SEED_SCORES.length + SEED_PIECES.length);
-    expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_PIECES.length);
+    expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_KEYS_PROCESSORS.length + SEED_PIECES.length);
     expect(kinds('instrument')).toHaveLength(SEED_INSTRUMENTS.length);
     const crate = library.pages.get('crates/seed');
     expect(crate?.kind === 'crate' && crate.members.length).toBe(
-      SEED_RECORDINGS.length + SEED_SCORES.length + SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_INSTRUMENTS.length + 2 * SEED_PIECES.length,
+      SEED_RECORDINGS.length +
+        SEED_SCORES.length +
+        SEED_PROCESSORS.length +
+        SEED_CELLS_PROCESSORS.length +
+        SEED_KEYS_PROCESSORS.length +
+        SEED_INSTRUMENTS.length +
+        2 * SEED_PIECES.length,
     );
     // (a performance's source is the score it performs, decision 069: the seed's are of the seed's pieces)
     const performances = pages.filter((p) => isItem(p) && p.engine === 'perform');

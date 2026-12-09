@@ -16,6 +16,15 @@ export interface MidiNote {
   readonly ticks: number;
 }
 
+/** A controller or a program change of a track (cells' `ccN=` and `program=`, decision 132): its message as written. */
+export interface MidiControl {
+  readonly track: number;
+  readonly channel: number;
+  readonly tick: number;
+  /** The message: a control change (0xB0, 0–119 a controller, never a channel mode message) or a program change (0xC0). */
+  readonly data: readonly number[];
+}
+
 export interface Tempo {
   readonly tick: number;
   /** Microseconds a quarter note. */
@@ -34,6 +43,8 @@ export interface MidiFile {
   readonly ppq: number;
   readonly tracks: readonly { readonly name?: string; readonly notes: number }[];
   readonly notes: readonly MidiNote[];
+  /** Its controllers and program changes in tick order, where it has any (decision 132). */
+  readonly controls?: readonly MidiControl[];
   /** Tempo changes in tick order, the first at tick 0 (120 BPM when the file names none). */
   readonly tempos: readonly Tempo[];
   readonly meters: readonly Meter[];
@@ -59,6 +70,7 @@ export function readMidi(bytes: Uint8Array): MidiFile | { readonly problem: stri
   if (!ppq) return { problem: 'a division of 0 ticks' };
 
   const notes: MidiNote[] = [];
+  const controls: MidiControl[] = [];
   const tempos: Tempo[] = [];
   const meters: Meter[] = [];
   const tracks: { name?: string; notes: number }[] = [];
@@ -126,6 +138,8 @@ export function readMidi(bytes: Uint8Array): MidiFile | { readonly problem: stri
         const k = channel * 128 + d1;
         open.set(k, [...(open.get(k) ?? []), { tick, velocity: d2 }]);
       } else if (kind === 0x80 || (kind === 0x90 && d2 === 0)) close(channel, d1, tick);
+      else if (kind === 0xb0 && d1 < 120) controls.push({ track, channel, tick, data: [b, d1, d2] });
+      else if (kind === 0xc0) controls.push({ track, channel, tick, data: [b, d1] });
     }
     for (const [k, held] of open)
       for (const on of held) (notes.push({ track, channel: k >> 7, key: k & 127, velocity: on.velocity, tick: on.tick, ticks: tick - on.tick }), count++);
@@ -137,7 +151,8 @@ export function readMidi(bytes: Uint8Array): MidiFile | { readonly problem: stri
   if (smpte || !tempos.length || tempos[0]!.tick > 0) tempos.unshift({ tick: 0, micros: 500000 });
   meters.sort((a, b) => a.tick - b.tick);
   notes.sort((a, b) => a.tick - b.tick || a.key - b.key);
-  return { format, ppq, tracks, notes, tempos: smpte ? [tempos[0]!] : tempos, meters, end };
+  controls.sort((a, b) => a.tick - b.tick);
+  return { format, ppq, tracks, notes, ...(controls.length ? { controls } : {}), tempos: smpte ? [tempos[0]!] : tempos, meters, end };
 }
 
 /** Seconds at a tick, through the file's tempo changes. */

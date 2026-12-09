@@ -6,3 +6,4 @@ export * from './loads';
 export * from './clock';
 export * from './patch';
 export * from './channels';
+export * from './chains';

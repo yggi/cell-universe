@@ -34,6 +34,12 @@ export interface AuditionTarget {
    * (decision 073), `context` opening the question; whether they went.
    */
   readonly control?: (messages: readonly number[][], context: string) => Promise<boolean>;
+  /**
+   * Asks for messages a score sends a device's voice as it plays (decision 132), as `control` would, sending nothing
+   * yet; once allowed, `controlOutput` sends them as the person's.
+   */
+  readonly allow?: (messages: readonly number[][], context: string) => Promise<boolean>;
+  readonly controlOutput?: () => { send(data: number[], at?: number): void } | undefined;
   /** An instrument of cells': the text of the page that takes it. */
   readonly cells?: () => Promise<string>;
   /** The page it is (an instrument's), so a picker links to it. */
