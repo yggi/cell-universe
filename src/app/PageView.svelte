@@ -32,15 +32,16 @@
   // its fenced blocks each drawn by its provider (decision 089), a query changed there on a page at home only
   const mine = $derived((void session.library, !!session.library?.pages.has(page.name)));
 
-  // a device's parts (decisions 091 and 130): its own page, then Control (a tab a tool, `control/<id>`), On it, For it
-  // and Manage (`manage/<id>` for one thing there), each a page of its own
+  // a device's parts (decisions 091, 130 and 134): its own page, then Control and Edit (a tool each, `control/<id>`,
+  // `edit/<id>`), On it, For it and Manage (`manage/<id>` for one thing there), each a page of its own
   const device = $derived(page.kind === 'device' ? page : null);
   const subject = $derived({ type: 'page' as const, page });
   const parts = $derived(device ? partsHere(subject) : []);
   const part = $derived(parts.length ? route.part : null);
-  // an address of decision 091's Do, moved where it went, in place of it in the history
+  // an address an earlier decision wrote, moved where it went, in place of it in the history
   $effect(() => {
-    if (device && part && (part === 'do' || part.startsWith('do/'))) location.replace(partHref(page, movedPart(subject, part)));
+    const moved = device && part ? movedPart(subject, part) : part;
+    if (moved && moved !== part) location.replace(partHref(page, moved));
   });
   const top = $derived(part ? part.split('/')[0]! : null);
   const sub = $derived(part && part.includes('/') ? part.slice(part.indexOf('/') + 1) : undefined);
@@ -64,8 +65,8 @@
       <Blocks subject={{ type: 'page', page }} side={null} />
       <DeviceOverview page={device} />
       {@render notesOf()}
-    {:else if top === 'control'}
-      <ControlPage page={device} tool={sub} />
+    {:else if top === 'control' || top === 'edit'}
+      <ControlPage page={device} group={top} tool={sub} />
     {:else if activity}
       <Blocks subject={{ type: 'page', page }} only={activity.id} panels />
     {:else if top === 'manage'}

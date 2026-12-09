@@ -261,6 +261,7 @@ export async function snapshotFiles(
             source: linkTo(device.name),
             ...(held.engine ? { engine: held.engine } : {}),
             ...(held.category !== undefined ? { category: held.category } : {}),
+            ...(held.genre !== undefined ? { genre: held.genre } : {}),
             format: held.format,
             ...(held.audio ? { ...held.audio } : {}),
             attachment: `${base}.${held.ext}`,

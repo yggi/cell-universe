@@ -164,6 +164,11 @@ body {
   margin: 0;
   height: 100%;
 }
+/* the page is never pinched or double-tapped to zoom (decision 134): only panned, as panes scroll; what zooms itself
+   (data-zoomable) keeps its own touch-action, and `nozoom.ts` refuses what a browser zooms past this */
+:where(*:not([data-zoomable], [data-zoomable] *)) {
+  touch-action: pan-x pan-y;
+}
 body {
   /* the shell is the screen: the page itself never scrolls, so the bar never leaves it; only its panes scroll */
   overflow: hidden;

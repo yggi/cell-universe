@@ -206,7 +206,7 @@ class CircuitMemory {
           page,
           {
             facts: [],
-            held: [heldPatch(synth, was, patch.name, patch.category)],
+            held: [heldPatch(synth, was, patch.name, patch.category, patch.genre)],
             placements: [{ slot: `synth-${synth + 1}`, name: patch.name }],
             problems: [],
           },

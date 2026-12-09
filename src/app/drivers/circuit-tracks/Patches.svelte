@@ -23,6 +23,7 @@
   const COLUMNS = [
     { id: 'title', label: 'Patch' },
     { id: 'category', label: 'Category', width: '7rem' },
+    { id: 'genre', label: 'Genre', align: 'end' as const, width: '4rem' },
     { id: 'tags', label: 'Tags', width: '10rem' },
     { id: 'load', label: 'Load into', align: 'end' as const, width: '12rem' },
   ];
@@ -50,6 +51,8 @@
           </span>
         {:else if c.id === 'category'}
           <span class="soft">{typeof p.meta.category === 'number' ? (categoryName(p.meta.category) ?? p.meta.category) : ''}</span>
+        {:else if c.id === 'genre'}
+          <span class="soft num">{typeof p.meta.genre === 'number' ? p.meta.genre : ''}</span>
         {:else if c.id === 'tags'}
           <span class="tags">
             {#each p.tags as t (t)}<Chip>{t}</Chip>{/each}

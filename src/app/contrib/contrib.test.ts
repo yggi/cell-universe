@@ -135,13 +135,16 @@ describe('what the providers offer where', () => {
     expect(hrefOf('devices', 'devices/ct')).toBe('#/devices/devices/ct');
   });
 
-  it("gives a device its parts, Control and Manage in place of Do, each thing's roles, and Do's addresses moved (decision 130)", () => {
+  it("gives a device its parts, a group each in place of Do, each thing's roles, and earlier addresses moved (decisions 130 and 134)", () => {
     const ct = page('devices/ct');
-    expect(partsHere(ct)).toEqual(['control', 'on', 'for', 'manage']);
+    expect(partsHere(ct)).toEqual(['control', 'edit', 'on', 'for', 'manage']);
     expect(activitiesHere(ct).find((a) => a.id === 'ct-new-patch-for')?.roles).toEqual(['synthesizer']);
     expect(activitiesHere(ct).find((a) => a.id === 'controls')?.roles).toEqual(['control']);
     expect(movedPart(ct, 'do')).toBe('control');
-    expect(movedPart(ct, 'do/controls')).toBe('control/controls');
+    expect(movedPart(ct, 'do/controls')).toBe('edit/controls');
+    expect(movedPart(ct, 'control/controls')).toBe('edit/controls');
+    expect(movedPart(ct, 'control/ct-patches')).toBe('control/ct-patches');
+    expect(movedPart(ct, 'control')).toBe('control');
     expect(movedPart(ct, 'do/firmware')).toBe('manage/firmware');
     expect(movedPart(ct, 'on')).toBe('on');
     expect(partsHere(page('packs/a'))).toEqual([]);

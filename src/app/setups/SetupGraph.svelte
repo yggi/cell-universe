@@ -221,7 +221,7 @@
   const STATES: WireState[] = ['verified', 'failed', 'unverified', 'absent'];
 </script>
 
-<div class="graph" role="figure" aria-label="The setup as a graph: its devices and the wires between them">
+<div class="graph" data-zoomable role="figure" aria-label="The setup as a graph: its devices and the wires between them">
   <svg class="defs" aria-hidden="true" width="0" height="0">
     <defs>
       {#each STATES as s (s)}

@@ -1,10 +1,11 @@
 <script lang="ts">
   // An open page's head (decisions 072 and 130): the largest face of a page, after the pill and the card, one for every
   // page. Its picture small at its left where it has one (a device's look; a patch's device), its title and the actions for
-  // it (the view's one head); then one line of what it is: heard from its button, its kind and facts (`facts.ts`, so the
-  // page says of itself what its pill and its card say), a device's roles (decision 102: its driver's solid, the person's
-  // word or the probe's dashed), its tags each its tag's view, and at the line's end how it stands: where a device is, or
-  // whether an instrument plays now (decision 123; what stands in the way is its play panel's). On a phone the context pane is a drawer away.
+  // it (the view's one head); then what it is: heard from its button, its kind and facts (`facts.ts`, so the page says
+  // of itself what its pill and its card say), a device's roles (decision 102: its driver's solid, the person's word or
+  // the probe's dashed), its tags each its tag's view, and how it stands: where a device is, or whether an instrument
+  // plays now (decision 123; what stands in the way is its play panel's). One row (decision 134), what doesn't fit of
+  // what it is faded out, all of it in the context pane; on a phone the context pane is a drawer away.
   import { driverOf, isCircuitPatch, isReady, isSnapshot, ROLE_WORDS, type LibraryPage } from '../../core';
   import Chip from '../../ui/Chip.svelte';
   import Dot from '../../ui/Dot.svelte';
@@ -37,41 +38,31 @@
   });
 </script>
 
-<div class="head" class:pictured={!!pictured}>
-  {#if pictured}
-    <div class="picture"><DeviceIcon driver={pictured} page={device ?? undefined} found={glance?.midi} online={glance ? glance.online : true} height={34} /></div>
-  {/if}
-  <ViewHead title={page.title} below>
-    <span class="line">
-      <PlayButton {page} />
-      <KindTag {page} />{#each facts as f, i (i)}<span class="sep">·</span><span class="num">{f}</span>{/each}
-      {#if roles.length}
-        <span class="roles" aria-label="Its roles">
-          {#each roles as r (r.role)}<Chip guess={r.from !== 'driver'} title="{ROLE_WORDS[r.role].says}: {r.why}">{ROLE_WORDS[r.role].label}</Chip>{/each}
-        </span>
-      {/if}
-      {#each page.tags as t, i (i)}<a class="tag" href={hrefOf('tags', t)}>{t}</a>{/each}
-      {#if status}<span class="status" title={status.text}><Dot tone={status.tone} />{status.text}</span>{/if}
-    </span>
-  </ViewHead>
-</div>
+{#snippet drawn()}
+  {#if pictured}<DeviceIcon driver={pictured} page={device ?? undefined} found={glance?.midi} online={glance ? glance.online : true} height={26} />{/if}
+{/snippet}
+
+<ViewHead title={page.title} compact picture={pictured ? drawn : undefined}>
+  <span class="line">
+    <PlayButton {page} />
+    <KindTag {page} />{#each facts as f, i (i)}<span class="sep">·</span><span class="num">{f}</span>{/each}
+    {#if roles.length}
+      <span class="roles" aria-label="Its roles">
+        {#each roles as r (r.role)}<Chip guess={r.from !== 'driver'} title="{ROLE_WORDS[r.role].says}: {r.why}">{ROLE_WORDS[r.role].label}</Chip>{/each}
+      </span>
+    {/if}
+    {#each page.tags as t, i (i)}<a class="tag" href={hrefOf('tags', t)}>{t}</a>{/each}
+  </span>
+  {#snippet end()}
+    {#if status}<span class="status" title={status.text}><Dot tone={status.tone} /><span class="said">{status.text}</span></span>{/if}
+  {/snippet}
+</ViewHead>
 
 <style>
-  .head.pictured {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0 0.8rem;
-    align-items: start;
-  }
-  .picture {
-    padding-top: 0.2rem;
-  }
   .line {
     display: inline-flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 0.3rem;
-    width: 100%;
   }
   .sep {
     margin: 0 0.2rem;
@@ -79,10 +70,9 @@
   }
   .roles {
     display: inline-flex;
-    flex-wrap: wrap;
     gap: 0.25rem;
     margin-left: 0.3rem;
-    font: 0.75rem var(--sans);
+    font: 0.72rem var(--sans);
     letter-spacing: 0;
     text-transform: none;
   }
@@ -101,15 +91,18 @@
     color: var(--text);
     border-color: var(--line-strong);
   }
+  /* where the head runs out of room (decision 134), how it stands is its dot, its words its title */
+  @container viewhead (max-width: 46rem) {
+    .said {
+      display: none;
+    }
+  }
   .status {
-    margin-left: auto;
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    max-width: 24rem;
+    max-width: 100%;
     font: 0.78rem var(--sans);
-    letter-spacing: 0;
-    text-transform: none;
     color: var(--text);
     white-space: nowrap;
     overflow: hidden;

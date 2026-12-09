@@ -102,6 +102,8 @@ export interface Held {
   readonly engine?: string;
   /** A patch's category, as its engine numbers it (a Circuit patch's byte 16). */
   readonly category?: number;
+  /** A patch's genre, as its engine numbers it (a Circuit patch's byte 17). */
+  readonly genre?: number;
   /** A recording's audio, as its file holds it. */
   readonly audio?: { readonly rate: number; readonly channels: number; readonly bits: number; readonly frames: number };
   readonly format: string;

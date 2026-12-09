@@ -55,8 +55,15 @@
 {#if all.length}
   <div class="actions" role="toolbar" aria-label="Actions">
     {#each bar as a (a.id)}
-      <button class:primary={a.rank === 'primary'} disabled={off(a)} title={a.hint} onclick={() => run(a)}>
-        {#if a.icon}<Icon name={a.icon} />{/if}{a.label}
+      <button
+        class:primary={a.rank === 'primary'}
+        class:iconed={!!a.icon}
+        aria-label={a.label}
+        disabled={off(a)}
+        title={a.hint ? `${a.label}: ${a.hint}` : a.label}
+        onclick={() => run(a)}
+      >
+        {#if a.icon}<Icon name={a.icon} />{/if}<span class="name">{a.label}</span>
       </button>
     {/each}
     {#if more.length}
@@ -145,6 +152,15 @@
     border-radius: 2px;
     padding: 0 0.3rem;
     color: var(--soft);
+  }
+  /* in a compact head that runs out of room (decision 134), an action with an icon is its icon, its name its title */
+  @container viewhead (max-width: 56rem) {
+    .actions > button.iconed:not(.primary) .name {
+      display: none;
+    }
+    .actions > button.iconed:not(.primary) {
+      padding: 0 0.55rem;
+    }
   }
   @media (pointer: coarse) {
     .actions > button,
