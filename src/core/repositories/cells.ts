@@ -27,7 +27,7 @@ export const CELLS_TAG = 'v0.35.2';
  * What package.json installs: the tag, or a commit past it whose seed and examples are the tag's. Now yggi/cells#1097's
  * merge, v0.35.2 and the host shell hearing a host's recordings, untagged yet.
  */
-export const CELLS_PIN = '2c51aae9562bb07fd23e7fdd4922fd02a901218d';
+export const CELLS_PIN = 'a3b4d51fd2d66b4e8c69347b478cfd911ad3f96d';
 
 /** A cells repository's address, `github:yggi/cells#v0.35.2`, and back. */
 export const cellsAddress = (tag: string): string => `github:yggi/cells#${tag}`;

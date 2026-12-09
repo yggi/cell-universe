@@ -99,12 +99,12 @@ describe('a performance’s cells voices as one piece (decision 105)', () => {
   it('writes a voice’s knobs as its from line’s arguments, each turned by its address, and a knob’s two ends sound apart', () => {
     const dark = piece([voiceOf('bassline-root-fifth', 'seed_saw_bass', { cutoff: 0 })]);
     const bright = piece([voiceOf('bassline-root-fifth', 'seed_saw_bass', { cutoff: 1 })]);
-    expect(dark).toContain('from seed_saw_bass(cutoff=0.001)');
+    expect(dark).toContain('from seed_saw_bass(cutoff=0)');
     expect(dark).not.toMatch(/&v1\w+ free\(/);
     const knobs = knobsOf(compiled(dark));
     expect(knobs.map((k) => k.cell)).toEqual([knobCellOf('v1', 'cutoff'), knobCellOf('v1', 'res')]);
     expect(knobs.map((k) => [k.address, k.value, k.live])).toEqual([
-      [knobAddress('v1', 'cutoff'), 0.001, true],
+      [knobAddress('v1', 'cutoff'), 0, true],
       [knobAddress('v1', 'res'), 0.3, true],
     ]);
     expect(brightness(bright)).toBeGreaterThan(brightness(dark) * 1.2);
@@ -158,13 +158,15 @@ describe('a performance’s cells voices as one piece (decision 105)', () => {
     };
     const player = createPlayer({ sampleRate: 48000, compile: { resolve } });
     expect(player.load(r.text).ok).toBe(true);
+    // (a load compiles its text, and twice more for its tempo's free(), which a set moves: cells' decision 127)
+    const loaded = player.stats().compiles;
     const dark = level(player.render(48000).mix[0]);
     expect(player.knobs).toContain(knobCellOf('v1', 'cutoff'));
     expect(player.knob(knobCellOf('v1', 'cutoff'), 1)).toBe(true);
     player.render(4800);
     const bright = level(player.render(48000).mix[0]);
     expect(bright).toBeGreaterThan(dark * 1.2);
-    expect(player.stats()).toMatchObject({ compiles: 1, builtWhilePlaying: 0 });
+    expect(player.stats()).toMatchObject({ compiles: loaded, builtWhilePlaying: 0 });
   });
   it('says why when no voice is of cells', () => {
     expect(performancePiece({ ppq: 96, micros: 500000, end: 0, title: 'x', voices: [] })).toHaveProperty('problem');

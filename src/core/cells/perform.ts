@@ -69,11 +69,8 @@ export const voiceLine = (index: number): string => `v${index + 1}`;
 export const knobCellOf = (line: string, knob: string): string => `${line}Voice_${knob}`;
 /** A voice's knob's address in the piece (cells' #1077, decision 123): `v1` and `cutoff` give `v1Voice.cutoff`. */
 export const knobAddress = (line: string, knob: string): string => `${line}Voice.${knob}`;
-/**
- * A knob's share as its argument, at three places; 0 written as 0.001, since cells folds a knob written 0 into its range's
- * bottom and a live player can't turn it from there (a load can, cells @ v0.35.2).
- */
-const share = (v: number) => String(Math.max(0.001, Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000));
+/** A knob's share as its argument, at three places; 0 as 0, which a live player turns as any other (yggi/cells#1096). */
+const share = (v: number) => String(Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000);
 
 const VOICE = /^&(v\d+)Voice s=\w+ loop=C4\b.*$/;
 const DRUM = /^&(\w+) note=\d+ .*$/;
