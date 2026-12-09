@@ -1,7 +1,8 @@
 <script lang="ts">
-  // A cells page's panel (decisions 039, 041 and 042): its text, edited here where the page is the person's, cells' own
-  // diagnostics on each change, heard as edited, saved with an Undo; a remote repository's page shown as it is. Hearing
-  // it as kept, rendering it, its neighbours and making a remote page the person's are its actions, in the head.
+  // A cells page's panel (decisions 039, 041 and 042): its text, folded under its signature (decision 122), edited here
+  // where the page is the person's, cells' own diagnostics on each change, heard as edited, saved with an Undo; a remote
+  // repository's page shown as it is. Hearing it as kept, rendering it, its neighbours and making a remote page the
+  // person's are its actions, in the head.
   import { cellsBlockOf, withCellsBlock } from '../core/cells/block';
   import type { ItemPage } from '../core';
   import { cellsFile, checkOf, type CellsDiagnostic } from '../web/cells/client';
@@ -28,6 +29,13 @@
   const text = $derived(block ? withCellsBlock(saved, draft) : saved);
   const dirty = $derived(!!block && draft !== block.text);
   const errors = $derived(diagnostics.filter((d) => d.severity === 'error').length);
+  /** What its fold shows closed: its signature, the line naming what it takes `from`, else its first line. */
+  const signature = $derived.by(() => {
+    const lines = draft.split('\n').map((l) => l.trim());
+    return (lines.find((l) => /\sfrom\b/.test(l)) ?? lines.find(Boolean) ?? '').replace(/\s+style=.*$/, '');
+  });
+  let unfolded = $state(false);
+  const folded = $derived(!unfolded && !dirty && !errors);
 
   $effect(() => {
     const p = page;
@@ -86,10 +94,6 @@
 {#if problem}
   <p class="warn">cells can't read this page: {problem}</p>
 {:else}
-  <p class="soft">
-    A cells {role}{#if id}&nbsp;<code>{id}</code>{/if}, read by cells{#if remote}; read-only where it is: make it yours to change it{:else}; its text edited here, cells saying what
-      it finds as you write (decision 041){/if}.
-  </p>
   {#if dirty}
     <div class="cell-ui-row" style:--lay-gap="var(--gap)">
       <button class="primary" disabled={!text || busy} onclick={() => cells.hear(`${page.name}#draft`, role, text)}>
@@ -104,34 +108,66 @@
   {#if cells.error}<p class="warn">{cells.error}</p>{/if}
 
   {#if block}
-    {#if remote}
-      <pre class="code" aria-label="Its cells text">{draft}</pre>
-    {:else}
-      <textarea class="code" aria-label="Its cells text" spellcheck="false" rows={Math.min(30, Math.max(6, draft.split('\n').length + 1))} bind:value={draft} onkeydown={keys}
-      ></textarea>
-      <div class="said" aria-live="polite" aria-label="What cells says">
-        {#if checking}<span class="soft"><Spinner label="Reading" /> cells is reading…</span>{:else if !diagnostics.length}<span class="ok">cells finds nothing wrong.</span>{:else}
-          <span class={errors ? 'warn' : 'soft'}>
-            {errors ? `${errors} error${errors === 1 ? '' : 's'}` : 'No errors'}{diagnostics.length > errors
-              ? `, ${diagnostics.length - errors} note${diagnostics.length - errors === 1 ? '' : 's'}`
-              : ''}
-          </span>
-        {/if}
-        {#if diagnostics.length}
-          <ul>
-            {#each diagnostics as d, i (i)}
-              <li class={d.severity}>
-                {#if lineIn(d) !== undefined}<span class="num line">line {lineIn(d)}</span>{/if}{d.message}
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </div>
-    {/if}
+    <details class="text" open={!folded} ontoggle={(e) => (unfolded = e.currentTarget.open)}>
+      <summary aria-label="Its cells text, folded">
+        <code class="sig">{signature}</code>
+        <span class="soft">
+          {role}{#if id}&nbsp;<code>{id}</code>{/if}{#if remote}, read-only: make it yours to change it{/if}
+        </span>
+      </summary>
+      {#if remote}
+        <pre class="code" aria-label="Its cells text">{draft}</pre>
+      {:else}
+        <textarea class="code" aria-label="Its cells text" spellcheck="false" rows={Math.min(30, Math.max(6, draft.split('\n').length + 1))} bind:value={draft} onkeydown={keys}
+        ></textarea>
+        <div class="said" aria-live="polite" aria-label="What cells says">
+          {#if checking}<span class="soft"><Spinner label="Reading" /> cells is reading…</span>{:else if !diagnostics.length}<span class="ok">
+              cells finds nothing wrong.
+            </span>{:else}
+            <span class={errors ? 'warn' : 'soft'}>
+              {errors ? `${errors} error${errors === 1 ? '' : 's'}` : 'No errors'}{diagnostics.length > errors
+                ? `, ${diagnostics.length - errors} note${diagnostics.length - errors === 1 ? '' : 's'}`
+                : ''}
+            </span>
+          {/if}
+          {#if diagnostics.length}
+            <ul>
+              {#each diagnostics as d, i (i)}
+                <li class={d.severity}>
+                  {#if lineIn(d) !== undefined}<span class="num line">line {lineIn(d)}</span>{/if}{d.message}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+      {/if}
+    </details>
   {/if}
 {/if}
 
 <style>
+  .text summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    align-items: baseline;
+    cursor: pointer;
+    margin-bottom: 0.5rem;
+  }
+  .text summary::before {
+    content: '▸';
+    color: var(--faint);
+  }
+  .text[open] > summary::before {
+    content: '▾';
+  }
+  .sig {
+    font: 0.8rem/1.45 var(--mono);
+  }
+  .soft {
+    color: var(--soft);
+    font-size: 0.8rem;
+  }
   .warn,
   .error {
     color: var(--warn);

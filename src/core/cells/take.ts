@@ -5,10 +5,11 @@
  */
 import { createPlayer, DEFAULT_WINDOW, type PlayerOptions } from '@yggi/cells';
 
-/** A move as it was made live: a knob by its cell, or the piece written anew. */
+/** A move as it was made live: a knob by its cell, the piece written anew, or a played `free()` set (its tempo, in bpm). */
 export type TakeMove =
   | { readonly frame: number; readonly cell: string; readonly value: number; readonly knob: string; readonly voicing: number }
-  | { readonly frame: number; readonly load: string; readonly knob?: string; readonly value?: number; readonly voicing?: number };
+  | { readonly frame: number; readonly load: string; readonly knob?: string; readonly value?: number; readonly voicing?: number }
+  | { readonly frame: number; readonly free: number; readonly value: number; readonly tempo: true };
 
 export interface Take {
   /** The piece it began with. */
@@ -46,6 +47,8 @@ export function replayTake(
       if ('load' in m) {
         const l = player.load(m.load, m.frame / take.rate);
         if (!l.ok) problems.push(`a load at frame ${m.frame} did not compile`);
+      } else if ('free' in m) {
+        if (!player.set(m.free, m.value, m.frame / take.rate)) problems.push(`free() ${m.free} was not set at frame ${m.frame}`);
       } else if (!player.knob(m.cell, m.value, m.frame / take.rate)) problems.push(`${m.cell} did not turn at frame ${m.frame}`);
     }
     const got = player.render(take.chunk);
@@ -80,6 +83,7 @@ export function differenceDb(heard: readonly Float32Array[], reference: readonly
 export function movesTold(take: Take, names: (voicing: number) => string): string[] {
   return take.moves.map((m) => {
     const s = (m.frame / take.rate).toFixed(3);
+    if ('free' in m) return `${s} s: the tempo to ${Math.round(m.value * 10) / 10} BPM`;
     const who = m.voicing !== undefined ? `${names(m.voicing)} ` : '';
     const what = m.knob !== undefined && m.value !== undefined ? `${m.knob} to ${Math.round(m.value * 100)} %` : 'the piece written anew';
     return `${s} s: ${who}${what}${'load' in m ? ' (loaded on its beat)' : ''}`;

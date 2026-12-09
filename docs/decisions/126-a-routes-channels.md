@@ -1,4 +1,4 @@
-# 123 · A route's channels: mono and stereo summed, doubled and split
+# 126 · A route's channels: mono and stereo summed, doubled and split
 
 **Date:** 2026-12-09 · **Status:** accepted (the owner, 2026-12-09: "stereo/mono should be flexible, we can also split the L6max stereo channels into mono" and "channel key is ok"; "go ahead with 204") · cell-universe#204, builds on [053](053-jacks-bundles-and-modes.md).
 
