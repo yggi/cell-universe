@@ -8,6 +8,9 @@
 //   node tools/seed/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
 
@@ -719,6 +722,104 @@ try {
     const keptPatch = page.locator('section[aria-label="Perform"]').getByLabel('Channel 2: patch', { exact: true });
     await keptPatch.waitFor({ timeout: 10000 }).catch(() => fail.push('the kept performance has no patch'));
     if ((await keptPatch.inputValue().catch(() => '')) !== '6') fail.push(`the kept patch reads ${await keptPatch.inputValue().catch(() => '')}`);
+  }
+
+  step('a score’s own controls on the Circuit Tracks’ Synth 2: a cells piece’s program and its cc74 moving, written to MIDI by cells, sent on its channel (decision 132)');
+  {
+    // (cells' midi-knobs, its lead's program=12 bank=1 cc74=&open cc71=.4, as cells writes its MIDI: at e4fd566 its ramp
+    // is written a value a sixteenth, 25 and 70 by turns)
+    const { codeShifts, compileSource, pieceMidi, writeMidi } = await import('@yggi/cells');
+    const text = [
+      '&bar meter("4/4") step=110bpm',
+      '&tune over=scale(minor, A) step=8n 0 2 4 7 4 2 0 ~',
+      '&open ramp loop=&bar*2 .2 .9 .2',
+      '&lead s=saw loop=A2 program=12 bank=1 cc74=&open cc71=.4',
+      '&synth map=midi [&tune * &lead]',
+    ].join('\n');
+    const r = compileSource(text);
+    const file = join(mkdtempSync(join(tmpdir(), 'knobs-')), 'midi-knobs.mid');
+    writeFileSync(file, writeMidi(pieceMidi(r, codeShifts(r), r.off, 'midi knobs', { seconds: 8 }).smf));
+    await page.goto(`http://localhost:${port}/#/import`);
+    await page.locator('input[type=file][accept^=".mid"]').setInputFiles(file);
+    await page
+      .getByText(/^Imported/)
+      .first()
+      .waitFor({ timeout: 15000 })
+      .catch(() => fail.push('the score was not imported'));
+    await page.goto(`http://localhost:${port}/#/scores/scores/imported/midi-knobs`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    await perform.waitFor({ timeout: 10000 }).catch(() => fail.push('the imported score has no Perform'));
+    await perform.getByLabel('on', { exact: true }).first().selectOption({ label: 'Synth 2' });
+    const started = await page.evaluate(() => window.__sent.length);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForTimeout(3000);
+    const sent = (await page.evaluate((n) => window.__sent.slice(n), started)).filter((b) => (b[0] & 0xf0) === 0xb0 || (b[0] & 0xf0) === 0xc0);
+    await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
+    const program = sent.find((b) => (b[0] & 0xf0) === 0xc0);
+    const cutoff = sent.filter((b) => b[0] === 0xb1 && b[1] === 74).map((b) => b[2]);
+    console.log(`  (its own controls sent: program ${JSON.stringify(program)}, cc74 ${cutoff.length} times from ${Math.min(...cutoff)} to ${Math.max(...cutoff)})`);
+    if (JSON.stringify(program) !== '[193,12]') fail.push(`the score's program sent as ${JSON.stringify(program)}, not [193,12]`);
+    if (cutoff.length < 4 || new Set(cutoff).size < 2) fail.push(`the score's cc74 sent as ${JSON.stringify(cutoff)}`);
+    if (!sent.some((b) => b[0] === 0xb1 && b[1] === 71 && b[2] === 51)) fail.push(`the score's cc71=.4 not sent as 51: ${JSON.stringify(sent.slice(0, 8))}`);
+    if (sent.some((b) => (b[0] & 0x0f) !== 1 && (b[1] ?? 0) < 120))
+      fail.push(`a score's control went out off channel 2: ${JSON.stringify(sent.filter((b) => (b[0] & 0x0f) !== 1).slice(0, 3))}`);
+  }
+
+  step(
+    'a setup’s patch crossing the Circuit Tracks into the seed’s arpeggio of the keys held and on into the saw bass: its notes heard through it, its chain checked (decision 133)',
+  );
+  {
+    await page.evaluate(async () => {
+      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+      dir = await dir.getDirectoryHandle('setups', { create: true });
+      const w = await (await dir.getFileHandle('chain.md', { create: true })).createWritable();
+      await w.write(
+        [
+          '---',
+          'kind: setup',
+          'title: Chain',
+          'devices:',
+          '  - "[[devices/circuit-tracks]]"',
+          'patch:',
+          '  - from: "[[devices/circuit-tracks]]"',
+          '    to: "[[processors/seed/keys-arpeggio]]"',
+          '    channel: 0',
+          '  - from: "[[processors/seed/keys-arpeggio]]"',
+          '    to: "[[instruments/seed/saw-bass]]"',
+          '---',
+          '',
+        ].join('\n'),
+      );
+      await w.close();
+    });
+    await page.goto(`http://localhost:${port}/#/setups/setups/chain`);
+    await page.reload();
+    await page
+      .getByRole('button', { name: 'Run the app on it' })
+      .first()
+      .click({ timeout: 15000 })
+      .catch(() => fail.push('the chain’s setup offers no run'));
+    const into = page.locator('[data-chains]');
+    await into.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain into cells runs'));
+    const words = (await into.textContent().catch(() => '')) ?? '';
+    if (!/Circuit Tracks → Arpeggio of the keys held → Saw bass/.test(words)) fail.push(`the chain reads ${JSON.stringify(words)}`);
+    await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 60, 100]));
+    await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 64, 100]));
+    const waited = await page
+      .locator('[data-chain-waited]')
+      .getAttribute('data-chain-waited', { timeout: 20000 })
+      .catch(() => null);
+    await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x80, 60, 0]));
+    await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x80, 64, 0]));
+    if (waited === null) fail.push(`the Circuit Tracks' keys were not heard through the chain: ${await page.locator('.warn').allTextContents()}`);
+    else console.log(`  (the keys held through the arpeggio into the saw bass: heard ${Math.round(Number(waited) * 1000)} ms after a key is struck)`);
+    await page.goto(`http://localhost:${port}/#/checks/setups/chain`);
+    await page
+      .getByText(/Circuit Tracks → Arpeggio of the keys held → Saw bass\./)
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('the routing tier doesn’t follow the chain'));
+    await shot(page, '9-chain');
   }
 } finally {
   await browser.close();

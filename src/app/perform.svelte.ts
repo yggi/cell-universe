@@ -33,6 +33,7 @@ import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
 import { withPages } from '../core/cells/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { knobMessages } from '../core/perform/device-knobs';
+import { changesPatch, partControls, type PartControl } from '../core/perform/score-controls';
 import { differenceDb, LIVE_CHUNK, movesTold, type Take, type TakeMove } from '../core/cells/take';
 import { readWav, writeWav } from '@yggi/cells';
 import { instrumentOf } from '../core/cells/through';
@@ -48,7 +49,7 @@ import { keep, type Plan } from './changes.svelte';
 import { soundsFor } from './cells-sounds';
 import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
-import { playParts, timed, type Part } from './player';
+import { playParts, timed, timedControls, type Part } from './player';
 import { everyPage } from './remotes.svelte';
 import { route } from './route.svelte';
 import { notify } from './notify.svelte';
@@ -195,6 +196,8 @@ async function voicesOf(file: MidiFile, p: Performance) {
   const out: Part[] = [];
   const used: AuditionTarget[] = [];
   const cellsVoices: CellsVoicing = { voices: [], of: [], pages: [], sounds: {}, problems: [] };
+  // a device's voice's part's own controllers and programs (decision 132), by its place among `out`: asked for as it starts
+  const controls: { readonly at: number; readonly target: AuditionTarget; readonly controls: readonly PartControl[] }[] = [];
   for (const [at, v] of p.voicings.entries()) {
     const part = parts.find((x) => x.id === v.part);
     const target = list.find((t) => t.id === v.to);
@@ -212,9 +215,14 @@ async function voicesOf(file: MidiFile, p: Performance) {
       const o = target.output?.();
       if (!o) throw new Error(`${target.group} is not plugged in.`);
       out.push({ notes: sent, output: o });
+      if (target.kind === 'midi' && target.channel && target.allow) {
+        const mine = target.knobs?.length ? knobMessages(target.knobs, v.knobs, target.channel, v.chosen) : [];
+        const own = partControls(file.controls, part, target.channel, file.ppq, mine);
+        if (own.length) controls.push({ at: out.length - 1, target, controls: own });
+      }
     }
   }
-  return { out, used, cellsVoices };
+  return { out, used, cellsVoices, controls };
 }
 
 /** The cells voices rendered by cells as one piece, at the performance's tempo; for `seconds`, or cells' own window. */
@@ -558,11 +566,21 @@ export const playsLive = (key: string): boolean => live?.key === key;
 /** Plays a score as performed, every voice together; settles once it has begun, or throws why not. */
 export async function perform(file: MidiFile, performed: Performance, said: { key: string; title: string; page?: string }, record = false): Promise<void> {
   const p = followed(file, performed);
-  const { out, used, cellsVoices } = await voicesOf(file, p);
+  const { out, used, cellsVoices, controls } = await voicesOf(file, p);
   if (!used.length) throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
   // a device's voice's patch and knobs set before it begins (decisions 117 and 119), asked first where that is the rule
   const refused = await sendDeviceKnobs(p, used, said.title);
   if (refused.length) notify(`Not sent: ${refused.join(', ')}’s patch and knobs. It plays on with the sound the device has.`, 'warn');
+  // the score's own controllers and programs on a device's voice (decision 132), asked for once as it starts
+  const unsent: string[] = [];
+  for (const c of controls) {
+    const kinds = [...new Map(c.controls.map((x) => [`${x.data[0]} ${(x.data[0]! & 0xf0) === 0xc0 ? '' : x.data[1]}`, [...x.data]])).values()];
+    const patch = changesPatch(c.controls) ? ' and changes its patch' : '';
+    const output = (await c.target.allow!(kinds, `${said.title} moves ${c.target.label}’s controls as its score says${patch}.`)) && c.target.controlOutput?.();
+    if (output) out[c.at] = { ...out[c.at]!, controls: timedControls(file, c.controls, p.tempo, p.swing), controlOutput: output };
+    else unsent.push(`${c.target.group} ${c.target.label}`);
+  }
+  if (unsent.length) notify(`Not sent: the score’s own controls on ${unsent.join(', ')}. Its notes play on.`, 'warn');
   playback.prepare(said.key);
   let piece: LivePiece | null = null;
   let recording: OutputRecording | null = null;

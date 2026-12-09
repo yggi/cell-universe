@@ -12,6 +12,7 @@
   import { sidebar } from './app/sidebar.svelte';
   import { devices } from './app/devices.svelte';
   import { clocks } from './app/clock.svelte';
+  import { chains } from './app/chains.svelte';
   import { patchbay } from './app/patch.svelte';
   // each device's state follows the wire from the start, whatever view is open (decision 074)
   import './app/states.svelte';
@@ -79,6 +80,11 @@
   $effect(() => {
     void [devices.midi, devices.found, patchbay.chosen, session.library];
     return untrack(() => patchbay.run());
+  });
+  // its chains into pages of cells play their instruments (decision 133), again as the patch, the devices or the library change
+  $effect(() => {
+    void [devices.midi, devices.found, patchbay.chosen, session.library];
+    return untrack(() => chains.run(patchbay.chosen));
   });
   $effect(() => {
     void route.view;

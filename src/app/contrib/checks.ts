@@ -2,6 +2,7 @@
 // probed, its clock, each device's profile and its sound, each in its tier, evaluated, captured and verified as the
 // stores that run them already do (decisions 098, 099, 101 and 106). The Checks page draws them and names none.
 import {
+  chainWords,
   COMPUTER,
   connectionCheck,
   profilePageName,
@@ -13,6 +14,7 @@ import {
   type DevicePage,
   type SetupClock,
 } from '../../core';
+import { chains, chainsIn, titleOf } from '../chains.svelte';
 import { checks, scopeKey } from '../checks.svelte';
 import ClockDetail from '../checks/ClockDetail.svelte';
 import ConnectionDetail from '../checks/ConnectionDetail.svelte';
@@ -173,6 +175,31 @@ const routing: Check = {
   detail: RoutingDetail,
 };
 
+// ── chains: the patch's crossings into pages of cells (decision 133)
+const chainsCheck: Check = {
+  id: 'chains',
+  tier: 'routing',
+  label: 'Chains into cells',
+  about: 'Each crossing of the patch into a page of cells followed to its instrument: its pages in the library, its head plugged in.',
+  targets: (s) => [setupTarget(s)],
+  modes: { evaluate: {} },
+  result: (s) => {
+    const { chains: found, problems } = chainsIn(s.setup.patch ?? []);
+    if (!found.length && !problems.length) return null;
+    const lines: CheckLine[] = [
+      ...found.map((c): CheckLine => {
+        const head = c.from === COMPUTER ? undefined : pageOf(c.from);
+        const words = chainWords(c, titleOf);
+        return c.from !== COMPUTER && !(head && devices.online(head))
+          ? { verdict: 'look', says: `${words}: ${titleOf(c.from)} isn’t plugged in.` }
+          : { verdict: 'clear', says: `${words}.` };
+      }),
+      ...problems.map((p): CheckLine => ({ verdict: 'warn', says: p })),
+    ];
+    return resultOf('routing', 'evaluate', lines);
+  },
+};
+
 // ── the clock (decisions 080, 095 and 106)
 const clockWords = (c: SetupClock) =>
   `${c.leader === COMPUTER ? 'This computer' : setups.title(c.leader)} leads${c.followers.length ? `, ${c.followers.map((f) => setups.title(f)).join(', ')} following` : ''}${c.tempo !== undefined ? ` at ${c.tempo} BPM` : ''}`;
@@ -321,6 +348,32 @@ const device: Check = {
   detail: DeviceDetail,
 };
 
+// ── sound through a chain: a note played into its head (decision 133)
+const chainTargets = (s: CheckScope): CheckTarget[] => chainsIn(s.setup.patch ?? []).chains.map((c) => ({ key: chainWords(c, titleOf), label: chainWords(c, titleOf) }));
+const chainOf = (s: CheckScope, t: CheckTarget) => chainsIn(s.setup.patch ?? []).chains.find((c) => chainWords(c, titleOf) === t.key);
+const chainSound: Check = {
+  id: 'chain-sound',
+  tier: 'sound',
+  label: 'Through a chain',
+  about: 'Middle C played into a chain’s head as its device would play it, through its processor into its instrument on cells’ live player, and how long it took to be heard.',
+  targets: chainTargets,
+  modes: {
+    evaluate: {
+      label: 'Play a note',
+      blocked: () => (chains.testing ? 'A note is being played into a chain.' : undefined),
+      run: async (s, t) => {
+        const c = chainOf(s, t);
+        if (c) await chains.test(c);
+      },
+    },
+  },
+  result: (_s, t) => {
+    const r = chains.tested[t.key];
+    return r ? resultOf('sound', 'evaluate', [{ verdict: r.ok ? 'clear' : 'warn', says: r.says }]) : null;
+  },
+  running: (_s, t) => chains.testing === t.key,
+};
+
 // ── sound: the soundcheck (decision 097); its capture and verify, a voice's fingerprints, still to come (#145)
 const sound: Check = {
   id: 'sound',
@@ -336,5 +389,5 @@ const sound: Check = {
 
 export const checksProvider: Provider = {
   id: 'checks',
-  checks: [connection, hearing, routing, clock, device, sound],
+  checks: [connection, hearing, routing, chainsCheck, clock, device, sound, chainSound],
 };

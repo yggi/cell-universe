@@ -391,7 +391,9 @@ export const controlTarget = (c: Pick<SetupControl, 'to' | 'voice'>): string => 
 /**
  * A crossing of a setup's patch (decision 095, webmidi's `Crossing`): what a device plays into this computer (`from`;
  * `COMPUTER`, what is played on this computer's own keys, decision 106)
- * passed on to a device (`to`), on a channel 1–16, as played (0), or on several channels at once (a sorted list).
+ * passed on to a device (`to`), on a channel 1–16, as played (0), or on several channels at once (a sorted list). Either
+ * end may be a page of cells instead (decision 133): an instrument or a processor the notes go into, a chain followed
+ * from crossing to crossing (`chainsOf`); into a page, the channel is the one its notes are taken from.
  */
 export interface PatchRoute {
   readonly from: string;
@@ -1215,7 +1217,11 @@ export function crossingOf(v: unknown): number | readonly number[] | undefined {
   return set.length === 0 ? undefined : set.length === 1 ? set[0] : set;
 }
 
-/** A setup's `patch` as written (decision 095): its crossings that can be read, each from and to a device once. */
+/**
+ * A setup's `patch` as written (decision 095): its crossings that can be read, each from and to an end once. An end is a
+ * device, `COMPUTER` (`from` alone), or a page of cells (an instrument or a processor) the crossing passes notes into
+ * (decision 133); a crossing with no channel passes each as played (0).
+ */
 export function setupPatchOf(v: unknown, linked: (text: string) => string | undefined): PatchRoute[] {
   const out: PatchRoute[] = [];
   for (const r of Array.isArray(v) ? v : []) {
@@ -1223,7 +1229,7 @@ export function setupPatchOf(v: unknown, linked: (text: string) => string | unde
     const o = r as Record<string, unknown>;
     const from = o.from === COMPUTER ? COMPUTER : typeof o.from === 'string' ? linked(o.from) : undefined;
     const to = typeof o.to === 'string' ? linked(o.to) : undefined;
-    const channel = crossingOf(o.channel);
+    const channel = o.channel === undefined ? 0 : crossingOf(o.channel);
     if (from === undefined || to === undefined || channel === undefined || out.some((x) => x.from === from && x.to === to)) continue;
     out.push({ from, to, channel });
   }

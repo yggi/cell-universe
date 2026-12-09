@@ -7,10 +7,13 @@
   // the app's own patch and clock. A test note is sent as any played note is, within the person's allowance.
   import type { SetupBook } from '@yggi/webmidi/core';
   import { PatchMatrix } from '@yggi/webmidi/ui';
-  import { bookOf, COMPUTER, KEYS_ROW, PATCH_CONTEXT, patchFromBook, type SetupClock, type SetupPage } from '../../core';
+  import { bookOf, chainWords, COMPUTER, KEYS_ROW, PATCH_CONTEXT, patchFromBook, patchRow, type PatchEnd, type SetupClock, type SetupPage } from '../../core';
+  import { chains, endKind, isCellsEnd, titleOf } from '../chains.svelte';
+  import { hands } from '../hands.svelte';
   import { clocks } from '../clock.svelte';
   import { devices } from '../devices.svelte';
   import { keepMidi, patchbay, patchEnds, patchOffered } from '../patch.svelte';
+  import { session } from '../session.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
 
   let { setup, page }: { setup: SetupShape; page?: SetupPage | undefined } = $props();
@@ -27,15 +30,32 @@
   /** The clock row is this computer's followers: shown while it leads or nobody does; a device leading keeps its own. */
   const own = $derived(!setup.clock || setup.clock.leader === COMPUTER);
   const clockRow = $derived(setup.clock?.leader === COMPUTER ? setup.clock.followers : []);
-  const book = $derived(bookOf(setup.patch ?? [], clockRow, ends.outputs, ends.inputs));
-  const rows = [{ id: KEYS_ROW, label: 'Keys', sub: 'this computer', kind: 'voice' as const }];
+  // the pages of cells the patch crosses into (decision 133): each a column beside the devices, a processor a row too
+  const cellsEnds = $derived.by(() => {
+    void session.library;
+    const crossed = setup.patch ?? [];
+    const end = (name: string): PatchEnd => ({ page: name, title: session.library?.pages.get(name)?.title ?? name });
+    const into = [...new Set(crossed.map((r) => r.to).filter(isCellsEnd))].map(end);
+    const out = [...new Set(crossed.map((r) => r.from).filter((n) => endKind(n) === 'processor'))].map(end);
+    return { into, out };
+  });
+  /** The chains into cells playing now (decision 133): this setup's, once the app runs on it. */
+  const running = $derived(!page || JSON.stringify(page.patch ?? []) === JSON.stringify(patchbay.chosen) ? chains.running : []);
+  const book = $derived(bookOf(setup.patch ?? [], clockRow, [...ends.outputs, ...cellsEnds.into], [...ends.inputs, ...cellsEnds.out]));
+  const rows = $derived([
+    { id: KEYS_ROW, label: 'Keys', sub: 'this computer', kind: 'voice' as const },
+    ...cellsEnds.out.map((e) => ({ id: patchRow(e), label: e.title, sub: 'processor', kind: 'input' as const })),
+  ]);
   const inputs = $derived(ends.inputs.flatMap((i) => (i.port ? [{ id: i.port, name: i.title }] : [])));
-  const outputs = $derived([...ends.outputs, ...offered].flatMap((o) => (o.port ? [{ id: o.port, name: o.title }] : [])));
+  const outputs = $derived([
+    ...[...ends.outputs, ...offered].flatMap((o) => (o.port ? [{ id: o.port, name: o.title }] : [])),
+    ...cellsEnds.into.map((e) => ({ id: `page:${e.page}`, name: e.title })),
+  ]);
 
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   function changed(next: SetupBook) {
-    const known = [...ends.outputs, ...offered];
-    const read = patchFromBook(next, known, ends.inputs);
+    const known = [...ends.outputs, ...offered, ...cellsEnds.into];
+    const read = patchFromBook(next, known, [...ends.inputs, ...cellsEnds.out]);
     // how MIDI is sent to each device, on its own page
     const pages = devices.pages();
     void keepMidi(
@@ -54,7 +74,8 @@
     const patch = same(read.patch, setup.patch ?? []) ? undefined : read.patch;
     if (page) {
       const was = ends.outputs.map((o) => o.page);
-      const added = read.outputs.filter((n) => !page.devices.includes(n));
+      // (a page of cells is no device of the setup's: its crossings are its place in it)
+      const added = read.outputs.filter((n) => !page.devices.includes(n) && !isCellsEnd(n));
       const gone = was.filter((n) => !read.outputs.includes(n));
       const names = added.length || gone.length ? [...page.devices.filter((n) => !gone.includes(n)), ...added] : undefined;
       if (names || patch || clock) void setups.patchChanged(page, { ...(names ? { devices: names } : {}), ...(patch ? { patch } : {}), ...(clock ? { clock } : {}) });
@@ -76,7 +97,7 @@
 </script>
 
 <h3 class="label">Patch</h3>
-{#if ends.outputs.length || offered.length}
+{#if ends.outputs.length || offered.length || cellsEnds.into.length}
   <div class="patch" aria-label="The patch">
     <PatchMatrix {book} context={PATCH_CONTEXT} {rows} {inputs} {outputs} clock={own} onchange={changed} ontest={test} onpanic={panic} />
   </div>
@@ -85,6 +106,13 @@
     {:else if page && JSON.stringify(page.patch ?? []) !== JSON.stringify(patchbay.chosen)}The app passes this on once it runs on this setup.
     {:else}What a device plays into this computer is passed on as the patch crosses it, notes and controls only.{/if}
   </p>
+  {#if running.length}<p class="soft small" data-chains={running.length}>
+      Into cells: {running.map((c) => chainWords(c, titleOf)).join('; ')}.
+      {#if hands.page && running.some((c) => c.to === hands.page) && hands.waited !== null}<span data-chain-waited={hands.waited}>
+          A note heard {Math.round(hands.waited * 1000)} ms after it was played.
+        </span>{/if}
+    </p>{/if}
+  {#if chains.problem}<p class="warn small">{chains.problem}</p>{/if}
 {:else}
   <p class="soft small">No device here takes MIDI from this computer.</p>
 {/if}

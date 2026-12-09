@@ -18,6 +18,7 @@ import {
   type PatchRoute,
   type SetupPage,
 } from '../core';
+import { chains, isCellsEnd } from './chains.svelte';
 import { editPages } from './pages.svelte';
 import { clocks } from './clock.svelte';
 import { devices } from './devices.svelte';
@@ -28,7 +29,8 @@ export function patchEnds(
   setup: Pick<SetupPage, 'devices' | 'patch' | 'clock'>,
   pages: readonly DevicePage[] = devices.pages(),
 ): { readonly inputs: PatchEnd[]; readonly outputs: PatchEnd[] } {
-  const named = [...new Set([...setup.devices, ...(setup.patch ?? []).flatMap((r) => [r.from, r.to])])].filter((n) => n !== COMPUTER);
+  // (a page of cells, an instrument or a processor, is no device: the matrix draws it as a column of its own, decision 133)
+  const named = [...new Set([...setup.devices, ...(setup.patch ?? []).flatMap((r) => [r.from, r.to])])].filter((n) => n !== COMPUTER && !isCellsEnd(n));
   const inputs: PatchEnd[] = [];
   const outputs: PatchEnd[] = [];
   for (const name of named) {
@@ -114,6 +116,7 @@ class Patchbay {
   /** A note played on this computer's keys (decision 106): passed on where the patch crosses its keys to a device. */
   keys(data: readonly number[]): void {
     this.#keys(data);
+    chains.keys(data);
   }
 
   /** Whether the patch crosses this computer's keys to anything. */

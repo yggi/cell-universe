@@ -23,7 +23,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 6;
+export const SEED_VERSION = 7;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -185,6 +185,21 @@ export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
 ];
 
 /**
+ * The seed's processors over the keys a player holds (decision 133): a piece of cells whose first `from` is the fragment
+ * the keys go through, over `&held`, which a setup's patch crosses a device into, on to an instrument of cells.
+ */
+export const SEED_KEYS_PROCESSORS: readonly SeedCellsProcessor[] = [
+  {
+    slug: 'keys-arpeggio',
+    title: 'Arpeggio of the keys held',
+    tags: ['arpeggiator', 'cells'],
+    text: '&bar meter("4/4") step=120bpm\n&held ~\n&arp from held_arp &held\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .25]',
+    about:
+      'The keys held, up in the order struck, a sixteenth each, through cells’ `held_arp`: cross a keyboard into it and it into an instrument in a setup’s patch, and the instrument plays the arpeggio while the app runs on the setup.',
+  },
+];
+
+/**
  * A seed instrument (decision 052): one of cells' library (`id`), a page of `kind: instrument` and `engine: cells` whose
  * cells block is a seed score played through it, as cells imports the score and writes the `from` line; heard as any
  * cells piece is, and offered where a score is auditioned.
@@ -247,6 +262,10 @@ export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
     const frontmatter = { kind: 'processor', ...common(p.title, p.tags), engine: 'cells', stream: 'events' };
     const prose = `${p.about} Its piece plays on its own over the seed’s chords as \`&in\`; run over a score, the score takes their place. Made by cell-universe’s seed, free to use (CC0).\n`;
     out.push({ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose }) });
+  }
+  for (const p of SEED_KEYS_PROCESSORS) {
+    const frontmatter = { kind: 'processor', ...common(p.title, p.tags), engine: 'cells', stream: 'events' };
+    out.push({ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose: `${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) });
   }
   const instrumentPage = (slug: string) => `instruments/seed/${slug}`;
   for (const i of [...SEED_PITCHED, seedKit((r) => drumHash.get(r)!)]) {
