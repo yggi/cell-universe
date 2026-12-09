@@ -51,7 +51,7 @@ import type {
 } from './types';
 import { DO_GROUPS } from './types';
 import type { IconName } from '../icons';
-import type { LibraryPage, Setting } from '../../core';
+import type { LibraryPage, Role, Setting } from '../../core';
 import { TIERS } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
@@ -137,6 +137,8 @@ export interface Activity {
   readonly label: string;
   readonly icon?: IconName;
   readonly brief?: string;
+  /** The device's roles it serves (decision 130). */
+  readonly roles: readonly Role[];
   readonly block?: AnyBlock;
   readonly action?: AnyAction;
 }
@@ -144,10 +146,12 @@ export interface Activity {
 /** What is done with a page, by group and in their order: its Do blocks, then the actions offered there. */
 export function activitiesHere(s: Subject): Activity[] {
   const blocks = blocksHere(s).flatMap((b): Activity[] =>
-    b.side === 'do' && b.do ? [{ id: b.id, group: b.do.group, label: b.do.label, ...(b.do.icon ? { icon: b.do.icon } : {}), ...briefOf(b.do.brief, s), block: b }] : [],
+    b.side === 'do' && b.do
+      ? [{ id: b.id, group: b.do.group, label: b.do.label, ...(b.do.icon ? { icon: b.do.icon } : {}), ...briefOf(b.do.brief, s), roles: b.do.roles ?? [], block: b }]
+      : [],
   );
   const actions = actionsHere(s).flatMap((a): Activity[] =>
-    a.do ? [{ id: a.id, group: a.do, label: a.label, ...(a.icon ? { icon: a.icon } : {}), ...(a.hint ? { brief: a.hint } : {}), action: a }] : [],
+    a.do ? [{ id: a.id, group: a.do, label: a.label, ...(a.icon ? { icon: a.icon } : {}), ...(a.hint ? { brief: a.hint } : {}), roles: a.roles ?? [], action: a }] : [],
   );
   const rank = (g: DoGroup) => DO_GROUPS.findIndex((x) => x.id === g);
   return [...blocks, ...actions].sort((a, b) => rank(a.group) - rank(b.group));
@@ -163,6 +167,29 @@ export function sidesHere(s: Subject): Side[] {
   const named = new Set(blocksHere(s).flatMap((b) => (b.side ? [b.side] : [])));
   if (activitiesHere(s).length) named.add('do');
   return (['on', 'for', 'do'] as const).filter((x) => named.has(x));
+}
+
+/** A device's parts past its overview (decision 130): Control (091's Control and Edit), On it, For it, Manage. */
+export type DevicePart = 'control' | 'on' | 'for' | 'manage';
+export const PART_LABELS: Readonly<Record<DevicePart, string>> = { control: 'Control', on: 'On it', for: 'For it', manage: 'Manage' };
+
+/** The part a thing done with a device is under (decision 130): Manage's group is Manage's, the rest Control's. */
+export const partOfActivity = (a: Pick<Activity, 'group'>): 'control' | 'manage' => (a.group === 'manage' ? 'manage' : 'control');
+
+/** The parts a page has (decision 130), in their order: Control and Manage where something is done in them. */
+export function partsHere(s: Subject): DevicePart[] {
+  const sides = sidesHere(s);
+  const done = new Set(activitiesHere(s).map(partOfActivity));
+  return (['control', 'on', 'for', 'manage'] as const).filter((p) => (p === 'on' || p === 'for' ? sides.includes(p) : done.has(p)));
+}
+
+/** A part's address as decision 091 wrote it, moved (decision 130): `do` to `control`, `do/<id>` under its part; else as it is. */
+export function movedPart(s: Subject, part: string): string {
+  if (part === 'do') return 'control';
+  if (!part.startsWith('do/')) return part;
+  const id = part.slice(3);
+  const a = activitiesHere(s).find((x) => x.id === id);
+  return `${a ? partOfActivity(a) : 'control'}/${id}`;
 }
 
 /** What a subject takes when pages are dropped on it, asked while dragging (decision 038). */

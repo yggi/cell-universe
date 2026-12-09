@@ -189,10 +189,13 @@ try {
     .first()
     .waitFor({ timeout: 5000 });
   await shot(page, '2c-history');
-  await at('do/remote');
+  await at('control/remote');
 
   const play = async () => {
-    const key = page.locator('[data-note], .key, [role="button"][aria-label*="C"]').first();
+    const key = page
+      .locator('section[aria-label="Remote"]')
+      .getByRole('button', { name: /^C-?\d+$/ })
+      .first();
     const box = await key.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.8);
     await page.mouse.down();
@@ -218,7 +221,7 @@ try {
   await page.waitForTimeout(300);
   await page.reload();
   await page.locator('label', { hasText: 'speaks by' }).locator('select').waitFor({ timeout: 30000 });
-  await at('do/remote');
+  await at('control/remote');
   await page.waitForTimeout(500);
   await play();
   expect((await notes('out-nts')).length >= 1, 'a note by its first port once chosen');

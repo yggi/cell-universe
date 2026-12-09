@@ -64,4 +64,11 @@ Solid is built and on the device's page now; elsewhere is built but reached from
 
 - Built with the proposal: a loaded patch's Reset sends what its sliders go back to, field by field, to the synth that plays it, as each edit is sent (`PatchPage.svelte`, checked in `tools/circuit-tracks/e2e.mjs`); the patch page's Name · Category · Genre · Size table is gone, its genre and size beside the name and category it edits.
 - It moves 091's Do side into Control and Manage, and the tree's Do entries with it; the parts' addresses change (`~do/<id>` to `~control/<tool>` and `~manage/<id>`), the old ones led to the new.
+- Built after: roles on a device's page, its cards each with two quick actions ranked by the roles an action or block names (`roles` beside `do`), gaps 1 and 2 (`DeviceOverview.svelte`, `src/app/contrib/index.ts`).
+- Built after: the parts Overview, Control, On it, For it and Manage, Control a tab a tool naming its roles (`ControlPage.svelte`), the old `~do` addresses led to their new part (`movedPart`).
+- Built after: one page head for items and devices (`src/app/item/PageHead.svelte`), its picture, kind, facts, roles, tags and how it stands.
+- Built after: a device's voice played from its page, a voice chosen, its keys on that voice's channel, gap 3 (`src/app/device/play.svelte.ts`, checked in `tools/ep-133/e2e.mjs`).
+- Built after: the Circuit Tracks' Patches tool, every patch page by its engine loaded into a synth from its row, gap 4 (`Patches.svelte`, checked in `tools/circuit-tracks/e2e.mjs`); no link to a device was needed, a patch fitting any Circuit Tracks.
+- Built after: the remote control's channel and program selects in a popover above the face, gap 9 (`RemoteControl.svelte`).
+- Left: gaps 5, 6 and 7 in cell-universe#220 (6 a format change, waiting on the owner), gap 8 in #221, gap 10 in #222, gap 11 on #113.
 - The mockup tool stays for later proposals (`.claude/skills/mockups/SKILL.md`); these mockups go once their pages are built.

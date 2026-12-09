@@ -4,7 +4,7 @@
 // and places each where its rank says. Nothing in the shell names a provider.
 import type { AuditionTarget } from '../auditions.svelte';
 import type { Component } from 'svelte';
-import type { CheckMode, CheckResult, CheckTier, LibraryPage, ReadyLine, Schema, Setting, SetupPage } from '../../core';
+import type { CheckMode, CheckResult, CheckTier, LibraryPage, ReadyLine, Role, Schema, Setting, SetupPage } from '../../core';
 import type { SetupShape } from '../setups.svelte';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
@@ -47,6 +47,8 @@ export interface Action<T extends SubjectType = SubjectType> {
   readonly remote?: boolean;
   /** Offered on a device's Do page too, in this group (decision 091). */
   readonly do?: DoGroup;
+  /** The device's roles it serves (decision 130): a role's card on the device's page offers it. */
+  readonly roles?: readonly Role[];
   readonly run: (s: SubjectOf<T>) => unknown;
 }
 
@@ -91,6 +93,8 @@ export interface Doing<T extends SubjectType = SubjectType> {
   readonly icon?: IconName;
   /** A line on the Do page: how it stands now. */
   readonly brief?: (s: SubjectOf<T>) => string | undefined;
+  /** The device's roles it serves (decision 130): a role's card on the device's page offers it, its tab names them. */
+  readonly roles?: readonly Role[];
 }
 
 /**
@@ -212,6 +216,13 @@ export interface Playable {
   readonly fix: (id: string) => unknown;
   readonly keys?: { readonly low: number; readonly high: number; readonly label: string; readonly send?: (data: readonly number[]) => void };
   readonly voice?: AuditionTarget;
+  /** What it is played as, where it has a choice (a device's voices, decision 130): drawn above its keys. */
+  readonly choices?: {
+    readonly label: string;
+    readonly options: readonly { readonly value: string; readonly label: string }[];
+    readonly value: string;
+    readonly choose: (value: string) => void;
+  };
 }
 
 /** What the Checks page checks (decision 109): a setup, its page where it has one, else what is plugged in now. */

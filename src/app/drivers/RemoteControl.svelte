@@ -13,6 +13,8 @@
   import { untrack, type Component } from 'svelte';
   import type { ScreenProps } from './face';
   import DeviceFace from './DeviceFace.svelte';
+  import Popover from '../../ui/Popover.svelte';
+  import Icon from '../Icon.svelte';
   import { channelsOf, IMPACT_WORDS, programChange, type DevicePage, type Impact, type RemoteControl } from '../../core';
   import { verdictFor } from '../impacts.svelte';
   import { notify } from '../notify.svelte';
@@ -153,16 +155,38 @@
         {#if recalled}<span class="note">{recalled}</span>{/if}
       </div>
     {/if}
-    <div class="channels">
-      {#each control.parts as part (part.id)}
-        <label title="Its default, {part.channel}: {part.seen}">
-          <span class="label">{part.label} ch</span>
-          <select class="num" value={channels[part.id]} onchange={(e) => set(part.id, Number(e.currentTarget.value))}>
-            {#each range(...part.channels) as c (c)}<option value={c}>{c}</option>{/each}
-          </select>
-        </label>
-      {/each}
-    </div>
+    <Popover label="Channels and programs" width="18rem" title="Each part's MIDI channel, and the program it loads">
+      {#snippet button()}<Icon name="settings" size="0.9em" /> Channels{/snippet}
+      <div class="settings">
+        <div class="channels">
+          {#each control.parts as part (part.id)}
+            <label title="Its default, {part.channel}: {part.seen}">
+              <span class="label">{part.label} ch</span>
+              <select class="num" value={channels[part.id]} onchange={(e) => set(part.id, Number(e.currentTarget.value))}>
+                {#each range(...part.channels) as c (c)}<option value={c}>{c}</option>{/each}
+              </select>
+            </label>
+          {/each}
+        </div>
+        {#if selects.length}
+          <div class="programs">
+            {#each selects as p (p.id)}
+              <label title={p.note}>
+                <span class="label">{p.label}</span>
+                <select
+                  class="num"
+                  value={loaded[p.channel] === undefined ? '' : String(loaded[p.channel])}
+                  onchange={(e) => e.currentTarget.value !== '' && send(programChange(p.channel, Number(e.currentTarget.value) + 1))}
+                >
+                  <option value="" disabled>—</option>
+                  {#each range(1, p.count) as n (n)}<option value={String(n - 1)}>{n}</option>{/each}
+                </select>
+              </label>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    </Popover>
   </header>
   {#if pending}
     <div class="ask" role="alertdialog" aria-labelledby="ask-says" aria-live="assertive">
@@ -172,23 +196,6 @@
         <button type="button" onclick={() => answer(true, true)}>Send, and don’t ask again</button>
         <button type="button" onclick={() => answer(false)}>Don’t send</button>
       </div>
-    </div>
-  {/if}
-  {#if selects.length}
-    <div class="programs">
-      {#each selects as p (p.id)}
-        <label title={p.note}>
-          <span class="label">{p.label}</span>
-          <select
-            class="num"
-            value={loaded[p.channel] === undefined ? '' : String(loaded[p.channel])}
-            onchange={(e) => e.currentTarget.value !== '' && send(programChange(p.channel, Number(e.currentTarget.value) + 1))}
-          >
-            <option value="" disabled>—</option>
-            {#each range(1, p.count) as n (n)}<option value={String(n - 1)}>{n}</option>{/each}
-          </select>
-        </label>
-      {/each}
     </div>
   {/if}
   {#if quietHere}
@@ -285,6 +292,11 @@
   .quiet {
     margin: 0;
     color: var(--soft);
+  }
+  .settings {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
   }
   .channels {
     display: flex;

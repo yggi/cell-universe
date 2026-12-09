@@ -69,7 +69,7 @@ try {
   if (!name) throw new Error('no page for the EP-133');
   // each part of it a page of its own (decision 091): its face under Do, its drum map For it, its samples On it
   const at = (part) => page.goto(`http://localhost:${port}/${name}${part ? `/~${part}` : ''}`);
-  await at('do/remote');
+  await at('control/remote');
 
   step('its face: the groups A–D as buttons, the pads following the group chosen');
   const groups = page.getByRole('radiogroup', { name: 'Choose' }).getByRole('radio');
@@ -83,11 +83,34 @@ try {
   await shot(page, '2-group-c');
 
   step('its voices offered where notes are heard: the groups’ pads and its keys (decision 068)');
-  await at('do/audition');
+  await at('control/audition');
   {
     const through = await page.locator('section.audition').getByLabel('Through').locator('option').allTextContents();
     for (const want of ['Group A · drums', 'Group D · drums', 'Keys', 'Synth'])
       if (!through.includes(want)) fail.push(`the EP-133's audition is offered through ${JSON.stringify(through)}, no ${want}`);
+  }
+
+  step('played from its own page: a voice chosen, its keys on that voice’s channel (decision 130)');
+  await at('');
+  {
+    const play = page.locator('section[aria-label="Play it"]');
+    await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Group B', exact: true }).click();
+    const said = await play
+      .getByText(/^In Group B of .*, on channel (\d+)/)
+      .textContent({ timeout: 5000 })
+      .catch(() => '');
+    const channel = Number(/on channel (\d+)/.exec(said ?? '')?.[1]);
+    if (!channel) fail.push(`the play panel does not say Group B's channel: ${said}`);
+    const c2 = play.getByRole('button', { name: 'C2', exact: true });
+    const box = await c2.boundingBox();
+    const before = await page.evaluate(() => window.__sent.length);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.9);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    const struck = await page.evaluate((n) => window.__sent.slice(n), before);
+    if (struck[0]?.[0] !== (0x90 | (channel - 1)) || struck[0]?.[1] !== 36) fail.push(`C2 on Group B's keys sent ${JSON.stringify(struck)}`);
+    await shot(page, '2b-played');
   }
 
   step('where its drums land: the pads read, the map guessed from their sounds, a kick heard where it lands (decision 070)');

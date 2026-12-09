@@ -16,9 +16,11 @@ import { deviceTargets, voiceTargets } from '../device-targets';
 import { auditionTargets } from './index';
 import { chosen } from '../targets.svelte';
 import type { DevicePage } from '../../core';
+import { devicePlayable } from '../device/play.svelte';
 
 export const deviceProvider: Provider = {
   auditionTargets: deviceTargets,
+  playables: (page) => (page.kind === 'device' ? devicePlayable(page) : undefined),
   id: 'devices',
   actions: [
     action({
@@ -55,6 +57,7 @@ export const deviceProvider: Provider = {
     // a device that is an audio interface (decision 046): everything the app plays sent to it, or a take recorded from it
     action({
       id: 'play-through',
+      roles: ['effect'],
       do: 'control',
       on: 'page',
       label: 'Play through it',
@@ -69,6 +72,7 @@ export const deviceProvider: Provider = {
     }),
     action({
       id: 'record-from',
+      roles: ['interface', 'recorder'],
       do: 'edit',
       on: 'page',
       label: 'Record from it',
@@ -86,6 +90,7 @@ export const deviceProvider: Provider = {
     }),
     action({
       id: 'device-log',
+      roles: ['control'],
       do: 'manage',
       on: 'page',
       label: 'MIDI log',
@@ -104,7 +109,7 @@ export const deviceProvider: Provider = {
     block({
       id: 'audition',
       side: 'do',
-      do: { group: 'control', label: 'Audition', icon: 'play' },
+      do: { group: 'control', label: 'Audition', icon: 'play', roles: ['synthesizer', 'sampler'] },
       on: 'page',
       // a device's voices heard over the library's auditions (decision 068): the voice last chosen on it, else its first
       when: (s) => s.page.kind === 'device' && voiceTargets(s.page).length > 0,
