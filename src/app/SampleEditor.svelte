@@ -17,7 +17,7 @@
   import Pill from '../ui/Pill.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import Popover from '../ui/Popover.svelte';
-  import Workbench from '../ui/Workbench.svelte';
+  import Sheet from '../ui/Sheet.svelte';
   import Icon from './Icon.svelte';
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles or a finger's grips,
   // fades, gain, reverse, normalise, an effect rendered by cells), heard as it will sound, zoomed by wheel or two
@@ -1374,7 +1374,7 @@
     {/snippet}
     {#snippet large()}
       <div class="editor sheet-editor" class:timed class:alone={under === 'none'}>
-        <Workbench live={at !== undefined ? 'live' : 'rest'} label="The sample editor" share="var(--stage)">
+        <Sheet live={at !== undefined ? 'live' : 'rest'} label="The sample editor" share="var(--stage)">
           {#snippet stage()}
             {#snippet sectionStrip()}
               <div class="rail-row"><SectionStrip {view} sections={cells} selected={selectedSpan?.index} ontoggle={(i) => (sections = toggle(sections, i))} /></div>
@@ -1512,7 +1512,7 @@
               <p class="soft note room-hint">Every section is dead: tap one on the strip under the pictures to make it a slice.</p>
             {/if}
           {/snippet}
-        </Workbench>
+        </Sheet>
       </div>
     {/snippet}
   </Expand>

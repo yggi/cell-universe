@@ -5,9 +5,9 @@ Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-
 
 ## Words first
 
-- **"transport"** is decision 007's here (bytes in and out, webmidi's SysEx transport) and the shell's playback bar (`Transport.svelte`, decision 067); the hub's glossary now has a row for MIDI's sense of it, which says this project calls it **the clock** and **its run** (Start, Continue, Stop, Song Position), never "transport".
+- **"transport"** is decision 007's byte transport in code and MIDI's own word where the MIDI sense is meant (its transport messages: Start, Continue, Stop, Song Position); the app says **the clock** and **its run** for them; the shell's playback bar is `Playback.svelte` (decision 137).
 - **"sync"** is the library's syncing here (decision 015) and jambot's syncopation axis in the glossary; the jacks marked Sync carry **clock pulses**, and this page calls them **pulse jacks** and their signal `clock` (`PORT_SIGNALS`).
-- **Leader** and **follower**: the one clock a setup runs on and those that take it; the session contract's follower collides, and cell-universe#141 proposes always saying "the clock's leader" and "follows the clock".
+- **Leader** and **follower**: the one clock a setup runs on and those that take it; kept (decision 137), qualified as "the clock's leader" only where the session contract's follower is in the same place.
 - The glossary's rows for "transport" and "clock pulses" are in yggi/music-commons (read at its main on 2026-12-07).
 
 ## The pulse jacks, when they are wanted
@@ -23,7 +23,7 @@ Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-
 
 ## Built (decision 080)
 
-- **The words**, and the glossary's rows proposed.
+- **The words**, and their rows in the hub's glossary.
 - **The model**: a grid and a window's ticks (`src/core/midi/grid.ts`), the follower saying where its leader's tick 0 fell (`ClockState.origin`), `clockPaths` with its problems in words (`src/core/setups/clock.ts`), all pure and tested.
 - **The drivers' facts**: the Circuit Tracks' and the EP-133's clock switches and pulse rates as parameters with their factory values, the jacks each follows and sends on (`src/core/devices/*/clock.ts`), read in their guides, not yet seen on hardware.
 - **The app's clock**: a leader and its followers kept in this browser, offered from the MIDI tab and a setup's page (`src/app/clock.svelte.ts`).

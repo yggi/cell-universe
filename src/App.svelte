@@ -17,7 +17,7 @@
   // each device's state follows the wire from the start, whatever view is open (decision 074)
   import './app/states.svelte';
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
-  import Transport from './app/Transport.svelte';
+  import Playback from './app/Playback.svelte';
   import Crumbs from './app/Crumbs.svelte';
   import Splitter from './ui/Splitter.svelte';
   import { alarm, errorText } from './app/alarms';
@@ -178,7 +178,7 @@
     <p class="status" class:busy={session.busy} aria-live="polite">
       {#if session.busy}<Spinner label="Working" /><span>{session.progress}</span>{/if}
     </p>
-    <Transport />
+    <Playback />
     <button class="find" onclick={() => (palette = true)} title="Go to or do (Ctrl K)">
       <span><Icon name="search" size="1em" /><span class="wide">Go to…</span></span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
