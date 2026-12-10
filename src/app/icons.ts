@@ -27,6 +27,13 @@ export const ICONS = {
   wave: 'M3 12h2l2-6 3 12 3-15 3 15 2-6h3',
   cells: 'M12 3l8 9-8 9-8-9zM12 8l3.6 4-3.6 4-3.6-4z',
   device: 'M3.5 7h17v10h-17zM7 11v2M10.5 11v2M15.5 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0',
+  // the kinds' own (#229): a score's notes, an instrument's keys, a processor's sliders, a setup's graph, a repository's store, a snapshot's camera
+  score: 'M9 17.5V6.5l10-2.5v11.5M9 10l10-2.5|circle:6.8,17.5,2.2|circle:16.8,15.5,2.2',
+  instrument: 'M3.5 5.5h17v13h-17zM9.2 12.5v6M14.8 12.5v6|M7.6 5.5h3.2v7H7.6zM13.2 5.5h3.2v7h-3.2z:fill',
+  processor: 'M6 4v16M12 4v16M18 4v16|M3.5 14h5M9.5 8h5M15.5 12h5',
+  setup: 'circle:6,6.5,2.5|circle:18,6.5,2.5|circle:12,18,2.5|M8.5 6.5h7M7.3 8.7l3.4 7M16.7 8.7l-3.4 7',
+  repository: 'M5 6c0-1.4 3.1-2.5 7-2.5s7 1.1 7 2.5-3.1 2.5-7 2.5S5 7.4 5 6zM5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5',
+  snapshot: 'M3.5 7.5h4L9 5h6l1.5 2.5h4V19h-17z|circle:12,13,3.5',
   crate: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',
   bundle: 'M12 3.5l8.5 4.5-8.5 4.5L3.5 8zM3.5 12.5l8.5 4.5 8.5-4.5M3.5 16.5l8.5 4.5 8.5-4.5',
   note: 'M6 3.5h8l4.5 4.5V20.5H6zM14 3.5V8h4.5M9 12.5h6M9 16h6',

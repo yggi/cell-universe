@@ -170,11 +170,11 @@ export function sidesHere(s: Subject): Side[] {
 }
 
 /**
- * A device's parts past its overview (decisions 130 and 134): 091's groups each a part, Control (while performing), Edit
+ * A device's parts past its overview (decisions 130 and 134): 091's groups each a part, Use (`control`, while performing), Edit
  * (while preparing) and Manage (never in front of an audience), and On it and For it.
  */
 export type DevicePart = DoGroup | 'on' | 'for';
-export const PART_LABELS: Readonly<Record<DevicePart, string>> = { control: 'Control', edit: 'Edit', on: 'On it', for: 'For it', manage: 'Manage' };
+export const PART_LABELS: Readonly<Record<DevicePart, string>> = { control: 'Use', edit: 'Edit', on: 'On it', for: 'For it', manage: 'Manage' };
 
 /** The part a thing done with a device is under (decision 134): its group's. */
 export const partOfActivity = (a: Pick<Activity, 'group'>): DoGroup => a.group;

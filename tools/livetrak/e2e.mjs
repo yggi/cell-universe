@@ -81,7 +81,7 @@ try {
   await page.getByText(/Began with 0 slots and 4 parameters known/).waitFor({ timeout: 5000 });
   await shot(page, '2b-history');
   // its Control part opens on its first tool, the mixer (decision 130)
-  await page.getByRole('link', { name: 'Control', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Use', exact: true }).first().click();
   await mixer.getByText(/Heard 4 of 94 controls/).waitFor({ timeout: 5000 });
 
   step('a scene switched on the mixer: Scene C, every control unknown again');

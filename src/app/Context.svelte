@@ -17,7 +17,7 @@
       {#if s.component}
         {#key here.subject}<s.component subject={here.subject as never} />{/key}
       {/if}
-      {#each s.text ?? [] as line, i (i)}
+      {#each (typeof s.text === 'function' ? s.text(here.subject as never) : s.text) ?? [] as line, i (i)}
         <p class="soft small">
           {#each parts(line) as p, j (j)}{#if p.code}<code>{p.t}</code>{:else}{p.t}{/if}{/each}
         </p>

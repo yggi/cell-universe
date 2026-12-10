@@ -10,7 +10,7 @@
   // its view, a page opens in the view, a folder its own page (decision 108), a page can be dragged onto a crate, a
   // bundle or the composer's slots. Each row reads as decision 096 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
   // setup expects them, then warned; a recording or a score heard from its row; a setup's devices counted, the loaded one marked.
-  import { slotted, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
+  import { slotted, VIEWS_FOLDER, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
   import CrateIcon from './CrateIcon.svelte';
   import TreeEntry from '../ui/TreeEntry.svelte';
   import Chip from '../ui/Chip.svelte';
@@ -60,7 +60,8 @@
     | { readonly t: 'sub'; readonly label: string; readonly count: number }
     /** A part of a page, a page of its own (decision 091): a device's side, or a thing done with it. */
     | { readonly t: 'part'; readonly page: LibraryPage; readonly part: string; readonly label: string; readonly count?: number; readonly icon?: IconName }
-    | { readonly t: 'folder'; readonly path: string; readonly count: number }
+    /** A folder; `internal` the app's own (`views/`, its views' and screens' pages), shown last, folded and faded (#229). */
+    | { readonly t: 'folder'; readonly path: string; readonly count: number; readonly internal?: boolean }
     | { readonly t: 'tag'; readonly tag: string; readonly count: number }
     /** The rows past a head's first few, as one row that opens its view (decision 043). */
     | { readonly t: 'more'; readonly view: View; readonly page: string | null; readonly count: number }
@@ -263,7 +264,20 @@
       if (kind === 'device' || kind === 'setup') continue;
       // a snapshot is shown under its device, when that is in the library
       const pages = [...all.filter((p) => p.kind === kind && !ownerOf(p)), ...listedRemote.filter((p) => p.kind === kind)];
-      const children = byFolder(pages, kind);
+      // the app's own pages (the views' queries, the screens) one folder at the end, apart from the person's (#229)
+      const own = pages.filter((p) => p.name.startsWith(`${VIEWS_FOLDER}/`));
+      const children = byFolder(
+        pages.filter((p) => !own.includes(p)),
+        kind,
+      );
+      if (own.length) {
+        const id = `${kind}/${VIEWS_FOLDER}`;
+        const kids = own
+          .sort((a, b) => folderOf(a.name).localeCompare(folderOf(b.name)) || byTitle(a, b))
+          .map((p) => pageNode(p, id, true, false))
+          .filter((x): x is Node => !!x);
+        if (kids.length) children.push({ id, label: VIEWS_FOLDER, data: { t: 'folder', path: VIEWS_FOLDER, count: kids.length, internal: true }, children: kids });
+      }
       // repositories stand even when there are none: adding one (cells, a space) starts there
       if (children.length || (kind === 'repository' && !filtering))
         out.push({ id: kind, label: pluralOf(kind), data: { t: 'group', view: viewOf(kind), label: pluralOf(kind), kind, count: count(children) }, children });
@@ -352,7 +366,7 @@
     return open;
   });
   /** A head's few folders open by default. */
-  const few = (n: Node) => n.data.t === 'folder' && (tree.find((t) => n.id.startsWith(`${t.id}/`))?.children?.length ?? 0) <= 3;
+  const few = (n: Node) => n.data.t === 'folder' && !n.data.internal && (tree.find((t) => n.id.startsWith(`${t.id}/`))?.children?.length ?? 0) <= 3;
   /** Offline is open by itself only while nothing is here, so the devices aren't all hidden. */
   const offlineOpen = (n: Node) => n.id === 'devices/offline' && !devices.onlineCount() && !missing.length;
   const isOpen = (n: Node) => (filtering ? true : (toggled[n.id] ?? (holding.has(n.id) || few(n) || offlineOpen(n))));
@@ -487,7 +501,7 @@
                 alert={devs && missing.length ? `${missing.map((m) => m.title).join(', ')} expected and not here` : undefined}
               >
                 {#snippet icon()}
-                  {#if d.kind}<KindTag kind={d.kind} />{:else if d.icon}<span class="glyph"><Icon name={d.icon} size="0.95em" /></span>{/if}
+                  {#if d.kind}<KindTag kind={d.kind} />{:else if d.icon}<span class="glyph"><Icon name={d.icon} size="1.2em" /></span>{/if}
                 {/snippet}
               </TreeEntry>
               {#if devs && devices.onlineCount()}<span class="live" title="{devices.onlineCount()} online">
@@ -497,7 +511,7 @@
             </span>
           {:else if d.t === 'view'}
             <span class="head doing" class:here={route.view === d.view && !route.page}>
-              <span class="glyph"><Icon name={d.icon} size="0.95em" /></span>
+              <span class="glyph"><Icon name={d.icon} size="1.2em" /></span>
               <span class="t">{d.label}</span>
               {#if d.live}<span class="live" class:off={!d.count} title="{d.count ?? 0} online">
                   <Dot tone={d.count ? 'on' : 'off'} />{d.count ?? 0}
@@ -512,7 +526,9 @@
           {:else if d.t === 'sub'}
             <span class="sub">{d.label}</span><span class="n num">{d.count}</span>
           {:else if d.t === 'folder'}
-            <span class="path"><Icon name="folder" size="0.85em" />{d.path || '/'}</span><span class="n num">{d.count}</span>
+            <span class="path" class:internal={d.internal} title={d.internal ? 'The app’s own: each view’s query and the screens, yours to change' : undefined}>
+              <Icon name="folder" size="0.85em" />{d.path || '/'}{#if d.internal}<span> · internal</span>{/if}
+            </span><span class="n num">{d.count}</span>
           {:else if d.t === 'more'}
             <span class="more">and <span class="num">{d.count}</span> more</span>
           {:else if d.t === 'tag'}
@@ -712,12 +728,10 @@
     align-items: center;
     justify-content: center;
     flex: none;
-    width: 2.6em;
+    /* as a kind's icon is drawn (KindTag): the same room, no frame */
+    width: 1.55em;
     height: 1.55em;
-    font: 700 0.68rem/1 var(--mono);
-    letter-spacing: 0.06em;
-    border-radius: 2px;
-    border: 1px solid currentColor;
+    font-size: 0.8rem;
     color: var(--k-other);
   }
   .part {
@@ -773,6 +787,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .path.internal {
+    color: var(--faint);
   }
   .live {
     display: inline-flex;

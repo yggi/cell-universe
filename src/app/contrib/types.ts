@@ -62,7 +62,8 @@ export interface Section<T extends SubjectType = SubjectType> {
   /** Lower first. */
   readonly order?: number;
   readonly component?: Component<{ subject: SubjectOf<T> }>;
-  readonly text?: readonly string[];
+  /** Lines of text, `code` in backticks; or made from the subject (a view's kinds said, #229). */
+  readonly text?: readonly string[] | ((s: SubjectOf<T>) => readonly string[]);
   /** Shown for a remote repository's page too (decision 040): it edits nothing. */
   readonly remote?: boolean;
 }
@@ -77,11 +78,11 @@ export type Side = 'on' | 'for' | 'do';
 export type DoGroup = 'control' | 'edit' | 'manage';
 
 /**
- * The Do side's groups (decision 091), by when they are safe: Control while performing, Edit while preparing, Manage
+ * The Do side's groups (decision 091), by when they are safe: Use (its id `control`, #229) while performing, Edit while preparing, Manage
  * never in front of an audience.
  */
 export const DO_GROUPS: readonly { readonly id: DoGroup; readonly label: string; readonly icon: IconName; readonly hint: string; readonly when: string }[] = [
-  { id: 'control', label: 'Control', icon: 'play', hint: 'play it, mix it, its effects', when: 'performance tools, while it is connected' },
+  { id: 'control', label: 'Use', icon: 'play', hint: 'play it, mix it, its effects', when: 'performance tools, while it is connected' },
   { id: 'edit', label: 'Edit', icon: 'edit', hint: 'its samples and voices, packs and patches', when: 'preparation, offline too; careful while performing' },
   { id: 'manage', label: 'Manage', icon: 'settings', hint: 'backup and restore, firmware, its modes', when: 'not in front of an audience' },
 ];

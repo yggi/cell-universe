@@ -1,8 +1,8 @@
 <script lang="ts">
   // A recording's body (decisions 028 and 030): its sample editor, drawn from kept peaks until its file arrives, and what
-  // its file says it is.
+  // its file says it is where the page's head doesn't say it already (#229: shown once, in the head).
   import { readWavInfo, type ItemPage } from '../../core';
-  import { seconds } from '../kinds';
+  import { lengthOf, seconds } from '../kinds';
   import { opened } from '../opened.svelte';
   import SampleEditor from '../SampleEditor.svelte';
   import Readout from './Readout.svelte';
@@ -12,17 +12,17 @@
   const facts = $derived(
     info && !('problem' in info)
       ? ([
-          ['Rate', `${info.rate} Hz`],
-          ['Channels', info.channels === 1 ? 'mono' : String(info.channels)],
-          ['Depth', `${info.bits}-bit`],
-          ['Length', seconds(info.frames / info.rate)],
+          ...(page.rate ? [] : [['Rate', `${info.rate} Hz`] as const]),
+          ...(page.channels ? [] : [['Channels', info.channels === 1 ? 'mono' : String(info.channels)] as const]),
+          ...(page.bits ? [] : [['Depth', `${info.bits}-bit`] as const]),
+          ...(lengthOf(page) !== undefined ? [] : [['Length', seconds(info.frames / info.rate)] as const]),
         ] as const)
       : [],
   );
 </script>
 
 {#if opened.file || opened.peaks}<SampleEditor {page} wav={opened.file} peaks={opened.peaks} />{:else}<div class="blank"></div>{/if}
-<Readout {facts} />
+{#if facts.length}<Readout {facts} />{/if}
 
 <style>
   .blank {
