@@ -19,10 +19,13 @@ const isCellsInstrument = (p: { kind: string }): p is ItemPage => isItem(p as It
 
 /** Every instrument of cells in the library as where an audition plays (decision 052): always offered, rendered here. */
 export function cellsTargets(): AuditionTarget[] {
-  return everyPage()
-    .filter(isCellsInstrument)
-    .sort((a, b) => a.title.localeCompare(b.title))
-    .map(cellsTarget);
+  return (
+    everyPage()
+      .filter(isCellsInstrument)
+      // (those offered for auditions first, the seed's own, so a part's first voice is one of them; then by title)
+      .sort((a, b) => Number(b.tags.includes('audition')) - Number(a.tags.includes('audition')) || a.title.localeCompare(b.title))
+      .map(cellsTarget)
+  );
 }
 
 /** An instrument of cells' page as where notes play: rendered by cells, a kit's drums on their keys. */

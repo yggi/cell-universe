@@ -58,7 +58,8 @@ export function handsPiece(i: HandsInstrument): HandsPiece {
   const knobs = Object.entries(i.knobs ?? {}).filter(([, x]) => Number.isFinite(x));
   // (a line resting on it, so the voice is a line's and takes its level in the mix, a performance's voice's; a voice no
   // line plays would play its own 0 round and round)
-  const line = i.through ? [`&held ~`, `&${HANDS_LINE} from ${i.through} &held`] : [`&${HANDS_LINE} step=4n ~`];
+  // (through an arpeggiator, at the level of the loudest key held, `&heldLevel`, cells#1116; pressed, at each key's own)
+  const line = i.through ? [`&held ~`, `&heldLevel map=amp 0`, `&${HANDS_LINE} from ${i.through} &held`] : [`&${HANDS_LINE} step=4n ~`];
   return {
     ...(i.through ? { held: true } : {}),
     text: [
@@ -70,7 +71,7 @@ export function handsPiece(i: HandsInstrument): HandsPiece {
         id: i.instrument,
         args: knobs.length ? knobs.map(([k, x]) => ({ name: k, value: share(x) })) : null,
       }),
-      `&out map=sample [&${HANDS_LINE} * &${HANDS_VOICE} * ${HANDS_LEVEL}]`,
+      `&out map=sample [&${HANDS_LINE} * &${HANDS_VOICE}${i.through ? ' * &heldLevel' : ''} * ${HANDS_LEVEL}]`,
     ].join('\n'),
   };
 }
@@ -88,5 +89,5 @@ export function handsPress(piece: HandsPiece, note: number, velocity = 100): { r
 /** The cell a knob of the instrument is turned by on the hands piece. */
 export const handsKnobCell = (knob: string): string => knobCellOf(HANDS_LINE, knob);
 
-/** The piece with the keys held now (MIDI keys, in the order struck) as its `&held`, loaded at each key struck or let go. */
-export const heldPiece = (piece: HandsPiece, keys: readonly number[]): string => withHeldNotes(piece.text, keys);
+/** The piece with the keys held now (MIDI keys, in the order struck) as its `&held`, and their velocities (MIDI, 1 to 127) as its `&heldLevel`, loaded at each key struck or let go. */
+export const heldPiece = (piece: HandsPiece, keys: readonly number[], velocities: readonly number[] = keys.map(() => 100)): string => withHeldNotes(piece.text, keys, velocities);
