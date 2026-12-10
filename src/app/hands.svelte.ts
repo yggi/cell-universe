@@ -24,6 +24,8 @@ interface Open {
   hands: HandsPiece;
   /** The keys held, in the order struck: an arpeggiator's `&held`. */
   order: number[];
+  /** The velocity each key held was struck at: an arpeggiator's `&heldLevel`. */
+  velocities: Map<number, number>;
 }
 
 class Hands {
@@ -62,10 +64,17 @@ class Hands {
     const open = this.#openFor(page, target, knobs);
     this.held = new Set([...this.held, note]);
     if (!open.order.includes(note)) open.order.push(note);
+    open.velocities.set(note, velocity);
     try {
       const piece = await open.piece;
       if (open.hands.held) {
-        const m = await piece.load(heldPiece(open.hands, open.order));
+        const m = await piece.load(
+          heldPiece(
+            open.hands,
+            open.order,
+            open.order.map((n) => open.velocities.get(n) ?? 100),
+          ),
+        );
         if (!m.ok) this.problem = 'The arpeggiator didn’t take the keys held: cells refused them.';
         else this.waited = m.wait;
         return;
@@ -88,9 +97,17 @@ class Hands {
     if (open?.page !== page || !this.held.has(note)) return;
     this.held = new Set([...this.held].filter((n) => n !== note));
     open.order = open.order.filter((n) => n !== note);
+    open.velocities.delete(note);
     try {
       const piece = await open.piece;
-      if (open.hands.held) return void (await piece.load(heldPiece(open.hands, open.order)));
+      if (open.hands.held)
+        return void (await piece.load(
+          heldPiece(
+            open.hands,
+            open.order,
+            open.order.map((n) => open.velocities.get(n) ?? 100),
+          ),
+        ));
       const press = handsPress(open.hands, note);
       if (press) await piece.release(press.voice, press.key);
     } catch {
@@ -106,7 +123,15 @@ class Hands {
       .then(async (piece) => {
         if (k.live && (await piece.knob(handsKnobCell(k.name), x)).ok) return;
         open.hands = handsPiece({ instrument: open.instrument, drums: false, knobs, ...(open.through ? { through: open.through } : {}) });
-        await piece.load(open.hands.held ? heldPiece(open.hands, open.order) : open.hands.text);
+        await piece.load(
+          open.hands.held
+            ? heldPiece(
+                open.hands,
+                open.order,
+                open.order.map((n) => open.velocities.get(n) ?? 100),
+              )
+            : open.hands.text,
+        );
       })
       .catch(() => {});
   }
@@ -146,6 +171,7 @@ class Hands {
       drums,
       ...(through ? { through } : {}),
       order: [],
+      velocities: new Map(),
       // (both set once its text is read: every key waits behind it)
       instrument: '',
       hands: { text: '' },

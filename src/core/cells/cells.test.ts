@@ -157,8 +157,8 @@ describe('the cells repository at the pinned tag (decision 040)', () => {
   it('lists every example and every fragment as a page, every folder as a crate, a bank as a bundle of its parts', () => {
     expect(problems).toEqual([]);
     const count = (kind: string) => pages.filter((p) => p.page.kind === kind).length;
-    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/examples/') && !p.made && p.page.name.split('/').length === 4)).toHaveLength(104);
-    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/fragments/') && p.page.kind !== 'crate')).toHaveLength(235);
+    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/examples/') && !p.made && p.page.name.split('/').length === 4)).toHaveLength(106);
+    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/fragments/') && p.page.kind !== 'crate')).toHaveLength(258);
     expect(count('crate')).toBe(24);
     expect(count('bundle')).toBe(1);
     const bank = named('banks/kinderlied')!.page;

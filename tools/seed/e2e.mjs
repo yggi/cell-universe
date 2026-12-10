@@ -417,13 +417,14 @@ try {
     await kept.getByRole('button', { name: 'Loop' }).click();
   }
 
-  step('one of cells’ pieces performed on the seed’s instruments: a knob turned, kept, rendered whole to a recording (decision 105)');
+  step('one of cells’ pieces performed on the instruments it takes: a knob turned, kept, rendered whole to a recording (decisions 105, 140)');
   {
     await page.goto(`http://localhost:${port}/#/processors/processors/seed/zellulaere-aktivitaet-performed`);
     const perform = page.locator('section[aria-label="Perform"]');
     await perform.waitFor({ timeout: 10000 }).catch(() => fail.push('the piece’s performance performs nothing'));
     const on = await perform.getByLabel('on', { exact: true }).evaluateAll((all) => all.map((s) => s.selectedOptions[0]?.textContent));
-    if (on.length < 4 || !on.includes('Seed kit · drums') || !on.includes('Saw bass')) fail.push(`the piece's parts are on ${JSON.stringify(on)}`);
+    if (on.length < 4 || !on.some((x) => x?.startsWith('cells’ drumkit')) || !on.some((x) => x?.startsWith('cells’ zell_bass')))
+      fail.push(`the piece's parts are on ${JSON.stringify(on)}`);
     const cutoff = perform.getByRole('slider', { name: /: cutoff$/ }).first();
     await cutoff.waitFor({ timeout: 15000 }).catch(() => fail.push('no cutoff knob on a voice of cells'));
     await cutoff.fill('0.9').catch(() => fail.push('the cutoff knob does not turn'));

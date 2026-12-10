@@ -78,7 +78,7 @@ describe('the seed', () => {
     }
   });
 
-  it('performs each of cells’ pieces on its instruments: every part of the score on a seed instrument, the drums on the kit (decision 105)', async () => {
+  it('performs each of cells’ pieces on the instruments it takes: every part on a copy of its voice’s instrument of cells, a piece that takes none on the seed’s own (decisions 105, 140)', async () => {
     const { files, library } = await seedLibrary();
     for (const p of SEED_PIECES) {
       const midi = readMidi(files.find((f) => f.path === `scores/seed/pieces/${p.slug}.mid`)!.data as Uint8Array);
@@ -92,8 +92,23 @@ describe('the seed', () => {
         p.slug,
       ).toEqual(parts.map((x) => x.id));
       for (const v of voicings) expect(library.pages.get(v.to)?.kind, `${p.slug} ${v.part}`).toBe('instrument');
-      for (const x of parts.filter((x) => x.drums)) expect(voicings.find((v) => v.part === x.id)?.to).toBe('instruments/seed/seed-kit');
+      const kit = p.key === 'bwv847' ? 'seed-kit' : `cells-${{ zell: 'drumkit', ensemble: 'ensemble-kit', '42wales': 'wales-kit' }[p.key] ?? `${p.key}-kit`}`;
+      for (const x of parts.filter((x) => x.drums)) expect(voicings.find((v) => v.part === x.id)?.to).toBe(`instruments/seed/${kit}`);
+      if (p.key !== 'bwv847')
+        expect(
+          voicings.every((v) => v.to.startsWith('instruments/seed/cells-')),
+          p.slug,
+        ).toBe(true);
     }
+    expect(performanceOf(library.pages.get('processors/seed/cellular-brothers-performed')!.meta).voicings.map((v) => v.to.split('/').pop())).toEqual([
+      'cells-brothers-kit',
+      'cells-acidbass',
+      'cells-brothers-stab',
+      'cells-brothers-fx',
+      'cells-brothers-fx',
+      'cells-brothers-sub',
+      'cells-brothers-kit',
+    ]);
   });
 
   it('has drums and a few of each other kind of sound, and each kind of score', () => {

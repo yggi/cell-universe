@@ -68,6 +68,11 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
     expect(player.load(piece.text).ok).toBe(true);
     expect(peak(player.render(24000).mix[0])).toBe(0);
     expect(player.load(heldPiece(piece, [60, 64, 67])).ok).toBe(true);
-    expect(peak(player.render(48000).mix[0])).toBeGreaterThan(0.01);
+    const loud = peak(player.render(48000).mix[0]);
+    expect(loud).toBeGreaterThan(0.01);
+    // (struck softly, it plays softer: the loudest velocity held is its `&heldLevel`, cells#1116)
+    const soft = createPlayer({ sampleRate: 48000, compile: { resolve } });
+    expect(soft.load(heldPiece(piece, [60, 64, 67], [40, 30, 20])).ok).toBe(true);
+    expect(peak(soft.render(48000).mix[0])).toBeLessThan(loud * 0.5);
   });
 });
