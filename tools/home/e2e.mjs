@@ -1,7 +1,7 @@
 // The home end to end (decision 089), run by hand, not by verify: it needs Chromium and takes about 25 s. Web MIDI is
 // stubbed with the Circuit Tracks' model and the audio with a Scarlett 2i2 USB hearing it (tools/fakes/devices.mjs). Both are
-// added; the home draws the current setup as a mimic (a plate for the Circuit Tracks, the Scarlett the computer's), the
-// annunciator's lamps and the gauges, all on one screen with nothing scrolling; its wires are checked from the mimic and
+// added; the home draws the current setup's diagram (a plate for the Circuit Tracks, the Scarlett the computer's), the
+// annunciator's lamps and the gauges, all on one screen with nothing scrolling; its wires are checked from the setup's diagram and
 // the lamps follow; a plate chosen brings the device's actions; nothing is drawn green but a toast; the home's page is
 // written on Edit, changed, and the home follows it; on a phone the areas stack with no sideways scroll. SHOTS=<dir>
 // keeps pictures.
@@ -52,13 +52,13 @@ try {
   const onDevices = await greens();
   expect(!onDevices.length, `nothing green on the devices view: ${onDevices.join(', ')}`);
 
-  step('the home: the mimic, the annunciator, the journal and the gauges, on one screen');
+  step('the home: the setup, the annunciator, the journal and the gauges, on one screen');
   await page.goto(`http://localhost:${port}/#/overview`);
-  const mimic = page.getByRole('region', { name: 'Mimic' });
-  await mimic.waitFor({ timeout: 10000 });
-  await mimic.locator('.plate').filter({ hasText: 'Circuit Tracks' }).waitFor({ timeout: 10000 });
-  expect((await mimic.locator('.plate').count()) === 1, `one plate, the Scarlett the computer's: ${await mimic.locator('.plate').allInnerTexts()}`);
-  expect((await mimic.locator('.computer').innerText()).includes('Scarlett 2i2 USB'), "the Scarlett among the computer's audio");
+  const diagram = page.getByRole('region', { name: 'Setup', exact: true });
+  await diagram.waitFor({ timeout: 10000 });
+  await diagram.locator('.plate').filter({ hasText: 'Circuit Tracks' }).waitFor({ timeout: 10000 });
+  expect((await diagram.locator('.plate').count()) === 1, `one plate, the Scarlett the computer's: ${await diagram.locator('.plate').allInnerTexts()}`);
+  expect((await diagram.locator('.computer').innerText()).includes('Scarlett 2i2 USB'), "the Scarlett among the computer's audio");
   for (const name of ['Annunciator', 'Journal', 'Gauges']) expect(await page.getByRole('region', { name }).isVisible(), `the ${name} shown`);
   const midi = page.getByRole('region', { name: 'Annunciator' }).getByLabel(/^MIDI:/);
   expect(/1 device answering/.test((await midi.getAttribute('aria-label')) ?? ''), `the MIDI lamp: ${await midi.getAttribute('aria-label')}`);
@@ -73,28 +73,28 @@ try {
     .then(() => true)
     .catch(() => false);
   expect(rests, `no hairline under the bar once all rests: ${await page.locator('header.bar > .hairline').evaluateAll((hs) => hs.map((h) => h.className).join())}`);
-  expect((await mimic.getByRole('tab', { name: 'Now' }).getAttribute('aria-selected')) === 'true', 'the setup shown is the chosen tab');
+  expect((await diagram.getByRole('tab', { name: 'Now' }).getAttribute('aria-selected')) === 'true', 'the setup shown is the chosen tab');
   const onHome = await greens();
   expect(!onHome.length, `nothing green on the home: ${onHome.join(', ')}`);
   await shot(page, '1-home');
 
-  step('its wires checked from the mimic, the lamp and the runs following');
-  const check = mimic.getByRole('button', { name: /^Check \d wires?/ });
+  step('its wires checked from the setup’s diagram, the lamp and the runs following');
+  const check = diagram.getByRole('button', { name: /^Check \d wires?/ });
   const before = await page
     .getByRole('region', { name: 'Annunciator' })
     .getByLabel(/^Wires:/)
     .getAttribute('aria-label');
   await check.click();
-  await page.waitForFunction(() => !document.querySelector('[aria-label="Mimic"]')?.textContent.includes('Checking…'), null, { timeout: 15000 });
+  await page.waitForFunction(() => !document.querySelector('[aria-label="Setup"]')?.textContent.includes('Checking…'), null, { timeout: 15000 });
   const after = await page
     .getByRole('region', { name: 'Annunciator' })
     .getByLabel(/^Wires:/)
     .getAttribute('aria-label');
   expect(/2 of 2 wires/.test(after ?? ''), `the wires lamp after the check: ${before} → ${after}`);
-  expect((await mimic.locator('g.run.verified').count()) >= 1, 'the USB cable drawn checked');
+  expect((await diagram.locator('g.run.verified').count()) >= 1, 'the USB cable drawn checked');
 
   step("a plate chosen: the device's actions in the strip, its page beside them");
-  await mimic.locator('.plate').filter({ hasText: 'Circuit Tracks' }).click();
+  await diagram.locator('.plate').filter({ hasText: 'Circuit Tracks' }).click();
   const strip = page.getByLabel('Circuit Tracks: what it can do');
   await strip.waitFor({ timeout: 5000 });
   expect(await strip.getByRole('toolbar', { name: 'Actions' }).getByRole('button', { name: 'Read' }).isVisible(), 'Read among its actions');
@@ -111,7 +111,7 @@ try {
     const dir = await (await lib.getDirectoryHandle('views')).getDirectoryHandle('screens');
     return (await (await dir.getFileHandle('home.md')).getFile()).text();
   });
-  expect(home.includes('layout: control-room') && home.includes('```setup area=mimic'), `the home's page:\n${home}`);
+  expect(home.includes('layout: control-room') && home.includes('```setup area=setup'), `the home's page:\n${home}`);
   await page.evaluate(
     async (text) => {
       const lib = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
@@ -124,7 +124,7 @@ try {
   );
   await page.goto(`http://localhost:${port}/#/overview`);
   await page.reload();
-  await page.getByRole('region', { name: 'Mimic' }).waitFor({ timeout: 15000 });
+  await page.getByRole('region', { name: 'Setup', exact: true }).waitFor({ timeout: 15000 });
   expect(!(await page.getByRole('region', { name: 'Journal' }).count()), 'the journal gone with its block');
   const gauges = await page.getByRole('region', { name: 'Gauges' }).locator('.gauge .name').allInnerTexts();
   expect(gauges.join() === 'MIDI,LIBRARY', `the gauges as the page names them: ${gauges.join()}`);
@@ -132,7 +132,7 @@ try {
   step('on a phone: the areas stacked, the annunciator first, nothing sideways');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(600);
-  const order = await page.evaluate(() => ['Annunciator', 'Mimic', 'Gauges'].map((n) => document.querySelector(`[aria-label="${n}"]`)?.getBoundingClientRect().top ?? -1));
+  const order = await page.evaluate(() => ['Annunciator', 'Setup', 'Gauges'].map((n) => document.querySelector(`[aria-label="${n}"]`)?.getBoundingClientRect().top ?? -1));
   expect(order[0] < order[1] && order[1] < order[2], `stacked in order: ${order.join(', ')}`);
   expect((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'no sideways scroll on a phone');
   await shot(page, '3-phone');

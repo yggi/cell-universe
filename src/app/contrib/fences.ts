@@ -1,6 +1,7 @@
 // The fenced blocks a page's notes draw (decision 089), and the layouts a page names: a query's table (decision 035),
-// a setup as a mimic, the annunciator's lamps, the journal of what happened last and a row of gauges; the control room
-// places them as a plant's is, the mimic large, the annunciator and the journal beside it, the gauges along the foot.
+// a setup as a control room draws its plant, the annunciator's lamps, the journal of what happened last and a row of
+// gauges; the control room places them as a plant's is, the setup large, the annunciator and the journal beside it, the
+// gauges along the foot.
 import GaugesFence from '../fences/GaugesFence.svelte';
 import JournalFence from '../fences/JournalFence.svelte';
 import LampsFence from '../fences/LampsFence.svelte';
@@ -20,10 +21,12 @@ export const fences: Provider = {
   layouts: [
     {
       name: 'control-room',
-      areas: ['mimic annunciator', 'mimic journal', 'gauges gauges'],
+      areas: ['setup annunciator', 'setup journal', 'gauges gauges'],
       columns: 'minmax(0, 1fr) minmax(15rem, 21rem)',
       rows: 'auto minmax(0, 1fr) auto',
-      stack: ['annunciator', 'mimic', 'gauges', 'journal'],
+      stack: ['annunciator', 'setup', 'gauges', 'journal'],
+      // a home written before decision 138 names the setup's area `mimic`
+      aliases: { mimic: 'setup' },
     },
   ],
 };

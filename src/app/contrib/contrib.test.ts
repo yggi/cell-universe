@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { FORMAT, parseQuery, readEntry, readLibrary, runQuery, type LibraryPage } from '../../core';
 import { remotes } from '../remotes.svelte';
 import {
+  areaIn,
+  layoutOf,
   actionsAnywhere,
   actionsHere,
   activitiesHere,
@@ -227,5 +229,13 @@ describe('a remote repository’s pages (decision 040)', () => {
     expect(ids(sectionsHere(at(frag)))).toEqual(['remote']);
     expect(ids(blocksHere(at(crate)))).toEqual(['remote-crate']);
     expect(ids(blocksHere(at(frag)))).toContain('cells-page');
+  });
+});
+
+describe('a layout’s areas (decision 138)', () => {
+  it('reads a home written before the rename: its `mimic` the setup’s area', () => {
+    const room = layoutOf('control-room')!;
+    expect(room.areas.join(' ')).not.toContain('mimic');
+    expect([areaIn(room, 'mimic'), areaIn(room, 'setup'), areaIn(room, 'journal'), areaIn(room, undefined)]).toEqual(['setup', 'setup', 'journal', '']);
   });
 });

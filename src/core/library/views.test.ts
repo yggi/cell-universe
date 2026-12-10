@@ -23,7 +23,7 @@ describe('the views as pages', () => {
     expect(home.title).toBe('Home');
     expect(home.meta.layout).toBe('control-room');
     const blocks = fencedParts(home.body, ['setup', 'lamps', 'journal', 'gauges']).flatMap((p) => ('fence' in p ? [`${p.fence}@${p.args.area}`] : []));
-    expect(blocks).toEqual(['setup@mimic', 'lamps@annunciator', 'journal@journal', 'gauges@gauges']);
+    expect(blocks).toEqual(['setup@setup', 'lamps@annunciator', 'journal@journal', 'gauges@gauges']);
   });
   it('writes none once the library has any view of the person’s', () => {
     const mine = page('views/scores', viewPage('scores', 'Scores', 'scores').data as string);
