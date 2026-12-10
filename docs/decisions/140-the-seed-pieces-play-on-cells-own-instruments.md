@@ -12,6 +12,7 @@ cells did (yggi/cells#1129, decision 131 there): engines (`drumkit`, `synthbass`
 - The seed takes six of cells' pieces: the four, 42 Wales and the ensemble.
 - Every instrument of cells a seed piece takes is copied into the seed as a page of its own, `instruments/seed/cells-<id>.md`, its text and prose as cells writes them at the pin, its id `seed_<id>` so it never stands for cells' own.
 - A piece's performance plays each part on the copy of the instrument its voice takes: the part's label is its voice's name (`pieceMidi` names a track by its voice), the piece's `references` name each voice's instrument.
+- A copy is tagged `cells`, and `drums` where a piece's drum track plays on it; never `audition`, and an instrument picker lists those tagged `audition` first, so a part's first voice stays one of the seed's own (`cellsTargets`).
 - A piece that takes no instrument (Bach's) keeps decision 105's performance by range on the seed's own five.
 - A patch's settings a piece writes on its copy (an accent passed by reference, a wave) are the piece's, not the instrument's: the performance plays the instrument at its defaults.
 

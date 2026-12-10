@@ -64,16 +64,21 @@ export interface CellsInstrumentPage {
 /** Every instrument of cells the seed's pieces take, once, in the order the pieces first take them. */
 export function cellsInstrumentPages(): CellsInstrumentPage[] {
   const out = new Map<string, CellsInstrumentPage>();
-  for (const p of SEED_PIECES)
+  for (const p of SEED_PIECES) {
+    // (a kit is the instrument a piece's drum track is on: General MIDI's drums, channel 10)
+    const taken = pieceInstruments(p.key);
+    const parts = scorePartsOf(readPieceScore(pieceScore(p).bytes));
+    const drums = new Set(parts.filter((x) => x.drums).flatMap((x) => taken.get(voiceOf(x)) ?? []));
     for (const r of references(pieceText(p.key))) {
       const path = cellsInstrumentFile(r.id);
       if (!path || out.has(r.id)) continue;
       const file = readPiece(SEED_FILES[path]!);
       if ('problems' in file) throw new Error(`cells' ${r.id}: ${file.problems.map((x) => x.message).join('; ')}`);
       const about = (SEED_FILES[path]!.split('```').slice(2).join('```').trim().split('\n')[0] ?? '').trim();
-      const tags = (r.names?.length ?? 0) > 1 ? ['drums'] : r.head.flatMap((h) => /^tags="([^"]+)"$/.exec(h)?.[1]?.split(' ') ?? []);
+      const tags = drums.has(r.id) ? ['drums'] : [];
       out.set(r.id, { slug: `cells-${r.id.replace(/_/g, '-')}`, id: `seed_${r.id}`, of: r.id, title: `cells’ ${r.id}`, tags: ['cells', ...tags], about, text: file.text });
     }
+  }
   return [...out.values()];
 }
 
@@ -106,7 +111,7 @@ export function seedPerformance(file: MidiFile, page: (slug: string) => string, 
   let high = 0;
   return plainPerformance(
     scorePartsOf(file).map((part) => {
-      const of = taken.get(part.label.split(/[\s_(]/)[0]!);
+      const of = taken.get(voiceOf(part));
       if (of) return { part: part.id, to: page(`cells-${of.replace(/_/g, '-')}`) };
       const mid = (part.range[0] + part.range[1]) / 2;
       const nth = !part.drums && mid >= 60 ? high++ : 0;
@@ -114,6 +119,9 @@ export function seedPerformance(file: MidiFile, page: (slug: string) => string, 
     }),
   );
 }
+
+/** The voice a part is of, by its label as `pieceMidi` names a track: `hookV_hookA` is `hookV`'s, `bd(A1) sd` `bd`'s. */
+const voiceOf = (part: ScorePart): string => part.label.split(/[\s_(]/)[0]!;
 
 /** A piece's MIDI file as this app reads it, or the problem thrown. */
 export function readPieceScore(bytes: Uint8Array): MidiFile {
