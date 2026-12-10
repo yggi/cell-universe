@@ -53,7 +53,7 @@ export const BROWSER: AuditionTarget = {
   group: 'This browser',
   kind: 'browser',
   role: 'pitched',
-  about: 'A plain voice in the browser, a burst of noise for each drum; heard through the output chosen in Settings.',
+  about: 'A plain sound in the browser, a burst of noise for each drum; heard through the output chosen in Settings.',
 };
 
 /** Whether a target takes a drum score: a kit of cells' or a device's drums. */

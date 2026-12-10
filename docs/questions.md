@@ -22,7 +22,7 @@ Left open: whether Jambot keeps what its jams learn in a library later (Jambot's
 The concept is [repositories.md](repositories.md) (decision 040, accepted 2026-12-06); what it leaves open, and whose:
 
 - **The format's third version**, agreed with the concept: `kind: repository` and its keys (`adapter`, `address`, `mode`, `access`, `editable`, `scope`) written in format.md by the first pull request that reads one.
-- **The words** _repository_ (cells' query engine, git's) and _adapter_, in the hub's glossary: proposed at yggi/music-commons, the owner's to merge.
+- **The words** _repository_ (cells' query engine, git's) and _adapter_ are in the hub's glossary.
 - **How a link names a remote page**: under its repository's page (`[[repositories/cells/…]]`), or SilverBullet's federation (`[[!host/page]]`, to check against a pinned version).
 - **Editing cells pages here**: decided, the text with cells' diagnostics ([decision 041](decisions/041-cells-text-edited-here.md)); the studio's views through cell-ui are the next step, the owner's, with Cell studio.
 - **A shared universe's index** for a host that can't list: its form, and whether it is a hub contract.
@@ -58,7 +58,7 @@ To file on cells as a handshake when cell-universe needs them, not before:
 
 ## An agent
 
-- **The words** _agent_ (a model acting through tools) and _tool_ (MCP's sense, where `tools/` is this repository's scripts), for the hub's glossary before more files carry them: the owner's to propose at yggi/music-commons ([decision 057](decisions/057-an-agent-reaches-the-app-through-a-bridge.md)).
+- **The words** _agent_ (a model acting through tools) and _tool_ (MCP's sense, where `tools/` is this repository's scripts) are in the hub's glossary ([decision 057](decisions/057-an-agent-reaches-the-app-through-a-bridge.md)).
 - **Two agents at once** (Claude Desktop and Claude Code each starting a bridge): the second finds the port taken and links no tab; whether a second bridge should hand its calls to the first is open until it is wanted.
 
 ## The local stack
@@ -74,4 +74,6 @@ To file on cells as a handshake when cell-universe needs them, not before:
 
 ## Words
 
-Clashes written in the hub's glossary before a file carries them: _plugin_ (cells' show plugins and plugin-fragments; here, drivers), _slot_ (a cells MIDI card's output slot; an EP-133 sample slot; here, a bundle's), _fill_, _patch_ (flow3r-aeiou's JSON instrument; cells' text edit; webmidi's patchbay; here not used: an instrument), _module_ (cells' processor after its voices; here not used: a processor), _sound_ (cells' voice or mix; the EP-133's samples; here not used: a recording), _engine_, _project_, the words decision 012 brings: recording, processor, bundle, crate, layout; and decision 046's: _soundcard_ (here a generic driver) and _audio interface_ (a capability), the owner's to propose at the hub.
+Every word this project uses differently from its siblings is in the hub's glossary (yggi/music-commons `GLOSSARY.md`, read 2026-12-10); which collisions are renamed and which are kept is [decision 137](decisions/137-names-settled-renamed-where-they-mislead-kept-where-context-tells.md).
+A word is renamed only where two senses meet in one place a person reads; a sense clear from its context is kept, its glossary row the guard.
+**Patch** is one sense across the areas, a mutable routing configuration: a synth's patch (the Circuit Tracks'), the MIDI patch (input channels to output channels, webmidi's matrix) and the audio patch (a setup's audio routes); a **preset** is a patch's knob positions (a patch's macros, a mixer's settings).

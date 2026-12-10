@@ -6,7 +6,7 @@
 
 <script lang="ts">
   // The sample recorder (decisions 090 and 092, cell-universe#115): the sample editor's sheet (decision 082), its parts
-  // the same components (`Workbench`, `Tabs`, `SliceCards`, the commands of `commands.ts`), small on the Record view and
+  // the same components (`Sheet`, `Tabs`, `SliceCards`, the commands of `commands.ts`), small on the Record view and
   // large on a tap (decision 079). One picture: the rolling buffer's newest seconds, the slices the trigger and the
   // release find drawn over it, the take under way, and a live picture of the input under it as the editor has its
   // spectrogram. The slices as cards, each heard and kept by hand while the buffer holds it (held grey, soon let go
@@ -32,7 +32,7 @@
   import SliceCards, { type SliceCard } from '../ui/SliceCards.svelte';
   import Slider from '../ui/Slider.svelte';
   import Tabs from '../ui/Tabs.svelte';
-  import Workbench from '../ui/Workbench.svelte';
+  import Sheet from '../ui/Sheet.svelte';
   import { dbSaid } from '../ui/levels';
   import { playhead, stop } from './audio';
   import { clocks } from './clock.svelte';
@@ -257,7 +257,7 @@
   {/snippet}
   {#snippet large()}
     <div class="recorder-sheet">
-      <Workbench live={recording ? 'recording' : r.mode === 'armed' ? 'live' : 'rest'} label="The sample recorder">
+      <Sheet live={recording ? 'recording' : r.mode === 'armed' ? 'live' : 'rest'} label="The sample recorder">
         {#snippet tools()}
           {#if r.capture}<span class="soft small device-line">{r.triggerOn ? `Trigger ${r.trigger} dBFS: drag its line` : 'Trigger off'}</span>{/if}
           <span data-grow></span>
@@ -527,7 +527,7 @@
             Keep{chosen ? ` ${chosenAt + 1}` : ''}
           </KeepButton>
         {/snippet}
-      </Workbench>
+      </Sheet>
     </div>
   {/snippet}
 </Expand>

@@ -145,7 +145,7 @@ try {
   const lit = await page.locator('.meters .meter > span').evaluateAll((s) => s.filter((x) => parseFloat(x.style.getPropertyValue('--share')) > 10).length);
   check(lit === 4, `each lit (${lit})`);
   await shot('1-recording');
-  // large: the workbench, a lane each channel flowing into its meter, one readout (decision 093)
+  // large: the sheet, a lane each channel flowing into its meter, one readout (decision 093)
   await page.getByRole('button', { name: 'See the lanes large' }).click();
   const lanes = page.getByRole('group', { name: /Each channel's last minute/ });
   await lanes.waitFor({ timeout: 5000 });

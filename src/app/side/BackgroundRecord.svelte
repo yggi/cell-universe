@@ -1,7 +1,7 @@
 <script lang="ts">
   // Background recording in the audio tab (decisions 088 and 093, cell-universe#116): small, the inputs ticked, the
   // depth, Record and Stop, how long it has run, a meter for each channel and the room left; large on a tap, the sample
-  // recorder's workbench (decision 092): each channel a lane of its last minute flowing left into its meter at the
+  // recorder's sheet (decision 092): each channel a lane of its last minute flowing left into its meter at the
   // right, in the flow's colours, one readout and one clip for them all (`LevelLanes`), the inputs and what a closed tab
   // left in tabs, the clock and the room at the foot's left and Record or Stop at its right. Each input's level is metered
   // in the tab while it records or is previewed, and each lane has the sample recorder's layout (decision 110): its
@@ -18,7 +18,7 @@
   import PlayButton from '../../ui/PlayButton.svelte';
   import Popover from '../../ui/Popover.svelte';
   import Tabs from '../../ui/Tabs.svelte';
-  import Workbench from '../../ui/Workbench.svelte';
+  import Sheet from '../../ui/Sheet.svelte';
   import { background, clock, HISTORY_RATE } from '../background.svelte';
   import { BACKGROUND_COMMANDS, keysOf, listen, type BackgroundCommandId } from '../commands';
   import Icon from '../Icon.svelte';
@@ -166,7 +166,7 @@
 
   {#snippet large()}
     <div class="bg-sheet">
-      <Workbench live={rec ? 'recording' : 'rest'} label="The background recorder">
+      <Sheet live={rec ? 'recording' : 'rest'} label="The background recorder">
         {#snippet tools()}
           <span class="soft small">
             {open
@@ -238,7 +238,7 @@
             onstop={toggle}
           />
         {/snippet}
-      </Workbench>
+      </Sheet>
     </div>
   {/snippet}
 </Expand>
