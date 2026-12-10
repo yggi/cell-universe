@@ -1,15 +1,16 @@
 /**
  * The device probe (decision 101): one device, known or not, evaluated by what it does when it is sent MIDI and
- * excited (a note on it, or a tone through it), captured as a profile, and verified against one. Its steps: who it says
- * it is; which MIDI channels it sounds on; what a tone through it comes out as; which programs change its sound; which
- * CCs do, each from one end to the other. Only notes, program changes and CCs a sweep may send, and the inquiry; the
- * channel-mode, NRPN, RPN, data entry and bank select CCs never. Pure: steps out, observations in.
+ * excited (a note on it, or a tone through it), captured as a profile, and verified against one. Its parts, each run
+ * alone or with the others, each in its tier (decision 139): who it says it is (Device); which MIDI channels it sounds
+ * on, or whether a tone passes through it, and where it is heard (Wire); which programs change its sound, and which CCs
+ * do, each from one end to the other (Interplay). Only notes, program changes and CCs a sweep may send, and the
+ * inquiry; the channel-mode, NRPN, RPN, data entry and bank select CCs never. Pure: steps out, observations in.
  */
 import { aRole, type Role } from '../devices/roles';
 import { heard, peakDb } from '../setups/listen';
 import type { Route } from '../format/library';
 import type { ProbeTap } from './probe';
-import { resultOf, type CheckLine, type CheckResult } from './tiers';
+import { resultOf, TIERS, type CheckLine, type CheckMode, type CheckResult, type CheckTier } from './tiers';
 
 /** How a role is probed: played by its own notes, or played through (decision 102). */
 export const probedThrough = (role: Role): boolean => role === 'effect' || role === 'mixer';
@@ -36,8 +37,24 @@ export const sweepable = (cc: number): boolean => Number.isInteger(cc) && cc >= 
 /** Every CC a sweep may send. */
 export const SWEEPABLE: readonly number[] = Array.from({ length: 120 }, (_, i) => i).filter(sweepable);
 
-/** What to probe: the channels to find it on, or its one; how many programs from 0; which CCs; how it is excited. */
+/** The probe's parts (decision 139), each doing one thing, each in its tier. */
+export type ProbePart = 'identity' | 'channel' | 'programs' | 'ccs';
+export const PROBE_PARTS: readonly { readonly id: ProbePart; readonly tier: CheckTier; readonly label: string; readonly says: string }[] = [
+  { id: 'identity', tier: 'device', label: 'Who it is', says: 'Asked who it is (the inquiry); its roles found from what it does and sends.' },
+  { id: 'channel', tier: 'wire', label: 'Where it is heard', says: 'Played on each channel, or played through, and listened for on every input.' },
+  { id: 'programs', tier: 'interplay', label: 'Programs', says: 'Each program switched to and played.' },
+  { id: 'ccs', tier: 'interplay', label: 'CCs', says: 'Each CC swept from one end to the other, left at its middle.' },
+];
+const ALL_PARTS: readonly ProbePart[] = PROBE_PARTS.map((p) => p.id);
+/** The parts a plan runs, in their order; all of them where it names none. */
+export const probePartsOf = (p: Pick<DevicePlan, 'parts'>): readonly ProbePart[] => (p.parts ? ALL_PARTS.filter((x) => p.parts!.includes(x)) : ALL_PARTS);
+/** The tiers some parts reach, in order. */
+export const partTiers = (parts: readonly ProbePart[]): CheckTier[] => TIERS.map((t) => t.id).filter((t) => PROBE_PARTS.some((x) => x.tier === t && parts.includes(x.id)));
+
+/** What to probe: its parts; the channels to find it on, or its one; how many programs from 0; which CCs; how it is excited. */
 export interface DevicePlan {
+  /** The parts run (decision 139); all where none are named. */
+  readonly parts?: readonly ProbePart[];
   /** The role it is probed as (decision 102). */
   readonly as: Role;
   /** The channels it is played on to find where it sounds (1–16); its channel once found, for the rest. */
@@ -64,6 +81,7 @@ export type DeviceStep =
 
 /** A problem with a plan, in words, or none. */
 export function devicePlanProblem(p: DevicePlan): string | undefined {
+  if (p.parts && !p.parts.length) return 'Choose a part to run.';
   if (!p.channels.length || p.channels.some((c) => !Number.isInteger(c) || c < 1 || c > 16)) return 'Channels are 1 to 16.';
   if (!Number.isInteger(p.programs) || p.programs < 0 || p.programs > DEVICE_PROBE_BOUNDS.programs) return `Programs are 0 to ${DEVICE_PROBE_BOUNDS.programs}.`;
   const bad = p.ccs.filter((c) => !sweepable(c));
@@ -72,12 +90,26 @@ export function devicePlanProblem(p: DevicePlan): string | undefined {
   return undefined;
 }
 
-/** The first phase: who it is, then where it sounds: its own note on each channel, or one tone or note through it. */
+/**
+ * The first phase: who it is, where the identity part runs; then where it sounds, where the channel part runs: its own
+ * note on each channel, or one tone or note through it. The programs part without the channel part plays it once on its
+ * channel first, the sound its programs are heard against; the CCs part needs nothing before it.
+ */
 export function findSteps(p: DevicePlan): DeviceStep[] {
-  const out: DeviceStep[] = [{ kind: 'inquiry', says: 'Asked who it is' }];
+  const parts = probePartsOf(p);
+  const out: DeviceStep[] = parts.includes('identity') ? [{ kind: 'inquiry', says: 'Asked who it is' }] : [];
+  const channels = parts.includes('channel') ? p.channels : parts.includes('programs') && p.programs > 0 ? p.channels.slice(0, 1) : [];
+  if (!channels.length) return out;
   if (p.excite === 'through') out.push({ kind: 'excite', tag: 'through', first: [], says: 'Played through it' });
-  else for (const c of p.channels) out.push({ kind: 'excite', tag: `channel:${c}`, channel: c, first: [], says: `Played on channel ${c}` });
+  else for (const c of channels) out.push({ kind: 'excite', tag: `channel:${c}`, channel: c, first: [], says: `Played on channel ${c}` });
   return out;
+}
+
+/** How many times a plan plays the device at most, its parts' steps counted. */
+export function planPlays(p: DevicePlan): number {
+  const parts = probePartsOf(p);
+  const finds = findSteps(p).filter((s) => s.kind === 'excite').length;
+  return finds + (parts.includes('programs') ? p.programs : 0) + (parts.includes('ccs') ? p.ccs.length * 2 : 0);
 }
 
 const pc = (program: number, channel: number): number[] => [0xc0 | (channel - 1), program];
@@ -304,41 +336,54 @@ export function deviceProfileOf(o: {
 const list = (ns: readonly number[], word: (n: number) => string): string =>
   ns.length > 12 ? `${ns.slice(0, 12).map(word).join(', ')} and ${ns.length - 12} more` : ns.map(word).join(', ');
 
-/** A profile in words, a check's lines. */
-export function deviceLines(p: DeviceProfile, o: { readonly title: string; readonly tapWords: (tap: string) => string }): CheckLine[] {
-  const lines: CheckLine[] = [];
-  const id = p.identity?.filter((f) => f.label === 'Maker' || f.label === 'Product').map((f) => f.value);
-  lines.push(
-    id?.length ? { verdict: 'clear', says: `${o.title} says it is ${id.join(', ')}.` } : { verdict: 'look', says: `${o.title} did not say who it is: no reply to the inquiry.` },
-  );
-  if (!p.heardOn.length) lines.push({ verdict: 'warn', says: `${o.title} was heard nowhere: is its output routed to an input this computer hears, and turned up?` });
-  else
-    lines.push({
-      verdict: 'clear',
-      says: `${o.title} ${probedThrough(p.as) ? 'passes sound' : `sounds on channel${p.channels.length === 1 ? '' : 's'} ${p.channels.join(', ')}`}, heard on ${p.heardOn.map(o.tapWords).join(', ')}.`,
-    });
-  const found = [...(p.channels.length && !probedThrough(p.as) ? ['an instrument'] : []), ...p.roles.map(aRole)];
-  if (found.length) lines.push({ verdict: 'clear', says: `Found to be ${found.join(' and ')}.` });
-  if (p.as === 'visual') lines.push({ verdict: 'look', says: `This computer cannot see ${o.title}'s light: watch it as it runs.` });
+/** A line of a profile's, and the tier it says something of (decision 139). */
+export type TieredLine = CheckLine & { readonly tier: CheckTier };
+
+/** A profile in words, each line in its tier: of the parts run, the lines each says. */
+export function deviceLines(p: DeviceProfile, o: { readonly title: string; readonly tapWords: (tap: string) => string }, parts: readonly ProbePart[] = ALL_PARTS): TieredLine[] {
+  const lines: TieredLine[] = [];
+  const at = (tier: CheckTier, l: CheckLine) => lines.push({ tier, ...l });
+  if (parts.includes('identity')) {
+    const id = p.identity?.filter((f) => f.label === 'Maker' || f.label === 'Product').map((f) => f.value);
+    at(
+      'device',
+      id?.length ? { verdict: 'clear', says: `${o.title} says it is ${id.join(', ')}.` } : { verdict: 'look', says: `${o.title} did not say who it is: no reply to the inquiry.` },
+    );
+    const found = [...(p.channels.length && !probedThrough(p.as) ? ['an instrument'] : []), ...p.roles.map(aRole)];
+    if (found.length) at('device', { verdict: 'clear', says: `Found to be ${found.join(' and ')}.` });
+    if (p.as === 'visual') at('device', { verdict: 'look', says: `This computer cannot see ${o.title}'s light: watch it as it runs.` });
+    if (p.answers) at('device', { verdict: 'clear', says: p.answers });
+  }
+  if (parts.includes('channel')) {
+    if (!p.heardOn.length) at('wire', { verdict: 'warn', says: `${o.title} was heard nowhere: is its output routed to an input this computer hears, and turned up?` });
+    else
+      at('wire', {
+        verdict: 'clear',
+        says: `${o.title} ${probedThrough(p.as) ? 'passes sound' : `sounds on channel${p.channels.length === 1 ? '' : 's'} ${p.channels.join(', ')}`}, heard on ${p.heardOn.map(o.tapWords).join(', ')}.`,
+      });
+  }
   if (p.latencyMs !== undefined && !probedThrough(p.as))
-    lines.push({ verdict: 'clear', says: `Its notes sounded ${p.latencyMs} ms after they were sent, this input’s own latency in it.` });
+    at('interplay', { verdict: 'clear', says: `Its notes sounded ${p.latencyMs} ms after they were sent, this input’s own latency in it.` });
   if (p.through)
-    lines.push({
+    at('interplay', {
       verdict: 'clear',
       says: `Through it: ${p.through.gainDb !== undefined ? `${p.through.gainDb > 0 ? '+' : ''}${p.through.gainDb.toFixed(1)} dB` : 'heard'}${p.through.latencyMs !== undefined ? `, ${p.through.latencyMs} ms late` : ''}.`,
     });
-  if (p.programs) {
+  if (p.programs && parts.includes('programs')) {
     const { tried, changed: ch, silent } = p.programs;
-    lines.push(
+    at(
+      'interplay',
       ch.length
         ? { verdict: 'clear', says: `${ch.length} of ${tried} programs change its sound: ${list(ch, (n) => String(n + 1))}.` }
         : { verdict: 'look', says: `None of ${tried} programs changed its sound: it takes none on this channel, or they all sound alike.` },
     );
-    if (silent.length) lines.push({ verdict: 'look', says: `${silent.length} program${silent.length === 1 ? '' : 's'} sounded nothing: ${list(silent, (n) => String(n + 1))}.` });
+    if (silent.length)
+      at('interplay', { verdict: 'look', says: `${silent.length} program${silent.length === 1 ? '' : 's'} sounded nothing: ${list(silent, (n) => String(n + 1))}.` });
   }
-  if (p.ccs) {
+  if (p.ccs && parts.includes('ccs')) {
     const e = p.ccs.effective;
-    lines.push(
+    at(
+      'interplay',
       e.length
         ? {
             verdict: 'clear',
@@ -349,16 +394,25 @@ export function deviceLines(p: DeviceProfile, o: { readonly title: string; reado
           }
         : { verdict: 'look', says: `None of ${p.ccs.tried.length} CCs changed its sound.` },
     );
-    lines.push({ verdict: 'look', says: `Each CC swept was left at 64: its value before is not known.` });
+    at('interplay', { verdict: 'look', says: `Each CC swept was left at 64: its value before is not known.` });
   }
-  if (p.answers) lines.push({ verdict: 'clear', says: p.answers });
   return lines;
 }
 
-export const deviceEvaluated = (p: DeviceProfile, o: Parameters<typeof deviceLines>[1]): CheckResult => resultOf('device', 'evaluate', deviceLines(p, o));
+/** Tiered lines as a result a tier, for the tiers given, in order; a tier with no line says nothing. */
+export function tieredResults(lines: readonly TieredLine[], mode: CheckMode, tiers: readonly CheckTier[]): CheckResult[] {
+  return tiers.flatMap((t) => {
+    const of = lines.filter((l) => l.tier === t).map(({ verdict, says }): CheckLine => ({ verdict, says }));
+    return of.length ? [resultOf(t, mode, of)] : [];
+  });
+}
+
+/** A profile evaluated, a result for each tier its parts reach. */
+export const deviceEvaluated = (p: DeviceProfile, o: Parameters<typeof deviceLines>[1], parts: readonly ProbePart[] = ALL_PARTS): CheckResult[] =>
+  tieredResults(deviceLines(p, o, parts), 'evaluate', partTiers(parts));
 
 /** A verify's plan from a profile kept: its channel, three programs and three CCs it found, each from the start of its list. */
-export function verifyPlan(was: DeviceProfile, plan: Pick<DevicePlan, 'excite' | 'key'>): DevicePlan {
+export function verifyPlan(was: DeviceProfile, plan: Pick<DevicePlan, 'excite' | 'key' | 'parts'>): DevicePlan {
   return {
     as: was.as,
     channels: was.channels.length ? [was.channels[0]!] : [1],
@@ -368,37 +422,69 @@ export function verifyPlan(was: DeviceProfile, plan: Pick<DevicePlan, 'excite' |
   };
 }
 
-/** A profile now against one kept: the same device, heard where it was, through it as it was, its programs and CCs doing what they did. */
-export function deviceVerified(was: DeviceProfile, now: DeviceProfile, o: Parameters<typeof deviceLines>[1]): CheckResult {
-  const lines: CheckLine[] = [];
+/**
+ * A profile now against one kept, a result for each tier the parts run reach: the same device (Device), heard where it
+ * was (Wire), through it as it was, its programs and CCs doing what they did (Interplay).
+ */
+export function deviceVerified(was: DeviceProfile, now: DeviceProfile, o: Parameters<typeof deviceLines>[1], parts: readonly ProbePart[] = ALL_PARTS): CheckResult[] {
+  const lines: TieredLine[] = [];
+  const at = (tier: CheckTier, l: CheckLine) => lines.push({ tier, ...l });
   const said = (p: DeviceProfile) => JSON.stringify(p.identity ?? null);
-  if (said(was) !== said(now)) lines.push({ verdict: 'warn', says: `${o.title} says it is someone else now: another unit, or another firmware.` });
-  else if (was.identity) lines.push({ verdict: 'clear', says: `${o.title} says it is who it was.` });
-  const gone = was.heardOn.filter((t) => !now.heardOn.includes(t));
-  if (!now.heardOn.length) lines.push({ verdict: 'warn', says: `${o.title} is heard nowhere; it was on ${was.heardOn.map(o.tapWords).join(', ')}.` });
-  else if (gone.length) lines.push({ verdict: 'warn', says: `${o.title} is no longer heard on ${gone.map(o.tapWords).join(', ')}.` });
-  else lines.push({ verdict: 'clear', says: `${o.title} is heard where it was.` });
-  if (was.channels.length && now.channels.length && was.channels[0] !== now.channels[0])
-    lines.push({ verdict: 'warn', says: `${o.title} sounds on channel ${now.channels[0]}; it was on ${was.channels[0]}.` });
+  if (parts.includes('identity')) {
+    if (said(was) !== said(now)) at('device', { verdict: 'warn', says: `${o.title} says it is someone else now: another unit, or another firmware.` });
+    else if (was.identity) at('device', { verdict: 'clear', says: `${o.title} says it is who it was.` });
+    else at('device', { verdict: 'look', says: `${o.title} said nothing to the inquiry, as before.` });
+  }
+  if (parts.includes('channel')) {
+    const gone = was.heardOn.filter((t) => !now.heardOn.includes(t));
+    if (!now.heardOn.length) at('wire', { verdict: 'warn', says: `${o.title} is heard nowhere; it was on ${was.heardOn.map(o.tapWords).join(', ')}.` });
+    else if (gone.length) at('wire', { verdict: 'warn', says: `${o.title} is no longer heard on ${gone.map(o.tapWords).join(', ')}.` });
+    else at('wire', { verdict: 'clear', says: `${o.title} is heard where it was.` });
+    if (was.channels.length && now.channels.length && was.channels[0] !== now.channels[0])
+      at('wire', { verdict: 'warn', says: `${o.title} sounds on channel ${now.channels[0]}; it was on ${was.channels[0]}.` });
+  }
   if (was.through?.gainDb !== undefined && now.through?.gainDb !== undefined && Math.abs(was.through.gainDb - now.through.gainDb) >= CHANGED.peak)
-    lines.push({ verdict: 'look', says: `Through it is ${(now.through.gainDb - was.through.gainDb).toFixed(1)} dB from what it was: a knob moved?` });
-  const pIn = was.programs?.changed.filter((n) => n < (now.programs?.tried ?? 0)) ?? [];
+    at('interplay', { verdict: 'look', says: `Through it is ${(now.through.gainDb - was.through.gainDb).toFixed(1)} dB from what it was: a knob moved?` });
+  const pIn = parts.includes('programs') ? (was.programs?.changed.filter((n) => n < (now.programs?.tried ?? 0)) ?? []) : [];
   const pLost = pIn.filter((n) => !now.programs?.changed.includes(n));
   if (pIn.length)
-    lines.push(
+    at(
+      'interplay',
       pLost.length
         ? { verdict: 'warn', says: `Program ${list(pLost, (n) => String(n + 1))} no longer changes its sound.` }
         : { verdict: 'clear', says: `Its programs change its sound as they did.` },
     );
-  const cIn = (was.ccs?.effective ?? []).map((x) => x.cc).filter((c) => now.ccs?.tried.includes(c));
+  const cIn = parts.includes('ccs') ? (was.ccs?.effective ?? []).map((x) => x.cc).filter((c) => now.ccs?.tried.includes(c)) : [];
   const cLost = cIn.filter((c) => !now.ccs?.effective.some((x) => x.cc === c));
   if (cIn.length)
-    lines.push(
+    at(
+      'interplay',
       cLost.length
         ? { verdict: 'warn', says: `${list(cLost, (n) => `CC ${n}`)} no longer change${cLost.length === 1 ? 's' : ''} its sound.` }
         : { verdict: 'clear', says: `Its CCs change its sound as they did.` },
     );
-  return resultOf('device', 'verify', lines);
+  return tieredResults(lines, 'verify', partTiers(parts));
+}
+
+/**
+ * What a capture keeps (decision 139): a device's profile is what its parts captured, so a run of some parts replaces
+ * what those parts found on the profile kept and leaves the rest; the roles found are added to those kept.
+ */
+export function profileOfParts(was: DeviceProfile | undefined, now: DeviceProfile, parts: readonly ProbePart[]): DeviceProfile {
+  if (!was || ALL_PARTS.every((x) => parts.includes(x))) return now;
+  const take = <K extends keyof DeviceProfile>(part: ProbePart, keys: readonly K[]) =>
+    Object.fromEntries(keys.flatMap((k) => ((parts.includes(part) ? now : was)[k] !== undefined ? [[k, (parts.includes(part) ? now : was)[k]]] : [])));
+  return {
+    ...take('identity', ['identity', 'answers']),
+    ...take('channel', ['sound', 'through', 'latencyMs']),
+    ...take('programs', ['programs']),
+    ...take('ccs', ['ccs']),
+    device: now.device,
+    as: now.as,
+    roles: [...new Set([...was.roles, ...now.roles])],
+    channels: parts.includes('channel') ? now.channels : was.channels,
+    heardOn: parts.includes('channel') ? now.heardOn : was.heardOn,
+  } as DeviceProfile;
 }
 
 /**

@@ -152,7 +152,7 @@ try {
   await detail.getByText(/Plays Circuit Tracks/).waitFor({ timeout: 10000 });
   expect((await detail.innerText()).includes('listens on LiveTrak L6max'), 'listens on the L6max');
   expect(await detail.getByText(/Set LiveTrak L6max's levels and sends/).isVisible(), 'the mixer offered');
-  for (const t of ['Connection', 'Routing', 'Clock']) expect(await page.getByRole('region', { name: t }).isVisible(), `the ${t.toLowerCase()} tier listed`);
+  for (const t of ['Device', 'Wire', 'Interplay']) expect(await page.getByRole('region', { name: t }).isVisible(), `the ${t.toLowerCase()} tier listed`);
   await shot(page, '1-checks');
 
   step('what this computer hears, listened to: the L6max opened at its 14 channels, not yet told from a microphone');
@@ -243,8 +243,20 @@ try {
   await row('Audio routes').waitFor({ timeout: 10000 });
   const kept = await row('Audio routes').innerText();
   expect(/heard/.test(kept) && /Probed · routing/.test(kept), `the capture in the table, on its page: ${kept}`);
-  const conn = await row('Devices and wires').innerText();
-  expect(/2 devices, 2 routes/.test(conn) && /its page/.test(conn), `the setup's page as the connection's capture: ${conn}`);
+  const online = await page
+    .locator('tr[data-key]')
+    .filter({ hasText: /^Devices/ })
+    .first()
+    .innerText();
+  const wired = await page
+    .locator('tr[data-key]')
+    .filter({ hasText: /^Wires/ })
+    .first()
+    .innerText();
+  expect(
+    /2 devices/.test(online) && /its page/.test(online) && /2 routes/.test(wired) && /its page/.test(wired),
+    `the setup's page as the devices' and wires' capture: ${online} | ${wired}`,
+  );
   await shot(page, '5-captures');
 
   step('verified against the capture');

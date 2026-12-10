@@ -1,8 +1,8 @@
 <script lang="ts">
-  // A device probed (decisions 101 and 102): its roles (its driver's, the person's word, the probe's), the one it is
-  // probed as, how it is excited (its own notes, or a tone or another
-  // device's note through it), its channel found or given, how many programs and which CCs swept; then what it was
-  // heard to do, kept as its profile, and verified against it later.
+  // A device probed (decisions 101, 102 and 139): its roles (its driver's, the person's word, the probe's), the one it is
+  // probed as, the parts run (who it is, where it is heard, its programs, its CCs: each alone or with the others), how
+  // it is excited (its own notes, or a tone or another device's note through it), its channel found or given, how many
+  // programs and which CCs swept; then what it was heard to do in each tier, kept as its profile, and verified later.
   import {
     aRole,
     isInstrument,
@@ -13,9 +13,13 @@
     devicePlanProblem,
     keyOf,
     noteName,
+    planPlays,
     probedThrough,
+    PROBE_PARTS,
+    TIERS,
     type DevicePage,
     type DevicePlan,
+    type ProbePart,
     type Role,
   } from '../core';
   import { clocks } from './clock.svelte';
@@ -43,7 +47,7 @@
   let said = $state<Role[]>([]);
   let probedAs = $state<Role>('synthesizer');
   const held = $derived.by(() => {
-    void [said, deviceProbe.result, session.library];
+    void [said, deviceProbe.results, session.library];
     return page ? deviceProbe.roles(page) : [];
   });
   // the person's word as its page holds it; the role to probe as when the device changes (not when its page is
@@ -71,6 +75,11 @@
   const exciter = $derived<Exciter>(through ? (exciters[exciterAt] ?? { kind: 'tone', output: '', label: '' }) : { kind: 'self' });
 
   let captured = $state(false);
+  let parts = $state<ProbePart[]>(PROBE_PARTS.map((x) => x.id));
+  const on = (part: ProbePart) => parts.includes(part);
+  function choose(part: ProbePart, yes: boolean) {
+    parts = PROBE_PARTS.map((x) => x.id).filter((x) => (x === part ? yes : parts.includes(x)));
+  }
   let find = $state(true);
   let channel = $state(1);
   let programs = $state(16);
@@ -79,22 +88,24 @@
   let note = $state('C4');
   const ccs = $derived(SWEEPABLE.filter((c) => c >= ccFrom && c <= ccTo));
   const plan = $derived<DevicePlan>({
+    parts,
     as: probedAs,
-    channels: find && !through ? Array.from({ length: 16 }, (_, i) => i + 1) : [channel],
+    channels: find && !through && on('channel') ? Array.from({ length: 16 }, (_, i) => i + 1) : [channel],
     programs,
     ccs,
     excite: through ? 'through' : 'note',
     key: keyOf(note) ?? -1,
   });
   const problem = $derived(devicePlanProblem(plan));
-  const steps = $derived(plan.channels.length + plan.programs + plan.ccs.length * 2);
+  const plays = $derived(planPlays(plan));
+  const steps = $derived(plays + (on('identity') ? 1 : 0));
   const kept = $derived.by(() => {
-    void [deviceProbe.result, captured];
+    void [deviceProbe.results, captured];
     return page ? deviceProbe.kept(page) : undefined;
   });
   // what a capture would change on the profile page beside the device's (decision 111), shown before it is kept
   const pending = $derived.by(() => {
-    void [deviceProbe.result, deviceProbe.keeps, session.library, captured];
+    void [deviceProbe.results, deviceProbe.keeps, session.library, captured];
     return page && !captured ? deviceProbe.pending(page) : undefined;
   });
   const profilePage = $derived(page ? session.library?.pages.get(profilePageName(page.name)) : undefined);
@@ -139,6 +150,15 @@
       </label>
     {/each}
   </div>
+  <div class="parts cell-ui-row" role="group" aria-label="Its parts">
+    <span class="label">Parts</span>
+    {#each PROBE_PARTS as x (x.id)}
+      <label class="role" title="{TIERS.find((t) => t.id === x.tier)!.label}: {x.says}">
+        <input type="checkbox" checked={on(x.id)} disabled={deviceProbe.running} onchange={(e) => choose(x.id, e.currentTarget.checked)} />
+        {x.label}<span class="soft small"> · {TIERS.find((t) => t.id === x.tier)!.label}</span>
+      </label>
+    {/each}
+  </div>
   <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), run('evaluate'))}>
     <label>
       Probe as
@@ -153,25 +173,29 @@
           {#each exciters as x, i (i)}<option value={i}>{x.label}</option>{/each}
         </select>
       </label>
-    {:else}
+    {:else if on('channel')}
       <label><input type="checkbox" bind:checked={find} disabled={deviceProbe.running} /> Find its channel</label>
     {/if}
-    {#if through || !find}
+    {#if through || !find || !on('channel')}
       <label>Channel <input type="number" min="1" max="16" bind:value={channel} disabled={deviceProbe.running} /></label>
     {/if}
     <label>Note <input class="note" bind:value={note} disabled={deviceProbe.running} aria-invalid={keyOf(note) === undefined} /></label>
   </form>
-  <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), run('evaluate'))}>
-    <label>Programs <input type="number" min="0" max="128" bind:value={programs} disabled={deviceProbe.running} /></label>
-    <label>CCs from <input type="number" min="0" max="119" bind:value={ccFrom} disabled={deviceProbe.running} /></label>
-    <label>to <input type="number" min="0" max="119" bind:value={ccTo} disabled={deviceProbe.running} aria-label="CCs to" /></label>
-    <span class="soft small">{ccs.length} CCs; bank select, data entry, NRPN, RPN and the channel modes never</span>
-  </form>
+  {#if on('programs') || on('ccs')}
+    <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), run('evaluate'))}>
+      {#if on('programs')}<label>Programs <input type="number" min="0" max="128" bind:value={programs} disabled={deviceProbe.running} /></label>{/if}
+      {#if on('ccs')}
+        <label>CCs from <input type="number" min="0" max="119" bind:value={ccFrom} disabled={deviceProbe.running} /></label>
+        <label>to <input type="number" min="0" max="119" bind:value={ccTo} disabled={deviceProbe.running} aria-label="CCs to" /></label>
+        <span class="soft small">{ccs.length} CCs; bank select, data entry, NRPN, RPN and the channel modes never</span>
+      {/if}
+    </form>
+  {/if}
   <div class="plan cell-ui-row">
     {#if deviceProbe.running}
       <button type="button" onclick={() => deviceProbe.stop()}>Stop</button>
     {:else}
-      <button class="primary" disabled={!!problem || !inputs.length} onclick={() => run('evaluate')}>Probe</button>
+      <button class="primary" disabled={!!problem || (plays > 0 && !inputs.length)} onclick={() => run('evaluate')}>Probe</button>
       <button
         disabled={!pending || captured}
         title={kept?.where === 'browser' && deviceProbe.of !== page.name ? 'Keep what this browser kept as a page beside it' : undefined}
@@ -181,7 +205,7 @@
       >
         {captured ? 'Captured' : kept?.where === 'browser' && deviceProbe.of !== page.name ? 'Keep as a page' : 'Capture'}
       </button>
-      <button disabled={!kept || !inputs.length} onclick={() => run('verify')}>Verify</button>
+      <button disabled={!kept || (plays > 0 && !inputs.length)} onclick={() => run('verify')}>Verify</button>
       {@const late = deviceProbe.of === page.name ? deviceProbe.profile?.latencyMs : undefined}
       {#if late !== undefined}
         <!-- the latency measured kept as its own (decision 106): its clock and notes sent this much earlier -->
@@ -195,17 +219,20 @@
       {/if}
     {/if}
     <span class="soft small">
-      {#if problem}{problem}{:else if !inputs.length}no input is plugged in or allowed: allow one in Record{:else}{steps} steps, about {seconds(steps)}; listens on {inputs
-          .map((p) => p.title)
-          .join(', ')}{/if}
+      {#if problem}{problem}{:else if plays && !inputs.length}no input is plugged in or allowed: allow one in Record{:else}{steps} step{steps === 1 ? '' : 's'}, about {seconds(
+          steps,
+        )}{#if plays}; listens on {inputs.map((p) => p.title).join(', ')}{/if}{/if}
       {#if kept}· captured {new Date(kept.at).toLocaleString()}, {#if profilePage}on <a href={pageHref(profilePage)}>its profile page</a>{:else}in this browser{/if}{/if}
     </span>
   </div>
   {#if deviceProbe.at}<p class="num">{deviceProbe.at.says} · {deviceProbe.at.n} of {deviceProbe.at.of}</p>{/if}
   {#if deviceProbe.error}<p class="warn" role="alert">{deviceProbe.error}</p>{/if}
-  {#if deviceProbe.result && deviceProbe.of === page.name}
-    <h2 class="label">What it found <Verdict verdict={deviceProbe.result.verdict} /></h2>
-    <Says lines={deviceProbe.result.lines} />
+  {#if deviceProbe.results.length && deviceProbe.of === page.name}
+    <h2 class="label">What it found</h2>
+    {#each deviceProbe.results as r (r.tier)}
+      <h3 class="label">{TIERS.find((t) => t.id === r.tier)!.label} <Verdict verdict={r.verdict} /></h3>
+      <Says lines={r.lines} />
+    {/each}
     {#if deviceProbe.profile?.ccs?.effective.length}
       <table>
         <thead><tr><th>CC</th><th>Level moved</th><th>Tone moved</th></tr></thead>
@@ -227,11 +254,13 @@
 
 <style>
   .plan,
+  .parts,
   .roles {
     --lay-gap: var(--cell-ui-space-4);
     margin: 0.75rem 0;
   }
-  .roles {
+  .roles,
+  .parts {
     --lay-gap: var(--cell-ui-space-2) var(--cell-ui-space-5);
   }
   .role,
@@ -245,6 +274,12 @@
   }
   .note {
     width: 4rem;
+  }
+  h3 {
+    margin: 0.75rem 0 0.25rem;
+    display: flex;
+    gap: var(--cell-ui-space-3);
+    align-items: center;
   }
   h2 {
     margin: 1.25rem 0 0.5rem;

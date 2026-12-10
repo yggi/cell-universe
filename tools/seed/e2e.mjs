@@ -818,7 +818,7 @@ try {
       .getByText(/Circuit Tracks → Arpeggio of the keys held → Saw bass\./)
       .first()
       .waitFor({ timeout: 10000 })
-      .catch(() => fail.push('the routing tier doesn’t follow the chain'));
+      .catch(() => fail.push('the wire tier doesn’t follow the chain'));
     await shot(page, '9-chain');
   }
 } finally {

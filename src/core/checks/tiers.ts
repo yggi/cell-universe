@@ -1,11 +1,11 @@
 /**
- * A setup's checks (decision 098): three tiers, connection, routing and sound, each in three modes, evaluate (what is
- * going on), capture (kept as what should be) and verify (what is, against what was kept). Every check answers the
+ * A setup's checks (decisions 098 and 139): three tiers, device, wire and interplay, each in three modes, evaluate (what
+ * is going on), capture (kept as what should be) and verify (what is, against what was kept). Every check answers the
  * same way: lines in words, each with a verdict on decision 089's wheel, and the worst of them for the check. Pure.
  */
 
-/** A setup's tiers, its clock between its routing and its sound (decision 109), and the level below them: one device (decision 101). */
-export type CheckTier = 'connection' | 'routing' | 'clock' | 'sound' | 'device';
+/** What a setup is, how it is wired, and how it plays together (decision 139): run in that order. */
+export type CheckTier = 'device' | 'wire' | 'interplay';
 export type CheckMode = 'evaluate' | 'capture' | 'verify';
 
 /** Clear (as it should be), look (amber) or warn (red); a check that could not run is blocked. */
@@ -26,48 +26,30 @@ export interface CheckResult {
 /** The tiers in order, each with what its modes do, in a line. */
 export const TIERS: readonly { readonly id: CheckTier; readonly label: string; readonly modes: Readonly<Record<CheckMode, string>> }[] = [
   {
-    id: 'connection',
-    label: 'Connection',
-    modes: {
-      evaluate: 'The devices online and their wires, probed over MIDI and listened to.',
-      capture: "Kept as the setup page's devices and routes.",
-      verify: 'Every device of the setup there, every wire checked.',
-    },
-  },
-  {
-    id: 'routing',
-    label: 'Routing',
-    modes: {
-      evaluate: 'Each device played and heard on the channels it reaches; each send raised to find where it returns.',
-      capture: 'The routes found written to the setup; the map kept.',
-      verify: 'Each device heard again where the map says.',
-    },
-  },
-  {
-    id: 'clock',
-    label: 'Clock',
-    modes: {
-      evaluate: 'Where the clock goes from its leader, and what stands in its way.',
-      capture: "The app's clock kept as the setup's: who leads, who follows, its tempo.",
-      verify: 'Each follower that passes the clock on sent Start, 96 clocks and Stop, and heard back.',
-    },
-  },
-  {
-    id: 'sound',
-    label: 'Sound',
-    modes: {
-      evaluate: 'Each voice played note by note and measured.',
-      capture: 'Each note kept as what it should sound like.',
-      verify: 'Each note against what was kept.',
-    },
-  },
-  {
     id: 'device',
     label: 'Device',
     modes: {
-      evaluate: 'One device asked who it is, played or played through, its programs switched and its CCs swept, its sound heard.',
-      capture: 'Kept as its profile: where it sounds, what passes through it, which programs and CCs change it.',
-      verify: 'A short probe against its profile: the same device, behaving the same way.',
+      evaluate: 'Every device of the setup online, each the one it says it is, its role found.',
+      capture: "Kept as the setup page's devices, and each device's identity on its profile.",
+      verify: 'Every device there, each saying it is who it was.',
+    },
+  },
+  {
+    id: 'wire',
+    label: 'Wire',
+    modes: {
+      evaluate: 'Every cable, MIDI path, audio route, clock path and chain probed where it should be.',
+      capture: "The routes found written to the setup, the clock's path to its page, each device's channel to its profile.",
+      verify: 'Every wire checked again, each device heard where the map says.',
+    },
+  },
+  {
+    id: 'interplay',
+    label: 'Interplay',
+    modes: {
+      evaluate: 'Everything reacting and sounding as expected: voices played and measured, programs and CCs swept, the clock run.',
+      capture: 'Kept as what it should sound and react like.',
+      verify: 'Each voice, program and CC against what was kept, the clock heard back.',
     },
   },
 ];

@@ -1,6 +1,6 @@
-// The device probe in the app (decision 101): one device asked who it is, played (or a tone or another device's note
-// played through it), its programs switched and its CCs swept one at a time, every track of every input listened to,
-// what it sends back heard. Asked every time, as experimental: an unknown device's program changes and CCs overwrite
+// The device probe in the app (decisions 101 and 139): one device asked who it is, played (or a tone or another device's
+// note played through it), its programs switched and its CCs swept one at a time, every track of every input listened
+// to, what it sends back heard; each a part run alone or with the others, its findings in its tier. Asked every time, as experimental: an unknown device's program changes and CCs overwrite
 // what it is playing, and some devices keep what is changed. The steps and what they mean are core's
 // (`src/core/checks/device.ts`); its profile is kept on a page beside the device's (decision 111).
 import {
@@ -18,6 +18,9 @@ import {
   withKey,
   rolesOf,
   findSteps,
+  probePartsOf,
+  planPlays,
+  profileOfParts,
   profileDifferences,
   heardFrom,
   heardSays,
@@ -35,6 +38,8 @@ import {
   sweepProgram,
   verifyPlan,
   type CheckResult,
+  type CheckTier,
+  type ProbePart,
   type Difference,
   type DeviceHeard,
   type HeldRole,
@@ -88,7 +93,10 @@ class DeviceProbe {
   running = $state(false);
   at = $state<{ readonly says: string; readonly n: number; readonly of: number } | null>(null);
   profile = $state.raw<DeviceProfile | null>(null);
-  result = $state.raw<CheckResult | null>(null);
+  /** The last run's findings, a result for each tier its parts reach (decision 139). */
+  results = $state.raw<readonly CheckResult[]>([]);
+  /** The parts the last run ran. */
+  parts = $state.raw<readonly ProbePart[]>([]);
   taps = $state.raw<readonly ProbeTap[]>([]);
   error = $state('');
   /** The page the last run was of. */
@@ -174,20 +182,27 @@ class DeviceProbe {
       return;
     }
     // a verify is the short probe its profile makes (decision 101 §4): only how it is excited is the run's
-    const plan = was ? verifyPlan(was.profile, { excite: o.plan.excite, key: o.plan.key }) : o.plan;
+    const plan = was ? verifyPlan(was.profile, { excite: o.plan.excite, key: o.plan.key, ...(o.plan.parts ? { parts: o.plan.parts } : {}) }) : o.plan;
+    const parts = probePartsOf(plan);
     const problem = devicePlanProblem(plan);
     const found = devices.foundFor(page);
-    const inputs = probe.inputs();
+    // a part that plays nothing (who it is, alone) listens on no input
+    const inputs = planPlays(plan) ? probe.inputs() : [];
     this.error =
       problem ??
-      (!found?.output ? `${page.title} is not plugged in on MIDI.` : !inputs.length ? 'No input the computer hears is plugged in, or allowed yet: allow one in Record.' : '');
+      (!found?.output
+        ? `${page.title} is not plugged in on MIDI.`
+        : planPlays(plan) && !inputs.length
+          ? 'No input the computer hears is plugged in, or allowed yet: allow one in Record.'
+          : '');
     if (this.error) return;
     if (!(await this.#safe(page, plan))) return;
 
     this.running = true;
     this.#stop = false;
     this.profile = null;
-    this.result = null;
+    this.results = [];
+    this.parts = parts;
     this.of = page.name;
     const answers: { data: Uint8Array; at: number }[] = [];
     const unlisten = devices.listen(page, (data) => answers.push({ data, at: performance.now() }));
@@ -195,8 +210,10 @@ class DeviceProbe {
     let channel: number | undefined;
     const observations: DeviceObservation[] = [];
     try {
-      open = (await probe.open(inputs)).open;
-      if (!open.length) throw new Error('No input could be opened.');
+      if (inputs.length) {
+        open = (await probe.open(inputs)).open;
+        if (!open.length) throw new Error('No input could be opened.');
+      }
       this.taps = open.flatMap(({ page: p, tracks }) => tracks.map((t) => ({ id: `${p.name}#${t.name}`, device: p.name, label: t.name, ...(t.jack ? { jack: t.jack } : {}) })));
       let identity: DeviceProfile['identity'];
       const exec = async (steps: readonly DeviceStep[]) => {
@@ -207,10 +224,11 @@ class DeviceProbe {
           else observations.push(await this.#excite(page, step, open, o.exciter, plan));
         }
       };
+      // each part only what it sends: the CCs alone ask nothing and switch no program
       await exec(findSteps(plan));
       channel = soundingChannel(plan, observations);
-      await exec(programSteps(plan, channel));
-      await exec(ccSteps(plan, channel, sweepProgram(observations)));
+      if (parts.includes('programs')) await exec(programSteps(plan, channel));
+      if (parts.includes('ccs')) await exec(ccSteps(plan, channel, sweepProgram(observations)));
       const heard = answers.filter((a) => !isIdentityReply(a.data));
       const profile = deviceProfileOf({
         device: page.name,
@@ -223,8 +241,14 @@ class DeviceProbe {
       });
       this.profile = profile;
       const words = { title: page.title, tapWords: this.#tapWords };
-      const checked = was ? deviceVerified(was.profile, profile, words) : deviceEvaluated(profile, words);
-      this.result = this.#stop ? { ...checked, lines: [{ verdict: 'look', says: 'Stopped before the end: what it found so far.' }, ...checked.lines] } : checked;
+      const checked = was ? deviceVerified(was.profile, profile, words, parts) : deviceEvaluated(profile, words, parts);
+      this.results = this.#stop
+        ? checked.map((r) => ({
+            ...r,
+            verdict: r.verdict === 'clear' ? 'look' : r.verdict,
+            lines: [{ verdict: 'look', says: 'Stopped before the end: what it found so far.' }, ...r.lines],
+          }))
+        : checked;
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -238,14 +262,23 @@ class DeviceProbe {
     }
   }
 
+  /** The last run's result in a tier, if its parts reached it. */
+  resultIn(tier: CheckTier): CheckResult | null {
+    return this.results.find((r) => r.tier === tier) ?? null;
+  }
+
   /** The person's word, every time (decision 101 §3): the sound down, and what the device plays now lost. */
   async #safe(page: DevicePage, plan: DevicePlan): Promise<boolean> {
-    const sweeps = plan.programs > 0 || plan.ccs.length > 0;
+    const parts = probePartsOf(plan);
+    const programs = parts.includes('programs') ? plan.programs : 0;
+    const ccs = parts.includes('ccs') ? plan.ccs.length : 0;
+    const sweeps = programs > 0 || ccs > 0;
+    const plays = planPlays(plan);
     const ok = await dialogs.ask({
       title: `Probe ${page.title}?`,
-      body: `The probe plays ${page.title}${plan.excite === 'through' ? ' through' : ''} at most ${plan.channels.length + plan.programs + plan.ccs.length * 2} times${sweeps ? `, switching ${plan.programs} program${plan.programs === 1 ? '' : 's'} and sweeping ${plan.ccs.length} CC${plan.ccs.length === 1 ? '' : 's'} from one end to the other` : ''}, and listens on every input.`,
+      body: `${parts.includes('identity') ? `The probe asks ${page.title} who it is${plays ? ', ' : ''}` : 'The probe '}${plays ? `plays ${parts.includes('identity') ? 'it' : page.title}${plan.excite === 'through' ? ' through' : ''} at most ${plays} time${plays === 1 ? '' : 's'}` : ''}${sweeps ? `, switching ${programs} program${programs === 1 ? '' : 's'} and sweeping ${ccs} CC${ccs === 1 ? '' : 's'} from one end to the other` : ''}${plays ? ', and listens on every input' : ''}.`,
       list: [
-        'Master, monitor and phones down: what it plays and passes is heard.',
+        ...(plays ? ['Master, monitor and phones down: what it plays and passes is heard.'] : []),
         ...(sweeps
           ? [
               'Anything not saved on it is lost: a program change or a CC overwrites what it plays now, and some devices keep what is changed.',
@@ -315,10 +348,18 @@ class DeviceProbe {
     return { tag: step.tag, heard };
   }
 
+  /** What a capture keeps: the last run's parts over the profile kept (decision 139), or what this browser kept. */
+  #toKeep(page: DevicePage): { readonly profile: DeviceProfile; readonly taps: readonly ProbeTap[] } | undefined {
+    if (!(this.profile && this.of === page.name)) return this.unpaged(page);
+    const was = this.kept(page);
+    const taps = was ? [...was.taps.filter((t) => !this.taps.some((x) => x.id === t.id)), ...this.taps] : this.taps;
+    return { profile: profileOfParts(was?.profile, this.profile, this.parts), taps };
+  }
+
   /** What a capture would change from the profile kept beside the device (decision 111), before it is kept; none with nothing to keep. */
   pending(page: DevicePage): Difference[] | undefined {
     void [this.keeps, session.library];
-    const from = this.profile && this.of === page.name ? { profile: this.profile, taps: this.taps } : this.unpaged(page);
+    const from = this.#toKeep(page);
     if (!from) return undefined;
     const was = keptProfile(page.name);
     return profileDifferences(was?.profile, from.profile, { tap: tapWords(from.taps, was?.taps ?? []) });
@@ -326,8 +367,7 @@ class DeviceProbe {
 
   /** The last run's profile (or, with none, what this browser kept) kept on a page beside the device's, for a later verify: one change, one Undo. */
   async capture(page: DevicePage): Promise<boolean> {
-    const fresh = this.profile && this.of === page.name;
-    const from = fresh ? { profile: this.profile!, taps: this.taps } : this.unpaged(page);
+    const from = this.#toKeep(page);
     if (!from) return false;
     const captured = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     const ok = await change('Capturing the profile…', () => ({

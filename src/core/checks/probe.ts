@@ -338,7 +338,7 @@ export function routingLines(map: RoutingMap, o: { readonly taps: readonly Probe
 }
 
 /** The routing evaluated, as a check's result. */
-export const routingEvaluated = (map: RoutingMap, o: Parameters<typeof routingLines>[1]): CheckResult => resultOf('routing', 'evaluate', routingLines(map, o));
+export const routingEvaluated = (map: RoutingMap, o: Parameters<typeof routingLines>[1]): CheckResult => resultOf('wire', 'evaluate', routingLines(map, o));
 
 /** A map now against one kept: each source heard where it was, and nothing of it moved or gone. */
 export function routingVerified(was: RoutingMap, now: RoutingMap, o: { readonly taps: readonly ProbeTap[]; readonly title: (id: string) => string }): CheckResult {
@@ -363,7 +363,7 @@ export function routingVerified(was: RoutingMap, now: RoutingMap, o: { readonly 
       });
     else lines.push({ verdict: 'clear', says: `${o.title(source)} is where it was: ${here.map(tapWords).join(', ')}.` });
   }
-  return resultOf('routing', 'verify', lines);
+  return resultOf('wire', 'verify', lines);
 }
 
 /** How long a probe's steps take: a play its silence, note, ring and latency; a set a moment to land. */
