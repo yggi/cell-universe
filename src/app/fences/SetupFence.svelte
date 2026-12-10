@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A ```setup block (decision 089): a setup as a mimic, the current one (`current`, the default) or a saved one by its
+  // A ```setup block (decision 089): a setup's diagram, the current one (`current`, the default) or a saved one by its
   // page's name, with the saved setups beside Now to look at instead; its wires checked from here, its page a link. A
   // device chosen on it brings its actions, as its providers declare them, into the strip below, beside its page.
   import { COMPUTER, stateOf, type SetupPage } from '../../core';
@@ -12,7 +12,7 @@
   import DeviceIcon from '../item/DeviceIcon.svelte';
   import { hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
-  import Mimic from '../setups/Mimic.svelte';
+  import SetupDiagram from '../setups/SetupDiagram.svelte';
   import { setups } from '../setups.svelte';
 
   let { text, fill = false }: FenceProps = $props();
@@ -42,9 +42,9 @@
   const tabs = $derived([{ name: null as string | null, title: 'Now' }, ...saved.slice(0, 4).map((p) => ({ name: p.name as string | null, title: p.title }))]);
 </script>
 
-<section class="setup" class:fill aria-label="Mimic">
+<section class="setup" class:fill aria-label="Setup">
   <div class="head cell-ui-row nowrap">
-    <h2 class="label">Mimic</h2>
+    <h2 class="label">Setup</h2>
     <div class="tabs">
       <TabList
         tabs={tabs.map((t) => ({ id: t.name ?? '', label: t.title }))}
@@ -65,7 +65,7 @@
   </div>
   <div class="body">
     {#if setup.devices.length}
-      <Mimic {setup} {chosen} onchoose={(n) => (chosen = n)} ticking={isApp && (!!clocks.run || !!clocks.leading()?.running)} />
+      <SetupDiagram {setup} {chosen} onchoose={(n) => (chosen = n)} ticking={isApp && (!!clocks.run || !!clocks.leading()?.running)} />
     {:else}
       <p class="empty soft">
         Nothing of the library is plugged in. Plug a device in, connect MIDI or allow an audio input, then add it on <a href={hrefOf('devices')}>Devices</a>.

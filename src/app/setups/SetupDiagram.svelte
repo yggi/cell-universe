@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A setup as a mimic diagram (decision 089), as a control room draws its plant: each device a plate with its icon,
+  // A setup's diagram (decision 089; called a mimic until decision 138), as a control room draws its plant: each device a plate with its icon,
   // what it is and how it stands, its USB cable dropping to the bus bar that is this computer's, the routes between
   // devices run square through the gaps, each wire drawn by its state (checked solid, not yet checked dashed, failed
   // red, absent dotted), and the hairline's colour moving along a wire only while a signal does (a check, the clock).
@@ -191,7 +191,7 @@
     />{/if}
 {/snippet}
 
-<div class="mimic" class:narrow bind:clientWidth={w} bind:clientHeight={h}>
+<div class="diagram" class:narrow bind:clientWidth={w} bind:clientHeight={h}>
   {#if narrow}
     <ul class="list">
       {#each plates as n (n.id)}
@@ -258,13 +258,13 @@
 </div>
 
 <style>
-  .mimic {
+  .diagram {
     position: relative;
     height: 100%;
     min-height: 220px;
     overflow: auto;
   }
-  .mimic.narrow {
+  .diagram.narrow {
     min-height: 0;
   }
   .wires {

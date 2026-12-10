@@ -352,6 +352,8 @@ export interface Layout {
   readonly columns: string;
   readonly rows: string;
   readonly stack: readonly string[];
+  /** An area's old names, read as its own: a page written before a rename still places its blocks (decision 138). */
+  readonly aliases?: Readonly<Record<string, string>>;
 }
 
 /**

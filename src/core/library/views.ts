@@ -32,7 +32,7 @@ export const screenPageName = (screen: string): string => `${SCREENS_FOLDER}/${s
 export const HOME_BODY = `
 The home: what is plugged in and how it stands. Each block is drawn in the area its \`area\` names, in the control room's layout; change, move or take one away and the home follows; delete this page and the home is drawn as first written.
 
-\`\`\`setup area=mimic
+\`\`\`setup area=setup
 current
 \`\`\`
 

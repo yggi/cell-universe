@@ -247,6 +247,8 @@ export const fenceOf = (name: string): Fence | undefined => FENCES.find((f) => f
 export const FENCE_NAMES: readonly string[] = FENCES.map((f) => f.name);
 const LAYOUTS: readonly Layout[] = PROVIDERS.flatMap((p) => p.layouts ?? []);
 export const layoutOf = (name: unknown): Layout | undefined => LAYOUTS.find((l) => l.name === name);
+/** The area a block's `area=` names in a layout, an old name read as its own (decision 138: `mimic` is `setup`). */
+export const areaIn = (layout: Layout, area: string | undefined): string => (area === undefined ? '' : (layout.aliases?.[area] ?? area));
 /** How everything stands now (decision 089): every provider's lamps, in order, those with nothing to say left off. */
 export const lamps = (all = false): readonly Lamp[] =>
   PROVIDERS.flatMap((p) => p.lamps?.() ?? [])

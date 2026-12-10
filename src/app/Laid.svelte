@@ -4,14 +4,15 @@
   // screen (`fill`) it fills the view with no scroll of its own, and draws only its areas; on a narrow screen the areas
   // stack in the layout's order.
   import { fencedParts, type LibraryPage } from '../core';
-  import { FENCE_NAMES, fenceOf, layoutOf } from './contrib';
+  import { areaIn, FENCE_NAMES, fenceOf, layoutOf } from './contrib';
   import Prose from './Prose.svelte';
 
   let { body, page, mine = false, fill = false }: { body: string; page?: LibraryPage | undefined; mine?: boolean; fill?: boolean } = $props();
   const parts = $derived(fencedParts(body, FENCE_NAMES));
   const layout = $derived(layoutOf(page?.meta.layout));
   const areas = $derived(new Set(layout?.areas.flatMap((r) => r.split(/\s+/)) ?? []));
-  const placed = $derived(layout ? parts.filter((p) => 'fence' in p && areas.has(p.args.area ?? '')) : []);
+  const areaOf = (p: (typeof parts)[number]): string => (layout && 'fence' in p ? areaIn(layout, p.args.area) : '');
+  const placed = $derived(layout ? parts.filter((p) => areas.has(areaOf(p))) : []);
   const rest = $derived(parts.filter((p) => !placed.includes(p)));
 </script>
 
@@ -34,7 +35,7 @@
     style:--stack={layout.stack.map((a) => `'${a}'`).join(' ')}
   >
     {#each placed as p, i (i)}
-      <div class="area" style:grid-area={'fence' in p ? p.args.area : undefined}>{@render part(p, true)}</div>
+      <div class="area" style:grid-area={areaOf(p) || undefined}>{@render part(p, true)}</div>
     {/each}
   </div>
   {#if !fill}{#each rest as p, i (i)}{@render part(p, false)}{/each}{/if}
