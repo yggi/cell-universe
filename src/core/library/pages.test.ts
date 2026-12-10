@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readLibrary } from '../format/library';
-import { copyOf, filesOf, newNote, normalTag, normalTags, outline, referencesTo, tagCounts, withKey, withTags, withTitle } from './pages';
+import { copyOf, deletionOf, filesOf, newNote, normalTag, normalTags, outline, referencesTo, tagCounts, withKey, withTags, withTitle } from './pages';
 import { freeName } from '../format/names';
 
 const PAGE = `---
@@ -99,6 +99,15 @@ describe('pages made, copied and deleted', () => {
   it('says which files a delete takes and what links to the page', () => {
     expect(filesOf(lib.pages.get('kick')!)).toEqual(['kick.md', 'kick.wav']);
     expect(referencesTo(lib, 'kick').map((r) => [r.from.name, r.key])).toEqual([['crates/drums', 'members']]);
+  });
+
+  it('says what a crate’s delete leaves: its members stay, nothing links to it', () => {
+    const d = deletionOf(lib, [lib.pages.get('crates/drums')!]);
+    expect(d.files).toEqual(['crates/drums.md']);
+    expect(d.stays.map((s) => [s.page.name, s.key])).toEqual([['kick', 'members']]);
+    expect(d.dangling).toEqual([]);
+    const both = deletionOf(lib, [lib.pages.get('crates/drums')!, lib.pages.get('kick')!]);
+    expect([both.files, both.stays, both.dangling]).toEqual([['crates/drums.md', 'kick.md', 'kick.wav'], [], []]);
   });
 });
 

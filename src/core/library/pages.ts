@@ -105,6 +105,33 @@ export function referencesTo(library: Library, name: string): { readonly from: L
 }
 
 /**
+ * What deleting pages takes and leaves (the nag list, #229): the files that go, the pages they hold or name that stay
+ * (a crate's members, a bundle's slots, a setup's devices, a copy's source), and the links from other pages left
+ * pointing at nothing.
+ */
+export interface Deletion {
+  readonly files: readonly string[];
+  readonly stays: readonly { readonly page: LibraryPage; readonly key: string }[];
+  readonly dangling: readonly { readonly from: LibraryPage; readonly key: string }[];
+}
+
+export function deletionOf(library: Library, pages: readonly LibraryPage[]): Deletion {
+  const names = new Set(pages.map((p) => p.name));
+  const stays: { page: LibraryPage; key: string }[] = [];
+  const seen = new Set<string>();
+  for (const p of pages)
+    for (const l of linksOf(p)) {
+      const to = library.pages.get(l.page);
+      if (to && !names.has(to.name) && !seen.has(to.name)) {
+        seen.add(to.name);
+        stays.push({ page: to, key: l.key });
+      }
+    }
+  const dangling = pages.flatMap((p) => referencesTo(library, p.name)).filter((r) => !names.has(r.from.name));
+  return { files: pages.flatMap(filesOf), stays, dangling };
+}
+
+/**
  * A recording's outline for a small icon: `n` columns, each the loudest sample there, 0–255 on a square-root scale so a
  * quiet tail still shows; a stereo file's channels taken together.
  */

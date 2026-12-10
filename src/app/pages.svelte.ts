@@ -3,12 +3,12 @@
 // asks first when other pages link to what it takes (decision 022: a loss is told before it happens).
 import {
   copyOf,
+  deletionOf,
   filesOf,
   newNote,
   parseQuery,
   normalTags,
   releaseOf,
-  referencesTo,
   withKey,
   withQuery,
   withTags,
@@ -140,19 +140,26 @@ export const duplicate = (page: LibraryPage) => {
   );
 };
 
-/** A delete asked first when other pages link to what it takes (decision 022), then done, with an Undo. */
+/** What a delete takes and leaves, as the question lists it (#229): the files that go, what stays, the links left dangling. */
+function deletionList(pages: readonly LibraryPage[]): { body: string; list: string[] } {
+  const d = session.library ? deletionOf(session.library, pages) : { files: pages.flatMap(filesOf), stays: [], dangling: [] };
+  const list = [
+    ...d.files.map((f) => `Goes: ${f}`),
+    ...d.stays.map((s) => `Stays: ${s.page.title} (${s.key})`),
+    ...d.dangling.map((r) => `Links to nothing: ${r.from.title} (${r.key})`),
+  ];
+  const bits = [
+    d.stays.length ? `${d.stays.length} page${d.stays.length === 1 ? '' : 's'} it holds or names stay${d.stays.length === 1 ? 's' : ''} in the library` : '',
+    d.dangling.length ? `${d.dangling.length === 1 ? 'a link' : `${d.dangling.length} links`} from other pages will point at nothing` : '',
+  ].filter(Boolean);
+  const body = `${d.files.length === 1 ? 'Its file goes' : `${d.files.length} files go`}${bits.length ? `; ${bits.join(', and ')}` : ''}. Undo takes it back, from the toast, Ctrl Z or the bell.`;
+  return { body, list };
+}
+
+/** A delete asked first, saying what goes and what stays (decision 022, #229), then done, with an Undo. */
 export async function askDelete(page: LibraryPage): Promise<boolean> {
-  const refs = session.library ? referencesTo(session.library, page.name) : [];
-  if (refs.length) {
-    const yes = await dialogs.ask({
-      title: `Delete ${page.title}?`,
-      body: `${refs.length === 1 ? 'A page links to it; that link' : `${refs.length} links point to it; they`} will point at nothing. Undo takes it back, from the toast, Ctrl Z or the bell.`,
-      list: refs.map((r) => `${r.from.title} (${r.key})`),
-      confirm: 'Delete',
-      danger: true,
-    });
-    if (!yes) return false;
-  }
+  const yes = await dialogs.ask({ title: `Delete ${page.title}?`, ...deletionList([page]), confirm: 'Delete', danger: true });
+  if (!yes) return false;
   return remove(page);
 }
 
@@ -192,18 +199,11 @@ export async function askTitle(page: LibraryPage): Promise<void> {
   if (t) await retitle(page, t);
 }
 
-/** Several pages deleted at once, after a question that lists them, with one Undo for all. */
+/** Several pages deleted at once, after a question that lists what goes and what stays, with one Undo for all. */
 export async function removeAll(pages: readonly LibraryPage[]): Promise<boolean> {
   if (!pages.length) return false;
   const names = new Set(pages.map((p) => p.name));
-  const refs = session.library ? pages.flatMap((p) => referencesTo(session.library!, p.name)).filter((r) => !names.has(r.from.name)) : [];
-  const yes = await dialogs.ask({
-    title: `Delete ${pages.length} page${pages.length === 1 ? '' : 's'}?`,
-    body: `Their files go with them${refs.length ? `, and ${refs.length} link${refs.length === 1 ? '' : 's'} from other pages will point at nothing` : ''}. Undo takes it back, from the toast, Ctrl Z or the bell.`,
-    list: pages.map((p) => p.title),
-    confirm: 'Delete',
-    danger: true,
-  });
+  const yes = await dialogs.ask({ title: `Delete ${pages.length} page${pages.length === 1 ? '' : 's'}?`, ...deletionList(pages), confirm: 'Delete', danger: true });
   if (!yes) return false;
   return change('Deleting…', () => ({ say: `Deleted ${pages.length} page${pages.length === 1 ? '' : 's'}.`, remove: pages.flatMap(filesOf) }), {
     made: () => route.page && names.has(route.page) && route.go(route.view),

@@ -76,7 +76,7 @@
     actions={[{ label: 'Read', icon: 'sync', primary: true }]}
     parts={[
       { id: 'main', label: 'Overview' },
-      { id: 'control', label: 'Control', count: mock.tools.length },
+      { id: 'control', label: 'Use', count: mock.tools.length },
       { id: 'on', label: 'On it' },
       { id: 'for', label: 'For it' },
       { id: 'manage', label: 'Manage' },

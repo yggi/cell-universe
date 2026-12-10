@@ -4,7 +4,7 @@
   // repository holds for reference shown when asked, the query run with every page taken as listed.
   import ViewHead from './ViewHead.svelte';
   import { answers, runQuery, type LibraryPage } from '../core';
-  import { KIND, lengthOf, seconds, type PageKind } from './kinds';
+  import { lengthOf, seconds, type PageKind } from './kinds';
   import { everyPage, listed } from './remotes.svelte';
   import KindTag from './KindTag.svelte';
   import { VIEWS } from './route.svelte';
@@ -48,7 +48,7 @@
   const total = $derived(pages.reduce((s, p) => s + (lengthOf(p) ?? 0), 0));
 </script>
 
-<ViewHead title={VIEWS.find((v) => v.id === view)?.label ?? ''} about={kinds.map((k) => KIND[k].about ?? '').join(' ')}>
+<ViewHead title={VIEWS.find((v) => v.id === view)?.label ?? ''}>
   {#each kinds as k (k)}<KindTag kind={k} />{/each}
   <span class="num">{pages.length}</span> page{pages.length === 1 ? '' : 's'}{#if total}<span class="sep">·</span><span class="num">{seconds(total)}</span>{/if}
 </ViewHead>
