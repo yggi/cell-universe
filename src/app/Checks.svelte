@@ -43,13 +43,13 @@
   type Row = { readonly id: string; readonly check: Check; readonly target: CheckTarget };
   // every check here, read again as what each reads changes
   const rows = $derived.by((): Row[] => {
-    void [devices.found, devices.audio, session.library, deviceProbe.keeps, deviceProbe.result, probe.keeps];
+    void [devices.found, devices.audio, session.library, deviceProbe.keeps, deviceProbe.results, probe.keeps];
     return checksHere(scope).map(({ check, target }) => ({ id: `${check.id}:${target.key}`, check, target }));
   });
   const mode = $derived(checks.mode);
   // each row's result in the mode shown, read with what it follows
   const results = $derived.by(() => {
-    void [probe.result, probe.hearing, deviceProbe.result, setups.checks, clocks.backs, clocks.chosen, mode];
+    void [probe.result, probe.hearing, deviceProbe.results, setups.checks, clocks.backs, clocks.chosen, mode];
     return new Map(rows.map((r) => [r.id, r.check.result(scope, r.target, mode) ?? null]));
   });
   const captures = $derived.by(() => {

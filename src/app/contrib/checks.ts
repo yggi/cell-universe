@@ -1,25 +1,31 @@
-// What can be checked in a setup, declared (decision 109): its connections and what this computer hears, its routing
-// probed, its clock, each device's profile and its sound, each in its tier, evaluated, captured and verified as the
-// stores that run them already do (decisions 098, 099, 101 and 106). The Checks page draws them and names none.
+// What can be checked in a setup, declared (decision 109), in its three tiers (decision 139): Device, its devices online
+// and each one who it says it is; Wire, its wires, what this computer hears, its routing probed, its chains, its
+// clock's path and where each device is heard; Interplay, each device's programs and CCs, its voices, its chains and
+// its clock run heard back. Each evaluated, captured and verified as the stores that run them already do (decisions
+// 098, 099, 101 and 106). The Checks page draws them and names none.
 import {
   chainWords,
   COMPUTER,
-  connectionCheck,
+  devicesCheck,
+  PROBE_PARTS,
+  wiresCheck,
   profilePageName,
   routingPageName,
   resultOf,
   type CheckLine,
   type CheckMode,
   type CheckResult,
+  type CheckTier,
   type DevicePage,
   type SetupClock,
 } from '../../core';
 import { chains, chainsIn, titleOf } from '../chains.svelte';
 import { checks, scopeKey } from '../checks.svelte';
 import ClockDetail from '../checks/ClockDetail.svelte';
-import ConnectionDetail from '../checks/ConnectionDetail.svelte';
 import DeviceDetail from '../checks/DeviceDetail.svelte';
+import DevicesDetail from '../checks/DevicesDetail.svelte';
 import RoutingDetail from '../checks/RoutingDetail.svelte';
+import WiresDetail from '../checks/WiresDetail.svelte';
 import { clocks } from '../clock.svelte';
 import { deviceProbe } from '../device-probe.svelte';
 import { devices } from '../devices.svelte';
@@ -44,7 +50,7 @@ const whereKept = (k: { readonly where?: 'page' | 'browser' }, name: string) => 
   return p ? { where: p.title, href: pageHref(p) } : { where: 'this browser', local: true };
 };
 
-// ── connection: the setup's devices and wires (decisions 048 and 099)
+// ── the setup's devices online, and its wires (decisions 048, 099 and 139)
 const wiresOf = (s: CheckScope) => {
   const graph = setups.graph(s.setup);
   return { graph, checkable: graph.wires.filter((w) => setups.checkable(w, graph)) };
@@ -57,18 +63,23 @@ async function checkWires(s: CheckScope, again: boolean) {
     await setups.check(w, graph);
   }
 }
-const connection: Check = {
-  id: 'connection',
-  tier: 'connection',
-  label: 'Devices and wires',
-  about: 'Every device of the setup online, and every wire of it checked: a MIDI round trip, a sound played and listened for.',
+const asVerified = (s: CheckScope, mode: CheckMode) => (mode === 'verify' || (mode === 'capture' && s.page) ? 'verify' : 'evaluate');
+const wireFacts = (s: CheckScope) => ({
+  devices: s.setup.devices,
+  wires: setups.graph(s.setup).wires,
+  plugged: setups.plugged(),
+  checks: setups.checks,
+  title: (n: string) => setups.title(n),
+});
+const devicesOnline: Check = {
+  id: 'devices',
+  tier: 'device',
+  label: 'Devices',
+  about: 'Every device of the setup online, on MIDI or as an audio interface.',
   targets: (s) => [setupTarget(s)],
   modes: {
-    evaluate: {
-      label: 'Check wires',
-      blocked: (s) => (setups.checking ? 'A wire is being checked.' : !wiresOf(s).checkable.length ? 'No wire here can be checked from the computer.' : undefined),
-      run: (s) => checkWires(s, false),
-    },
+    // read as it stands: nothing to run
+    evaluate: {},
     capture: {
       label: 'Save as a setup',
       blocked: (s) => (s.page ? `It is ${s.page.title}'s page: its devices and routes.` : !s.setup.devices.length ? 'Nothing is plugged in.' : undefined),
@@ -77,29 +88,39 @@ const connection: Check = {
         if (name) route.go('checks', name);
       },
     },
+    verify: { blocked: (s) => (!s.page ? 'Save it as a setup first: verify checks a setup against its page.' : undefined) },
+  },
+  result: (s, _t, mode) => devicesCheck(asVerified(s, mode), wireFacts(s)),
+  captured: (s) => (s.page ? { says: plural(s.page.devices.length, 'device'), where: 'its page', href: hrefOf('setups', s.page.name) } : undefined),
+  detail: DevicesDetail,
+};
+const wires: Check = {
+  id: 'wires',
+  tier: 'wire',
+  label: 'Wires',
+  about: 'Every wire of the setup checked: a MIDI round trip, a sound played and listened for.',
+  targets: (s) => [setupTarget(s)],
+  modes: {
+    evaluate: {
+      label: 'Check wires',
+      blocked: (s) => (setups.checking ? 'A wire is being checked.' : !wiresOf(s).checkable.length ? 'No wire here can be checked from the computer.' : undefined),
+      run: (s) => checkWires(s, false),
+    },
     verify: {
       blocked: (s) => (!s.page ? 'Save it as a setup first: verify checks a setup against its page.' : setups.checking ? 'A wire is being checked.' : undefined),
       run: (s) => checkWires(s, true),
     },
   },
-  result: (s, _t, mode) =>
-    connectionCheck(mode === 'verify' || (mode === 'capture' && s.page) ? 'verify' : 'evaluate', {
-      devices: s.setup.devices,
-      wires: setups.graph(s.setup).wires,
-      plugged: setups.plugged(),
-      checks: setups.checks,
-      title: (n) => setups.title(n),
-    }),
+  result: (s, _t, mode) => wiresCheck(asVerified(s, mode), wireFacts(s)),
   running: () => !!setups.checking,
-  captured: (s) =>
-    s.page ? { says: `${plural(s.page.devices.length, 'device')}, ${plural(s.page.routes.length, 'route')}`, where: 'its page', href: hrefOf('setups', s.page.name) } : undefined,
-  detail: ConnectionDetail,
+  captured: (s) => (s.page ? { says: plural(s.page.routes.length, 'route'), where: 'its page', href: hrefOf('setups', s.page.name) } : undefined),
+  detail: WiresDetail,
 };
 
 // ── what this computer hears (decision 101 §1)
 const hearing: Check = {
   id: 'hearing',
-  tier: 'connection',
+  tier: 'wire',
   order: 60,
   label: 'What this computer hears',
   about: "Whether each input is the interface it is taken for, and not a microphone or the system's default: its channels, its silence, and a device heard on one channel alone.",
@@ -135,7 +156,7 @@ const runProbe = async (s: CheckScope, mode: 'evaluate' | 'verify') => {
 };
 const routing: Check = {
   id: 'routing',
-  tier: 'routing',
+  tier: 'wire',
   label: 'Audio routes',
   about: 'Each device played and heard on the channels it reaches; with a mixer a driver declares, each send raised to find where it returns, loops and pre or post.',
   targets: (s) => [setupTarget(s)],
@@ -178,7 +199,7 @@ const routing: Check = {
 // ── chains: the patch's crossings into pages of cells (decision 133)
 const chainsCheck: Check = {
   id: 'chains',
-  tier: 'routing',
+  tier: 'wire',
   label: 'Chains into cells',
   about: 'Each crossing of the patch into a page of cells followed to its instrument: its pages in the library, its head plugged in.',
   targets: (s) => [setupTarget(s)],
@@ -196,7 +217,7 @@ const chainsCheck: Check = {
       }),
       ...problems.map((p): CheckLine => ({ verdict: 'warn', says: p })),
     ];
-    return resultOf('routing', 'evaluate', lines);
+    return resultOf('wire', 'evaluate', lines);
   },
 };
 
@@ -211,11 +232,11 @@ const hearable = (s: CheckScope) =>
     return p && f?.input && f.output && clocks.passesBack(p) ? [p] : [];
   });
 const same = (a: SetupClock | undefined, b: SetupClock | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-const clock: Check = {
+const clockPath: Check = {
   id: 'clock',
-  tier: 'clock',
-  label: 'Who leads, who follows',
-  about: "Where the clock goes from its leader over the setup's wires, what stands in its way, and each follower that passes it on heard back.",
+  tier: 'wire',
+  label: 'The clock’s path',
+  about: "Who leads and who follows, where the clock goes from its leader over the setup's wires, and what stands in its way.",
   targets: (s) => [setupTarget(s)],
   modes: {
     // read as it stands: nothing to run
@@ -232,6 +253,38 @@ const clock: Check = {
               : undefined,
       run: (s) => s.page && setups.setClock(s.page, clocks.chosen),
     },
+    // read against its page: nothing to run
+    verify: { blocked: (s) => (!s.page ? 'Save it as a setup first: verify checks a setup against its page.' : undefined) },
+  },
+  result: (s, _t, mode) => {
+    const c = s.setup.clock;
+    const as = mode === 'verify' ? 'verify' : 'evaluate';
+    if (!c) return resultOf('wire', as, [{ verdict: 'look', says: 'Nobody leads: the devices run on their own clocks, and the app sends none.' }]);
+    const paths = setups.clock(s.setup, setups.graph(s.setup));
+    const lines: CheckLine[] = [
+      { verdict: 'clear', says: `${clockWords(c)}.` },
+      ...c.followers
+        .filter((f) => !paths.follows.some((x) => x.node === f))
+        .map((f): CheckLine => ({ verdict: 'warn', says: `${setups.title(f)} follows, and no wire carries the clock to it.` })),
+      ...paths.problems.map((p): CheckLine => ({ verdict: 'look', says: `${p}.` })),
+    ];
+    if (s.page && !same(s.page.clock, clocks.chosen)) lines.push({ verdict: 'look', says: `The app runs on another clock than ${s.page.title}'s.` });
+    return resultOf('wire', as, lines);
+  },
+  captured: (s) => (s.page?.clock ? { says: clockWords(s.page.clock), where: 'its page', href: hrefOf('setups', s.page.name) } : undefined),
+  pending: (s) =>
+    s.page && clocks.chosen && !same(s.page.clock, clocks.chosen)
+      ? [{ key: 'clock', label: 'The clock', from: s.page.clock ? clockWords(s.page.clock) : '—', to: clockWords(clocks.chosen) }]
+      : undefined,
+  detail: ClockDetail,
+};
+const clockRun: Check = {
+  id: 'clock-run',
+  tier: 'interplay',
+  label: 'The clock run',
+  about: 'Each follower that passes the clock on sent Start, 96 clocks and Stop, and heard back.',
+  targets: (s) => [setupTarget(s)],
+  modes: {
     verify: {
       label: 'Hear it back',
       blocked: (s) =>
@@ -248,33 +301,14 @@ const clock: Check = {
     },
   },
   result: (s, _t, mode) => {
-    const c = s.setup.clock;
-    if (mode === 'verify') {
-      const heard = hearable(s).flatMap((p) => {
-        const b = clocks.backs[p.name];
-        return b ? [{ verdict: b.ok ? 'clear' : 'warn', says: `${p.title}: ${b.words}` } satisfies CheckLine] : [];
-      });
-      return heard.length ? resultOf('clock', 'verify', heard) : null;
-    }
-    if (!c) return resultOf('clock', 'evaluate', [{ verdict: 'look', says: 'Nobody leads: the devices run on their own clocks, and the app sends none.' }]);
-    const paths = setups.clock(s.setup, setups.graph(s.setup));
-    const lines: CheckLine[] = [
-      { verdict: 'clear', says: `${clockWords(c)}.` },
-      ...c.followers
-        .filter((f) => !paths.follows.some((x) => x.node === f))
-        .map((f): CheckLine => ({ verdict: 'warn', says: `${setups.title(f)} follows, and no wire carries the clock to it.` })),
-      ...paths.problems.map((p): CheckLine => ({ verdict: 'look', says: `${p}.` })),
-    ];
-    if (s.page && !same(s.page.clock, clocks.chosen)) lines.push({ verdict: 'look', says: `The app runs on another clock than ${s.page.title}'s.` });
-    return resultOf('clock', 'evaluate', lines);
+    if (mode !== 'verify') return null;
+    const heard = hearable(s).flatMap((p) => {
+      const b = clocks.backs[p.name];
+      return b ? [{ verdict: b.ok ? 'clear' : 'warn', says: `${p.title}: ${b.words}` } satisfies CheckLine] : [];
+    });
+    return heard.length ? resultOf('interplay', 'verify', heard) : null;
   },
   running: () => !!clocks.hearing,
-  captured: (s) => (s.page?.clock ? { says: clockWords(s.page.clock), where: 'its page', href: hrefOf('setups', s.page.name) } : undefined),
-  pending: (s) =>
-    s.page && clocks.chosen && !same(s.page.clock, clocks.chosen)
-      ? [{ key: 'clock', label: 'The clock', from: s.page.clock ? clockWords(s.page.clock) : '—', to: clockWords(clocks.chosen) }]
-      : undefined,
-  detail: ClockDetail,
 };
 
 // ── each device's profile (decision 101)
@@ -283,69 +317,81 @@ const deviceTargets = (s: CheckScope): CheckTarget[] =>
     const p = pageOf(n);
     return p && (devices.foundFor(p)?.output || deviceProbe.kept(p)) ? [{ key: n, label: p.title, href: hrefOf('probe', n) }] : [];
   });
-const device: Check = {
-  id: 'device',
-  tier: 'device',
-  label: 'Device profile',
-  about: 'One device asked who it is, played or played through, its programs switched and its CCs swept; kept as its profile and verified by a short probe from it.',
-  targets: deviceTargets,
-  modes: {
-    evaluate: {
-      label: 'Probe…',
-      blocked: (_s, t) => (deviceProbe.running ? 'A device is being probed.' : !devices.foundFor(pageOf(t.key)!)?.output ? 'It is not plugged in on MIDI.' : undefined),
-      run: (_s, t) => route.go('probe', t.key),
-    },
-    capture: {
-      label: (_s, t) => (deviceProbe.of !== t.key && deviceProbe.unpaged(pageOf(t.key)!) ? 'Keep as a page' : 'Capture'),
-      blocked: (_s, t) =>
-        deviceProbe.running
-          ? 'A device is being probed.'
-          : !deviceProbe.pending(pageOf(t.key)!)
-            ? 'Probe it first: capture keeps its last probe.'
-            : !deviceProbe.pending(pageOf(t.key)!)!.length
-              ? 'What is kept says the same.'
-              : undefined,
-      run: (_s, t) => deviceProbe.capture(pageOf(t.key)!),
-    },
-    verify: {
-      blocked: (_s, t) => {
-        const p = pageOf(t.key)!;
-        return deviceProbe.running
-          ? 'A device is being probed.'
-          : !deviceProbe.kept(p)
-            ? 'Nothing captured to verify against.'
-            : !devices.foundFor(p)?.output
-              ? 'It is not plugged in on MIDI.'
-              : undefined;
+/** Each device's profile, a check in each tier its probe's parts reach (decision 139), verified by those parts alone. */
+const PROFILE_CHECKS: readonly { readonly tier: CheckTier; readonly label: string; readonly about: string }[] = [
+  { tier: 'device', label: 'Who each device is', about: 'Each device asked who it is, its roles found; kept on its profile and verified by asking again.' },
+  { tier: 'wire', label: 'Where each device is heard', about: 'Each device played on its channels, or played through, and heard on the inputs it reaches.' },
+  { tier: 'interplay', label: 'What each device reacts to', about: 'Each device’s programs switched and CCs swept, how late it sounds and what passes through it.' },
+];
+const profileCheck = (c: (typeof PROFILE_CHECKS)[number]): Check => {
+  const parts = PROBE_PARTS.filter((x) => x.tier === c.tier).map((x) => x.id);
+  return {
+    id: `device-${c.tier}`,
+    tier: c.tier,
+    label: c.label,
+    about: c.about,
+    targets: deviceTargets,
+    modes: {
+      evaluate: {
+        label: 'Probe…',
+        blocked: (_s, t) => (deviceProbe.running ? 'A device is being probed.' : !devices.foundFor(pageOf(t.key)!)?.output ? 'It is not plugged in on MIDI.' : undefined),
+        run: (_s, t) => route.go('probe', t.key),
       },
-      run: (_s, t) => {
-        const p = pageOf(t.key)!;
-        const was = deviceProbe.kept(p)!.profile;
-        const through = was.as === 'effect' || was.as === 'mixer';
-        const exciter = through ? (deviceProbe.exciters(p)[0] ?? { kind: 'tone' as const, output: '', label: '' }) : { kind: 'self' as const };
-        return deviceProbe.run(p, { mode: 'verify', plan: { as: was.as, channels: [], programs: 0, ccs: [], excite: through ? 'through' : 'note', key: 60 }, exciter });
+      capture: {
+        label: (_s, t) => (deviceProbe.of !== t.key && deviceProbe.unpaged(pageOf(t.key)!) ? 'Keep as a page' : 'Capture'),
+        blocked: (_s, t) =>
+          deviceProbe.running
+            ? 'A device is being probed.'
+            : !deviceProbe.pending(pageOf(t.key)!)
+              ? 'Probe it first: capture keeps its last probe.'
+              : !deviceProbe.pending(pageOf(t.key)!)!.length
+                ? 'What is kept says the same.'
+                : undefined,
+        run: (_s, t) => deviceProbe.capture(pageOf(t.key)!),
+      },
+      verify: {
+        blocked: (_s, t) => {
+          const p = pageOf(t.key)!;
+          return deviceProbe.running
+            ? 'A device is being probed.'
+            : !deviceProbe.kept(p)
+              ? 'Nothing captured to verify against.'
+              : !devices.foundFor(p)?.output
+                ? 'It is not plugged in on MIDI.'
+                : undefined;
+        },
+        run: (_s, t) => {
+          const p = pageOf(t.key)!;
+          const was = deviceProbe.kept(p)!.profile;
+          const through = was.as === 'effect' || was.as === 'mixer';
+          const exciter = through ? (deviceProbe.exciters(p)[0] ?? { kind: 'tone' as const, output: '', label: '' }) : { kind: 'self' as const };
+          return deviceProbe.run(p, { mode: 'verify', plan: { parts, as: was.as, channels: [], programs: 0, ccs: [], excite: through ? 'through' : 'note', key: 60 }, exciter });
+        },
       },
     },
-  },
-  result: (_s, t, mode) => (deviceProbe.of === t.key ? inMode(deviceProbe.result, mode) : null),
-  running: (_s, t) => deviceProbe.running && deviceProbe.of === t.key,
-  progress: (_s, t) => (deviceProbe.of === t.key ? deviceProbe.at : null),
-  error: (_s, t) => (deviceProbe.of === t.key ? deviceProbe.error || undefined : undefined),
-  stop: () => deviceProbe.stop(),
-  captured: (_s, t) => {
-    const k = deviceProbe.kept(pageOf(t.key)!);
-    if (!k) return undefined;
-    const p = k.profile;
-    const bits = [
-      p.channels.length ? `channel ${p.channels.join(', ')}` : undefined,
-      p.programs?.changed.length ? plural(p.programs.changed.length, 'program') : undefined,
-      p.ccs?.effective.length ? plural(p.ccs.effective.length, 'CC') : undefined,
-    ].filter(Boolean);
-    return { at: k.at, says: bits.length ? bits.join(', ') : 'heard nowhere', ...whereKept(k, profilePageName(t.key)) };
-  },
-  pending: (_s, t) => (deviceProbe.running ? undefined : deviceProbe.pending(pageOf(t.key)!)),
-  forget: (_s, t) => deviceProbe.forget(pageOf(t.key)!),
-  detail: DeviceDetail,
+    result: (_s, t, mode) => (deviceProbe.of === t.key ? inMode(deviceProbe.resultIn(c.tier), mode) : null),
+    running: (_s, t) => deviceProbe.running && deviceProbe.of === t.key,
+    progress: (_s, t) => (deviceProbe.of === t.key ? deviceProbe.at : null),
+    error: (_s, t) => (deviceProbe.of === t.key ? deviceProbe.error || undefined : undefined),
+    stop: () => deviceProbe.stop(),
+    captured: (_s, t) => {
+      const k = deviceProbe.kept(pageOf(t.key)!);
+      if (!k) return undefined;
+      const p = k.profile;
+      const said = p.identity?.filter((f) => f.label === 'Maker' || f.label === 'Product').map((f) => f.value);
+      const bits =
+        c.tier === 'device'
+          ? [said?.length ? said.join(', ') : 'said nothing', ...p.roles]
+          : c.tier === 'wire'
+            ? [p.channels.length ? `channel ${p.channels.join(', ')}` : undefined, p.heardOn.length ? `heard on ${plural(p.heardOn.length, 'input track')}` : 'heard nowhere']
+            : [p.programs?.changed.length ? plural(p.programs.changed.length, 'program') : undefined, p.ccs?.effective.length ? plural(p.ccs.effective.length, 'CC') : undefined];
+      const says = bits.filter(Boolean).join(', ');
+      return { at: k.at, says: says || 'nothing yet', ...whereKept(k, profilePageName(t.key)) };
+    },
+    pending: (_s, t) => (deviceProbe.running ? undefined : deviceProbe.pending(pageOf(t.key)!)),
+    forget: (_s, t) => deviceProbe.forget(pageOf(t.key)!),
+    detail: DeviceDetail,
+  };
 };
 
 // ── sound through a chain: a note played into its head (decision 133)
@@ -353,7 +399,7 @@ const chainTargets = (s: CheckScope): CheckTarget[] => chainsIn(s.setup.patch ??
 const chainOf = (s: CheckScope, t: CheckTarget) => chainsIn(s.setup.patch ?? []).chains.find((c) => chainWords(c, titleOf) === t.key);
 const chainSound: Check = {
   id: 'chain-sound',
-  tier: 'sound',
+  tier: 'interplay',
   label: 'Through a chain',
   about: 'Middle C played into a chain’s head as its device would play it, through its processor into its instrument on cells’ live player, and how long it took to be heard.',
   targets: chainTargets,
@@ -369,7 +415,7 @@ const chainSound: Check = {
   },
   result: (_s, t) => {
     const r = chains.tested[t.key];
-    return r ? resultOf('sound', 'evaluate', [{ verdict: r.ok ? 'clear' : 'warn', says: r.says }]) : null;
+    return r ? resultOf('interplay', 'evaluate', [{ verdict: r.ok ? 'clear' : 'warn', says: r.says }]) : null;
   },
   running: (_s, t) => chains.testing === t.key,
 };
@@ -377,7 +423,7 @@ const chainSound: Check = {
 // ── sound: the soundcheck (decision 097); its capture and verify, a voice's fingerprints, still to come (#145)
 const sound: Check = {
   id: 'sound',
-  tier: 'sound',
+  tier: 'interplay',
   label: 'Voices',
   about: 'Each voice played note by note where the setup hears it: its level, tuning, silence and hum. Kept as recordings; fingerprints to verify against come with #145.',
   targets: () => [{ key: 'voices', label: 'Each voice' }],
@@ -389,5 +435,5 @@ const sound: Check = {
 
 export const checksProvider: Provider = {
   id: 'checks',
-  checks: [connection, hearing, routing, chainsCheck, clock, device, sound, chainSound],
+  checks: [devicesOnline, wires, hearing, routing, chainsCheck, clockPath, ...PROFILE_CHECKS.map(profileCheck), clockRun, sound, chainSound],
 };

@@ -1,8 +1,7 @@
 <script lang="ts">
-  // The connection check's extras (decision 109): its wires counted by how they stand, where to see them drawn, and
-  // the title what is plugged in is saved under.
+  // The wires check's extras (decisions 109 and 139): its wires counted by how they stand, where to see them drawn, and
+  // the routes a probe found.
   import { stateOf, type CheckMode, type WireState } from '../../core';
-  import { checks } from '../checks.svelte';
   import type { CheckScope, CheckTarget } from '../contrib/types';
   import { devices } from '../devices.svelte';
   import { hrefOf } from '../route.svelte';
@@ -24,18 +23,10 @@
   <span class="num">{counts.absent}</span> absent
   {#if scope.page}· <a href={hrefOf('setups', scope.page.name)}>its graph</a>{/if}
 </p>
-{#if !scope.page}
-  <label class="title">Saved as <input bind:value={checks.title} placeholder="Probed" aria-label="The setup's title" /></label>
-{/if}
 <FoundRoutes {scope} />
 
 <style>
   .small {
     font-size: 0.8rem;
-  }
-  .title {
-    display: flex;
-    gap: var(--cell-ui-space-3);
-    align-items: center;
   }
 </style>

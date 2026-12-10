@@ -82,6 +82,6 @@ export function hearingLines(inputs: readonly OpenedInput[], map?: RoutingMap, t
   return lines;
 }
 
-/** The inputs heard, as the connection tier's evaluation of what this computer listens to. */
+/** The inputs heard, as the Wire tier's evaluation of what this computer listens to. */
 export const hearingChecked = (inputs: readonly OpenedInput[], map?: RoutingMap, title?: (id: string) => string): CheckResult =>
-  resultOf('connection', 'evaluate', hearingLines(inputs, map, title));
+  resultOf('wire', 'evaluate', hearingLines(inputs, map, title));

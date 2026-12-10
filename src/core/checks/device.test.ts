@@ -15,6 +15,9 @@ import {
   sweepProgram,
   SWEEPABLE,
   verifyPlan,
+  planPlays,
+  profileOfParts,
+  deviceEvaluated,
   profileRoutes,
   type DeviceObservation,
   type DeviceProfile,
@@ -101,10 +104,14 @@ describe('the device probe (decision 101)', () => {
         observations: [...findSteps(v), ...programSteps(v, 3), ...ccSteps(v, 3, 0)].flatMap((s) => (s.kind === 'excite' ? [o(s.tag)] : [])),
       });
     const o = { title: 'Synth', tapWords: (t: string) => t };
-    expect(deviceVerified(p, again(observe), o).verdict).toBe('clear');
+    expect(deviceVerified(p, again(observe), o).map((r) => [r.tier, r.verdict])).toEqual([
+      ['device', 'clear'],
+      ['wire', 'clear'],
+      ['interplay', 'clear'],
+    ]);
     // CC 74 broken: its brightness gone
     const dull = (tag: string) => (tag === 'cc:74:127' ? observe('cc:74:0') : observe(tag));
-    const r = deviceVerified(p, again(dull), o);
+    const r = deviceVerified(p, again(dull), o).find((x) => x.tier === 'interplay')!;
     expect(r.verdict).toBe('warn');
     expect(r.lines[0]!.says).toBe('CC 74 no longer changes its sound.');
   });
@@ -138,6 +145,57 @@ describe('the device probe (decision 101)', () => {
     expect(p.latencyMs).toBe(11);
     expect(deviceLines(p, { title: 'Synth', tapWords: (t) => t }).map((l) => l.says)).toContain('Its notes sounded 11 ms after they were sent, this input’s own latency in it.');
     expect(deviceProfileOf({ device: 'synth', plan: synth, observations: [{ tag: 'channel:1', heard: [note()] }] }).latencyMs).toBeUndefined();
+  });
+});
+
+describe("the device probe's parts (decision 139)", () => {
+  const tags = (p: DevicePlan) => findSteps(p).map((s) => (s.kind === 'excite' ? s.tag : s.kind));
+  it('runs a part alone: the CCs ask nothing, play nothing first and switch no program', () => {
+    const ccsAlone: DevicePlan = { ...plan, parts: ['ccs'], channels: [3] };
+    expect(tags(ccsAlone)).toEqual([]);
+    const steps = ccSteps(ccsAlone, 3, sweepProgram([]));
+    expect(steps.flatMap((s) => (s.kind === 'excite' ? s.first : [])).every((m) => (m[0]! & 0xf0) === 0xb0)).toBe(true);
+    expect(planPlays(ccsAlone)).toBe(4);
+    expect(tags({ ...plan, parts: ['identity'] })).toEqual(['inquiry']);
+    expect(planPlays({ ...plan, parts: ['identity'] })).toBe(0);
+    expect(tags({ ...plan, parts: ['channel'] })).toEqual(['channel:1', 'channel:2', 'channel:3']);
+    // its programs heard against its sound on its channel, played once first
+    expect(tags({ ...plan, parts: ['programs'], channels: [3] })).toEqual(['channel:3']);
+    expect(devicePlanProblem({ ...plan, parts: [] })).toBe('Choose a part to run.');
+  });
+
+  it('runs them all as the whole probe did, and says each in its tier', () => {
+    expect(tags(plan)).toEqual(['inquiry', 'channel:1', 'channel:2', 'channel:3']);
+    expect(planPlays(plan)).toBe(3 + 4 + 4);
+    const finds = findSteps(plan).flatMap((s) => (s.kind === 'excite' ? [observe(s.tag)] : []));
+    const sweep = [...programSteps(plan, 3), ...ccSteps(plan, 3, 0)].flatMap((s) => (s.kind === 'excite' ? [observe(s.tag)] : []));
+    const p = deviceProfileOf({ device: 'synth', plan, observations: [...finds, ...sweep], identity: [{ label: 'Maker', value: 'Korg' }] });
+    const o = { title: 'Synth', tapWords: (t: string) => t };
+    const r = deviceEvaluated(p, o);
+    expect(r.map((x) => x.tier)).toEqual(['device', 'wire', 'interplay']);
+    expect(r[0]!.lines.map((l) => l.says)).toContain('Synth says it is Korg.');
+    expect(r[1]!.lines.map((l) => l.says)).toEqual(['Synth sounds on channel 3, heard on card#Stereo.']);
+    expect(deviceEvaluated(p, o, ['ccs']).map((x) => x.tier)).toEqual(['interplay']);
+  });
+
+  it('keeps what the parts run found over the profile kept, and the rest as it was', () => {
+    const was: DeviceProfile = {
+      device: 'synth',
+      as: 'synthesizer',
+      roles: ['control'],
+      identity: [{ label: 'Maker', value: 'Korg' }],
+      channels: [3],
+      heardOn: ['card#Stereo'],
+      latencyMs: 11,
+      programs: { tried: 4, changed: [1, 2], silent: [3] },
+      ccs: { tried: [7, 74], effective: [{ cc: 74, peak: 1, bands: 9 }] },
+    };
+    const now: DeviceProfile = { device: 'synth', as: 'synthesizer', roles: [], channels: [], heardOn: [], ccs: { tried: [74], effective: [] } };
+    const kept = profileOfParts(was, now, ['ccs']);
+    expect(kept).toMatchObject({ identity: was.identity, channels: [3], heardOn: ['card#Stereo'], latencyMs: 11, programs: was.programs, roles: ['control'] });
+    expect(kept.ccs).toEqual(now.ccs);
+    expect(profileOfParts(was, now, ['identity', 'channel', 'programs', 'ccs'])).toBe(now);
+    expect(profileOfParts(undefined, now, ['ccs'])).toBe(now);
   });
 });
 

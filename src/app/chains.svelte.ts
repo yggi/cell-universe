@@ -104,7 +104,7 @@ class Chains {
   /** What each chain's note did, by its words: heard how long after it was struck, or why not. */
   tested = $state<Record<string, { readonly ok: boolean; readonly says: string }>>({});
 
-  /** A note played into a chain's head as its head would play it (the sound tier's check): middle C struck, held, let go. */
+  /** A note played into a chain's head as its head would play it (the Interplay tier's check): middle C struck, held, let go. */
   async test(c: Chain, ms = 600): Promise<void> {
     const p = pageOf(c.to);
     const key = chainWords(c, titleOf);

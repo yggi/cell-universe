@@ -276,7 +276,7 @@ class Probe {
       this.hearing = hearingChecked(this.opened, map, title);
       const checked = o.mode === 'verify' ? routingVerified(was!.map, map, { taps, title }) : routingEvaluated(map, { taps, title, ...(mixer ? { mixer: mixer.spec } : {}) });
       const stopped: CheckLine[] = this.#stop ? [{ verdict: 'look', says: 'Stopped before the end: what it found so far.' }] : [];
-      this.result = resultOf('routing', o.mode, [...checked.lines, ...lines, ...stopped, ...this.guarded.map((g) => ({ verdict: 'warn' as const, says: g }))]);
+      this.result = resultOf('wire', o.mode, [...checked.lines, ...lines, ...stopped, ...this.guarded.map((g) => ({ verdict: 'warn' as const, says: g }))]);
       const has = (o.setup ?? setups.current()).routes;
       this.proposals = proposedRoutes(map, { taps, ...(mixer ? { mixer: { device: mixer.page.name, spec: mixer.spec } } : {}), has });
     } catch (e) {
@@ -335,7 +335,7 @@ class Probe {
       const { open, lines } = await this.open(this.inputs());
       for (const o of open) o.listening.close();
       const said = hearingChecked(this.opened);
-      this.hearing = resultOf('connection', 'evaluate', [...said.lines, ...lines]);
+      this.hearing = resultOf('wire', 'evaluate', [...said.lines, ...lines]);
     } finally {
       this.listening = false;
     }

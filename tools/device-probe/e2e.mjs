@@ -4,7 +4,8 @@
 //   program 4, brighter with CC 74 (its other CCs do nothing), and echoes each program change it is sent;
 // - "FX Pedal" passes a tone played from the computer's output, quieter with CC 7 at 0.
 // The synth is probed as an instrument (its channel found, 4 programs, CCs 70 to 75), captured, its CC 74 then broken
-// and verify warning of it; the pedal probed as an effect played through by a tone. SHOTS=<dir> keeps pictures.
+// and verify warning of it; its CC sweep then run alone (decision 139), asking nothing and switching no program; the
+// pedal probed as an effect played through by a tone. SHOTS=<dir> keeps pictures.
 //   node tools/device-probe/e2e.mjs        (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -137,7 +138,7 @@ try {
   await page.getByRole('link', { name: 'Probe Synth' }).click();
   await page.getByLabel('Probe as').waitFor({ timeout: 10000 });
   expect((await page.getByLabel('Probe as').inputValue()) === 'synthesizer', 'probed as a synthesizer, its driver’s voice');
-  await page.getByLabel('Programs').fill('4');
+  await page.getByLabel('Programs', { exact: true }).fill('4');
   await page.getByLabel('CCs from').fill('70');
   await page.getByLabel('CCs to').fill('75');
   const dialog = page.locator('dialog.dialog');
@@ -215,6 +216,31 @@ try {
   has(verified, /^Probe Synth is heard where it was\.$/, 'verify: heard where it was');
   await shot(page, '2-verified');
 
+  step('the CC sweep alone, on channel 3: no inquiry, no program change, its findings in Interplay alone (decision 139)');
+  await page.evaluate(() => (window.__synth.broken = false));
+  const parts = page.getByRole('group', { name: 'Its parts' });
+  for (const name of ['Who it is', 'Where it is heard', 'Programs']) await parts.getByLabel(name).uncheck();
+  await page.getByLabel('Channel', { exact: true }).fill('3');
+  await page.getByLabel('CCs from').fill('70');
+  await page.getByLabel('CCs to').fill('75');
+  const before = await page.evaluate(() => window.__sent.length);
+  await page.getByRole('button', { name: 'Probe', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
+  await page.waitForFunction((n) => window.__sent.length >= n + 12, before, { timeout: 60000 });
+  await page.getByRole('button', { name: 'Probe', exact: true }).waitFor({ timeout: 120000 });
+  const alone = await page.evaluate((n) => window.__sent.slice(n).filter((b) => b[0] === 'synth-out'), before);
+  expect(!alone.some((b) => b[1] === 0xf0), 'no inquiry sent');
+  expect(!alone.some((b) => (b[1] & 0xf0) === 0xc0), 'no program change sent');
+  expect(
+    alone.every((b) => b[1] === 0xb2 || (b[1] & 0xf0) === 0x90 || (b[1] & 0xf0) === 0x80),
+    `only CCs and notes on channel 3: ${alone.map((b) => b[1].toString(16)).join(',')}`,
+  );
+  const tiers = await page.locator('h3.label').allInnerTexts();
+  expect(tiers.length === 1 && /^interplay/i.test(tiers[0]), `its findings in Interplay alone: ${tiers.join(' | ')}`);
+  has(await page.locator('ul.says li').allInnerTexts(), /^1 of 6 CCs change its sound: CC 74\.$/, 'CC 74 alone changes it');
+  await page.getByLabel('Channel', { exact: true }).fill('1');
+  for (const name of ['Who it is', 'Where it is heard', 'Programs']) await parts.getByLabel(name).check();
+
   step('the pedal: an effect played through by a tone from the computer, 0 programs, CC 7 alone');
   await page.goto(`http://localhost:${port}/#/probe`);
   await page.getByRole('link', { name: 'FX Pedal' }).click();
@@ -235,7 +261,7 @@ try {
   expect(true, 'its role said on its page: roles: [effect]');
   await page.getByLabel('Probe as').selectOption('effect');
   await page.getByLabel('Played through by').selectOption({ label: "A tone from this computer's output" });
-  await page.getByLabel('Programs').fill('0');
+  await page.getByLabel('Programs', { exact: true }).fill('0');
   await page.getByLabel('CCs from').fill('7');
   await page.getByLabel('CCs to').fill('7');
   const fx = await probe();

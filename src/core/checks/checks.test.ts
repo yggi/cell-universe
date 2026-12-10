@@ -3,7 +3,7 @@ import { driverOf } from '../devices';
 import { hearingValues, silentValues } from '../devices/mixer';
 import type { Plugged, Wire } from '../setups/setup';
 import {
-  connectionCheck,
+  devicesCheck,
   FeedbackGuard,
   inputSteps,
   loopsIn,
@@ -15,6 +15,7 @@ import {
   routingMapOf,
   routingVerified,
   sendSteps,
+  wiresCheck,
   worst,
   type Observation,
   type ProbeSource,
@@ -28,7 +29,7 @@ describe('a check (decision 098)', () => {
   it('is the worst of its lines, the most urgent first', () => {
     expect(worst([])).toBe('clear');
     expect(worst(['clear', 'look', 'clear'])).toBe('look');
-    const r = resultOf('routing', 'verify', [
+    const r = resultOf('wire', 'verify', [
       { verdict: 'clear', says: 'a' },
       { verdict: 'warn', says: 'b' },
       { verdict: 'look', says: 'c' },
@@ -37,16 +38,20 @@ describe('a check (decision 098)', () => {
     expect(r.lines.map((l) => l.says)).toEqual(['b', 'c', 'a']);
   });
 
-  it('verifies connections: a device away and a wire failed warn, a wire unchecked is to look at', () => {
+  it('verifies a setup: a device away warns on the Device tier, a wire failed on the Wire tier, a wire unchecked is to look at', () => {
     const wire = (from: string, to: string, signal: 'midi' | 'audio' = 'audio'): Wire => ({ key: `${signal}:cable:${from}>${to}`, from, to, signal, via: 'cable', cable: from });
     const wires = [wire('ct', 'l6'), wire('ep', 'l6'), wire('nts', 'ct')];
     const on = new Set(['ct', 'l6', 'ep']);
     const plugged: Plugged = { midi: (d) => on.has(d), audioIn: () => false, audioOut: () => false };
     const checks = { [wires[0]!.key]: { ok: false, how: 'signal' as const, at: '', detail: '' } };
-    const r = connectionCheck('verify', { devices: ['ct', 'l6', 'ep', 'nts'], wires, plugged, checks, title: (n) => n.toUpperCase() });
-    expect(r.verdict).toBe('warn');
-    expect(r.lines.map((l) => l.says)).toEqual(['Not plugged in: NTS.', '1 wire failed: CT → L6 (audio).', '1 wire not checked yet: EP → L6 (audio).']);
-    expect(connectionCheck('evaluate', { devices: ['ct', 'l6', 'ep'], wires: [wires[1]!], plugged, checks: {}, title: (n) => n }).verdict).toBe('clear');
+    const o = { devices: ['ct', 'l6', 'ep', 'nts'], wires, plugged, checks, title: (n: string) => n.toUpperCase() };
+    const d = devicesCheck('verify', o);
+    expect(d).toMatchObject({ tier: 'device', verdict: 'warn' });
+    expect(d.lines.map((l) => l.says)).toEqual(['Not plugged in: NTS.', '3 devices plugged in.']);
+    const w = wiresCheck('verify', o);
+    expect(w).toMatchObject({ tier: 'wire', verdict: 'warn' });
+    expect(w.lines.map((l) => l.says)).toEqual(['1 wire failed: CT → L6 (audio).', '1 wire not checked yet: EP → L6 (audio).']);
+    expect(wiresCheck('evaluate', { ...o, wires: [wires[1]!], checks: {} }).verdict).toBe('clear');
   });
 });
 
