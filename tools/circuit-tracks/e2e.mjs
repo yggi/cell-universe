@@ -120,7 +120,11 @@ try {
     const row = page.getByRole('navigation', { name: 'Its tiers' });
     // a tier drawn as its icon, named by its label (decision 135)
     const tabs = await row.getByRole('link').evaluateAll((as) => as.map((a) => (a.getAttribute('aria-label') ?? a.textContent ?? '').trim()));
-    for (const want of ['Overview', 'Use', 'Remote', 'Patches', 'Edit', 'Manage']) if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
+    for (const want of ['Overview', 'Use', 'Patches', 'Edit', 'Manage']) if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
+    // a tier is its first sub-page (decision 156): Use is the remote, no tab of its own, and the open tier says its name
+    if (tabs.includes('Remote')) fail.push(`Remote a tab beside Use: ${tabs.join(' | ')}`);
+    const open = await row.locator('a[aria-current="page"]').innerText();
+    if (open.trim() !== 'Use') fail.push(`the open tier not named: ${open}`);
     if (tabs.includes('Patch editor')) fail.push('Edit’s tools laid out while Control is open');
     if (await page.getByRole('tablist', { name: 'Its tools' }).count()) fail.push('a second row of tabs under the parts');
     await page.getByRole('button', { name: 'Full screen' }).click();
@@ -322,7 +326,7 @@ try {
   await page.getByRole('button', { name: 'Save as a setup' }).click();
   await page.waitForURL(/#\/setups\/setups\/jam/, { timeout: 10000 });
   // its loads on Use › Settings (decision 152)
-  await page.evaluate(() => (location.hash = '#/setups/setups/jam/~control/settings'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/jam/~settings'));
   await page.getByLabel("Circuit Tracks · Synth 1 patch's slot to recall").waitFor({ timeout: 5000 });
   await page.getByLabel("Circuit Tracks · Synth 2 patch's slot to recall").selectOption({ label: 'Synth 2 patch 5' });
   await page.getByText('recalls Synth 2 patch 5').waitFor({ timeout: 5000 });

@@ -1,9 +1,9 @@
 <script lang="ts">
   // Where a device's tiers are (decisions 091, 134 and 147), in one row under its head: its overview, then Use, Edit and
-  // Manage by when each is safe (Use while performing, Edit while preparing, Manage never in front of an audience), each
-  // drawn as its icon (decision 135). The tier open lays its sub-pages out after its name in the same row, the one open
-  // marked; the others stay an icon, a tap from their first sub-page, so every sub-page is two taps from the overview.
-  // Wider than its room, the row scrolls sideways inside itself alone.
+  // Manage by when each is safe (Use while performing, Edit while preparing, Manage never in front of an audience). A
+  // tier is its first sub-page (one view, one address): the open tier draws its icon and its name, then its other
+  // sub-pages; a folded tier is its icon alone, a tap from its first sub-page, so every sub-page is two taps from the
+  // overview. Wider than its room, the row scrolls sideways inside itself alone.
   import type { LibraryPage } from '../../core';
   import { activitiesHere, DO_GROUPS, TIER_LABELS, tiersHere, type DeviceTier } from '../contrib';
   import Icon from '../Icon.svelte';
@@ -17,11 +17,6 @@
   const subs = $derived(activitiesHere(subject).filter((a) => a.block));
   const subsOf = (t: DeviceTier) => subs.filter((a) => a.group === t);
   const when = (t: DeviceTier) => DO_GROUPS.find((g) => g.id === t)!;
-  /** A tier's own address: its first sub-page, else its list of what is done there. */
-  const hrefOf = (t: DeviceTier) => {
-    const first = subsOf(t)[0];
-    return tierHref(page, first ? `${t}/${first.id}` : t);
-  };
   // the sub-page open kept in sight as the row scrolls
   let row = $state<HTMLElement>();
   $effect(() => {
@@ -35,19 +30,19 @@
     <a href={pageHref(page)} aria-current={at === null ? 'page' : undefined}>Overview</a>
     {#each tiers as t (t)}
       {@const open = at === t}
-      {@const own = open ? subsOf(t) : []}
-      <span class="part" class:open class:grouped={own.length > 0}>
+      {@const own = open ? subsOf(t).slice(1) : []}
+      <span class="part" class:open class:grouped={open}>
         <a
           class="name group"
-          href={hrefOf(t)}
+          href={tierHref(page, t)}
           title="{when(t).label}: {when(t).when}"
           aria-label={TIER_LABELS[t]}
-          aria-current={open && (!sub || !own.length) ? 'page' : undefined}
+          aria-current={open && !own.some((a) => sub?.split('/')[0] === a.id) ? 'page' : undefined}
         >
-          <Icon name={when(t).icon} size="1.15em" />
+          <Icon name={when(t).icon} size="1.15em" />{#if open}<span class="word">{TIER_LABELS[t]}</span>{/if}
         </a>
         {#each own as a (a.id)}
-          <a class="tool" href={tierHref(page, `${t}/${a.id}`)} aria-current={sub?.split('/')[0] === a.id || (!sub && a === own[0]) ? 'page' : undefined}>{a.label}</a>
+          <a class="tool" href={tierHref(page, `${t}/${a.id}`)} aria-current={sub?.split('/')[0] === a.id ? 'page' : undefined}>{a.label}</a>
         {/each}
       </span>
     {/each}
@@ -96,16 +91,14 @@
     color: var(--text);
     border-bottom-color: var(--accent);
   }
-  /* the open group's name, a heading of its tools */
-  .grouped .name {
-    font: 0.66rem var(--mono);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--text);
-    padding-right: 0.35rem;
-  }
+  /* the open tier: its icon in the accent and its name, the first of its sub-pages */
   .grouped .name.group {
     color: var(--accent);
+    gap: 0.4rem;
+    padding-right: 0.65rem;
+  }
+  .word {
+    color: var(--text);
   }
   .tool {
     padding: 0 0.55rem;

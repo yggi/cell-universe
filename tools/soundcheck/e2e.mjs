@@ -47,7 +47,7 @@ try {
   await page.getByRole('button', { name: 'Save as a setup' }).click();
   await page.waitForURL(/#\/setups\/setups\/studio/, { timeout: 10000 });
   // on the page's Edit › Routes (decision 152), its input one of the Scarlett's free jacks
-  await page.evaluate(() => (location.hash = '#/setups/setups/studio/~edit/routes'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/studio/~routes'));
   await page.locator('form.add select[aria-label="Route from"]').selectOption({ label: 'Circuit Tracks' });
   await page.locator('form.add select[aria-label="Route to"]').selectOption({ label: 'Scarlett 2i2 USB' });
   await page.getByRole('button', { name: 'Add a route' }).click();

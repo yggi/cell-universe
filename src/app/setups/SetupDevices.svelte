@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A setup's devices as a table (decision 152, Manage › Devices): each of the setup's, then each online it leaves out,
+  // A setup's devices as a table (decisions 152 and 156, Devices): each of the setup's, then each online it leaves out,
   // then each other device page; whether it is in it (a toggle with an Undo, its routes, loads and modes going with it,
   // as the matrix's, decision 106), how it stands, online, its page, its roles and the jacks a route takes.
   import { deviceRows, driverOf, ROLE_WORDS, type DeviceRow, type SetupPage } from '../../core';

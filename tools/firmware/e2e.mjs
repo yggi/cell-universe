@@ -129,7 +129,7 @@ try {
     }, prefix);
 
   step('its firmware: 1.10 announced, what it runs not known');
-  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~manage/firmware`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~manage`);
   const firmware = page.locator('section.firmware');
   await firmware.getByText('1.10 announced; what it runs not known').waitFor({ timeout: 10000 });
   expect(await firmware.getByText(/no CORS header/).isVisible(), 'where the release was read, said');

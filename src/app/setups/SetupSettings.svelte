@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A setup's settings in the order they are applied (decision 152, Use › Settings): each device's load as the page
+  // A setup's settings in the order they are applied (decisions 152 and 156, Settings): each device's load as the page
   // lists it, its slot and its preset chosen here and planned against what the device's state knows (decision 074), moved
   // earlier or later; each part that loads nothing yet after them; then what it needs set by hand on the devices, a
   // checklist (decision 153); then the captures a check kept to verify against, the

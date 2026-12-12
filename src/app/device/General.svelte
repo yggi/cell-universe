@@ -13,7 +13,7 @@
   import { setups } from '../setups.svelte';
   import Section from '../../ui/Section.svelte';
   import Dot from '../../ui/Dot.svelte';
-  import { activitiesHere, tierOfActivity } from '../contrib';
+  import { activitiesHere, addressOf } from '../contrib';
   import { generalSkips, hasSamplesPage } from './tiers';
 
   let { page }: { page: DevicePage } = $props();
@@ -33,7 +33,7 @@
     const here = activitiesHere(subject);
     const link = (id: string, label: string, note: string) => {
       const a = here.find((x) => x.id === id || x.tool === id);
-      return a?.block ? [{ href: tierHref(page, `${tierOfActivity(a)}/${a.id}`), label, note }] : [];
+      return a?.block ? [{ href: tierHref(page, addressOf(subject, a)), label, note }] : [];
     };
     const held = devicesHeld();
     const spans = snapshotsOf(page.name, session.pages).length;

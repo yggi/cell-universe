@@ -164,12 +164,16 @@ describe('what the providers offer where', () => {
     expect(movedTier(ct, 'do/controls')).toBe('edit/midi');
     expect(movedTier(ct, 'control/controls')).toBe('edit/midi');
     expect(movedTier(ct, 'edit/controls')).toBe('edit/midi');
-    expect(movedTier(ct, 'control/ct-patches')).toBe('control/ct-patches');
+    // with no device there it has no Remote, so Patches is Use's first, and Use itself
+    expect(movedTier(ct, 'control/ct-patches')).toBe('control');
     expect(movedTier(ct, 'control')).toBe('control');
-    expect(movedTier(ct, 'do/firmware')).toBe('manage/driver');
-    expect(movedTier(ct, 'manage/firmware')).toBe('manage/driver');
-    expect(movedTier(ct, 'on')).toBe('edit/general');
-    expect(movedTier(ct, 'for')).toBe('edit/general');
+    expect(movedTier(ct, 'do/firmware')).toBe('manage');
+    expect(movedTier(ct, 'manage/firmware')).toBe('manage');
+    expect(movedTier(ct, 'on')).toBe('edit');
+    expect(movedTier(ct, 'for')).toBe('edit');
+    // a tier is its first sub-page: its address the tier's, its sections kept
+    expect(movedTier(ct, 'edit/general')).toBe('edit');
+    expect(movedTier(ct, 'edit/midi/templates')).toBe('edit/midi/templates');
     expect(movedTier(ct, 'on/history')).toBe('manage/history');
     expect(movedTier(ct, 'control/run')).toBe('control/run');
     expect(tiersHere(page('packs/a'))).toEqual([]);
