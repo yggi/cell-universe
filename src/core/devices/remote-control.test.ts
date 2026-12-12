@@ -7,7 +7,19 @@ import { PATCH_AT, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './cir
 import { parameterPanel } from './parameter-panel';
 import { fieldById, liveMessages } from './circuit-tracks/editor';
 import { faceProblems, partsOf } from './device-face';
-import { channelsOf, CIRCUIT_TRACKS_CONTROL, DRIVERS, EP_133_CONTROL, GENERIC_CONTROL, NTS_1_CONTROL, isLive, messageImpact, programChange, type RemoteControl } from './index';
+import {
+  channelsOf,
+  CIRCUIT_TRACKS_CONTROL,
+  DRIVERS,
+  EP_133_CONTROL,
+  GENERIC_CONTROL,
+  MS_70CDR_CONTROL,
+  NTS_1_CONTROL,
+  isLive,
+  messageImpact,
+  programChange,
+  type RemoteControl,
+} from './index';
 
 const hex = (s: string) => s.split(/\s+/).map((h) => parseInt(h, 16));
 const play = (control: RemoteControl, channels: Record<string, number> = {}) => new PanelRuntime(control.panel(channels));
@@ -170,7 +182,7 @@ describe('live control (decision 020)', () => {
 
   it('every control of every remote control resolves, and sends only live messages', () => {
     const controls = [...new Set(DRIVERS.flatMap((d) => (d.remoteControl ? [d.remoteControl] : [])))];
-    expect(controls).toEqual([CIRCUIT_TRACKS_CONTROL, EP_133_CONTROL, NTS_1_CONTROL, GENERIC_CONTROL]);
+    expect(controls).toEqual([CIRCUIT_TRACKS_CONTROL, EP_133_CONTROL, NTS_1_CONTROL, MS_70CDR_CONTROL, GENERIC_CONTROL]);
     for (const panel of controls.flatMap((c) => [c.panel({}), ...(c.more?.({}) ?? []).map((m) => m.panel)])) {
       const r = new PanelRuntime(panel);
       expect(r.panel.errors).toEqual([]);

@@ -4,6 +4,9 @@ import { flowControls } from './flows';
 import { streamKey } from './jacks';
 import { modelOf } from './model';
 import type { Driver } from './driver';
+import { faceProblems } from './device-face';
+import { isLive } from './remote-control';
+import { PanelRuntime } from '@yggi/webmidi/panels';
 
 /**
  * What every driver of a package holds to (decision 144), so a new one is checked by being listed: its facts each name
@@ -53,6 +56,24 @@ describe('every driver of a package (decision 144)', () => {
     if (!d.model) return expect(model).toBeUndefined();
     expect(model?.driver).toBe(d.id);
     expect(model!.ports.length + model!.audio.length).toBeGreaterThan(0);
+  });
+
+  it.each(drivers)('%s, where it has a remote control, has a face that stands and sends only live messages (decisions 020, 047)', (_, d) => {
+    const control = d.remoteControl;
+    if (!control) return;
+    const face = control.face?.({});
+    expect(face, 'a face as the device stands').toBeTruthy();
+    expect(faceProblems(face!)).toEqual([]);
+    for (const panel of [control.panel({}), ...Object.values(face!.parts), ...(control.more?.({}) ?? []).map((m) => m.panel)]) {
+      const r = new PanelRuntime(panel);
+      expect(r.panel.errors).toEqual([]);
+      const sent = r.panel.controls.flatMap((c) => [
+        ...r.move(c.key, { x: 1 }),
+        ...r.move(c.key, { x: 0 }),
+        ...c.notes.flatMap((n) => [...r.strike(c.key, n), ...r.unstrike(c.key, n)]),
+      ]);
+      expect(sent.filter((m) => !isLive(m))).toEqual([]);
+    }
   });
 
   it.each(DRIVER_PACKAGES.map((p) => [p.id, p] as const))('%s: its models are of one hardware family, or each a family of one', (_, p) => {

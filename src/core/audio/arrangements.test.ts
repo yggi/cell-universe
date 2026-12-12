@@ -40,7 +40,7 @@ describe('arrangements on an atlas (decision 103)', () => {
     expect(at[11]).toEqual({ u: 2, v: 0 });
     expect(at[12]).toEqual({ u: 3, v: 3 });
     expect(at[48]).toBeUndefined();
-    expect(PAD_GRIDS['ep-133'].word!(0, 0)).toBe('7');
+    expect(PAD_GRIDS['ep-133']!.word!(0, 0)).toBe('7');
   });
 
   it('as the Circuit Tracks’ pads: eight across, a slot’s place kept past a gap', () => {

@@ -4,7 +4,10 @@
  * recorder it records onto (decision 142). Each is a driver fact read from its maker's documents, naming its page; the
  * roles are found from them (decision 102 §4). Nothing here is sent to a device. Pure.
  */
+import type { Binding, Panel, PanelNode } from '@yggi/webmidi/panels';
 import { channelsFor, controlsOn, type Driver } from './driver';
+import type { NamedControl } from '../midi/controls';
+import type { MoreControl } from './remote-control';
 
 /** A control a driver names, by its part and its name, as `controlsOn` lists it (`Project`, `Mixer · Synth 1 level`). */
 export interface ControlRef {
@@ -57,4 +60,46 @@ export const controlOf = (d: Driver, ref: ControlRef) => controlsOn(d, channelsF
 export function flowControls(d: Driver): { readonly ref: ControlRef; readonly named: boolean }[] {
   const refs = [...(d.mix?.tracks.flatMap((t) => [t.level, t.pan]) ?? []), ...(d.effects?.flatMap((e) => Object.values(e.sends ?? {})) ?? [])].filter((r): r is ControlRef => !!r);
   return refs.map((ref) => ({ ref, named: !!controlOf(d, ref) }));
+}
+
+/**
+ * A control's binding as a fader or a knob sends it: a CC over its 0–127, an NRPN over its value's top seven bits as the
+ * parameter panels send one (`parameter-panel.ts`); none for any other kind.
+ */
+function bindingOf(c: NamedControl): Binding | undefined {
+  if (c.kind === 'cc') return { kind: 'cc', number: c.number!, channel: c.channel };
+  if (c.kind === 'nrpn') return { kind: 'nrpn', number: c.number!, range: [0, 127 * 128], channel: c.channel };
+  return undefined;
+}
+
+/**
+ * A device's mix as a block of its remote control (decision 142): a strip a track, its level a fader and its pan a
+ * knob, each bound to the control its driver names, on the channels given; a track with neither is left out. None
+ * where the driver declares no mix, or none of its tracks has a control.
+ */
+export function mixerBlock(d: Driver, channels: Readonly<Record<string, number>>): MoreControl | undefined {
+  if (!d.mix) return undefined;
+  const named = controlsOn(d, channels);
+  const find = (ref: ControlRef | undefined) => (ref ? named.find((c) => c.part === ref.part && c.name === ref.name) : undefined);
+  const strips = d.mix.tracks.flatMap((t, i): PanelNode[] => {
+    const level = find(t.level);
+    const pan = find(t.pan);
+    const lb = level && bindingOf(level);
+    const pb = pan && bindingOf(pan);
+    if (!lb && !pb) return [];
+    return [
+      {
+        group: `track${i + 1}`,
+        label: t.label,
+        columns: 1,
+        children: [
+          ...(pb ? [{ type: 'knob' as const, id: 'pan', label: 'Pan', value: 0.5, bind: [pb] }] : []),
+          ...(lb ? [{ type: 'fader' as const, id: 'level', label: 'Level', bind: [lb] }] : []),
+        ],
+      },
+    ];
+  });
+  if (!strips.length) return undefined;
+  const panel: Panel = { id: `${d.id}-mixer`, name: `${d.name} mixer`, children: [{ group: 'mixer', columns: strips.length, children: strips }] };
+  return { id: 'mixer', label: 'Mixer', note: `its tracks' levels and pans, as its mix names them (${d.mix.seen.split(':')[0]})`, panel };
 }

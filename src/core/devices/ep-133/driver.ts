@@ -58,7 +58,7 @@ import {
   type ReadOptions,
   type SampleStore,
 } from '../sdk';
-import { EP133_GROUP_NOTES, EP133_GROUPS, EP133_PAD_OFFSETS } from './face';
+import { EP133_GROUP_NOTES, EP133_GROUPS, EP133_PAD_OFFSETS, EP133_PADS } from './face';
 import { EP_133_CONTROL } from './remote';
 import { EP133_PARAMETERS } from './parameters';
 import { ep133Model } from './model';
@@ -308,6 +308,7 @@ const label = (node: number, name?: string) => `${ep133Slot(node)}${name ? ` ${n
 /** What no firmware changes: its ports, its audio's, its jacks, its rate and its recovery (decision 077). */
 export const EP_133_HARDWARE: Hardware = {
   id: 'ep-133',
+  padGrid: EP133_PADS,
   name: 'EP-133 K.O. II',
   maker: 'Teenage Engineering',
   // its downloads by TE, the OS and its updater among them, seen 2026-12-07

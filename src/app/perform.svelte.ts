@@ -6,6 +6,7 @@
 import {
   forVoice,
   freeName,
+  freeTitle,
   notesOfPart,
   partVoice,
   performanceFrontmatter,
@@ -107,12 +108,13 @@ export const performancesOf = (score: string): ItemPage[] =>
 
 /** Where a performance of a score is kept and what is written there: a page beside the score's processors. */
 export function performancePlan(score: ItemPage, p: Performance, title: string): { readonly at: string; readonly plan: Plan } {
-  const name = title.trim() || `${score.title}, performed`;
+  const name = freeTitle(title.trim() || `${score.title}, performed`, 'processors/performances/', session.library?.pages.values() ?? []);
   const at = freeName(`processors/performances/${slug(name, 'performance')}`, (n) => !!session.library?.pages.has(n));
   return {
     at,
     plan: {
       say: `Kept ${name}: ${p.voicings.length} voice${p.voicings.length === 1 ? '' : 's'} over ${score.title}.`,
+      creates: [`${at}.md`],
       write: [
         {
           path: `${at}.md`,

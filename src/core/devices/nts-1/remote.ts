@@ -1,11 +1,13 @@
 /**
  * The NTS-1 digital kit mkII's remote control (decision 020, cell-universe#107): its keys and every CC Korg documents, a
  * tab per engine, on the one channel set on the unit; each CC sets the program playing, which the unit forgets unless
- * its program is written on it (decision 073: a parameter). Nothing else is sent: no NRPN, no SysEx, no program change
- * [read: KORG NTS-1 mkII digital kit MIDI Implementation 1.00, 2026-12-08]. Pure.
+ * its program is written on it (decision 073: a parameter). Nothing else is sent: no NRPN, no program change, and no
+ * SysEx but its current program's dump request, whose answer moves the controls to what it holds (decision 021) [read:
+ * KORG NTS-1 mkII digital kit MIDI Implementation 1.00, 2026-12-08 and 2026-12-12]. Pure.
  */
 import type { Panel } from '@yggi/webmidi/panels';
-import { channelsOf, parameterControls, sectionGroup, type ImpactClass, type RemoteControl } from '../sdk';
+import { channelsOf, parameterControls, sectionGroup, type ImpactClass, type Link, type RemoteControl } from '../sdk';
+import { decode7, isProgramDump, programRequest, readProgram } from './program';
 import { nts1Face } from './face';
 import { NTS_1_MANUAL, NTS_1_MIDI, NTS_1_PART, NTS_1_SECTIONS } from './parameters';
 
@@ -34,6 +36,15 @@ export const NTS_1_CONTROL: RemoteControl = {
     };
   },
   face: (given) => nts1Face(channelsOf(NTS_1_CONTROL, given)[NTS_1_PART.id]!),
+  // what the unit holds, by its current program's dump (a read, 1-4 (1)): each knob and type as the CC that sets it
+  async recall(link: Link, given) {
+    const channel = channelsOf(NTS_1_CONTROL, given)[NTS_1_PART.id]!;
+    const dump = await link.request(programRequest(channel), isProgramDump, 1000);
+    if (!dump) return { messages: [], problems: ['no program dump in answer to its request in a second'] };
+    const program = readProgram(decode7(dump.slice(7, -1)));
+    if ('problem' in program) return { messages: [], problems: [program.problem] };
+    return { messages: program.controls.map(([cc, v]) => [0xb0 | (channel - 1), cc, v]), problems: program.problems };
+  },
   voices: (given) => [
     {
       id: NTS_1_PART.id,
@@ -64,8 +75,8 @@ export const NTS_1_CONTROL: RemoteControl = {
     },
     { what: 'Pitch bend', why: 'recognised, but no panel here bends yet' },
     {
-      what: 'Its program and global dumps, and its user slots (SysEx 40, 51, 47–4A)',
-      why: 'reads not wired yet; a program or a user unit written to it needs a decision first (decision 004)',
+      what: 'Its global dump and its user slots (SysEx 51, 47–4A), and a program sent to it (40)',
+      why: 'reads not wired yet; a program or a user unit written to it needs a decision first (decision 004). Its current program is read (10, then 40) and shown, never sent back',
     },
   ],
   sources: [`${NTS_1_MIDI} (cdn.korg.com/us/support/download/files/6b53e7d8bdd72501633c0b78749e04bb.txt)`, `${NTS_1_MANUAL}, its global parameters`],

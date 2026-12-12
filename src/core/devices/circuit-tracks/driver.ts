@@ -16,6 +16,7 @@ import { CIRCUIT_ENGINE, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack'
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
 import { circuitTracksModel } from './model';
+import { CIRCUIT_TRACKS_PADS } from './face';
 
 export async function readCircuitTracks(link: Link): Promise<DeviceState> {
   const held: Held[] = [];
@@ -46,6 +47,7 @@ export const heldPatch = (synth: 0 | 1, bytes: Uint8Array, name: string, categor
 /** What no firmware changes: its ports, its other ports, its jacks, its rate and its recovery (decision 077). */
 export const CIRCUIT_TRACKS_HARDWARE: Hardware = {
   id: 'circuit-tracks',
+  padGrid: CIRCUIT_TRACKS_PADS,
   name: 'Circuit Tracks',
   maker: 'Novation',
   // its downloads by Novation, firmware and Components among them, seen 2026-12-07

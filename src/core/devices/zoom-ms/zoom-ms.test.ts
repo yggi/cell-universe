@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { channelsFor, claimed, discover, driverRoles, messagesFor, modelLink, modelOf, pageOf, portsOf, readIdentity } from '../index';
+import { channelsFor, claimed, discover, driverRoles, handedOver, messagesFor, modelLink, modelOf, pageOf, portsOf, readIdentity } from '../index';
 import { readEntry, type DevicePage } from '../sdk';
-import { MS_70CDR_DRIVER, MS_70CDR_PROGRAM, MS_INQUIRY, readMs70cdr } from './index';
+import { faceProblems, isLive } from '../sdk';
+import { MS_70CDR_CONTROL, MS_70CDR_DRIVER, MS_70CDR_PROGRAM, MS_INQUIRY, readMs70cdr } from './index';
 
 const pedal = (options?: Record<string, unknown>) => modelLink(modelOf(MS_70CDR_DRIVER, options)!);
 
@@ -57,5 +58,35 @@ describe('the MS-70CDR (cell-universe#207)', () => {
     const own = claimed(found, [page('zoom-ms-70cdr')]);
     expect(own.driver.id).toBe('zoom-ms-70cdr');
     expect(pageOf(own, [page('zoom-ms-70cdr')])?.name).toBe('devices/ms70');
+  });
+
+  it('has a face as the pedal stands, its patch and tuner the only controls it sends, both live (decision 020)', () => {
+    const face = MS_70CDR_CONTROL.face!({});
+    expect(faceProblems(face)).toEqual([]);
+    expect(MS_70CDR_DRIVER.remoteControl).toBe(MS_70CDR_CONTROL);
+    expect(MS_70CDR_CONTROL.controls!({}).map((c) => [c.name, c.kind])).toEqual([
+      ['Patch', 'program'],
+      ['Tuner', 'cc'],
+    ]);
+    for (const m of [
+      [0xc0, 49],
+      [0xb0, 74, 127],
+    ])
+      expect(isLive(m)).toBe(true);
+  });
+
+  it('recalls the patch it is on into its remote control, by the current program’s request', async () => {
+    const got = await MS_70CDR_CONTROL.recall!(pedal({ program: 31 }), {});
+    expect(got).toEqual({ messages: [[0xc0, 31]], problems: [] });
+  });
+});
+
+describe('a page handed over (decision 126)', () => {
+  it('says its driver in its prose’s first words, where they are still the generic driver’s', () => {
+    const text = '---\nkind: device\n---\nA MIDI device no driver knows yet, found on the MIDI port MS-70CDR.\n';
+    expect(handedOver(text, MS_70CDR_DRIVER)).toContain('\nA Zoom MS-70CDR');
+    expect(handedOver(text, MS_70CDR_DRIVER)).toContain(', found on the MIDI port MS-70CDR.');
+    const own = '---\nkind: device\n---\nMy pedal, on the board.\n';
+    expect(handedOver(own, MS_70CDR_DRIVER)).toBe(own);
   });
 });

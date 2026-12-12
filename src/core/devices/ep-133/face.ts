@@ -13,7 +13,7 @@
  */
 import { padLabel, padNum } from '@yggi/ep133-sysex';
 import type { Panel, PanelNode } from '@yggi/webmidi/panels';
-import type { DeviceFace } from '../sdk';
+import type { DeviceFace, PadGrid } from '../sdk';
 
 /** Each group's lowest note (14.1). */
 export const EP133_GROUP_NOTES = { A: 36, B: 48, C: 60, D: 72 } as const;
@@ -109,3 +109,22 @@ export function ep133Panel(channel: number): Panel {
     ],
   };
 }
+
+// its pads as an atlas lays a group's samples on them (decision 103), top row first: 7 8 9 / 4 5 6 / 1 2 3 / . 0 ENTER, a
+// group's twelve samples by their note above its lowest (14.2), groups A to D side by side
+const CELL_OF_OFFSET = Object.fromEntries(Object.entries(EP133_PAD_OFFSETS).map(([label, o]) => [o, EP133_PAD_LABELS.indexOf(label)]));
+
+export const EP133_PADS: PadGrid = {
+  title: 'EP-133 pads',
+  hint: 'four groups of twelve, as its pads stand',
+  columns: 12,
+  rows: 4,
+  gapsAfterColumns: [2, 5, 8],
+  gapsAfterRows: [],
+  word: (c, r) => EP133_PAD_LABELS[r * 3 + (c % 3)],
+  at: (i) => {
+    if (i >= 48) return undefined;
+    const cell = CELL_OF_OFFSET[i % 12]!;
+    return [Math.floor(i / 12) * 3 + (cell % 3), Math.floor(cell / 3)];
+  },
+};

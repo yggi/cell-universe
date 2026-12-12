@@ -13,6 +13,7 @@ export * from './jacks';
 export * from './flows';
 export * from './clock';
 export * from './look';
+export type { PadGrid } from './pads';
 export * from './documents';
 export * from './releases';
 // its firmware lines and the root they start from, MIDI 1.0 (decisions 077, 081 and 126)

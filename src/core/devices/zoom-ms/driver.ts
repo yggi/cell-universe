@@ -11,7 +11,6 @@ import {
   MIDI_1_0,
   namedIdentity,
   readIdentity,
-  type ControlPart,
   type DeviceParameter,
   type DeviceState,
   type Driver,
@@ -21,6 +20,7 @@ import {
 } from '../sdk';
 import { COMMUNITY, MANUAL, MS_70CDR_JACKS, MS_70CDR_THROUGH } from './jacks';
 import { ms70cdrModel } from './model';
+import { currentProgramRequest, MS_70CDR_CONTROL, MS_PEDAL } from './remote';
 
 /** Zoom's manufacturer id (MIDI Association), and each original model's byte in its identity reply, by the community. */
 export const ZOOM = 0x52;
@@ -28,8 +28,6 @@ export const ZOOM_MS_MODELS = { 'ms-50g': 0x58, 'ms-60b': 0x5f, 'ms-70cdr': 0x61
 
 /** The identity request as the community sent it (device id 00, not the all-call 7F) [g200kg, "Identity Request"]. */
 export const MS_INQUIRY = Uint8Array.from([0xf0, 0x7e, 0x00, 0x06, 0x01, 0xf7]);
-/** A model's request of its current bank and program, answered by bank select and a program change [g200kg, "Request Current Program"]. */
-export const currentProgramRequest = (model: number) => Uint8Array.from([0xf0, ZOOM, 0x00, model, 0x33, 0xf7]);
 
 /** What the originals share: their maker, their USB and the way into firmware update mode, Zoom's updater as their way back. */
 export const ZOOM_MS_FAMILY: HardwareFamily = {
@@ -63,9 +61,6 @@ export const MS_70CDR_HARDWARE = hardwareOf(ZOOM_MS_FAMILY, {
   ],
   support: 'https://zoomcorp.com/en/us/multi-effects/guitar-multi-effects/ms-70cdr/ms-70cdr-support/',
 });
-
-/** Its one part: the channel its program changes go on, 1 as the community sent them (0xC0); no channel is documented. */
-export const MS_PEDAL: ControlPart = { id: 'pedal', label: 'Pedal', channel: 1, channels: [1, 1], seen: `${COMMUNITY}, "Patch Select": [0xc0, pp]` };
 
 /** Its patch recalled by number: 0–49, each a patch memory it holds, what it sets unknown until read. */
 export const MS_70CDR_PROGRAM: DeviceParameter = {
@@ -131,13 +126,13 @@ export const MS_70CDR_STOCK: Firmware = {
     {
       id: 'patch-select',
       capability: {
-        what: 'A patch memory recalled, 0 to 49',
+        what: 'A patch memory recalled, 0 to 49, and the tuner turned on and off, from a remote control and its face',
         tier: 'spec',
         standing: 'done',
         needs: ['midi'],
-        via: `Program Change on channel 1, as ${COMMUNITY} sends it: a recall, nothing written (decision 004 by the community's notes, decision 126)`,
+        via: `Program Change on channel 1 and CC 74, as ${COMMUNITY} sends them: a recall, nothing written (decision 004 by the community's notes, decision 126)`,
       },
-      gives: { parts: [MS_PEDAL], parameters: [MS_70CDR_PROGRAM], model: ms70cdrModel },
+      gives: { parts: [MS_PEDAL], parameters: [MS_70CDR_PROGRAM], model: ms70cdrModel, remoteControl: MS_70CDR_CONTROL },
     },
     {
       id: 'patch-edit',

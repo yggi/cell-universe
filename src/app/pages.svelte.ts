@@ -3,6 +3,8 @@
 // asks first when other pages link to what it takes (decision 022: a loss is told before it happens).
 import {
   copyOf,
+  driverOf,
+  handedOver,
   deletionOf,
   filesOf,
   newNote,
@@ -318,7 +320,9 @@ export const setDriver = (page: DevicePage, driver: string, say: string) =>
         'Saving…',
         page,
         (t) => {
-          const d = withKey(t, 'driver', driver);
+          // its prose's first words, the generic driver's, say its driver now (decision 126); words the person wrote stay
+          const own = driverOf(driver);
+          const d = withKey(own ? handedOver(t, own) : t, 'driver', driver);
           // the tag it was added with, its driver's id, follows its driver; the person's own tags stay
           const tags = page.tags.map((x) => (x === page.driver ? driver : x));
           return 'problem' in d || !page.tags.includes(page.driver) ? d : withKey(d.text, 'tags', [...new Set(tags)]);

@@ -13,7 +13,21 @@ export type Hardware = Pick<Driver, 'id' | 'name' | 'maker' | 'recovery' | 'port
   Partial<
     Pick<
       Driver,
-      'title' | 'siblings' | 'audio' | 'jacks' | 'through' | 'generic' | 'family' | 'identity' | 'sampleRate' | 'look' | 'documents' | 'support' | 'releases' | 'recordTracks'
+      | 'title'
+      | 'siblings'
+      | 'audio'
+      | 'jacks'
+      | 'through'
+      | 'generic'
+      | 'family'
+      | 'identity'
+      | 'sampleRate'
+      | 'look'
+      | 'padGrid'
+      | 'documents'
+      | 'support'
+      | 'releases'
+      | 'recordTracks'
     >
   >;
 

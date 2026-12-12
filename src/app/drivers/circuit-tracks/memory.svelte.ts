@@ -7,6 +7,7 @@ import {
   currentPatch,
   fieldValue,
   heldPatch,
+  freeTitle,
   isItem,
   liveMessages,
   messagesOf,
@@ -82,6 +83,8 @@ class CircuitMemory {
   #watching = new Map<string, { count: number; stop: () => void }>();
   #resend = new Map<string, ReturnType<typeof setTimeout>>();
   #reread = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Devices whose synths were read on their own this visit, as a patch's page opened on them: once each. */
+  #looked = new Set<string>();
 
   of(page: DevicePage): DeviceMemory {
     return this.#all[page.name] ?? FRESH;
@@ -146,6 +149,17 @@ class CircuitMemory {
     this.#set(page, () => ({ busy: '', note: problems.join('; ') }));
   }
 
+  /**
+   * Both synths read on their own, without asking, where either isn't known yet (a read, decision 013): once a visit
+   * for each device, so a patch's page knows at once which synth plays what, and a load needs no read of its own first.
+   */
+  look(page: DevicePage): void {
+    const m = this.of(page);
+    if (this.#looked.has(page.name) || m.busy || m.synths.every((s) => s.body)) return;
+    this.#looked.add(page.name);
+    void this.read(page);
+  }
+
   /** What a read of the device (its Read action) found, taken in. */
   take(page: DevicePage, held: readonly { readonly slot: string; readonly bytes: Uint8Array }[], at: string): void {
     for (const synth of [0, 1] as const) {
@@ -167,8 +181,9 @@ class CircuitMemory {
 
   /**
    * A patch loaded into a synth's working memory: a parameter set (decision 073), its values replacing the synth's, judged
-   * by the person's allowance (done at once by default, else asked once a visit, or refused); what the synth plays kept as
-   * a snapshot before (decision 004), sent, and read back to check. Returns whether it went through.
+   * by the person's allowance (done at once by default, else asked once a visit, or refused); what the synth plays read
+   * first, before any question, so a device that doesn't answer is said at once and nothing waits on it; kept as a
+   * snapshot before (decision 004), sent, and read back to check. Returns whether it went through.
    */
   async load(
     page: DevicePage,
@@ -185,10 +200,28 @@ class CircuitMemory {
       notify('Not loaded: setting a parameter is past what Settings → Acting on devices allows you here.', 'warn');
       return false;
     }
+    // what the synth plays, read first and without asking (a read): what is kept before it is overwritten (decision
+    // 004), and the device heard answering before anything is asked or sent; a silent one is said at once
+    this.#set(page, () => ({ busy: `Reading Synth ${synth + 1}…`, note: '' }));
+    const read = await devices.withLink(page, (link) => currentPatch(link, synth));
+    const was = typeof read === 'string' || !read ? undefined : readPatchSysex(read);
+    if (!was || 'problem' in was) {
+      const why =
+        typeof read === 'string'
+          ? read
+          : !read
+            ? `Synth ${synth + 1} said nothing in a second when asked what it plays`
+            : `Synth ${synth + 1}’s patch could not be read (${(was as { problem: string }).problem})`;
+      this.#set(page, () => ({ busy: '', note: `${why}: nothing was sent.` }));
+      notify(`Not loaded: ${why}, so nothing was sent.`, 'error');
+      return false;
+    }
+    this.#synth(page, synth, (s) => (s.body ? s : { ...s, body: was.body, base: was.body, from: `read at ${new Date().toLocaleTimeString()}` }));
     if (verdict === 'ask' && !asked && !this.#allowed.has(page.name)) {
+      this.#set(page, () => ({ busy: '' }));
       const yes = await dialogs.ask({
         title: `Load “${name}” into Synth ${synth + 1}?`,
-        body: `It replaces what Synth ${synth + 1} plays, in its working memory only: nothing is written to the flash of ${page.title}, and it is gone on a restart unless saved there. What it plays now is read and kept in the library first, so Revert brings it back. Not asked again this visit.`,
+        body: `It replaces what Synth ${synth + 1} plays, “${was.name}”, in its working memory only: nothing is written to the flash of ${page.title}, and it is gone on a restart unless saved there. What it plays now is kept in the library first, so Revert brings it back. Not asked again this visit.`,
         confirm: 'Load',
       });
       if (!yes) return false;
@@ -197,17 +230,14 @@ class CircuitMemory {
     this.#set(page, () => ({ busy: revert ? 'Reverting…' : `Loading into Synth ${synth + 1}…`, note: '' }));
     let kept = '';
     const ok = await session.task(`${revert ? 'Reverting' : `Loading “${name}” into`} Synth ${synth + 1}…`, async () => {
+      // kept and sent over one link: the snapshot's write reloads the library, its page then another object
       const got = await devices.withLink(page, async (link) => {
-        const was = await currentPatch(link, synth);
-        if (!was) throw new Error(`Synth ${synth + 1} said nothing when asked what it plays, so nothing was sent.`);
-        const patch = readPatchSysex(was);
-        if ('problem' in patch) throw new Error(`Synth ${synth + 1}’s patch could not be read (${patch.problem}), so nothing was sent.`);
         const snap = await devices.keep(
           page,
           {
             facts: [],
-            held: [heldPatch(synth, was, patch.name, patch.category, patch.genre)],
-            placements: [{ slot: `synth-${synth + 1}`, name: patch.name }],
+            held: [heldPatch(synth, read as Uint8Array, was.name, was.category, was.genre)],
+            placements: [{ slot: `synth-${synth + 1}`, name: was.name }],
             problems: [],
           },
           undefined,
@@ -215,7 +245,7 @@ class CircuitMemory {
         );
         kept = snap.name;
         await link.pause(20);
-        return { was: patch.body, loaded: await loadCurrentPatch(link, synth, body) };
+        return { was: was.body, loaded: await loadCurrentPatch(link, synth, body) };
       });
       if (typeof got === 'string') throw new Error(got);
       if (!got.loaded.ok) throw new Error(got.loaded.problem);
@@ -286,9 +316,26 @@ class CircuitMemory {
     if (title === null) return;
     await session.task(`Keeping ${title}…`, async () => {
       const at = now();
-      const made = await patchPageFiles(body, { title, source: page.name, taken: at, sha256, tags: page.tags, says: `Kept from [[${page.name}]]'s synth ${synth + 1} at ${at}.` });
-      await keep({ say: `Kept Synth ${synth + 1}’s patch as ${made.name}.`, write: made.files });
-      this.#synth(page, synth, (s) => ({ ...s, base: body, item: made.name, edited: false, from: `kept as ${title}` }));
+      const pages = [...(session.library?.pages.values() ?? [])];
+      // a title no patch page has, so the patches' list names each once
+      const free = freeTitle(title, 'instruments/circuit-tracks/', pages);
+      const made = await patchPageFiles(body, {
+        title: free,
+        source: page.name,
+        taken: at,
+        sha256,
+        tags: page.tags,
+        says: `Kept from [[${page.name}]]'s synth ${synth + 1} at ${at}.`,
+      });
+      // the same patch, kept before: its page is named by its bytes' hash, so it is that page, never written over
+      const same = pages.find((p) => isItem(p) && p.hash === made.hash);
+      if (same) {
+        this.#synth(page, synth, (s) => ({ ...s, base: body, item: same.name, edited: false, from: `kept as ${same.title}` }));
+        session.said = `Synth ${synth + 1}’s patch is kept already, as ${same.title}: nothing was written.`;
+        return;
+      }
+      await keep({ say: `Kept Synth ${synth + 1}’s patch as ${made.name}.`, creates: [`${made.name}.md`], write: made.files });
+      this.#synth(page, synth, (s) => ({ ...s, base: body, item: made.name, edited: false, from: `kept as ${free}` }));
     });
   }
 

@@ -193,6 +193,15 @@ export function claimed(found: Found, pages: Iterable<LibraryPage>, drivers: rea
 /** The library's device page a found device is: its driver's, with its port's name, else its driver's only one with no port named. */
 export const pageOf = (found: Found, pages: Iterable<LibraryPage>): DevicePage | undefined => pageFor(found.driver, 'port', found.name, pages);
 
+/** What a device page the generic driver made says it is, first in its prose, until its driver is known. */
+export const UNKNOWN_WORDS = 'A MIDI device no driver knows yet';
+
+/**
+ * A page's text with its prose's first words, the generic driver's, saying the driver it was handed to (decision 126);
+ * the same text where the person changed them.
+ */
+export const handedOver = (text: string, to: Driver): string => text.replace(`\n${UNKNOWN_WORDS}, found on`, `\nA ${driverWords(to)}, found on`);
+
 /**
  * A device page for a found device: found on MIDI ports, on audio ports (decision 046), or both, its `port` and its
  * `audio` the names each goes by.
@@ -203,7 +212,7 @@ export function devicePage(found: { readonly midi?: Found; readonly audio?: Audi
   const title = driver.title ?? first.name;
   const name = `devices/${slug(title, driver.id)}`;
   const on = [found.midi && `the MIDI port ${found.midi.name}`, found.audio && `the audio ports ${found.audio.name}`].filter(Boolean).join(' and ');
-  const what = driver.fallback ? 'An audio interface' : driver.generic ? 'A MIDI device no driver knows yet' : `A ${driverWords(driver)}`;
+  const what = driver.fallback ? 'An audio interface' : driver.generic ? UNKNOWN_WORDS : `A ${driverWords(driver)}`;
   return {
     path: `${name}.md`,
     data: writePage({

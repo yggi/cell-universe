@@ -2,7 +2,8 @@
  * The Korg NTS-1 digital kit mkII (decision 081): its hardware, found by its port's name, on Korg's stock line based on
  * MIDI 1.0 (decision 077), its own features read from Korg's MIDI implementation 1.00 (cell-universe#107): its keys and
  * every CC it documents as a remote control and parameters, and its identity reply's version read as the release it
- * runs. Nothing else is sent: no NRPN, no SysEx but the inquiry, no write. Its port's name was seen on the owner's unit
+ * runs, and the program it plays by its current program's dump request. Nothing else is sent: no NRPN, no SysEx but
+ * the inquiry and that request, no write. Its port's name was seen on the owner's unit
  * on Chrome for Android (cell-universe#60).
  */
 import { foldFirmware, INQUIRY, isIdentityReply, MIDI_1_0, namedIdentity, readIdentity, type DeviceState, type Firmware, type Hardware, type Link } from '../sdk';
@@ -10,6 +11,9 @@ import { NTS_1_CLOCK, NTS_1_CLOCK_PARAMETERS } from './clock';
 import { NTS_1_JACKS, NTS_1_THROUGH } from './jacks';
 import { NTS_1_MIDI, NTS_1_PARAMETERS } from './parameters';
 import { NTS_1_CONTROL } from './remote';
+import { decode7, isProgramDump, programRequest, readProgram } from './program';
+import { NTS_1_PART } from './parameters';
+import { nts1Model } from './model';
 
 export const NTS_1_LINE = 'korg-nts-1-mk2';
 
@@ -26,12 +30,25 @@ export function ntsRelease(version: readonly number[]): string | undefined {
 }
 
 /** Read: the Universal Device Inquiry, who it says it is, and the release its version bytes name. */
-async function readNts(link: Link): Promise<DeviceState> {
+async function readNts(link: Link, channel: number = NTS_1_PART.channel): Promise<DeviceState> {
   const reply = await link.request(INQUIRY, isIdentityReply, 1000);
   const id = reply ? readIdentity(reply) : null;
   if (!id) return { facts: [{ label: 'Identity', value: 'no reply to the Universal Device Inquiry in a second' }], held: [], placements: [], problems: [] };
   const firmware = ntsRelease(id.version);
-  return { facts: namedIdentity(id), held: [], placements: [], problems: [], ...(firmware ? { firmware } : {}) };
+  // and the program it plays, by its name and units (1-4 (1)): a read, its dump never sent back
+  const dump = await link.request(programRequest(channel), isProgramDump, 1000);
+  const program = dump ? readProgram(decode7(dump.slice(7, -1))) : undefined;
+  const facts = [
+    ...namedIdentity(id),
+    ...(program && !('problem' in program)
+      ? [
+          { label: 'Program', value: program.name || 'unnamed' },
+          { label: 'Units', value: `${program.units.osc} · ${program.units.mod} · ${program.units.delay} · ${program.units.reverb}` },
+        ]
+      : []),
+  ];
+  const problems = !dump ? ['no program dump in answer to its request in a second'] : program && 'problem' in program ? [program.problem] : [];
+  return { facts, held: [], placements: [], problems, ...(firmware ? { firmware } : {}) };
 }
 
 export const NTS_1_MK2_HARDWARE: Hardware = {
@@ -122,13 +139,13 @@ export const NTS_1_MK2_STOCK: Firmware = {
     {
       id: 'identity',
       capability: {
-        what: 'Asked who it is on Read, and the release it runs read from its reply',
+        what: 'Asked who it is on Read, the release it runs read from its reply, and the program it plays by name',
         tier: 'read',
         standing: 'done',
         needs: ['midi'],
-        via: `the Universal Device Inquiry, its reply's family 73 01, model 01 00 and version bytes (${NTS_1_MIDI}, 1-3)`,
+        via: `the Universal Device Inquiry, its reply's family 73 01, model 01 00 and version bytes (${NTS_1_MIDI}, 1-3); its current program's dump request (10), its reply's name and units (TABLE 2)`,
       },
-      gives: { read: (link) => readNts(link) },
+      gives: { read: (link, options) => readNts(link, options?.channels?.[NTS_1_PART.id]), model: nts1Model },
     },
     {
       id: 'notes',
