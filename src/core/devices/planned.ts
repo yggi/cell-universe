@@ -13,19 +13,6 @@ export const PLANNED: readonly Driver[] = [
     capabilities: [{ what: 'Patch banks read and written', tier: 'replay', standing: 'planned', needs: ['midi'], via: 'what its browser librarian does, if it takes DX7 SysEx' }],
   },
   {
-    id: 'cells',
-    name: 'Cells instruments',
-    maker: 'yggi/cells',
-    engines: ['cells'],
-    recovery: 'none needed: a virtual device, its pages the library itself',
-    ports: [],
-    capabilities: [
-      { what: 'Fragments and pieces kept as pages', tier: 'read', standing: 'done', via: 'the library format (decision 008)' },
-      { what: 'Searched and heard', tier: 'read', standing: 'planned', via: '@yggi/cells at a tag (decision 003)' },
-      { what: 'Rendered into sounds', tier: 'read', standing: 'planned', via: "cells' renderer" },
-    ],
-  },
-  {
     id: 'flow3r',
     name: 'flow3r badge',
     maker: 'flow3r collective',

@@ -10,9 +10,12 @@
   import { keep } from './changes.svelte';
   import { session } from './session.svelte';
   import PageTags from './PageTags.svelte';
+  import { isHostPage } from './host-page';
 
   let { subject }: { subject: SubjectOf<'page'> } = $props();
   const page = $derived(subject.page);
+  // this computer's page is the app's, not a file in the library: no name to rename, no path, no tags (decision 150)
+  const host = $derived(isHostPage(page));
 
   const CHOICES = ITEM_KINDS.flatMap((k) => (k === 'processor' ? STREAMS.map((s) => `${k} ${s}`) : [k]));
   const choice = $derived(isItem(page) ? (page.kind === 'processor' ? `processor ${page.stream}` : page.kind) : '');
@@ -33,8 +36,12 @@
 <div class="ident">
   <KindTag {page} big />
   <div>
-    <button class="title ghost" title="Rename (F2)" onclick={() => askTitle(page)} disabled={session.busy}>{page.title}</button>
-    <button class="path ghost" title="Copy the path" onclick={() => copy(`${page.name}.md`)}>{page.name}.md</button>
+    {#if host}
+      <span class="title">{page.title}</span>
+    {:else}
+      <button class="title ghost" title="Rename (F2)" onclick={() => askTitle(page)} disabled={session.busy}>{page.title}</button>
+      <button class="path ghost" title="Copy the path" onclick={() => copy(`${page.name}.md`)}>{page.name}.md</button>
+    {/if}
   </div>
 </div>
 <dl class="facts">
@@ -61,7 +68,7 @@
   {#if page.source && 'text' in page.source}<dt>Source</dt>
     <dd>{page.source.text}</dd>{/if}
 </dl>
-<PageTags {page} />
+{#if !host}<PageTags {page} />{/if}
 
 <style>
   .ident {

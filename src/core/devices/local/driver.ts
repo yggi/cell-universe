@@ -5,7 +5,7 @@
  * (decision 046) folded into it as its ports, so a setup draws one computer and no soundcard wired to it by USB. What it
  * knows is this machine's, kept in this browser.
  */
-import { inp, jack, outp, stackOf, type Driver, type Hardware, type Host, type Jack, type Layer } from '../sdk';
+import { BROWSER_SYNTH_ENGINE, CELLS_ENGINE, inp, jack, outp, stackOf, type Driver, type Hardware, type Host, type Jack, type Layer } from '../sdk';
 
 /** The computer the app runs on: what reaches it over USB, both ways, and nothing passed through it. */
 export const COMPUTER_JACKS: readonly Jack[] = [
@@ -37,7 +37,8 @@ const LOCAL_HARDWARE: Hardware = {
 
 /**
  * What this computer does, a layer each (decision 149): its own interfaces as ports, playing on the output
- * chosen, saying who chooses it, leading or following a clock, recording takes. The clock gives the driver its clock, so
+ * chosen, saying who chooses it, leading or following a clock, playing its engines'
+ * voices, recording takes. The clock gives the driver its clock, so
  * a setup's clock paths read the computer as any device; the keys, the recorder and the engines it hosts are the app's
  * still, each a layer of its own as it moves here.
  */
@@ -91,6 +92,16 @@ export const LOCAL_LAYERS: readonly Layer[] = [
         runs: { follows: true, seen: 'the app follows Start, Continue and Stop with Song Position (decision 106)' },
       },
     },
+  },
+  {
+    id: 'engines',
+    capability: {
+      what: 'Plays the instruments of cells and its own synth, rendered here and heard on its output',
+      tier: 'read',
+      standing: 'done',
+      via: 'its engines as packages (decision 149): cells in its worker, the browser’s synth by Web Audio',
+    },
+    gives: { engines: [CELLS_ENGINE.id, BROWSER_SYNTH_ENGINE.id] },
   },
   {
     id: 'takes',

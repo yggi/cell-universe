@@ -3,13 +3,13 @@
 // are pressed into the instrument on cells' live shell, through its processor where it has one: the processor's fragment
 // over `&held`, the keys held (`held_arp`), as the instrument's own keys go through it by hand (decision 131). One shell
 // plays at a time, the instrument's whose key was struck last.
-import { chainsOf, chainWords, isHost, endTitle, isItem, takesChannel, type Chain, type EndKind, type ItemPage, type PatchRoute } from '../core';
+import { CELLS_ENGINE, chainsOf, chainWords, isHost, endTitle, isItem, takesChannel, type Chain, type EndKind, type ItemPage, type PatchRoute } from '../core';
 import { instrumentOf } from '../core/cells/through';
 import { cellsTarget } from './auditions.svelte';
 import { cells } from './cells.svelte';
 import { devices } from './devices.svelte';
 import { hands } from './hands.svelte';
-import { instrument, isCellsInstrument } from './instrument.svelte';
+import { instrument } from './instrument.svelte';
 import { session } from './session.svelte';
 
 const pageOf = (name: string) => session.library?.pages.get(name);
@@ -20,8 +20,10 @@ export function endKind(name: string): EndKind {
   const p = pageOf(name);
   if (!p) return 'missing';
   if (p.kind === 'device') return 'device';
-  if (isItem(p) && p.kind === 'processor' && p.engine === 'cells' && !!p.cells) return 'processor';
-  if (isItem(p) && isCellsInstrument(p)) return 'instrument';
+  // a page of cells is a voice of this computer's cells engine (decision 149): a processor passes notes on, an instrument plays them
+  const voice = isItem(p) ? CELLS_ENGINE.voice?.(p) : undefined;
+  if (voice === 'passed') return 'processor';
+  if (voice) return 'instrument';
   return 'other';
 }
 

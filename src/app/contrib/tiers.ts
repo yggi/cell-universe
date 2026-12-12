@@ -11,6 +11,7 @@ import Run from '../device/Run.svelte';
 import Samples from '../device/Samples.svelte';
 import { hasAudioPage, hasMidiPage, hasSamplesPage } from '../device/tiers';
 import { devices } from '../devices.svelte';
+import { isHostPage } from '../host-page';
 import { block, type Provider } from './types';
 
 const isDevice = (p: { kind: string }): p is DevicePage => p.kind === 'device';
@@ -95,7 +96,7 @@ export const tiersProvider: Provider = {
       do: { group: 'manage', label: 'Probe', icon: 'check' },
       on: 'page',
       order: 2,
-      when: (s) => isDevice(s.page) && speaksTo(s.page),
+      when: (s) => isDevice(s.page) && !isHostPage(s.page) && speaksTo(s.page),
       component: DeviceProbe,
       props: () => ({ embedded: true }),
     }),

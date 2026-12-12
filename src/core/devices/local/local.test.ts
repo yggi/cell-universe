@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { COMPUTER, endTitle, hostLeads, isHost } from '../../format/library';
 import {
   CIRCUIT_TRACKS_DRIVER,
+  CELLS_ENGINE,
   DRIVERS,
+  engineOf,
   DRIVER_PACKAGES,
   EP_133_DRIVER,
   GENERIC_MIDI_DRIVER,
@@ -89,7 +91,7 @@ describe('this computer as a package (decision 149)', () => {
     expect(DRIVERS.filter((d) => d.host)).toEqual([LOCAL_DRIVER]);
     expect(LOCAL_DRIVER.clock?.sends).toMatchObject({ jacks: ['usb'], passes: false });
     expect(LOCAL_DRIVER.clock?.takes?.jacks).toEqual(['usb']);
-    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(5);
+    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(6);
   });
 });
 
@@ -102,5 +104,22 @@ describe('this computer, named in one place (decision 149)', () => {
     expect(endTitle('devices/ep-133', (n) => titles[n])).toBe('EP-133');
     expect(endTitle('devices/gone', (n) => titles[n])).toBe('gone');
     expect([hostLeads({ leader: COMPUTER }), hostLeads({ leader: 'devices/ep-133' }), hostLeads(undefined)]).toEqual([true, false, false]);
+  });
+});
+
+describe('this computer’s engines (decision 149)', () => {
+  it('hosts cells and its synth, each an engine package rendered here, and no planned cells driver is left', () => {
+    expect(LOCAL_DRIVER.engines).toEqual(['cells', 'browser-synth']);
+    expect(LOCAL_DRIVER.engines.map((e) => engineOf(e)?.heard)).toEqual(['rendered', 'rendered']);
+    expect(DRIVERS.some((d) => d.id === 'cells')).toBe(false);
+  });
+
+  it('takes a page of cells as a voice: an instrument pitched, a kit drums, a processor passing notes on', () => {
+    const page = (kind: string, tags: string[] = [], engine?: string) => ({ kind, tags, engine, cells: 'x' }) as never;
+    expect(CELLS_ENGINE.voice?.(page('instrument'))).toBe('pitched');
+    expect(CELLS_ENGINE.voice?.(page('instrument', ['drums']))).toBe('drums');
+    expect(CELLS_ENGINE.voice?.(page('processor', [], 'cells'))).toBe('passed');
+    expect(CELLS_ENGINE.voice?.(page('processor', [], 'arpeggiator'))).toBeUndefined();
+    expect(CELLS_ENGINE.voice?.({ kind: 'instrument', tags: [] } as never)).toBeUndefined();
   });
 });

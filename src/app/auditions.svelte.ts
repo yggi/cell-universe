@@ -1,7 +1,7 @@
 // Auditions (decision 049): a sound heard over a bassline, chords, a melody, an arpeggio or a sequence, each a page of
 // the library tagged `audition`: a score plays as it is; an event processor plays over the first audition score tagged
 // `chords`. The seed brings five; a person's own page joins by its tag. The seed itself is added here too.
-import { engineCells, eventEngineOf, isItem, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
+import { CELLS_ENGINE, engineCells, eventEngineOf, hostWords, isItem, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
 import { eventsOf } from '../web/cells/client';
 import { sha256 } from '../web/codec';
 import { cells } from './cells.svelte';
@@ -15,7 +15,8 @@ import { route } from './route.svelte';
 
 export type { AuditionTarget } from './targets.svelte';
 
-const isCellsInstrument = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'instrument' && !!(p as ItemPage).cells;
+/** An instrument or a kit of cells: a voice of this computer's cells engine (decision 149). */
+const isCellsInstrument = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'instrument' && !!CELLS_ENGINE.voice?.(p as ItemPage);
 
 /** Every instrument of cells in the library as where an audition plays (decision 052): always offered, rendered here. */
 export function cellsTargets(): AuditionTarget[] {
@@ -33,9 +34,10 @@ export function cellsTarget(p: ItemPage): AuditionTarget {
   return {
     id: p.name,
     label: p.title,
-    group: 'cells',
+    group: hostWords(),
+    engine: CELLS_ENGINE.id,
     kind: 'cells' as const,
-    role: p.tags.includes('drums') ? ('drums' as const) : ('pitched' as const),
+    role: CELLS_ENGINE.voice?.(p) === 'drums' ? ('drums' as const) : ('pitched' as const),
     about: p.tags.includes('drums') ? 'A kit of cells’, rendered in its worker; drum scores are heard on it.' : 'An instrument of cells’, rendered in its worker.',
     page: p.name,
     cells: () => cells.textOf(p),
@@ -46,7 +48,7 @@ export function cellsTarget(p: ItemPage): AuditionTarget {
 export const isEventProcessor = (p: { kind: string }): p is ItemPage =>
   isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).stream === 'events' && (isCellsProcessor(p as ItemPage) || !!eventEngineOf((p as ItemPage).engine));
 /** An event processor written in cells (decision 059): `engine: cells`, its ```cells piece run over a score in cells' worker. */
-export const isCellsProcessor = (p: ItemPage): boolean => p.engine === 'cells' && !!p.cells;
+export const isCellsProcessor = (p: ItemPage): boolean => p.engine === CELLS_ENGINE.id && !!p.cells;
 export const isMidiScore = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'score' && (p as ItemPage).format === 'midi' && !!(p as ItemPage).attachment;
 
 /** The order auditions are offered in, by a tag each may have; the rest after, by title. */

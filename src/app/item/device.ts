@@ -2,7 +2,7 @@
 // the ports, and its driver: whether it is there, the ports it speaks by and its other ones by their labels, its audio,
 // the firmware it is taken to run, what it can do, and when it was last read. One model, two sizes, as `facts.ts` is
 // for the other kinds.
-import { driverOf, driverWords, firmwareKnown, type AudioFound, type FirmwareKnown, type DevicePage, type Driver, type Found } from '../../core';
+import { driverOf, driverWords, firmwareKnown, isHost, type AudioFound, type FirmwareKnown, type DevicePage, type Driver, type Found } from '../../core';
 import { devices } from '../devices.svelte';
 
 /** A port as a face shows it: what it is to the device, its label, which ways it goes. */
@@ -51,7 +51,9 @@ export function deviceAtAGlance(page: DevicePage | undefined, found: { readonly 
   const midi = found.midi ?? (page ? devices.foundFor(page) : undefined);
   const audio = found.audio ?? (page ? devices.audioFor(page) : undefined);
   const driver = page ? driverOf(page.driver) : (midi ?? audio)?.driver;
-  const online = !!midi || !!audio;
+  // this computer is always here: the app runs on it (decision 150)
+  const host = !!page && isHost(page.name);
+  const online = host || !!midi || !!audio;
   const ports: PortChip[] = midi
     ? [
         { role: 'speaks', label: labelOf(midi), ways: ways(midi), about: 'the port it is spoken to and heard by' },
@@ -68,7 +70,7 @@ export function deviceAtAGlance(page: DevicePage | undefined, found: { readonly 
     ...(midi ? { midi } : {}),
     online,
     reading: !!page && devices.reading === page.name,
-    where: midi ? labelOf(midi) : audio ? `audio ${audio.name}` : devices.midi || page?.audio ? 'not plugged in' : 'MIDI not connected',
+    where: host ? 'always here: the app runs on it' : midi ? labelOf(midi) : audio ? `audio ${audio.name}` : devices.midi || page?.audio ? 'not plugged in' : 'MIDI not connected',
     ports,
     ...(audio ? { audio: `${audio.name} · ${ways(audio)}` } : {}),
     ...(driver?.firmware ? { firmware: driver.firmware.chain.join(' → ') } : {}),

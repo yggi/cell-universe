@@ -4,7 +4,7 @@
   // groups): what its providers declare for the role first, the safest and the most its own first, then where the app does
   // it elsewhere (its clock in the setups, what this computer hears in Checks). Then a line of its last change and its
   // parts counted, each a link, in place of decision 091's tiles.
-  import { changeWords, documentOf, driverOf, historyOf, ROLE_WORDS, snapshotsOf, type DevicePage, type Role } from '../../core';
+  import { changeWords, documentOf, driverOf, engineOf, historyOf, isHost, ROLE_WORDS, snapshotsOf, type DevicePage, type Role } from '../../core';
   import { activitiesHere, DO_GROUPS, tierOfActivity, type Activity } from '../contrib';
   import { deviceProbe } from '../device-probe.svelte';
   import { devices } from '../devices.svelte';
@@ -52,18 +52,29 @@
   const label = (g: string) => DO_GROUPS.find((d) => d.id === g)?.label ?? g;
   const FROM = { driver: 'driver', said: 'you said so', probed: 'probed' } as const;
   /** Its stats under the cards: its last change, its parts counted (each a link), its documents kept. */
-  const stats = $derived<Fact[]>([
-    {
-      text: last
-        ? `${changeWords(last.changes[0]!, driver?.parameters ?? [])}${last.changes.length > 1 ? `, and ${last.changes.length - 1} more` : ''} · changed ${when(last.from)}`
-        : spans.length
-          ? `unchanged since ${when(spans.at(-1)!.from)}`
-          : 'no history yet',
-    },
-    { text: `On it ${holding?.placements.length ?? 0}`, href: tierHref(page, 'edit/general') },
-    { text: `For it ${forIt.length - kept}`, href: tierHref(page, 'edit/general') },
-    ...(docs.length ? [{ text: `${kept} of ${docs.length} documents kept` }] : []),
-  ]);
+  const stats = $derived<Fact[]>(isHost(page.name) ? hostStats() : pageStats());
+  /** This computer's: its engines and its setups, since nothing is kept on it or for it as a device's page is (decision 150). */
+  function hostStats(): Fact[] {
+    const engines = (driver?.engines ?? []).map((e) => engineOf(e)?.label ?? e);
+    return [
+      { text: `${engines.length} ${engines.length === 1 ? 'engine' : 'engines'}: ${engines.join(', ')}`, href: tierHref(page, 'manage/driver') },
+      { text: `${session.pages.filter((p) => p.kind === 'setup').length} setups`, href: tierHref(page, 'edit/general') },
+    ];
+  }
+  function pageStats(): Fact[] {
+    return [
+      {
+        text: last
+          ? `${changeWords(last.changes[0]!, driver?.parameters ?? [])}${last.changes.length > 1 ? `, and ${last.changes.length - 1} more` : ''} · changed ${when(last.from)}`
+          : spans.length
+            ? `unchanged since ${when(spans.at(-1)!.from)}`
+            : 'no history yet',
+      },
+      { text: `On it ${holding?.placements.length ?? 0}`, href: tierHref(page, 'edit/general') },
+      { text: `For it ${forIt.length - kept}`, href: tierHref(page, 'edit/general') },
+      ...(docs.length ? [{ text: `${kept} of ${docs.length} documents kept` }] : []),
+    ];
+  }
 </script>
 
 {#if roles.length}
