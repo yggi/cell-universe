@@ -23,12 +23,13 @@ import {
   seedFiles,
   seedToAdd,
 } from '.';
+import { seedFilesOnce } from '../../../tools/seed-files';
 
 const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
 /** The seed as a library: what a test reads as a fixture. */
 async function seedLibrary() {
-  const files = await seedFiles(sha256);
+  const files = await seedFilesOnce();
   const texts: Record<string, string> = { 'universe.md': `---\nformat: ${FORMAT}\ntitle: Seed\n---\n` };
   for (const f of files) if (typeof f.data === 'string') texts[f.path] = f.data;
   return {
@@ -153,13 +154,13 @@ describe('the seed', () => {
   });
 
   it('is the same bytes every time it is made', async () => {
-    const a = await seedFiles(sha256);
+    const a = await seedFilesOnce();
     const b = await seedFiles(sha256);
     expect(a.map((f) => f.data)).toEqual(b.map((f) => f.data));
   });
 
   it('adds only what a library lacks', async () => {
-    const all = await seedFiles(sha256);
+    const all = await seedFilesOnce();
     const kept = new Set(['recordings/seed/drums/kick.md', 'crates/seed.md']);
     const add = await seedToAdd(sha256, (p) => kept.has(p));
     expect(add).toHaveLength(all.length - 2);

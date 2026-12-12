@@ -1,6 +1,7 @@
 # End-to-end runs
 
 Each script drives the app in headless Chromium against fakes (a device on Web MIDI, a microphone, a folder), by hand and not in `npm run verify`; run one after touching what it covers.
+`node tools/e2e.mjs` runs them all one after another (or those whose path names an argument), each stopped after 240 s, and says what passed: the nightly workflow (`.github/workflows/nightly.yml`) runs it on `main`, so a run that rots is seen within a day rather than when it is next run by hand.
 A device with a driver's model is put on Web MIDI, and an interface hearing it among the media devices, by `tools/fakes/devices.mjs` (decision 112): the Circuit Tracks' in its run, the seed's, the overview's and the clock's, the L6max's in its own, the EP-133's in its own and the agent's device tools', a Scarlett on the soundcard's hearing the Circuit Tracks in the setups', soundcheck's, home's and the agent's setup tools'.
 The editor's, the recorders' and the atlas's also run on a phone's screen with `PHONE=1` (390 × 844 px, touch; `tools/phone.mjs`), and `SHOTS=<dir>` keeps their pictures at that size. `tools/mcp/devices-e2e.mjs` and `tools/mcp/setups-e2e.mjs` run the agent's device and setup tools through the bridge.
 

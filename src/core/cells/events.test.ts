@@ -1,19 +1,18 @@
 // An event processor written in cells (decision 059): a piece over a stand-in &in, the score run through it in its place.
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { codeShifts, compileSource, pieceMidi, readPiece, writeMidi as writeCellsMidi } from '@yggi/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { readMidi } from '../midi/smf';
 import { readEntry } from '../format/library';
-import { SEED_CELLS_PROCESSORS, seedFiles } from '../seed';
+import { SEED_CELLS_PROCESSORS } from '../seed';
 import { processorPiece, runCellsProcessor } from './events';
+import { seedFilesOnce } from '../../../tools/seed-files';
 
-const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const STAND_IN = '&bar meter("4/4") step=120bpm laps=4\n&in step=1m [0,4,7] [5,9,12] [7,11,14] [0,4,7]\n';
 const ARP = STAND_IN + '&arp over=&in step=16n 0 1 2 3\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .3]';
 const SEQ = STAND_IN + '&root over=&in step=&in 0\n&steps step=16n 0 0 12 0 3 ~ 7 0\n&bass s=saw loop=C4\n&out map=sample [(&root + &steps) * &bass * .3]';
-const seedScore = async (path: string) => (await seedFiles(sha256)).find((f) => f.path === path)!.data as Uint8Array;
+const seedScore = async (path: string) => (await seedFilesOnce()).find((f) => f.path === path)!.data as Uint8Array;
 const chords = async () => {
   const midi = await seedScore('scores/seed/chords-am-f-c-g.mid');
   const input = readMidi(midi);
@@ -69,7 +68,7 @@ describe('an event processor written in cells (decision 059)', () => {
 
 describe('the seed’s processors in cells (decision 059)', () => {
   it('are pages of engine cells, a piece each, running over the seed’s chords', async () => {
-    const files = await seedFiles(sha256);
+    const files = await seedFilesOnce();
     const { midi, input } = await chords();
     const played: number[][] = [];
     for (const p of SEED_CELLS_PROCESSORS) {

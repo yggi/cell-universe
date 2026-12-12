@@ -1,4 +1,5 @@
-// The docs' own checks: every page in docs/INDEX.md, every relative link resolving, every decision in docs/MEMORY.md's list.
+// The docs' own checks: every page in docs/INDEX.md, every relative link resolving, every decision in docs/MEMORY.md's list,
+// each decision's number its own (two branches taking one number meet here, after a merge, if not at the register).
 // Written after yggi/webmidi's (tools/reading-list.ts and its neighbours @ 7acb327), smaller.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -46,5 +47,14 @@ describe('the docs', () => {
       .filter((f) => /^\d{3}-.*\.md$/.test(f))
       .filter((f) => !memory.includes(`decisions/${f}`));
     expect(missing).toEqual([]);
+  });
+
+  it('give each decision a number of its own, listed once', () => {
+    const numbers = readdirSync(join(ROOT, 'docs/decisions'))
+      .filter((f) => /^\d{3}-.*\.md$/.test(f))
+      .map((f) => f.slice(0, 3));
+    const lines = [...read('docs/MEMORY.md').matchAll(/^- (\d{3}) · /gm)].map((m) => m[1]!);
+    const twice = (list: string[]) => list.filter((n, i) => list.indexOf(n) !== i);
+    expect({ files: twice(numbers), lines: twice(lines) }).toEqual({ files: [], lines: [] });
   });
 });

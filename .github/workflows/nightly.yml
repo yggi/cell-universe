@@ -1,0 +1,26 @@
+# Every end-to-end run of docs/e2e.md against main, once a night (tools/e2e.mjs): too slow for verify (about 20 min), by
+# hand before this. A failure is a red run on main's Actions page, nothing more; it gates no push and no pull request.
+# The family's CI budget (yggi/music-commons CI-BUDGET.md): run where Actions is free (a public repository) or turned on.
+name: nightly
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+jobs:
+  e2e:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private || vars.CI == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # Playwright is no dependency of the app: the runs require it as a cloud session's machine provides it
+      - run: npm install --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tools/e2e.mjs

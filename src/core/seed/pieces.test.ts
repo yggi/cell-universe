@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { compileSource, createPlayer } from '@yggi/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { describe, expect, it } from 'vitest';
@@ -10,13 +9,12 @@ import { withPages } from '../cells/cells';
 import { drumMembersOf, headFor, headsOf, performancePiece, type CellsVoice } from '../cells/perform';
 import { instrumentOf, instrumentText } from '../cells/through';
 import { SEED_PIECES } from './pieces';
-import { seedFiles } from './index';
+import { seedFilesOnce } from '../../../tools/seed-files';
 
-const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const peak = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 
 describe('the seed’s pieces, performed as the app writes them (decision 140)', async () => {
-  const files = await seedFiles(sha256);
+  const files = await seedFilesOnce();
   const texts: Record<string, string> = { 'universe.md': `---\nformat: ${FORMAT}\ntitle: Seed\n---\n` };
   for (const f of files) if (typeof f.data === 'string') texts[f.path] = f.data;
   const library = readLibrary(
