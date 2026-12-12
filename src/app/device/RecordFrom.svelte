@@ -4,6 +4,8 @@
   // vendor source (decision 004).
   import { driverOf, type DevicePage } from '../../core';
   import { devices } from '../devices.svelte';
+  import { isHostPage } from '../host-page';
+  import HostRecord from './HostRecord.svelte';
   import Icon from '../Icon.svelte';
   import { recorder } from '../record.svelte';
   import { hrefOf, route } from '../route.svelte';
@@ -19,25 +21,29 @@
   }
 </script>
 
-<section class="record" aria-label="Record">
-  <div class="row">
-    {#if input}
-      <span>Its audio input, <b>{input.label}</b>, on this computer.</span>
-      <span class="grow"></span>
-      <button type="button" class="primary" onclick={record}><Icon name="record" size="0.9em" /> Record from it</button>
-    {:else}
-      <span class="soft">Its audio input isn’t heard on this computer: plugged in by USB and allowed in Record, it is.</span>
-    {/if}
-  </div>
-  {#if card}
+{#if isHostPage(page)}
+  <HostRecord />
+{:else}
+  <section class="record" aria-label="Record">
     <div class="row">
-      <span>Recorded on its card: read in, each track a recording.</span>
-      <span class="grow"></span>
-      <a href={hrefOf('import')}>Import from its card</a>
+      {#if input}
+        <span>Its audio input, <b>{input.label}</b>, on this computer.</span>
+        <span class="grow"></span>
+        <button type="button" class="primary" onclick={record}><Icon name="record" size="0.9em" /> Record from it</button>
+      {:else}
+        <span class="soft">Its audio input isn’t heard on this computer: plugged in by USB and allowed in Record, it is.</span>
+      {/if}
     </div>
-    <p class="soft small">Arming and recording on the unit waits for a vendor source: none documents it over MIDI (decision 004).</p>
-  {/if}
-</section>
+    {#if card}
+      <div class="row">
+        <span>Recorded on its card: read in, each track a recording.</span>
+        <span class="grow"></span>
+        <a href={hrefOf('import')}>Import from its card</a>
+      </div>
+      <p class="soft small">Arming and recording on the unit waits for a vendor source: none documents it over MIDI (decision 004).</p>
+    {/if}
+  </section>
+{/if}
 
 <style>
   .record {

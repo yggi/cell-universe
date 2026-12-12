@@ -4,6 +4,7 @@
 import { driverOf, type DevicePage } from '../../core';
 import DeviceProbe from '../DeviceProbe.svelte';
 import General from '../device/General.svelte';
+import HostKeys from '../device/HostKeys.svelte';
 import Jacks from '../device/Jacks.svelte';
 import Manage from '../device/Manage.svelte';
 import RecordFrom from '../device/RecordFrom.svelte';
@@ -66,9 +67,19 @@ export const tiersProvider: Provider = {
       do: { group: 'control', label: 'Record', icon: 'record', roles: ['interface', 'recorder'] },
       on: 'page',
       order: 50,
-      when: (s) => isDevice(s.page) && (!!devices.audioFor(s.page)?.input || !!driverOf(s.page.driver)?.recorder),
+      when: (s) => isDevice(s.page) && (isHostPage(s.page) || !!devices.audioFor(s.page)?.input || !!driverOf(s.page.driver)?.recorder),
       component: RecordFrom,
       props: page,
+    }),
+    // this computer's keys, played into a voice of its own or a device's (decision 150)
+    block({
+      id: 'keys',
+      side: 'do',
+      do: { group: 'control', label: 'Keys', icon: 'instrument', roles: ['control'] },
+      on: 'page',
+      order: 45,
+      when: (s) => isDevice(s.page) && isHostPage(s.page),
+      component: HostKeys,
     }),
     block({
       id: 'run',

@@ -6,9 +6,8 @@
   import { onMount } from 'svelte';
   import { recorder as r } from './record.svelte';
   import SampleRecorder from './SampleRecorder.svelte';
-  import TakeRow from './TakeRow.svelte';
+  import Takes from './Takes.svelte';
   import { sidebar } from './sidebar.svelte';
-  import Bar from '../ui/Bar.svelte';
 
   onMount(() => void r.recover());
 </script>
@@ -26,22 +25,10 @@
 </section>
 
 <section class="takes" aria-label="This session's takes">
-  <Bar gap={5} class="takeshead">
-    <h2>Takes <span class="soft">{r.takes.length ? `· ${r.takes.length} this session, in recordings/takes` : ''}</span></h2>
-    {#snippet end()}{#if r.takes.length}<button class="ghost" onclick={() => r.clearList()} title="The pages stay in the library">Clear the list</button>{/if}{/snippet}
-  </Bar>
-  {#each r.takes as t, i (t.page + t.at)}
-    <TakeRow take={t} fresh={i === 0 && !r.current} />
-  {:else}
-    <p class="soft empty">Every take is saved as a recording the moment it ends, named by its time; rename, chop or drop it here.</p>
-  {/each}
+  <Takes />
 </section>
 
 <style>
-  h2 {
-    font-size: 1.05rem;
-    margin: 0;
-  }
   section {
     border: 1px solid var(--line);
     background: var(--panel);
@@ -54,9 +41,6 @@
   .recorder p {
     margin: 0.5rem 0 0;
   }
-  .takes :global(.takeshead) {
-    margin-bottom: 0.5rem;
-  }
   .link {
     border: 0;
     background: none;
@@ -65,9 +49,6 @@
     color: var(--accent);
     text-decoration: underline;
     font: inherit;
-  }
-  .empty {
-    margin: 0.75rem 0 0;
   }
   .soft {
     color: var(--soft);
