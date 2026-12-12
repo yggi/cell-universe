@@ -8,6 +8,7 @@ import General from '../device/General.svelte';
 import HostKeys from '../device/HostKeys.svelte';
 import Jacks from '../device/Jacks.svelte';
 import Manage from '../device/Manage.svelte';
+import MidiPage from '../device/MidiPage.svelte';
 import RecordFrom from '../device/RecordFrom.svelte';
 import Run from '../device/Run.svelte';
 import Samples from '../device/Samples.svelte';
@@ -39,8 +40,8 @@ export const tiersProvider: Provider = {
       on: 'page',
       order: 2,
       when: (s) => isDevice(s.page) && hasMidiPage(s.page),
-      component: Jacks,
-      props: (s) => ({ page: s.page as DevicePage, signal: 'midi' }),
+      component: MidiPage,
+      props: page,
     }),
     block({
       id: 'audio',

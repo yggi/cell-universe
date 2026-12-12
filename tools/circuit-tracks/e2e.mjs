@@ -54,6 +54,18 @@ try {
   const dumps = await page.evaluate(() => window.__sent.filter((b) => b[6] === 64).length);
   if (dumps < 2) fail.push(`expected both synths read, ${dumps} dump requests`);
 
+  step('its MIDI templates on Edit › MIDI › Templates: read with a Read, each knob what it sends, one kept as a page');
+  {
+    await at('edit/midi/templates');
+    await page.getByRole('button', { name: 'Read it' }).click();
+    await page.getByRole('tab', { name: '8' }).waitFor({ timeout: 20000 });
+    await page.getByRole('cell', { name: 'CC 74' }).waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Keep as a page…' }).click();
+    await page.getByRole('button', { name: 'Keep', exact: true }).click();
+    await page.getByText('Kept as').waitFor({ timeout: 10000 });
+    await shot(page, '3b-templates');
+  }
+
   step("its samples, shared with every sampler (decision 047): the loaded pack's listed, then pulled, in one file session each, opened and closed");
   {
     await at('edit/samples');

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Link } from '../driver';
 import { modelLink, modelOf } from '../model';
 import { CIRCUIT_TRACKS_DRIVER, readCircuitTracks } from './driver';
-import { decodeTemplate, defaultTemplateKnobs, readTemplates, templateReply, type TemplateKnob } from './templates';
+import { CIRCUIT_TRACKS_TEMPLATES, decodeTemplate, defaultTemplateKnobs, readTemplates, templateReply, type TemplateKnob } from './templates';
+import { rangeText, sendsText, templateNamed, templateOfPage, templatePageFiles } from '../templates';
+import { readPage } from '../../format/page';
 
 const knobs: TemplateKnob[] = defaultTemplateKnobs().map((k) =>
   k.knob === 1
@@ -26,16 +28,53 @@ describe('the Circuit Tracks’ MIDI templates', () => {
     expect(got.knobs[0]!.type).toBe('off');
   });
 
-  it('reads all eight from the model, and keeps them in a plain read as facts and as the device sent them', async () => {
+  it('reads all eight from the model, and keeps them in a plain read as one fact and as the device sent them', async () => {
     const model = modelOf(CIRCUIT_TRACKS_DRIVER, { templates: [{ name: 'Moog', knobs }] })!;
     const read = await readTemplates(modelLink(model));
     expect(read.templates.map((t) => t.name)).toEqual(['Moog', '', '', '', '', '', '', '']);
     const state = await readCircuitTracks(modelLink(model));
-    expect(state.facts[0]).toEqual({ label: 'MIDI template 1', value: 'Moog: CC 1, NRPN 300 ch 5, CC 5, CC 11, CC 12, CC 13, CC 71, –' });
-    expect(state.facts[1]!.value).toBe('CC 1, CC 2, CC 5, CC 11, CC 12, CC 13, CC 71, CC 74');
-    const held = state.held.find((h) => h.slot === 'midi-templates')!;
+    expect(state.facts).toEqual([{ label: 'MIDI templates', value: '8 read' }]);
+    const held = state.held.find((h) => h.slot === CIRCUIT_TRACKS_TEMPLATES.slot)!;
     expect(held).toMatchObject({ kind: 'data', format: 'syx', name: 'MIDI templates' });
     expect(held.bytes.filter((b) => b === 0xf7)).toHaveLength(8);
+    // told as every driver's templates are: its knobs by their labels, each what it sends
+    const told = CIRCUIT_TRACKS_TEMPLATES.decode(held.bytes);
+    expect(told.problems).toEqual([]);
+    expect(told.templates).toHaveLength(8);
+    const moog = told.templates[0]!;
+    expect(moog.controls.map(sendsText)).toEqual(['CC 1', 'NRPN 2:44', 'CC 5', 'CC 11', 'CC 12', 'CC 13', 'CC 71', 'nothing']);
+    expect(moog.controls[1]).toEqual({ control: 'Knob 2', kind: 'nrpn', channel: 5, number: 300, bottom: 10, top: 16000, bipolar: true });
+    expect(rangeText(moog.controls[1]!)).toBe('10–16000, centred');
+    expect(decodeTemplate(moog.bytes!)).toMatchObject({ index: 0, name: 'Moog' });
+    expect(CIRCUIT_TRACKS_DRIVER.templates).toBe(CIRCUIT_TRACKS_TEMPLATES);
+  });
+
+  it('names what a template sends, on the track channels where it follows the track', async () => {
+    const model = modelOf(CIRCUIT_TRACKS_DRIVER, { templates: [{ name: 'Moog', knobs }] })!;
+    const state = await readCircuitTracks(modelLink(model));
+    const moog = CIRCUIT_TRACKS_TEMPLATES.decode(state.held.find((h) => h.slot === 'midi-templates')!.bytes).templates[0]!;
+    const named = templateNamed(moog, [3, 4], 'MIDI templates');
+    expect(named.filter((c) => c.number === 74)).toEqual([]);
+    expect(named.filter((c) => c.name === 'Moog · Knob 1').map((c) => c.channel)).toEqual([3, 4]);
+    expect(named.find((c) => c.name === 'Moog · Knob 2')).toEqual({ name: 'Moog · Knob 2', channel: 5, kind: 'nrpn', number: 300, source: 'template' });
+  });
+
+  it('keeps a template as a data page, its controls readable and its bytes beside it, and reads it back', async () => {
+    const model = modelOf(CIRCUIT_TRACKS_DRIVER, { templates: [{ name: 'Moog', knobs }] })!;
+    const state = await readCircuitTracks(modelLink(model));
+    const moog = CIRCUIT_TRACKS_TEMPLATES.decode(state.held.find((h) => h.slot === 'midi-templates')!.bytes).templates[0]!;
+    const sha256 = async () => 'ab'.repeat(32);
+    const made = await templatePageFiles(moog, { title: 'Moog', driver: 'circuit-tracks', device: 'devices/ct', taken: '2026-12-12T09:00:00Z', sha256, says: 'Read.' });
+    expect(made.name).toBe('templates/circuit-tracks/moog-abababab');
+    expect(made.files.map((f) => f.path)).toEqual(['templates/circuit-tracks/moog-abababab.syx', 'templates/circuit-tracks/moog-abababab.md']);
+    const text = made.files[1]!.data as string;
+    expect(text).toContain('format: midi-template');
+    expect(text).toMatch(/nrpn: "?2:44"?/);
+    const page = readPage(text);
+    if ('problems' in page) throw new Error('not a page');
+    const back = templateOfPage(page.frontmatter);
+    expect(back?.controls).toEqual(moog.controls);
+    expect(back?.index).toBe(0);
   });
 
   it('asks no further once a template goes unanswered', async () => {

@@ -8,6 +8,7 @@ import Placements from '../blocks/Placements.svelte';
 import RecordingBlock from '../blocks/RecordingBlock.svelte';
 import SetupBlock from '../blocks/SetupBlock.svelte';
 import SnapshotBlock from '../blocks/SnapshotBlock.svelte';
+import TemplatePage from '../blocks/TemplatePage.svelte';
 import BundleView from '../BundleView.svelte';
 import CrateView from '../CrateView.svelte';
 import PdfView from '../PdfView.svelte';
@@ -52,6 +53,8 @@ export const bodies: Provider = {
     block({ id: 'crate', on: 'page', order: 10, when: (s) => s.page.kind === 'crate', component: CrateView, props: page }),
     block({ id: 'mixer', on: 'page', order: 9, when: (s) => s.page.kind === 'bundle' && !isSnapshot(s.page) && isMultitrack(s.page), component: MixerView, props: page }),
     block({ id: 'bundle', on: 'page', order: 10, when: (s) => s.page.kind === 'bundle' && !isSnapshot(s.page), component: BundleView, props: page }),
+    // a kept template of a device's configurable controls: what each sends
+    block({ id: 'midi-template', on: 'page', order: 10, when: (s) => isItem(s.page) && s.page.format === 'midi-template', component: TemplatePage, props: page }),
     block({
       id: 'pdf',
       on: 'page',

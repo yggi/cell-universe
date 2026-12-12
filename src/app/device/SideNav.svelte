@@ -47,7 +47,7 @@
           <Icon name={when(t).icon} size="1.15em" />
         </a>
         {#each own as a (a.id)}
-          <a class="tool" href={tierHref(page, `${t}/${a.id}`)} aria-current={sub === a.id || (!sub && a === own[0]) ? 'page' : undefined}>{a.label}</a>
+          <a class="tool" href={tierHref(page, `${t}/${a.id}`)} aria-current={sub?.split('/')[0] === a.id || (!sub && a === own[0]) ? 'page' : undefined}>{a.label}</a>
         {/each}
       </span>
     {/each}

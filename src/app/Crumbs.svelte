@@ -71,8 +71,10 @@
   const partLabel = $derived.by(() => {
     if (!page || !route.tier) return undefined;
     if (!route.tier.includes('/')) return SIDES[route.tier];
-    const id = route.tier.slice(route.tier.indexOf('/') + 1);
-    return activitiesHere({ type: 'page', page }).find((a) => a.id === id)?.label ?? id;
+    // a tool's section after its id (`midi/templates`): the tool's label, then the section's word
+    const [id, ...section] = route.tier.slice(route.tier.indexOf('/') + 1).split('/');
+    const label = activitiesHere({ type: 'page', page }).find((a) => a.id === id)?.label ?? id;
+    return section.length ? `${label} › ${section.join(' › ').replace(/^./, (c) => c.toUpperCase())}` : label;
   });
   const here = $derived(
     partLabel

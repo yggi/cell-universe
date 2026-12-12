@@ -9,7 +9,8 @@
 
   let { page, group, tool }: { page: DevicePage; group: DoGroup; tool?: string | undefined } = $props();
   const tools = $derived(activitiesHere({ type: 'page', page }).filter((a) => a.group === group && a.block));
-  const chosen = $derived(tools.find((t) => t.id === tool) ?? tools[0]);
+  // a tool's own sections follow its id (`midi/templates`): the tool is the first segment
+  const chosen = $derived(tools.find((t) => t.id === tool?.split('/')[0]) ?? tools[0]);
 </script>
 
 {#if chosen}

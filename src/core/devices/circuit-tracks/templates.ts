@@ -15,7 +15,7 @@
  * - **Types:** 2 a CC, 5 an NRPN of 14 bits, `0A` one of 7 bits (Circuit Hacks' editor's names; Components sets any
  *   but a CC back to its default when it reads a template).
  */
-import type { Link } from '../sdk';
+import type { ControlTemplate, Link, TemplateControl, TemplateStore } from '../sdk';
 
 const NOVATION = [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64] as const;
 export const TEMPLATES = 8;
@@ -116,15 +116,6 @@ export const DEFAULT_TEMPLATE_CCS = [1, 2, 5, 11, 12, 13, 71, 74] as const;
 export const defaultTemplateKnobs = (): TemplateKnob[] =>
   DEFAULT_TEMPLATE_CCS.map((number, knob) => ({ knob, type: 'cc', channel: 'track', bipolar: false, number, bottom: 0, top: 127 }));
 
-/** A template's eight knobs in words: `CC 1, CC 2 … (track's channel)`. */
-export function templateSummary(t: MidiTemplate): string {
-  const knob = (k: TemplateKnob) =>
-    k.type === 'off'
-      ? '–'
-      : `${k.type === 'cc' ? 'CC' : k.type === 'nrpn14' ? 'NRPN' : k.type === 'nrpn7' ? 'NRPN7' : `type ${k.type}`} ${k.number}${k.channel === 'track' ? '' : ` ch ${k.channel}`}`;
-  return t.knobs.map(knob).join(', ');
-}
-
 /**
  * The eight templates, each its reply as the device sent it (what a write would send back) and read: none further once
  * one is not answered within a second, as where a firmware doesn't know the request.
@@ -150,3 +141,52 @@ export async function readTemplates(
   }
   return { replies, templates, problems };
 }
+
+const KINDS: Record<string, TemplateControl['kind']> = { cc: 'cc', nrpn14: 'nrpn', nrpn7: 'nrpn7', off: 'off' };
+
+/** A template read as every driver's are told (`../templates.ts`): its knobs `Knob 1` to `Knob 8`, its own reply its bytes. */
+export const controlTemplate = (t: MidiTemplate, bytes?: Uint8Array): ControlTemplate => ({
+  index: t.index,
+  name: t.name,
+  controls: t.knobs.map((k) => ({
+    control: `Knob ${k.knob + 1}`,
+    kind: KINDS[String(k.type)] ?? 'other',
+    channel: k.channel,
+    ...(k.type === 'off' ? {} : { number: k.number }),
+    bottom: k.bottom,
+    top: k.top,
+    ...(k.bipolar ? { bipolar: true } : {}),
+  })),
+  ...(bytes ? { bytes } : {}),
+});
+
+/** The replies a read keeps one after another (`heldTemplates`), each `F0 … F7`, parted again. */
+export function partReplies(bytes: Uint8Array): Uint8Array[] {
+  const out: Uint8Array[] = [];
+  for (let i = 0; i < bytes.length;) {
+    const end = bytes.indexOf(0xf7, i);
+    if (bytes[i] !== 0xf0 || end < 0) break;
+    out.push(bytes.slice(i, end + 1));
+    i = end + 1;
+  }
+  return out;
+}
+
+/** Its 8 MIDI templates, as Edit › MIDI › Templates shows them and the log names what they send. */
+export const CIRCUIT_TRACKS_TEMPLATES: TemplateStore = {
+  label: 'MIDI templates',
+  slot: 'midi-templates',
+  count: TEMPLATES,
+  trackChannel: 'the channel of the track chosen',
+  source: 'Circuit Hacks’ reading of firmware 1.2.1 (Ghillermo/CIRCUIT-HACKS-RC @ a8be982), not yet run on the owner’s unit',
+  decode: (bytes) => {
+    const templates: ControlTemplate[] = [];
+    const problems: string[] = [];
+    for (const reply of partReplies(bytes)) {
+      const t = decodeTemplate(reply);
+      if ('problem' in t) problems.push(t.problem);
+      else templates.push(controlTemplate(t, reply));
+    }
+    return { templates, problems };
+  },
+};
