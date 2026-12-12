@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chaseMessages, startAt } from './from';
 
-describe('a score played from a point (decision 142)', () => {
+describe('a score played from a point (decision 143)', () => {
   it('starts on the sixteenth at or before the point, the top for none', () => {
     // (120 BPM: a sixteenth is 0.125 s)
     expect(startAt(1.3, 120)).toBeCloseTo(1.25, 9);

@@ -65,7 +65,7 @@
   });
 
   const playing = $derived(playback.playing(key));
-  // where Play starts it (decision 142): a tap on the large roll's time, away from a note; shown while it rests
+  // where Play starts it (decision 143): a tap on the large roll's time, away from a note; shown while it rests
   let from = $state(0);
   $effect(() => {
     void duration;

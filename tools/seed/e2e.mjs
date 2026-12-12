@@ -832,7 +832,7 @@ try {
       fail.push(`a score's control went out off channel 2: ${JSON.stringify(sent.filter((b) => (b[0] & 0x0f) !== 1).slice(0, 3))}`);
   }
 
-  step('the same score played from halfway, picked on its roll: its program chased before its first note, half its notes sent (decision 142)');
+  step('the same score played from halfway, picked on its roll: its program chased before its first note, half its notes sent (decision 143)');
   {
     const perform = page.locator('section[aria-label="Perform"]');
     await page

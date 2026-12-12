@@ -84,7 +84,7 @@
     preset?: ItemPage;
     /** As it stands, for the view around it (the roll's notes moved, its keys on the first voice). */
     performance?: Performance;
-    /** Seconds into it, as played, where Play starts it (decision 142); 0 from the top. */
+    /** Seconds into it, as played, where Play starts it (decision 143); 0 from the top. */
     from?: number;
   } = $props();
 

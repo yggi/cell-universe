@@ -122,7 +122,7 @@ export interface LiveStart {
 
 /**
  * Parts played: notes and controls on one timeline, in this browser or through outputs, lap after lap while it loops.
- * From `from` seconds of the score where given (decision 142): what comes before it skipped, its controllers and
+ * From `from` seconds of the score where given (decision 143): what comes before it skipped, its controllers and
  * programs chased and sent first, the clock's followers sent Song Position and Continue there; the laps after, whole.
  */
 export function playParts(parts: readonly Part[], said: Said = {}, lap?: number, recordings: readonly AudioBuffer[] = [], bpm?: number, live?: LiveStart, from = 0): Playing {
@@ -220,7 +220,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   };
   let end: () => void = () => {};
   const ended = new Promise<void>((resolve) => (end = resolve));
-  // what the parts' controls had set by the point it starts from, sent as it starts (decision 142)
+  // what the parts' controls had set by the point it starts from, sent as it starts (decision 143)
   if (start)
     for (const p of parts) {
       if (!p.controlOutput || !p.controls?.length) continue;

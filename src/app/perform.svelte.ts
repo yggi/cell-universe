@@ -586,7 +586,7 @@ export const playsLive = (key: string): boolean => live?.key === key;
 export async function perform(
   file: MidiFile,
   performed: Performance,
-  said: { key: string; title: string; page?: string; /** Seconds into it, as played, where it starts (decision 142). */ from?: number },
+  said: { key: string; title: string; page?: string; /** Seconds into it, as played, where it starts (decision 143). */ from?: number },
   record = false,
 ): Promise<void> {
   const p = followed(file, performed);
@@ -615,7 +615,7 @@ export async function perform(
     const liveVoices = cellsVoices;
     const written = liveVoices.voices.length ? livePiece(file, p, liveVoices, said.title) : null;
     if (written && 'problem' in written) throw new Error(written.problem);
-    // from a point, on its sixteenth (decision 142); a voice on cells' live player starts at the top until cells loads from
+    // from a point, on its sixteenth (decision 143); a voice on cells' live player starts at the top until cells loads from
     // a point (yggi/cells#1140), so all of it does
     const asked = startAt(said.from ?? 0, scoreBpm(file.tempos[0]?.micros, p.tempo));
     if (asked && written) notify('It plays from the top: a voice of cells starts only there until cells can start a piece partway (yggi/cells#1140).', 'warn');

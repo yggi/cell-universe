@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from './index';
+import { DRIVERS, driverOf } from './index';
+import { flowControls } from './flows';
+import { anchorsOf } from './jacks';
 import { driverRoles, rolesOf, type Role } from './roles';
 
 const roles = (id: string) => driverRoles(driverOf(id)!).map((r) => r.role);
@@ -18,24 +20,19 @@ const OWNER: Record<string, readonly Role[]> = {
 describe("a device's roles (decision 102)", () => {
   it('finds each from a fact of its driver, and says which', () => {
     expect(driverRoles(driverOf('zoom-livetrak-l6max')!)).toEqual([
+      { role: 'effect', from: 'driver', why: 'its EFX, an audio input through it to an output' },
       { role: 'mixer', from: 'driver', why: 'its mixer, set over MIDI' },
       { role: 'interface', from: 'driver', why: 'its USB audio' },
+      { role: 'recorder', from: 'driver', why: 'it records 14 tracks onto its microSD' },
       { role: 'control', from: 'driver', why: 'a MIDI out' },
     ]);
   });
 
   it("holds the owner's roles for their devices but those a driver's facts don't show yet", () => {
     const missing = Object.fromEntries(Object.entries(OWNER).map(([id, want]) => [id, want.filter((r) => !roles(id).includes(r))]));
-    expect(missing).toEqual({
-      // its mixer of eight tracks and its input is not declared as routing
-      'circuit-tracks': ['mixer'],
-      // its input's passage to its output is not declared
-      'ep-133': ['effect'],
-      // its EFX is not a passage, and its recording onboard is a capability, not a fact roles read
-      'zoom-livetrak-l6max': ['effect', 'recorder'],
-      // its jacks (cell-universe#206) and its clock are declared: all four of the owner's roles show
-      'nts-1-mk2': [],
-    });
+    // each of the owner's roles shows: the Circuit Tracks' mix, the EP-133's and L6max's effects and the L6max's recorder
+    // declared from their manuals (cell-universe#221, decision 143), the NTS-1's jacks (cell-universe#206) and clock
+    expect(missing).toEqual({ 'circuit-tracks': [], 'ep-133': [], 'zoom-livetrak-l6max': [], 'nts-1-mk2': [] });
     // and those its driver shows that the owner did not name
     const more = Object.fromEntries(Object.entries(OWNER).map(([id, want]) => [id, roles(id).filter((r) => !want.includes(r))]));
     expect(more).toEqual({ 'circuit-tracks': [], 'ep-133': ['interface'], 'zoom-livetrak-l6max': [], 'nts-1-mk2': [] });
@@ -51,5 +48,45 @@ describe("a device's roles (decision 102)", () => {
       'control:driver',
     ]);
     expect(rolesOf(undefined, ['mixer']).map((r) => r.role)).toEqual(['mixer']);
+  });
+
+  it('turns each fact of #221 into its role, with why', () => {
+    const why = (id: string, role: Role) => driverRoles(driverOf(id)!).find((r) => r.role === role)?.why;
+    expect(why('circuit-tracks', 'mixer')).toBe('its mix of 8 tracks to its outputs');
+    expect(why('ep-133', 'effect')).toBe('its FX, an audio input through it to an output');
+    expect(why('zoom-livetrak-l6max', 'effect')).toBe('its EFX, an audio input through it to an output');
+    expect(why('zoom-livetrak-l6max', 'recorder')).toBe('it records 14 tracks onto its microSD');
+  });
+});
+
+describe("a driver's flows (decision 143)", () => {
+  const flowing = DRIVERS.filter((d) => d.mix || d.effects || d.recorder);
+
+  it('are declared by the drivers read for them, each naming its page', () => {
+    expect(flowing.map((d) => d.id).sort()).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6max']);
+    for (const d of flowing) for (const f of [d.mix, ...(d.effects ?? []), d.recorder].filter((x) => !!x)) expect(f.seen, d.id).toMatch(/(pp?\. \d|guide, \d+)/);
+  });
+
+  it('name only streams of their jacks and controls their drivers name', () => {
+    for (const d of flowing) {
+      const keys = new Set(anchorsOf(d.jacks ?? []).map((a) => a.key));
+      const named = [...(d.mix?.to ?? []), ...(d.mix?.tracks.flatMap((t) => (t.stream ? [t.stream] : [])) ?? []), ...(d.effects ?? []).flatMap((e) => [...e.from, ...e.to])];
+      expect(
+        named.filter((k) => !keys.has(k)),
+        d.id,
+      ).toEqual([]);
+      expect(
+        flowControls(d).filter((c) => !c.named),
+        d.id,
+      ).toEqual([]);
+      if (d.recorder)
+        expect(
+          d.jacks?.some((j) => j.id === d.recorder!.onto),
+          d.id,
+        ).toBe(true);
+    }
+    // the Circuit Tracks' synths and drums by their level and pan; its inputs' left out of its remote control
+    expect(flowControls(driverOf('circuit-tracks')!)).toHaveLength(12);
+    expect(flowControls(driverOf('zoom-livetrak-l6max')!)).toHaveLength(8);
   });
 });

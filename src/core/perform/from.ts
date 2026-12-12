@@ -1,5 +1,5 @@
 /**
- * A score played from a point (#235 item 1, decision 142): where it starts, snapped to a sixteenth so a follower's Song
+ * A score played from a point (#235 item 1, decision 143): where it starts, snapped to a sixteenth so a follower's Song
  * Position lands on it, and the controllers and programs it had sent by then, chased so a device sounds as it would
  * there. Pure.
  */
