@@ -201,7 +201,7 @@ try {
   const keptRead = await call('library_page', { name: keptName });
   check(!keptRead.isError && /engine.*perform/.test(keptRead.content[0].text), 'its page is a performance');
   const fromKept = await call('perform_score', { performance: keptName });
-  check(!fromKept.isError && /Performing Agent band/.test(fromKept.content[0].text), 'perform_score performs a kept performance');
+  check(!fromKept.isError && /Performing Agent band/.test(fromKept.content[0].text), `perform_score performs a kept performance: ${fromKept.content?.[0]?.text?.slice(0, 200)}`);
   await call('stop_playing');
   await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/saw-bass`);
   check(
