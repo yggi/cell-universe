@@ -15,7 +15,7 @@
  * - **Types:** 2 a CC, 5 an NRPN of 14 bits, `0A` one of 7 bits (Circuit Hacks' editor's names; Components sets any
  *   but a CC back to its default when it reads a template).
  */
-import type { ControlTemplate, Link, TemplateControl, TemplateStore } from '../sdk';
+import { templatePageFiles, type BroughtPage, type ControlTemplate, type Link, type TemplateControl, type TemplateStore } from '../sdk';
 
 const NOVATION = [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64] as const;
 export const TEMPLATES = 8;
@@ -203,5 +203,54 @@ export const CIRCUIT_TRACKS_TEMPLATES: TemplateStore = {
       else templates.push(controlTemplate(t, reply));
     }
     return { templates, problems };
+  },
+};
+
+/**
+ * A MIDI template for a Korg NTS-1 digital kit mkII on a Circuit Tracks MIDI track, brought by this driver to any library:
+ * its eight knobs the NTS-1's most played, each on the track's channel over its whole range, the NTS-1 set to that
+ * channel. The CCs are Korg's [read: KORG NTS-1 mkII digital kit MIDI Implementation 1.00 (2024.03.18), 2-1, as the
+ * NTS-1's driver lists them, src/core/devices/nts-1/parameters.ts @ 3841e9c]; the choice of knobs is ours: the
+ * oscillator's two parameters, the filter, the envelope's two ends and the two effects' mixes, no type switch among them (a type
+ * stepped by a knob jumps between sounds).
+ */
+const NTS_1_KNOBS: readonly (readonly [cc: number, what: string])[] = [
+  [54, 'OSC A'],
+  [55, 'OSC B'],
+  [43, 'CUTOFF'],
+  [44, 'RESONANCE'],
+  [16, 'ATTACK'],
+  [19, 'RELEASE'],
+  [33, 'DELAY MIX'],
+  [36, 'REVERB MIX'],
+];
+
+export const NTS_1_TEMPLATE: ControlTemplate = {
+  index: 0,
+  name: 'NTS-1',
+  controls: NTS_1_KNOBS.map(([number], k) => ({ control: `Knob ${k + 1}`, kind: 'cc', channel: 'track', number, bottom: 0, top: 127 })),
+};
+
+/** The NTS-1 template as a page: `templates/circuit-tracks/nts-1`, playing an `nts-1-mk2`, its bytes beside it. */
+export const NTS_1_TEMPLATE_PAGE: BroughtPage = {
+  name: 'templates/circuit-tracks/nts-1',
+  title: 'NTS-1 on a MIDI track',
+  about: 'A MIDI template whose eight knobs play a Korg NTS-1 mkII’s oscillator, filter, envelope and effects on the track’s channel.',
+  files: async ({ sha256, taken }) => {
+    // its own name, not one by its hash, so a library holds it once and a later driver can tell it is there
+    const made = await templatePageFiles(
+      { ...NTS_1_TEMPLATE, bytes: Uint8Array.from(templateReply(NTS_1_TEMPLATE.index, { name: NTS_1_TEMPLATE.name, knobs: knobsOf(NTS_1_TEMPLATE) })) },
+      {
+        title: NTS_1_TEMPLATE_PAGE.title,
+        driver: 'circuit-tracks',
+        plays: 'nts-1-mk2',
+        base: 'nts-1',
+        taken,
+        sha256,
+        tags: ['circuit-tracks', 'nts-1'],
+        says: `Brought by the Circuit Tracks' driver: set the NTS-1's MIDI channel to the MIDI track's, then its knobs play ${NTS_1_KNOBS.map(([, w]) => w).join(', ')}.`,
+      },
+    );
+    return made.files;
   },
 };

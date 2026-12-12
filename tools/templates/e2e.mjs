@@ -1,7 +1,8 @@
 // A template set up for a device and edited on its page, end to end, run by hand, not by verify: a fake Circuit Tracks and
 // a fake NTS-1 on Web MIDI (decision 112), both added; from the NTS-1's Edit › MIDI › Controls a Circuit Tracks MIDI
 // template set up from its named controls, its page showing what each knob plays there by the NTS-1's names; a knob
-// given CUTOFF and another the track's channel, saved into the page and its .syx, read back; nothing sent to either.
+// given CUTOFF and another the track's channel, saved into the page and its .syx, read back; the Circuit Tracks driver's
+// own NTS-1 template added from its Templates and named by the NTS-1's driver; nothing sent to either.
 // SHOTS=<dir> keeps pictures.
 //   node tools/templates/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -80,9 +81,29 @@ try {
   const at = bytes.findIndex((b, i) => b === 0x49 && bytes[i + 1] === 7);
   if (at < 0 || (bytes[at + 6] & 0x40) === 0) fail.push("its .syx's Knob 8 on the track's channel");
 
+  step("the Circuit Tracks driver's own NTS-1 template added from its Templates, each knob named by the NTS-1's driver");
+  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~edit/midi/templates`);
+  await page.getByText('NTS-1 on a MIDI track').waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Add to the library' }).click();
+  await page.getByRole('columnheader', { name: 'Plays' }).waitFor({ timeout: 10000 });
+  for (const name of ['Oscillator · OSC A', 'Filter · CUTOFF', 'Envelope · RELEASE', 'Reverb · REVERB MIX']) await page.getByRole('cell', { name }).waitFor({ timeout: 5000 });
+  if (
+    !(await page
+      .getByText(/^Plays/)
+      .first()
+      .isVisible())
+  )
+    fail.push('it says it plays the NTS-1');
+  await shot(page, '4-brought');
+  const brought = (await pages(page))['nts-1.md'];
+  if (!/^plays: nts-1-mk2$/m.test(brought ?? '')) fail.push('the brought page kept as templates/circuit-tracks/nts-1 playing an nts-1-mk2');
+
   step('the NTS-1 lists it as set up to play it; nothing was sent to either device');
   await page.goto(`http://localhost:${port}/#/devices/devices/nts-1-digital-kit-mkii/~edit/midi/controls`);
-  await page.getByText('set up to play it').waitFor({ timeout: 10000 });
+  await page.getByText('set up to play it').first().waitFor({ timeout: 10000 });
+  // the one set up for it and the driver's that plays its kind
+  if ((await page.getByText('set up to play it').count()) !== 2) fail.push('the NTS-1 lists both templates that play it');
+  await shot(page, '5-nts-controls');
   const sent = (await page.evaluate(() => window.__sent)).slice(sentBefore).filter((b) => b[0] >= 0x80 && b[0] < 0xf0);
   if (sent.length) fail.push(`no channel message sent, saw ${JSON.stringify(sent.slice(0, 3))}`);
 } catch (e) {

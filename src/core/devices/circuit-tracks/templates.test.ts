@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Link } from '../driver';
 import { modelLink, modelOf } from '../model';
 import { CIRCUIT_TRACKS_DRIVER, readCircuitTracks } from './driver';
-import { CIRCUIT_TRACKS_TEMPLATES, decodeTemplate, defaultTemplateKnobs, readTemplates, templateReply, type TemplateKnob } from './templates';
+import { NTS_1_TEMPLATE, NTS_1_TEMPLATE_PAGE, CIRCUIT_TRACKS_TEMPLATES, decodeTemplate, defaultTemplateKnobs, readTemplates, templateReply, type TemplateKnob } from './templates';
 import { NTS_1_CONTROL } from '../nts-1';
 import {
   playedBy,
@@ -15,6 +15,7 @@ import {
   templateNamed,
   templateOfPage,
   templatePageFiles,
+  templatePlays,
   templatesNamed,
 } from '../templates';
 import { readPage } from '../../format/page';
@@ -135,5 +136,29 @@ describe('the Circuit Tracks’ MIDI templates', () => {
     const page = readPage(made.files[1]!.data as string);
     if ('problems' in page) throw new Error('not a page');
     expect(templateFor(page.frontmatter)).toBe('devices/nts-1');
+  });
+
+  it('brings its NTS-1 template to a library: each knob one of the NTS-1’s, named by its driver, no type switch among them', async () => {
+    expect(CIRCUIT_TRACKS_DRIVER.brings).toEqual([NTS_1_TEMPLATE_PAGE]);
+    const nts = NTS_1_CONTROL.controls!({ 'nts-1': 3 });
+    expect(NTS_1_TEMPLATE.controls.map((c) => playedBy(c, nts)?.name)).toEqual([
+      'Oscillator · OSC A',
+      'Oscillator · OSC B',
+      'Filter · CUTOFF',
+      'Filter · RESONANCE',
+      'Envelope · ATTACK',
+      'Envelope · RELEASE',
+      'Delay · DELAY MIX',
+      'Reverb · REVERB MIX',
+    ]);
+    const files = await NTS_1_TEMPLATE_PAGE.files({ sha256: async () => 'ef'.repeat(32), taken: '2026-12-12T10:30:00Z' });
+    expect(files.map((f) => f.path)).toEqual(['templates/circuit-tracks/nts-1.syx', 'templates/circuit-tracks/nts-1.md']);
+    const page = readPage(files[1]!.data as string);
+    if ('problems' in page) throw new Error('not a page');
+    expect(templatePlays(page.frontmatter)).toBe('nts-1-mk2');
+    expect(page.frontmatter.attachment).toBe('nts-1.syx');
+    expect(templateOfPage(page.frontmatter)?.controls).toEqual(NTS_1_TEMPLATE.controls);
+    const told = CIRCUIT_TRACKS_TEMPLATES.decode(files[0]!.data as Uint8Array).templates[0]!;
+    expect(told).toMatchObject({ name: 'NTS-1', controls: NTS_1_TEMPLATE.controls });
   });
 });

@@ -114,6 +114,9 @@ export const templateControlsValue = (controls: readonly TemplateControl[]): Yam
 /** The device a template page is set up to play (`for: [[devices/nts-1]]`), by its page's name. */
 export const templateFor = (meta: { readonly [key: string]: YamlValue }): string | undefined => (typeof meta.for === 'string' ? linkedPage(meta.for) : undefined);
 
+/** The driver of the kind of device a template page plays (`plays: nts-1-mk2`), where it names one. */
+export const templatePlays = (meta: { readonly [key: string]: YamlValue }): string | undefined => (typeof meta.plays === 'string' && meta.plays ? meta.plays : undefined);
+
 /**
  * A template set up for a device from the controls it is known by (its driver's, the person's): each of the store's
  * controls given the next of its CCs in order, on its channel, over its range (its values' where it names them), the
@@ -156,6 +159,10 @@ export async function templatePageFiles(
     readonly device?: string;
     /** The device it is set up to play, whose names its controls are shown by. */
     readonly for?: string;
+    /** The driver of the kind of device it plays, where no device page is named (a driver's own template, brought to any library). */
+    readonly plays?: string;
+    /** Its page's own name in its folder, in place of one by its title and hash: a driver's template held once. */
+    readonly base?: string;
     readonly taken: string;
     readonly sha256: Sha256;
     readonly tags?: readonly string[];
@@ -163,7 +170,7 @@ export async function templatePageFiles(
   },
 ): Promise<{ readonly files: readonly LibraryFile[]; readonly name: string; readonly hash?: string }> {
   const hash = t.bytes ? await pageHash(o.sha256, t.bytes) : undefined;
-  const base = `${slug(o.title, 'template')}${hash ? `-${hash.slice(7, 15)}` : ''}`;
+  const base = o.base ?? `${slug(o.title, 'template')}${hash ? `-${hash.slice(7, 15)}` : ''}`;
   const name = `${templateFolder(o.driver)}${base}`;
   const frontmatter: { [key: string]: YamlValue } = {
     kind: 'data',
@@ -175,6 +182,7 @@ export async function templatePageFiles(
     driver: o.driver,
     template: t.index + 1,
     ...(o.for ? { for: linkTo(o.for) } : {}),
+    ...(o.plays ? { plays: o.plays } : {}),
     controls: templateControlsValue(t.controls),
     ...(t.bytes && hash ? { attachment: `${base}.syx`, hash } : {}),
   };
