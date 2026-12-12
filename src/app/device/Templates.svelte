@@ -4,6 +4,7 @@
   // chosen at a time, each control what it sends, on which channel, over which range; kept as a page of its own, and the
   // pages kept for its driver listed. Read only: nothing here is sent to the device.
   import {
+    driverOf,
     freeTitle,
     isItem,
     templateFolder,
@@ -19,7 +20,7 @@
   import { keep } from '../changes.svelte';
   import { devices } from '../devices.svelte';
   import { dialogs } from '../dialogs.svelte';
-  import { newTemplateFor, templates } from '../templates.svelte';
+  import { bring, newTemplateFor, templates } from '../templates.svelte';
   import { pageHref } from '../route.svelte';
   import { now, session } from '../session.svelte';
   import Section from '../../ui/Section.svelte';
@@ -28,6 +29,8 @@
   let { page, store }: { page: DevicePage; store: TemplateStore } = $props();
 
   const told = $derived(templates.of(page));
+  /** The pages its driver brings among its templates (a Circuit Tracks' for an NTS-1). */
+  const brought = $derived((driverOf(page.driver)?.brings ?? []).filter((b) => b.name.startsWith('templates/')));
   const list = $derived(told?.templates ?? []);
   const live = $derived(!!told?.live);
   let chosen = $state(0);
@@ -117,6 +120,18 @@
     {#if told?.problems.length}<p class="warn small">{told.problems.join(' · ')}</p>{/if}
   {/if}
   <p class="acts"><button type="button" onclick={setUp} disabled={session.busy}>Set one up for a device…</button></p>
+  {#if brought.length}
+    <Section title="Brought by its driver" count={brought.length} level={3}>
+      {#each brought as b (b.name)}
+        {@const there = session.library?.pages.get(b.name)}
+        <p class="line">
+          {#if there}<a href={pageHref(there)}>{b.title}</a> <span class="soft small">in the library</span>{:else}<b>{b.title}</b>
+            <button type="button" onclick={() => bring(b)} disabled={session.busy}>Add to the library</button>{/if}
+        </p>
+        <p class="soft small about">{b.about}</p>
+      {/each}
+    </Section>
+  {/if}
   {#if kept.length}
     <Section title="Kept in the library" count={kept.length} level={3}>
       {#each kept as p (p.name)}
@@ -150,6 +165,9 @@
   }
   .pick button[aria-selected='true'] {
     border-color: var(--accent);
+  }
+  .about {
+    margin: 0 0 0.6rem;
   }
   .acts {
     margin: 0.6rem 0 0;

@@ -17,7 +17,7 @@ import { readPatchSysex } from '../../circuit/patch';
 import { CIRCUIT_ENGINE, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
-import { CIRCUIT_TRACKS_TEMPLATES, readTemplates } from './templates';
+import { CIRCUIT_TRACKS_TEMPLATES, NTS_1_TEMPLATE_PAGE, readTemplates } from './templates';
 import { circuitTracksModel } from './model';
 import { CIRCUIT_TRACKS_PADS } from './face';
 
@@ -239,7 +239,8 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
         needs: ['midi'],
         via: 'the CC preset messages Components speaks, as Circuit Hacks reads them (Ghillermo/CIRCUIT-HACKS-RC @ a8be982)',
       },
-      gives: { templates: CIRCUIT_TRACKS_TEMPLATES },
+      // its templates told, and one of its own for an NTS-1 brought to the library on the person's click
+      gives: { templates: CIRCUIT_TRACKS_TEMPLATES, brings: [NTS_1_TEMPLATE_PAGE] },
     },
     {
       id: 'samples-read',

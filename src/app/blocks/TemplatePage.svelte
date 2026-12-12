@@ -5,6 +5,8 @@
   // frontmatter with an Undo, the device's own bytes beside it written again so the two agree. Nothing is sent to a device.
   import {
     attachmentPath,
+    channelsOf,
+    controlsOn,
     driverOf,
     linkTo,
     pageHash,
@@ -12,6 +14,7 @@
     templateControlsValue,
     templateFor,
     templateOfPage,
+    templatePlays,
     withKey,
     type DevicePage,
     type ItemPage,
@@ -31,10 +34,22 @@
   const store = $derived(typeof page.meta.driver === 'string' ? driverOf(page.meta.driver)?.templates : undefined);
   const forName = $derived(templateFor(page.meta));
   const forPage = $derived(forName ? (session.library?.pages.get(forName) as DevicePage | undefined) : undefined);
-  /** What the device it is for is known to take, by name: its driver's controls and the person's. */
-  const known = $derived<readonly NamedControl[]>(forPage?.kind === 'device' ? controlsOf(forPage).all : []);
+  /** The kind of device it plays where it names no device (a driver's own template): a device of that driver here, else the driver alone. */
+  const plays = $derived(templatePlays(page.meta));
+  const playsDriver = $derived(plays ? driverOf(plays) : undefined);
+  const playsPage = $derived(!forPage && plays ? session.pages.find((p): p is DevicePage => p.kind === 'device' && (p as DevicePage).driver === plays) : undefined);
+  /** What the device it is for is known to take, by name: its driver's controls and the person's, else its driver's on its default channels. */
+  const known = $derived<readonly NamedControl[]>(
+    forPage?.kind === 'device'
+      ? controlsOf(forPage).all
+      : playsPage
+        ? controlsOf(playsPage).all
+        : playsDriver
+          ? controlsOn(playsDriver, playsDriver.remoteControl ? channelsOf(playsDriver.remoteControl) : {})
+          : [],
+  );
   const knownCcs = $derived(known.filter((c) => c.kind === 'cc' && c.number !== undefined));
-  const plays = (c: TemplateControl) => playedBy(c, known)?.name;
+  const playedName = (c: TemplateControl) => playedBy(c, known)?.name;
 
   let draft = $state<TemplateControl[] | null>(null);
   const edit = () => (draft = template ? template.controls.map((c) => ({ ...c })) : null);
@@ -98,9 +113,8 @@
     <header>
       <h2 class="label">{store?.label.replace(/s$/, '') ?? 'Template'} {template.index + 1} · <span class="num">{template.controls.length}</span> controls</h2>
       <p class="for">
-        {#if forPage}For <a href={pageHref(forPage)}>{forPage.title}</a>{:else if forName}For {forName} <span class="soft">(not in the library)</span>{:else}<span class="soft">
-            Set up for no device yet.
-          </span>{/if}
+        {#if forPage}For <a href={pageHref(forPage)}>{forPage.title}</a>{:else if playsPage}Plays <a href={pageHref(playsPage)}>{playsPage.title}</a>{:else if playsDriver}Plays a {playsDriver.maker}
+          {playsDriver.name}{:else if forName}For {forName} <span class="soft">(not in the library)</span>{:else}<span class="soft"> Set up for no device yet. </span>{/if}
         <button type="button" class="ghost" onclick={chooseFor} disabled={session.busy}>{forName ? 'Change…' : 'Choose a device…'}</button>
       </p>
       {#if !draft}<button type="button" onclick={edit} disabled={session.busy}>Edit</button>{/if}
@@ -182,7 +196,7 @@
         <span class="soft small">Saved on this page and its {store ? `${store.label.replace(/s$/, '')} file` : 'file'}; nothing is sent to a device.</span>
       </p>
     {:else}
-      <TemplateTable controls={template.controls} {...store ? { trackChannel: store.trackChannel } : {}} {...forPage ? { plays } : {}} />
+      <TemplateTable controls={template.controls} {...store ? { trackChannel: store.trackChannel } : {}} {...known.length ? { plays: playedName } : {}} />
     {/if}
   </section>
 {/if}

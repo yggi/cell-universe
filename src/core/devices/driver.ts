@@ -14,6 +14,7 @@ import type { DeviceTool } from './tools';
 import type { PadHeld } from './drums';
 import type { HostApi } from './host';
 import type { TemplateStore } from './templates';
+import type { LibraryFile, Sha256 } from '../format/names';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
 import type { DeviceClock } from './clock';
@@ -83,6 +84,14 @@ export interface Kept {
   readonly frames?: number;
   readonly channels?: number;
   readonly bits?: number;
+}
+
+/** A page a driver brings to a library: its name there, its title, a line on it, and its files, the same bytes everywhere. */
+export interface BroughtPage {
+  readonly name: string;
+  readonly title: string;
+  readonly about: string;
+  readonly files: (o: { readonly sha256: Sha256; readonly taken: string }) => Promise<readonly LibraryFile[]>;
 }
 
 /** What a read is asked for. */
@@ -282,6 +291,11 @@ export interface Driver {
   readonly samples?: SampleStore;
   /** Its configurable controls' templates, where it keeps some and a read brings them (`templates.ts`). */
   readonly templates?: TemplateStore;
+  /**
+   * Pages it brings to a library, offered to be added (its own templates for other devices, a starting point): each made
+   * the same everywhere, its `source` its driver, added on the person's click as the seed's are (decision 049).
+   */
+  readonly brings?: readonly BroughtPage[];
   /** Its pads as an atlas lays a pack's or a crate's samples on them (decision 103), where it has a grid of them. */
   readonly padGrid?: PadGrid;
   /**

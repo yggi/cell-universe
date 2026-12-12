@@ -1,7 +1,20 @@
 // A device's configurable controls' templates as its driver tells them (`core/devices/templates.ts`), from this visit's
 // read or the page its last snapshot kept of them, fetched once and kept here: what Edit › MIDI › Templates shows and
 // the MIDI log names what they send by.
-import { driverOf, freeTitle, isItem, templateFolder, templateFor, templateFrom, templatePageFiles, type ControlTemplate, type DevicePage, type ItemPage } from '../core';
+import {
+  driverOf,
+  freeTitle,
+  isItem,
+  templateFolder,
+  templateFor,
+  templateFrom,
+  templatePageFiles,
+  templatePlays,
+  type BroughtPage,
+  type ControlTemplate,
+  type DevicePage,
+  type ItemPage,
+} from '../core';
 import { sha256 } from '../web/codec';
 import { keep } from './changes.svelte';
 import { dialogs } from './dialogs.svelte';
@@ -66,8 +79,11 @@ class Templates {
 
 export const templates = new Templates();
 
-/** The template pages set up for a device (`for:` it), by any controller. */
-export const templatesFor = (device: string): ItemPage[] => session.pages.filter((p): p is ItemPage => isItem(p) && p.format === 'midi-template' && templateFor(p.meta) === device);
+/** The template pages set up for a device (`for:` it), by any controller, and those that play its kind (`plays:` its driver) naming no device. */
+export const templatesFor = (device: DevicePage): ItemPage[] =>
+  session.pages.filter(
+    (p): p is ItemPage => isItem(p) && p.format === 'midi-template' && (templateFor(p.meta) === device.name || (!templateFor(p.meta) && templatePlays(p.meta) === device.driver)),
+  );
 
 /** The devices in the library whose drivers keep templates: the controllers a template can be set up on. */
 export const controllers = (): DevicePage[] => session.pages.filter((p): p is DevicePage => p.kind === 'device' && !!driverOf((p as DevicePage).driver)?.templates);
@@ -104,5 +120,15 @@ export async function newTemplateFor(controller: DevicePage, target: DevicePage)
     });
     await keep({ say: `Set up a ${store.label.replace(/s$/, '')} of ${controller.title} for ${target.title}.`, creates: [`${made.name}.md`], write: made.files });
     route.go('data', made.name);
+  });
+}
+
+/** A page a driver brings, added to the library with an Undo (as the seed is, on the person's click), then opened. */
+export async function bring(page: BroughtPage): Promise<void> {
+  if (session.library?.pages.has(page.name)) return route.go('data', page.name);
+  await session.task(`Adding ${page.title}…`, async () => {
+    const files = await page.files({ sha256, taken: now() });
+    await keep({ say: `Added ${page.title} to the library.`, creates: [`${page.name}.md`], write: [...files] });
+    route.go('data', page.name);
   });
 }

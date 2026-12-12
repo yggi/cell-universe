@@ -17,7 +17,7 @@
   let { page }: { page: DevicePage } = $props();
   const store = $derived(driverOf(page.driver)?.templates);
   const read = $derived(templates.of(page));
-  const setUpFor = $derived(templatesFor(page.name));
+  const setUpFor = $derived(templatesFor(page));
   /** How many CCs it is known to take by name, which a template set up for it gives its controls. */
   const known = $derived(controlsOf(page).all.filter((c) => c.kind === 'cc').length);
   const loaded = $derived(setups.loaded);
