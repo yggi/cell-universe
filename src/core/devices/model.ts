@@ -2,8 +2,8 @@
  * A driver's model of its device (cell-universe#82, decision 112): what the device would do, as its maker documents it,
  * for the tests, the end-to-end runs and, later, a setup's virtual devices. It takes the messages the computer sends to
  * one of its ports and returns what it sends back, holds a #62 state (decision 074) it changes as the device does, is
- * operated by hand as the device is (a control moved, a track chosen), and says which of its audio outputs sound while a
- * note is held. Each behaviour names its source, as the driver's facts do; what isn't documented isn't modelled, and is
+ * operated by hand as the device is (a control moved, a track chosen), says which of its audio outputs sound while a
+ * note is held, and says its voices: each part that sounds, the engine it plays and the patch it holds (decision 155). Each behaviour names its source, as the driver's facts do; what isn't documented isn't modelled, and is
  * said. Pure: messages and times come in, messages go out, no timers; one model is one device, changed in place.
  */
 import { channelsFor, type Driver, type Link, type PortSystem } from './driver';
@@ -43,6 +43,23 @@ export interface Behaviour {
   readonly seen: string;
 }
 
+/**
+ * One of its voices (decision 155): a part that sounds, on its channel, the keys held on it that sound, the jacks they
+ * sound on, and where its driver says so the engine it plays and the patch it holds, as that engine's bytes. What an
+ * engine renders a voice from: a model never sounds one itself.
+ */
+export interface ModelVoice {
+  readonly part: string;
+  readonly channel: number;
+  /** The keys held that sound on it, in the order they were pressed. */
+  readonly keys: readonly number[];
+  readonly jacks: readonly string[];
+  /** The engine it plays (`circuit`); absent where its driver names none for it (a drum's samples). */
+  readonly engine?: string;
+  /** Its patch as it holds it now, in its engine's bytes; absent where it holds none the model knows. */
+  readonly patch?: Uint8Array;
+}
+
 /** What a hand does on the device. */
 export type Operation =
   /** A control moved, a button pressed, a scene chosen: a parameter set on the device, sent as it sends it. */
@@ -71,6 +88,8 @@ export interface DeviceModel {
   sounding(): readonly string[];
   /** The keys held that sound, in the order they were pressed: what a tone at their pitch stands for. */
   pitches(): readonly number[];
+  /** Its voices, a part each that sounds, in the order its sounds name them: what an engine renders it from (decision 155). */
+  voices(): readonly ModelVoice[];
 }
 
 /** Notes on some of its parts sound on some of its outputs; only `notes` where given (a drum's keys). */
@@ -94,6 +113,8 @@ export interface ModelSpec {
   readonly receive?: (bytes: ArrayLike<number>) => (readonly number[])[] | null;
   /** An operation beyond `set` and `channel`: what it sends; null where not its. */
   readonly operate?: (op: Operation) => (readonly number[])[] | null;
+  /** A part's engine and the patch it holds now, where the model knows them; none, a part plays no engine it names. */
+  readonly voice?: (part: string) => { readonly engine: string; readonly patch?: Uint8Array } | undefined;
 }
 
 /** A model of a driver's device: its parameters followed as the app follows them, its notes held, the rest as `spec` says. */
@@ -159,6 +180,25 @@ export function parameterModel(driver: Driver, spec: ModelSpec): DeviceModel {
     },
     pitches() {
       return [...held].filter((key) => soundsOf(key).length).map((key) => Number(key.split(':')[1]));
+    },
+    voices() {
+      const parts = [...new Set((spec.sounds ?? []).flatMap((s) => s.parts))];
+      return parts.map((part): ModelVoice => {
+        const mine = (spec.sounds ?? []).filter((s) => s.parts.includes(part));
+        const channel = channels[part] ?? 0;
+        const keys = [...held]
+          .map((key) => key.split(':').map(Number) as [number, number])
+          .filter(([c, note]) => c === channel && mine.some((s) => !s.notes || s.notes.includes(note)))
+          .map(([, note]) => note);
+        const own = spec.voice?.(part);
+        return {
+          part,
+          channel,
+          keys,
+          jacks: [...new Set(mine.flatMap((s) => s.jacks))],
+          ...(own ? { engine: own.engine, ...(own.patch ? { patch: own.patch } : {}) } : {}),
+        };
+      });
     },
   };
 }

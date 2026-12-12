@@ -5,7 +5,7 @@
  * script reads it, and notes on the synths' and drums' channels sounding on its outputs (User Guide, pp. 19 and 103).
  * Read in documents, not yet run against hardware (cell-universe#60).
  */
-import { NOVATION, patchSysex, PATCH_BYTES } from '../../engines/circuit';
+import { CIRCUIT_ENGINE, NOVATION, patchSysex, PATCH_BYTES } from '../../engines/circuit';
 import { parameterModel, type DeviceModel, type Driver } from '../sdk';
 import { initialPatch, patchFollower, renamedPatch, withField } from './editor';
 import { CIRCUIT_DRUM_NOTES } from './face';
@@ -141,6 +141,11 @@ export function circuitTracksModel(driver: Driver, options: Readonly<Record<stri
       { parts: ['drums'], notes: CIRCUIT_DRUM_NOTES, jacks: ['outputs', 'headphones'], seen: `${REFERENCE}, p. 11` },
     ],
     receive,
+    // each synth plays the Circuit engine, its patch the working memory it holds (decision 155); the drums play samples
+    voice: (part) => {
+      const synth = ['synth1', 'synth2'].indexOf(part);
+      return synth < 0 ? undefined : { engine: CIRCUIT_ENGINE, patch: held[synth]!.slice() };
+    },
     operate: (op) => {
       if (op.kind !== 'track') return null;
       const at = (TRACK_ORDER as readonly string[]).indexOf(op.track);

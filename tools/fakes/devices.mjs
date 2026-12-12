@@ -6,7 +6,8 @@
 //   was to go out, `{ to, bytes, at }`.
 // - `window.__fakes.operate(driver, op)`: a hand on the device (a control moved, a track chosen), sent as it sends it.
 // - `window.__fakes.emit(driver, bytes)`: what the device sends that its model doesn't (its sequencer's notes, its clock).
-// - `window.__fakes.state(driver)`, `window.__fakes.sounding(driver)`: what it holds, and its outputs sounding.
+// - `window.__fakes.state(driver)`, `window.__fakes.sounding(driver)`: what it holds, and its outputs sounding;
+//   `window.__fakes.voices(driver)`: its voices, each part's keys, engine and patch (its bytes an array), decision 155.
 // An interface (`{ driver: 'soundcard', options: { label }, hears: [{ from, jacks? }], tone? }`) is listed by its model's
 // audio label, its input a tone while a model it hears sounds on those jacks (any where none are named): at 440 Hz, or
 // at the held key's pitch `cents` off with `tone: { pitch: true, cents, level }`, its gain `level` (0.5 by default).
@@ -82,6 +83,10 @@ export function fakeDevices(devices) {
     },
     state: (driver) => of(driver).state,
     sounding: (driver) => of(driver).sounding(),
+    voices: (driver) =>
+      of(driver)
+        .voices()
+        .map((v) => ({ ...v, ...(v.patch ? { patch: [...v.patch] } : {}) })),
     /** A cable from a model's outputs into an interface's inputs plugged in, or pulled. */
     plug: (card, from, on = true) => {
       const c = cards.find((x) => x.key === card);
