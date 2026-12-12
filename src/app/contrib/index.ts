@@ -25,7 +25,6 @@ import { takes } from './takes';
 import { tags } from './tags';
 import { folders } from './folders';
 import { checksProvider } from './checks';
-import { setupTiersProvider } from './setup-tiers';
 import { tiersProvider } from './tiers';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
 import type {
@@ -67,7 +66,6 @@ export const PROVIDERS = [
   page,
   deviceProvider,
   tiersProvider,
-  setupTiersProvider,
   tags,
   folders,
   checksProvider,
@@ -235,6 +233,29 @@ export function tiersHere(s: Subject): DeviceTier[] {
  * MIDI, Firmware to Manage's Device; else as it is.
  */
 export function movedTier(s: Subject, tier: string): string {
+  return asTier(s, movedTo(s, tier));
+}
+
+/**
+ * A tier is its first sub-page (one view, one address): `control/remote` where Remote is Use's first is `control`, the
+ * sub-page's own sections (`edit/general/x`) kept.
+ */
+function asTier(s: Subject, tier: string): string {
+  const [top, id, ...rest] = tier.split('/');
+  if (!id || rest.length || !['control', 'edit', 'manage'].includes(top!)) return tier;
+  return firstOf(s, top as DoGroup)?.id === id ? top! : tier;
+}
+
+/** A tier's first sub-page, which is the tier itself. */
+export const firstOf = (s: Subject, tier: DoGroup): Activity | undefined => activitiesHere(s).find((a) => a.block && tierOfActivity(a) === tier);
+
+/** A sub-page's address: its tier's where it is the tier's first (`control`), else `control/<id>`. */
+export function addressOf(s: Subject, a: Pick<Activity, 'id' | 'group'>): string {
+  const t = tierOfActivity(a);
+  return firstOf(s, t)?.id === a.id ? t : `${t}/${a.id}`;
+}
+
+function movedTo(s: Subject, tier: string): string {
   const FOLDED: Readonly<Record<string, string>> = {
     on: 'edit/general',
     for: 'edit/general',

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a setup needs set by hand on its devices (decision 153, on Use › Settings): each menu setting along its clock's
+  // What a setup needs set by hand on its devices (decision 153, on Settings): each menu setting along its clock's
   // path, behind the jack modes it uses and in its loads' presets, what it needs and how it stands now: held (read so),
   // said, differs, or unchecked while only the factory's value is assumed. Checked here one by one: "It is" says the
   // value it needs, or another said; kept in the device's state as said, and in its history, for a problem looked into later.

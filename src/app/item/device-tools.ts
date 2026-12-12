@@ -2,7 +2,7 @@
 // by its label, icon and address, for a card's head and a pill; and the address each tool of its driver has, for the
 // parts of its look that open one.
 import type { DevicePage } from '../../core';
-import { activitiesHere, type Activity } from '../contrib';
+import { activitiesHere, addressOf, type Activity } from '../contrib';
 import { tierHref } from '../route.svelte';
 
 export interface ToolLink {
@@ -14,12 +14,14 @@ export interface ToolLink {
 
 /** Its page's tools, in their groups' order: Use first. */
 export function toolLinks(page: DevicePage): ToolLink[] {
-  return activitiesHere({ type: 'page', page })
+  const s = { type: 'page' as const, page };
+  return activitiesHere(s)
     .filter((a) => a.block)
-    .map((a) => ({ id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), href: tierHref(page, `${a.group}/${a.id}`) }));
+    .map((a) => ({ id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), href: tierHref(page, addressOf(s, a)) }));
 }
 
 /** Where each tool its driver declares is, by the tool's id: what a part of its look opens. */
 export function toolHrefs(page: DevicePage): Readonly<Record<string, string>> {
-  return Object.fromEntries(activitiesHere({ type: 'page', page }).flatMap((a) => (a.block && a.tool ? [[a.tool, tierHref(page, `${a.group}/${a.id}`)] as const] : [])));
+  const s = { type: 'page' as const, page };
+  return Object.fromEntries(activitiesHere(s).flatMap((a) => (a.block && a.tool ? [[a.tool, tierHref(page, addressOf(s, a))] as const] : [])));
 }

@@ -69,7 +69,7 @@ try {
   if (!name) throw new Error('no page for the EP-133');
   // each part of it a page of its own (decision 091): its face under Do, its drum map For it, its samples On it
   const at = (part) => page.goto(`http://localhost:${port}/${name}${part ? `/~${part}` : ''}`);
-  await at('control/remote');
+  await at('control');
 
   step('its face: the groups A–D as buttons, the pads following the group chosen');
   const groups = page.getByRole('radiogroup', { name: 'Choose' }).getByRole('radio');
@@ -120,8 +120,8 @@ try {
 
   step('where its drums land: the pads read, the map guessed from their sounds, a kick heard where it lands (decision 070)');
   {
-    // where its drums land is in Edit › General (decisions 087, 091 and 147)
-    await at('edit/general');
+    // where its drums land is on Edit › Samples (decisions 147 and 151)
+    await at('edit/samples');
     const drums = page.getByRole('region', { name: 'Drums' });
     let from = (await fileOps(page)).length;
     await drums.getByRole('button', { name: 'Read the pads' }).click();

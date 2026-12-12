@@ -33,6 +33,7 @@
   import { session } from './session.svelte';
   import { find } from './find.svelte';
   import { clocks } from './clock.svelte';
+  import { SETUP_TIERS, setupSubs } from './setups/tiers';
 
   let { onpicked }: { onpicked?: () => void } = $props();
 
@@ -128,6 +129,8 @@
             ? groups[0]!.kids
             : groups.map(({ g, kids }): Node => ({ id: `${id}/${g.dir}:${g.key}`, label: g.label, data: { t: 'sub', label: g.label, count: kids.length }, children: kids }));
       }
+      // a setup opens onto its tiers first, then what it holds
+      if (p.kind === 'setup') children = [...setupTiers(p as SetupPage, id), ...children];
       if (filtering && !matches(p) && !children.length) return null;
       return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
     };
@@ -145,27 +148,47 @@
       const done = activitiesHere({ type: 'page', page: p });
       const tier = (where: DoGroup): Node => {
         const here = done.filter((a) => tierOfActivity(a) === where);
-        const nodes = here
-          .filter((a) => a.block)
-          .map((a): Node => {
-            const at = `${id}/${where}/${a.id}`;
-            const under = a.id === 'general' ? [...kids(held, `${at}/on`), ...kids(forIt, `${at}/for`)] : [];
-            return {
-              id: at,
-              label: a.label,
-              data: { t: 'part', page: p, part: `${where}/${a.id}`, label: a.label, ...(a.icon ? { icon: a.icon } : {}) },
-              ...(under.length ? { children: under } : {}),
-            };
-          });
+        const own = here.filter((a) => a.block);
+        // a tier is its first sub-page (one view, one row): the rest are its rows, then what stood under the first
+        const under = (a: (typeof own)[number], at: string) => (a.id === 'general' ? [...kids(held, `${at}/on`), ...kids(forIt, `${at}/for`)] : []);
+        const nodes = own.slice(1).map((a): Node => {
+          const at = `${id}/${where}/${a.id}`;
+          const below = under(a, at);
+          return {
+            id: at,
+            label: a.label,
+            data: { t: 'part', page: p, part: `${where}/${a.id}`, label: a.label, ...(a.icon ? { icon: a.icon } : {}) },
+            ...(below.length ? { children: below } : {}),
+          };
+        });
+        const children = [...nodes, ...(own[0] ? under(own[0], `${id}/${where}`) : [])];
         return {
           id: `${id}/${where}`,
           label: TIER_LABELS[where],
-          data: { t: 'part', page: p, part: where, label: TIER_LABELS[where], count: here.length },
-          ...(nodes.length ? { children: nodes } : {}),
+          data: { t: 'part', page: p, part: where, label: TIER_LABELS[where], count: children.length },
+          ...(children.length ? { children } : {}),
         };
       };
       return tiersHere({ type: 'page', page: p }).map(tier);
     };
+    /**
+     * A setup's tiers, each a branch under it (decision 156): Devices with a row a device in it, Routes with Patch and
+     * Clock, Settings with Controls and Modes; each tier is its first sub-page, as a device's are.
+     */
+    const setupTiers = (p: SetupPage, id: string): Node[] =>
+      SETUP_TIERS.map((t): Node => {
+        const subs = setupSubs(p, t.id).map((x): Node => ({
+          id: `${id}/${t.id}/${x.id}`,
+          label: x.label,
+          data: { t: 'part', page: p, part: `${t.id}/${x.id}`, label: x.label, icon: x.icon ?? 'device' },
+        }));
+        return {
+          id: `${id}/${t.id}`,
+          label: t.label,
+          data: { t: 'part', page: p, part: t.id, label: t.label, count: subs.length },
+          ...(subs.length ? { children: subs } : {}),
+        };
+      });
     /** A remote repository's pages (decision 040): its crates and bundles, each with its pages; pruned to what matches. */
     const remoteKids = (p: LibraryPage, id: string): Node[] => {
       const all = remotes.of(p.name);

@@ -366,7 +366,7 @@ try {
     `the page keeps the clock's leader (${text?.match(/clock:[\s\S]*?(?=\n\S|$)/)?.[0] ?? 'none'})`,
   );
   // its clock on Edit › Clock, its matrix on Edit › Patch (decision 152)
-  await page.goto(`http://localhost:${port}/#/setups/setups/clocked/~edit/clock`);
+  await page.goto(`http://localhost:${port}/#/setups/setups/clocked/~routes/clock`);
   const pageLeads = page.getByRole('combobox', { name: 'Who leads the clock' }).first();
   await pageLeads.waitFor({ timeout: 10000 });
   check((await pageLeads.inputValue()) === 'devices/circuit-tracks', "the setup's page reads its leader back");
@@ -374,7 +374,7 @@ try {
   await shot(page, '4-setup-page');
 
   step('what it needs set by hand (decision 153): the Circuit Tracks’ Clock Tx, unchecked as the factory leaves it, then said on with It is');
-  await page.evaluate(() => (location.hash = '#/setups/setups/clocked/~control/settings'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/clocked/~settings'));
   const hand = page.getByRole('table', { name: 'What Clocked needs set by hand' });
   await hand.waitFor({ timeout: 10000 });
   const tx = hand.getByRole('row').filter({ hasText: 'MIDI Clock Tx' });
@@ -390,7 +390,7 @@ try {
     'said on with It is, nothing sent',
   );
   await shot(page, '4-by-hand');
-  await page.evaluate(() => (location.hash = '#/setups/setups/clocked/~edit/patch'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/clocked/~routes/patch'));
 
   step('the Circuit Tracks taken out of the saved setup from its matrix, with all that names it, and put back (decision 106)');
   await page

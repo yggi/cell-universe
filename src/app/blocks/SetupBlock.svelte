@@ -48,11 +48,13 @@
   import { session } from '../session.svelte';
   import { notify } from '../notify.svelte';
 
-  // On a setup's page in tiers (decision 152), one part of it: its overview (the graph), its clock or its modes; with
-  // none, the whole of it in one column, as the current setup is drawn.
-  let { setup, page, part }: { setup: SetupShape; page?: SetupPage; part?: 'overview' | 'clock' | 'modes' } = $props();
+  // On a setup's page in tiers (decisions 152 and 156), one part of it: its overview (the graph), its summary alone (the
+  // line over the Overview's Table), its clock or its modes; with none, the whole of it in one column, as the current
+  // setup is drawn.
+  let { setup, page, part }: { setup: SetupShape; page?: SetupPage; part?: 'overview' | 'summary' | 'clock' | 'modes' } = $props();
   const whole = $derived(part === undefined);
   const shows = (p: 'overview' | 'clock' | 'modes') => part === undefined || part === p;
+  const summed = $derived(shows('overview') || part === 'summary');
 
   const graph = $derived(setups.graph(setup));
   // the stream a wire's end anchors to, for its channels' choices (cell-universe#204)
@@ -225,11 +227,11 @@
 </script>
 
 <section class="setup">
-  {#if shows('overview')}<p class="sum">
+  {#if summed}<p class="sum">
       <span class="ok num">{counts.verified}</span> checked · <span class="bad num">{counts.failed}</span> failed ·
       <span class="num">{counts.unverified}</span> unverified · <span class="soft num">{counts.absent}</span> absent
       <button class="ghost" disabled={!!setups.checking} onclick={checkAll}>{setups.checking ? 'Checking…' : 'Check all'}</button>
-      {#if part === 'overview' && page && (setup.clock || setup.patch?.length)}
+      {#if (part === 'overview' || part === 'summary') && page && (setup.clock || setup.patch?.length)}
         {#if runsOn}<span class="soft small">The app runs on it.</span>
         {:else}<button class="ghost" title="The app runs on this setup's clock and patch" onclick={runOn}>Run the app on it</button>{/if}
       {/if}

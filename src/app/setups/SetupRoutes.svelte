@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A setup's routes as a table (decision 152, Edit › Routes): one row a route, its state (heard, declared, failed,
+  // A setup's routes as a table (decisions 152 and 156, Routes): one row a route, its state (heard, declared, failed,
   // missing, or found by a check and not on the page), its kind, its ends in their own words and its channels (127); a
   // device's USB cable one row. Grouped by kind or by the pair it joins. Add offers only the jacks no cable takes;
   // a found route added in a tap; Check, Works, Doesn't and Remove as the one column's rows had them.

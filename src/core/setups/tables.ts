@@ -260,3 +260,11 @@ export function settingRows(plans: readonly LoadPlan[], captures: readonly Captu
     ...captures.map((c) => ({ key: `capture:${c.page}`, kind: 'capture' as const, ...(c.device ? { device: c.device } : {}), says: c.says, problems: [] })),
   ];
 }
+
+/** Whether a route touches a device: either end, or the computer's own interface it passes through (`port`). */
+export const touches = (r: Pick<RouteRow, 'wire'>, device: string): boolean => r.wire.from === device || r.wire.to === device || r.wire.port === device;
+
+/** A device's share of a setup's tables (its row of the Overview's Table, its own sub-page): its routes and its settings. */
+export function ofDevice(device: string, routes: readonly RouteRow[], settings: readonly SettingRow[]): { routes: RouteRow[]; settings: SettingRow[] } {
+  return { routes: routes.filter((r) => touches(r, device)), settings: settings.filter((s) => s.device === device) };
+}

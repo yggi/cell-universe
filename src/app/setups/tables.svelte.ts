@@ -20,5 +20,5 @@ export function tableState(page: SetupPage) {
   return { scope, found, graph, shown, foundKeys, online, wireState };
 }
 
-/** Whether a jack of the setup is used in one of several modes, so it has Edit › Modes. */
+/** Whether a jack of the setup is used in one of several modes, so it has Settings › Modes. */
 export const hasModes = (page: SetupPage): boolean => setups.graph(page).nodes.some((n) => n.jacks.some((j) => j.modes.length > 1));

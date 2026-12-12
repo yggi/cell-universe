@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { driverOf } from '../devices';
 import { COMPUTER, readEntry, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
-import { deviceRows, freeEnds, graphOf, groupRoutes, routeRows, settingRows, type LoadPlan, type Wire } from './index';
+import { deviceRows, freeEnds, graphOf, groupRoutes, ofDevice, routeRows, settingRows, type LoadPlan, type Wire } from './index';
 
 const page = (name: string, text: string) => (readEntry(name, text) as { page: LibraryPage }).page;
 const device = (name: string, driver: string, extra = ''): DevicePage =>
@@ -159,5 +159,24 @@ describe('the bound', () => {
     expect(r.filter((x) => x.kind === 'audio')).toHaveLength(60);
     expect(r.filter((x) => x.kind === 'usb')).toHaveLength(20);
     expect(ms).toBeLessThan(50);
+  });
+
+  it('gives a device its share of the tables: the routes at either end of it, the loads for it (decision 156)', () => {
+    const routes = routeRows(graph, () => 'unverified');
+    const settings = settingRows(
+      [{ device: ct.name, load: { device: ct.name, slot: 3 } } as unknown as LoadPlan, { device: l6.name, load: { device: l6.name, slot: 1 } } as unknown as LoadPlan],
+      [],
+      (p) => p.device,
+    );
+    const mine = ofDevice(ms.name, routes, settings);
+    // its two cables to the L6max and its USB to the computer
+    expect(mine.routes.map((r) => [r.from, r.to])).toEqual([
+      [l6.name, ms.name],
+      [ms.name, l6.name],
+      [ms.name, COMPUTER],
+    ]);
+    expect(mine.settings).toEqual([]);
+    expect(ofDevice(ct.name, routes, settings).settings.map((s) => s.device)).toEqual([ct.name]);
+    expect(ofDevice(ct.name, routes, settings).routes.every((r) => r.from === ct.name || r.to === ct.name)).toBe(true);
   });
 });

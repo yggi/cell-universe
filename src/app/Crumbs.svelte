@@ -5,13 +5,14 @@
   // Where the app is, as a trail across the bar after the signet, which is the library's: the view or the device a page belongs under, its folders,
   // then the page, whose ▾ lists the pages beside it to step to. A folder's crumb opens the folder's own page (decision
   // 108), and its whole path is its title; on a folder's page, the folders it is in.
-  import type { LibraryPage } from '../core';
+  import type { LibraryPage, SetupPage } from '../core';
   import { folderOf } from './kinds';
   import KindTag from './KindTag.svelte';
   import { ownerOf } from './relations.svelte';
   import { route, VIEWS, viewOf, hrefOf, pageHref, tierHref } from './route.svelte';
   import { activitiesHere, TIER_LABELS } from './contrib';
   import { session } from './session.svelte';
+  import { SETUP_TIERS, setupSubs, isSetupTier } from './setups/tiers';
 
   interface Crumb {
     readonly label: string;
@@ -62,7 +63,8 @@
       if (partLabel) {
         out.push({ label: page.title, href: pageHref(page) });
         const top = route.tier!.split('/')[0]!;
-        if (route.tier!.includes('/') && SIDES[top]) out.push({ label: SIDES[top]!, href: tierHref(page, top) });
+        const side = page.kind === 'setup' ? SETUP_TIERS.find((t) => t.id === top)?.label : SIDES[top];
+        if (route.tier!.includes('/') && side) out.push({ label: side, href: tierHref(page, top) });
       }
     }
     return out;
@@ -70,6 +72,13 @@
   const SIDES: Readonly<Record<string, string>> = TIER_LABELS;
   const partLabel = $derived.by(() => {
     if (!page || !route.tier) return undefined;
+    if (page.kind === 'setup') {
+      // a setup's tier (decision 156), or a sub-page of it: a device in it by its title
+      const [top, ...rest] = route.tier.split('/');
+      if (!isSetupTier(top!)) return undefined;
+      if (!rest.length) return SETUP_TIERS.find((t) => t.id === top)!.label;
+      return setupSubs(page as SetupPage, top).find((s) => s.id === rest.join('/'))?.label ?? rest.join('/');
+    }
     if (!route.tier.includes('/')) return SIDES[route.tier];
     // a tool's section after its id (`midi/templates`): the tool's label, then the section's word
     const [id, ...section] = route.tier.slice(route.tier.indexOf('/') + 1).split('/');

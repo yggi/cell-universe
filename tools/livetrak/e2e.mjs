@@ -212,7 +212,7 @@ try {
   await page.getByRole('button', { name: 'Save as a setup' }).click();
   await page.waitForURL(/#\/setups\/setups\/show/, { timeout: 10000 });
   // its loads on Use › Settings since decision 152
-  await page.evaluate(() => (location.hash = '#/setups/setups/show/~control/settings'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/show/~settings'));
   await page.getByLabel("LiveTrak L6max's slot to recall").selectOption({ label: 'SCENE B' });
   await page.getByText('recalls SCENE B').waitFor({ timeout: 5000 });
   await page.getByLabel("LiveTrak L6max's preset").selectOption({ label: 'Podcast' });

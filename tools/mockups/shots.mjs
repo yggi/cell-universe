@@ -21,12 +21,6 @@ const IDS = [
   'ins-ct',
   'ins-ct-unloaded',
   'ins-cells',
-  'pc-overview',
-  'pc-keys',
-  'pc-run',
-  'pc-record',
-  'pc-audio',
-  'pc-device',
 ];
 const OUT = process.env.OUT ?? 'docs/decisions/130';
 mkdirSync(OUT, { recursive: true });
@@ -39,8 +33,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  // ONLY=pc- pictures only the ids that start with it
-  for (const id of IDS.filter((i) => i.startsWith(process.env.ONLY ?? ''))) {
+  for (const id of IDS) {
     await page.goto(`http://localhost:${port}/tools/mockups/#${id}`);
     await page.locator(`[data-mock="${id}"]`).waitFor({ timeout: 30000 });
     await page.waitForTimeout(600);
