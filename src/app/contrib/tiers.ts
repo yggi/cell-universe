@@ -1,5 +1,5 @@
 // A device's sub-pages every driver gets by what it declares (decision 147): Edit's General, MIDI and Audio and a
-// sampler's Samples; Use's Record for an interface or a recorder and Start · stop for a sequencer; Manage's Device and
+// sampler's Samples and its Settings (decision 153); Use's Programs (decision 153), Record for an interface or a recorder and Start · stop for a sequencer; Manage's Device and
 // Probe. Each a block of the Do side in its tier, its roles named so the device's role cards offer it.
 import { driverOf, type DevicePage } from '../../core';
 import DeviceProbe from '../DeviceProbe.svelte';
@@ -8,13 +8,16 @@ import General from '../device/General.svelte';
 import HostKeys from '../device/HostKeys.svelte';
 import Jacks from '../device/Jacks.svelte';
 import Manage from '../device/Manage.svelte';
+import MenuSettings from '../device/MenuSettings.svelte';
 import MidiPage from '../device/MidiPage.svelte';
 import RecordFrom from '../device/RecordFrom.svelte';
+import Programs from '../device/Programs.svelte';
 import Run from '../device/Run.svelte';
 import Samples from '../device/Samples.svelte';
 import { hasAudioPage, hasMidiPage, hasSamplesPage } from '../device/tiers';
 import { devices } from '../devices.svelte';
 import { isHostPage } from '../host-page';
+import { programs } from '../programs.svelte';
 import { block, type Provider } from './types';
 
 const isDevice = (p: { kind: string }): p is DevicePage => p.kind === 'device';
@@ -63,6 +66,17 @@ export const tiersProvider: Provider = {
       component: Samples,
       props: page,
     }),
+    // what only its own menus set, said by the person (decision 153)
+    block({
+      id: 'menus',
+      side: 'do',
+      do: { group: 'edit', label: 'Settings', icon: 'settings' },
+      on: 'page',
+      order: 5,
+      when: (s) => isDevice(s.page) && !isHostPage(s.page) && (driverOf(s.page.driver)?.parameters ?? []).some((p) => p.address.kind === 'menu'),
+      component: MenuSettings,
+      props: page,
+    }),
     block({
       id: 'record',
       side: 'do',
@@ -82,6 +96,17 @@ export const tiersProvider: Provider = {
       order: 45,
       when: (s) => isDevice(s.page) && isHostPage(s.page),
       component: HostKeys,
+    }),
+    // its programs, every driver's one way (decision 153): MIDI 1.0's on its channel where its driver says none of its own
+    block({
+      id: 'programs',
+      side: 'do',
+      do: { group: 'control', label: 'Programs', icon: 'import', roles: ['synthesizer', 'effect', 'mixer'] },
+      on: 'page',
+      order: 40,
+      when: (s) => isDevice(s.page) && !isHostPage(s.page) && programs.of(s.page).length > 0,
+      component: Programs,
+      props: page,
     }),
     block({
       id: 'run',

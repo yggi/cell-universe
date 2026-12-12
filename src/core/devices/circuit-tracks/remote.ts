@@ -14,7 +14,6 @@
 import { channelsOf, gmFamily, parameterControls, parameterPanel, type DeviceVoice, type MoreControl, type NamedControl, type RemoteControl } from '../sdk';
 import { circuitFace, CIRCUIT_DRUM_NOTES, CIRCUIT_MACRO_CCS, CIRCUIT_PROJECT_CHANNEL, MACRO_LEGENDS, wholePanel } from './face';
 import { DRUM_SECTIONS, PROJECT_SECTIONS, SYNTH_SECTIONS } from './parameters';
-import { CIRCUIT_PROGRAMS } from './programs';
 
 const GUIDE = "Novation, Circuit Tracks Programmer's Reference Guide v3";
 const USER_GUIDE = 'Novation, Circuit Tracks User Guide v3';
@@ -90,6 +89,8 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
     { id: 'midi1', label: 'MIDI 1', channel: 3, channels: [1, 15], seen: `${USER_GUIDE}, p. 103` },
     { id: 'midi2', label: 'MIDI 2', channel: 4, channels: [1, 15], seen: `${USER_GUIDE}, p. 103` },
     { id: 'drums', label: 'Drums', channel: 10, channels: [1, 15], seen: `${USER_GUIDE}, p. 103; ${GUIDE}, p. 11` },
+    // the project's own channel, fixed (decision 153): its parameters and its program change
+    { id: 'project', label: 'Project', channel: CIRCUIT_PROJECT_CHANNEL, channels: [CIRCUIT_PROJECT_CHANNEL, CIRCUIT_PROJECT_CHANNEL], seen: `${GUIDE}, pp. 10 and 12` },
   ],
   controls(given) {
     const ch = channelsOf(CIRCUIT_TRACKS_CONTROL, given);
@@ -111,8 +112,6 @@ export const CIRCUIT_TRACKS_CONTROL: RemoteControl = {
   panel: (given) => wholePanel(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
   face: (given) => circuitFace(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
   more,
-  programs: (given) => CIRCUIT_PROGRAMS.programs(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
-  impacts: (given) => CIRCUIT_PROGRAMS.impacts(channelsOf(CIRCUIT_TRACKS_CONTROL, given)),
   leftOut: [
     {
       what: 'The audio inputs’ level, sends and pan (CC 13, 15, 31–36, the Audio Table, p. 10)',

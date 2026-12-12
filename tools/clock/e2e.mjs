@@ -372,6 +372,24 @@ try {
   check((await pageLeads.inputValue()) === 'devices/circuit-tracks', "the setup's page reads its leader back");
   await page.getByText('The app runs on it.').waitFor({ timeout: 5000 });
   await shot(page, '4-setup-page');
+
+  step('what it needs set by hand (decision 153): the Circuit Tracks’ Clock Tx, unchecked as the factory leaves it, then said on with It is');
+  await page.evaluate(() => (location.hash = '#/setups/setups/clocked/~control/settings'));
+  const hand = page.getByRole('table', { name: 'What Clocked needs set by hand' });
+  await hand.waitFor({ timeout: 10000 });
+  const tx = hand.getByRole('row').filter({ hasText: 'MIDI Clock Tx' });
+  check(
+    /sends the clock to This computer/.test(await tx.innerText()) && /as it leaves the factory/.test(await tx.innerText()),
+    'Clock Tx is listed, needed on to send the clock, only assumed',
+  );
+  const beforeSaid = await page.evaluate(() => window.__sent?.length ?? 0);
+  await tx.getByRole('button', { name: 'It is' }).click();
+  await tx.getByText(/said at/).waitFor({ timeout: 5000 });
+  check(
+    (await page.evaluate(() => window.__sent?.length ?? 0)) === beforeSaid && (await tx.getByRole('button', { name: 'It is' }).count()) === 0,
+    'said on with It is, nothing sent',
+  );
+  await shot(page, '4-by-hand');
   await page.evaluate(() => (location.hash = '#/setups/setups/clocked/~edit/patch'));
 
   step('the Circuit Tracks taken out of the saved setup from its matrix, with all that names it, and put back (decision 106)');

@@ -25,16 +25,6 @@ export interface ControlPart {
   readonly seen: string;
 }
 
-/** A program change offered as a choice (decision 022): its channel (1–16), how many programs, what each loads. */
-export interface ProgramSelect {
-  readonly id: string;
-  readonly label: string;
-  readonly channel: number;
-  /** Programs 1 … count, sent as 0 … count − 1. */
-  readonly count: number;
-  readonly note: string;
-}
-
 /** A program change on a channel (1–16), program 1 … 128 as the guides count them. */
 export const programChange = (channel: number, program: number): number[] => [0xc0 | ((channel - 1) & 0x0f), (program - 1) & 0x7f];
 
@@ -66,11 +56,9 @@ export interface RemoteControl {
    * set the controls showing it: a panel takes them in, and nothing goes back (decision 021). With what couldn't be read.
    */
   recall?(link: Link, channels: Readonly<Record<string, number>>): Promise<{ readonly messages: number[][]; readonly problems: readonly string[] }>;
-  /** The program changes it offers, each a choice of its own (decision 022). */
-  programs?(channels: Readonly<Record<string, number>>): readonly ProgramSelect[];
   /**
    * The impact of what it sends where its kind alone would say too little (decision 073): a control whose setting the
-   * device keeps, a program change that loads over what is playing, a pad that plays a one-shot.
+   * device keeps, a pad that plays a one-shot. A program change's is its parameter's (`loses`, decision 153).
    */
   impacts?(channels: Readonly<Record<string, number>>): readonly ImpactClass[];
   /** Where it plays a score's notes (decision 068): each part a voice on its channel, drums with their keys. */

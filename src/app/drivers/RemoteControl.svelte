@@ -19,7 +19,9 @@
   import Popover from '../../ui/Popover.svelte';
   import Fit from '../../ui/Fit.svelte';
   import Icon from '../Icon.svelte';
-  import { channelsOf, driverOf, IMPACT_WORDS, mixerBlock, programChange, type DevicePage, type Impact, type RemoteControl } from '../../core';
+  import { channelsOf, driverOf, IMPACT_WORDS, mixerBlock, type DevicePage, type Impact, type RemoteControl } from '../../core';
+  import { programs as programLoads } from '../programs.svelte';
+  import { states } from '../states.svelte';
   import { verdictFor } from '../impacts.svelte';
   import { notify } from '../notify.svelte';
   import { devices } from '../devices.svelte';
@@ -55,9 +57,9 @@
   const runtimes = $derived([face, ...Object.values(faceParts), ...Object.values(blocks)]);
   /** The last program change heard or sent on each channel, until the next read: what was sent before is no longer what plays. */
   let programs = $state<Record<number, number>>({});
-  /** The program each channel last loaded, as heard or sent (0-based), for its choice. */
-  let loaded = $state<Record<number, number>>({});
-  const selects = $derived(control.programs?.(channels) ?? []);
+  // its programs, every driver's one way (decision 153): the one each loaded as its state knows it, another loaded with its warning
+  const selects = $derived(programLoads.of(page));
+  const known = $derived(states.of(page));
   // Asking first (decisions 022 and 073): each message's impact judged by the person's allowance; one past the free ones
   // waits for a yes, said yes to this visit, or never to be asked again (kept in this browser); one past the asked ones
   // isn't sent, and says so.
@@ -70,7 +72,6 @@
     if (devices.play(page, data, undefined, 'person', asked) && (data[0]! & 0xf0) === 0xc0) {
       const channel = (data[0]! & 0x0f) + 1;
       programs = { ...programs, [channel]: data[1]! };
-      loaded = { ...loaded, [channel]: data[1]! };
     }
   };
   let refusedSaid = '';
@@ -116,7 +117,6 @@
       if ((data[0] ?? 0) >> 4 === 0xc && data.length > 1) {
         const channel = (data[0]! & 0x0f) + 1;
         programs = { ...programs, [channel]: data[1]! };
-        loaded = { ...loaded, [channel]: data[1]! };
       }
     });
     return () => {
@@ -198,15 +198,15 @@
         {#if selects.length}
           <div class="programs">
             {#each selects as p (p.id)}
-              <label title={p.note}>
+              <label title="{p.says} {p.seen}">
                 <span class="label">{p.label}</span>
                 <select
                   class="num"
-                  value={loaded[p.channel] === undefined ? '' : String(loaded[p.channel])}
-                  onchange={(e) => e.currentTarget.value !== '' && send(programChange(p.channel, Number(e.currentTarget.value) + 1))}
+                  value={known.values[p.id] === undefined ? '' : String(known.values[p.id]!.value)}
+                  onchange={(e) => e.currentTarget.value !== '' && void programLoads.load(page, p, Number(e.currentTarget.value))}
                 >
                   <option value="" disabled>—</option>
-                  {#each range(1, p.count) as n (n)}<option value={String(n - 1)}>{n}</option>{/each}
+                  {#each p.values as v (v.value)}<option value={String(v.value)}>{v.label}</option>{/each}
                 </select>
               </label>
             {/each}

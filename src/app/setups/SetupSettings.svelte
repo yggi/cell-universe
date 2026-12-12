@@ -1,7 +1,8 @@
 <script lang="ts">
   // A setup's settings in the order they are applied (decision 152, Use › Settings): each device's load as the page
   // lists it, its slot and its preset chosen here and planned against what the device's state knows (decision 074), moved
-  // earlier or later; each part that loads nothing yet after them; then the captures a check kept to verify against, the
+  // earlier or later; each part that loads nothing yet after them; then what it needs set by hand on the devices, a
+  // checklist (decision 153); then the captures a check kept to verify against, the
   // setup's routing map and each device's profile (decision 111). Load sends them all, asked once, with one Undo.
   import { partOfParameter, presetFor, loadWords, profilePageName, routingPageName, type DeviceParameter, type ItemPage, type Node, type SetupPage } from '../../core';
   import Table from '../../ui/Table.svelte';
@@ -10,6 +11,7 @@
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
+  import HandChecks from './HandChecks.svelte';
   import TierCheck from './TierCheck.svelte';
   import { tableState } from './tables.svelte';
 
@@ -165,6 +167,7 @@
         asked once before anything is sent, one Undo after
       </span>
     </p>{/if}
+  <HandChecks {page} />
   <h3 class="label">Captures to verify</h3>
   <Table
     columns={CAPTURE_COLUMNS}

@@ -98,8 +98,8 @@ describe('what a setup’s devices load (decision 074)', () => {
     expect(two!.problems).toEqual([]);
     expect(two!.slot?.words).toBe('Synth 2 patch 5');
     expect(two!.messages).toEqual([[0xc1, 4]]);
-    expect(ctPlan([{ device: 'devices/ct', slot: 4 }])[0]!.problems).toEqual(['CT recalls a set on each of its parts: say which (synth1, synth2)']);
-    expect(ctPlan([{ device: 'devices/ct', part: 'drums', slot: 4 }])[0]!.problems).toEqual(['CT recalls no set on drums (its parts that do: synth1, synth2)']);
+    expect(ctPlan([{ device: 'devices/ct', slot: 4 }])[0]!.problems).toEqual(['CT recalls a set on each of its parts: say which (synth1, synth2, project)']);
+    expect(ctPlan([{ device: 'devices/ct', part: 'drums', slot: 4 }])[0]!.problems).toEqual(['CT recalls no set on drums (its parts that do: synth1, synth2, project)']);
     const text = writePage({
       frontmatter: setupFrontmatter('Jam', '2026-12-07T12:00:00Z', { devices: ['devices/ct'], routes: [], loads: [{ device: 'devices/ct', part: 'synth2', slot: 4 }] }),
       body: '',

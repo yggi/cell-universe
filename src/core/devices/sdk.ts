@@ -27,6 +27,7 @@ export { MIDI_1_0, namedIdentity } from './generic';
 export * from './identity';
 // what it plays and sets: its parameters, its remote control and face, its voices, drums, samples and mixer
 export * from './state';
+export * from './programs';
 export * from './remote-control';
 export { bindingOf, messagesOf, parameterPanel, sectionGroup, type Parameter, type Section } from './parameter-panel';
 export * from './device-face';

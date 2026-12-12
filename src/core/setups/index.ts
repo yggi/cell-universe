@@ -9,3 +9,4 @@ export * from './channels';
 export * from './chains';
 export * from './presets';
 export * from './tables';
+export * from './by-hand';

@@ -1,7 +1,8 @@
 // What an agent may do with the devices through the bridge (decisions 063 and 064, decision 057's third step): read a
 // device's parts and controls as its driver declares them or the person learned them, set one of any kind, play a pad, a
 // note on a part or a slot, record a take, and a sequence of these on the
-// app's clock, its takes put in a crate. Nothing is sent that a driver doesn't declare or the person didn't learn; each
+// app's clock, its takes put in a crate; its parameters read with where each value came from, and set as one with an
+// Undo or said as the person told them (decision 153). Nothing is sent that a driver doesn't declare or the person didn't learn; each
 // action's impact is judged by the agent's allowance (decision 073), what is past its free ones asked of the person once,
 // first, for the whole sequence, what is past its asked ones refused; a take is a change in the library's history.
 import {
@@ -24,6 +25,9 @@ import {
   type RehearsalDevice,
   verdictOf,
   type DeviceControl,
+  type DeviceParameter,
+  partOfParameter,
+  valueWords,
   said,
   type DevicePage,
   type Schema,
@@ -33,7 +37,8 @@ import { clocks } from '../clock.svelte';
 import { devices } from '../devices.svelte';
 import { channelsSet } from '../drivers/channels';
 import { allowanceOf } from '../impacts.svelte';
-import { states } from '../states.svelte';
+import { parametersOf, states } from '../states.svelte';
+import { assignValues, sayValues } from '../assign.svelte';
 import { deviceNamed, infoOf, LEAD_MS, playPlan, planHere, type Played } from '../sequence.svelte';
 import { now, session } from '../session.svelte';
 import { agentChange, open } from './agent-changes';
@@ -333,4 +338,116 @@ const rehearseSequence: AgentTool = {
   },
 };
 
-export const agentDevices: readonly AgentTool[] = [deviceControls, deviceSend, playSlot, recordTake, runSequence, rehearseSequence];
+/** A value as the agent gives it: a number, or its words (a choice's label, on or off). */
+function valueOf(p: DeviceParameter, v: unknown): number {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  const w = String(v).trim().toLowerCase();
+  if (/^-?\d+$/.test(w)) return Number(w);
+  const d = p.domain;
+  if (d.kind === 'choice') {
+    const c = d.choices.find((x) => x.label.toLowerCase() === w);
+    if (c) return c.from;
+    throw new Error(`${p.name} takes ${d.choices.map((x) => x.label).join(', ')}, not ${String(v)}.`);
+  }
+  if (d.kind === 'switch' && (w === 'on' || w === 'off')) return w === 'on' ? 127 : 0;
+  throw new Error(`${p.name} takes a number${d.kind === 'switch' ? ', on or off' : ''}, not ${String(v)}.`);
+}
+
+/** Values by parameter id or name, each read as its parameter takes it. */
+function valuesOf(page: DevicePage, given: unknown): Record<string, number> {
+  if (!given || typeof given !== 'object' || Array.isArray(given)) throw new Error('values: an object of parameter (id or name) to value.');
+  const ps = parametersOf(page);
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(given as Record<string, unknown>)) {
+    const p = ps.find((x) => x.id === k) ?? ps.find((x) => x.name.toLowerCase() === k.trim().toLowerCase());
+    if (!p) throw new Error(`${page.title} has no parameter ${k}: device_state lists them.`);
+    out[p.id] = valueOf(p, v);
+  }
+  return out;
+}
+
+const ADDRESS = (p: DeviceParameter): Record<string, unknown> => {
+  const a = p.address;
+  if (a.kind === 'menu') return { set: 'by hand on the device', where: a.where };
+  if (a.kind === 'program') return { set: 'program change', part: a.part };
+  if (a.kind === 'cc') return { set: `CC ${a.number}`, part: a.part };
+  return { set: `NRPN ${a.msb}:${a.lsb}${a.band ? ` values ${a.band[0]}–${a.band[1]}` : ''}`, part: a.part };
+};
+
+const deviceState: AgentTool = {
+  name: 'device_state',
+  title: 'A device’s parameters and where each value came from',
+  description:
+    'A device’s parameters as its driver declares them (decision 074): each one’s id, name, aspect (sound, flow, reach), how it is set (a CC, an NRPN, a program change on a part, or by hand on the device’s menu, with where), its values (a range or named choices), and its value now with where that came from: read from the device, heard as it sent it, sent from here, said by the person, or assumed as it leaves the factory, with when; none where nothing is known. A program change says what loading one loses. `part` or `aspect` narrow it; `known` true lists only the parameters with a value known. Sends nothing.',
+  input: {
+    type: 'object',
+    properties: {
+      device: { type: 'string', description: 'The device’s page, as the devices tool names it' },
+      part: { type: 'string', description: 'Only this part’s (e.g. synth1, drums, project)' },
+      aspect: { type: 'string', enum: ['sound', 'flow', 'reach'] },
+      known: { type: 'boolean', description: 'Only those with a value known (not assumed)' },
+    },
+    required: ['device'],
+    additionalProperties: false,
+  },
+  readOnly: true,
+  run: (args) => {
+    open();
+    const page = devicePage(String(args.device));
+    const state = states.of(page);
+    const rows = parametersOf(page)
+      .filter((p) => (args.part === undefined || partOfParameter(p) === String(args.part)) && (args.aspect === undefined || p.aspect === args.aspect))
+      .flatMap((p) => {
+        const k = state.values[p.id];
+        if (args.known === true && !k) return [];
+        const now = k
+          ? { value: k.value, words: valueWords(p, k.value), how: k.how, at: k.at }
+          : p.initial !== undefined
+            ? { value: p.initial, words: valueWords(p, p.initial), how: 'assumed' }
+            : undefined;
+        const d = p.domain;
+        return [
+          {
+            id: p.id,
+            name: p.name,
+            aspect: p.aspect,
+            ...ADDRESS(p),
+            values: d.kind === 'choice' ? d.choices.map((c) => c.label) : d.kind === 'range' ? `${d.lo}–${d.hi}` : 'off or on',
+            ...(now ? { now } : {}),
+            ...(p.recalls ? { recalls: true } : {}),
+            ...(p.loses ? { loses: p.loses.says } : {}),
+          },
+        ];
+      });
+    const known = rows.filter((r) => r.now && r.now.how !== 'assumed').length;
+    return said(`${page.title}: ${rows.length} parameters, ${known} known; ${devices.online(page) ? 'plugged in' : 'not plugged in'}.`, { parameters: rows });
+  },
+};
+
+const deviceAssign: AgentTool = {
+  name: 'device_assign',
+  title: 'Set a device’s parameters, or say what they are',
+  description:
+    'Sets a device’s parameters as device_state names them (by id or name), each to a number or its words, as one: planned against what is known, the person asked once in the app with each change from and to, judged by Settings → Acting on devices (what is past the agent’s allowance is refused), sent (a program change first), and undone as one with undo_change: what was known before is sent back. A setting only the device’s menu sets is not sent but said back, to set by hand. With `said` true nothing is sent: the values are what the person told you the device is set to, kept in its state as said (a clock switch, a menu setting), which a setup’s checks then trust.',
+  input: {
+    type: 'object',
+    properties: {
+      device: { type: 'string', description: 'The device’s page' },
+      values: { type: 'object', description: 'Parameter id or name → a number, or its words ("on", "small hall")' },
+      said: { type: 'boolean', description: 'What the person said they are set to: nothing is sent' },
+    },
+    required: ['device', 'values'],
+    additionalProperties: false,
+  },
+  run: async (args) => {
+    open();
+    const page = devicePage(String(args.device));
+    const values = valuesOf(page, args.values);
+    if (args.said === true) return said(sayValues(page, values), { said: Object.keys(values) });
+    const done = await assignValues(page, values, 'agent');
+    if (typeof done === 'string') throw new Error(done);
+    return said(done.said, { sent: done.sent, same: done.same, byHand: done.byHand, unknown: done.unknown, ...(done.undo !== undefined ? { undo: done.undo } : {}) });
+  },
+};
+
+export const agentDevices: readonly AgentTool[] = [deviceControls, deviceState, deviceAssign, deviceSend, playSlot, recordTake, runSequence, rehearseSequence];

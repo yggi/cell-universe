@@ -32,6 +32,7 @@ import SynthEditor from './SynthEditor.svelte';
 import WorkingMemory from './WorkingMemory.svelte';
 import ProjectPatterns from './ProjectPatterns.svelte';
 import { registerWhole } from '../wholes';
+import { registerProgramKeeper } from '../../programs.svelte';
 import { fileOf } from '../../page-file';
 import { patchPlayable } from './play.svelte';
 import { dialogs } from '../../dialogs.svelte';
@@ -58,6 +59,22 @@ registerWhole(CIRCUIT_TRACKS_DRIVER.id, {
     return memory.load(device, synth, patch.body, preset, false, true);
   },
   back: (device, part) => memory.revert(device, part === 'synth2' ? 1 : 0, true),
+});
+
+// before a synth's patch is loaded by program change (decision 153): what it plays, read where not known, kept as an instrument page
+registerProgramKeeper(CIRCUIT_TRACKS_DRIVER.id, {
+  offers: (device, select) =>
+    (select.part === 'synth1' || select.part === 'synth2') && devices.foundFor(device)
+      ? `${select.part === 'synth2' ? 'Synth 2' : 'Synth 1'}’s patch, as an instrument page`
+      : undefined,
+  async keep(device, select) {
+    const synth: Synth = select.part === 'synth2' ? 1 : 0;
+    if (!memory.of(device).synths[synth].body) await memory.read(device, synth);
+    if (!memory.of(device).synths[synth].body) return false;
+    await memory.keep(device, synth);
+    const s = memory.of(device).synths[synth];
+    return !!s.item && !s.edited;
+  },
 });
 
 const loadInto = (synth: Synth) =>

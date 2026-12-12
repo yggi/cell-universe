@@ -70,6 +70,7 @@ const rpc = (method, params, ms) => {
 /** A tool called; the promise of its result, so the page can be driven meanwhile. */
 const call = (name, args = {}, meta) => rpc('tools/call', { name, arguments: args, ...(meta ? { _meta: meta } : {}) }, 60000).then((m) => m.result);
 const text = (r) => r.content[0].text;
+const json = (r) => JSON.parse(text(r).split('\n\n').slice(1).join('\n\n'));
 const field = (r, key) => new RegExp(`"${key}": ?"?([^",\\n]+)"?`).exec(text(r))?.[1];
 
 const code = (await waitFor(() => /the code is (\S+)/.exec(err) ?? undefined, 'the bridge listening'))[1];
@@ -124,8 +125,30 @@ try {
     'device_controls names its controls, knob X persistent and asked first, Vibrato done at once, and its slots',
   );
 
-  // ── a control set, a pad played, on Web MIDI's clock ──────────────────────────────────────────────────────────────
+  // ── its parameters, said and set (decision 153) ─────────────────────────────────────────────────────────────────
+  const before = json(await call('device_state', { device: ep, aspect: 'flow' }));
+  const clockOf = (st) => st.parameters.find((p) => p.id === 'midi-clock');
+  check(
+    clockOf(before)?.set === 'by hand on the device' && clockOf(before)?.now?.how === 'assumed',
+    'device_state names the MIDI clock a menu setting, off as the factory leaves it',
+  );
   let from = (await sent()).length;
+  const told = await call('device_assign', { device: ep, values: { 'MIDI clock': 'in' }, said: true });
+  const after = clockOf(json(await call('device_state', { device: ep, aspect: 'flow' })));
+  check(
+    !told.isError && after?.now?.how === 'said' && after.now.words === 'in' && (await sent(from)).length === 0,
+    'device_assign said: the MIDI clock kept as said, nothing sent',
+  );
+  const assigned = call('device_assign', { device: ep, values: { 'fx-x': 30 } });
+  const setAsk = page.getByRole('dialog').filter({ hasText: 'The agent asks to set them' });
+  const early = await Promise.race([setAsk.waitFor({ timeout: 10000 }).then(() => undefined), assigned]);
+  if (early) throw new Error(`device_assign answered before asking: ${text(early)}`);
+  await setAsk.getByRole('button', { name: 'Set', exact: true }).click();
+  const assignedR = await assigned;
+  check(!assignedR.isError && JSON.stringify((await sent(from)).map((m) => m.data)) === '[[176,12,30]]', `device_assign sets knob X once the person says yes: ${text(assignedR)}`);
+
+  // ── a control set, a pad played, on Web MIDI's clock ──────────────────────────────────────────────────────────────
+  from = (await sent()).length;
   const vib = await call('device_send', { device: ep, control: 'Vibrato', value: 64 });
   check(!vib.isError && JSON.stringify((await sent(from)).map((m) => m.data)) === '[[176,1,64]]', 'device_send sets Vibrato: CC 1 to 64 on channel 1');
   from = (await sent()).length;

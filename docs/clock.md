@@ -51,8 +51,11 @@ Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-
 - **The run on the graph**: over a setup's graph, who leads; while this computer leads, where it is, its tempo, Start, Stop and Continue; while a device leads, its clock as heard.
 - **The clock a tier of Checks**: where it goes and what stands in its way, the app's clock kept as the setup's, each follower that passes it on heard back, in Verify all.
 
+## Said by hand
+
+A device's clock switches are menus nothing hears: the person says them on its Edit › Settings, and a setup's Use › Settings lists each it needs along its clock's path, unchecked while only the factory's value is assumed ([decision 153](decisions/153-a-devices-state-said-checked-by-hand-and-its-program-changed.md)).
+
 ## Left
 
-- **The state said**: a setup's clock is checked against each device's state (decision 074), but its clock switches are menus nothing hears, and the app has no way yet for the person to say them, so they stay assumed as the device leaves the factory (cell-universe#62).
 - **Pulses sent** on an output for a device that takes them on a jack: its own decision, when wanted.
 - **A pulse wire checked from a setup**: pulses are heard on an input the person picks; a setup's wires don't yet say which input a pulse jack reaches.

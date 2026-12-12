@@ -84,6 +84,8 @@ export const MS_70CDR_PROGRAM: DeviceParameter = {
   domain: { kind: 'range', lo: 0, hi: 49 },
   address: { kind: 'program', part: MS_PEDAL.id },
   recalls: true,
+  // a patch memory recalled; with auto-save on, as it is shipped (p. 10), every edit on the pedal is kept already
+  loses: { says: 'Recalling a patch replaces the one the pedal plays. It saves each edit as it is made unless its auto-save was turned off (its manual, p. 10).' },
   seen: `${COMMUNITY}, "Patch Select": program change, pp the patch number 0-49; ${MANUAL}, p. 33: 50 patch memories`,
 };
 

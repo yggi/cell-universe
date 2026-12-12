@@ -2,27 +2,13 @@
   // A device's knobs kept as a preset (decision 145): what its state knows of its driver's parameters, heard, sent, read
   // or said, of the parts chosen, kept as a page under `processors/presets/`, a title no page there has; a setup loads
   // it after the program its slot recalls (decision 074). The program each part was on is said in the page's prose.
-  import {
-    DEVICE_PRESET_TAG,
-    devicePresetFrontmatter,
-    freeName,
-    freeTitle,
-    midiPartsOf,
-    presetOfState,
-    recalledWords,
-    slug,
-    writePage,
-    driverOf,
-    type DevicePage,
-  } from '../../core';
+  import { midiPartsOf, presetOfState, driverOf, type DevicePage } from '../../core';
   import { states, parametersOf } from '../states.svelte';
-  import { keep } from '../changes.svelte';
-  import { now, session } from '../session.svelte';
   import { route } from '../route.svelte';
+  import { keepPreset } from './presets';
   import Popover from '../../ui/Popover.svelte';
 
   let { page }: { page: DevicePage } = $props();
-  const FOLDER = 'processors/presets/';
   const parameters = $derived(parametersOf(page));
   const known = $derived(states.of(page));
   // the parts its driver's parameters are on, each with how many of its values are known
@@ -42,25 +28,8 @@
   const count = $derived(Object.keys(values).length);
 
   function save(): void {
-    const pages = [...(session.library?.pages.values() ?? [])];
-    const name = freeTitle(title.trim() || `${page.title} preset`, FOLDER, pages);
-    const on = recalledWords(known, parameters, picked);
-    void session.task('Keeping a preset…', async () => {
-      const at = freeName(`${FOLDER}${slug(name, 'preset')}`, (n) => !!session.library?.pages.has(n));
-      const body = `\nWhat [[${page.name}]]'s ${count} known controls were set to${on.length ? `, on ${on.join(', ')}` : ''}: a setup loads it after the program its slot recalls.\n`;
-      await keep({
-        say: `Kept ${count} control${count === 1 ? '' : 's'} as ${name}.`,
-        creates: [`${at}.md`],
-        write: [
-          {
-            path: `${at}.md`,
-            data: writePage({
-              frontmatter: devicePresetFrontmatter({ title: name, added: now(), driver: page.driver, device: page.name, values, tags: [DEVICE_PRESET_TAG, page.driver] }),
-              body,
-            }),
-          },
-        ],
-      });
+    void keepPreset(page, picked, title).then((at) => {
+      if (!at) return;
       title = '';
       route.go('processors', at);
     });
