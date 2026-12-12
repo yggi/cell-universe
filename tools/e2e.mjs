@@ -32,10 +32,15 @@ for (const run of chosen) {
       out += `\n(stopped after ${LIMIT_S} s)\n`;
       child.kill('SIGKILL');
     }, LIMIT_S * 1000);
-    child.on('close', (code) => {
+    // (on its exit, not its pipes' close: a Vite it started, detached, outlives a kill and holds them open, cell-universe#257)
+    child.on('exit', (code) => {
       clearTimeout(timer);
-      if (code !== 0) process.stdout.write(`\n── ${run} FAILED\n${out.split('\n').slice(-40).join('\n')}\n`);
-      resolve(code === 0);
+      setTimeout(() => {
+        child.stdout.destroy();
+        child.stderr.destroy();
+        if (code !== 0) process.stdout.write(`\n── ${run} FAILED\n${out.split('\n').slice(-40).join('\n')}\n`);
+        resolve(code === 0);
+      }, 200);
     });
   });
   const s = (performance.now() - start) / 1000;
