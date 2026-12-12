@@ -41,6 +41,7 @@ export * from './firmware';
 export * from './layers';
 export * from '../engines';
 export * from './generic';
+export * from './microcell/index';
 export * from './nts-1/index';
 export * from './zoom-ms/index';
 export * from './package';

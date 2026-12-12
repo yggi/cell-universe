@@ -30,11 +30,15 @@ export type ParameterDomain =
  * An NRPN some parameters share (the Circuit Tracks' LFO flags, decision 153) gives each a `band` of its values, from
  * `band[0]` to `band[1]`: the parameter's value `v` goes on the wire as `band[0] + v`, and a value heard there sets the
  * parameter whose band holds it, as `value - band[0]`.
+ *
+ * A `fine` NRPN carries 14 bits, 0–16383: Data Entry's coarse half (CC 6) the top seven, its fine half (CC 38) the low
+ * seven, as the microcell control protocol takes them (a coarse half alone stands for `v << 7 | v`, the whole range).
  */
 export type ParameterAddress =
   | { readonly kind: 'cc'; readonly part: string; readonly number: number }
-  | { readonly kind: 'nrpn'; readonly part: string; readonly msb: number; readonly lsb: number; readonly band?: readonly [number, number] }
-  | { readonly kind: 'program'; readonly part: string }
+  | { readonly kind: 'nrpn'; readonly part: string; readonly msb: number; readonly lsb: number; readonly band?: readonly [number, number]; readonly fine?: boolean }
+  /** A program change, after a Bank Select (CC 0) where `bank` is given. */
+  | { readonly kind: 'program'; readonly part: string; readonly bank?: number }
   | { readonly kind: 'menu'; readonly where: string };
 
 /** A jack's mode a parameter's values select (`usb-1-2` lit puts the computer's USB 1/2 in INPUT 7's place): from `at[0]` to `at[1]`. */
@@ -129,6 +133,8 @@ export function forgetRecalled(state: ParameterState, parameters: readonly Devic
 
 /** Whether a value heard on an NRPN is a parameter's: any value where it has the NRPN alone, else one in its band. */
 const inBand = (a: ParameterAddress, v: number): boolean => a.kind !== 'nrpn' || !a.band || (v >= a.band[0] && v <= a.band[1]);
+/** Whether a parameter's NRPN carries 14 bits. */
+const isFine = (a: ParameterAddress): boolean => a.kind === 'nrpn' && !!a.fine;
 /** Where a parameter's values start on the wire: its band's first, else 0. */
 const bandOf = (a: ParameterAddress): number => (a.kind === 'nrpn' && a.band ? a.band[0] : 0);
 
@@ -159,10 +165,19 @@ export function follow(
       const was = state.nrpn?.[channel] ?? [-1, -1];
       return { ...state, nrpn: { ...state.nrpn, [channel]: n === 99 ? [v, was[1]] : [was[0], v] } };
     }
-    if (n === 6) {
+    if (n === 6 || n === 38) {
       const sel = state.nrpn?.[channel];
-      const q = sel && parameters.find((x) => x.address.kind === 'nrpn' && x.address.msb === sel[0] && x.address.lsb === sel[1] && on(x.address.part) && inBand(x.address, v));
-      return q ? assign(state, [q], { [q.id]: v - bandOf(q.address) }, how, at) : state;
+      const q =
+        sel &&
+        parameters.find(
+          (x) => x.address.kind === 'nrpn' && x.address.msb === sel[0] && x.address.lsb === sel[1] && on(x.address.part) && (isFine(x.address) || inBand(x.address, v)),
+        );
+      if (!q) return state;
+      if (isFine(q.address)) {
+        const coarse = n === 6 ? v : (state.values[q.id]?.value ?? 0) >> 7;
+        return assign(state, [q], { [q.id]: n === 6 ? (v << 7) | v : (coarse << 7) | v }, how, at);
+      }
+      return n === 6 ? assign(state, [q], { [q.id]: v - bandOf(q.address) }, how, at) : state;
     }
     return state;
   }
@@ -233,8 +248,12 @@ export function messagesFor(changes: readonly Change[], channels: Readonly<Recor
     if (!channel) continue;
     const status = channel - 1;
     if (a.kind === 'cc') out.push([0xb0 | status, a.number, to & 0x7f]);
+    else if (a.kind === 'nrpn' && a.fine) out.push([0xb0 | status, 99, a.msb], [0xb0 | status, 98, a.lsb], [0xb0 | status, 6, (to >> 7) & 0x7f], [0xb0 | status, 38, to & 0x7f]);
     else if (a.kind === 'nrpn') out.push([0xb0 | status, 99, a.msb], [0xb0 | status, 98, a.lsb], [0xb0 | status, 6, (bandOf(a) + to) & 0x7f]);
-    else out.push([0xc0 | status, to & 0x7f]);
+    else {
+      if (a.bank !== undefined) out.push([0xb0 | status, 0, a.bank & 0x7f]);
+      out.push([0xc0 | status, to & 0x7f]);
+    }
   }
   return out;
 }

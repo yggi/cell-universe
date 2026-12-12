@@ -12,10 +12,19 @@ import { CIRCUIT_TRACKS_PACKAGE } from './circuit-tracks/index';
 import { EP_133_PACKAGE } from './ep-133/index';
 import { LIVETRAK_PACKAGE } from './livetrak/index';
 import { LOCAL_PACKAGE } from './local/index';
+import { MICROCELL_PACKAGE } from './microcell/index';
 import { NTS_1_PACKAGE } from './nts-1/index';
 import { ZOOM_MS_PACKAGE } from './zoom-ms/index';
 
-export const DRIVER_PACKAGES: readonly DriverPackage[] = [CIRCUIT_TRACKS_PACKAGE, EP_133_PACKAGE, LIVETRAK_PACKAGE, NTS_1_PACKAGE, ZOOM_MS_PACKAGE, LOCAL_PACKAGE];
+export const DRIVER_PACKAGES: readonly DriverPackage[] = [
+  CIRCUIT_TRACKS_PACKAGE,
+  EP_133_PACKAGE,
+  LIVETRAK_PACKAGE,
+  MICROCELL_PACKAGE,
+  NTS_1_PACKAGE,
+  ZOOM_MS_PACKAGE,
+  LOCAL_PACKAGE,
+];
 
 /** Every driver: the packages', in their order, then the framework's, the generic and the planned last. */
 export const DRIVERS: readonly Driver[] = [...DRIVER_PACKAGES.flatMap((p) => p.drivers), SOUNDCARD_DRIVER, GENERIC_MIDI_DRIVER, ...PLANNED];

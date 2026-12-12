@@ -97,6 +97,15 @@ Each driver names its maker's page for the device (`support`): Korg's downloads 
 - **Sent here** (decision 056): a control's CC on the control port, asked first when it was never heard; a preset's CCs; scenes A–C's Program Change, always asked.
 - **Seen on the owner's L6max** (Chrome for Android, 2026-12-07, cell-universe#60): CH1's mute is CC93, 127 muted and 0 not, both ways; faders and pans followed and set as the chart says; scenes A–C recalled from its page, and D by Program Change 3; a scene switched on the unit sends nothing, so the page doesn't know it.
 
+### microcell ChromaField
+
+- **Firmware:** yggi/microcell `devices/chromafield`, ours (decision 157); ESP32-S3 with USB MIDI, ESP32-C3 with serial MIDI in alone [read: its source @ 7464287].
+- **Ports:** "ChromaField" (music) and "ChromaField Config" (control on every channel), the jack names of its two USB cables [read: `board_chromafield.h` @ 7464287; not yet seen on a unit; Windows names a second cable its own way].
+- **Identity:** manufacturer 7D, family 01 00, model 01 00, version major, minor, patch, 0 [read: microcell `docs/control-protocol.md` @ 7464287].
+- **Controls:** 63, from its manifest (0.2.0, hash `0ed2b3bf`, the S3 build's): its LEDs, playing, MIDI, its pins (set in its web UI alone), and its engines `chroma_melody` (21 and its morph) and `chroma_rhythm` (14 and its morph), each by a 14-bit NRPN [read: same].
+- **Programs:** bank 0 six snapshots, bank 1 `chroma_melody`'s eight presets, bank 2 `chroma_rhythm`'s eight, by Bank Select and Program Change; store by SysEx, not sent here yet [read: same].
+- **Management channel:** off as shipped; set in its web UI or by NRPN 0x020 [read: same].
+
 ## Extensions
 
 ### Zoom MultiStomp (MS-50G, MS-60B, MS-70CDR; the MS+ pedals a family of their own)

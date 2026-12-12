@@ -20,6 +20,19 @@ const DX7_ENGINE: EnginePackage = { id: 'dx7', label: 'DX7 FM', via: 'DX7 SysEx,
 /** The flow3r badge's bl00mbox. */
 const BL00MBOX_ENGINE: EnginePackage = { id: 'bl00mbox', label: 'bl00mbox', via: 'the flow3r badge, planned (docs/devices.md)' };
 
-export const ENGINES: readonly EnginePackage[] = [CELLS_ENGINE, BROWSER_SYNTH_ENGINE, CIRCUIT_ENGINE_PACKAGE, LOGUE_ENGINE, DX7_ENGINE, BL00MBOX_ENGINE];
+/** ChromaField's two light engines (decision 157): the melodic foreground and the percussive background, as its firmware renders them. */
+const CHROMA_MELODY_ENGINE: EnginePackage = { id: 'chroma_melody', label: 'Chroma melody', via: 'yggi/microcell devices/chromafield, its melodic foreground' };
+const CHROMA_RHYTHM_ENGINE: EnginePackage = { id: 'chroma_rhythm', label: 'Chroma rhythm', via: 'yggi/microcell devices/chromafield, its percussive background' };
+
+export const ENGINES: readonly EnginePackage[] = [
+  CELLS_ENGINE,
+  BROWSER_SYNTH_ENGINE,
+  CIRCUIT_ENGINE_PACKAGE,
+  LOGUE_ENGINE,
+  DX7_ENGINE,
+  BL00MBOX_ENGINE,
+  CHROMA_MELODY_ENGINE,
+  CHROMA_RHYTHM_ENGINE,
+];
 
 export const engineOf = (id: string | undefined): EnginePackage | undefined => ENGINES.find((e) => e.id === id);
