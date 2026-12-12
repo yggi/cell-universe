@@ -247,6 +247,8 @@ try {
   await page.locator('form.save input').fill('Jam');
   await page.getByRole('button', { name: 'Save as a setup' }).click();
   await page.waitForURL(/#\/setups\/setups\/jam/, { timeout: 10000 });
+  // its loads on Use › Settings (decision 152)
+  await page.evaluate(() => (location.hash = '#/setups/setups/jam/~control/settings'));
   await page.getByLabel("Circuit Tracks · Synth 1 patch's slot to recall").waitFor({ timeout: 5000 });
   await page.getByLabel("Circuit Tracks · Synth 2 patch's slot to recall").selectOption({ label: 'Synth 2 patch 5' });
   await page.getByText('recalls Synth 2 patch 5').waitFor({ timeout: 5000 });

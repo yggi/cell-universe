@@ -25,6 +25,7 @@ import { takes } from './takes';
 import { tags } from './tags';
 import { folders } from './folders';
 import { checksProvider } from './checks';
+import { setupTiersProvider } from './setup-tiers';
 import { tiersProvider } from './tiers';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
 import type {
@@ -66,6 +67,7 @@ export const PROVIDERS = [
   page,
   deviceProvider,
   tiersProvider,
+  setupTiersProvider,
   tags,
   folders,
   checksProvider,

@@ -5,7 +5,6 @@
   import DeviceControl from './DeviceControl.svelte';
   import DeviceMain from './DeviceMain.svelte';
   import Instrument from './Instrument.svelte';
-  import Setup from './Setup.svelte';
   import { MOCKS, type Mock } from './data';
 
   interface View {
@@ -149,56 +148,6 @@
         'Manage › MIDI log is today’s MIDI log view, as for any device.',
       ],
     },
-    {
-      id: 'st-overview',
-      title: 'Setup · overview',
-      notes: [
-        'A setup’s page takes the tiers every device page has (decision 147): Overview, Use, Edit and Manage, a sub-page each, each its own address (`~edit/routes`).',
-        'Decision 139 gives each table its tier: its devices are what it is (Manage, the Device check), its routes how it is configured (Edit, the Wire check), its loads and controls the state it is put in (Use, the Interplay check).',
-        'The Overview keeps the graph as it is today (decisions 048, 051, 053), the clock’s run over its foot, and adds a card a table: its overlap and its gaps in a line each, its tier’s check last.',
-        'Today’s one long page (graph, USB, routes, loads, modes, clock, patch, add form) is split into sub-pages; nothing is lost and nothing new is written: no format change.',
-      ],
-    },
-    {
-      id: 'st-devices',
-      title: 'Setup · Manage › Devices',
-      notes: [
-        'One row a device: each of the setup’s, then each online it leaves out, then each other device page (`deviceRows`).',
-        'Its columns: in it (a toggle, with an Undo, taking its routes with it as the patch’s matrix does), how it stands, online, whether it has a page, its roles, its jacks a route takes.',
-        'The overlap and gaps: in it and away (warn), here and left out (look), a name with no page (warn).',
-        'Add device… as the Devices view’s (decision 126, #212).',
-        'The Device check (139) heads the table; Run starts the Checks view’s Device tier on this setup.',
-      ],
-    },
-    {
-      id: 'st-routes',
-      title: 'Setup · Edit › Routes, by kind',
-      notes: [
-        'One row a route: its state (heard, declared, failed, missing, or found by a check and not on the page), its kind, from and to with their jacks in their own words, its channels (decision 127).',
-        'Grouped by kind (audio, MIDI, sync, USB) or by pair, either way round (`groupRoutes`); USB rows are derived, never removed.',
-        'Add offers only the jacks no cable takes (`freeEnds`): a jack split by channels stays free (127).',
-        'A found route is added in a tap (today’s FoundRoutes); Check and Remove are today’s row actions.',
-        'Edit’s other sub-pages are today’s sections moved, unchanged: Patch (the matrix, 106), Clock (080), Modes (055, where a jack has modes).',
-        'Gap: “heard” is this visit’s alone; a check’s outcome is kept for the session by the wire’s key, not on any page.',
-      ],
-    },
-    {
-      id: 'st-pairs',
-      title: 'Setup · Edit › Routes, by pair',
-      notes: ['The same rows by the pair of devices they join: a send and its return together (the L6max and the MS-70CDR).'],
-    },
-    {
-      id: 'st-settings',
-      title: 'Setup · Use › Settings',
-      notes: [
-        'One list in apply order: each load as the page lists it, planned against what the device’s state knows (`planLoads`, `loadWords`), then the captures a check kept to verify against (`settingRows`).',
-        'Loads are reordered here (↑↓): their order is the page’s `loads`, sent in that order (decision 074); Load sends them all, asked once, with one Undo.',
-        'Use’s other sub-pages: Controls, the setup’s `controls` (129) as a table of their own; Soundcheck, today’s view (097), reached from here.',
-        'The Interplay check (139) heads the list.',
-        'Gap: a setting global to the setup (its tempo, its scene) is not a load: the clock’s tempo stays Edit › Clock’s.',
-        'Gap: a capture names its page, not a time it was kept; the date shown is the page’s.',
-      ],
-    },
   ];
   let hash = $state(location.hash.slice(1));
   $effect(() => {
@@ -225,7 +174,6 @@
       {:else if view.id === 'ins-ct'}<Instrument of="circuit" />
       {:else if view.id === 'ins-ct-unloaded'}<Instrument of="circuit" loaded={false} />
       {:else if view.id === 'ins-cells'}<Instrument of="cells" />
-      {:else if view.id.startsWith('st-')}<Setup view={view.id.slice(3) as 'overview' | 'devices' | 'routes' | 'pairs' | 'settings'} />
       {:else if view.id.startsWith('pc-')}<Computer view={view.id === 'pc-overview' ? 'overview' : (view.id.slice(3) as 'keys' | 'run' | 'record' | 'audio' | 'device')} />
       {/if}
     </main>

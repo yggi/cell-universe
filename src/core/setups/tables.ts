@@ -45,8 +45,11 @@ export function deviceRows(
       [w.from, w.out],
       [w.to, w.in],
     ] as const) {
-      if (!key || isHost(node)) continue;
-      (used.get(node) ?? used.set(node, new Set()).get(node)!).add(key.split('.')[0]!);
+      if (!key) continue;
+      // at one of the computer's own interfaces, that interface's jack (`<page>#<jack>.audio.in`)
+      const [at, jack] = isHost(node) ? (w.port && key.includes('#') ? [w.port, key.slice(key.indexOf('#') + 1)] : [undefined, undefined]) : [node, key];
+      if (!at || !jack) continue;
+      (used.get(at) ?? used.set(at, new Set()).get(at)!).add(jack.split('.')[0]!);
     }
   }
   const row = (name: string): DeviceRow => {
@@ -189,16 +192,19 @@ export function freeEnds(
   signal: Signal,
   direction: 'in' | 'out',
 ): readonly { readonly anchor: Anchor; readonly words: string }[] {
-  const n = graph.nodes.find((x) => x.id === node);
+  // one of the computer's own interfaces is no node: its jacks are the computer's, by its page (cell-universe#80)
+  const own = graph.nodes.find((x) => isHost(x.id) && Object.values(x.ports ?? {}).some((p) => p.device === node));
+  const n = own ?? graph.nodes.find((x) => x.id === node);
   if (!n) return [];
   const taken = new Set(
     graph.wires
       .filter((w) => w.via === 'cable' && !w.route?.channels)
-      .map((w) => (direction === 'out' ? (w.from === node ? w.out : undefined) : w.to === node ? w.in : undefined))
+      .map((w) => (direction === 'out' ? (w.from === n.id ? w.out : undefined) : w.to === n.id ? w.in : undefined))
       .filter((k): k is string => !!k),
   );
   const out: { anchor: Anchor; words: string }[] = [];
   for (const a of n.anchors) {
+    if (own && n.ports?.[a.jack.id]?.device !== node) continue;
     if (a.jack.usb || a.stream.signal !== signal || a.stream.direction !== direction || taken.has(a.key)) continue;
     const words = routeEnd(n, a).words;
     if (!out.some((o) => o.words === words)) out.push({ anchor: a, words });

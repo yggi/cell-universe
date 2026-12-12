@@ -1,0 +1,43 @@
+<script lang="ts">
+  // A setup's controls as a table (decision 152, Use › Controls): each a controller's control change bound to an
+  // instrument's knob (decision 129), learned on the instrument's page while the app runs on the setup.
+  import { controlTarget, type SetupControl, type SetupPage } from '../../core';
+  import Table from '../../ui/Table.svelte';
+  import { setups } from '../setups.svelte';
+
+  let { page }: { page: SetupPage } = $props();
+  const rows = $derived(page.controls ?? []);
+  const COLUMNS = [
+    { id: 'from', label: 'From', width: '14rem' },
+    { id: 'cc', label: 'Control', width: '10rem' },
+    { id: 'to', label: 'Turns' },
+  ];
+  const key = (c: SetupControl) => `${c.from}:${c.channel}:${c.cc}:${controlTarget(c)}:${c.knob}`;
+</script>
+
+{#snippet cell(c: SetupControl, col: { id: string })}
+  {#if col.id === 'from'}{setups.title(c.from)}
+  {:else if col.id === 'cc'}<span class="num">CC {c.cc} · ch {c.channel}</span>
+  {:else}{setups.title(c.to)}{c.voice ? ` · ${c.voice}` : ''} <span class="soft">· {c.knob}</span>{/if}
+{/snippet}
+
+<div class="tab">
+  <Table
+    columns={COLUMNS}
+    {rows}
+    {key}
+    {cell}
+    label="{page.title}'s controls"
+    empty="No controls yet: Learn on an instrument's knob while the app runs on this setup binds one here."
+  />
+</div>
+
+<style>
+  .tab {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    overflow: auto;
+    min-height: 0;
+  }
+</style>

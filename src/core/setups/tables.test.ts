@@ -104,6 +104,16 @@ describe('the jacks a route can still take', () => {
     expect(outs).not.toContain('AUX SEND 1');
   });
 
+  it("offers one of the computer's own interfaces' jacks by its page", () => {
+    const card = device('Scarlett', 'soundcard', 'audio: Scarlett 2i2 USB\n');
+    const index = new Map([...byName, [card.name, card]]);
+    const g = graphOf({ devices: [ct.name, card.name], routes: [] }, (n) => index.get(n), driverOf);
+    expect(freeEnds(g, card.name, 'audio', 'in').map((e) => e.words)).toEqual(['Inputs']);
+    const taken = graphOf({ devices: [ct.name, card.name], routes: [{ from: ct.name, to: card.name, signal: 'audio', in: 'Inputs' }] }, (n) => index.get(n), driverOf);
+    expect(freeEnds(taken, card.name, 'audio', 'in')).toEqual([]);
+    expect(deviceRows({ devices: [ct.name, card.name], routes: [] }, taken, [ct, card], () => true, driverOf).find((r) => r.name === card.name)!.jacks.used).toBe(1);
+  });
+
   it('never offers USB, nor a node the setup lacks', () => {
     expect(freeEnds(graph, ct.name, 'midi', 'out').map((e) => e.words)).not.toContain('USB');
     expect(freeEnds(graph, 'devices/none', 'audio', 'in')).toEqual([]);
