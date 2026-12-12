@@ -53,9 +53,11 @@
   /** Where a quick action on the Overview leads: its tier and sub-page. */
   const at = (t: Exclude<Tier, 'overview'>, s: string) => `${TIER_LABELS[t]} › ${subs[t].find((x) => x.id === s)?.label ?? s}`;
   const QUICK: Readonly<Record<string, readonly { label: string; icon: string; t: Exclude<Tier, 'overview'>; s: string }[]>> = {
+    // choosing a patch is a program change, Use; changing one is Edit (the owner, 2026-12-12)
     synthesizer: [
+      { label: 'Choose a patch', icon: 'list', t: 'control', s: 'patches' },
+      { label: 'Edit its patch', icon: 'edit', t: 'edit', s: 'patch-editor' },
       { label: 'Audition', icon: 'play', t: 'control', s: 'audition' },
-      { label: 'Patches', icon: 'list', t: 'edit', s: 'patches' },
     ],
     sampler: [
       { label: 'Audition', icon: 'play', t: 'control', s: 'audition' },
@@ -86,10 +88,12 @@
       { label: 'MIDI log', icon: 'log', t: 'manage', s: 'log' },
     ],
   };
+  // two a role, of those whose sub-page it has (the generic synthesizer has no patches)
   const quickOf = (role: string) =>
-    (QUICK[role] ?? []).map((q) =>
-      q.s === 'remote' && !subs.control.some((s) => s.id === 'remote') ? { ...q, s: subs.control.find((s) => s.id === 'mixer')?.id ?? subs.control[0]!.id } : q,
-    );
+    (QUICK[role] ?? [])
+      .map((q) => (q.s === 'remote' && !subs.control.some((s) => s.id === 'remote') ? { ...q, s: subs.control.find((s) => s.id === 'mixer')?.id ?? subs.control[0]!.id } : q))
+      .filter((q) => subs[q.t].some((s) => s.id === q.s))
+      .slice(0, 2);
 
   const PATCHES = [
     { name: 'wobble', title: 'Wobble Bass', category: 'Bass', in: 1 },
@@ -394,12 +398,13 @@
           {@render nosetup(signal === 'midi' ? 'what it sends and takes' : 'where its sound goes')}
         {/if}
       </div>
-    {:else if tier === 'edit' && open.id === 'patches'}
+    {:else if tier === 'control' && open.id === 'patches'}
       <Table
         columns={[
           { id: 'title', label: 'Patch' },
           { id: 'category', label: 'Category', width: '8rem' },
           { id: 'load', label: 'Load into', align: 'end', width: '12rem' },
+          { id: 'edit', label: 'Edit', quiet: true, align: 'end', width: '5rem' },
         ]}
         rows={PATCHES}
         key={(p: Patch) => p.name}
@@ -410,9 +415,10 @@
               {#if p.in}<Dot tone="live" title="Synth {p.in} plays it" />{/if}{p.title}
             </span>
           {:else if c.id === 'category'}<span class="soft">{p.category}</span>
-          {:else}<span class="load">
+          {:else if c.id === 'load'}<span class="load">
               <button type="button" class="small" class:on={p.in === 1}>Synth 1</button><button type="button" class="small" class:on={p.in === 2}>Synth 2</button>
             </span>
+          {:else if p.in}<a class="soft" href="#t-{mock.id}-edit-patch-editor" title="Edit › Patch editor, Synth {p.in}">Edit</a>
           {/if}
         {/snippet}
       </Table>

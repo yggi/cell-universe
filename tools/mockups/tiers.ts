@@ -86,14 +86,12 @@ const USE_BY_ROLE: readonly { readonly roles: readonly Role[]; readonly sub: Omi
   },
 ];
 
-/** A role's sub-page on Edit: what is kept of it, as pages (the issue's Recordings, Samples, Patches). */
-/** A role's sub-page on Edit only where its driver can keep what it lists: a patch tool, sample slots, a recorder. */
+/**
+ * A role's sub-page on Edit: what is kept of it, as pages (the issue's Recordings and Samples). A synthesizer's Patches is
+ * Use's, the owner's ruling (2026-12-12): choosing a patch is a program change; its editor is Edit's. Only where its
+ * driver can keep what it lists: sample slots, a recorder.
+ */
 const EDIT_BY_ROLE: readonly { readonly role: Role; readonly sub: Omit<Sub, 'from' | 'why'>; readonly keeps: (d: NonNullable<ReturnType<typeof driverOf>>) => boolean }[] = [
-  {
-    role: 'synthesizer',
-    sub: { id: 'patches', label: 'Patches', built: 'elsewhere', note: 'the Circuit Tracks’ Patches tool, a Use tool today; its synths’ lanes from On it' },
-    keeps: (d) => toolsOf(d).some((t) => t.id === 'patches' || t.id === 'patch-editor'),
-  },
   { role: 'sampler', sub: { id: 'samples', label: 'Samples', built: 'elsewhere', note: 'On it’s samples and For it’s packs, one list' }, keeps: (d) => !!d.samples },
   {
     role: 'recorder',
@@ -117,7 +115,7 @@ export function subsOf(m: TierMock): Readonly<Record<Exclude<Tier, 'overview'>, 
   const use: Sub[] = [
     ...remote.map((t): Sub => ({ id: t.id, label: t.label, from: 'driver', why: 'its remote control', built: 'built', note: 'today’s Remote, unchanged' })),
     ...tools
-      .filter((t) => t.group === 'control' && t.id !== 'remote' && t.id !== 'patches')
+      .filter((t) => t.group === 'control' && t.id !== 'remote')
       .map((t): Sub => ({ id: t.id, label: t.label, from: 'driver', why: `its ${t.label.toLowerCase()}`, built: 'built', note: 'its driver’s tool, as today' })),
     ...USE_BY_ROLE.filter((u) => u.roles.some((r) => roles.includes(r))).map((u): Sub => ({ ...u.sub, from: 'role', why: u.roles.filter((r) => roles.includes(r)).join(', ') })),
   ];
@@ -164,9 +162,8 @@ export function subsOf(m: TierMock): Readonly<Record<Exclude<Tier, 'overview'>, 
 /** The routes from an earlier tier's address to its new one: every old address kept as a redirect. */
 export const REDIRECTS: readonly (readonly [string, string])[] = [
   ['~do', '~control'],
-  ['~on', '~edit/general (its history), or the role’s list: ~edit/patches, ~edit/samples'],
+  ['~on', '~edit/general (its history), or the role’s list: ~edit/samples'],
   ['~for', '~edit/general (pages for it)'],
-  ['~control/patches', '~edit/patches'],
   ['~edit/controls', '~edit/midi'],
   ['~manage/firmware', '~manage/device'],
 ];

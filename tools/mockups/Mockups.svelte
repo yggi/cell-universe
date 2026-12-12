@@ -97,7 +97,7 @@
   const TIERS = [
     'A device’s page in four tiers, one row: Overview, Use, Edit, Manage (decisions 134, 139); On it and For it gone into Edit, the open tier’s sub-pages after its name.',
     'Every sub-page two taps from the Overview at most: its tier, then the sub-page; a role card’s quick action opens one in a tap, its tier › sub-page its tag.',
-    'Each tier’s sub-pages derived from the driver alone (`tools/mockups/tiers.ts`): a role gives Use’s Audition, Record or Start · stop and Edit’s Patches, Samples or Recordings; a MIDI or audio jack gives Edit’s MIDI or Audio; a driver’s tool stands in its tier.',
+    'Each tier’s sub-pages derived from the driver alone (`tools/mockups/tiers.ts`): a role gives Use’s Audition, Record or Start · stop and Edit’s Samples or Recordings; a MIDI or audio jack gives Edit’s MIDI or Audio; a driver’s tool stands in its tier.',
     'Solid: as today; dotted: built elsewhere, moved here; dashed: new. The address at the row’s end, `~control/…` kept for Use (decision 136).',
   ];
   const TIER_VIEWS: readonly View[] = [
@@ -155,13 +155,19 @@
       ],
     },
     {
-      id: 't-ct-edit-patches',
-      title: '#232 · Circuit Tracks · Edit › Patches',
+      id: 't-ct-control-patches',
+      title: '#232 · Circuit Tracks · Use › Patches',
       notes: [
-        'A synthesizer’s patches, every patch page for it, each loaded into a synth in a tap: the driver’s Patches tool moved from Use to Edit, as the issue asks.',
-        'Question: decision 139 calls choosing a stored patch Use. Loading from here stays a Use act on an Edit page; or Patches stays under Use and Edit keeps the editor alone.',
+        'A synthesizer’s patches, every patch page for it, each loaded into a synth in a tap: the driver’s Patches tool, where it is today.',
+        'The owner’s ruling (2026-12-12): patch select under Use, the patch editor under Edit; roughly, program changes are Use (decision 139).',
+        'Edit on the row a synth plays opens Edit › Patch editor on that synth.',
         'Gap (from 130): patch pages are found by engine, not by a link to this device.',
       ],
+    },
+    {
+      id: 't-ct-edit-patch-editor',
+      title: '#232 · Circuit Tracks · Edit › Patch editor',
+      notes: ['The patch editor, unchanged, Edit’s: changing a patch is Edit, choosing one Use (decision 139, the owner 2026-12-12).'],
     },
     {
       id: 't-ct-edit-samples',
@@ -216,7 +222,7 @@
       notes: [
         ...TIERS,
         'The generic driver: one role (synthesizer), a port and no jacks; the same four tiers, fewer sub-pages.',
-        'No Patches: its role is a synthesizer’s but its driver keeps no patch, so Edit offers none; its knobs are kept as presets on Edit › General (decision 145).',
+        'No Patches: its role is a synthesizer’s but its driver keeps no patch, so Use offers none; its knobs are kept as presets on Edit › General (decision 145).',
       ],
     },
     {
