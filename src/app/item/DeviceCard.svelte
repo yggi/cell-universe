@@ -12,6 +12,8 @@
   import { hrefOf } from '../route.svelte';
   import { deviceAtAGlance } from './device';
   import DeviceIcon from './DeviceIcon.svelte';
+  import Icon from '../Icon.svelte';
+  import { toolHrefs, toolLinks } from './device-tools';
 
   let {
     page,
@@ -26,6 +28,9 @@
   } = $props();
   const d = $derived(deviceAtAGlance(page, found));
   const holding = $derived(page ? devices.holdingOf(page) : null);
+  // its tools in its head, each a link to its part of the page (decision 146); on its page, its look's parts open them
+  const tools = $derived(page && head ? toolLinks(page) : []);
+  const opens = $derived(page && !head ? toolHrefs(page) : undefined);
   const problems = $derived(page ? (devices.live[page.name]?.state.problems ?? []) : []);
   const ROLE: Readonly<Record<string, string>> = { speaks: 'speaks', jacks: 'jacks', editor: 'editor', more: 'also', other: 'other' };
 </script>
@@ -39,11 +44,16 @@
         </h3>
         <p class="what">{d.what}</p>
       </div>
+      {#if tools.length}<nav class="tools" aria-label="Its tools">
+          {#each tools as t (t.id)}<a class="tool" href={t.href} title={t.label} aria-label={t.label}>
+              {#if t.icon}<Icon name={t.icon} size="0.95em" />{:else}{t.label.slice(0, 1)}{/if}
+            </a>{/each}
+        </nav>{/if}
       {#if trail}{@render trail()}{:else if page}<ActionBar subject={{ type: 'page', page }} only={['primary']} keys={false} />{/if}
     </header>{/if}
 
   <div class="body">
-    {#if !head}<DeviceIcon driver={d.driver} {page} found={d.midi} online={d.online} reading={d.reading} height={84} />{/if}
+    {#if !head}<DeviceIcon driver={d.driver} {page} found={d.midi} online={d.online} reading={d.reading} height={84} {opens} />{/if}
     <dl>
       <dt>Where</dt>
       <dd>
@@ -97,6 +107,23 @@
   .name {
     flex: 1;
     min-width: 0;
+  }
+  .tools {
+    display: flex;
+    gap: 0.2rem;
+  }
+  .tool {
+    display: inline-grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 0.4rem;
+    color: var(--soft);
+    text-decoration: none;
+  }
+  .tool:hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
   h3 {
     margin: 0;

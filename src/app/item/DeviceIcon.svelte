@@ -15,6 +15,7 @@
     online = false,
     reading = false,
     height = 40,
+    opens,
   }: {
     driver: Driver | undefined;
     page?: DevicePage | undefined;
@@ -23,6 +24,8 @@
     reading?: boolean;
     /** Its height in pixels; its width follows its look. */
     height?: number;
+    /** Where each of its driver's tools is (decision 146): a part of its look that names one opens it. */
+    opens?: Readonly<Record<string, string>> | undefined;
   } = $props();
 
   const look = $derived(lookOf(driver));
@@ -69,12 +72,12 @@
   viewBox="-2 -2 104 {H + 4}"
   style:height="{height}px"
   style:width="{(height * 104) / (H + 4)}px"
-  role="img"
+  role={opens && Object.keys(opens).length ? 'group' : 'img'}
   aria-label={what}
 >
   <title>{what}</title>
   {#if look.body !== 'none'}<rect class="body" x="0" y="0" width="100" height={H} rx="4" fill={look.body} />{/if}
-  {#each look.parts as p, n (n)}
+  {#snippet drawn(p: LookPart)}
     {#if p.kind === 'rect'}
       <rect x={p.x} y={p.y} width={p.w} height={p.h} rx={p.round ?? 1} fill={p.fill ?? look.ink} />
     {:else if p.kind === 'screen'}
@@ -127,6 +130,10 @@
         <circle cx={cx + Math.cos(a) * r * 0.5} cy={cy + Math.sin(a) * r * 0.5} r={r * 0.1} fill={look.ink} />
       {/each}
     {/if}
+  {/snippet}
+  {#each look.parts as p, n (n)}
+    {@const to = p.tool ? opens?.[p.tool] : undefined}
+    {#if to}<a href={to} class="opens" aria-label="Open its {p.tool}"><title>Open its {p.tool}</title>{@render drawn(p)}</a>{:else}{@render drawn(p)}{/if}
   {/each}
   <circle class="led" cx="96" cy="4" r="2.6" class:rx={passing?.dir === 'rx'} class:tx={passing?.dir === 'tx'} />
 </svg>
@@ -193,6 +200,14 @@
   .white.hit,
   .black.hit {
     fill: var(--hit);
+  }
+  .opens {
+    cursor: pointer;
+  }
+  .opens:hover,
+  .opens:focus-visible {
+    filter: brightness(1.35);
+    outline: none;
   }
   .socket {
     fill: #0f1013;

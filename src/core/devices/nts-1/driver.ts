@@ -117,9 +117,9 @@ export const NTS_1_MK2_HARDWARE: Hardware = {
     ink: '#8c9098',
     parts: [
       { kind: 'screen', x: 5, y: 6, w: 18, h: 12 },
-      { kind: 'knobs', x: 27, y: 4, w: 44, h: 16, count: 3, fill: '#c8ccd2' },
+      { kind: 'knobs', x: 27, y: 4, w: 44, h: 16, count: 3, fill: '#c8ccd2', tool: 'remote' },
       { kind: 'buttons', x: 74, y: 6, w: 22, h: 12, cols: 4, rows: 1 },
-      { kind: 'keys', x: 5, y: 24, w: 90, h: 17, count: 9 },
+      { kind: 'keys', x: 5, y: 24, w: 90, h: 17, count: 9, tool: 'remote' },
     ],
     seen: "drawn after Korg's pictures: its screen, its knobs, its buttons and its keys' strip",
   },

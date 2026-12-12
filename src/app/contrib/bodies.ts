@@ -106,10 +106,10 @@ export const bodies: Provider = {
     block({
       id: 'remote',
       side: 'do',
-      do: { group: 'control', label: 'Remote', icon: 'play', roles: ['synthesizer', 'sampler', 'effect', 'control'] },
+      // the remote tool every driver with a remote control has (decision 146), while the device is there
+      tool: 'remote',
       on: 'page',
       order: 30,
-      when: (s) => s.page.kind === 'device' && !!devices.foundFor(s.page) && !!driverOf(s.page.driver)?.remoteControl,
       component: RemoteControl,
       props: (s) => ({ page: s.page, control: s.page.kind === 'device' ? driverOf(s.page.driver)?.remoteControl : undefined }),
     }),

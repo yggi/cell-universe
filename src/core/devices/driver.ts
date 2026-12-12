@@ -10,6 +10,7 @@ import type { TrackSpec } from '../audio/tracks';
 import type { DeviceDocument } from './documents';
 import type { Release } from './releases';
 import type { DeviceLook } from './look';
+import type { DeviceTool } from './tools';
 import type { PadHeld } from './drums';
 import type { HostApi } from './host';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
@@ -210,6 +211,8 @@ export interface Driver {
   readonly fallback?: boolean;
   /** How it looks, its face's parts tied to its parameters, for its icon (`look.ts`); the generic box where absent. */
   readonly look?: DeviceLook;
+  /** The tools its page has past its remote control (decision 146), each its features' gift; the app maps each to its view. */
+  readonly tools?: readonly DeviceTool[];
   /** The maker's documents its facts come from (`documents.ts`): listed on its page, kept on the person's click. */
   readonly documents?: readonly DeviceDocument[];
   /** The maker's page for it, its downloads and support: where a document is looked for when its address fails, and its firmware updater. */

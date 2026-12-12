@@ -137,9 +137,10 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-face',
       side: 'do',
-      do: { group: 'control', label: 'Remote', icon: 'play', roles: ['synthesizer', 'sampler', 'control'] },
+      // its face in the generic remote control's place: the driver's remote tool (decision 146)
+      tool: 'remote',
       on: 'page',
-      when: (s) => isCircuit(s.page) && !!devices.foundFor(s.page),
+      when: (s) => isCircuit(s.page),
       replaces: 'remote',
       order: 30,
       component: RemoteControl,
@@ -148,9 +149,9 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-patches',
       side: 'do',
-      do: { group: 'control', label: 'Patches', icon: 'import', roles: ['synthesizer'] },
+      // every patch page, loaded into a synth in a tap (decision 130): the driver's patches tool (decision 146)
+      tool: 'patches',
       on: 'page',
-      // every patch page, loaded into a synth in a tap (decision 130)
       when: (s) => isCircuit(s.page),
       order: 35,
       component: Patches,
@@ -159,7 +160,7 @@ export const circuitTracks: Provider = {
     block({
       id: 'ct-editor',
       side: 'do',
-      do: { group: 'edit', label: 'Patch editor', icon: 'edit', roles: ['synthesizer'] },
+      tool: 'patch-editor',
       on: 'page',
       // with the device, or what it was last heard playing this visit
       when: (s) => isCircuit(s.page) && (!!devices.foundFor(s.page) || memory.of(s.page).synths.some((x) => !!x.body)),

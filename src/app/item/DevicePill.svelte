@@ -7,9 +7,13 @@
   import { hrefOf } from '../route.svelte';
   import { deviceAtAGlance } from './device';
   import DeviceIcon from './DeviceIcon.svelte';
+  import Icon from '../Icon.svelte';
+  import { toolLinks } from './device-tools';
 
   let { page, found, trail }: { page?: DevicePage; found?: { midi?: Found; audio?: AudioFound }; trail?: Snippet } = $props();
   const d = $derived(deviceAtAGlance(page, found));
+  // its first tool, a tap away (decision 146)
+  const first = $derived(page ? toolLinks(page)[0] : undefined);
 </script>
 
 <span class="box">
@@ -21,6 +25,9 @@
       {d.ports[0] ? `${d.ports[0].label} · ${d.ports[0].ways}` : d.where}{d.ports.length > 1 ? ` +${d.ports.length - 1}` : ''}
     </span>
     {#if d.read}<span class="read num">{d.read}</span>{/if}
+    {#if first}<a class="tool" href={first.href} title={first.label} aria-label={first.label}>
+        {#if first.icon}<Icon name={first.icon} size="0.9em" />{:else}{first.label}{/if}
+      </a>{/if}
     {@render trail?.()}
   </span>
 </span>
@@ -61,6 +68,16 @@
     white-space: nowrap;
     font-size: 0.75rem;
     color: var(--soft);
+  }
+  .tool {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    color: var(--soft);
+    text-decoration: none;
+  }
+  .tool:hover {
+    color: var(--text);
   }
   .where {
     font-family: var(--mono);
