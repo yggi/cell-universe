@@ -13,8 +13,8 @@ import { CIRCUIT_TRACKS_CLOCK, CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './clock';
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_MIX, CIRCUIT_TRACKS_THROUGH } from './jacks';
 import { foldFirmware, MIDI_1_0, type DeviceState, type Driver, type Firmware, type Hardware, type Held, type Link, type ReadOptions } from '../sdk';
 import { CIRCUIT_TRACKS_SAMPLES, readCircuitSamples } from './samples';
-import { readPatchSysex } from '../../circuit/patch';
-import { CIRCUIT_ENGINE, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
+import { CIRCUIT_ENGINE, readPatchSysex } from '../../engines/circuit';
+import { SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
 import { CIRCUIT_TRACKS_TEMPLATES, NTS_1_TEMPLATE_PAGE, readTemplates } from './templates';
@@ -183,7 +183,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
       id: 'packs',
       capability: { what: 'Packs read into the library', tier: 'read', standing: 'done', via: '.circuittrackspack files' },
       gives: {
-        engines: ['circuit'],
+        engines: [CIRCUIT_ENGINE],
         samples: CIRCUIT_TRACKS_SAMPLES,
       },
     },

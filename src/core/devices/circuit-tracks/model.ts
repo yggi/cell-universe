@@ -5,7 +5,7 @@
  * script reads it, and notes on the synths' and drums' channels sounding on its outputs (User Guide, pp. 19 and 103).
  * Read in documents, not yet run against hardware (cell-universe#60).
  */
-import { NOVATION, patchSysex, PATCH_BYTES } from '../../circuit/patch';
+import { NOVATION, patchSysex, PATCH_BYTES } from '../../engines/circuit';
 import { parameterModel, type DeviceModel, type Driver } from '../sdk';
 import { initialPatch, patchFollower, renamedPatch, withField } from './editor';
 import { CIRCUIT_DRUM_NOTES } from './face';

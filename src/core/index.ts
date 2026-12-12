@@ -23,7 +23,7 @@ export * from './audio/atlas';
 export * from './audio/arrangements';
 export * from './cells/effect';
 export * from './cells/samples';
-export * from './circuit/patch';
+export * from './engines/circuit/patch';
 export * from './circuit/pack';
 export * from './circuit/project';
 export * from './circuit/card';

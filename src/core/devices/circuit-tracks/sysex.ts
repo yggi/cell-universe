@@ -19,7 +19,7 @@
  * `F0 00 20 29 01 64 01 <pack> 00 <slot 0–127> 00 <340> F7`. docs/devices.md keeps them.
  */
 import type { Link } from '../sdk';
-import { NOVATION, patchSysex, PATCH_BYTES } from '../../circuit/patch';
+import { NOVATION, patchSysex, PATCH_BYTES } from '../../engines/circuit';
 
 const HEADER = NOVATION;
 const fromTracks = (b: ArrayLike<number>) => HEADER.every((x, i) => b[i] === x);

@@ -7,7 +7,8 @@
 import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { isItem, isWav, linked, slotted, type BundlePage, type ItemPage, type Library, type LibraryPage } from '../format/library';
-import { CIRCUIT_ENGINE, PROJECT_FORMAT, SLOTS, sampleTimeWarnings } from '../circuit/pack';
+import { PROJECT_FORMAT, SLOTS, sampleTimeWarnings } from '../circuit/pack';
+import { CIRCUIT_ENGINE } from '../engines/circuit';
 import { slug, type LibraryFile } from '../format/names';
 
 export type SlotKind = keyof typeof SLOTS;

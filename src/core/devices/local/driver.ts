@@ -5,7 +5,7 @@
  * (decision 046) folded into it as its ports, so a setup draws one computer and no soundcard wired to it by USB. What it
  * knows is this machine's, kept in this browser.
  */
-import { BROWSER_SYNTH_ENGINE, CELLS_ENGINE, inp, jack, outp, stackOf, type Driver, type Hardware, type Host, type Jack, type Layer } from '../sdk';
+import { BROWSER_SYNTH_ENGINE, CELLS_ENGINE, implementsEngine, inp, jack, outp, stackOf, type Driver, type Hardware, type Host, type Jack, type Layer } from '../sdk';
 
 /** The computer the app runs on: what reaches it over USB, both ways, and nothing passed through it. */
 export const COMPUTER_JACKS: readonly Jack[] = [
@@ -93,16 +93,9 @@ export const LOCAL_LAYERS: readonly Layer[] = [
       },
     },
   },
-  {
-    id: 'engines',
-    capability: {
-      what: 'Plays the instruments of cells and its own synth, rendered here and heard on its output',
-      tier: 'read',
-      standing: 'done',
-      via: 'its engines as packages (decision 149): cells in its worker, the browser’s synth by Web Audio',
-    },
-    gives: { engines: [CELLS_ENGINE.id, BROWSER_SYNTH_ENGINE.id] },
-  },
+  // the engines it implements (decision 155), each a layer: the code that renders its voices here
+  implementsEngine(CELLS_ENGINE),
+  implementsEngine(BROWSER_SYNTH_ENGINE),
   {
     id: 'takes',
     capability: { what: 'Records takes from its inputs', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'getUserMedia and the recorder worker (decision 024)' },

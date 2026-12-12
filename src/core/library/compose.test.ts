@@ -4,7 +4,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { packPages, readPack, writePack } from '../circuit/pack';
 import { type LibraryFile } from '../format/names';
-import { readPatchSysex } from '../circuit/patch';
+import { readPatchSysex } from '../engines/circuit';
 import { readEntry, readLibrary, FORMAT, type BundlePage } from '../format/library';
 import { render, CIRCUIT_TRACKS } from '../audio/render';
 import { signal } from '../audio/signals';

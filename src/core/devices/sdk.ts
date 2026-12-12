@@ -20,7 +20,7 @@ export * from './releases';
 // its firmware lines and the root they start from, MIDI 1.0 (decisions 077, 081 and 126)
 export * from './firmware';
 export * from './layers';
-export * from './engines';
+export * from '../engines';
 // this computer's browser, as core words it (decision 078)
 export { HOST_APIS, HOST_WORDS, hostFacts, unmet, type Host, type HostApi } from './host';
 export { MIDI_1_0, namedIdentity } from './generic';
