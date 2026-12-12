@@ -40,7 +40,6 @@ import {
   INQUIRY,
   isIdentityReply,
   isSlot,
-  mergePlacements,
   MIDI_1_0,
   readIdentity,
   slotName,
@@ -50,11 +49,11 @@ import {
   type Firmware,
   type Hardware,
   type Held,
-  type Kept,
   type Link,
   type PadHeld,
   type PadsRead,
-  type Placement,
+  pullSlots,
+  slotPlacements,
   type ReadOptions,
   type SampleStore,
 } from '../sdk';
@@ -174,54 +173,35 @@ export async function readSounds(session: Session, facts: readonly Fact[], optio
   }
   if (unread.length) problems.push(`no metadata for slot${unread.length === 1 ? '' : 's'} ${unread.join(', ')}`);
 
-  const kept = new Map((options.kept ?? []).map((k) => [k.slot, k]));
-  const unchanged = (s: Named): Kept | undefined => {
-    const k = kept.get(ep133Slot(s.node));
-    const frames = Math.floor(s.size / (2 * s.channels));
-    if (k?.crc !== undefined && s.crc !== undefined) return k.crc === s.crc && (k.channels ?? 1) === s.channels ? k : undefined;
-    return k && k.name === s.name && k.frames === frames && (k.channels ?? 1) === s.channels && (k.bits ?? 16) === 16 ? k : undefined;
-  };
-
-  const held: Held[] = [];
-  if (options.download) {
-    const toPull = named.filter((s) => !unchanged(s));
-    for (const [i, s] of toPull.entries()) {
-      if (signal?.aborted) break;
-      const slot = ep133Slot(s.node);
-      onProgress?.({ phase: 'pulling', done: i, total: toPull.length, current: label(s.node, s.name) });
-      // a file is never opened without a clean STAT of its node first (ep133-sysex SAFETY.md, rule 2)
-      const st = await session.request((rid) => stat(rid, nodeId(s.node)));
-      const node = st.parsed?.status === 0 ? parseStat(st.parsed.payload) : null;
-      if (!node || node.node !== s.node || node.isDir) {
-        problems.push(`slot ${slot}: no clean STAT of its node, so it is not opened`);
-        continue;
-      }
-      const audio = await downloadSlot(session, s.node, signal ? { signal } : {});
-      if (!audio.complete) {
-        problems.push(`slot ${slot}: ${audio.note ?? 'not pulled whole'}`);
-        continue;
-      }
-      held.push({
-        slot,
-        name: s.name ?? `Sound ${slot}`,
-        kind: 'recording',
-        audio: { rate: s.rate, channels: s.channels, bits: 16, frames: Math.floor(audio.bytes.length / (2 * s.channels)) },
-        format: 'wav',
-        ext: 'wav',
-        bytes: toWav(audio.bytes, s.rate, s.channels),
-      });
-      onProgress?.({ phase: 'pulling', done: i + 1, total: toPull.length, current: label(s.node, s.name) });
-    }
-  }
+  const listed = named.map((s) => ({ ...s, slot: ep133Slot(s.node), frames: Math.floor(s.size / (2 * s.channels)), bits: 16 }));
+  const pulled = options.download
+    ? await pullSlots(listed, options, async (s) => {
+        // a file is never opened without a clean STAT of its node first (ep133-sysex SAFETY.md, rule 2)
+        const st = await session.request((rid) => stat(rid, nodeId(s.node)));
+        const node = st.parsed?.status === 0 ? parseStat(st.parsed.payload) : null;
+        if (!node || node.node !== s.node || node.isDir) return 'no clean STAT of its node, so it is not opened';
+        const audio = await downloadSlot(session, s.node, signal ? { signal } : {});
+        if (!audio.complete) return audio.note ?? 'not pulled whole';
+        return {
+          slot: s.slot,
+          name: s.name ?? `Sound ${s.slot}`,
+          kind: 'recording',
+          audio: { rate: s.rate, channels: s.channels, bits: 16, frames: Math.floor(audio.bytes.length / (2 * s.channels)) },
+          format: 'wav',
+          ext: 'wav',
+          bytes: toWav(audio.bytes, s.rate, s.channels),
+        } satisfies Held;
+      })
+    : { held: [], problems: [] };
+  const held = pulled.held;
+  problems.push(...pulled.problems);
   if (signal?.aborted) problems.push(`stopped when asked: ${named.length} of ${toName.length} slots named, ${held.length} pulled`);
 
-  const byNode = new Map(named.map((s) => [s.node, s]));
-  const read: Placement[] = entries.map((e) => {
-    const s = byNode.get(e.node);
-    const k = s && unchanged(s);
-    return { slot: ep133Slot(e.node), ...(s?.name ? { name: s.name } : {}), ...(k ? { item: k.item } : {}), ...(s?.crc ? { crc: s.crc } : {}) };
-  });
-  const placements = only ? mergePlacements(read, only, options.placed ?? []) : read;
+  const byNode = new Map(listed.map((s) => [s.node, s]));
+  const placements = slotPlacements(
+    entries.map((e) => byNode.get(e.node) ?? { slot: ep133Slot(e.node) }),
+    options,
+  );
   return { facts: out, held, placements, problems, ...(firmware ? { firmware } : {}) };
 }
 

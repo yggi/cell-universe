@@ -105,6 +105,7 @@ describe('what the providers offer where', () => {
       'device',
       'play',
       'ct-synths',
+      'samples',
       'for-it',
       'documents',
       'sample-routes',
@@ -114,7 +115,7 @@ describe('what the providers offer where', () => {
       'firmware',
       'controls',
     ]);
-    expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths']);
+    expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths', 'samples']);
     expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
     expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw
     expect(ids(blocksHere(page('cells/hum')))).toEqual(['cells-page']);

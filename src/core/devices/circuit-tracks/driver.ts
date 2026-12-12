@@ -10,7 +10,8 @@
 import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from './sound';
 import { CIRCUIT_TRACKS_CLOCK, CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './clock';
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_MIX, CIRCUIT_TRACKS_THROUGH } from './jacks';
-import { foldFirmware, MIDI_1_0, type DeviceState, type Driver, type Firmware, type Hardware, type Held, type Link } from '../sdk';
+import { foldFirmware, MIDI_1_0, type DeviceState, type Driver, type Firmware, type Hardware, type Held, type Link, type ReadOptions } from '../sdk';
+import { CIRCUIT_TRACKS_SAMPLES, readCircuitSamples } from './samples';
 import { readPatchSysex } from '../../circuit/patch';
 import { CIRCUIT_ENGINE, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
@@ -18,7 +19,8 @@ import { currentPatch, currentPatches } from './sysex';
 import { circuitTracksModel } from './model';
 import { CIRCUIT_TRACKS_PADS } from './face';
 
-export async function readCircuitTracks(link: Link): Promise<DeviceState> {
+/** Synth 1's and 2's current patches; with `samples`, the loaded pack's samples too (`samples.ts`). */
+export async function readCircuitTracks(link: Link, options: ReadOptions = {}): Promise<DeviceState> {
   const held: Held[] = [];
   const read = await currentPatches(link);
   const problems = [...read.problems];
@@ -28,7 +30,15 @@ export async function readCircuitTracks(link: Link): Promise<DeviceState> {
     if ('problem' in patch) problems.push(`synth ${synth + 1}: ${patch.problem}`);
     else held.push(heldPatch(synth as 0 | 1, reply, patch.name, patch.category, patch.genre));
   });
-  return { facts: [], held, placements: held.map((h) => ({ slot: h.slot, name: h.name })), problems };
+  const patches = held.map((h) => ({ slot: h.slot, name: h.name }));
+  if (!options.samples) return { facts: [], held, placements: patches, problems };
+  const samples = await readCircuitSamples(link, options);
+  return {
+    facts: samples.facts,
+    held: [...held, ...samples.held],
+    placements: [...patches, ...samples.placements],
+    problems: [...problems, ...samples.problems],
+  };
 }
 
 /** A synth's patch as something the device holds, to be kept: its slot `synth-1` or `synth-2`, its 350-byte message. */
@@ -159,11 +169,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
       capability: { what: 'Packs read into the library', tier: 'read', standing: 'done', via: '.circuittrackspack files' },
       gives: {
         engines: ['circuit'],
-        samples: {
-          slots: { first: 1, last: 64, digits: 2 },
-          pull: { via: 'file', how: 'a .circuittrackspack read into the library, its 64 samples each a recording (decision 009)', standing: 'done' },
-          send: { via: 'file', how: 'a pack composed here, every sample rendered at 48 kHz, sent with Novation Components (decision 009)', standing: 'done' },
-        },
+        samples: CIRCUIT_TRACKS_SAMPLES,
       },
     },
     {
@@ -210,8 +216,15 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
       gives: { tools: [{ id: 'patch-editor', label: 'Patch editor', group: 'edit', icon: 'edit', roles: ['synthesizer'], hint: 'the synth chosen, every parameter' }] },
     },
     {
-      id: 'slots-listed',
-      capability: { what: "The pack's slots listed", tier: 'replay', standing: 'planned', needs: ['midi'], via: "Components' file session, as namirsab recorded it" },
+      id: 'samples-read',
+      capability: {
+        what: "The loaded pack's samples listed and pulled over USB, a file session opened and closed around them",
+        tier: 'read',
+        standing: 'done',
+        needs: ['midi'],
+        via: 'the file protocol Components speaks, as Circuit Hacks reads it (Ghillermo/CIRCUIT-HACKS-RC @ a8be982), taken as its source by the owner (2026-12-12)',
+        issue: '#5',
+      },
       gives: {},
     },
     {
