@@ -224,7 +224,10 @@
     border-bottom: 1px solid var(--line);
   }
   table.edit input[type='number'] {
-    width: 4.5rem;
+    width: 4rem;
+  }
+  table.edit td:nth-child(4) select {
+    max-width: 10rem;
   }
   table.edit select {
     max-width: 16rem;
