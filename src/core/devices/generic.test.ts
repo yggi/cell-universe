@@ -52,8 +52,8 @@ describe('a device is its hardware plus the firmware it runs (decision 077)', ()
     const driver = foldFirmware(hardware, v2);
     expect(driver.firmware).toEqual({ id: 'stock@2', line: 'stock', version: '2', chain: ['stock@1', 'stock@2'], features: ['a', 'b', 'd'] });
     expect(driver.capabilities.map((c) => c.what)).toEqual(['a', 'b', 'd']);
-    // a later feature's gift over an earlier one's
-    expect(driver.engines).toEqual(['d']);
+    // engines gathered from every feature it has, each once (`MERGE`)
+    expect(driver.engines).toEqual(['a', 'b', 'd']);
     expect(driver.id).toBe('box');
   });
 

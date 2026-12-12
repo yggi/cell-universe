@@ -6,15 +6,17 @@
  * knows is this machine's, kept in this browser.
  */
 import type { Driver } from './driver';
+import type { Hardware } from './firmware';
 import type { Host } from './host';
 import { COMPUTER_JACKS } from './jacks';
+import { stackOf, type Layer } from './layers';
 
-export const LOCAL_DRIVER: Driver = {
+/** What no layer changes: the computer as a box, always here, its jacks its USB sockets and its own interfaces' places. */
+const LOCAL_HARDWARE: Hardware = {
   id: 'local',
   name: 'This computer',
   maker: 'Local',
   title: 'This computer',
-  engines: [],
   recovery: 'none needed: nothing is written to it but the library, which is the app’s own',
   ports: [],
   jacks: COMPUTER_JACKS,
@@ -29,24 +31,55 @@ export const LOCAL_DRIVER: Driver = {
     ],
     seen: 'a computer, any',
   },
-  capabilities: [
-    { what: 'Its own audio interfaces as its ports', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'the soundcard’s device pages folded into it (cell-universe#80)' },
-    {
+};
+
+/**
+ * What this computer does, a layer each (decision 149): its own interfaces as ports, playing on the output
+ * chosen, saying who chooses it, recording takes. Each says what it does and gives nothing yet: the clock, the keys, the
+ * recorder and the engines it hosts are the app's still, each a layer of its own as it moves here.
+ */
+export const LOCAL_LAYERS: readonly Layer[] = [
+  {
+    id: 'interfaces',
+    capability: {
+      what: 'Its own audio interfaces as its ports',
+      tier: 'read',
+      standing: 'done',
+      needs: ['audio-in'],
+      via: 'the soundcard’s device pages folded into it (cell-universe#80)',
+    },
+    gives: {},
+  },
+  {
+    id: 'output',
+    capability: {
       what: 'Plays what the app plays, on the output chosen in this browser',
       tier: 'read',
       standing: 'done',
       needs: ['audio-out-choice'],
       via: 'Web Audio, AudioContext.setSinkId (decision 046)',
     },
-    {
+    gives: {},
+  },
+  {
+    id: 'output-routing',
+    requires: ['output'],
+    capability: {
       what: 'Says who chooses its output, the app or the system, and which devices online may be playing it',
       tier: 'read',
       standing: 'done',
       via: 'the outputs the browser lists, and the drivers’ USB jacks (decision 046)',
     },
-    { what: 'Records takes from its inputs', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'getUserMedia and the recorder worker (decision 024)' },
-  ],
-};
+    gives: {},
+  },
+  {
+    id: 'takes',
+    capability: { what: 'Records takes from its inputs', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'getUserMedia and the recorder worker (decision 024)' },
+    gives: {},
+  },
+];
+
+export const LOCAL_DRIVER: Driver = stackOf(LOCAL_HARDWARE, LOCAL_LAYERS);
 
 /** Whether a device is one of this computer's own audio interfaces: its driver claims only what no other driver does (the soundcard). */
 export const isOwnInterface = (driver: Driver | undefined): boolean => !!driver?.fallback;
