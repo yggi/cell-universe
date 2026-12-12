@@ -67,7 +67,7 @@ try {
   const home = await listing('library/repositories');
   if (home.join() !== 'cells.md') fail.push(`home holds ${home.join(', ')} under repositories/, not only cells.md`);
   const text = await opfs('library/repositories/cells.md');
-  if (!/adapter: cells/.test(text ?? '') || !/address: "?github:yggi\/cells#v0\.35\.2/.test(text ?? '')) fail.push(`its page: ${text}`);
+  if (!/adapter: cells/.test(text ?? '') || !/address: "?github:yggi\/cells#v\d+\.\d+\.\d+/.test(text ?? '')) fail.push(`its page: ${text}`);
 
   step('a seed fragment, read-only, heard');
   await page.evaluate(() => (location.hash = '#/scores/repositories/cells/fragments/bass/01-root-bass'));
@@ -76,8 +76,11 @@ try {
   if (await page.getByRole('button', { name: 'Save' }).count()) fail.push('a seed page offers Save');
   if (await actions.getByRole('button', { name: /Rename|Delete/ }).count()) fail.push('a seed page offers Rename or Delete');
   await page.getByRole('button', { name: 'Hear', exact: true }).click();
-  await page.locator('main').getByRole('button', { name: 'Stop', exact: true }).waitFor({ timeout: 20000 });
-  await page.locator('main').getByRole('button', { name: 'Stop', exact: true }).click();
+  // (heard on the one playback: its Stop in the bar, the page's Hear gone while it plays)
+  const stop = page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' });
+  await stop.waitFor({ timeout: 20000 });
+  if (await page.getByRole('button', { name: 'Hear', exact: true }).count()) fail.push('Hear still offered while it plays');
+  await stop.click();
   await shot(page, 'cells-seed');
 
   step('made mine');

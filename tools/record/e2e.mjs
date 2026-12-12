@@ -317,8 +317,9 @@ try {
   await page.getByLabel('Resample to').selectOption('46875');
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.locator('h1', { hasText: 'at 46.875 kHz' }).waitFor({ timeout: 15000 });
-  const readout = (await page.locator('.readout').first().textContent()).replace(/\s+/g, ' ');
-  if (!/46875 Hz/.test(readout) || !/32-bit/.test(readout)) fail.push(`the resample reads ${readout}`);
+  // (what its file is, said once in the page's head, #229)
+  const readout = (await page.locator('.line').filter({ hasText: /kHz/ }).first().textContent()).replace(/\s+/g, ' ');
+  if (!/46\.8[78] kHz/.test(readout) || !/32-bit/.test(readout)) fail.push(`the resample reads ${readout}`);
   step(`resampled: ${readout.trim()}`);
 } catch (e) {
   fail.push(String(e));

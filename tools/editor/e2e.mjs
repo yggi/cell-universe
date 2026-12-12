@@ -171,6 +171,8 @@ try {
   await page.getByRole('button', { name: 'Low-pass' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   check(await page.getByRole('slider', { name: 'Low-pass' }).isVisible(), 'the low-pass a step on the card, with its slider');
+  // (the card drawn again once Done closes its More: its play waited for before it is hooked)
+  await hear.waitFor({ timeout: 10000 });
   const playheadAt = page.evaluate(
     () =>
       new Promise((resolve) => {

@@ -85,7 +85,9 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
   // (the worklet says which player frame it played at which of the context's: the piece's first frame is then known)
   const rate = shell.sampleRate;
   let startFrame: number | null = null;
-  for (let i = 0; i < 200 && startFrame === null; i++) {
+  // (its worklet's first report, given 5 s: a worklet starts slowly on a loaded machine, cell-universe#257)
+  const until = performance.now() + 5000;
+  while (startFrame === null && performance.now() < until) {
     const clock = (await shell.stats()).clock;
     if (clock && clock.frame > 0) startFrame = clock.context - clock.frame;
     else await new Promise((r) => setTimeout(r, 5));

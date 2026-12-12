@@ -1261,7 +1261,7 @@
           <Spectrograph take={take!} playhead={headAt} {view} look={pictures.look} colour={pictures.byPitch ? 'pitch' : 'ramp'} label="{page.title}'s spectrogram" />
         </div>
       {:else if under === 'scalogram'}
-        <div class="peek-graph"><Scalogram take={take!} playhead={headAt} {view} look={pictures.look} label="{page.title}'s scalogram" /></div>
+        <div class="peek-graph"><Scalogram take={take!} playhead={headAt} bind:view look={pictures.look} label="{page.title}'s scalogram" /></div>
       {/if}
     {/snippet}
     <div class="small-row cell-ui-row">
