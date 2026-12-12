@@ -4,7 +4,7 @@
 //   node tools/e2e.mjs clock seed      the runs whose path names one of these
 // The local stack's (it needs nix-shell and SilverBullet) and the mockups' pictures (they write docs/) are left out.
 import { spawn } from 'node:child_process';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const LIMIT_S = Number(process.env.E2E_LIMIT_S ?? 240);
@@ -20,12 +20,40 @@ for (const area of readdirSync('tools', { withFileTypes: true })
 const wanted = process.argv.slice(2);
 const chosen = runs.filter((r) => !SKIP.has(r) && existsSync(r) && (!wanted.length || wanted.some((w) => r.includes(w))));
 
+// What a run left running (its Vite, detached, after a crash or a kill), found by the mark its environment carries and
+// ended, so the next run's Vite isn't refused by the one before (Vite's lock on the project, cell-universe#257). Linux's /proc.
+// (Vite asks whether the one before is alive by its pid, so each is waited for till it is gone, up to 3 s)
+async function endLeftOf(mark) {
+  if (!existsSync('/proc')) return;
+  const left = [];
+  for (const pid of readdirSync('/proc').filter((d) => /^\d+$/.test(d))) {
+    try {
+      if (readFileSync(`/proc/${pid}/environ`, 'latin1').split('\0').includes(`E2E_RUN=${mark}`)) {
+        process.kill(Number(pid), 'SIGKILL');
+        left.push(Number(pid));
+      }
+    } catch {
+      // (gone already, or not ours to read)
+    }
+  }
+  const alive = (pid) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const until = performance.now() + 3000; left.some(alive) && performance.now() < until;) await new Promise((r) => setTimeout(r, 50));
+}
+
 const results = [];
 for (const run of chosen) {
   const start = performance.now();
   const ok = await new Promise((resolve) => {
     let out = '';
-    const child = spawn('node', [run], { env: { ...process.env, NO_COLOR: '1' } });
+    const mark = `${process.pid}-${results.length}`;
+    const child = spawn('node', [run], { env: { ...process.env, NO_COLOR: '1', E2E_RUN: mark } });
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
     const timer = setTimeout(() => {
@@ -35,7 +63,8 @@ for (const run of chosen) {
     // (on its exit, not its pipes' close: a Vite it started, detached, outlives a kill and holds them open, cell-universe#257)
     child.on('exit', (code) => {
       clearTimeout(timer);
-      setTimeout(() => {
+      setTimeout(async () => {
+        await endLeftOf(mark);
         child.stdout.destroy();
         child.stderr.destroy();
         if (code !== 0) process.stdout.write(`\n── ${run} FAILED\n${out.split('\n').slice(-40).join('\n')}\n`);
