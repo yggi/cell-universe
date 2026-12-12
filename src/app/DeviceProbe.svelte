@@ -34,6 +34,8 @@
   import { dbSaid } from '../ui/levels';
   import Delta from '../ui/Delta.svelte';
 
+  /** `embedded`: drawn on its device's Manage › Probe (decision 147), under the device's own head. */
+  let { embedded = false }: { embedded?: boolean } = $props();
   const page = $derived.by(() => {
     const p = route.page ? session.library?.pages.get(route.page) : undefined;
     return p?.kind === 'device' ? (p as DevicePage) : undefined;
@@ -124,12 +126,12 @@
   }
 </script>
 
-<ViewHead
-  title="Device probe"
-  about="One device asked who it is, played or played through, its programs switched and its CCs swept, every input listened to: kept as its profile, and verified against it."
->
-  {#if page}of <a href={hrefOf('devices', page.name)}>{page.title}</a>{:else}<span class="soft">choose a device</span>{/if}
-</ViewHead>
+{#if !embedded}<ViewHead
+    title="Device probe"
+    about="One device asked who it is, played or played through, its programs switched and its CCs swept, every input listened to: kept as its profile, and verified against it."
+  >
+    {#if page}of <a href={hrefOf('devices', page.name)}>{page.title}</a>{:else}<span class="soft">choose a device</span>{/if}
+  </ViewHead>{/if}
 
 {#if !page}
   {#if list.length}

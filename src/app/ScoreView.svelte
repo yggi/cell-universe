@@ -6,7 +6,9 @@
   import { Roll } from '@yggi/cell-ui/widgets';
   import Expand from '../ui/Expand.svelte';
   import { onDestroy } from 'svelte';
-  import { bpm, isDrumScore, readMidi, scorePartsOf, type ItemPage, type Performance } from '../core';
+  import type { RollPick } from '@yggi/cell-ui/widgets';
+  import { bpm, isDrumScore, stepAt, readMidi, scorePartsOf, withNote, withNotes, withoutNote, type ItemPage, type NoteToWrite, type Performance } from '../core';
+  import { saveScore, savedInPlace } from './score-save';
   import { hold, timed } from './player';
   import { pictures } from './pictures.svelte';
   import { playback } from './playback.svelte';
@@ -58,17 +60,62 @@
   let view = $state<[number, number] | undefined>();
   let rows = $state<[number, number] | undefined>();
   $effect(() => {
-    // a new score, a new tempo: shown whole again
-    void duration;
+    // a new score, a new tempo: shown whole again (a note edited keeps the view)
+    void saved;
+    void tempo;
     view = undefined;
     rows = undefined;
   });
 
   const playing = $derived(playback.playing(key));
+  // its notes edited on the large roll (#235 item 3), beyond drums, whose steps are their grid's (decision 118): a tap
+  // on a note takes it away, a tap beside one adds one on the sixteenth it falls in in the part chosen, as long as chosen;
+  // kept, heard and played as the steps' changes are, till saved or reverted
+  const editable = $derived(!drums && !('problem' in saved));
+  let editing = $state(false);
+  let part = $state(0);
+  let sixteenths = $state(2);
+  const changed = $derived(edited?.of === content);
+  const current = $derived(changed ? edited!.bytes : bytes);
+  function edit(next: readonly NoteToWrite[]) {
+    const out = withNotes(current, next);
+    if ('problem' in out) return;
+    if (contentOf(out) === content) stepEdits.delete(key);
+    else stepEdits.set(key, { of: content, bytes: out });
+  }
+  function pickToEdit(p: RollPick) {
+    if ('problem' in file) return;
+    if (p.index >= 0 && p.note) return edit(withoutNote(file.notes, p.index));
+    const into = parts[Math.min(part, parts.length - 1)] ?? { track: file.tracks.length > 1 ? 1 : 0, channel: 0 };
+    const k = into.channel === 9 ? p.pitch : p.pitch - by;
+    if (k < 0 || k > 127) return;
+    const tick = stepAt(file, p.time, tempo, swingAmount);
+    edit(withNote(file.notes, { track: into.track, channel: into.channel, key: k, velocity: 100, tick, ticks: (sixteenths * file.ppq) / 4 }));
+    press(p.pitch, 100);
+    setTimeout(() => release(p.pitch), 200);
+  }
+  function revertNotes() {
+    stepEdits.delete(key);
+  }
+  function saveNotes() {
+    const p = page;
+    if (!p || !changed) return;
+    const by = key;
+    const was = edited!;
+    saveScore({
+      page: p,
+      bytes: was.bytes,
+      what: 'its notes',
+      copy: { dir: 'scores', title: `${p.title}, my edit`, about: `[[${p.name}]] with its notes edited.`, tags: [...p.tags] },
+      done: () => stepEdits.get(by) === was && stepEdits.delete(by),
+    });
+  }
+
   // where Play starts it (decision 143): a tap on the large roll's time, away from a note; shown while it rests
   let from = $state(0);
   $effect(() => {
-    void duration;
+    void saved;
+    void tempo;
     from = 0;
   });
   let playhead = $state<number | undefined>();
@@ -102,6 +149,36 @@
   const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`;
 </script>
 
+{#snippet tools()}
+  <span class="tools" role="group" aria-label="Its notes">
+    {#if !('problem' in file) && notes.length}<button
+        type="button"
+        class="ghost small"
+        aria-pressed={editing}
+        title={editing ? 'Taps hear and play from the roll again' : 'Tap a note to take it away, or beside one to add one'}
+        onclick={() => (editing = !editing)}
+      >
+        Edit notes
+      </button>{/if}
+    {#if editing}
+      {#if parts.length > 1}<label class="soft">
+          Into <select aria-label="The part a note is added to" bind:value={part}>
+            {#each parts as p, i (p.id)}<option value={i}>{p.label}</option>{/each}
+          </select>
+        </label>{/if}
+      <label class="soft">
+        Length <select aria-label="An added note's length" bind:value={sixteenths}>
+          {#each [[1, '1/16'], [2, '1/8'], [4, '1/4'], [8, '1/2'], [16, '1']] as [n, l] (n)}<option value={n}>{l}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    {#if changed && page}
+      <button type="button" class="small" onclick={saveNotes}>{savedInPlace(page) ? 'Save notes' : 'Save as a score of my own'}</button>
+      <button type="button" class="ghost small" onclick={revertNotes}>Revert</button>
+    {/if}
+  </span>
+{/snippet}
+
 {#if 'problem' in file}
   <p class="warn">{file.problem}</p>
 {:else}
@@ -123,14 +200,19 @@
             onpress={press}
             onrelease={release}
             onpick={(p) =>
-              p.note
-                ? (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250))
-                : (from = Math.max(0, Math.min(p.time, duration)))}
+              editing
+                ? pickToEdit(p)
+                : p.note
+                  ? (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250))
+                  : (from = Math.max(0, Math.min(p.time, duration)))}
             look={pictures.look}
             {colour}
             label="The score's notes"
           />
         </div>
+      {/snippet}
+      {#snippet head()}
+        {#if editable}{@render tools()}{/if}
       {/snippet}
     </Expand>
   {/if}
@@ -155,6 +237,7 @@
       </button>{/if}
     <a class="tune" href="#/settings/pictures" title="How pictures look" aria-label="The pictures' settings"><Icon name="settings" /></a>
   </p>
+  {#if editable && changed && page}{@render tools()}{/if}
   {#if drums && !('problem' in saved)}
     {#key content}<StepGrid
         {file}
@@ -190,6 +273,12 @@
   }
   .warn {
     color: var(--warn);
+  }
+  .tools {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
   }
   .tune {
     display: inline-flex;

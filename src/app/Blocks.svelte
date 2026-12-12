@@ -11,9 +11,31 @@
     side = undefined,
     only = undefined,
     panels = false,
-  }: { subject: Subject; compact?: boolean; side?: Side | null; only?: string; panels?: boolean } = $props();
-  const all = $derived(blocksHere(subject, compact));
-  const blocks = $derived(only !== undefined ? all.filter((b) => b.id === only) : side === null ? all.filter((b) => !b.side) : side ? all.filter((b) => b.side === side) : all);
+    ids = undefined,
+    skip = [],
+  }: {
+    subject: Subject;
+    compact?: boolean;
+    side?: Side | null;
+    only?: string;
+    panels?: boolean;
+    /** These blocks alone, in their order (a device's Edit › Samples, decision 147). */
+    ids?: readonly string[];
+    /** These left out (those Edit › General leaves to Samples). */
+    skip?: readonly string[];
+  } = $props();
+  const all = $derived(blocksHere(subject, compact).filter((b) => !skip.includes(b.id)));
+  const blocks = $derived(
+    only !== undefined
+      ? all.filter((b) => b.id === only)
+      : ids
+        ? all.filter((b) => ids.includes(b.id))
+        : side === null
+          ? all.filter((b) => !b.side)
+          : side
+            ? all.filter((b) => b.side === side)
+            : all,
+  );
   const propsOf = (b: AnyBlock) => (b.props ? (b.props as (s: Subject, c: boolean) => Record<string, unknown>)(subject, compact) : { subject, compact });
   const textOf = (b: AnyBlock) => (typeof b.text === 'function' ? (b.text as (s: Subject) => string)(subject) : b.text);
 </script>

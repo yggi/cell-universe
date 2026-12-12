@@ -73,8 +73,7 @@ export const deviceProvider: Provider = {
     }),
     action({
       id: 'record-from',
-      roles: ['interface', 'recorder'],
-      do: 'edit',
+      // offered on its Use › Record (decision 147), and among the page's actions
       on: 'page',
       label: 'Record from it',
       icon: 'record',
