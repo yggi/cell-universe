@@ -31,6 +31,7 @@ import {
 } from '../core';
 import { headFor, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
+import { startAt } from '../core/perform/from';
 import { withPages } from '../core/cells/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { knobMessages } from '../core/perform/device-knobs';
@@ -582,7 +583,12 @@ export async function sendDeviceKnobs(p: Performance, used: readonly AuditionTar
 export const playsLive = (key: string): boolean => live?.key === key;
 
 /** Plays a score as performed, every voice together; settles once it has begun, or throws why not. */
-export async function perform(file: MidiFile, performed: Performance, said: { key: string; title: string; page?: string }, record = false): Promise<void> {
+export async function perform(
+  file: MidiFile,
+  performed: Performance,
+  said: { key: string; title: string; page?: string; /** Seconds into it, as played, where it starts (decision 142). */ from?: number },
+  record = false,
+): Promise<void> {
   const p = followed(file, performed);
   const { out, used, cellsVoices, controls } = await voicesOf(file, p);
   if (!used.length) throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
@@ -609,6 +615,11 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
     const liveVoices = cellsVoices;
     const written = liveVoices.voices.length ? livePiece(file, p, liveVoices, said.title) : null;
     if (written && 'problem' in written) throw new Error(written.problem);
+    // from a point, on its sixteenth (decision 142); a voice on cells' live player starts at the top until cells loads from
+    // a point (yggi/cells#1140), so all of it does
+    const asked = startAt(said.from ?? 0, scoreBpm(file.tempos[0]?.micros, p.tempo));
+    if (asked && written) notify('It plays from the top: a voice of cells starts only there until cells can start a piece partway (yggi/cells#1140).', 'warn');
+    const from = written ? 0 : asked;
     const lap = written ? written.lap : lengthOf(file, p.tempo);
     // a take recorded from before the piece begins, and kept from its first frame (decision 116)
     if (record && !written) throw new Error('Only a performance with a voice of cells records as it plays: render it instead.');
@@ -679,6 +690,7 @@ export async function perform(file: MidiFile, performed: Performance, said: { ke
             },
           }
         : undefined,
+      from,
     );
     piece = null;
     // a device leading: its tempo followed while it plays (decision 106), a part cells renders keeping it where it began

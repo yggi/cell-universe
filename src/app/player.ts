@@ -1,6 +1,7 @@
 // A score played: its notes scheduled a little ahead of time (a lookahead of 300 ms, looked at every 100 ms), through a
 // plain synth in the browser or a MIDI output, at a tempo and a swing the person chooses (decision 012's play freedom),
 // as the app's one playback, looping while it says so (decision 067).
+import { chaseMessages } from '../core/perform/from';
 import { secondsAt, swing, type MidiFile } from '../core';
 import { heardAt, output as audioOutput, type Said } from './audio';
 import { clocks } from './clock.svelte';
@@ -119,7 +120,12 @@ export interface LiveStart {
   close(): void;
 }
 
-export function playParts(parts: readonly Part[], said: Said = {}, lap?: number, recordings: readonly AudioBuffer[] = [], bpm?: number, live?: LiveStart): Playing {
+/**
+ * Parts played: notes and controls on one timeline, in this browser or through outputs, lap after lap while it loops.
+ * From `from` seconds of the score where given (decision 142): what comes before it skipped, its controllers and
+ * programs chased and sent first, the clock's followers sent Song Position and Continue there; the laps after, whole.
+ */
+export function playParts(parts: readonly Part[], said: Said = {}, lap?: number, recordings: readonly AudioBuffer[] = [], bpm?: number, live?: LiveStart, from = 0): Playing {
   // (a part's notes and its controls on one timeline: a control as a note of no length, sent before a note at its second)
   type Due = { readonly n: Note; readonly i: number; readonly c?: readonly number[] };
   const sorted: Due[] = parts
@@ -136,7 +142,10 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   );
   const seconds = lap && lap > 0 ? lap : last;
   let loop = !!said.loop && seconds > 0;
-  let next = 0;
+  // (from a point inside the lap: the first lap from there, the first due at or after it)
+  const start = live || !(from > 0 && from < seconds) ? 0 : from;
+  let next = start ? sorted.findIndex(({ n }) => n.at >= start) : 0;
+  if (next < 0) next = sorted.length;
   let laps = 0;
   const browser = !!live || recordings.length > 0 || parts.some((p) => !p.output && p.notes.length);
   let tp0 = performance.now() + 100;
@@ -166,14 +175,14 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
       src.connect(bus);
       // (a start already past, a live piece having begun: from where it is, so it stays with it)
       const late = Math.max(0, c.currentTime - tc0);
-      src.start(tc0 + late, late);
+      src.start(tc0 + late, start + late);
       sources.push(src);
     }
   }
   // the score's time against the play's (decision 106): `rate` times as written from `anchor` on, moved by `retempo`
-  let anchor = { wall: 0, score: 0 };
+  let anchor = { wall: 0, score: start };
   let rate = 1;
-  let sentTo = 0;
+  let sentTo = start;
   const wallOf = (s: number) => anchor.wall + (s - anchor.score) / rate;
   const scoreAt = (w: number) => anchor.score + (w - anchor.wall) * rate;
   const send = (n: Note, part: number, t: number) => {
@@ -185,7 +194,8 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   };
   // the clock the app leads its followers with (decision 080), while what plays is in musical time: tick 0 at time 0
   const clock = bpm ? clocks.start(bpm, (s) => tp0 + wallOf(s) * 1000) : undefined;
-  let clocked = 0;
+  // (from a point: its first tick not tick 0, so webmidi's ClockOut sends Song Position and Continue before it)
+  let clocked = start;
   // what is due within the lookahead, lap after lap while it loops
   const tick = () => {
     const until = scoreAt(now() + 0.3);
@@ -210,6 +220,12 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   };
   let end: () => void = () => {};
   const ended = new Promise<void>((resolve) => (end = resolve));
+  // what the parts' controls had set by the point it starts from, sent as it starts (decision 142)
+  if (start)
+    for (const p of parts) {
+      if (!p.controlOutput || !p.controls?.length) continue;
+      for (const c of chaseMessages(p.controls, start).chased) p.controlOutput.send([...c.data], tp0 + wallOf(start) * 1000);
+    }
   tick();
   // (each 100 ms: what is due, and its end once its last lap has sounded, after its release)
   const timer = setInterval(() => {

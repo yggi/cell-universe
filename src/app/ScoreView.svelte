@@ -65,9 +65,15 @@
   });
 
   const playing = $derived(playback.playing(key));
+  // where Play starts it (decision 142): a tap on the large roll's time, away from a note; shown while it rests
+  let from = $state(0);
+  $effect(() => {
+    void duration;
+    from = 0;
+  });
   let playhead = $state<number | undefined>();
   $effect(() => {
-    if (!playing) return void (playhead = undefined);
+    if (!playing) return void (playhead = from > 0 ? from : undefined);
     let frame = 0;
     const follow = () => {
       playhead = playback.at();
@@ -93,6 +99,7 @@
   onDestroy(() => held.forEach((off) => off()));
   // (what this view started stops with it)
   onDestroy(() => (playback.playing(key) || playback.preparing === key) && playback.stop());
+  const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`;
 </script>
 
 {#if 'problem' in file}
@@ -115,7 +122,10 @@
             bind:pitches={rows}
             onpress={press}
             onrelease={release}
-            onpick={(p) => p.note && (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250))}
+            onpick={(p) =>
+              p.note
+                ? (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250))
+                : (from = Math.max(0, Math.min(p.time, duration)))}
             look={pictures.look}
             {colour}
             label="The score's notes"
@@ -155,7 +165,11 @@
         of={content}
       />{/key}
   {/if}
-  <Performer {file} {key} {title} {page} {preset} bind:performance={perf} />
+  {#if from > 0}<p class="soft from">
+      Plays from {clockOf(from)}
+      <button type="button" class="ghost small" title="Play it from the top again" onclick={() => (from = 0)}>from the top</button>
+    </p>{/if}
+  <Performer {file} {key} {title} {page} {preset} {from} bind:performance={perf} />
 {/if}
 
 <style>

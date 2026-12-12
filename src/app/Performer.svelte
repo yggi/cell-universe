@@ -72,6 +72,7 @@
     page,
     preset,
     performance = $bindable(),
+    from = 0,
   }: {
     file: MidiFile;
     /** Who plays it, for the one playback. */
@@ -83,6 +84,8 @@
     preset?: ItemPage;
     /** As it stands, for the view around it (the roll's notes moved, its keys on the first voice). */
     performance?: Performance;
+    /** Seconds into it, as played, where Play starts it (decision 142); 0 from the top. */
+    from?: number;
   } = $props();
 
   const parts = $derived(scorePartsOf(file));
@@ -307,7 +310,7 @@
       return;
     }
     try {
-      await perform(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record);
+      await perform(file, perf, { key, title, from, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record);
       recording = record && playsLive(key);
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
@@ -381,6 +384,15 @@
     if (!playback.playing(key)) return;
     const t = setTimeout(() => void play(), 200);
     return () => clearTimeout(t);
+  });
+
+  // its start moved while it plays: played again from there
+  let lastFrom = untrack(() => from);
+  $effect(() => {
+    const f = from;
+    if (f === lastFrom) return;
+    lastFrom = f;
+    if (untrack(() => playback.playing(key))) void play();
   });
 
   // its score changed while it plays (a drum pattern's steps, decision 118): swapped in on its beat where it plays live,
