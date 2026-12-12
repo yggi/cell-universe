@@ -1,18 +1,17 @@
 // The engines as cells pieces (decision 066): each seed processor over each seed score plays what the retired engine
 // played, note for note and tick for tick, but where `DIFFERS` says why not; a case listed there that comes to agree
 // fails, so the list stays what is true.
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { codeShifts, compileSource, pieceMidi, writeMidi as writeCellsMidi } from '@yggi/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { runCellsProcessor } from '../cells/events';
 import { readMidi, type MidiFile } from '../midi/smf';
-import { SEED_PROCESSORS, seedFiles } from '../seed';
+import { SEED_PROCESSORS } from '../seed';
 import { ARPEGGIATOR, EVENT_ENGINES, STEP_SEQUENCER, cellsProcessorPage, cellsRate, engineCells, eventEngineOf, parametersOf } from './processors';
 import { RETIRED_ARPEGGIATOR, RETIRED_STEP_SEQUENCER, runRetired } from './retired';
+import { seedFilesOnce } from '../../../tools/seed-files';
 
-const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const at = (f: MidiFile) => f.notes.map((n) => `${n.key}@${n.tick}`);
 
 /** The seed's pairs whose translation plays otherwise, and why. */
@@ -53,7 +52,7 @@ describe('an engine is a cells piece written from its parameters (decision 066)'
   });
 
   it('plays the seed’s scores as the retired engine did', async () => {
-    const files = await seedFiles(sha256);
+    const files = await seedFilesOnce();
     const scores = files.filter(
       (f) => f.path.startsWith('scores/seed/') && f.path.endsWith('.mid') && !f.path.includes('drums') && !f.path.includes('band') && !f.path.includes('/pieces/'),
     );

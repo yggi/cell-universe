@@ -80,7 +80,7 @@ try {
     .waitFor({ timeout: 10000 });
   await detail.getByText(/^bass$/).waitFor({ timeout: 10000 });
   await detail.locator('ol.near li').first().waitFor({ timeout: 10000 });
-  const near = await detail.locator('ol.near li').allTextContents();
+  const near = (await detail.locator('ol.near li').allTextContents()).map((n) => n.trim());
   console.log(`its neighbours: ${near.slice(0, 3).join(' · ')}`);
   if (!near[0]?.startsWith('root_bass')) fail.push(`root_bass isn't my_bass's nearest: ${near.join(', ')}`);
   // unfiled, its nearest were a form, drums and a cadence (period, synth_pop_drums, authentic_cadence): its facet now keeps them out
@@ -90,7 +90,8 @@ try {
   step('hearing it, twice: the first starts the page’s audio, the second is cells alone');
   for (const time of ['first', 'second']) {
     t0 = await now();
-    await detail.getByRole('button', { name: /Hear/ }).click();
+    // the page's own Hear ("Hear 8 s"), not a neighbour's ("Hear root_bass")
+    await detail.getByRole('button', { name: /^Hear \d/ }).click();
     await detail.getByRole('button', { name: /Stop/ }).waitFor({ timeout: 20000 });
     if (time === 'second') await longSince(t0, 'cells rendered a fragment');
     await detail.getByRole('button', { name: /Stop/ }).click();

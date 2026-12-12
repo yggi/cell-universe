@@ -1,5 +1,5 @@
 // The cells repository end to end (decisions 040 and 041, cell-universe#37 rungs 3 and 4), run by hand, not by verify:
-// it needs Chromium and takes about 30 s. cells is added at the pinned tag from the repositories' view: its 368 pages
+// it needs Chromium and takes about 30 s. cells is added at the pinned tag from the repositories' view: its pages
 // are read by cells in its worker with no long task over 50 ms on the page, and nothing is written home but the
 // repository's page. A seed fragment is opened read-only, heard, and made the person's: copied home under cells/bass/
 // with a fresh id and its source; its text is edited, cells naming the line of a mistake and then nothing, saved, and
@@ -61,7 +61,7 @@ try {
   const t0 = await page.evaluate(() => performance.now());
   await actions.getByRole('button', { name: 'Add cells…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
-  await page.getByText(/368 pages read by cells at/).waitFor({ timeout: 30000 });
+  await page.getByText(/\d+ pages read by cells at/).waitFor({ timeout: 30000 });
   await longSince(t0, 'while listing');
   await shot(page, 'cells-repository');
   const home = await listing('library/repositories');

@@ -1,15 +1,13 @@
 // What cells (at the pinned tag) can express of the seed's processors and instruments, and what it can't: each claim of
 // docs/cells-processors.md run, so a new tag of cells that closes a gap fails here and says so.
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { cellsFromMidi, codeShifts, compileSource, pieceMidi, readMidi as readCellsMidi, writeMidi } from '@yggi/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { readMidi, writeMidi as writeSmf } from '../midi/smf';
-import { seedFiles } from '../seed';
+import { seedFilesOnce } from '../../../tools/seed-files';
 
 const resolve = resolverOf(EMPTY_LAYER);
-const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
 /** A text's errors, or the keys of its first notes as MIDI out sends them. */
 function play(text: string, count = 8): number[] | string {
@@ -45,7 +43,7 @@ describe('cells expresses, over a harmony written in cells', () => {
 
 describe('cells expresses, over an outside score', () => {
   it('an arpeggiator over the seed’s chords, held through their bars: imported as a harmony, read in force', async () => {
-    const files = await seedFiles(sha256);
+    const files = await seedFilesOnce();
     const chords = files.find((f) => f.path === 'scores/seed/chords-am-f-c-g.mid')!.data as Uint8Array;
     const imported = cellsFromMidi(readCellsMidi(chords) as never, 'Chords') as { source: string };
     const line = /^&chords .*$/m.exec(imported.source)![0];
