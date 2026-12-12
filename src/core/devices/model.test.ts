@@ -1,7 +1,7 @@
 // The drivers' models (decision 112): each run against its own driver's reads and sends, its ports found as its driver
 // finds them, its state what the app's state says after the same messages. Models of documents, not of hardware.
 import { describe, expect, it } from 'vitest';
-import { patchOf } from '../circuit/patch';
+import { patchOf } from '../engines/circuit';
 import { currentPatches, FOLLOWED, loadCurrentPatch, readNotice, renamedPatch, initialPatch, CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/index';
 import { DRIVERS, discover, discoverAudio, driverByIdentity, EP_133_DRIVER } from './index';
 import { LIVETRAK_L6MAX_DRIVER, recallMessage, setMessages } from './livetrak/index';

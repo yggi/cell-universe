@@ -3,7 +3,7 @@ import { CIRCUIT_TRACKS_DRIVER } from './driver';
 import { CIRCUIT_TRACKS_SOUND_PARAMETERS, synthValues } from './sound';
 import { PATCH_FIELDS } from './editor';
 import { UNKNOWN_STATE, diff, follow, messagesFor, valueWords, type ParameterState } from '../state';
-import { PATCH_BYTES } from '../../circuit/patch';
+import { PATCH_BYTES } from '../../engines/circuit';
 
 const channels = { synth1: 1, synth2: 2, drums: 10 };
 const params = CIRCUIT_TRACKS_DRIVER.parameters!;

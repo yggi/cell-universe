@@ -4,13 +4,14 @@ import {
   CIRCUIT_TRACKS_DRIVER,
   CELLS_ENGINE,
   DRIVERS,
-  engineOf,
+  engineHold,
   DRIVER_PACKAGES,
   EP_133_DRIVER,
   GENERIC_MIDI_DRIVER,
   HOST_APIS,
   LIVETRAK_L6MAX_DRIVER,
   LOCAL_DRIVER,
+  LOCAL_LAYERS,
   outputRouting,
   playsFromUsb,
   unmet,
@@ -91,7 +92,7 @@ describe('this computer as a package (decision 149)', () => {
     expect(DRIVERS.filter((d) => d.host)).toEqual([LOCAL_DRIVER]);
     expect(LOCAL_DRIVER.clock?.sends).toMatchObject({ jacks: ['usb'], passes: false });
     expect(LOCAL_DRIVER.clock?.takes?.jacks).toEqual(['usb']);
-    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(6);
+    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(7);
   });
 });
 
@@ -107,10 +108,11 @@ describe('this computer, named in one place (decision 149)', () => {
   });
 });
 
-describe('this computer’s engines (decision 149)', () => {
-  it('hosts cells and its synth, each an engine package rendered here, and no planned cells driver is left', () => {
+describe('this computer’s engines (decisions 149 and 155)', () => {
+  it('implements cells and its synth, a layer each, and no planned cells driver is left', () => {
     expect(LOCAL_DRIVER.engines).toEqual(['cells', 'browser-synth']);
-    expect(LOCAL_DRIVER.engines.map((e) => engineOf(e)?.heard)).toEqual(['rendered', 'rendered']);
+    expect(LOCAL_DRIVER.engines.map((e) => engineHold(LOCAL_DRIVER, e))).toEqual(['implementation', 'implementation']);
+    expect(LOCAL_LAYERS.filter((l) => l.id.startsWith('engine:')).map((l) => l.id)).toEqual(['engine:cells', 'engine:browser-synth']);
     expect(DRIVERS.some((d) => d.id === 'cells')).toBe(false);
   });
 

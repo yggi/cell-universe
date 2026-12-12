@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { patchSysex, PATCH_BYTES } from '../circuit/patch';
+import { patchSysex, PATCH_BYTES } from '../engines/circuit';
 import { readEntry, readLibrary, FORMAT, type LibraryPage } from '../format/library';
 import {
   speaksMidi,

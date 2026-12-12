@@ -13,7 +13,7 @@
  * - **`PCM/NN_Name.wav`:** sample NN (00 to 63).
  * - The firmware finds a file by its `NN_` alone; the first of two with one number is the one read here.
  */
-import { patchOf, PATCH_BYTES, type CircuitPatch } from './patch';
+import { patchOf, PATCH_BYTES, type CircuitPatch } from '../engines/circuit';
 import { PROJECT_BYTES, SLOTS, type Pack, type PackProject, type PackSample } from './pack';
 import { projectName } from './project';
 import { readWavInfo } from '../wav';

@@ -3,7 +3,7 @@
 // of cells' rendered in its worker, or this browser's synth. The rendered ones are heard through the app's one output
 // (decision 046), which a device's "Play through it" chooses; a device's own voices are heard from the device. The last
 // target chosen for pitches and for drums is kept in this browser, so a score is heard where it was last.
-import { BROWSER_SYNTH_ENGINE, engineOf, hostWords, type DeviceVoice } from '../core';
+import { BROWSER_SYNTH_ENGINE, engineHold, hostWords, LOCAL_DRIVER, type DeviceVoice } from '../core';
 import type { DeviceKnob } from '../core/perform/device-knobs';
 import { keepJson, keptJson } from './kept';
 
@@ -61,8 +61,9 @@ export const BROWSER: AuditionTarget = {
   about: 'A plain sound in the browser, a burst of noise for each drum; heard through the output chosen in Settings.',
 };
 
-/** This computer's own voices: those of the engines it renders (decision 149), cells' instruments and its synth. */
-export const hostVoices = (list: readonly AuditionTarget[] = targets()): readonly AuditionTarget[] => list.filter((t) => engineOf(t.engine)?.heard === 'rendered');
+/** This computer's own voices: those of the engines it implements (decisions 149 and 155), cells' instruments and its synth. */
+export const hostVoices = (list: readonly AuditionTarget[] = targets()): readonly AuditionTarget[] =>
+  list.filter((t) => !!t.engine && engineHold(LOCAL_DRIVER, t.engine) === 'implementation');
 
 /** Whether a target takes a drum score: a kit of cells' or a device's drums. */
 export const takesDrums = (t: AuditionTarget): boolean => t.role === 'drums';

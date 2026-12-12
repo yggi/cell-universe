@@ -8,7 +8,7 @@ import { readEntry, readLibrary, FORMAT } from '../format/library';
 import { readWavInfo } from '../wav';
 import { crc32, readZip, writeZip } from '../zip';
 import { packPages, readPack, writePack, PROJECT_BYTES, type Pack } from './pack';
-import { patchOf, patchSysex, readPatchSysex, PATCH_BYTES } from './patch';
+import { patchOf, patchSysex, readPatchSysex, PATCH_BYTES } from '../engines/circuit';
 
 const inflate = async (b: Uint8Array) => new Uint8Array(inflateRawSync(b));
 const deflate = async (b: Uint8Array) => new Uint8Array(deflateRawSync(b));

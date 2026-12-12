@@ -2,7 +2,7 @@
 // Programmer's Reference Guide v3 (pp. 13–15) and, for what the device says on its own, from NC Editor's TouchOSC script
 // (read 2026-12-06); run against a fake device, not yet on hardware.
 import { describe, expect, it } from 'vitest';
-import { patchSysex, readPatchSysex } from '../../circuit/patch';
+import { patchSysex, readPatchSysex } from '../../engines/circuit';
 import type { Link } from '../driver';
 import {
   changedFields,

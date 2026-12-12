@@ -9,8 +9,11 @@ import { DRIVER_PACKAGES } from '../src/core/devices/packages';
 const ROOT = join(import.meta.dirname, '..');
 const DEVICES = join(ROOT, 'src/core/devices');
 const folders = readdirSync(DEVICES).filter((f) => statSync(join(DEVICES, f)).isDirectory());
-/** The engines a driver may play, by its folder: shared sound models with code of their own (decision 007). */
-const ENGINES: Readonly<Record<string, readonly string[]>> = { 'circuit-tracks': ['../../circuit/'] };
+/**
+ * The engines a driver may play, by its folder: shared sound models with code of their own (decisions 007 and 155), and
+ * the Circuit Tracks' file formats the library composes too.
+ */
+const ENGINES: Readonly<Record<string, readonly string[]>> = { 'circuit-tracks': ['../../engines/circuit', '../../circuit/'] };
 /** The cores a driver speaks through (decision 001), at their tags. */
 const CORES = ['@yggi/ep133-sysex', '@yggi/webmidi/'];
 

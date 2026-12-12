@@ -7,6 +7,7 @@
  */
 import type { Capability, Driver } from './driver';
 import type { Hardware } from './firmware';
+import type { EngineHold, EnginePackage } from '../engines';
 
 /** What a layer may give a driver: anything but its hardware, its capabilities (each layer's own) and its firmware. */
 export type LayerGives = Partial<Omit<Driver, keyof Hardware | 'capabilities' | 'firmware'>>;
@@ -110,3 +111,20 @@ export function stackOf(hardware: Hardware, layers: readonly Layer[]): Driver {
   if (problems.length) throw new Error(problems.join('\n'));
   return { ...merged(layers), ...hardware, capabilities: layers.flatMap((l) => (l.capability ? [l.capability] : [])) };
 }
+
+/**
+ * A host's layer implementing an engine (decision 155): this computer renders its voices, by the code the engine
+ * brings. An engine with no implementation is refused: a device has it, nothing here renders it.
+ */
+export function implementsEngine(engine: EnginePackage): Layer {
+  if (!engine.implementation) throw new Error(`the engine ${engine.id} has no implementation: only a device that has it renders it`);
+  return {
+    id: `engine:${engine.id}`,
+    capability: { what: `Renders ${engine.label}’s voices here, heard on its output`, tier: 'read', standing: 'done', via: engine.implementation.via },
+    gives: { engines: [engine.id] },
+  };
+}
+
+/** How a driver holds an engine (decision 155): implemented where the driver is this computer's, else a capability of its device. */
+export const engineHold = (driver: Pick<Driver, 'engines' | 'host'>, engine: string): EngineHold | undefined =>
+  driver.engines.includes(engine) ? (driver.host ? 'implementation' : 'capability') : undefined;

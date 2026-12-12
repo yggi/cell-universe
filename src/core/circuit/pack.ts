@@ -14,13 +14,11 @@ import { writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
 import { readWavInfo } from '../wav';
 import { readZip, writeZip, type Deflate, type Inflate, type ZipEntry } from '../zip';
-import { readPatchSysex, patchSysex, type CircuitPatch } from './patch';
+import { CIRCUIT_ENGINE, readPatchSysex, patchSysex, type CircuitPatch } from '../engines/circuit';
 import { slug, pageHash, type LibraryFile, type Sha256 } from '../format/names';
 
 export const SLOTS = { projects: 64, samples: 64, patches: 128 } as const;
 export const PRODUCT = 'circuit-tracks';
-/** The engine a Circuit Tracks patch's page names: Novation's Circuit synth. */
-export const CIRCUIT_ENGINE = 'circuit';
 /** A Circuit Tracks project's format, its page a bundle with the project's layout. */
 export const PROJECT_FORMAT = 'circuit-tracks-ncs';
 

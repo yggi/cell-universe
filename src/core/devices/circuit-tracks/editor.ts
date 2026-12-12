@@ -13,8 +13,7 @@
  */
 import { linkTo, messagesOf, pageHash, slug, writePage, type LibraryFile, type Parameter, type Sha256 } from '../sdk';
 import { macroAssignments, macroAt, modSlot, modSlotAt, PATCH_AT, SYNTH_SECTIONS } from './parameters';
-import { PATCH_BYTES, patchOf, patchSysex } from '../../circuit/patch';
-import { CIRCUIT_ENGINE } from '../../circuit/pack';
+import { CIRCUIT_ENGINE, PATCH_BYTES, patchOf, patchSysex } from '../../engines/circuit';
 
 export interface PatchField {
   /** Unique among the editor's: `osc1.Wave`, `mod3.depth`, `macro2.a.destination`. */
