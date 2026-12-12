@@ -1,6 +1,7 @@
 // Where the person is, as subjects (decision 034): the library always; the open view, or the open tag, or the open
 // page, or the open folder (decision 108); the ticked pages nearest of all. What a provider offers is asked of these.
-import type { LibraryPage } from '../core';
+import { isHost, type LibraryPage } from '../core';
+import { HOST_PAGE } from './host-page';
 import type { Subject } from './contrib/types';
 import { route } from './route.svelte';
 import { selection } from './selection.svelte';
@@ -8,7 +9,9 @@ import { pageNamed } from './remotes.svelte';
 import { folderAt } from './folders.svelte';
 
 class Here {
-  readonly page = $derived<LibraryPage | undefined>(route.page && route.view !== 'tags' && route.view !== 'folders' ? pageNamed(route.page) : undefined);
+  readonly page = $derived<LibraryPage | undefined>(
+    route.view === 'devices' && isHost(route.page ?? undefined) ? HOST_PAGE : route.page && route.view !== 'tags' && route.view !== 'folders' ? pageNamed(route.page) : undefined,
+  );
   /** The open folder, on the Folders view: the library's top when no path is named. */
   readonly folder = $derived(route.view === 'folders' ? folderAt(route.page ?? '') : undefined);
   /** The nearest subject: the page, the tag, the folder, or the view. */

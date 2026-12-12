@@ -10,7 +10,7 @@ The mockups are drawn with the app's own components and core's facts (`LOCAL_DRI
 
 ## Proposal
 
-1. **This computer gets the page every device has, at its own address** (`#/devices/~computer`), drawn by decision 147's tiers from its driver like any device's ([pc-overview](150/pc-overview.png)): its look, the browser and platform, its roles, a card a role, how it stands. The right pane's tabs keep their glances, each linking to its sub-page.
+1. **This computer gets the page every device has, at its own address** (`#/devices/computer`, its name in routes; `~` is a tier's mark), drawn by decision 147's tiers from its driver like any device's ([pc-overview](150/pc-overview.png)): its look, the browser and platform, its roles, a card a role, how it stands. The right pane's tabs keep their glances, each linking to its sub-page.
 2. **Use › Keys** ([pc-keys](150/pc-keys.png)): today's keys (the MIDI tab, the patch's Keys row) with the voice they play chosen beside them, its own voices first (the instruments of cells and the browser's synth, its engines' voices), the devices' after; "Pass on as the patch says" keeps decision 106.
 3. **Use › Run** ([pc-run](150/pc-run.png)): decision 147's Run, shown by its clock layer alone, its body today's clock deck with who follows it and whether each was heard back.
 4. **Use › Record** ([pc-record](150/pc-record.png)): the sample recorder and the background recorder on one sub-page, its inputs and their levels under them, its takes listed.
@@ -47,3 +47,4 @@ Built is on a device's page today; elsewhere is built but reached from another v
 - No format change and nothing new on the wire: every sub-page moves what the app does today.
 - Its tools (146) come as its layers give them: `keys`, `run` and `record` its Use tools, so its look's parts can open them.
 - Built in this order once accepted: the page at its address with the sub-pages that exist (Run, Edit, Manage), then Record (gap 3), then Keys (gap 2, after the engines).
+- Built: the page at `#/devices/computer`, a page of the app's (`src/app/host-page.ts`), no file: always here, no tags, properties, probe or history; Use › Run the clock deck, Edit › Audio its output and who chooses it, Edit › General every setup, Manage › Device the browser, its APIs and its layers (`HostDevice.svelte`); reached from the Devices view's head and the setup graph's computer node.

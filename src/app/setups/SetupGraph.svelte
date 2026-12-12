@@ -137,7 +137,7 @@
           driver: isHost(n.id) ? LOCAL_DRIVER : n.driver,
           page: n.device,
           found: n.device ? devices.foundFor(n.device) : undefined,
-          href: n.device ? hrefOf('devices', n.id) : undefined,
+          href: n.device || isHost(n.id) ? hrefOf('devices', n.id) : undefined,
           left: leftRows,
           right: right.map(rowOf),
           clock: roles[n.id],

@@ -5,6 +5,8 @@
   import { endTitle, type DevicePage } from '../../core';
   import { clocks } from '../clock.svelte';
   import Icon from '../Icon.svelte';
+  import { isHostPage } from '../host-page';
+  import ClockDeck from '../side/ClockDeck.svelte';
   import { hrefOf, tierHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
@@ -19,7 +21,10 @@
 </script>
 
 <section class="run" aria-label="Start and stop">
-  {#if leads}
+  {#if isHostPage(page)}
+    <!-- this computer's own run (decision 150): the clock deck the MIDI tab shows, who leads, its tempo and its followers -->
+    <ClockDeck />
+  {:else if leads}
     <div class="row">
       <button type="button" class="primary" disabled={runs || !plugged} onclick={() => clocks.begin('top')}><Icon name="play" size="0.9em" /> Start</button>
       <button type="button" disabled={!runs} onclick={() => clocks.halt()}><Icon name="pause" size="0.9em" /> Stop</button>
@@ -37,7 +42,7 @@
   {:else}
     <p>It follows no clock the app runs on. <a href={tierHref(page, 'edit/midi')}>Its clock</a> · <a href={hrefOf('setups')}>Setups</a></p>
   {/if}
-  <p class="soft small">Its own patterns edited, kept and loaded wait for a vendor source: none documents them over MIDI (decision 004).</p>
+  {#if !isHostPage(page)}<p class="soft small">Its own patterns edited, kept and loaded wait for a vendor source: none documents them over MIDI (decision 004).</p>{/if}
 </section>
 
 <style>

@@ -2,7 +2,8 @@
   // The person's devices (decision 013): found on the MIDI ports or their audio ports (decision 046) and not yet added, then those in the library, each as a
   // card of the blocks its providers show compact, its driver's among them (decisions 017 and 037). The MIDI connection and the drivers are in the context pane.
   import ViewHead from './ViewHead.svelte';
-  import type { DevicePage } from '../core';
+  import { COMPUTER, hostWords, type DevicePage } from '../core';
+  import { hrefOf } from './route.svelte';
   import Blocks from './Blocks.svelte';
   import DeviceCard from './item/DeviceCard.svelte';
   import { devices } from './devices.svelte';
@@ -36,7 +37,7 @@
 </script>
 
 <ViewHead title="Devices" about="Found on their MIDI ports and their audio ports. Reading one sends only what its maker documents; nothing is written to a device.">
-  <span class="num">{mine.length}</span> in the library · <span class="num">{online}</span> online
+  <span class="num">{mine.length}</span> in the library · <span class="num">{online}</span> online · <a href={hrefOf('devices', COMPUTER)}>{hostWords()}</a>
 </ViewHead>
 
 {#if devices.error}<p class="warn">{devices.error}</p>{/if}

@@ -6,6 +6,9 @@
   // plugged in, or to run the app on one.
   import { driverOf, type DevicePage, type Route, type RouteChannels, type SetupPage } from '../../core';
   import DeviceControls from '../DeviceControls.svelte';
+  import { isHostPage } from '../host-page';
+  import OutputPicker from '../OutputPicker.svelte';
+  import OutputRouting from '../OutputRouting.svelte';
   import { hrefOf, pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
@@ -53,6 +56,13 @@
 </script>
 
 <div class="jacks-page">
+  {#if signal === 'audio' && isHostPage(page)}
+    <!-- this computer's output (decision 150): what the audio tab chooses, and who chooses it -->
+    <Section title="Its output" level={3}>
+      <OutputPicker />
+      <OutputRouting />
+    </Section>
+  {/if}
   <Section title={signal === 'midi' ? 'Its MIDI jacks' : 'Its audio jacks'} level={3}>
     {#if jacks.length}
       <div class="jacks">

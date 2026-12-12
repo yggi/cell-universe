@@ -1,6 +1,7 @@
 // The context's blocks that are the library's own (decision 034): a page's identity, where it is put, its properties;
 // where the library lives; and the few lines a tool's view needs beside it.
 import { isSnapshot } from '../../core';
+import { isHostPage } from '../host-page';
 import { KIND, kindsOf } from '../kinds';
 import ItemSection from '../ItemSection.svelte';
 import MembershipSection from '../MembershipSection.svelte';
@@ -13,7 +14,7 @@ export const sections: Provider = {
   sections: [
     section({ id: 'item', on: 'page', title: 'Item', order: 0, component: ItemSection }),
     section({ id: 'put', on: 'page', title: 'Put in', order: 10, when: (s) => s.page.kind !== 'device' && !isSnapshot(s.page), component: MembershipSection }),
-    section({ id: 'properties', on: 'page', title: 'Properties', order: 90, component: PropertiesSection }),
+    section({ id: 'properties', on: 'page', title: 'Properties', order: 90, when: (s) => !isHostPage(s.page), component: PropertiesSection }),
     // what a kind's view is and how it is used, here rather than over its list (#229)
     section({
       id: 'about-kind',
