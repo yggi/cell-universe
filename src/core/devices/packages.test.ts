@@ -32,10 +32,10 @@ describe('every driver of a package (decision 144)', () => {
     for (const c of d.capabilities) expect(c.via, c.what).toBeTruthy();
     if (d.identity) expect(d.identity.seen).toBeTruthy();
     if (d.trigger) expect(d.trigger.seen).toBeTruthy();
-    expect(d.ports.length || d.identity || d.audio?.length, 'found by a port, an identity or its audio').toBeTruthy();
+    expect(d.ports.length || d.identity || d.audio?.length || d.host, 'found by a port, an identity or its audio, or the computer itself').toBeTruthy();
   });
 
-  it.each(drivers)('%s is folded from a firmware line on MIDI 1.0', (_, d) => {
+  it.each(drivers.filter(([, d]) => !d.host))('%s is folded from a firmware line on MIDI 1.0', (_, d) => {
     expect(d.firmware?.chain[0], 'its chain starts at the root').toBe('midi@1.0');
   });
 

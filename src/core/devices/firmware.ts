@@ -19,6 +19,7 @@ export type Hardware = Pick<Driver, 'id' | 'name' | 'maker' | 'recovery' | 'port
       | 'jacks'
       | 'through'
       | 'generic'
+      | 'host'
       | 'family'
       | 'identity'
       | 'sampleRate'

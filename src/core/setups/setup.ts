@@ -8,8 +8,8 @@
 import { COMPUTER, linkTo, type DevicePage, type Route, type SetupPage, type Signal } from '../format/library';
 import { speaksMidi } from '../devices/audio';
 import type { Driver } from '../devices/driver';
-import { COMPUTER_JACKS, anchorFor, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Anchor, type Jack } from '../devices/jacks';
-import { LOCAL_DRIVER, isOwnInterface } from '../devices/local';
+import { anchorFor, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Anchor, type Jack } from '../devices/jacks';
+import { COMPUTER_JACKS, LOCAL_DRIVER, isOwnInterface } from '../devices/local/index';
 import { channelPlan, type ChannelPlan } from './channels';
 import type { YamlValue } from '../format/yaml';
 

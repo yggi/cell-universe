@@ -75,8 +75,6 @@ export function clockPaths(
   const sendFrom = (node: Node, following: boolean, came?: string): Wire[] => {
     const out: Wire[] = [];
     const leaving = graph.wires.filter((w) => w.from === node.id);
-    // the computer sends a clock only as it leads: following, it sends none on (decision 080)
-    if (node.id === COMPUTER) return node.id === leader.id ? leaving.filter((w) => w.signal === 'midi') : [];
     const c = node.driver?.clock;
     if (!following) return passedThrough(node, leaving, came);
     if (!node.driver) {
@@ -103,7 +101,8 @@ export function clockPaths(
   const takes = (w: Wire, from: Node): { follows: boolean; why?: string } => {
     const to = nodeOf(w.to);
     if (!to) return { follows: false };
-    if (to.id === COMPUTER) return { follows: true };
+    // pulses heard on one of its interfaces' inputs (decision 106): no jack of its driver's says so yet
+    if (to.id === COMPUTER && w.signal === 'clock') return { follows: true };
     const c = to.driver?.clock;
     if (!to.driver) return { follows: false, why: `${to.title} has no driver, so whether it follows a clock isn't known` };
     if (w.signal === 'clock') {

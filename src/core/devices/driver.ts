@@ -216,6 +216,8 @@ export interface Driver {
    * pattern with where it was seen or read. Absent: it is no audio interface.
    */
   readonly audio?: readonly PortPattern[];
+  /** It is the computer the app runs on (decision 078): always here, its facts the browser's (`hostFacts`), no port to find it by. */
+  readonly host?: boolean;
   /** It claims only what no other driver does, whatever the order of `DRIVERS` (the soundcard). */
   readonly fallback?: boolean;
   /** How it looks, its face's parts tied to its parameters, for its icon (`look.ts`); the generic box where absent. */

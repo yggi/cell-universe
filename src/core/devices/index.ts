@@ -33,7 +33,7 @@ export { soundcardModel } from './soundcard-model';
 export * from './roles';
 export * from './mixer';
 export * from './clock';
-export * from './local';
+export * from './local/index';
 export * from './host';
 export * from './firmware';
 export * from './layers';

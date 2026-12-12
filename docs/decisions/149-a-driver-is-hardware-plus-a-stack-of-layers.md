@@ -27,7 +27,7 @@ The owner asked for this computer to become a device like the others, a host dri
 
 ## Next, in order
 
-1. The host package: `local.ts` and `host.ts` as `src/core/devices/host/`, listed in `DRIVER_PACKAGES`, its clock, keys, recorder and tools as layers, its facts the host's in place of the Drivers view's special case.
+1. Built: this computer's driver a package (`src/core/devices/local/`, listed in `DRIVER_PACKAGES`), `Driver.host` saying it is the computer the app runs on (the Drivers view shows the browser's facts by it), its clock a layer (it takes and sends MIDI clock over USB, never passing one on), so a setup's clock paths read it as any device but for pulses heard on its interfaces. `host.ts` stays the framework's, the sdk naming its words, since every capability's `needs` reads them. Its keys, recorder and tools wait for a view of their own: the computer has no page yet.
 2. One way to name the host (`isHost`, one title for an end) in place of the inline `=== COMPUTER` branches; the setup graph's node built from its driver.
 3. Engines as packages (cells, the browser's synth), their voices the host's, a voicing's `to` read as now; the planned `cells` driver gone.
 4. The sampler layer, over decision 148's sample store.
@@ -38,4 +38,5 @@ The owner asked for this computer to become a device like the others, a host dri
 
 - `engines` given by several features are gathered (no driver gave them twice).
 - `Feature` and `FeatureGives` are `Layer` and `LayerGives`; the sdk exports `layers.ts`.
-- `LOCAL_LAYERS` names this computer's layers; its capabilities are as they were, in the same order.
+- `LOCAL_LAYERS` names this computer's layers: its interfaces, its output, who chooses it, its clock and its takes.
+- A package's driver that is the computer itself needs no port, identity or firmware line (`packages.test.ts`).

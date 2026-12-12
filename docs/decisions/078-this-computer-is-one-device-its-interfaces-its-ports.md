@@ -16,7 +16,7 @@ The computer's browser APIs (Web MIDI, `enumerateDevices`, `getUserMedia`, `setS
 
 ## Decision
 
-1. **This computer has a driver, `local`** (`LOCAL_DRIVER`, `src/core/devices/local.ts`).
+1. **This computer has a driver, `local`** (`LOCAL_DRIVER`, `src/core/devices/local/driver.ts`).
    - Its jacks are the computer's own (`COMPUTER_JACKS`).
    - It has no ports to be found by: it is always here.
    - Its capabilities are what the app does with the computer's audio: plays, records, listens.
