@@ -160,8 +160,42 @@ export function fakeDevices(devices) {
   navigator.permissions.query = (d) => (d.name === 'midi' ? Promise.resolve({ state: 'granted' }) : query(d));
 }
 
-/** The Circuit Tracks as the runs have it: Synth 1 holding Wobble Bass, Synth 2 Glass Pad. */
-export const CIRCUIT_TRACKS = [{ driver: 'circuit-tracks', options: { patchNames: ['Wobble Bass', 'Glass Pad'] } }];
+/** A WAV file of 48 kHz mono 16-bit, a ramp `frames` long, as a Circuit Tracks' card holds a sample: its bytes as an array. */
+export const wav48 = (frames, step) => {
+  const b = new Uint8Array(44 + frames * 2);
+  const v = new DataView(b.buffer);
+  const tag = (at, t) => [...t].forEach((c, i) => (b[at + i] = c.charCodeAt(0)));
+  tag(0, 'RIFF');
+  v.setUint32(4, 36 + frames * 2, true);
+  tag(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, 48000, true);
+  v.setUint32(28, 96000, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  tag(36, 'data');
+  v.setUint32(40, frames * 2, true);
+  for (let i = 0; i < frames; i++) v.setInt16(44 + i * 2, (i * step) % 30000, true);
+  return [...b];
+};
+
+/**
+ * The Circuit Tracks as the runs have it: Synth 1 holding Wobble Bass, Synth 2 Glass Pad; pack 3, Dusty, loaded, its
+ * samples a kick in slot 1 and a hat in slot 8, read over its file protocol (decision 047).
+ */
+export const CIRCUIT_TRACKS = [
+  {
+    driver: 'circuit-tracks',
+    options: {
+      patchNames: ['Wobble Bass', 'Glass Pad'],
+      pack: 2,
+      packName: 'Dusty',
+      samples: { 0: { file: '00_Kick.wav', bytes: wav48(2400, 37) }, 7: { file: '07_Hat.wav', bytes: wav48(600, 911) } },
+    },
+  },
+];
 
 /** A sound's PCM for a model's options: s16 little-endian, a ramp, so every byte is known. */
 export const ramp = (frames, step) => {

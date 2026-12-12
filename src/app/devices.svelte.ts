@@ -255,6 +255,7 @@ class Devices {
         options.only ? `Pulling ${options.only.join(', ')} from ${page.title}…` : options.download ? `Pulling ${page.title}'s samples…` : `Listing ${page.title}'s samples…`,
         () =>
           this.#read(page, {
+            samples: true,
             download: options.download,
             kept: keptFrom(this.lastSnapshot(page), session.library?.pages.values() ?? []),
             ...(options.only ? { only: options.only, placed: this.holdingOf(page)?.placements ?? [] } : {}),

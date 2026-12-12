@@ -187,6 +187,20 @@ export function modelLink(model: DeviceModel, at: () => string = () => '1970-01-
       heard.push(...out.filter((e) => e !== hit));
       return hit ? Uint8Array.from(hit.bytes) : null;
     },
+    async gather(bytes, take) {
+      const out = model.receive(bytes, port, at());
+      const kept: Uint8Array[] = [];
+      for (const [i, e] of out.entries()) {
+        const said = e.port === port ? take(Uint8Array.from(e.bytes)) : 'skip';
+        if (said === 'skip') heard.push(e);
+        else kept.push(Uint8Array.from(e.bytes));
+        if (said === 'done') {
+          heard.push(...out.slice(i + 1));
+          return kept;
+        }
+      }
+      return null;
+    },
     pause: async () => {},
   };
 }

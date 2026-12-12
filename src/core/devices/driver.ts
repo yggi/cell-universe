@@ -50,6 +50,13 @@ export interface Link {
   /** Waits, for a device that needs time between messages. */
   pause(ms: number): Promise<void>;
   /**
+   * A request answered by several messages (a list, a file in packets): each reply handed to `take` until it says
+   * `done`; `more` keeps it and waits for the next, `skip` passes it by. What was kept, in order, or null when no reply
+   * came within `first` ms, or none followed the last within `gap` ms (`first` where not given). Absent where the host
+   * cannot listen between requests.
+   */
+  gather?(bytes: Uint8Array, take: (reply: Uint8Array) => 'more' | 'done' | 'skip', first: number, gap?: number): Promise<Uint8Array[] | null>;
+  /**
    * The session of the protocol its driver's `protocol` names, over the same wire, opened by the host: a session keeps
    * its timeouts with the host's timers, so core never constructs one; the driver narrows it to its own type.
    */
@@ -79,6 +86,8 @@ export interface Kept {
 
 /** What a read is asked for. */
 export interface ReadOptions {
+  /** A sampler's slots asked for (decision 047): listed, and pulled with `download`; where listing them costs the device, as a Circuit Tracks' file session stops its transport, a plain read leaves them. */
+  readonly samples?: boolean;
   /** Pull each slot's contents too, not only its name: a sampler's audio. */
   readonly download?: boolean;
   /** What the library already holds of the device, so an unchanged slot is not pulled again. */

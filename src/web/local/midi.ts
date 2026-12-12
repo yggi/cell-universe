@@ -93,6 +93,26 @@ export function linkOver(
         transport.send(bytes);
       });
     },
+    gather(bytes, take, first, gap = first) {
+      return new Promise((resolve) => {
+        const kept: Uint8Array[] = [];
+        let timer = setTimeout(() => end(null), first);
+        const stop = transport.onMessage((m) => {
+          const said = take(m);
+          if (said === 'skip') return;
+          kept.push(m);
+          if (said === 'done') return end(kept);
+          clearTimeout(timer);
+          timer = setTimeout(() => end(null), gap);
+        });
+        const end = (out: Uint8Array[] | null) => {
+          clearTimeout(timer);
+          stop();
+          resolve(out);
+        };
+        transport.send(bytes);
+      });
+    },
     ...(session ? { session } : {}),
     close: () => {
       session?.close();
