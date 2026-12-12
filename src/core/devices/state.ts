@@ -7,6 +7,7 @@
  * either is a diff against the state, whose way back is what was known. Pure: messages and times come in, a state goes
  * out.
  */
+import type { Impact } from './impacts';
 import type { Jack } from './jacks';
 import type { ControlPart } from './remote-control';
 
@@ -25,10 +26,14 @@ export type ParameterDomain =
  * Where a parameter is set and heard. A CC, an NRPN (CC 99 and 98 select it, Data Entry's coarse half, CC 6, carries its
  * 7-bit value) or a program change goes on a part's channel. A menu is set only on the device or in its maker's tool:
  * nothing here sends it or hears it, so only a read or the person's word knows its value.
+ *
+ * An NRPN some parameters share (the Circuit Tracks' LFO flags, decision 153) gives each a `band` of its values, from
+ * `band[0]` to `band[1]`: the parameter's value `v` goes on the wire as `band[0] + v`, and a value heard there sets the
+ * parameter whose band holds it, as `value - band[0]`.
  */
 export type ParameterAddress =
   | { readonly kind: 'cc'; readonly part: string; readonly number: number }
-  | { readonly kind: 'nrpn'; readonly part: string; readonly msb: number; readonly lsb: number }
+  | { readonly kind: 'nrpn'; readonly part: string; readonly msb: number; readonly lsb: number; readonly band?: readonly [number, number] }
   | { readonly kind: 'program'; readonly part: string }
   | { readonly kind: 'menu'; readonly where: string };
 
@@ -53,6 +58,13 @@ export interface DeviceParameter {
    * set at once to what the set holds. What they were set to is not known until heard or read again.
    */
   readonly recalls?: boolean;
+  /** The other parts a recall sets too (a Circuit Tracks project its synths and drums, decision 153), by id. */
+  readonly reaches?: readonly string[];
+  /**
+   * What recalling loses, for a program change (decision 153): in a line, what goes that was not saved on the device,
+   * and its impact where it is more than a parameter's (a project loaded over the one playing is destructive).
+   */
+  readonly loses?: { readonly says: string; readonly impact?: Impact };
   /** Its value as the device leaves the factory, where its source says one (decision 080): what is assumed until known. */
   readonly initial?: number;
   readonly seen: string;
@@ -106,13 +118,19 @@ export function assign(state: ParameterState, parameters: readonly DeviceParamet
 /** The part a parameter is reached on; none for a menu. */
 export const partOfParameter = (p: DeviceParameter): string | undefined => (p.address.kind === 'menu' ? undefined : p.address.part);
 
-/** Whether recalling `by` sets `p`: reached by MIDI on the same part. A menu is never recalled. */
-export const recalledBy = (by: DeviceParameter, p: DeviceParameter): boolean => p.address.kind !== 'menu' && partOfParameter(p) === partOfParameter(by);
+/** Whether recalling `by` sets `p`: reached by MIDI on the same part, or on a part it `reaches`. A menu is never recalled. */
+export const recalledBy = (by: DeviceParameter, p: DeviceParameter): boolean =>
+  p.address.kind !== 'menu' && (partOfParameter(p) === partOfParameter(by) || (by.reaches ?? []).includes(partOfParameter(p) ?? ''));
 
 /** The state with everything a recall sets forgotten: what is known stays only where the recall doesn't reach. */
 export function forgetRecalled(state: ParameterState, parameters: readonly DeviceParameter[], by: DeviceParameter): ParameterState {
   return { ...state, values: Object.fromEntries(Object.entries(state.values).filter(([id]) => !parameters.some((x) => x.id === id && recalledBy(by, x)))) };
 }
+
+/** Whether a value heard on an NRPN is a parameter's: any value where it has the NRPN alone, else one in its band. */
+const inBand = (a: ParameterAddress, v: number): boolean => a.kind !== 'nrpn' || !a.band || (v >= a.band[0] && v <= a.band[1]);
+/** Where a parameter's values start on the wire: its band's first, else 0. */
+const bandOf = (a: ParameterAddress): number => (a.kind === 'nrpn' && a.band ? a.band[0] : 0);
 
 /**
  * The state after a message the device sent (`heard`) or the app sent it (`sent`), on its parts' channels (1–16, by part
@@ -143,8 +161,8 @@ export function follow(
     }
     if (n === 6) {
       const sel = state.nrpn?.[channel];
-      const q = sel && parameters.find((x) => x.address.kind === 'nrpn' && x.address.msb === sel[0] && x.address.lsb === sel[1] && on(x.address.part));
-      return q ? assign(state, [q], { [q.id]: v }, how, at) : state;
+      const q = sel && parameters.find((x) => x.address.kind === 'nrpn' && x.address.msb === sel[0] && x.address.lsb === sel[1] && on(x.address.part) && inBand(x.address, v));
+      return q ? assign(state, [q], { [q.id]: v - bandOf(q.address) }, how, at) : state;
     }
     return state;
   }
@@ -202,17 +220,20 @@ export function diff(
   return { changes, same, back, unknown, unsendable };
 }
 
-/** The messages that send the changes MIDI reaches, on their parts' channels (1–16), in the order given. */
+/**
+ * The messages that send the changes MIDI reaches, on their parts' channels (1–16), in the order given but a recall first:
+ * a program change sent after a value would set it back to what the program holds.
+ */
 export function messagesFor(changes: readonly Change[], channels: Readonly<Record<string, number>>): number[][] {
   const out: number[][] = [];
-  for (const { parameter: p, to } of changes) {
+  for (const { parameter: p, to } of [...changes.filter((c) => c.parameter.recalls), ...changes.filter((c) => !c.parameter.recalls)]) {
     const a = p.address;
     if (a.kind === 'menu') continue;
     const channel = channels[a.part];
     if (!channel) continue;
     const status = channel - 1;
     if (a.kind === 'cc') out.push([0xb0 | status, a.number, to & 0x7f]);
-    else if (a.kind === 'nrpn') out.push([0xb0 | status, 99, a.msb], [0xb0 | status, 98, a.lsb], [0xb0 | status, 6, to & 0x7f]);
+    else if (a.kind === 'nrpn') out.push([0xb0 | status, 99, a.msb], [0xb0 | status, 98, a.lsb], [0xb0 | status, 6, (bandOf(a) + to) & 0x7f]);
     else out.push([0xc0 | status, to & 0x7f]);
   }
   return out;
@@ -260,4 +281,29 @@ export function modeMismatches(state: ParameterState, parameters: readonly Devic
 /** The parameters a device's parts don't place: an address naming a part its driver doesn't have, said for the driver's test. */
 export function strayParts(parameters: readonly DeviceParameter[], parts: readonly ControlPart[]): string[] {
   return parameters.filter((p) => p.address.kind !== 'menu' && !parts.some((x) => x.id === (p.address as { part: string }).part)).map((p) => p.id);
+}
+
+/** How a value is known, in words: "heard at 11:32", "said at 10:05", "as it leaves the factory". */
+export function knownWords(k: Pick<Known, 'how'> & { readonly at?: string }): string {
+  if (k.how === 'assumed') return 'as it leaves the factory';
+  const time = k.at && /T\d\d:\d\d/.test(k.at) ? ` at ${k.at.slice(11, 16)}` : '';
+  return `${k.how}${time}`;
+}
+
+/**
+ * An assignment planned (decision 153, the agent's `device_assign`): the diff, the messages that send what MIDI reaches
+ * (a recall first), and its way back. A recall's way back is every value known over MIDI on what it recalls, its own
+ * value first, since recalling it again resets them: so an Undo loads the program it was on, then sets them over it.
+ */
+export function assignmentPlan(
+  state: ParameterState,
+  parameters: readonly DeviceParameter[],
+  values: Readonly<Record<string, number>>,
+  channels: Readonly<Record<string, number>>,
+): ReturnType<typeof diff> & { readonly messages: number[][] } {
+  const d = diff(state, parameters, values);
+  const back: Record<string, number> = { ...d.back };
+  for (const c of d.changes)
+    if (c.parameter.recalls) for (const p of parameters) if (recalledBy(c.parameter, p) && state.values[p.id] && back[p.id] === undefined) back[p.id] = state.values[p.id]!.value;
+  return { ...d, back, messages: messagesFor(d.changes, channels) };
 }

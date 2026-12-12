@@ -273,6 +273,49 @@ try {
   if (rowLoads !== 1) fail.push(`expected one Replace Current Patch to Synth 2 from the row, saw ${rowLoads}`);
   await shot(page, '13-patches');
 
+  step('Use › Programs (decision 153): Synth 2 to patch 7, warned and kept first as a page, then its program change; Synth 1 told not to warn again');
+  await at('control/programs');
+  await page.getByLabel('Synth 2 patch to load').selectOption({ label: '7' });
+  const beforeProg = await page.evaluate(() => window.__sent.length);
+  await page.locator('.program').filter({ hasText: 'Synth 2 patch' }).getByRole('button', { name: 'Load' }).click();
+  const warn = page.getByRole('dialog').filter({ hasText: 'Load Synth 2 patch 7' });
+  await warn.waitFor({ timeout: 5000 });
+  if (!/changes to it not saved on the Circuit Tracks are lost/.test(await warn.innerText())) fail.push('the warning says what loading a patch loses');
+  await warn.getByText('Keep first, then load').click();
+  await warn.getByRole('button', { name: 'Load', exact: true }).click();
+  const title = page.getByRole('dialog').filter({ hasText: 'Keep Synth 2’s patch' });
+  await title.waitFor({ timeout: 10000 });
+  await title.getByRole('button', { name: 'Keep', exact: true }).click();
+  await page.waitForFunction((n) => window.__sent.slice(n).some((b) => b.length === 2 && b[0] === 0xc1), beforeProg, { timeout: 10000 });
+  const prog = await page.evaluate((n) => window.__sent.slice(n).filter((b) => b.length === 2), beforeProg);
+  if (JSON.stringify(prog) !== JSON.stringify([[0xc1, 6]])) fail.push(`Synth 2's program change: ${JSON.stringify(prog)}`);
+  await page.locator('.program').filter({ hasText: 'Synth 1 patch' }).getByRole('button', { name: 'Load' }).click();
+  await warn
+    .or(page.getByRole('dialog').filter({ hasText: 'Load Synth 1 patch' }))
+    .first()
+    .waitFor({ timeout: 5000 });
+  await page.getByRole('dialog').getByText('Load, and don’t warn again').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Load', exact: true }).click();
+  const beforeQuiet = await page.evaluate(() => window.__sent.length);
+  await page.locator('.program').filter({ hasText: 'Synth 1 patch' }).getByRole('button', { name: 'Load' }).click();
+  await page.waitForTimeout(300);
+  if ((await page.getByRole('dialog').count()) !== 0) fail.push('Synth 1 warned again after being told not to');
+  const quiet = await page.evaluate((n) => window.__sent.slice(n).filter((b) => b.length === 2), beforeQuiet);
+  if (JSON.stringify(quiet) !== JSON.stringify([[0xc0, 0]])) fail.push(`Synth 1's program change, unwarned: ${JSON.stringify(quiet)}`);
+  await shot(page, '13-programs');
+
+  step('Edit › Settings (decision 153): its clock switches set on the device, MIDI Clock Rx said off, nothing sent');
+  await at('edit/menus');
+  const beforeSay = await page.evaluate(() => window.__sent.length);
+  await page.getByLabel('What MIDI Clock Rx is set to on Circuit Tracks').selectOption({ label: 'off' });
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'MIDI Clock Rx' })
+    .getByText(/said at/)
+    .waitFor({ timeout: 5000 });
+  if ((await page.evaluate(() => window.__sent.length)) !== beforeSay) fail.push('saying a setting sent something');
+  await shot(page, '13-settings');
+
   step("a setup loading Synth 2's patch 5: a load row for each synth, asked once, its program change sent (decision 074)");
   await page.goto(`http://localhost:${port}/#/setups`);
   await page.locator('form.save input').fill('Jam');

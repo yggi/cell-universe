@@ -5,7 +5,20 @@ import { L6MAX_PARAMETERS } from './livetrak/parameters';
 import { LIVETRAK_L6MAX_DRIVER } from './livetrak/driver';
 import { followMixer, overwrites, setMessages, UNHEARD } from './livetrak/mixer';
 import { EP133_PARAMETERS } from './ep-133/parameters';
-import { UNKNOWN_STATE, assign, diff, follow, knownModes, messagesFor, modeMismatches, strayParts, valueWords, type ParameterState } from './state';
+import {
+  UNKNOWN_STATE,
+  assign,
+  assignmentPlan,
+  diff,
+  follow,
+  knownModes,
+  messagesFor,
+  modeMismatches,
+  strayParts,
+  valueWords,
+  type DeviceParameter,
+  type ParameterState,
+} from './state';
 
 const AT = '2026-12-07T10:00:00.000Z';
 const LATER = '2026-12-07T10:00:05.000Z';
@@ -159,5 +172,23 @@ describe('an NRPN, and a recall on one part of several', () => {
     const s = take(UNKNOWN_STATE, [0xb0, 74, 10], [0xb1, 74, 20], [0xc0, 3]);
     expect(Object.keys(s.values).sort()).toEqual(['a.patch', 'b.cutoff']);
     expect(s.values['a.patch']?.value).toBe(3);
+  });
+});
+
+describe('an assignment planned with its way back (decision 153)', () => {
+  it('sends a recall first, and its way back holds what the recall resets', () => {
+    const params: DeviceParameter[] = [
+      { id: 'cut', name: 'Cutoff', aspect: 'sound', domain: { kind: 'range', lo: 0, hi: 127 }, address: { kind: 'cc', part: 'a', number: 74 }, seen: 't' },
+      { id: 'prog', name: 'Program', aspect: 'sound', domain: { kind: 'range', lo: 0, hi: 127 }, address: { kind: 'program', part: 'a' }, recalls: true, seen: 't' },
+      { id: 'clk', name: 'Clock', aspect: 'flow', domain: { kind: 'switch', on: 1 }, address: { kind: 'menu', where: 'menu' }, seen: 't' },
+    ];
+    const known = assign(UNKNOWN_STATE, params, { cut: 10, prog: 3 }, 'heard', 't');
+    const plan = assignmentPlan(known, params, { cut: 20, prog: 5, clk: 127 }, { a: 2 });
+    expect(plan.messages).toEqual([
+      [0xc1, 5],
+      [0xb1, 74, 20],
+    ]);
+    expect(plan.back).toEqual({ cut: 10, prog: 3 });
+    expect(plan.unsendable).toEqual(['clk']);
   });
 });

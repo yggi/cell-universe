@@ -4,7 +4,7 @@
  * one they name. Its effects' parameters reach the pedal by SysEx alone, in its editor mode (`50`, then `31`), which a
  * remote control does not send (decision 020); they wait for patch editing (cell-universe#60). Pure.
  */
-import { channelsOf, type ControlPart, type ImpactClass, type Link, type NamedControl, type RemoteControl } from '../sdk';
+import { channelsOf, type ControlPart, type Link, type NamedControl, type RemoteControl } from '../sdk';
 import { ms70cdrFace, ms70cdrPatchPanel } from './face';
 import { COMMUNITY, MANUAL } from './jacks';
 
@@ -29,24 +29,11 @@ export const MS_70CDR_CONTROL: RemoteControl = {
     if (!got) return { messages: [], problems: ['no program change in answer to the current program’s request in a second'] };
     return { messages: [[0xc0 | (channelOf(given) - 1), got[1]!]], problems: [] };
   },
-  programs: (given) => [{ id: 'patch', label: 'Patch', channel: channelOf(given), count: 50, note: `recalls patch memory 0-49 (${COMMUNITY}, "Patch Select")` }],
   controls(given): NamedControl[] {
     const channel = channelOf(given);
     return [
       { name: 'Patch', part: MS_PEDAL.label, channel, kind: 'program', source: 'driver' },
       { name: 'Tuner', part: MS_PEDAL.label, channel, kind: 'cc', number: TUNER, source: 'driver' },
-    ];
-  },
-  impacts(given) {
-    const status = 0xc0 | (channelOf(given) - 1);
-    return [
-      {
-        id: 'ms-70cdr-patch',
-        // a patch memory recalled; with auto-save on, as it is shipped (p. 10), every edit on the pedal is kept already
-        impact: 'parameter',
-        says: 'Recalling a patch replaces the one the pedal plays. It saves each edit as it is made unless its auto-save was turned off (its manual, p. 10).',
-        matches: (d) => d.length === 2 && d[0] === status,
-      } satisfies ImpactClass,
     ];
   },
   leftOut: [

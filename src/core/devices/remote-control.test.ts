@@ -19,6 +19,10 @@ import {
   messageImpact,
   programChange,
   type RemoteControl,
+  CIRCUIT_TRACKS_DRIVER,
+  channelsFor,
+  impactClassesOf,
+  programsOf,
 } from './index';
 
 const hex = (s: string) => s.split(/\s+/).map((h) => parseInt(h, 16));
@@ -94,8 +98,8 @@ describe('the Circuit Tracks remote control', () => {
   });
 
   it('takes the channels set, 1–15, each part its default otherwise (User Guide p. 103)', () => {
-    expect(channelsOf(CIRCUIT_TRACKS_CONTROL)).toEqual({ synth1: 1, synth2: 2, midi1: 3, midi2: 4, drums: 10 });
-    expect(channelsOf(CIRCUIT_TRACKS_CONTROL, { synth1: 5, synth2: 16, drums: 0.5 })).toEqual({ synth1: 5, synth2: 2, midi1: 3, midi2: 4, drums: 10 });
+    expect(channelsOf(CIRCUIT_TRACKS_CONTROL)).toEqual({ synth1: 1, synth2: 2, midi1: 3, midi2: 4, drums: 10, project: 16 });
+    expect(channelsOf(CIRCUIT_TRACKS_CONTROL, { synth1: 5, synth2: 16, drums: 0.5 })).toEqual({ synth1: 5, synth2: 2, midi1: 3, midi2: 4, drums: 10, project: 16 });
     const r = play(CIRCUIT_TRACKS_CONTROL, { synth1: 5, drums: 11 });
     expect(r.move('tracks/synth1/macro1', { x: 1 })).toEqual([hex('B4 50 7F')]);
     expect(r.strike('tracks/drum1/drum1', 60, 100)).toEqual([hex('9A 3C 64')]);
@@ -280,19 +284,23 @@ describe('what a message does, as its driver says (decisions 022 and 073)', () =
     expect(impact(EP_133_CONTROL, hex('B2 01 7F'), { ep133: 3 })).toBe('parameter');
   });
 
-  it('offers the Circuit Tracks’ patches on the synths’ channels and its projects on 16, 1–64 (p. 10), and asks before loading', () => {
-    expect(CIRCUIT_TRACKS_CONTROL.programs!({ synth2: 5 }).map((p) => [p.id, p.channel, p.count])).toEqual([
-      ['synth1', 1, 64],
-      ['synth2', 5, 64],
+  it('offers the Circuit Tracks’ patches on the synths’ channels and its projects on 16, 1–64 (p. 10), and asks before loading a project', () => {
+    const params = CIRCUIT_TRACKS_DRIVER.parameters!;
+    const channels = channelsFor(CIRCUIT_TRACKS_DRIVER, { synth2: 5 });
+    expect(programsOf(params, channels).map((p) => [p.id, p.channel, p.values.length])).toEqual([
+      ['synth1.patch', 1, 64],
+      ['synth2.patch', 5, 64],
       ['project', 16, 64],
     ]);
     expect(programChange(5, 64)).toEqual(hex('C4 3F'));
-    expect(caution(CIRCUIT_TRACKS_CONTROL, programChange(5, 1), { synth2: 5 })).toBe('circuit-patch');
-    expect(caution(CIRCUIT_TRACKS_CONTROL, programChange(16, 3))).toBe('circuit-project');
-    expect(caution(CIRCUIT_TRACKS_CONTROL, hex('B0 50 7F'))).toBeUndefined();
+    const classes = impactClassesOf(CIRCUIT_TRACKS_DRIVER, channels);
+    const kind = (data: number[]) => classes.find((k) => k.matches(data))?.id;
+    expect(kind(programChange(5, 1))).toBe('program:synth2.patch');
+    expect(kind(programChange(16, 3))).toBe('program:project');
+    expect(kind(hex('B0 50 7F'))).toBeUndefined();
     // a patch is values; a project is more, loaded over the one playing
-    expect(impact(CIRCUIT_TRACKS_CONTROL, programChange(5, 1), { synth2: 5 })).toBe('parameter');
-    expect(impact(CIRCUIT_TRACKS_CONTROL, programChange(16, 3))).toBe('destructive');
+    expect(messageImpact(programChange(5, 1), classes).impact).toBe('parameter');
+    expect(messageImpact(programChange(16, 3), classes).impact).toBe('destructive');
   });
 
   it('does not ask before a Circuit Tracks patch edit: it is lost on a restart unless saved on the device', () => {

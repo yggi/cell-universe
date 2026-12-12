@@ -68,7 +68,7 @@ try {
   expect(fader === '100', `CH 1's fader at 100: ${fader}`);
   await shot(page, '2-heard');
 
-  step('what it was heard set to kept as its history once it has stayed still 30 s, read in Edit › General (decisions 087, 091 and 147)');
+  step('what it was heard set to kept as its history once it has stayed still 30 s, read in Manage › History (decisions 087, 147 and 151)');
   await page.waitForTimeout(31500);
   const kept = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('snapshots');
@@ -77,7 +77,8 @@ try {
     return out;
   });
   expect(kept.length === 1 && /\nparameters:/.test(kept[0]), `one snapshot with its parameters: ${kept.length}`);
-  await page.getByRole('link', { name: 'Edit', exact: true }).first().click();
+  // its history on Manage › History since decision 151
+  await page.evaluate(() => (location.hash = location.hash.replace(/\/~.*$/, '') + '/~manage/history'));
   await page.getByText(/Began with 0 slots and 4 parameters known/).waitFor({ timeout: 5000 });
   await shot(page, '2b-history');
   // its Control part opens on its first tool, the mixer (decision 130)
@@ -210,6 +211,8 @@ try {
   await page.locator('form.save input').fill('Show');
   await page.getByRole('button', { name: 'Save as a setup' }).click();
   await page.waitForURL(/#\/setups\/setups\/show/, { timeout: 10000 });
+  // its loads on Use › Settings since decision 152
+  await page.evaluate(() => (location.hash = '#/setups/setups/show/~control/settings'));
   await page.getByLabel("LiveTrak L6max's slot to recall").selectOption({ label: 'SCENE B' });
   await page.getByText('recalls SCENE B').waitFor({ timeout: 5000 });
   await page.getByLabel("LiveTrak L6max's preset").selectOption({ label: 'Podcast' });

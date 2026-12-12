@@ -74,10 +74,10 @@ try {
   expect(devs.length === 2 && devs.every((d) => /in it, here/.test(d)), `the Circuit Tracks and the Scarlett in it and here: ${devs.join(' | ')}`);
   await shot(page, '1b-devices');
 
-  step("Use › Settings: a row for each of the Circuit Tracks' synths, loading nothing yet");
+  step("Use › Settings: a row for each of the Circuit Tracks' synths and its project (decision 153), loading nothing yet");
   await tier('control/settings');
   const loads = await page.locator('table').first().locator('tbody tr:not(.group)').allInnerTexts();
-  expect(loads.length === 2 && loads.every((l) => /Circuit Tracks/.test(l) && /loads nothing/.test(l)), `a row a synth: ${loads.join(' | ')}`);
+  expect(loads.length === 3 && loads.every((l) => /Circuit Tracks/.test(l) && /loads nothing/.test(l)), `a row a synth and the project: ${loads.join(' | ')}`);
   await shot(page, '1c-settings');
 
   step('Edit › Routes: a route from the Circuit Tracks to the Scarlett declared from the jacks offered');

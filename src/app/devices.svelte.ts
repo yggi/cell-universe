@@ -13,6 +13,7 @@ import {
   isItem,
   isLive,
   isSnapshot,
+  impactClassesOf,
   learnedClasses,
   learnedControls,
   messageImpact,
@@ -278,7 +279,7 @@ class Devices {
    */
   classesOf(page: DevicePage): ImpactClass[] {
     const driver = driverOf(page.driver);
-    return [...(driver?.remoteControl?.impacts?.(channelsSet(page)) ?? []), ...learnedClasses(learnedControls(page.meta))];
+    return [...(driver ? impactClassesOf(driver, channelsSet(page)) : []), ...learnedClasses(learnedControls(page.meta))];
   }
 
   /** A message's impact on a device, with the classes that say so. */

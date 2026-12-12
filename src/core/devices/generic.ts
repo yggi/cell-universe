@@ -10,6 +10,7 @@ import type { DeviceState, Link } from './driver';
 import { foldFirmware, type Feature, type Firmware, type Hardware } from './firmware';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity, type Identity } from './identity';
 import { channelsOf, type RemoteControl } from './remote-control';
+import { MIDI_PROGRAM } from './programs';
 
 /**
  * Manufacturers by their SysEx id, as upper-case hex (`42`, `00 20 29`): the MIDI Association's assignments for the makers whose
@@ -86,7 +87,7 @@ export const GENERIC_CONTROL: RemoteControl = {
       seen: 'MIDI 1.0: Note On and Note Off',
     },
   ],
-  leftOut: [{ what: 'Its controls, programs and SysEx', why: 'nothing documents them here yet: learned on its page (decision 027), or its own driver' }],
+  leftOut: [{ what: 'Its controls, what its programs hold and SysEx', why: 'nothing documents them here yet: learned on its page (decision 027), or its own driver' }],
   sources: ['MIDI 1.0 Detailed Specification (the MIDI Association)'],
 };
 
@@ -111,7 +112,8 @@ const MIDI_FEATURES: readonly Feature[] = [
       needs: ['midi'],
       via: 'Note On and Note Off (decisions 020 and 068)',
     },
-    gives: { remoteControl: GENERIC_CONTROL },
+    // and its programs, MIDI 1.0's program change on its channel (decision 153), which a driver of its own says instead
+    gives: { remoteControl: GENERIC_CONTROL, parameters: [MIDI_PROGRAM] },
   },
   {
     id: 'listened',
