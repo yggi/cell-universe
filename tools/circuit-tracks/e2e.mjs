@@ -56,7 +56,7 @@ try {
 
   step("its samples, shared with every sampler (decision 047): the loaded pack's listed, then pulled, in one file session each, opened and closed");
   {
-    await at('on');
+    await at('edit/samples');
     const files = () => window.__sent.filter((b) => b[6] === 3).map((b) => b[7]);
     await page
       .getByRole('button', { name: 'More' })
