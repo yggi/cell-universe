@@ -22,6 +22,8 @@ export interface HandsInstrument {
   /** A kit's members by name (`bd`, `sd`); the kit's own where left out of a drum kit: `bd`, `sd`, `hh`. */
   readonly members?: readonly string[];
   readonly knobs?: Readonly<Record<string, number>>;
+  /** Of an instrument of several heads, the one its keys play, renamed the voice's (`&handsVoice=siren`, cells' decision 075). */
+  readonly head?: string;
   /**
    * An arpeggiator its keys go through (#158, cells' decision 128): a fragment over `&held`, the keys held now, by its id
    * (`held_arp`); keys pressed note for note where left out. A kit's pads are struck as they are.
@@ -66,7 +68,7 @@ export function handsPiece(i: HandsInstrument): HandsPiece {
       '&bar meter("4/4") step=120bpm',
       ...line,
       fromLine({
-        names: [`&${HANDS_VOICE}`],
+        names: [i.head ? `&${HANDS_VOICE}=${i.head}` : `&${HANDS_VOICE}`],
         head: ['loop=C4'],
         id: i.instrument,
         args: knobs.length ? knobs.map(([k, x]) => ({ name: k, value: share(x) })) : null,

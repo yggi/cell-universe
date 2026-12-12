@@ -7,6 +7,7 @@ import {
   forVoice,
   freeName,
   notesOfPart,
+  partVoice,
   performanceFrontmatter,
   performanceOf,
   plainPerformance,
@@ -28,7 +29,7 @@ import {
   type Voicing,
   type YamlValue,
 } from '../core';
-import { knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
+import { headFor, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
 import { withPages } from '../core/cells/cells';
 import { resolverOf } from '@yggi/cells/library';
@@ -77,7 +78,7 @@ export const allOn = (parts: readonly ScorePart[], to: AuditionTarget, transpose
 
 const KEY = (page: string) => `performance:${page}`;
 
-/** What a score's page was last performed as in this browser, its voices still declared; else each part on its first voice. */
+/** What a score's page was last performed as in this browser, its voices still declared; else a performance kept of it whose voices all are (a cells piece's, on the instruments it takes); else each part on its first voice. */
 export function lastPerformance(page: string, parts: readonly ScorePart[], list: readonly AuditionTarget[] = declared()): Performance {
   const kept = keptJson(KEY(page));
   if (kept && typeof kept === 'object') {
@@ -86,7 +87,12 @@ export function lastPerformance(page: string, parts: readonly ScorePart[], list:
     const voicings = p.voicings.filter((v) => ids.has(v.part));
     if (voicings.length || p.voicings.length === 0) return { ...p, voicings };
   }
-  return defaultPerformance(parts, list);
+  // (else a performance kept of it, every voice of it declared here: a cells piece's on the instruments it takes, decision 140)
+  const ids = new Set(list.map((t) => t.id));
+  const own = performancesOf(page)
+    .map((x) => performanceOf(x.meta))
+    .find((x) => x.voicings.length && x.voicings.every((v) => ids.has(v.to)));
+  return own ?? defaultPerformance(parts, list);
 }
 
 export const keepPerformance = (page: string, p: Performance): void => keepJson(KEY(page), performanceFrontmatter('', '', page, p).parameters);
@@ -171,7 +177,7 @@ interface CellsVoicing {
   readonly problems: string[];
 }
 
-async function cellsVoice(into: CellsVoicing, at: number, target: AuditionTarget, f: MidiFile, v: Voicing): Promise<void> {
+async function cellsVoice(into: CellsVoicing, at: number, target: AuditionTarget, f: MidiFile, v: Voicing, part: ScorePart): Promise<void> {
   const { knobs, sweeps } = v;
   const text = await target.cells!();
   const instrument = instrumentOf(text);
@@ -183,9 +189,20 @@ async function cellsVoice(into: CellsVoicing, at: number, target: AuditionTarget
     into.problems.push(...problems);
   }
   const drums = target.role === 'drums';
-  // (a kit's members, read by cells, so a drum it lacks is lent by cells' kit wherever the piece is written)
-  const members = drums ? ((await panelOfPage(target.id, text).catch(() => null))?.members ?? undefined) : undefined;
-  into.voices.push({ notes: f.notes, instrument, drums, ...(knobs ? { knobs } : {}), ...(sweeps ? { sweeps } : {}), ...(members ? { members } : {}) });
+  // (a kit's members, read by cells, so a drum it lacks is lent by cells' kit wherever the piece is written; of an
+  // instrument of several heads, the one the part's voice is named as, else its first)
+  const panel = await panelOfPage(target.id, text).catch(() => null);
+  const members = drums ? (panel?.members ?? undefined) : undefined;
+  const head = drums ? undefined : headFor(panel?.heads ?? [], partVoice(part));
+  into.voices.push({
+    notes: f.notes,
+    instrument,
+    drums,
+    ...(knobs ? { knobs } : {}),
+    ...(sweeps ? { sweeps } : {}),
+    ...(members ? { members } : {}),
+    ...(head ? { head } : {}),
+  });
   into.of.push(at);
 }
 
@@ -205,7 +222,7 @@ async function voicesOf(file: MidiFile, p: Performance) {
     used.push(target);
     const f = moved(partFile(file, part), p.transpose + (v.transpose ?? 0));
     if (target.cells) {
-      await cellsVoice(cellsVoices, at, target, f, v);
+      await cellsVoice(cellsVoices, at, target, f, v, part);
       continue;
     }
     const notes = timed(f, p.tempo, p.swing);
@@ -243,6 +260,7 @@ function livePerformance(file: MidiFile, p: Performance, c: CellsVoicing, title:
       instrument: v.instrument,
       drums: v.drums,
       ...(v.members ? { members: v.members } : {}),
+      ...(v.head ? { head: v.head } : {}),
       ...(knobs ? { knobs: { ...knobs } } : {}),
       ...(sweeps ? { sweeps: $state.snapshot(sweeps) } : {}),
     };

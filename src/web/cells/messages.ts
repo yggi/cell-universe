@@ -96,6 +96,8 @@ export type FromCells =
       readonly id: number;
       readonly knobs: readonly Knob[];
       readonly members: readonly string[] | null;
+      /** Its heads, bare: several for an instrument of several voices (`headsOf`). */
+      readonly heads: readonly string[];
       /** Where it sounds good, its head's `range=`, as MIDI notes; null where it says nothing (decision 128). */
       readonly range: { readonly lo: number; readonly hi: number } | null;
     }

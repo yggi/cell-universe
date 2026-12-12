@@ -22,6 +22,16 @@ const resolve = resolverOf(filed.layer);
 const peak = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 
 describe('an instrument of cells played by hand (#202 rung 3, cells decision 129)', () => {
+  it('plays one head of an instrument of several, renamed its voice: cells’ synthfx by its siren', () => {
+    const piece = handsPiece({ instrument: 'synthfx', drums: false, head: 'siren' });
+    expect(piece.text).toMatch(new RegExp(`^&${HANDS_VOICE}=siren loop=C4 from synthfx$`, 'm'));
+    const player = createPlayer({ sampleRate: 48000, compile: { resolve } });
+    expect(player.load(piece.text).ok).toBe(true);
+    const press = handsPress(piece, 72, 100)!;
+    expect(player.press(press.voice, press.key, press.velocity).ok).toBe(true);
+    expect(peak(player.render(24000).mix[0])).toBeGreaterThan(0.005);
+  });
+
   it('is its from line alone, silent until a key is pressed, the key sounding from C4 and let go as a note', () => {
     const piece = handsPiece({ instrument: 'seed_saw_bass', drums: false, knobs: { cutoff: 0.4 } });
     expect(piece.text).toMatch(new RegExp(`^&${HANDS_VOICE} loop=C4 from seed_saw_bass\\(cutoff=0\\.4\\)$`, 'm'));
