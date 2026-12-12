@@ -4,7 +4,6 @@
 import { driverOf, isItem, isMultitrack, isSnapshot, isWav, type ItemPage } from '../../core';
 import Documents from '../blocks/Documents.svelte';
 import ForIt from '../blocks/ForIt.svelte';
-import History from '../blocks/History.svelte';
 import Placements from '../blocks/Placements.svelte';
 import RecordingBlock from '../blocks/RecordingBlock.svelte';
 import SetupBlock from '../blocks/SetupBlock.svelte';
@@ -80,7 +79,6 @@ export const bodies: Provider = {
         };
       },
     }),
-    block({ id: 'history', side: 'on', on: 'page', order: 26, when: (s) => s.page.kind === 'device', component: History, props: page }),
     block({
       id: 'documents',
       side: 'for',

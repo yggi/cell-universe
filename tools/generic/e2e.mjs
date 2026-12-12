@@ -206,9 +206,9 @@ try {
     return out;
   });
   expect(spans.length === 1 && /\nuntil: /.test(spans[0]), `one snapshot, its until moved: ${spans.length} written`);
-  // its history On it, its keys under Do, how it is spoken to on its own page: each part a page (decision 091)
+  // its history under Manage, its keys under Use, how it is spoken to on its own page: each part a page (decisions 091 and 147)
   const at = (part) => page.goto(`http://localhost:${port}/#/devices/devices/${name}${part ? `/~${part}` : ''}`);
-  await at('on');
+  await at('manage/history');
   await page
     .getByText(/^until \d{4}-/)
     .first()

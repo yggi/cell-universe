@@ -43,9 +43,9 @@ try {
   await shot(page, '2-added');
 
   step('its page: the face, the synths read, the editor');
-  // each part of it a page of its own (decisions 091 and 134): what its synths hold On it, its face under Control, its editor under Edit
+  // each part of it a page of its own (decisions 091, 134 and 147): what its synths hold on the patch editor's cards, its face under Use
   const at = (part) => page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks${part ? `/~${part}` : ''}`);
-  await at('on');
+  await at('edit/ct-editor');
   await page.getByText('Wobble Bass').first().waitFor({ timeout: 20000 });
   await page.getByText('Glass Pad').first().waitFor({ timeout: 5000 });
   await at('control/ct-face');
