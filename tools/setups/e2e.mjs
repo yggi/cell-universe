@@ -1,8 +1,9 @@
 // Setups end to end (decision 048), run by hand, not by verify: it needs Chromium and takes about 25 s. Web MIDI is
 // stubbed with the Circuit Tracks' model and the audio devices with the soundcard's as a "Scarlett 2i2 USB" whose input
 // sounds while the Circuit Tracks sounds on its outputs and their cable is in (tools/fakes/devices.mjs, decision 112). Both are
-// added as pages; the current setup is checked and saved; a route from the Circuit Tracks to the Scarlett is declared
-// and checked, then checked again with the cable pulled, and the failure is narrowed in words. SHOTS=<dir> keeps pictures.
+// added as pages; the current setup is checked and saved; on its page's Edit › Routes (decision 152) a route from the
+// Circuit Tracks to the Scarlett is declared from the free jacks offered and checked, then checked again with the cable
+// pulled, and the failure is narrowed in words; its Manage › Devices and Use › Settings are read. SHOTS=<dir> keeps pictures.
 //   node tools/setups/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -53,37 +54,67 @@ try {
   expect(ports.includes('Scarlett 2i2 USB inputs') && ports.includes('USB'), `the Scarlett's inputs among the computer's rows: ${ports.join(' | ')}`);
   await shot(page, '1-current');
 
-  step('saved as Studio; a route from the Circuit Tracks to the Scarlett declared');
+  step('saved as Studio: its page in tiers, the graph and a card a table its Overview');
   await page.locator('form.save input').fill('Studio');
   await page.getByRole('button', { name: 'Save as a setup' }).click();
   await page.waitForURL(/#\/setups\/setups\/studio/, { timeout: 10000 });
+  await page.locator('.cards .card').first().waitFor({ timeout: 10000 });
+  const cards = await page.locator('.cards .card h2').allInnerTexts();
+  expect(cards.join('|') === 'Devices|Routes|Settings', `a card a table: ${cards.join(' | ')}`);
+  const tiers = await page.locator('nav.parts a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label') ?? a.textContent.trim()));
+  expect(tiers.join('|') === 'Overview|Use|Edit|Manage', `its tiers: ${tiers.join(' | ')}`);
+  const tier = async (t) => {
+    await page.evaluate((t) => (location.hash = `#/setups/setups/studio/~${t}`), t);
+    await page.waitForTimeout(400);
+  };
+
+  step('Manage › Devices: both devices in it and here');
+  await tier('manage/devices');
+  const devs = await page.locator('table tbody tr:not(.group)').allInnerTexts();
+  expect(devs.length === 2 && devs.every((d) => /in it, here/.test(d)), `the Circuit Tracks and the Scarlett in it and here: ${devs.join(' | ')}`);
+  await shot(page, '1b-devices');
+
+  step("Use › Settings: a row for each of the Circuit Tracks' synths, loading nothing yet");
+  await tier('control/settings');
+  const loads = await page.locator('table').first().locator('tbody tr:not(.group)').allInnerTexts();
+  expect(loads.length === 2 && loads.every((l) => /Circuit Tracks/.test(l) && /loads nothing/.test(l)), `a row a synth: ${loads.join(' | ')}`);
+  await shot(page, '1c-settings');
+
+  step('Edit › Routes: a route from the Circuit Tracks to the Scarlett declared from the jacks offered');
+  await tier('edit/routes');
   await page.locator('form.add select[aria-label="Route from"]').selectOption({ label: 'Circuit Tracks' });
   await page.locator('form.add select[aria-label="Route to"]').selectOption({ label: 'Scarlett 2i2 USB' });
-  await page.locator('form.add input[aria-label="Its input"]').fill('inputs 1/2');
+  const offered = await page.locator('form.add select[aria-label="Its input"] option').allInnerTexts();
+  expect(offered.join('|') === 'Inputs', `the Scarlett's free inputs offered: ${offered.join(' | ')}`);
   await page.getByRole('button', { name: 'Add a route' }).click();
-  const route = page.locator('.wires li').filter({ hasText: 'Circuit Tracks → Scarlett 2i2 USB (inputs 1/2)' });
+  const routeRow = (key) => page.locator('table tbody tr').filter({ has: page.locator(`[data-wire="${key}"]`) });
+  const CABLE = 'audio:cable:devices/circuit-tracks>computer:outputs.audio.out>devices/scarlett-2i2-usb#inputs.audio.in';
+  const route = routeRow(CABLE);
   await route.waitFor({ timeout: 10000 });
+  const stateOfRow = (key) => page.locator(`[data-wire="${key}"]`).getAttribute('data-state');
+  expect((await stateOfRow(CABLE)) === 'declared', `the route declared: ${await stateOfRow(CABLE)}`);
+  const offeredAfter = await page.locator('form.add select[aria-label="Its input"] option').allInnerTexts();
+  expect(offeredAfter.join('|') === 'no free input', `the Scarlett's inputs taken: ${offeredAfter.join(' | ')}`);
 
   step('the route checked: a drum played, heard at the Scarlett');
   await route.getByRole('button', { name: 'Play and listen' }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Checking…'), null, { timeout: 15000 });
-  expect(/^CHECKED/i.test(await route.innerText()), `the route checked: ${await route.innerText()}`);
+  expect((await stateOfRow(CABLE)) === 'heard', `the route heard: ${await route.innerText()}`);
   const notes = await page.evaluate(() => window.__sent.filter((b) => (b[0] & 0xf0) === 0x90 && b[0] === 0x99 && b[1] === 60).length);
   expect(notes >= 1, `Drum 1 played on channel 10: ${notes} notes`);
   await shot(page, '2-checked');
 
-  step('the graph: two nodes, the computer once, a USB cable one line, the route solid with its signal moving, chosen to find it below');
+  step('the graph: two nodes, the computer once, a USB cable one line, the route solid with its signal moving');
+  await page.evaluate(() => (location.hash = '#/setups/setups/studio'));
+  await page.locator('.svelte-flow__node').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(400);
   const nodes = await page.locator('.svelte-flow__node').count();
   expect(nodes === 2, `two nodes, the computer once and the Circuit Tracks: ${nodes}`);
   // the USB cable's two wires drawn as one line; each route a line of its own
-  const drawnFor = async () => [await page.locator('g.wire').count(), (await page.locator('.wires li').count()) - 1];
-  const [drawnWires, listed] = await drawnFor();
-  expect(drawnWires === listed, `a line for the USB cable and each route: ${drawnWires} drawn, ${listed} expected`);
-  const cable = page.locator('g.wire[data-wire="audio:cable:devices/circuit-tracks>computer:outputs.audio.out>devices/scarlett-2i2-usb#inputs.audio.in"]');
+  const drawn = () => page.locator('g.wire').count();
+  expect((await drawn()) === 2, `a line for the USB cable and one for the route: ${await drawn()} drawn`);
+  const cable = page.locator(`g.wire[data-wire="${CABLE}"]`);
   expect(await cable.evaluate((g) => g.classList.contains('verified') && !!g.querySelector('animateMotion')), 'the route drawn verified, its signal moving');
-  await cable.locator('path').first().dispatchEvent('click');
-  await page.waitForTimeout(300);
-  expect(await route.evaluate((li) => li.classList.contains('selected')), 'the route chosen on the graph, marked in the list');
 
   step("the graph's jacks: the Circuit Tracks' outputs anchor the route, a USB cable chosen as one");
   const ctNode = page.locator('.svelte-flow__node[data-id="devices/circuit-tracks"]');
@@ -99,31 +130,32 @@ try {
   await usbWire.locator('path').first().dispatchEvent('click');
   await page.waitForTimeout(200);
   expect(await usbWire.evaluate((g) => g.classList.contains('selected')), 'the USB cable chosen');
-  expect(
-    await page.locator('.wires li[data-wire="midi:usb:computer>devices/circuit-tracks"]').evaluate((li) => li.classList.contains('selected')),
-    "the cable's first wire marked in the list",
-  );
   await shot(page, '2b-jacks');
 
-  step('the cable pulled: checked again, the failure in words');
+  step('the cable pulled: checked again on Edit › Routes, the failure in words');
   await page.evaluate(() => window.__fakes.plug('soundcard', 'circuit-tracks', false));
+  await tier('edit/routes');
   await route.getByRole('button', { name: 'Play and listen' }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Checking…'), null, { timeout: 15000 });
-  const said = await route.innerText();
-  expect(/^FAILED/i.test(said), `the route failed: ${said}`);
+  const said = await page.locator(`[data-finding="${CABLE}"]`).innerText();
+  expect((await stateOfRow(CABLE)) === 'failed', `the route failed: ${said}`);
   expect(said.includes('Circuit Tracks answers MIDI and was played, but no sound from Circuit Tracks reached Scarlett 2i2 USB'), `the finding: ${said}`);
   expect(said.includes("Circuit Tracks' output, its level, or Scarlett 2i2 USB's input"), `narrowed to the one wire into the computer's Scarlett: ${said}`);
+  const usbRow = await routeRow('usb:devices/circuit-tracks').innerText();
+  expect(/USB/.test(usbRow) && /MIDI both ways/.test(usbRow), `the Circuit Tracks' USB cable one row: ${usbRow}`);
+  await shot(page, '3-routes');
+  await page.evaluate(() => (location.hash = '#/setups/setups/studio'));
+  await cable.waitFor({ state: 'attached', timeout: 10000 });
+  await page.waitForTimeout(300);
   expect(await cable.evaluate((g) => g.classList.contains('failed')), 'the route drawn failed');
   await shot(page, '3-failed');
 
   step("a route drawn from the Circuit Tracks' headphones to the Scarlett's inputs: added at once, its jacks named");
   await ctNode.locator('.svelte-flow__handle[data-handleid="headphones.audio.out"]').click();
   await page.locator('.svelte-flow__node[data-id="computer"] .svelte-flow__handle[data-handleid="devices/scarlett-2i2-usb#inputs.audio.in"]').click();
-  const phones = page.locator('.wires li').filter({ hasText: 'Circuit Tracks (Headphones) → Scarlett 2i2 USB (Inputs)' });
-  await phones.waitFor({ timeout: 10000 });
-  for (let i = 0; i < 50 && new Set(await drawnFor()).size > 1; i++) await page.waitForTimeout(100);
-  const [onGraph, inList] = await drawnFor();
-  expect(onGraph === inList, `the drawn route drawn and listed: ${onGraph} drawn, ${inList} listed`);
+  for (let i = 0; i < 50 && (await drawn()) < 3; i++) await page.waitForTimeout(100);
+  expect((await drawn()) === 3, `the drawn route drawn: ${await drawn()} lines`);
+  const PHONES = 'audio:cable:devices/circuit-tracks>computer:headphones.audio.out>devices/scarlett-2i2-usb#inputs.audio.in';
 
   step('the places kept on the page, then back to columns');
   // the route's row below scrolled the page: the graph brought back before its node is dragged
@@ -154,7 +186,8 @@ try {
   await page.waitForFunction(() => !document.body.innerText.includes('Back to columns'), null, { timeout: 10000 });
   expect(!(await studio()).includes('places:'), 'the places forgotten');
 
-  step("the Circuit Tracks' MIDI Thru used as a duplicate of its Out: written on the page, its anchor's way changed");
+  step("Edit › Modes: the Circuit Tracks' MIDI Thru used as a duplicate of its Out, written on the page");
+  await tier('edit/modes');
   await page.getByLabel("Circuit Tracks's MIDI Thru used as").selectOption('duplicate');
   for (let t = Date.now(); !(await studio()).includes('mode: duplicate');) {
     if (Date.now() - t > 10000) throw new Error('the mode never written');
@@ -164,6 +197,9 @@ try {
   expect(moded.includes('jack: midi-thru') && moded.includes('device: "[[devices/circuit-tracks]]"'), `the mode written:\n${moded}`);
 
   step("the headphones route takes its left channel into both of the Scarlett's inputs: written as `channels`, said on the wire (cell-universe#204)");
+  await tier('edit/routes');
+  const phones = routeRow(PHONES);
+  await phones.waitFor({ timeout: 10000 });
   await phones.getByLabel('Which channels it takes').selectOption({ label: 'L → L R, the same on each' });
   for (let t = Date.now(); !(await studio()).includes('channels:');) {
     if (Date.now() - t > 10000) throw new Error('the channels never written');
@@ -171,12 +207,13 @@ try {
   }
   const chosen = await studio();
   expect(/channels:\s+out: \[1\]/.test(chosen), `the channels written:\n${chosen}`);
+  await page.evaluate(() => (location.hash = '#/setups/setups/studio'));
   await page.locator('.svelte-flow__edge-label', { hasText: 'L → L R' }).first().waitFor({ timeout: 10000 });
   await shot(page, '5-channels');
 
   const text = await studio();
   expect(
-    text.includes('kind: setup') && text.includes('from: "[[devices/circuit-tracks]]"') && text.includes('in: inputs 1/2') && text.includes('out: Headphones'),
+    text.includes('kind: setup') && text.includes('from: "[[devices/circuit-tracks]]"') && text.includes('in: Inputs') && text.includes('out: Headphones'),
     `the page as written:\n${text}`,
   );
   console.log(text);

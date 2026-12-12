@@ -384,6 +384,16 @@ class Setups {
     return editPage('Changing what a device loads…', page, rule, say);
   }
 
+  /** A setup's loads in another order, the order they are sent in (decision 152), with an Undo. */
+  moveLoad(page: SetupPage, from: number, to: number) {
+    const loads = [...(page.loads ?? [])];
+    if (from < 0 || from >= loads.length || to < 0 || to >= loads.length || from === to) return Promise.resolve(false);
+    const [moved] = loads.splice(from, 1);
+    loads.splice(to, 0, moved!);
+    const yaml = setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, loads }).loads;
+    return editPage('Moving a load…', page, (t) => withKey(t, 'loads', yaml), `${this.title(moved!.device)} loads ${to < from ? 'earlier' : 'later'} in ${page.title}.`);
+  }
+
   /** A device's slot in words, as its driver's parameter that recalls names it: SCENE B. */
   #slotWords(device: string, part: string | undefined, slot: number): string {
     const page = this.#page(device);

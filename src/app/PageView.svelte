@@ -13,6 +13,7 @@
   import ControlPage from './device/ControlPage.svelte';
   import DeviceOverview from './device/DeviceOverview.svelte';
   import SideNav from './device/SideNav.svelte';
+  import SetupCards from './setups/SetupCards.svelte';
   import { tierHref, route } from './route.svelte';
 
   let { page }: { page: LibraryPage } = $props();
@@ -34,8 +35,10 @@
   // a device's tiers (decisions 091, 130, 134 and 147): its own page, then Use, Edit and Manage, a sub-page each
   // (`control/<id>`, `edit/<id>`, `manage/<id>`), each a page of its own
   const device = $derived(page.kind === 'device' ? page : null);
+  // a setup's page has the same tiers, its tables its sub-pages (decision 152)
+  const setup = $derived(page.kind === 'setup' ? page : null);
   const subject = $derived({ type: 'page' as const, page });
-  const tiers = $derived(device ? tiersHere(subject) : []);
+  const tiers = $derived(device || setup ? tiersHere(subject) : []);
   const tier = $derived(tiers.length ? route.tier : null);
   // an address an earlier decision wrote, moved where it went, in place of it in the history
   $effect(() => {
@@ -54,17 +57,17 @@
   {/if}
 {/snippet}
 
-{#if device && tiers.length}
+{#if (device || setup) && tiers.length}
   <article class:fit={!!tier}>
     <!-- its overview draws its face large in its card; its tiers draw it small in the head -->
     <PageHead {page} picture={!!tier} />
     <SideNav {page} />
     {#if !tier}
       <Blocks subject={{ type: 'page', page }} side={null} />
-      <DeviceOverview page={device} />
+      {#if device}<DeviceOverview page={device} />{:else if setup}<SetupCards page={setup} />{/if}
       {@render notesOf()}
     {:else if top === 'control' || top === 'edit' || top === 'manage'}
-      <ControlPage page={device} group={top} tool={sub} />
+      <ControlPage {page} group={top} tool={sub} />
     {:else}
       <p class="soft">{page.title} has no tier {tier}.</p>
     {/if}

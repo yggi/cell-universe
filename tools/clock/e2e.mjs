@@ -365,12 +365,14 @@ try {
     !!text && /clock:\n\s+leader: "\[\[devices\/circuit-tracks\]\]"/.test(text),
     `the page keeps the clock's leader (${text?.match(/clock:[\s\S]*?(?=\n\S|$)/)?.[0] ?? 'none'})`,
   );
-  await page.goto(`http://localhost:${port}/#/setups/setups/clocked`);
+  // its clock on Edit › Clock, its matrix on Edit › Patch (decision 152)
+  await page.goto(`http://localhost:${port}/#/setups/setups/clocked/~edit/clock`);
   const pageLeads = page.getByRole('combobox', { name: 'Who leads the clock' }).first();
   await pageLeads.waitFor({ timeout: 10000 });
   check((await pageLeads.inputValue()) === 'devices/circuit-tracks', "the setup's page reads its leader back");
   await page.getByText('The app runs on it.').waitFor({ timeout: 5000 });
   await shot(page, '4-setup-page');
+  await page.evaluate(() => (location.hash = '#/setups/setups/clocked/~edit/patch'));
 
   step('the Circuit Tracks taken out of the saved setup from its matrix, with all that names it, and put back (decision 106)');
   await page
