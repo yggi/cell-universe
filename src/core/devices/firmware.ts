@@ -5,8 +5,8 @@
  * MIDI 1.0 is the root every line is based on (`generic.ts`, decision 081): what any MIDI device can be asked and played.
  * Pure.
  */
-import type { Capability, Driver } from './driver';
-import type { DeviceParameter } from './state';
+import type { Driver } from './driver';
+import { stackOf, type Layer, type LayerGives } from './layers';
 
 /** What no firmware changes: a driver's identity, ports, jacks and recovery. */
 export type Hardware = Pick<Driver, 'id' | 'name' | 'maker' | 'recovery' | 'ports'> &
@@ -48,15 +48,11 @@ export function hardwareOf(family: HardwareFamily, model: ModelHardware): Hardwa
   return out as Hardware;
 }
 
-/** What a feature may give a driver: anything but its hardware. */
-export type FeatureGives = Partial<Omit<Driver, keyof Hardware | 'capabilities' | 'firmware'>>;
+/** What a feature may give a driver: anything but its hardware (a layer's gifts, `layers.ts`). */
+export type FeatureGives = LayerGives;
 
-/** A feature a firmware brings, by id: what it is in a line (a capability the person sees, else none), what it gives the driver. */
-export interface Feature {
-  readonly id: string;
-  readonly capability?: Capability;
-  readonly gives: FeatureGives;
-}
+/** A feature a firmware brings: a layer of the driver (`layers.ts`), by id, what it is in a line and what it gives. */
+export type Feature = Layer;
 
 /** A release of a firmware line: the features it adds, removes and replaces on its base's. */
 export interface Firmware {
@@ -102,23 +98,14 @@ export function firmwareFeatures(release: Firmware): Feature[] {
 }
 
 /**
- * The driver a unit of this hardware running this release is: its hardware, then each feature's gifts in the fold's order,
- * a later gift over an earlier one's, but parameters (decision 074) gathered from every feature, a later one of the same id
- * in an earlier one's place, and tools (decision 146) gathered from every feature.
+ * The driver a unit of this hardware running this release is: its hardware stacked with the release's features, each a
+ * layer in the fold's order (`stackOf`: parameters gathered by id, decision 074; tools gathered, decision 146; any other
+ * field given by one feature, or taken over by a later one that says so).
  */
 export function foldFirmware(hardware: Hardware, release: Firmware): Driver {
   const features = firmwareFeatures(release);
-  const gives: FeatureGives = Object.assign({}, ...features.map((f) => f.gives));
-  const parameters = new Map<string, DeviceParameter>();
-  for (const f of features) for (const p of f.gives.parameters ?? []) parameters.set(p.id, p);
-  const tools = features.flatMap((f) => f.gives.tools ?? []);
   return {
-    engines: [],
-    ...gives,
-    ...(parameters.size ? { parameters: [...parameters.values()] } : {}),
-    ...(tools.length ? { tools } : {}),
-    ...hardware,
-    capabilities: features.flatMap((f) => (f.capability ? [f.capability] : [])),
+    ...stackOf(hardware, features),
     firmware: { id: release.id, line: release.line, version: release.version, chain: chainOf(release).map((f) => f.id), features: features.map((f) => f.id) },
   };
 }
