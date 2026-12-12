@@ -3,12 +3,23 @@
   // Tracks' 8 MIDI templates, a controller's custom modes), every driver's told alike (`core/devices/templates.ts`): one
   // chosen at a time, each control what it sends, on which channel, over which range; kept as a page of its own, and the
   // pages kept for its driver listed. Read only: nothing here is sent to the device.
-  import { freeTitle, isItem, templateFolder, templatePageFiles, templateTitle, type ControlTemplate, type DevicePage, type ItemPage, type TemplateStore } from '../../core';
+  import {
+    freeTitle,
+    isItem,
+    templateFolder,
+    templateFor,
+    templatePageFiles,
+    templateTitle,
+    type ControlTemplate,
+    type DevicePage,
+    type ItemPage,
+    type TemplateStore,
+  } from '../../core';
   import { sha256 } from '../../web/codec';
   import { keep } from '../changes.svelte';
   import { devices } from '../devices.svelte';
   import { dialogs } from '../dialogs.svelte';
-  import { templates } from '../templates.svelte';
+  import { newTemplateFor, templates } from '../templates.svelte';
   import { pageHref } from '../route.svelte';
   import { now, session } from '../session.svelte';
   import Section from '../../ui/Section.svelte';
@@ -31,6 +42,18 @@
   $effect(() => {
     void Promise.all(list.map(async (x) => [x.index, x.bytes ? `sha256:${await sha256(x.bytes)}` : ''] as const)).then((h) => (hashes = Object.fromEntries(h)));
   });
+
+  /** A template set up for another device from its named controls, on a page of its own. */
+  async function setUp() {
+    const names = await dialogs.pick({
+      title: `Set up a ${store.label.replace(/s$/, '')} for a device`,
+      body: `Its controls given that device's named controls in order, on its channel, kept as a page to edit. Nothing is sent to ${page.title}.`,
+      fits: (p) => p.kind === 'device' && p.name !== page.name,
+      confirm: 'Next',
+    });
+    const target = names?.[0] ? session.library?.pages.get(names[0]) : undefined;
+    if (target?.kind === 'device') await newTemplateFor(page, target as DevicePage);
+  }
 
   async function save(x: ControlTemplate) {
     const title = await dialogs.text({
@@ -93,10 +116,15 @@
     {/if}
     {#if told?.problems.length}<p class="warn small">{told.problems.join(' · ')}</p>{/if}
   {/if}
+  <p class="acts"><button type="button" onclick={setUp} disabled={session.busy}>Set one up for a device…</button></p>
   {#if kept.length}
     <Section title="Kept in the library" count={kept.length} level={3}>
       {#each kept as p (p.name)}
-        <p class="line"><a href={pageHref(p)}>{p.title}</a> <span class="soft small">template {String(p.meta.template ?? '')}</span></p>
+        {@const target = templateFor(p.meta)}
+        <p class="line">
+          <a href={pageHref(p)}>{p.title}</a>
+          <span class="soft small">template {String(p.meta.template ?? '')}{target ? ` · for ${session.library?.pages.get(target)?.title ?? target}` : ''}</span>
+        </p>
       {/each}
     </Section>
   {/if}

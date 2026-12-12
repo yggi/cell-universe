@@ -160,6 +160,16 @@ export const controlTemplate = (t: MidiTemplate, bytes?: Uint8Array): ControlTem
   ...(bytes ? { bytes } : {}),
 });
 
+const WIRE_KINDS: Record<TemplateControl['kind'], TemplateKnob['type']> = { cc: 'cc', nrpn: 'nrpn14', nrpn7: 'nrpn7', off: 'off', other: 'off' };
+
+/** A template's controls as its knobs, the reverse of `controlTemplate`: a control by its place, a kind it can't send off. */
+export const knobsOf = (t: Pick<ControlTemplate, 'controls'>): TemplateKnob[] =>
+  defaultTemplateKnobs().map((d, knob) => {
+    const c = t.controls[knob];
+    if (!c || WIRE_KINDS[c.kind] === 'off') return { ...d, type: 'off', number: 0, bottom: 0, top: 0 };
+    return { knob, type: WIRE_KINDS[c.kind], channel: c.channel, bipolar: !!c.bipolar, number: c.number ?? 0, bottom: c.bottom, top: c.top };
+  });
+
 /** The replies a read keeps one after another (`heldTemplates`), each `F0 … F7`, parted again. */
 export function partReplies(bytes: Uint8Array): Uint8Array[] {
   const out: Uint8Array[] = [];
@@ -180,6 +190,9 @@ export const CIRCUIT_TRACKS_TEMPLATES: TemplateStore = {
   trackChannel: 'the channel of the track chosen',
   // a template is MIDI 1's or MIDI 2's: their knobs send it on their channels
   trackParts: ['midi1', 'midi2'],
+  controls: Array.from({ length: TEMPLATE_KNOBS }, (_, k) => `Knob ${k + 1}`),
+  nameLength: 32,
+  encode: (t) => Uint8Array.from(templateReply(t.index, { name: t.name.replace(/[^\x20-\x7e]/g, '').slice(0, 32), knobs: knobsOf(t) })),
   source: 'Circuit Hacks’ reading of firmware 1.2.1 (Ghillermo/CIRCUIT-HACKS-RC @ a8be982), not yet run on the owner’s unit',
   decode: (bytes) => {
     const templates: ControlTemplate[] = [];

@@ -6,17 +6,20 @@
   // one of its voices'. Each shown by its name where one is known, its address after.
   import { addressText, driverOf, numbersText, sameTemplates, sendsText, templateTitle, type DevicePage, type SetupPage } from '../../core';
   import DeviceControls from '../DeviceControls.svelte';
-  import { midiLog } from '../midilog.svelte';
+  import { controlsOf, midiLog } from '../midilog.svelte';
   import { pageHref, tierHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
-  import { templates } from '../templates.svelte';
+  import { controllers, newTemplateFor, templates, templatesFor } from '../templates.svelte';
   import Dot from '../../ui/Dot.svelte';
   import Section from '../../ui/Section.svelte';
 
   let { page }: { page: DevicePage } = $props();
   const store = $derived(driverOf(page.driver)?.templates);
   const read = $derived(templates.of(page));
+  const setUpFor = $derived(templatesFor(page.name));
+  /** How many CCs it is known to take by name, which a template set up for it gives its controls. */
+  const known = $derived(controlsOf(page).all.filter((c) => c.kind === 'cc').length);
   const loaded = $derived(setups.loaded);
   const titleOf = (name: string) => session.library?.pages.get(name)?.title ?? name;
   /** Every setup's controls that start or end on it, the loaded setup's first. */
@@ -39,9 +42,20 @@
     <DeviceControls {page} />
   </Section>
 
-  <Section title="Configurable on it" count={read?.templates.length ?? 0} level={3}>
+  <Section title="Configurable on it" count={store ? (read?.templates.length ?? 0) : setUpFor.length} level={3}>
     {#if !store}
-      <p class="soft small">{driverOf(page.driver)?.name ?? 'Its driver'} reads no templates or custom modes of its controls.</p>
+      <!-- a device with no templates of its own: the controllers' templates set up to play it -->
+      {#each setUpFor as p (p.name)}
+        <p class="line"><a href={pageHref(p)}>{p.title}</a> <span class="soft small">set up to play it{p.meta.template ? `, template ${String(p.meta.template)}` : ''}</span></p>
+      {:else}
+        <p class="soft small">{driverOf(page.driver)?.name ?? 'Its driver'} keeps no templates of its own, and no controller's is set up to play it.</p>
+      {/each}
+      {#each controllers().filter((c) => c.name !== page.name) as c (c.name)}
+        <p class="line">
+          <button type="button" onclick={() => newTemplateFor(c, page)} disabled={session.busy}>Set one up on {c.title}…</button>
+          <span class="soft small">from its {known} named controls</span>
+        </p>
+      {/each}
     {:else if !read?.templates.length}
       <p class="soft small">Its {store.label} aren’t read yet: <a href={tierHref(page, 'edit/midi/templates')}>{store.label}</a>.</p>
     {:else}

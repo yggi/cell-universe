@@ -1,11 +1,16 @@
 // A device's configurable controls' templates as its driver tells them (`core/devices/templates.ts`), from this visit's
 // read or the page its last snapshot kept of them, fetched once and kept here: what Edit › MIDI › Templates shows and
 // the MIDI log names what they send by.
-import { driverOf, isItem, type ControlTemplate, type DevicePage, type ItemPage } from '../core';
+import { driverOf, freeTitle, isItem, templateFolder, templateFor, templateFrom, templatePageFiles, type ControlTemplate, type DevicePage, type ItemPage } from '../core';
+import { sha256 } from '../web/codec';
+import { keep } from './changes.svelte';
+import { dialogs } from './dialogs.svelte';
+import { controlsOf } from './midilog.svelte';
+import { route } from './route.svelte';
 import { channelsSet } from './drivers/channels';
 import { devices } from './devices.svelte';
 import { fileOf } from './page-file';
-import { session } from './session.svelte';
+import { now, session } from './session.svelte';
 
 export interface TemplatesRead {
   readonly templates: readonly ControlTemplate[];
@@ -60,3 +65,44 @@ class Templates {
 }
 
 export const templates = new Templates();
+
+/** The template pages set up for a device (`for:` it), by any controller. */
+export const templatesFor = (device: string): ItemPage[] => session.pages.filter((p): p is ItemPage => isItem(p) && p.format === 'midi-template' && templateFor(p.meta) === device);
+
+/** The devices in the library whose drivers keep templates: the controllers a template can be set up on. */
+export const controllers = (): DevicePage[] => session.pages.filter((p): p is DevicePage => p.kind === 'device' && !!driverOf((p as DevicePage).driver)?.templates);
+
+/**
+ * A new template on a controller set up for a device from the controls it is known by (`templateFrom`): which of the
+ * controller's templates it is asked first, then kept as a page and opened, to be edited there. Nothing is sent.
+ */
+export async function newTemplateFor(controller: DevicePage, target: DevicePage): Promise<void> {
+  const store = driverOf(controller.driver)?.templates;
+  if (!store) return;
+  const which = await dialogs.choose({
+    title: `A ${store.label.replace(/s$/, '')} of ${controller.title} for ${target.title}`,
+    body: `Its ${store.controls.length} controls each given one of ${target.title}'s named controls, in order, on its channel; edit them on its page. Which of ${controller.title}'s ${store.count} is it?`,
+    choices: Array.from({ length: store.count }, (_, n) => ({ id: String(n), label: `${n + 1}` })),
+    value: '0',
+    confirm: 'Set it up',
+  });
+  if (which === null) return;
+  const index = Number(which);
+  await session.task(`Setting up a template for ${target.title}…`, async () => {
+    const pages = [...(session.library?.pages.values() ?? [])];
+    const title = freeTitle(target.title, templateFolder(controller.driver), pages);
+    const t = templateFrom(store, index, title.slice(0, store.nameLength ?? title.length), controlsOf(target).all);
+    const made = await templatePageFiles(store.encode ? { ...t, bytes: store.encode(t) } : t, {
+      title,
+      driver: controller.driver,
+      device: controller.name,
+      for: target.name,
+      taken: now(),
+      sha256,
+      tags: [controller.driver],
+      says: `Set up on [[${controller.name}]] for [[${target.name}]] from its known controls, at ${now()}.`,
+    });
+    await keep({ say: `Set up a ${store.label.replace(/s$/, '')} of ${controller.title} for ${target.title}.`, creates: [`${made.name}.md`], write: made.files });
+    route.go('data', made.name);
+  });
+}

@@ -17,9 +17,12 @@ A control heard was named in the MIDI log by its driver or the person, but Learn
 5. **Controls in three groups**: learned and added (the person's, the driver's documented ones folded under them); configurable on it (its templates, identical ones together); routed in cell-universe (a setup's controls from it or to its voices, decision 129).
 6. **A control is named wherever it is heard**: the MIDI log names what a template sends where neither driver nor person does (an address several templates send named by all of them, which is chosen not known here), shows a named control's value meaning, and Learn shows a control's name and who named it before its address, with Rename… for one already named.
 
+7. **A template is edited on its page** (the owner, 2026-12-12: "continue with template editing"): each control picked from the named controls of the device it is `for` (a link in its frontmatter) or given a CC by hand, its channel (its own or the track's) and range set; saved into its frontmatter and its `.syx` written again from it by the driver (`TemplateStore.encode`), so the two agree, with an Undo. Its table shows what each control plays on that device, by that device's names.
+8. **A template set up for a device** from the controls it is known by (`templateFrom`): from the controller's Templates, or from the device's Controls, which lists the templates set up to play it; each control the device's next CC in order, on its channel, to be edited after.
+
 ## Gaps
 
-1. **Editing a template** on its page, then **writing it to the device** (the owner allows Circuit Hacks' code as the source of a write, decision 148), what it held kept first (decision 004).
+1. **Writing a template to the device** (the owner allows Circuit Hacks' code as the source of a write, decision 148), what it held kept first (decision 004).
 2. **Which template is chosen** on the device is not read, so an address several send is named by all of them.
 3. **The Launchkey 25 Mk4 Mini** needs a driver before its custom modes can be read.
 4. None of it has run on the owner's unit yet.

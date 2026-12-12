@@ -3,7 +3,20 @@ import type { Link } from '../driver';
 import { modelLink, modelOf } from '../model';
 import { CIRCUIT_TRACKS_DRIVER, readCircuitTracks } from './driver';
 import { CIRCUIT_TRACKS_TEMPLATES, decodeTemplate, defaultTemplateKnobs, readTemplates, templateReply, type TemplateKnob } from './templates';
-import { numbersText, rangeText, sameTemplates, sendsText, templateNamed, templateOfPage, templatePageFiles, templatesNamed } from '../templates';
+import { NTS_1_CONTROL } from '../nts-1';
+import {
+  playedBy,
+  templateFor,
+  templateFrom,
+  numbersText,
+  rangeText,
+  sameTemplates,
+  sendsText,
+  templateNamed,
+  templateOfPage,
+  templatePageFiles,
+  templatesNamed,
+} from '../templates';
 import { readPage } from '../../format/page';
 
 const knobs: TemplateKnob[] = defaultTemplateKnobs().map((k) =>
@@ -91,5 +104,36 @@ describe('the Circuit Tracks’ MIDI templates', () => {
     const read = await readTemplates(deaf);
     expect(asked).toEqual([0]);
     expect(read.problems).toEqual(['MIDI template 1: no answer']);
+  });
+
+  it('sets up a template for a device from its known controls, names what each plays there, and encodes it as the device keeps it', () => {
+    const nts = NTS_1_CONTROL.controls!({ 'nts-1': 5 });
+    const t = templateFrom(CIRCUIT_TRACKS_TEMPLATES, 2, 'NTS-1', nts);
+    expect(t.controls).toHaveLength(8);
+    expect(t.controls.every((c) => c.kind === 'cc' && c.channel === 5)).toBe(true);
+    expect(new Set(t.controls.map((c) => c.number)).size).toBe(8);
+    const names = t.controls.map((c) => playedBy(c, nts)?.name);
+    expect(names.every(Boolean)).toBe(true);
+    // on the track's channel, a CC is the device's on any of its channels
+    expect(playedBy({ ...t.controls[0]!, channel: 'track' }, nts)?.name).toBe(names[0]);
+    expect(playedBy({ ...t.controls[0]!, channel: 6 }, nts)).toBeUndefined();
+    // its bytes are what the device answers with, read back the same
+    const bytes = CIRCUIT_TRACKS_TEMPLATES.encode!(t);
+    const back = CIRCUIT_TRACKS_TEMPLATES.decode(bytes).templates[0]!;
+    expect(back.index).toBe(2);
+    expect(back.name).toBe('NTS-1');
+    expect(back.controls).toEqual(t.controls);
+  });
+
+  it('keeps the device a template is for as a link, read back by templateFor', async () => {
+    const t = templateFrom(CIRCUIT_TRACKS_TEMPLATES, 0, 'NTS-1', NTS_1_CONTROL.controls!({}));
+    const sha256 = async () => 'cd'.repeat(32);
+    const made = await templatePageFiles(
+      { ...t, bytes: CIRCUIT_TRACKS_TEMPLATES.encode!(t) },
+      { title: 'NTS-1', driver: 'circuit-tracks', for: 'devices/nts-1', taken: '2026-12-12T10:00:00Z', sha256, says: 'Set up.' },
+    );
+    const page = readPage(made.files[1]!.data as string);
+    if ('problems' in page) throw new Error('not a page');
+    expect(templateFor(page.frontmatter)).toBe('devices/nts-1');
   });
 });
