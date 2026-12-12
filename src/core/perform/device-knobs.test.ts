@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from '../devices/circuit-tracks/sound';
-import { NTS_1_PARAMETERS } from '../devices/nts-1/parameters';
+import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from '../devices/circuit-tracks/index';
+import { NTS_1_PARAMETERS } from '../devices/nts-1/index';
 import { choiceValue, deviceKnobs, knobKey, knobMessages, learnedKnobs, restingChoice, sixteenthMs, valueOf, waitFor } from './device-knobs';
 import { learnedControls } from '../midi/controls';
 

@@ -4,7 +4,7 @@
  * back and the device keeps what they are set to (14.3), so a value is known only once heard or sent; asked first
  * (decision 022).
  */
-import type { DeviceParameter } from '../state';
+import type { DeviceParameter } from '../sdk';
 import { EP133_CCS } from './face';
 
 const knob = (id: 'x' | 'y'): DeviceParameter => ({

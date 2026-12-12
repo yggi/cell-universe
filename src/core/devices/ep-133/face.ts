@@ -13,7 +13,7 @@
  */
 import { padLabel, padNum } from '@yggi/ep133-sysex';
 import type { Panel, PanelNode } from '@yggi/webmidi/panels';
-import type { DeviceFace } from '../device-face';
+import type { DeviceFace } from '../sdk';
 
 /** Each group's lowest note (14.1). */
 export const EP133_GROUP_NOTES = { A: 36, B: 48, C: 60, D: 72 } as const;

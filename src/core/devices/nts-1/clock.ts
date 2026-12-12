@@ -12,8 +12,7 @@
  * Not stated: whether it passes on the clock it follows (taken as not), and whether its MIDI route, set to USB only,
  * silences its MIDI Out's clock too (the manual says "both kinds are transmitted from these two jacks", of messages).
  */
-import type { DeviceClock } from '../clock';
-import type { DeviceParameter } from '../state';
+import type { DeviceClock, DeviceParameter } from '../sdk';
 
 const MANUAL = "Korg's NTS-1 digital kit mkII Owner's Manual E2, global parameters";
 const MIDI = 'Korg NTS-1 mkII MIDI Implementation 1.00';

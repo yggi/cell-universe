@@ -4,8 +4,7 @@
  * sent there as it sends it, a scene recalled forgetting what it sets, and its USB audio's label. Read in its operation
  * manual and midi.guide's map, not yet run against hardware (cell-universe#60).
  */
-import type { Driver } from '../driver';
-import { parameterModel, type DeviceModel } from '../model';
+import { parameterModel, type DeviceModel, type Driver } from '../sdk';
 
 const M = 'Zoom L6max operation manual, read 2026-12-06';
 const MAP = "midi.guide's default CC map, the same as L6 Editor's recorded dump (decision 055)";

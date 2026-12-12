@@ -11,12 +11,9 @@
  * assignments as the Programmer's Reference Guide v3 lays out the patch (pp. 13–15) and NC Editor's script reads them.
  * The values' names are as NC Editor shows them (its Lua tables, read, not checked against the device's screen).
  */
-import { messagesOf, type Parameter } from '../parameter-panel';
+import { linkTo, messagesOf, pageHash, slug, writePage, type LibraryFile, type Parameter, type Sha256 } from '../sdk';
 import { macroAssignments, macroAt, modSlot, modSlotAt, PATCH_AT, SYNTH_SECTIONS } from './parameters';
 import { PATCH_BYTES, patchOf, patchSysex } from '../../circuit/patch';
-import { slug, type LibraryFile, type Sha256, pageHash } from '../../format/names';
-import { linkTo } from '../../format/library';
-import { writePage } from '../../format/page';
 import { CIRCUIT_ENGINE } from '../../circuit/pack';
 
 export interface PatchField {

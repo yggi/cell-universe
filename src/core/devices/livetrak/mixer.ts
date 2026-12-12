@@ -9,10 +9,7 @@
  * person may map them otherwise in L6 Editor. What is sent to it, a control set, a preset or a scene, is built here and
  * asked first in the app (decision 056).
  */
-import type { NamedControl } from '../../midi/controls';
-import type { ControlPart } from '../remote-control';
-import type { YamlValue } from '../../format/yaml';
-import type { MixerSpec } from '../mixer';
+import type { ControlPart, MixerSpec, NamedControl, YamlValue } from '../sdk';
 
 /** What a control of a channel's strip sets. */
 export type StripParam = 'level' | 'pan' | 'mute' | 'eq-hi' | 'eq-mid-freq' | 'eq-mid' | 'eq-lo' | 'aux-1' | 'aux-2' | 'efx' | 'sub-mix';

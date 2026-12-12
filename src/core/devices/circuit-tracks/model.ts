@@ -6,8 +6,7 @@
  * Read in documents, not yet run against hardware (cell-universe#60).
  */
 import { NOVATION, patchSysex, PATCH_BYTES } from '../../circuit/patch';
-import type { Driver } from '../driver';
-import { parameterModel, type DeviceModel } from '../model';
+import { parameterModel, type DeviceModel, type Driver } from '../sdk';
 import { initialPatch, patchFollower, renamedPatch, withField } from './editor';
 import { CIRCUIT_DRUM_NOTES } from './face';
 import { TRACK_ORDER } from './sysex';

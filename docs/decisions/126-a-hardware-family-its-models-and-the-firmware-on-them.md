@@ -101,3 +101,4 @@ firmware lines    midi@1.0                      the root (decision 081)
 - The Devices view's and a setup's **Add device…**: an app action and a dialog, with a test that its page is claimed when plugged in.
 - The hub's glossary gains _hardware family_ and _model_ (this sense) before files carry them (rule 11).
 - Writes to the pedal (editor mode, a patch sent or stored) follow the community's notes, each with its way back first and experimental until run on the owner's unit.
+- Built by [144](144-a-driver-is-a-package.md): `HardwareFamily`, `hardwareOf` and `Driver.family`, the LiveTrak folded from its family; `Driver.identity` and the generic driver's hand-over; the MS-70CDR's driver (#207). Not built: the MS-50G's and MS-60B's jacks, the writes, and Add device (#212).

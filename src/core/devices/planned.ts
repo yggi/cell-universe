@@ -4,15 +4,6 @@ import type { Driver } from './driver';
 
 export const PLANNED: readonly Driver[] = [
   {
-    id: 'zoom-ms',
-    name: 'MultiStomp (MS, MS+)',
-    maker: 'Zoom',
-    engines: ['zoom-ms'],
-    recovery: 'to be found before any write',
-    ports: [],
-    capabilities: [{ what: 'Patch banks read and written', tier: 'replay', standing: 'planned', needs: ['midi'], via: "what g200kg's zoom-ms-utility does" }],
-  },
-  {
     id: 'fm-1',
     name: 'FM-1',
     maker: 'M-VAVE',

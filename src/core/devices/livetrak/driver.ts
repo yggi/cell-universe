@@ -7,12 +7,7 @@
  * sent nothing. Its MIDI implementation chart, port names and audio device name are its operation manuals'
  * [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06], none yet seen on hardware (cell-universe#60).
  */
-import type { DeviceDocument } from '../documents';
-import type { DeviceLook } from '../look';
-import type { Release } from '../releases';
-import type { Driver } from '../driver';
-import { foldFirmware, type Firmware, type Hardware } from '../firmware';
-import { MIDI_1_0 } from '../generic';
+import { foldFirmware, hardwareOf, MIDI_1_0, type DeviceDocument, type DeviceLook, type Driver, type Firmware, type Hardware, type HardwareFamily, type Release } from '../sdk';
 import { L6, L6MAX, L6MAX_EFX, L6MAX_RECORDER, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
 import { L6MAX_MIXER, L6MAX_MIXER_SPEC, mixerControls } from './mixer';
 import { L6MAX_PARAMETERS } from './parameters';
@@ -124,15 +119,16 @@ function liveTrakReleases(m: LiveTrak): Release[] {
 
 const manualOf = (m: LiveTrak) => `${m.manual} @ zoomcorp.com/manuals/${m.model.toLowerCase()}-en, read 2026-12-06`;
 
-/** What no firmware changes: its ports on each system, its other ports, its audio and its jacks (decision 077). */
+/** What the LiveTrak's models share (decision 126): their maker, and nothing written to either. */
+export const LIVETRAK_FAMILY: HardwareFamily = { id: 'zoom-livetrak', label: 'Zoom LiveTrak', maker: 'Zoom', recovery: 'none needed: nothing is written to it' };
+
+/** What no firmware changes: its ports on each system, its other ports, its audio and its jacks (decisions 077 and 126). */
 export function liveTrakHardware(m: LiveTrak): Hardware {
   const M = manualOf(m);
-  return {
+  return hardwareOf(LIVETRAK_FAMILY, {
     id: `zoom-livetrak-${m.model.toLowerCase()}`,
     name: `LiveTrak ${m.model}`,
     title: `LiveTrak ${m.model}`,
-    maker: 'Zoom',
-    recovery: 'none needed: nothing is written to it',
     documents: m.model === 'L6max' ? [L6MAX_MANUAL, L6MAX_UPDATE_GUIDE, L6MAX_V1_1] : [L6_MANUAL, L6_UPDATE_GUIDE, L6_V1_1, L6_V1_2],
     releases: liveTrakReleases(m),
     // its support page by Zoom, firmware and manuals, seen 2026-12-07
@@ -199,7 +195,7 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
     through: liveTrakThrough(m),
     recordTracks: (channels) => liveTrakTracks(m, channels),
     look: liveTrakLook(m),
-  };
+  });
 }
 
 const bound = (bind: readonly string[] | undefined) => (bind ? { bind } : {});
@@ -308,7 +304,7 @@ export function liveTrakStock(m: LiveTrak): Firmware {
           needs: ['midi'],
           via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
         },
-        // its EFX a passage beside the jacks' (decision 143), each channel's send among the controls it sets
+        // its EFX a passage beside the jacks' (decision 142), each channel's send among the controls it sets
         gives: max ? { mixer: L6MAX_MIXER_SPEC, effects: [L6MAX_EFX] } : {},
       },
       {
@@ -344,7 +340,7 @@ export function liveTrakStock(m: LiveTrak): Firmware {
           needs: ['folder'],
           via: 'USB mass storage, the folder mirror (decision 015)',
         },
-        // what it records there (decision 143): the L6max's read in its manual, the L6's not yet
+        // what it records there (decision 142): the L6max's read in its manual, the L6's not yet
         gives: max ? { recorder: L6MAX_RECORDER } : {},
       },
     ],

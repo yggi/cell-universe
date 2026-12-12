@@ -6,7 +6,7 @@
  * Editor, so nothing here sends them or hears them [read: Zoom L6max operation manual, zoomcorp.com/manuals/l6max-en,
  * 2026-12-06; docs/devices.md].
  */
-import type { DeviceParameter } from '../state';
+import type { DeviceParameter } from '../sdk';
 import { L6MAX, type LiveTrak } from './jacks';
 import { L6MAX_CONTROLS, L6MAX_EFFECTS, L6MAX_MIXER, L6MAX_SCENES } from './mixer';
 

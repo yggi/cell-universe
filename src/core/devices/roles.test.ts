@@ -15,6 +15,8 @@ const OWNER: Record<string, readonly Role[]> = {
   'ep-133': ['sampler', 'sequencer', 'effect', 'control'],
   'zoom-livetrak-l6max': ['effect', 'mixer', 'interface', 'recorder', 'control'],
   'nts-1-mk2': ['synthesizer', 'sequencer', 'effect', 'control'],
+  // the owner's MS-70CDR, an effect in their setup (cell-universe#207)
+  'zoom-ms-70cdr': ['effect'],
 };
 
 describe("a device's roles (decision 102)", () => {
@@ -31,11 +33,11 @@ describe("a device's roles (decision 102)", () => {
   it("holds the owner's roles for their devices but those a driver's facts don't show yet", () => {
     const missing = Object.fromEntries(Object.entries(OWNER).map(([id, want]) => [id, want.filter((r) => !roles(id).includes(r))]));
     // each of the owner's roles shows: the Circuit Tracks' mix, the EP-133's and L6max's effects and the L6max's recorder
-    // declared from their manuals (cell-universe#221, decision 143), the NTS-1's jacks (cell-universe#206) and clock
-    expect(missing).toEqual({ 'circuit-tracks': [], 'ep-133': [], 'zoom-livetrak-l6max': [], 'nts-1-mk2': [] });
+    // declared from their manuals (cell-universe#221, decision 142), the NTS-1's jacks (cell-universe#206) and clock
+    expect(missing).toEqual({ 'circuit-tracks': [], 'ep-133': [], 'zoom-livetrak-l6max': [], 'nts-1-mk2': [], 'zoom-ms-70cdr': [] });
     // and those its driver shows that the owner did not name
     const more = Object.fromEntries(Object.entries(OWNER).map(([id, want]) => [id, roles(id).filter((r) => !want.includes(r))]));
-    expect(more).toEqual({ 'circuit-tracks': [], 'ep-133': ['interface'], 'zoom-livetrak-l6max': [], 'nts-1-mk2': [] });
+    expect(more).toEqual({ 'circuit-tracks': [], 'ep-133': ['interface'], 'zoom-livetrak-l6max': [], 'nts-1-mk2': [], 'zoom-ms-70cdr': ['control'] });
   });
 
   it("adds the person's word and the probe's after the driver's, each once, in the roles' order", () => {
@@ -59,7 +61,7 @@ describe("a device's roles (decision 102)", () => {
   });
 });
 
-describe("a driver's flows (decision 143)", () => {
+describe("a driver's flows (decision 142)", () => {
   const flowing = DRIVERS.filter((d) => d.mix || d.effects || d.recorder);
 
   it('are declared by the drivers read for them, each naming its page', () => {

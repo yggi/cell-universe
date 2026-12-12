@@ -1,7 +1,6 @@
 // The Circuit Tracks' jacks (decision 053), as Novation's Circuit Tracks User Guide (2020) names them on its rear panel,
 // p. 19, and its MIDI Thru's two modes, p. 107: read in docs, not yet seen on hardware.
-import type { Mix } from '../flows';
-import { inp, jack, outp, streamKey, type Jack, type Through } from '../jacks';
+import { inp, jack, outp, streamKey, type Jack, type DeviceMix, type Through } from '../sdk';
 
 const GUIDE = "Novation's Circuit Tracks User Guide (2020), p. 19";
 
@@ -45,14 +44,14 @@ export const CIRCUIT_TRACKS_THROUGH: readonly Through[] = ['outputs', 'headphone
 }));
 
 /**
- * Its mix (decision 143): "an eight-channel mixer to let you adjust the volume of each track relative to the others",
+ * Its mix (decision 142): "an eight-channel mixer to let you adjust the volume of each track relative to the others",
  * each panned "anywhere in the stereo image", its MIDI tracks' levels those of Inputs 1 and 2 (User Guide v3, "Mixer",
  * pp. 88-89); to its outputs and headphones (p. 19). Its synths' and drums' level and pan by the controls its driver
  * names (Programmer's Reference Guide v3, pp. 11-12); the inputs' level and pan (CC 13, 15, 31-36) are left out of its
  * remote control, the guide naming no channel for them. Read, not run.
  */
 const SOUND = (part: string, level: string, pan: string) => ({ level: { part, name: level }, pan: { part, name: pan } });
-export const CIRCUIT_TRACKS_MIX: Mix = {
+export const CIRCUIT_TRACKS_MIX: DeviceMix = {
   tracks: [
     { label: 'Synth 1', voice: 'synth1', ...SOUND('Project', 'Mixer · Synth 1 level', 'Mixer · Synth 1 pan') },
     { label: 'Synth 2', voice: 'synth2', ...SOUND('Project', 'Mixer · Synth 2 level', 'Mixer · Synth 2 pan') },

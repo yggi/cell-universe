@@ -5,10 +5,7 @@
  * runs. Nothing else is sent: no NRPN, no SysEx but the inquiry, no write. Its port's name was seen on the owner's unit
  * on Chrome for Android (cell-universe#60).
  */
-import type { DeviceState, Link } from '../driver';
-import { foldFirmware, type Firmware, type Hardware } from '../firmware';
-import { MIDI_1_0, namedIdentity } from '../generic';
-import { INQUIRY, isIdentityReply, readIdentity } from '../identity';
+import { foldFirmware, INQUIRY, isIdentityReply, MIDI_1_0, namedIdentity, readIdentity, type DeviceState, type Firmware, type Hardware, type Link } from '../sdk';
 import { NTS_1_CLOCK, NTS_1_CLOCK_PARAMETERS } from './clock';
 import { NTS_1_JACKS, NTS_1_THROUGH } from './jacks';
 import { NTS_1_MIDI, NTS_1_PARAMETERS } from './parameters';

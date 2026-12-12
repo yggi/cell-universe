@@ -310,6 +310,22 @@ export const setProperty = (page: LibraryPage, key: string, value: string | numb
 export const setFirmware = (page: DevicePage, release: string | undefined, say: string) =>
   release === page.firmware ? Promise.resolve(true) : editPage('Saving…', page, (t) => withKey(t, 'firmware', release), say);
 
+/** The driver a device page names, handed over from the generic driver by the identity it answered with (decision 126); with an Undo. */
+export const setDriver = (page: DevicePage, driver: string, say: string) =>
+  driver === page.driver
+    ? Promise.resolve(true)
+    : editPage(
+        'Saving…',
+        page,
+        (t) => {
+          const d = withKey(t, 'driver', driver);
+          // the tag it was added with, its driver's id, follows its driver; the person's own tags stay
+          const tags = page.tags.map((x) => (x === page.driver ? driver : x));
+          return 'problem' in d || !page.tags.includes(page.driver) ? d : withKey(d.text, 'tags', [...new Set(tags)]);
+        },
+        say,
+      );
+
 /** What a device runs, said by the person: a release `<line>@<version>`, those its driver knows offered; empty, its driver's own assumed. */
 export async function askFirmware(page: DevicePage, known: readonly string[]): Promise<void> {
   const t = await dialogs.text({

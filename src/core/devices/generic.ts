@@ -60,7 +60,7 @@ async function askIdentity(link: Link): Promise<DeviceState> {
       placements: [],
       problems: [],
     };
-  return { facts: namedIdentity(id), held: [], placements: [], problems: [] };
+  return { facts: namedIdentity(id), held: [], placements: [], problems: [], identity: id };
 }
 
 /** Its one part: the channel it listens on, 1 until set on its page, since MIDI 1.0 leaves a device's channel its own. */

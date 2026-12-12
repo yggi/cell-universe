@@ -5,15 +5,11 @@ import type { YamlValue } from '../format/yaml';
 import { embed, isItem, linkTo, type BundlePage, type DevicePage, type LibraryPage, type Placement } from '../format/library';
 import { parametersFrontmatter, type Holds } from './history';
 import { slug, type LibraryFile, type Sha256, pageHash } from '../format/names';
-import { CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/driver';
+import { answersAs } from './package';
+import type { Identity } from './identity';
 import { driverWords, fitsPort, pageFor, type DeviceState, type Driver, type Kept, type PortPattern } from './driver';
-import { EP_133_DRIVER } from './ep-133/driver';
-import { LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER } from './livetrak/driver';
-import { SOUNDCARD_DRIVER, type AudioFound } from './audio';
-import { PLANNED } from './planned';
-import { LOCAL_DRIVER } from './local';
-import { GENERIC_MIDI_DRIVER } from './generic';
-import { NTS_1_MK2_DRIVER } from './nts-1/driver';
+import type { AudioFound } from './audio';
+import { DRIVERS } from './packages';
 
 export * from './driver';
 export * from './look';
@@ -40,26 +36,19 @@ export * from './local';
 export * from './host';
 export * from './firmware';
 export * from './generic';
-export * from './nts-1/driver';
-export * from './nts-1/parameters';
-export * from './nts-1/remote';
+export * from './nts-1/index';
+export * from './zoom-ms/index';
+export * from './package';
+export * from './packages';
+export * from './flows';
 export * from './history';
 export * from './documents';
 export * from './releases';
 
-export const DRIVERS: readonly Driver[] = [
-  CIRCUIT_TRACKS_DRIVER,
-  EP_133_DRIVER,
-  LIVETRAK_L6MAX_DRIVER,
-  LIVETRAK_L6_DRIVER,
-  NTS_1_MK2_DRIVER,
-  SOUNDCARD_DRIVER,
-  LOCAL_DRIVER,
-  GENERIC_MIDI_DRIVER,
-  ...PLANNED,
-];
-
 export const driverOf = (id: string): Driver | undefined => DRIVERS.find((d) => d.id === id);
+
+/** The driver a device's identity reply says it is (decision 126): the first whose `identity` it answers, else none. */
+export const driverByIdentity = (id: Identity, drivers: readonly Driver[] = DRIVERS): Driver | undefined => drivers.find((d) => d.identity && answersAs(d.identity, id));
 
 /** A MIDI port as the browser lists it. */
 export interface Port {
@@ -185,6 +174,20 @@ export function speaksByNumber(found: Found, ports: { readonly inputs: readonly 
   const p = found.output ?? found.input;
   const list = found.output ? ports.outputs : ports.inputs;
   return p ? list.filter((q) => q.name === p.name).findIndex((q) => q.id === p.id) + 1 : 0;
+}
+
+/**
+ * A device the generic driver found, as the driver its page names where that page was handed over by its identity
+ * (decision 126): a page with its port's name whose driver answers an identity and claims no port's name of its own.
+ */
+export function claimed(found: Found, pages: Iterable<LibraryPage>, drivers: readonly Driver[] = DRIVERS): Found {
+  if (!found.driver.generic) return found;
+  for (const p of pages) {
+    if (p.kind !== 'device' || p.port !== found.name) continue;
+    const d = drivers.find((x) => x.id === p.driver);
+    if (d?.identity && !d.generic) return { ...found, driver: d };
+  }
+  return found;
 }
 
 /** The library's device page a found device is: its driver's, with its port's name, else its driver's only one with no port named. */

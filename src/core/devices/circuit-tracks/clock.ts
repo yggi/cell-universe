@@ -13,8 +13,7 @@
  * - Sync Out: "1, 2, 4, 8 or 24 ppqn … The default value is 2 ppqn", pads 17–21 of Setup View (p. 105).
  * The guide says nothing of MIDI Start, Stop or Song Position.
  */
-import type { DeviceClock } from '../clock';
-import type { DeviceParameter } from '../state';
+import type { DeviceClock, DeviceParameter } from '../sdk';
 
 const GUIDE = "Novation's Circuit Tracks User Guide v3";
 const ON_OFF = {

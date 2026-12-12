@@ -33,17 +33,35 @@ import {
   Session,
   type Group,
 } from '@yggi/ep133-sysex';
-import type { PadHeld } from '../drums';
-import { foldFirmware, type Firmware, type Hardware } from '../firmware';
-import { MIDI_1_0 } from '../generic';
+import {
+  emptyState,
+  foldFirmware,
+  identityFacts,
+  INQUIRY,
+  isIdentityReply,
+  isSlot,
+  mergePlacements,
+  MIDI_1_0,
+  readIdentity,
+  slotName,
+  type DeviceState,
+  type Driver,
+  type Fact,
+  type Firmware,
+  type Hardware,
+  type Held,
+  type Kept,
+  type Link,
+  type PadHeld,
+  type PadsRead,
+  type Placement,
+  type ReadOptions,
+  type SampleStore,
+} from '../sdk';
 import { EP133_GROUP_NOTES, EP133_GROUPS, EP133_PAD_OFFSETS } from './face';
-import type { Placement } from '../../format/library';
-import { emptyState, type Driver, type PadsRead, type DeviceState, type Fact, type Held, type Kept, type Link, type ReadOptions } from '../driver';
-import { isSlot, mergePlacements, slotName, type SampleStore } from '../samples';
 import { EP_133_CONTROL } from './remote';
 import { EP133_PARAMETERS } from './parameters';
 import { ep133Model } from './model';
-import { identityFacts, INQUIRY, isIdentityReply, readIdentity } from '../identity';
 
 /** TE's manufacturer id. */
 const TE = [0x00, 0x20, 0x76];
@@ -379,7 +397,7 @@ export const EP_133_STOCK: Firmware = {
     },
   ],
   adds: [
-    // its input through its effects (decision 143): a fact the roles read, nothing sent
+    // its input through its effects (decision 142): a fact the roles read, nothing sent
     { id: 'effects', gives: { effects: EP_133_EFFECTS } },
     {
       id: 'samples',
