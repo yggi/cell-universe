@@ -3,7 +3,7 @@
 //   node tools/e2e.mjs                 every run
 //   node tools/e2e.mjs clock seed      the runs whose path names one of these
 // The local stack's (it needs nix-shell and SilverBullet) and the mockups' pictures (they write docs/) are left out.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,6 +20,21 @@ for (const area of readdirSync('tools', { withFileTypes: true })
 const wanted = process.argv.slice(2);
 const chosen = runs.filter((r) => !SKIP.has(r) && existsSync(r) && (!wanted.length || wanted.some((w) => r.includes(w))));
 
+// A run's processes and all they started, Vite included (a run starts it in a group of its own, so killing the run's
+// group would miss it): each is killed at the limit, else the Vite left holds the run's stderr and the runner waits forever.
+const tree = (pid) => {
+  let kids = [];
+  try {
+    kids = execFileSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' })
+      .split('\n')
+      .filter(Boolean)
+      .map(Number);
+  } catch {
+    // (pgrep finds none)
+  }
+  return [pid, ...kids.flatMap(tree)];
+};
+
 const results = [];
 for (const run of chosen) {
   const start = performance.now();
@@ -30,8 +45,20 @@ for (const run of chosen) {
     child.stderr.on('data', (d) => (out += d));
     const timer = setTimeout(() => {
       out += `\n(stopped after ${LIMIT_S} s)\n`;
-      child.kill('SIGKILL');
+      for (const pid of tree(child.pid).reverse())
+        try {
+          process.kill(pid, 'SIGKILL');
+        } catch {
+          // (gone already)
+        }
     }, LIMIT_S * 1000);
+    // its pipes let go 2 s after it exits: a process it left behind may hold them, and close waits for them
+    child.on('exit', () =>
+      setTimeout(() => {
+        child.stdout.destroy();
+        child.stderr.destroy();
+      }, 2000),
+    );
     child.on('close', (code) => {
       clearTimeout(timer);
       if (code !== 0) process.stdout.write(`\n── ${run} FAILED\n${out.split('\n').slice(-40).join('\n')}\n`);
