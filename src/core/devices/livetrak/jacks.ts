@@ -4,6 +4,7 @@
 // differ in their channels (six, eight), their SUB OUT (the L6max's alone) and their USB audio (12 out, or the L6max's
 // 14 or a stereo mix by its menu); the rest is one.
 import type { TrackSpec } from '../../audio/tracks';
+import type { EffectPassage, Recorder } from '../flows';
 import { inp, jack, outp, type Jack, type JackStream, type Through } from '../jacks';
 
 export type LiveTrakModel = 'L6' | 'L6max';
@@ -127,3 +128,33 @@ export function liveTrakTracks(m: LiveTrak, channels: number): TrackSpec[] | und
   out.push({ name: 'Master', channels: [m.mono + 2 * m.stereo, m.mono + 2 * m.stereo + 1] });
   return out;
 }
+
+const L6MAX_PAGES = 'Zoom L6max operation manual (Z2I-5717-01)';
+
+/**
+ * The L6max's internal effect, its EFX (decision 141): each channel "sent to the internal effect", its send set by
+ * channel with the EFX button and the encoders, one of six types chosen, its level by the EFX RTN knob into the master
+ * ("Signal flow", ⑨ and ⑮, pp. 23-24; "Using internal effects", pp. 52-53), to MASTER L/R. Each channel's send by
+ * its EFX SEND control (`mixer.ts`). AI Noise Reduction, one of its types, takes no send and acts on MASTER L/R alone
+ * (p. 63). Read, not run.
+ */
+export const L6MAX_EFX: EffectPassage = {
+  id: 'efx',
+  label: 'EFX',
+  from: channels(L6MAX).map((n) => `input-${n}.audio.in`),
+  to: ['master.audio.out'],
+  sends: Object.fromEntries(channels(L6MAX).map((n) => [`input-${n}.audio.in`, { part: `CH ${n}`, name: `EFX SEND CH ${n}` }])),
+  seen: `${L6MAX_PAGES}, "Signal flow" pp. 23-24 and "Using internal effects" pp. 52-53: each channel's EFX send to its internal effect, returned to MASTER L/R; read, not run`,
+};
+
+/**
+ * What the L6max records onto its microSD card (decision 141): "Channel inputs 1–8 and the master outputs" ("Signal
+ * flow", ①, p. 23), started and stopped by its record button ("Recording", p. 87), 14 tracks at once as 48 kHz 32-bit
+ * float WAV (specifications, p. 156). Read, not run.
+ */
+export const L6MAX_RECORDER: Recorder = {
+  onto: 'microsd',
+  tracks: 14,
+  format: '48 kHz 32-bit float WAV, mono or stereo',
+  seen: `${L6MAX_PAGES}, "Signal flow" p. 23, "Recording" p. 87 and specifications p. 156; read, not run`,
+};

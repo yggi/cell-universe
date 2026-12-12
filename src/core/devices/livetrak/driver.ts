@@ -13,7 +13,7 @@ import type { Release } from '../releases';
 import type { Driver } from '../driver';
 import { foldFirmware, type Firmware, type Hardware } from '../firmware';
 import { MIDI_1_0 } from '../generic';
-import { L6, L6MAX, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
+import { L6, L6MAX, L6MAX_EFX, L6MAX_RECORDER, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
 import { L6MAX_MIXER, L6MAX_MIXER_SPEC, mixerControls } from './mixer';
 import { L6MAX_PARAMETERS } from './parameters';
 import { l6maxModel } from './model';
@@ -308,7 +308,8 @@ export function liveTrakStock(m: LiveTrak): Firmware {
           needs: ['midi'],
           via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
         },
-        gives: max ? { mixer: L6MAX_MIXER_SPEC } : {},
+        // its EFX a passage beside the jacks' (decision 141), each channel's send among the controls it sets
+        gives: max ? { mixer: L6MAX_MIXER_SPEC, effects: [L6MAX_EFX] } : {},
       },
       {
         id: 'scenes',
@@ -343,7 +344,8 @@ export function liveTrakStock(m: LiveTrak): Firmware {
           needs: ['folder'],
           via: 'USB mass storage, the folder mirror (decision 015)',
         },
-        gives: {},
+        // what it records there (decision 141): the L6max's read in its manual, the L6's not yet
+        gives: max ? { recorder: L6MAX_RECORDER } : {},
       },
     ],
   };
