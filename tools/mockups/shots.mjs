@@ -27,6 +27,14 @@ const IDS = [
   'pc-record',
   'pc-audio',
   'pc-device',
+  'site-ct-use',
+  'site-ct-edit',
+  'site-sc-use',
+  'site-st-flow',
+  'site-st-table',
+  'site-st-device',
+  'site-st-routes',
+  'site-st-settings',
 ];
 const OUT = process.env.OUT ?? 'docs/decisions/130';
 mkdirSync(OUT, { recursive: true });
@@ -44,7 +52,10 @@ try {
     await page.goto(`http://localhost:${port}/tools/mockups/#${id}`);
     await page.locator(`[data-mock="${id}"]`).waitFor({ timeout: 30000 });
     await page.waitForTimeout(600);
-    await page.screenshot({ path: `${OUT}/${id}.png`, fullPage: true });
+    // a tablet's frame (the site's structure) pictured alone, at its own size
+    const tablet = page.locator('.tablet');
+    if (await tablet.count()) await tablet.screenshot({ path: `${OUT}/${id}.png` });
+    else await page.screenshot({ path: `${OUT}/${id}.png`, fullPage: true });
     console.log(`… ${id}`);
   }
 } finally {

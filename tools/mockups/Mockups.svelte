@@ -5,6 +5,7 @@
   import DeviceControl from './DeviceControl.svelte';
   import DeviceMain from './DeviceMain.svelte';
   import Instrument from './Instrument.svelte';
+  import Structure, { type StructureView } from './Structure.svelte';
   import { MOCKS, type Mock } from './data';
 
   interface View {
@@ -148,6 +149,15 @@
         'Manage › MIDI log is today’s MIDI log view, as for any device.',
       ],
     },
+    // the site's structure (2026-12-12): drawn at a tablet held sideways, its notes in the proposal
+    { id: 'site-ct-use', title: 'Tree · Circuit Tracks · Use', notes: ['Use is its first sub-page: no Remote row, no Remote tab; the open tier says its name.'] },
+    { id: 'site-ct-edit', title: 'Tree · Circuit Tracks · Edit', notes: ['Edit is General: no General row; the pages for it are rows under Edit.'] },
+    { id: 'site-sc-use', title: 'Tree · Scarlett · Use', notes: ['A tier of one sub-page has no rows under it and nothing after its name.'] },
+    { id: 'site-st-flow', title: 'Setup · Overview · Flow', notes: ['The graph the whole room under the tabs; Flow or Table at the row’s end.'] },
+    { id: 'site-st-table', title: 'Setup · Overview · Table', notes: ['A device a row: its summary, its routes and settings unfolded under it.'] },
+    { id: 'site-st-device', title: 'Setup · Devices · Circuit Tracks', notes: ['A device in the setup: its routes, settings and controls there.'] },
+    { id: 'site-st-routes', title: 'Setup · Routes', notes: ['Routes, then Patch and Clock.'] },
+    { id: 'site-st-settings', title: 'Setup · Settings', notes: ['Settings, then Controls and Modes.'] },
   ];
   let hash = $state(location.hash.slice(1));
   $effect(() => {
@@ -158,7 +168,9 @@
   const view = $derived(VIEWS.find((v) => v.id === hash));
 </script>
 
-{#if view}
+{#if view && view.id.startsWith('site-')}
+  <Structure view={view.id.slice(5) as StructureView} />
+{:else if view}
   <div class="frame">
     <main class="pane" data-mock={view.id}>
       {#if view.id === 'ct-main'}<DeviceMain mock={mock('ct')} />
