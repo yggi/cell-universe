@@ -7,5 +7,5 @@ export * from './driver';
 export * from './parameters';
 export * from './remote';
 
-/** What this folder gives the app (decision 143). */
+/** What this folder gives the app (decision 144). */
 export const NTS_1_PACKAGE = driverPackage({ id: 'nts-1', label: 'Korg NTS-1 digital kit mkII', drivers: [NTS_1_MK2_DRIVER] });

@@ -6,7 +6,7 @@ import { modelOf } from './model';
 import type { Driver } from './driver';
 
 /**
- * What every driver of a package holds to (decision 143), so a new one is checked by being listed: its facts each name
+ * What every driver of a package holds to (decision 144), so a new one is checked by being listed: its facts each name
  * where they were seen, its jacks, passages and flows name streams it has, its controls are its own, its firmware is
  * folded, and its model, where it brings one, is made and answers on ports of its own.
  */
@@ -15,7 +15,7 @@ const drivers = DRIVER_PACKAGES.flatMap((p) => p.drivers.map((d) => [`${p.id}: $
 /** Every stream key a driver's jacks have, in any of their modes. */
 const keysOf = (d: Driver) => new Set((d.jacks ?? []).flatMap((j) => j.modes.flatMap((m) => m.streams.map((s) => streamKey(j.id, s)))));
 
-describe('every driver of a package (decision 143)', () => {
+describe('every driver of a package (decision 144)', () => {
   it('has an id of its own among all drivers', () => {
     const ids = DRIVERS.map((d) => d.id);
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);

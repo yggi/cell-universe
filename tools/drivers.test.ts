@@ -1,4 +1,4 @@
-// The drivers' boundary (decision 143): each driver's folder is staged to be a package of its own, so it imports nothing
+// The drivers' boundary (decision 144): each driver's folder is staged to be a package of its own, so it imports nothing
 // of the app but `../sdk` and the engines it plays (decision 007), and nothing outside it reaches past its `index.ts`;
 // every folder with one is in the registry, and the app's views of a driver sit in a folder of the same name.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -22,7 +22,7 @@ const walk = (dir: string): string[] =>
     return /\.(ts|svelte|mjs)$/.test(f) ? [p] : [];
   });
 
-describe("the drivers' boundary (decision 143)", () => {
+describe("the drivers' boundary (decision 144)", () => {
   it('is a package for every folder with an index, and a folder for every package', () => {
     expect(folders.filter((f) => existsSync(join(DEVICES, f, 'index.ts'))).sort()).toEqual(DRIVER_PACKAGES.map((p) => p.id).sort());
   });

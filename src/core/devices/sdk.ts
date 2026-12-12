@@ -1,7 +1,7 @@
 /**
- * What a driver may use of the app (decision 143): the one door between a driver's folder and the framework, so a
+ * What a driver may use of the app (decision 144): the one door between a driver's folder and the framework, so a
  * driver can be lifted to a repository of its own and import this as a package. A driver's folder imports from here and
- * from itself, nothing else (`packages.test.ts` holds it); what a driver needs that is not here is added here, named.
+ * from itself, nothing else (`tools/drivers.test.ts` holds it); what a driver needs that is not here is added here, named.
  * The framework never imports a driver but through its `index.ts`, and the registry lists them (`packages.ts`). Pure.
  */
 

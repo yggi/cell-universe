@@ -28,6 +28,7 @@
   import type { Knob } from '../core/cells/perform';
   import { panelOfPage } from '../web/cells/client';
   import { Keys } from '@yggi/webmidi/ui/panels';
+  import { groupHex } from '@yggi/cell-ui/dsp';
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
   import {
@@ -71,6 +72,7 @@
     page,
     preset,
     performance = $bindable(),
+    from = 0,
   }: {
     file: MidiFile;
     /** Who plays it, for the one playback. */
@@ -82,6 +84,8 @@
     preset?: ItemPage;
     /** As it stands, for the view around it (the roll's notes moved, its keys on the first voice). */
     performance?: Performance;
+    /** Seconds into it, as played, where Play starts it (decision 143); 0 from the top. */
+    from?: number;
   } = $props();
 
   const parts = $derived(scorePartsOf(file));
@@ -306,7 +310,7 @@
       return;
     }
     try {
-      await perform(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record);
+      await perform(file, perf, { key, title, from, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record);
       recording = record && playsLive(key);
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
@@ -380,6 +384,15 @@
     if (!playback.playing(key)) return;
     const t = setTimeout(() => void play(), 200);
     return () => clearTimeout(t);
+  });
+
+  // its start moved while it plays: played again from there
+  let lastFrom = untrack(() => from);
+  $effect(() => {
+    const f = from;
+    if (f === lastFrom) return;
+    lastFrom = f;
+    if (untrack(() => playback.playing(key))) void play();
   });
 
   // its score changed while it plays (a drum pattern's steps, decision 118): swapped in on its beat where it plays live,
@@ -538,12 +551,13 @@
   {#if playing}<Readhead {key} />{/if}
 
   <div class="parts" role="list" aria-label="Parts and their voices">
-    {#each parts as p (p.id)}
+    {#each parts as p, at (p.id)}
       {@const mine = voicesOf(p)}
       <div class="part" class:off={!mine.length} role="listitem">
         <input type="checkbox" class="on" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} />
         <details bind:open={() => opened.has(p.id), (o) => (opened = o ? new Set([...opened, p.id]) : new Set([...opened].filter((x) => x !== p.id)))}>
           <summary>
+            {#if parts.length > 1}<span class="swatch" style:background={groupHex(at)} title="Its notes’ colour on the roll"></span>{/if}
             <span class="name">{p.label}</span>
             <span class="soft small num">{p.notes} notes · {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]}–${p.range[1]}`}</span>
             <span class="soft small on-what">{mine.map(({ v }) => targetOf(v.to)?.label ?? v.to).join(', ') || 'silent'}</span>
@@ -815,6 +829,15 @@
     align-items: baseline;
     cursor: pointer;
     padding: 0.15rem 0;
+  }
+  .swatch {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    align-self: center;
+  }
+  .part.off .swatch {
+    opacity: 0.4;
   }
   .part.off .name {
     color: var(--soft);

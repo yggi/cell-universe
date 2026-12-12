@@ -1,11 +1,11 @@
 ---
 name: driver
-description: Write a new device driver for cell-universe, or grow one, as a package of its own (decision 143): read the maker's documents, declare the hardware, its jacks and passages, its firmware line's features, its model, register it and let the conformance suite check it. Use when the owner asks for a driver for a device, a new model of a family, or a fact a driver lacks (jacks, a mix, an effect, a clock, an identity).
+description: Write a new device driver for cell-universe, or grow one, as a package of its own (decision 144): read the maker's documents, declare the hardware, its jacks and passages, its firmware line's features, its model, register it and let the conformance suite check it. Use when the owner asks for a driver for a device, a new model of a family, or a fact a driver lacks (jacks, a mix, an effect, a clock, an identity).
 ---
 
 # A driver, as a package of its own
 
-A driver is a folder `src/core/devices/<package>/`, staged to be lifted to a repository of its own (decision 143).
+A driver is a folder `src/core/devices/<package>/`, staged to be lifted to a repository of its own (decision 144).
 It imports `../sdk` and itself, nothing else of the app (the cores at a tag and an engine it plays aside); the app reaches it through its `index.ts` alone, and the registry `src/core/devices/packages.ts` is the one place that names it.
 `tools/drivers.test.ts` holds that boundary; `src/core/devices/packages.test.ts` checks every listed driver's facts, so a driver is checked by being listed.
 

@@ -1,4 +1,4 @@
-# 143 · A driver is a package: one door in, one door out, and a skill to write one
+# 144 · A driver is a package: one door in, one door out, and a skill to write one
 
 **Date:** 2026-12-12 · **Status:** accepted (the owner, 2026-12-12: "prepare for a decoupled plugin structure, as if preparing to lift device drivers to their own repos; make it easy and straightforward to write a new device driver, add a skill for it") and built · Builds on [007](007-drivers-engines-transports.md), [013](013-devices.md), [077](077-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), [112](112-a-driver-brings-a-model-of-its-device.md) and [126](126-a-hardware-family-its-models-and-the-firmware-on-them.md)
 

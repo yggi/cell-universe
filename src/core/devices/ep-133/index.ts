@@ -9,5 +9,5 @@ export { ep133Model, type Ep133Pads, type Ep133Sound } from './model';
 import { driverPackage } from '../sdk';
 import { EP_133_DRIVER as DRIVER } from './driver';
 
-/** What this folder gives the app (decision 143). */
+/** What this folder gives the app (decision 144). */
 export const EP_133_PACKAGE = driverPackage({ id: 'ep-133', label: 'Teenage Engineering EP-133 K.O. II', drivers: [DRIVER] });

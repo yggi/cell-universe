@@ -1,5 +1,5 @@
 /**
- * The registry (decision 143): every driver package the app knows, each by its folder's `index.ts`, and the drivers of
+ * The registry (decision 144): every driver package the app knows, each by its folder's `index.ts`, and the drivers of
  * the framework itself (the soundcard, this computer, the generic MIDI device, the planned). The one place a driver's
  * folder is named; a new driver is a line here. Pure.
  */

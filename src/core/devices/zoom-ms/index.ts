@@ -7,5 +7,5 @@ export { MS_70CDR_DRIVER, MS_INQUIRY, MS_70CDR_PROGRAM, readMs70cdr, ZOOM_MS_FAM
 export { MS_70CDR_JACKS, MS_70CDR_THROUGH } from './jacks';
 export { ms70cdrModel } from './model';
 
-/** What this folder gives the app (decision 143): the family's one model with a driver so far. */
+/** What this folder gives the app (decision 144): the family's one model with a driver so far. */
 export const ZOOM_MS_PACKAGE = driverPackage({ id: 'zoom-ms', label: ZOOM_MS_FAMILY.label, drivers: [MS_70CDR_DRIVER] });

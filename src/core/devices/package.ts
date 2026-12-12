@@ -1,5 +1,5 @@
 /**
- * A driver package (decision 143): what a driver's folder gives the app, from its `index.ts` alone, as a package of its
+ * A driver package (decision 144): what a driver's folder gives the app, from its `index.ts` alone, as a package of its
  * own would: its id, its drivers (a model each, decision 126) and, beside them, whatever else it exports for its views.
  * The registry (`packages.ts`) lists the packages; nothing else names a driver's folder. Pure.
  */
