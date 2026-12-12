@@ -57,6 +57,7 @@ export * from './midi/tally';
 export * from './midi/run';
 export * from './midi/pulses';
 export * from './midi/steps';
+export * from './midi/notes';
 export * from './library/traces';
 export * from './library/relations';
 export * from './library/query';

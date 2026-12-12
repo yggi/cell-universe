@@ -1,13 +1,10 @@
 <script lang="ts">
   // A drum score as a step sequencer (decision 118): the kit's drums its rows, its sixteenths its steps, a tap a hit or a
   // rest; heard as it is changed while it plays, kept as the score's own MIDI file, a seed's as a pattern of the person's.
-  import { drumMidi, drumSteps, isSeed, madeScorePages, rewrittenScore, SEED_KIT_MEMBERS, toggled, withBars, type DrumSteps, type ItemPage, type MidiFile } from '../core';
+  import { drumMidi, drumSteps, SEED_KIT_MEMBERS, toggled, withBars, type DrumSteps, type ItemPage, type MidiFile } from '../core';
   import { untrack } from 'svelte';
-  import { sha256 } from '../web/codec';
-  import { change } from './changes.svelte';
   import { stepEdits } from './step-edits.svelte';
-  import { route } from './route.svelte';
-  import { now, session } from './session.svelte';
+  import { saveScore, savedInPlace } from './score-save';
 
   // `file`: as it is heard, changed or not; `saved`: as its page keeps it; `at`: the step heard now, while it plays;
   // `edit`: who plays it, its changes kept by; `of`: the saved file's content they were made of
@@ -30,44 +27,21 @@
     stepEdits.delete(edit);
   }
 
-  const mine = $derived(!!page && !isSeed(page) && !!page.attachment);
+  const mine = $derived(savedInPlace(page));
   function save() {
     const p = page;
     const by = edit;
     if (!p) return;
-    const bytes = drumMidi(grid, p.title);
-    let made = '';
-    void change(
-      mine ? `Saving ${p.title}’s steps…` : 'Saving a pattern of your own…',
-      async () => {
-        if (mine) {
-          const write = await rewrittenScore({ name: p.name, attachment: p.attachment! }, await session.textOf(p.name), bytes, sha256);
-          if ('problem' in write) throw new Error(write.problem);
-          return { say: `${p.title}: its steps saved.`, write };
-        }
-        const pages = await madeScorePages({
-          dir: 'scores/patterns',
-          title: `${p.title}, my steps`,
-          bytes,
-          sha256,
-          source: `[[${p.name}]]`,
-          about: `A drum pattern from [[${p.name}]]’s steps.`,
-          taken: session.taken,
-          added: now(),
-          tags: ['drums', 'pattern'],
-        });
-        if ('problem' in pages) throw new Error(pages.problem);
-        made = pages.name;
-        return { say: `Saved ${pages.name}.`, write: pages.files };
+    saveScore({
+      page: p,
+      bytes: drumMidi(grid, p.title),
+      what: 'its steps',
+      copy: { dir: 'scores/patterns', title: `${p.title}, my steps`, about: `A drum pattern from [[${p.name}]]’s steps.`, tags: ['drums', 'pattern'] },
+      done: () => {
+        changed = false;
+        stepEdits.delete(by);
       },
-      {
-        made: () => {
-          changed = false;
-          stepEdits.delete(by);
-          if (made) setTimeout(() => route.go('scores', made));
-        },
-      },
-    );
+    });
   }
 </script>
 

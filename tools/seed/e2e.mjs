@@ -350,6 +350,50 @@ try {
     if (await mine.getByRole('button', { name: 'Kick, step 1', exact: true, pressed: true }).count()) fail.push('the pattern’s steps not saved in place');
   }
 
+  step("a score's notes edited on its large roll: a note added on a tap and taken away on a tap, saved as a score of my own, then in place (#235 item 3)");
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/bassline-root-fifth`);
+    const count = async () => Number(/(\d+) notes/.exec((await page.locator('p.soft', { hasText: ' notes · ' }).first().textContent()) ?? '')?.[1] ?? NaN);
+    await page.locator('p.soft', { hasText: ' notes · ' }).first().waitFor({ timeout: 10000 });
+    const was = await count();
+    await page
+      .getByRole('button', { name: /its notes large$/ })
+      .first()
+      .click();
+    const sheet = page.locator('dialog[open]');
+    await sheet.getByRole('button', { name: 'Edit notes' }).click();
+    await sheet.getByLabel("An added note's length").selectOption({ label: '1/4' });
+    const box = await sheet.locator('.cell-ui-roll .roll').boundingBox();
+    // the top row at the start: above the bassline's notes, an octave's rows shown at least
+    const at = { x: box.x + box.width * 0.03, y: box.y + 4 };
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(200);
+    const added = await count();
+    if (added !== was + 1) fail.push(`a tap beside the notes left ${added} notes, not ${was + 1}`);
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(200);
+    if ((await count()) !== was) fail.push(`a tap on the note added left ${await count()} notes, not ${was}`);
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(200);
+    await shot(page, '6c-notes-edited');
+    await sheet.getByRole('button', { name: 'Save as a score of my own' }).click();
+    await page.waitForURL(/#\/scores\/scores\/[^/]*my-edit$/, { timeout: 10000 }).catch(() => fail.push(`the edited score not opened: ${page.url()}`));
+    await page.locator('p.soft', { hasText: ' notes · ' }).first().waitFor({ timeout: 10000 });
+    if ((await count()) !== was + 1) fail.push(`the score of my own has ${await count()} notes, not ${was + 1}`);
+    // the person's own saved in place: the note taken away again, kept across a reload
+    await page
+      .getByRole('button', { name: /its notes large$/ })
+      .first()
+      .click();
+    await sheet.getByRole('button', { name: 'Edit notes' }).click();
+    await page.mouse.click(at.x, at.y);
+    await sheet.getByRole('button', { name: 'Save notes' }).click();
+    await page.waitForTimeout(800);
+    await page.reload();
+    await page.locator('p.soft', { hasText: ' notes · ' }).first().waitFor({ timeout: 10000 });
+    if ((await count()) !== was) fail.push(`the score of my own, saved in place, has ${await count()} notes, not ${was}`);
+  }
+
   step('the band performed: each part on its voices, a voice added, transposed, looped, kept as a performance (decision 069)');
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
