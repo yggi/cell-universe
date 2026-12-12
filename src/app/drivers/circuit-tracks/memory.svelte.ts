@@ -7,6 +7,7 @@ import {
   currentPatch,
   fieldValue,
   heldPatch,
+  isCircuitPatch,
   freeTitle,
   isItem,
   liveMessages,
@@ -18,6 +19,8 @@ import {
   patchSysex,
   readNotice,
   readPatchSysex,
+  soundMatch,
+  SOUND_MATCH_LIMIT,
   synthValues,
   withField,
   type DevicePage,
@@ -28,6 +31,7 @@ import {
   CIRCUIT_TRACKS_DRIVER,
 } from '../../../core';
 import { sha256 } from '../../../web/codec';
+import { fileOf } from '../../page-file';
 import { chosen } from '../chosen.svelte';
 import { devices } from '../../devices.svelte';
 import { dialogs } from '../../dialogs.svelte';
@@ -112,9 +116,43 @@ class CircuitMemory {
     chosen.set(page, track);
   }
 
-  /** A library page's patch, found by the hash of its file, if the library holds one. */
-  #itemFor(bytes: Uint8Array): Promise<string | undefined> {
-    return sha256(bytes).then((h) => session.pages.find((p) => isItem(p) && p.hash === `sha256:${h}`)?.name);
+  /** Each patch page's patch by its file's hash, as read from the library once: what a synth's patch is compared with by sound. */
+  #bodies = new Map<string, Uint8Array | null>();
+
+  /**
+   * The library's page of a synth's patch (cell-universe#220): the page whose file is its exact bytes, else the first patch
+   * page that sounds the same, its name aside (`sameSound`), of at most `SOUND_MATCH_LIMIT` pages; past that none, and
+   * the note says why. A page's file in a remote space isn't fetched for it.
+   */
+  async #itemFor(body: Uint8Array): Promise<{ readonly item?: string; readonly note?: string }> {
+    // a page's file is its patch for synth 1, as a new patch is kept, or for the synth it was read from, as a synth is kept
+    const hashes = await Promise.all(([0, 1] as const).map(async (n) => `sha256:${await sha256(patchSysex(body, n))}`));
+    const exact = session.pages.find((p) => isItem(p) && !!p.hash && hashes.includes(p.hash));
+    if (exact) return { item: exact.name };
+    const pages = session.pages.filter((p): p is ItemPage => isItem(p) && isCircuitPatch(p));
+    const bodyOf = async (p: ItemPage): Promise<Uint8Array | null> => {
+      const key = p.hash ?? p.name;
+      if (!this.#bodies.has(key)) {
+        const read = await fileOf(p, false).then(readPatchSysex, () => null);
+        this.#bodies.set(key, read && !('problem' in read) ? read.body : null);
+      }
+      return this.#bodies.get(key) ?? null;
+    };
+    if (pages.length > SOUND_MATCH_LIMIT) return { note: `${pages.length} patch pages: past ${SOUND_MATCH_LIMIT}, which page a synth plays isn’t looked for by its sound` };
+    const candidates = (await Promise.all(pages.map(async (p) => ({ name: p.name, body: await bodyOf(p) })))).filter((c): c is { name: string; body: Uint8Array } => !!c.body);
+    const { match } = soundMatch(body, candidates);
+    return match ? { item: match.name } : {};
+  }
+
+  /** A synth's page looked for once its patch is known, and taken where the synth still plays that patch. */
+  async #match(page: DevicePage, synth: Synth, body: Uint8Array): Promise<string | undefined> {
+    const { item, note } = await this.#itemFor(body);
+    if (this.of(page).synths[synth].body !== body) return note;
+    this.#synth(page, synth, (s) => {
+      const { item: _, ...rest } = s;
+      return item ? { ...rest, item } : rest;
+    });
+    return note;
   }
 
   /** Both synths' current patches, or one's, read by the dump request (p. 14): no snapshot, only a look (Read saves one). */
@@ -135,16 +173,16 @@ class CircuitMemory {
         problems.push(`synth ${synth + 1}: ${patch.problem}`);
         continue;
       }
-      const item = await this.#itemFor(got!);
       states.know(page, synthValues(`synth${synth + 1}`, patch.body), 'read');
       this.#synth(page, synth, (s) => ({
         body: patch.body,
         base: patch.body,
         from: `read at ${new Date().toLocaleTimeString()}`,
         edited: false,
-        ...(item ? { item } : {}),
         ...(s.before ? { before: s.before } : {}),
       }));
+      const note = await this.#match(page, synth, patch.body);
+      if (note && !problems.includes(note)) problems.push(note);
     }
     this.#set(page, () => ({ busy: '', note: problems.join('; ') }));
   }
@@ -182,6 +220,7 @@ class CircuitMemory {
         edited: false,
         ...(s.before ? { before: s.before } : {}),
       }));
+      void this.#match(page, synth, patch.body).then((note) => note && this.#set(page, () => ({ note })));
     }
   }
 

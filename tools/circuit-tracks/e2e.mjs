@@ -224,6 +224,7 @@ try {
     .getByText(/Synth 1 of Circuit Tracks plays it/)
     .waitFor({ timeout: 5000 })
     .catch(() => fail.push('the page does not say Synth 1 plays it'));
+  const newPatch = page.url();
   const keys = play.getByRole('group', { name: /on Synth 1$/ });
   await keys.waitFor({ timeout: 5000 }).catch(() => fail.push('no keys once it is loaded'));
   if (!(await play.getByRole('group', { name: 'Auto-play' }).count())) fail.push('no auto-play once it is loaded');
@@ -370,6 +371,39 @@ try {
   const undone = await page.evaluate((n) => window.__sent.slice(n), beforeUndo);
   if (replaces(undone).length !== 1) fail.push(`the undo loads back what Synth 2 played, one Replace Current Patch: saw ${replaces(undone).length}`);
   await shot(page, '14-whole');
+
+  step('after a reload, a fresh unit’s synths read on a patch’s page: Synth 2 found by its kept page, Synth 1, its own page gone, by its sound on a page of another name (#220)');
+  const kept = async (prefix, drop = false) =>
+    page.evaluate(
+      async ([prefix, drop]) => {
+        const lib = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+        const dir = await (await lib.getDirectoryHandle('instruments')).getDirectoryHandle('circuit-tracks');
+        const out = [];
+        for await (const [name] of dir.entries()) if (name.startsWith(prefix)) out.push(name);
+        if (drop) for (const name of out) await dir.removeEntry(name);
+        return out.filter((n) => n.endsWith('.md')).map((n) => n.slice(0, -3));
+      },
+      [prefix, drop],
+    );
+  // Synth 1 kept as Wobble Bass earlier: that page taken away, so only a page of its sound under another name is left
+  await kept('wobble-bass', true);
+  await page.reload();
+  const says = async () => ((await page.locator('main').innerText()).match(/Synth[^\n]*plays? it/) ?? [''])[0];
+  const somePageSays = async (names, re) => {
+    for (const name of names) {
+      await page.goto(newPatch.replace(/[^/]+$/, name));
+      for (let i = 0; i < 60; i++) {
+        if (re.test(await says())) return true;
+        await page.waitForTimeout(150);
+      }
+    }
+    return false;
+  };
+  if (!(await somePageSays(await kept('glass-pad'), /Synth (1 and )?2 of Circuit Tracks plays? it/))) fail.push('after a reload, no Glass Pad page says Synth 2 plays it');
+  // (no page holds Wobble Bass's bytes now: the first page of its sound is taken, whatever its name)
+  if (!(await somePageSays(await kept(''), /Synth 1( and 2)? of Circuit Tracks plays? it/)))
+    fail.push('after a reload, no page of Wobble Bass’s sound under another name says Synth 1 plays it');
+  await shot(page, '15-reloaded');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

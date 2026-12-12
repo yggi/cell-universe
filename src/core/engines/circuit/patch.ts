@@ -60,3 +60,26 @@ export function patchSysex(body: Uint8Array, synth: 0 | 1 = 0): Uint8Array {
   out[349] = 0xf7;
   return out;
 }
+
+/**
+ * Whether two patches sound the same: every byte but the name's first 16 (cell-universe#220). Category and genre (bytes 16
+ * and 17) are compared too: they sound nothing, but a page that differs in them is another page of the person's.
+ */
+export const sameSound = (a: Uint8Array, b: Uint8Array): boolean => a.length === PATCH_BYTES && b.length === PATCH_BYTES && a.every((x, i) => i < 16 || x === b[i]);
+
+/** The most patch pages a synth's patch is compared with by sound when no page's file is its exact bytes (#220). */
+export const SOUND_MATCH_LIMIT = 200;
+
+/**
+ * The candidate whose patch is `body` exactly, name and all, else the first of `candidates` that sounds as `body` does,
+ * in their order; none where there are more than `limit` to compare, `over` then saying how many there were.
+ */
+export function soundMatch<T extends { readonly body: Uint8Array }>(
+  body: Uint8Array,
+  candidates: readonly T[],
+  limit = SOUND_MATCH_LIMIT,
+): { readonly match?: T; readonly over?: number } {
+  if (candidates.length > limit) return { over: candidates.length };
+  const match = candidates.find((c) => c.body.length === body.length && c.body.every((x, i) => x === body[i])) ?? candidates.find((c) => sameSound(body, c.body));
+  return match ? { match } : {};
+}
