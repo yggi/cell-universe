@@ -47,6 +47,8 @@ export interface LiveAsk {
   readonly sounds: Readonly<Record<string, Uint8Array>>;
   readonly context: AudioContext;
   readonly destination: AudioNode;
+  /** The piece's second it starts from (cells' seek, yggi/cells#1140): its first frame that second, not 0. */
+  readonly from?: number;
   /** The ring's depth in frames (`LIVE_RING` where left out). */
   readonly ring?: number;
 }
@@ -70,7 +72,7 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
     throw e;
   }
   const close = () => void shell.close().catch(() => {});
-  const loaded = await shell.load(ask.text);
+  const loaded = await shell.load(ask.text, undefined, ask.from ? { from: ask.from } : undefined);
   if (!loaded.ok) {
     close();
     throw new Error(

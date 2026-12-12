@@ -617,18 +617,18 @@ export async function perform(
     const liveVoices = cellsVoices;
     const written = liveVoices.voices.length ? livePiece(file, p, liveVoices, said.title) : null;
     if (written && 'problem' in written) throw new Error(written.problem);
-    // from a point, on its sixteenth (decision 143); a voice on cells' live player starts at the top until cells loads from
-    // a point (yggi/cells#1140), so all of it does
+    // from a point, on its sixteenth (decision 143), cells' live player seeking to it (yggi/cells#1140); a take from the top,
+    // its moves kept against the piece's whole
     const asked = startAt(said.from ?? 0, scoreBpm(file.tempos[0]?.micros, p.tempo));
-    if (asked && written) notify('It plays from the top: a voice of cells starts only there until cells can start a piece partway (yggi/cells#1140).', 'warn');
-    const from = written ? 0 : asked;
+    if (asked && record) notify('A take records from the top: it keeps its moves against the whole piece.', 'warn');
+    const from = record ? 0 : asked;
     const lap = written ? written.lap : lengthOf(file, p.tempo);
     // a take recorded from before the piece begins, and kept from its first frame (decision 116)
     if (record && !written) throw new Error('Only a performance with a voice of cells records as it plays: render it instead.');
     recording = record ? await recordOutput({ context, node, format: 'float32', prefix: `take-${Date.now()}` }) : null;
     const recordedFrom = recording?.start ?? 0;
     if (written) {
-      piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: node });
+      piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: node, from });
       if (playback.preparing !== said.key) return piece.close(); // stopped while it started
       const lines = new Map(liveVoices.of.map((v, i) => [v, voiceLine(i)]));
       const it = piece;

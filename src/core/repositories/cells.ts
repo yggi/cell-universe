@@ -21,16 +21,13 @@ export const CELLS: Adapter = {
 };
 
 /** The tag of cells whose files this app is built with: they are here with no network. */
-export const CELLS_TAG = 'v0.35.2';
+export const CELLS_TAG = 'v0.36.0';
 
 /**
- * What package.json installs: the tag, or a commit past it. Now yggi/cells#1129's merge, untagged yet: v0.35.2, a MIDI
- * voice's programs and controllers (#1106), the keys held as `&held` (#1107) and their level as `&heldLevel` (#1116),
- * keys pressed into an instrument on the live player (#1115), a take of tempo and swing (#1121), `loop=cycle(&bar)`
- * (#1125), instruments of several voices (#1127) and the engines and patches its pieces take (#1129); its examples gain
- * `midi-knobs`, `ensemble` and `42wales`, its fragments `held_arp` and the instruments.
+ * What package.json installs: the tag, or a commit past it. Now yggi/cells#1142's merge, untagged yet: v0.36.0 and the live
+ * player's seek, `load(code, at, { from })` (#1140), a performance with a voice of cells heard from a point (decision 143).
  */
-export const CELLS_PIN = 'f069c1fd25e10eaa589401fa9561a817fcba1d6d';
+export const CELLS_PIN = '366d5b30a55a9da732d0508744b3ad9cf22b6d01';
 
 /** A cells repository's address, `github:yggi/cells#v0.35.2`, and back. */
 export const cellsAddress = (tag: string): string => `github:yggi/cells#${tag}`;

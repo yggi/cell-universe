@@ -20,7 +20,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^24.0.0",
     "@yggi/cell-ui": "github:yggi/cell-ui#v0.7.0",
-    "@yggi/cells": "github:yggi/cells#f069c1fd25e10eaa589401fa9561a817fcba1d6d",
+    "@yggi/cells": "github:yggi/cells#366d5b30a55a9da732d0508744b3ad9cf22b6d01",
     "@yggi/ep133-sysex": "github:yggi/ep133-sysex#v0.3.0",
     "@yggi/webmidi": "github:yggi/webmidi#v0.18.0",
     "prettier": "^3.10.2",
