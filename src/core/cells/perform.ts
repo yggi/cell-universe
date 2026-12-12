@@ -176,9 +176,12 @@ export function performancePiece(p: CellsPerformance): { readonly text: string; 
 
 /**
  * A piece's tempo as a control a live player sets (cells' decision 127): the bar's played `free()` the import writes
- * (`step=free(120bpm, 72..180)`), its place among the piece's free()s and its range in bpm; null where it has none.
+ * (`step=free(120bpm, 72..180)`), else a played `free()` in bpm a score of cells writes (decision 154), its place among
+ * the piece's free()s and its range in bpm; null where it has none.
  */
 export function tempoOf(text: string, options: CompileOptions = {}): { readonly free: number; readonly lo: number; readonly hi: number } | null {
-  const c = controlsOf(compileSource(text, undefined, options), text).find((x) => x.address === 'bar/step' && x.played);
+  // (the import's bar line, else a score's own tempo in bpm played on its bar: `&tempo step=free(112bpm, 90..140)`)
+  const all = controlsOf(compileSource(text, undefined, options), text).filter((x) => x.played);
+  const c = all.find((x) => x.address === 'bar/step') ?? all.find((x) => x.unit === 'bpm');
   return c ? { free: c.index, lo: c.lo, hi: c.hi } : null;
 }

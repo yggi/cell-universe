@@ -17,6 +17,10 @@
   import Icon from './Icon.svelte';
   import StepGrid from './StepGrid.svelte';
   import { contentOf, stepEdits } from './step-edits.svelte';
+  import { cellsBlockOf } from '../core/cells/block';
+  import { isItem } from '../core';
+  import { cells } from './cells.svelte';
+  import { pageNamed } from './remotes.svelte';
 
   // `page`: the score's page, where there is one; `preset`: a kept performance of it, which it starts from; `key`: who plays it
   let {
@@ -45,16 +49,28 @@
   const parts = $derived('problem' in file ? [] : scorePartsOf(file));
   let byPart = $state(true);
   const colour = $derived(byPart && parts.length > 1 ? 'group' : pictures.byPitch ? 'pitch' : 'beam');
+  // the part chosen in the performer (decision 154): its notes lit on the roll, the others' faint; a note added goes into it
+  let selected = $state<string | undefined>();
+  const part = $derived(
+    Math.max(
+      0,
+      parts.findIndex((p) => p.id === selected),
+    ),
+  );
   const notes = $derived.by(() => {
     if ('problem' in file) return [];
     const group = new Map(parts.map((p, i) => [`${p.track}:${p.channel}`, i]));
-    return timed(file, tempo, swingAmount).map((n, i) => ({
-      start: n.at,
-      end: n.at + n.length,
-      pitch: n.channel === 9 ? n.key : Math.max(0, Math.min(127, n.key + by)),
-      velocity: n.velocity / 127,
-      group: group.get(`${file.notes[i]!.track}:${file.notes[i]!.channel}`),
-    }));
+    const lit = parts.length > 1 ? part : -1;
+    return timed(file, tempo, swingAmount).map((n, i) => {
+      const g = group.get(`${file.notes[i]!.track}:${file.notes[i]!.channel}`);
+      return {
+        start: n.at,
+        end: n.at + n.length,
+        pitch: n.channel === 9 ? n.key : Math.max(0, Math.min(127, n.key + by)),
+        velocity: lit < 0 || g === lit ? n.velocity / 127 : 0,
+        group: g,
+      };
+    });
   });
   const duration = $derived(notes.reduce((m, n) => Math.max(m, n.end), 0));
   let view = $state<[number, number] | undefined>();
@@ -73,9 +89,24 @@
   // kept, heard and played as the steps' changes are, till saved or reverted
   const editable = $derived(!drums && !('problem' in saved));
   let editing = $state(false);
-  let part = $state(0);
   let sixteenths = $state(2);
   const changed = $derived(edited?.of === content);
+
+  // a score of cells' own text (decision 154): its page's, or the page a kept performance performs; played as it is
+  // where its notes are as kept
+  const scorePage = $derived(page ?? (preset?.source && 'page' in preset.source ? pageNamed(preset.source.page) : undefined));
+  let ownText = $state<string | undefined>();
+  $effect(() => {
+    const s = scorePage;
+    ownText = undefined;
+    if (!s || !isItem(s) || !s.cells) return;
+    let gone = false;
+    void cells
+      .textOf(s)
+      .then((t) => !gone && (ownText = cellsBlockOf(t)?.text))
+      .catch(() => {});
+    return () => (gone = true);
+  });
   const current = $derived(changed ? edited!.bytes : bytes);
   function edit(next: readonly NoteToWrite[]) {
     const out = withNotes(current, next);
@@ -162,8 +193,8 @@
       </button>{/if}
     {#if editing}
       {#if parts.length > 1}<label class="soft">
-          Into <select aria-label="The part a note is added to" bind:value={part}>
-            {#each parts as p, i (p.id)}<option value={i}>{p.label}</option>{/each}
+          Into <select aria-label="The part a note is added to" bind:value={selected}>
+            {#each parts as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
           </select>
         </label>{/if}
       <label class="soft">
@@ -252,7 +283,7 @@
       Plays from {clockOf(from)}
       <button type="button" class="ghost small" title="Play it from the top again" onclick={() => (from = 0)}>from the top</button>
     </p>{/if}
-  <Performer {file} {key} {title} {page} {preset} {from} bind:performance={perf} />
+  <Performer {file} {key} {title} {page} {preset} {from} text={changed ? undefined : ownText} bind:performance={perf} bind:selected />
 {/if}
 
 <style>

@@ -1,7 +1,7 @@
 // A score performed (decision 069), the one way a score is played: each of its parts (a track's notes on a channel) on
 // as many voices as the person gives it (a device's voice, an instrument of cells', this browser), each voice moved by
 // semitones of its own, the whole moved, at a tempo and a swing, looping or not; started on one clock as the app's one
-// playback (decision 067), cells' voices rendered first. What a score's page was last performed as is kept in this
+// playback (decision 067), cells' voices live on its shell, a score of cells from its own text (decision 154). What a score's page was last performed as is kept in this
 // browser; a performance worth keeping is a page of its own, engine `perform`, kept and sent like a mixer's preset.
 import {
   forVoice,
@@ -30,7 +30,8 @@ import {
   type Voicing,
   type YamlValue,
 } from '../core';
-import { headFor, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
+import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
+import { paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
 import { startAt } from '../core/perform/from';
 import { withPages } from '../core/cells/cells';
@@ -66,6 +67,14 @@ export function voiceFor(part: ScorePart, list: readonly AuditionTarget[] = decl
   const words = part.drums ? [] : part.range[1] < 52 ? [/bass/i] : part.range[0] >= 60 ? [/lead/i, /keys/i] : [/pad/i, /keys/i, /chord/i];
   const fits = list.filter((t) => t.kind === first?.kind && t.role === 'pitched');
   return words.map((w) => fits.find((t) => w.test(t.label))).find(Boolean) ?? first;
+}
+
+/** The targets that fit a part, best first: of drums those that play drums; else those named for its range (a bass below E3, a lead or keys from C4, a pad between), then the rest that play pitches of the same kind as its first voice. */
+export function suggestionsFor(part: ScorePart, list: readonly AuditionTarget[] = declared()): AuditionTarget[] {
+  if (part.drums) return list.filter((t) => t.role === 'drums').slice(0, 6);
+  const words = part.range[1] < 52 ? ['bass'] : part.range[0] >= 60 ? ['lead', 'keys'] : ['pad', 'keys'];
+  const named = (t: AuditionTarget) => words.some((w) => (t.tags ?? []).includes(w) || new RegExp(w, 'i').test(t.label));
+  return list.filter((t) => t.role === 'pitched' && named(t)).slice(0, 6);
 }
 
 /** Every part on the voice first given it. */
@@ -280,6 +289,65 @@ function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: strin
   return r;
 }
 
+/**
+ * A performance played from its score's own text (decision 154): every part on an instrument of cells or off, as
+ * written (not moved, not looped, no sweep), each part a voice the text takes `from` an instrument; the text with those
+ * lines written anew, and the voices that hold each voicing's knobs. Else why it plays its notes instead.
+ */
+function scoreText(
+  text: string,
+  file: MidiFile,
+  p: Performance,
+  c: CellsVoicing,
+  outside: number,
+): { readonly text: string; readonly names: ReadonlyMap<number, readonly string[]> } | { readonly why: string } {
+  if (outside) return { why: 'a part plays on a device or this browser' };
+  if (c.problems.length) return { why: c.problems[0]! };
+  if (p.loop) return { why: 'it loops' };
+  if (p.transpose || p.voicings.some((v) => v.transpose)) return { why: 'it is transposed' };
+  if (p.voicings.some((v) => v.sweeps && Object.keys(v.sweeps).length)) return { why: 'a knob plays a sweep' };
+  const given = new Map<string, number>();
+  for (const [i, v] of p.voicings.entries()) {
+    if (given.has(v.part)) return { why: 'a part has two voices' };
+    given.set(v.part, i);
+  }
+  const names = new Map<number, readonly string[]>();
+  const parts: TextPart[] = [];
+  for (const part of scorePartsOf(file)) {
+    const ns = partNames(part.label);
+    const i = given.get(part.id);
+    const voice = i === undefined ? undefined : c.voices[c.of.indexOf(i)];
+    const page = i === undefined ? undefined : c.pages.find((x) => x.name === p.voicings[i]!.to);
+    if (i === undefined || !voice || !page) {
+      parts.push({ names: ns });
+      continue;
+    }
+    names.set(i, ns);
+    const knobs = p.voicings[i]!.knobs;
+    parts.push({
+      names: ns,
+      on: {
+        instrument: voice.instrument,
+        heads: headsOf(page.text),
+        drums: voice.drums,
+        members: voice.members ?? null,
+        params: paramsOf(page.text),
+        ...(knobs ? { knobs: { ...knobs } } : {}),
+      },
+    });
+  }
+  const r = textPiece(text, parts);
+  return 'problem' in r ? { why: `its text doesn't take each part from an instrument` } : { text: r.text, names };
+}
+
+/** Why the last performance of a key played its notes rather than its score's text (decision 154); '' where it played its text. */
+export const fromItsText = new (class {
+  by = $state<Readonly<Record<string, string>>>({});
+  say(key: string, why: string): void {
+    if (this.by[key] !== why) this.by = { ...this.by, [key]: why };
+  }
+})();
+
 /** A take of what plays live (decision 116): the piece and its moves, and the output recorded from its first frame. */
 interface LiveTake {
   readonly take: Take & { moves: TakeMove[] };
@@ -298,6 +366,8 @@ interface Began {
   readonly voicings: readonly Voicing[];
   readonly of: readonly number[];
   readonly pages: readonly { readonly name: string; readonly text: string }[];
+  /** Played from its score's text (decision 154); its knob moves are still written as sweeps on its notes' piece, on the same grid. */
+  readonly text?: boolean;
 }
 
 /** What plays live now: the performance's key, the piece, how its voicings are its lines, and its take (#156). */
@@ -305,7 +375,8 @@ let live: {
   readonly key: string;
   readonly piece: LivePiece;
   rebuild(p: Performance): { readonly text: string; readonly lap: number } | null;
-  line(voicing: number): string | undefined;
+  /** The cell that holds a voicing's knob in the piece. */
+  cell(voicing: number, knob: string): string | undefined;
   /** Every part it plays is of cells, in the live piece: nothing else was laid from the score. */
   readonly alone: boolean;
   readonly lap: number;
@@ -315,6 +386,8 @@ let live: {
   readonly tempo: number;
   /** The pages its `from` lines name, as the live player was given them. */
   readonly pages: readonly { readonly name: string; readonly text: string }[];
+  /** Played from its score's text (decision 154), not its notes. */
+  readonly text?: boolean;
   /** Its bpm as it began, and its tempo as a control (found once a tempo moves). */
   readonly bpm: number;
   control?: { readonly free: number; readonly lo: number; readonly hi: number } | null;
@@ -327,11 +400,10 @@ let live: {
  */
 export async function turnLive(key: string, p: Performance, voicing: number, knob: string, value: number, moves: boolean): Promise<boolean> {
   const now = live;
-  const line = now?.key === key ? now.line(voicing) : undefined;
-  if (!now || !line) return false;
+  const cell = now?.key === key ? now.cell(voicing, knob) : undefined;
+  if (!now || !cell) return false;
   const { take, waits } = now.take;
   if (moves) {
-    const cell = knobCellOf(line, knob);
     const m = await now.piece.knob(cell, value);
     if (m.ok) {
       take.moves.push({ frame: m.frame, cell, value, knob, voicing });
@@ -353,7 +425,7 @@ export async function turnLive(key: string, p: Performance, voicing: number, kno
  */
 export async function reloadLive(key: string, file: MidiFile, p: Performance): Promise<boolean> {
   const now = live;
-  if (!now || now.key !== key || !now.alone) return false;
+  if (!now || now.key !== key || !now.alone || now.text) return false;
   const q = { ...followed(file, p), tempo: now.tempo };
   const { out, cellsVoices } = await voicesOf(file, q);
   if (out.length || cellsVoices.problems.length || live !== now) return false;
@@ -590,9 +662,21 @@ export async function perform(
   performed: Performance,
   said: { key: string; title: string; page?: string; /** Seconds into it, as played, where it starts (decision 143). */ from?: number },
   record = false,
+  /** The score's own text of cells, where it has one: played as it is, its parts on their instruments (decision 154). */
+  text?: string,
 ): Promise<void> {
   const p = followed(file, performed);
   const { out, used, cellsVoices, controls } = await voicesOf(file, p);
+  // its own text where its parts allow (decision 154), its tempo set on it as it starts; else its notes
+  let own = text ? scoreText(text, file, p, cellsVoices, out.length) : null;
+  const ownBpm = scoreBpm(file.tempos[0]?.micros, p.tempo);
+  let ownTempo: { readonly free: number; readonly lo: number; readonly hi: number } | null = null;
+  if (own && !('why' in own) && p.tempo !== 1) {
+    ownTempo = tempoOf(own.text, { resolve: resolverOf(withPages(undefined, cellsVoices.pages)) });
+    if (!ownTempo || ownBpm < ownTempo.lo || ownBpm > ownTempo.hi) own = { why: 'its tempo is moved past what its text allows' };
+  }
+  fromItsText.say(said.key, !text ? 'it has no text of cells' : own && 'why' in own ? own.why : '');
+  const fromText = own && !('why' in own) ? own : null;
   if (!used.length) throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
   // a device's voice's patch and knobs set before it begins (decisions 117 and 119), asked first where that is the rule
   const refused = await sendDeviceKnobs(p, used, said.title);
@@ -615,7 +699,7 @@ export async function perform(
     void context.resume();
     // the voices of cells live, on cells' shell (#156), a kit's recordings heard by it (yggi/cells#1097)
     const liveVoices = cellsVoices;
-    const written = liveVoices.voices.length ? livePiece(file, p, liveVoices, said.title) : null;
+    const written = fromText ? { text: fromText.text, lap: lengthOf(file, p.tempo) } : liveVoices.voices.length ? livePiece(file, p, liveVoices, said.title) : null;
     if (written && 'problem' in written) throw new Error(written.problem);
     // from a point, on its sixteenth (decision 143), cells' live player seeking to it (yggi/cells#1140); a take from the top,
     // its moves kept against the piece's whole
@@ -630,16 +714,23 @@ export async function perform(
     if (written) {
       piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: node, from });
       if (playback.preparing !== said.key) return piece.close(); // stopped while it started
+      // (its text's tempo moved as it starts, the transport laid at it: written as the score is, set on its bar's control)
+      if (fromText && ownTempo) await piece.set(ownTempo.free, ownBpm);
       const lines = new Map(liveVoices.of.map((v, i) => [v, voiceLine(i)]));
       const it = piece;
       live = {
         key: said.key,
         piece: it,
-        line: (v) => lines.get(v),
+        cell: (v, k) => (fromText ? textKnobCell(fromText.names.get(v) ?? [], k) : lines.has(v) ? knobCellOf(lines.get(v)!, k) : undefined),
         rebuild: (next) => {
+          if (text && fromText) {
+            const r = scoreText(text, file, { ...p, voicings: next.voicings }, liveVoices, 0);
+            return 'why' in r ? null : { text: r.text, lap: written.lap };
+          }
           const r = livePiece(file, { ...p, voicings: next.voicings }, liveVoices, said.title);
           return 'problem' in r ? null : r;
         },
+        ...(fromText ? { text: true, ...(ownTempo ? { control: ownTempo } : {}) } : {}),
         alone: !out.length,
         lap: written.lap,
         title: said.title,
@@ -651,7 +742,13 @@ export async function perform(
           waits: [],
           recording,
           from: recordedFrom,
-          began: { performance: livePerformance(file, p, liveVoices, said.title), voicings: $state.snapshot(p.voicings) as Voicing[], of: liveVoices.of, pages: liveVoices.pages },
+          began: {
+            performance: livePerformance(file, p, liveVoices, said.title),
+            voicings: $state.snapshot(p.voicings) as Voicing[],
+            of: liveVoices.of,
+            pages: liveVoices.pages,
+            ...(fromText ? { text: true } : {}),
+          },
         },
       };
       recording = null;
@@ -753,7 +850,7 @@ class Armed {
   key = $state<string | null>(null);
   #off: (() => void) | null = null;
 
-  arm(file: MidiFile, p: Performance, said: { key: string; title: string; page?: string }, failed: (why: string) => void): void {
+  arm(file: MidiFile, p: Performance, said: { key: string; title: string; page?: string }, failed: (why: string) => void, text?: string): void {
     this.disarm();
     this.key = said.key;
     this.#off = clocks.onRun((what) => {
@@ -761,7 +858,7 @@ class Armed {
         if (playback.playing(said.key)) playback.stop();
         return;
       }
-      if (!playback.playing(said.key)) perform(file, p, said).catch((e: unknown) => failed(e instanceof Error ? e.message : String(e)));
+      if (!playback.playing(said.key)) perform(file, p, said, false, text).catch((e: unknown) => failed(e instanceof Error ? e.message : String(e)));
     });
   }
 

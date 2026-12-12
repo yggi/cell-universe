@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { EXAMPLES, readPiece } from '@yggi/cells';
+import { linesOf, partNames, textPiece, type TextVoice } from './score-text';
+
+const zell = (() => {
+  const f = readPiece(EXAMPLES.zell.file);
+  if ('problems' in f) throw new Error('zell');
+  return f.text;
+})();
+const saw: TextVoice = { instrument: 'seed_saw_bass', heads: ['saw'], params: ['cutoff', 'res'] };
+const kit: TextVoice = { instrument: 'seed_kit', heads: [], drums: true, members: ['bd', 'sd', 'hh'], params: [] };
+const line = (text: string, name: string) => text.split('\n').filter((l) => l.includes(` from `) && l.includes(name));
+
+describe('a score of cells performed from its text (decision 154)', () => {
+  it('reads a part’s voices off its track’s name', () => {
+    expect(partNames('bd(A1) sd')).toEqual(['bd', 'sd']);
+    expect(partNames('bass')).toEqual(['bass']);
+  });
+
+  it('finds the line that takes each part, and none for a voice it writes itself', () => {
+    expect(linesOf(zell, [{ names: ['bass'] }, { names: ['bd', 'sd'] }])?.get(1)?.id).toBe('drumkit');
+    expect(linesOf(zell, [{ names: ['nothing'] }])).toBeNull();
+  });
+
+  it('puts a part on another instrument, its loop kept and an argument it lacks dropped', () => {
+    const r = textPiece(zell, [
+      { names: ['bass'], on: saw },
+      { names: ['arpeggio'], on: { ...saw, knobs: { cutoff: 0.25 } } },
+    ]);
+    if ('problem' in r) throw new Error(r.problem);
+    expect(line(r.text, '&bass')).toEqual(['&bass tags="bass" loop=A1 from seed_saw_bass']);
+    // (the score's own sweep of the cutoff gives way to the knob the performer set)
+    expect(line(r.text, '&arpeggio')).toEqual(['&arpeggio tags="arpeggio" loop=A3 from seed_saw_bass(cutoff=0.25)']);
+    expect(r.text.split('\n').length).toBe(zell.split('\n').length);
+  });
+
+  it('splits a kit’s line where its parts go apart, a drum the kit lacks lent by cells’ kit, a part off silenced', () => {
+    const r = textPiece(zell, [{ names: ['bd', 'sd'], on: kit }, { names: ['metal'] }]);
+    if ('problem' in r) throw new Error(r.problem);
+    expect(line(r.text, 'beat')).toEqual(['&bd, &sd tags="beat" from seed_kit', '&metal=tick tags="beat" off from drumkit']);
+    const lent = textPiece(zell, [{ names: ['metal'], on: kit }]);
+    if ('problem' in lent) throw new Error(lent.problem);
+    expect(line(lent.text, 'beat')).toEqual(['&bd, &sd tags="beat" from drumkit', '&metal=tick tags="beat" from gm_kit']);
+  });
+
+  it('takes the heads of a voice of several, parts of their own, together', () => {
+    const hyper = readPiece(EXAMPLES.hypercell.file);
+    if ('problems' in hyper) throw new Error('hypercell');
+    const lead: TextVoice = { instrument: 'seed_square_lead', heads: ['lead'], params: ['cutoff'] };
+    const both = textPiece(hyper.text, [
+      { names: ['hookV_hookA'], on: lead },
+      { names: ['hookV_hookB'], on: lead },
+    ]);
+    if ('problem' in both) throw new Error(both.problem);
+    expect(line(both.text, '&hookV')).toEqual(['&hookV tags="synths" loop=C5 from seed_square_lead']);
+    expect(textPiece(hyper.text, [{ names: ['hookV_hookA'], on: lead }, { names: ['hookV_hookB'] }])).toEqual({ problem: 'the parts of hookV go to different instruments' });
+  });
+
+  it('leaves the text as it is where every part is on what it takes', () => {
+    const same = textPiece(zell, [{ names: ['lead'], on: { instrument: 'zell_lead', heads: ['lead'], params: ['time'] } }]);
+    expect(same).toEqual({ text: zell });
+  });
+});
