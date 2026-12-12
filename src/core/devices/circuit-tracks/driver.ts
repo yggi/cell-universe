@@ -4,7 +4,8 @@
  * (p. 14) is answered over USB with a 350-byte Replace Current Patch holding that synth's patch, and messages are at least
  * 20 ms apart. A patch's name is its first 16 bytes and its category byte 16 (pp. 13–15). The guide documents no identity
  * reply, so no Universal Device Inquiry is sent; the device is found by its port's name, the main port as Components picks
- * it (Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html:2654 @ a79a2df, read).
+ * it (Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html:2654 @ a79a2df, read). Its MIDI templates are read as Circuit Hacks
+ * reads them (`templates.ts`).
  */
 
 import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from './sound';
@@ -16,10 +17,11 @@ import { readPatchSysex } from '../../circuit/patch';
 import { CIRCUIT_ENGINE, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
+import { readTemplates, templateSummary } from './templates';
 import { circuitTracksModel } from './model';
 import { CIRCUIT_TRACKS_PADS } from './face';
 
-/** Synth 1's and 2's current patches; with `samples`, the loaded pack's samples too (`samples.ts`). */
+/** Synth 1's and 2's current patches and the 8 MIDI templates (`templates.ts`); with `samples`, the loaded pack's samples too (`samples.ts`). */
 export async function readCircuitTracks(link: Link, options: ReadOptions = {}): Promise<DeviceState> {
   const held: Held[] = [];
   const read = await currentPatches(link);
@@ -30,16 +32,28 @@ export async function readCircuitTracks(link: Link, options: ReadOptions = {}): 
     if ('problem' in patch) problems.push(`synth ${synth + 1}: ${patch.problem}`);
     else held.push(heldPatch(synth as 0 | 1, reply, patch.name, patch.category, patch.genre));
   });
+  // its MIDI templates (Circuit Hacks' reading, as its samples are): each a fact, and all eight kept as the device sent them
+  const templates = await readTemplates(link);
+  problems.push(...templates.problems);
+  const facts = templates.templates.map((t) => ({ label: `MIDI template ${t.index + 1}`, value: `${t.name ? `${t.name}: ` : ''}${templateSummary(t)}` }));
+  if (templates.replies.length) held.push(heldTemplates(templates.replies));
   const patches = held.map((h) => ({ slot: h.slot, name: h.name }));
-  if (!options.samples) return { facts: [], held, placements: patches, problems };
+  if (!options.samples) return { facts, held, placements: patches, problems };
   const samples = await readCircuitSamples(link, options);
   return {
-    facts: samples.facts,
+    facts: [...facts, ...samples.facts],
     held: [...held, ...samples.held],
     placements: [...patches, ...samples.placements],
     problems: [...problems, ...samples.problems],
   };
 }
+
+/** The MIDI templates as the device holds them: their replies, one after another, its slot `midi-templates`. */
+export const heldTemplates = (replies: readonly Uint8Array[]): Held => {
+  const bytes = new Uint8Array(replies.reduce((n, r) => n + r.length, 0));
+  replies.reduce((at, r) => (bytes.set(r, at), at + r.length), 0);
+  return { slot: 'midi-templates', name: 'MIDI templates', kind: 'data', format: 'syx', ext: 'syx', bytes };
+};
 
 /** A synth's patch as something the device holds, to be kept: its slot `synth-1` or `synth-2`, its 350-byte message. */
 export const heldPatch = (synth: 0 | 1, bytes: Uint8Array, name: string, category: number, genre?: number): Held => ({

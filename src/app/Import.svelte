@@ -6,7 +6,23 @@
   import { outlineOfWav } from './waveicons.svelte';
   // Bringing things into the library: a Circuit Tracks pack split into its parts, WAV files as samples, the EP-133 later.
   import ViewHead from './ViewHead.svelte';
-  import { freeName, packPages, peaksOfWav, readPack, readTrace, readWavInfo, samplePages, scorePages, slug, tracePages, type LibraryFile, type Pack } from '../core';
+  import {
+    cardPacks,
+    freeName,
+    packPages,
+    readCardPack,
+    peaksOfWav,
+    readPack,
+    readTrace,
+    readWavInfo,
+    samplePages,
+    scorePages,
+    slug,
+    tracePages,
+    type CardPack,
+    type LibraryFile,
+    type Pack,
+  } from '../core';
   import { inflate, sha256 } from '../web/codec';
   import { keepPeaks } from '../web/peaks';
   import { cellsFile } from '../web/cells/client';
@@ -44,6 +60,38 @@
       pack = read;
       packFile = file.name;
       session.said = `${file.name}: ${count(read.samples)} samples, ${count(read.patches)} patches, ${count(read.projects)} projects.`;
+      session.problems = read.warnings;
+    });
+
+  // a card's packs, found by their paths when a card (or a copy of it) is chosen as a folder, read when one is chosen
+  let card = $state<{ packs: CardPack[]; files: Map<string, File> } | null>(null);
+
+  const openCard = (e: Event) => {
+    const input = e.currentTarget as HTMLInputElement;
+    const files = new Map([...(input.files ?? [])].map((f) => [f.webkitRelativePath || f.name, f]));
+    input.value = '';
+    const packs = cardPacks([...files.keys()]);
+    pack = null;
+    card = packs.length ? { packs, files } : null;
+    session.problems = packs.length ? [] : ["No packs in that folder: a card's packs are Tracks/NN_Name, each with Sessions, Patches or PCM."];
+    session.said = packs.length > 1 ? `${packs.length} packs on the card: choose one.` : '';
+    if (packs.length === 1) openCardPack(packs[0]!);
+  };
+
+  const openCardPack = (c: CardPack) =>
+    session.task(`Reading pack ${c.number}…`, async () => {
+      if (!card) return;
+      const files = card.files;
+      const read = await readCardPack(c, async (path) => new Uint8Array(await files.get(path)!.arrayBuffer()));
+      if ('problems' in read) {
+        pack = null;
+        session.problems = read.problems;
+        session.said = '';
+        return;
+      }
+      pack = read;
+      packFile = c.folder;
+      session.said = `Pack ${c.number}, ${c.name}: ${count(read.samples)} samples, ${count(read.patches)} patches, ${count(read.projects)} projects.`;
       session.problems = read.warnings;
     });
 
@@ -184,13 +232,25 @@
   <section>
     <h2>A Circuit Tracks pack</h2>
     <p class="soft">
-      A <code>.circuittrackspack</code> from Novation Components: its samples become recordings, its patches instruments and its projects bundles, and a bundle for the pack keeps them
-      in their slots.
+      A <code>.circuittrackspack</code> from Novation Components, or a pack from the device's microSD card (or a copy of it, its <code>Tracks</code> folder or one pack's folder): its
+      samples become recordings, its patches instruments and its projects bundles, and a bundle for the pack keeps them in their slots.
     </p>
-    <label class="file"><input type="file" accept=".circuittrackspack,application/zip" disabled={session.busy} onchange={openPack} /></label>
+    <div class="pick">
+      <label class="file"><input type="file" accept=".circuittrackspack,application/zip" disabled={session.busy} onchange={openPack} /></label>
+      <label class="file">
+        Or the device's card <input type="file" webkitdirectory multiple aria-label="The device's card" disabled={session.busy} onchange={openCard} />
+      </label>
+    </div>
+    {#if card && card.packs.length > 1}
+      <div class="cell-ui-row" role="group" aria-label="The card's packs">
+        {#each card.packs as c (c.folder)}
+          <button disabled={session.busy} onclick={() => openCardPack(c)}>{c.number} · {c.name}</button>
+        {/each}
+      </div>
+    {/if}
     {#if pack}
       <div class="cell-ui-row">
-        <strong>{pack.name}</strong><Chip>{pack.color}</Chip>
+        <strong>{pack.name}</strong>{#if pack.color}<Chip>{pack.color}</Chip>{/if}
         <button disabled={session.busy || !session.library} onclick={addPack}>{session.library ? 'Add to the library' : 'Open a library first'}</button>
       </div>
       <h3>Samples</h3>

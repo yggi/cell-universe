@@ -11,6 +11,7 @@ import { initialPatch, patchFollower, renamedPatch, withField } from './editor';
 import { CIRCUIT_DRUM_NOTES } from './face';
 import { TRACK_ORDER } from './sysex';
 import { crc32, fileMessage, nibbles, pack7 } from './files';
+import { defaultTemplateKnobs, templateReply, TEMPLATES, type MidiTemplate } from './templates';
 
 const REFERENCE = "Novation, Circuit Tracks Programmer's Reference Guide v3";
 const USER_GUIDE = 'Novation, Circuit Tracks User Guide v3';
@@ -90,8 +91,14 @@ export function circuitTracksModel(driver: Driver, options: Readonly<Record<stri
   const samples = new Map(Object.entries(givenSamples).map(([k, v]) => [Number(k), { file: v.file, bytes: Uint8Array.from(v.bytes) }]));
   const sessions = (options.fileSession as FileSessionLog | undefined) ?? { open: false, opened: 0, misuse: [] };
   const files = fileModel(pack, typeof options.packName === 'string' ? options.packName : `Pack ${pack + 1}`, samples, sessions);
+  // its MIDI templates: `templates` each one's name and knobs, else the stock's knobs with no name
+  const templates = (options.templates as readonly Pick<MidiTemplate, 'name' | 'knobs'>[] | undefined) ?? [];
   const receive = (b: ArrayLike<number>): (readonly number[])[] | null => {
     if (fromTracks(b) && b[6] === 0x03) return files(b);
+    if (fromTracks(b) && b[6] === 0x07 && b[7] === 0 && b[8] === 0x40 && b[9] === 0x42) {
+      const n = b[10]!;
+      return n < TEMPLATES ? [templateReply(n, templates[n] ?? { name: '', knobs: defaultTemplateKnobs() })] : [[...NOVATION, 0x07, 0x00, 0x20, 0x42, n, 0xf7]];
+    }
     if (fromTracks(b) && b[6] === 0x49) return [[...NOVATION, 0x09, 0, 1, 2, 3, 9, ...new Array(10).fill(0), pack, 0xf7]];
     if (fromTracks(b)) {
       const synth = b[7];
@@ -119,6 +126,7 @@ export function circuitTracksModel(driver: Driver, options: Readonly<Record<stri
       { what: 'A track chosen on its face says F0 00 20 29 01 64 04 03 <track> F7', seen: "NC Editor's TouchOSC script, read 2026-12-06; heard, not documented" },
       { what: "Notes on the synths' channels, and the drums' four keys on theirs, sound on its outputs and headphones", seen: `${USER_GUIDE}, pp. 19 and 103` },
       { what: "Answers F0 00 20 29 01 64 49 F7 with its tracks' channels and, last, the loaded pack", seen: HACKS },
+      { what: 'Answers F0 00 20 29 01 64 07 00 40 42 <n> F7 with MIDI template n, its name and knobs, or 20 where there is no such template', seen: HACKS },
       { what: "A file session opened and closed; the packs and the loaded pack's samples listed, each file's size and CRC-32 given and read in packets", seen: HACKS },
     ],
     unmodelled: [

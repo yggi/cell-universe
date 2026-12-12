@@ -261,7 +261,7 @@ export async function snapshotFiles(
     const hash = await pageHash(options.sha256, held.bytes);
     placements.push({ slot: p.slot, item: hash, name: held.name, ...(p.crc ? { crc: p.crc } : {}) });
     if (options.keep && !options.known.has(hash)) {
-      const dir = `${held.kind === 'instrument' ? 'instruments' : `${held.kind}s`}/${device.driver}`;
+      const dir = `${held.kind === 'instrument' ? 'instruments' : held.kind === 'data' ? 'data' : `${held.kind}s`}/${device.driver}`;
       const base = `${slug(held.name, held.slot)}-${hash.slice(7, 15)}`;
       files.push({ path: `${dir}/${base}.${held.ext}`, data: held.bytes });
       files.push({
