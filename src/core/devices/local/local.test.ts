@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CIRCUIT_TRACKS_DRIVER,
   DRIVERS,
+  DRIVER_PACKAGES,
   EP_133_DRIVER,
   GENERIC_MIDI_DRIVER,
   HOST_APIS,
@@ -11,7 +12,7 @@ import {
   playsFromUsb,
   unmet,
   type HostApi,
-} from './index';
+} from '../index';
 
 const apis = (choice: boolean) => ({ 'audio-out-choice': choice }) as Record<HostApi, boolean>;
 const android = { apis: apis(true), platform: 'Android' };
@@ -78,5 +79,15 @@ describe('what a capability needs of this browser (cell-universe#80)', () => {
       for (const c of d.capabilities)
         if (c.standing === 'done' && /SysEx|Note On|Control Change|Universal Device Inquiry|Programmer|ep133-sysex|MIDI log|CCs/.test(c.via))
           expect(c.needs, `${d.name}: ${c.what}`).toContain('midi');
+  });
+});
+
+describe('this computer as a package (decision 149)', () => {
+  it('is listed as a package, the computer itself, and leads or follows a clock over USB', () => {
+    expect(DRIVER_PACKAGES.map((p) => p.id)).toContain('local');
+    expect(DRIVERS.filter((d) => d.host)).toEqual([LOCAL_DRIVER]);
+    expect(LOCAL_DRIVER.clock?.sends).toMatchObject({ jacks: ['usb'], passes: false });
+    expect(LOCAL_DRIVER.clock?.takes?.jacks).toEqual(['usb']);
+    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(5);
   });
 });

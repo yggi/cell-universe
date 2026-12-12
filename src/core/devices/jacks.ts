@@ -130,8 +130,3 @@ export function passes(through: readonly Through[] | undefined, jacks: readonly 
   if (through === undefined && !all.length) return from.split('.')[1] === to.split('.')[1];
   return all.some((t) => t.from === from && t.to === to);
 }
-
-/** The computer the app runs on: what reaches it over USB, both ways, and nothing passed through it. */
-export const COMPUTER_JACKS: readonly Jack[] = [
-  jack('usb', 'USB', 'USB', [inp('midi'), inp('audio'), outp('midi'), outp('audio')], 'the browser: Web MIDI and Web Audio', { usb: true }),
-];

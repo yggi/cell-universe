@@ -4,7 +4,7 @@ import type { DeviceClock } from './clock';
 import type { DeviceParameter } from './state';
 import { foldFirmware, type Firmware } from './firmware';
 import { layerProblems, stackOf, type Layer } from './layers';
-import { LOCAL_DRIVER, LOCAL_LAYERS } from './local';
+import { LOCAL_DRIVER, LOCAL_LAYERS } from './local/index';
 import { DRIVERS } from './packages';
 
 const hardware = { id: 'box', name: 'Box', maker: 'Maker', recovery: 'none', ports: [] };

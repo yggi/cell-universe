@@ -1,6 +1,6 @@
 <script lang="ts">
   // Every driver, each capability with its write tier (decision 004) and where it stands.
-  import { DRIVERS, LOCAL_DRIVER, hostFacts, unmet, type Driver } from '../core';
+  import { DRIVERS, hostFacts, unmet, type Driver } from '../core';
   import { readHost } from '../web/local/host';
 
   const TIER = { read: 'read only', spec: "vendor's spec", replay: 'replays vendor traces' } as const;
@@ -23,7 +23,7 @@
   <details>
     <summary><strong>{d.name}</strong> <span class="soft">{d.maker}</span></summary>
     <p class="soft small">{facts(d)}</p>
-    {#if d.id === LOCAL_DRIVER.id}<p class="soft small">{host.map((f) => `${f.label}: ${f.value}`).join(' · ')}</p>{/if}
+    {#if d.host}<p class="soft small">{host.map((f) => `${f.label}: ${f.value}`).join(' · ')}</p>{/if}
     {#if d.ports.length}<p class="soft small">Found by its port: {d.ports.map((p) => p.seen).join('; ')}</p>{/if}
     <ul>
       {#each d.capabilities as c (c.what)}

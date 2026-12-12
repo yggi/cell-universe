@@ -5,11 +5,12 @@
  * (decision 046) folded into it as its ports, so a setup draws one computer and no soundcard wired to it by USB. What it
  * knows is this machine's, kept in this browser.
  */
-import type { Driver } from './driver';
-import type { Hardware } from './firmware';
-import type { Host } from './host';
-import { COMPUTER_JACKS } from './jacks';
-import { stackOf, type Layer } from './layers';
+import { inp, jack, outp, stackOf, type Driver, type Hardware, type Host, type Jack, type Layer } from '../sdk';
+
+/** The computer the app runs on: what reaches it over USB, both ways, and nothing passed through it. */
+export const COMPUTER_JACKS: readonly Jack[] = [
+  jack('usb', 'USB', 'USB', [inp('midi'), inp('audio'), outp('midi'), outp('audio')], 'the browser: Web MIDI and Web Audio', { usb: true }),
+];
 
 /** What no layer changes: the computer as a box, always here, its jacks its USB sockets and its own interfaces' places. */
 const LOCAL_HARDWARE: Hardware = {
@@ -17,6 +18,7 @@ const LOCAL_HARDWARE: Hardware = {
   name: 'This computer',
   maker: 'Local',
   title: 'This computer',
+  host: true,
   recovery: 'none needed: nothing is written to it but the library, which is the app’s own',
   ports: [],
   jacks: COMPUTER_JACKS,
@@ -35,8 +37,9 @@ const LOCAL_HARDWARE: Hardware = {
 
 /**
  * What this computer does, a layer each (decision 149): its own interfaces as ports, playing on the output
- * chosen, saying who chooses it, recording takes. Each says what it does and gives nothing yet: the clock, the keys, the
- * recorder and the engines it hosts are the app's still, each a layer of its own as it moves here.
+ * chosen, saying who chooses it, leading or following a clock, recording takes. The clock gives the driver its clock, so
+ * a setup's clock paths read the computer as any device; the keys, the recorder and the engines it hosts are the app's
+ * still, each a layer of its own as it moves here.
  */
 export const LOCAL_LAYERS: readonly Layer[] = [
   {
@@ -71,6 +74,23 @@ export const LOCAL_LAYERS: readonly Layer[] = [
       via: 'the outputs the browser lists, and the drivers’ USB jacks (decision 046)',
     },
     gives: {},
+  },
+  {
+    id: 'clock',
+    capability: {
+      what: 'Leads a run on its own clock, sent over USB to the devices that follow it, or follows one a device sends it',
+      tier: 'read',
+      standing: 'done',
+      needs: ['midi'],
+      via: 'the app’s run (decision 095), the clock heard back (decision 106)',
+    },
+    gives: {
+      clock: {
+        takes: { jacks: ['usb'], seen: 'the app follows a clock heard on any MIDI input (decision 106)' },
+        sends: { jacks: ['usb'], passes: false, seen: 'the app sends its own clock while it leads, never one it follows (decision 080)' },
+        runs: { follows: true, seen: 'the app follows Start, Continue and Stop with Song Position (decision 106)' },
+      },
+    },
   },
   {
     id: 'takes',
