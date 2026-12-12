@@ -117,6 +117,35 @@ describe('the Circuit Tracks’ model', () => {
     link.send(Uint8Array.from([0x99, 62, 100]));
     expect(model.sounding()).toEqual(['outputs', 'headphones']);
   });
+
+  it('says its voices: each synth the Circuit engine with the patch it holds now, its keys held; the drums no engine (decision 155)', async () => {
+    const model = ct({ patchNames: ['Wobble Bass', 'Glass Pad'] });
+    const link = modelLink(model);
+    const name = (patch?: Uint8Array) => (patch ? nameOf(Uint8Array.from([...new Array(9).fill(0), ...patch])) : undefined);
+    expect(model.voices().map((v) => [v.part, v.channel, v.engine, name(v.patch), v.keys])).toEqual([
+      ['synth1', 1, 'circuit', 'Wobble Bass', []],
+      ['synth2', 2, 'circuit', 'Glass Pad', []],
+      ['drums', 10, undefined, undefined, []],
+    ]);
+    link.send(Uint8Array.from([0x91, 64, 100]));
+    link.send(Uint8Array.from([0x91, 60, 100]));
+    link.send(Uint8Array.from([0x99, 61, 100]));
+    link.send(Uint8Array.from([0x99, 62, 100]));
+    expect(model.voices().map((v) => v.keys)).toEqual([[], [64, 60], [62]]);
+    expect(model.voices()[1]!.jacks).toEqual(['outputs', 'headphones']);
+    // a load and a knob reach the patch a voice says, and what it says is a copy
+    await loadCurrentPatch(link, 1, renamedPatch(initialPatch(), 'Sent'));
+    expect(name(model.voices()[1]!.patch)).toBe('Sent');
+    model.voices()[1]!.patch![0] = 0;
+    expect(name(model.voices()[1]!.patch)).toBe('Sent');
+  });
+
+  it('says no voice where nothing sounds, and no engine where its driver names none', () => {
+    expect(l6().voices()).toEqual([]);
+    const ep = modelOf(EP_133_DRIVER)!.voices();
+    expect(ep.length).toBeGreaterThan(0);
+    expect(ep.every((v) => v.engine === undefined && v.patch === undefined)).toBe(true);
+  });
 });
 
 describe('the EP-133’s model', () => {
