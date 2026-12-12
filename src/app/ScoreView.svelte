@@ -6,7 +6,7 @@
   import { Roll } from '@yggi/cell-ui/widgets';
   import Expand from '../ui/Expand.svelte';
   import { onDestroy } from 'svelte';
-  import { bpm, isDrumScore, readMidi, type ItemPage, type Performance } from '../core';
+  import { bpm, isDrumScore, readMidi, scorePartsOf, type ItemPage, type Performance } from '../core';
   import { hold, timed } from './player';
   import { pictures } from './pictures.svelte';
   import { playback } from './playback.svelte';
@@ -38,16 +38,22 @@
   const swingAmount = $derived(perf?.swing ?? 0.5);
   const by = $derived(perf?.transpose ?? 0);
 
-  const notes = $derived(
-    'problem' in file
-      ? []
-      : timed(file, tempo, swingAmount).map((n) => ({
-          start: n.at,
-          end: n.at + n.length,
-          pitch: n.channel === 9 ? n.key : Math.max(0, Math.min(127, n.key + by)),
-          velocity: n.velocity / 127,
-        })),
-  );
+  // its notes coloured by part where it has several (cell-ui's decision 008, #235): a part's group its place among the
+  // parts, as the performer lists them and draws their swatches; by pitch, or in the beam, as the pictures say otherwise
+  const parts = $derived('problem' in file ? [] : scorePartsOf(file));
+  let byPart = $state(true);
+  const colour = $derived(byPart && parts.length > 1 ? 'group' : pictures.byPitch ? 'pitch' : 'beam');
+  const notes = $derived.by(() => {
+    if ('problem' in file) return [];
+    const group = new Map(parts.map((p, i) => [`${p.track}:${p.channel}`, i]));
+    return timed(file, tempo, swingAmount).map((n, i) => ({
+      start: n.at,
+      end: n.at + n.length,
+      pitch: n.channel === 9 ? n.key : Math.max(0, Math.min(127, n.key + by)),
+      velocity: n.velocity / 127,
+      group: group.get(`${file.notes[i]!.track}:${file.notes[i]!.channel}`),
+    }));
+  });
   const duration = $derived(notes.reduce((m, n) => Math.max(m, n.end), 0));
   let view = $state<[number, number] | undefined>();
   let rows = $state<[number, number] | undefined>();
@@ -96,7 +102,7 @@
     <Expand label="{title}, its notes">
       {#snippet peek()}
         <div class="peek">
-          <Roll {notes} {duration} {playhead} keys={false} look={pictures.look} colour={pictures.byPitch ? 'pitch' : 'beam'} label="The score's notes" />
+          <Roll {notes} {duration} {playhead} keys={false} look={pictures.look} {colour} label="The score's notes" />
         </div>
       {/snippet}
       {#snippet large()}
@@ -111,7 +117,7 @@
             onrelease={release}
             onpick={(p) => p.note && (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250))}
             look={pictures.look}
-            colour={pictures.byPitch ? 'pitch' : 'beam'}
+            {colour}
             label="The score's notes"
           />
         </div>
@@ -128,6 +134,15 @@
     {bpm(file.tempos[0]!)} BPM{file.tempos.length > 1 ? `, ${file.tempos.length - 1} tempo change${file.tempos.length > 2 ? 's' : ''}` : ''}{file.meters[0]
       ? ` · ${file.meters[0].numerator}/${file.meters[0].denominator}`
       : ''}
+    {#if parts.length > 1}<button
+        type="button"
+        class="ghost small"
+        aria-pressed={byPart}
+        title={byPart ? 'Its notes coloured by part, as the parts below; click to colour them as the pictures say' : 'Colour its notes by part, as the parts below'}
+        onclick={() => (byPart = !byPart)}
+      >
+        {byPart ? 'by part' : 'as pictured'}
+      </button>{/if}
     <a class="tune" href="#/settings/pictures" title="How pictures look" aria-label="The pictures' settings"><Icon name="settings" /></a>
   </p>
   {#if drums && !('problem' in saved)}

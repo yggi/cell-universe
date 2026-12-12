@@ -23,4 +23,5 @@ A view this app needs and cell-ui lacks is asked for there, not drawn here.
 - Moving the pin is a pull request here that reads cell-ui's changes first.
 - The sample editor's own waveform moved to cell-ui's `Waveform` at v0.2.0 (decision 028).
 - At v0.6.0, a score's notes are cell-ui's `Roll`: in seconds as they play, swung and at the tempo chosen, with a playhead, zoomed and panned. Its keys and a tapped note are heard through the browser or the output the score plays through, as a note on and off on channel 1, the same messages the score sends there (`hold` in `src/app/player.ts`).
+- Past v0.6.0, at yggi/cell-ui#39's commit until its next tag, a score of several parts has its notes coloured by part (cell-ui's decision 008, `colour: 'group'`), each part's group its place among the score's parts, as the performer lists them beside their swatches (`groupHex`).
 - At v0.6.0, Record shows the input's tuning with cell-ui's `Tuner`, its pitch read in cell-ui's analysis worker every 50 ms.

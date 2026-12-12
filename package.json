@@ -19,7 +19,7 @@
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^24.0.0",
-    "@yggi/cell-ui": "github:yggi/cell-ui#v0.6.0",
+    "@yggi/cell-ui": "github:yggi/cell-ui#38f8888d3ee4b1d827681e1856dccceac904ea17",
     "@yggi/cells": "github:yggi/cells#f069c1fd25e10eaa589401fa9561a817fcba1d6d",
     "@yggi/ep133-sysex": "github:yggi/ep133-sysex#v0.3.0",
     "@yggi/webmidi": "github:yggi/webmidi#v0.18.0",

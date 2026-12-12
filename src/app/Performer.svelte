@@ -28,6 +28,7 @@
   import type { Knob } from '../core/cells/perform';
   import { panelOfPage } from '../web/cells/client';
   import { Keys } from '@yggi/webmidi/ui/panels';
+  import { groupHex } from '@yggi/cell-ui/dsp';
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
   import {
@@ -538,12 +539,13 @@
   {#if playing}<Readhead {key} />{/if}
 
   <div class="parts" role="list" aria-label="Parts and their voices">
-    {#each parts as p (p.id)}
+    {#each parts as p, at (p.id)}
       {@const mine = voicesOf(p)}
       <div class="part" class:off={!mine.length} role="listitem">
         <input type="checkbox" class="on" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} />
         <details bind:open={() => opened.has(p.id), (o) => (opened = o ? new Set([...opened, p.id]) : new Set([...opened].filter((x) => x !== p.id)))}>
           <summary>
+            {#if parts.length > 1}<span class="swatch" style:background={groupHex(at)} title="Its notes’ colour on the roll"></span>{/if}
             <span class="name">{p.label}</span>
             <span class="soft small num">{p.notes} notes · {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]}–${p.range[1]}`}</span>
             <span class="soft small on-what">{mine.map(({ v }) => targetOf(v.to)?.label ?? v.to).join(', ') || 'silent'}</span>
@@ -815,6 +817,15 @@
     align-items: baseline;
     cursor: pointer;
     padding: 0.15rem 0;
+  }
+  .swatch {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    align-self: center;
+  }
+  .part.off .swatch {
+    opacity: 0.4;
   }
   .part.off .name {
     color: var(--soft);
