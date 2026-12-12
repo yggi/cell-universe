@@ -3,11 +3,11 @@
   // performing, Edit while preparing, Manage never in front of an audience), each thing in it with how it stands; a thing with a page of its own opens there, an
   // action runs from here. A group with nothing in it for this device is left out.
   import type { DevicePage } from '../../core';
-  import { activitiesHere, DO_GROUPS, partOfActivity, type Activity, type DoGroup } from '../contrib';
+  import { activitiesHere, DO_GROUPS, tierOfActivity, type Activity, type DoGroup } from '../contrib';
   import Act from '../../ui/Act.svelte';
   import Card from '../../ui/Card.svelte';
   import { ICONS } from '../icons';
-  import { partHref } from '../route.svelte';
+  import { tierHref } from '../route.svelte';
   import { session } from '../session.svelte';
 
   /** `groups`: those drawn (Manage's alone on its part, decision 130). */
@@ -28,7 +28,7 @@
       {#each g.items as a (a.id)}
         <div class="item">
           {#if a.block}
-            <Act label={a.label} glyph={a.icon && ICONS[a.icon]} href={partHref(page, `${partOfActivity(a)}/${a.id}`)} />
+            <Act label={a.label} glyph={a.icon && ICONS[a.icon]} href={tierHref(page, `${tierOfActivity(a)}/${a.id}`)} />
           {:else}
             <Act label={a.label} glyph={a.icon && ICONS[a.icon]} onclick={() => run(a)} disabled={session.busy && !a.action?.idle} />
           {/if}

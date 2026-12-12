@@ -44,7 +44,7 @@ export const samplers: Provider = {
   id: 'samplers',
   blocks: [
     block({
-      id: 'samples',
+      id: 'samples-held',
       side: 'on',
       on: 'page',
       when: (s) => pulled(s.page),

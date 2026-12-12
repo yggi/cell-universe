@@ -55,7 +55,7 @@ try {
 
   step('one row of parts, the tiers as icons, the open tier its tools; the face full screen, nothing scrolled; the page not zoomed (decision 134)');
   {
-    const row = page.getByRole('navigation', { name: 'Its parts' });
+    const row = page.getByRole('navigation', { name: 'Its tiers' });
     // a tier drawn as its icon, named by its label (decision 135)
     const tabs = await row.getByRole('link').evaluateAll((as) => as.map((a) => (a.getAttribute('aria-label') ?? a.textContent ?? '').trim()));
     for (const want of ['Overview', 'Use', 'Remote', 'Patches', 'Edit', 'Manage']) if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);

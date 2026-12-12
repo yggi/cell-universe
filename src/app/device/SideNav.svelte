@@ -1,53 +1,53 @@
 <script lang="ts">
-  // Where a device's parts are (decisions 091, 130 and 134), in one row under its head: its overview, then 091's groups by
-  // when each is safe (Control while performing, Edit while preparing, Manage never in front of an audience) and what is
-  // on it and for it, each group drawn as its icon (decision 135). The group open lays its tools out after its name in the same row, the tool open marked; the others
-  // stay a name, a tap from their first tool. Wider than its room, the row scrolls sideways inside itself alone.
+  // Where a device's tiers are (decisions 091, 134 and 147), in one row under its head: its overview, then Use, Edit and
+  // Manage by when each is safe (Use while performing, Edit while preparing, Manage never in front of an audience), each
+  // drawn as its icon (decision 135). The tier open lays its sub-pages out after its name in the same row, the one open
+  // marked; the others stay an icon, a tap from their first sub-page, so every sub-page is two taps from the overview.
+  // Wider than its room, the row scrolls sideways inside itself alone.
   import type { LibraryPage } from '../../core';
-  import { activitiesHere, DO_GROUPS, PART_LABELS, partsHere, type DevicePart } from '../contrib';
+  import { activitiesHere, DO_GROUPS, TIER_LABELS, tiersHere, type DeviceTier } from '../contrib';
   import Icon from '../Icon.svelte';
-  import { pageHref, partHref, route } from '../route.svelte';
+  import { pageHref, tierHref, route } from '../route.svelte';
 
   let { page }: { page: LibraryPage } = $props();
   const subject = $derived({ type: 'page' as const, page });
-  const parts = $derived(partsHere(subject));
-  const at = $derived(route.part?.split('/')[0] ?? null);
-  const sub = $derived(route.part?.includes('/') ? route.part.slice(route.part.indexOf('/') + 1) : null);
-  const tools = $derived(activitiesHere(subject).filter((a) => a.block));
-  const toolsOf = (p: DevicePart) => tools.filter((a) => a.group === p);
-  const when = (p: DevicePart) => DO_GROUPS.find((g) => g.id === p);
-  /** A group's own address: Control's and Edit's their first tool, Manage's its list of what is done there. */
-  const hrefOf = (p: DevicePart) => {
-    const first = toolsOf(p)[0];
-    return partHref(page, p !== 'manage' && first ? `${p}/${first.id}` : p);
+  const tiers = $derived(tiersHere(subject));
+  const at = $derived(route.tier?.split('/')[0] ?? null);
+  const sub = $derived(route.tier?.includes('/') ? route.tier.slice(route.tier.indexOf('/') + 1) : null);
+  const subs = $derived(activitiesHere(subject).filter((a) => a.block));
+  const subsOf = (t: DeviceTier) => subs.filter((a) => a.group === t);
+  const when = (t: DeviceTier) => DO_GROUPS.find((g) => g.id === t)!;
+  /** A tier's own address: its first sub-page, else its list of what is done there. */
+  const hrefOf = (t: DeviceTier) => {
+    const first = subsOf(t)[0];
+    return tierHref(page, first ? `${t}/${first.id}` : t);
   };
-  // the tool open kept in sight as the row scrolls
+  // the sub-page open kept in sight as the row scrolls
   let row = $state<HTMLElement>();
   $effect(() => {
-    void route.part;
+    void route.tier;
     row?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
 </script>
 
-{#if parts.length}
-  <nav class="parts" aria-label="Its parts" bind:this={row}>
+{#if tiers.length}
+  <nav class="parts" aria-label="Its tiers" bind:this={row}>
     <a href={pageHref(page)} aria-current={at === null ? 'page' : undefined}>Overview</a>
-    {#each parts as p (p)}
-      {@const open = at === p}
-      {@const own = open ? toolsOf(p) : []}
+    {#each tiers as t (t)}
+      {@const open = at === t}
+      {@const own = open ? subsOf(t) : []}
       <span class="part" class:open class:grouped={own.length > 0}>
         <a
-          class="name"
-          class:group={!!when(p)}
-          href={hrefOf(p)}
-          title={when(p) ? `${when(p)!.label}: ${when(p)!.when}` : undefined}
-          aria-label={when(p) ? PART_LABELS[p] : undefined}
+          class="name group"
+          href={hrefOf(t)}
+          title="{when(t).label}: {when(t).when}"
+          aria-label={TIER_LABELS[t]}
           aria-current={open && (!sub || !own.length) ? 'page' : undefined}
         >
-          {#if when(p)}<Icon name={when(p)!.icon} size="1.15em" />{:else}{PART_LABELS[p]}{/if}
+          <Icon name={when(t).icon} size="1.15em" />
         </a>
-        {#each own as t (t.id)}
-          <a class="tool" href={partHref(page, `${p}/${t.id}`)} aria-current={sub === t.id || (!sub && p !== 'manage' && t === own[0]) ? 'page' : undefined}>{t.label}</a>
+        {#each own as a (a.id)}
+          <a class="tool" href={tierHref(page, `${t}/${a.id}`)} aria-current={sub === a.id || (!sub && a === own[0]) ? 'page' : undefined}>{a.label}</a>
         {/each}
       </span>
     {/each}

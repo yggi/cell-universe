@@ -9,8 +9,8 @@ import {
   activitiesHere,
   blocksHere,
   sidesHere,
-  partsHere,
-  movedPart,
+  tiersHere,
+  movedTier,
   columnsFor,
   holdingScreens,
   screenOf,
@@ -103,6 +103,12 @@ describe('what the providers offer where', () => {
   it("draws a page's body from its blocks, a driver's standing in for the generic, a card only the compact", () => {
     expect(ids(blocksHere(page('devices/ct')))).toEqual([
       'device',
+      'general',
+      'driver',
+      'midi',
+      'probe',
+      'audio',
+      'samples',
       'play',
       'ct-synths',
       'for-it',
@@ -111,8 +117,7 @@ describe('what the providers offer where', () => {
       'history',
       'ct-patches',
       'drums',
-      'firmware',
-      'controls',
+      'run',
     ]);
     expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths']);
     expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
@@ -126,10 +131,15 @@ describe('what the providers offer where', () => {
     expect(sidesHere(ct)).toEqual(['on', 'for', 'do']);
     expect(activitiesHere(ct).map((a) => [a.group, a.id, a.block ? 'page' : 'action'])).toEqual([
       ['control', 'ct-patches', 'page'],
-      ['edit', 'controls', 'page'],
+      ['control', 'run', 'page'],
+      ['edit', 'general', 'page'],
+      ['edit', 'midi', 'page'],
+      ['edit', 'audio', 'page'],
+      ['edit', 'samples', 'page'],
       ['edit', 'ct-new-patch-for', 'action'],
       ['edit', 'ct-compose-for', 'action'],
-      ['manage', 'firmware', 'page'],
+      ['manage', 'driver', 'page'],
+      ['manage', 'probe', 'page'],
       ['manage', 'device-log', 'action'],
     ]);
     expect(sidesHere(page('packs/a'))).toEqual([]);
@@ -137,19 +147,24 @@ describe('what the providers offer where', () => {
     expect(hrefOf('devices', 'devices/ct')).toBe('#/devices/devices/ct');
   });
 
-  it("gives a device its parts, a group each in place of Do, each thing's roles, and earlier addresses moved (decisions 130 and 134)", () => {
+  it("gives a device its tiers, each thing's roles, and every earlier address moved where it went (decisions 130, 134 and 147)", () => {
     const ct = page('devices/ct');
-    expect(partsHere(ct)).toEqual(['control', 'edit', 'on', 'for', 'manage']);
+    expect(tiersHere(ct)).toEqual(['control', 'edit', 'manage']);
     expect(activitiesHere(ct).find((a) => a.id === 'ct-new-patch-for')?.roles).toEqual(['synthesizer']);
-    expect(activitiesHere(ct).find((a) => a.id === 'controls')?.roles).toEqual(['control']);
-    expect(movedPart(ct, 'do')).toBe('control');
-    expect(movedPart(ct, 'do/controls')).toBe('edit/controls');
-    expect(movedPart(ct, 'control/controls')).toBe('edit/controls');
-    expect(movedPart(ct, 'control/ct-patches')).toBe('control/ct-patches');
-    expect(movedPart(ct, 'control')).toBe('control');
-    expect(movedPart(ct, 'do/firmware')).toBe('manage/firmware');
-    expect(movedPart(ct, 'on')).toBe('on');
-    expect(partsHere(page('packs/a'))).toEqual([]);
+    expect(activitiesHere(ct).find((a) => a.id === 'midi')?.roles).toEqual(['control', 'sequencer']);
+    expect(movedTier(ct, 'do')).toBe('control');
+    expect(movedTier(ct, 'do/controls')).toBe('edit/midi');
+    expect(movedTier(ct, 'control/controls')).toBe('edit/midi');
+    expect(movedTier(ct, 'edit/controls')).toBe('edit/midi');
+    expect(movedTier(ct, 'control/ct-patches')).toBe('control/ct-patches');
+    expect(movedTier(ct, 'control')).toBe('control');
+    expect(movedTier(ct, 'do/firmware')).toBe('manage/driver');
+    expect(movedTier(ct, 'manage/firmware')).toBe('manage/driver');
+    expect(movedTier(ct, 'on')).toBe('edit/general');
+    expect(movedTier(ct, 'for')).toBe('edit/general');
+    expect(movedTier(ct, 'on/history')).toBe('edit/general');
+    expect(movedTier(ct, 'control/run')).toBe('control/run');
+    expect(tiersHere(page('packs/a'))).toEqual([]);
   });
 
   it('offers a repository its removal, and nothing a repository can’t be', () => {
