@@ -5,7 +5,19 @@
   // kept as a page, a kept one recalled or changed to this. What a score's page was last performed as is kept in this
   // browser. Changed while it plays, it plays again as changed. A voice on an instrument of cells shows its knobs (its
   // signature's shares, decision 105), and the voices of cells render to a recording, whole.
-  import { TRANSPOSE_STEPS, bpm, intervalName, performanceOf, samePerformance, scorePartsOf, type ItemPage, type MidiFile, type Performance, type ScorePart } from '../core';
+  import {
+    TRANSPOSE_STEPS,
+    bpm,
+    intervalName,
+    partVoice,
+    performanceOf,
+    samePerformance,
+    scorePartsOf,
+    type ItemPage,
+    type MidiFile,
+    type Performance,
+    type ScorePart,
+  } from '../core';
   import { untrack } from 'svelte';
   import Slider from '../ui/Slider.svelte';
   import Transpose from '../ui/Transpose.svelte';
@@ -15,6 +27,9 @@
   import { clocks } from './clock.svelte';
   import type { Knob } from '../core/cells/perform';
   import { panelOfPage } from '../web/cells/client';
+  import { Keys } from '@yggi/webmidi/ui/panels';
+  import { hands } from './hands.svelte';
+  import { devices } from './devices.svelte';
   import {
     armed,
     keepPerformance,
@@ -206,6 +221,7 @@
     const swept = !!v.sweeps?.[k.name];
     const { [k.name]: _, ...sweeps } = v.sweeps ?? {};
     changeVoice(i, { knobs: { ...(v.knobs ?? {}), [k.name]: x }, ...(swept ? { sweeps } : {}) });
+    if (handsVoice?.i === i && hands.playing(handsId)) hands.turned(handsId, k, x, { ...(v.knobs ?? {}), [k.name]: x });
     const to = perf.voicings[i]?.to;
     if (to && deviceKnob(to, k.name)) {
       // (a device's knob is sent, not played again: the device turns it as it plays)
@@ -406,6 +422,65 @@
   $effect(() => () => {
     if (armed.key === key) armed.disarm();
   });
+
+  // each part folded to a line, its voices and knobs open on a tap; a score of two parts or fewer open whole
+  let opened = $state<ReadonlySet<string>>(new Set(untrack(() => (scorePartsOf(file).length <= 2 ? scorePartsOf(file).map((p) => p.id) : []))));
+
+  // one set of keys, played by hand on a part's instrument (#235's companion): its first voice of cells, or a device's
+  // voice on its channel; heard alone, beside the performance, a part's knobs its voice's
+  let handsPart = $state<string | null>(null);
+  const handsTargetOf = (part: ScorePart) =>
+    voicesOf(part)
+      .map(({ v, i }) => ({ v, i, target: targetOf(v.to) }))
+      .find((x) => !!x.target?.cells || (x.target?.kind === 'midi' && !!x.target.output && !!x.target.channel));
+  const handsable = (part: ScorePart) => !!handsTargetOf(part);
+  const handsVoice = $derived.by(() => {
+    const part = parts.find((p) => p.id === handsPart && handsable(p)) ?? parts.find(handsable);
+    const x = part && handsTargetOf(part);
+    return part && x?.target ? { part, v: x.v, i: x.i, target: x.target } : null;
+  });
+  const handsId = $derived(handsVoice ? `${key}#${handsVoice.part.id}` : '');
+  /** Its keys from the C at or below the part's lowest note to the C at or above its highest, two octaves at least. */
+  const handsSpan = $derived.by(() => {
+    if (!handsVoice) return null;
+    const [lo, hi] = handsVoice.part.range;
+    const low = lo - (((lo % 12) + 12) % 12);
+    return { low, high: Math.max(low + 24, hi + ((12 - (hi % 12)) % 12)) };
+  });
+  const struck = new Map<number, (data: readonly number[]) => void>();
+  function strikeKey(note: number, velocity: number) {
+    const h = handsVoice;
+    if (!h) return;
+    const send = h.target.cells
+      ? (data: readonly number[]) => hands.send(handsId, h.target, data, h.v.knobs, partVoice(h.part))
+      : (data: readonly number[]) => h.target.output?.()?.send([(data[0]! & 0xf0) | (h.target.channel! - 1), data[1]!, data[2]!]);
+    struck.set(note, send);
+    send([0x90, note, Math.max(1, Math.min(127, velocity))]);
+  }
+  function unstrikeKey(note: number) {
+    struck.get(note)?.([0x80, note, 0]);
+    struck.delete(note);
+  }
+  // (a part chosen anew, or the view gone: what was held let go, its shell closed)
+  $effect(() => {
+    const id = handsId;
+    return () => {
+      [...struck.keys()].forEach(unstrikeKey);
+      hands.close(id);
+    };
+  });
+  // a keyboard's or pads' MIDI, heard on any input, plays the part the keys play: only listened to
+  $effect(() => {
+    const midi = devices.midi;
+    if (!midi || !handsVoice) return;
+    return midi.tap((m) => {
+      if (m.dir !== 'rx') return;
+      const [status = 0, note = 0, velocity = 0] = m.data;
+      const kind = status & 0xf0;
+      if (kind === 0x90 && velocity > 0) strikeKey(note, velocity);
+      else if (kind === 0x80 || kind === 0x90) unstrikeKey(note);
+    });
+  });
 </script>
 
 <section class="performer" aria-label="Perform">
@@ -462,14 +537,28 @@
   </div>
   {#if playing}<Readhead {key} />{/if}
 
-  <table class="parts" aria-label="Parts and their voices">
-    <tbody>
-      {#each parts as p (p.id)}
-        {@const mine = voicesOf(p)}
-        <tr class:off={!mine.length}>
-          <td class="on"><input type="checkbox" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} /></td>
-          <th scope="row">{p.label}<span class="soft num">{p.notes} notes · {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]}–${p.range[1]}`}</span></th>
-          <td class="voices">
+  <div class="parts" role="list" aria-label="Parts and their voices">
+    {#each parts as p (p.id)}
+      {@const mine = voicesOf(p)}
+      <div class="part" class:off={!mine.length} role="listitem">
+        <input type="checkbox" class="on" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} />
+        <details bind:open={() => opened.has(p.id), (o) => (opened = o ? new Set([...opened, p.id]) : new Set([...opened].filter((x) => x !== p.id)))}>
+          <summary>
+            <span class="name">{p.label}</span>
+            <span class="soft small num">{p.notes} notes · {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]}–${p.range[1]}`}</span>
+            <span class="soft small on-what">{mine.map(({ v }) => targetOf(v.to)?.label ?? v.to).join(', ') || 'silent'}</span>
+            {#if handsable(p)}<button
+                type="button"
+                class="ghost learn"
+                aria-pressed={handsPart === p.id}
+                aria-label="Play {p.label} by hand on the keys"
+                title="The keys below play {p.label}’s instrument"
+                onclick={(e) => (e.preventDefault(), (handsPart = p.id))}
+              >
+                keys
+              </button>{/if}
+          </summary>
+          <div class="voices">
             {#each mine as { v, i } (i)}
               <span class="voice">
                 <TargetPicker {targets} chosen={targetOf(v.to)} onchoose={(t) => (pick(t), changeVoice(i, { to: t.id }))} label="on" compact withOutput={false} />
@@ -558,11 +647,34 @@
               </span>
             {/each}
             <button type="button" class="ghost add" aria-label="Add a voice to {p.label}" onclick={() => addVoice(p)}><Icon name="plus" />voice</button>
-          </td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
+          </div>
+        </details>
+      </div>
+    {/each}
+  </div>
+  {#if handsVoice && handsSpan}
+    <div class="hands" aria-label="Keys">
+      <label class="soft small">
+        Keys play
+        <select aria-label="The part the keys play" value={handsVoice.part.id} onchange={(e) => (handsPart = e.currentTarget.value)}>
+          {#each parts.filter(handsable) as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
+        </select>
+        on {handsVoice.target.label}
+      </label>
+      <Keys
+        low={handsSpan.low}
+        high={handsSpan.high}
+        label="{handsVoice.part.label}’s keys"
+        lit={hands.playing(handsId) ? hands.held : new Set()}
+        onstrike={strikeKey}
+        onunstrike={unstrikeKey}
+      />
+      {#if hands.playing(handsId) && hands.waited !== null}<p class="soft small" data-waited={hands.waited}>
+          Played by hand on cells’ live player: a key heard {Math.round(hands.waited * 1000)} ms after it is struck.
+        </p>{/if}
+      {#if hands.problem && hands.playing(handsId)}<p class="warn small">{hands.problem}</p>{/if}
+    </div>
+  {/if}
   {#if rendered}<p class="row"><OutputPicker /></p>{/if}
   {#if lastTake}
     <p class="row take" data-frames={lastTake.frames} data-rate={lastTake.take.rate} data-played={lastTake.played} data-late={lastTake.late} data-wait={lastTake.worstWait ?? ''}>
@@ -683,29 +795,44 @@
     align-items: center;
   }
   .parts {
-    border-collapse: collapse;
-    width: 100%;
+    display: grid;
+    gap: 0;
   }
-  .parts td,
-  .parts th {
-    padding: 0.3rem 0.6rem 0.3rem 0;
+  .part {
+    display: grid;
+    grid-template-columns: 1.5rem 1fr;
+    align-items: start;
     border-top: 1px solid var(--line);
-    text-align: left;
-    font-weight: normal;
-    vertical-align: middle;
+    padding: 0.25rem 0;
   }
-  .parts th {
-    white-space: nowrap;
+  .part .on {
+    margin-top: 0.35rem;
   }
-  .parts th .num {
-    display: block;
-    font-size: 0.8rem;
+  .part summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.6rem;
+    align-items: baseline;
+    cursor: pointer;
+    padding: 0.15rem 0;
   }
-  tr.off th {
+  .part.off .name {
     color: var(--soft);
   }
-  .on {
-    width: 1.5rem;
+  .on-what {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .part .voices {
+    padding: 0.3rem 0 0.4rem;
+  }
+  .hands {
+    display: grid;
+    gap: 0.4rem;
+    --wm-keys-height: 4.5rem;
   }
   .voices {
     display: flex;

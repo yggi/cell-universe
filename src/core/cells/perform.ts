@@ -30,6 +30,28 @@ export function rangeOf(text: string, options: CompileOptions = {}): { readonly 
   return signatureOf(text) ? instrumentOf(text, options).range : null;
 }
 
+/**
+ * An instrument's heads, bare (`riser`, `siren`): the voices its signature names, several for an instrument of several
+ * (cells' decision 131's `synthfx`) or a kit with knobs (`drumkit`); none for a collection.
+ */
+export const headsOf = (text: string): readonly string[] => (signatureOf(text)?.names ?? []).map((n) => n.replace(/^&/, ''));
+
+/**
+ * The members a voice of drums is taken by: a collection's voices by name, or an instrument's heads where it has several
+ * (a kit with knobs); null for an instrument of one head, which a drum score plays as one voice.
+ */
+export function drumMembersOf(text: string, options: CompileOptions = {}): readonly string[] | null {
+  if (isCollection(text)) return membersOf(text, options);
+  const heads = headsOf(text);
+  return heads.length > 1 ? heads : null;
+}
+
+/** The head a pitched voice takes of an instrument of several: the one named as the part's voice is, else its first; none for one of one. */
+export function headFor(heads: readonly string[], voice?: string): string | undefined {
+  if (heads.length < 2) return undefined;
+  return voice && heads.includes(voice) ? voice : heads[0];
+}
+
 /** Whether a fragment's text is a collection (no signature): a kit, its members taken by name. */
 export const isCollection = (text: string): boolean => signatureOf(text) === null;
 
@@ -51,6 +73,8 @@ export interface CellsVoice {
   readonly sweeps?: Readonly<Record<string, Sweep>>;
   /** The names a kit defines, so a drum it lacks is taken from `gm_kit`; every drum where left out. */
   readonly members?: readonly string[];
+  /** Of an instrument of several heads, the one a pitched voice takes, renamed its line's (`&v5Voice=riser`, cells' decision 075). */
+  readonly head?: string;
 }
 
 export interface CellsPerformance {
@@ -124,7 +148,7 @@ export function performancePiece(p: CellsPerformance): { readonly text: string; 
       const knobs = [...Object.entries(voice.knobs ?? {}), ...swept.map(([k, w]): [string, number] => [k, w.values[0]!])].filter(([, x]) => Number.isFinite(x));
       lines.push(
         fromLine({
-          names: [`&${name}Voice`],
+          names: [voice.head ? `&${name}Voice=${voice.head}` : `&${name}Voice`],
           head: ['loop=C4'],
           id: voice.instrument,
           args: knobs.length ? knobs.map(([k, x]) => ({ name: k, value: share(x) })) : null,

@@ -20,7 +20,7 @@ import {
   type LearnedLayer,
 } from '../../core/cells/cells';
 import { CELLS_KIT, instrumentOf, instrumentText, scoreThrough } from '../../core/cells/through';
-import { isCollection, membersOf, panelOf, rangeOf } from '../../core/cells/perform';
+import { drumMembersOf, headFor, headsOf, isCollection, panelOf, rangeOf } from '../../core/cells/perform';
 import { sweptPiece } from '../../core/cells/sweeps';
 import { replayTake } from '../../core/cells/take';
 import { resolverOf } from '@yggi/cells/library';
@@ -107,7 +107,8 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
         type: 'panel',
         id: m.id,
         knobs: kit ? [] : panelOf(text, { resolve }),
-        members: kit ? membersOf(text, { resolve }) : null,
+        members: drumMembersOf(text, { resolve }),
+        heads: kit ? [] : headsOf(text),
         range: kit ? null : rangeOf(text, { resolve }),
       });
     } else {
@@ -120,21 +121,38 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
         using = withPages(layer, [{ name: 'instruments/audition', text: m.page }]);
         const own = instrumentText(m.page);
         // a kit plays the drums, and the lines it can't on cells' keys; a pitched instrument the lines, the drums on cells' kit
+        // (one of several heads, a kit with knobs among them, plays the drums by its heads and the lines on its first)
         const kit = own !== undefined && isCollection(own);
-        const t = kit ? scoreThrough(m.midi, 'keys', instrument, 'Audition', membersOf(own!, { resolve: resolverOf(using) })) : scoreThrough(m.midi, instrument, CELLS_KIT);
+        const heads = own === undefined ? [] : headsOf(own);
+        const t = kit
+          ? scoreThrough(m.midi, 'keys', instrument, 'Audition', drumMembersOf(own!, { resolve: resolverOf(using) }) ?? undefined)
+          : heads.length > 1
+            ? scoreThrough(m.midi, instrument, instrument, 'Audition', heads, headFor(heads))
+            : scoreThrough(m.midi, instrument, CELLS_KIT);
         if ('problem' in t) return post({ type: 'problem', id: m.id, problem: t.problem });
         text = t.text;
       } else if (m.type === 'perform') {
         using = withPages(layer, m.pages);
         const resolve = resolverOf(using);
-        // a kit's members, read off its page, so a drum it lacks is lent by cells' kit
+        // a kit's members, read off its page, so a drum it lacks is lent by cells' kit; an instrument's heads, so a voice
+        // takes one of several by its name (`&v5Voice=riser`)
         const kits = new Map<string, readonly string[]>();
+        const heads = new Map<string, readonly string[]>();
         for (const pg of m.pages) {
           const id = instrumentOf(pg.text);
           const own = instrumentText(pg.text);
-          if (id && own !== undefined && isCollection(own)) kits.set(id, membersOf(own, { resolve }));
+          if (!id || own === undefined) continue;
+          const members = drumMembersOf(own, { resolve });
+          if (members) kits.set(id, members);
+          heads.set(id, headsOf(own));
         }
-        const voices = m.performance.voices.map((v) => (v.drums && !v.members && kits.has(v.instrument) ? { ...v, members: kits.get(v.instrument)! } : v));
+        const voices = m.performance.voices.map((v) =>
+          v.drums
+            ? !v.members && kits.has(v.instrument)
+              ? { ...v, members: kits.get(v.instrument)! }
+              : v
+            : { ...v, ...(headFor(heads.get(v.instrument) ?? [], v.head) ? { head: headFor(heads.get(v.instrument) ?? [], v.head)! } : {}) },
+        );
         // (its voices' sweeps written on it by cells, decision 124)
         const t = sweptPiece({ ...m.performance, voices }, { resolve });
         if ('problem' in t) return post({ type: 'problem', id: m.id, problem: t.problem });
