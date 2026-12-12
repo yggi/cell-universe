@@ -108,7 +108,7 @@ export const bodies: Provider = {
       order: 10,
       when: (s) => s.page.kind === 'setup',
       component: SetupBlock,
-      props: (s) => (s.page.kind === 'setup' ? { setup: s.page, page: s.page } : { setup: { devices: [], routes: [] } }),
+      props: (s) => (s.page.kind === 'setup' ? { setup: s.page, page: s.page, part: 'overview' } : { setup: { devices: [], routes: [] } }),
     }),
   ],
 };

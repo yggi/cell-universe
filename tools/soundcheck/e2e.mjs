@@ -46,11 +46,12 @@ try {
   await page.locator('form.save input').fill('Studio');
   await page.getByRole('button', { name: 'Save as a setup' }).click();
   await page.waitForURL(/#\/setups\/setups\/studio/, { timeout: 10000 });
+  // on the page's Edit › Routes (decision 152), its input one of the Scarlett's free jacks
+  await page.evaluate(() => (location.hash = '#/setups/setups/studio/~edit/routes'));
   await page.locator('form.add select[aria-label="Route from"]').selectOption({ label: 'Circuit Tracks' });
   await page.locator('form.add select[aria-label="Route to"]').selectOption({ label: 'Scarlett 2i2 USB' });
-  await page.locator('form.add input[aria-label="Its input"]').fill('inputs 1/2');
   await page.getByRole('button', { name: 'Add a route' }).click();
-  await page.locator('.wires li').filter({ hasText: 'Circuit Tracks → Scarlett 2i2 USB (inputs 1/2)' }).waitFor({ timeout: 10000 });
+  await page.locator('[data-wire="audio:cable:devices/circuit-tracks>computer:outputs.audio.out>devices/scarlett-2i2-usb#inputs.audio.in"]').waitFor({ timeout: 10000 });
 
   step("the setup's Soundcheck: Synth 1, heard on the Scarlett as routed");
   await page.getByRole('button', { name: 'Soundcheck…' }).first().click();

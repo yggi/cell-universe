@@ -990,6 +990,8 @@ try {
       .first()
       .click({ timeout: 15000 })
       .catch(() => fail.push('the chain’s setup offers no run'));
+    // the chains are its patch's, on Edit › Patch (decision 152)
+    await page.evaluate(() => (location.hash = '#/setups/setups/chain/~edit/patch'));
     const into = page.locator('[data-chains]');
     await into.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain into cells runs'));
     const words = (await into.textContent().catch(() => '')) ?? '';

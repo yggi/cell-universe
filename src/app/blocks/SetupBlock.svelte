@@ -48,7 +48,11 @@
   import { session } from '../session.svelte';
   import { notify } from '../notify.svelte';
 
-  let { setup, page }: { setup: SetupShape; page?: SetupPage } = $props();
+  // On a setup's page in tiers (decision 152), one part of it: its overview (the graph), its clock or its modes; with
+  // none, the whole of it in one column, as the current setup is drawn.
+  let { setup, page, part }: { setup: SetupShape; page?: SetupPage; part?: 'overview' | 'clock' | 'modes' } = $props();
+  const whole = $derived(part === undefined);
+  const shows = (p: 'overview' | 'clock' | 'modes') => part === undefined || part === p;
 
   const graph = $derived(setups.graph(setup));
   // the stream a wire's end anchors to, for its channels' choices (cell-universe#204)
@@ -221,11 +225,15 @@
 </script>
 
 <section class="setup">
-  <p class="sum">
-    <span class="ok num">{counts.verified}</span> checked · <span class="bad num">{counts.failed}</span> failed ·
-    <span class="num">{counts.unverified}</span> unverified · <span class="soft num">{counts.absent}</span> absent
-    <button class="ghost" disabled={!!setups.checking} onclick={checkAll}>{setups.checking ? 'Checking…' : 'Check all'}</button>
-  </p>
+  {#if shows('overview')}<p class="sum">
+      <span class="ok num">{counts.verified}</span> checked · <span class="bad num">{counts.failed}</span> failed ·
+      <span class="num">{counts.unverified}</span> unverified · <span class="soft num">{counts.absent}</span> absent
+      <button class="ghost" disabled={!!setups.checking} onclick={checkAll}>{setups.checking ? 'Checking…' : 'Check all'}</button>
+      {#if part === 'overview' && page && (setup.clock || setup.patch?.length)}
+        {#if runsOn}<span class="soft small">The app runs on it.</span>
+        {:else}<button class="ghost" title="The app runs on this setup's clock and patch" onclick={runOn}>Run the app on it</button>{/if}
+      {/if}
+    </p>{/if}
 
   {#snippet clockRun()}
     {@const c = setup.clock!}
@@ -267,31 +275,33 @@
     </div>
   {/snippet}
 
-  {#await graphView then { default: SetupGraph }}
-    <SetupGraph
-      nodes={shown.nodes}
-      wires={shown.wires}
-      stateOf={stateOfWire}
-      {online}
-      title={(n) => setups.title(n)}
-      checking={setups.checking}
-      {selected}
-      onselect={(k) => (selected = k)}
-      onconnect={page ? drawn : undefined}
-      kept={page?.places ?? []}
-      onkeep={page ? (places) => setups.keepPlaces(page, places) : undefined}
-      clocked={clock.carries}
-      ticking={isApp && (!!clocks.run || !!clocks.leading()?.running)}
-      roles={clockRoles(setup.clock, clock, isApp ? (clocks.run?.bpm ?? clocks.leading()?.bpm) : undefined)}
-      beat={isApp ? beatMs : undefined}
-      {proposed}
-      run={setup.clock ? clockRun : undefined}
-    />
-  {:catch}
-    <p class="soft small">The graph couldn't be fetched (offline before it was first shown here): the lists below say the same.</p>
-  {/await}
-  <FoundRoutes {scope} />
-  {#if page}<p class="soft small tip">Draw a route from an output on a device's right to an input on another's left; choose a wire to find it below.</p>{/if}
+  {#if shows('overview')}{#await graphView then { default: SetupGraph }}
+      <SetupGraph
+        nodes={shown.nodes}
+        wires={shown.wires}
+        stateOf={stateOfWire}
+        {online}
+        title={(n) => setups.title(n)}
+        checking={setups.checking}
+        {selected}
+        onselect={(k) => (selected = k)}
+        onconnect={page ? drawn : undefined}
+        kept={page?.places ?? []}
+        onkeep={page ? (places) => setups.keepPlaces(page, places) : undefined}
+        clocked={clock.carries}
+        ticking={isApp && (!!clocks.run || !!clocks.leading()?.running)}
+        roles={clockRoles(setup.clock, clock, isApp ? (clocks.run?.bpm ?? clocks.leading()?.bpm) : undefined)}
+        beat={isApp ? beatMs : undefined}
+        {proposed}
+        run={setup.clock ? clockRun : undefined}
+      />
+    {:catch}
+      <p class="soft small">The graph couldn't be fetched (offline before it was first shown here): the lists below say the same.</p>
+    {/await}
+    <FoundRoutes {scope} />
+    {#if page}<p class="soft small tip">
+        Draw a route from an output on a device's right to an input on another's left{whole ? '; choose a wire to find it below' : ''}.
+      </p>{/if}{/if}
 
   {#snippet row(w: Wire)}
     {@const s = stateOfWire(w)}
@@ -342,20 +352,20 @@
     </li>
   {/snippet}
 
-  <div bind:this={lists}>
-    <h3 class="label">Over USB</h3>
-    {#if usb.length}<ul class="wires">
-        {#each usb as w (w.key)}{@render row(w)}{/each}
-      </ul>{:else}<p class="soft">No device in it reaches the computer over USB.</p>{/if}
+  {#if whole}<div bind:this={lists}>
+      <h3 class="label">Over USB</h3>
+      {#if usb.length}<ul class="wires">
+          {#each usb as w (w.key)}{@render row(w)}{/each}
+        </ul>{:else}<p class="soft">No device in it reaches the computer over USB.</p>{/if}
 
-    <h3 class="label">Routes</h3>
-    {#if cables.length}<ul class="wires">
-        {#each cables as w (w.key)}{@render row(w)}{/each}
-      </ul>
-    {:else}<p class="soft">{page ? 'None declared yet: add how the devices are cabled below.' : 'Save this setup as a page to declare how the devices are cabled.'}</p>{/if}
-  </div>
+      <h3 class="label">Routes</h3>
+      {#if cables.length}<ul class="wires">
+          {#each cables as w (w.key)}{@render row(w)}{/each}
+        </ul>
+      {:else}<p class="soft">{page ? 'None declared yet: add how the devices are cabled below.' : 'Save this setup as a page to declare how the devices are cabled.'}</p>{/if}
+    </div>{/if}
 
-  {#if page && loadable.length}
+  {#if whole && page && loadable.length}
     <h3 class="label">Loads</h3>
     <ul class="loads" aria-label="What {page.title}'s devices load">
       {#each loadRows as { node: n, recaller, part, label } (`${n.id}:${part ?? ''}`)}
@@ -394,7 +404,7 @@
     {#if plans.length}<p><button type="button" class="primary" disabled={loading} onclick={loadAll}>Load {page.title}</button></p>{/if}
   {/if}
 
-  {#if moded.length}
+  {#if shows('modes') && moded.length}
     <h3 class="label">Modes</h3>
     <ul class="modes">
       {#each moded as { node, jack } (`${node.id}:${jack.id}`)}
@@ -424,64 +434,64 @@
     {#if !page}<p class="soft small">Save this setup as a page to choose how its jacks are used.</p>{/if}
   {/if}
 
-  <h3 class="label">Clock</h3>
-  <div class="clock">
-    <label>
-      Leads
-      <select value={setup.clock?.leader ?? ''} aria-label="Who leads the clock" onchange={(e) => lead((e.currentTarget as HTMLSelectElement).value)}>
-        <option value="">Nobody</option>
-        {#each graph.nodes as n (n.id)}<option value={n.id}>{n.title}</option>{/each}
-      </select>
-    </label>
-    {#if hostLeads(setup.clock)}
+  {#if shows('clock')}<h3 class="label">Clock</h3>
+    <div class="clock">
       <label>
-        Tempo <input
-          type="number"
-          min={TEMPO_RANGE.lo}
-          max={TEMPO_RANGE.hi}
-          step="0.1"
-          value={setup.clock.tempo ?? ''}
-          placeholder="the score's"
-          aria-label="The clock's tempo"
-          onchange={(e) => tempo((e.currentTarget as HTMLInputElement).valueAsNumber)}
-        /> BPM
+        Leads
+        <select value={setup.clock?.leader ?? ''} aria-label="Who leads the clock" onchange={(e) => lead((e.currentTarget as HTMLSelectElement).value)}>
+          <option value="">Nobody</option>
+          {#each graph.nodes as n (n.id)}<option value={n.id}>{n.title}</option>{/each}
+        </select>
       </label>
-    {/if}
-    {#if page && (setup.clock || setup.patch?.length)}
-      {#if runsOn}<span class="soft small">The app runs on it.</span>
-      {:else}<button class="ghost" title="The app runs on this setup's clock and patch" onclick={runOn}>Run the app on it</button>{/if}
-    {/if}
-  </div>
-  {#if setup.clock}
-    <ul class="modes" aria-label="Who follows the clock">
-      {#each clockNodes.filter((n) => n !== setup.clock?.leader && !isHost(n)) as n (n)}
-        {@const f = clock.follows.find((x) => x.node === n)}
-        <li>
-          <label class="what">
-            <input type="checkbox" checked={setup.clock.followers.includes(n)} onchange={(e) => follows(n, e.currentTarget.checked)} />
-            {setups.title(n)}
-          </label>
-          <span class="soft small">{f ? 'follows' : setup.clock.followers.includes(n) ? "doesn't follow yet" : 'not following'}</span>
-          {#if setup.clock.followers.includes(n) && hearable(n)}
-            {@const back = clocks.backs[n]}
-            {#if back}<span class="small" class:warn={!back.ok}>{back.words}</span>{/if}
-            <button class="ghost" disabled={!!clocks.hearing} title="Send it Start, 96 clocks and Stop, and count those it passes back" onclick={() => hearBack(n)}>
-              {clocks.hearing === n ? 'Hearing…' : 'Hear it back'}
-            </button>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-    {#if clock.problems.length}
-      <ul class="problems" aria-label="What stands in the clock's way">
-        {#each clock.problems as p, i (i)}<li class="warn small">{p}</li>{/each}
+      {#if hostLeads(setup.clock)}
+        <label>
+          Tempo <input
+            type="number"
+            min={TEMPO_RANGE.lo}
+            max={TEMPO_RANGE.hi}
+            step="0.1"
+            value={setup.clock.tempo ?? ''}
+            placeholder="the score's"
+            aria-label="The clock's tempo"
+            onchange={(e) => tempo((e.currentTarget as HTMLInputElement).valueAsNumber)}
+          /> BPM
+        </label>
+      {/if}
+      {#if page && (setup.clock || setup.patch?.length)}
+        {#if runsOn}<span class="soft small">The app runs on it.</span>
+        {:else}<button class="ghost" title="The app runs on this setup's clock and patch" onclick={runOn}>Run the app on it</button>{/if}
+      {/if}
+    </div>
+    {#if setup.clock}
+      <ul class="modes" aria-label="Who follows the clock">
+        {#each clockNodes.filter((n) => n !== setup.clock?.leader && !isHost(n)) as n (n)}
+          {@const f = clock.follows.find((x) => x.node === n)}
+          <li>
+            <label class="what">
+              <input type="checkbox" checked={setup.clock.followers.includes(n)} onchange={(e) => follows(n, e.currentTarget.checked)} />
+              {setups.title(n)}
+            </label>
+            <span class="soft small">{f ? 'follows' : setup.clock.followers.includes(n) ? "doesn't follow yet" : 'not following'}</span>
+            {#if setup.clock.followers.includes(n) && hearable(n)}
+              {@const back = clocks.backs[n]}
+              {#if back}<span class="small" class:warn={!back.ok}>{back.words}</span>{/if}
+              <button class="ghost" disabled={!!clocks.hearing} title="Send it Start, 96 clocks and Stop, and count those it passes back" onclick={() => hearBack(n)}>
+                {clocks.hearing === n ? 'Hearing…' : 'Hear it back'}
+              </button>
+            {/if}
+          </li>
+        {/each}
       </ul>
-    {/if}
-  {:else}<p class="soft small">Nobody leads: the devices run on their own clocks, and the app sends none.</p>{/if}
+      {#if clock.problems.length}
+        <ul class="problems" aria-label="What stands in the clock's way">
+          {#each clock.problems as p, i (i)}<li class="warn small">{p}</li>{/each}
+        </ul>
+      {/if}
+    {:else}<p class="soft small">Nobody leads: the devices run on their own clocks, and the app sends none.</p>{/if}{/if}
 
-  <PatchBlock {setup} {page} />
+  {#if whole}<PatchBlock {setup} {page} />{/if}
 
-  {#if page}
+  {#if whole && page}
     <form class="add" onsubmit={(e) => (e.preventDefault(), add())}>
       <select bind:value={from} aria-label="Route from">
         {#each ends as n (n)}<option value={n}>{setups.title(n)}</option>{/each}
