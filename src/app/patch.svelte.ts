@@ -5,7 +5,7 @@
 import { forwardsOf } from '@yggi/webmidi/core';
 import {
   bookOf,
-  COMPUTER,
+  isHost,
   deviceMidiYaml,
   KEYS_ROW,
   PATCH_CONTEXT,
@@ -30,7 +30,7 @@ export function patchEnds(
   pages: readonly DevicePage[] = devices.pages(),
 ): { readonly inputs: PatchEnd[]; readonly outputs: PatchEnd[] } {
   // (a page of cells, an instrument or a processor, is no device: the matrix draws it as a column of its own, decision 133)
-  const named = [...new Set([...setup.devices, ...(setup.patch ?? []).flatMap((r) => [r.from, r.to])])].filter((n) => n !== COMPUTER && !isCellsEnd(n));
+  const named = [...new Set([...setup.devices, ...(setup.patch ?? []).flatMap((r) => [r.from, r.to])])].filter((n) => !isHost(n) && !isCellsEnd(n));
   const inputs: PatchEnd[] = [];
   const outputs: PatchEnd[] = [];
   for (const name of named) {
@@ -121,7 +121,7 @@ class Patchbay {
 
   /** Whether the patch crosses this computer's keys to anything. */
   keysCrossed(): boolean {
-    return this.chosen.some((r) => r.from === COMPUTER);
+    return this.chosen.some((r) => isHost(r.from));
   }
 }
 

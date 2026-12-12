@@ -6,7 +6,7 @@
  * followers. The page keeps devices by page, never ports.
  */
 import { activeSetup, DEFAULT_PROFILE, inputRow, type DeviceProfile, type Routes, type SetupBook } from '@yggi/webmidi/core';
-import { COMPUTER, type DeviceMidi, type PatchRoute } from '../format/library';
+import { COMPUTER, isHost, type DeviceMidi, type PatchRoute } from '../format/library';
 
 /** The routes' context in the book: this app's one. */
 export const PATCH_CONTEXT = 'universe';
@@ -46,7 +46,7 @@ export function midiFrom(p: DeviceProfile | undefined): DeviceMidi | undefined {
 export function bookOf(patch: readonly PatchRoute[], clock: readonly string[], outputs: readonly PatchEnd[], inputs: readonly PatchEnd[]): SetupBook {
   const routes: Record<string, Record<string, number | readonly number[]>> = {};
   for (const r of patch) {
-    const from = r.from === COMPUTER ? KEYS_ROW : inputs.find((i) => i.page === r.from);
+    const from = isHost(r.from) ? KEYS_ROW : inputs.find((i) => i.page === r.from);
     if (!from || !outputs.some((o) => o.page === r.to)) continue;
     (routes[typeof from === 'string' ? from : rowOf(from)] ??= {})[r.to] = r.channel;
   }

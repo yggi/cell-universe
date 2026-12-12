@@ -3,7 +3,7 @@
  * of cells, from a device or this computer's keys (the head) through at most one processor to an instrument. A chain is
  * what the app plays while it runs on the setup; what can't be followed is said, a problem in words. Pure.
  */
-import { COMPUTER, type PatchRoute } from '../format/library';
+import { isHost, hostWords, type PatchRoute } from '../format/library';
 
 /** What a patch's end is: a device, a page of cells the notes go into, something else of the library, or missing. */
 export type EndKind = 'device' | 'processor' | 'instrument' | 'other' | 'missing';
@@ -34,7 +34,7 @@ export function chainsOf(
   kindOf: (page: string) => EndKind,
   title: (page: string) => string = (p) => p,
 ): { readonly chains: Chain[]; readonly problems: string[] } {
-  const kind = (p: string): EndKind => (p === COMPUTER ? 'device' : kindOf(p));
+  const kind = (p: string): EndKind => (isHost(p) ? 'device' : kindOf(p));
   const chains: Chain[] = [];
   const problems = new Set<string>();
   const onward = (page: string) => patch.filter((r) => r.from === page);
@@ -61,4 +61,4 @@ export function chainsOf(
 
 /** A chain in words: `Launchkey → Arpeggio → Saw bass`. */
 export const chainWords = (c: Chain, title: (page: string) => string): string =>
-  [c.from === COMPUTER ? 'This computer’s keys' : title(c.from), ...(c.through ? [title(c.through)] : []), title(c.to)].join(' → ');
+  [isHost(c.from) ? `${hostWords()}’s keys` : title(c.from), ...(c.through ? [title(c.through)] : []), title(c.to)].join(' → ');

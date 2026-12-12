@@ -2,7 +2,7 @@
   // A sequencer's Use › Start · stop (decision 147): the clock's run (decision 080) started from the top, stopped and
   // continued, as the setup's own foot does, while this computer leads the clock it follows; else who leads it and where
   // that is set. Nothing new on the wire: Start, Stop, Continue and Song Position as its driver's clock follows them.
-  import type { DevicePage } from '../../core';
+  import { endTitle, type DevicePage } from '../../core';
   import { clocks } from '../clock.svelte';
   import Icon from '../Icon.svelte';
   import { hrefOf, tierHref } from '../route.svelte';
@@ -15,7 +15,7 @@
   const leads = $derived(follows && clocks.leads());
   const runs = $derived(clocks.runs());
   const plugged = $derived(clocks.plugged().some((p) => p.device === page.name));
-  const leader = $derived(chosen ? (session.library?.pages.get(chosen.leader)?.title ?? 'this computer') : undefined);
+  const leader = $derived(chosen ? endTitle(chosen.leader, (n) => session.library?.pages.get(n)?.title, true) : undefined);
 </script>
 
 <section class="run" aria-label="Start and stop">

@@ -9,6 +9,8 @@
   // evaluation found and the setup lacks drawn on the graph dashed, and added from under it.
   import {
     COMPUTER,
+    isHost,
+    hostLeads,
     SIGNAL_NAMES,
     SIGNALS,
     TEMPO_RANGE,
@@ -67,7 +69,7 @@
     return setups.plugged();
   });
   const stateOfWire = (w: Wire): WireState => stateOf(w, plugged, setups.checks[w.key]);
-  const online = (n: string) => n === COMPUTER || plugged.midi(n) || plugged.audioIn(n) || plugged.audioOut(n);
+  const online = (n: string) => isHost(n) || plugged.midi(n) || plugged.audioIn(n) || plugged.audioOut(n);
   const counts = $derived.by(() => {
     const c: Record<WireState, number> = { verified: 0, failed: 0, unverified: 0, absent: 0 };
     for (const w of graph.wires) c[stateOfWire(w)]++;
@@ -149,7 +151,7 @@
   }
   function lead(leader: string) {
     if (!leader) return changeClock(undefined);
-    const followers = (setup.clock?.followers ?? clockNodes.filter((n) => n !== COMPUTER)).filter((f) => f !== leader);
+    const followers = (setup.clock?.followers ?? clockNodes.filter((n) => !isHost(n))).filter((f) => f !== leader);
     changeClock({ leader, followers, ...(setup.clock?.tempo !== undefined ? { tempo: setup.clock.tempo } : {}) });
   }
   function follows(node: string, on: boolean) {
@@ -164,7 +166,7 @@
     changeClock(v >= TEMPO_RANGE.lo && v <= TEMPO_RANGE.hi ? { ...rest, tempo: Math.round(v * 10) / 10 } : rest);
   }
   /** A wire's end in words: at the computer's own interface, that interface (cell-universe#80). */
-  const end = (w: Wire, n: string) => setups.title(n === COMPUTER && w.port ? w.port : n);
+  const end = (w: Wire, n: string) => setups.title(isHost(n) && w.port ? w.port : n);
   const SAY: Record<WireState, string> = { verified: 'checked', failed: 'failed', unverified: 'unverified', absent: 'absent' };
 
   async function checkAll() {
@@ -198,7 +200,7 @@
   // the jacks the form suggests: the from device's outputs and the to device's inputs that carry the signal
   // (one of the computer's own interfaces has its jacks on the computer, said in its own words: cell-universe#80)
   const jackWords = (node: string, direction: 'in' | 'out') => {
-    const computer = graph.nodes.find((n) => n.id === COMPUTER)!;
+    const computer = graph.nodes.find((n) => isHost(n.id))!;
     const own = !graph.nodes.some((n) => n.id === node) && Object.values(computer.ports ?? {}).some((p) => p.device === node);
     const at = own ? computer : graph.nodes.find((n) => n.id === node);
     const fits = (at?.anchors ?? []).filter(
@@ -227,11 +229,11 @@
 
   {#snippet clockRun()}
     {@const c = setup.clock!}
-    {@const own = isApp && c.leader === COMPUTER}
+    {@const own = isApp && isHost(c.leader)}
     {@const runs = isApp && clocks.runs()}
-    {@const heard = isApp && c.leader !== COMPUTER ? clocks.leading() : undefined}
+    {@const heard = isApp && !isHost(c.leader) ? clocks.leading() : undefined}
     <div class="run" role="group" aria-label="The clock's run">
-      <span class="who"><span class="soft">clock</span> {c.leader === COMPUTER ? 'this computer' : setups.title(c.leader)}</span>
+      <span class="who"><span class="soft">clock</span> {setups.title(c.leader)}</span>
       {#if own}
         <span class="place num" title="Bar, beat and sixteenth">{positionText(Math.floor(runs ? clocks.place : clocks.own.place))}</span>
         <NumberField
@@ -431,7 +433,7 @@
         {#each graph.nodes as n (n.id)}<option value={n.id}>{n.title}</option>{/each}
       </select>
     </label>
-    {#if setup.clock?.leader === COMPUTER}
+    {#if hostLeads(setup.clock)}
       <label>
         Tempo <input
           type="number"
@@ -452,7 +454,7 @@
   </div>
   {#if setup.clock}
     <ul class="modes" aria-label="Who follows the clock">
-      {#each clockNodes.filter((n) => n !== setup.clock?.leader && n !== COMPUTER) as n (n)}
+      {#each clockNodes.filter((n) => n !== setup.clock?.leader && !isHost(n)) as n (n)}
         {@const f = clock.follows.find((x) => x.node === n)}
         <li>
           <label class="what">

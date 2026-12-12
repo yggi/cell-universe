@@ -8,7 +8,8 @@
 import { ClockOut } from '@yggi/webmidi/core';
 import {
   ClockFollower,
-  COMPUTER,
+  isHost,
+  hostLeads,
   CLOCK_CHECK,
   clockBackWords,
   continueRun,
@@ -129,13 +130,13 @@ class Clocks {
    * function that lets them go.
    */
   followLeader(): () => void {
-    return this.chosen && this.chosen.leader !== COMPUTER ? this.watch() : () => {};
+    return this.chosen && !isHost(this.chosen.leader) ? this.watch() : () => {};
   }
 
   /** The page of the device that leads, while one does. */
   leader(): DevicePage | undefined {
     const name = this.chosen?.leader;
-    if (!name || name === COMPUTER) return undefined;
+    if (!name || isHost(name)) return undefined;
     return devices.pages().find((d) => d.name === name);
   }
 
@@ -153,12 +154,12 @@ class Clocks {
   grid(): Grid | undefined {
     const heard = this.leading();
     if (heard) return heard.running && heard.bpm && heard.origin !== undefined ? { bpm: heard.bpm, origin: heard.origin / 1000 } : undefined;
-    return this.chosen?.leader === COMPUTER && running(this.own) ? this.own.grid : undefined;
+    return hostLeads(this.chosen) && running(this.own) ? this.own.grid : undefined;
   }
 
   /** Whether this computer leads devices that follow it. */
   leads(): boolean {
-    return this.chosen?.leader === COMPUTER && this.chosen.followers.length > 0;
+    return hostLeads(this.chosen) && this.chosen.followers.length > 0;
   }
 
   /**
@@ -166,7 +167,7 @@ class Clocks {
    * clock is sent (decision 073), refused where it never may. Whether it was taken.
    */
   async choose(c: SetupClock | undefined, by: Actor = 'person'): Promise<boolean> {
-    if (c?.leader === COMPUTER && c.followers.length) {
+    if (hostLeads(c) && c.followers.length) {
       const verdict = verdictFor(by, CLOCK_IMPACT);
       if (verdict === 'never') return false;
       if (verdict === 'ask') {
@@ -402,7 +403,7 @@ class Clocks {
    */
   start(bpm: number, toMs: (seconds: number) => number): { tick(from: number, to: number): void; stop(now: number): void } | undefined {
     const c = this.chosen;
-    if (!c || c.leader !== COMPUTER || !this.leads() || verdictFor('person', CLOCK_IMPACT) === 'never') return undefined;
+    if (!c || !isHost(c.leader) || !this.leads() || verdictFor('person', CLOCK_IMPACT) === 'never') return undefined;
     const outs = this.plugged().map(({ device, port }) => ({ device, out: new ClockOut({ send: (data, at) => port.send([...data], at) }) }));
     if (!outs.length) return undefined;
     const tempo = Math.max(TEMPO_RANGE.lo, Math.min(TEMPO_RANGE.hi, bpm));
@@ -439,7 +440,7 @@ class Clocks {
   /** The followers plugged in now, each with its MIDI output, while this computer leads. */
   plugged(): { readonly device: string; readonly port: MIDIOutput }[] {
     const c = this.chosen;
-    if (!c || c.leader !== COMPUTER) return [];
+    if (!c || !isHost(c.leader)) return [];
     return c.followers.flatMap((device) => {
       const page = devices.pages().find((d) => d.name === device);
       const id = page && devices.foundFor(page)?.output?.id;

@@ -5,7 +5,8 @@
 // 098, 099, 101 and 106). The Checks page draws them and names none.
 import {
   chainWords,
-  COMPUTER,
+  isHost,
+  endTitle,
   devicesCheck,
   PROBE_PARTS,
   wiresCheck,
@@ -209,9 +210,9 @@ const chainsCheck: Check = {
     if (!found.length && !problems.length) return null;
     const lines: CheckLine[] = [
       ...found.map((c): CheckLine => {
-        const head = c.from === COMPUTER ? undefined : pageOf(c.from);
+        const head = isHost(c.from) ? undefined : pageOf(c.from);
         const words = chainWords(c, titleOf);
-        return c.from !== COMPUTER && !(head && devices.online(head))
+        return !isHost(c.from) && !(head && devices.online(head))
           ? { verdict: 'look', says: `${words}: ${titleOf(c.from)} isn’t plugged in.` }
           : { verdict: 'clear', says: `${words}.` };
       }),
@@ -223,7 +224,7 @@ const chainsCheck: Check = {
 
 // ── the clock (decisions 080, 095 and 106)
 const clockWords = (c: SetupClock) =>
-  `${c.leader === COMPUTER ? 'This computer' : setups.title(c.leader)} leads${c.followers.length ? `, ${c.followers.map((f) => setups.title(f)).join(', ')} following` : ''}${c.tempo !== undefined ? ` at ${c.tempo} BPM` : ''}`;
+  `${endTitle(c.leader, (n) => setups.title(n))} leads${c.followers.length ? `, ${c.followers.map((f) => setups.title(f)).join(', ')} following` : ''}${c.tempo !== undefined ? ` at ${c.tempo} BPM` : ''}`;
 /** The followers whose clock can be heard back: plugged in both ways, their driver passing on the clock they follow. */
 const hearable = (s: CheckScope) =>
   (s.setup.clock?.followers ?? []).flatMap((n) => {

@@ -11,7 +11,22 @@
   import '@xyflow/svelte/dist/style.css';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { COMPUTER, SIGNALS, SIGNAL_NAMES, USB_ROW, placesOf, sidesOf, type Anchor, type Node, type Place, type Row, type Wire, type WireState, type ClockRole } from '../../core';
+  import {
+    COMPUTER,
+    isHost,
+    SIGNALS,
+    SIGNAL_NAMES,
+    USB_ROW,
+    placesOf,
+    sidesOf,
+    type Anchor,
+    type Node,
+    type Place,
+    type Row,
+    type Wire,
+    type WireState,
+    type ClockRole,
+  } from '../../core';
   import { LOCAL_DRIVER } from '../../core';
   import { devices } from '../devices.svelte';
   import DeviceNode from './DeviceNode.svelte';
@@ -106,21 +121,20 @@
         position: was.get(n.id) ?? at.get(n.id)!,
         data: {
           title: n.title,
-          sub:
-            n.id === COMPUTER
-              ? n.ports
-                ? 'its own audio interfaces as its ports'
-                : 'where the app runs'
-              : n.driver
-                ? n.title === n.driver.name
-                  ? n.driver.maker
-                  : `${n.driver.maker} ${n.driver.name}`
-                : n.device
-                  ? ''
-                  : 'no such device page',
+          sub: isHost(n.id)
+            ? n.ports
+              ? 'its own audio interfaces as its ports'
+              : 'where the app runs'
+            : n.driver
+              ? n.title === n.driver.name
+                ? n.driver.maker
+                : `${n.driver.maker} ${n.driver.name}`
+              : n.device
+                ? ''
+                : 'no such device page',
           online: online(n.id),
           // its icon, as its driver says it looks (cell-universe#60), with what is known of it now
-          driver: n.id === COMPUTER ? LOCAL_DRIVER : n.driver,
+          driver: isHost(n.id) ? LOCAL_DRIVER : n.driver,
           page: n.device,
           found: n.device ? devices.foundFor(n.device) : undefined,
           href: n.device ? hrefOf('devices', n.id) : undefined,
@@ -146,9 +160,9 @@
     const usb = new Map<string, Wire[]>();
     for (const w of wires) if (w.via === 'usb') usb.set(w.cable, [...(usb.get(w.cable) ?? []), w]);
     for (const [cable, ws] of usb) {
-      const device = ws[0]!.from === COMPUTER ? ws[0]!.to : ws[0]!.from;
+      const device = isHost(ws[0]!.from) ? ws[0]!.to : ws[0]!.from;
       const state = cableState(ws);
-      const streams = ws.map((w) => `${SIGNAL_NAMES[w.signal]} ${w.from === COMPUTER ? 'to' : 'from'} it, ${stateOf(w)}`).join('; ');
+      const streams = ws.map((w) => `${SIGNAL_NAMES[w.signal]} ${isHost(w.from) ? 'to' : 'from'} it, ${stateOf(w)}`).join('; ');
       out.push({
         id: cable,
         source: device,

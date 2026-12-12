@@ -7,7 +7,7 @@
   // the app's own patch and clock. A test note is sent as any played note is, within the person's allowance.
   import type { SetupBook } from '@yggi/webmidi/core';
   import { PatchMatrix } from '@yggi/webmidi/ui';
-  import { bookOf, chainWords, COMPUTER, KEYS_ROW, PATCH_CONTEXT, patchFromBook, patchRow, type PatchEnd, type SetupClock, type SetupPage } from '../../core';
+  import { bookOf, chainWords, COMPUTER, isHost, hostLeads, KEYS_ROW, PATCH_CONTEXT, patchFromBook, patchRow, type PatchEnd, type SetupClock, type SetupPage } from '../../core';
   import { chains, endKind, isCellsEnd, titleOf } from '../chains.svelte';
   import { hands } from '../hands.svelte';
   import { clocks } from '../clock.svelte';
@@ -28,8 +28,8 @@
     return page ? patchOffered(setup) : [];
   });
   /** The clock row is this computer's followers: shown while it leads or nobody does; a device leading keeps its own. */
-  const own = $derived(!setup.clock || setup.clock.leader === COMPUTER);
-  const clockRow = $derived(setup.clock?.leader === COMPUTER ? setup.clock.followers : []);
+  const own = $derived(!setup.clock || isHost(setup.clock.leader));
+  const clockRow = $derived(hostLeads(setup.clock) ? setup.clock.followers : []);
   // the pages of cells the patch crosses into (decision 133): each a column beside the devices, a processor a row too
   const cellsEnds = $derived.by(() => {
     void session.library;

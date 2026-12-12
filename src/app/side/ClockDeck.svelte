@@ -4,7 +4,7 @@
   // where it stopped, Stop) and the devices that follow it, each plugged in or not with its offset; while a device
   // leads, its clock as heard; and every clock heard on an input, any of which may lead.
   import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
-  import { COMPUTER, positionText, PULSE_CHECK, tapTempo, TEMPO_RANGE, type DevicePage, type SetupClock } from '../../core';
+  import { COMPUTER, isHost, hostLeads, hostWords, positionText, PULSE_CHECK, tapTempo, TEMPO_RANGE, type DevicePage, type SetupClock } from '../../core';
   import { clocks } from '../clock.svelte';
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
@@ -15,7 +15,7 @@
 
   const titleOf = (name: string) => session.library?.pages.get(name)?.title ?? name.split('/').pop() ?? name;
   const chosen = $derived(clocks.chosen);
-  const own = $derived(chosen?.leader === COMPUTER);
+  const own = $derived(hostLeads(chosen));
   const runs = $derived(clocks.runs());
   // the devices that could follow this computer: those plugged in that take MIDI, and those already chosen
   const candidates = $derived.by((): readonly DevicePage[] => {
@@ -39,8 +39,8 @@
 
   function lead(value: string) {
     if (!value) return void clocks.choose(undefined);
-    if (value === COMPUTER) {
-      const followers = chosen?.leader === COMPUTER ? chosen.followers : candidates.map((p) => p.name).filter((n) => n !== chosen?.leader);
+    if (isHost(value)) {
+      const followers = chosen && isHost(chosen.leader) ? chosen.followers : candidates.map((p) => p.name).filter((n) => n !== chosen?.leader);
       return void clocks.choose({ leader: COMPUTER, followers, ...(chosen?.tempo !== undefined ? { tempo: chosen.tempo } : {}) });
     }
     if (runs) clocks.halt();
@@ -71,7 +71,7 @@
   <span class="label">Leads</span>
   <select value={chosen?.leader ?? ''} aria-label="Who leads the app's clock" onchange={(e) => lead((e.currentTarget as HTMLSelectElement).value)}>
     <option value="">Nobody</option>
-    <option value={COMPUTER}>This computer</option>
+    <option value={COMPUTER}>{hostWords()}</option>
     {#each leaders as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
   </select>
 </label>

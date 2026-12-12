@@ -5,6 +5,8 @@
 // check already sends (decision 048): a driver's probe, its documented note.
 import {
   COMPUTER,
+  isHost,
+  hostWords,
   LISTEN_MS,
   MAX_LISTEN_MS,
   SIGNALS,
@@ -63,7 +65,7 @@ function nodeOf(graph: Graph, name: unknown): string {
     .replace(/\.md$/, '')
     .trim()
     .toLowerCase();
-  if (n === COMPUTER || n === 'the computer' || n === 'this computer') return COMPUTER;
+  if (isHost(n) || n === 'the computer' || n === hostWords(true)) return COMPUTER;
   const hit = graph.nodes.find((x) => x.id.toLowerCase() === n || x.title.toLowerCase() === n || x.id.split('/').pop()!.toLowerCase() === n);
   if (hit) return hit.id;
   const page = deviceNamed(n);
@@ -339,7 +341,7 @@ const setupAddRoute: AgentTool = {
     const to = nodeOf(graph, args.to);
     if (from === to) throw new Error('A route goes from one device to another.');
     // an end by its jack's words: a device's, or one of the computer's own interfaces' (by its page, or the computer's port), written as that interface (cell-universe#80)
-    const computer = graph.nodes.find((n) => n.id === COMPUTER)!;
+    const computer = graph.nodes.find((n) => isHost(n.id))!;
     const endFor = (id: string, words: unknown, direction: 'in' | 'out'): { node: string; jack?: string } => {
       const own = !graph.nodes.some((n) => n.id === id) && Object.values(computer.ports ?? {}).some((p) => p.device === id);
       if (words === undefined) return { node: id };
@@ -503,7 +505,7 @@ const patchRead: AgentTool = {
     const { inputs, outputs } = patchEnds(s.shape);
     const runs = JSON.stringify(patch) === JSON.stringify(patchbay.chosen);
     return said(
-      `${s.title} crosses ${patch.length} time${patch.length === 1 ? '' : 's'}${patch.length ? `: ${patch.map((r) => `${r.from === COMPUTER ? 'the keys' : setups.title(r.from)} to ${setups.title(r.to)} on ${crossingText(r.channel)}`).join('; ')}` : ''}${runs && patch.length ? '; the app runs on it' : ''}.`,
+      `${s.title} crosses ${patch.length} time${patch.length === 1 ? '' : 's'}${patch.length ? `: ${patch.map((r) => `${isHost(r.from) ? 'the keys' : setups.title(r.from)} to ${setups.title(r.to)} on ${crossingText(r.channel)}`).join('; ')}` : ''}${runs && patch.length ? '; the app runs on it' : ''}.`,
       {
         patch,
         inputs: inputs.map((i) => ({ device: i.page, plugged: !!i.port })),
@@ -545,7 +547,7 @@ const patchSet: AgentTool = {
     const s = setupOf(args.setup);
     const page = (n: unknown) => {
       const name = String(n).replace(/\.md$/, '');
-      if (name === COMPUTER) return COMPUTER;
+      if (isHost(name)) return COMPUTER;
       if (!devices.pages().some((p) => p.name === name)) throw new Error(`No device ${name}: device_list names them.`);
       return name;
     };
@@ -553,7 +555,7 @@ const patchSet: AgentTool = {
     for (const c of Array.isArray(args.crossings) ? (args.crossings as Record<string, unknown>[]) : []) {
       const from = page(c.from);
       const to = page(c.to);
-      if (to === COMPUTER) throw new Error('A crossing goes to a device, not to the computer.');
+      if (isHost(to)) throw new Error('A crossing goes to a device, not to the computer.');
       patch = patch.filter((r) => !(r.from === from && r.to === to));
       if (c.channel === null) continue;
       const channel = crossingOf(c.channel);
@@ -564,7 +566,7 @@ const patchSet: AgentTool = {
       patchbay.choose(patch);
       return said(`The app’s patch crosses ${patch.length} time${patch.length === 1 ? '' : 's'}, in force at once.`, { patch });
     }
-    const named = [...new Set(patch.flatMap((r) => [r.from, r.to]).filter((n) => n !== COMPUTER && !s.page!.devices.includes(n)))];
+    const named = [...new Set(patch.flatMap((r) => [r.from, r.to]).filter((n) => !isHost(n) && !s.page!.devices.includes(n)))];
     return edited(s.page, setups.patchEdit(s.page, { patch, ...(named.length ? { devices: [...s.page.devices, ...named] } : {}) }), 'The agent is changing the patch…', { patch });
   },
 };

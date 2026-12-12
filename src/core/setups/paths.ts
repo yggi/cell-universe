@@ -6,7 +6,7 @@
  * states come in, paths and sentences go out.
  */
 
-import { COMPUTER, type RouteChannels, type Signal } from '../format/library';
+import { COMPUTER, isHost, type RouteChannels, type Signal } from '../format/library';
 import { channelNames } from './channels';
 import { passes, type Anchor } from '../devices/jacks';
 import type { Node, Wire, WireState } from './setup';
@@ -195,7 +195,7 @@ export function signalPaths(
       if (path.length) {
         const n = node(at)!;
         // the computer passes nothing live; a device passes what it declares, or anything of the signal where it declares nothing
-        if (at === COMPUTER) continue;
+        if (isHost(at)) continue;
         const last = path[path.length - 1]!;
         if (declares(n) && !(last.in && e.out && passes(n.driver?.through, n.jacks, n.modes, last.in, e.out))) continue;
       }
@@ -223,7 +223,7 @@ export function signalPaths(
       ...(e.channels ? { channels: e.channels } : {}),
       says:
         e.wire?.via === 'usb'
-          ? `${title(e.from)} to ${title(e.to)} over ${title(e.from === COMPUTER ? e.to : e.from)}’s USB cable`
+          ? `${title(e.from)} to ${title(e.to)} over ${title(isHost(e.from) ? e.to : e.from)}’s USB cable`
           : `${end(e.from, e.out, e.channels?.out)} to ${end(e.to, e.in, e.channels?.in)}`,
       ...(e.wire ? { wire: e.wire.key, state: state(e.wire) } : { add: true as const }),
     }));
@@ -257,9 +257,9 @@ export function signalPaths(
   if (!paths.length && !proposals.length) {
     const usb = (id: string, direction: 'in' | 'out') => !!node(id)?.anchors.some((a) => a.jack.usb && a.stream.signal === ask.signal && a.stream.direction === direction);
     const why =
-      ask.to === COMPUTER && !usb(ask.from, 'out')
+      isHost(ask.to) && !usb(ask.from, 'out')
         ? `: ${title(ask.from)}’s USB carries no ${word}, and no other device here takes it on`
-        : ask.from === COMPUTER && !usb(ask.to, 'in')
+        : isHost(ask.from) && !usb(ask.to, 'in')
           ? `: ${title(ask.to)}’s USB carries no ${word}, and no other device here brings it`
           : '';
     problems.push(
@@ -269,9 +269,9 @@ export function signalPaths(
 
   // the computer: what reaches it can be recorded, then played on to what it reaches, which isn't live
   let offline: string | undefined;
-  if (ask.signal === 'audio' && ask.from !== COMPUTER && ask.to !== COMPUTER && !ask.via) {
-    const into = wires.some((w) => w.signal === 'audio' && w.from === ask.from && w.to === COMPUTER);
-    const outTo = wires.some((w) => w.signal === 'audio' && w.from === COMPUTER && w.to === ask.to);
+  if (ask.signal === 'audio' && !isHost(ask.from) && !isHost(ask.to) && !ask.via) {
+    const into = wires.some((w) => w.signal === 'audio' && w.from === ask.from && isHost(w.to));
+    const outTo = wires.some((w) => w.signal === 'audio' && isHost(w.from) && w.to === ask.to);
     if (into && outTo) offline = `Not live: a take recorded from ${title(ask.from)} over its USB cable can be played to ${title(ask.to)} over its own.`;
   }
   return { paths, proposals, problems, ...(offline ? { offline } : {}) };

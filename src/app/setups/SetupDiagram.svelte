@@ -5,7 +5,7 @@
   // red, absent dotted), and the hairline's colour moving along a wire only while a signal does (a check, the clock).
   // A device of the setup that is not here is greyed in an amber frame. A plate chosen stands on the hairline, and its
   // actions are the strip's below; on a narrow screen the plates are a list. The graph to edit is the setup's page.
-  import { COMPUTER, LOCAL_DRIVER, SIGNAL_NAMES, stateOf, type Node, type Wire, type WireState } from '../../core';
+  import { isHost, LOCAL_DRIVER, SIGNAL_NAMES, stateOf, type Node, type Wire, type WireState } from '../../core';
   import { MediaQuery } from 'svelte/reactivity';
   import Hairline from '../../ui/Hairline.svelte';
   import { clocks } from '../clock.svelte';
@@ -36,7 +36,7 @@
     return setups.plugged();
   });
   const wireState = (w: Wire): WireState => stateOf(w, plugged, setups.checks[w.key]);
-  const online = (n: string) => n === COMPUTER || plugged.midi(n) || plugged.audioIn(n) || plugged.audioOut(n);
+  const online = (n: string) => isHost(n) || plugged.midi(n) || plugged.audioIn(n) || plugged.audioOut(n);
   const clock = $derived(setups.clock(setup, graph));
   const RANK: Record<WireState, number> = { failed: 3, unverified: 2, verified: 1, absent: 0 };
   const worst = (ws: readonly Wire[]): WireState => {
@@ -45,8 +45,8 @@
   };
   const moving = (ws: readonly Wire[]) => !still.current && ws.some((w) => w.key === setups.checking || (ticking && clock.carries.includes(w.key)));
 
-  const computer = $derived(graph.nodes.find((n) => n.id === COMPUTER));
-  const plates = $derived(graph.nodes.filter((n) => n.id !== COMPUTER));
+  const computer = $derived(graph.nodes.find((n) => isHost(n.id)));
+  const plates = $derived(graph.nodes.filter((n) => !isHost(n.id)));
   const role = (n: Node): string => {
     const c = setup.clock;
     if (!c) return '';
@@ -150,7 +150,7 @@
         label: SIGNAL_NAMES[c.signal],
         lx: x1 + 4,
         ly: y - 3,
-        title: `${SIGNAL_NAMES[c.signal]} from ${setups.title(c.port && c.from === COMPUTER ? c.port : c.from)} to ${setups.title(c.port && c.to === COMPUTER ? c.port : c.to)}, ${state}`,
+        title: `${SIGNAL_NAMES[c.signal]} from ${setups.title(c.port && isHost(c.from) ? c.port : c.from)} to ${setups.title(c.port && isHost(c.to) ? c.port : c.to)}, ${state}`,
       });
     });
     return out;

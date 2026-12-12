@@ -2,7 +2,7 @@
 // leads, who follows and the tempo, judged by its allowance as a clock sent is (a parameter: done at once by default,
 // refused where the person lowered it, never asked of the person on the agent's behalf); and run the clock alone or
 // stop it, as the app's one playback the person sees in the bar and stops there.
-import { COMPUTER, TEMPO_RANGE, said, setupClockOf } from '../../core';
+import { isHost, endTitle, TEMPO_RANGE, said, setupClockOf } from '../../core';
 import { CLOCK_IMPACT, clocks } from '../clock.svelte';
 import { devices } from '../devices.svelte';
 import { verdictFor } from '../impacts.svelte';
@@ -28,7 +28,7 @@ const clockRead: AgentTool = {
       running: h.running,
       ...(h.position !== undefined ? { position: h.position } : {}),
     }));
-    const who = !c ? 'Nobody leads' : c.leader === COMPUTER ? 'This computer leads' : `${devicePage(c.leader)?.title ?? c.leader} leads`;
+    const who = !c ? 'Nobody leads' : `${endTitle(c.leader, (n) => devicePage(n)?.title)} leads`;
     return said(`${who}${clocks.run ? `, running at ${clocks.run.bpm} BPM` : ''}; ${heard.length} clock${heard.length === 1 ? '' : 's'} heard.`, {
       leader: c?.leader ?? null,
       followers: c?.followers ?? [],
@@ -61,7 +61,7 @@ const clockSet: AgentTool = {
       return said('Nobody leads now: the app follows no clock and sends none.', {});
     }
     const names = [String(args.leader), ...(Array.isArray(args.followers) ? args.followers.map(String) : [])];
-    for (const n of names) if (n !== COMPUTER && !devicePage(n)) throw new Error(`No device ${n}: device_list names them.`);
+    for (const n of names) if (!isHost(n) && !devicePage(n)) throw new Error(`No device ${n}: device_list names them.`);
     if (args.tempo !== undefined && (typeof args.tempo !== 'number' || args.tempo < TEMPO_RANGE.lo || args.tempo > TEMPO_RANGE.hi))
       throw new Error(`tempo is a number from ${TEMPO_RANGE.lo} to ${TEMPO_RANGE.hi}.`);
     const c = setupClockOf({ leader: names[0], followers: names.slice(1).map((n) => n.replace(/\.md$/, '')), ...(args.tempo !== undefined ? { tempo: args.tempo } : {}) }, (t) =>
@@ -69,7 +69,7 @@ const clockSet: AgentTool = {
     );
     if (!c) throw new Error('That clock can’t be read.');
     if (!(await clocks.choose(c, 'agent'))) throw new Error('Not sent: the person’s allowance for an agent doesn’t reach a clock sent to a device (Settings → Devices).');
-    return said(`${c.leader === COMPUTER ? 'This computer' : (devicePage(c.leader)?.title ?? c.leader)} leads${c.followers.length ? `, ${c.followers.length} following` : ''}.`, {
+    return said(`${endTitle(c.leader, (n) => devicePage(n)?.title)} leads${c.followers.length ? `, ${c.followers.length} following` : ''}.`, {
       clock: c,
     });
   },

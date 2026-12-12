@@ -3,7 +3,7 @@
 // interfaces are its ports and its USB a socket, all on its left edge; each device's USB cable is one line from a USB
 // row on its right; any other input on a device's left and output on its right. What only plays stands below the
 // interfaces, so its own wires to the computer pass them by. A place the person kept on the setup's page wins.
-import { COMPUTER, type Place } from '../format/library';
+import { isHost, type Place } from '../format/library';
 import type { Anchor } from '../devices/jacks';
 import type { Node, Wire } from './setup';
 
@@ -27,7 +27,7 @@ export interface Row {
 export function sidesOf(node: Node): { readonly left: readonly Row[]; readonly right: readonly Row[] } {
   const usb: Row[] = node.anchors.some((a) => a.jack.usb) ? [{ key: USB_ROW }] : [];
   const plain = node.anchors.filter((a) => !a.jack.usb).map((a): Row => ({ key: a.key, anchor: a }));
-  if (node.id === COMPUTER) return { left: [...usb, ...plain], right: [] };
+  if (isHost(node.id)) return { left: [...usb, ...plain], right: [] };
   return { left: plain.filter((r) => r.anchor!.stream.direction === 'in'), right: [...usb, ...plain.filter((r) => r.anchor!.stream.direction === 'out')] };
 }
 
@@ -39,7 +39,7 @@ export function heightOf(node: Node): number {
 
 /** The column a node stands in: 0 a device that only plays or listens, 1 an audio interface, 2 the computer. */
 export function columnOf(node: string, wires: readonly Wire[]): 0 | 1 | 2 {
-  if (node === COMPUTER) return 2;
+  if (isHost(node)) return 2;
   return wires.some((w) => w.signal === 'audio' && w.via === 'usb' && (w.from === node || w.to === node)) ? 1 : 0;
 }
 
