@@ -1,6 +1,6 @@
 # 155 · An engine a device has, or this computer implements
 
-**Date:** 2026-12-12 · **Status:** proposed, its first three steps built (the owner, 2026-12-12, on the report on fake, model and engine: "a driver for a regular device holds an engine as a 'capability' … it does not contain how to do it (because the device does it, the driver only translates)"; "an engine-driver layer for the host device holds an engine as an 'implementation' … because the Host-Driver contains the code how to do it, either as a standalone engine, or (our preferred approach) by an engine written in cells or interpreting its patches as cells"; "go ahead with the first steps as proposed") · Builds on [007](007-drivers-engines-transports.md), [112](112-a-driver-brings-a-model-of-its-device.md), [149](149-a-driver-is-hardware-plus-a-stack-of-layers.md) and [150](150-this-computers-page.md)
+**Date:** 2026-12-12 · **Status:** proposed, its first three steps and the fields built (the owner, 2026-12-12, on the report on fake, model and engine: "a driver for a regular device holds an engine as a 'capability' … it does not contain how to do it (because the device does it, the driver only translates)"; "an engine-driver layer for the host device holds an engine as an 'implementation' … because the Host-Driver contains the code how to do it, either as a standalone engine, or (our preferred approach) by an engine written in cells or interpreting its patches as cells"; "go ahead with the first steps as proposed") · Builds on [007](007-drivers-engines-transports.md), [112](112-a-driver-brings-a-model-of-its-device.md), [149](149-a-driver-is-hardware-plus-a-stack-of-layers.md) and [150](150-this-computers-page.md)
 
 ## Context
 
@@ -15,11 +15,12 @@ The Circuit engine's codec sat in `src/core/circuit/` beside the Circuit Tracks'
 - **An engine says how this computer renders it** (`EnginePackage.implementation`: in cells' worker, or by Web Audio), never how it is heard; `heard` is gone.
 - **This computer implements an engine by a layer of its own** (`implementsEngine(engine)`, id `engine:<id>`), refused for an engine with no implementation; cells and the browser's synth are two such layers.
 - **Engines live in `src/core/engines/`**, beside the drivers and below them: `engine.ts` the type, one file or folder per engine, `ENGINES` every engine a driver names (cells, the browser's synth, `circuit`, `logue`, and the planned `dx7` and `bl00mbox`), a test refusing a driver's engine that isn't one.
-- **The Circuit engine is `src/core/engines/circuit/`**: its id and its codec (a patch's 340 bytes, `patch.ts`), its voices the instrument pages of engine `circuit`. The Circuit Tracks' packs, card and projects stay in `src/core/circuit/`, its files and not the engine's.
+- **The Circuit engine is `src/core/engines/circuit/`**: its id, its codec (a patch's 340 bytes, `patch.ts`) and its fields (`fields.ts`: where each stands, its range and default, its values' names, the editor's pages), its voices the instrument pages of engine `circuit`.
+- **A device binds an engine's fields to its MIDI**: the Circuit Tracks' editor is the engine's fields, each with its CC or NRPN by field id (`circuit-tracks/editor.ts`), a test holding each binding to its field's range and default; the engine's fields name no message. The Circuit Tracks' packs, card and projects stay in `src/core/circuit/`, its files and not the engine's.
 
 ## Next, in order
 
-1. The Circuit engine's fields (`circuit-tracks/editor.ts`) read from the patch's layout (the guide's pp. 13–15) into the engine, the Circuit Tracks keeping each field's CC or NRPN as its binding.
+1. Built: the Circuit engine's fields read from the patch's layout into the engine, the Circuit Tracks keeping each field's CC or NRPN as its binding.
 2. A model says its voices: each part's engine, its patch and the keys held (`DeviceModel.voices()`), the Circuit Tracks' two synths first; a fake keeps its tone where nothing renders.
 3. The Circuit engine implemented, preferably in cells: a patch read as a cells instrument and rendered by cells, the fields cells can't say listed as a model's `unmodelled` are; this computer then lists `circuit` as an implementation, so a Circuit patch is a voice of a performance with no device.
 4. A virtual device: a model in a setup while its device is absent, its engines rendered by this computer; its own decision.

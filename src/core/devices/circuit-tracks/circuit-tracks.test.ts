@@ -2,6 +2,7 @@
 // Programmer's Reference Guide v3 (pp. 13–15) and, for what the device says on its own, from NC Editor's TouchOSC script
 // (read 2026-12-06); run against a fake device, not yet on hardware.
 import { describe, expect, it } from 'vitest';
+import * as circuitEngine from '../../engines/circuit';
 import { patchSysex, readPatchSysex } from '../../engines/circuit';
 import type { Link } from '../driver';
 import {
@@ -152,5 +153,18 @@ describe('the patch editor (decision 045)', () => {
     expect(made.files[1]!.data).toContain('engine: circuit');
     expect(made.files[1]!.data).toContain('category: 0\ngenre: 0\n');
     expect((made.files[0]!.data as Uint8Array).length).toBe(350);
+  });
+});
+
+describe('the Circuit engine’s fields, bound to the Circuit Tracks’ MIDI (decision 155)', () => {
+  it('binds the engine’s fields one for one, each CC or NRPN over the field’s own range and default', () => {
+    expect(PATCH_FIELDS.map((f) => f.id)).toEqual(circuitEngine.PATCH_FIELDS.map((f) => f.id));
+    for (const f of PATCH_FIELDS.filter((f) => f.live)) expect([f.live!.lo, f.live!.hi, f.live!.default], f.id).toEqual([f.lo, f.hi, f.default]);
+    // the mod matrix's slots 13–20 and nothing else go only with the whole patch
+    expect(PATCH_FIELDS.filter((f) => !f.live).map((f) => f.id.split('.')[0])).toEqual(Array.from({ length: 8 }, (_, i) => `mod${i + 13}`).flatMap((m) => [m, m, m, m]));
+  });
+
+  it('keeps the engine’s fields free of any device’s messages', () => {
+    expect(circuitEngine.PATCH_FIELDS.some((f) => 'live' in f)).toBe(false);
   });
 });
