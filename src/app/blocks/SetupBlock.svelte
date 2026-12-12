@@ -62,7 +62,18 @@
   // the routes an evaluation found that it lacks (decision 109), drawn on the graph beside its own until added
   const scope = $derived({ setup, ...(page ? { page } : {}) });
   const found = $derived(checks.found(scope));
-  const shown = $derived(found.length ? setups.graph({ ...setup, routes: [...setup.routes, ...found] }) : graph);
+  // the devices plugged in that a setup's page leaves out (cell-universe#282): drawn faint on its Overview, with an Add
+  const outside = $derived.by(() => {
+    if (!page || part !== 'overview') return [];
+    void [devices.found, devices.audio];
+    const p = setups.plugged();
+    const there = new Set(graph.nodes.map((n) => n.id));
+    return devices
+      .pages()
+      .filter((d) => !there.has(d.name) && !isHost(d.name) && (p.midi(d.name) || p.audioIn(d.name) || p.audioOut(d.name)))
+      .map((d) => d.name);
+  });
+  const shown = $derived(found.length || outside.length ? setups.graph({ ...setup, devices: [...setup.devices, ...outside], routes: [...setup.routes, ...found] }) : graph);
   const proposed = $derived(
     shown.wires
       .filter(
@@ -296,6 +307,10 @@
         beat={isApp ? beatMs : undefined}
         {proposed}
         run={setup.clock ? clockRun : undefined}
+        {page}
+        {outside}
+        onadd={page ? (d) => setups.patchChanged(page, { devices: [...page.devices, d] }) : undefined}
+        tall={part === 'overview'}
       />
     {:catch}
       <p class="soft small">The graph couldn't be fetched (offline before it was first shown here): the lists below say the same.</p>

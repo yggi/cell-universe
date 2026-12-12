@@ -3,7 +3,8 @@
   // its colour its state, its weight its signal, its arrow its way; a signal moving along it while it is verified or
   // being checked. A USB cable is one line with no arrow, its streams going both ways (cell-universe#80). A wire that
   // carries the setup's clock glows (decision 080). A wire an evaluation found and the setup lacks is dashed in the
-  // accent, its label `found` (decision 109).
+  // accent, its label `found` (decision 109). A wire is lit while the app sees MIDI or sound pass on it, and dim while
+  // idle (cell-universe#282); a control bound is a dotted wire with no arrow, labelled with what it turns (decision 129).
   import { BaseEdge, EdgeLabel, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
 
   type Data = {
@@ -13,6 +14,8 @@
     flowing: boolean;
     clock?: boolean;
     proposed?: boolean;
+    lit?: boolean;
+    control?: boolean;
     selected: boolean;
     kin: boolean;
     bundle: boolean;
@@ -33,9 +36,11 @@
     class:bundle={data.bundle}
     class:clock={data.clock}
     class:proposed={data.proposed}
+    class:lit={data.lit}
+    class:control={data.control}
     data-wire={id}
   >
-    <BaseEdge path={drawn[0]} markerEnd={data.bundle ? undefined : `url(#${data.marker}-${data.state})`} interactionWidth={14} />
+    <BaseEdge path={drawn[0]} markerEnd={data.bundle || data.control ? undefined : `url(#${data.marker}-${data.state})`} interactionWidth={data.control ? 0 : 14} />
     {#if data.flowing && !data.still}
       <circle r={data.signal === 'audio' ? 3.5 : 2.5} class="pulse">
         <animateMotion dur={data.signal === 'audio' ? '1.4s' : '1s'} repeatCount="indefinite" path={drawn[0]} />
@@ -43,7 +48,14 @@
     {/if}
   </g>
   <!-- above every wire, so a label stays read where wires cross (a route's channels, cell-universe#204) -->
-  {#if data.label}<EdgeLabel x={drawn[1]} y={drawn[2] - 8} class="wire-label {data.state}{data.proposed ? ' proposed' : ''}">{data.label}</EdgeLabel>{/if}
+  <!-- a USB cable's label beside the device it leaves (its 9 px monospace, half a character a 2.75 px), so it reads as that device's -->
+  {#if data.label}<EdgeLabel
+      x={data.bundle ? sourceX + 10 + data.label.length * 2.75 : drawn[1]}
+      y={data.bundle ? sourceY - 9 : drawn[2] - 8}
+      class="wire-label {data.state}{data.proposed ? ' proposed' : ''}{data.lit ? ' lit' : ''}{data.control ? ' control' : ''}"
+    >
+      {data.label}
+    </EdgeLabel>{/if}
 {/if}
 
 <style>
@@ -82,6 +94,29 @@
     stroke: var(--accent);
     stroke-dasharray: 7 5;
     opacity: 0.85;
+  }
+
+  /* idle, a wire is dim; lit while something passes on it */
+  .wire.verified:not(.lit) :global(.svelte-flow__edge-path) {
+    opacity: 0.75;
+  }
+  .wire.lit :global(.svelte-flow__edge-path) {
+    stroke: var(--accent);
+    opacity: 1;
+    filter: drop-shadow(0 0 3px var(--accent));
+  }
+  .wire.control :global(.svelte-flow__edge-path) {
+    stroke: var(--k-transform);
+    stroke-width: 1.5;
+    stroke-dasharray: 1 4;
+    stroke-linecap: round;
+    opacity: 0.9;
+  }
+  :global(.wire-label.control) {
+    color: var(--k-transform);
+  }
+  :global(.wire-label.lit) {
+    color: var(--accent);
   }
 
   .pulse {

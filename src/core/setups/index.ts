@@ -10,3 +10,4 @@ export * from './chains';
 export * from './presets';
 export * from './tables';
 export * from './by-hand';
+export * from './flow';
