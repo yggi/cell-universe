@@ -24,7 +24,7 @@ export const EP_133_JACKS: readonly Jack[] = [
 ];
 
 /**
- * Its input through its effects (decision 141): "the live input from the line in can send to the chosen fx", one of
+ * Its input through its effects (decision 142): "the live input from the line in can send to the chosen fx", one of
  * delay, reverb, distortion, chorus, filter and compressor, "the sum of the mix … sent through a master compressor"
  * (TE's EP-133 guide, 11 effects); "plug something into the input jack and turn up the internal fx level", its send set
  * by knob Y in main mode (11.8 live input fx). The knob sends no documented message, so no control is named. Read, not run.

@@ -379,7 +379,7 @@ export const EP_133_STOCK: Firmware = {
     },
   ],
   adds: [
-    // its input through its effects (decision 141): a fact the roles read, nothing sent
+    // its input through its effects (decision 142): a fact the roles read, nothing sent
     { id: 'effects', gives: { effects: EP_133_EFFECTS } },
     {
       id: 'samples',

@@ -152,7 +152,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
     },
   ],
   adds: [
-    // its mix of eight tracks (decision 141): a fact the roles read, nothing sent
+    // its mix of eight tracks (decision 142): a fact the roles read, nothing sent
     { id: 'mix', gives: { mix: CIRCUIT_TRACKS_MIX } },
     {
       id: 'packs',

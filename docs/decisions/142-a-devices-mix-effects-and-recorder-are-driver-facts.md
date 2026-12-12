@@ -1,4 +1,4 @@
-# 141 · A device's mix, its effects and its recorder are driver facts
+# 142 · A device's mix, its effects and its recorder are driver facts
 
 **Date:** 2026-12-12 · **Status:** accepted (cell-universe#221; 102 §4 and 130's gap 8 owed them) and built · Builds on [053](053-jacks-bundles-and-modes.md), [077](077-what-a-device-can-do-is-its-hardware-and-its-firmware-stack.md), [099](099-the-probe-maps-a-setups-routing-through-its-mixer.md) and [102](102-a-device-has-roles.md)
 

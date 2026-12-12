@@ -2,7 +2,7 @@
  * A device's roles (decision 102): what it does with audio, events and light, several at once (the EP-133 is a
  * sampler, a sequencer, a control and an interface). Each role is found where its driver says what it needs: a voice
  * not only its samples, a sample store, a mixer or a mix, an effect or a passage from an audio jack in to one out, a
- * clock it follows, a USB audio interface, a MIDI out, a recorder (decision 141); else said by the person, or found by the device probe (decision 101). A role keeps why
+ * clock it follows, a USB audio interface, a MIDI out, a recorder (decision 142); else said by the person, or found by the device probe (decision 101). A role keeps why
  * it is held, so a page can say it and a missing fact shows. They are the library's kinds (decision 012) one level up:
  * an instrument (a synthesizer, a sampler, an acoustic) turns events into sound, an effect audio into audio, a
  * sequencer holds its events and plays them. Pure.
@@ -62,7 +62,7 @@ export function driverRoles(d: Driver): HeldRole[] {
   if (d.mixer) add('mixer', 'its mixer, set over MIDI');
   else if (d.mix) add('mixer', `its mix of ${d.mix.tracks.length} tracks to its outputs`);
   else if (ins.size > 1 && outs.size > 1) add('mixer', `${ins.size} audio inputs to ${outs.size} outputs`);
-  // an effect an input passes through (decision 141), else one audio input passing to its outputs
+  // an effect an input passes through (decision 142), else one audio input passing to its outputs
   const effect = d.effects?.[0];
   if (effect) add('effect', `its ${effect.label}, an audio input through it to ${effect.to.length === 1 ? 'an output' : 'its outputs'}`);
   else if (ins.size === 1) add('effect', 'an audio input passing to its outputs');

@@ -9,7 +9,7 @@ import { codeShifts, compileSource, pieceMidi, readPiece, references, writeMidi 
 import { EXAMPLES, SEED_FILES, resolverOf } from '@yggi/cells/library';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { readMidi, type MidiFile } from '../midi/smf';
-import { scorePartsOf, type ScorePart } from '../midi/parts';
+import { partVoice, scorePartsOf, type ScorePart } from '../midi/parts';
 import { plainPerformance, type Performance } from '../perform/performance';
 
 /** A piece of cells' examples: its key there, the seed's slug for it, what it is. */
@@ -68,7 +68,7 @@ export function cellsInstrumentPages(): CellsInstrumentPage[] {
     // (a kit is the instrument a piece's drum track is on: General MIDI's drums, channel 10)
     const taken = pieceInstruments(p.key);
     const parts = scorePartsOf(readPieceScore(pieceScore(p).bytes));
-    const drums = new Set(parts.filter((x) => x.drums).flatMap((x) => taken.get(voiceOf(x)) ?? []));
+    const drums = new Set(parts.filter((x) => x.drums).flatMap((x) => taken.get(partVoice(x)) ?? []));
     for (const r of references(pieceText(p.key))) {
       const path = cellsInstrumentFile(r.id);
       if (!path || out.has(r.id)) continue;
@@ -111,7 +111,7 @@ export function seedPerformance(file: MidiFile, page: (slug: string) => string, 
   let high = 0;
   return plainPerformance(
     scorePartsOf(file).map((part) => {
-      const of = taken.get(voiceOf(part));
+      const of = taken.get(partVoice(part));
       if (of) return { part: part.id, to: page(`cells-${of.replace(/_/g, '-')}`) };
       const mid = (part.range[0] + part.range[1]) / 2;
       const nth = !part.drums && mid >= 60 ? high++ : 0;
@@ -119,9 +119,6 @@ export function seedPerformance(file: MidiFile, page: (slug: string) => string, 
     }),
   );
 }
-
-/** The voice a part is of, by its label as `pieceMidi` names a track: `hookV_hookA` is `hookV`'s, `bd(A1) sd` `bd`'s. */
-const voiceOf = (part: ScorePart): string => part.label.split(/[\s_(]/)[0]!;
 
 /** A piece's MIDI file as this app reads it, or the problem thrown. */
 export function readPieceScore(bytes: Uint8Array): MidiFile {

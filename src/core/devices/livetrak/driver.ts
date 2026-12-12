@@ -308,7 +308,7 @@ export function liveTrakStock(m: LiveTrak): Firmware {
           needs: ['midi'],
           via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
         },
-        // its EFX a passage beside the jacks' (decision 141), each channel's send among the controls it sets
+        // its EFX a passage beside the jacks' (decision 142), each channel's send among the controls it sets
         gives: max ? { mixer: L6MAX_MIXER_SPEC, effects: [L6MAX_EFX] } : {},
       },
       {
@@ -344,7 +344,7 @@ export function liveTrakStock(m: LiveTrak): Firmware {
           needs: ['folder'],
           via: 'USB mass storage, the folder mirror (decision 015)',
         },
-        // what it records there (decision 141): the L6max's read in its manual, the L6's not yet
+        // what it records there (decision 142): the L6max's read in its manual, the L6's not yet
         gives: max ? { recorder: L6MAX_RECORDER } : {},
       },
     ],

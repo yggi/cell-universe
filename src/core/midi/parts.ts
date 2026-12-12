@@ -53,3 +53,6 @@ export function scorePartsOf(file: Pick<MidiFile, 'tracks' | 'notes'>): ScorePar
 /** The notes of a part. */
 export const notesOfPart = <N extends Pick<MidiNote, 'track' | 'channel'>>(notes: readonly N[], part: Pick<ScorePart, 'track' | 'channel'>): N[] =>
   notes.filter((n) => n.track === part.track && n.channel === part.channel);
+
+/** The voice a part is of, by its label as cells' `pieceMidi` names a track: `hookV_hookA` is `hookV`'s, `bd(A1) sd` `bd`'s. */
+export const partVoice = (part: Pick<ScorePart, 'label'>): string => part.label.split(/[\s_(]/)[0]!;

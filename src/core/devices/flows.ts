@@ -1,7 +1,7 @@
 /**
  * What a device does with audio inside it, beyond what passes from one jack to another (decision 053's `through`):
  * the mix it sums its own tracks and inputs into, the effects an input passes through on its way out, and the
- * recorder it records onto (decision 141). Each is a driver fact read from its maker's documents, naming its page; the
+ * recorder it records onto (decision 142). Each is a driver fact read from its maker's documents, naming its page; the
  * roles are found from them (decision 102 §4). Nothing here is sent to a device. Pure.
  */
 import { channelsFor, controlsOn, type Driver } from './driver';

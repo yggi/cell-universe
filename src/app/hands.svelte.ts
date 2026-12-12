@@ -3,7 +3,7 @@
 // members by General MIDI note. The shell opens at the first key struck (a gesture: the audio context may start), is the
 // page's while it shows, turns with its knobs, and closes when the page goes. Its keys may go through an arpeggiator
 // instead (#158, cells' decision 128): the keys held written as `&held` and loaded at each key struck or let go.
-import type { Knob } from '../core/cells/perform';
+import { headFor, type Knob } from '../core/cells/perform';
 import { handsKnobCell, handsPiece, handsPress, heldPiece, type HandsPiece } from '../core/cells/hands';
 import { instrumentOf } from '../core/cells/through';
 import { panelOfPage } from '../web/cells/client';
@@ -21,6 +21,8 @@ interface Open {
   readonly through?: string;
   /** The instrument's fragment and the piece its keys are pressed into, once its text is read. */
   instrument: string;
+  /** Of an instrument of several heads, the one its keys play (`headFor`). */
+  head?: string;
   hands: HandsPiece;
   /** The keys held, in the order struck: an arpeggiator's `&held`. */
   order: number[];
@@ -52,16 +54,19 @@ class Hands {
     return this.page === page;
   }
 
-  /** MIDI bytes from the page's keys: a note on pressed, a note off (or on at 0) let go; nothing else. */
-  send(page: string, target: AuditionTarget, data: readonly number[], knobs: Readonly<Record<string, number>> | undefined): void {
+  /**
+   * MIDI bytes from the page's keys: a note on pressed, a note off (or on at 0) let go; nothing else. `head` names the
+   * head an instrument of several is played by (a part's voice), its first where it has none of that name.
+   */
+  send(page: string, target: AuditionTarget, data: readonly number[], knobs: Readonly<Record<string, number>> | undefined, head?: string): void {
     const [status = 0, note = 0, velocity = 0] = data;
     const kind = status & 0xf0;
-    if (kind === 0x90 && velocity > 0) void this.strike(page, target, note, velocity, knobs);
+    if (kind === 0x90 && velocity > 0) void this.strike(page, target, note, velocity, knobs, head);
     else if (kind === 0x80 || kind === 0x90) void this.unstrike(page, note);
   }
 
-  async strike(page: string, target: AuditionTarget, note: number, velocity: number, knobs?: Readonly<Record<string, number>>): Promise<void> {
-    const open = this.#openFor(page, target, knobs);
+  async strike(page: string, target: AuditionTarget, note: number, velocity: number, knobs?: Readonly<Record<string, number>>, head?: string): Promise<void> {
+    const open = this.#openFor(page, target, knobs, head);
     this.held = new Set([...this.held, note]);
     if (!open.order.includes(note)) open.order.push(note);
     open.velocities.set(note, velocity);
@@ -122,7 +127,13 @@ class Hands {
     void open.piece
       .then(async (piece) => {
         if (k.live && (await piece.knob(handsKnobCell(k.name), x)).ok) return;
-        open.hands = handsPiece({ instrument: open.instrument, drums: false, knobs, ...(open.through ? { through: open.through } : {}) });
+        open.hands = handsPiece({
+          instrument: open.instrument,
+          drums: false,
+          knobs,
+          ...(open.head ? { head: open.head } : {}),
+          ...(open.through ? { through: open.through } : {}),
+        });
         await piece.load(
           open.hands.held
             ? heldPiece(
@@ -147,7 +158,7 @@ class Hands {
     void open.piece.then((p) => p.close()).catch(() => {});
   }
 
-  #openFor(page: string, target: AuditionTarget, knobs?: Readonly<Record<string, number>>): Open {
+  #openFor(page: string, target: AuditionTarget, knobs?: Readonly<Record<string, number>>, wanted?: string): Open {
     if (this.#open?.page === page) return this.#open;
     this.close();
     this.problem = '';
@@ -158,10 +169,12 @@ class Hands {
       const text = await target.cells!();
       const instrument = instrumentOf(text);
       if (!instrument) throw new Error(`${target.label} names no instrument of cells.`);
-      const members = drums ? ((await panelOfPage(target.id, text).catch(() => null))?.members ?? undefined) : undefined;
-      const hands = handsPiece({ instrument, drums, ...(members ? { members } : {}), ...(knobs ? { knobs } : {}), ...(through ? { through } : {}) });
+      const panel = await panelOfPage(target.id, text).catch(() => null);
+      const members = drums ? (panel?.members ?? undefined) : undefined;
+      const head = drums ? undefined : headFor(panel?.heads ?? [], wanted);
+      const hands = handsPiece({ instrument, drums, ...(members ? { members } : {}), ...(head ? { head } : {}), ...(knobs ? { knobs } : {}), ...(through ? { through } : {}) });
       const { sounds } = await soundsFor(text);
-      return { text, instrument, hands, sounds };
+      return { text, instrument, head, hands, sounds };
     })();
     const { context, node } = audioOutput();
     void context.resume();
@@ -175,8 +188,9 @@ class Hands {
       // (both set once its text is read: every key waits behind it)
       instrument: '',
       hands: { text: '' },
-      piece: ready.then(({ text, instrument, hands, sounds }) => {
+      piece: ready.then(({ text, instrument, head, hands, sounds }) => {
         open.instrument = instrument;
+        if (head) open.head = head;
         open.hands = hands;
         return playLive({ text: hands.text, pages: [{ name: target.id, text }], sounds, context, destination: node, ring: HANDS_RING });
       }),

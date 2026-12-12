@@ -45,7 +45,7 @@ export const CIRCUIT_TRACKS_THROUGH: readonly Through[] = ['outputs', 'headphone
 }));
 
 /**
- * Its mix (decision 141): "an eight-channel mixer to let you adjust the volume of each track relative to the others",
+ * Its mix (decision 142): "an eight-channel mixer to let you adjust the volume of each track relative to the others",
  * each panned "anywhere in the stereo image", its MIDI tracks' levels those of Inputs 1 and 2 (User Guide v3, "Mixer",
  * pp. 88-89); to its outputs and headphones (p. 19). Its synths' and drums' level and pan by the controls its driver
  * names (Programmer's Reference Guide v3, pp. 11-12); the inputs' level and pan (CC 13, 15, 31-36) are left out of its

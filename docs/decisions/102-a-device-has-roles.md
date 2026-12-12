@@ -74,7 +74,7 @@ None of these uses is built yet but the probe's; each is a place a role, once on
 - **NTS-1 mk2:** nothing missing: its jacks (cell-universe#206) and its clock are declared.
 
 Each is a driver fact to add, from a manual, filed as its own issue; until then, the person says it.
-All four are declared since [141](141-a-devices-mix-effects-and-recorder-are-driver-facts.md) (#221): the Circuit Tracks' `mix`, the EP-133's and the L6max's `effects`, the L6max's `recorder`.
+All four are declared since [142](142-a-devices-mix-effects-and-recorder-are-driver-facts.md) (#221): the Circuit Tracks' `mix`, the EP-133's and the L6max's `effects`, the L6max's `recorder`.
 
 ### 5. The word
 
@@ -92,5 +92,5 @@ It replaces 101's proposed `is:`, which held one of five; 101's controller is co
 ## Consequences
 
 - Built: `src/core/devices/roles.ts` and its test; the device probe's plan and profile name a role (`as`) and the roles found (`roles`), its lines saying "Found to be an instrument and a control." and asking the person to watch a visual; the probe view showing each role held, why, and the person's word as checkboxes, written to the device page's `roles:` with an Undo; `tools/device-probe/e2e.mjs` checking both and the pedal's page holding `roles: [effect]`.
-- Not built: §3's table beyond the probe; the badges in the setup graph. §4's driver facts built by [141](141-a-devices-mix-effects-and-recorder-are-driver-facts.md).
+- Not built: §3's table beyond the probe; the badges in the setup graph. §4's driver facts built by [142](142-a-devices-mix-effects-and-recorder-are-driver-facts.md).
 - Not built yet: the roles shown on a device's own page (091), beyond the probe.

@@ -39,6 +39,7 @@ export function scoreThrough(
   kit: string = CELLS_KIT,
   title = 'Audition',
   members?: readonly string[],
+  head?: string,
 ): { readonly text: string } | { readonly problem: string } {
   let source: string;
   try {
@@ -55,7 +56,7 @@ export function scoreThrough(
     const d = DRUM.exec(line);
     if (v) {
       voices++;
-      lines.push(fromLine({ names: [`&${v[1]!}`], head: ['loop=C4'], id: instrument }));
+      lines.push(fromLine({ names: [head ? `&${v[1]!}=${head}` : `&${v[1]!}`], head: ['loop=C4'], id: instrument }));
     } else if (d) {
       if (kitAt < 0) kitAt = lines.push('') - 1;
       drums.push(`&${d[1]!}`);
