@@ -13,6 +13,7 @@ import { DRIVERS } from './packages';
 
 export * from './driver';
 export * from './look';
+export * from './tools';
 export * from './jacks';
 export * from './audio';
 export * from './identity';

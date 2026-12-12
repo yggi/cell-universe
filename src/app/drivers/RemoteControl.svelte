@@ -14,6 +14,7 @@
   import { untrack, type Component } from 'svelte';
   import type { ScreenProps } from './face';
   import DeviceFace from './DeviceFace.svelte';
+  import DeviceIcon from '../item/DeviceIcon.svelte';
   import KeepPreset from './KeepPreset.svelte';
   import Popover from '../../ui/Popover.svelte';
   import Fit from '../../ui/Fit.svelte';
@@ -236,6 +237,8 @@
       {/if}
     </dialog>
   {:else}
+    <!-- no face of its own (the generic driver's): its look above its panel, lit as it plays (cell-universe#113) -->
+    <div class="look"><DeviceIcon driver={driverOf(page.driver)} {page} found={devices.foundFor(page)} online={!!devices.foundFor(page)} height={72} /></div>
     <PanelView runtime={face} bar={false} onsend={send} />
   {/if}
   {#each more as m (m.id)}
@@ -251,6 +254,11 @@
 </section>
 
 <style>
+  .look {
+    display: flex;
+    justify-content: center;
+    padding: 0.3rem 0 0.6rem;
+  }
   .remote {
     display: flex;
     flex-direction: column;

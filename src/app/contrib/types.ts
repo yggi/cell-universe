@@ -117,6 +117,11 @@ export interface Block<T extends SubjectType = SubjectType> {
   readonly side?: Side;
   /** On the Do side, what it is: each such block a page of its own (decision 091). */
   readonly do?: Doing<T>;
+  /**
+   * The view of a tool its device's driver declares, by id (decision 146): shown only where the page's driver has the tool
+   * (and the device is there, where the tool needs it), its words, group and roles the driver's where `do` gives none.
+   */
+  readonly tool?: string;
   /** Shown in a subject's card too (a device on the devices view), told it is compact. */
   readonly compact?: boolean;
   readonly component?: Component<any>;

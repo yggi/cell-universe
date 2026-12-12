@@ -13,6 +13,7 @@ export * from './jacks';
 export * from './flows';
 export * from './clock';
 export * from './look';
+export * from './tools';
 export type { PadGrid } from './pads';
 export * from './documents';
 export * from './releases';

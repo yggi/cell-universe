@@ -359,7 +359,7 @@ export const EP_133_HARDWARE: Hardware = {
       { kind: 'screen', x: 34, y: 8, w: 30, h: 14 },
       { kind: 'knobs', x: 68, y: 6, w: 26, h: 16, count: 2, bind: ['fx-x', 'fx-y'], fill: '#e7e8e3' },
       { kind: 'buttons', x: 6, y: 34, w: 22, h: 46, cols: 2, rows: 4, fill: '#bfc0ba' },
-      { kind: 'pads', x: 34, y: 34, w: 60, h: 46, cols: 3, rows: 4, fill: '#ecece8', lit: '#ff6a00' },
+      { kind: 'pads', x: 34, y: 34, w: 60, h: 46, cols: 3, rows: 4, fill: '#ecece8', lit: '#ff6a00', tool: 'remote' },
     ],
     seen: "drawn after Teenage Engineering's pictures: its speaker, its screen, knobs X and Y, and its twelve pads",
   },

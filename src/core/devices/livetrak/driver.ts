@@ -214,7 +214,8 @@ function liveTrakLook(m: LiveTrak): DeviceLook {
       { kind: 'knobs', x: 4, y: 13, w: 76, h: 9, count: strips, ...bound(each('eq-lo')) },
       { kind: 'knobs', x: 4, y: 22, w: 76, h: 9, count: strips, ...bound(each('pan')) },
       { kind: 'buttons', x: 4, y: 33, w: 76, h: 5, cols: strips, rows: 1, ...bound(each('mute')), lit: '#ff5a4a' },
-      { kind: 'faders', x: 4, y: 40, w: 76, h: 16, count: strips, ...bound(each('level')) },
+      // its faders open its mixer where it has one (decision 146)
+      { kind: 'faders', x: 4, y: 40, w: 76, h: 16, count: strips, ...bound(each('level')), ...(m.model === 'L6max' ? { tool: 'mixer' } : {}) },
       { kind: 'screen', x: 83, y: 5, w: 13, h: 9 },
       { kind: 'buttons', x: 83, y: 18, w: 13, h: 12, cols: 2, rows: 2 },
       { kind: 'faders', x: 83, y: 40, w: 13, h: 16, count: 1 },
@@ -305,7 +306,14 @@ export function liveTrakStock(m: LiveTrak): Firmware {
           via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
         },
         // its EFX a passage beside the jacks' (decision 142), each channel's send among the controls it sets
-        gives: max ? { mixer: L6MAX_MIXER_SPEC, effects: [L6MAX_EFX] } : {},
+        gives: max
+          ? {
+              mixer: L6MAX_MIXER_SPEC,
+              effects: [L6MAX_EFX],
+              // its mixer, heard and set, a tool of its page (decisions 055 and 146)
+              tools: [{ id: 'mixer', label: 'Mixer', group: 'control', icon: 'gain', roles: ['mixer', 'effect'], hint: 'its faders, mutes, pans, EQ and sends, heard and set' }],
+            }
+          : {},
       },
       {
         id: 'scenes',
