@@ -2,7 +2,7 @@
 // is doing, the problems, the notices, where the library is kept, its storage, its format and the app's version. Each
 // is grey while all is well, the hairline while it works or is live, amber to look at and red to warn; the
 // annunciator, the gauges, the bar's system tab and the agent's `status_read` all read these.
-import { FORMAT, COMPUTER, said, stateOf } from '../../core';
+import { FORMAT, said, stateOf } from '../../core';
 import { agent } from '../agent.svelte';
 import { clocks } from '../clock.svelte';
 import { devices } from '../devices.svelte';
@@ -35,7 +35,7 @@ function midi(): Lamp {
 function clock(): Lamp {
   const run = clocks.run;
   const chosen = clocks.chosen;
-  const leader = chosen ? (chosen.leader === COMPUTER ? 'this computer' : setups.title(chosen.leader)) : undefined;
+  const leader = chosen ? setups.title(chosen.leader) : undefined;
   if (run)
     return {
       id: 'clock',

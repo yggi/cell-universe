@@ -3,7 +3,7 @@
 // are pressed into the instrument on cells' live shell, through its processor where it has one: the processor's fragment
 // over `&held`, the keys held (`held_arp`), as the instrument's own keys go through it by hand (decision 131). One shell
 // plays at a time, the instrument's whose key was struck last.
-import { chainsOf, chainWords, COMPUTER, isItem, takesChannel, type Chain, type EndKind, type ItemPage, type PatchRoute } from '../core';
+import { chainsOf, chainWords, isHost, endTitle, isItem, takesChannel, type Chain, type EndKind, type ItemPage, type PatchRoute } from '../core';
 import { instrumentOf } from '../core/cells/through';
 import { cellsTarget } from './auditions.svelte';
 import { cells } from './cells.svelte';
@@ -16,7 +16,7 @@ const pageOf = (name: string) => session.library?.pages.get(name);
 
 /** What an end of a patch is: a device, a page of cells the notes go into, or something else. */
 export function endKind(name: string): EndKind {
-  if (name === COMPUTER) return 'device';
+  if (isHost(name)) return 'device';
   const p = pageOf(name);
   if (!p) return 'missing';
   if (p.kind === 'device') return 'device';
@@ -25,7 +25,7 @@ export function endKind(name: string): EndKind {
   return 'other';
 }
 
-export const titleOf = (name: string) => (name === COMPUTER ? 'This computer' : (pageOf(name)?.title ?? name.split('/').pop() ?? name));
+export const titleOf = (name: string) => endTitle(name, (n) => pageOf(n)?.title);
 
 /** A patch's chains and what stops one, its pages titled. */
 export const chainsIn = (patch: readonly PatchRoute[]) => chainsOf(patch, endKind, titleOf);
@@ -76,11 +76,11 @@ class Chains {
       void ready.then(() => !stopped && hands.send(c.to, cellsTarget(p as ItemPage), [status, data[1] ?? 0, data[2] ?? 0], instrument.knobs[c.to]));
     };
     const stops = chains.flatMap((c) => {
-      if (c.from === COMPUTER) return [];
+      if (isHost(c.from)) return [];
       const head = devices.pages().find((p) => p.name === c.from);
       return head ? [devices.listen(head, (data) => play(c, data))] : [];
     });
-    const keyed = chains.filter((c) => c.from === COMPUTER);
+    const keyed = chains.filter((c) => isHost(c.from));
     this.#keys = (data) => keyed.forEach((c) => play(c, data));
     return () => {
       stopped = true;

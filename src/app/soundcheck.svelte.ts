@@ -5,7 +5,8 @@
 // through the voice's guarded sender, so the impacts' allowance asks first (decision 073).
 import {
   BEFORE_MS,
-  COMPUTER,
+  isHost,
+  hostWords,
   driverOf,
   encodeWavFloat32,
   findingsOf,
@@ -116,7 +117,7 @@ class Soundcheck {
       const input = at && devices.audioFor(at)?.input;
       if (!at || !input) continue;
       const jack = jackOfPath(path);
-      const words = path.map((p) => (p.to !== COMPUTER ? setups.title(p.to) : p.port ? `${setups.title(p.port)} → the computer` : 'the computer')).join(' → ');
+      const words = path.map((p) => (!isHost(p.to) ? setups.title(p.to) : p.port ? `${setups.title(p.port)} → ${hostWords(true)}` : hostWords(true))).join(' → ');
       return { device: at, input, ...(jack ? { jack } : {}), says: `${setups.title(voice.device)} → ${words}${jack ? `, at ${jack}` : ''}` };
     }
     return undefined;

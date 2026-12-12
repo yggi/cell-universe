@@ -54,6 +54,22 @@ export const SIGNAL_NAMES: Record<Signal, string> = { midi: 'MIDI', audio: 'Audi
 
 /** The end of a route that is the computer the app runs on, a word, since it is no page (decision 048). */
 export const COMPUTER = 'computer';
+
+/**
+ * Whether an end (a route's, a clock's, a patch's, a node's) is the computer the app runs on (decisions 078 and 149),
+ * not a device's page: the one test for it, so what counts as this computer is said in one place.
+ */
+export const isHost = (end: string | undefined): boolean => end === COMPUTER;
+
+/** Whether a clock is led by this computer, the app's own (decision 095): narrows it to one that is there. */
+export const hostLeads = <C extends { readonly leader: string }>(clock: C | undefined): clock is C => !!clock && isHost(clock.leader);
+
+/** This computer in words: `This computer` at a sentence's start or as a label, `this computer` within one. */
+export const hostWords = (within = false): string => (within ? 'this computer' : 'This computer');
+
+/** An end in words: this computer's (`hostWords`), else its page's title as `title` gives it, else its name's last part. */
+export const endTitle = (end: string, title: (name: string) => string | undefined, within = false): string =>
+  isHost(end) ? hostWords(within) : (title(end) ?? end.split('/').pop() ?? end);
 export type Kind = (typeof KINDS)[number];
 
 /**
@@ -1029,7 +1045,7 @@ export function linksOf(page: LibraryPage): { readonly key: string; readonly pag
   if (page.source && 'page' in page.source) out.push({ key: 'source', page: page.source.page });
   if (page.kind === 'crate') for (const m of page.members) out.push({ key: 'members', page: m });
   if (page.kind === 'setup') {
-    const ends = new Set([...page.devices, ...page.routes.flatMap((r) => [r.from, r.to])].filter((p) => p !== COMPUTER));
+    const ends = new Set([...page.devices, ...page.routes.flatMap((r) => [r.from, r.to])].filter((p) => !isHost(p)));
     for (const d of ends) out.push({ key: 'devices', page: d });
   }
   // a check's capture kept with its owner (decision 111): its setup's or its device's

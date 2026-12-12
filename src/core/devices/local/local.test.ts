@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { COMPUTER, endTitle, hostLeads, isHost } from '../../format/library';
 import {
   CIRCUIT_TRACKS_DRIVER,
   DRIVERS,
@@ -89,5 +90,17 @@ describe('this computer as a package (decision 149)', () => {
     expect(LOCAL_DRIVER.clock?.sends).toMatchObject({ jacks: ['usb'], passes: false });
     expect(LOCAL_DRIVER.clock?.takes?.jacks).toEqual(['usb']);
     expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(5);
+  });
+});
+
+describe('this computer, named in one place (decision 149)', () => {
+  const titles: Record<string, string> = { 'devices/ep-133': 'EP-133' };
+  it('is the end `computer`, said as This computer, and a clock it leads is narrowed to one that is there', () => {
+    expect([isHost(COMPUTER), isHost('devices/ep-133'), isHost(undefined)]).toEqual([true, false, false]);
+    expect(endTitle(COMPUTER, (n) => titles[n])).toBe('This computer');
+    expect(endTitle(COMPUTER, (n) => titles[n], true)).toBe('this computer');
+    expect(endTitle('devices/ep-133', (n) => titles[n])).toBe('EP-133');
+    expect(endTitle('devices/gone', (n) => titles[n])).toBe('gone');
+    expect([hostLeads({ leader: COMPUTER }), hostLeads({ leader: 'devices/ep-133' }), hostLeads(undefined)]).toEqual([true, false, false]);
   });
 });

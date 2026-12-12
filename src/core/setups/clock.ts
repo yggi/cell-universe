@@ -6,7 +6,7 @@
  * Pure: a graph, the devices' states and the setup's clock come in, wires and sentences go out.
  */
 
-import { COMPUTER, type SetupClock } from '../format/library';
+import { COMPUTER, isHost, type SetupClock } from '../format/library';
 import { switchOn, pulseRate, valueOf, type ClockSwitch } from '../devices/clock';
 import { modeOf } from '../devices/jacks';
 import { valueWords, type DeviceParameter, type ParameterState } from '../devices/state';
@@ -102,7 +102,7 @@ export function clockPaths(
     const to = nodeOf(w.to);
     if (!to) return { follows: false };
     // pulses heard on one of its interfaces' inputs (decision 106): no jack of its driver's says so yet
-    if (to.id === COMPUTER && w.signal === 'clock') return { follows: true };
+    if (isHost(to.id) && w.signal === 'clock') return { follows: true };
     const c = to.driver?.clock;
     if (!to.driver) return { follows: false, why: `${to.title} has no driver, so whether it follows a clock isn't known` };
     if (w.signal === 'clock') {
@@ -132,7 +132,7 @@ export function clockPaths(
       if (!to) continue;
       carries.add(w.key);
       if (to.id === leader.id) {
-        if (leader.id !== COMPUTER && w.signal === 'midi' && takes(w, node).follows) say(`The clock comes back into ${leader.title}, its leader, from ${node.title}: a loop`);
+        if (!isHost(leader.id) && w.signal === 'midi' && takes(w, node).follows) say(`The clock comes back into ${leader.title}, its leader, from ${node.title}: a loop`);
         continue;
       }
       const t = takes(w, node);
@@ -147,11 +147,11 @@ export function clockPaths(
 
   // a device not following that sends its own clock into one that follows: two leaders
   for (const node of graph.nodes) {
-    if (isFollowing(node.id) || node.id === COMPUTER || !node.driver?.clock?.sends) continue;
+    if (isFollowing(node.id) || isHost(node.id) || !node.driver?.clock?.sends) continue;
     const sends = node.driver.clock.sends;
     if (!switched(node, sends.when, stateOf(node.id), 'sends').on) continue;
     for (const w of graph.wires.filter((x) => x.from === node.id && x.signal === 'midi' && sends.jacks.includes(jackOf(x.out) ?? '')))
-      if (isFollowing(w.to) && (w.to === COMPUTER || takes(w, node).follows))
+      if (isFollowing(w.to) && (isHost(w.to) || takes(w, node).follows))
         say(`${node.title} sends a clock of its own to ${nodeOf(w.to)?.title ?? w.to}, which follows ${leader.title}'s: two leaders`);
   }
 
@@ -168,7 +168,7 @@ export function clockPaths(
     say(why.get(id) ?? (n ? `No wire carries the clock from ${leader.title} to ${title}` : `${title} follows the clock but isn't in this setup`));
   }
 
-  if (clock.tempo !== undefined && leader.id === COMPUTER)
+  if (clock.tempo !== undefined && isHost(leader.id))
     for (const f of follows) {
       const n = nodeOf(f.node)!;
       const r = n.driver?.clock?.takes?.range;

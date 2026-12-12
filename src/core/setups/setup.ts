@@ -5,7 +5,7 @@
  * is plugged in and what was checked come in, states and sentences go out.
  */
 
-import { COMPUTER, linkTo, type DevicePage, type Route, type SetupPage, type Signal } from '../format/library';
+import { COMPUTER, isHost, hostWords, linkTo, type DevicePage, type Route, type SetupPage, type Signal } from '../format/library';
 import { speaksMidi } from '../devices/audio';
 import type { Driver } from '../devices/driver';
 import { anchorFor, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Anchor, type Jack } from '../devices/jacks';
@@ -129,8 +129,8 @@ export function usbWires(device: DevicePage, driver: Driver | undefined, modes: 
         to,
         signal: s.signal,
         via: 'usb',
-        out: from === COMPUTER ? there : here,
-        in: from === COMPUTER ? here : there,
+        out: isHost(from) ? there : here,
+        in: isHost(from) ? here : there,
         cable,
       });
     }
@@ -149,7 +149,7 @@ export function graphOf(
   driverOf: (id: string) => Driver | undefined,
   sides: Sides = () => undefined,
 ): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {
-  const names = [...new Set([...setup.devices, ...setup.routes.flatMap((r) => [r.from, r.to])])].filter((n) => n !== COMPUTER);
+  const names = [...new Set([...setup.devices, ...setup.routes.flatMap((r) => [r.from, r.to])])].filter((n) => !isHost(n));
   const nodes: Node[] = [];
   const wires: Wire[] = [];
   // the computer's own interfaces, by device page: their jacks as the soundcard declares them, without its USB
@@ -178,7 +178,7 @@ export function graphOf(
       computerJacks.push({ ...j, id, label: `${title} ${j.label.toLowerCase()}` });
     }
   }
-  nodes.push({ id: COMPUTER, title: 'This computer', driver: LOCAL_DRIVER, jacks: computerJacks, anchors: anchorsOf(computerJacks), modes: {}, ...(own.size ? { ports } : {}) });
+  nodes.push({ id: COMPUTER, title: hostWords(), driver: LOCAL_DRIVER, jacks: computerJacks, anchors: anchorsOf(computerJacks), modes: {}, ...(own.size ? { ports } : {}) });
   for (const name of names) {
     if (own.has(name)) continue;
     const device = pageOf(name);
@@ -204,7 +204,7 @@ export function graphOf(
       const a = anchorFor(anchorsOf(jacks), signal, direction, words);
       return { node: COMPUTER, port: n, ...(a ? { key: `${n}#${a.key}` } : {}) };
     }
-    const fits = n === COMPUTER ? anchorsOf(COMPUTER_JACKS) : anchors(n);
+    const fits = isHost(n) ? anchorsOf(COMPUTER_JACKS) : anchors(n);
     const a = anchorFor(fits, signal, direction, words);
     return { node: n, ...(a ? { key: a.key } : {}) };
   };
@@ -251,10 +251,10 @@ export const currentSetup = (online: readonly DevicePage[]): Pick<SetupPage, 'de
 /** Whether a wire's ends are plugged in: a USB wire by the device's ports, a cable by both devices being online. */
 export function present(wire: Wire, plugged: Plugged): boolean {
   // at one of the computer's own interfaces: that interface's side plugged in too
-  if (wire.port && !(wire.to === COMPUTER ? plugged.audioIn(wire.port) : plugged.audioOut(wire.port))) return false;
-  const device = wire.from === COMPUTER ? wire.to : wire.from;
-  if (wire.via === 'usb') return wire.signal === 'midi' ? plugged.midi(device) : wire.from === COMPUTER ? plugged.audioOut(device) : plugged.audioIn(device);
-  const online = (n: string) => n === COMPUTER || plugged.midi(n) || plugged.audioIn(n) || plugged.audioOut(n);
+  if (wire.port && !(isHost(wire.to) ? plugged.audioIn(wire.port) : plugged.audioOut(wire.port))) return false;
+  const device = isHost(wire.from) ? wire.to : wire.from;
+  if (wire.via === 'usb') return wire.signal === 'midi' ? plugged.midi(device) : isHost(wire.from) ? plugged.audioOut(device) : plugged.audioIn(device);
+  const online = (n: string) => isHost(n) || plugged.midi(n) || plugged.audioIn(n) || plugged.audioOut(n);
   return online(wire.from) && online(wire.to);
 }
 
@@ -274,17 +274,17 @@ export function listenPath(wires: readonly Wire[], wire: Wire, nodes: readonly N
   const through = (at: string, from: Wire, next: Wire): boolean => {
     const node = nodes.find((n) => n.id === at);
     const declared = node?.driver?.through !== undefined || !!node?.jacks.some((j) => j.modes.some((m) => m.through));
-    if (!node || !declared || !from.in || !next.out) return !(from.from === COMPUTER && from.via === 'usb' && next.via === 'usb');
+    if (!node || !declared || !from.in || !next.out) return !(isHost(from.from) && from.via === 'usb' && next.via === 'usb');
     return passes(node.driver?.through, node.jacks, node.modes, from.in, next.out);
   };
   if (wire.signal !== 'audio') return undefined;
-  const audio = wires.filter((w) => w.signal === 'audio' && w.from !== COMPUTER);
+  const audio = wires.filter((w) => w.signal === 'audio' && !isHost(w.from));
   const queue: Wire[][] = [[wire]];
   const seen = new Set<string>([wire.key]);
   while (queue.length) {
     const path = queue.shift()!;
     const last = path[path.length - 1]!;
-    if (last.to === COMPUTER) return path;
+    if (isHost(last.to)) return path;
     for (const next of audio) {
       if (next.from !== last.to || seen.has(next.key)) continue;
       if (!through(last.to, last, next)) continue;
@@ -353,7 +353,7 @@ export function setupFrontmatter(
   added: string,
   setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'controls'>,
 ): { [key: string]: YamlValue } {
-  const end = (n: string) => (n === COMPUTER ? COMPUTER : linkTo(n));
+  const end = (n: string) => (isHost(n) ? COMPUTER : linkTo(n));
   return {
     kind: 'setup',
     title,

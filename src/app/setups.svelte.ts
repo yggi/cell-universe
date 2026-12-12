@@ -5,7 +5,8 @@
 import {
   type Actor,
   clockPaths,
-  COMPUTER,
+  isHost,
+  endTitle,
   currentSetup,
   driverOf,
   graphOf,
@@ -90,7 +91,7 @@ class Setups {
   expected(): ReadonlySet<string> {
     const c = clocks.chosen;
     const patch = patchbay.chosen.flatMap((r) => [r.from, r.to]);
-    return new Set([...(this.loadedPage()?.devices ?? []), ...(c ? [c.leader, ...c.followers] : []), ...patch].filter((n) => n !== COMPUTER));
+    return new Set([...(this.loadedPage()?.devices ?? []), ...(c ? [c.leader, ...c.followers] : []), ...patch].filter((n) => !isHost(n)));
   }
 
   /** The loaded setup let go of, or another taken as loaded. */
@@ -126,7 +127,7 @@ class Setups {
   /** What `patchChanged` does to a setup's page's text, and says: the person's change and an agent's share it. */
   patchEdit(page: SetupPage, change: PatchChange): Edit {
     const names = change.devices ?? page.devices;
-    const gone = (n: string) => n !== COMPUTER && !names.includes(n);
+    const gone = (n: string) => !isHost(n) && !names.includes(n);
     const clock = change.clock ?? page.clock;
     const next = {
       devices: names,
@@ -163,7 +164,7 @@ class Setups {
 
   /** Where a setup's clock goes and what stands in its way (decision 080), each device's clock settings as its state knows them (decision 074), else as it leaves the factory. */
   clock(setup: SetupShape, graph: Graph) {
-    return clockPaths(setup.clock, graph, (node) => (node === COMPUTER ? undefined : states.of({ name: node })));
+    return clockPaths(setup.clock, graph, (node) => (isHost(node) ? undefined : states.of({ name: node })));
   }
 
   /** A setup's clock changed on its page, or (none) taken off, with an Undo (decision 080). */
@@ -176,7 +177,7 @@ class Setups {
   clockChanged(page: SetupPage, clock: SetupClock | undefined): Edit {
     const yaml = clock ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, clock }).clock : undefined;
     const say = clock
-      ? `${page.title} runs on ${clock.leader === COMPUTER ? 'this computer' : this.title(clock.leader)}'s clock${clock.followers.length ? `, ${clock.followers.map((f) => this.title(f)).join(', ')} following` : ''}.`
+      ? `${page.title} runs on ${this.title(clock.leader)}'s clock${clock.followers.length ? `, ${clock.followers.map((f) => this.title(f)).join(', ')} following` : ''}.`
       : `${page.title} names no clock.`;
     return { rule: (t) => withKey(t, 'clock', yaml), say };
   }
@@ -203,12 +204,12 @@ class Setups {
   }
 
   title(node: string): string {
-    return node === COMPUTER ? 'the computer' : (devices.pages().find((p) => p.name === node)?.title ?? node.split('/').pop()!);
+    return endTitle(node, (n) => devices.pages().find((p) => p.name === n)?.title, true);
   }
 
   /** Whether a wire can be checked here: a MIDI wire over USB by its driver's probe, an audio wire by listening where it ends. */
   checkable(wire: Wire, { wires, nodes }: Graph): boolean {
-    if (wire.signal === 'midi') return wire.via === 'usb' && !!driverOf(this.#page(wire.from === COMPUTER ? wire.to : wire.from)?.driver ?? '')?.probe;
+    if (wire.signal === 'midi') return wire.via === 'usb' && !!driverOf(this.#page(isHost(wire.from) ? wire.to : wire.from)?.driver ?? '')?.probe;
     const path = listenPath(wires, wire, nodes);
     return !!path && path.some((_, i) => !!this.#player(path, i));
   }
@@ -279,7 +280,7 @@ class Setups {
   }
 
   routesAdded(page: SetupPage, routes: readonly Route[]): Edit {
-    const ends = routes.flatMap((r) => [r.from, r.to]).filter((n) => n !== COMPUTER);
+    const ends = routes.flatMap((r) => [r.from, r.to]).filter((n) => !isHost(n));
     const next = { devices: [...new Set([...page.devices, ...ends])], routes: [...page.routes, ...routes] };
     const yaml = setupFrontmatter(page.title, '', next);
     const one = routes.length === 1 ? routes[0]! : undefined;
@@ -463,7 +464,7 @@ class Setups {
 
   /** A driver's round trip over USB MIDI: a reply needs both ways, so both wires take what it found. */
   async #probe(wire: Wire, wires: readonly Wire[]): Promise<void> {
-    const name = wire.from === COMPUTER ? wire.to : wire.from;
+    const name = isHost(wire.from) ? wire.to : wire.from;
     const page = this.#page(name);
     const driver = page && driverOf(page.driver);
     if (!page || !driver?.probe) throw new Error(`Nothing here can ask ${this.title(name)} for an answer over MIDI.`);
@@ -476,7 +477,7 @@ class Setups {
   /** Whether a source can be played: a device's documented note over MIDI, or the computer's tone to an interface's output. */
   #player(path: readonly Wire[], i: number, by: Actor = 'person'): (() => void) | undefined {
     const from = path[i]!.from;
-    if (from === COMPUTER) {
+    if (isHost(from)) {
       // played from the computer: by its own interface's output where the wire leaves one, else by the device's own USB audio
       const via = this.#page(path[i]!.port ?? path[i]!.to);
       const out = via && devices.audioFor(via)?.output;
@@ -505,7 +506,7 @@ class Setups {
     if (!input) throw new Error(`${at ? at.title : 'The interface'}'s input is not plugged in, or not named yet: allow an input in Record.`);
     // whether the first source answers MIDI, asked first, so a sound not heard can say whether it was played at all
     const first = path[0]!.from;
-    const firstPage = first === COMPUTER ? undefined : this.#page(first);
+    const firstPage = isHost(first) ? undefined : this.#page(first);
     if (firstPage && driverOf(firstPage.driver)?.probe && devices.foundFor(firstPage)) {
       const toIt = wires.find((w) => w.key === `midi:usb:computer>${first}`);
       if (toIt) await this.#probe(toIt, wires);
@@ -526,7 +527,7 @@ class Setups {
     }
     if (results.every((r) => r === undefined))
       throw new Error(`Nothing on the way to ${at!.title} can be played from here: play ${this.title(path[0]!.from)} by hand and mark the wire.`);
-    const answers = first === COMPUTER ? undefined : this.checks[`midi:usb:${first}>computer`]?.ok;
+    const answers = isHost(first) ? undefined : this.checks[`midi:usb:${first}>computer`]?.ok;
     const found = narrow(path, results, (n) => this.title(n), answers);
     for (const w of found.verified) if (results[0] === true || !this.checks[w.key]?.ok) this.#set([w], true, 'signal', found.sentence);
     if (found.failed) this.#set([found.failed], false, 'signal', found.sentence);

@@ -2,7 +2,7 @@
   // A ```setup block (decision 089): a setup's diagram, the current one (`current`, the default) or a saved one by its
   // page's name, with the saved setups beside Now to look at instead; its wires checked from here, its page a link. A
   // device chosen on it brings its actions, as its providers declare them, into the strip below, beside its page.
-  import { COMPUTER, stateOf, type SetupPage } from '../../core';
+  import { isHost, stateOf, type SetupPage } from '../../core';
   import Hairline from '../../ui/Hairline.svelte';
   import TabList from '../../ui/TabList.svelte';
   import ActionBar from '../ActionBar.svelte';
@@ -36,7 +36,7 @@
   }
   const isApp = $derived(!page || (!!setup.clock && JSON.stringify(setup.clock) === JSON.stringify(clocks.chosen)));
   let chosen = $state<string | null>(null);
-  const node = $derived(graph.nodes.find((n) => n.id === chosen && n.id !== COMPUTER));
+  const node = $derived(graph.nodes.find((n) => n.id === chosen && !isHost(n.id)));
   const device = $derived(node?.device);
   // the tabs: now, and the saved setups, so many as fit a line
   const tabs = $derived([{ name: null as string | null, title: 'Now' }, ...saved.slice(0, 4).map((p) => ({ name: p.name as string | null, title: p.title }))]);

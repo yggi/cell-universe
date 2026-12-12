@@ -2,7 +2,7 @@
   // The MIDI tab's overview (decision 096): a row for each device on MIDI, drawn as its icon, and a column each for its
   // clock, its run, the channels it is heard and spoken on, its notes and its last control change, each in (what
   // it sends) and out (what this app sends it), lit as it passes and fading as it ages. It only listens.
-  import { addressOf, COMPUTER, noteName, positionText, type DevicePage, type Found, type WayTally } from '../../core';
+  import { addressOf, hostLeads, endTitle, noteName, positionText, type DevicePage, type Found, type WayTally } from '../../core';
   import { clocks } from '../clock.svelte';
   import { patchbay } from '../patch.svelte';
   import { pitchHex } from '@yggi/cell-ui/dsp';
@@ -50,7 +50,7 @@
     if (!index) names.set(page.name, (index = controlsOf(page).index));
     return index.controls.get(addressOf({ channel: cc.channel, kind: 'cc', number: cc.number }))?.name;
   }
-  const titleOf = (name: string) => (name === COMPUTER ? 'this computer' : (session.library?.pages.get(name)?.title ?? name.split('/').pop() ?? name));
+  const titleOf = (name: string) => endTitle(name, (n) => session.library?.pages.get(n)?.title, true);
   interface Part {
     readonly words: string;
     readonly tone: 'normal' | 'quiet' | 'look' | 'warn';
@@ -71,7 +71,7 @@
           ? { words: 'leads', tone: 'normal', title: 'It leads the app’s clock, and its clock is heard' }
           : { words: 'leads', tone: 'look', title: 'It leads the app’s clock, and no clock is heard from it: let it send one' },
       );
-    else if (c?.leader === COMPUTER && c.followers.includes(page.name)) {
+    else if (hostLeads(c) && c.followers.includes(page.name)) {
       const runs = clocks.runs();
       out.push(
         !runs
