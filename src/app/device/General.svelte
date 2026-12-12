@@ -1,0 +1,78 @@
+<script lang="ts">
+  // A device's Edit › General (decision 147): how it relates to setups (the one the app runs on first, then the others
+  // that hold it), how it was last probed and checked, then what is on it and for it (decision 087's sides, folded in
+  // here from their own parts): its history, what it holds, its documents, presets and the pages made for it. A sampler's
+  // samples stand on Edit › Samples instead.
+  import { isDevicePreset, type DevicePage, type SetupPage } from '../../core';
+  import Blocks from '../Blocks.svelte';
+  import { deviceProbe } from '../device-probe.svelte';
+  import { hrefOf, pageHref, tierHref } from '../route.svelte';
+  import { session } from '../session.svelte';
+  import { setups } from '../setups.svelte';
+  import Section from '../../ui/Section.svelte';
+  import Dot from '../../ui/Dot.svelte';
+  import { SAMPLE_BLOCKS, hasSamplesPage } from './tiers';
+
+  let { page }: { page: DevicePage } = $props();
+  const subject = $derived({ type: 'page' as const, page });
+  const loaded = $derived(setups.loaded);
+  const holding = $derived(
+    [...(session.library?.pages.values() ?? [])]
+      .filter((p): p is SetupPage => p.kind === 'setup' && (p as SetupPage).devices.includes(page.name))
+      .sort((a, b) => Number(b.name === loaded) - Number(a.name === loaded) || a.title.localeCompare(b.title)),
+  );
+  const presets = $derived([...(session.library?.pages.values() ?? [])].filter((p) => isDevicePreset(p, page.driver)).length);
+  const kept = $derived(deviceProbe.kept(page));
+  const skip = $derived(hasSamplesPage(page) ? SAMPLE_BLOCKS : []);
+</script>
+
+<div class="general">
+  <div class="row">
+    <Section title="Setups" count={holding.length} level={3}>
+      {#each holding as s (s.name)}
+        <p class="line">
+          <Dot tone={s.name === loaded ? 'live' : 'off'} /><a href={pageHref(s)}>{s.title}</a>
+          <span class="soft">{s.name === loaded ? 'the app runs on it' : `${s.devices.length} devices`} · {s.routes.length} routes</span>
+        </p>
+      {:else}
+        <p class="soft">In no setup yet. <a href={hrefOf('setups')}>Setups</a></p>
+      {/each}
+    </Section>
+    <Section title="Checks" level={3}>
+      <p class="line">
+        <Dot tone={kept ? 'ok' : 'off'} />
+        {#if kept}Probed {kept.at.slice(0, 16).replace('T', ' ')}{:else}Not probed yet{/if}
+        <a href={tierHref(page, 'manage/probe')}>Probe</a>
+        <a href={hrefOf('checks')}>Checks</a>
+      </p>
+      {#if presets}<p class="line soft">{presets} {presets === 1 ? 'preset' : 'presets'} of its knobs kept (below, For it).</p>{/if}
+    </Section>
+  </div>
+  <Blocks {subject} side="on" {skip} panels />
+  <Blocks {subject} side="for" {skip} panels />
+</div>
+
+<style>
+  .general {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    overflow: auto;
+    min-height: 0;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem 1.4rem;
+  }
+  .line {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0.3rem 0;
+    flex-wrap: wrap;
+  }
+  .soft {
+    color: var(--soft);
+  }
+</style>

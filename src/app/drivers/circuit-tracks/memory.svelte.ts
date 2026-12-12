@@ -153,6 +153,9 @@ class CircuitMemory {
    * Both synths read on their own, without asking, where either isn't known yet (a read, decision 013): once a visit
    * for each device, so a patch's page knows at once which synth plays what, and a load needs no read of its own first.
    */
+  /** The time of each device's read last taken, by its page. */
+  #taken = new Map<string, string>();
+
   look(page: DevicePage): void {
     const m = this.of(page);
     if (this.#looked.has(page.name) || m.busy || m.synths.every((s) => s.body)) return;
@@ -162,6 +165,9 @@ class CircuitMemory {
 
   /** What a read of the device (its Read action) found, taken in. */
   take(page: DevicePage, held: readonly { readonly slot: string; readonly bytes: Uint8Array }[], at: string): void {
+    // a read is taken once: its view drawn again later (another tab) must not undo a load made since
+    if (this.#taken.get(page.name) === at) return;
+    this.#taken.set(page.name, at);
     for (const synth of [0, 1] as const) {
       const h = held.find((x) => x.slot === `synth-${synth + 1}`);
       const patch = h && readPatchSysex(h.bytes);

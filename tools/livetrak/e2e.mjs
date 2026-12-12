@@ -68,7 +68,7 @@ try {
   expect(fader === '100', `CH 1's fader at 100: ${fader}`);
   await shot(page, '2-heard');
 
-  step('what it was heard set to kept as its history once it has stayed still 30 s, read on its On it (decisions 087 and 091)');
+  step('what it was heard set to kept as its history once it has stayed still 30 s, read in Edit › General (decisions 087, 091 and 147)');
   await page.waitForTimeout(31500);
   const kept = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('snapshots');
@@ -77,7 +77,7 @@ try {
     return out;
   });
   expect(kept.length === 1 && /\nparameters:/.test(kept[0]), `one snapshot with its parameters: ${kept.length}`);
-  await page.getByRole('link', { name: 'On it' }).first().click();
+  await page.getByRole('link', { name: 'Edit', exact: true }).first().click();
   await page.getByText(/Began with 0 slots and 4 parameters known/).waitFor({ timeout: 5000 });
   await shot(page, '2b-history');
   // its Control part opens on its first tool, the mixer (decision 130)

@@ -1,7 +1,8 @@
 // The Circuit Tracks' face and working memory end to end (decision 045), run by hand, not by verify: it needs Chromium and
 // takes about 20 s. Web MIDI is stubbed with the driver's model on "Circuit Tracks MIDI" (decision 112): a patch per synth,
 // the Current Patch Dump Request answered and Replace Current Patch taken (Programmer's Reference Guide v3, pp. 13–14),
-// and a track chosen on it said as NC Editor's script reads (F0 00 20 29 01 64 04 03 <track> F7). The device is added as a page;
+// a track chosen on it said as NC Editor's script reads (F0 00 20 29 01 64 04 03 <track> F7), and its loaded pack's
+// samples served over the file protocol as Circuit Hacks reads it. The device is added as a page;
 // its face, its synths and the patch editor are checked; a track chosen on the device is followed; a patch is loaded.
 // SHOTS=<dir> keeps pictures.
 //   node tools/circuit-tracks/e2e.mjs            (starts Vite on a free port, and stops it)
@@ -53,9 +54,39 @@ try {
   const dumps = await page.evaluate(() => window.__sent.filter((b) => b[6] === 64).length);
   if (dumps < 2) fail.push(`expected both synths read, ${dumps} dump requests`);
 
+  step("its samples, shared with every sampler (decision 047): the loaded pack's listed, then pulled, in one file session each, opened and closed");
+  {
+    await at('edit/samples');
+    const files = () => window.__sent.filter((b) => b[6] === 3).map((b) => b[7]);
+    await page
+      .getByRole('button', { name: 'More' })
+      .first()
+      .click()
+      .catch(() => {});
+    await page
+      .getByRole('menuitem', { name: /List samples only/ })
+      .or(page.getByRole('button', { name: /List samples only/ }))
+      .first()
+      .click();
+    await page.getByText('Hat', { exact: true }).first().waitFor({ timeout: 15000 });
+    await page.waitForFunction(() => window.__sent.some((b) => b[6] === 3 && b[7] === 0x41), null, { timeout: 15000 });
+    const listed = await page.evaluate(files);
+    if (listed.filter((c) => c === 0x40).length !== 1 || listed[listed.length - 1] !== 0x41) fail.push(`listing: one session opened and closed, saw ${JSON.stringify(listed)}`);
+    if (listed.includes(0x01)) fail.push('listing read a file');
+    await page.getByRole('button', { name: 'Pull samples' }).first().click();
+    await page.getByRole('link', { name: 'Kick' }).first().waitFor({ timeout: 15000 });
+    await page.waitForFunction((n) => window.__sent.filter((b) => b[6] === 3 && b[7] === 0x41).length > n, 1, { timeout: 15000 });
+    const pulled = (await page.evaluate(files)).slice(listed.length);
+    if (pulled.filter((c) => c === 0x01).length !== 2) fail.push(`both samples read once, saw ${JSON.stringify(pulled)}`);
+    if (pulled.filter((c) => c === 0x40).length !== 1 || pulled[pulled.length - 1] !== 0x41) fail.push(`pulling: one session opened and closed, saw ${JSON.stringify(pulled)}`);
+    await shot(page, '3a-samples');
+    await at('control/ct-face');
+    await page.waitForTimeout(500);
+  }
+
   step('one row of parts, the tiers as icons, the open tier its tools; the face full screen, nothing scrolled; the page not zoomed (decision 134)');
   {
-    const row = page.getByRole('navigation', { name: 'Its parts' });
+    const row = page.getByRole('navigation', { name: 'Its tiers' });
     // a tier drawn as its icon, named by its label (decision 135)
     const tabs = await row.getByRole('link').evaluateAll((as) => as.map((a) => (a.getAttribute('aria-label') ?? a.textContent ?? '').trim()));
     for (const want of ['Overview', 'Use', 'Remote', 'Patches', 'Edit', 'Manage']) if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);

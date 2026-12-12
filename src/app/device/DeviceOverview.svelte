@@ -5,7 +5,7 @@
   // it elsewhere (its clock in the setups, what this computer hears in Checks). Then a line of its last change and its
   // parts counted, each a link, in place of decision 091's tiles.
   import { changeWords, documentOf, driverOf, historyOf, ROLE_WORDS, snapshotsOf, type DevicePage, type Role } from '../../core';
-  import { activitiesHere, DO_GROUPS, partOfActivity, type Activity } from '../contrib';
+  import { activitiesHere, DO_GROUPS, tierOfActivity, type Activity } from '../contrib';
   import { deviceProbe } from '../device-probe.svelte';
   import { devices } from '../devices.svelte';
   import Act from '../../ui/Act.svelte';
@@ -13,7 +13,7 @@
   import Facts, { type Fact } from '../../ui/Facts.svelte';
   import { ICONS, type IconName } from '../icons';
   import { groupsOf } from '../relations.svelte';
-  import { hrefOf, partHref } from '../route.svelte';
+  import { hrefOf, tierHref } from '../route.svelte';
   import { session } from '../session.svelte';
 
   let { page }: { page: DevicePage } = $props();
@@ -30,14 +30,11 @@
   const when = (t: string) => t.slice(0, 16).replace('T', ' ');
 
   /** Where the app does a role's work past this page (decision 130), each a quick action where its providers declare too few. */
-  const ELSEWHERE: Partial<Record<Role, readonly { label: string; icon: IconName; href: string; group: 'control' | 'edit' | 'manage' }[]>> = {
-    sequencer: [{ label: 'Its clock in a setup', icon: 'clock', href: hrefOf('setups'), group: 'control' }],
+  const ELSEWHERE = $derived<Partial<Record<Role, readonly { label: string; icon: IconName; href: string; group: 'control' | 'edit' | 'manage' }[]>>>({
     interface: [{ label: 'What this computer hears', icon: 'speaker', href: hrefOf('checks'), group: 'manage' }],
     recorder: [{ label: 'Import from its card', icon: 'import', href: hrefOf('import'), group: 'edit' }],
-    mixer: [{ label: 'Its routing in a setup', icon: 'plug', href: hrefOf('setups'), group: 'control' }],
-    effect: [{ label: 'Probe it', icon: 'check', href: hrefOf('probe'), group: 'manage' }],
-    control: [{ label: 'MIDI log', icon: 'log', href: hrefOf('midi'), group: 'manage' }],
-  };
+    effect: [{ label: 'Probe it', icon: 'check', href: tierHref(page, 'manage/probe'), group: 'manage' }],
+  });
   const rank = (g: string) => DO_GROUPS.findIndex((x) => x.id === g);
   type Quick = { id: string; label: string; icon?: IconName; group: string; activity?: Activity; href?: string };
   function quick(role: Role): Quick[] {
@@ -63,8 +60,8 @@
           ? `unchanged since ${when(spans.at(-1)!.from)}`
           : 'no history yet',
     },
-    { text: `On it ${holding?.placements.length ?? 0}`, href: partHref(page, 'on') },
-    { text: `For it ${forIt.length - kept}`, href: partHref(page, 'for') },
+    { text: `On it ${holding?.placements.length ?? 0}`, href: tierHref(page, 'edit/general') },
+    { text: `For it ${forIt.length - kept}`, href: tierHref(page, 'edit/general') },
     ...(docs.length ? [{ text: `${kept} of ${docs.length} documents kept` }] : []),
   ]);
 </script>
@@ -88,7 +85,7 @@
               label={q.label}
               glyph={q.icon && ICONS[q.icon]}
               tag={label(q.group)}
-              href={q.activity ? partHref(page, `${partOfActivity(q.activity)}/${q.activity.id}`) : q.href}
+              href={q.activity ? tierHref(page, `${tierOfActivity(q.activity)}/${q.activity.id}`) : q.href}
             />
           {/if}
         {:else}

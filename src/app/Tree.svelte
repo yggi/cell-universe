@@ -2,7 +2,7 @@
   import { typing } from '../ui/typing';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
-  import { activitiesHere, dropOn, holdingScreens, PART_LABELS, partOfActivity, partsHere, takesHere, type DoGroup, type Subject } from './contrib';
+  import { activitiesHere, dropOn, holdingScreens, TIER_LABELS, tierOfActivity, tiersHere, takesHere, type DoGroup, type Subject } from './contrib';
   import { selection } from './selection.svelte';
   // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
@@ -132,49 +132,39 @@
       return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
     };
     /**
-     * A device's parts, each a page of its own under it (decisions 091 and 130): Control, each of its tools; On it, what it
-     * holds as last read (the library's pages kept for its slots, in their order) and its history; For it, the pages made
-     * or kept for it; Manage, each thing there that has a page. Each part is there while its side is, even with nothing under it. Each a branch of its own, so the person always finds them where they are.
+     * A device's tiers, each a branch under it (decisions 091, 130 and 147): Use, Edit and Manage, each sub-page a row;
+     * Edit's General holds what is on it as last read (the library's pages kept for its slots, in their order) and the
+     * pages made or kept for it. Each tier is there while something is done in it, so the person always finds them.
      */
     const deviceKids = (p: LibraryPage, id: string, within: ReadonlySet<string>): Node[] => {
       const groups = heldGroups(p);
       const forIt = [...(groups.find((g) => g.key === 'for')?.pages ?? [])].sort(byTitle);
       const node = (x: LibraryPage, at: string) => pageNode(x, at, ownerOf(x)?.name === p.name, true, 1, within);
       const kids = (list: readonly LibraryPage[], at: string) => list.map((x) => node(x, at)).filter((x): x is Node => !!x);
-      const out: Node[] = [];
       const held = p.kind === 'device' ? devices.onIt(p).flatMap((x) => (x.page && !within.has(x.page.name) ? [x.page] : [])) : [];
-      const sides = partsHere({ type: 'page', page: p });
-      const part = (side: string, label: string, count: number, children: Node[]): Node => ({
-        id: `${id}/${side}`,
-        label,
-        data: { t: 'part', page: p, part: side, label, count },
-        ...(children.length ? { children } : {}),
-      });
       const done = activitiesHere({ type: 'page', page: p });
-      // what is done there, each thing with a page of its own (decisions 130 and 134): a tool of Control or Edit, a page under Manage
-      const things = (where: DoGroup) => {
-        const here = done.filter((a) => partOfActivity(a) === where);
+      const tier = (where: DoGroup): Node => {
+        const here = done.filter((a) => tierOfActivity(a) === where);
         const nodes = here
           .filter((a) => a.block)
-          .map((a): Node => ({
-            id: `${id}/${where}/${a.id}`,
-            label: a.label,
-            data: { t: 'part', page: p, part: `${where}/${a.id}`, label: a.label, ...(a.icon ? { icon: a.icon } : {}) },
-          }));
-        return part(where, PART_LABELS[where], here.length, nodes);
+          .map((a): Node => {
+            const at = `${id}/${where}/${a.id}`;
+            const under = a.id === 'general' ? [...kids(held, `${at}/on`), ...kids(forIt, `${at}/for`)] : [];
+            return {
+              id: at,
+              label: a.label,
+              data: { t: 'part', page: p, part: `${where}/${a.id}`, label: a.label, ...(a.icon ? { icon: a.icon } : {}) },
+              ...(under.length ? { children: under } : {}),
+            };
+          });
+        return {
+          id: `${id}/${where}`,
+          label: TIER_LABELS[where],
+          data: { t: 'part', page: p, part: where, label: TIER_LABELS[where], count: here.length },
+          ...(nodes.length ? { children: nodes } : {}),
+        };
       };
-      const slots = p.kind === 'device' ? devices.onIt(p).length : 0;
-      // what is on it and for it are what Edit works on, so under Edit when it is there (decision 135), else beside it
-      const worked: Node[] = [];
-      if (sides.includes('on')) worked.push(part('on', 'On it', slots, kids(held, `${id}/on`)));
-      if (sides.includes('for')) worked.push(part('for', 'For it', forIt.length, kids(forIt, `${id}/for`)));
-      if (sides.includes('control')) out.push(things('control'));
-      if (sides.includes('edit')) {
-        const edit = things('edit');
-        out.push({ ...edit, children: [...(edit.children ?? []), ...worked] });
-      } else out.push(...worked);
-      if (sides.includes('manage')) out.push(things('manage'));
-      return out;
+      return tiersHere({ type: 'page', page: p }).map(tier);
     };
     /** A remote repository's pages (decision 040): its crates and bundles, each with its pages; pruned to what matches. */
     const remoteKids = (p: LibraryPage, id: string): Node[] => {
@@ -348,8 +338,8 @@
       return null;
     }
     if (!route.page) return null;
-    if (route.part) {
-      for (const n of nodes.values()) if (n.data.t === 'part' && n.data.page.name === route.page && n.data.part === route.part) return n.id;
+    if (route.tier) {
+      for (const n of nodes.values()) if (n.data.t === 'part' && n.data.page.name === route.page && n.data.part === route.tier) return n.id;
     }
     const c = chosen && nodes.get(chosen);
     if (c && c.data.t === 'page' && c.data.page.name === route.page) return c.id;

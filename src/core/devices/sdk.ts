@@ -42,4 +42,4 @@ export { pageHash, slug, type LibraryFile, type Sha256 } from '../format/names';
 export type { YamlValue } from '../format/yaml';
 export type { NamedControl } from '../midi/controls';
 export type { TrackSpec } from '../audio/tracks';
-export { decodeWav } from '../wav';
+export { decodeWav, readWavInfo } from '../wav';

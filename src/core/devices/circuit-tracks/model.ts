@@ -10,12 +10,72 @@ import { parameterModel, type DeviceModel, type Driver } from '../sdk';
 import { initialPatch, patchFollower, renamedPatch, withField } from './editor';
 import { CIRCUIT_DRUM_NOTES } from './face';
 import { TRACK_ORDER } from './sysex';
+import { crc32, fileMessage, nibbles, pack7 } from './files';
 
 const REFERENCE = "Novation, Circuit Tracks Programmer's Reference Guide v3";
 const USER_GUIDE = 'Novation, Circuit Tracks User Guide v3';
 const PORT = '"Circuit Tracks MIDI" on macOS, in namirsab/circuit-tracks-tools midi-monitor/sysexprojectsend.mmon @ f064cee';
 
 const fromTracks = (b: ArrayLike<number>) => NOVATION.every((x, i) => b[i] === x);
+const HACKS = 'Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html @ a8be982, its reading of the stock firmware';
+
+/** A sample in the model's loaded pack: its file's name on the card (`07_Kick.wav`) and its bytes. */
+export interface ModelSample {
+  readonly file: string;
+  readonly bytes: Uint8Array;
+}
+
+/** What the model's file session did that the device would be hurt by: `40` with one open, `41` with none. */
+export interface FileSessionLog {
+  open: boolean;
+  opened: number;
+  misuse: string[];
+}
+
+/**
+ * The file protocol as Circuit Hacks reads the stock firmware (`files.ts`), over a pack of samples: a session, the packs
+ * and a pack's samples listed, a file's size and CRC-32, a file read in packets of 8,192 bytes. A list or a read with no
+ * session open is refused with code 1, an assumption: Circuit Hacks says only that a closed session ignores `0B 01`.
+ */
+function fileModel(pack: number, packName: string, samples: ReadonlyMap<number, ModelSample>, log: FileSessionLog) {
+  const ok = () => fileMessage(0x04, ...nibbles(0));
+  const refused = (code: number) => fileMessage(0x05, ...nibbles(0), 0, 0, 0, code);
+  return (b: ArrayLike<number>): (readonly number[])[] => {
+    const cmd = b[7];
+    if (cmd === 0x0b && b[8] === 1) return log.open ? [[...ok()]] : [];
+    if (cmd === 0x40) {
+      if (log.open) log.misuse.push('40 with a session open');
+      log.open = true;
+      log.opened++;
+      return [[...ok()]];
+    }
+    if (cmd === 0x41) {
+      if (!log.open) log.misuse.push('41 with no session open');
+      log.open = false;
+      return [[...ok()]];
+    }
+    if (!log.open) return [[...refused(1)]];
+    // a read names its file after a number of 8 nibbles, the others at once
+    const [type, p, slot] = cmd === 0x01 ? [b[16]!, b[17]!, b[18]!] : [b[8]!, b[9]!, b[10]!];
+    const text = (t: string) => [...t].map((c) => c.charCodeAt(0) & 0x7f);
+    if (cmd === 0x0b && type === 2) return [[...fileMessage(0x0b, 2, 1)], [...fileMessage(0x0c, 2, pack, ...text(packName))]];
+    if (cmd === 0x0b) {
+      const here = type === 5 && p === pack ? [...samples.entries()] : [];
+      return [[...fileMessage(0x0b, type, p, here.length & 127, here.length >> 7)], ...here.map(([n, s]) => [...fileMessage(0x0c, type, p, n, ...text(s.file))])];
+    }
+    const file = type === 5 && p === pack ? samples.get(slot) : undefined;
+    if (cmd === 0x0a || cmd === 0x0d) return file ? [[...fileMessage(cmd, type, p, slot, ...nibbles(cmd === 0x0a ? file.bytes.length : crc32(file.bytes)))]] : [[...refused(6)]];
+    if (cmd === 0x01 && b[19] === 0x02) {
+      if (!file) return [[...fileMessage(0x06, ...nibbles(0), type, p, slot)]];
+      const out = [[...fileMessage(0x01, ...nibbles(0), type, p, slot, 0x02, ...nibbles(file.bytes.length))]];
+      const n = Math.ceil(file.bytes.length / 0x2000);
+      for (let k = 0; k < n; k++) out.push([...fileMessage(0x02, ...nibbles(k + 1), type, p, slot, ...pack7(file.bytes.subarray(k * 0x2000, (k + 1) * 0x2000)))]);
+      out.push([...fileMessage(0x03, ...nibbles(n + 1), type, p, slot, ...nibbles(crc32(file.bytes)))]);
+      return out;
+    }
+    return [[...refused(2)]];
+  };
+}
 
 /** Its model, each synth holding `patches[i]`, else a patch of the guide's defaults named `patchNames[i]`. */
 export function circuitTracksModel(driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel {
@@ -23,7 +83,16 @@ export function circuitTracksModel(driver: Driver, options: Readonly<Record<stri
   const given = (options.patches as readonly Uint8Array[] | undefined) ?? [];
   const held = [0, 1].map((i) => given[i] ?? (names[i] ? renamedPatch(initialPatch(), names[i]!) : initialPatch()));
   const followers = [patchFollower(), patchFollower()];
+  // its loaded pack (decision 047): `pack` its number, `samples` its sample files by slot 0–63
+  const pack = typeof options.pack === 'number' ? options.pack : 0;
+  // (bytes as an array too, as an end-to-end run hands them over JSON)
+  const givenSamples = (options.samples as Readonly<Record<string, { file: string; bytes: ArrayLike<number> }>> | undefined) ?? {};
+  const samples = new Map(Object.entries(givenSamples).map(([k, v]) => [Number(k), { file: v.file, bytes: Uint8Array.from(v.bytes) }]));
+  const sessions = (options.fileSession as FileSessionLog | undefined) ?? { open: false, opened: 0, misuse: [] };
+  const files = fileModel(pack, typeof options.packName === 'string' ? options.packName : `Pack ${pack + 1}`, samples, sessions);
   const receive = (b: ArrayLike<number>): (readonly number[])[] | null => {
+    if (fromTracks(b) && b[6] === 0x03) return files(b);
+    if (fromTracks(b) && b[6] === 0x49) return [[...NOVATION, 0x09, 0, 1, 2, 3, 9, ...new Array(10).fill(0), pack, 0xf7]];
     if (fromTracks(b)) {
       const synth = b[7];
       if (synth !== 0 && synth !== 1) return [];
@@ -49,12 +118,15 @@ export function circuitTracksModel(driver: Driver, options: Readonly<Record<stri
       { what: 'A program change on a synth recalls its patch, a drum or project parameter is set by its CC', seen: `${REFERENCE}, pp. 9–11 (decision 074)` },
       { what: 'A track chosen on its face says F0 00 20 29 01 64 04 03 <track> F7', seen: "NC Editor's TouchOSC script, read 2026-12-06; heard, not documented" },
       { what: "Notes on the synths' channels, and the drums' four keys on theirs, sound on its outputs and headphones", seen: `${USER_GUIDE}, pp. 19 and 103` },
+      { what: "Answers F0 00 20 29 01 64 49 F7 with its tracks' channels and, last, the loaded pack", seen: HACKS },
+      { what: "A file session opened and closed; the packs and the loaded pack's samples listed, each file's size and CRC-32 given and read in packets", seen: HACKS },
     ],
     unmodelled: [
       'what a recalled patch slot holds: its patch is unknown until dumped again',
       'its clock in and out, and its sequencer',
       'its MIDI tracks, MIDI In and Thru',
-      'its packs, projects and samples on the card',
+      "its projects and patch banks on the card, and every pack's samples but the loaded one's",
+      'a file session stopping its transport and locking its panel',
     ],
     sounds: [
       { parts: ['synth1', 'synth2'], jacks: ['outputs', 'headphones'], seen: `${USER_GUIDE}, pp. 19 and 103` },

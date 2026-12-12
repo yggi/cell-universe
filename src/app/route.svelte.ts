@@ -33,10 +33,10 @@ class Route {
   view = $state<View>('overview');
   page = $state<string | null>(null);
   /**
-   * A part of the open page (decision 091): a device's side, `on`, `for` or `do`, or something done with it, `do/<id>`;
-   * written after the page's name as `~on`, `~do/remote`.
+   * A tier of the open page and its sub-page (decisions 091 and 147): a device's `control`, `edit` or `manage`, or a
+   * sub-page of one, `edit/midi`; written after the page's name as `~edit`, `~control/remote`.
    */
-  part = $state<string | null>(null);
+  tier = $state<string | null>(null);
   /** The pages opened last, the latest first, for the palette (decision 023). */
   recent = $state<readonly string[]>([]);
 
@@ -59,23 +59,23 @@ class Route {
     const cut = rest.findIndex((x) => x.startsWith('~'));
     const name = cut < 0 ? rest : rest.slice(0, cut);
     this.page = name.length ? name.join('/') : null;
-    this.part = cut < 0 ? null : [rest[cut]!.slice(1), ...rest.slice(cut + 1)].join('/') || null;
+    this.tier = cut < 0 ? null : [rest[cut]!.slice(1), ...rest.slice(cut + 1)].join('/') || null;
     if (this.page && this.view !== 'tags' && this.view !== 'folders') this.recent = [this.page, ...this.recent.filter((p) => p !== this.page)].slice(0, 8);
   }
 
-  go(view: View, page: string | null = null, part: string | null = null): void {
-    location.hash = hrefOf(view, page, part).slice(1);
+  go(view: View, page: string | null = null, tier: string | null = null): void {
+    location.hash = hrefOf(view, page, tier).slice(1);
   }
 }
 
 export const route = new Route();
 
 /** The address of a view, and of a page (or a tag) in it: each segment of the name encoded, its `/` kept. */
-export const hrefOf = (view: View, page?: string | null, part?: string | null): string =>
-  `#/${view}${page ? `/${page.split('/').map(encodeURIComponent).join('/')}` : ''}${page && part ? `/~${part.split('/').map(encodeURIComponent).join('/')}` : ''}`;
+export const hrefOf = (view: View, page?: string | null, tier?: string | null): string =>
+  `#/${view}${page ? `/${page.split('/').map(encodeURIComponent).join('/')}` : ''}${page && tier ? `/~${tier.split('/').map(encodeURIComponent).join('/')}` : ''}`;
 
-/** The address of a part of a page (decision 091): a device's side or what is done with it. */
-export const partHref = (p: { readonly kind: string; readonly name: string }, part: string): string => hrefOf(viewOf(p.kind), p.name, part);
+/** The address of a tier of a page or a sub-page of it (decisions 091 and 147). */
+export const tierHref = (p: { readonly kind: string; readonly name: string }, tier: string): string => hrefOf(viewOf(p.kind), p.name, tier);
 
 /** The address of a page, in the view of its kind. */
 export const pageHref = (p: { readonly kind: string; readonly name: string }): string => hrefOf(viewOf(p.kind), p.name);
