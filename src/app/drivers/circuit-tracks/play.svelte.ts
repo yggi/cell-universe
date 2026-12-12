@@ -1,6 +1,7 @@
 // A Circuit Tracks patch played from its page (decision 123): the device plugged in, the patch in one of its synths'
-// working memory, notes allowed; each fix the page's own (MIDI connected, the synths read, the patch loaded as its Load
-// into Synth does, notes allowed this visit), and once they hold, keys on the synth that holds it, on that synth's channel,
+// working memory, notes allowed; what its synths play read on its own as the page opens, without a question (a read);
+// each fix the page's own (MIDI connected, the synths read, the patch loaded as its Load into Synth does, notes allowed
+// this visit), and once they hold, keys on the synth that holds it, on that synth's channel,
 // and that synth as the voice their auto-play performs on (decision 125).
 import { FIX_ALLOW, FIX_CONNECT, FIX_READ, loadOf, loadableReadiness, patchOf, type ItemPage } from '../../../core';
 import type { Playable } from '../../contrib/types';
@@ -25,6 +26,8 @@ const nameOf = (body: Uint8Array | null) => {
 export function patchPlayable(page: ItemPage, body: () => Promise<Uint8Array | null>): Playable {
   const device = onlineCircuits()[0];
   const synths = device ? memory.of(device).synths : undefined;
+  // what its synths play, read without asking (a read changes nothing): once a visit, after this is drawn
+  if (device && synths?.some((s) => !s.body)) queueMicrotask(() => memory.look(device));
   const channels = device ? channelsFor(device) : {};
   const parts = ([0, 1] as const).map((i) => {
     const s = synths?.[i];

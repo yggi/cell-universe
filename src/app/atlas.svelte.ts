@@ -82,8 +82,8 @@ export function shapeOf(a: Arrangement, rows: number): Shape {
   let s = shapes.get(key);
   if (!s) {
     if (a.kind === 'album') s = { kind: 'rows', count: Math.max(1, rows), across: a.across };
-    else if (a.kind === 'pads') {
-      const g = PAD_GRIDS[a.device];
+    else if (a.kind === 'pads' && PAD_GRIDS[a.device]) {
+      const g = PAD_GRIDS[a.device]!;
       s = { kind: 'grid', columns: g.columns, rows: g.rows, gapsAfterColumns: g.gapsAfterColumns, gapsAfterRows: g.gapsAfterRows, ...(g.word ? { word: g.word } : {}) };
     } else s = { kind: 'scatter' };
     shapes.set(key, s);

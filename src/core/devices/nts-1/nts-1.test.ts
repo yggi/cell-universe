@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { firmwareKnown, switchOn, pulseRate, messageImpact, NTS_1_CONTROL, NTS_1_MK2_DRIVER, NTS_1_PARAMETERS, ntsRelease, updateFor, type Link } from '../index';
+import { isLive, modelLink, modelOf } from '../index';
+import { decode7, encode7, readProgram } from './program';
 import { follow } from '../state';
 
 describe('the NTS-1 digital kit mkII from Korg’s MIDI implementation 1.00 (cell-universe#107)', () => {
@@ -42,7 +44,11 @@ describe('the NTS-1 digital kit mkII from Korg’s MIDI implementation 1.00 (cel
     const sent: number[][] = [];
     const link: Link = { send: (b) => sent.push([...b]), request: async (b) => (sent.push([...b]), reply), pause: async () => {} };
     const state = await NTS_1_MK2_DRIVER.read!(link);
-    expect(sent).toEqual([[0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7]]);
+    // the inquiry, then its current program's dump request on its default channel 1 (1-4 (1))
+    expect(sent).toEqual([
+      [0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7],
+      [0xf0, 0x42, 0x30, 0x00, 0x01, 0x73, 0x10, 0xf7],
+    ]);
     expect(state.firmware).toBe('korg-nts-1-mk2@1.3');
     expect(state.facts.find((f) => f.label === 'Product')?.value).toBe('NTS-1 digital kit mkII');
     const known = firmwareKnown(NTS_1_MK2_DRIVER, {}, state.firmware)!;
@@ -58,5 +64,45 @@ describe('the NTS-1 digital kit mkII from Korg’s MIDI implementation 1.00 (cel
     expect(switchOn(clock.takes!.when, parameters, undefined)).toBe(true);
     expect(switchOn(clock.takes!.when, parameters, { values: { 'clock-source': { value: 0, how: 'sent', at: 't' } } })).toBe(false);
     expect(clock.pulses!.map((p) => pulseRate(p.rate, parameters, undefined))).toEqual([undefined, undefined]);
+  });
+});
+
+describe('the NTS-1 mkII’s current program, read (MIDI implementation 1.00, 1-4 and TABLE 2)', () => {
+  const unit = (options?: Record<string, unknown>) => modelLink(modelOf(NTS_1_MK2_DRIVER, options)!);
+
+  it('round-trips Korg’s 7-bit data (NOTE 1)', () => {
+    const bytes = Uint8Array.from({ length: 505 }, (_, i) => (i * 37) & 0xff);
+    expect(encode7(bytes)).toHaveLength(578);
+    expect(decode7(encode7(bytes))).toEqual(bytes);
+  });
+
+  it('recalls what the unit holds into its remote control, asking on its channel', async () => {
+    const link = unit({ channel: 5 });
+    link.send(Uint8Array.from([0xb4, 43, 100])); // its cutoff
+    link.send(Uint8Array.from([0xb4, 42, 36])); // BP2
+    link.send(Uint8Array.from([0xb4, 89, 27])); // ping pong
+    const sent: number[][] = [];
+    const spy = { ...link, request: (b: Uint8Array, fits: (r: Uint8Array) => boolean, ms: number) => (sent.push([...b]), link.request(b, fits, ms)) };
+    const got = await NTS_1_CONTROL.recall!(spy, { 'nts-1': 5 });
+    expect(sent).toEqual([[0xf0, 0x42, 0x34, 0x00, 0x01, 0x73, 0x10, 0xf7]]);
+    expect(got.problems).toEqual([]);
+    expect(got.messages).toContainEqual([0xb4, 43, 100]);
+    expect(got.messages).toContainEqual([0xb4, 42, 36]);
+    expect(got.messages).toContainEqual([0xb4, 89, 27]);
+    expect(got.messages.every((m) => isLive(m))).toBe(true);
+  });
+
+  it('reads the program it plays by name and units on Read, on the channel set on its page', async () => {
+    const state = await NTS_1_MK2_DRIVER.read!(unit({ channel: 5, name: 'Bass 1' }), { channels: { 'nts-1': 5 } });
+    expect(state.problems).toEqual([]);
+    expect(state.firmware).toBe('korg-nts-1-mk2@1.3');
+    expect(state.facts.filter((f) => ['Program', 'Units'].includes(f.label))).toEqual([
+      { label: 'Program', value: 'Bass 1' },
+      { label: 'Units', value: 'SAW · CHORUS · STEREO · HALL' },
+    ]);
+  });
+
+  it('says a dump that is not a program, and a unit no type knob names', () => {
+    expect(readProgram(new Uint8Array(505))).toEqual({ problem: 'not a program as TABLE 2 lays one out' });
   });
 });

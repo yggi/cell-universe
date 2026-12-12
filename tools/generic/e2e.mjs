@@ -37,6 +37,31 @@ function fakeAndroid() {
           const reply = new Uint8Array([0xf0, 0x7e, 0x00, 0x06, 0x02, 0x42, 0x73, 0x01, 0x01, 0x00, 0x03, 0x00, 0x01, 0x00, 0xf7]);
           setTimeout(() => listeners.forEach((pid, l) => pid === 'in-nts2' && l({ data: reply })), 5);
         }
+        // and its current program's dump request (1-4 (1)) by a program TABLE 2 lays out, in 7-bit data (NOTE 1): its units
+        // by name at 40, 124, 180 and 236, its knobs left at zero
+        if (id === 'out-nts2' && [0xf0, 0x42, 0x30, 0x00, 0x01, 0x73, 0x10].every((b, i) => data[i] === b)) {
+          const b = new Uint8Array(505);
+          const ascii = (at, s) => [...s].forEach((c, i) => (b[at + i] = c.charCodeAt(0)));
+          [
+            [0, 'PROG'],
+            [12, 'Bass 1'],
+            [40, 'SAW'],
+            [124, 'CHORUS'],
+            [180, 'STEREO'],
+            [236, 'HALL'],
+            [501, 'PRED'],
+          ].forEach(([at, s]) => ascii(at, s));
+          const seven = [];
+          for (let i = 0; i < b.length; i += 7) {
+            const set = [...b.slice(i, i + 7)];
+            seven.push(
+              set.reduce((top, x, j) => top | (((x >> 7) & 1) << j), 0),
+              ...set.map((x) => x & 0x7f),
+            );
+          }
+          const reply = new Uint8Array([0xf0, 0x42, 0x30, 0x00, 0x01, 0x73, 0x40, ...seven, 0xf7]);
+          setTimeout(() => listeners.forEach((pid, l) => pid === 'in-nts2' && l({ data: reply })), 5);
+        }
       },
       clear() {},
     };
@@ -131,7 +156,7 @@ try {
   step('Read: the Universal Device Inquiry sent by its second port, the reply named Korg, its release read as 1.3');
   await page.getByRole('button', { name: /^Read/ }).first().click();
   await page.getByText('Korg', { exact: true }).first().waitFor({ timeout: 10000 });
-  const inquiry = await page.evaluate(() => window.__sent.filter((m) => m[1] === 0xf0));
+  const inquiry = await page.evaluate(() => window.__sent.filter((m) => m[1] === 0xf0 && m[2] === 0x7e));
   expect(
     inquiry.length === 1 && inquiry[0][0] === 'out-nts2' && inquiry[0].slice(1).join(',') === '240,126,127,6,1,247',
     `one inquiry by its second port, got ${JSON.stringify(inquiry)}`,

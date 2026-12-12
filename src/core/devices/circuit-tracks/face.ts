@@ -11,7 +11,7 @@
  * tabs, for anything that draws webmidi's panels as they come.
  */
 import type { Panel, PanelNode } from '@yggi/webmidi/panels';
-import { bindingOf, type DeviceFace, type FaceKey } from '../sdk';
+import { bindingOf, type DeviceFace, type FaceKey, type PadGrid } from '../sdk';
 import { DRUM_SECTIONS } from './parameters';
 import type { TrackId } from './sysex';
 
@@ -231,3 +231,14 @@ export function circuitFace(channels: Readonly<Record<string, number>>): DeviceF
     look: { face: '#1f2023', key: '#141517', ink: '#e9e9ec', line: '#3a3c42' },
   };
 }
+
+/** Its 4×8 pads as an atlas lays a pack's samples on them (decision 103), after the User Guide's top view (p. 15): 64 as two pages of 32, the second under the first. */
+export const CIRCUIT_TRACKS_PADS: PadGrid = {
+  title: 'Circuit Tracks pads',
+  hint: 'two pages of 32, as its pads stand',
+  columns: 8,
+  rows: 8,
+  gapsAfterColumns: [],
+  gapsAfterRows: [3],
+  at: (i) => (i < 64 ? [i % 8, Math.floor(i / 8)] : undefined),
+};

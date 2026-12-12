@@ -10,6 +10,7 @@
     L6MAX_SCENES,
     controlById,
     freeName,
+    freeTitle,
     presetFrontmatter,
     presetOf,
     presetValues,
@@ -88,12 +89,13 @@
   );
 
   function keep() {
-    const name = title.trim() || `${page.title} preset`;
+    const name = freeTitle(title.trim() || `${page.title} preset`, 'processors/', session.library?.pages.values() ?? []);
     void session.task('Keeping a preset…', async () => {
       const taken = (n: string) => !!session.library?.pages.has(n);
       const at = freeName(`processors/${slug(name, 'preset')}`, taken);
       await keepChange({
         say: `Kept ${keepCount} controls as ${name}.`,
+        creates: [`${at}.md`],
         write: [
           { path: `${at}.md`, data: writePage({ frontmatter: presetFrontmatter(name, now(), keeping, page.name), body: `\nWhat ${page.title}'s mixer was heard set to.\n` }) },
         ],

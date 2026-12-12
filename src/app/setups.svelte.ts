@@ -248,7 +248,7 @@ class Setups {
   async save(title: string, setup: SetupShape): Promise<string | undefined> {
     const { name, file } = this.saved(title, setup);
     const ok = await session.task(`Saving the setup ${title}…`, async () => {
-      await keep({ say: `Saved ${name}.`, write: [file] });
+      await keep({ say: `Saved ${name}.`, creates: [file.path], write: [file] });
     });
     return ok ? name : undefined;
   }
@@ -317,9 +317,10 @@ class Setups {
   /**
    * A setup's loads applied (decision 074): every device's part planned as one diff, the whole asked once, each device's
    * messages then sent as far as the actor's allowance goes; one change in the history whose Undo sends back what was
-   * known before. Returns what was done, in words, or why nothing was.
+   * known before. Returns what was done, in words, or why nothing was. A preset's page sends itself as a load of its own,
+   * named by no setup.
    */
-  async load(page: SetupPage, by: Actor = 'person'): Promise<string> {
+  async load(page: Pick<SetupPage, 'title' | 'loads'> & { readonly name?: string }, by: Actor = 'person'): Promise<string> {
     const plans = this.plans(page);
     if (!plans.length) return `${page.title} loads nothing: say what each device loads first.`;
     const blocked = plans.filter((p) => p.problems.length);
@@ -362,7 +363,8 @@ class Setups {
     };
     const c = backs.length || loaded.length ? changes.device(said, undo, by === 'agent' ? 'agent' : 'person') : null;
     notify(said, 'ok', c ? undoAction(() => c.id) : undefined);
-    this.setLoaded(page.name);
+    // a preset sent on its own (decision 145) is a load of no setup: no setup is the one loaded after it
+    if (page.name) this.setLoaded(page.name);
     return said;
   }
 

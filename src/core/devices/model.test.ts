@@ -20,8 +20,8 @@ const nameOf = (bytes: Uint8Array) => {
 describe('every model', () => {
   const models = DRIVERS.flatMap((d) => (d.model ? [[d.id, modelOf(d)!] as const] : []));
 
-  it('is the Circuit Tracks’, the EP-133’s, the L6max’s, the MS-70CDR’s and the soundcard’s so far', () => {
-    expect(models.map(([id]) => id)).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6max', 'zoom-ms-70cdr', 'soundcard']);
+  it('is the Circuit Tracks’, the EP-133’s, the L6max’s, the NTS-1’s, the MS-70CDR’s and the soundcard’s so far', () => {
+    expect(models.map(([id]) => id)).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6max', 'nts-1-mk2', 'zoom-ms-70cdr', 'soundcard']);
   });
 
   // a driver whose ports' names are known finds its model by them; one known by its identity alone is the generic driver's until read

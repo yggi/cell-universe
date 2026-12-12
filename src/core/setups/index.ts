@@ -7,3 +7,4 @@ export * from './clock';
 export * from './patch';
 export * from './channels';
 export * from './chains';
+export * from './presets';

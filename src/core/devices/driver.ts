@@ -16,6 +16,7 @@ import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
 import type { DeviceClock } from './clock';
 import type { Jack, Through } from './jacks';
+import type { PadGrid } from './pads';
 import { channelsOf, type ControlPart, type RemoteControl } from './remote-control';
 import type { SampleStore } from './samples';
 import type { DeviceParameter } from './state';
@@ -88,6 +89,8 @@ export interface ReadOptions {
   readonly placed?: readonly Placement[];
   /** Stops the read between requests; what was read until then is returned. */
   readonly signal?: { readonly aborted: boolean };
+  /** Each part's channel as set on its page (1–16, by part id): where a request that names a channel is sent. */
+  readonly channels?: Readonly<Record<string, number>>;
 }
 
 /** A fact a device told about itself: its firmware, its identity. */
@@ -262,6 +265,8 @@ export interface Driver {
   readonly recordTracks?: (channels: number) => readonly TrackSpec[] | undefined;
   /** Its samples, when it is a sampler: its slots, how they come and go, heard on it (decision 047). */
   readonly samples?: SampleStore;
+  /** Its pads as an atlas lays a pack's or a crate's samples on them (decision 103), where it has a grid of them. */
+  readonly padGrid?: PadGrid;
   /**
    * The parts it plays on MIDI channels, each with its default and range, where it has no remote control to declare them
    * (the L6max's mixer): the person sets each one's channel as on a remote control's parts.

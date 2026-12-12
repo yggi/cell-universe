@@ -31,6 +31,8 @@ export interface Change {
 export interface Plan {
   readonly say: string;
   readonly write?: readonly LibraryFile[];
+  /** The paths among `write` that are new pages: refused, nothing written, where one holds a page or a file already. */
+  readonly creates?: readonly string[];
   readonly remove?: readonly string[];
   readonly also?: () => Promise<void>;
 }
@@ -92,6 +94,9 @@ class Changes {
     const remove = plan.remove ?? [];
     const before: Before[] = [];
     for (const path of touched(write, remove)) before.push({ path, data: await holding(store, path) });
+    // a new page never takes the place of one: two pages never share a name and a path
+    const taken = (plan.creates ?? []).filter((path) => before.find((h) => h.path === path)?.data != null);
+    if (taken.length) throw new Error(`${taken.map((p) => p.replace(/\.md$/, '')).join(', ')} ${taken.length === 1 ? 'is' : 'are'} taken by a page already: nothing was written.`);
     const writing = new Map(write.map((f) => [f.path, f.data]));
     if (before.every((h) => (writing.has(h.path) ? same(h.data, writing.get(h.path)!) : h.data === null))) return null;
     if (write.length) await session.write(write);

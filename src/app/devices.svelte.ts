@@ -467,7 +467,7 @@ class Devices {
     this.reading = page.name;
     let state: DeviceState;
     try {
-      state = await driver.read(link, options);
+      state = await driver.read(link, { channels: channelsSet(page), ...options });
     } finally {
       link.close();
       this.reading = null;

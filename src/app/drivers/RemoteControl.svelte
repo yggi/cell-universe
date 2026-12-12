@@ -14,10 +14,11 @@
   import { untrack, type Component } from 'svelte';
   import type { ScreenProps } from './face';
   import DeviceFace from './DeviceFace.svelte';
+  import KeepPreset from './KeepPreset.svelte';
   import Popover from '../../ui/Popover.svelte';
   import Fit from '../../ui/Fit.svelte';
   import Icon from '../Icon.svelte';
-  import { channelsOf, IMPACT_WORDS, programChange, type DevicePage, type Impact, type RemoteControl } from '../../core';
+  import { channelsOf, driverOf, IMPACT_WORDS, mixerBlock, programChange, type DevicePage, type Impact, type RemoteControl } from '../../core';
   import { verdictFor } from '../impacts.svelte';
   import { notify } from '../notify.svelte';
   import { devices } from '../devices.svelte';
@@ -38,7 +39,12 @@
   const laid = $derived(control.face?.(channels));
   const parts = $derived(laid?.parts);
   const panel = $derived(control.panel(channels));
-  const more = $derived(control.more?.(channels) ?? []);
+  // and its mix as a block of its own, where its driver declares one (decision 142): a strip a track, its level and its pan
+  const mixer = $derived.by(() => {
+    const d = driverOf(page.driver);
+    return d ? mixerBlock(d, channels) : undefined;
+  });
+  const more = $derived([...(control.more?.(channels) ?? []), ...(mixer ? [mixer] : [])]);
   // a folded block is drawn only once opened, and stays drawn after: closing it again leaves its notes to release as any
   let opened = $state<Record<string, boolean>>({});
   // the runtimes are kept here, so a block not yet drawn follows the device as the face does
@@ -207,6 +213,7 @@
         {/if}
       </div>
     </Popover>
+    <KeepPreset {page} />
     {#if laid}<button type="button" class="ghost" title="The face full screen" onclick={fullScreen}><Icon name="expand" size="0.9em" /> Full screen</button>{/if}
   </header>
   {#if pending && !whole}{@render ask(pending)}{/if}
