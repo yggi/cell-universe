@@ -27,6 +27,11 @@ const IDS = [
   'pc-record',
   'pc-audio',
   'pc-device',
+  'st-overview',
+  'st-devices',
+  'st-routes',
+  'st-pairs',
+  'st-settings',
 ];
 const OUT = process.env.OUT ?? 'docs/decisions/130';
 mkdirSync(OUT, { recursive: true });
