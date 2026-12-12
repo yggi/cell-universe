@@ -24,6 +24,10 @@ const BL00MBOX_ENGINE: EnginePackage = { id: 'bl00mbox', label: 'bl00mbox', via:
 const CHROMA_MELODY_ENGINE: EnginePackage = { id: 'chroma_melody', label: 'Chroma melody', via: 'yggi/microcell devices/chromafield, its melodic foreground' };
 const CHROMA_RHYTHM_ENGINE: EnginePackage = { id: 'chroma_rhythm', label: 'Chroma rhythm', via: 'yggi/microcell devices/chromafield, its percussive background' };
 
+/** ChipCell's two sound engines (decision 157): a four-voice chip's notes and its one-shot drums and effects, as its firmware plays them. */
+const CHIP_MELODY_ENGINE: EnginePackage = { id: 'chip_melody', label: 'Chip melody', via: 'yggi/microcell devices/chipcell, its melodic voices' };
+const CHIP_RHYTHM_ENGINE: EnginePackage = { id: 'chip_rhythm', label: 'Chip rhythm', via: 'yggi/microcell devices/chipcell, its drums and sound effects' };
+
 export const ENGINES: readonly EnginePackage[] = [
   CELLS_ENGINE,
   BROWSER_SYNTH_ENGINE,
@@ -33,6 +37,8 @@ export const ENGINES: readonly EnginePackage[] = [
   BL00MBOX_ENGINE,
   CHROMA_MELODY_ENGINE,
   CHROMA_RHYTHM_ENGINE,
+  CHIP_MELODY_ENGINE,
+  CHIP_RHYTHM_ENGINE,
 ];
 
 export const engineOf = (id: string | undefined): EnginePackage | undefined => ENGINES.find((e) => e.id === id);
