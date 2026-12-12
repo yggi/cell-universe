@@ -46,7 +46,7 @@ describe('the Circuit Tracks’ samples over USB', () => {
     const { link, commands, fileSession } = fakeTracks(SAMPLES);
     const state = await readCircuitTracks(link, { samples: true, download: true });
     expect(state.problems).toEqual([]);
-    expect(state.facts).toEqual([
+    expect(state.facts.filter((f) => !f.label.startsWith('MIDI template'))).toEqual([
       { label: 'Pack', value: '4 Dusty' },
       { label: 'Samples', value: '2' },
     ]);
@@ -69,7 +69,7 @@ describe('the Circuit Tracks’ samples over USB', () => {
     const { link, commands } = fakeTracks(SAMPLES);
     const state = await readCircuitTracks(link);
     expect(commands).toEqual([]);
-    expect(state.placements.map((p) => p.slot)).toEqual(['synth-1', 'synth-2']);
+    expect(state.placements.map((p) => p.slot)).toEqual(['synth-1', 'synth-2', 'midi-templates']);
   });
 
   it('pulls nothing the library keeps with the same CRC, and lists without pulling', async () => {

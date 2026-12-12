@@ -30,6 +30,7 @@ import PatchPage from './PatchPage.svelte';
 import Patches from './Patches.svelte';
 import SynthEditor from './SynthEditor.svelte';
 import WorkingMemory from './WorkingMemory.svelte';
+import ProjectPatterns from './ProjectPatterns.svelte';
 import { registerWhole } from '../wholes';
 import { fileOf } from '../../page-file';
 import { patchPlayable } from './play.svelte';
@@ -187,7 +188,9 @@ export const circuitTracks: Provider = {
       when: (s) => s.page.kind === 'bundle' && s.page.format === PROJECT_FORMAT,
       replaces: 'bundle',
       order: 10,
-      text: 'A Circuit Tracks project: it plays on the device with its pack’s samples and patches, by slot.',
+      // its patterns listed and saved as scores (Circuit Hacks' reading of the file, `src/core/circuit/project.ts`)
+      component: ProjectPatterns,
+      props: (s) => ({ page: s.page }),
     }),
   ],
   actions: [

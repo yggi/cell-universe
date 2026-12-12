@@ -1,0 +1,152 @@
+/**
+ * Lifted from Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html @ a8be982 (MIT): its `ccRead` and `ccDecode`, ported to a
+ * `Link` and typed, read only; its notes in docs/NOTAS.md, line 1409.
+ *
+ * The Circuit Tracks' 8 MIDI templates (its CC presets: what MIDI 1 and 2's eight knobs send), kept in its internal
+ * memory, not on the card. Circuit Hacks' reading of the stock firmware 1.2.1, run there on its author's unit; read here,
+ * not yet run on the owner's unit. No file session is open around them.
+ *
+ * - **A read:** `F0 00 20 29 01 64 07 00 40 42 <n> F7`, n 0 to 7, answered by `07 00 10 42 <n> <containers> F7`
+ *   (`20` in place of `10`: no such template).
+ * - **Its containers:** `20 <length> <ASCII>` the name; `49 <knob> 02 00 00 <channel> <flags> 00 <number> <top>
+ *   <bottom>` a knob sending a CC; `4C <knob> <type> 00 00 <channel> <flags> 00` then the number, top and bottom in two
+ *   7-bit bytes each (the low first) another type; `41 <knob> 00` a knob that sends nothing. A container's length is its
+ *   tag's low nibble plus 2. Flags: `40` the track's channel in place of its own, `01` bipolar. Channels count from 0.
+ * - **Types:** 2 a CC, 5 an NRPN of 14 bits, `0A` one of 7 bits (Circuit Hacks' editor's names; Components sets any
+ *   but a CC back to its default when it reads a template).
+ */
+import type { Link } from '../sdk';
+
+const NOVATION = [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64] as const;
+export const TEMPLATES = 8;
+export const TEMPLATE_KNOBS = 8;
+
+/** What a knob of a template sends. */
+export interface TemplateKnob {
+  readonly knob: number;
+  /** `cc`, `nrpn14`, `nrpn7`, `off`, or the type's number where it has no name here. */
+  readonly type: 'cc' | 'nrpn14' | 'nrpn7' | 'off' | number;
+  /** 1 to 16, or `track` where it sends on the track's channel. */
+  readonly channel: number | 'track';
+  readonly bipolar: boolean;
+  /** Its CC's or NRPN's number. */
+  readonly number: number;
+  readonly bottom: number;
+  readonly top: number;
+}
+
+/** A template read: its name (empty where it has none) and its eight knobs. */
+export interface MidiTemplate {
+  readonly index: number;
+  readonly name: string;
+  readonly knobs: readonly TemplateKnob[];
+}
+
+const TYPES: Record<number, TemplateKnob['type']> = { 2: 'cc', 5: 'nrpn14', 0x0a: 'nrpn7' };
+
+/** The request for template `n` (0 to 7). */
+export const templateRequest = (n: number): Uint8Array => Uint8Array.of(...NOVATION, 0x07, 0x00, 0x40, 0x42, n, 0xf7);
+
+/** Whether a message answers the request for template `n`: `10` its containers, `20` no such template. */
+export const isTemplateReply = (n: number) => (m: Uint8Array) =>
+  m.length > 11 && NOVATION.every((b, i) => m[i] === b) && m[6] === 0x07 && m[9] === 0x42 && m[10] === n && (m[8] === 0x10 || m[8] === 0x20);
+
+/** A template's reply read into its name and knobs; a knob it doesn't mention sends nothing. */
+export function decodeTemplate(reply: Uint8Array): MidiTemplate | { readonly problem: string } {
+  const index = reply[10] ?? 0;
+  if (reply[8] !== 0x10) return { problem: `template ${index + 1}: the device has no such template` };
+  const d = reply.subarray(11, reply.length - 1);
+  let name = '';
+  const knobs: TemplateKnob[] = Array.from({ length: TEMPLATE_KNOBS }, (_, knob) => ({ knob, type: 'off', channel: 'track', bipolar: false, number: 0, bottom: 0, top: 0 }));
+  for (let i = 0; i < d.length;) {
+    const tag = d[i]!;
+    if (tag === 0x20) {
+      const length = d[i + 1] ?? 0;
+      name = String.fromCharCode(...d.subarray(i + 2, i + 2 + Math.min(length, 32))).replace(/[^\x20-\x7e]/g, '');
+      i += 2 + length;
+      continue;
+    }
+    if ((tag & 0xf0) !== 0x40) return { problem: `template ${index + 1}: a container ${tag.toString(16)} not known at byte ${11 + i}` };
+    const knob = d[i + 1]!;
+    const wide = tag === 0x4c;
+    if (knob < TEMPLATE_KNOBS && (tag === 0x49 || wide)) {
+      const two = (at: number) => d[i + at]! | (d[i + at + 1]! << 7);
+      const flags = d[i + 6]!;
+      const type = d[i + 2]!;
+      knobs[knob] = {
+        knob,
+        type: wide ? (TYPES[type] ?? type) : 'cc',
+        channel: flags & 0x40 ? 'track' : d[i + 5]! + 1,
+        bipolar: !!(flags & 1),
+        number: wide ? two(8) : d[i + 8]!,
+        top: wide ? two(10) : d[i + 9]!,
+        bottom: wide ? two(12) : d[i + 10]!,
+      };
+    }
+    i += (tag & 15) + 2;
+  }
+  return { index, name, knobs };
+}
+
+const WIRE: Record<string, number> = { cc: 2, nrpn14: 5, nrpn7: 0x0a };
+
+/** A template as the containers its reply carries (Circuit Hacks' `ccEncode`): what the model answers with. */
+export function encodeTemplate(t: Pick<MidiTemplate, 'name' | 'knobs'>): number[] {
+  const out: number[] = [];
+  if (t.name) out.push(0x20, t.name.length, ...[...t.name].map((c) => c.charCodeAt(0) & 0x7f));
+  for (const k of t.knobs) {
+    const wire = typeof k.type === 'number' ? k.type : WIRE[k.type];
+    if (!wire) {
+      out.push(0x41, k.knob, 0);
+      continue;
+    }
+    const flags = (k.channel === 'track' ? 0x40 : 0) | (k.bipolar ? 1 : 0);
+    const channel = k.channel === 'track' ? 0 : k.channel - 1;
+    if (wire === 2) out.push(0x49, k.knob, 2, 0, 0, channel, flags, 0, k.number & 127, k.top & 127, k.bottom & 127);
+    else out.push(0x4c, k.knob, wire, 0, 0, channel, flags, 0, k.number & 127, (k.number >> 7) & 127, k.top & 127, (k.top >> 7) & 127, k.bottom & 127, (k.bottom >> 7) & 127);
+  }
+  return out;
+}
+
+/** A template's reply: `07 00 10 42 <n> <containers>`. */
+export const templateReply = (n: number, t: Pick<MidiTemplate, 'name' | 'knobs'>): number[] => [...NOVATION, 0x07, 0x00, 0x10, 0x42, n, ...encodeTemplate(t), 0xf7];
+
+/** The knobs' CCs as the stock firmware's templates start (Circuit Hacks' `CC_DEF`), each on the track's channel, 0 to 127. */
+export const DEFAULT_TEMPLATE_CCS = [1, 2, 5, 11, 12, 13, 71, 74] as const;
+export const defaultTemplateKnobs = (): TemplateKnob[] =>
+  DEFAULT_TEMPLATE_CCS.map((number, knob) => ({ knob, type: 'cc', channel: 'track', bipolar: false, number, bottom: 0, top: 127 }));
+
+/** A template's eight knobs in words: `CC 1, CC 2 … (track's channel)`. */
+export function templateSummary(t: MidiTemplate): string {
+  const knob = (k: TemplateKnob) =>
+    k.type === 'off'
+      ? '–'
+      : `${k.type === 'cc' ? 'CC' : k.type === 'nrpn14' ? 'NRPN' : k.type === 'nrpn7' ? 'NRPN7' : `type ${k.type}`} ${k.number}${k.channel === 'track' ? '' : ` ch ${k.channel}`}`;
+  return t.knobs.map(knob).join(', ');
+}
+
+/**
+ * The eight templates, each its reply as the device sent it (what a write would send back) and read: none further once
+ * one is not answered within a second, as where a firmware doesn't know the request.
+ */
+export async function readTemplates(
+  link: Link,
+): Promise<{ readonly replies: readonly Uint8Array[]; readonly templates: readonly MidiTemplate[]; readonly problems: readonly string[] }> {
+  const replies: Uint8Array[] = [];
+  const templates: MidiTemplate[] = [];
+  const problems: string[] = [];
+  for (let n = 0; n < TEMPLATES; n++) {
+    const reply = await link.request(templateRequest(n), isTemplateReply(n), 1000);
+    if (!reply) {
+      problems.push(`MIDI template ${n + 1}: no answer`);
+      break;
+    }
+    const t = decodeTemplate(reply);
+    if ('problem' in t) problems.push(t.problem);
+    else {
+      replies.push(reply);
+      templates.push(t);
+    }
+  }
+  return { replies, templates, problems };
+}
