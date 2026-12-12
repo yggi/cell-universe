@@ -10,7 +10,7 @@
  */
 
 import { EP133_CLOCK, EP133_CLOCK_PARAMETERS } from './clock';
-import { EP_133_JACKS } from './jacks';
+import { EP_133_EFFECTS, EP_133_JACKS } from './jacks';
 import {
   audition,
   downloadSlot,
@@ -379,6 +379,8 @@ export const EP_133_STOCK: Firmware = {
     },
   ],
   adds: [
+    // its input through its effects (decision 142): a fact the roles read, nothing sent
+    { id: 'effects', gives: { effects: EP_133_EFFECTS } },
     {
       id: 'samples',
       capability: {

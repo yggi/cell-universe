@@ -1,5 +1,6 @@
 // The Circuit Tracks' jacks (decision 053), as Novation's Circuit Tracks User Guide (2020) names them on its rear panel,
 // p. 19, and its MIDI Thru's two modes, p. 107: read in docs, not yet seen on hardware.
+import type { Mix } from '../flows';
 import { inp, jack, outp, streamKey, type Jack, type Through } from '../jacks';
 
 const GUIDE = "Novation's Circuit Tracks User Guide (2020), p. 19";
@@ -42,3 +43,23 @@ export const CIRCUIT_TRACKS_THROUGH: readonly Through[] = ['outputs', 'headphone
   to: streamKey(to, outp('audio')),
   seen: `${GUIDE}: Inputs 1 and 2 "can be mixed with the internally-generated sounds"`,
 }));
+
+/**
+ * Its mix (decision 142): "an eight-channel mixer to let you adjust the volume of each track relative to the others",
+ * each panned "anywhere in the stereo image", its MIDI tracks' levels those of Inputs 1 and 2 (User Guide v3, "Mixer",
+ * pp. 88-89); to its outputs and headphones (p. 19). Its synths' and drums' level and pan by the controls its driver
+ * names (Programmer's Reference Guide v3, pp. 11-12); the inputs' level and pan (CC 13, 15, 31-36) are left out of its
+ * remote control, the guide naming no channel for them. Read, not run.
+ */
+const SOUND = (part: string, level: string, pan: string) => ({ level: { part, name: level }, pan: { part, name: pan } });
+export const CIRCUIT_TRACKS_MIX: Mix = {
+  tracks: [
+    { label: 'Synth 1', voice: 'synth1', ...SOUND('Project', 'Mixer · Synth 1 level', 'Mixer · Synth 1 pan') },
+    { label: 'Synth 2', voice: 'synth2', ...SOUND('Project', 'Mixer · Synth 2 level', 'Mixer · Synth 2 pan') },
+    { label: 'MIDI 1 (Input 1)', stream: streamKey('inputs', inp('audio')), channel: 0 },
+    { label: 'MIDI 2 (Input 2)', stream: streamKey('inputs', inp('audio')), channel: 1 },
+    ...[1, 2, 3, 4].map((n) => ({ label: `Drum ${n}`, voice: 'drums', ...SOUND('Drums', `Drum ${n} · Level`, `Drum ${n} · Pan`) })),
+  ],
+  to: ['outputs', 'headphones'].map((j) => streamKey(j, outp('audio'))),
+  seen: 'Novation\'s Circuit Tracks User Guide v3, "Mixer", pp. 88-89: eight tracks, each its level and pan; read, not run',
+};

@@ -20,6 +20,7 @@ import { channelsOf, type ControlPart, type RemoteControl } from './remote-contr
 import type { SampleStore } from './samples';
 import type { DeviceParameter } from './state';
 import type { MixerSpec } from './mixer';
+import type { EffectPassage, Mix, Recorder } from './flows';
 import type { DeviceModel } from './model';
 
 /** Decision 004's tiers: reading; writing what a vendor documents; writing what a vendor's tool was recorded doing. */
@@ -272,6 +273,12 @@ export interface Driver {
   readonly parameters?: readonly DeviceParameter[];
   /** Its mixer as a probe sees it (decision 099): its strips and sends by their controls, and where each strip is heard. */
   readonly mixer?: MixerSpec;
+  /** Its own mix (decision 142): its tracks, its voices and inputs, summed to its outputs, each by the controls that set its level and pan. */
+  readonly mix?: Mix;
+  /** The effects an audio input passes through to an output (decision 142), each with its send's control. */
+  readonly effects?: readonly EffectPassage[];
+  /** What it records onboard (decision 142): onto which medium, how many tracks at once, in what files. */
+  readonly recorder?: Recorder;
   /**
    * The pages it loads whole into a part, beyond what its parameters reach (cell-universe#93): a Circuit Tracks patch page
    * into a synth's working memory by SysEx, what the synth played kept first. A setup's `preset` naming one is so loaded.
