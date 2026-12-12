@@ -66,6 +66,25 @@ try {
     await shot(page, '3b-templates');
   }
 
+  step("the MIDI log's Learn naming what it already knows: a driver's control, a template's knob, and nothing for the unknown");
+  {
+    await page.goto(`http://localhost:${port}/#/midi`);
+    await page.getByRole('button', { name: 'Learn controls' }).click();
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      window.__fakes.emit('circuit-tracks', [0xb0, 74, 40]);
+      window.__fakes.emit('circuit-tracks', [0xb2, 74, 90]);
+      window.__fakes.emit('circuit-tracks', [0xb5, 20, 3]);
+    });
+    const learn = page.getByRole('region', { name: 'Learn' });
+    await learn.getByText('Filter · Frequency').waitFor({ timeout: 5000 });
+    await learn.getByText(/Knob 8 \(MIDI templates/).waitFor({ timeout: 5000 });
+    if ((await learn.getByRole('button', { name: 'Rename…' }).count()) !== 2) fail.push('the two known controls offered Rename…');
+    if ((await learn.getByRole('button', { name: 'Name…', exact: true }).count()) !== 1) fail.push('the unknown control offered Name…');
+    await shot(page, '3c-learn');
+    await page.getByRole('button', { name: 'Learn controls' }).click();
+  }
+
   step("its samples, shared with every sampler (decision 047): the loaded pack's listed, then pulled, in one file session each, opened and closed");
   {
     await at('edit/samples');

@@ -3,7 +3,7 @@
   // MIDI jacks with the loaded setup's routes and the clock; Controls, what it sends and takes by name; and, where its
   // driver reads its configurable controls' templates, Templates, what each of its controls sends in each.
   import { driverOf, type DevicePage } from '../../core';
-  import DeviceControls from '../DeviceControls.svelte';
+  import Controls from './Controls.svelte';
   import { route, tierHref } from '../route.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import Jacks from './Jacks.svelte';
@@ -27,7 +27,7 @@
   {#if section === 'templates' && store}
     <Templates {page} {store} />
   {:else if section === 'controls'}
-    <div class="scroll"><DeviceControls {page} /></div>
+    <Controls {page} />
   {:else}
     <Jacks {page} signal="midi" />
   {/if}
@@ -43,9 +43,5 @@
   }
   .midi-page > :global(:first-child) {
     align-self: flex-start;
-  }
-  .scroll {
-    overflow: auto;
-    min-height: 0;
   }
 </style>

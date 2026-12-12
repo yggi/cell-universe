@@ -178,6 +178,8 @@ export const CIRCUIT_TRACKS_TEMPLATES: TemplateStore = {
   slot: 'midi-templates',
   count: TEMPLATES,
   trackChannel: 'the channel of the track chosen',
+  // a template is MIDI 1's or MIDI 2's: their knobs send it on their channels
+  trackParts: ['midi1', 'midi2'],
   source: 'Circuit Hacks’ reading of firmware 1.2.1 (Ghillermo/CIRCUIT-HACKS-RC @ a8be982), not yet run on the owner’s unit',
   decode: (bytes) => {
     const templates: ControlTemplate[] = [];

@@ -3,7 +3,7 @@ import type { Link } from '../driver';
 import { modelLink, modelOf } from '../model';
 import { CIRCUIT_TRACKS_DRIVER, readCircuitTracks } from './driver';
 import { CIRCUIT_TRACKS_TEMPLATES, decodeTemplate, defaultTemplateKnobs, readTemplates, templateReply, type TemplateKnob } from './templates';
-import { rangeText, sendsText, templateNamed, templateOfPage, templatePageFiles } from '../templates';
+import { numbersText, rangeText, sameTemplates, sendsText, templateNamed, templateOfPage, templatePageFiles, templatesNamed } from '../templates';
 import { readPage } from '../../format/page';
 
 const knobs: TemplateKnob[] = defaultTemplateKnobs().map((k) =>
@@ -57,6 +57,14 @@ describe('the Circuit Tracks’ MIDI templates', () => {
     expect(named.filter((c) => c.number === 74)).toEqual([]);
     expect(named.filter((c) => c.name === 'Moog · Knob 1').map((c) => c.channel)).toEqual([3, 4]);
     expect(named.find((c) => c.name === 'Moog · Knob 2')).toEqual({ name: 'Moog · Knob 2', channel: 5, kind: 'nrpn', number: 300, source: 'template' });
+    // all eight: an address several send named by the templates that send it, which of them is chosen not known here
+    const all = CIRCUIT_TRACKS_TEMPLATES.decode(state.held.find((h) => h.slot === 'midi-templates')!.bytes).templates;
+    const every = templatesNamed(all, [3], 'MIDI templates');
+    expect(every.find((c) => c.number === 74)?.name).toBe('Knob 8 (MIDI templates 2–8)');
+    expect(every.find((c) => c.number === 1)?.name).toBe('Knob 1 (MIDI templates 1–8)');
+    expect(every.find((c) => c.number === 300)?.name).toBe('Moog · Knob 2');
+    expect(sameTemplates(all).map((g) => numbersText(g.templates.map((t) => t.index + 1)))).toEqual(['1', '2–8']);
+    expect(numbersText([4, 1, 3])).toBe('1, 3–4');
   });
 
   it('keeps a template as a data page, its controls readable and its bytes beside it, and reads it back', async () => {

@@ -8,7 +8,7 @@
   import { keep } from '../changes.svelte';
   import { devices } from '../devices.svelte';
   import { dialogs } from '../dialogs.svelte';
-  import { fileOf } from '../page-file';
+  import { templates } from '../templates.svelte';
   import { pageHref } from '../route.svelte';
   import { now, session } from '../session.svelte';
   import Section from '../../ui/Section.svelte';
@@ -16,31 +16,12 @@
 
   let { page, store }: { page: DevicePage; store: TemplateStore } = $props();
 
-  /** Its templates' bytes: this visit's read, else the page the last snapshot kept of them. */
-  const live = $derived(devices.live[page.name]?.state.held.find((h) => h.slot === store.slot)?.bytes);
-  const placed = $derived(devices.holdingOf(page)?.placements.find((p) => p.slot === store.slot));
-  const keptPage = $derived(placed?.item ? session.pages.find((p): p is ItemPage => isItem(p) && p.hash === placed.item) : undefined);
-  let bytes = $state<Uint8Array | null>(null);
-  let note = $state('');
-  $effect(() => {
-    if (live) {
-      bytes = live;
-      return;
-    }
-    const from = keptPage;
-    if (!from) return void (bytes = null);
-    let gone = false;
-    fileOf(from).then(
-      (b) => !gone && (bytes = b),
-      (e: Error) => !gone && (note = e.message),
-    );
-    return () => (gone = true);
-  });
-  const told = $derived(bytes ? store.decode(bytes) : null);
-  const templates = $derived(told?.templates ?? []);
+  const told = $derived(templates.of(page));
+  const list = $derived(told?.templates ?? []);
+  const live = $derived(!!told?.live);
   let chosen = $state(0);
-  const t = $derived(templates.find((x) => x.index === chosen) ?? templates[0]);
-  const at = $derived(devices.holdingOf(page)?.at);
+  const t = $derived(list.find((x) => x.index === chosen) ?? list[0]);
+  const at = $derived(told?.at);
 
   /** The pages kept of this driver's templates. */
   const kept = $derived(session.pages.filter((p): p is ItemPage => isItem(p) && p.format === 'midi-template' && p.meta.driver === page.driver));
@@ -48,7 +29,6 @@
   /** Each template's bytes' hash, to find the page it was kept as. */
   let hashes = $state<Record<number, string>>({});
   $effect(() => {
-    const list = templates;
     void Promise.all(list.map(async (x) => [x.index, x.bytes ? `sha256:${await sha256(x.bytes)}` : ''] as const)).then((h) => (hashes = Object.fromEntries(h)));
   });
 
@@ -80,9 +60,9 @@
 </script>
 
 <div class="templates">
-  {#if !templates.length}
+  {#if !list.length}
     <p class="soft">
-      {#if note}{note}{:else}No {store.label} read yet: they are read with every Read of {page.title}.{/if}
+      No {store.label} read yet: they are read with every Read of {page.title}.
       {#if devices.foundFor(page)}<button type="button" onclick={() => devices.sync(page)} disabled={session.busy}>Read it</button>{/if}
     </p>
   {:else}
@@ -91,7 +71,7 @@
       {live ? 'sent them this visit' : `was last read holding them${at ? `, ${at.slice(0, 16).replace('T', ' ')}` : ''}`}. Read only: nothing here is sent to it. Read as {store.source}.
     </p>
     <div class="pick" role="tablist" aria-label={store.label}>
-      {#each templates as x (x.index)}
+      {#each list as x (x.index)}
         <button type="button" role="tab" aria-selected={x === t} onclick={() => (chosen = x.index)}>
           <span class="num">{x.index + 1}</span>
           {#if x.name}{x.name}{/if}

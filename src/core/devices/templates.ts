@@ -52,6 +52,8 @@ export interface TemplateStore {
   readonly decode: (bytes: Uint8Array) => { readonly templates: readonly ControlTemplate[]; readonly problems: readonly string[] };
   /** Words for a control's `track` channel: `the track's channel`. */
   readonly trackChannel: string;
+  /** The remote control's parts whose channels a `track` channel may be (the tracks a template plays on), by id. */
+  readonly trackParts?: readonly string[];
   /** Where its reading comes from, and whether it was run on hardware. */
   readonly source: string;
 }
@@ -160,4 +162,47 @@ export function templateOfPage(meta: { readonly [key: string]: YamlValue }): Con
   }
   const index = typeof meta.template === 'number' && meta.template >= 1 ? meta.template - 1 : 0;
   return { index, name: typeof meta.title === 'string' ? meta.title : '', controls };
+}
+
+/** Numbers in words, runs joined: `1–8`, `1, 3–4`. */
+export function numbersText(ns: readonly number[]): string {
+  const sorted = [...new Set(ns)].sort((a, b) => a - b);
+  const runs: string[] = [];
+  for (let i = 0; i < sorted.length;) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j]! + 1) j++;
+    runs.push(j > i ? `${sorted[i]}–${sorted[j]}` : `${sorted[i]}`);
+    i = j + 1;
+  }
+  return runs.join(', ');
+}
+
+/**
+ * Every template's controls as named controls, one name an address: a control only one template sends there named as
+ * `templateNamed` names it; one several send (which is chosen on the device is not known here) by its control and the
+ * templates that send it, `Knob 8 (MIDI templates 1–8)`.
+ */
+export function templatesNamed(list: readonly ControlTemplate[], tracks: readonly number[], label = 'Templates'): NamedControl[] {
+  const by = new Map<string, { readonly c: NamedControl; readonly controls: Set<string>; readonly templates: number[] }>();
+  for (const t of list)
+    for (const c of templateNamed(t, tracks, label)) {
+      const key = `${c.channel}:${c.kind}:${c.number}`;
+      const control = c.name.slice(c.name.lastIndexOf(' · ') + 3);
+      const was = by.get(key);
+      if (was) {
+        was.controls.add(control);
+        was.templates.push(t.index + 1);
+      } else by.set(key, { c, controls: new Set([control]), templates: [t.index + 1] });
+    }
+  return [...by.values()].map(({ c, controls, templates }) => (templates.length === 1 ? c : { ...c, name: `${[...controls].join(' / ')} (${label} ${numbersText(templates)})` }));
+}
+
+/** Templates that send the same, together: each group's templates and the controls they share. */
+export function sameTemplates(list: readonly ControlTemplate[]): { readonly templates: readonly ControlTemplate[]; readonly controls: readonly TemplateControl[] }[] {
+  const by = new Map<string, ControlTemplate[]>();
+  for (const t of list) {
+    const key = JSON.stringify(t.controls);
+    by.set(key, [...(by.get(key) ?? []), t]);
+  }
+  return [...by.values()].map((ts) => ({ templates: ts, controls: ts[0]!.controls }));
 }
