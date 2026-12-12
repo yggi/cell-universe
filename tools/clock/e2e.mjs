@@ -386,7 +386,7 @@ try {
   const readded = await fileOf(page, 'setups/clocked.md');
   check(!!readded && /devices:.*circuit-tracks/s.test(readded), 'offered over the matrix, it is added back');
 
-  step("this computer's own page, from the devices' view: always here, its clock in Use, its output in Edit, its driver in Manage (decision 150)");
+  step("this computer's own page, from the devices' view: always here, its clock, keys and recorders in Use, its output in Edit, its driver in Manage (decision 150)");
   await page.goto(`http://localhost:${port}/#/devices`);
   await page.getByRole('link', { name: 'This computer' }).first().click();
   await page.waitForURL(/#\/devices\/computer$/, { timeout: 5000 });
@@ -395,6 +395,21 @@ try {
   await page.goto(`http://localhost:${port}/#/devices/computer/~control/run`);
   await page.getByRole('combobox', { name: "Who leads the app's clock" }).first().waitFor({ timeout: 5000 });
   check(true, 'its Run holds the clock: who leads, Start and Stop');
+  await page.goto(`http://localhost:${port}/#/devices/computer/~control/keys`);
+  const plays = page.getByRole('combobox', { name: "What this computer's keys play" });
+  await plays.waitFor({ timeout: 5000 });
+  await plays.selectOption({ label: 'Synth 1' });
+  const beforeOwn = await page.evaluate(() => window.__timed.length);
+  await page.locator('main').getByRole('group', { name: "This computer's keys" }).getByRole('button', { name: 'C4', exact: true }).click({ force: true });
+  await page.waitForTimeout(300);
+  const own = await page.evaluate((n) => window.__timed.slice(n).map((m) => m.b), beforeOwn);
+  check(
+    own.some((b) => b[0] === 0x90 && b[1] === 60) && own.some((b) => (b[0] === 0x80 || (b[0] === 0x90 && b[2] === 0)) && b[1] === 60),
+    `its Keys play the voice chosen beside them: C4 to Synth 1 on channel 1 (${own.map((b) => b.map((x) => x.toString(16)).join(' ')).join(', ')})`,
+  );
+  await page.goto(`http://localhost:${port}/#/devices/computer/~control/record`);
+  await page.getByText('In the background', { exact: true }).first().waitFor({ timeout: 5000 });
+  check((await page.getByRole('heading', { name: /^Takes/ }).count()) > 0, 'its Record holds the sample and background recorders and the takes');
   await page.goto(`http://localhost:${port}/#/devices/computer/~edit/audio`);
   await page.getByText('Its output', { exact: true }).first().waitFor({ timeout: 5000 });
   check(true, 'its audio holds where its sound is heard');
