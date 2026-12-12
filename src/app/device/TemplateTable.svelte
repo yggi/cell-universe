@@ -3,16 +3,30 @@
   // template page's table alike.
   import { rangeText, sendsText, type TemplateControl } from '../../core';
 
-  let { controls, trackChannel = 'the channel of the track chosen' }: { controls: readonly TemplateControl[]; trackChannel?: string } = $props();
+  let {
+    controls,
+    trackChannel = 'the channel of the track chosen',
+    plays,
+  }: {
+    controls: readonly TemplateControl[];
+    trackChannel?: string;
+    /** What a control plays on the device it is for, by that device's name for it. */
+    plays?: ((c: TemplateControl) => string | undefined) | undefined;
+  } = $props();
   const channelText = (c: TemplateControl) => (c.channel === 'track' ? trackChannel : `channel ${c.channel}`);
 </script>
 
 <table>
-  <thead><tr><th>Control</th><th>Sends</th><th>On</th><th>Range</th></tr></thead>
+  <thead>
+    <tr>
+      <th>Control</th>{#if plays}<th>Plays</th>{/if}<th>Sends</th><th>On</th><th>Range</th>
+    </tr>
+  </thead>
   <tbody>
     {#each controls as c (c.control)}
       <tr class:off={c.kind === 'off'}>
         <td>{c.control}</td>
+        {#if plays}<td class="plays">{plays(c) ?? ''}</td>{/if}
         <td class="mono">{sendsText(c)}</td>
         <td>{c.kind === 'off' ? '' : channelText(c)}</td>
         <td class="num">{c.kind === 'off' ? '' : rangeText(c)}</td>
@@ -41,6 +55,9 @@
   }
   tr.off td {
     color: var(--soft);
+  }
+  .plays {
+    font-weight: 600;
   }
   .mono {
     font-family: var(--mono);

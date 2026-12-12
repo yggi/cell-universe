@@ -7,7 +7,7 @@
  * device page keeps learned controls, the device's own bytes beside it). Pure.
  */
 import type { NamedControl } from '../midi/controls';
-import { linkTo } from '../format/library';
+import { linkedPage, linkTo } from '../format/library';
 import type { YamlValue } from '../format/yaml';
 import { writePage } from '../format/page';
 import { pageHash, slug, type LibraryFile, type Sha256 } from '../format/names';
@@ -54,6 +54,12 @@ export interface TemplateStore {
   readonly trackChannel: string;
   /** The remote control's parts whose channels a `track` channel may be (the tracks a template plays on), by id. */
   readonly trackParts?: readonly string[];
+  /** Its controls' labels, in order: every template has these (`Knob 1` … `Knob 8`). */
+  readonly controls: readonly string[];
+  /** The longest name the device keeps for a template. */
+  readonly nameLength?: number;
+  /** A template as the device's own bytes, as a write would send it: kept beside its page, so the page and its file agree. */
+  readonly encode?: (t: ControlTemplate) => Uint8Array;
   /** Where its reading comes from, and whether it was run on hardware. */
   readonly source: string;
 }
@@ -102,6 +108,45 @@ function controlValue(c: TemplateControl): { [key: string]: YamlValue } {
   return { name: c.control, channel: c.channel, ...sends, bottom: c.bottom, top: c.top, ...(c.bipolar ? { bipolar: true } : {}) };
 }
 
+/** A template's controls as its page writes them (`controls:`). */
+export const templateControlsValue = (controls: readonly TemplateControl[]): YamlValue => controls.map(controlValue);
+
+/** The device a template page is set up to play (`for: [[devices/nts-1]]`), by its page's name. */
+export const templateFor = (meta: { readonly [key: string]: YamlValue }): string | undefined => (typeof meta.for === 'string' ? linkedPage(meta.for) : undefined);
+
+/**
+ * A template set up for a device from the controls it is known by (its driver's, the person's): each of the store's
+ * controls given the next of its CCs in order, on its channel, over its range (its values' where it names them), the
+ * rest sending nothing. `skip` leaves out controls by name (a volume, a program's bank).
+ */
+export function templateFrom(store: Pick<TemplateStore, 'controls'>, index: number, name: string, known: readonly NamedControl[]): ControlTemplate {
+  const ccs = known.filter((c) => c.kind === 'cc' && c.number !== undefined);
+  const seen = new Set<string>();
+  const picked = ccs.filter((c) => {
+    const key = `${c.channel}:${c.number}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return {
+    index,
+    name,
+    controls: store.controls.map((control, i): TemplateControl => {
+      const c = picked[i];
+      return c
+        ? { control, kind: 'cc', channel: c.channel, number: c.number!, bottom: 0, top: c.values?.length ? Math.min(127, c.values.length - 1) : 127 }
+        : { control, kind: 'off', channel: 'track', bottom: 0, top: 127 };
+    }),
+  };
+}
+
+/** What a template's control plays on the device it is for: the name that device gives its address, any channel where it follows the track. */
+export function playedBy(c: TemplateControl, known: readonly NamedControl[]): NamedControl | undefined {
+  if (c.kind === 'off' || c.kind === 'other' || c.number === undefined) return undefined;
+  const kind = c.kind === 'cc' ? 'cc' : 'nrpn';
+  return known.find((k) => k.kind === kind && k.number === c.number && (c.channel === 'track' || k.channel === c.channel));
+}
+
 /** A template kept as a page: a `data` page of format `midi-template` under `templates/<driver>/`, its own bytes beside it. */
 export async function templatePageFiles(
   t: ControlTemplate,
@@ -109,6 +154,8 @@ export async function templatePageFiles(
     readonly title: string;
     readonly driver: string;
     readonly device?: string;
+    /** The device it is set up to play, whose names its controls are shown by. */
+    readonly for?: string;
     readonly taken: string;
     readonly sha256: Sha256;
     readonly tags?: readonly string[];
@@ -127,7 +174,8 @@ export async function templatePageFiles(
     format: 'midi-template',
     driver: o.driver,
     template: t.index + 1,
-    controls: t.controls.map(controlValue),
+    ...(o.for ? { for: linkTo(o.for) } : {}),
+    controls: templateControlsValue(t.controls),
     ...(t.bytes && hash ? { attachment: `${base}.syx`, hash } : {}),
   };
   return {
