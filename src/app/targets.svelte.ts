@@ -46,6 +46,8 @@ export interface AuditionTarget {
   readonly cells?: () => Promise<string>;
   /** The page it is (an instrument's), so a picker links to it. */
   readonly page?: string;
+  /** Words it is chosen by (its page's tags: `bass`, `pad`, `drums`), so a picker filters by them. */
+  readonly tags?: readonly string[];
 }
 
 /** This browser's synth: a triangle for pitches, noise for General MIDI's drums, through the app's one output. */

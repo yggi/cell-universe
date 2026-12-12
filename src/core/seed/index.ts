@@ -16,14 +16,14 @@ import { SEED_PPQ, SEED_SCORES } from './scores';
 import { writePiece } from '@yggi/cells';
 import { performanceFrontmatter } from '../perform/performance';
 import { SEED_PITCHED, seedKit, type SeedInstrumentPage } from './instruments';
-import { SEED_PIECES, cellsInstrumentPages, pieceInstruments, pieceScore, seedPerformance } from './pieces';
+import { SEED_PIECES, cellsInstrumentPages, pieceInstruments, pieceScore, pieceText, seedPerformance } from './pieces';
 import { pageHash } from '../format/names';
 
 export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 8;
+export const SEED_VERSION = 9;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -296,7 +296,7 @@ export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
       path: `${at}.md`,
       data: writePage({
         frontmatter,
-        body: `\n${p.about} cells’ example \`${p.key}\` at the tag this app pins, its MIDI as cells writes it (\`pieceMidi\`, a track a voice), so each voice is a part to perform on any instrument. Made by cell-universe’s seed from cells’ examples.\n`,
+        body: `\n${p.about} cells’ example \`${p.key}\` at the tag this app pins: its text below, which a performance on instruments of cells plays live (decision 154), and its MIDI as cells writes it (\`pieceMidi\`, a track a voice), so each voice is a part to perform on any instrument. Made by cell-universe’s seed from cells’ examples.\n\n\`\`\`cells\n${pieceText(p.key)}\n\`\`\`\n`,
       }),
     });
     const performed = `${title}, on the seed’s instruments`;

@@ -1,9 +1,12 @@
 <script lang="ts">
-  // Where notes are heard, chosen (decision 068): the targets declared now by what they belong to (each device's voices,
-  // cells' instruments, this browser), what the one chosen is in a line, and, for one the app renders or synthesises, the
-  // output it is heard through, chosen here as a device's "Play through it" chooses it (decision 046).
+  // Where notes are heard, chosen (decision 068): the targets declared now in the shared chooser (decision 154), searched
+  // and filtered by what they belong to (each device's voices, this computer's instruments of cells and its synth) and
+  // by what they play (their tags: bass, pad, drums), those that fit the part first; what the one chosen is in a line,
+  // and, for one the app renders or synthesises, the output it is heard through, chosen here as a device's "Play
+  // through it" chooses it (decision 046).
+  import Chooser, { type ChooserItem } from '../ui/Chooser.svelte';
   import OutputPicker from './OutputPicker.svelte';
-  import { grouped, type AuditionTarget } from './targets.svelte';
+  import type { AuditionTarget } from './targets.svelte';
 
   let {
     targets,
@@ -12,6 +15,8 @@
     label = 'Through',
     compact = false,
     withOutput = true,
+    suggested = [],
+    showLabel = true,
   }: {
     targets: readonly AuditionTarget[];
     chosen?: AuditionTarget;
@@ -20,32 +25,39 @@
     compact?: boolean;
     /** Whether a rendered target shows the output it is heard on here; off where it is shown once for many. */
     withOutput?: boolean;
+    /** The targets that fit what is played, by id: shown first. */
+    suggested?: readonly string[];
+    showLabel?: boolean;
   } = $props();
 
-  const groups = $derived(grouped(targets));
+  const items = $derived(
+    targets.map((t): ChooserItem => ({
+      id: t.id,
+      label: t.label,
+      group: t.group,
+      // (a device's voice says what it is; an instrument of cells says it by its tags, every one rendered alike)
+      ...(t.about && t.kind !== 'cells' ? { detail: t.about } : {}),
+      tags: [...new Set([...(t.tags ?? []), ...(t.role === 'drums' ? ['drums'] : t.role === 'passed' ? ['passed on'] : []), ...(t.kind === 'cells' ? ['cells'] : [])])],
+    })),
+  );
   const rendered = $derived(!!chosen && chosen.kind !== 'midi');
 </script>
 
 <span class="picker" class:compact>
-  <label>
-    <span class="label">{label}</span>
-    <select
-      value={chosen?.id ?? ''}
-      onchange={(e) => {
-        const t = targets.find((x) => x.id === e.currentTarget.value);
-        if (t) onchoose(t);
-      }}
-      aria-label={label}
-    >
-      {#each groups as g (g.group)}
-        <optgroup label={g.group}>
-          {#each g.targets as t (t.id)}
-            <option value={t.id} title={t.about}>{t.label}{t.role === 'drums' ? ' · drums' : t.role === 'passed' ? ' · passed on' : ''}</option>
-          {/each}
-        </optgroup>
-      {/each}
-    </select>
-  </label>
+  {#if showLabel}<span class="label">{label}</span>{/if}
+  <Chooser
+    {items}
+    value={chosen?.id}
+    {label}
+    {compact}
+    {suggested}
+    suggestedLabel="Fits this part"
+    search="Search instruments and voices"
+    onchoose={(id) => {
+      const t = targets.find((x) => x.id === id);
+      if (t) onchoose(t);
+    }}
+  />
   {#if rendered && withOutput}<OutputPicker />{/if}
   {#if chosen?.about && !compact}<span class="about soft">{chosen.about}</span>{/if}
 </span>
@@ -56,15 +68,7 @@
     flex-wrap: wrap;
     gap: 0.3rem 0.8rem;
     align-items: center;
-  }
-  select {
-    width: auto;
-    max-width: 16rem;
-  }
-  label {
-    display: inline-flex;
-    gap: 0.35rem;
-    align-items: center;
+    min-width: 0;
   }
   .about {
     flex-basis: 100%;

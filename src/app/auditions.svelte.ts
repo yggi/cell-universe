@@ -40,6 +40,7 @@ export function cellsTarget(p: ItemPage): AuditionTarget {
     role: CELLS_ENGINE.voice?.(p) === 'drums' ? ('drums' as const) : ('pitched' as const),
     about: p.tags.includes('drums') ? 'A kit of cells’, rendered in its worker; drum scores are heard on it.' : 'An instrument of cells’, rendered in its worker.',
     page: p.name,
+    tags: p.tags.filter((t) => t !== 'audition' && t !== 'cells'),
     cells: () => cells.textOf(p),
   };
 }

@@ -28,7 +28,8 @@ export const SEED_PIECES: readonly SeedPiece[] = [
   { key: 'ensemble', slug: 'ensemble', about: 'cells’ ensemble: a kit, a bass, two-voiced keys and a lead, each an instrument of its own.' },
 ];
 
-const pieceText = (key: string): string => {
+/** A piece of cells' examples' text, as cells reads it. */
+export const pieceText = (key: string): string => {
   const example = (EXAMPLES as Readonly<Record<string, (typeof EXAMPLES)[keyof typeof EXAMPLES] | undefined>>)[key];
   if (!example) throw new Error(`cells has no example ${key}`);
   const file = readPiece(example.file);
@@ -61,6 +62,21 @@ export interface CellsInstrumentPage {
   readonly text: string;
 }
 
+/** What an instrument of cells plays, read off its id's words (`zell_bass`, `synthpad`), so a picker can filter by it; none where its id says nothing. */
+const roleOf = (id: string): string[] => {
+  const words: readonly [RegExp, string][] = [
+    [/bass|sub/, 'bass'],
+    [/lead|hook|bleep|arp/, 'lead'],
+    [/pad/, 'pad'],
+    [/keys|piano|stab/, 'keys'],
+    [/fx|riser|siren/, 'fx'],
+  ];
+  return words
+    .filter(([w]) => w.test(id))
+    .map(([, t]) => t)
+    .slice(0, 1);
+};
+
 /** Every instrument of cells the seed's pieces take, once, in the order the pieces first take them. */
 export function cellsInstrumentPages(): CellsInstrumentPage[] {
   const out = new Map<string, CellsInstrumentPage>();
@@ -75,7 +91,7 @@ export function cellsInstrumentPages(): CellsInstrumentPage[] {
       const file = readPiece(SEED_FILES[path]!);
       if ('problems' in file) throw new Error(`cells' ${r.id}: ${file.problems.map((x) => x.message).join('; ')}`);
       const about = (SEED_FILES[path]!.split('```').slice(2).join('```').trim().split('\n')[0] ?? '').trim();
-      const tags = drums.has(r.id) ? ['drums'] : [];
+      const tags = drums.has(r.id) ? ['drums'] : roleOf(r.id);
       out.set(r.id, { slug: `cells-${r.id.replace(/_/g, '-')}`, id: `seed_${r.id}`, of: r.id, title: `cells’ ${r.id}`, tags: ['cells', ...tags], about, text: file.text });
     }
   }

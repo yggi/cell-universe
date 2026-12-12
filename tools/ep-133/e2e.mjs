@@ -85,7 +85,12 @@ try {
   step('its voices offered where notes are heard: the groups’ pads and its keys (decision 068)');
   await at('control/audition');
   {
-    const through = await page.locator('section.audition').getByLabel('Through').locator('option').allTextContents();
+    // (the shared chooser, decision 154: opened, each option's name and whether it plays drums)
+    await page.locator('section.audition .chooser-trigger').click();
+    const through = await page
+      .locator('.chooser-list [role="option"]')
+      .evaluateAll((all) => all.map((o) => o.querySelector('.name')?.textContent + (/\bdrums\b/.test(o.querySelector('.detail')?.textContent ?? '') ? ' · drums' : '')));
+    await page.keyboard.press('Escape');
     for (const want of ['Group A · drums', 'Group D · drums', 'Keys', 'Synth'])
       if (!through.includes(want)) fail.push(`the EP-133's audition is offered through ${JSON.stringify(through)}, no ${want}`);
   }

@@ -43,11 +43,13 @@
     renderPerformance,
     renderTake,
     savePerformance,
+    fromItsText,
     takes,
     sweepsOfTake,
     tempoLive,
     turnLive,
     updatePerformance,
+    suggestionsFor,
     voiceFor,
   } from './perform.svelte';
   import { route } from './route.svelte';
@@ -73,6 +75,8 @@
     preset,
     performance = $bindable(),
     from = 0,
+    text,
+    selected = $bindable(),
   }: {
     file: MidiFile;
     /** Who plays it, for the one playback. */
@@ -86,6 +90,10 @@
     performance?: Performance;
     /** Seconds into it, as played, where Play starts it (decision 143); 0 from the top. */
     from?: number;
+    /** The score's own text of cells, where it has one: played as it is where its parts allow (decision 154). */
+    text?: string;
+    /** The part chosen (its id): highlighted, its voices and knobs open, its keys below, a note added into it. */
+    selected?: string;
   } = $props();
 
   const parts = $derived(scorePartsOf(file));
@@ -310,7 +318,7 @@
       return;
     }
     try {
-      await perform(file, perf, { key, title, from, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record);
+      await perform(file, perf, { key, title, from, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record, text);
       recording = record && playsLive(key);
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
@@ -425,7 +433,7 @@
   function arm(on: boolean) {
     if (!on) return armed.disarm();
     problem = '';
-    armed.arm(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, (why) => (problem = why));
+    armed.arm(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, (why) => (problem = why), text);
   }
   $effect(() => {
     // re-armed as changed, so its Start plays it as it stands now
@@ -436,19 +444,24 @@
     if (armed.key === key) armed.disarm();
   });
 
-  // each part folded to a line, its voices and knobs open on a tap; a score of two parts or fewer open whole
-  let opened = $state<ReadonlySet<string>>(new Set(untrack(() => (scorePartsOf(file).length <= 2 ? scorePartsOf(file).map((p) => p.id) : []))));
+  // each part a line, its instrument chosen there; the part chosen highlighted, its voices and knobs open under it
+  const chosenPart = $derived(parts.find((p) => p.id === selected) ?? parts[0]);
+  $effect(() => {
+    if (chosenPart && selected !== chosenPart.id) selected = chosenPart.id;
+  });
+  /** The targets that fit a part, by id, shown first where its voice is chosen: drums for drums, else those named for its range. */
+  const fitting = (part: ScorePart): string[] => suggestionsFor(part, targets).map((t) => t.id);
 
   // one set of keys, played by hand on a part's instrument (#235's companion): its first voice of cells, or a device's
   // voice on its channel; heard alone, beside the performance, a part's knobs its voice's
-  let handsPart = $state<string | null>(null);
+  const handsPart = $derived(selected ?? null);
   const handsTargetOf = (part: ScorePart) =>
     voicesOf(part)
       .map(({ v, i }) => ({ v, i, target: targetOf(v.to) }))
       .find((x) => !!x.target?.cells || (x.target?.kind === 'midi' && !!x.target.output && !!x.target.channel));
   const handsable = (part: ScorePart) => !!handsTargetOf(part);
   const handsVoice = $derived.by(() => {
-    const part = parts.find((p) => p.id === handsPart && handsable(p)) ?? parts.find(handsable);
+    const part = parts.find((p) => p.id === handsPart && handsable(p));
     const x = part && handsTargetOf(part);
     return part && x?.target ? { part, v: x.v, i: x.i, target: x.target } : null;
   });
@@ -506,35 +519,51 @@
         </span>{/if}
     </p>
   {/if}
-  <div class="transport">
-    <PlayButton playing={playing || busy} {busy} primary stopLabel={busy ? 'Rendering…' : 'Stop'} onplay={() => play()} onstop={() => playback.stop()} />
-    {#if ofCells}
-      <button
-        type="button"
-        class="icon"
-        class:taking={recording}
-        aria-label={recording ? 'Recording a take as it plays' : 'Play and record a take'}
-        aria-pressed={recording}
-        title={recording
-          ? 'Recording what plays, its knobs turned and all: Stop keeps it as a recording'
-          : 'Play it live and record what plays, its knobs turned and all, from its first frame'}
-        disabled={playing || busy}
-        onclick={() => play(true)}
-      >
-        <Icon name="record" />
+  <div class="transport" role="group" aria-label="Transport">
+    <div class="buttons">
+      <PlayButton playing={playing || busy} {busy} primary stopLabel={busy ? 'Starting…' : 'Stop'} onplay={() => play()} onstop={() => playback.stop()} />
+      {#if ofCells}
+        <button
+          type="button"
+          class="icon"
+          class:taking={recording}
+          aria-label={recording ? 'Recording a take as it plays' : 'Play and record a take'}
+          aria-pressed={recording}
+          title={recording
+            ? 'Recording what plays, its knobs turned and all: Stop keeps it as a recording'
+            : 'Play it live and record what plays, its knobs turned and all, from its first frame'}
+          disabled={playing || busy}
+          onclick={() => play(true)}
+        >
+          <Icon name="record" />
+        </button>
+      {/if}
+      <button type="button" class="icon" aria-label="Loop" aria-pressed={perf.loop} title="Loop: it comes round at its end" onclick={() => set({ ...perf, loop: !perf.loop })}>
+        <Icon name="loop" />
       </button>
-    {/if}
-    <button type="button" class="icon" aria-label="Loop" aria-pressed={perf.loop} title="Loop: it comes round at its end" onclick={() => set({ ...perf, loop: !perf.loop })}>
-      <Icon name="loop" />
-    </button>
+    </div>
     <label class="slide">
-      Tempo <Slider min="0.5" max="2" step="0.01" value={perf.tempo} oninput={setTempo} />
+      <span class="label">Tempo</span>
+      <Slider min="0.5" max="2" step="0.01" value={perf.tempo} oninput={setTempo} />
       <span class="num">{Math.round(bpm(file.tempos[0]!) * perf.tempo)} BPM</span>
     </label>
     <label class="slide">
-      Swing <Slider min="0.5" max="0.75" step="0.01" value={perf.swing} oninput={(v) => set({ ...perf, swing: v })} /> <span class="num">{Math.round(perf.swing * 100)} %</span>
+      <span class="label">Swing</span>
+      <Slider min="0.5" max="0.75" step="0.01" value={perf.swing} oninput={(v) => set({ ...perf, swing: v })} />
+      <span class="num">{Math.round(perf.swing * 100)} %</span>
     </label>
+    <div class="slide transpose">
+      <span class="label">Transpose</span>
+      <Transpose compact value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => set({ ...perf, transpose: v })} />
+      {#if perf.transpose}<span class="soft small">{intervalName(perf.transpose)}</span>{/if}
+    </div>
   </div>
+  {#if text && fromItsText.by[key] !== undefined}
+    <p class="how small" class:own={fromItsText.by[key] === ''} data-from-text={fromItsText.by[key] === '' ? 'yes' : 'no'}>
+      {#if fromItsText.by[key] === ''}<Icon name="cells" size="1em" /> Live from its own text of cells, each part on the instrument chosen below{:else}Live from its notes, as
+        {fromItsText.by[key]}; played as written on instruments of cells alone, it plays its own text{/if}
+    </p>
+  {/if}
   {#if leader}
     <p class="clock">
       <Icon name="clock" />
@@ -544,38 +573,49 @@
   {:else if sendsTo}
     <p class="clock"><Icon name="clock" /> Sends a clock and Start to {sendsTo} as it plays</p>
   {/if}
-  <div class="row">
-    <span class="label">Transpose</span>
-    <Transpose value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => set({ ...perf, transpose: v })} />
-  </div>
   {#if playing}<Readhead {key} />{/if}
 
   <div class="parts" role="list" aria-label="Parts and their voices">
     {#each parts as p, at (p.id)}
       {@const mine = voicesOf(p)}
-      <div class="part" class:off={!mine.length} role="listitem">
-        <input type="checkbox" class="on" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} />
-        <details bind:open={() => opened.has(p.id), (o) => (opened = o ? new Set([...opened, p.id]) : new Set([...opened].filter((x) => x !== p.id)))}>
-          <summary>
-            {#if parts.length > 1}<span class="swatch" style:background={groupHex(at)} title="Its notes’ colour on the roll"></span>{/if}
+      {@const isChosen = chosenPart?.id === p.id}
+      <div class="part" class:off={!mine.length} class:chosen={isChosen} role="listitem" style:--part={parts.length > 1 ? groupHex(at) : 'var(--accent)'} data-part={p.id}>
+        <div class="line">
+          <input type="checkbox" class="on" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} />
+          <button
+            type="button"
+            class="who"
+            aria-pressed={isChosen}
+            aria-label="Choose {p.label}"
+            title="Choose {p.label}: its voices and knobs, its keys"
+            onclick={() => (selected = p.id)}
+          >
+            {#if parts.length > 1}<span class="swatch" title="Its notes’ colour on the roll"></span>{/if}
             <span class="name">{p.label}</span>
-            <span class="soft small num">{p.notes} notes · {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]}–${p.range[1]}`}</span>
-            <span class="soft small on-what">{mine.map(({ v }) => targetOf(v.to)?.label ?? v.to).join(', ') || 'silent'}</span>
-            {#if handsable(p)}<button
-                type="button"
-                class="ghost learn"
-                aria-pressed={handsPart === p.id}
-                aria-label="Play {p.label} by hand on the keys"
-                title="The keys below play {p.label}’s instrument"
-                onclick={(e) => (e.preventDefault(), (handsPart = p.id))}
-              >
-                keys
-              </button>{/if}
-          </summary>
+            <span class="meta num">{p.notes} notes · {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]}–${p.range[1]}`}{p.drums ? ' · drums' : ''}</span>
+          </button>
+          <span class="ons">
+            {#each mine as { v, i } (i)}
+              <TargetPicker
+                {targets}
+                chosen={targetOf(v.to)}
+                onchoose={(t) => (pick(t), changeVoice(i, { to: t.id }))}
+                label="{p.label}{mine.length > 1 ? ` voice ${mine.findIndex((x) => x.i === i) + 1}` : ''} on"
+                suggested={fitting(p)}
+                compact
+                showLabel={false}
+                withOutput={false}
+              />
+            {:else}
+              <button type="button" class="ghost add" onclick={() => addVoice(p)}>silent · give it a voice</button>
+            {/each}
+          </span>
+        </div>
+        {#if isChosen && mine.length}
           <div class="voices">
             {#each mine as { v, i } (i)}
               <span class="voice">
-                <TargetPicker {targets} chosen={targetOf(v.to)} onchoose={(t) => (pick(t), changeVoice(i, { to: t.id }))} label="on" compact withOutput={false} />
+                <span class="on-name">{targetOf(v.to)?.label ?? v.to}</span>
                 {#if !targetOf(v.to)}<span class="warn small">{v.to} is not here</span>{/if}
                 {#if !p.drums}<Transpose
                     compact
@@ -662,19 +702,16 @@
             {/each}
             <button type="button" class="ghost add" aria-label="Add a voice to {p.label}" onclick={() => addVoice(p)}><Icon name="plus" />voice</button>
           </div>
-        </details>
+        {/if}
       </div>
     {/each}
   </div>
   {#if handsVoice && handsSpan}
     <div class="hands" aria-label="Keys">
-      <label class="soft small">
-        Keys play
-        <select aria-label="The part the keys play" value={handsVoice.part.id} onchange={(e) => (handsPart = e.currentTarget.value)}>
-          {#each parts.filter(handsable) as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
-        </select>
-        on {handsVoice.target.label}
-      </label>
+      <p class="soft small keys-head" data-part={handsVoice.part.id}>
+        <span class="swatch" style:background={groupHex(parts.indexOf(handsVoice.part))}></span>
+        The keys play <strong>{handsVoice.part.label}</strong> on {handsVoice.target.label}
+      </p>
       <Keys
         low={handsSpan.low}
         high={handsSpan.high}
@@ -781,6 +818,147 @@
 </section>
 
 <style>
+  /* the transport: play, take and loop, then tempo, swing and the whole moved, on one band that wraps */
+  .transport {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+  .buttons {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .slide {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .slide :global(input[type='range']) {
+    width: 6rem;
+  }
+  .slide .num {
+    min-width: 3.6rem;
+    color: var(--soft);
+  }
+  .how {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    margin: 0;
+    color: var(--soft);
+  }
+  /* the parts: a line each, its instrument chosen on it; the part chosen lit in its colour, its voices open under it */
+  .parts {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .part {
+    border: 1px solid var(--line);
+    border-left: 3px solid color-mix(in srgb, var(--part) 35%, transparent);
+    border-radius: var(--radius);
+    background: var(--raise);
+    transition:
+      background 0.12s,
+      border-color 0.12s;
+  }
+  .part.chosen {
+    border-color: color-mix(in srgb, var(--part) 55%, var(--line));
+    border-left-color: var(--part);
+    background: color-mix(in srgb, var(--part) 9%, var(--raise));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--part) 30%, transparent);
+  }
+  .line {
+    display: grid;
+    grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0.5rem;
+  }
+  .part .who,
+  .part .who:hover,
+  .part .who[aria-pressed='true'] {
+    display: flex;
+    justify-content: flex-start;
+    align-items: baseline;
+    box-shadow: none;
+    gap: 0.6rem;
+    min-width: 0;
+    padding: 0.25rem 0.2rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+  }
+  .who .name {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .who .meta {
+    color: var(--soft);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  .swatch {
+    flex: none;
+    align-self: center;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    background: var(--part);
+  }
+  .part.off .swatch {
+    opacity: 0.4;
+  }
+  .part.off .name {
+    color: var(--soft);
+  }
+  .ons {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.35rem;
+  }
+  .voices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+    align-items: center;
+    padding: 0.2rem 0.6rem 0.6rem 2.3rem;
+  }
+  .voice {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.6rem;
+    align-items: center;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+  .on-name {
+    font-size: 0.85rem;
+    color: var(--soft);
+  }
+  .add {
+    color: var(--soft);
+  }
+  .keys-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+  }
+
   .clock {
     display: flex;
     flex-wrap: wrap;
@@ -795,7 +973,6 @@
     flex-direction: column;
     gap: 0.6rem;
   }
-  .transport,
   .row {
     display: flex;
     flex-wrap: wrap;
@@ -803,76 +980,10 @@
     align-items: center;
     margin: 0;
   }
-  .slide {
-    display: inline-flex;
-    gap: 0.4rem;
-    align-items: center;
-  }
-  .parts {
-    display: grid;
-    gap: 0;
-  }
-  .part {
-    display: grid;
-    grid-template-columns: 1.5rem 1fr;
-    align-items: start;
-    border-top: 1px solid var(--line);
-    padding: 0.25rem 0;
-  }
-  .part .on {
-    margin-top: 0.35rem;
-  }
-  .part summary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.2rem 0.6rem;
-    align-items: baseline;
-    cursor: pointer;
-    padding: 0.15rem 0;
-  }
-  .swatch {
-    width: 0.7rem;
-    height: 0.7rem;
-    border-radius: 2px;
-    align-self: center;
-  }
-  .part.off .swatch {
-    opacity: 0.4;
-  }
-  .part.off .name {
-    color: var(--soft);
-  }
-  .on-what {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .part .voices {
-    padding: 0.3rem 0 0.4rem;
-  }
   .hands {
     display: grid;
     gap: 0.4rem;
     --wm-keys-height: 4.5rem;
-  }
-  .voices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem 0.8rem;
-    align-items: center;
-  }
-  .voice {
-    display: inline-flex;
-    gap: 0.3rem;
-    align-items: center;
-    padding: 0.15rem 0.3rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-  }
-  .add {
-    color: var(--soft);
   }
   .knob {
     display: inline-flex;
