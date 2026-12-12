@@ -25,6 +25,7 @@ import { takes } from './takes';
 import { tags } from './tags';
 import { folders } from './folders';
 import { checksProvider } from './checks';
+import { tiersProvider } from './tiers';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
 import type {
   AgentTool,
@@ -64,6 +65,7 @@ export const PROVIDERS = [
   library,
   page,
   deviceProvider,
+  tiersProvider,
   tags,
   folders,
   checksProvider,
@@ -209,33 +211,44 @@ export function sidesHere(s: Subject): Side[] {
 }
 
 /**
- * A device's parts past its overview (decisions 130 and 134): 091's groups each a part, Use (`control`, while performing), Edit
- * (while preparing) and Manage (never in front of an audience), and On it and For it.
+ * A device's tiers past its overview (decisions 130, 139 and 147): Use (`control`, while performing), Edit (while
+ * preparing; what is on it and for it folded into its General) and Manage (never in front of an audience), each a row of
+ * sub-pages its driver's facts give it.
  */
-export type DevicePart = DoGroup | 'on' | 'for';
-export const PART_LABELS: Readonly<Record<DevicePart, string>> = { control: 'Use', edit: 'Edit', on: 'On it', for: 'For it', manage: 'Manage' };
+export type DeviceTier = DoGroup;
+export const TIER_LABELS: Readonly<Record<DeviceTier, string>> = { control: 'Use', edit: 'Edit', manage: 'Manage' };
 
-/** The part a thing done with a device is under (decision 134): its group's. */
-export const partOfActivity = (a: Pick<Activity, 'group'>): DoGroup => a.group;
+/** The tier a thing done with a device is under: its group's. */
+export const tierOfActivity = (a: Pick<Activity, 'group'>): DoGroup => a.group;
 
-/** The parts a page has (decision 134), in their order: a group's where something is done in it. */
-export function partsHere(s: Subject): DevicePart[] {
-  const sides = sidesHere(s);
-  const done = new Set<DevicePart>(activitiesHere(s).map(partOfActivity));
-  return (['control', 'edit', 'on', 'for', 'manage'] as const).filter((p) => (p === 'on' || p === 'for' ? sides.includes(p) : done.has(p)));
+/** The tiers a page has, in their order: those where something is done with it. */
+export function tiersHere(s: Subject): DeviceTier[] {
+  const done = new Set<DeviceTier>(activitiesHere(s).map(tierOfActivity));
+  return (['control', 'edit', 'manage'] as const).filter((t) => done.has(t));
 }
 
 /**
- * A part's address as an earlier decision wrote it, moved: 091's `do` to `control` and `do/<id>` under its group's part;
- * 130's `control/<id>` of an Edit tool to `edit/<id>` (decision 134); else as it is.
+ * Where an address an earlier decision wrote went (each kept as a redirect, decision 147): 091's `do` to `control`, a
+ * `do/<id>` or 130's `control/<id>` to its tier's; 087's sides `on` and `for` to Edit's General, Controls to Edit's
+ * MIDI, Firmware to Manage's Device; else as it is.
  */
-export function movedPart(s: Subject, part: string): string {
-  if (part === 'do') return 'control';
-  const [top, ...rest] = part.split('/');
+export function movedTier(s: Subject, tier: string): string {
+  const FOLDED: Readonly<Record<string, string>> = {
+    on: 'edit/general',
+    for: 'edit/general',
+    'edit/controls': 'edit/midi',
+    'control/controls': 'edit/midi',
+    'do/controls': 'edit/midi',
+    'manage/firmware': 'manage/driver',
+    'do/firmware': 'manage/driver',
+  };
+  if (FOLDED[tier]) return FOLDED[tier]!;
+  if (tier === 'do') return 'control';
+  const [top, ...rest] = tier.split('/');
   const id = rest.join('/');
-  if (!id || !['do', 'control', 'edit', 'manage'].includes(top!)) return part;
+  if (!id || !['do', 'control', 'edit', 'manage', 'on', 'for'].includes(top!)) return tier;
   const a = activitiesHere(s).find((x) => x.id === id);
-  return a ? `${partOfActivity(a)}/${id}` : top === 'do' ? `control/${id}` : part;
+  return a ? `${tierOfActivity(a)}/${id}` : top === 'do' ? `control/${id}` : top === 'on' || top === 'for' ? 'edit/general' : tier;
 }
 
 /** What a subject takes when pages are dropped on it, asked while dragging (decision 038). */

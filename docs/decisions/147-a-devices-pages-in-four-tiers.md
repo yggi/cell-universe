@@ -1,19 +1,19 @@
 # 147 · A device's pages in four tiers: Overview, Use, Edit and Manage, their sub-pages from its driver
 
-**Date:** 2026-12-12 · **Status:** proposed as mockups (cell-universe#232, from the owner's nag list #229: "a clean structure for every device's pages": an Overview on every device; Use per role, "an interface records, an instrument or an effect is auditioned, a sequencer is started and stopped, and maybe its sequence edited, saved and loaded"; Edit "generic: its checks, history and presets, and how it relates to setups", with "sub-pages by jack: MIDI shows and maps the connections and controls to and from the device within the setup; Audio shows and maps its audio connections within the setup" and "sub-pages by role: a recorder gets Recordings, a sampler Samples, a synthesizer Patches"; Manage "delete, driver information, probe, additional controls"; and on Patches, "Patch editor under edit. patch select under use (roughly: program changes are use)", 2026-12-12) · Builds on [130](130-a-devices-page-its-face-and-roles-its-control-page-its-tools.md), [134](134-a-compact-page-head-its-tiers-and-a-face-full-screen.md), [136](136-the-nag-lists-first-round.md), [137](137-names-settled-renamed-where-they-mislead-kept-where-context-tells.md), [139](139-three-tiers-device-configuration-and-state.md) and [146](146-a-driver-declares-its-tools-and-its-look-opens-them.md)
+**Date:** 2026-12-12 · **Status:** accepted and built (the owner, 2026-12-12: "Accept and build"), proposed as mockups (cell-universe#232, from the owner's nag list #229: "a clean structure for every device's pages": an Overview on every device; Use per role, "an interface records, an instrument or an effect is auditioned, a sequencer is started and stopped, and maybe its sequence edited, saved and loaded"; Edit "generic: its checks, history and presets, and how it relates to setups", with "sub-pages by jack: MIDI shows and maps the connections and controls to and from the device within the setup; Audio shows and maps its audio connections within the setup" and "sub-pages by role: a recorder gets Recordings, a sampler Samples, a synthesizer Patches"; Manage "delete, driver information, probe, additional controls"; and on Patches, "Patch editor under edit. patch select under use (roughly: program changes are use)", 2026-12-12) · Builds on [130](130-a-devices-page-its-face-and-roles-its-control-page-its-tools.md), [134](134-a-compact-page-head-its-tiers-and-a-face-full-screen.md), [136](136-the-nag-lists-first-round.md), [137](137-names-settled-renamed-where-they-mislead-kept-where-context-tells.md), [139](139-three-tiers-device-configuration-and-state.md) and [146](146-a-driver-declares-its-tools-and-its-look-opens-them.md)
 
 ## Context
 
 A device's page today has six parts in one row: Overview, Use, Edit, On it, For it and Manage, the open one's tools after its name (134); Use holds the Remote and a driver's live tools, Edit its editor and Controls, Manage firmware, Read and the MIDI log; On it its history and what it holds, For it the pages made for it.
 Decision 139 grounds the three tiers (Manage what a device is, Edit how it is configured, Use the state it is in), and 146 has every driver declare its tools in core.
 What a device does by its role is scattered: an audition is a tool of some drivers, recording is the Record view, starting and stopping is the setup graph's foot, a device's routes are the setup's page alone, its checks are Checks.
-The mockups are drawn with the app's own components and the drivers' declared roles, jacks and tools (`tools/mockups/TierPage.svelte`, `tools/mockups/tiers.ts`), at `/tools/mockups/#t-<device>-<tier>-<sub>` of the dev server, pictured by `IDS=t- node tools/mockups/shots.mjs` into [147/](147/); the setup, history, checks and pages they show are illustrative.
+The mockups were drawn with the app's own components and the drivers' declared roles, jacks and tools (`tools/mockups/TierPage.svelte` and `tiers.ts` at 2e5301f, gone once built), pictured into [147/](147/); the setup, history, checks and pages they show are illustrative.
 
 ## Proposal
 
 1. **Four tiers, one row: Overview, Use, Edit, Manage** ([t-ct-overview](147/t-ct-overview.png)): On it and For it go into Edit; the open tier's sub-pages follow its name (134's row), each its own address; every sub-page is two taps from the Overview (its tier, then it), and a role card's quick action opens one in a tap.
 2. **The Overview**: its look, port, firmware and the setup it is in, an instrument's keys on a voice (as today); a card a role, its two quick actions each a sub-page's, tagged with its tier › sub-page; a line of how it stands, its checks' three tiers (Device, Wire, Interplay) and its last change, in place of today's On it / For it line ([t-l6-overview](147/t-l6-overview.png), [t-gen-overview](147/t-gen-overview.png)).
-3. **A tier's sub-pages come from the driver alone**, so the generic driver's are drawn as the Circuit Tracks' are (`subsOf` in `tools/mockups/tiers.ts`):
+3. **A tier's sub-pages come from the driver alone**, so the generic driver's are drawn as the Circuit Tracks' are:
    - **Use**: its remote control and its driver's other Use tools first (Remote, the L6max's Mixer), then one a role: **Patches** for a synthesizer whose driver lists them (choosing one is a program change, so Use), **Audition** for an instrument or an effect, **Record** for an interface or a recorder, **Start · stop** for a sequencer.
    - **Edit**: **General** on every device; **MIDI** where it has a MIDI jack or port and **Audio** where it has an audio jack (or a role that makes sound); **Samples** or **Recordings** where a role's driver can keep them (sample slots, a recorder); its driver's Edit tools after (the **Patch editor**: changing a patch is Edit).
    - **Manage**: **Device** (its driver and the maker's documents, its firmware, a Read into a snapshot, its page deleted), **Probe**, **MIDI log**, then its driver's Manage tools.
@@ -30,7 +30,7 @@ The mockups are drawn with the app's own components and the drivers' declared ro
 | `~on`              | `~edit/general` (its history), or a sampler's `~edit/samples` |
 | `~for`             | `~edit/general` (pages for it)                                |
 | `~edit/controls`   | `~edit/midi`                                                  |
-| `~manage/firmware` | `~manage/device`                                              |
+| `~manage/firmware` | `~manage/driver`                                              |
 
 ### Sub-pages of the three devices
 
@@ -55,8 +55,11 @@ Built is on a device's page today; elsewhere is built but reached from another v
 
 ## Consequences
 
-- To build, in this order: the tiers' rename (137) and the four-tier row with On it and For it folded into Edit, their addresses redirected; Edit › General; the jack sub-pages over the loaded setup, with no setup's offer; Use by role; Manage's sub-pages; the Overview's quick actions to sub-pages.
-- Every sub-page is derived from driver facts (`roles`, `jacks`, `tools`, `samples`, `recorder`), so a new driver gets its pages without app code (144, 146); the derivation moves from `tools/mockups/tiers.ts` into `src/app/contrib/`.
-- Nothing new on the wire: Start · stop sends only the clock's run 080 sends; arming the L6max and a sequencer's patterns wait for a vendor source (004).
-- Gaps 3, 4 and 5 are format questions and wait on the owner; the rest are built with the pages.
-- The mockups go once these pages are built; the tool stays.
+- Built: the tiers' rename (137); one row of Overview and three tiers as icons (`src/app/device/SideNav.svelte`), the open tier's sub-pages inline; the sub-pages are blocks of the `tiers` provider (`src/app/contrib/tiers.ts`), each shown by a driver fact (`src/app/device/tiers.ts`), so a new driver gets its pages without app code (144, 146).
+- Their ids and addresses: Use's `record` (an interface or recorder, from `audioFor` or `recorder`) and `run` (a sequencer whose driver has a clock); Edit's `general`, `midi` (a MIDI jack or port), `audio` (an audio jack, `audio` or a known audio device) and `samples` (`samples`); Manage's `driver` (named Device: its driver, firmware, Read and the MIDI log as actions, Delete…) and `probe` (the probe in place, its dialog's head dropped).
+- A driver's own tools keep their tier (Remote, Patches, Audition, the Patch editor, the Mixer); the Overview's role cards pick the new sub-pages up by their roles.
+- Redirects (`movedTier` in `src/app/contrib/index.ts`): `~on` and `~for` and their sub-addresses → `~edit/general`; `~edit/controls`, `~control/controls`, `~do/controls` → `~edit/midi`; `~manage/firmware`, `~do/firmware` → `~manage/driver`; `~do` → `~control`, `~do/<id>` and `~control/<id>` → the tier its sub-page is in now.
+- Not built: Recordings (gap 4, a format question); the MIDI log stays an action, not a sub-page; a route's "heard" column (no check names a route yet); the Overview's "How it stands" line (On it / For it link to Edit › General instead); Choose a driver… links to the devices view; Audition stays a driver's tool or action (gap 6).
+- Nothing new on the wire: Start · stop sends only the clock's run 080 sends, only while this computer leads the device's clock; arming the L6max and a sequencer's patterns wait for a vendor source (004).
+- Gaps 3, 4 and 5 are format questions and wait on the owner.
+- The mockups' views went once built; their pictures stay in [147/](147/) as the proposal's record.

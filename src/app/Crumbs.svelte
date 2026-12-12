@@ -9,8 +9,8 @@
   import { folderOf } from './kinds';
   import KindTag from './KindTag.svelte';
   import { ownerOf } from './relations.svelte';
-  import { route, VIEWS, viewOf, hrefOf, pageHref, partHref } from './route.svelte';
-  import { activitiesHere, PART_LABELS } from './contrib';
+  import { route, VIEWS, viewOf, hrefOf, pageHref, tierHref } from './route.svelte';
+  import { activitiesHere, TIER_LABELS } from './contrib';
   import { session } from './session.svelte';
 
   interface Crumb {
@@ -61,17 +61,17 @@
       // a part of the page (decision 091): the page, then the side a thing done with it is under
       if (partLabel) {
         out.push({ label: page.title, href: pageHref(page) });
-        const top = route.part!.split('/')[0]!;
-        if (route.part!.includes('/') && SIDES[top]) out.push({ label: SIDES[top]!, href: partHref(page, top) });
+        const top = route.tier!.split('/')[0]!;
+        if (route.tier!.includes('/') && SIDES[top]) out.push({ label: SIDES[top]!, href: tierHref(page, top) });
       }
     }
     return out;
   });
-  const SIDES: Readonly<Record<string, string>> = PART_LABELS;
+  const SIDES: Readonly<Record<string, string>> = TIER_LABELS;
   const partLabel = $derived.by(() => {
-    if (!page || !route.part) return undefined;
-    if (!route.part.includes('/')) return SIDES[route.part];
-    const id = route.part.slice(route.part.indexOf('/') + 1);
+    if (!page || !route.tier) return undefined;
+    if (!route.tier.includes('/')) return SIDES[route.tier];
+    const id = route.tier.slice(route.tier.indexOf('/') + 1);
     return activitiesHere({ type: 'page', page }).find((a) => a.id === id)?.label ?? id;
   });
   const here = $derived(

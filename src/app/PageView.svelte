@@ -9,12 +9,11 @@
   import { isItem, type LibraryPage } from '../core';
   import { opened } from './opened.svelte';
   import { session } from './session.svelte';
-  import { activitiesHere, movedPart, partsHere } from './contrib';
+  import { movedTier, tiersHere, type DoGroup } from './contrib';
   import ControlPage from './device/ControlPage.svelte';
   import DeviceOverview from './device/DeviceOverview.svelte';
-  import DoPage from './device/DoPage.svelte';
   import SideNav from './device/SideNav.svelte';
-  import { partHref, route } from './route.svelte';
+  import { tierHref, route } from './route.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
@@ -32,20 +31,19 @@
   // its fenced blocks each drawn by its provider (decision 089), a query changed there on a page at home only
   const mine = $derived((void session.library, !!session.library?.pages.has(page.name)));
 
-  // a device's parts (decisions 091, 130 and 134): its own page, then Control and Edit (a tool each, `control/<id>`,
-  // `edit/<id>`), On it, For it and Manage (`manage/<id>` for one thing there), each a page of its own
+  // a device's tiers (decisions 091, 130, 134 and 147): its own page, then Use, Edit and Manage, a sub-page each
+  // (`control/<id>`, `edit/<id>`, `manage/<id>`), each a page of its own
   const device = $derived(page.kind === 'device' ? page : null);
   const subject = $derived({ type: 'page' as const, page });
-  const parts = $derived(device ? partsHere(subject) : []);
-  const part = $derived(parts.length ? route.part : null);
+  const tiers = $derived(device ? tiersHere(subject) : []);
+  const tier = $derived(tiers.length ? route.tier : null);
   // an address an earlier decision wrote, moved where it went, in place of it in the history
   $effect(() => {
-    const moved = device && part ? movedPart(subject, part) : part;
-    if (moved && moved !== part) location.replace(partHref(page, moved));
+    const moved = device && tier ? movedTier(subject, tier) : tier;
+    if (moved && moved !== tier) location.replace(tierHref(page, moved));
   });
-  const top = $derived(part ? part.split('/')[0]! : null);
-  const sub = $derived(part && part.includes('/') ? part.slice(part.indexOf('/') + 1) : undefined);
-  const activity = $derived(top === 'manage' && sub ? activitiesHere(subject).find((a) => a.id === sub && a.block) : undefined);
+  const top = $derived(tier ? (tier.split('/')[0] as DoGroup) : null);
+  const sub = $derived(tier && tier.includes('/') ? tier.slice(tier.indexOf('/') + 1) : undefined);
 </script>
 
 {#snippet notesOf()}
@@ -56,27 +54,19 @@
   {/if}
 {/snippet}
 
-{#if device && parts.length}
-  <article class:fit={!!part}>
-    <!-- its overview draws its face large in its card; its parts draw it small in the head -->
-    <PageHead {page} picture={!!part} />
+{#if device && tiers.length}
+  <article class:fit={!!tier}>
+    <!-- its overview draws its face large in its card; its tiers draw it small in the head -->
+    <PageHead {page} picture={!!tier} />
     <SideNav {page} />
-    {#if !part}
+    {#if !tier}
       <Blocks subject={{ type: 'page', page }} side={null} />
       <DeviceOverview page={device} />
       {@render notesOf()}
-    {:else if top === 'control' || top === 'edit'}
+    {:else if top === 'control' || top === 'edit' || top === 'manage'}
       <ControlPage page={device} group={top} tool={sub} />
-    {:else if activity}
-      <Blocks subject={{ type: 'page', page }} only={activity.id} panels />
-    {:else if top === 'manage'}
-      <div class="scroll"><DoPage page={device} groups={['manage']} /></div>
-    {:else if top === 'on' || top === 'for'}
-      <Blocks subject={{ type: 'page', page }} side={top} panels />
-      <!-- what relates to it, past what For it already lists (decision 087) -->
-      {#if top === 'for'}<Related {page} skip={['in:device', 'in:for']} />{/if}
     {:else}
-      <p class="soft">{page.title} has no part {part}.</p>
+      <p class="soft">{page.title} has no tier {tier}.</p>
     {/if}
   </article>
 {:else}
@@ -95,15 +85,10 @@
     gap: 1rem;
     min-width: 0;
   }
-  /* a device's part fills the pane and never scrolls; its panels scroll within themselves (decision 091) */
+  /* a device's tier fills the pane and never scrolls; its panels scroll within themselves (decision 091) */
   article.fit {
     height: 100%;
     min-height: 0;
-  }
-  .scroll {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
   }
   @media (max-width: 40rem) {
     article.fit {

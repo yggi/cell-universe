@@ -3,7 +3,7 @@
 // parts of its look that open one.
 import type { DevicePage } from '../../core';
 import { activitiesHere, type Activity } from '../contrib';
-import { partHref } from '../route.svelte';
+import { tierHref } from '../route.svelte';
 
 export interface ToolLink {
   readonly id: string;
@@ -16,10 +16,10 @@ export interface ToolLink {
 export function toolLinks(page: DevicePage): ToolLink[] {
   return activitiesHere({ type: 'page', page })
     .filter((a) => a.block)
-    .map((a) => ({ id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), href: partHref(page, `${a.group}/${a.id}`) }));
+    .map((a) => ({ id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), href: tierHref(page, `${a.group}/${a.id}`) }));
 }
 
 /** Where each tool its driver declares is, by the tool's id: what a part of its look opens. */
 export function toolHrefs(page: DevicePage): Readonly<Record<string, string>> {
-  return Object.fromEntries(activitiesHere({ type: 'page', page }).flatMap((a) => (a.block && a.tool ? [[a.tool, partHref(page, `${a.group}/${a.id}`)] as const] : [])));
+  return Object.fromEntries(activitiesHere({ type: 'page', page }).flatMap((a) => (a.block && a.tool ? [[a.tool, tierHref(page, `${a.group}/${a.id}`)] as const] : [])));
 }
