@@ -3,10 +3,12 @@
 // Probe. Each a block of the Do side in its tier, its roles named so the device's role cards offer it.
 import { driverOf, type DevicePage } from '../../core';
 import DeviceProbe from '../DeviceProbe.svelte';
+import History from '../blocks/History.svelte';
 import General from '../device/General.svelte';
 import HostKeys from '../device/HostKeys.svelte';
 import Jacks from '../device/Jacks.svelte';
 import Manage from '../device/Manage.svelte';
+import MidiPage from '../device/MidiPage.svelte';
 import RecordFrom from '../device/RecordFrom.svelte';
 import Run from '../device/Run.svelte';
 import Samples from '../device/Samples.svelte';
@@ -38,8 +40,8 @@ export const tiersProvider: Provider = {
       on: 'page',
       order: 2,
       when: (s) => isDevice(s.page) && hasMidiPage(s.page),
-      component: Jacks,
-      props: (s) => ({ page: s.page as DevicePage, signal: 'midi' }),
+      component: MidiPage,
+      props: page,
     }),
     block({
       id: 'audio',
@@ -99,6 +101,17 @@ export const tiersProvider: Provider = {
       order: 1,
       when: (s) => isDevice(s.page),
       component: Manage,
+      props: page,
+    }),
+    // its snapshots as spans (decision 087), a list that grows with every Read: a page of its own, not Edit › General's
+    block({
+      id: 'history',
+      side: 'do',
+      do: { group: 'manage', label: 'History', icon: 'list' },
+      on: 'page',
+      order: 3,
+      when: (s) => isDevice(s.page) && !isHostPage(s.page),
+      component: History,
       props: page,
     }),
     block({

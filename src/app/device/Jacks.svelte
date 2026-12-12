@@ -1,11 +1,10 @@
 <script lang="ts">
   // A device's Edit › MIDI or Edit › Audio (decision 147): its jacks of that signal as its driver declares them, each with
   // the routes of the setup the app runs on that use it; those routes, to and from which device, by which jack and on
-  // which channels (decision 127). MIDI also holds its named controls (decision 027, Controls folded in here) and the
-  // clock: who leads it in that setup and who follows. With no setup loaded it says so and offers to make one of what is
+  // which channels (decision 127). MIDI's also holds the clock: who leads it in that setup and who follows; its controls
+  // and its templates are MIDI's sections of their own (`MidiPage.svelte`). With no setup loaded it says so and offers to make one of what is
   // plugged in, or to run the app on one.
   import { driverOf, type DevicePage, type Route, type RouteChannels, type SetupPage } from '../../core';
-  import DeviceControls from '../DeviceControls.svelte';
   import { isHostPage } from '../host-page';
   import OutputPicker from '../OutputPicker.svelte';
   import OutputRouting from '../OutputRouting.svelte';
@@ -118,7 +117,6 @@
         </p>
       </Section>
     {/if}
-    <DeviceControls {page} />
   {/if}
 </div>
 

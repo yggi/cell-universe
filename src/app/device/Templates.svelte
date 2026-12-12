@@ -1,0 +1,141 @@
+<script lang="ts">
+  // A device's Edit › MIDI › Templates: its configurable controls' templates as its last read brought them (a Circuit
+  // Tracks' 8 MIDI templates, a controller's custom modes), every driver's told alike (`core/devices/templates.ts`): one
+  // chosen at a time, each control what it sends, on which channel, over which range; kept as a page of its own, and the
+  // pages kept for its driver listed. Read only: nothing here is sent to the device.
+  import { freeTitle, isItem, templateFolder, templatePageFiles, templateTitle, type ControlTemplate, type DevicePage, type ItemPage, type TemplateStore } from '../../core';
+  import { sha256 } from '../../web/codec';
+  import { keep } from '../changes.svelte';
+  import { devices } from '../devices.svelte';
+  import { dialogs } from '../dialogs.svelte';
+  import { templates } from '../templates.svelte';
+  import { pageHref } from '../route.svelte';
+  import { now, session } from '../session.svelte';
+  import Section from '../../ui/Section.svelte';
+  import TemplateTable from './TemplateTable.svelte';
+
+  let { page, store }: { page: DevicePage; store: TemplateStore } = $props();
+
+  const told = $derived(templates.of(page));
+  const list = $derived(told?.templates ?? []);
+  const live = $derived(!!told?.live);
+  let chosen = $state(0);
+  const t = $derived(list.find((x) => x.index === chosen) ?? list[0]);
+  const at = $derived(told?.at);
+
+  /** The pages kept of this driver's templates. */
+  const kept = $derived(session.pages.filter((p): p is ItemPage => isItem(p) && p.format === 'midi-template' && p.meta.driver === page.driver));
+  const keptAs = (x: ControlTemplate) => (hashes[x.index] ? kept.find((p) => p.hash === hashes[x.index]) : undefined);
+  /** Each template's bytes' hash, to find the page it was kept as. */
+  let hashes = $state<Record<number, string>>({});
+  $effect(() => {
+    void Promise.all(list.map(async (x) => [x.index, x.bytes ? `sha256:${await sha256(x.bytes)}` : ''] as const)).then((h) => (hashes = Object.fromEntries(h)));
+  });
+
+  async function save(x: ControlTemplate) {
+    const title = await dialogs.text({
+      title: `Keep ${templateTitle(x, store.label)} as a page`,
+      body: `A page of what each of its controls sends, its ${page.title} bytes beside it, under ${templateFolder(page.driver)}.`,
+      label: 'Title',
+      value: templateTitle(x, store.label),
+      confirm: 'Keep',
+    });
+    if (title === null || !title.trim()) return;
+    await session.task(`Keeping ${title}…`, async () => {
+      const pages = [...(session.library?.pages.values() ?? [])];
+      const made = await templatePageFiles(x, {
+        title: freeTitle(title, templateFolder(page.driver), pages),
+        driver: page.driver,
+        device: page.name,
+        taken: now(),
+        sha256,
+        tags: [page.driver],
+        says: `${templateTitle(x, store.label)} of [[${page.name}]]'s ${store.label}, as read ${at ? at.slice(0, 16).replace('T', ' ') : ''}.`,
+      });
+      const same = made.hash ? pages.find((p) => isItem(p) && p.hash === made.hash) : undefined;
+      if (same) return void (session.said = `${templateTitle(x, store.label)} is kept already, as ${same.title}: nothing was written.`);
+      await keep({ say: `Kept ${templateTitle(x, store.label)} as ${made.name}.`, creates: [`${made.name}.md`], write: made.files });
+    });
+  }
+</script>
+
+<div class="templates">
+  {#if !list.length}
+    <p class="soft">
+      No {store.label} read yet: they are read with every Read of {page.title}.
+      {#if devices.foundFor(page)}<button type="button" onclick={() => devices.sync(page)} disabled={session.busy}>Read it</button>{/if}
+    </p>
+  {:else}
+    <p class="soft small">
+      {store.label} as {page.title}
+      {live ? 'sent them this visit' : `was last read holding them${at ? `, ${at.slice(0, 16).replace('T', ' ')}` : ''}`}. Read only: nothing here is sent to it. Read as {store.source}.
+    </p>
+    <div class="pick" role="tablist" aria-label={store.label}>
+      {#each list as x (x.index)}
+        <button type="button" role="tab" aria-selected={x === t} onclick={() => (chosen = x.index)}>
+          <span class="num">{x.index + 1}</span>
+          {#if x.name}{x.name}{/if}
+        </button>
+      {/each}
+    </div>
+    {#if t}
+      {@const as = keptAs(t)}
+      <Section title={templateTitle(t, store.label)} count={t.controls.filter((c) => c.kind !== 'off').length} level={3}>
+        <TemplateTable controls={t.controls} trackChannel={store.trackChannel} />
+        <p class="acts">
+          {#if as}
+            Kept as <a href={pageHref(as)}>{as.title}</a>
+          {:else}
+            <button type="button" onclick={() => save(t)} disabled={session.busy}>Keep as a page…</button>
+          {/if}
+        </p>
+      </Section>
+    {/if}
+    {#if told?.problems.length}<p class="warn small">{told.problems.join(' · ')}</p>{/if}
+  {/if}
+  {#if kept.length}
+    <Section title="Kept in the library" count={kept.length} level={3}>
+      {#each kept as p (p.name)}
+        <p class="line"><a href={pageHref(p)}>{p.title}</a> <span class="soft small">template {String(p.meta.template ?? '')}</span></p>
+      {/each}
+    </Section>
+  {/if}
+</div>
+
+<style>
+  .templates {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    overflow: auto;
+    min-height: 0;
+  }
+  .pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .pick button {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: baseline;
+  }
+  .pick button[aria-selected='true'] {
+    border-color: var(--accent);
+  }
+  .acts {
+    margin: 0.6rem 0 0;
+  }
+  .line {
+    margin: 0.3rem 0;
+  }
+  .soft {
+    color: var(--soft);
+  }
+  .small {
+    font-size: 0.8rem;
+  }
+  .warn {
+    color: var(--warn);
+  }
+</style>

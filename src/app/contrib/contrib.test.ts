@@ -108,6 +108,7 @@ describe('what the providers offer where', () => {
       'midi',
       'probe',
       'audio',
+      'history',
       'samples',
       'play',
       'ct-synths',
@@ -115,8 +116,8 @@ describe('what the providers offer where', () => {
       'for-it',
       'documents',
       'sample-routes',
-      'history',
       'ct-patches',
+      'ct-editor',
       'drums',
       'run',
     ]);
@@ -137,10 +138,12 @@ describe('what the providers offer where', () => {
       ['edit', 'midi', 'page'],
       ['edit', 'audio', 'page'],
       ['edit', 'samples', 'page'],
+      ['edit', 'ct-editor', 'page'],
       ['edit', 'ct-new-patch-for', 'action'],
       ['edit', 'ct-compose-for', 'action'],
       ['manage', 'driver', 'page'],
       ['manage', 'probe', 'page'],
+      ['manage', 'history', 'page'],
       ['manage', 'device-log', 'action'],
     ]);
     expect(sidesHere(page('packs/a'))).toEqual([]);
@@ -163,7 +166,7 @@ describe('what the providers offer where', () => {
     expect(movedTier(ct, 'manage/firmware')).toBe('manage/driver');
     expect(movedTier(ct, 'on')).toBe('edit/general');
     expect(movedTier(ct, 'for')).toBe('edit/general');
-    expect(movedTier(ct, 'on/history')).toBe('edit/general');
+    expect(movedTier(ct, 'on/history')).toBe('manage/history');
     expect(movedTier(ct, 'control/run')).toBe('control/run');
     expect(tiersHere(page('packs/a'))).toEqual([]);
   });
@@ -269,8 +272,8 @@ describe('a driver’s tools and their views (decision 146)', () => {
   it('a view of a tool is a Do page in the tool’s group, by its words, only where its driver has it', () => {
     const ct = lib.pages.get('devices/ct')!;
     const editor = activitiesHere({ type: 'page', page: ct }).find((a) => a.tool === 'patch-editor');
-    // offline, with nothing heard yet, the editor waits for the device; the patches tool stands offline
-    expect(editor).toBeUndefined();
+    // offline, with nothing heard yet, the patch editor stands with its synths' cards as last read, as the patches tool does
+    expect(editor).toMatchObject({ id: 'ct-editor', group: 'edit', label: 'Patch editor' });
     const patches = activitiesHere({ type: 'page', page: ct }).find((a) => a.tool === 'patches');
     expect(patches).toMatchObject({ id: 'ct-patches', group: 'control', label: 'Patches', icon: 'import', roles: ['synthesizer'] });
     // the remote needs the device there

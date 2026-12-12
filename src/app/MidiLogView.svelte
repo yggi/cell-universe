@@ -47,7 +47,7 @@
       title: `Name ${addressText(h)}`,
       body: `Kept on ${page.title}'s page (controls:), and shown in the log wherever it is heard. A name the driver gives is overridden here.`,
       label: 'Name',
-      value: '',
+      value: page && midiLog.known(page, h)?.name ? midiLog.known(page, h)!.name : '',
       placeholder: h.kind === 'note' ? 'Kick' : h.kind === 'bend' ? 'Pitch' : h.kind === 'pressure' ? 'Pressure' : 'Filter cutoff',
       confirm: 'Name it',
     });
@@ -65,6 +65,17 @@
       notify('The clipboard is closed to this page; select the script and copy it.', 'warn');
     }
   }
+
+  /** What a named control's value means, where its namer says (a switch's `on`, a wave's `saw`): its message's last byte. */
+  const meaning = (e: Entry) => {
+    const values = e.control?.values;
+    if (!values || e.control?.kind !== 'cc') return '';
+    const last = parseInt(e.hex.trim().split(/\s+/).at(-1) ?? '', 16);
+    return Number.isInteger(last) && values[last] ? `= ${values[last]}` : '';
+  };
+
+  /** Who named a control, in a word. */
+  const SOURCE_WORDS: Readonly<Record<string, string>> = { driver: 'driver', learned: 'learned', template: 'template' };
 
   const labelOf = (e: Entry) => e.control?.name ?? (e.nrpn !== undefined ? `NRPN ${Math.floor(e.nrpn / 128)}:${e.nrpn % 128}` : '');
 </script>
@@ -116,14 +127,23 @@
         <ul>
           {#each midiLog.heard as h (`${h.port}|${h.channel}:${h.kind}:${h.number}`)}
             {@const page = h.port ? midiLog.deviceOf(h.port) : undefined}
+            {@const known = page ? midiLog.known(page, h) : undefined}
             <li>
-              <span class="addr mono">{addressText(h)}</span>
+              {#if known}
+                <!-- a control already known by name (its driver's, learned, or a template's): the name first, its address after -->
+                <span class="known">
+                  <b>{known.name}</b>{#if known.part}<span class="soft small"> · {known.part}</span>{/if}
+                  <span class="tag small" class:learned={known.source === 'learned'}>{SOURCE_WORDS[known.source] ?? known.source}</span>
+                </span>
+              {/if}
+              <span class="addr mono" class:soft={!!known}>{addressText(h)}</span>
               <span class="soft small">{page?.title ?? h.port ?? ''}</span>
               <span class="range small">
                 <span class="num">{h.count}×</span>
-                {#if h.kind !== 'program'}{h.low}–{h.high}, now {h.last}{:else}program {h.last + 1}{/if}
+                {#if h.kind !== 'program'}{h.low}–{h.high}, now {h.last}{#if known?.values?.[h.last]}
+                    ({known.values[h.last]}){/if}{:else}program {h.last + 1}{/if}
               </span>
-              <button onclick={() => name(h)} disabled={session.busy}>Name…</button>
+              <button onclick={() => name(h)} disabled={session.busy}>{known ? 'Rename…' : 'Name…'}</button>
             </li>
           {/each}
         </ul>
@@ -170,10 +190,10 @@
                 {#if labelOf(e)}<span
                     class="tag"
                     class:learned={e.control?.source === 'learned'}
-                    title={e.control ? `${e.control.source === 'learned' ? 'Learned' : 'From the driver'}` : ''}
+                    title={e.control ? `${e.control.source === 'learned' ? 'Learned' : e.control.source === 'template' ? 'What a template sends' : 'From the driver'}` : ''}
                   >
                     {labelOf(e)}
-                  </span>{/if}
+                  </span>{#if meaning(e)}<span class="soft"> {meaning(e)}</span>{/if}{/if}
                 {#if e.part}<span class="part">{e.part}</span>{/if}
               </td>
               <td class="hex mono" title={e.hex}>{e.hex}</td>
@@ -243,6 +263,11 @@
     flex-wrap: wrap;
     min-height: 36px;
     border-top: 1px solid var(--line);
+  }
+  .known {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: baseline;
   }
   .addr {
     font-weight: 600;

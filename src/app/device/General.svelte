@@ -1,17 +1,20 @@
 <script lang="ts">
   // A device's Edit › General (decision 147): how it relates to setups (the one the app runs on first, then the others
   // that hold it), how it was last probed and checked, then what is on it and for it (decision 087's sides, folded in
-  // here from their own parts): its history, what it holds, its documents, presets and the pages made for it. A sampler's
-  // samples stand on Edit › Samples instead.
-  import { isDevicePreset, isHost, type DevicePage, type SetupPage } from '../../core';
+  // here from their own parts): what it holds, its documents, presets and the pages made for it. What grows with the device
+  // stands on a sub-page of its own (`generalSkips`): a sampler's samples and drums on Samples, a synth's patches on its
+  // patch editor, its history on Manage › History.
+  import { isDevicePreset, isHost, snapshotsOf, type DevicePage, type SetupPage } from '../../core';
   import Blocks from '../Blocks.svelte';
   import { deviceProbe } from '../device-probe.svelte';
+  import { devices } from '../devices.svelte';
   import { hrefOf, pageHref, tierHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import Section from '../../ui/Section.svelte';
   import Dot from '../../ui/Dot.svelte';
-  import { SAMPLE_BLOCKS, hasSamplesPage } from './tiers';
+  import { activitiesHere, tierOfActivity } from '../contrib';
+  import { generalSkips, hasSamplesPage } from './tiers';
 
   let { page }: { page: DevicePage } = $props();
   const host = $derived(isHost(page.name));
@@ -24,7 +27,23 @@
   );
   const presets = $derived([...(session.library?.pages.values() ?? [])].filter((p) => isDevicePreset(p, page.driver)).length);
   const kept = $derived(deviceProbe.kept(page));
-  const skip = $derived(hasSamplesPage(page) ? SAMPLE_BLOCKS : []);
+  const skip = $derived(generalSkips(page));
+  /** The sub-pages what it holds stands on, each a link: its samples, its patches (its driver's editor), its history. */
+  const elsewhere = $derived.by(() => {
+    const here = activitiesHere(subject);
+    const link = (id: string, label: string, note: string) => {
+      const a = here.find((x) => x.id === id || x.tool === id);
+      return a?.block ? [{ href: tierHref(page, `${tierOfActivity(a)}/${a.id}`), label, note }] : [];
+    };
+    const held = devicesHeld();
+    const spans = snapshotsOf(page.name, session.pages).length;
+    return [
+      ...(hasSamplesPage(page) ? link('samples', 'Samples', held ? `${held} slots as last read` : 'not read yet') : []),
+      ...link('patch-editor', 'Patches', 'its synths, what each plays, and the editor'),
+      ...link('history', 'History', spans ? `${spans} ${spans === 1 ? 'snapshot' : 'snapshots'}` : 'nothing kept yet'),
+    ];
+  });
+  const devicesHeld = () => devices.holdingOf(page)?.placements.length ?? 0;
 </script>
 
 <div class="general">
@@ -55,6 +74,13 @@
       </Section>
     {/if}
   </div>
+  {#if !host && elsewhere.length}
+    <Section title="What it holds" level={3}>
+      {#each elsewhere as e (e.href)}
+        <p class="line"><a href={e.href}>{e.label}</a> <span class="soft">{e.note}</span></p>
+      {/each}
+    </Section>
+  {/if}
   <!-- this computer holds the library itself: nothing is kept on it or for it as for a device -->
   {#if !host}
     <Blocks {subject} side="on" {skip} panels />

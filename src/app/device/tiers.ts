@@ -4,8 +4,18 @@
 import { driverOf, speaksMidi, type DevicePage, type Jack, type Route, type SetupPage } from '../../core';
 import { devices } from '../devices.svelte';
 
-/** The blocks a sampler's Samples sub-page shows, which Edit › General leaves to it. */
-export const SAMPLE_BLOCKS: readonly string[] = ['samples-held', 'sample-routes', 'slots'];
+/** The blocks a sampler's Samples sub-page shows, which Edit › General leaves to it: its drums' map among them. */
+export const SAMPLE_BLOCKS: readonly string[] = ['samples-held', 'sample-routes', 'slots', 'drums'];
+
+/**
+ * The blocks of On it and For it that stand on a sub-page of their own, never on Edit › General: a synth's cards on its
+ * driver's patch editor (the history is Manage › History's alone). General keeps what is short (its setups, its checks, its
+ * documents, the pages made for it), so it never grows with what the device holds.
+ */
+export const ELSEWHERE: readonly string[] = ['ct-synths'];
+
+/** What Edit › General leaves to the sub-pages: the samples' blocks where it has Samples, and those standing elsewhere. */
+export const generalSkips = (page: DevicePage): readonly string[] => [...(hasSamplesPage(page) ? SAMPLE_BLOCKS : []), ...ELSEWHERE];
 
 /** Whether its driver keeps samples, so it has Edit › Samples. */
 export const hasSamplesPage = (page: DevicePage): boolean => !!driverOf(page.driver)?.samples;
