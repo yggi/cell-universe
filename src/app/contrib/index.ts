@@ -39,6 +39,7 @@ import type {
   CheckTarget,
   Column,
   DoGroup,
+  Doing,
   Fence,
   Lamp,
   Layout,
@@ -51,7 +52,10 @@ import type {
 } from './types';
 import { DO_GROUPS } from './types';
 import type { IconName } from '../icons';
-import type { LibraryPage, Role, Setting } from '../../core';
+import type { DeviceTool, LibraryPage, Role, Setting } from '../../core';
+import { driverOf, toolsOf } from '../../core';
+import { devices } from '../devices.svelte';
+import { isIcon } from '../icons';
 import { TIERS } from '../../core';
 import { fieldOf, type Fields } from '../../core';
 import type { PageKind } from '../kinds';
@@ -90,7 +94,28 @@ const COLUMNS: readonly Column[] = PROVIDERS.flatMap((p) => p.columns ?? []);
 const RANK: Record<Rank, number> = { primary: 0, shown: 1, more: 2 };
 
 /** Whether a declaration answers a subject: the same type, in its views if it names any, and its own `when`. */
+/** The tool a block is the view of, as the page's driver declares it (decision 146); none where it declares none. */
+export function toolOfBlock(b: AnyBlock, s: Subject): DeviceTool | undefined {
+  if (!b.tool || s.type !== 'page' || s.page.kind !== 'device') return undefined;
+  return toolsOf(driverOf(s.page.driver)).find((t) => t.id === b.tool);
+}
+
+/** A block of a tool fits only where the driver declares it, and the device is there where the tool needs it. */
+function toolHolds(d: AnyAction | AnySection | AnyBlock, s: Subject): boolean {
+  if (!('tool' in d) || !d.tool) return true;
+  const t = toolOfBlock(d, s);
+  return !!t && (!t.online || (s.type === 'page' && s.page.kind === 'device' && !!devices.foundFor(s.page)));
+}
+
+/** What a block of the Do side is: its own words, else its tool's as the driver declares it. */
+function doingOf(b: AnyBlock, s: Subject): Doing | undefined {
+  if (b.do) return b.do as Doing;
+  const t = toolOfBlock(b, s);
+  return t ? { group: t.group, label: t.label, roles: t.roles, ...(t.icon && isIcon(t.icon) ? { icon: t.icon } : {}), ...(t.hint ? { brief: () => t.hint } : {}) } : undefined;
+}
+
 function fits(d: AnyAction | AnySection | AnyBlock, s: Subject): boolean {
+  if (!toolHolds(d, s)) return false;
   const view = s.type === 'view' ? s.view : route.view;
   // a library action stands in the heads of the views it names; one that names none is the palette's only
   if (d.on === 'library') return 'views' in d && !!d.views?.includes(view) && (!d.when || (d.when as (s: Subject) => boolean)(s));
@@ -141,15 +166,29 @@ export interface Activity {
   readonly roles: readonly Role[];
   readonly block?: AnyBlock;
   readonly action?: AnyAction;
+  /** The driver's tool it is the view of (decision 146). */
+  readonly tool?: string;
 }
 
 /** What is done with a page, by group and in their order: its Do blocks, then the actions offered there. */
 export function activitiesHere(s: Subject): Activity[] {
-  const blocks = blocksHere(s).flatMap((b): Activity[] =>
-    b.side === 'do' && b.do
-      ? [{ id: b.id, group: b.do.group, label: b.do.label, ...(b.do.icon ? { icon: b.do.icon } : {}), ...briefOf(b.do.brief, s), roles: b.do.roles ?? [], block: b }]
-      : [],
-  );
+  const blocks = blocksHere(s).flatMap((b): Activity[] => {
+    const d = b.side === 'do' ? doingOf(b, s) : undefined;
+    return d
+      ? [
+          {
+            id: b.id,
+            group: d.group,
+            label: d.label,
+            ...(d.icon ? { icon: d.icon } : {}),
+            ...briefOf(d.brief, s),
+            roles: d.roles ?? [],
+            block: b,
+            ...(b.tool ? { tool: b.tool } : {}),
+          },
+        ]
+      : [];
+  });
   const actions = actionsHere(s).flatMap((a): Activity[] =>
     a.do ? [{ id: a.id, group: a.do, label: a.label, ...(a.icon ? { icon: a.icon } : {}), ...(a.hint ? { brief: a.hint } : {}), roles: a.roles ?? [], action: a }] : [],
   );

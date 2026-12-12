@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FORMAT, parseQuery, readEntry, readLibrary, runQuery, type LibraryPage } from '../../core';
+import { DRIVERS, FORMAT, parseQuery, readEntry, readLibrary, runQuery, toolsOf, type LibraryPage } from '../../core';
 import { remotes } from '../remotes.svelte';
 import {
   areaIn,
@@ -237,5 +237,27 @@ describe('a layout’s areas (decision 138)', () => {
     const room = layoutOf('control-room')!;
     expect(room.areas.join(' ')).not.toContain('mimic');
     expect([areaIn(room, 'mimic'), areaIn(room, 'setup'), areaIn(room, 'journal'), areaIn(room, undefined)]).toEqual(['setup', 'setup', 'journal', '']);
+  });
+});
+
+describe('a driver’s tools and their views (decision 146)', () => {
+  const blocks = PROVIDERS.flatMap((p) => p.blocks ?? []);
+  const declared = new Set(DRIVERS.flatMap((d) => toolsOf(d).map((t) => t.id)));
+
+  it('every tool a driver declares has a view, and every view of a tool names one declared', () => {
+    const viewed = new Set(blocks.flatMap((b) => (b.tool ? [b.tool] : [])));
+    expect([...declared].filter((t) => !viewed.has(t))).toEqual([]);
+    expect([...viewed].filter((t) => !declared.has(t))).toEqual([]);
+  });
+
+  it('a view of a tool is a Do page in the tool’s group, by its words, only where its driver has it', () => {
+    const ct = lib.pages.get('devices/ct')!;
+    const editor = activitiesHere({ type: 'page', page: ct }).find((a) => a.tool === 'patch-editor');
+    // offline, with nothing heard yet, the editor waits for the device; the patches tool stands offline
+    expect(editor).toBeUndefined();
+    const patches = activitiesHere({ type: 'page', page: ct }).find((a) => a.tool === 'patches');
+    expect(patches).toMatchObject({ id: 'ct-patches', group: 'control', label: 'Patches', icon: 'import', roles: ['synthesizer'] });
+    // the remote needs the device there
+    expect(activitiesHere({ type: 'page', page: ct }).some((a) => a.tool === 'remote')).toBe(false);
   });
 });

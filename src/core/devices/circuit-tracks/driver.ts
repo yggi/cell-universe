@@ -110,10 +110,10 @@ export const CIRCUIT_TRACKS_HARDWARE: Hardware = {
     body: '#17181b',
     ink: '#6f747c',
     parts: [
-      { kind: 'knobs', x: 16, y: 5, w: 68, h: 12, count: 8 },
+      { kind: 'knobs', x: 16, y: 5, w: 68, h: 12, count: 8, tool: 'remote' },
       { kind: 'knobs', x: 86, y: 5, w: 10, h: 12, count: 1, fill: '#a7adb6' },
       { kind: 'buttons', x: 3, y: 22, w: 9, h: 36, cols: 1, rows: 4 },
-      { kind: 'pads', x: 16, y: 22, w: 68, h: 36, cols: 8, rows: 4, fill: '#2a2c31', lit: '#5ad1ff' },
+      { kind: 'pads', x: 16, y: 22, w: 68, h: 36, cols: 8, rows: 4, fill: '#2a2c31', lit: '#5ad1ff', tool: 'patches' },
       { kind: 'buttons', x: 88, y: 22, w: 9, h: 36, cols: 1, rows: 4 },
     ],
     seen: "drawn after Novation's pictures: eight macro knobs and the master filter over a grid of 32 pads",
@@ -193,6 +193,8 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
           parts: ['synth1', 'synth2'],
           says: 'the whole patch by Replace Current Patch, into working memory only; what the synth plays is read and kept as a snapshot first, and Undo loads it back',
         },
+        // every patch page, loaded into a synth in a tap (decisions 130 and 146)
+        tools: [{ id: 'patches', label: 'Patches', group: 'control', icon: 'import', roles: ['synthesizer'], hint: 'every patch page, loaded into a synth in a tap' }],
       },
     },
     {
@@ -204,7 +206,8 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
         needs: ['midi'],
         via: "the Programmer's Reference Guide, pp. 3–8 (decision 045)",
       },
-      gives: {},
+      // its patch editor over the synth chosen, with the device or on what it was last heard playing (decision 146)
+      gives: { tools: [{ id: 'patch-editor', label: 'Patch editor', group: 'edit', icon: 'edit', roles: ['synthesizer'], hint: 'the synth chosen, every parameter' }] },
     },
     {
       id: 'slots-listed',

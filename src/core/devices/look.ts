@@ -8,12 +8,16 @@
  */
 import type { Driver } from './driver';
 
-/** Where a part sits: x and y from the top left, its width and height, on a box 100 wide and `100 / aspect` tall. */
+/**
+ * Where a part sits: x and y from the top left, its width and height, on a box 100 wide and `100 / aspect` tall; and the
+ * tool of its driver a tap on it opens on the device's page, by id (decision 146), one tool a part at most.
+ */
 export interface LookPlace {
   readonly x: number;
   readonly y: number;
   readonly w: number;
   readonly h: number;
+  readonly tool?: string;
 }
 
 export type LookPart =

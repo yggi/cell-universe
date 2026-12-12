@@ -104,17 +104,19 @@ export function firmwareFeatures(release: Firmware): Feature[] {
 /**
  * The driver a unit of this hardware running this release is: its hardware, then each feature's gifts in the fold's order,
  * a later gift over an earlier one's, but parameters (decision 074) gathered from every feature, a later one of the same id
- * in an earlier one's place.
+ * in an earlier one's place, and tools (decision 146) gathered from every feature.
  */
 export function foldFirmware(hardware: Hardware, release: Firmware): Driver {
   const features = firmwareFeatures(release);
   const gives: FeatureGives = Object.assign({}, ...features.map((f) => f.gives));
   const parameters = new Map<string, DeviceParameter>();
   for (const f of features) for (const p of f.gives.parameters ?? []) parameters.set(p.id, p);
+  const tools = features.flatMap((f) => f.gives.tools ?? []);
   return {
     engines: [],
     ...gives,
     ...(parameters.size ? { parameters: [...parameters.values()] } : {}),
+    ...(tools.length ? { tools } : {}),
     ...hardware,
     capabilities: features.flatMap((f) => (f.capability ? [f.capability] : [])),
     firmware: { id: release.id, line: release.line, version: release.version, chain: chainOf(release).map((f) => f.id), features: features.map((f) => f.id) },

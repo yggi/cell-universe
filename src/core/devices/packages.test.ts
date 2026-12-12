@@ -7,6 +7,7 @@ import type { Driver } from './driver';
 import { faceProblems } from './device-face';
 import { isLive } from './remote-control';
 import { PanelRuntime } from '@yggi/webmidi/panels';
+import { REMOTE_TOOL, toolProblems, toolsOf } from './tools';
 
 /**
  * What every driver of a package holds to (decision 144), so a new one is checked by being listed: its facts each name
@@ -76,7 +77,27 @@ describe('every driver of a package (decision 144)', () => {
     }
   });
 
+  it.each(drivers)('%s has a look of its own, its tools each declared once, its parts opening only those (decision 146)', (_, d) => {
+    expect(d.look, 'a look of its own').toBeTruthy();
+    expect(toolProblems(d)).toEqual([]);
+  });
+
   it.each(DRIVER_PACKAGES.map((p) => [p.id, p] as const))('%s: its models are of one hardware family, or each a family of one', (_, p) => {
     expect(new Set(p.drivers.map((d) => d.family)).size).toBe(1);
+  });
+});
+
+describe('a driver’s tools (decision 146)', () => {
+  it('are gathered from every feature, the remote control first where it has one', () => {
+    const ct = DRIVERS.find((d) => d.id === 'circuit-tracks')!;
+    expect(toolsOf(ct).map((t) => t.id)).toEqual([REMOTE_TOOL.id, 'patches', 'patch-editor']);
+    const l6max = DRIVERS.find((d) => d.id === 'zoom-livetrak-l6max')!;
+    expect(toolsOf(l6max).map((t) => t.id)).toEqual(['mixer']);
+  });
+
+  it('are refused where declared twice, and a part may open only one declared', () => {
+    const look = { aspect: 1, body: '#000', ink: '#fff', seen: 'a test', parts: [{ kind: 'screen' as const, x: 0, y: 0, w: 1, h: 1, tool: 'nothing' }] };
+    const tool = { id: 'x', label: 'X', group: 'edit' as const, roles: [] };
+    expect(toolProblems({ id: 't', tools: [tool, tool], look })).toEqual(['t: its tool x is declared twice', "t: its look's part 1 opens nothing, a tool it doesn't declare"]);
   });
 });

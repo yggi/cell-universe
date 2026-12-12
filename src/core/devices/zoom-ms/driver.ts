@@ -47,6 +47,20 @@ export const MS_70CDR_HARDWARE = hardwareOf(ZOOM_MS_FAMILY, {
   identity: { manufacturer: [ZOOM], family: ZOOM_MS_MODELS['ms-70cdr'], seen: `${COMMUNITY}, "Identity Request": F0 7E 00 06 02 52 61 00 00 00 <version, 4 ASCII> F7` },
   jacks: MS_70CDR_JACKS,
   through: MS_70CDR_THROUGH,
+  // a stompbox standing up, drawn after the manual's pictures of its top (pp. 4-5): the display, three knobs over the
+  // cursor keys, the footswitch below; the knobs and the footswitch open its remote control (decision 146)
+  look: {
+    aspect: 0.6,
+    body: '#2b2d30',
+    ink: '#5a5d63',
+    parts: [
+      { kind: 'screen', x: 14, y: 12, w: 72, h: 26 },
+      { kind: 'knobs', x: 8, y: 46, w: 84, h: 22, count: 3, fill: '#8d9198', tool: 'remote' },
+      { kind: 'buttons', x: 34, y: 76, w: 32, h: 22, cols: 2, rows: 2 },
+      { kind: 'rect', x: 22, y: 112, w: 56, h: 44, fill: '#45484d', round: 6, tool: 'remote' },
+    ],
+    seen: "drawn after Zoom's pictures of its top in its manual (pp. 4-5): the display, three knobs, the cursor keys, the footswitch",
+  },
   documents: [
     {
       id: 'operation-manual',
