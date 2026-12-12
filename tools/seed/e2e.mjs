@@ -832,6 +832,45 @@ try {
       fail.push(`a score's control went out off channel 2: ${JSON.stringify(sent.filter((b) => (b[0] & 0x0f) !== 1).slice(0, 3))}`);
   }
 
+  step('the same score played from halfway, picked on its roll: its program chased before its first note, half its notes sent (decision 143)');
+  {
+    const perform = page.locator('section[aria-label="Perform"]');
+    await page
+      .getByRole('button', { name: /its notes/ })
+      .first()
+      .click();
+    const roll = page.locator('dialog .roll canvas').first();
+    await roll.waitFor({ timeout: 5000 });
+    const box = await roll.boundingBox();
+    // (a tap away from a note: a row tried after another till one is empty there)
+    for (let y = 0.02; y < 1 && !(await page.getByText(/^Plays from/).count()); y += 0.07) {
+      await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * y);
+      await page.waitForTimeout(150);
+    }
+    await page.keyboard.press('Escape');
+    const said = await page
+      .getByText(/^Plays from/)
+      .first()
+      .innerText()
+      .catch(() => '');
+    if (!/0:0[34]/.test(said)) fail.push(`the start picked halfway through its 8 s: "${said}"`);
+    const started = await page.evaluate(() => window.__sent.length);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForTimeout(5500);
+    const sent = await page.evaluate((n) => window.__sent.slice(n), started);
+    await page
+      .locator('header.bar [aria-label="Playing"]')
+      .getByRole('button', { name: 'Stop' })
+      .click()
+      .catch(() => {});
+    const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90 && b[2] > 0);
+    const firstOn = sent.findIndex((b) => (b[0] & 0xf0) === 0x90 && b[2] > 0);
+    const program = sent.findIndex((b) => b[0] === 0xc1 && b[1] === 12);
+    console.log(`  (from ${said.replace(/\s+/g, ' ')}: ${ons.length} notes, its program at ${program}, its first note at ${firstOn})`);
+    if (program < 0 || program > firstOn) fail.push(`the program not chased before the first note: at ${program}, the note at ${firstOn}`);
+    if (ons.length < 8 || ons.length > 20) fail.push(`about half of its ~29 notes sent from halfway: ${ons.length}`);
+  }
+
   step(
     'a setup’s patch crossing the Circuit Tracks into the seed’s arpeggio of the keys held and on into the saw bass: its notes heard through it, its chain checked (decision 133)',
   );

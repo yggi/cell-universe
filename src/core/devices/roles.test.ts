@@ -31,7 +31,7 @@ describe("a device's roles (decision 102)", () => {
   it("holds the owner's roles for their devices but those a driver's facts don't show yet", () => {
     const missing = Object.fromEntries(Object.entries(OWNER).map(([id, want]) => [id, want.filter((r) => !roles(id).includes(r))]));
     // each of the owner's roles shows: the Circuit Tracks' mix, the EP-133's and L6max's effects and the L6max's recorder
-    // declared from their manuals (cell-universe#221, decision 142), the NTS-1's jacks (cell-universe#206) and clock
+    // declared from their manuals (cell-universe#221, decision 143), the NTS-1's jacks (cell-universe#206) and clock
     expect(missing).toEqual({ 'circuit-tracks': [], 'ep-133': [], 'zoom-livetrak-l6max': [], 'nts-1-mk2': [] });
     // and those its driver shows that the owner did not name
     const more = Object.fromEntries(Object.entries(OWNER).map(([id, want]) => [id, roles(id).filter((r) => !want.includes(r))]));
@@ -59,7 +59,7 @@ describe("a device's roles (decision 102)", () => {
   });
 });
 
-describe("a driver's flows (decision 142)", () => {
+describe("a driver's flows (decision 143)", () => {
   const flowing = DRIVERS.filter((d) => d.mix || d.effects || d.recorder);
 
   it('are declared by the drivers read for them, each naming its page', () => {

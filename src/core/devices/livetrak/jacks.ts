@@ -132,7 +132,7 @@ export function liveTrakTracks(m: LiveTrak, channels: number): TrackSpec[] | und
 const L6MAX_PAGES = 'Zoom L6max operation manual (Z2I-5717-01)';
 
 /**
- * The L6max's internal effect, its EFX (decision 142): each channel "sent to the internal effect", its send set by
+ * The L6max's internal effect, its EFX (decision 143): each channel "sent to the internal effect", its send set by
  * channel with the EFX button and the encoders, one of six types chosen, its level by the EFX RTN knob into the master
  * ("Signal flow", ⑨ and ⑮, pp. 23-24; "Using internal effects", pp. 52-53), to MASTER L/R. Each channel's send by
  * its EFX SEND control (`mixer.ts`). AI Noise Reduction, one of its types, takes no send and acts on MASTER L/R alone
@@ -148,7 +148,7 @@ export const L6MAX_EFX: EffectPassage = {
 };
 
 /**
- * What the L6max records onto its microSD card (decision 142): "Channel inputs 1–8 and the master outputs" ("Signal
+ * What the L6max records onto its microSD card (decision 143): "Channel inputs 1–8 and the master outputs" ("Signal
  * flow", ①, p. 23), started and stopped by its record button ("Recording", p. 87), 14 tracks at once as 48 kHz 32-bit
  * float WAV (specifications, p. 156). Read, not run.
  */

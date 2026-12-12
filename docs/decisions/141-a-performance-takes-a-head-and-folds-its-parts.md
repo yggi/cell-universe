@@ -22,4 +22,5 @@ A score's page started on the seed's instruments by range, not on the performanc
 
 Every seed piece compiles and sounds as the app writes it, held by `src/core/seed/pieces.test.ts`, which fails on all four without the heads and the members.
 A part played by hand plays beside a performance, on its own shell; a part played on this browser's synth alone has no keys.
-#235's notes coloured by part need cell-ui's `Roll` to take a group, and its movable playhead a start in `perform()`; both stay on #235.
+#235's notes coloured by part came with cell-ui's group colours (its decision 008): a score of several parts is drawn by part, each part's line beginning with its swatch, the roll's legend.
+Its movable playhead needs a start in `perform()`, and stays on #235.

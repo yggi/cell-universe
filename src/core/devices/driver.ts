@@ -273,11 +273,11 @@ export interface Driver {
   readonly parameters?: readonly DeviceParameter[];
   /** Its mixer as a probe sees it (decision 099): its strips and sends by their controls, and where each strip is heard. */
   readonly mixer?: MixerSpec;
-  /** Its own mix (decision 142): its tracks, its voices and inputs, summed to its outputs, each by the controls that set its level and pan. */
+  /** Its own mix (decision 143): its tracks, its voices and inputs, summed to its outputs, each by the controls that set its level and pan. */
   readonly mix?: Mix;
-  /** The effects an audio input passes through to an output (decision 142), each with its send's control. */
+  /** The effects an audio input passes through to an output (decision 143), each with its send's control. */
   readonly effects?: readonly EffectPassage[];
-  /** What it records onboard (decision 142): onto which medium, how many tracks at once, in what files. */
+  /** What it records onboard (decision 143): onto which medium, how many tracks at once, in what files. */
   readonly recorder?: Recorder;
   /**
    * The pages it loads whole into a part, beyond what its parameters reach (cell-universe#93): a Circuit Tracks patch page
