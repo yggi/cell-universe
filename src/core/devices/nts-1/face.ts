@@ -8,8 +8,7 @@
  * Its colours are the kit's dark case and pale buttons, as it looks, not a vendor's value.
  */
 import type { Panel } from '@yggi/webmidi/panels';
-import type { DeviceFace } from '../device-face';
-import { sectionGroup } from '../parameter-panel';
+import { sectionGroup, type DeviceFace } from '../sdk';
 import { NTS_1_SECTIONS } from './parameters';
 
 /** The buttons that choose a section, in the order the unit prints them: MODE's, then FX's, then ARP. */

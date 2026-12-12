@@ -99,7 +99,8 @@ Each driver names its maker's page for the device (`support`): Korg's downloads 
 - **Firmware:** Zoom's 2.x added effects, 2.10 on its support page [searched]; Zoom Firmware Editor rewrites Zoom's Windows updaters to add, remove or swap `ZDL` effects on all three [read: Barsik-Barbosik/Zoom-Firmware-Editor README, 2026-12-09].
 - **Prior art:** g200kg's zoom-ms-utility, a Web MIDI patch editor; zoom-explorer for the MS+ pedals.
 - **MS+:** program change by USB MIDI on a receive channel, documented [read: MS-70CDR+ operation manual; MS-50G+ v1.30 supplement, 2026-12-09].
-- **First capability:** its jacks for setups, its identity and program change (cell-universe#207); `PatchBank` once a write is covered by decision 004.
+- **Driver:** `zoom-ms-70cdr` in the package `zoom-ms` (`src/core/devices/zoom-ms/`, cell-universe#207, [decision 143](decisions/143-a-driver-is-a-package.md)): its jacks `inputs` and `outputs` (2 channels each, L/MONO and R, pp. 4-5 and 33) and USB MIDI both ways, inputs passing to outputs; found by no port's name but by its identity, the generic driver's Read handing its page over; its read the community's inquiry (device 00) and current program's request, its release kept as `zoom-ms-70cdr@<version>`; a patch recalled by program change 0–49 on channel 1; editor mode, sends, edits and stores planned, each after reading what it overwrites (decision 126). Read, not run on the owner's unit (cell-universe#60).
+- **Its page numbers:** Zoom's MS-70CDR Operation Manual, read 2026-12-12: part names pp. 4-5, batteries p. 6, firmware update pp. 22-23, effect types pp. 24-29, specifications p. 33.
 
 ### Generic: any MIDI device
 

@@ -24,6 +24,9 @@ import {
   type ImpactClass,
   keptFrom,
   pageOf,
+  claimed,
+  driverByIdentity,
+  driverWords,
   pageOfAudio,
   snapshotFiles,
   holdsOf,
@@ -48,7 +51,7 @@ import { connectMidi, midiGranted, type Midi } from '../web/local/midi';
 import { audioPorts, listsAudio, onAudioChange } from '../web/local/audio';
 import { now, session } from './session.svelte';
 import { change } from './changes.svelte';
-import { setFirmware } from './pages.svelte';
+import { setDriver, setFirmware } from './pages.svelte';
 import { channelsSet } from './drivers/channels';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
@@ -76,7 +79,9 @@ class Devices {
     const ports = this.midi?.ports();
     if (!ports) return this.#discovered;
     const pages = this.pages();
-    return this.#discovered.map((f) => {
+    return this.#discovered.map((d) => {
+      // a port the generic driver found is its page's driver's where that page was handed over by its identity (decision 126)
+      const f = claimed(d, pages);
       const page = pageOf(f, pages);
       const n = page ? this.#speaks[page.name] : undefined;
       return n ? speakBy(f, n, ports) : f;
@@ -472,6 +477,9 @@ class Devices {
     const snap = await this.keep(page, state, at);
     // the release it said it runs kept on its page, as last read (decision 077)
     if (state.firmware && state.firmware !== page.firmware) await setFirmware(page, state.firmware, `${page.title} runs ${state.firmware}, as read.`);
+    // a device the generic driver read is its own driver's where its identity says so (decision 126): its page handed over
+    const own = driver.generic && state.identity ? driverByIdentity(state.identity) : undefined;
+    if (own) await setDriver(page, own.id, `${page.title} answered as ${driverWords(own)}: its page is that driver's now.`);
     const kept = Math.max(0, snap.files.filter((f) => f.path.endsWith('.md')).length - 1);
     const slots = state.placements.length;
     const items = kept ? `, and kept ${kept} new item${kept === 1 ? '' : 's'}` : '';

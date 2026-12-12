@@ -20,8 +20,10 @@ import { channelsOf, type ControlPart, type RemoteControl } from './remote-contr
 import type { SampleStore } from './samples';
 import type { DeviceParameter } from './state';
 import type { MixerSpec } from './mixer';
-import type { EffectPassage, Mix, Recorder } from './flows';
+import type { EffectPassage, DeviceMix, Recorder } from './flows';
 import type { DeviceModel } from './model';
+import type { Identity } from './identity';
+import type { IdentityMatch } from './package';
 
 /** Decision 004's tiers: reading; writing what a vendor documents; writing what a vendor's tool was recorded doing. */
 export type Tier = 'read' | 'spec' | 'replay';
@@ -123,6 +125,8 @@ export interface DeviceState {
   readonly problems: readonly string[];
   /** The firmware release it said it runs, `<line>@<version>` (decision 077), where its read asks it. */
   readonly firmware?: string;
+  /** Who it said it is, where its read asked (the generic driver's, decision 081): a driver it answers as is its own (decision 126). */
+  readonly identity?: Identity;
 }
 
 /** A port's name a driver knows its device by, with where it was seen; one it fits but `except` does not. */
@@ -216,6 +220,10 @@ export interface Driver {
    * itself allows. Not the soundcard's `fallback`, which claims audio interfaces.
    */
   readonly generic?: boolean;
+  /** The hardware family it is a model of (decision 126), its package's id (`zoom-ms`, `zoom-livetrak`); absent: a family of one. */
+  readonly family?: string;
+  /** The identity it answers the Universal Device Inquiry with (decision 126): a port the generic driver read as this is this driver's. */
+  readonly identity?: IdentityMatch;
   /** The firmware it was folded from (decision 077): the release, its chain from the root and the features it has. */
   readonly firmware?: { readonly id: string; readonly line: string; readonly version: string; readonly chain: readonly string[]; readonly features: readonly string[] };
   /**
@@ -274,7 +282,7 @@ export interface Driver {
   /** Its mixer as a probe sees it (decision 099): its strips and sends by their controls, and where each strip is heard. */
   readonly mixer?: MixerSpec;
   /** Its own mix (decision 142): its tracks, its voices and inputs, summed to its outputs, each by the controls that set its level and pan. */
-  readonly mix?: Mix;
+  readonly mix?: DeviceMix;
   /** The effects an audio input passes through to an output (decision 142), each with its send's control. */
   readonly effects?: readonly EffectPassage[];
   /** What it records onboard (decision 142): onto which medium, how many tracks at once, in what files. */

@@ -11,10 +11,7 @@
  * - The channels: Synth 1 on 1, Synth 2 on 2, MIDI 1 on 3, MIDI 2 on 4, the drums on 10 by default, each settable to 1–15,
  *   16 the project's (User Guide p. 103; Programmer's Reference Guide pp. 3 and 11).
  */
-import type { NamedControl } from '../../midi/controls';
-import { parameterPanel } from '../parameter-panel';
-import { channelsOf, parameterControls, type MoreControl, type RemoteControl } from '../remote-control';
-import { gmFamily, type DeviceVoice } from '../voices';
+import { channelsOf, gmFamily, parameterControls, parameterPanel, type DeviceVoice, type MoreControl, type NamedControl, type RemoteControl } from '../sdk';
 import { circuitFace, CIRCUIT_DRUM_NOTES, CIRCUIT_MACRO_CCS, CIRCUIT_PROJECT_CHANNEL, MACRO_LEGENDS, wholePanel } from './face';
 import { DRUM_SECTIONS, PROJECT_SECTIONS, SYNTH_SECTIONS } from './parameters';
 import { CIRCUIT_PROGRAMS } from './programs';

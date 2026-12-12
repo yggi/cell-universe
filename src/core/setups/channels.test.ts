@@ -3,7 +3,7 @@ import { driverOf } from '../devices';
 import { inp, outp } from '../devices/jacks';
 import { writePage } from '../format/page';
 import { readEntry, type DevicePage, type LibraryPage, type Route, type SetupPage } from '../format/library';
-import { channelChoices, channelPlan, graphOf, setupFrontmatter, signalPaths } from './index';
+import { channelChoices, channelPlan, graphOf, listenPath, setupFrontmatter, signalPaths } from './index';
 
 const page = (name: string, text: string) => (readEntry(name, text) as { page: LibraryPage }).page;
 const device = (name: string, driver: string, extra = ''): DevicePage =>
@@ -73,6 +73,7 @@ describe('the owner’s studio, 2026-12-09', () => {
       device('tracks', 'circuit-tracks', 'port: Circuit Tracks\n'),
       device('ep133', 'ep-133', 'port: EP-133 KO II\n'),
       device('l6max', 'zoom-livetrak-l6max', 'port: L6max Mixer Control Port\naudio: ZOOM L6max\n'),
+      device('ms70', 'zoom-ms-70cdr'),
     ].map((d) => [d.name, d]),
   );
   const r = (from: string, out: string, to: string, into: string, channels?: Route['channels']): Route => ({
@@ -83,7 +84,7 @@ describe('the owner’s studio, 2026-12-09', () => {
     in: into,
     ...(channels ? { channels } : {}),
   });
-  // the NTS-1 and the MS-70CDR have no jacks declared yet (cell-universe#206, #207): their routes wait for them
+  // the NTS-1's route waits for the owner's word on where it is patched; the MS-70CDR's jacks are declared (cell-universe#207)
   const studio = {
     devices: [...pages.keys()],
     routes: [
@@ -91,6 +92,8 @@ describe('the owner’s studio, 2026-12-09', () => {
       r('ep133', 'Output', 'l6max', 'INPUT 6 (L/R)'),
       r('l6max', 'AUX SEND 1', 'tracks', 'Inputs 1 and 2', { in: [1] }),
       r('l6max', 'AUX SEND 2', 'ep133', 'Input'),
+      r('l6max', 'SUB OUT', 'ms70', 'INPUT (L/MONO, R)'),
+      r('ms70', 'OUTPUT (L/MONO, R)', 'l6max', 'INPUT 8 (L/R)'),
     ],
   };
   const graph = graphOf(studio, (n) => pages.get(n), driverOf);
@@ -102,8 +105,15 @@ describe('the owner’s studio, 2026-12-09', () => {
       ['output.audio.out', 'input-6.audio.in', 'pairs', ''],
       ['aux-1.audio.out', 'inputs.audio.in', 'pairs', '1 → 1'],
       ['aux-2.audio.out', 'input.audio.in', 'double', '1 → L R'],
+      ['sub-out.audio.out', 'inputs.audio.in', 'pairs', ''],
+      ['outputs.audio.out', 'input-8.audio.in', 'pairs', ''],
     ]);
     expect(cables.every((w) => !w.channels?.problem)).toBe(true);
+  });
+
+  it('hears the MS-70CDR through SUB OUT and back on INPUT 8, as far as the computer (cell-universe#207)', () => {
+    const sub = cables.find((w) => w.out === 'sub-out.audio.out')!;
+    expect(listenPath(graph.wires, sub, graph.nodes)?.map((w) => w.to)).toEqual(['devices/ms70', 'devices/l6max', 'computer']);
   });
 
   it('still offers the Circuit Tracks’ Input 2 while AUX SEND 1 takes its Input 1', () => {

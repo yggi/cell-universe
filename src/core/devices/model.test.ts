@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { patchOf } from '../circuit/patch';
 import { currentPatches, FOLLOWED, loadCurrentPatch, readNotice, renamedPatch, initialPatch, CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/index';
-import { DRIVERS, discover, discoverAudio, EP_133_DRIVER } from './index';
+import { DRIVERS, discover, discoverAudio, driverByIdentity, EP_133_DRIVER } from './index';
 import { LIVETRAK_L6MAX_DRIVER, recallMessage, setMessages } from './livetrak/index';
 import { audioPortsOf, modelLink, modelOf, portsOf, spokenPort, type DeviceModel } from './model';
 import { follow, UNKNOWN_STATE } from './state';
@@ -20,11 +20,12 @@ const nameOf = (bytes: Uint8Array) => {
 describe('every model', () => {
   const models = DRIVERS.flatMap((d) => (d.model ? [[d.id, modelOf(d)!] as const] : []));
 
-  it('is the Circuit Tracks’, the EP-133’s, the L6max’s and the soundcard’s so far', () => {
-    expect(models.map(([id]) => id)).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6max', 'soundcard']);
+  it('is the Circuit Tracks’, the EP-133’s, the L6max’s, the MS-70CDR’s and the soundcard’s so far', () => {
+    expect(models.map(([id]) => id)).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6max', 'zoom-ms-70cdr', 'soundcard']);
   });
 
-  const midi = models.filter(([, m]) => m.ports.length);
+  // a driver whose ports' names are known finds its model by them; one known by its identity alone is the generic driver's until read
+  const midi = models.filter(([id, m]) => m.ports.length && DRIVERS.find((d) => d.id === id)!.ports.length);
   it.each(midi)('%s is found by its driver from its ports alone, its siblings its own', (id, model) => {
     const found = discover(portsOf(model));
     expect(found.map((f) => f.driver.id)).toEqual([id]);
@@ -36,6 +37,16 @@ describe('every model', () => {
         .sort(),
     );
   });
+
+  it.each(models.filter(([id]) => !DRIVERS.find((d) => d.id === id)!.ports.length && DRIVERS.find((d) => d.id === id)!.identity))(
+    '%s is found as a MIDI device, and is its driver’s by the identity the generic driver reads (decision 126)',
+    async (id, model) => {
+      const found = discover(portsOf(model));
+      expect(found.map((f) => f.driver.id)).toEqual(['midi-device']);
+      const state = await found[0]!.driver.read!(modelLink(model));
+      expect(state.identity && driverByIdentity(state.identity)?.id).toBe(id);
+    },
+  );
 
   it.each(models.filter(([, m]) => m.audio.length))('%s is found as an audio interface by its driver from its label alone', (id, model) => {
     const found = discoverAudio(audioPortsOf(model), DRIVERS);

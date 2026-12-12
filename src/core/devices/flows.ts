@@ -13,7 +13,7 @@ export interface ControlRef {
 }
 
 /** A track of a device's mix: a voice it plays (by its id, decision 068) or an audio input (by its stream's key). */
-export interface MixTrack {
+export interface DeviceMixTrack {
   readonly label: string;
   readonly voice?: string;
   readonly stream?: string;
@@ -25,8 +25,8 @@ export interface MixTrack {
 }
 
 /** A device's own mix: its tracks summed to its outputs, by stream key, with where that was read. */
-export interface Mix {
-  readonly tracks: readonly MixTrack[];
+export interface DeviceMix {
+  readonly tracks: readonly DeviceMixTrack[];
   readonly to: readonly string[];
   readonly seen: string;
 }

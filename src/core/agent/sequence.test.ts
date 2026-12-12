@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EP_133_CONTROL } from '../devices/ep-133/remote';
+import { EP_133_CONTROL } from '../devices/ep-133/index';
 import { ALLOWANCES, type Allowance } from '../devices/impacts';
 import { GRID_BAR, MAX_STEPS, onGrid, planSequence, type SequenceDevice, type SequenceStep } from './sequence';
 

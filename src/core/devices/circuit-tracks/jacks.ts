@@ -1,7 +1,6 @@
 // The Circuit Tracks' jacks (decision 053), as Novation's Circuit Tracks User Guide (2020) names them on its rear panel,
 // p. 19, and its MIDI Thru's two modes, p. 107: read in docs, not yet seen on hardware.
-import type { Mix } from '../flows';
-import { inp, jack, outp, streamKey, type Jack, type Through } from '../jacks';
+import { inp, jack, outp, streamKey, type Jack, type DeviceMix, type Through } from '../sdk';
 
 const GUIDE = "Novation's Circuit Tracks User Guide (2020), p. 19";
 
@@ -52,7 +51,7 @@ export const CIRCUIT_TRACKS_THROUGH: readonly Through[] = ['outputs', 'headphone
  * remote control, the guide naming no channel for them. Read, not run.
  */
 const SOUND = (part: string, level: string, pan: string) => ({ level: { part, name: level }, pan: { part, name: pan } });
-export const CIRCUIT_TRACKS_MIX: Mix = {
+export const CIRCUIT_TRACKS_MIX: DeviceMix = {
   tracks: [
     { label: 'Synth 1', voice: 'synth1', ...SOUND('Project', 'Mixer · Synth 1 level', 'Mixer · Synth 1 pan') },
     { label: 'Synth 2', voice: 'synth2', ...SOUND('Project', 'Mixer · Synth 2 level', 'Mixer · Synth 2 pan') },

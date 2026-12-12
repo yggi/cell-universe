@@ -3,7 +3,7 @@
 // yet seen on hardware (Korg's specifications page, korg.com/us/products/synthesizers/nts_1_mk2/specifications.php,
 // read 2026-12-09, says the same). Its USB carries MIDI only: the manual names no USB audio (read 2026-12-09), so none
 // is declared.
-import { inp, jack, outp, streamKey, type Jack, type Through } from '../jacks';
+import { inp, jack, outp, streamKey, type Jack, type Through } from '../sdk';
 
 const MANUAL = "Korg's NTS-1 digital kit mkII Owner's Manual E2";
 

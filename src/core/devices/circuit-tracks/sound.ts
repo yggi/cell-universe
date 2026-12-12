@@ -8,8 +8,7 @@
  * fields no message reaches (they go only with the whole patch, by SysEx, which the state doesn't carry); the project's
  * parameters on channel 16, which no part declares; and choosing a project, which replaces more than values (decision 073).
  */
-import type { DeviceParameter, ParameterDomain } from '../state';
-import type { Parameter } from '../parameter-panel';
+import type { DeviceParameter, Parameter, ParameterDomain } from '../sdk';
 import { PATCH_FIELDS } from './editor';
 import { DRUM_SECTIONS } from './parameters';
 

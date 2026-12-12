@@ -7,8 +7,7 @@
  * cdn.korg.com, 2026-12-08]. Every one is recognised only with the global parameter "MIDI RX/short messages" on, its
  * default [read: Owner's Manual E2, its global parameters, 2026-12-08]. Pure.
  */
-import type { Parameter, Section } from '../parameter-panel';
-import type { DeviceParameter } from '../state';
+import type { DeviceParameter, Parameter, Section } from '../sdk';
 
 export const NTS_1_MIDI = 'KORG NTS-1 mkII digital kit MIDI Implementation 1.00 (2024.03.18)';
 export const NTS_1_MANUAL = "NTS-1 digital kit mkII Owner's Manual E2";

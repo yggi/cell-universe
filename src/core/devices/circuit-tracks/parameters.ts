@@ -9,7 +9,7 @@
  * patch and project select (program changes, p. 10), and the patch's SysEx (pp. 13–14).
  */
 
-import { messagesOf, type Parameter, type Section } from '../parameter-panel';
+import { messagesOf, type Parameter, type Section } from '../sdk';
 
 export type { Parameter, Section };
 

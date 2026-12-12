@@ -1,8 +1,7 @@
 // The EP-133 K.O. II's jacks (decision 053), as TE's guide names them: its hardware overview, 1.1 and 1.2, and what's new
 // in OS 2.0.1 and 2.5 (teenage.engineering/guides/ep-133); read in docs, not yet seen on hardware. Whether sync and MIDI
 // are one jack each way or shared is not stated, nor how many channels its USB audio carries.
-import type { EffectPassage } from '../flows';
-import { inp, jack, outp, streamKey, type Jack } from '../jacks';
+import { inp, jack, outp, streamKey, type EffectPassage, type Jack } from '../sdk';
 
 const OVERVIEW = "TE's EP-133 guide, hardware overview";
 

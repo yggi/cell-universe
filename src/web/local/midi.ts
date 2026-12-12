@@ -62,8 +62,14 @@ const PROTOCOLS: Readonly<Record<string, (transport: Transport) => { close(): vo
 /**
  * A driver's link over a transport (webmidi's MidiTransport, or ep133-sysex's FakeDevice in a test): a request is the
  * first reply that fits, or none in time; the session of the protocol its driver names, opened over the same transport.
+ * The transport carries SysEx alone; `channel`, where given, hands a request the input's other messages too, so a reply
+ * that is a program change (the MS-70CDR's current program, decision 126) is heard.
  */
-export function linkOver(transport: Transport & { close?(): void }, protocol?: string): (Link & { close(): void }) | string {
+export function linkOver(
+  transport: Transport & { close?(): void },
+  protocol?: string,
+  channel?: (take: (m: Uint8Array) => void) => () => void,
+): (Link & { close(): void }) | string {
   const open = protocol === undefined ? undefined : PROTOCOLS[protocol];
   if (protocol !== undefined && !open) return `this app does not speak ${protocol}`;
   const session = open?.(transport);
@@ -72,12 +78,14 @@ export function linkOver(transport: Transport & { close?(): void }, protocol?: s
     pause: (ms) => new Promise((r) => setTimeout(r, ms)),
     request(bytes, fits, ms) {
       return new Promise((resolve) => {
-        const stop = transport.onMessage((m) => {
+        const take = (m: Uint8Array) => {
           if (!fits(m)) return;
           clearTimeout(timer);
           stop();
           resolve(m);
-        });
+        };
+        const stops = [transport.onMessage(take), ...(channel ? [channel(take)] : [])];
+        const stop = () => stops.forEach((s) => s());
         const timer = setTimeout(() => {
           stop();
           resolve(null);
@@ -155,7 +163,13 @@ export async function connectMidi(onChange: () => void): Promise<Midi | string> 
       const input = found.input && raw.inputs.get(found.input.id);
       const output = found.output && out(found.output.id);
       if (!input || !output) return `${found.name} needs an input and an output to be read`;
-      return linkOver(new MidiTransport(input, output), found.driver.protocol);
+      // the input's messages but SysEx, which the transport assembles itself
+      const channel = (take: (m: Uint8Array) => void) => {
+        const handler = (e: MIDIMessageEvent) => e.data && e.data[0] !== 0xf0 && e.data[0]! < 0xf8 && (e.data[0]! & 0x80) !== 0 && take(e.data);
+        input.addEventListener('midimessage', handler as EventListener);
+        return () => input.removeEventListener('midimessage', handler as EventListener);
+      };
+      return linkOver(new MidiTransport(input, output), found.driver.protocol, channel);
     },
   };
 }

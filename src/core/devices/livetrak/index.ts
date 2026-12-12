@@ -3,3 +3,8 @@ export * from './driver';
 export * from './mixer';
 export * from './parameters';
 export * from './model';
+import { driverPackage } from '../sdk';
+import { LIVETRAK_FAMILY, LIVETRAK_L6MAX_DRIVER, LIVETRAK_L6_DRIVER } from './driver';
+
+/** What this folder gives the app (decision 143): the LiveTrak family's two models. */
+export const LIVETRAK_PACKAGE = driverPackage({ id: 'livetrak', label: LIVETRAK_FAMILY.label, drivers: [LIVETRAK_L6MAX_DRIVER, LIVETRAK_L6_DRIVER] });

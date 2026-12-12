@@ -8,8 +8,7 @@
  */
 import { Cmd, FileOp, pack7, parseMessage } from '@yggi/ep133-sysex';
 import { GREET_RESPONSE, STAT_PROJECT1_RESPONSE, UNIVERSAL_INQUIRY_RESPONSE } from '@yggi/ep133-sysex/testing';
-import type { Driver } from '../driver';
-import { parameterModel, type DeviceModel } from '../model';
+import { parameterModel, type DeviceModel, type Driver } from '../sdk';
 
 const PROTOCOL = 'ep133-sysex docs/protocol/commands.md @ v0.3.0';
 const CAPTURED = 'ep133-sysex src/testing/fixtures.ts @ v0.3.0, recorded from a unit';

@@ -9,9 +9,7 @@
  * - 14.5, the MIDI CC map: CC 1 vibrato, CC 12 and 13 the FX parameter (knobs X and Y, asked first: decision 022) and
  *   CC 64 the sustain pedal, each 1–127 as the map writes it.
  */
-import type { NamedControl } from '../../midi/controls';
-import { channelsOf, type MoreControl, type RemoteControl } from '../remote-control';
-import type { DeviceVoice } from '../voices';
+import { channelsOf, type DeviceVoice, type MoreControl, type NamedControl, type RemoteControl } from '../sdk';
 import { EP133_CCS, EP133_GROUP_NOTES, EP133_GROUPS, EP133_PAD_OFFSETS, ep133Face, ep133Panel } from './face';
 
 const GUIDE = 'Teenage Engineering, EP-133 K.O. II guide, 14 system';

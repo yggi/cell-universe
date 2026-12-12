@@ -10,7 +10,29 @@ import type { DeviceParameter } from './state';
 
 /** What no firmware changes: a driver's identity, ports, jacks and recovery. */
 export type Hardware = Pick<Driver, 'id' | 'name' | 'maker' | 'recovery' | 'ports'> &
-  Partial<Pick<Driver, 'title' | 'siblings' | 'audio' | 'jacks' | 'through' | 'generic' | 'sampleRate' | 'look' | 'documents' | 'support' | 'releases' | 'recordTracks'>>;
+  Partial<
+    Pick<
+      Driver,
+      'title' | 'siblings' | 'audio' | 'jacks' | 'through' | 'generic' | 'family' | 'identity' | 'sampleRate' | 'look' | 'documents' | 'support' | 'releases' | 'recordTracks'
+    >
+  >;
+
+/**
+ * A hardware family (decision 126): what its models share, its maker, enclosure, USB, recovery, identity's maker and look,
+ * with no jacks of its own; its id names its package (`zoom-ms`).
+ */
+export type HardwareFamily = { readonly id: string; readonly label: string } & Partial<Omit<Hardware, 'id' | 'name' | 'jacks' | 'through' | 'family'>>;
+
+/** A model of a family: its own id and name, and its differences, its jacks always among them where it has any. */
+export type ModelHardware = Pick<Hardware, 'id' | 'name'> & Partial<Omit<Hardware, 'family'>>;
+
+/** A model's hardware: its family's, the model's word over the family's, its jacks the model's alone (decision 126). */
+export function hardwareOf(family: HardwareFamily, model: ModelHardware): Hardware {
+  const { id: _id, label: _label, ...shared } = family;
+  const out = { ...shared, ...model, family: family.id };
+  if (!out.maker || !out.recovery || !out.ports) throw new Error(`${model.id}: its family ${family.id} or itself names its maker, its recovery and its ports`);
+  return out as Hardware;
+}
 
 /** What a feature may give a driver: anything but its hardware. */
 export type FeatureGives = Partial<Omit<Driver, keyof Hardware | 'capabilities' | 'firmware'>>;

@@ -5,7 +5,7 @@
  * recording, by its place in the list, where it stands: a place on the unit square for `sound`, a row for `album`, a
  * cell of a grid for `pads`. Pure.
  */
-import { EP133_PAD_LABELS, EP133_PAD_OFFSETS } from '../devices/ep-133/face';
+import { EP133_PAD_LABELS, EP133_PAD_OFFSETS } from '../devices/ep-133/index';
 import { downOf, toneOf } from './atlas';
 import type { Features } from './features';
 

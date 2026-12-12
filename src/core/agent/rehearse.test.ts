@@ -1,10 +1,10 @@
 // A sequence rehearsed against its devices' models (decisions 063 and 112): planned as run_sequence plans it, played into
 // models, nothing sent anywhere.
 import { describe, expect, it } from 'vitest';
-import { CIRCUIT_TRACKS_DRIVER } from '../devices/circuit-tracks/driver';
+import { CIRCUIT_TRACKS_DRIVER } from '../devices/circuit-tracks/index';
 import { channelsFor, controlsOn, midiPartsOf, type Driver } from '../devices/driver';
 import { ALLOWANCES } from '../devices/impacts';
-import { LIVETRAK_L6MAX_DRIVER } from '../devices/livetrak/driver';
+import { LIVETRAK_L6MAX_DRIVER } from '../devices/livetrak/index';
 import { modelOf } from '../devices/model';
 import { assign, UNKNOWN_STATE } from '../devices/state';
 import { rehearse, type RehearsalDevice } from './rehearse';

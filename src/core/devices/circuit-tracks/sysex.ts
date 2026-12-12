@@ -18,7 +18,7 @@
  * loaded at byte 22; the pack list over the file protocol's `03 40`, `03 0B 02` and `03 41`; Replace Patch to flash as
  * `F0 00 20 29 01 64 01 <pack> 00 <slot 0–127> 00 <340> F7`. docs/devices.md keeps them.
  */
-import type { Link } from '../driver';
+import type { Link } from '../sdk';
 import { NOVATION, patchSysex, PATCH_BYTES } from '../../circuit/patch';
 
 const HEADER = NOVATION;

@@ -11,8 +11,7 @@
  * tabs, for anything that draws webmidi's panels as they come.
  */
 import type { Panel, PanelNode } from '@yggi/webmidi/panels';
-import type { DeviceFace, FaceKey } from '../device-face';
-import { bindingOf } from '../parameter-panel';
+import { bindingOf, type DeviceFace, type FaceKey } from '../sdk';
 import { DRUM_SECTIONS } from './parameters';
 import type { TrackId } from './sysex';
 

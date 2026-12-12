@@ -10,9 +10,7 @@
 import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from './sound';
 import { CIRCUIT_TRACKS_CLOCK, CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './clock';
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_MIX, CIRCUIT_TRACKS_THROUGH } from './jacks';
-import type { Driver, DeviceState, Held, Link } from '../driver';
-import { foldFirmware, type Firmware, type Hardware } from '../firmware';
-import { MIDI_1_0 } from '../generic';
+import { foldFirmware, MIDI_1_0, type DeviceState, type Driver, type Firmware, type Hardware, type Held, type Link } from '../sdk';
 import { readPatchSysex } from '../../circuit/patch';
 import { CIRCUIT_ENGINE, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';

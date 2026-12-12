@@ -8,8 +8,7 @@
  * - "the usb-c port allows K.O. II to work as a midi device with clock and transport" (1.2).
  * The guide says nothing of Song Position, nor which source wins when two clocks come in.
  */
-import type { DeviceClock } from '../clock';
-import type { DeviceParameter } from '../state';
+import type { DeviceClock, DeviceParameter } from '../sdk';
 
 const GUIDE = "Teenage Engineering's EP-133 K.O. II guide, 2.5";
 const RATES = {

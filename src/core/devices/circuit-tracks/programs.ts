@@ -3,8 +3,7 @@
  * yet run here): programs 0–63 on a synth's channel load its patch 1–64, and on the project channel (16) load project
  * 1–64. Loading replaces what is playing: an edit not saved on the device is lost, so the app says so as it asks (decisions 022 and 067).
  */
-import type { ImpactClass } from '../impacts';
-import type { ProgramSelect } from '../remote-control';
+import type { ImpactClass, ProgramSelect } from '../sdk';
 
 const PROJECT_CHANNEL = 16;
 

@@ -3,9 +3,7 @@
 // [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06]; read in docs, not yet seen on hardware. The two models
 // differ in their channels (six, eight), their SUB OUT (the L6max's alone) and their USB audio (12 out, or the L6max's
 // 14 or a stereo mix by its menu); the rest is one.
-import type { TrackSpec } from '../../audio/tracks';
-import type { EffectPassage, Recorder } from '../flows';
-import { inp, jack, outp, type Jack, type JackStream, type Through } from '../jacks';
+import { inp, jack, outp, type EffectPassage, type Jack, type JackStream, type Recorder, type Through, type TrackSpec } from '../sdk';
 
 export type LiveTrakModel = 'L6' | 'L6max';
 

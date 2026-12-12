@@ -5,9 +5,7 @@
  * [read: KORG NTS-1 mkII digital kit MIDI Implementation 1.00, 2026-12-08]. Pure.
  */
 import type { Panel } from '@yggi/webmidi/panels';
-import type { ImpactClass } from '../impacts';
-import { sectionGroup } from '../parameter-panel';
-import { channelsOf, parameterControls, type RemoteControl } from '../remote-control';
+import { channelsOf, parameterControls, sectionGroup, type ImpactClass, type RemoteControl } from '../sdk';
 import { nts1Face } from './face';
 import { NTS_1_MANUAL, NTS_1_MIDI, NTS_1_PART, NTS_1_SECTIONS } from './parameters';
 
