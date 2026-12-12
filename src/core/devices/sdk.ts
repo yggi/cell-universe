@@ -33,6 +33,7 @@ export * from './device-face';
 export * from './voices';
 export * from './drums';
 export * from './samples';
+export * from './templates';
 export * from './mixer';
 export * from './impacts';
 // its model, what its tests and runs speak to (decision 112)

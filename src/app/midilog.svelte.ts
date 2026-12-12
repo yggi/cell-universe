@@ -17,7 +17,9 @@ import {
   addressOf,
   traced,
   tracePages,
+  templatesNamed,
   withKey,
+  type Address,
   type ControlIndex,
   type Described,
   type DeviceControl,
@@ -28,6 +30,7 @@ import {
 } from '../core';
 import { ParameterReader, readChannelMessage } from '@yggi/webmidi/core';
 import { sha256 } from '../web/codec';
+import { templates } from './templates.svelte';
 import type { Tapped } from '../web/local/midi';
 import { devices } from './devices.svelte';
 import { channelsSet } from './drivers/channels';
@@ -57,11 +60,17 @@ export interface Entry {
 /** How many messages the log keeps; older ones leave as new ones come. */
 export const KEEP = 2000;
 
-/** A device page's controls, its driver's on the channels its parts were set to, and the ones learned on it. */
+/**
+ * A device page's controls, its driver's on the channels its parts were set to, the ones learned on it, and what its
+ * templates' controls send (`templates.svelte.ts`), named by template and control where nothing else names them.
+ */
 export function controlsOf(page: DevicePage): { all: NamedControl[]; index: ControlIndex } {
   const driver = driverOf(page.driver);
   const channels = channelsSet(page);
-  const all = [...(driver ? controlsOn(driver, channels) : []), ...learnedControls(page.meta)];
+  const read = templates.of(page);
+  const tracks = read ? templates.trackChannels(page) : [];
+  const label = driver?.templates?.label;
+  const all = [...(driver ? controlsOn(driver, channels) : []), ...learnedControls(page.meta), ...(read ? templatesNamed(read.templates, tracks, label) : [])];
   const parts = driver ? midiPartsOf(driver).map((p) => ({ part: p.label, channel: channels[p.id] ?? p.channel })) : [];
   return { all, index: indexControls(all, parts) };
 }
@@ -106,9 +115,17 @@ class MidiLog {
     this.#index.clear();
   }
   #indexOf(page: DevicePage): ControlIndex {
-    let i = this.#index.get(page.name);
-    if (!i) this.#index.set(page.name, (i = controlsOf(page).index));
+    // its templates arrive with a read, or once their kept page is fetched: an index for each state of them
+    const read = templates.of(page);
+    const key = `${page.name}|${read ? `${read.live}:${read.at ?? ''}:${read.templates.length}` : ''}`;
+    let i = this.#index.get(key);
+    if (!i) this.#index.set(key, (i = controlsOf(page).index));
     return i;
+  }
+
+  /** What a device names a control heard at an address (decision 027): its driver's, a learned one, a template's. */
+  known(page: DevicePage, address: Address): NamedControl | undefined {
+    return this.#indexOf(page).controls.get(addressOf(address));
   }
 
   start(): void {

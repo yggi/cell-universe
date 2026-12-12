@@ -163,8 +163,8 @@ export const circuitTracks: Provider = {
       side: 'do',
       tool: 'patch-editor',
       on: 'page',
-      // with the device, or what it was last heard playing this visit
-      when: (s) => isCircuit(s.page) && (!!devices.foundFor(s.page) || memory.of(s.page).synths.some((x) => !!x.body)),
+      // its synths' cards and the editor of the one chosen, with the device or without (each says what it lacks)
+      when: (s) => isCircuit(s.page),
       order: 40,
       component: SynthEditor,
       props: (s) => ({ page: s.page }),

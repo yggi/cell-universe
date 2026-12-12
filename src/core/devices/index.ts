@@ -27,6 +27,7 @@ export * from './ep-133/index';
 export * from './livetrak/index';
 export * from './device-face';
 export * from './samples';
+export * from './templates';
 export * from './state';
 export * from './model';
 export { soundcardModel } from './soundcard-model';

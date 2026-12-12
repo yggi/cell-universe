@@ -43,9 +43,9 @@ try {
   await shot(page, '2-added');
 
   step('its page: the face, the synths read, the editor');
-  // each part of it a page of its own (decisions 091 and 134): what its synths hold On it, its face under Control, its editor under Edit
+  // each part of it a page of its own (decisions 091, 134 and 147): what its synths hold on the patch editor's cards, its face under Use
   const at = (part) => page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks${part ? `/~${part}` : ''}`);
-  await at('on');
+  await at('edit/ct-editor');
   await page.getByText('Wobble Bass').first().waitFor({ timeout: 20000 });
   await page.getByText('Glass Pad').first().waitFor({ timeout: 5000 });
   await at('control/ct-face');
@@ -53,6 +53,37 @@ try {
   await shot(page, '3-page');
   const dumps = await page.evaluate(() => window.__sent.filter((b) => b[6] === 64).length);
   if (dumps < 2) fail.push(`expected both synths read, ${dumps} dump requests`);
+
+  step('its MIDI templates on Edit › MIDI › Templates: read with a Read, each knob what it sends, one kept as a page');
+  {
+    await at('edit/midi/templates');
+    await page.getByRole('button', { name: 'Read it' }).click();
+    await page.getByRole('tab', { name: '8' }).waitFor({ timeout: 20000 });
+    await page.getByRole('cell', { name: 'CC 74' }).waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Keep as a page…' }).click();
+    await page.getByRole('button', { name: 'Keep', exact: true }).click();
+    await page.getByText('Kept as').waitFor({ timeout: 10000 });
+    await shot(page, '3b-templates');
+  }
+
+  step("the MIDI log's Learn naming what it already knows: a driver's control, a template's knob, and nothing for the unknown");
+  {
+    await page.goto(`http://localhost:${port}/#/midi`);
+    await page.getByRole('button', { name: 'Learn controls' }).click();
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      window.__fakes.emit('circuit-tracks', [0xb0, 74, 40]);
+      window.__fakes.emit('circuit-tracks', [0xb2, 74, 90]);
+      window.__fakes.emit('circuit-tracks', [0xb5, 20, 3]);
+    });
+    const learn = page.getByRole('region', { name: 'Learn' });
+    await learn.getByText('Filter · Frequency').waitFor({ timeout: 5000 });
+    await learn.getByText(/Knob 8 \(MIDI templates/).waitFor({ timeout: 5000 });
+    if ((await learn.getByRole('button', { name: 'Rename…' }).count()) !== 2) fail.push('the two known controls offered Rename…');
+    if ((await learn.getByRole('button', { name: 'Name…', exact: true }).count()) !== 1) fail.push('the unknown control offered Name…');
+    await shot(page, '3c-learn');
+    await page.getByRole('button', { name: 'Learn controls' }).click();
+  }
 
   step("its samples, shared with every sampler (decision 047): the loaded pack's listed, then pulled, in one file session each, opened and closed");
   {

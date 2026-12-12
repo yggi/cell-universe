@@ -13,6 +13,7 @@ import type { DeviceLook } from './look';
 import type { DeviceTool } from './tools';
 import type { PadHeld } from './drums';
 import type { HostApi } from './host';
+import type { TemplateStore } from './templates';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
 import type { DeviceClock } from './clock';
@@ -279,6 +280,8 @@ export interface Driver {
   readonly recordTracks?: (channels: number) => readonly TrackSpec[] | undefined;
   /** Its samples, when it is a sampler: its slots, how they come and go, heard on it (decision 047). */
   readonly samples?: SampleStore;
+  /** Its configurable controls' templates, where it keeps some and a read brings them (`templates.ts`). */
+  readonly templates?: TemplateStore;
   /** Its pads as an atlas lays a pack's or a crate's samples on them (decision 103), where it has a grid of them. */
   readonly padGrid?: PadGrid;
   /**

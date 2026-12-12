@@ -17,7 +17,7 @@ import { readPatchSysex } from '../../circuit/patch';
 import { CIRCUIT_ENGINE, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
-import { readTemplates, templateSummary } from './templates';
+import { CIRCUIT_TRACKS_TEMPLATES, readTemplates } from './templates';
 import { circuitTracksModel } from './model';
 import { CIRCUIT_TRACKS_PADS } from './face';
 
@@ -32,10 +32,11 @@ export async function readCircuitTracks(link: Link, options: ReadOptions = {}): 
     if ('problem' in patch) problems.push(`synth ${synth + 1}: ${patch.problem}`);
     else held.push(heldPatch(synth as 0 | 1, reply, patch.name, patch.category, patch.genre));
   });
-  // its MIDI templates (Circuit Hacks' reading, as its samples are): each a fact, and all eight kept as the device sent them
+  // its MIDI templates (Circuit Hacks' reading, as its samples are): all eight kept as the device sent them, told on Edit ›
+  // MIDI › Templates (`CIRCUIT_TRACKS_TEMPLATES`); a fact says how many, never a list that grows the page
   const templates = await readTemplates(link);
   problems.push(...templates.problems);
-  const facts = templates.templates.map((t) => ({ label: `MIDI template ${t.index + 1}`, value: `${t.name ? `${t.name}: ` : ''}${templateSummary(t)}` }));
+  const facts = templates.templates.length ? [{ label: 'MIDI templates', value: `${templates.templates.length} read` }] : [];
   if (templates.replies.length) held.push(heldTemplates(templates.replies));
   const patches = held.map((h) => ({ slot: h.slot, name: h.name }));
   if (!options.samples) return { facts, held, placements: patches, problems };
@@ -228,6 +229,17 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
       },
       // its patch editor over the synth chosen, with the device or on what it was last heard playing (decision 146)
       gives: { tools: [{ id: 'patch-editor', label: 'Patch editor', group: 'edit', icon: 'edit', roles: ['synthesizer'], hint: 'the synth chosen, every parameter' }] },
+    },
+    {
+      id: 'templates-read',
+      capability: {
+        what: 'Its 8 MIDI templates read with every read, each knob what it sends',
+        tier: 'read',
+        standing: 'done',
+        needs: ['midi'],
+        via: 'the CC preset messages Components speaks, as Circuit Hacks reads them (Ghillermo/CIRCUIT-HACKS-RC @ a8be982)',
+      },
+      gives: { templates: CIRCUIT_TRACKS_TEMPLATES },
     },
     {
       id: 'samples-read',

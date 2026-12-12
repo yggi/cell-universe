@@ -39,6 +39,7 @@ export const MERGE: { readonly [K in keyof Required<LayerGives>]: 'one' | 'union
   trigger: 'one',
   pads: 'one',
   samples: 'one',
+  templates: 'one',
   parts: 'one',
   controls: 'one',
   remoteControl: 'one',
