@@ -69,7 +69,7 @@ describe('a driver is its hardware plus a stack of layers', () => {
   it('builds this computer from its hardware and its layers, each a capability', () => {
     expect(layerProblems('local', LOCAL_LAYERS)).toEqual([]);
     expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toEqual(LOCAL_LAYERS.map((l) => l.capability?.what));
-    expect(LOCAL_DRIVER.engines).toEqual([]);
+    expect(LOCAL_DRIVER.engines).toEqual(['cells', 'browser-synth']);
     expect(LOCAL_DRIVER.jacks?.length).toBeGreaterThan(0);
   });
 

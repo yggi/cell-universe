@@ -37,6 +37,7 @@ export * from './local/index';
 export * from './host';
 export * from './firmware';
 export * from './layers';
+export * from './engines';
 export * from './generic';
 export * from './nts-1/index';
 export * from './zoom-ms/index';

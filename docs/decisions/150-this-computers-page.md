@@ -1,6 +1,6 @@
 # 150 · This computer's page: its keys, its run and its recorder on the page every device has
 
-**Date:** 2026-12-12 · **Status:** proposed, as mockups (the owner, 2026-12-12: "make a proposal for the page(s) needed for recorder, tools, keys") · Builds on [078](078-this-computer-is-one-device-its-interfaces-its-ports.md), [106](106-the-matrix-whole-keys-outputs-profiles-and-the-clock-heard-back.md), [146](146-a-driver-declares-its-tools-and-its-look-opens-them.md), [147](147-a-devices-pages-in-four-tiers.md) and [149](149-a-driver-is-hardware-plus-a-stack-of-layers.md)
+**Date:** 2026-12-12 · **Status:** accepted (the owner, 2026-12-12: "accept 150 and go ahead with run edit manage"; "decision accepted, do the engines step first"), proposed as mockups (the owner: "make a proposal for the page(s) needed for recorder, tools, keys") · Builds on [078](078-this-computer-is-one-device-its-interfaces-its-ports.md), [106](106-the-matrix-whole-keys-outputs-profiles-and-the-clock-heard-back.md), [146](146-a-driver-declares-its-tools-and-its-look-opens-them.md), [147](147-a-devices-pages-in-four-tiers.md) and [149](149-a-driver-is-hardware-plus-a-stack-of-layers.md)
 
 ## Context
 
@@ -36,7 +36,7 @@ Built is on a device's page today; elsewhere is built but reached from another v
 ## Gaps
 
 1. **No page to keep**: a device page holds notes and the person's word on its roles; this computer has none, so they are kept in this browser first. A computer's own page, one per machine, with `computer` still what routes say, is a format question (decision 149's step 6).
-2. **A keys layer needs the engines**: its voices are today's targets list (`kind: 'cells' | 'browser'`); a `keys` tool (Use, synthesizer) given by a layer waits on engines as packages (decision 149's step 3).
+2. **A keys layer needs the engines**: built first (decision 149's step 3), its voices this computer's engines' (`hostVoices`); a `keys` tool (Use, synthesizer) given by a layer follows.
 3. **Its recorder is no `Driver.recorder`**: decision 142's recorder records onto a jack's medium; the computer records into the library, so its layer needs `onto: 'library'` or a recorder of its own kind.
 4. **A recording names no device it came from** (147's gap 4): its takes are found by where they are kept until a `from:` exists (a format question).
 5. **Run has two shapes**: 147's Run starts and stops a device following this computer; on the computer it is the leader's deck.
