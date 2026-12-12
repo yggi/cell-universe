@@ -472,6 +472,47 @@ try {
     else console.log(`  (42 Wales' bleep by hand: a key heard ${Math.round(Number(waited) * 1000)} ms after it is struck)`);
   }
 
+  step('42 Wales played from halfway, picked on its roll: cells’ live player seeks there, its readhead past the point (decision 143, yggi/cells#1140)');
+  {
+    const perform = page.locator('section[aria-label="Perform"]');
+    await page
+      .getByRole('button', { name: /its notes/ })
+      .first()
+      .click();
+    const roll = page.locator('dialog .roll canvas').first();
+    await roll.waitFor({ timeout: 5000 });
+    const box = await roll.boundingBox();
+    for (let y = 0.02; y < 1 && !(await page.getByText(/^Plays from/).count()); y += 0.07) {
+      await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * y);
+      await page.waitForTimeout(150);
+    }
+    await page.keyboard.press('Escape');
+    const said = await page
+      .getByText(/^Plays from/)
+      .first()
+      .innerText()
+      .catch(() => '');
+    const [, m, sec] = said.match(/(\d+):(\d+)/) ?? [];
+    const from = Number(m) * 60 + Number(sec);
+    if (!(from > 0)) fail.push(`42 Wales: no start picked on its roll: "${said}"`);
+    const before = await page.evaluate(() => window.__live);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('42 Wales not played live from a point'));
+    await page.waitForTimeout(1000);
+    const at = await page
+      .locator('header.bar .readhead .num')
+      .first()
+      .innerText()
+      .catch(() => '');
+    const [, am, as] = at.match(/(\d+):(\d+)/) ?? [];
+    const heard = Number(am) * 60 + Number(as);
+    const problems = await page.locator('.notice, [role="alert"], .warn').allTextContents();
+    console.log(`  (42 Wales from ${from} s: its readhead at ${at.replace(/\s+/g, ' ')})`);
+    if (!(heard >= from && heard <= from + 3)) fail.push(`42 Wales from ${from} s read ${at}`);
+    if (problems.some((t) => /from the top|didn’t start/.test(t))) fail.push(`42 Wales from a point: ${problems.join(' ')}`);
+    await perform.getByRole('button', { name: 'Stop', exact: true }).click();
+  }
+
   step('one of cells’ pieces performed on the instruments it takes: a knob turned, kept, rendered whole to a recording (decisions 105, 140)');
   {
     await page.goto(`http://localhost:${port}/#/processors/processors/seed/zellulaere-aktivitaet-performed`);

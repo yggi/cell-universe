@@ -143,7 +143,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   const seconds = lap && lap > 0 ? lap : last;
   let loop = !!said.loop && seconds > 0;
   // (from a point inside the lap: the first lap from there, the first due at or after it)
-  const start = live || !(from > 0 && from < seconds) ? 0 : from;
+  const start = !(from > 0 && from < seconds) ? 0 : from;
   let next = start ? sorted.findIndex(({ n }) => n.at >= start) : 0;
   if (next < 0) next = sorted.length;
   let laps = 0;
@@ -162,7 +162,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     bus = c.createGain();
     bus.connect(o.node);
     void c.resume();
-    // (laid against a live piece where one plays: its first frame is the score's 0, and MIDI goes out as it is heard,
+    // (laid against a live piece where one plays: its first frame is where the score starts, and MIDI goes out as it is heard,
     // by webmidi's clock of the output against the page's)
     tc0 = live ? live.start : c.currentTime + 0.1;
     now = () => c.currentTime - tc0;
