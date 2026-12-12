@@ -25,6 +25,8 @@ export * from './cells/effect';
 export * from './cells/samples';
 export * from './circuit/patch';
 export * from './circuit/pack';
+export * from './circuit/project';
+export * from './circuit/card';
 export * from './library/archive';
 export * from './library/changes';
 export * from './library/compose';

@@ -95,18 +95,20 @@ describe('the device framework', () => {
     expect(state.facts[0]).toEqual({ label: 'Manufacturer id', value: '00 20 76' });
   });
 
-  it("reads the Circuit Tracks' two current patches by the documented dump request, and nothing else", async () => {
+  it("reads the Circuit Tracks' two current patches by the documented dump request, then its MIDI templates as Circuit Hacks does, and nothing else", async () => {
     const link = fake((b) => (b[6] === 0x40 ? patchSysex(patch(b[7] ? 'Pad Two' : 'Bass One'), b[7] as 0 | 1) : null));
     const state = await readCircuitTracks(link);
     expect(link.sent).toEqual([
       [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64, 0x40, 0x00, 0xf7],
       [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64, 0x40, 0x01, 0xf7],
+      // the first template asked for, unanswered here: no other
+      [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64, 0x07, 0x00, 0x40, 0x42, 0x00, 0xf7],
     ]);
     expect(state.held.map((h) => [h.slot, h.name, h.bytes.length])).toEqual([
       ['synth-1', 'Bass One', 350],
       ['synth-2', 'Pad Two', 350],
     ]);
-    expect((await readCircuitTracks(fake(() => null))).problems).toEqual([expect.stringContaining('synth 1'), expect.stringContaining('synth 2')]);
+    expect((await readCircuitTracks(fake(() => null))).problems).toEqual([expect.stringContaining('synth 1'), expect.stringContaining('synth 2'), 'MIDI template 1: no answer']);
   });
 
   it('finds a Circuit Tracks on its main port only, as Components does', () => {
