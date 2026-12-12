@@ -1,11 +1,13 @@
 /**
  * Novation's Circuit synth as an engine (decisions 007 and 155): the Circuit Tracks has it, and renders its patches;
- * nothing here renders one yet, so this computer can't list it. Its codec is `patch.ts` (a patch's 340 bytes); its
- * fields are still the Circuit Tracks driver's (`circuit-tracks/editor.ts`), read from that device's MIDI tables.
+ * nothing here renders one yet, so this computer can't list it. Its codec is `patch.ts` (a patch's 340 bytes), its
+ * fields `fields.ts` (where each stands, its range and the names of its values); how a field reaches a playing synth
+ * is a device's binding (the Circuit Tracks', `circuit-tracks/editor.ts`).
  */
 import type { EnginePackage } from '../engine';
 
 export * from './patch';
+export * from './fields';
 
 /** The engine a Circuit patch's page names. */
 export const CIRCUIT_ENGINE = 'circuit';

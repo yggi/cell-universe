@@ -10,6 +10,9 @@
  */
 
 import { messagesOf, type Parameter, type Section } from '../sdk';
+import { DRIVE_TYPES, FADES, FILTER_TYPES, macroAt, modSlotAt, PATCH_AT, ROUTINGS } from '../../engines/circuit';
+
+export { PATCH_AT };
 
 export type { Parameter, Section };
 
@@ -31,14 +34,6 @@ const nrpn = (name: string, msb: number, lsb: number, lo: number, hi: number, de
 });
 const flag = (name: string, msb: number, lsb: number, off: number): Parameter => ({ name, nrpn: [msb, lsb], lo: off, hi: off + 1, default: off, toggle: true });
 
-/** p. 8, the Filter Table. */
-const DRIVE_TYPES = ['diode', 'valve', 'clipper', 'cross-over', 'rectifier', 'bit reducer', 'rate reducer'];
-const FILTER_TYPES = ['low pass 12 dB', 'low pass 24 dB', 'band pass 6/6 dB', 'band pass 12/12 dB', 'high pass 12 dB', 'high pass 24 dB'];
-/** p. 3: routing. */
-const ROUTINGS = ['normal', 'osc 1 bypasses the filter', 'osc 1 + osc 2 bypass the filter'];
-const FADES = ['fade in', 'fade out', 'gate in', 'gate out'];
-
-/** A synth's patch (pp. 3–4), in the guide's sections; its mod matrix and macro assignments follow (pp. 4–8). */
 export const SYNTH_SECTIONS: readonly Section[] = [
   {
     id: 'voice',
@@ -265,55 +260,6 @@ export const PROJECT_SECTIONS: readonly Section[] = [
   },
   { id: 'bypass', label: 'FX bypass', parameters: [{ name: 'FX bypass', nrpn: [1, 21], lo: 0, hi: 1, default: 0, toggle: true }] },
 ];
-
-/**
- * Where each parameter stands in a patch's 340 bytes, by section and name. Lifted from namirsab/circuit-tracks-tools
- * webapp/js/patch.js @ f064cee (MIT, Namir Sayed-Ahmad Baraza; its offsets from the Programmer's Reference Guide v3's
- * patch format): read, not yet run against a device. The LFOs' flags and fade mode share one byte of bits there, and
- * are left out.
- */
-const VOICE_AT = { Polyphony: 32, Portamento: 33, 'Pre-glide': 34, Octave: 35 };
-const OSC_AT = ['Wave', 'Interpolate', 'PW index', 'V-sync', 'Density', 'Detune', 'Semitones', 'Cents', 'Bend range'];
-const MIXER_AT = ['Osc 1', 'Osc 2', 'Ring mod', 'Noise', 'Pre FX', 'Post FX'];
-const FILTER_AT = ['Routing', 'Drive', 'Drive type', 'Type', 'Frequency', 'Tracking', 'Resonance', 'Q normalise', 'Env 2 → freq'];
-const ENV_AT = ['Velocity', 'Attack', 'Decay', 'Sustain', 'Release'];
-const ENV3_AT = ['Delay', 'Attack', 'Decay', 'Sustain', 'Release'];
-const LFO_AT = ['Waveform', 'Phase', 'Slew', 'Delay', 'Delay sync', 'Rate', 'Rate sync'];
-const FX_AT: Record<string, number> = {
-  Distortion: 100,
-  Chorus: 102,
-  'EQ bass freq': 105,
-  'EQ bass': 106,
-  'EQ mid freq': 107,
-  'EQ mid': 108,
-  'EQ treble freq': 109,
-  'EQ treble': 110,
-  'Dist type': 116,
-  'Dist comp': 117,
-  'Chorus type': 118,
-  'Chorus rate': 119,
-  'Rate sync': 120,
-  Feedback: 121,
-  'Mod depth': 122,
-  'Chorus delay': 123,
-};
-const run = (names: readonly string[], from: number): Record<string, number> => Object.fromEntries(names.map((n, i) => [n, from + i]));
-export const PATCH_AT: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  voice: VOICE_AT,
-  osc1: run(OSC_AT, 36),
-  osc2: run(OSC_AT, 45),
-  mixer: run(MIXER_AT, 54),
-  filter: run(FILTER_AT, 60),
-  env1: run(ENV_AT, 69),
-  env2: run(ENV_AT, 74),
-  env3: run(ENV3_AT, 79),
-  lfo1: run(LFO_AT, 84),
-  lfo2: run(LFO_AT, 92),
-  fx: FX_AT,
-};
-/** A mod slot's four from byte 124, four to a slot; a macro's position from byte 204, then its four assignments, seventeen to a macro. */
-export const modSlotAt = (slot: number) => 124 + (slot - 1) * 4;
-export const macroAt = (knob: number) => 204 + (knob - 1) * 17;
 
 /**
  * A patch's 340 bytes as the messages that would set what a remote control shows of it (on its synth's channel): every
