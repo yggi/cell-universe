@@ -249,7 +249,14 @@ export interface Provider {
 export interface Playable {
   readonly lines: readonly ReadyLine[];
   readonly fix: (id: string) => unknown;
-  readonly keys?: { readonly low: number; readonly high: number; readonly label: string; readonly send?: (data: readonly number[]) => void };
+  readonly keys?: {
+    readonly low: number;
+    readonly high: number;
+    readonly label: string;
+    readonly send?: (data: readonly number[]) => void;
+    /** Drums' pads, each its note, drawn as pads in place of keys (a device's voice of drums). */
+    readonly pads?: readonly { readonly key: number; readonly label: string; readonly name?: string }[];
+  };
   readonly voice?: AuditionTarget;
   /** What it is played as, where it has a choice (a device's voices, decision 130): drawn above its keys. */
   readonly choices?: {

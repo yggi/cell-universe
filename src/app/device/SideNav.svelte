@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Where a device's tiers are (decisions 091, 134 and 147), in one row under its head: its overview, then Use, Edit and
+  // Where a device's tiers are (decisions 091, 134 and 147), in one row under its head: its overview, named as the device
+  // is (the tab says whose page this is, the head's title scrolled away), then Use, Edit and
   // Manage by when each is safe (Use while performing, Edit while preparing, Manage never in front of an audience). A
   // tier is its first sub-page (one view, one address): the open tier draws its icon and its name, then its other
   // sub-pages; a folded tier is its icon alone, a tap from its first sub-page, so every sub-page is two taps from the
@@ -27,7 +28,7 @@
 
 {#if tiers.length}
   <nav class="parts" aria-label="Its tiers" bind:this={row}>
-    <a href={pageHref(page)} aria-current={at === null ? 'page' : undefined}>Overview</a>
+    <a href={pageHref(page)} aria-current={at === null ? 'page' : undefined} title="Its overview">{page.title}</a>
     {#each tiers as t (t)}
       {@const open = at === t}
       {@const own = open ? subsOf(t).slice(1) : []}

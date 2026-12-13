@@ -31,7 +31,11 @@
   const when = (t: string) => t.slice(0, 16).replace('T', ' ');
 
   /** Where the app does a role's work past this page (decision 130), each a quick action where its providers declare too few. */
-  const ELSEWHERE = $derived<Partial<Record<Role, readonly { label: string; icon: IconName; href: string; group: 'control' | 'edit' | 'manage' }[]>>>({
+  const ELSEWHERE = $derived<Partial<Record<Role, readonly { label: string; icon: IconName; href: string; group: 'control' | 'edit' | 'manage'; first?: true }[]>>>({
+    // its templates where its driver keeps them (a Circuit Tracks' MIDI templates): Edit › MIDI's section, first
+    ...(driver?.templates
+      ? { control: [{ label: driver.templates.label, icon: 'midi' as const, href: tierHref(page, 'edit/midi/templates'), group: 'edit' as const, first: true as const }] }
+      : {}),
     interface: [{ label: 'What this computer hears', icon: 'speaker', href: hrefOf('checks'), group: 'manage' }],
     recorder: [{ label: 'Import from its card', icon: 'import', href: hrefOf('import'), group: 'edit' }],
     effect: [{ label: 'Probe it', icon: 'check', href: tierHref(page, 'manage/probe'), group: 'manage' }],
@@ -46,8 +50,8 @@
       .sort((x, y) => x.score - y.score || x.i - y.i)
       .map(({ a }) => a)
       .map((a) => ({ id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), group: a.group, activity: a }));
-    const more: Quick[] = (ELSEWHERE[role] ?? []).map((e) => ({ id: e.href, ...e }));
-    return [...own, ...more.filter((m) => !own.some((o) => o.label === m.label))].slice(0, 2);
+    const more = (ELSEWHERE[role] ?? []).map((e) => ({ id: e.href, ...e })).filter((m) => !own.some((o) => o.label === m.label));
+    return [...more.filter((m) => m.first), ...own, ...more.filter((m) => !m.first)].slice(0, 2);
   }
   const run = (a: Activity) => (a.action!.run as (s: typeof subject) => unknown)(subject);
   const label = (g: string) => DO_GROUPS.find((d) => d.id === g)?.label ?? g;

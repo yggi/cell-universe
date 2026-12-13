@@ -95,7 +95,7 @@ try {
       if (!through.includes(want)) fail.push(`the EP-133's audition is offered through ${JSON.stringify(through)}, no ${want}`);
   }
 
-  step('played from its own page: a voice chosen, its keys on that voice’s channel (decision 130)');
+  step('played from its own page: a voice chosen, its pads on that voice’s channel (decision 130)');
   await at('');
   {
     const play = page.locator('section[aria-label="Play it"]');
@@ -106,15 +106,19 @@ try {
       .catch(() => '');
     const channel = Number(/on channel (\d+)/.exec(said ?? '')?.[1]);
     if (!channel) fail.push(`the play panel does not say Group B's channel: ${said}`);
-    const c2 = play.getByRole('button', { name: 'C2', exact: true });
-    const box = await c2.boundingBox();
+    // a group of pads drawn as its pads, the first (`.`) its group's lowest note: B's 48 (14.2)
+    const pad = play
+      .getByRole('group', { name: /^Group B of / })
+      .getByRole('button')
+      .first();
+    const box = await pad.boundingBox();
     const before = await page.evaluate(() => window.__sent.length);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.9);
     await page.mouse.down();
     await page.mouse.up();
     await page.waitForTimeout(200);
     const struck = await page.evaluate((n) => window.__sent.slice(n), before);
-    if (struck[0]?.[0] !== (0x90 | (channel - 1)) || struck[0]?.[1] !== 36) fail.push(`C2 on Group B's keys sent ${JSON.stringify(struck)}`);
+    if (struck[0]?.[0] !== (0x90 | (channel - 1)) || struck[0]?.[1] !== 48) fail.push(`Group B's first pad sent ${JSON.stringify(struck)}`);
     await shot(page, '2b-played');
   }
 
