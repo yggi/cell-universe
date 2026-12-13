@@ -1,7 +1,8 @@
 // Devices running yggi/microcell firmware (decision 157): the family, ChromaField, ChipCell and SoundPal Color its models
 // (`driver.ts`), their manifests as kept here (`manifest.ts`), the parameters read from them (`parameters.ts`), the
 // inputs and routes of a model with input modules (`routes.ts`, decision 159), the control protocol (`protocol.ts`) and
-// their models (`model.ts`).
+// their models (`model.ts`); their releases on microcell's Pages (`feed.ts`) and an update sent over SysEx (`update.ts`,
+// decision 161).
 import { driverPackage } from '../sdk';
 import { CHIPCELL_DRIVER, CHROMAFIELD_DRIVER, MICROCELL_FAMILY_HW, SOUNDPAL_DRIVER } from './driver';
 
@@ -33,6 +34,8 @@ export {
   type RouteTarget,
 } from './manifest';
 export { chromaParameters, chromaParts, fromWire, toWire, WIRE_MAX } from './parameters';
+export { joinUrl, MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers, offersOf, readIndex, readRelease, type PagesIndex, type PagesRelease } from './feed';
+export { appDescription, CHUNK, confirmUpdate, pack7, parseReply, sendUpdate, unpack7, updateStatus, UPDATE, UPDATE_REASONS, WINDOW } from './update';
 export { CMD, fnv1a, readChunk, readHello, readManifestText, request } from './protocol';
 export { chipcellModel, chromafieldModel, soundpalModel } from './model';
 export { decodeRoute, encodeRoute, NOTE_FROM_SIGNAL, readRoutes, readRoutesPart, routeLine, ROUTE_TARGETS } from './routes';
