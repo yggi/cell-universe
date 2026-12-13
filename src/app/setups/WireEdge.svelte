@@ -6,6 +6,7 @@
   // accent, its label `found` (decision 109). A wire is lit while the app sees MIDI or sound pass on it, and dim while
   // idle (cell-universe#282); a control bound is a dotted wire with no arrow, labelled with what it turns (decision 129).
   import { BaseEdge, EdgeLabel, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
+  import { labelAt, roundedPath, type Point } from '../../core';
 
   type Data = {
     state: string;
@@ -17,6 +18,8 @@
     lit?: boolean;
     control?: boolean;
     selected: boolean;
+    /** Its path's corners, routed in lanes between the columns (cell-universe#282); none, a curve. */
+    points?: readonly Point[] | undefined;
     kin: boolean;
     bundle: boolean;
     marker: string;
@@ -25,7 +28,25 @@
   let { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<Data, 'wire'>> = $props();
 
   // a wire back to the left of where it starts (the computer's own output to a device's input) loops out wide
-  const drawn = $derived(getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, curvature: targetX < sourceX ? 0.6 : 0.3 }));
+  // routed, its ends where its handles are drawn and its first and last runs level with them
+  const routed = $derived.by(() => {
+    const p = data?.points;
+    if (!p || p.length < 2) return undefined;
+    const pts = p.map((x) => ({ ...x }));
+    pts[0] = { x: sourceX, y: sourceY };
+    pts[1] = { ...pts[1]!, y: sourceY };
+    pts[pts.length - 1] = { x: targetX, y: targetY };
+    pts[pts.length - 2] = { ...pts[pts.length - 2]!, y: targetY };
+    return pts;
+  });
+  const drawn = $derived.by((): [string, number, number] => {
+    if (!routed) {
+      const [d, x, y] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, curvature: targetX < sourceX ? 0.6 : 0.3 });
+      return [d, x, y];
+    }
+    const at = labelAt(routed, false);
+    return [roundedPath(routed), at.x, at.y];
+  });
 </script>
 
 {#if data}
@@ -35,6 +56,7 @@
     class:kin={data.kin}
     class:bundle={data.bundle}
     class:clock={data.clock}
+    class:flowing={data.flowing}
     class:proposed={data.proposed}
     class:lit={data.lit}
     class:control={data.control}
@@ -59,7 +81,8 @@
 {/if}
 
 <style>
-  .clock :global(.svelte-flow__edge-path) {
+  /* a wire that carries the clock glows only while it runs */
+  .clock.flowing :global(.svelte-flow__edge-path) {
     filter: drop-shadow(0 0 2px var(--accent));
   }
   .wire :global(.svelte-flow__edge-path) {
@@ -71,7 +94,7 @@
     stroke-width: 2.5;
   }
   .wire.bundle :global(.svelte-flow__edge-path) {
-    stroke-width: 3.5;
+    stroke-width: 2.5;
   }
   .wire.verified :global(.svelte-flow__edge-path) {
     stroke: var(--text);
