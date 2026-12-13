@@ -223,6 +223,8 @@ async function voicesOf(file: MidiFile, p: Performance) {
   const list = declared();
   const parts = scorePartsOf(file);
   const out: Part[] = [];
+  // (the voicing each of `out` plays, by its place among the performance's)
+  const outOf: number[] = [];
   const used: AuditionTarget[] = [];
   const cellsVoices: CellsVoicing = { voices: [], of: [], pages: [], sounds: {}, problems: [] };
   // a device's voice's part's own controllers and programs (decision 132), by its place among `out`: asked for as it starts
@@ -241,11 +243,14 @@ async function voicesOf(file: MidiFile, p: Performance) {
     const sent = target.voice ? forVoice(notes, target.voice) : target.channel ? notes.map((n) => ({ ...n, channel: target.channel! - 1 })) : notes;
     // (a voice of drums keeps its keys when what plays is transposed as it plays, decision 160)
     const fixed = target.role === 'drums' || part.drums ? { fixed: true } : {};
-    if (target.kind === 'browser') out.push({ notes: sent, ...fixed });
-    else {
+    if (target.kind === 'browser') {
+      out.push({ notes: sent, ...fixed });
+      outOf.push(at);
+    } else {
       const o = target.output?.();
       if (!o) throw new Error(`${target.group} is not plugged in.`);
       out.push({ notes: sent, output: o, ...fixed });
+      outOf.push(at);
       if (target.kind === 'midi' && target.channel && target.allow) {
         const mine = target.knobs?.length ? knobMessages(target.knobs, v.knobs, target.channel, v.chosen) : [];
         const own = partControls(file.controls, part, target.channel, file.ppq, mine);
@@ -253,7 +258,7 @@ async function voicesOf(file: MidiFile, p: Performance) {
       }
     }
   }
-  return { out, used, cellsVoices, controls };
+  return { out, outOf, used, cellsVoices, controls };
 }
 
 /** The cells voices rendered by cells as one piece, at the performance's tempo; for `seconds`, or cells' own window. */
@@ -722,7 +727,7 @@ export async function perform(
   text?: string,
 ): Promise<void> {
   const p = followed(file, performed);
-  const { out, used, cellsVoices, controls } = await voicesOf(file, p);
+  const { out, outOf, used, cellsVoices, controls } = await voicesOf(file, p);
   // its own text where its parts allow (decision 154), its tempo set on it as it starts; else its notes
   let own = text ? scoreText(text, file, p, cellsVoices) : null;
   const ownBpm = scoreBpm(file.tempos[0]?.micros, p.tempo);
@@ -767,6 +772,8 @@ export async function perform(
     if (record && !written) throw new Error('Only a performance with a voice of cells records as it plays: render it instead.');
     recording = record ? await recordOutput({ context, node, format: 'float32', prefix: `take-${Date.now()}` }) : null;
     const recordedFrom = recording?.start ?? 0;
+    // (the MIDI side's parts laid anew as it plays, once it plays)
+    let reroute: ((parts: readonly Part[]) => void) | null = null;
     if (written) {
       piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: node, from });
       if (playback.preparing !== said.key) return piece.close(); // stopped while it started
@@ -774,23 +781,42 @@ export async function perform(
       if (fromText && ownTempo) await piece.set(ownTempo.free, ownBpm);
       const lines = new Map(liveVoices.of.map((v, i) => [v, voiceLine(i)]));
       const it = piece;
-      // (the voicings on a device or this browser, laid from the score as it began: those can't change live)
-      const outside = (q: Performance) => JSON.stringify(q.voicings.filter((v) => !declared().find((t) => t.id === v.to)?.cells));
+      // (a part moved onto a device or this browser, or off it, as it plays (#272): its MIDI laid anew from the next note not
+      // yet sent, its part in the text turned off or on; a part kept where it was keeps what it was laid with, its controls too)
       const rest = (q: Performance) => JSON.stringify({ ...q, voicings: [] });
+      const keyOf = (v: Voicing | undefined) => (v ? JSON.stringify([v.part, v.to, v.transpose ?? 0]) : '');
+      let laid = out.map((part, k) => ({ key: keyOf(p.voicings[outOf[k]!]), part }));
       const revoice = async (score: string, next: Performance): Promise<boolean> => {
         const q = followed(file, next);
-        if (rest(q) !== rest(p) || outside(q) !== outside(p)) return false;
+        if (rest(q) !== rest(p)) return false;
         const v = await voicesOf(file, q);
-        if (v.out.length !== out.length || v.cellsVoices.problems.length) return false;
+        if (v.cellsVoices.problems.length) return false;
         const r = scoreText(score, file, q, v.cellsVoices);
         const now = live;
-        if ('why' in r || !now || now.piece !== it) return false;
+        if ('why' in r || !now || now.piece !== it || !reroute) return false;
+        const parts = v.out.map((part, k) => {
+          const key = keyOf(q.voicings[v.outOf[k]!]);
+          return { key, part: laid.find((x) => x.key === key)?.part ?? part };
+        });
+        // (a device's voice a part moved onto set to its kept sound first, asked where that is the rule)
+        const moved = { ...q, voicings: q.voicings.filter((w) => !laid.some((x) => x.key === keyOf(w))) };
+        const refused = await sendDeviceKnobs(moved, v.used, said.title);
+        if (refused.length) notify(`Not sent: ${refused.join(', ')}’s patch and knobs. It plays on with the sound the device has.`, 'warn');
+        if (live !== now) return false;
         // (every page and recording it took so far kept, so its take plays again headless as it was heard)
         for (const pg of v.cellsVoices.pages) if (!liveVoices.pages.some((x) => x.name === pg.name)) liveVoices.pages.push(pg);
         Object.assign(liveVoices.sounds, v.cellsVoices.sounds);
         it.give(liveVoices.pages, liveVoices.sounds);
         const l = await it.load(r.text);
         if (!l.ok || live !== now) return false;
+        reroute(parts.map((x) => x.part));
+        laid = parts;
+        const at = scorePartsOf(file);
+        performing.voices = q.voicings.flatMap((w) => {
+          const t = v.used.find((u) => u.id === w.to);
+          const i = at.findIndex((x) => x.id === w.part);
+          return t ? [{ to: w.to, part: Math.max(0, i), words: `${at[i]?.label ?? 'a part'} on ${t.label}` }] : [];
+        });
         now.take.take.moves.push({ frame: l.frame, load: r.text });
         live = {
           ...now,
@@ -878,6 +904,7 @@ export async function perform(
       from,
     );
     piece = null;
+    reroute = (parts) => playing.reroute(parts);
     // its voices lit on a setup's graph while it plays, each in its part's colour (cell-universe#282)
     const partsAt = scorePartsOf(file).map((x) => x.id);
     performing.key = said.key;

@@ -57,12 +57,37 @@ describe('an event processor written in cells (decision 059)', () => {
     expect(out.notes.slice(0, 7).map((n) => n.key)).toEqual([57, 57, 69, 57, 60, 64, 57]);
   });
 
-  it('says what is wrong: no &in, no &out, a mistake on its line', async () => {
+  it('says what is wrong: no &in nor &held, no &out, a mistake on its line', async () => {
     const { midi, input } = await chords();
-    expect(runCellsProcessor(midi, '&out map=sample [&x]', input)).toMatchObject({ problem: expect.stringMatching(/no &in/) });
+    expect(runCellsProcessor(midi, '&out map=sample [&x]', input)).toMatchObject({ problem: expect.stringMatching(/neither &in .* nor &held/) });
     expect(runCellsProcessor(midi, STAND_IN, input)).toMatchObject({ problem: expect.stringMatching(/no &out/) });
     const wrong = runCellsProcessor(midi, STAND_IN + '&arp over=&nothing step=16n 0 1\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead]', input);
     expect(JSON.stringify(wrong)).toMatch(/line 3: .*nothing/);
+  });
+});
+
+describe('a processor over the keys held, run over a score (#272)', () => {
+  it('reads the score’s harmony as its &held, its own stand-in and clock giving way', async () => {
+    const { midi, input } = await chords();
+    const keys = '&bar meter("4/4") step=120bpm\n&held ~\n&arp over=&held step=16n 0 1 2 3\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .3]';
+    const p = processorPiece(midi, keys);
+    if ('problem' in p) throw new Error(p.problem);
+    expect(p.text).toContain('&held step=4n [-3,0,4]@4');
+    expect(p.text).toContain('# &held ~');
+    expect(p.text).toContain('# &bar meter');
+    const out = runCellsProcessor(midi, keys, input);
+    if ('problem' in out) throw new Error(out.problem);
+    expect(out.notes.slice(0, 5).map((n) => n.key)).toEqual([57, 60, 64, 69, 57]);
+  });
+
+  it('the seed’s arpeggio of the keys held plays over its chords', async () => {
+    const { midi, input } = await chords();
+    for (const p of SEED_KEYS_PROCESSORS) {
+      const out = runCellsProcessor(midi, p.text, input);
+      if ('problem' in out) throw new Error(out.problem);
+      expect(out.notes.length).toBeGreaterThan(16);
+      expect(out.notes[0]!.key).toBe(57);
+    }
   });
 });
 

@@ -38,11 +38,17 @@ export function processorInput(piece: string): 'score' | 'keys' | undefined {
   return undefined;
 }
 
-/** A score (a MIDI file's bytes) run through a processor's piece, as one cells piece, or why not. */
+/** The lines of a processor over the keys held that the score replaces: its stand-in `&held` and `&heldLevel`, and its clock (#272). */
+const GIVES_WAY_HELD = /^&(held|heldLevel|bar)\b/;
+
+/**
+ * A score (a MIDI file's bytes) run through a processor's piece, as one cells piece, or why not. A piece over the keys
+ * held (`&held`, decision 133) runs over a score too (#272): the score's harmony is its `&held`, as cells' import names it.
+ */
 export function processorPiece(midi: Uint8Array, piece: string, title = 'Processor'): { readonly text: string; readonly from: number } | { readonly problem: string } {
   const own = piece.replace(/\s+$/, '').split('\n');
-  if (!own.some((l) => new RegExp(`^&${CELLS_INPUT}\\b`).test(l)))
-    return { problem: `the piece reads no &${CELLS_INPUT}: its stand-in score, which the score run through it replaces` };
+  const over = processorInput(piece);
+  if (!over) return { problem: `the piece reads neither &${CELLS_INPUT} (a stand-in score) nor &held (the keys held), which the score run through it replaces` };
   if (!own.some((l) => /^&out\b/.test(l))) return { problem: 'the piece has no &out: what it plays is what comes out' };
   let source: string;
   try {
@@ -54,16 +60,18 @@ export function processorPiece(midi: Uint8Array, piece: string, title = 'Process
   let input = false;
   for (const line of source.split('\n')) {
     if (LEFT_OUT.some((r) => r.test(line))) continue;
-    if (HELD_LEVEL.test(line)) lines.push(`&${CELLS_INPUT_LEVEL}${line.slice('&heldLevel'.length)}`);
+    const keys = over === 'keys';
+    if (HELD_LEVEL.test(line)) lines.push(keys ? line : `&${CELLS_INPUT_LEVEL}${line.slice('&heldLevel'.length)}`);
     else if (HELD.test(line)) {
       input = true;
-      lines.push(`&${CELLS_INPUT}${line.slice('&held'.length)}`);
+      lines.push(keys ? line : `&${CELLS_INPUT}${line.slice('&held'.length)}`);
     } else lines.push(line);
   }
   if (!input) return { problem: 'the score holds no notes' };
   // the piece's lines keep their numbers, those giving way kept as comments
   const from = lines.length;
-  for (const line of own) lines.push(GIVES_WAY.test(line) ? `# ${line}` : line);
+  const gives = over === 'keys' ? GIVES_WAY_HELD : GIVES_WAY;
+  for (const line of own) lines.push(gives.test(line) ? `# ${line}` : line);
   return { text: lines.join('\n') + '\n', from };
 }
 

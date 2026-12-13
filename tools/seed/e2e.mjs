@@ -587,7 +587,7 @@ try {
   }
 
   step(
-    'Zelluläre Aktivität live from its text with its lead on the browser’s synth from its MIDI beside it, its bass put on another instrument of cells and its arpeggio muted as it plays, never from the top (#272)',
+    'Zelluläre Aktivität live from its text with its lead on the browser’s synth from its MIDI beside it, its bass put on another instrument of cells and its arpeggio muted as it plays, then its bass moved onto the synth and its lead back onto cells, never from the top (#272)',
   );
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/pieces/zellulaere-aktivitaet`);
@@ -635,6 +635,17 @@ try {
     if (!(heard >= 5)) fail.push(`Zelluläre Aktivität played again from the top as its voices changed: its readhead at ${heard} s`);
     const on = await chosenOn(perform);
     if (on[0] !== 'Sub bass') fail.push(`Zelluläre Aktivität's bass went to ${on[0]}`);
+    // (a part moved off cells onto the synth, and the lead back from the synth onto cells, as it plays: no new start, #272)
+    const started = await page.evaluate(() => window.__live);
+    await chooseIn(perform, voiceOf(perform, 0), 'Synth');
+    await page.waitForTimeout(2000);
+    await chooseIn(perform, voiceOf(perform, 2), 'Square lead');
+    await page.waitForTimeout(2000);
+    const moved = await at();
+    if (!(moved >= heard + 3)) fail.push(`Zelluläre Aktivität played again from the top as a part moved between cells and the synth: its readhead at ${moved} s`);
+    if ((await page.evaluate(() => window.__live)) !== started) fail.push('Zelluläre Aktivität started again as a part moved between cells and the synth');
+    const after = await chosenOn(perform);
+    if (after[0] !== 'Synth' || after[2] !== 'Square lead') fail.push(`Zelluläre Aktivität's parts on ${after.join(', ')}`);
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
