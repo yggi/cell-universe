@@ -54,7 +54,8 @@ import { soundsFor } from './cells-sounds';
 import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
 import { playParts, timed, timedControls, type Part, type TransposeMode } from './player';
-import { everyPage } from './remotes.svelte';
+import { everyPage, pageNamed } from './remotes.svelte';
+import { isEventProcessor, processed } from './auditions.svelte';
 import { route } from './route.svelte';
 import { notify } from './notify.svelte';
 import { now, session } from './session.svelte';
@@ -234,7 +235,11 @@ async function voicesOf(file: MidiFile, p: Performance) {
     const target = list.find((t) => t.id === v.to);
     if (!part || !target) continue;
     used.push(target);
-    const f = moved(partFile(file, part), p.transpose + (v.transpose ?? 0));
+    // (through a processor first, where its voicing names one, #272: what it plays is what the voice plays)
+    const through = v.through ? pageNamed(v.through) : undefined;
+    if (v.through && !(through && isItem(through) && isEventProcessor(through))) throw new Error(`${v.through} is no processor of events to put a part through.`);
+    const own = partFile(file, part);
+    const f = moved(through ? await processed(through as ItemPage, own) : own, p.transpose + (v.transpose ?? 0));
     if (target.cells) {
       await cellsVoice(cellsVoices, at, target, f, v, part);
       continue;
@@ -313,6 +318,7 @@ function scoreText(
   if (p.loop) return { why: 'it loops' };
   if (p.transpose || p.voicings.some((v) => v.transpose)) return { why: 'it is transposed' };
   if (p.voicings.some((v) => v.sweeps && Object.keys(v.sweeps).length)) return { why: 'a knob plays a sweep' };
+  if (p.voicings.some((v) => v.through)) return { why: 'a part goes through a processor' };
   const given = new Map<string, number>();
   for (const [i, v] of p.voicings.entries()) {
     if (given.has(v.part)) return { why: 'a part has two voices' };

@@ -67,6 +67,8 @@
   import Readhead from './Readhead.svelte';
   import TargetPicker from './TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from './targets.svelte';
+  import { isEventProcessor } from './auditions.svelte';
+  import { everyPage } from './remotes.svelte';
 
   let {
     file,
@@ -130,7 +132,14 @@
   const removeVoice = (i: number) => set({ ...perf, voicings: perf.voicings.filter((_, j) => j !== i) });
   const changeVoice = (
     i: number,
-    change: Partial<{ to: string; transpose: number; knobs: Readonly<Record<string, number>>; chosen: Readonly<Record<string, Choice>>; sweeps: Readonly<Record<string, Sweep>> }>,
+    change: Partial<{
+      to: string;
+      transpose: number;
+      through: string | null;
+      knobs: Readonly<Record<string, number>>;
+      chosen: Readonly<Record<string, Choice>>;
+      sweeps: Readonly<Record<string, Sweep>>;
+    }>,
   ) =>
     set({
       ...perf,
@@ -138,6 +147,8 @@
         if (j !== i) return v;
         const to = change.to ?? v.to;
         const transpose = change.transpose ?? v.transpose;
+        // (the processor its notes go through stays as its voice changes, #272; null takes it away)
+        const through = change.through === null ? undefined : (change.through ?? v.through);
         // (another instrument has another panel: its knobs start at its defaults)
         const knobs = to === v.to ? (change.knobs ?? v.knobs) : undefined;
         const chosen = to === v.to ? (change.chosen ?? v.chosen) : undefined;
@@ -146,12 +157,20 @@
           part: v.part,
           to,
           ...(transpose ? { transpose } : {}),
+          ...(through ? { through } : {}),
           ...(knobs && Object.keys(knobs).length ? { knobs } : {}),
           ...(chosen && Object.keys(chosen).length ? { chosen } : {}),
           ...(sweeps && Object.keys(sweeps).length ? { sweeps } : {}),
         };
       }),
     });
+
+  /** The processors a part's notes may go through (#272): every processor of events but a performance, by title. */
+  const processors = $derived(
+    everyPage()
+      .filter((x): x is ItemPage => isEventProcessor(x as ItemPage))
+      .sort((a, b) => a.title.localeCompare(b.title)),
+  );
 
   // each instrument of cells' panel, read by cells once a voice is on it (decision 105)
   let panels = $state<Readonly<Record<string, readonly Knob[]>>>({});
@@ -627,6 +646,21 @@
                     label="{p.label} on this voice, transposed"
                     onchange={(t) => changeVoice(i, { transpose: t })}
                   />{/if}
+                {#if !p.drums && processors.length}
+                  <!-- a processor its notes go through first (#272): an arpeggiator, a sequence, one written in cells -->
+                  <label class="knob">
+                    <span class="soft small">through</span>
+                    <select
+                      class="ghost small"
+                      aria-label="{p.label}: through a processor"
+                      value={v.through ?? ''}
+                      onchange={(e) => changeVoice(i, { through: e.currentTarget.value || null })}
+                    >
+                      <option value="">nothing</option>
+                      {#each processors as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+                    </select>
+                  </label>
+                {/if}
                 {#each shownKnobs(v) as k (k.name)}
                   {@const dk = deviceKnob(v.to, k.name)}
                   {#if dk?.choices}

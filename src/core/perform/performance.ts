@@ -23,6 +23,11 @@ export interface Voicing {
    * (cells' decision 126), a value a step of its grid; the knob plays the line, not its share.
    */
   readonly sweeps?: Readonly<Record<string, Sweep>>;
+  /**
+   * A processor its part's notes go through before they reach `to` (#272, decision 166): an event processor's page by its
+   * name (an arpeggiator, a step sequencer, one written in cells over `&in` or `&held`).
+   */
+  readonly through?: string;
 }
 
 /** A knob's moves as a line on the piece's grid: `64n`, 64 steps to a whole note, each step's value a share from 0 to 1. */
@@ -110,13 +115,22 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>): Performa
   const voicings: Voicing[] = [];
   for (const v of voices) {
     if (!v || typeof v !== 'object') continue;
-    const { part, to, transpose, knobs, chosen, sweeps } = v as Record<string, unknown>;
+    const { part, to, transpose, knobs, chosen, sweeps, through } = v as Record<string, unknown>;
     if (typeof part !== 'string' || !/^\d+:\d+$/.test(part) || typeof to !== 'string' || !to) continue;
     const t = clampInt(transpose, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0);
     const k = knobsOf(knobs);
     const c = chosenOf(chosen);
     const w = sweepsOf(sweeps);
-    voicings.push({ part, to, ...(t ? { transpose: t } : {}), ...(k ? { knobs: k } : {}), ...(c ? { chosen: c } : {}), ...(w ? { sweeps: w } : {}) });
+    const by = typeof through === 'string' ? linkedPage(through) : undefined;
+    voicings.push({
+      part,
+      to,
+      ...(t ? { transpose: t } : {}),
+      ...(by ? { through: by } : {}),
+      ...(k ? { knobs: k } : {}),
+      ...(c ? { chosen: c } : {}),
+      ...(w ? { sweeps: w } : {}),
+    });
   }
   return {
     voicings,
@@ -148,6 +162,7 @@ export function performanceFrontmatter(title: string, added: string, score: stri
         part: v.part,
         to: v.to,
         ...(v.transpose ? { transpose: v.transpose } : {}),
+        ...(v.through ? { through: linkTo(v.through) } : {}),
         ...(v.knobs && Object.keys(v.knobs).length ? { knobs: Object.fromEntries(Object.entries(v.knobs).map(([k, x]) => [k, shareOf(x)])) } : {}),
         ...(v.chosen && Object.keys(v.chosen).length ? { chosen: { ...v.chosen } } : {}),
         ...(v.sweeps && Object.keys(v.sweeps).length

@@ -27,10 +27,9 @@ A score of cells played from its text (decision 154) only when every part was on
   - Sub bass, written here.
 - **The seed keeps three pieces**: Zelluläre Aktivität, the ensemble and Bach's BWV 847. Each part is performed on the default for what its piece's instrument of cells plays (`DEFAULT_FOR`), or by range where it takes none. Cellular Brothers, Hypercell and 42 Wales, and the 23 copies, are no longer in the seed: cells' repository brings them ([decision 040](040-repositories.md)). A kit's drum missing from the kit it is moved to is taken by its General MIDI name (`kick` becomes `bd`, `&hat note=42` becomes `hh`), else lent by cells' kit. `SEED_VERSION` is 10.
 
-## Next, in order
+## Next
 
-1. One contract for processors, `&held` (amends 059 and 133). Its first half is built: a processor over the keys held runs over a score too, the score's harmony its `&held` as cells' import names it, its own stand-in `&held` and `&bar` giving way (`processorPiece`), and its page offers Over and Save as a score. Left: a processor over `&in` played on the keys and in a chain, which today pass the keys through a page's first fragment, not its piece.
-2. A processor on one part of a performance (a voicing's `through`): a format change, asked first.
+Both steps left here are built in [decision 166](166-a-part-goes-through-a-processor-and-every-processor-plays-over-held.md): every processor of cells plays over what is held, on a score, the keys and in a chain, and a performance's part may go through a processor.
 
 ## Why
 

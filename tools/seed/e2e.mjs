@@ -662,6 +662,24 @@ try {
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
+  step('the bassline’s part put through the arpeggio written in cells, played on the saw bass from its notes, and taken out again (decision 166)');
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/bassline-root-fifth`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    const through = perform.getByLabel(/through a processor$/).first();
+    await through.waitFor({ timeout: 15000 }).catch(() => fail.push('the bassline’s part offers no processor to go through'));
+    await through.selectOption({ label: 'Arpeggio, in cells' });
+    const before = await page.evaluate(() => window.__live);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('the bassline through the arpeggio not played'));
+    await page.waitForTimeout(1500);
+    const problems = await page.locator('.notice, [role="alert"], .warn').allTextContents();
+    if (problems.some((t) => /processor|not a head|Unknown cell/.test(t))) fail.push(`the bassline through the arpeggio: ${problems.join(' ')}`);
+    await shot(page, '6e-through');
+    await perform.getByRole('button', { name: 'Stop', exact: true }).click();
+    await through.selectOption({ label: 'nothing' });
+  }
+
   step('one of cells’ pieces performed on the instruments it takes: a knob turned, kept, rendered whole to a recording (decisions 105, 140)');
   {
     await page.goto(`http://localhost:${port}/#/processors/processors/seed/zellulaere-aktivitaet-performed`);
