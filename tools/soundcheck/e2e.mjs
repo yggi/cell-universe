@@ -8,6 +8,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices, SCARLETT } from '../fakes/devices.mjs';
+import { keepNow } from '../setups/keep-now.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -43,11 +44,7 @@ try {
   await page.waitForTimeout(800);
 
   step('a setup saved, a route from the Circuit Tracks to the Scarlett declared');
-  await page.goto(`http://localhost:${port}/#/setups`);
-  await page.locator('form.save input').waitFor({ timeout: 10000 });
-  await page.locator('form.save input').fill('Studio');
-  await page.getByRole('button', { name: 'Save as a setup' }).click();
-  await page.waitForURL(/#\/setups\/setups\/studio/, { timeout: 10000 });
+  await keepNow(page, port, 'Studio');
   // on the page's Edit › Routes (decision 152), its input one of the Scarlett's free jacks
   await page.evaluate(() => (location.hash = '#/setups/setups/studio/~routes'));
   await page.locator('form.add select[aria-label="Route from"]').selectOption({ label: 'Circuit Tracks' });

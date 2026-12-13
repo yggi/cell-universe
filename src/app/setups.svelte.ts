@@ -7,7 +7,11 @@ import {
   clockPaths,
   isHost,
   endTitle,
-  currentSetup,
+  nowPage,
+  NOW,
+  matchOf,
+  byMatch,
+  type SetupMatch,
   driverOf,
   graphOf,
   heard,
@@ -47,7 +51,7 @@ import { clocks } from './clock.svelte';
 import { patchbay } from './patch.svelte';
 import { states } from './states.svelte';
 import { devices } from './devices.svelte';
-import { editPage } from './pages.svelte';
+import { drawsPage, editPage } from './pages.svelte';
 import { now, session } from './session.svelte';
 import { changes, keep, undoAction } from './changes.svelte';
 import { channelsSet } from './drivers/channels';
@@ -109,9 +113,42 @@ class Setups {
 
   /** The setup of what is plugged in now: every device page online, on the clock and the patch the app runs on (decisions 080 and 095). */
   current(): SetupShape {
+    return this.nowPage();
+  }
+
+  /**
+   * The current setup as a setup page the app draws, `#/setups/now`, first among the setups as this computer is among
+   * the devices (decision 167): drawn by the same tiers as any, its first change keeping it as a page of its own.
+   */
+  nowPage(): SetupPage {
     const c = clocks.chosen;
     const patch = patchbay.chosen;
-    return { ...currentSetup(devices.pages().filter((p) => devices.online(p))), ...(c ? { clock: c } : {}), ...(patch.length ? { patch } : {}) };
+    return nowPage(
+      devices.pages().filter((p) => devices.online(p)),
+      { ...(c ? { clock: c } : {}), ...(patch.length ? { patch } : {}) },
+    );
+  }
+
+  /** Setups in the order they are listed: the current one first, then those that match what is plugged in, partly, and the rest. */
+  byMatch<T extends SetupPage>(pages: readonly T[]): T[] {
+    const online = new Set(
+      devices
+        .pages()
+        .filter((p) => devices.online(p))
+        .map((p) => p.name),
+    );
+    return byMatch(pages, (n) => online.has(n));
+  }
+
+  /** How a setup stands against what is plugged in now: the current one, every device here, some, or none. */
+  match(page: Pick<SetupPage, 'name' | 'devices'>): SetupMatch {
+    const online = new Set(
+      devices
+        .pages()
+        .filter((p) => devices.online(p))
+        .map((p) => p.name),
+    );
+    return matchOf(page, (n) => online.has(n));
   }
 
   /**
@@ -548,3 +585,14 @@ class Setups {
 }
 
 export const setups = new Setups();
+
+// the current setup changed as any page is kept first, under a title the person gives (decision 167's way, for setups)
+drawsPage(NOW, {
+  kept: (title) => {
+    const { name, file } = setups.saved(title, setups.current());
+    return { name, data: file.data };
+  },
+  title: 'Studio',
+  about:
+    'What is plugged in now is drawn by the app. Changing it keeps it as a setup of its own, with the change, to declare how the devices are cabled and check it again whenever it is plugged in.',
+});

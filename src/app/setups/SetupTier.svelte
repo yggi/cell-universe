@@ -5,6 +5,7 @@
   import SetupBlock from '../blocks/SetupBlock.svelte';
   import { devices } from '../devices.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';
+  import { isKept } from '../host-page';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import PatchBlock from './PatchBlock.svelte';
@@ -18,6 +19,8 @@
   import type { SetupTier as Tier } from './tiers';
 
   let { page, tier, sub }: { page: SetupPage; tier: Tier; sub?: string | undefined } = $props();
+  // the current setup's patch and clock are the app's own, changed live as they were before it had a page (decision 095)
+  const kept = $derived(isKept(page) ? page : undefined);
   const device = $derived(tier === 'devices' && sub ? (session.library?.pages.get(sub) as DevicePage | undefined) : undefined);
 </script>
 
@@ -35,8 +38,8 @@
       <SetupDeviceDetails {page} device={device.name} />
     {:else}<p class="soft">{sub} is no device of the library.</p>{/if}
   {:else if tier === 'devices'}<SetupDevices {page} />
-  {:else if tier === 'routes' && sub === 'patch'}<PatchBlock setup={page} {page} />
-  {:else if tier === 'routes' && sub === 'clock'}<SetupBlock setup={page} {page} part="clock" />
+  {:else if tier === 'routes' && sub === 'patch'}<PatchBlock setup={page} page={kept} />
+  {:else if tier === 'routes' && sub === 'clock'}<SetupBlock setup={page} page={kept} part="clock" />
   {:else if tier === 'routes'}<SetupRoutes {page} />
   {:else if tier === 'settings' && sub === 'controls'}<SetupControls {page} />
   {:else if tier === 'settings' && sub === 'modes'}<SetupBlock setup={page} {page} part="modes" />

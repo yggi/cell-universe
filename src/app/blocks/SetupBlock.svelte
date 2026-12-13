@@ -36,6 +36,7 @@
     type WireState,
   } from '../../core';
   import { checks } from '../checks.svelte';
+  import { isKept } from '../host-page';
   import FoundRoutes from '../checks/FoundRoutes.svelte';
   import { clocks } from '../clock.svelte';
   import NumberField from '../../ui/NumberField.svelte';
@@ -60,7 +61,8 @@
   // the stream a wire's end anchors to, for its channels' choices (cell-universe#204)
   const streamAt = (node: string, key: string | undefined) => (key ? graph.nodes.find((n) => n.id === node)?.anchors.find((a) => a.key === key)?.stream : undefined);
   // the routes an evaluation found that it lacks (decision 109), drawn on the graph beside its own until added
-  const scope = $derived({ setup, ...(page ? { page } : {}) });
+  // (the current setup's page, drawn by the app, is what is plugged in: its found routes saved with a new setup, as before)
+  const scope = $derived({ setup, ...(page && isKept(page) ? { page } : {}) });
   const found = $derived(checks.found(scope));
   // the devices plugged in that a setup's page leaves out (cell-universe#282): drawn faint on its Overview, with an Add
   const outside = $derived.by(() => {

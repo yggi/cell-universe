@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
+import { keepNow } from '../setups/keep-now.mjs';
 
 const fileOf = (page, end) =>
   page.evaluate(async (end) => {
@@ -96,7 +97,7 @@ try {
   for (let i = 0; i < 150 && (await page.getByRole('button', { name: 'Add to the library' }).count()) >= offered; i++) await page.waitForTimeout(100);
 
   step('this computer leads the current setup, the Circuit Tracks following');
-  await page.goto(`http://localhost:${port}/#/setups`);
+  await page.goto(`http://localhost:${port}/#/setups/now/~routes/clock`);
   const leads = page.getByRole('combobox', { name: 'Who leads the clock' }).first();
   await leads.waitFor({ timeout: 15000 });
   await leads.selectOption({ label: 'This computer' });
@@ -104,6 +105,8 @@ try {
   await follows.getByText('follows', { exact: true }).waitFor({ timeout: 5000 });
   const problems = await page.getByRole('list', { name: "What stands in the clock's way" }).count();
   check(problems === 0, 'the Circuit Tracks follows over USB with its Clock Rx as it leaves the factory, nothing in the way');
+  // its graph and the run over it on its Overview (decision 156)
+  await page.goto(`http://localhost:${port}/#/setups/now`);
   await page.locator('.svelte-flow .role.follows').first().waitFor({ timeout: 5000 });
   check((await page.locator('.svelte-flow .role.leads').count()) === 1, 'the graph says who leads and who follows');
   // the run over the graph, in the bar above it (decision 109, cell-universe#282): where the clock is, its tempo, Start and Stop
@@ -184,7 +187,7 @@ try {
   check(again.at(-1)?.b[0] === 0xfc, 'and Stop again');
 
   step("the current setup's patch: what the Circuit Tracks plays passed back to it on channel 2 (decision 095)");
-  await page.goto(`http://localhost:${port}/#/setups`);
+  await page.goto(`http://localhost:${port}/#/setups/now/~routes/patch`);
   const jack = page.getByRole('button', { name: /^Circuit Tracks to Circuit Tracks/ }).first();
   await jack.waitFor({ timeout: 15000 });
   await jack.click();
@@ -255,6 +258,7 @@ try {
       for (const m of fresh) if (m.b[0] === 0xf8) window.__fakes.emit('circuit-tracks', [0xf8]);
     }, 5);
   });
+  await page.goto(`http://localhost:${port}/#/setups/now/~routes/clock`);
   const hear = page.getByRole('button', { name: 'Hear it back' }).first();
   await hear.click();
   const back = page.getByText(/\d+ of 96 clocks came back/).first();
@@ -342,12 +346,9 @@ try {
   });
   check(warped.moved && warped.gaps.length === 15, `retempoed (${warped.gaps.length + 1} notes)`);
   check(Math.abs(warped.gaps[0] - 200) < 1 && Math.abs(warped.gaps.at(-1) - 100) < 1, `200 ms apart, then 100 (${warped.gaps.map((g) => g.toFixed(0)).join(' ')})`);
-  await page.goto(`http://localhost:${port}/#/setups`);
 
   step('the current setup saved as a page, its clock with it');
-  await page.getByRole('textbox', { name: "The setup's title" }).fill('Clocked');
-  await page.getByRole('button', { name: 'Save as a setup' }).click();
-  await page.waitForTimeout(800);
+  await keepNow(page, port, 'Clocked');
   const text = await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
     const walk = async (dir, path) => {

@@ -26,6 +26,7 @@ import { tags } from './tags';
 import { folders } from './folders';
 import { checksProvider } from './checks';
 import { tiersProvider } from './tiers';
+import { setupsProvider } from './setups';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
 import type {
   AgentTool,
@@ -74,6 +75,7 @@ export const PROVIDERS = [
   features,
   sections,
   columns,
+  setupsProvider,
   ticked,
   bodies,
   cellsProvider,

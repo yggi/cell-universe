@@ -9,6 +9,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices, SCARLETT } from '../fakes/devices.mjs';
+import { keepNow } from './keep-now.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -43,24 +44,36 @@ try {
   await page.getByRole('list', { name: 'Its interfaces' }).getByRole('listitem').filter({ hasText: 'Scarlett 2i2 USB' }).getByRole('button', { name: 'Keep a page' }).click();
   await page.waitForTimeout(800);
 
-  step('the current setup: both devices, their USB wires, checked');
+  step('the setups as a table, the current setup first; its page in tiers like any, its USB wires checked');
   await page.goto(`http://localhost:${port}/#/setups`);
+  const first = page.locator('table tbody tr').first();
+  await first.waitFor({ timeout: 10000 });
+  expect(/Plugged in now/.test(await first.innerText()), `the current setup first: ${await first.innerText()}`);
+  await shot(page, '0-setups');
+  await page.goto(`http://localhost:${port}/#/setups/now`);
+  const nowTiers = await page.locator('nav.parts a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label') ?? a.textContent.trim()));
+  expect(nowTiers.join('|') === 'Overview|Devices|Routes|Settings', `the current setup's tiers: ${nowTiers.join(' | ')}`);
   await page.getByRole('button', { name: 'Check all' }).waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Check all' }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Checking…'), null, { timeout: 15000 });
-  const usb = await page.locator('.wires li').allInnerTexts();
-  expect(usb.filter((t) => /^CHECKED/i.test(t) && /MIDI/.test(t)).length === 2, `both MIDI wires checked by the probe: ${usb.join(' | ')}`);
+  await page.goto(`http://localhost:${port}/#/setups/now/~routes`);
+  await page.locator('[data-wire]').first().waitFor({ timeout: 10000 });
+  const usb = await page.locator('[data-wire]').evaluateAll((xs) => xs.map((x) => `${x.dataset.state} ${x.dataset.wire}`));
+  // a device's USB cable one row (decision 152), heard where the probe got both its MIDI wires through
+  expect(
+    usb.some((t) => /^heard usb:.*circuit/i.test(t)),
+    `the Circuit Tracks' USB cable heard by the probe: ${usb.join(' | ')}`,
+  );
   // the Scarlett is the computer's own interface (cell-universe#80): no USB wires of its own, its jacks the computer's
-  expect(!usb.some((t) => /Scarlett/.test(t)), `no USB wires for the Scarlett: ${usb.join(' | ')}`);
+  expect(!usb.some((t) => /^\S+ usb:.*scarlett/i.test(t)), `no USB wires for the Scarlett: ${usb.join(' | ')}`);
+  await page.goto(`http://localhost:${port}/#/setups/now`);
   await page.locator('.svelte-flow__node[data-id="computer"] .row').first().waitFor({ timeout: 10000 });
   const ports = await page.locator('.svelte-flow__node[data-id="computer"] .row').allInnerTexts();
   expect(ports.includes('Scarlett 2i2 USB inputs') && ports.includes('USB'), `the Scarlett's inputs among the computer's rows: ${ports.join(' | ')}`);
   await shot(page, '1-current');
 
   step('saved as Studio: its page in tiers, the graph and a card a table its Overview');
-  await page.locator('form.save input').fill('Studio');
-  await page.getByRole('button', { name: 'Save as a setup' }).click();
-  await page.waitForURL(/#\/setups\/setups\/studio/, { timeout: 10000 });
+  await keepNow(page, port, 'Studio');
   await page.locator('.svelte-flow__node').first().waitFor({ timeout: 10000 });
   const tiers = await page.locator('nav.parts a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label') ?? a.textContent.trim()));
   expect(tiers.join('|') === 'Overview|Devices|Routes|Settings', `its tiers (decision 156): ${tiers.join(' | ')}`);

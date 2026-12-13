@@ -1,7 +1,7 @@
 // This computer as a device page (decisions 150 and 167): a page of the library of driver `local` where the person kept
 // one, shared by every machine the library is on, else made here; its address `#/devices/computer` either way, and drawn
 // from its driver (`local`, decision 149) by decision 147's tiers like any device's.
-import { COMPUTER, driverOf, hostWords, LOCAL_DRIVER, type DevicePage, type LibraryPage } from '../core';
+import { COMPUTER, driverOf, hostWords, isNow, LOCAL_DRIVER, type DevicePage, type LibraryPage } from '../core';
 import { session } from './session.svelte';
 
 /** This computer's page as the app draws it where the library keeps none: no file, no tags, no properties. */
@@ -19,5 +19,8 @@ export const hostPage = (): DevicePage => (session.pages.filter(isHostDevice) as
 /** A device page's name as a setup's routes, clock and patch name it: `computer` for this computer's, kept or not (decision 167). */
 export const endOf = (p: DevicePage): string => (isHostDevice(p) ? COMPUTER : p.name);
 
-/** Whether a page is one the library keeps, a file: this computer's drawn by the app is not (decision 167), so it has no name to change, no path, no tags or properties. */
-export const isKept = (p: LibraryPage): boolean => p !== HOST_PAGE;
+/**
+ * Whether a page is one the library keeps, a file: the pages the app draws are not, this computer's (decision 167) and
+ * the current setup's (`#/setups/now`), so they have no name to change, no path, no tags or properties.
+ */
+export const isKept = (p: LibraryPage): boolean => p !== HOST_PAGE && !(p.kind === 'setup' && isNow(p.name));
