@@ -53,7 +53,7 @@ import { keep, type Plan } from './changes.svelte';
 import { soundsFor } from './cells-sounds';
 import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
-import { playParts, timed, timedControls, type Part } from './player';
+import { playParts, timed, timedControls, type Part, type TransposeMode } from './player';
 import { everyPage } from './remotes.svelte';
 import { route } from './route.svelte';
 import { notify } from './notify.svelte';
@@ -239,11 +239,13 @@ async function voicesOf(file: MidiFile, p: Performance) {
     }
     const notes = timed(f, p.tempo, p.swing);
     const sent = target.voice ? forVoice(notes, target.voice) : target.channel ? notes.map((n) => ({ ...n, channel: target.channel! - 1 })) : notes;
-    if (target.kind === 'browser') out.push({ notes: sent });
+    // (a voice of drums keeps its keys when what plays is transposed as it plays, decision 160)
+    const fixed = target.role === 'drums' || part.drums ? { fixed: true } : {};
+    if (target.kind === 'browser') out.push({ notes: sent, ...fixed });
     else {
       const o = target.output?.();
       if (!o) throw new Error(`${target.group} is not plugged in.`);
-      out.push({ notes: sent, output: o });
+      out.push({ notes: sent, output: o, ...fixed });
       if (target.kind === 'midi' && target.channel && target.allow) {
         const mine = target.knobs?.length ? knobMessages(target.knobs, v.knobs, target.channel, v.chosen) : [];
         const own = partControls(file.controls, part, target.channel, file.ppq, mine);
@@ -379,6 +381,8 @@ let live: {
   cell(voicing: number, knob: string): string | undefined;
   /** Every part it plays is of cells, in the live piece: nothing else was laid from the score. */
   readonly alone: boolean;
+  /** A voice of it in the live piece plays pitches, which a transposition moves. */
+  readonly pitched: boolean;
   readonly lap: number;
   readonly title: string;
   readonly take: LiveTake;
@@ -466,6 +470,31 @@ export async function tempoLive(key: string, file: MidiFile, p: Performance): Pr
   playback.retempo(key, to / now.bpm, m.frame / now.piece.rate);
   return true;
 }
+
+/**
+ * What plays under `key` transposed to `to` semitones as it plays (decision 160): from the next note, the next lap's
+ * start, or that lap alone. The notes this app sends move in the player; a live piece of cells playing pitches alone is
+ * written anew at the new transposition and swapped in on its beat as that second comes (and back, once). Undefined where
+ * it can't be (a live piece of cells beside parts laid from the score): it plays again as changed. Says in how many ms
+ * it is heard, and for `once` when it goes back.
+ */
+export function transposeLive(key: string, file: MidiFile, p: Performance, to: number, mode: TransposeMode): { readonly inMs: number; readonly backInMs?: number } | undefined {
+  const now = live?.key === key ? live : null;
+  if (now?.pitched && (!now.alone || now.text)) return undefined;
+  const at = playback.transpose(key, to - p.transpose, mode);
+  if (!at) return undefined;
+  if (now?.pitched) {
+    // (a load swaps on its beat: asked a little before the second it should be heard from)
+    const load = (by: number) => () => void (live === now && reloadLive(key, file, { ...p, transpose: by }));
+    const was = p.transpose;
+    setTimeout(load(to), Math.max(0, at.inMs - LOAD_AHEAD));
+    if (at.backInMs !== undefined) setTimeout(load(was), Math.max(0, at.backInMs - LOAD_AHEAD));
+  }
+  return { inMs: at.inMs, ...(at.backInMs !== undefined ? { backInMs: at.backInMs } : {}) };
+}
+
+/** How long before the second it is to be heard from a live piece's load is asked for, in ms: it swaps on its beat. */
+const LOAD_AHEAD = 150;
 
 /** What a take was heard as: the score, its voices, and the recordings its kit plays. */
 interface Heard {
@@ -745,6 +774,7 @@ export async function perform(
         },
         ...(fromText ? { text: true, ...(ownTempo ? { control: ownTempo } : {}) } : {}),
         alone: !out.length,
+        pitched: liveVoices.voices.some((v) => !v.drums),
         lap: written.lap,
         title: said.title,
         tempo: p.tempo,

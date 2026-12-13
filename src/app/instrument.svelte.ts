@@ -10,10 +10,10 @@ import { panelOfPage } from '../web/cells/client';
 import { auditionFile, auditions, drumAuditions } from './auditions.svelte';
 import { cells } from './cells.svelte';
 import { playableOf } from './contrib/index';
-import { allOn, perform, playsLive, turnLive } from './perform.svelte';
+import { allOn, perform, playsLive, transposeLive, turnLive } from './perform.svelte';
 import { hands } from './hands.svelte';
 import { playback } from './playback.svelte';
-import { timed } from './player';
+import { timed, type TransposeMode } from './player';
 import { takesDrums, targets, type AuditionTarget } from './targets.svelte';
 
 /** The audition an instrument's tag asks for first, by the audition's tag: a bass over the bassline, a pad over the chords. */
@@ -52,7 +52,18 @@ class InstrumentPlay {
   once = $state<Record<string, true>>({});
   problem = $state('');
   /** What auto-plays now: its page, the performance it plays as, and its notes in seconds. */
-  #now = $state.raw<{ page: string; performance: Performance; notes: readonly Sounding[] } | null>(null);
+  #now = $state.raw<{
+    page: string;
+    file: MidiFile;
+    performance: Performance;
+    notes: readonly Sounding[];
+    /** Its lead's keys kept as they are (drums), never moved by a transposition. */
+    fixed: boolean;
+    /** Semitones it is moved by now on top of what it began as (decision 160), as heard. */
+    shift: number;
+  } | null>(null);
+  /** When a transposition made while it plays is heard (decision 160): the next note, the next lap's start, or that lap alone. */
+  transposeMode = $state<TransposeMode>('now');
   private loadLater: ReturnType<typeof setTimeout> | undefined;
 
   /** The key its playback goes by. */
@@ -123,10 +134,28 @@ class InstrumentPlay {
   transposeOf = (page: LibraryPage): number => this.transposes[page.name] ?? 0;
   loops = (page: LibraryPage): boolean => !this.once[page.name];
 
-  /** Moved by semitones: heard again from its start where it plays. */
+  /**
+   * Moved by semitones (decision 160): where it plays, as its mode says, from the next note, the next lap's start, or for
+   * that lap alone, then back; again from its start where what plays can't be moved in place.
+   */
   transpose(page: LibraryPage, by: number): void {
+    const was = this.transposeOf(page);
     this.transposes = { ...this.transposes, [page.name]: by };
-    this.again(page);
+    const now = this.#now;
+    const key = this.key(page);
+    if (!now || now.page !== page.name || !playback.playing(key)) return;
+    const at = transposeLive(key, now.file, now.performance, by, this.transposeMode);
+    if (!at) return this.again(page);
+    const heard = (to: number) => () => {
+      if (this.#now?.file === now.file) this.#now = { ...this.#now, shift: to - now.performance.transpose };
+    };
+    setTimeout(heard(by), at.inMs);
+    if (at.backInMs === undefined) return;
+    setTimeout(() => {
+      heard(was)();
+      // (once: the transposition said as it was, unless it was moved again meanwhile)
+      if (this.transposes[page.name] === by) this.transposes = { ...this.transposes, [page.name]: was };
+    }, at.backInMs);
   }
 
   /** Looping or once: the playback's loop set in place. */
@@ -198,7 +227,7 @@ class InstrumentPlay {
       // the lead's notes lit where they sound: a drum on the pad it lands on, a pitch moved as the whole is
       const lit = (k: number) => (takesDrums(voice) ? (voice.voice?.drum?.(k) ?? k) : k + performance.transpose);
       const mine = timed(file, performance.tempo, performance.swing).filter((_, i) => !both || file.notes[i]!.track < both.split);
-      this.#now = { page: page.name, performance, notes: mine.map((n) => ({ at: n.at, length: n.length, key: lit(n.key) })) };
+      this.#now = { page: page.name, file, performance, notes: mine.map((n) => ({ at: n.at, length: n.length, key: lit(n.key) })), fixed: takesDrums(voice), shift: 0 };
       const title = `${audition.title} on ${page.title}${both && backing?.score ? `, ${backing.score.title} on ${backing.voice.label}` : ''}`;
       await perform(file, performance, { key, title, page: page.name });
     } catch (e) {
@@ -212,14 +241,16 @@ class InstrumentPlay {
     const now = this.#now;
     const t = playback.playing(this.key(page)) && now?.page === page.name ? playback.at() : undefined;
     if (t === undefined || !now) return new Set();
-    return new Set(now.notes.filter((n) => n.at <= t && t < n.at + n.length).map((n) => n.key));
+    const by = now.fixed ? 0 : now.shift;
+    return new Set(now.notes.filter((n) => n.at <= t && t < n.at + n.length).map((n) => n.key + by));
   }
 
   /** The lowest and highest key of what auto-plays on it; none while nothing does. */
   span(page: LibraryPage): { readonly low: number; readonly high: number } | undefined {
     const notes = this.#now?.page === page.name ? this.#now.notes : [];
     if (!notes.length) return undefined;
-    return { low: Math.min(...notes.map((n) => n.key)), high: Math.max(...notes.map((n) => n.key)) };
+    const by = this.#now?.fixed ? 0 : (this.#now?.shift ?? 0);
+    return { low: Math.min(...notes.map((n) => n.key)) + by, high: Math.max(...notes.map((n) => n.key)) + by };
   }
 
   /** Heard over another audition: again from its start where it plays. */
@@ -255,8 +286,10 @@ class InstrumentPlay {
     const knobs = { ...(this.knobs[page.name] ?? {}) };
     const performance: Performance = { ...now.performance, voicings: now.performance.voicings.map((v) => ({ ...v, knobs })) };
     this.#now = { ...now, performance };
+    // (a piece written anew as turned keeps the transposition heard now)
+    const heard: Performance = { ...performance, transpose: performance.transpose + (this.#now?.shift ?? 0) };
     const go = async () => {
-      for (const i of performance.voicings.keys()) if (!(await turnLive(key, performance, i, k.name, x, k.live))) return this.again(page);
+      for (const i of heard.voicings.keys()) if (!(await turnLive(key, heard, i, k.name, x, k.live))) return this.again(page);
     };
     clearTimeout(this.loadLater);
     if (k.live) void go();
