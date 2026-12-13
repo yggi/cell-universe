@@ -74,7 +74,10 @@ try {
   await shot(page, '1-plan');
 
   step('four notes played and measured');
-  await page.getByRole('button', { name: 'Play 4 notes' }).click();
+  // Play and Keep its steps (decision 158), the plan a line above them
+  const steps = page.getByRole('group', { name: 'Its steps' });
+  expect(/4 notes/.test(await steps.innerText()), `four notes to play: ${await steps.innerText()}`);
+  await steps.getByRole('button', { name: 'Play', exact: true }).click();
   await page.getByText('What it found').waitFor({ timeout: 20000 });
   const rows = await page.locator('tbody tr').allInnerTexts();
   expect(!rows.some((r) => r.includes('Nothing heard')), `every note heard, none taking the last one's ring for its silence:\n${rows.join('\n')}`);
@@ -99,7 +102,7 @@ try {
   await shot(page, '2-found');
 
   step('kept as recordings and a crate');
-  await page.getByRole('button', { name: 'Keep the notes heard' }).click();
+  await steps.getByRole('button', { name: 'Keep', exact: true }).click();
   await page.waitForFunction(() => /Kept \d+ notes?/.test(document.body.innerText), null, { timeout: 10000 });
   const kept = /Kept (\d+) notes?/.exec(await page.locator('body').innerText())[1];
   expect(kept === '4', `four notes kept: ${kept}, of\n${rows.join('\n')}`);

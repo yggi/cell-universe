@@ -37,8 +37,15 @@ The proposal was drawn as mockups with the app's components (decision 130's tool
 
 ## Shared, beyond this round
 
-`Fold` is the shape 156's rule 7 asks of a table's row: a setup's Table rows, the checks' tiers and Soundcheck's runs can each become one, and `Steps` is the checks' Evaluate, Capture and Verify.
-They are left for their own changes, so that each moves with its own e2e run.
+`Fold` is the shape 156's rule 7 asks of a table's row, and `Steps` the shape of any run done in order; both were carried to the views that hand-drew them, each with its own e2e run (the owner, 2026-12-13: "go ahead with that"; pictures at a tablet held sideways in [158/](158/)):
+
+- **A setup's Table** ([open](158/setup-table.png)): each device of it a `Fold`, its picture, its title and first three roles, its routes (a failed one said) and settings counted, and a pill of how it stands (here, away, left out); open, its routes and settings as its sub-page draws them. Its own grid of fixed columns is gone, so the title no longer wraps beside the context pane.
+- **Checks** ([evaluated](158/checks-evaluate.png), [captured](158/checks-capture.png)): its three modes are `Steps`, each one's name showing it (the one shown marked) and its button doing it: **Evaluate all** (new: every evaluation in tier order, running on past one that warns, said in a line), **Review** (Capture shows what each keeps) and **Verify all** (as before, stopping at the first that warns). Each tier is a `Fold`, its verdict and its gist (its first check that wants a look, else how many ran) on its line, open where it wants a look or holds the row chosen; Capture's one grouped table became the same tiers.
+- **Soundcheck** ([what it found](158/soundcheck-found.png)): as the probe, its plan a `Fold` (a line of the voice, its notes, how long and where it is heard; open, its fields), **Play** and **Keep** as `Steps` (the crate's title at their foot), and what it heard a `Fold` with its verdict and first finding on its line, its notes' table inside.
+- **Drivers** ([the devices view's side pane](158/drivers.png)): each driver a `Fold`, its maker beside its name and how much of it is built, opened onto its capabilities, where it was a bare `<details>`.
+
+`Steps` gained what Checks needs: a step's button may say what it does (`act`: Evaluate all), and where the steps are also what a view shows (`current`, `onshow`) each one's name shows it; a step wraps its button under its name when its room is short.
+A `Fold`'s facts keep their room (up to 45 % of the line) before the word on what it is, which goes first.
 
 ## Consequences
 

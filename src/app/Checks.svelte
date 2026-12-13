@@ -1,10 +1,11 @@
 <script lang="ts">
-  // A setup's checks (decisions 098, 099 and 109): every check the providers declare, by tier, shown in one of three
-  // modes, Evaluate (what is going on), Capture (kept as what should be) and Verify (what is, against what was kept).
-  // Evaluate and Verify list the tiers, each check a row with its verdict, what it says first and its one action;
-  // Capture is one table of what each check keeps, when and where. A row chosen shows beside the list what it says
-  // whole, how far it is, its options and what it found. Verify all runs every verify in order and stops at the first
-  // that warns. Of the setup open, or of what is plugged in.
+  // A setup's checks (decisions 098, 099, 109 and 158): every check the providers declare, by tier, shown in one of three
+  // modes, Evaluate (what is going on), Capture (kept as what should be) and Verify (what is, against what was kept),
+  // the three as `Steps`, each one's name showing it and its button doing it: Evaluate all, the captures reviewed,
+  // Verify all. Each tier a `Fold`, its verdict and its gist on its line, open where it wants a look or holds the row
+  // chosen; inside, each check a row with its verdict, what it says first and its one action (in Capture, what it keeps,
+  // when and where). A row chosen shows beside the list what it says whole, how far it is, its options and what it found.
+  // Of the setup open, or of what is plugged in.
   import { TIERS, worst, type CheckMode, type CheckResult, type CheckTier, type SetupPage } from '../core';
   import { checks } from './checks.svelte';
   import { checksHere, type Check, type CheckScope, type CheckTarget } from './contrib';
@@ -18,15 +19,15 @@
   import Says from './Says.svelte';
   import Verdict from './Verdict.svelte';
   import ViewHead from './ViewHead.svelte';
-  import Bar from '../ui/Bar.svelte';
   import Delta from '../ui/Delta.svelte';
   import Dot from '../ui/Dot.svelte';
+  import Fold from '../ui/Fold.svelte';
   import Meter from '../ui/Meter.svelte';
   import Pill from '../ui/Pill.svelte';
   import Section from '../ui/Section.svelte';
   import Split from '../ui/Split.svelte';
+  import Steps, { type Step } from '../ui/Steps.svelte';
   import Table, { type TableColumn } from '../ui/Table.svelte';
-  import TabList from '../ui/TabList.svelte';
   import type { Tone } from '../ui/tone';
 
   // the setup it checks: the page open, if a setup, else what is plugged in now
@@ -61,8 +62,10 @@
   const runningOf = (r: Row) => !!r.check.running?.(scope, r.target);
   const busy = $derived(rows.some(runningOf) || !!checks.readying);
 
-  const tiers = $derived(TIERS.filter((t) => rows.some((r) => r.check.tier === t.id)));
-  const tierRows = (t: CheckTier) => rows.filter((r) => r.check.tier === t);
+  // the rows a mode lists: in Capture those that keep or have kept, else every one
+  const listed = $derived(mode === 'capture' ? rows.filter((r) => offered(r, 'capture') || captures.get(r.id)) : rows);
+  const tiers = $derived(TIERS.filter((t) => listed.some((r) => r.check.tier === t.id)));
+  const tierRows = (t: CheckTier) => listed.filter((r) => r.check.tier === t);
   const tierVerdict = (t: CheckTier) => {
     const vs = tierRows(t).flatMap((r) => (results.get(r.id) ? [results.get(r.id)!.verdict] : []));
     return vs.length ? worst(vs) : undefined;
@@ -81,15 +84,67 @@
     },
     { id: 'verify', label: 'Verify', about: 'Compare what is with what was kept. Verify all runs every check in order and stops at the first that warns.' },
   ];
-  const tabs = $derived(
-    MODES.map((m) => ({
-      id: m.id,
-      label: m.label,
-      count: m.id === 'capture' ? [...captures.values()].filter(Boolean).length : rows.filter((r) => offered(r, m.id)).length,
-    })),
-  );
   const verifiable = $derived(rows.filter((r) => offered(r, 'verify') && !blockedOf(r, 'verify')));
+  // the three modes as steps: how many evaluated, how many kept, what Verify all last said
+  const evaluated = $derived.by(() => {
+    void [probe.result, probe.hearing, deviceProbe.results, setups.checks, clocks.backs, clocks.chosen];
+    return rows.filter((r) => offered(r, 'evaluate') && r.check.result(scope, r.target, 'evaluate'));
+  });
+  const evaluable = $derived(rows.filter((r) => offered(r, 'evaluate')?.run));
+  const capturable = $derived(rows.filter((r) => offered(r, 'capture')));
+  const keptCount = $derived(capturable.filter((r) => captures.get(r.id)).length);
+  const said = (m: CheckMode) => (checks.ready?.mode === m ? checks.ready : undefined);
+  const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const modeSteps = $derived<Step[]>([
+    {
+      id: 'evaluate',
+      label: 'Evaluate',
+      act: 'Evaluate all',
+      says: said('evaluate')?.says ?? (evaluated.length ? `${evaluated.length} of ${evaluable.length} evaluated` : 'see what is going on, nothing kept'),
+      state: !evaluable.length ? 'later' : evaluated.length >= evaluable.length ? 'done' : 'next',
+      why: evaluable.length ? `Evaluate ${evaluable.length} in order` : 'Nothing here can be evaluated',
+    },
+    {
+      id: 'capture',
+      label: 'Capture',
+      act: 'Review',
+      says: capturable.length ? `${keptCount} of ${capturable.length} kept` : 'nothing here keeps anything',
+      state: !capturable.length || !evaluated.length ? 'later' : keptCount >= capturable.length ? 'done' : 'next',
+      why: capturable.length ? 'Evaluate first: a capture keeps what was evaluated' : 'Nothing here can be captured',
+    },
+    {
+      id: 'verify',
+      label: 'Verify',
+      act: 'Verify all',
+      says: said('verify')?.says ?? (verifiable.length ? `${plural(verifiable.length, 'check')} to verify` : 'what is, against what was kept'),
+      state: said('verify')?.ok ? 'done' : verifiable.length ? 'next' : 'later',
+      why: verifiable.length ? `Verify ${verifiable.length} in order, stopping at the first that warns` : 'Nothing to verify yet: evaluate and capture first',
+    },
+  ]);
+  function doStep(id: string) {
+    checks.setMode(id as CheckMode);
+    if (id === 'evaluate' || id === 'verify') void checks.runAll(scope, rows, id);
+  }
 
+  // a tier open: the person's word, else where it wants a look or holds the row chosen
+  let tierOpen = $state<Record<string, boolean>>({});
+  const opens = (t: CheckTier) => {
+    const said = tierOpen[`${mode}:${t}`];
+    if (said !== undefined) return said;
+    const v = tierVerdict(t);
+    return (v !== undefined && v !== 'clear') || chosen?.check.tier === t;
+  };
+  const gist = (t: CheckTier) => {
+    const rs = tierRows(t);
+    if (mode === 'capture') {
+      const k = rs.filter((r) => captures.get(r.id)).length;
+      return `${k} of ${rs.length} kept`;
+    }
+    const looks = rs.find((r) => results.get(r.id) && results.get(r.id)!.verdict !== 'clear');
+    const ran = rs.filter((r) => results.get(r.id)).length;
+    if (looks) return `${looks.check.label}: ${firstLine(looks)}`;
+    return ran ? `${ran} of ${rs.length} ${mode === 'verify' ? 'verified' : 'evaluated'}, all clear` : 'not run yet';
+  };
   const TONE: Record<CheckResult['verdict'], Tone> = { clear: 'ok', look: 'look', warn: 'warn', blocked: 'warn' };
   const toneOf = (r: Row): Tone => (runningOf(r) ? 'live' : results.get(r.id) ? TONE[results.get(r.id)!.verdict] : 'off');
   const firstLine = (r: Row) => results.get(r.id)?.lines[0]?.says ?? (offered(r) ? (blockedOf(r) ?? 'Not run yet.') : 'Not offered in this mode.');
@@ -139,30 +194,32 @@
 </ViewHead>
 
 <div class="modes">
-  <Bar>
-    <TabList {tabs} value={mode} label="What the checks do" onselect={(id) => checks.setMode(id as CheckMode)} flush />
-    {#snippet end()}
-      {#if checks.readying}
-        <span class="readying">
-          <Meter value={checks.readying.n / checks.readying.of} progress label="Verify all" text="{checks.readying.n} of {checks.readying.of}: {checks.readying.says}" />
-        </span>
-        <button onclick={() => checks.stopAll()}>Stop</button>
-      {:else if mode === 'verify'}
-        <button
-          class="primary"
-          disabled={busy || !verifiable.length}
-          title={verifiable.length ? `Verify ${verifiable.length} in order, stopping at the first that warns` : 'Nothing to verify yet: evaluate and capture first'}
-          onclick={() => checks.verifyAll(scope, rows)}
-        >
-          Verify all
-        </button>
-      {/if}
-    {/snippet}
-  </Bar>
+  <Steps
+    label="What the checks do"
+    steps={modeSteps}
+    {busy}
+    current={mode}
+    onshow={(id) => checks.setMode(id as CheckMode)}
+    onstep={doStep}
+    end={checks.readying ? running : undefined}
+  />
 </div>
+{#snippet running()}
+  {#if checks.readying}
+    <span class="readying">
+      <Meter
+        value={checks.readying.n / checks.readying.of}
+        progress
+        label={checks.readying.mode === 'verify' ? 'Verify all' : 'Evaluate all'}
+        text="{checks.readying.n} of {checks.readying.of}: {checks.readying.says}"
+      />
+    </span>
+    <button onclick={() => checks.stopAll()}>Stop</button>
+  {/if}
+{/snippet}
 <p class="soft small intro">
   {MODES.find((m) => m.id === mode)!.about}
-  {#if checks.ready && mode === 'verify'}<Pill tone={checks.ready.ok ? 'normal' : 'warn'}>{checks.ready.says}</Pill>{/if}
+  {#if said(mode)}<Pill tone={said(mode)!.ok ? 'normal' : 'warn'}>{said(mode)!.says}</Pill>{/if}
 </p>
 
 {#snippet act(r: Row, m: CheckMode = mode)}
@@ -192,52 +249,50 @@
 
 <Split shares={[3, 2]} min="22rem" label="The checks, and the one chosen">
   {#snippet start()}
-    {#if mode === 'capture'}
-      <Table
-        columns={KEPT}
-        rows={rows.filter((r) => offered(r, 'capture') || captures.get(r.id))}
-        key={(r) => r.id}
-        label="What each check keeps"
-        selected={chosen?.id ?? null}
-        onselect={(k) => (checks.chosen = k)}
-        group={(r, i) => {
-          const all = rows.filter((x) => offered(x, 'capture') || captures.get(x.id));
-          return i === 0 || all[i - 1]!.check.tier !== r.check.tier ? TIERS.find((t) => t.id === r.check.tier)!.label : undefined;
-        }}
-        empty="Nothing here can be captured."
-      >
-        {#snippet cell(r, c)}
-          {@const k = captures.get(r.id)}
-          {#if c.id === 'check'}{@render checkCell(r)}
-          {:else if c.id === 'kept'}
-            {#if k}
-              <span class="kept-says">{k.says}</span>
-              <span class="soft where">
-                {k.at ? `${when(k.at)}, ` : ''}in {#if k.href}<a href={k.href}>{k.where}</a>{:else}{k.where}{/if}
-              </span>
-            {:else}<span class="soft">nothing kept yet</span>{/if}
-          {:else if c.id === 'act'}
-            <span class="acts">
-              {#if !k || !blockedOf(r, 'capture')}{@render act(r, 'capture')}{/if}
-              {#if k?.local && r.check.forget}<button
-                  class="ghost small-btn"
-                  disabled={busy}
-                  title="Forget what it kept in this browser"
-                  onclick={(e) => (e.stopPropagation(), r.check.forget!(scope, r.target))}
-                >
-                  Forget
-                </button>{/if}
-            </span>
-          {/if}
-        {/snippet}
-      </Table>
-    {:else}
-      <div class="tiers">
-        {#each tiers as t (t.id)}
-          {@const v = tierVerdict(t.id)}
-          <Section title={t.label} level={2}>
-            {#snippet status()}{#if v}<Verdict verdict={v} />{/if}{/snippet}
-            <p class="soft small tierline">{t.modes[mode]}</p>
+    <div class="tiers">
+      {#each tiers as t (t.id)}
+        {@const v = mode === 'capture' ? undefined : tierVerdict(t.id)}
+        {@const n = tierRows(t.id).length}
+        <Fold title={t.label} sub={n === 1 ? '1 check' : `${n} checks`} bind:open={() => opens(t.id), (o) => (tierOpen = { ...tierOpen, [`${mode}:${t.id}`]: o })}>
+          {#snippet status()}{#if v}<Verdict verdict={v} />{/if}{/snippet}
+          {#snippet facts()}{gist(t.id)}{/snippet}
+          <p class="soft small tierline">{t.modes[mode]}</p>
+          {#if mode === 'capture'}
+            <Table
+              columns={KEPT}
+              rows={tierRows(t.id)}
+              key={(r) => r.id}
+              label="What each {t.label} check keeps"
+              selected={chosen?.id ?? null}
+              onselect={(k) => (checks.chosen = k)}
+              compact
+            >
+              {#snippet cell(r, c)}
+                {@const k = captures.get(r.id)}
+                {#if c.id === 'check'}{@render checkCell(r)}
+                {:else if c.id === 'kept'}
+                  {#if k}
+                    <span class="kept-says">{k.says}</span>
+                    <span class="soft where">
+                      {k.at ? `${when(k.at)}, ` : ''}in {#if k.href}<a href={k.href}>{k.where}</a>{:else}{k.where}{/if}
+                    </span>
+                  {:else}<span class="soft">nothing kept yet</span>{/if}
+                {:else if c.id === 'act'}
+                  <span class="acts">
+                    {#if !k || !blockedOf(r, 'capture')}{@render act(r, 'capture')}{/if}
+                    {#if k?.local && r.check.forget}<button
+                        class="ghost small-btn"
+                        disabled={busy}
+                        title="Forget what it kept in this browser"
+                        onclick={(e) => (e.stopPropagation(), r.check.forget!(scope, r.target))}
+                      >
+                        Forget
+                      </button>{/if}
+                  </span>
+                {/if}
+              {/snippet}
+            </Table>
+          {:else}
             <Table columns={LIST} rows={tierRows(t.id)} key={(r) => r.id} label="{t.label} checks" selected={chosen?.id ?? null} onselect={(k) => (checks.chosen = k)} compact>
               {#snippet cell(r, c)}
                 {#if c.id === 'dot'}<Dot tone={toneOf(r)} title={results.get(r.id)?.verdict ?? (runningOf(r) ? 'running' : 'not run')} />
@@ -246,10 +301,12 @@
                 {:else if c.id === 'act'}{@render act(r)}{/if}
               {/snippet}
             </Table>
-          </Section>
-        {/each}
-      </div>
-    {/if}
+          {/if}
+        </Fold>
+      {:else}
+        <p class="soft">{mode === 'capture' ? 'Nothing here can be captured.' : 'Nothing to check: plug something in, or open a setup.'}</p>
+      {/each}
+    </div>
   {/snippet}
   {#snippet end()}
     {#if chosen}
@@ -306,6 +363,7 @@
     margin: var(--cell-ui-space-4) 0 var(--cell-ui-space-2);
   }
   .readying {
+    flex: 1;
     min-width: 14rem;
   }
   .intro {
@@ -319,7 +377,7 @@
     font-size: 0.8rem;
   }
   .tierline {
-    margin: calc(-1 * var(--cell-ui-space-3)) 0 var(--cell-ui-space-3);
+    margin: 0;
   }
   .name {
     font-weight: 500;
@@ -376,7 +434,9 @@
   .look {
     color: var(--look);
   }
-  .tiers :global(.cell-ui-section + .cell-ui-section) {
-    margin-top: var(--cell-ui-space-5);
+  .tiers {
+    display: grid;
+    gap: var(--cell-ui-space-3);
+    min-width: 0;
   }
 </style>
