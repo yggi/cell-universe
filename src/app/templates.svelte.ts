@@ -132,3 +132,16 @@ export async function bring(page: BroughtPage): Promise<void> {
     route.go('data', page.name);
   });
 }
+
+/**
+ * The pages an engine or a driver brings that the library lacks, added at once with one Undo (#272): never over a page
+ * of the same name, which stays as the person has it.
+ */
+export async function bringAll(pages: readonly BroughtPage[], what: string): Promise<void> {
+  const missing = pages.filter((p) => !session.library?.pages.has(p.name));
+  if (!missing.length) return;
+  await session.task(`Adding ${what}…`, async () => {
+    const files = (await Promise.all(missing.map((p) => p.files({ sha256, taken: now() })))).flat();
+    await keep({ say: `Added ${missing.length} ${missing.length === 1 ? 'page' : 'pages'} of ${what}.`, creates: missing.map((p) => `${p.name}.md`), write: files });
+  });
+}

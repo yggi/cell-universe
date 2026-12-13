@@ -16,7 +16,7 @@ import { SEED_PPQ, SEED_SCORES } from './scores';
 import { writePiece } from '@yggi/cells';
 import { performanceFrontmatter } from '../perform/performance';
 import { SEED_PITCHED, seedKit, type SeedInstrumentPage } from './instruments';
-import { SEED_PIECES, cellsInstrumentPages, pieceInstruments, pieceScore, pieceText, seedPerformance } from './pieces';
+import { SEED_PIECES, cellsInstrumentPages, pieceInstruments, pieceScore, pieceText, pieceTitle, seedPerformance } from './pieces';
 import { pageHash } from '../format/names';
 import type { BroughtPage } from '../devices/driver';
 
@@ -339,7 +339,7 @@ export const SEED_PIECE_PAGES: readonly BroughtPage[] = SEED_PIECES.flatMap((p) 
     return { bytes, title, read };
   };
   return [
-    brought(at, p.slug, p.about, async (sha256) => {
+    brought(at, pieceTitle(p), p.about, async (sha256) => {
       const { bytes, title, read } = made();
       const frontmatter: { [key: string]: YamlValue } = {
         kind: 'score',
@@ -360,7 +360,7 @@ export const SEED_PIECE_PAGES: readonly BroughtPage[] = SEED_PIECES.flatMap((p) 
         },
       ];
     }),
-    brought(`processors/seed/${p.slug}-performed`, `${p.slug}, performed`, p.about, () => {
+    brought(`processors/seed/${p.slug}-performed`, `${pieceTitle(p)}, on the seed’s instruments`, p.about, () => {
       const { title, read } = made();
       const performed = `${title}, on the seed’s instruments`;
       return [

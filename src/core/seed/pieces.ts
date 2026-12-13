@@ -98,6 +98,13 @@ export function cellsInstrumentPages(): CellsInstrumentPage[] {
   return [...out.values()];
 }
 
+/** A piece of cells' examples' title, as its frontmatter gives it; its key where it gives none. */
+export function pieceTitle(p: SeedPiece): string {
+  const example = (EXAMPLES as Readonly<Record<string, (typeof EXAMPLES)[keyof typeof EXAMPLES] | undefined>>)[p.key]!;
+  const file = readPiece(example.file);
+  return !('problems' in file) && typeof file.frontmatter?.title === 'string' ? file.frontmatter.title : p.key;
+}
+
 /** A piece's MIDI file as cells writes it, its title, and the tag of cells it is of. */
 export function pieceScore(p: SeedPiece): { readonly bytes: Uint8Array; readonly title: string } {
   const example = (EXAMPLES as Readonly<Record<string, (typeof EXAMPLES)[keyof typeof EXAMPLES] | undefined>>)[p.key]!;

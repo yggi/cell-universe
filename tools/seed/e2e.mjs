@@ -84,6 +84,20 @@ try {
     };
   });
 
+  step('what this computer brings, on its Manage › Device: each engine a line, the samples’ recordings added at once with an Undo (#272)');
+  {
+    await page.goto(`http://localhost:${port}/#/devices/computer/~manage`);
+    const samples = page.locator('article[aria-label="What Samples brings"]');
+    await samples.waitFor({ timeout: 15000 }).catch(() => fail.push('this computer’s page says nothing of what its samples bring'));
+    for (const engine of ['Cells', 'Samples']) if (!(await page.locator(`article[aria-label="What ${engine} brings"]`).count())) fail.push(`no line for what ${engine} brings`);
+    await samples.getByRole('button', { name: /^Add \d+$/ }).click();
+    await samples
+      .getByRole('button', { name: 'All here' })
+      .waitFor({ timeout: 20000 })
+      .catch(() => fail.push('the samples’ recordings not all added'));
+    await shot(page, '0-brings');
+  }
+
   step('the seed added from the palette');
   await page.goto(`http://localhost:${port}/#/overview`);
   await page.waitForTimeout(1500);
