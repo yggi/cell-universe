@@ -11,7 +11,7 @@
 import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from './sound';
 import { CIRCUIT_TRACKS_CLOCK, CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './clock';
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_MIX, CIRCUIT_TRACKS_THROUGH } from './jacks';
-import { foldFirmware, MIDI_1_0, type DeviceState, type Driver, type Firmware, type Hardware, type Held, type Link, type ReadOptions } from '../sdk';
+import { foldFirmware, MIDI_1_0, PROBED_ON_DEMAND, type DeviceState, type Driver, type Firmware, type Hardware, type Held, type Link, type ReadOptions } from '../sdk';
 import { CIRCUIT_TRACKS_SAMPLES, readCircuitSamples } from './samples';
 import { CIRCUIT_ENGINE, readPatchSysex } from '../../engines/circuit';
 import { SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
@@ -161,6 +161,8 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
   // the guide documents no identity reply, so no Universal Device Inquiry is sent
   removes: ['identity'],
   replaces: [
+    // its own driver knows it: the device probe a tool on demand (decision 158)
+    PROBED_ON_DEMAND,
     {
       id: 'notes',
       capability: {

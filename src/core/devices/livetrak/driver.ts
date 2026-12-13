@@ -7,7 +7,19 @@
  * sent nothing. Its MIDI implementation chart, port names and audio device name are its operation manuals'
  * [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06], none yet seen on hardware (cell-universe#60).
  */
-import { foldFirmware, hardwareOf, MIDI_1_0, type DeviceDocument, type DeviceLook, type Driver, type Firmware, type Hardware, type HardwareFamily, type Release } from '../sdk';
+import {
+  foldFirmware,
+  hardwareOf,
+  MIDI_1_0,
+  PROBED_ON_DEMAND,
+  type DeviceDocument,
+  type DeviceLook,
+  type Driver,
+  type Firmware,
+  type Hardware,
+  type HardwareFamily,
+  type Release,
+} from '../sdk';
 import { L6, L6MAX, L6MAX_EFX, L6MAX_RECORDER, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
 import { L6MAX_MIXER, L6MAX_MIXER_SPEC, mixerControls } from './mixer';
 import { L6MAX_PARAMETERS } from './parameters';
@@ -238,6 +250,8 @@ export function liveTrakStock(m: LiveTrak): Firmware {
     seen: `${manualOf(m)}; the release a unit runs not read, since Zoom documents no request it answers`,
     base: MIDI_1_0,
     removes: ['identity', 'notes'],
+    // its own driver knows it: the device probe a tool on demand (decision 158)
+    replaces: [PROBED_ON_DEMAND],
     adds: [
       {
         id: 'found',

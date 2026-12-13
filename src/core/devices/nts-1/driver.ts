@@ -6,7 +6,7 @@
  * the inquiry and that request, no write. Its port's name was seen on the owner's unit
  * on Chrome for Android (cell-universe#60).
  */
-import { foldFirmware, INQUIRY, isIdentityReply, MIDI_1_0, namedIdentity, readIdentity, type DeviceState, type Firmware, type Hardware, type Link } from '../sdk';
+import { foldFirmware, INQUIRY, isIdentityReply, MIDI_1_0, PROBED_ON_DEMAND, namedIdentity, readIdentity, type DeviceState, type Firmware, type Hardware, type Link } from '../sdk';
 import { NTS_1_CLOCK, NTS_1_CLOCK_PARAMETERS } from './clock';
 import { NTS_1_JACKS, NTS_1_THROUGH } from './jacks';
 import { NTS_1_MIDI, NTS_1_PARAMETERS } from './parameters';
@@ -136,6 +136,8 @@ export const NTS_1_MK2_STOCK: Firmware = {
   seen: `${NTS_1_MIDI}, read 2026-12-08; the release a unit runs read from its identity reply`,
   base: MIDI_1_0,
   replaces: [
+    // its own driver knows it: the device probe a tool on demand (decision 158)
+    PROBED_ON_DEMAND,
     {
       id: 'identity',
       capability: {
