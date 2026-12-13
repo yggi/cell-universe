@@ -11,7 +11,7 @@
   // bundle or the composer's slots. Each row reads as decision 096 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
   // setup expects them, then warned; a recording or a score heard from its row; a setup's devices counted, the loaded one marked.
   import { driverOf, isOwnInterface, slotted, VIEWS_FOLDER, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
-  import { HOST_PAGE } from './host-page';
+  import { hostPage } from './host-page';
   import CrateIcon from './CrateIcon.svelte';
   import TreeEntry from '../ui/TreeEntry.svelte';
   import Chip from '../ui/Chip.svelte';
@@ -249,10 +249,10 @@
     const out: Node[] = filtering ? [] : [{ id: 'home', label: 'Home', data: { t: 'view', view: 'overview', label: 'Home', icon: 'home' } }];
     // the devices here (or expected and missed) first, the others folded under Offline (decision 096)
     // this computer first, always here (decision 167); its own interfaces are its ports, rows of its Edit › Audio
-    const mine = all.filter((p) => p.kind === 'device' && !isOwnInterface(driverOf((p as DevicePage).driver))).sort(byTitle);
+    const mine = all.filter((p) => p.kind === 'device' && !isOwnInterface(driverOf((p as DevicePage).driver)) && !driverOf((p as DevicePage).driver)?.host).sort(byTitle);
     const here = mine.filter((p) => devices.online(p as DevicePage) || expected.has(p.name));
     const away = mine.filter((p) => !here.includes(p));
-    const devs = [HOST_PAGE, ...here].map((d) => pageNode(d, 'devices', true, false)).filter((x): x is Node => !!x);
+    const devs = [hostPage(), ...here].map((d) => pageNode(d, 'devices', true, false)).filter((x): x is Node => !!x);
     const awayKids = away.map((d) => pageNode(d, 'devices/offline', true, false)).filter((x): x is Node => !!x);
     if (awayKids.length) devs.push({ id: 'devices/offline', label: 'Offline', data: { t: 'sub', label: 'Offline', count: awayKids.length }, children: awayKids });
     if (devs.length || !filtering)

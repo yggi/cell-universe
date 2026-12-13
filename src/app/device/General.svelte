@@ -4,12 +4,14 @@
   // here from their own parts): what it holds, its documents, presets and the pages made for it. What grows with the device
   // stands on a sub-page of its own (`generalSkips`): a sampler's samples and drums on Samples, a synth's patches on its
   // patch editor, its history on Manage › History.
-  import { isDevicePreset, isHost, snapshotsOf, type DevicePage, type SetupPage } from '../../core';
+  import { hostWords, isDevicePreset, LOCAL_DRIVER, snapshotsOf, writePage, type DevicePage, type SetupPage } from '../../core';
   import Blocks from '../Blocks.svelte';
   import { deviceProbe } from '../device-probe.svelte';
   import { devices } from '../devices.svelte';
   import { hrefOf, pageHref, tierHref } from '../route.svelte';
-  import { session } from '../session.svelte';
+  import { HOST_PAGE_PATH, isHostDevice, isKept } from '../host-page';
+  import { keep } from '../changes.svelte';
+  import { now, session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import Section from '../../ui/Section.svelte';
   import Dot from '../../ui/Dot.svelte';
@@ -17,7 +19,7 @@
   import { generalSkips, hasSamplesPage } from './tiers';
 
   let { page }: { page: DevicePage } = $props();
-  const host = $derived(isHost(page.name));
+  const host = $derived(isHostDevice(page));
   const subject = $derived({ type: 'page' as const, page });
   const loaded = $derived(setups.loaded);
   const holding = $derived(
@@ -44,9 +46,32 @@
     ];
   });
   const devicesHeld = () => devices.holdingOf(page)?.placements.length ?? 0;
+  /** This computer's page kept in the library (decision 167): a page of driver `local`, its notes, roles said and tags shared by every machine. */
+  async function keepHostPage() {
+    await keep({
+      say: 'Kept a page for this computer: its notes, roles and tags, shared by every machine the library is on.',
+      write: [
+        {
+          path: HOST_PAGE_PATH,
+          data: writePage({
+            frontmatter: { kind: 'device', title: hostWords(), tags: [LOCAL_DRIVER.id], added: now(), driver: LOCAL_DRIVER.id },
+            body: 'The computer the app runs on, whichever it is: what is written here is shared by every machine the library is on.\n',
+          }),
+        },
+      ],
+    });
+  }
 </script>
 
 <div class="general">
+  {#if host && !isKept(page)}
+    <section class="keep" aria-label="Its page">
+      <p class="line">
+        <span>Drawn by the app, kept nowhere: a page of its own holds notes, the roles you say and tags, shared by every machine the library is on.</span>
+        <button type="button" onclick={keepHostPage} disabled={session.busy}>Keep a page</button>
+      </p>
+    </section>
+  {/if}
   <div class="row">
     <Section title="Setups" count={holding.length} level={3}>
       {#each holding as s (s.name)}
@@ -89,6 +114,11 @@
 </div>
 
 <style>
+  .keep {
+    border: 1px dashed var(--line);
+    border-radius: 6px;
+    padding: 0.2rem 0.8rem;
+  }
   .general {
     display: flex;
     flex-direction: column;

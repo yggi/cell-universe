@@ -5,7 +5,7 @@
   // connection and the drivers are in the context pane. This computer is the first of Known, always here; the audio
   // interfaces and MIDI ports no driver claims are its own, under it (decision 167).
   import { driverOf, isOwnInterface, type DevicePage } from '../core';
-  import { HOST_PAGE } from './host-page';
+  import { hostPage } from './host-page';
   import { tierHref } from './route.svelte';
   import DeviceFold from './item/DeviceFold.svelte';
   import { devices } from './devices.svelte';
@@ -15,7 +15,7 @@
   import Segmented from '../ui/Segmented.svelte';
 
   // the person's devices, less this computer's own interfaces, which are its ports and listed under it (decision 078)
-  const mine = $derived(session.pages.filter((p): p is DevicePage => p.kind === 'device' && !isOwnInterface(driverOf(p.driver))));
+  const mine = $derived(session.pages.filter((p): p is DevicePage => p.kind === 'device' && !isOwnInterface(driverOf(p.driver)) && !driverOf(p.driver)?.host));
   // each found on MIDI with the audio ports it has too, then the audio interfaces found alone; less those said not mine
   const found = $derived.by(() => {
     const midi = devices.found.filter((f) => !devices.pageFor(f)).map((f) => ({ midi: f, audio: devices.companion(f) }));
@@ -26,7 +26,8 @@
   });
   const fresh = $derived(found.filter((f) => !devices.ignored(f)));
   // this computer first, always here (decision 150): the first device
-  const known = $derived([HOST_PAGE, ...mine.filter((p) => devices.online(p))]);
+  const host = $derived(hostPage());
+  const known = $derived([host, ...mine.filter((p) => devices.online(p))]);
   const offline = $derived(mine.filter((p) => !devices.online(p)));
   type Look = 'lines' | 'cards';
   let look = $state<Look>(keptText('devices-look') === 'cards' ? 'cards' : 'lines');
@@ -70,7 +71,7 @@
 <section class="group" aria-label="Known">
   <h2 class="label">Known <span class="hint">kept and here</span> <span class="num count">{known.length}</span></h2>
   <div class="list" class:cards={look === 'cards'}>
-    {#each known as page (`${page.name}:${look}`)}<DeviceFold {page} open={look === 'cards' || (openFirst && page !== HOST_PAGE)} />{/each}
+    {#each known as page (`${page.name}:${look}`)}<DeviceFold {page} open={look === 'cards' || (openFirst && page !== host)} />{/each}
   </div>
   {#if known.length > 1}
     <!-- this computer and the person's own -->
@@ -106,8 +107,8 @@
 
 <p class="soft small">
   {#if devices.ignoredCount}{devices.ignoredCount} said not to be yours: <button class="link" onclick={() => devices.ignore(undefined)}>offer them again</button>.{/if}
-  Audio interfaces no driver claims and MIDI ports no device speaks for are this computer's own: <a href={tierHref(HOST_PAGE, 'edit/audio')}>its interfaces</a>,
-  <a href={tierHref(HOST_PAGE, 'edit/midi')}>its ports</a>.
+  Audio interfaces no driver claims and MIDI ports no device speaks for are this computer's own: <a href={tierHref(host, 'edit/audio')}>its interfaces</a>,
+  <a href={tierHref(host, 'edit/midi')}>its ports</a>.
 </p>
 
 <style>

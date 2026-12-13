@@ -3,7 +3,7 @@
 import { readHost } from '../../web/local/host';
 // the firmware it is taken to run, what it can do, and when it was last read. One model, two sizes, as `facts.ts` is
 // for the other kinds.
-import { driverOf, driverWords, firmwareKnown, isHost, type AudioFound, type FirmwareKnown, type DevicePage, type Driver, type Found } from '../../core';
+import { driverOf, driverWords, firmwareKnown, type AudioFound, type FirmwareKnown, type DevicePage, type Driver, type Found } from '../../core';
 import { devices } from '../devices.svelte';
 
 /** A port as a face shows it: what it is to the device, its label, which ways it goes. */
@@ -59,7 +59,7 @@ export function deviceAtAGlance(page: DevicePage | undefined, found: { readonly 
   const audio = found.audio ?? (page ? devices.audioFor(page) : undefined);
   const driver = page ? driverOf(page.driver) : (midi ?? audio)?.driver;
   // this computer is always here: the app runs on it (decision 150)
-  const host = !!page && isHost(page.name);
+  const host = !!driver?.host;
   const online = host || !!midi || !!audio;
   const ports: PortChip[] = midi
     ? [
