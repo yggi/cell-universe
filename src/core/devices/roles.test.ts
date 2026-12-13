@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DRIVERS, driverOf } from './index';
-import { flowControls } from './flows';
+import { flowControls, RECORDS_INTO_LIBRARY } from './flows';
 import { anchorsOf } from './jacks';
 import { driverRoles, rolesOf, type Role } from './roles';
 
@@ -70,7 +70,8 @@ describe("a device's roles (decision 102)", () => {
 });
 
 describe("a driver's flows (decision 142)", () => {
-  const flowing = DRIVERS.filter((d) => d.mix || d.effects || d.recorder);
+  // a vendor's recorder, onto its medium; this computer's into the library is no vendor's (decision 167)
+  const flowing = DRIVERS.filter((d) => d.mix || d.effects || (d.recorder && d.recorder.onto !== RECORDS_INTO_LIBRARY));
 
   it('are declared by the drivers read for them, each naming its page', () => {
     expect(flowing.map((d) => d.id).sort()).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6max']);

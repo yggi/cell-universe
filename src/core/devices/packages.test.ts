@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DRIVER_PACKAGES, DRIVERS } from './packages';
-import { flowControls } from './flows';
+import { flowControls, RECORDS_INTO_LIBRARY } from './flows';
 import { streamKey } from './jacks';
 import { modelOf } from './model';
 import type { Driver } from './driver';
@@ -49,7 +49,8 @@ describe('every driver of a package (decision 144)', () => {
     ];
     expect(named.filter((k) => !keys.has(k))).toEqual([]);
     expect(flowControls(d).filter((c) => !c.named)).toEqual([]);
-    if (d.recorder) expect(d.jacks?.some((j) => j.id === d.recorder!.onto)).toBe(true);
+    // a recorder onto one of its jacks' media, or into the library (decision 167)
+    if (d.recorder && d.recorder.onto !== RECORDS_INTO_LIBRARY) expect(d.jacks?.some((j) => j.id === d.recorder!.onto)).toBe(true);
   });
 
   it.each(drivers)('%s brings a model that is made, on ports of its own, or none', (_, d) => {

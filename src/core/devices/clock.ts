@@ -23,6 +23,8 @@ export interface DeviceClock {
   readonly pulses?: readonly { readonly jack: string; readonly rate: PulseRate; readonly seen: string }[];
   /** Whether it follows Start and Stop, where its source says. */
   readonly runs?: { readonly follows: boolean; readonly seen: string };
+  /** A run of its own it leads, started, stopped and continued from its page (decision 167): this computer's (decision 095). */
+  readonly leads?: { readonly seen: string };
 }
 
 /** A value of a device's parameter: as known in its state, else as it leaves the factory (assumed), else unknown. */

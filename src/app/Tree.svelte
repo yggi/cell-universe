@@ -11,7 +11,7 @@
   // bundle or the composer's slots. Each row reads as decision 096 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
   // setup expects them, then warned; a recording or a score heard from its row; a setup's devices counted, the loaded one marked.
   import { driverOf, isOwnInterface, slotted, VIEWS_FOLDER, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
-  import { HOST_PAGE, isHostPage } from './host-page';
+  import { HOST_PAGE } from './host-page';
   import CrateIcon from './CrateIcon.svelte';
   import TreeEntry from '../ui/TreeEntry.svelte';
   import Chip from '../ui/Chip.svelte';
@@ -154,7 +154,7 @@
         const under = (a: (typeof own)[number], at: string) =>
           a.id === 'general'
             ? [...kids(held, `${at}/on`), ...kids(forIt, `${at}/for`)]
-            : a.id === 'audio' && isHostPage(p)
+            : a.id === 'audio' && p.kind === 'device' && driverOf((p as DevicePage).driver)?.unclaimed?.audio
               ? kids(devices.interfacePages().sort(byTitle), `${at}/interfaces`)
               : [];
         const nodes = own.slice(1).map((a): Node => {

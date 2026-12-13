@@ -8,6 +8,7 @@
 import type { Driver } from '../devices/driver';
 import { modeOf, type Anchor } from '../devices/jacks';
 import { programsOf } from '../devices/programs';
+import { RECORDS_INTO_LIBRARY } from '../devices/flows';
 import { partOfParameter, recalledBy, type ParameterState } from '../devices/state';
 import { isHost, type SetupPage } from '../format/library';
 import type { Node, Wire } from './setup';
@@ -104,9 +105,9 @@ export function insideOf(node: Node): Passage[] {
     const to = e.to.filter(has);
     if (from.length || to.length) out.push({ kind: 'effect', label: e.label, from, to, voices: 0, seen: e.seen });
   }
-  if (d?.recorder) {
+  if (d?.recorder && d.recorder.onto !== RECORDS_INTO_LIBRARY) {
     const onto = node.anchors.filter((a) => a.jack.id === d.recorder!.onto).map((a) => a.key);
-    out.push({ kind: 'record', label: `rec ${d.recorder.tracks}`, from: [], to: onto, voices: 0, seen: d.recorder.seen });
+    out.push({ kind: 'record', label: d.recorder.tracks ? `rec ${d.recorder.tracks}` : 'rec', from: [], to: onto, voices: 0, seen: d.recorder.seen });
   }
   return out;
 }

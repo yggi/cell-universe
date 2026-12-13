@@ -43,6 +43,7 @@ The owner asked for it to be the first device, a regular one as far as it can be
 
 ## Consequences
 
-- Built first: 1, 2 and 3; the e2e that kept the Scarlett from the devices' view keep it from the computer's Edit › Audio (`tools/home`, `setups`, `soundcheck`, `mcp/setups-e2e`); `tools/clock` finds it first of Known, `tools/generic` no port left among its own.
-- Next, each a pull request: the layers of 4 in place of `isHostPage`, Manage › Device made every driver's; Edit › MIDI's Patchbay and Ports; Manage › Engines and Library; its own page (5) and `format.md` saying what a `local` page means.
+- Built first: 1, 2 and 3; the e2e that kept the Scarlett from the devices' view keep it from the computer's Edit › Audio (`tools/home`, `setups`, `soundcheck`, `device-probe`, `mcp/setups-e2e`); `tools/clock` finds it first of Known, `tools/generic` no port left among its own.
+- Built second, `isHostPage` gone: its layers give `unclaimed` (its interfaces and ports), `output`, `clock.leads`, a `recorder` into the library (`RECORDS_INTO_LIBRARY`, `Recorder.tracks` optional) and the `keys` tool (a block viewing it); each sub-page's `when` reads those facts, History a driver's `read` or a kept snapshot, the probe a device found on a port (`foundByPorts`), the play widget over the Overview none where keys stand alone, the computer's voices where it renders here (`rendersHere`); Manage › Device one view for every driver, its capabilities each with what this browser lacks, the browser's APIs where the driver is the browser, Delete where the library keeps the page (`isKept`); its roles add an interface (its own interfaces) and a recorder.
+- Next, each a pull request: Edit › MIDI's Patchbay and Ports; Manage › Engines and Library; its own page (5) and `format.md` saying what a `local` page means.
 - The plan, with pictures of the pages before: the project's `computer-device/plan.md`.

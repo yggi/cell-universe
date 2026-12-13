@@ -5,7 +5,6 @@
   // and its templates are MIDI's sections of their own (`MidiPage.svelte`). With no setup loaded it says so and offers to make one of what is
   // plugged in, or to run the app on one.
   import { driverOf, type DevicePage, type Route, type RouteChannels, type SetupPage } from '../../core';
-  import { isHostPage } from '../host-page';
   import OutputPicker from '../OutputPicker.svelte';
   import HostInterfaces from './HostInterfaces.svelte';
   import HostPorts from './HostPorts.svelte';
@@ -57,16 +56,16 @@
 </script>
 
 <div class="jacks-page">
-  {#if signal === 'audio' && isHostPage(page)}
-    <!-- this computer's output (decision 150): what the audio tab chooses, and who chooses it -->
+  {#if signal === 'audio' && driver?.output}
+    <!-- its output, chosen here (decisions 150 and 167): what the audio tab chooses, and who chooses it -->
     <Section title="Its output" level={3}>
       <OutputPicker />
       <OutputRouting />
     </Section>
-    <HostInterfaces />
-  {:else if signal === 'midi' && isHostPage(page)}
-    <HostPorts />
   {/if}
+  <!-- the interfaces and ports no other driver claims, its own (decision 167) -->
+  {#if signal === 'audio' && driver?.unclaimed?.audio}<HostInterfaces />{/if}
+  {#if signal === 'midi' && driver?.unclaimed?.midi}<HostPorts />{/if}
   <Section title={signal === 'midi' ? 'Its MIDI jacks' : 'Its audio jacks'} level={3}>
     {#if jacks.length}
       <div class="jacks">

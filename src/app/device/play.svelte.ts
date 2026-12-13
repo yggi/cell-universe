@@ -2,7 +2,7 @@
 // group of pads), the same lines as a patch loaded into it (MIDI open, the device plugged in, notes allowed), each with its
 // fix, and once they hold, keys on that voice's channel. Its voices are its remote control's (decision 068), the passed
 // MIDI tracks (a Circuit Tracks' MIDI 1 and 2) played as a synth is, said to sound only on what they pass to; drums as their pads.
-import { driverOf, FIX_ALLOW, FIX_CONNECT, INSTRUMENTS, loadableReadiness, voicesOf, type DevicePage } from '../../core';
+import { driverOf, rendersHere, FIX_ALLOW, FIX_CONNECT, INSTRUMENTS, loadableReadiness, voicesOf, type DevicePage } from '../../core';
 import type { Playable } from '../contrib/types';
 import { deviceProbe } from '../device-probe.svelte';
 import { devices } from '../devices.svelte';
@@ -10,7 +10,6 @@ import { channelsSet } from '../drivers/channels';
 import { drums } from '../drivers/drums.svelte';
 import { verdictFor } from '../impacts.svelte';
 import { voiceTargets } from '../device-targets';
-import { isHostPage } from '../host-page';
 import { hostPlayable } from './host-play.svelte';
 
 /** The voice chosen on each device's page this visit, by its id. */
@@ -20,7 +19,8 @@ const allowed = $state<Record<string, true>>({});
 
 /** A device's page played, where it is an instrument with a voice; none otherwise. */
 export function devicePlayable(page: DevicePage): Playable | undefined {
-  if (isHostPage(page)) return hostPlayable(page);
+  // a device that renders its voices here plays them (decision 155): this computer's engines, or a device's voices
+  if (rendersHere(driverOf(page.driver))) return hostPlayable(page);
   // an instrument, or a device of light: playing it is how it is seen (decision 164)
   if (!deviceProbe.roles(page).some((r) => INSTRUMENTS.includes(r.role) || r.role === 'visual')) return undefined;
   const control = driverOf(page.driver)?.remoteControl;

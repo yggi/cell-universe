@@ -45,13 +45,20 @@ export interface EffectPassage {
   readonly seen: string;
 }
 
-/** What a device records onboard: onto which jack's medium, how many tracks at once, in what files, where read. */
+/**
+ * What a device records: onto which jack's medium, how many tracks at once, in what files, where read; or into the
+ * library itself (`RECORDS_INTO_LIBRARY`, this computer's takes, decision 167), each take a recording.
+ */
 export interface Recorder {
   readonly onto: string;
-  readonly tracks: number;
+  /** How many tracks at once; none where it is as many as its inputs give (this computer's). */
+  readonly tracks?: number;
   readonly format: string;
   readonly seen: string;
 }
+
+/** A recorder's `onto` that is no jack: its takes kept in the library as recordings (decision 167). */
+export const RECORDS_INTO_LIBRARY = 'library';
 
 /** The control a reference names on a driver, on its parts' default channels; none where its driver names no such control. */
 export const controlOf = (d: Driver, ref: ControlRef) => controlsOn(d, channelsFor(d)).find((c) => c.part === ref.part && c.name === ref.name);
