@@ -2,8 +2,21 @@
   // A Circuit Tracks patch kept as a page (decision 045): what it is (its name and category as edited, its genre and size
   // beside them, CIRCUIT-HACKS-RC, read; the head says the rest), which synth of a Circuit Tracks plugged in plays it (loaded by the page's actions), and edited. Its edits are a draft of this
   // visit until saved as a page of its own beside it (decision 019); while a synth plays it, they are sent there live too.
-  import { CATEGORIES, changedFields, fieldValue, readPatchSysex, renamedPatch, withCategory, withField, patchPageFiles, type ItemPage, type PatchField } from '../../../core';
+  import {
+    CATEGORIES,
+    changedFields,
+    sketchOf,
+    fieldValue,
+    readPatchSysex,
+    renamedPatch,
+    withCategory,
+    withField,
+    patchPageFiles,
+    type ItemPage,
+    type PatchField,
+  } from '../../../core';
   import { sha256 } from '../../../web/codec';
+  import PatchIcon from '../../../ui/PatchIcon.svelte';
   import Icon from '../../Icon.svelte';
   import { dialogs } from '../../dialogs.svelte';
   import { opened } from '../../opened.svelte';
@@ -12,6 +25,7 @@
   import { keep } from '../../changes.svelte';
   import PatchEditor from './PatchEditor.svelte';
   import { drafts, memory, onlineCircuits } from './memory.svelte';
+  import { categoryHue, sketchWords } from './sketches.svelte';
 
   let { page }: { page: ItemPage } = $props();
 
@@ -20,6 +34,7 @@
   const body = $derived(drafts.of(page.name) ?? original);
   const edited = $derived(!!drafts.of(page.name));
   const name = $derived(body ? String.fromCharCode(...body.subarray(0, 16)).replace(/[\0\s]+$/, '') : '');
+  const sketch = $derived(body ? sketchOf(body) : null);
   const circuits = $derived(onlineCircuits());
   /** The synths playing this page now: loaded from it, and not changed since but by this page. */
   const playing = $derived(circuits.flatMap((d) => ([0, 1] as const).filter((n) => memory.of(d).synths[n].item === page.name).map((synth) => ({ device: d, synth }))));
@@ -73,6 +88,7 @@
     {/if}
 
     <div class="meta">
+      {#if sketch}<PatchIcon {sketch} hue={categoryHue(sketch.category)} width={60} height={36} title={sketchWords(sketch)} />{/if}
       <label>
         <span class="label">Name</span>
         <input type="text" maxlength="16" value={name} onchange={(e) => draft(renamedPatch(body, e.currentTarget.value))} />
