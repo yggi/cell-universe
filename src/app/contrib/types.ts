@@ -122,11 +122,37 @@ export interface Block<T extends SubjectType = SubjectType> {
    * (and the device is there, where the tool needs it), its words, group and roles the driver's where `do` gives none.
    */
   readonly tool?: string;
-  /** Shown in a subject's card too (a device on the devices view), told it is compact. */
-  readonly compact?: boolean;
   readonly component?: Component<any>;
-  readonly props?: (s: SubjectOf<T>, compact: boolean) => Record<string, unknown>;
+  readonly props?: (s: SubjectOf<T>) => Record<string, unknown>;
   readonly text?: string | ((s: SubjectOf<T>) => string);
+}
+
+/** One thing a subject says at a glance (decision 158): a cell of its card, and on its line where `brief`. */
+export interface GlanceCell {
+  readonly label: string;
+  readonly value: string;
+  /** A line under the value: where it came from, how it stands. */
+  readonly says?: string;
+  readonly href?: string;
+  /** It wants a look, or is wrong. */
+  readonly tone?: 'look' | 'warn';
+  /** Said on its line too, while folded. */
+  readonly brief?: boolean;
+}
+
+/**
+ * What a subject says at a glance (decision 158), declared as its blocks are (decision 037): a device's line and its card
+ * on the devices view take these in place of its blocks drawn small. One that `replaces` another stands in for it (a
+ * driver's synths for the generic slots).
+ */
+export interface Glance<T extends SubjectType = SubjectType> {
+  readonly id: string;
+  readonly on: T;
+  readonly when?: (s: SubjectOf<T>) => boolean;
+  /** Lower first. */
+  readonly order?: number;
+  readonly replaces?: string;
+  readonly cells: (s: SubjectOf<T>) => readonly GlanceCell[];
 }
 
 /**
@@ -183,6 +209,7 @@ export type AnyAction = { [T in SubjectType]: Action<T> }[SubjectType];
 export type AnySection = { [T in SubjectType]: Section<T> }[SubjectType];
 export type AnyBlock = { [T in SubjectType]: Block<T> }[SubjectType];
 export type AnyTake = { [T in SubjectType]: Take<T> }[SubjectType];
+export type AnyGlance = { [T in SubjectType]: Glance<T> }[SubjectType];
 
 /** What one provider offers. */
 export interface Provider {
@@ -191,6 +218,8 @@ export interface Provider {
   readonly sections?: readonly AnySection[];
   readonly columns?: readonly Column[];
   readonly blocks?: readonly AnyBlock[];
+  /** What a subject says at a glance (decision 158). */
+  readonly glances?: readonly AnyGlance[];
   readonly takes?: readonly AnyTake[];
   readonly screens?: readonly Screen[];
   /** Settings, each shown in its group of the Settings view (decision 050). */
@@ -382,6 +411,7 @@ export const action = <T extends SubjectType>(a: Action<T>): AnyAction => a as u
 export const section = <T extends SubjectType>(s: Section<T>): AnySection => s as unknown as AnySection;
 export const block = <T extends SubjectType>(b: Block<T>): AnyBlock => b as unknown as AnyBlock;
 export const take = <T extends SubjectType>(t: Take<T>): AnyTake => t as unknown as AnyTake;
+export const glance = <T extends SubjectType>(g: Glance<T>): AnyGlance => g as unknown as AnyGlance;
 
 /** A column of a table of pages, and a field a query can name (decision 035): its value for a page, how it is shown. */
 export interface Column {

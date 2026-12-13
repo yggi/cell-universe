@@ -137,7 +137,7 @@ try {
   step('the devices view: the L6max and the Circuit Tracks found, both added');
   await page.goto(`http://localhost:${port}/#/devices`);
   for (const name of ['Circuit Tracks', 'L6max']) {
-    const card = page.locator('section.card.fresh').filter({ hasText: name }).first();
+    const card = page.locator('article.cell-ui-fold.fresh').filter({ hasText: name }).first();
     await card.waitFor({ timeout: 30000 });
     await card.getByRole('button', { name: /^Add/ }).first().click();
     await page.waitForTimeout(1000);

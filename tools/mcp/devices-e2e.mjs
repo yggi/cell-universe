@@ -98,7 +98,7 @@ try {
     .first()
     .waitFor({ timeout: 30000 });
   // its card's Add waited for while the devices are found (cell-universe#134), unless its page is there already
-  const add = page.locator('section.card.fresh', { hasText: 'EP-133' }).getByRole('button', { name: /^Add/ });
+  const add = page.locator('article.cell-ui-fold.fresh', { hasText: 'EP-133' }).getByRole('button', { name: /^Add/ });
   const added = () => page.evaluate(() => [...document.querySelectorAll('a[href*="#/devices/"]')].some((a) => /ep-133/i.test(a.getAttribute('href'))));
   const ready = await waitFor(async () => ((await added()) ? 'added' : (await add.isEnabled().catch(() => false)) ? 'add' : undefined), 'EP-133 card to add, or its page', 10000);
   if (ready === 'add') await add.click();

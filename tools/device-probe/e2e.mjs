@@ -127,7 +127,7 @@ try {
   step('the devices view: the synth, the pedal and the Scarlett added');
   await page.goto(`http://localhost:${port}/#/devices`);
   for (const name of ['Probe Synth', 'FX Pedal', 'Scarlett 2i2 USB']) {
-    const card = page.locator('section.card.fresh').filter({ hasText: name }).first();
+    const card = page.locator('article.cell-ui-fold.fresh').filter({ hasText: name }).first();
     await card.waitFor({ timeout: 30000 });
     await card.getByRole('button', { name: /^Add/ }).first().click();
     await page.waitForTimeout(800);
@@ -142,14 +142,27 @@ try {
   await page.getByLabel('CCs from').fill('70');
   await page.getByLabel('CCs to').fill('75');
   const dialog = page.locator('dialog.dialog');
+  // its steps (decision 158): Probe while none ran, "Probe again" once it did
+  const probeButton = () => page.getByRole('group', { name: 'Its steps' }).getByRole('button', { name: /^Probe( again)?$/ });
+  // what it found, each tier a line opened into what it said
+  const said = async () => {
+    const closed = page.locator('section[aria-label="What it found"] button.toggle[aria-expanded="false"]');
+    while (await closed.count()) await closed.first().click();
+    return page.locator('ul.says li').allInnerTexts();
+  };
+  // its plan, opened to change it
+  const plan = async () => {
+    const t = page.locator('article[aria-label="Its plan"] button.toggle');
+    if ((await t.getAttribute('aria-expanded')) === 'false') await t.click();
+  };
   const probe = async () => {
-    await page.getByRole('button', { name: 'Probe', exact: true }).click();
+    await probeButton().click();
     await dialog.getByText(/Anything not saved on it is lost/).waitFor({ timeout: 5000 });
     await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
     await page.getByText('What it found').waitFor({ timeout: 120000 });
     await page.waitForFunction(() => !document.body.innerText.includes(' of 3') || document.querySelector('button.primary'), null, { timeout: 120000 });
-    await page.getByRole('button', { name: 'Probe', exact: true }).waitFor({ timeout: 120000 });
-    return page.locator('ul.says li').allInnerTexts();
+    await probeButton().and(page.locator(':not([disabled])')).waitFor({ timeout: 120000 });
+    return said();
   };
   const says = await probe();
   const has = (lines, re, what) =>
@@ -183,6 +196,8 @@ try {
   await shot(page, '1-synth');
 
   step('captured, what it changes shown first, kept on a page beside the device; CC 74 broken; verify warns');
+  await page.locator('article[aria-label="Its profile page"] button.toggle').click();
+  await page.getByRole('table', { name: /What a capture changes/ }).waitFor({ timeout: 5000 });
   const delta = await page
     .getByRole('table', { name: /What a capture changes/ })
     .locator('tr')
@@ -192,7 +207,7 @@ try {
     `what a capture changes (decision 111):\n${delta.join('\n')}`,
   );
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
-  await page.getByRole('button', { name: 'Captured' }).waitFor({ timeout: 5000 });
+  await page.getByText('captured as its profile').waitFor({ timeout: 5000 });
   const profile = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
     for await (const [, h] of dir.entries())
@@ -211,23 +226,29 @@ try {
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
   await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
   await page.waitForFunction(() => document.body.innerText.includes('no longer change'), null, { timeout: 60000 });
-  const verified = await page.locator('ul.says li').allInnerTexts();
+  const verified = await said();
   has(verified, /^CC 74 no longer changes its sound\.$/, 'verify: CC 74 broken');
   has(verified, /^Probe Synth is heard where it was\.$/, 'verify: heard where it was');
   await shot(page, '2-verified');
 
   step('the CC sweep alone, on channel 3: no inquiry, no program change, its findings in Interplay alone (decision 139)');
   await page.evaluate(() => (window.__synth.broken = false));
+  await plan();
   const parts = page.getByRole('group', { name: 'Its parts' });
-  for (const name of ['Who it is', 'Where it is heard', 'Programs']) await parts.getByLabel(name).uncheck();
+  // a part is a chip pressed or not (decision 158)
+  const part = async (name, on) => {
+    const chip = parts.getByRole('button', { name: new RegExp(`^${name}`) });
+    if (((await chip.getAttribute('aria-pressed')) === 'true') !== on) await chip.click();
+  };
+  for (const name of ['Who it is', 'Where it is heard', 'Programs']) await part(name, false);
   await page.getByLabel('Channel', { exact: true }).fill('3');
   await page.getByLabel('CCs from').fill('70');
   await page.getByLabel('CCs to').fill('75');
   const before = await page.evaluate(() => window.__sent.length);
-  await page.getByRole('button', { name: 'Probe', exact: true }).click();
+  await probeButton().click();
   await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
   await page.waitForFunction((n) => window.__sent.length >= n + 12, before, { timeout: 60000 });
-  await page.getByRole('button', { name: 'Probe', exact: true }).waitFor({ timeout: 120000 });
+  await probeButton().and(page.locator(':not([disabled])')).waitFor({ timeout: 120000 });
   const alone = await page.evaluate((n) => window.__sent.slice(n).filter((b) => b[0] === 'synth-out'), before);
   expect(!alone.some((b) => b[1] === 0xf0), 'no inquiry sent');
   expect(!alone.some((b) => (b[1] & 0xf0) === 0xc0), 'no program change sent');
@@ -235,15 +256,19 @@ try {
     alone.every((b) => b[1] === 0xb2 || (b[1] & 0xf0) === 0x90 || (b[1] & 0xf0) === 0x80),
     `only CCs and notes on channel 3: ${alone.map((b) => b[1].toString(16)).join(',')}`,
   );
-  const tiers = await page.locator('h3.label').allInnerTexts();
+  const tiers = (await page.locator('section[aria-label="What it found"] article .t').allInnerTexts()).filter((t) => t !== 'Latency');
   expect(tiers.length === 1 && /^interplay/i.test(tiers[0]), `its findings in Interplay alone: ${tiers.join(' | ')}`);
-  has(await page.locator('ul.says li').allInnerTexts(), /^1 of 6 CCs change its sound: CC 74\.$/, 'CC 74 alone changes it');
+  has(await said(), /^1 of 6 CCs change its sound: CC 74\.$/, 'CC 74 alone changes it');
+  await plan();
   await page.getByLabel('Channel', { exact: true }).fill('1');
-  for (const name of ['Who it is', 'Where it is heard', 'Programs']) await parts.getByLabel(name).check();
+  for (const name of ['Who it is', 'Where it is heard', 'Programs']) await part(name, true);
 
   step('the pedal: an effect played through by a tone from the computer, 0 programs, CC 7 alone');
   await page.goto(`http://localhost:${port}/#/probe`);
-  await page.getByRole('link', { name: 'FX Pedal' }).click();
+  const pedal = await page.getByRole('link', { name: 'FX Pedal' }).getAttribute('href');
+  // its role said on its page's Overview (decision 158)
+  await page.goto(`http://localhost:${port}/${pedal.replace('#/probe/', '#/devices/')}`);
+  await page.getByRole('button', { name: 'Say its roles' }).click();
   await page.getByRole('group', { name: 'Its roles' }).getByLabel('Effect').check();
   // the person's word on its page, `roles:` (decision 102)
   await page.waitForFunction(
@@ -259,6 +284,8 @@ try {
     { timeout: 10000 },
   );
   expect(true, 'its role said on its page: roles: [effect]');
+  await page.goto(`http://localhost:${port}/${pedal}`);
+  await plan();
   await page.getByLabel('Probe as').selectOption('effect');
   await page.getByLabel('Played through by').selectOption({ label: "A tone from this computer's output" });
   await page.getByLabel('Programs', { exact: true }).fill('0');

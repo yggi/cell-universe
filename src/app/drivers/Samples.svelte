@@ -12,7 +12,7 @@
   import { notify } from '../notify.svelte';
   import { session } from '../session.svelte';
 
-  let { page, compact = false }: { page: DevicePage; compact?: boolean } = $props();
+  let { page }: { page: DevicePage } = $props();
   const store = $derived(driverOf(page.driver)?.samples);
   const holding = $derived(devices.holdingOf(page));
   const items = $derived(session.pages.filter(isItem));
@@ -50,14 +50,14 @@
       <Meter thin progress value={pct / 100} label="Pulled" text="{pct} %" />
       {#if pull.progress?.current}<p class="soft small num">{pull.progress.current}</p>{/if}
     </div>
-  {:else if found && !compact}
+  {:else if found}
     <p class="soft small">
       Pull samples takes what the library lacks; a slot already kept is not read again. About a minute per 4 MB.
       {#if store?.audition}A slot’s ▶ plays it on the device’s own speaker.{/if}
     </p>
   {/if}
 
-  {#if sounds.length && !compact}
+  {#if sounds.length}
     <ol class="slots cell-ui-grid cell-ui-pane" style:--lay-min="13rem">
       {#each sounds as s (s.slot)}
         {@const item = s.item ? items.find((i) => i.hash === s.item) : undefined}

@@ -10,6 +10,8 @@ export interface ToolLink {
   readonly label: string;
   readonly icon?: Activity['icon'];
   readonly href: string;
+  /** Its tier (decision 156): when it is safe to use. */
+  readonly group: Activity['group'];
 }
 
 /** Its page's tools, in their groups' order: Use first. */
@@ -17,7 +19,7 @@ export function toolLinks(page: DevicePage): ToolLink[] {
   const s = { type: 'page' as const, page };
   return activitiesHere(s)
     .filter((a) => a.block)
-    .map((a) => ({ id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), href: tierHref(page, addressOf(s, a)) }));
+    .map((a) => ({ id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), href: tierHref(page, addressOf(s, a)), group: a.group }));
 }
 
 /** Where each tool its driver declares is, by the tool's id: what a part of its look opens. */

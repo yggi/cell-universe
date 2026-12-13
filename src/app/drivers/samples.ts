@@ -5,7 +5,7 @@
 import { DRIVERS, driverOf, isItem, isWav, slug, type Driver, type LibraryPage, type SampleStore } from '../../core';
 import { renditionOf } from '../../web/renditions';
 import { download } from '../files';
-import { action, block, type AnyAction, type Provider } from '../contrib/types';
+import { action, block, glance, type AnyAction, type Provider } from '../contrib/types';
 import { devices } from '../devices.svelte';
 import { hearAs } from '../hear';
 import { notify } from '../notify.svelte';
@@ -42,6 +42,22 @@ const forEachSampler = (make: (d: Driver & { readonly sampleRate: number }) => A
 
 export const samplers: Provider = {
   id: 'samplers',
+  // how many it holds and how many the library keeps, at a glance (decision 158)
+  glances: [
+    glance({
+      id: 'samples-held',
+      on: 'page',
+      when: (s) => pulled(s.page),
+      replaces: 'slots',
+      order: 20,
+      cells: (s) => {
+        const sounds = s.page.kind === 'device' ? (devices.holdingOf(s.page)?.placements ?? []) : [];
+        const hashes = new Set(session.pages.filter(isItem).map((i) => i.hash));
+        const kept = sounds.filter((p) => p.item && hashes.has(p.item)).length;
+        return [{ label: 'Samples', value: sounds.length ? `${sounds.length} sounds` : '—', says: sounds.length ? `${kept} in the library` : 'never pulled' }];
+      },
+    }),
+  ],
   blocks: [
     block({
       id: 'samples-held',
@@ -50,9 +66,8 @@ export const samplers: Provider = {
       when: (s) => pulled(s.page),
       replaces: 'slots',
       order: 20,
-      compact: true,
       component: Samples,
-      props: (s, compact) => ({ page: s.page, compact }),
+      props: (s) => ({ page: s.page }),
     }),
     block({ id: 'sample-routes', side: 'on', on: 'page', order: 25, when: (s) => !!storeOf(s.page), text: (s) => routes(s.page) }),
   ],

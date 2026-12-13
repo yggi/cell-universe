@@ -108,7 +108,7 @@ try {
 
   step('the devices view: the L6max once, the NTS-1 by its second port, and the stranger as a MIDI device; no port left over');
   await page.goto(`http://localhost:${port}/#/devices`);
-  const card = (what) => page.locator('section.card', { hasText: what });
+  const card = (what) => page.locator('article.cell-ui-fold', { hasText: what });
   await card('NTS-1').first().waitFor({ timeout: 30000 });
   expect((await card('LiveTrak L6max').count()) === 1, 'the L6max found once');
   expect((await card('L6max').getByText('L6max #2').count()) === 1, 'the L6max speaking by its second port');
@@ -265,7 +265,7 @@ try {
   step('reloaded on the devices view, then the MIDI tab: each device once, no view failing');
   await page.goto(`http://localhost:${port}/#/devices`);
   await page.reload();
-  await page.getByRole('heading', { name: 'In the library' }).first().waitFor({ timeout: 30000 });
+  await page.getByRole('heading', { name: 'Known' }).first().waitFor({ timeout: 30000 });
   expect((await page.getByText(/This view failed/).count()) === 0, 'the devices view drawn');
   await page.getByRole('button', { name: /MIDI/ }).first().click();
   await page.waitForTimeout(1000);

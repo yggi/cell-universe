@@ -58,7 +58,7 @@ import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
 import { dialogs } from './dialogs.svelte';
 import { playback } from './playback.svelte';
-import { keepJson, keptJson } from './kept';
+import { keepJson, keptJson, keptRecord } from './kept';
 
 /** What a device holds, as its driver read it: the facts it says of itself and its slots, when, and whether it is kept. */
 export interface Holding {
@@ -121,10 +121,44 @@ class Devices {
     this.error = '';
     this.midi = midi;
     this.scan();
+    // what is here as the tab goes is last seen then
+    addEventListener('pagehide', () => this.#saw(this.pages().filter((p) => !!this.foundFor(p))));
   }
 
   scan(): void {
+    const was = this.pages().filter((p) => !!this.foundFor(p));
     this.#discovered = this.midi ? discover(this.midi.ports()) : [];
+    this.#saw([...was, ...this.pages().filter((p) => !!this.foundFor(p))]);
+  }
+
+  /** When each device page was last seen on its ports here (decision 158), kept in this browser: its Offline line says it. */
+  #seen = $state<Record<string, string>>(keptRecord('device-seen') as Record<string, string>);
+  #saw(pages: readonly DevicePage[]): void {
+    if (!pages.length) return;
+    const at = new Date().toISOString();
+    this.#seen = { ...this.#seen, ...Object.fromEntries(pages.map((p) => [p.name, at])) };
+    keepJson('device-seen', this.#seen);
+  }
+  /** When a device was last seen here, if ever. */
+  seen(page: DevicePage): string | undefined {
+    return this.#seen[page.name];
+  }
+
+  /** Ports the person said are not theirs (decision 158), by name, kept in this browser: not offered as new again. */
+  #ignored = $state<readonly string[]>(((v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []))(keptJson('device-ignored')));
+  /** The name a device found and not added goes by: its MIDI port's, else its audio's. */
+  #nameOf = (found: { readonly midi?: Found | undefined; readonly audio?: AudioFound | undefined }): string => (found.midi ?? found.audio)?.name ?? '';
+  ignored(found: { readonly midi?: Found | undefined; readonly audio?: AudioFound | undefined }): boolean {
+    return this.#ignored.includes(this.#nameOf(found));
+  }
+  /** Not mine: never offered again; `undefined` offers every one again. */
+  ignore(found: { readonly midi?: Found | undefined; readonly audio?: AudioFound | undefined } | undefined): void {
+    this.#ignored = found ? [...new Set([...this.#ignored, this.#nameOf(found)])] : [];
+    keepJson('device-ignored', this.#ignored.length ? this.#ignored : undefined);
+  }
+  /** How many ports are said not to be the person's. */
+  get ignoredCount(): number {
+    return this.#ignored.length;
   }
 
   /** Lists the audio interfaces, and from then on follows them as they come and go. */

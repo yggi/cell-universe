@@ -1,7 +1,9 @@
 // What a page shows in the centre by what it is (decision 037): a recording's editor, a score, a trace, a crate's members,
 // a bundle's slots, a snapshot, a kept PDF read; a device's state, what is on it unless its driver shows it, what is for it, its remote control while it is
 // online, its named controls. A driver adds its own (`src/app/drivers/`).
-import { driverOf, isItem, isMultitrack, isSnapshot, isWav, type ItemPage } from '../../core';
+import { driverOf, isItem, isMultitrack, isSnapshot, isWav, type ItemPage, type SetupPage } from '../../core';
+import { pageHref } from '../route.svelte';
+import { now, session } from '../session.svelte';
 import Documents from '../blocks/Documents.svelte';
 import ForIt from '../blocks/ForIt.svelte';
 import Placements from '../blocks/Placements.svelte';
@@ -19,12 +21,47 @@ import RemoteControl from '../drivers/RemoteControl.svelte';
 import { opened } from '../opened.svelte';
 import ScoreView from '../ScoreView.svelte';
 import TraceView from '../TraceView.svelte';
-import { block, type Provider } from './types';
+import { block, glance, type GlanceCell, type Provider } from './types';
 
 const page = (s: { page: unknown }) => ({ page: s.page });
 
+/** A time as the person reads it: today's by its hour, another day's by its date. */
+const when = (iso: string): string => (iso.slice(0, 10) === now().slice(0, 10) ? iso.slice(11, 16) : iso.slice(0, 10));
+
 export const bodies: Provider = {
   id: 'bodies',
+  // what any device says at a glance (decision 158): what it holds, slot by slot, and the setups it is in
+  glances: [
+    glance({
+      id: 'slots',
+      on: 'page',
+      order: 20,
+      when: (s) => s.page.kind === 'device' && !!devices.holdingOf(s.page)?.placements.length,
+      cells: (s) => {
+        const held = s.page.kind === 'device' ? devices.holdingOf(s.page) : null;
+        return held ? [{ label: 'On it', value: `${held.placements.length} slots`, says: `as ${held.saved ? 'read' : 'held'} ${when(held.at)}` }] : [];
+      },
+    }),
+    glance({
+      id: 'setups',
+      on: 'page',
+      order: 80,
+      when: (s) => s.page.kind === 'device',
+      cells: (s): GlanceCell[] => {
+        const mine = session.pages.filter((p): p is SetupPage => p.kind === 'setup' && (p as SetupPage).devices.includes(s.page.name));
+        const first = mine[0];
+        if (!first) return [{ label: 'Used in', value: 'no setup', says: 'not in a saved setup' }];
+        return [
+          {
+            label: 'Used in',
+            value: first.title,
+            href: pageHref(first),
+            says: mine.length > 1 ? `and ${mine.length - 1} more` : `${first.routes.filter((r) => r.from === s.page.name || r.to === s.page.name).length} routes`,
+          },
+        ];
+      },
+    }),
+  ],
   blocks: [
     block({ id: 'recording', on: 'page', order: 10, when: (s) => isItem(s.page) && s.page.kind === 'recording' && isWav(s.page), component: RecordingBlock, props: page }),
     block({
@@ -64,21 +101,19 @@ export const bodies: Provider = {
       props: page,
     }),
     block({ id: 'snapshot', on: 'page', order: 10, when: (s) => isSnapshot(s.page), component: SnapshotBlock, props: page }),
-    block({ id: 'device', on: 'page', order: 0, compact: true, when: (s) => s.page.kind === 'device', component: DevicePanel, props: (s, compact) => ({ page: s.page, compact }) }),
+    block({ id: 'device', on: 'page', order: 0, when: (s) => s.page.kind === 'device', component: DevicePanel, props: (s) => ({ page: s.page }) }),
     block({
       id: 'slots',
       side: 'on',
       on: 'page',
       order: 20,
-      compact: true,
       when: (s) => s.page.kind === 'device' && !!devices.holdingOf(s.page)?.placements.length,
       component: Placements,
-      props: (s, compact) => {
+      props: (s) => {
         const held = s.page.kind === 'device' ? devices.holdingOf(s.page) : null;
         return {
           placements: held?.placements ?? [],
-          compact,
-          title: compact ? undefined : `On it${held ? `, as ${held.saved ? 'read' : 'held'} ${held.at.slice(0, 16).replace('T', ' ')}` : ''}`,
+          title: `On it${held ? `, as ${held.saved ? 'read' : 'held'} ${held.at.slice(0, 16).replace('T', ' ')}` : ''}`,
         };
       },
     }),
