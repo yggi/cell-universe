@@ -21,6 +21,8 @@ export * from './releases';
 export * from './firmware';
 export * from './layers';
 export * from '../engines';
+// the app's audition scores, which this computer's driver brings (#272)
+export { SEED_SCORE_PAGES } from '../seed';
 // this computer's browser, as core words it (decision 078)
 export { HOST_APIS, HOST_WORDS, hostFacts, unmet, type Host, type HostApi } from './host';
 export { MIDI_1_0, namedIdentity, PROBED_ON_DEMAND } from './generic';

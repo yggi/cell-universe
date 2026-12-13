@@ -6,11 +6,13 @@
 import { BROWSER_SYNTH_ENGINE } from './browser-synth';
 import { CELLS_ENGINE } from './cells';
 import { CIRCUIT_ENGINE_PACKAGE } from './circuit';
+import { SAMPLES_ENGINE } from './samples';
 import type { EnginePackage } from './engine';
 
 export * from './engine';
 export { CELLS_ENGINE } from './cells';
 export { BROWSER_SYNTH_ENGINE } from './browser-synth';
+export { SAMPLES_ENGINE } from './samples';
 export { CIRCUIT_ENGINE, CIRCUIT_ENGINE_PACKAGE } from './circuit';
 
 /** Korg's logue SDK oscillators and effects, as the NTS-1 runs them. */
@@ -31,6 +33,7 @@ const CHIP_RHYTHM_ENGINE: EnginePackage = { id: 'chip_rhythm', label: 'Chip rhyt
 export const ENGINES: readonly EnginePackage[] = [
   CELLS_ENGINE,
   BROWSER_SYNTH_ENGINE,
+  SAMPLES_ENGINE,
   CIRCUIT_ENGINE_PACKAGE,
   LOGUE_ENGINE,
   DX7_ENGINE,

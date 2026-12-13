@@ -14,9 +14,12 @@ import {
   LOCAL_LAYERS,
   outputRouting,
   playsFromUsb,
+  SAMPLES_ENGINE,
   unmet,
   type HostApi,
 } from '../index';
+import { SEED_PAGES } from '../../seed';
+import { seedFilesOnce, sha256 } from '../../../../tools/seed-files';
 
 const apis = (choice: boolean) => ({ 'audio-out-choice': choice }) as Record<HostApi, boolean>;
 const android = { apis: apis(true), platform: 'Android' };
@@ -92,7 +95,7 @@ describe('this computer as a package (decision 149)', () => {
     expect(DRIVERS.filter((d) => d.host)).toEqual([LOCAL_DRIVER]);
     expect(LOCAL_DRIVER.clock?.sends).toMatchObject({ jacks: ['usb'], passes: false });
     expect(LOCAL_DRIVER.clock?.takes?.jacks).toEqual(['usb']);
-    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(7);
+    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(9);
   });
 });
 
@@ -109,10 +112,10 @@ describe('this computer, named in one place (decision 149)', () => {
 });
 
 describe('this computer’s engines (decisions 149 and 155)', () => {
-  it('implements cells and its synth, a layer each, and no planned cells driver is left', () => {
-    expect(LOCAL_DRIVER.engines).toEqual(['cells', 'browser-synth']);
-    expect(LOCAL_DRIVER.engines.map((e) => engineHold(LOCAL_DRIVER, e))).toEqual(['implementation', 'implementation']);
-    expect(LOCAL_LAYERS.filter((l) => l.id.startsWith('engine:')).map((l) => l.id)).toEqual(['engine:cells', 'engine:browser-synth']);
+  it('implements cells, its synth and its samples, a layer each, and no planned cells driver is left', () => {
+    expect(LOCAL_DRIVER.engines).toEqual(['cells', 'browser-synth', 'samples']);
+    expect(LOCAL_DRIVER.engines.map((e) => engineHold(LOCAL_DRIVER, e))).toEqual(['implementation', 'implementation', 'implementation']);
+    expect(LOCAL_LAYERS.filter((l) => l.id.startsWith('engine:')).map((l) => l.id)).toEqual(['engine:cells', 'engine:browser-synth', 'engine:samples']);
     expect(DRIVERS.some((d) => d.id === 'cells')).toBe(false);
   });
 
@@ -123,5 +126,19 @@ describe('this computer’s engines (decisions 149 and 155)', () => {
     expect(CELLS_ENGINE.voice?.(page('processor', [], 'cells'))).toBe('passed');
     expect(CELLS_ENGINE.voice?.(page('processor', [], 'arpeggiator'))).toBeUndefined();
     expect(CELLS_ENGINE.voice?.({ kind: 'instrument', tags: [] } as never)).toBeUndefined();
+  });
+});
+
+describe('what this computer brings to a library (#272)', () => {
+  it('is the seed: its engines’ pages (cells’ instruments, processors and pieces; the samples’ recordings) and its audition scores', async () => {
+    const names = (LOCAL_DRIVER.brings ?? []).map((b) => b.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect([...names].sort()).toEqual(SEED_PAGES.map((p) => p.name).sort());
+    for (const b of CELLS_ENGINE.brings ?? []) expect(names).toContain(b.name);
+    expect(SAMPLES_ENGINE.brings?.every((b) => b.name.startsWith('recordings/'))).toBe(true);
+    // (the seed's files are exactly those its pages bring, and its crate)
+    const files = (await seedFilesOnce()).map((f) => f.path);
+    const brought = (await Promise.all((LOCAL_DRIVER.brings ?? []).map((b) => b.files({ sha256, taken: '' })))).flat().map((f) => f.path);
+    expect([...brought, 'crates/seed.md'].sort()).toEqual([...files].sort());
   });
 });
