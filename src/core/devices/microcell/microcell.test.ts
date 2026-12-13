@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PanelRuntime } from '@yggi/webmidi/panels';
-import { channelsFor, claimed, discover, driverRoles, faceProblems, isPlayed, messagesFor, modelLink, modelOf, playsBy, portsOf, readIdentity, voicesOf } from '../index';
+import { toolsOf, channelsFor, claimed, discover, driverRoles, faceProblems, isPlayed, messagesFor, modelLink, modelOf, playsBy, portsOf, readIdentity, voicesOf } from '../index';
 import { follow, INQUIRY, UNKNOWN_STATE, type DeviceParameter } from '../sdk';
 import {
   CHIPCELL_DRIVER,
@@ -16,6 +16,11 @@ import {
   readChipcell,
   readChromafield,
   readFrame,
+  readDump,
+  readValues,
+  microcellManifestOf,
+  programControls,
+  programPanel,
   readManifestText,
   readRoutes,
   readSoundpal,
@@ -337,5 +342,78 @@ describe('its light read for a preview (decision 164, yggi/microcell#14)', () =>
 
   it('reads none from a device without light', async () => {
     expect(await readFrame(modelLink(modelOf(CHIPCELL_DRIVER)!))).toBeNull();
+  });
+});
+
+describe('what it holds read back (cell-universe#301)', () => {
+  it('reads every control’s value (SysEx 12) as the messages that set its face’s controls, on each part’s channel', async () => {
+    const model = modelOf(CHROMAFIELD_DRIVER)!;
+    const glow = CHROMAFIELD_MANIFEST.controls.find((c) => c.label === 'Harmonic Glow')!;
+    // set to 0x2a55 by its NRPN on the melody engine's channel (2) of its configuration port
+    for (const m of [
+      [0xb1, 99, glow.nrpn! >> 7],
+      [0xb1, 98, glow.nrpn! & 0x7f],
+      [0xb1, 6, 0x54],
+      [0xb1, 38, 0x55],
+    ])
+      model.receive(m, 'config', '1970-01-01T00:00:00.000Z');
+    const values = await readValues(modelLink(model));
+    expect(values?.size).toBe(CHROMAFIELD_MANIFEST.controls.filter((c) => c.nrpn !== undefined && c.type !== 'trigger').length);
+    expect(values?.get(glow.nrpn!)).toBe((0x54 << 7) | 0x55);
+    const got = await CHROMAFIELD_DRIVER.remoteControl!.recall!(modelLink(model), {});
+    expect(got.problems).toEqual([]);
+    const at = got.messages.findIndex((m) => m[1] === 99 && m[2] === glow.nrpn! >> 7 && got.messages[got.messages.indexOf(m) + 1]![2] === (glow.nrpn! & 0x7f));
+    expect(got.messages.slice(at, at + 4)).toEqual([
+      [0xb1, 99, glow.nrpn! >> 7],
+      [0xb1, 98, glow.nrpn! & 0x7f],
+      [0xb1, 6, 0x54],
+      [0xb1, 38, 0x55],
+    ]);
+    // the face's knob moves to it
+    const knobs = new PanelRuntime(CHROMAFIELD_DRIVER.remoteControl!.face!({}).parts['chroma_melody-knobs']!);
+    got.messages.forEach((m) => knobs.receive(m));
+    expect(knobs.panel.controls.find((c) => c.label === 'Harmonic Glow')!.key).toBeDefined();
+  });
+});
+
+describe('an engine’s program (cell-universe#301)', () => {
+  it('reads a factory preset (SysEx 22) as its engine’s preset controls, and naks a slot past its presets', async () => {
+    const model = modelOf(CHROMAFIELD_DRIVER)!;
+    const melody = CHROMAFIELD_MANIFEST.engines.find((e) => e.id === 'chroma_melody')!;
+    const preset = programControls(CHROMAFIELD_MANIFEST, melody.id);
+    const second = await readDump(modelLink(model), melody.bank, 1);
+    expect(second?.size).toBe(preset.length);
+    expect([...second!.keys()].sort()).toEqual(preset.map((c) => c.nrpn!).sort());
+    const first = await readDump(modelLink(model), melody.bank, 0);
+    expect([...first!.values()]).not.toEqual([...second!.values()]);
+    expect(await readDump(modelLink(model), melody.bank, melody.factory.length)).toBeNull();
+  });
+
+  it('shows an engine’s preset controls a tab for each group, on its channel, and offers the program editor', () => {
+    const panel = programPanel(CHROMAFIELD_MANIFEST, 'chroma_melody', 2)!;
+    const runtime = new PanelRuntime(panel);
+    expect(runtime.panel.controls.length).toBe(programControls(CHROMAFIELD_MANIFEST, 'chroma_melody').length);
+    expect(runtime.panel.controls.length).toBeLessThanOrEqual(40);
+    expect(panel.channel).toBe(2);
+    for (const d of [CHROMAFIELD_DRIVER, CHIPCELL_DRIVER]) {
+      const tool = toolsOf(d).find((t) => t.id === 'program-editor');
+      expect(tool?.group).toBe('edit');
+      expect(microcellManifestOf(d.id)?.device).toBeDefined();
+    }
+    expect(toolsOf(CHROMAFIELD_DRIVER).find((t) => t.id === 'program-editor')?.roles).toEqual(['visual']);
+    expect(toolsOf(CHIPCELL_DRIVER).find((t) => t.id === 'program-editor')?.roles).toEqual(['synthesizer']);
+  });
+
+  it('knows a read as read, so a preset keeps it', () => {
+    const p = CHROMAFIELD_DRIVER.parameters!.find((x) => x.id === programControls(CHROMAFIELD_MANIFEST, 'chroma_melody')[0]!.id)!;
+    const a = p.address as { msb: number; lsb: number };
+    const ch = channelsFor(CHROMAFIELD_DRIVER, {});
+    const s = [
+      [0xb1, 99, a.msb],
+      [0xb1, 98, a.lsb],
+      [0xb1, 6, 3],
+      [0xb1, 38, 9],
+    ].reduce((st, m) => follow(st, CHROMAFIELD_DRIVER.parameters!, m, ch, 'read', 'now'), UNKNOWN_STATE);
+    expect(s.values[p.id]).toEqual({ value: (3 << 7) | 9, how: 'read', at: 'now' });
   });
 });

@@ -137,6 +137,8 @@
       return;
     }
     for (const r of runtimes) for (const m of got.messages) r.receive(m);
+    // known as read, so a preset kept now keeps what the device holds (decision 145)
+    states.read(page, got.messages);
     programs = {};
     recalled = got.problems.length ? got.problems.join('; ') : `read from the device at ${new Date().toLocaleTimeString()}`;
   }

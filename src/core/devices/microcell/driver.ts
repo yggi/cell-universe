@@ -275,6 +275,30 @@ function microcellDriver(spec: MicrocellSpec): Driver {
             },
           ]
         : []),
+      // an engine's program edited live and kept as a page (cell-universe#301): the program editor (decision 146)
+      {
+        id: 'program-edit',
+        capability: {
+          what: 'An engine’s program edited live on it: read as it holds it or from a factory preset, kept as a preset page, loaded back',
+          tier: 'spec',
+          standing: 'done',
+          needs: ['midi'],
+          via: `SysEx 12 (get all) and 22 (dump), NRPN on its configuration port, ${MICROCELL_DOC}; a load asked first, its Undo what was read before (decision 004)`,
+        },
+        gives: {
+          tools: [
+            {
+              id: 'program-editor',
+              label: 'Program editor',
+              group: 'edit' as const,
+              icon: 'edit',
+              roles: spec.light ? (['visual'] as const) : (['synthesizer'] as const),
+              hint: 'an engine’s preset controls, read, set, kept and loaded',
+              online: true,
+            },
+          ],
+        },
+      },
       // its LEDs, rendering what it plays (decision 164): a fact the roles read, nothing sent
       ...(spec.light ? [{ id: 'light', gives: { light: spec.light } }] : []),
       {

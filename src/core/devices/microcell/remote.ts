@@ -12,6 +12,7 @@ import type { Manifest, ManifestControl } from './manifest';
 import { channelsOf } from '../sdk';
 import { toWire, WIRE_MAX } from './parameters';
 import { MICROCELL_DOC } from './protocol';
+import { readValues, valuesMessages } from './values';
 
 /** Where its notes are documented, with the firmware's commit they were read at. */
 export interface MicrocellNotes {
@@ -111,8 +112,8 @@ function playPanel(m: Manifest, engine: string, ch: Readonly<Record<string, numb
 }
 
 /** The device's or an engine's other controls, a tab for each group, on its part's channel. */
-function groupsPanel(m: Manifest, scope: string, channel: number, leave: readonly ManifestControl[] = []): Panel | undefined {
-  const mine = m.controls.filter((c) => c.scope === scope && settable(c) && !leave.includes(c));
+function groupsPanel(m: Manifest, scope: string, channel: number, leave: readonly ManifestControl[] = [], only = (_: ManifestControl) => true): Panel | undefined {
+  const mine = m.controls.filter((c) => c.scope === scope && settable(c) && !leave.includes(c) && only(c));
   const groups = [...new Set(mine.map((c) => c.group))];
   if (!groups.length) return undefined;
   return {
@@ -131,6 +132,15 @@ function groupsPanel(m: Manifest, scope: string, channel: number, leave: readonl
     ],
   };
 }
+
+/**
+ * An engine's program as the program editor shows it (cell-universe#301): its preset controls, those a factory preset
+ * or a snapshot sets, a tab for each of their groups, by NRPN on the engine's channel of the configuration port.
+ */
+export const programPanel = (m: Manifest, engine: string, channel: number): Panel | undefined => groupsPanel(m, engine, channel, [], (c) => !!c.preset);
+
+/** An engine's preset controls, as the program editor sets and keeps them. */
+export const programControls = (m: Manifest, engine: string): readonly ManifestControl[] => m.controls.filter((c) => c.scope === engine && !!c.preset && settable(c));
 
 /** A microcell model's remote control from its manifest. */
 export function microcellControl(m: Manifest, notes: MicrocellNotes): RemoteControl {
@@ -215,6 +225,12 @@ export function microcellControl(m: Manifest, notes: MicrocellNotes): RemoteCont
           },
         ];
       });
+    },
+    // what it holds read (SysEx 12), as the messages that would set its controls (decision 021): nothing goes back
+    async recall(link, given) {
+      const values = await readValues(link);
+      if (!values) return { messages: [], problems: ['no values in half a second (SysEx 12): its firmware may be older'] };
+      return { messages: valuesMessages(m, values, channelsOf({ parts }, given)), problems: [] };
     },
     leftOut: [
       { what: 'Its controls’ performance CCs on the music port', why: 'each control is set by its NRPN on the configuration port instead, the same control, so its state follows' },

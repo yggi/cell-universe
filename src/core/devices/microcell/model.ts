@@ -9,6 +9,7 @@ import { parameterModel, type DeviceModel, type Driver } from '../sdk';
 import { CHIPCELL_MANIFEST_TEXT, CHROMAFIELD_MANIFEST_TEXT, SOUNDPAL_MANIFEST_TEXT, type Manifest } from './manifest';
 import { CMD, fnv1a, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, rd14, u14 } from './protocol';
 import { encodeRoute } from './routes';
+import { toWire } from './parameters';
 import { appDescription, pack7, rd21, rd32, statusMessage, u21, unpack7, UPDATE } from './update';
 
 const CHUNK = 192;
@@ -181,6 +182,32 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
     }
     return out;
   };
+  // every control's value as it holds it (SysEx 12): what it was set to here, else its default, in parts of 32
+  const valueParts = (): number[][] => {
+    const controls = (parsed?.controls ?? []).filter((c) => c.nrpn !== undefined && c.type !== 'trigger');
+    const out: number[][] = [];
+    for (let i = 0; i === 0 || i < controls.length; i += 32) {
+      const these = controls.slice(i, i + 32);
+      const pairs = these.flatMap((c) => [...u14(c.nrpn!), ...u14(model.state.values[c.id]?.value ?? toWire(c, c.def))]);
+      out.push([...head, CMD.values, i + 32 >= controls.length ? 1 : 0, these.length, ...pairs, 0xf7]);
+    }
+    return out;
+  };
+  // a program's preset values (SysEx 22): its factory presets and snapshots aren't in its manifest, so a stand-in, each
+  // slot's values its own and the first its defaults, enough for a read, a start and a load to be told apart
+  const dumpParts = (bank: number, slot: number): number[][] => {
+    const engine = parsed?.engines.find((e) => e.bank === bank);
+    const slots = engine ? engine.factory.length : bank === parsed?.snapshots.bank ? parsed.snapshots.slots : 0;
+    if (slot >= slots) return [[...head, CMD.nak, CMD.dump, 2, 0xf7]];
+    const controls = (parsed?.controls ?? []).filter((c) => c.nrpn !== undefined && c.preset && (!engine || c.scope === engine.id));
+    const out: number[][] = [];
+    for (let i = 0; i === 0 || i < controls.length; i += 32) {
+      const these = controls.slice(i, i + 32);
+      const pairs = these.flatMap((c) => [...u14(c.nrpn!), ...u14((toWire(c, c.def) + slot * 2731) % 16384)]);
+      out.push([...head, CMD.dumpReply, bank, slot, i + 32 >= controls.length ? 1 : 0, these.length, ...pairs, 0xf7]);
+    }
+    return out;
+  };
   const model = parameterModel(driver, {
     ports: [
       { id: 'config', name: `${spec.name} Config`, manufacturer: spec.manufacturer, system: 'linux', spoken: true, seen: `${MICROCELL_DOC}: its second cable's jack name` },
@@ -191,6 +218,8 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
       { what: 'The hello answered with the manifest’s hash and length, the management channel, its id and version', seen: MICROCELL_DOC },
       { what: 'Its manifest given in chunks of 192 bytes', seen: MICROCELL_DOC },
       { what: 'Its controls set by NRPN and its programs recalled by Bank Select and Program Change, as its parameters say', seen: MICROCELL_DOC },
+      { what: 'Every control’s value given (SysEx 12), as it was set here, else its default', seen: MICROCELL_DOC },
+      { what: 'A program’s preset values given (SysEx 22), a stand-in for each slot: the first its defaults, the others shifted', seen: MICROCELL_DOC },
       { what: 'Its notes held on its music port, a melody and drums on the channels set for them (decision 164)', seen: MICROCELL_DOC },
       ...(spec.light
         ? [
@@ -209,7 +238,7 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
     sounds: [{ parts: ['melody', 'drums'], jacks: spec.sounds, seen: `${MICROCELL_DOC}: its notes on its music port` }],
     unmodelled: [
       spec.music,
-      'get, dump, names and store (10, 12, 20, 22, 24)',
+      'get, names and store (10, 20, 24); a factory preset’s or a snapshot’s own values (22 gives a stand-in)',
       'an update’s hash, signature and image tag checked, its own checks, a rollback, the bootloader (48)',
       ...(routes ? ['a route set, stored or reset (32, 34, 35)'] : []),
     ],
@@ -244,6 +273,8 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
         ];
       }
       if (b[0] === 0xf0 && b[1] === MANUFACTURER && b[4]! >= UPDATE.BEGIN && b[4]! <= UPDATE.BOOTLOADER) return updateReply(b);
+      if (ours(b, CMD.getAll)) return valueParts();
+      if (ours(b, CMD.dump)) return dumpParts(b[5] ?? 0, b[6] ?? 0);
       if (ours(b, CMD.frame)) return spec.light ? frameParts() : [[...head, CMD.nak, CMD.frame, 1, 0xf7]];
       if (ours(b, CMD.routes)) return routes ? routeParts(routes) : [[...head, CMD.nak, CMD.routes, 1, 0xf7]];
       if (ours(b, CMD.manifest)) {
