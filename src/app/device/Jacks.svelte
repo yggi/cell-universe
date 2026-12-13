@@ -7,7 +7,6 @@
   import { driverOf, type DevicePage, type Route, type RouteChannels, type SetupPage } from '../../core';
   import OutputPicker from '../OutputPicker.svelte';
   import HostInterfaces from './HostInterfaces.svelte';
-  import HostPorts from './HostPorts.svelte';
   import OutputRouting from '../OutputRouting.svelte';
   import { hrefOf, pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
@@ -65,7 +64,6 @@
   {/if}
   <!-- the interfaces and ports no other driver claims, its own (decision 167) -->
   {#if signal === 'audio' && driver?.unclaimed?.audio}<HostInterfaces />{/if}
-  {#if signal === 'midi' && driver?.unclaimed?.midi}<HostPorts />{/if}
   <Section title={signal === 'midi' ? 'Its MIDI jacks' : 'Its audio jacks'} level={3}>
     {#if jacks.length}
       <div class="jacks">

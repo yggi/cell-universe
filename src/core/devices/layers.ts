@@ -53,6 +53,8 @@ export const MERGE: { readonly [K in keyof Required<LayerGives>]: 'one' | 'union
   recorder: 'one',
   unclaimed: 'one',
   output: 'one',
+  patchbay: 'one',
+  library: 'one',
   wholePresets: 'one',
   clock: 'one',
   sequencer: 'one',

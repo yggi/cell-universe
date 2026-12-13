@@ -111,6 +111,8 @@ describe('what the providers offer where', () => {
       'audio',
       'history',
       'samples',
+      // the Circuit engine it holds (decision 167)
+      'engines',
       'play',
       'menus',
       'ct-synths',
@@ -150,6 +152,7 @@ describe('what the providers offer where', () => {
       ['manage', 'driver', 'page'],
       ['manage', 'probe', 'page'],
       ['manage', 'history', 'page'],
+      ['manage', 'engines', 'page'],
       ['manage', 'device-log', 'action'],
     ]);
     expect(sidesHere(page('packs/a'))).toEqual([]);

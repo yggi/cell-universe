@@ -3,11 +3,10 @@
   // and what it runs (its firmware, decision 077), what it can do each with whether this browser lets it (its
   // capabilities, decision 149's layers), what else is done with it there (a Read into a snapshot, its MIDI log), and
   // its page deleted, asked first with what goes and what stays (decision 136). A device no driver knows is handed to one
-  // from the devices' view. This computer's driver is the browser itself: what it offers is said too (decision 078), and
-  // what its engines bring (decision 162).
-  import { driverOf, engineOf, HOST_APIS, HOST_WORDS, LOCAL_LAYERS, unmet, type DevicePage } from '../../core';
+  // from the devices' view. This computer's driver is the browser itself: what it offers is said too (decision 078); what
+  // its engines bring is on Manage › Engines.
+  import { driverOf, HOST_APIS, HOST_WORDS, unmet, type DevicePage } from '../../core';
   import Firmware from '../blocks/Firmware.svelte';
-  import Brings from './Brings.svelte';
   import { activitiesHere, type Activity } from '../contrib';
   import Icon from '../Icon.svelte';
   import { ICONS } from '../icons';
@@ -30,17 +29,6 @@
   const capabilities = $derived(driver?.capabilities ?? []);
   /** Only a page the library keeps is deleted: this computer's, drawn by the app, is not (decision 150). */
   const kept = $derived(isKept(page));
-  /** What this computer's layers bring to a library (#272): an engine's pages, its audition scores. */
-  const brings = $derived(
-    driver?.host
-      ? LOCAL_LAYERS.flatMap((l) => {
-          const pages = l.gives.brings ?? [];
-          if (!pages.length) return [];
-          const engine = l.id.startsWith('engine:') ? engineOf(l.id.slice('engine:'.length)) : undefined;
-          return [{ id: l.id, title: engine?.label ?? l.capability?.what ?? l.id, sub: engine ? 'engine' : 'layer', pages }];
-        })
-      : [],
-  );
 </script>
 
 <div class="manage">
@@ -76,13 +64,6 @@
           {#if lacks.length}<span class="soft">needs {lacks.join(', ')}</span>{:else if c.standing !== 'done'}<span class="soft">{c.standing}</span>{/if}
         </p>
       {/each}
-    </Section>
-  {/if}
-  {#if brings.length}
-    <Section title="What it brings" count={brings.reduce((n, b) => n + b.pages.length, 0)} level={3}>
-      <div class="brings">
-        {#each brings as b (b.id)}<Brings title={b.title} sub={b.sub} pages={b.pages} />{/each}
-      </div>
     </Section>
   {/if}
   {#if actions.length}
@@ -135,10 +116,6 @@
     border: 1px solid color-mix(in oklab, var(--warn) 45%, var(--line));
     border-radius: 6px;
     padding: 0.3rem 0.8rem;
-  }
-  .brings {
-    display: grid;
-    gap: 0.4rem;
   }
   .soft {
     color: var(--soft);

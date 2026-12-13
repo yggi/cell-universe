@@ -130,6 +130,29 @@ export const LOCAL_LAYERS: readonly Layer[] = [
     capability: { what: 'Records takes from its inputs', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'getUserMedia and the recorder worker (decision 024)' },
     gives: { recorder: { onto: RECORDS_INTO_LIBRARY, format: 'WAV, a recording each take', seen: 'the sample and background recorders (decisions 024 and 088)' } },
   },
+  // MIDI routed through it from any port to any other, as a setup's patch crosses them (decision 095)
+  {
+    id: 'patchbay',
+    capability: {
+      what: 'Routes MIDI from any port to any other, as the setup’s patch crosses them',
+      tier: 'read',
+      standing: 'done',
+      needs: ['midi'],
+      via: 'webmidi’s matrix (decisions 095 and 106)',
+    },
+    gives: { patchbay: { midi: 'Web MIDI: what comes in on an input passed on to the outputs the patch crosses, on the channels it names (decision 095)' } },
+  },
+  // the library kept here: its home in this browser, the folder or space mirroring it, the repositories it reads
+  {
+    id: 'library',
+    capability: {
+      what: 'Keeps the library: its home, its mirror, the repositories it reads',
+      tier: 'read',
+      standing: 'done',
+      via: 'OPFS, a folder (decision 015) or a SilverBullet space (decision 060), repositories (decision 040)',
+    },
+    gives: { library: { seen: 'the app’s own storage (decisions 015, 040 and 060)' } },
+  },
   // its keys played on screen (decision 106), into its engines' voices or a device's (decision 150)
   {
     id: 'keys',

@@ -4,7 +4,9 @@
 import { driverOf, foundByPorts, hostLeads, running, toolsOf, type DevicePage } from '../../core';
 import DeviceProbe from '../DeviceProbe.svelte';
 import History from '../blocks/History.svelte';
+import Engines from '../device/Engines.svelte';
 import General from '../device/General.svelte';
+import Library from '../device/Library.svelte';
 import HostKeys from '../device/HostKeys.svelte';
 import Jacks from '../device/Jacks.svelte';
 import Manage from '../device/Manage.svelte';
@@ -181,6 +183,28 @@ export const tiersProvider: Provider = {
       when: (s) => isDevice(s.page) && (!!driverOf(s.page.driver)?.read || !!devices.lastSnapshot(s.page)),
       component: History,
       props: page,
+    }),
+    // the engines its driver names, held or implemented, their voices and what they bring (decisions 155 and 167)
+    block({
+      id: 'engines',
+      side: 'do',
+      do: { group: 'manage', label: 'Engines', icon: 'cells', roles: ['synthesizer'] },
+      on: 'page',
+      order: 4,
+      when: (s) => isDevice(s.page) && (driverOf(s.page.driver)?.engines.length ?? 0) > 0,
+      component: Engines,
+      props: page,
+    }),
+    // where the library is kept, where its driver keeps it: this computer's (decision 167)
+    block({
+      id: 'library',
+      side: 'do',
+      do: { group: 'manage', label: 'Library', icon: 'repository' },
+      on: 'page',
+      order: 5,
+      when: (s) => isDevice(s.page) && !!driverOf(s.page.driver)?.library,
+      component: Library,
+      props: () => ({}),
     }),
     block({
       id: 'probe',

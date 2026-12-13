@@ -100,13 +100,15 @@ describe('this computer as a package (decision 149)', () => {
     expect(DRIVERS.filter((d) => d.host)).toEqual([LOCAL_DRIVER]);
     expect(LOCAL_DRIVER.clock?.sends).toMatchObject({ jacks: ['usb'], passes: false });
     expect(LOCAL_DRIVER.clock?.takes?.jacks).toEqual(['usb']);
-    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(10);
+    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(12);
   });
 
   it('gives its pages as facts any driver may give, not as the app’s exceptions (decision 167)', () => {
     expect(LOCAL_DRIVER.unclaimed?.audio).toBeTruthy();
     expect(LOCAL_DRIVER.unclaimed?.midi).toBeTruthy();
     expect(LOCAL_DRIVER.output?.chosen).toBeTruthy();
+    expect(LOCAL_DRIVER.patchbay?.midi).toBeTruthy();
+    expect(LOCAL_DRIVER.library).toBeTruthy();
     expect(LOCAL_DRIVER.clock?.leads).toBeTruthy();
     expect(LOCAL_DRIVER.recorder?.onto).toBe(RECORDS_INTO_LIBRARY);
     expect(toolsOf(LOCAL_DRIVER).map((t) => t.id)).toEqual(['keys']);
@@ -116,7 +118,7 @@ describe('this computer as a package (decision 149)', () => {
     expect(driverRoles(LOCAL_DRIVER).map((r) => r.role)).toEqual(expect.arrayContaining(['sequencer', 'interface', 'control', 'recorder']));
     // and no other driver leads a run of its own, renders here or holds what no driver claims
     const others = DRIVERS.filter((d) => !d.host);
-    expect(others.filter((d) => d.clock?.leads || d.unclaimed || d.output || rendersHere(d)).map((d) => d.id)).toEqual([]);
+    expect(others.filter((d) => d.clock?.leads || d.unclaimed || d.output || d.patchbay || d.library || rendersHere(d)).map((d) => d.id)).toEqual([]);
     const packaged = new Set(DRIVER_PACKAGES.map((p) => p.id));
     expect(others.filter((d) => packaged.has(d.id) && !foundByPorts(d)).map((d) => d.id)).toEqual([]);
   });
