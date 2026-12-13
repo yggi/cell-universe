@@ -3,7 +3,8 @@
 // added as a page by its Mixer Control Port alone; the mixer sends control changes by the default CC map as its faders
 // and mutes move and a program change as a scene is switched, and the page follows them, sending nothing; then a heard
 // control set at once, an unheard one asked first, what is heard kept as a preset page and sent from it, and scene B
-// recalled after asking (decision 056).
+// recalled after asking (decision 056); then Show's limits held: a fader pushed past its range, and a feedback loop's
+// send derived from its routes (decision 169).
 // SHOTS=<dir> keeps pictures.
 //   node tools/livetrak/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -253,6 +254,74 @@ try {
     `the undo sends back USB 1/2 as heard: ${JSON.stringify(out)}`,
   );
   await shot(page, '8-loaded');
+
+  step("a limit on Show's Settings › Ranges, CH 2's level at most 80, held once switched on: the fader pushed past it comes back (decision 169)");
+  await page.evaluate(() => (location.hash = '#/setups/setups/show/~settings/ranges'));
+  const form = page.locator('form.add');
+  await form.getByLabel('The device a range is kept on').selectOption({ label: 'LiveTrak L6max' });
+  await form.getByLabel('The parameter kept in range').selectOption({ label: 'LEVEL CH 2' });
+  await form.getByLabel('Its highest value').fill('80');
+  await form.getByLabel('How the range acts').selectOption('limit');
+  await form.getByRole('button', { name: 'Keep in range' }).click();
+  await page.getByRole('table', { name: "Show's ranges" }).getByText('LEVEL CH 2').waitFor({ timeout: 5000 });
+  await page.getByLabel('Hold its limits while the app runs on it').check();
+  await page.getByRole('table', { name: "Show's ranges" }).getByText('· held').waitFor({ timeout: 5000 });
+  const beforePush = (await sentSince(0)).length;
+  await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('level-2', 120));
+  await page.getByText('Show holds LiveTrak L6max’s LEVEL CH 2 at 80.').first().waitFor({ timeout: 5000 });
+  out = await sentSince(beforePush);
+  const level2 = await page.evaluate(() => window.__fakes.state('zoom-livetrak-l6max').values['level-2']?.value);
+  expect(out.length === 1 && out[0][3] === 80 && level2 === 80, `the edge sent back once, the mixer at 80: ${JSON.stringify(out)}, ${level2}`);
+  await shot(page, '9-limit-held');
+
+  step('pushed again and again within a second: corrections at most ten a second, one notice counted');
+  const beforeMany = (await sentSince(0)).length;
+  for (const v of [100, 110, 127, 90, 120]) await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('level-2', v));
+  await page.waitForTimeout(400);
+  out = await sentSince(beforeMany);
+  expect(out.length >= 1 && out.length <= 5 && out.every((m) => m[3] === 80), `paced corrections, each 80: ${JSON.stringify(out)}`);
+  expect((await page.evaluate(() => window.__fakes.state('zoom-livetrak-l6max').values['level-2']?.value)) === 80, 'the mixer held at 80');
+
+  step("its notice's Switch off for now: pushed past, nothing sent back, until switched on again");
+  await page.getByRole('button', { name: 'Switch off for now' }).first().click();
+  await page.getByRole('table', { name: "Show's ranges" }).getByText('· off for now').waitFor({ timeout: 5000 });
+  const beforeOff = (await sentSince(0)).length;
+  await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('level-2', 110));
+  await page.waitForTimeout(400);
+  out = await sentSince(beforeOff);
+  expect(out.length === 0, `nothing sent while off: ${JSON.stringify(out)}`);
+  await page.getByRole('button', { name: 'Hold them again' }).click();
+  await page.getByRole('table', { name: "Show's ranges" }).getByText('· held').waitFor({ timeout: 5000 });
+  await shot(page, '10-limit-off-for-now');
+
+  step("a feedback loop in Show's routes, AUX SEND 1 through this computer back into INPUT 3: CH 3's send to AUX 1 held at 0, derived");
+  await page.evaluate(() => (location.hash = '#/setups/setups/show/~routes'));
+  const routes = page.locator('form.add');
+  const route = async (from, out, to, into) => {
+    await routes.getByLabel('What the route carries').selectOption('audio');
+    await routes.getByLabel('Route from').selectOption({ label: from });
+    if (out) await routes.getByLabel('Its output').selectOption({ label: out });
+    await routes.getByLabel('Route to').selectOption({ label: to });
+    if (into) await routes.getByLabel('Its input').selectOption({ label: into });
+    await routes.getByRole('button', { name: 'Add a route' }).click();
+    await page.waitForTimeout(500);
+  };
+  await route('LiveTrak L6max', 'AUX SEND 1', 'this computer', undefined);
+  await route('this computer', undefined, 'LiveTrak L6max', 'INPUT 3');
+  await page.evaluate(() => (location.hash = '#/setups/setups/show/~settings/ranges'));
+  const ranges = page.getByRole('table', { name: "Show's ranges" });
+  await ranges.getByText('from its routes').waitFor({ timeout: 5000 });
+  const beforeLoop = (await sentSince(0)).length;
+  await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('aux-1-3', 100));
+  await page
+    .getByText(/Show holds LiveTrak L6max’s .* at 0/)
+    .first()
+    .waitFor({ timeout: 5000 });
+  out = await sentSince(beforeLoop);
+  const send = await page.evaluate(() => window.__fakes.state('zoom-livetrak-l6max').values['aux-1-3']?.value);
+  // CH 3's send to AUX 1 is CC 51; CH 2's level, left past 80 while off, is brought back with it as the mixer is heard again
+  expect(out.some((m) => m[2] === 51 && m[3] === 0) && send === 0, `the loop's send held at 0: ${JSON.stringify(out)}, ${send}`);
+  await shot(page, '11-feedback-held');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

@@ -64,8 +64,8 @@ export function messageImpact(
   return { impact: control?.impact ?? kindImpact(data), classes: [] };
 }
 
-/** Who acts on a device. */
-export type Actor = 'person' | 'agent';
+/** Who acts on a device: the person, an agent, or a setup's limiter holding a value in its range (decision 169). */
+export type Actor = 'person' | 'agent' | 'limit';
 
 /** How far an actor may go: up to `free` without asking, up to `asked` after asking, nothing beyond. */
 export interface Allowance {
@@ -81,6 +81,8 @@ export interface Allowance {
 export const ALLOWANCES: Readonly<Record<Actor, Allowance>> = {
   person: { free: 'parameter', asked: 'experimental' },
   agent: { free: 'parameter', asked: 'persistent' },
+  // the limiter sets values and nothing more: it never saves, loads or overwrites, and is never asked (decision 169)
+  limit: { free: 'parameter', asked: 'parameter' },
 };
 
 export type Verdict = 'do' | 'ask' | 'never';

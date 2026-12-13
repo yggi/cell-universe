@@ -4,7 +4,7 @@ import { ALLOWANCES, IMPACT_WORDS, IMPACTS, type Actor, type Impact, type Settin
 import type { Provider } from './types';
 
 const CHOICES = IMPACTS.map((e) => ({ id: e, label: IMPACT_WORDS[e].label }));
-const WHO: Record<Actor, string> = { person: 'You', agent: 'An agent' };
+const WHO: Record<Actor, string> = { person: 'You', agent: 'An agent', limit: 'A setup’s limiter' };
 
 export const allowanceKey = (actor: Actor, which: 'free' | 'asked') => `${actor}-${which}`;
 

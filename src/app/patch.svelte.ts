@@ -97,7 +97,8 @@ class Patchbay {
     const send = (data: ArrayLike<number>, row: string) => {
       for (const f of forwardsOf(book, PATCH_CONTEXT, row, data)) {
         const to = pages.find((p) => p.name === f.output);
-        if (to && devices.play(to, f.data, undefined, 'person', false, 'played')) this.passed++;
+        // clamped to a setup's limits on the way (decision 169)
+        if (to && this.through(to, f.data).every((d) => devices.play(to, d, undefined, 'person', false, 'played'))) this.passed++;
       }
     };
     this.#keys = (data) => send(data, KEYS_ROW);
@@ -114,6 +115,9 @@ class Patchbay {
   }
 
   #keys: (data: readonly number[]) => void = () => {};
+
+  /** What a message passed on to a device becomes on the way: itself, or the limits' clamp (decision 169), set by them. */
+  through: (to: DevicePage, data: ArrayLike<number>) => number[][] = (_, data) => [Array.from(data)];
 
   /** A note played on this computer's keys (decision 106): passed on where the patch crosses its keys to a device. */
   keys(data: readonly number[]): void {
