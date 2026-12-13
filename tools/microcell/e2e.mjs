@@ -6,7 +6,7 @@
 // firmware/, the device read, sent over its configuration port a window at a time and resent from where it stood, and,
 // booted, confirmed: its page then says it runs 0.2.0.
 // Then a ChromaField beside a Circuit Tracks (decision 164): its roles Control and Visual, its face's keys played on
-// its music port and a knob set by NRPN on its configuration port, and a patch passing the Circuit Tracks' channels
+// its music port and a knob set by NRPN on its configuration port, its light mirrored on its face while it is shown, and a patch passing the Circuit Tracks' channels
 // as played to its music port.
 // SHOTS=<dir> keeps pictures.
 //   node tools/microcell/e2e.mjs            (starts Vite on a free port, and stops it)
@@ -212,7 +212,11 @@ try {
     await field.mouse.down();
     await field.mouse.up();
     await field.waitForTimeout(300);
-    const keys = await log(n);
+    const keys = (await log(n)).filter(([, b]) => b[0] !== 0xf0);
+    // its light mirrored on its face's screen while it is shown (yggi/microcell#14): asked on its configuration port alone
+    const frames = await field.evaluate(() => window.__fakes.log.filter((l) => l.bytes[4] === 0x50).map((l) => l.to));
+    expect(frames.length > 0 && frames.every((to) => to === 'ChromaField Config'), `its frames asked on its configuration port: ${JSON.stringify([...new Set(frames)])}`);
+    expect(await field.getByRole('img', { name: /ChromaField's light$/ }).count(), 'its light drawn on its face');
     expect(
       keys.length === 2 && keys.every(([to, b]) => to === 'ChromaField' && (b[0] & 0xef) === 0x80 && b[1] === 60),
       `C4 on its face played on its music port: ${JSON.stringify(keys)}`,
@@ -224,10 +228,19 @@ try {
       .focus();
     await field.keyboard.press('ArrowUp');
     await field.waitForTimeout(300);
-    const knob = await log(n);
+    const knob = (await log(n)).filter(([, b]) => b[0] !== 0xf0);
     expect(
       knob.length > 0 && knob.every(([to, b]) => to === 'ChromaField Config' && b[0] === 0xb1),
       `Harmonic Glow set by NRPN on channel 2 of its configuration port: ${JSON.stringify(knob)}`,
+    );
+    // no frame asked once its face is left
+    await field.goto(`http://localhost:${port}/#/devices`);
+    await field.waitForTimeout(1000);
+    const left = await at();
+    await field.waitForTimeout(1000);
+    expect(
+      (await log(left)).every(([, b]) => b[4] !== 0x50),
+      'no frame asked a second after its face was left',
     );
     // the Circuit Tracks' channels passed as played (AS_PLAYED) to ChromaField: what the matrix keeps
     await field.evaluate(() => localStorage.setItem('cell-universe.patch', JSON.stringify([{ from: 'devices/circuit-tracks', to: 'devices/chromafield', channel: 0 }])));
@@ -239,7 +252,7 @@ try {
       window.__fakes.emit('circuit-tracks', [0x99, 36, 90]);
     });
     await field.waitForTimeout(500);
-    const passed = await log(n);
+    const passed = (await log(n)).filter(([, b]) => b[0] !== 0xf0);
     expect(
       JSON.stringify(passed) ===
         JSON.stringify([
