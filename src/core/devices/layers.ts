@@ -52,6 +52,7 @@ export const MERGE: { readonly [K in keyof Required<LayerGives>]: 'one' | 'union
   recorder: 'one',
   wholePresets: 'one',
   clock: 'one',
+  sequencer: 'one',
   model: 'one',
 };
 

@@ -1,5 +1,5 @@
 // A device's sub-pages every driver gets by what it declares (decision 147): Edit's General, MIDI and Audio and a
-// sampler's Samples and its Settings (decision 153); Use's Programs (decision 153), Record for an interface or a recorder and Start · stop for a sequencer; Manage's Device and
+// sampler's Samples and its Settings (decision 153); Use's Programs (decision 153), Record for an interface or a recorder, Sequence for a sequencer (decision 163) and this computer's Start · stop; Manage's Device and
 // Probe. Each a block of the Do side in its tier, its roles named so the device's role cards offer it.
 import { driverOf, type DevicePage } from '../../core';
 import DeviceProbe from '../DeviceProbe.svelte';
@@ -13,6 +13,7 @@ import MidiPage from '../device/MidiPage.svelte';
 import RecordFrom from '../device/RecordFrom.svelte';
 import Programs from '../device/Programs.svelte';
 import Run from '../device/Run.svelte';
+import Sequence from '../device/Sequence.svelte';
 import Samples from '../device/Samples.svelte';
 import { hasAudioPage, hasMidiPage, hasSamplesPage } from '../device/tiers';
 import { devices } from '../devices.svelte';
@@ -109,14 +110,26 @@ export const tiersProvider: Provider = {
       component: Programs,
       props: page,
     }),
+    // this computer's run (decision 150): the clock it leads, started and stopped
     block({
       id: 'run',
       side: 'do',
       do: { group: 'control', label: 'Start · stop', icon: 'play', roles: ['sequencer'] },
       on: 'page',
       order: 55,
-      when: (s) => isDevice(s.page) && !!driverOf(s.page.driver)?.clock,
+      when: (s) => isDevice(s.page) && isHostPage(s.page) && !!driverOf(s.page.driver)?.clock,
       component: Run,
+      props: page,
+    }),
+    // a sequencer's own (decision 163): its clock, then its sequences as its driver reads them
+    block({
+      id: 'sequence',
+      side: 'do',
+      do: { group: 'control', label: 'Sequence', icon: 'play', roles: ['sequencer'] },
+      on: 'page',
+      order: 55,
+      when: (s) => isDevice(s.page) && !isHostPage(s.page) && (!!driverOf(s.page.driver)?.clock || !!driverOf(s.page.driver)?.sequencer),
+      component: Sequence,
       props: page,
     }),
     block({

@@ -279,6 +279,8 @@ function movedTo(s: Subject, tier: string): string {
     'do/firmware': 'manage/driver',
   };
   if (FOLDED[tier]) return FOLDED[tier]!;
+  // a sequencer's Start · stop is its Sequence (decision 163)
+  if (tier === 'control/run' && activitiesHere(s).some((a) => a.id === 'sequence')) return 'control/sequence';
   if (tier === 'do') return 'control';
   const [top, ...rest] = tier.split('/');
   const id = rest.join('/');
