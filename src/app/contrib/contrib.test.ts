@@ -8,6 +8,7 @@ import {
   actionsHere,
   activitiesHere,
   blocksHere,
+  glanceOf,
   sidesHere,
   tiersHere,
   movedTier,
@@ -123,7 +124,8 @@ describe('what the providers offer where', () => {
       'drums',
       'run',
     ]);
-    expect(ids(blocksHere(page('devices/ct'), true))).toEqual(['device', 'ct-synths', 'samples-held']);
+    // at a glance (decision 158): the driver's synths and its samples in the slots' place, then its setups
+    expect(glanceOf(page('devices/ct')).map((c) => c.label)).toEqual(['Synth 1 · ch 1', 'Synth 2 · ch 2', 'Samples', 'Used in']);
     expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
     expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw
     expect(ids(blocksHere(page('cells/hum')))).toEqual(['cells-page']);

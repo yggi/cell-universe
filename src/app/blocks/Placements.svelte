@@ -4,13 +4,13 @@
   import ItemPill from '../item/ItemPill.svelte';
   import { session } from '../session.svelte';
 
-  let { placements, compact = false, title }: { placements: readonly Placement[]; compact?: boolean; title?: string } = $props();
+  let { placements, title }: { placements: readonly Placement[]; title?: string } = $props();
   const items = $derived(session.pages.filter(isItem));
 </script>
 
 {#if placements.length}
   {#if title}<h2 class="label">{title}</h2>{/if}
-  <ol class="rows" class:compact>
+  <ol class="rows">
     {#each placements as p (p.slot)}
       {@const held = p.item ? items.find((x) => x.hash === p.item) : undefined}
       <li>
@@ -35,10 +35,6 @@
     min-height: 40px;
     border-bottom: 1px solid var(--line);
     padding: 0 0.25rem;
-  }
-  .compact li {
-    min-height: 30px;
-    font-size: 0.85rem;
   }
   .rows li:hover {
     background: var(--hover);

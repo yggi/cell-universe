@@ -1,13 +1,12 @@
 <script lang="ts">
   // A subject's body as its providers declare it (decision 037): every block that fits, in order, each given the subject
-  // or what its declaration makes of it; in a card, only those shown compact. A page with sides (a device's, decisions 087
+  // or what its declaration makes of it. A page with sides (a device's, decisions 087
   // and 091) is drawn a part at a time: `side` null for the blocks that name none (its own page), a side for that side's,
   // `only` for one block alone (one thing done with it); `panels` draws each in a panel that scrolls within itself.
   import { blocksHere, type AnyBlock, type Side, type Subject } from './contrib';
 
   let {
     subject,
-    compact = false,
     side = undefined,
     only = undefined,
     panels = false,
@@ -15,7 +14,6 @@
     skip = [],
   }: {
     subject: Subject;
-    compact?: boolean;
     side?: Side | null;
     only?: string;
     panels?: boolean;
@@ -24,7 +22,7 @@
     /** These left out (those Edit › General leaves to Samples). */
     skip?: readonly string[];
   } = $props();
-  const all = $derived(blocksHere(subject, compact).filter((b) => !skip.includes(b.id)));
+  const all = $derived(blocksHere(subject).filter((b) => !skip.includes(b.id)));
   const blocks = $derived(
     only !== undefined
       ? all.filter((b) => b.id === only)
@@ -36,7 +34,7 @@
             ? all.filter((b) => b.side === side)
             : all,
   );
-  const propsOf = (b: AnyBlock) => (b.props ? (b.props as (s: Subject, c: boolean) => Record<string, unknown>)(subject, compact) : { subject, compact });
+  const propsOf = (b: AnyBlock) => (b.props ? (b.props as (s: Subject) => Record<string, unknown>)(subject) : { subject });
   const textOf = (b: AnyBlock) => (typeof b.text === 'function' ? (b.text as (s: Subject) => string)(subject) : b.text);
 </script>
 

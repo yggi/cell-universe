@@ -31,6 +31,7 @@ import type {
   AgentTool,
   AnyAction,
   AnyBlock,
+  AnyGlance,
   AnySection,
   AnyTake,
   Captured,
@@ -42,6 +43,7 @@ import type {
   DoGroup,
   Doing,
   Fence,
+  GlanceCell,
   Lamp,
   Layout,
   Playable,
@@ -92,6 +94,7 @@ const ACTIONS: readonly AnyAction[] = PROVIDERS.flatMap((p) => p.actions ?? []);
 const SECTIONS: readonly AnySection[] = PROVIDERS.flatMap((p) => p.sections ?? []);
 const BLOCKS: readonly AnyBlock[] = PROVIDERS.flatMap((p) => p.blocks ?? []);
 const TAKES: readonly AnyTake[] = PROVIDERS.flatMap((p) => p.takes ?? []);
+const GLANCES: readonly AnyGlance[] = PROVIDERS.flatMap((p) => p.glances ?? []);
 const COLUMNS: readonly Column[] = PROVIDERS.flatMap((p) => p.columns ?? []);
 const RANK: Record<Rank, number> = { primary: 0, shown: 1, more: 2 };
 
@@ -116,8 +119,8 @@ function doingOf(b: AnyBlock, s: Subject): Doing | undefined {
   return t ? { group: t.group, label: t.label, roles: t.roles, ...(t.icon && isIcon(t.icon) ? { icon: t.icon } : {}), ...(t.hint ? { brief: () => t.hint } : {}) } : undefined;
 }
 
-function fits(d: AnyAction | AnySection | AnyBlock, s: Subject): boolean {
-  if (!toolHolds(d, s)) return false;
+function fits(d: AnyAction | AnySection | AnyBlock | AnyGlance, s: Subject): boolean {
+  if (!('cells' in d) && !toolHolds(d, s)) return false;
   const view = s.type === 'view' ? s.view : route.view;
   // a library action stands in the heads of the views it names; one that names none is the palette's only
   if (d.on === 'library') return 'views' in d && !!d.views?.includes(view) && (!d.when || (d.when as (s: Subject) => boolean)(s));
@@ -147,11 +150,21 @@ export function sectionsHere(s: Subject): AnySection[] {
   return SECTIONS.filter((d) => fits(d, s) && readable(d, s)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-/** A subject's body: every block that fits it (in a card, those shown compact), less those another stands in for, in order. */
-export function blocksHere(s: Subject, compact = false): AnyBlock[] {
-  const fit = BLOCKS.filter((b) => fits(b, s) && (!compact || b.compact));
+/** A subject's body: every block that fits it, less those another stands in for, in order. */
+export function blocksHere(s: Subject): AnyBlock[] {
+  const fit = BLOCKS.filter((b) => fits(b, s));
   const replaced = new Set(fit.map((b) => b.replaces).filter(Boolean));
   return fit.filter((b) => !replaced.has(b.id)).sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+}
+
+/** What a subject says at a glance (decision 158): every glance that fits it, less those another stands in for, in order, cell by cell. */
+export function glanceOf(s: Subject): GlanceCell[] {
+  const fit = GLANCES.filter((g) => fits(g, s));
+  const replaced = new Set(fit.map((g) => g.replaces).filter(Boolean));
+  return fit
+    .filter((g) => !replaced.has(g.id))
+    .sort((a, b) => (a.order ?? 50) - (b.order ?? 50))
+    .flatMap((g) => (g.cells as (s: Subject) => readonly GlanceCell[])(s));
 }
 
 /**
@@ -384,11 +397,13 @@ export type {
   CheckTarget,
   AnyAction,
   AnyBlock,
+  AnyGlance,
   AnySection,
   AnyTake,
   Column,
   DoGroup,
   Fence,
+  GlanceCell,
   Lamp,
   Layout,
   Screen,

@@ -14,7 +14,7 @@
   import { readPatchSysex } from '../../../core';
   import { channelsFor, memory, type Synth } from './memory.svelte';
 
-  let { page, compact = false }: { page: DevicePage; compact?: boolean } = $props();
+  let { page }: { page: DevicePage } = $props();
 
   const online = $derived(!!devices.foundFor(page));
   const mem = $derived(memory.of(page));
@@ -30,7 +30,7 @@
   // read when the device is first seen here, so the face, the cards and the editor start from what it plays
   let asked = false;
   $effect(() => {
-    if (online && !compact && !asked && !mem.synths[0].body && !mem.synths[1].body) {
+    if (online && !asked && !mem.synths[0].body && !mem.synths[1].body) {
       asked = true;
       void memory.read(page);
     }
@@ -65,7 +65,7 @@
   }
 </script>
 
-<div class="synths" class:compact>
+<div class="synths">
   {#each synths as x (x.n)}
     <section class="synth" class:chosen={x.chosen} style:--tint={x.n ? '#94e49f' : '#8a63ff'} aria-label="Synth {x.n + 1}">
       <p class="label">
@@ -81,7 +81,7 @@
         <p class="patch empty">——</p>
         <p class="sub">{online ? (mem.busy ? mem.busy : 'not read yet') : 'not read'}</p>
       {/if}
-      {#if online && !compact}
+      {#if online}
         <div class="actions">
           <button type="button" class:primary={x.chosen} aria-pressed={x.chosen} onclick={() => memory.choose(page, x.n ? 'synth2' : 'synth1')} disabled={!x.s.body}>
             <Icon name="edit" size="0.9em" />
@@ -107,7 +107,7 @@
     </section>
   {/each}
 </div>
-{#if mem.note && !compact}<p class="note">{mem.note}</p>{/if}
+{#if mem.note}<p class="note">{mem.note}</p>{/if}
 
 <style>
   .synths {
@@ -156,9 +156,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .compact .patch {
-    font-size: 1.05rem;
   }
   .patch a {
     color: var(--text);

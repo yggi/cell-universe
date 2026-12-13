@@ -11,6 +11,7 @@
   import Act from '../../ui/Act.svelte';
   import Card from '../../ui/Card.svelte';
   import Facts, { type Fact } from '../../ui/Facts.svelte';
+  import SayRoles from './SayRoles.svelte';
   import { ICONS, type IconName } from '../icons';
   import { groupsOf } from '../relations.svelte';
   import { hrefOf, tierHref } from '../route.svelte';
@@ -107,7 +108,9 @@
   </section>
 {/if}
 
-<p class="line soft"><Facts facts={stats} /></p>
+<div class="line soft">
+  <Facts facts={stats} />{#if !isHost(page.name)}<SayRoles {page} />{/if}
+</div>
 
 <style>
   .roles {
@@ -122,5 +125,10 @@
   .line {
     margin: 0;
     font-size: 0.82rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    justify-content: space-between;
   }
 </style>

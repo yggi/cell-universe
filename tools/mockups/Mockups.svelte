@@ -3,8 +3,6 @@
   // elsewhere, what is missing. An index of them all without a hash.
   import DeviceControl from './DeviceControl.svelte';
   import DeviceMain from './DeviceMain.svelte';
-  import DevicesView from './DevicesView.svelte';
-  import ProbeView from './ProbeView.svelte';
   import Instrument from './Instrument.svelte';
   import { MOCKS, type Mock } from './data';
 
@@ -92,49 +90,6 @@
       title: 'Instrument · cells',
       notes: ['The same layout: keys and auto-play, its knobs, its text folded under its signature (decision 122).', 'Its notes and Related stay below, as on every page.'],
     },
-    {
-      id: 'devices-lines',
-      title: 'Devices · lines, one open',
-      notes: [
-        'Three sections by presence: New (seen, not kept), Known (kept and seen), Offline (kept, not seen, folded with its count, as the tree folds it).',
-        'Each device is one line (Fold, new in the ui layer): picture, title never squeezed, what it is, what it is doing now, how it stands, one action. A tap opens it into its card in place.',
-        'The line’s facts and the card’s glance are declared: a provider gives a device `glance` facts (the Circuit Tracks’ synths’ patches, the EP-133’s pads) instead of drawing a whole compact block.',
-        'The 13 tool icons and the overflowing Read / Pull samples leave the head: one action on the line, the rest in ⋯; the open card lists its tools as Act rows by tier (Use, Edit, Manage).',
-        'Gone from the card: the MIDI templates grid (a count on its tool row now), the WHERE/FIRMWARE/CAN table (one foot line), the Sounds / In the library boxes (a glance cell).',
-        'New devices say what adding means, and offer “Not mine” so a port is not offered again; an unknown one offers Add and probe.',
-        'Offline devices say when they were last seen and which setup misses them.',
-        'Gap: “last seen” is not kept (devices.svelte knows online now only); a device’s setups are derived (core ofDevice) but not offered to a card.',
-        'Gap: “Not mine” needs a kept list of ignored ports (this browser’s, like the speaks-by choice).',
-      ],
-    },
-    {
-      id: 'devices-cards',
-      title: 'Devices · cards, all open',
-      notes: [
-        'The same view switched to Cards (rule 6: a collection offers its views as one switch): every Fold open, in a grid.',
-        'A card is the open line: the same head, so a pill and a card are one component in two states, and the choice is kept per view.',
-      ],
-    },
-    {
-      id: 'probe-plan',
-      title: 'Probe · the plan opened',
-      notes: [
-        'Before a run, the plan is one line of what will run (as what, its parts, channel, programs, CCs, steps and time, what it listens on); opened, its fields on two rows.',
-        'Parts are pressed chips, not checkboxes with tiers trailing.',
-        'Roles leave the probe: they already show as chips in the device’s head; the person says one there (a popover). The probe uses the role it is probed as.',
-        'The three buttons become three steps, Probe → Capture → Verify, each saying what it does; the next one is the primary button.',
-      ],
-    },
-    {
-      id: 'probe-found',
-      title: 'Probe · what it found',
-      notes: [
-        'Each tier is one Fold line: its verdict and its gist; the one that wants a look opens by itself, with its lines and the CC table.',
-        'Latency becomes a finding with its own Keep, instead of a fourth button in the run row.',
-        'What a capture would change is one line with its count and Capture; opened, the Delta.',
-        'Shared: the setup’s Checks tiers, Soundcheck’s runs and the setup Table’s rows are the same Fold line and the same three steps (Evaluate, Capture, Verify).',
-      ],
-    },
   ];
   let hash = $state(location.hash.slice(1));
   $effect(() => {
@@ -161,10 +116,6 @@
       {:else if view.id === 'ins-ct'}<Instrument of="circuit" />
       {:else if view.id === 'ins-ct-unloaded'}<Instrument of="circuit" loaded={false} />
       {:else if view.id === 'ins-cells'}<Instrument of="cells" />
-      {:else if view.id === 'devices-lines'}<DevicesView />
-      {:else if view.id === 'devices-cards'}<DevicesView cards />
-      {:else if view.id === 'probe-plan'}<ProbeView plan />
-      {:else if view.id === 'probe-found'}<ProbeView />
       {/if}
     </main>
     <aside class="notes">

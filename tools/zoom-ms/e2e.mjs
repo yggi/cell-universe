@@ -25,7 +25,7 @@ try {
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   await page.addInitScript(fakeDevices, [{ driver: 'zoom-ms-70cdr', options: { program: 12 } }]);
-  const card = (what) => page.locator('section.card', { hasText: what });
+  const card = (what) => page.locator('article.cell-ui-fold', { hasText: what });
   const pageText = (name) =>
     page.evaluate(async (n) => {
       const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');

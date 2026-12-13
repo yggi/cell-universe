@@ -13,9 +13,10 @@ import {
   CIRCUIT_TRACKS_DRIVER,
   PROJECT_FORMAT,
   isCircuitPatch,
+  patchOf,
 } from '../../../core';
 import { sha256 } from '../../../web/codec';
-import { action, block, type Provider } from '../../contrib/types';
+import { action, block, glance, type Provider } from '../../contrib/types';
 import { devices } from '../../devices.svelte';
 import { opened } from '../../opened.svelte';
 import { route } from '../../route.svelte';
@@ -25,7 +26,7 @@ import Audition from '../../Audition.svelte';
 import { auditionTargets } from '../../contrib/index';
 import RemoteControl from '../RemoteControl.svelte';
 import Screen from './Screen.svelte';
-import { drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
+import { channelsFor, drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
 import PatchPage from './PatchPage.svelte';
 import Patches from './Patches.svelte';
 import SynthEditor from './SynthEditor.svelte';
@@ -140,6 +141,35 @@ export const circuitTracks: Provider = {
   id: 'circuit-tracks',
   // a patch page played from it (decision 123): plugged in, loaded into a synth, then keys on that synth
   playables: (page) => (isPatch(page) ? patchPlayable(page, () => bodyOf(page)) : undefined),
+  // what each synth plays, at a glance (decision 158): its working memory, else what it was last read holding
+  glances: [
+    glance({
+      id: 'ct-synths',
+      on: 'page',
+      when: (s) => isCircuit(s.page),
+      replaces: 'slots',
+      order: 20,
+      cells: (s) => {
+        if (!isCircuit(s.page)) return [];
+        const page = s.page;
+        const mem = memory.of(page);
+        const held = devices.holdingOf(page);
+        const channels = channelsFor(page);
+        return ([0, 1] as const).map((n) => {
+          const m = mem.synths[n];
+          const read = m.body ? patchOf(m.body) : null;
+          const name = (read && !('problem' in read) ? read.name : undefined) ?? held?.placements.find((x) => x.slot === `synth-${n + 1}`)?.name;
+          return {
+            label: `Synth ${n + 1} · ch ${channels[n ? 'synth2' : 'synth1']}`,
+            value: name ?? '—',
+            says: name ? (m.edited ? 'edited since read' : m.body ? m.from : 'as last read') : 'not read yet',
+            ...(m.edited ? { tone: 'look' as const } : {}),
+            brief: !!name,
+          };
+        });
+      },
+    }),
+  ],
   blocks: [
     block({
       id: 'ct-synths',
@@ -148,9 +178,8 @@ export const circuitTracks: Provider = {
       when: (s) => isCircuit(s.page),
       replaces: 'slots',
       order: 20,
-      compact: true,
       component: WorkingMemory,
-      props: (s, compact) => ({ page: s.page, compact }),
+      props: (s) => ({ page: s.page }),
     }),
     block({
       id: 'ct-face',

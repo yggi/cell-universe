@@ -70,9 +70,9 @@ try {
   await page.addInitScript(fakeDevices, [{ driver: 'circuit-tracks' }, SCARLETT]);
 
   await page.goto(`http://localhost:${port}/#/devices`);
-  await page.locator('section.card.fresh').filter({ hasText: 'Circuit Tracks' }).first().waitFor({ timeout: 30000 });
+  await page.locator('article.cell-ui-fold.fresh').filter({ hasText: 'Circuit Tracks' }).first().waitFor({ timeout: 30000 });
   for (const name of ['Circuit Tracks', 'Scarlett 2i2 USB']) {
-    await page.locator('section.card.fresh').filter({ hasText: name }).getByRole('button', { name: /^Add/ }).click();
+    await page.locator('article.cell-ui-fold.fresh').filter({ hasText: name }).getByRole('button', { name: /^Add/ }).click();
     await page.waitForTimeout(800);
   }
   await page.goto(`http://localhost:${port}/#/settings/agent`);
