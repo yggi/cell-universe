@@ -9,6 +9,7 @@
  */
 import { DEVICE_ROLES, type DeviceRole } from '../format/library';
 import type { Driver } from './driver';
+import { RECORDS_INTO_LIBRARY } from './flows';
 import { voicesOf } from './voices';
 
 /** The roles, the format's words (`roles` on a device page). */
@@ -70,10 +71,17 @@ export function driverRoles(d: Driver): HeldRole[] {
   else if (ins.size === 1) add('effect', 'an audio input passing to its outputs');
   const usbAudio = streams.some((x) => x.jack.usb && x.s.signal === 'audio');
   if (d.recordTracks || (d.audio?.length && usbAudio)) add('interface', 'its USB audio');
+  if (d.unclaimed?.audio) add('interface', 'its own audio interfaces');
   if (outer.some((x) => x.s.signal === 'midi' && x.s.direction === 'out') || streams.some((x) => x.jack.usb && x.s.signal === 'midi' && x.s.direction === 'out'))
     add('control', 'a MIDI out');
   if (d.light) add('visual', d.light.what);
-  if (d.recorder) add('recorder', `it records ${d.recorder.tracks} tracks onto its ${d.jacks?.find((j) => j.id === d.recorder!.onto)?.label ?? d.recorder.onto}`);
+  if (d.recorder)
+    add(
+      'recorder',
+      d.recorder.onto === RECORDS_INTO_LIBRARY
+        ? 'it records takes into the library'
+        : `it records ${d.recorder.tracks ?? 'its'} tracks onto its ${d.jacks?.find((j) => j.id === d.recorder!.onto)?.label ?? d.recorder.onto}`,
+    );
   return out.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role));
 }
 

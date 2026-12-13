@@ -2,9 +2,8 @@
   // An interface's or a recorder's Use › Record (decision 147): its audio input recorded in Record (decision 088), and a
   // recorder's card read in by Import's multitrack (decision 084). Arming and recording on the unit itself waits for a
   // vendor source (decision 004).
-  import { driverOf, type DevicePage } from '../../core';
+  import { driverOf, RECORDS_INTO_LIBRARY, type DevicePage } from '../../core';
   import { devices } from '../devices.svelte';
-  import { isHostPage } from '../host-page';
   import HostRecord from './HostRecord.svelte';
   import Icon from '../Icon.svelte';
   import { recorder } from '../record.svelte';
@@ -21,7 +20,8 @@
   }
 </script>
 
-{#if isHostPage(page)}
+{#if card?.onto === RECORDS_INTO_LIBRARY}
+  <!-- a recorder into the library (decision 167): this computer's sample and background recorders and their takes -->
   <HostRecord />
 {:else}
   <section class="record" aria-label="Record">

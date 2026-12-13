@@ -126,12 +126,16 @@ try {
 
   step('the devices view: the synth, the pedal and the Scarlett added');
   await page.goto(`http://localhost:${port}/#/devices`);
-  for (const name of ['Probe Synth', 'FX Pedal', 'Scarlett 2i2 USB']) {
+  for (const name of ['Probe Synth', 'FX Pedal']) {
     const card = page.locator('article.cell-ui-fold.fresh').filter({ hasText: name }).first();
     await card.waitFor({ timeout: 30000 });
     await card.getByRole('button', { name: /^Add/ }).first().click();
     await page.waitForTimeout(800);
   }
+  // the Scarlett, which no driver of its own claims, is this computer's: kept from its Edit › Audio (decision 167)
+  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/audio`);
+  await page.getByRole('list', { name: 'Its interfaces' }).getByRole('listitem').filter({ hasText: 'Scarlett 2i2 USB' }).getByRole('button', { name: 'Keep a page' }).click();
+  await page.waitForTimeout(800);
 
   step('the device probe of the synth: an instrument, its channel found, 4 programs, CCs 70 to 75');
   await page.goto(`http://localhost:${port}/#/probe`);

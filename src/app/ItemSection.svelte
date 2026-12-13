@@ -10,12 +10,12 @@
   import { keep } from './changes.svelte';
   import { session } from './session.svelte';
   import PageTags from './PageTags.svelte';
-  import { isHostPage } from './host-page';
+  import { isKept } from './host-page';
 
   let { subject }: { subject: SubjectOf<'page'> } = $props();
   const page = $derived(subject.page);
   // this computer's page is the app's, not a file in the library: no name to rename, no path, no tags (decision 150)
-  const host = $derived(isHostPage(page));
+  const host = $derived(!isKept(page));
 
   const CHOICES = ITEM_KINDS.flatMap((k) => (k === 'processor' ? STREAMS.map((s) => `${k} ${s}`) : [k]));
   const choice = $derived(isItem(page) ? (page.kind === 'processor' ? `processor ${page.stream}` : page.kind) : '');

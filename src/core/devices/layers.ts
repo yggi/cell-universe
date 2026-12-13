@@ -51,6 +51,10 @@ export const MERGE: { readonly [K in keyof Required<LayerGives>]: 'one' | 'union
   light: 'one',
   effects: 'one',
   recorder: 'one',
+  unclaimed: 'one',
+  output: 'one',
+  patchbay: 'one',
+  library: 'one',
   wholePresets: 'one',
   clock: 'one',
   sequencer: 'one',
@@ -132,6 +136,9 @@ export function implementsEngine(engine: EnginePackage): Layer {
     gives: { engines: [engine.id], ...(engine.brings?.length ? { brings: engine.brings } : {}) },
   };
 }
+
+/** Whether a driver renders voices here, implementing an engine (decision 155): this computer's, whose voices its keys play. */
+export const rendersHere = (driver: Pick<Driver, 'engines' | 'host'> | undefined): boolean => !!driver?.host && driver.engines.length > 0;
 
 /** How a driver holds an engine (decision 155): implemented where the driver is this computer's, else a capability of its device. */
 export const engineHold = (driver: Pick<Driver, 'engines' | 'host'>, engine: string): EngineHold | undefined =>

@@ -2,10 +2,9 @@
   // A sequencer's Use › Start · stop (decision 147): the clock's run (decision 080) started from the top, stopped and
   // continued, as the setup's own foot does, while this computer leads the clock it follows; else who leads it and where
   // that is set. Nothing new on the wire: Start, Stop, Continue and Song Position as its driver's clock follows them.
-  import { endTitle, type DevicePage } from '../../core';
+  import { driverOf, endTitle, type DevicePage } from '../../core';
   import { clocks } from '../clock.svelte';
   import Icon from '../Icon.svelte';
-  import { isHostPage } from '../host-page';
   import ClockDeck from '../side/ClockDeck.svelte';
   import { hrefOf, tierHref } from '../route.svelte';
   import { session } from '../session.svelte';
@@ -21,8 +20,8 @@
 </script>
 
 <section class="run" aria-label="Start and stop">
-  {#if isHostPage(page)}
-    <!-- this computer's own run (decision 150): the clock deck the MIDI tab shows, who leads, its tempo and its followers -->
+  {#if driverOf(page.driver)?.clock?.leads}
+    <!-- a run of its own it leads (decision 167): this computer's clock deck the MIDI tab shows, who leads, its tempo and its followers -->
     <ClockDeck />
   {:else if leads}
     <div class="row">

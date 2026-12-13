@@ -123,7 +123,7 @@ try {
   expect((await card('a MIDI device no driver knows yet').count()) === 1, 'the stranger offered as a MIDI device');
   await shot(page, '1-devices');
   // a port no device speaks for is this computer's own (decision 167): here, every one is a device's
-  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/midi`);
+  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/midi/ports`);
   await page.getByText('Every MIDI port is a device’s.').waitFor({ timeout: 5000 });
   expect(true, 'no port left a stranger: none among this computer’s own');
   await page.goto(`http://localhost:${port}/#/devices`);

@@ -345,8 +345,20 @@ export interface Driver {
   readonly light?: { readonly what: string; readonly seen: string };
   /** The effects an audio input passes through to an output (decision 142), each with its send's control. */
   readonly effects?: readonly EffectPassage[];
-  /** What it records onboard (decision 142): onto which medium, how many tracks at once, in what files. */
+  /** What it records onboard (decision 142): onto which medium, how many tracks at once, in what files; or into the library (decision 167). */
   readonly recorder?: Recorder;
+  /**
+   * The ports and interfaces it holds that no other driver claims (decision 167): `audio`, the audio interfaces only the
+   * soundcard claims, its own; `midi`, the MIDI ports no device found speaks for. Each says where that was read. This
+   * computer's alone so far.
+   */
+  readonly unclaimed?: { readonly audio?: string; readonly midi?: string };
+  /** The output what it plays is heard on, chosen where it says (decision 046): this computer's, chosen in this browser. */
+  readonly output?: { readonly chosen: string; readonly seen: string };
+  /** It routes MIDI from any port it reaches to any other, channel to channel (decision 167): a setup's patch, this computer's by Web MIDI (decision 095); a MIDI router's too. */
+  readonly patchbay?: { readonly midi: string };
+  /** The library is kept on it (decision 167): its home, the folder or space that mirrors it, the repositories it reads; this computer's. */
+  readonly library?: { readonly seen: string };
   /**
    * The pages it loads whole into a part, beyond what its parameters reach (cell-universe#93): a Circuit Tracks patch page
    * into a synth's working memory by SysEx, what the synth played kept first. A setup's `preset` naming one is so loaded.

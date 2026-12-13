@@ -1,10 +1,12 @@
 // A device's sub-pages every driver gets by what it declares (decision 147): Edit's General, MIDI and Audio and a
 // sampler's Samples and its Settings (decision 153); Use's Programs (decision 153), Record for an interface or a recorder, Sequence for a sequencer (decision 163) and this computer's Start · stop; Manage's Device and
 // Probe. Each a block of the Do side in its tier, its roles named so the device's role cards offer it.
-import { driverOf, hostLeads, running, type DevicePage } from '../../core';
+import { driverOf, foundByPorts, hostLeads, running, toolsOf, type DevicePage } from '../../core';
 import DeviceProbe from '../DeviceProbe.svelte';
 import History from '../blocks/History.svelte';
+import Engines from '../device/Engines.svelte';
 import General from '../device/General.svelte';
+import Library from '../device/Library.svelte';
 import HostKeys from '../device/HostKeys.svelte';
 import Jacks from '../device/Jacks.svelte';
 import Manage from '../device/Manage.svelte';
@@ -17,7 +19,6 @@ import Sequence from '../device/Sequence.svelte';
 import Samples from '../device/Samples.svelte';
 import { hasAudioPage, hasMidiPage, hasSamplesPage } from '../device/tiers';
 import { devices } from '../devices.svelte';
-import { isHostPage } from '../host-page';
 import { programs } from '../programs.svelte';
 import { clocks } from '../clock.svelte';
 import { output } from '../output.svelte';
@@ -35,7 +36,7 @@ export const tiersProvider: Provider = {
       id: 'host',
       on: 'page',
       order: 10,
-      when: (s) => isDevice(s.page) && isHostPage(s.page),
+      when: (s) => isDevice(s.page) && !!driverOf(s.page.driver)?.host,
       cells: (s): GlanceCell[] => {
         const p = s.page as DevicePage;
         const leads = hostLeads(clocks.chosen);
@@ -102,7 +103,7 @@ export const tiersProvider: Provider = {
       do: { group: 'edit', label: 'Settings', icon: 'settings' },
       on: 'page',
       order: 5,
-      when: (s) => isDevice(s.page) && !isHostPage(s.page) && (driverOf(s.page.driver)?.parameters ?? []).some((p) => p.address.kind === 'menu'),
+      when: (s) => isDevice(s.page) && (driverOf(s.page.driver)?.parameters ?? []).some((p) => p.address.kind === 'menu'),
       component: MenuSettings,
       props: page,
     }),
@@ -112,18 +113,19 @@ export const tiersProvider: Provider = {
       do: { group: 'control', label: 'Record', icon: 'record', roles: ['interface', 'recorder'] },
       on: 'page',
       order: 50,
-      when: (s) => isDevice(s.page) && (isHostPage(s.page) || !!devices.audioFor(s.page)?.input || !!driverOf(s.page.driver)?.recorder),
+      when: (s) => isDevice(s.page) && (!!devices.audioFor(s.page)?.input || !!driverOf(s.page.driver)?.recorder),
       component: RecordFrom,
       props: page,
     }),
-    // this computer's keys, played into a voice of its own or a device's (decision 150)
+    // keys played into a voice of its own or a device's (decision 150), where a layer gives the tool: this computer's
     block({
       id: 'keys',
+      tool: 'keys',
       side: 'do',
       do: { group: 'control', label: 'Keys', icon: 'instrument', roles: ['control'] },
       on: 'page',
       order: 45,
-      when: (s) => isDevice(s.page) && isHostPage(s.page),
+      when: (s) => isDevice(s.page) && hasTool(s.page, 'keys'),
       component: HostKeys,
       props: page,
     }),
@@ -134,18 +136,18 @@ export const tiersProvider: Provider = {
       do: { group: 'control', label: 'Programs', icon: 'import', roles: ['synthesizer', 'effect', 'mixer'] },
       on: 'page',
       order: 40,
-      when: (s) => isDevice(s.page) && !isHostPage(s.page) && programs.of(s.page).length > 0,
+      when: (s) => isDevice(s.page) && programs.of(s.page).length > 0,
       component: Programs,
       props: page,
     }),
-    // this computer's run (decision 150): the clock it leads, started and stopped
+    // a run of its own it leads (decision 167): this computer's clock deck, started and stopped
     block({
       id: 'run',
       side: 'do',
       do: { group: 'control', label: 'Start · stop', icon: 'play', roles: ['sequencer'] },
       on: 'page',
       order: 55,
-      when: (s) => isDevice(s.page) && isHostPage(s.page) && !!driverOf(s.page.driver)?.clock,
+      when: (s) => isDevice(s.page) && !!driverOf(s.page.driver)?.clock?.leads,
       component: Run,
       props: page,
     }),
@@ -156,7 +158,7 @@ export const tiersProvider: Provider = {
       do: { group: 'control', label: 'Sequence', icon: 'play', roles: ['sequencer'] },
       on: 'page',
       order: 55,
-      when: (s) => isDevice(s.page) && !isHostPage(s.page) && (!!driverOf(s.page.driver)?.clock || !!driverOf(s.page.driver)?.sequencer),
+      when: (s) => isDevice(s.page) && !driverOf(s.page.driver)?.clock?.leads && (!!driverOf(s.page.driver)?.clock || !!driverOf(s.page.driver)?.sequencer),
       component: Sequence,
       props: page,
     }),
@@ -170,16 +172,39 @@ export const tiersProvider: Provider = {
       component: Manage,
       props: page,
     }),
-    // its snapshots as spans (decision 087), a list that grows with every Read: a page of its own, not Edit › General's
+    // its snapshots as spans (decision 087), a list that grows with every Read: a page of its own, not Edit › General's;
+    // where its driver reads it, or a snapshot was kept
     block({
       id: 'history',
       side: 'do',
       do: { group: 'manage', label: 'History', icon: 'list' },
       on: 'page',
       order: 3,
-      when: (s) => isDevice(s.page) && !isHostPage(s.page),
+      when: (s) => isDevice(s.page) && (!!driverOf(s.page.driver)?.read || !!devices.lastSnapshot(s.page)),
       component: History,
       props: page,
+    }),
+    // the engines its driver names, held or implemented, their voices and what they bring (decisions 155 and 167)
+    block({
+      id: 'engines',
+      side: 'do',
+      do: { group: 'manage', label: 'Engines', icon: 'cells', roles: ['synthesizer'] },
+      on: 'page',
+      order: 4,
+      when: (s) => isDevice(s.page) && (driverOf(s.page.driver)?.engines.length ?? 0) > 0,
+      component: Engines,
+      props: page,
+    }),
+    // where the library is kept, where its driver keeps it: this computer's (decision 167)
+    block({
+      id: 'library',
+      side: 'do',
+      do: { group: 'manage', label: 'Library', icon: 'repository' },
+      on: 'page',
+      order: 5,
+      when: (s) => isDevice(s.page) && !!driverOf(s.page.driver)?.library,
+      component: Library,
+      props: () => ({}),
     }),
     block({
       id: 'probe',
@@ -187,12 +212,15 @@ export const tiersProvider: Provider = {
       do: { group: 'manage', label: 'Probe', icon: 'check' },
       on: 'page',
       order: 2,
-      when: (s) => isDevice(s.page) && !isHostPage(s.page) && speaksTo(s.page),
+      when: (s) => isDevice(s.page) && speaksTo(s.page),
       component: DeviceProbe,
       props: () => ({ embedded: true }),
     }),
   ],
 };
 
-/** The probe speaks to it over MIDI: a driver that speaks MIDI. */
-const speaksTo = (p: DevicePage) => hasMidiPage(p);
+/** The probe speaks to it over MIDI: a driver that speaks MIDI, found on a port (this computer is found by none). */
+const speaksTo = (p: DevicePage) => hasMidiPage(p) && foundByPorts(driverOf(p.driver));
+
+/** Whether its driver gives a tool of this id (decision 146), by a layer. */
+const hasTool = (p: DevicePage, id: string) => toolsOf(driverOf(p.driver)).some((t) => t.id === id);

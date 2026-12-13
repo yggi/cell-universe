@@ -7,6 +7,7 @@
  */
 import {
   BROWSER_SYNTH_ENGINE,
+  RECORDS_INTO_LIBRARY,
   CELLS_ENGINE,
   SAMPLES_ENGINE,
   SEED_SCORE_PAGES,
@@ -61,13 +62,18 @@ export const LOCAL_LAYERS: readonly Layer[] = [
   {
     id: 'interfaces',
     capability: {
-      what: 'Its own audio interfaces as its ports',
+      what: 'Its own audio interfaces and MIDI ports as its ports',
       tier: 'read',
       standing: 'done',
       needs: ['audio-in'],
-      via: 'the soundcard’s device pages folded into it (cell-universe#80)',
+      via: 'the soundcard’s device pages folded into it (cell-universe#80), the ports no device speaks for (decision 167)',
     },
-    gives: {},
+    gives: {
+      unclaimed: {
+        audio: 'the audio interfaces the browser lists that only the soundcard claims (decisions 046 and 078)',
+        midi: 'the MIDI ports Web MIDI lists that no device found speaks for: Midi Through, a program’s virtual port (decision 167)',
+      },
+    },
   },
   {
     id: 'output',
@@ -78,7 +84,7 @@ export const LOCAL_LAYERS: readonly Layer[] = [
       needs: ['audio-out-choice'],
       via: 'Web Audio, AudioContext.setSinkId (decision 046)',
     },
-    gives: {},
+    gives: { output: { chosen: 'in this browser, by the output’s name', seen: 'Web Audio, AudioContext.setSinkId (decision 046)' } },
   },
   {
     id: 'output-routing',
@@ -105,6 +111,7 @@ export const LOCAL_LAYERS: readonly Layer[] = [
         takes: { jacks: ['usb'], seen: 'the app follows a clock heard on any MIDI input (decision 106)' },
         sends: { jacks: ['usb'], passes: false, seen: 'the app sends its own clock while it leads, never one it follows (decision 080)' },
         runs: { follows: true, seen: 'the app follows Start, Continue and Stop with Song Position (decision 106)' },
+        leads: { seen: 'the app’s own run, started, stopped and continued with Song Position (decision 095)' },
       },
     },
   },
@@ -121,7 +128,36 @@ export const LOCAL_LAYERS: readonly Layer[] = [
   {
     id: 'takes',
     capability: { what: 'Records takes from its inputs', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'getUserMedia and the recorder worker (decision 024)' },
-    gives: {},
+    gives: { recorder: { onto: RECORDS_INTO_LIBRARY, format: 'WAV, a recording each take', seen: 'the sample and background recorders (decisions 024 and 088)' } },
+  },
+  // MIDI routed through it from any port to any other, as a setup's patch crosses them (decision 095)
+  {
+    id: 'patchbay',
+    capability: {
+      what: 'Routes MIDI from any port to any other, as the setup’s patch crosses them',
+      tier: 'read',
+      standing: 'done',
+      needs: ['midi'],
+      via: 'webmidi’s matrix (decisions 095 and 106)',
+    },
+    gives: { patchbay: { midi: 'Web MIDI: what comes in on an input passed on to the outputs the patch crosses, on the channels it names (decision 095)' } },
+  },
+  // the library kept here: its home in this browser, the folder or space mirroring it, the repositories it reads
+  {
+    id: 'library',
+    capability: {
+      what: 'Keeps the library: its home, its mirror, the repositories it reads',
+      tier: 'read',
+      standing: 'done',
+      via: 'OPFS, a folder (decision 015) or a SilverBullet space (decision 060), repositories (decision 040)',
+    },
+    gives: { library: { seen: 'the app’s own storage (decisions 015, 040 and 060)' } },
+  },
+  // its keys played on screen (decision 106), into its engines' voices or a device's (decision 150)
+  {
+    id: 'keys',
+    capability: { what: 'Plays its keys into a voice of its own or a device’s', tier: 'read', standing: 'done', via: 'webmidi’s Keys, the play widget (decision 160)' },
+    gives: { tools: [{ id: 'keys', label: 'Keys', group: 'control', icon: 'instrument', roles: ['control'], hint: 'its keys, played into the voice chosen beside them' }] },
   },
 ];
 

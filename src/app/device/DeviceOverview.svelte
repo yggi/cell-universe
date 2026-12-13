@@ -4,7 +4,7 @@
   // groups): what its providers declare for the role first, the safest and the most its own first, then where the app does
   // it elsewhere (its clock in the setups, what this computer hears in Checks). Then a line of its last change and its
   // parts counted, each a link, in place of decision 091's tiles.
-  import { changeWords, documentOf, driverOf, engineOf, historyOf, isHost, ROLE_WORDS, snapshotsOf, type DevicePage, type Role } from '../../core';
+  import { changeWords, documentOf, RECORDS_INTO_LIBRARY, driverOf, engineOf, historyOf, isHost, ROLE_WORDS, snapshotsOf, type DevicePage, type Role } from '../../core';
   import { activitiesHere, DO_GROUPS, tierOfActivity, type Activity } from '../contrib';
   import { deviceProbe } from '../device-probe.svelte';
   import { devices } from '../devices.svelte';
@@ -37,7 +37,10 @@
       ? { control: [{ label: driver.templates.label, icon: 'midi' as const, href: tierHref(page, 'edit/midi/templates'), group: 'edit' as const, first: true as const }] }
       : {}),
     interface: [{ label: 'What this computer hears', icon: 'speaker', href: hrefOf('checks'), group: 'manage' }],
-    recorder: [{ label: 'Import from its card', icon: 'import', href: hrefOf('import'), group: 'edit' }],
+    // a recorder onto a card is read in by Import; one into the library keeps its takes there already (decision 167)
+    ...(driver?.recorder?.onto === RECORDS_INTO_LIBRARY
+      ? {}
+      : { recorder: [{ label: 'Import from its card', icon: 'import' as const, href: hrefOf('import'), group: 'edit' as const }] }),
     effect: [{ label: 'Probe it', icon: 'check', href: tierHref(page, 'manage/probe'), group: 'manage' }],
   });
   const rank = (g: string) => DO_GROUPS.findIndex((x) => x.id === g);

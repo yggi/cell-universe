@@ -439,6 +439,16 @@ try {
   await page.goto(`http://localhost:${port}/#/devices/computer/~manage/driver`);
   await page.getByText('Web MIDI').first().waitFor({ timeout: 5000 });
   check((await page.getByText('+ Property').count()) === 0, 'its Manage lists what this browser offers, and it has no properties to edit');
+  // its patchbay, engines and library, each a fact of a layer (decision 167)
+  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/midi/patchbay`);
+  await page.getByRole('region', { name: 'Patchbay' }).getByText('Keys', { exact: true }).first().waitFor({ timeout: 5000 });
+  check(true, 'its Edit › MIDI › Patchbay draws the patch, its keys a row');
+  await page.goto(`http://localhost:${port}/#/devices/computer/~manage/engines`);
+  await page.getByText('rendered here, by this computer’s code').first().waitFor({ timeout: 5000 });
+  check((await page.getByRole('heading', { name: /^Cells/ }).count()) > 0, 'its Manage › Engines lists cells, rendered here');
+  await page.goto(`http://localhost:${port}/#/devices/computer/~manage/library`);
+  await page.getByText('Repositories it reads').first().waitFor({ timeout: 5000 });
+  check(true, 'its Manage › Library says where the library is kept and what it reads');
   await shot(page, '5-this-computer');
 } finally {
   await browser.close();

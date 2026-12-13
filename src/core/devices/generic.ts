@@ -175,3 +175,10 @@ export const GENERIC_MIDI_DRIVER = foldFirmware(GENERIC_HARDWARE, MIDI_1_0);
 
 /** Whether the device probe is a default operation for a device of this driver (decision 158): yes where no driver of its own says otherwise. */
 export const probedByDefault = (driver: Pick<Driver, 'probing'> | undefined): boolean => driver?.probing?.byDefault ?? true;
+
+/**
+ * Whether a device of a driver is found on a port, by its MIDI port's name, its audio's or its identity's reply, so a
+ * probe can reach it: this computer is found by none, always here (decision 167).
+ */
+export const foundByPorts = (driver: Pick<Driver, 'ports' | 'audio' | 'identity'> | undefined): boolean =>
+  !driver || driver.ports.length > 0 || !!driver.audio?.length || !!driver.identity;

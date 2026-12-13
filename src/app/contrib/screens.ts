@@ -1,7 +1,7 @@
 // The app's views as screens (decision 042): what each draws, and whether it reads its address's page itself or is
 // drawn before the library opens. A kind's view is its kinds' table (decision 035); a provider adds a view of its own
 // beside these (cells' in `cells.ts`).
-import { driverOf, probedByDefault, type DevicePage } from '../../core';
+import { driverOf, foundByPorts, probedByDefault, type DevicePage } from '../../core';
 import Checks from '../Checks.svelte';
 import Composer from '../Composer.svelte';
 import DeviceProbe from '../DeviceProbe.svelte';
@@ -45,7 +45,8 @@ export const screens: Provider = {
       icon: 'check',
       hint: 'Probe this device: play it or through it, switch its programs and sweep its CCs, and hear what changes',
       // a default operation only where nothing documents the device; else Manage › Probe offers it on demand (decision 158)
-      when: (s) => s.page.kind === 'device' && route.view !== 'probe' && probedByDefault(driverOf((s.page as DevicePage).driver)),
+      when: (s) =>
+        s.page.kind === 'device' && route.view !== 'probe' && probedByDefault(driverOf((s.page as DevicePage).driver)) && foundByPorts(driverOf((s.page as DevicePage).driver)),
       idle: true,
       rank: 'shown',
       run: (s) => route.go('probe', s.page.name),
