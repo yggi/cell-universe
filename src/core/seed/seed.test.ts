@@ -44,7 +44,7 @@ async function seedLibrary() {
 }
 
 describe('the seed', () => {
-  it('reads as a library with no problem: every recording, score and processor a page, and a crate of them all', async () => {
+  it('reads as a library with no problem: every recording, score and processor a page, its source what brought it', async () => {
     const { library } = await seedLibrary();
     expect(library.problems).toEqual([]);
     const pages = [...library.pages.values()];
@@ -53,20 +53,14 @@ describe('the seed', () => {
     expect(kinds('score')).toHaveLength(SEED_SCORES.length + SEED_PIECES.length);
     expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_KEYS_PROCESSORS.length + SEED_PIECES.length);
     expect(kinds('instrument')).toHaveLength(SEED_INSTRUMENTS.length);
-    const crate = library.pages.get('crates/seed');
-    expect(crate?.kind === 'crate' && crate.members.length).toBe(
-      SEED_RECORDINGS.length +
-        SEED_SCORES.length +
-        SEED_PROCESSORS.length +
-        SEED_CELLS_PROCESSORS.length +
-        SEED_KEYS_PROCESSORS.length +
-        SEED_INSTRUMENTS.length +
-        2 * SEED_PIECES.length,
-    );
+    // (no crate gathers them: each page's source names what brought it, #272)
+    expect(kinds('crate')).toEqual([]);
     // (a performance's source is the score it performs, decision 069: the seed's are of the seed's pieces)
     const performances = pages.filter((p) => isItem(p) && p.engine === 'perform');
     expect(performances.map((p) => p.meta.source)).toEqual(SEED_PIECES.map((x) => `[[scores/seed/pieces/${x.slug}]]`));
-    expect(pages.filter((p) => !performances.includes(p)).every((p) => isSeed(p) && p.meta.source === SEED_SOURCE)).toBe(true);
+    expect(pages.filter((p) => !performances.includes(p)).every((p) => isSeed(p) && String(p.meta.source).startsWith(`${SEED_SOURCE}, brought by `))).toBe(true);
+    expect(library.pages.get('recordings/seed/drums/kick')?.meta.source).toBe(`${SEED_SOURCE}, brought by the samples engine`);
+    expect(library.pages.get('instruments/seed/saw-bass')?.meta.source).toBe(`${SEED_SOURCE}, brought by the cells engine`);
   });
 
   it('its instruments are fragments of cells, each read by cells, an instrument of engine cells, filed by its id (decision 105)', async () => {
@@ -158,7 +152,7 @@ describe('the seed', () => {
 
   it('adds only what a library lacks', async () => {
     const all = await seedFilesOnce();
-    const kept = new Set(['recordings/seed/drums/kick.md', 'crates/seed.md']);
+    const kept = new Set(['recordings/seed/drums/kick.md', 'recordings/seed/drums/kick.wav']);
     const add = await seedToAdd(sha256, (p) => kept.has(p));
     expect(add).toHaveLength(all.length - 2);
     expect(add.some((f) => kept.has(f.path))).toBe(false);

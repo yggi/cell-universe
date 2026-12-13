@@ -136,9 +136,9 @@ describe('what this computer brings to a library (#272)', () => {
     expect([...names].sort()).toEqual(SEED_PAGES.map((p) => p.name).sort());
     for (const b of CELLS_ENGINE.brings ?? []) expect(names).toContain(b.name);
     expect(SAMPLES_ENGINE.brings?.every((b) => b.name.startsWith('recordings/'))).toBe(true);
-    // (the seed's files are exactly those its pages bring, and its crate)
+    // (the seed's files are exactly those its pages bring)
     const files = (await seedFilesOnce()).map((f) => f.path);
     const brought = (await Promise.all((LOCAL_DRIVER.brings ?? []).map((b) => b.files({ sha256, taken: '' })))).flat().map((f) => f.path);
-    expect([...brought, 'crates/seed.md'].sort()).toEqual([...files].sort());
+    expect([...brought].sort()).toEqual([...files].sort());
   });
 });

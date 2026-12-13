@@ -1,11 +1,11 @@
 /**
  * cell-universe's seed (decision 049): recordings, scores and processors the app makes itself and offers to put in a
  * library, for a person to start from, for the tests to read, and for the tools built on them (an audition over a
- * bassline or chords). Each is an ordinary page of the format, its `source` the seed and its version, so a page of the
+ * bassline or chords). Each is an ordinary page of the format, its `source` the seed, its version and what brought it, so a page of the
  * seed is known as one and a later seed can tell what it would change. Pure: its files are the same bytes everywhere.
  */
 import { writePage } from '../format/page';
-import { embed, linkTo } from '../format/library';
+import { embed } from '../format/library';
 import type { YamlValue } from '../format/yaml';
 import type { LibraryFile, Sha256 } from '../format/names';
 import { encodeWav16 } from '../wav';
@@ -213,7 +213,9 @@ export const SEED_INSTRUMENTS: readonly Pick<SeedInstrumentPage, 'slug' | 'id' |
 
 const SEED_TIME = '2026-12-06T00:00:00Z';
 
-const common = (title: string, tags: readonly string[]) => ({ title, tags: [...tags], added: SEED_TIME, source: SEED_SOURCE });
+/** What brings each part of the seed, named in its pages' `source` beside the seed's version (#272): no crate gathers them. */
+type Bringer = 'the samples engine' | 'this computer’s auditions' | 'the cells engine';
+const common = (title: string, tags: readonly string[], by: Bringer) => ({ title, tags: [...tags], added: SEED_TIME, source: `${SEED_SOURCE}, brought by ${by}` });
 const instrumentPage = (slug: string) => `instruments/seed/${slug}`;
 
 /** A seed page as a page brought to a library (#272): its name, title, a line on it, and its files, the same bytes everywhere. */
@@ -245,7 +247,7 @@ export const SEED_RECORDING_PAGES: readonly BroughtPage[] = SEED_RECORDINGS.map(
     const frontmatter: { [key: string]: YamlValue } = {
       kind: 'recording',
       format: 'wav',
-      ...common(r.title, r.tags),
+      ...common(r.title, r.tags, 'the samples engine'),
       attachment: `${r.slug}.wav`,
       hash: await pageHash(sha256, bytes),
       rate: sound.SEED_RATE,
@@ -271,7 +273,7 @@ export const SEED_SCORE_PAGES: readonly BroughtPage[] = SEED_SCORES.map((s) =>
     if ('problem' in read) throw new Error(`the seed's ${s.slug}: ${read.problem}`);
     const frontmatter: { [key: string]: YamlValue } = {
       kind: 'score',
-      ...common(s.title, s.tags),
+      ...common(s.title, s.tags, 'this computer’s auditions'),
       format: 'midi',
       attachment: `${s.slug}.mid`,
       hash: await pageHash(sha256, bytes),
@@ -288,20 +290,26 @@ export const SEED_SCORE_PAGES: readonly BroughtPage[] = SEED_SCORES.map((s) =>
 export const SEED_PROCESSOR_PAGES: readonly BroughtPage[] = [
   ...SEED_PROCESSORS.map((p) =>
     brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
-      const frontmatter: { [key: string]: YamlValue } = { kind: 'processor', ...common(p.title, p.tags), engine: p.engine.id, stream: 'events', parameters: p.parameters };
+      const frontmatter: { [key: string]: YamlValue } = {
+        kind: 'processor',
+        ...common(p.title, p.tags, 'the cells engine'),
+        engine: p.engine.id,
+        stream: 'events',
+        parameters: p.parameters,
+      };
       return [{ path: `processors/seed/${p.slug}.md`, data: writePage({ frontmatter, body: `\n${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) }];
     }),
   ),
   ...SEED_CELLS_PROCESSORS.map((p) =>
     brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
-      const frontmatter = { kind: 'processor', ...common(p.title, p.tags), engine: 'cells', stream: 'events' };
+      const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), engine: 'cells', stream: 'events' };
       const prose = `${p.about} Its piece plays on its own over the seed’s chords as \`&in\`; run over a score, the score takes their place. Made by cell-universe’s seed, free to use (CC0).\n`;
       return [{ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose }) }];
     }),
   ),
   ...SEED_KEYS_PROCESSORS.map((p) =>
     brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
-      const frontmatter = { kind: 'processor', ...common(p.title, p.tags), engine: 'cells', stream: 'events' };
+      const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), engine: 'cells', stream: 'events' };
       return [{ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose: `${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) }];
     }),
   ),
@@ -314,7 +322,7 @@ export const SEED_INSTRUMENT_PAGES: readonly BroughtPage[] = [...SEED_PITCHED, s
     const hashes = new Map<string, string>();
     if (i.slug === 'seed-kit') for (const r of SEED_RECORDINGS.filter((x) => x.folder === 'drums')) hashes.set(r.slug, await pageHash(sha256, wavOf(r)));
     const made = i.slug === 'seed-kit' ? seedKit((r) => hashes.get(r)!) : i;
-    const frontmatter = { id: made.id, kind: 'instrument', ...common(made.title, made.tags), engine: 'cells' };
+    const frontmatter = { id: made.id, kind: 'instrument', ...common(made.title, made.tags, 'the cells engine'), engine: 'cells' };
     const prose = `${made.about} An instrument of cells: its block is the instrument, its optional parameters its knobs, each a share from 0 to 1, set beside it where a score is performed on it. Made by cell-universe’s seed, free to use (CC0).\n`;
     return [{ path: `${instrumentPage(made.slug)}.md`, data: writePiece({ frontmatter, text: made.text, prose }) }];
   }),
@@ -334,7 +342,7 @@ export const SEED_PIECE_PAGES: readonly BroughtPage[] = SEED_PIECES.flatMap((p) 
       const { bytes, title, read } = made();
       const frontmatter: { [key: string]: YamlValue } = {
         kind: 'score',
-        ...common(title, ['piece', 'cells']),
+        ...common(title, ['piece', 'cells'], 'the cells engine'),
         format: 'midi',
         attachment: `${p.slug}.mid`,
         hash: await pageHash(sha256, bytes),
@@ -370,18 +378,10 @@ export const SEED_PIECE_PAGES: readonly BroughtPage[] = SEED_PIECES.flatMap((p) 
 /** Every page the seed brings, in its order: what this computer's engines and its auditions bring together (#272). */
 export const SEED_PAGES: readonly BroughtPage[] = [...SEED_RECORDING_PAGES, ...SEED_SCORE_PAGES, ...SEED_PROCESSOR_PAGES, ...SEED_INSTRUMENT_PAGES, ...SEED_PIECE_PAGES];
 
-/** Every file of the seed: each brought page's files, in the seed's order, and the crate that holds them. */
+/** Every file of the seed: each brought page's files, in the seed's order; no crate gathers them, each page's `source` names what brought it (#272). */
 export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
   const out: LibraryFile[] = [];
   for (const p of SEED_PAGES) out.push(...(await p.files({ sha256, taken: SEED_TIME })));
-  const items = out.filter((f) => f.path.endsWith('.md')).map((f) => linkTo(f.path.replace(/\.md$/, '')));
-  out.push({
-    path: 'crates/seed.md',
-    data: writePage({
-      frontmatter: { kind: 'crate', title: 'The seed', added: SEED_TIME, source: SEED_SOURCE, members: items },
-      body: `\nWhat cell-universe’s seed brought: drums, leads, pads, basses and effects; melodies, basslines, drums, arpeggios and chords in A minor at 120 BPM; arpeggiators and step sequencers, three of them written in cells; a default set of ten instruments of cells with knobs, a kit of the drums among them; three of cells’ pieces as scores, each with a performance on the default instruments. A page tagged \`audition\` is offered where a sound is auditioned.\n`,
-    }),
-  });
   return out;
 }
 

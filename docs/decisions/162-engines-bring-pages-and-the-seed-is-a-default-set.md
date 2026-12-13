@@ -18,8 +18,8 @@ A score of cells played from its text (decision 154) only when every part was on
   - **cells** brings its instruments, its processors and its pieces.
   - **samples**, a new engine (this computer plays a recording as it is), brings the recordings.
   - **This computer's `auditions` layer** brings the MIDI scores.
-  - The seed is what this computer brings, plus its crate.
-- **Where they are offered**: on this computer's Manage › Device, as a line for each engine (the shared `Fold`), with Add for the missing pages at once and one Undo. The palette's "Add the seed" still adds them all.
+  - The seed is what this computer brings, and no crate: each page's `source` names the seed's version and what brought it (`cell-universe seed 10, brought by the cells engine`).
+- **Where they are offered**: on this computer's Manage › Device, as a line for each engine (the shared `Fold`), with Add for the missing pages at once and one Undo. The palette's "Add the seed" still adds them all, then opens that Manage. The Brings lines there are the "brought by" view.
 - **The seed's instruments are a default set of ten, named plainly**, here, not in cells:
   - Saw bass, Square lead, Soft pad and FM piano (its own);
   - Sample kit (its recorded drums; it was "Seed kit");
@@ -29,10 +29,9 @@ A score of cells played from its text (decision 154) only when every part was on
 
 ## Next, in order
 
-1. The seed's crate goes: each page says what brought it (its `source` the engine's or driver's id and version), and a "brought by" filter replaces the crate (the atlas e2e's crate step moves to a crate of the person's).
-2. Any part moved between engines live: every part laid on the MIDI side from the start, muted where cells plays it.
-3. One contract for processors, `&held`: a processor over a score reads its harmony as `&held`, so every processor plays over a score, on the keys and in a chain (amends 059 and 133).
-4. A processor on one part of a performance (a voicing's `through`): a format change, asked first.
+1. Any part moved between engines live: every part laid on the MIDI side from the start, muted where cells plays it.
+2. One contract for processors, `&held`: a processor over a score reads its harmony as `&held`, so every processor plays over a score, on the keys and in a chain (amends 059 and 133).
+3. A processor on one part of a performance (a voicing's `through`): a format change, asked first.
 
 ## Why
 

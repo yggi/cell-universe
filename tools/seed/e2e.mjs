@@ -1,5 +1,5 @@
 // The seed and its tools end to end (decision 049), run by hand, not by verify: it needs Chromium and takes about 30 s.
-// The seed is added from the palette and its crate opened; a recording and a score of it open; the arpeggiator's page
+// The seed is added from the palette and this computer's Manage opened; a recording and a score of it open; the arpeggiator's page
 // runs it over the chords, and its result is saved as a score; the arpeggio written in cells runs over them in cells' worker (decision 059); then a fake Circuit Tracks (its model on
 // tools/fakes/devices.mjs) is added, and its Synth 2 auditioned over the bassline and the arpeggio: notes on Synth 2's channel.
 // Before that, the bassline's page heard through cells' bass with no synth offered, and cells' bass and kit (decision 052): the bassline and a drum score rendered through each in cells' worker,
@@ -105,12 +105,9 @@ try {
   await page.keyboard.type('Add the seed');
   await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
-  await page
-    .getByText('Kick', { exact: true })
-    .first()
-    .waitFor({ timeout: 30000 })
-    .catch(() => fail.push('the seed’s crate does not list the kick'));
-  await shot(page, '1-crate');
+  // (no crate gathers it, #272: it lands on this computer's Manage, which brings it)
+  await page.waitForURL(/#\/devices\/computer\/~manage/, { timeout: 30000 }).catch(() => fail.push('the seed does not land on this computer’s Manage'));
+  await shot(page, '1-brought');
 
   step('a recording of it, and a score');
   await page.goto(`http://localhost:${port}/#/recordings/recordings/seed/drums/kick`);
