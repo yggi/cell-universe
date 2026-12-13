@@ -10,6 +10,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices } from '../fakes/devices.mjs';
+import { keepNow } from '../setups/keep-now.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -200,7 +201,7 @@ try {
   step("USB 1/2 lit on the mixer: the current setup says INPUT 7 is the computer's channels now, not its jack (decision 074)");
   await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('usb-1-2', 127));
   await page.waitForTimeout(200);
-  await page.goto(`http://localhost:${port}/#/setups`);
+  await page.goto(`http://localhost:${port}/#/setups/now/~settings/modes`);
   const known = page.getByRole('status').filter({ hasText: 'USB 1/2 in its place' });
   await known.waitFor({ timeout: 10000 });
   const words = await known.innerText();
@@ -208,9 +209,7 @@ try {
   await shot(page, '7-mode-known');
 
   step('saved as Show, loading scene B then Podcast: asked once, the recall first, then the preset, undone by sending back what was known (decision 074)');
-  await page.locator('form.save input').fill('Show');
-  await page.getByRole('button', { name: 'Save as a setup' }).click();
-  await page.waitForURL(/#\/setups\/setups\/show/, { timeout: 10000 });
+  await keepNow(page, port, 'Show');
   // its loads on Use › Settings since decision 152
   await page.evaluate(() => (location.hash = '#/setups/setups/show/~settings'));
   await page.getByLabel("LiveTrak L6max's slot to recall").selectOption({ label: 'SCENE B' });

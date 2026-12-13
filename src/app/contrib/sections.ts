@@ -13,7 +13,7 @@ export const sections: Provider = {
   id: 'sections',
   sections: [
     section({ id: 'item', on: 'page', title: 'Item', order: 0, component: ItemSection }),
-    section({ id: 'put', on: 'page', title: 'Put in', order: 10, when: (s) => s.page.kind !== 'device' && !isSnapshot(s.page), component: MembershipSection }),
+    section({ id: 'put', on: 'page', title: 'Put in', order: 10, when: (s) => isKept(s.page) && s.page.kind !== 'device' && !isSnapshot(s.page), component: MembershipSection }),
     section({ id: 'properties', on: 'page', title: 'Properties', order: 90, when: (s) => isKept(s.page), component: PropertiesSection }),
     // what a kind's view is and how it is used, here rather than over its list (#229)
     section({

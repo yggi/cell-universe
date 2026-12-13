@@ -211,7 +211,7 @@ try {
   expect(heard1.includes('LiveTrak L6max heard Circuit Tracks on one channel alone: its own lines, not a microphone.'), `the L6max told from a microphone: ${heard1.join(' | ')}`);
 
   step('the graph of what is plugged in: the two routes found drawn dashed, labelled found');
-  await page.goto(`http://localhost:${port}/#/setups`);
+  await page.goto(`http://localhost:${port}/#/setups/now`);
   await page.locator('.wire.proposed').first().waitFor({ timeout: 15000 });
   expect((await page.locator('.wire.proposed').count()) === 2, `two found wires on the graph: ${await page.locator('.wire.proposed').count()}`);
   await shot(page, '3-graph-found');

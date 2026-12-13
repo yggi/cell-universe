@@ -6,6 +6,7 @@ import { pageNamed } from '../remotes.svelte';
 import { downloadFile, downloadPage } from '../edits.svelte';
 import { askBundle, askCrate, askMove } from '../organize.svelte';
 import { askDelete, askTitle, duplicate } from '../pages.svelte';
+import { isKept } from '../host-page';
 import { action, type Provider } from './types';
 import type { LibraryPage } from '../../core';
 
@@ -41,15 +42,15 @@ export const page: Provider = {
       run: ({ page: p }) => composeFrom(p.title, membersOf(p)),
     }),
     action({ id: 'file', on: 'page', label: 'File', icon: 'export', hint: 'its attachment, as it is', when: (s) => hasFile(s.page), run: (s) => downloadFile(s.page) }),
-    action({ id: 'rename', on: 'page', label: 'Rename…', rank: 'more', key: 'F2', run: (s) => askTitle(s.page) }),
-    action({ id: 'move', on: 'page', label: 'Move…', hint: 'its folder and file name', rank: 'more', run: (s) => askMove(s.page) }),
-    action({ id: 'duplicate', on: 'page', label: 'Duplicate', rank: 'more', when: (s) => !hasFile(s.page), run: (s) => duplicate(s.page) }),
+    action({ id: 'rename', on: 'page', label: 'Rename…', rank: 'more', key: 'F2', when: (s) => isKept(s.page), run: (s) => askTitle(s.page) }),
+    action({ id: 'move', on: 'page', label: 'Move…', hint: 'its folder and file name', rank: 'more', when: (s) => isKept(s.page), run: (s) => askMove(s.page) }),
+    action({ id: 'duplicate', on: 'page', label: 'Duplicate', rank: 'more', when: (s) => isKept(s.page) && !hasFile(s.page), run: (s) => duplicate(s.page) }),
     action({
       id: 'bundle',
       on: 'page',
       label: 'Put in a bundle…',
       rank: 'more',
-      when: (s) => s.page.kind !== 'device' && !isSnapshot(s.page),
+      when: (s) => isKept(s.page) && s.page.kind !== 'device' && !isSnapshot(s.page),
       run: (s) => askBundle([s.page.name]),
     }),
     action({
@@ -60,7 +61,7 @@ export const page: Provider = {
       when: (s) => s.page.kind === 'bundle' && slotted(s.page.slots).length > 0,
       run: (s) => s.page.kind === 'bundle' && askCrate(slotted(s.page.slots)),
     }),
-    action({ id: 'download', on: 'page', label: 'Download the page', icon: 'export', rank: 'more', run: (s) => downloadPage(s.page) }),
-    action({ id: 'delete', on: 'page', label: 'Delete…', rank: 'more', danger: true, run: (s) => askDelete(s.page) }),
+    action({ id: 'download', on: 'page', label: 'Download the page', icon: 'export', rank: 'more', when: (s) => isKept(s.page), run: (s) => downloadPage(s.page) }),
+    action({ id: 'delete', on: 'page', label: 'Delete…', rank: 'more', danger: true, when: (s) => isKept(s.page), run: (s) => askDelete(s.page) }),
   ],
 };

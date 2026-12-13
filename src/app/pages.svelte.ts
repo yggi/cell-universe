@@ -30,6 +30,38 @@ const taken = (n: string) => !!session.library?.pages.has(n);
 const text = (name: string) => session.textOf(name);
 
 /**
+ * A page the app draws where the library keeps none, as the current setup (`#/setups/now`): changed like any page, its
+ * first change keeps it as a page of its own under a title the person gives, and goes on there, on the same tier.
+ */
+export interface Drawn {
+  /** Its text as kept under a title, and the name no page has that it takes. */
+  readonly kept: (title: string) => { readonly name: string; readonly data: string };
+  /** The title offered. */
+  readonly title: string;
+  /** What keeping it means, in a sentence. */
+  readonly about: string;
+}
+
+const drawn = new Map<string, Drawn>();
+
+/** A drawn page's name, and how its first change keeps it. */
+export const drawsPage = (name: string, d: Drawn): void => void drawn.set(name, d);
+
+/** A drawn page kept as a page of its own with a change applied, in one change with one Undo; the person then on it. */
+async function keepDrawn(what: string, d: Drawn, rule: (text: string) => { readonly text: string } | { readonly problem: string }, say: string): Promise<boolean> {
+  const title = await dialogs.text({ title: 'Keep it as a page of its own?', body: d.about, label: 'Title', value: d.title, confirm: 'Keep' });
+  if (!title?.trim()) return false;
+  const { name, data } = d.kept(title.trim());
+  const ok = await change(what, () => {
+    const r = rule(data);
+    if ('problem' in r) throw new Error(`${title}: ${r.problem}`);
+    return { say: `Kept as ${title.trim()}; ${say}`, creates: [`${name}.md`], write: [{ path: `${name}.md`, data: r.text }] };
+  });
+  if (ok) route.go(route.view, name, route.tier);
+  return ok;
+}
+
+/**
  * A page's text changed by a rule from core, as a change with an Undo; `say` is what the toast says, the change made. A
  * change that leaves the text as it was writes nothing and says nothing.
  */
@@ -39,6 +71,8 @@ export function editPage(
   rule: (text: string) => { readonly text: string } | { readonly problem: string },
   say: string,
 ) {
+  const d = taken(page.name) ? undefined : drawn.get(page.name);
+  if (d) return keepDrawn(what, d, rule, say);
   return change(what, async () => {
     const r = rule(await text(page.name));
     if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);

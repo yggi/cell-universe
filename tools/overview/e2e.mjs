@@ -9,6 +9,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
+import { keepNow } from '../setups/keep-now.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -121,9 +122,7 @@ try {
   await pane.getByRole('combobox', { name: "Who leads the app's clock" }).selectOption({ label: 'Nobody' });
 
   step('the current setup saved and expected from its row');
-  await page.goto(`http://localhost:${port}/#/setups`);
-  await page.getByRole('textbox', { name: "The setup's title" }).fill('Jam');
-  await page.getByRole('button', { name: 'Save as a setup' }).click();
+  await keepNow(page, port, 'Jam');
   const jam = row('Jam');
   await jam.waitFor({ timeout: 10000 });
   check((await jam.innerText()).includes('1 of 1 here'), `its devices counted (${(await jam.innerText()).replace(/\n/g, ' / ')})`);

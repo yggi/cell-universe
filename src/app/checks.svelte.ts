@@ -1,6 +1,7 @@
 // The Checks page's own state (decision 109): the mode shown, the row chosen, the routing probe's options, the audio
 // routes an evaluation found that the setup lacks (the routing probe's, and each device's kept profile's), and Verify
 // all, which runs every check's verify in tier order and stops at the first that warns, and Evaluate all.
+import { isKept } from './host-page';
 import { profileRoutes, type CheckMode, type Route } from '../core';
 import type { Check, CheckScope, CheckTarget } from './contrib/types';
 import { deviceProbe } from './device-probe.svelte';
@@ -12,7 +13,8 @@ import { setups } from './setups.svelte';
 const MODES: readonly CheckMode[] = ['evaluate', 'capture', 'verify'];
 const routeKey = (r: Pick<Route, 'from' | 'to' | 'signal'> & { readonly out?: string; readonly in?: string }) => `${r.from}>${r.to}:${r.signal}:${r.out ?? ''}:${r.in ?? ''}`;
 /** A scope by its page's name, or `plugged` for what is plugged in, as the probe keeps it. */
-export const scopeKey = (s: CheckScope): string => s.page?.name ?? 'plugged';
+// the current setup's page, drawn by the app, is what is plugged in, as it was before it had a page
+export const scopeKey = (s: CheckScope): string => (s.page && isKept(s.page) ? s.page.name : 'plugged');
 
 class Checks {
   /** The mode shown, kept in this browser. */

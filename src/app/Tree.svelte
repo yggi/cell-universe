@@ -258,27 +258,12 @@
     if (devs.length || !filtering)
       out.push({ id: 'devices', label: 'Devices', data: { t: 'group', view: 'devices', label: 'Devices', kind: 'device', count: mine.length }, children: devs });
 
-    // setups (decision 048): the one plugged in now, then those saved, always here since a setup is where devices meet
-    const saved = all.filter((p) => p.kind === 'setup').sort(byTitle);
-    const setupKids = saved.map((x) => pageNode(x, 'setups', true, false)).filter((x): x is Node => !!x);
+    // setups (decision 048): the one plugged in now first among them, a setup page the app draws (as this computer is
+    // among the devices), then those saved, those that match what is plugged in first
+    const saved = setups.byMatch(all.filter((p): p is SetupPage => p.kind === 'setup'));
+    const setupKids = [...(filtering ? [] : [setups.nowPage()]), ...saved].map((x) => pageNode(x, 'setups', true, false)).filter((x): x is Node => !!x);
     if (setupKids.length || !filtering)
-      out.push({
-        id: 'setups',
-        label: 'Setups',
-        data: { t: 'group', view: 'setups', label: 'Setups', kind: 'setup', count: saved.length },
-        children: [
-          ...(filtering
-            ? []
-            : [
-                {
-                  id: 'setups/now',
-                  label: 'Plugged in now',
-                  data: { t: 'view', view: 'setups', label: 'Plugged in now', icon: 'plug', count: devices.onlineCount(), live: true },
-                } satisfies Node,
-              ]),
-          ...setupKids,
-        ],
-      });
+      out.push({ id: 'setups', label: 'Setups', data: { t: 'group', view: 'setups', label: 'Setups', kind: 'setup', count: saved.length }, children: setupKids });
 
     for (const kind of KIND_ORDER) {
       if (kind === 'device' || kind === 'setup') continue;

@@ -10,6 +10,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
+import { keepNow } from '../setups/keep-now.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -339,10 +340,7 @@ try {
   await shot(page, '13-settings');
 
   step("a setup loading Synth 2's patch 5: a load row for each synth, asked once, its program change sent (decision 074)");
-  await page.goto(`http://localhost:${port}/#/setups`);
-  await page.locator('form.save input').fill('Jam');
-  await page.getByRole('button', { name: 'Save as a setup' }).click();
-  await page.waitForURL(/#\/setups\/setups\/jam/, { timeout: 10000 });
+  await keepNow(page, port, 'Jam');
   // its loads on Use › Settings (decision 152)
   await page.evaluate(() => (location.hash = '#/setups/setups/jam/~settings'));
   await page.getByLabel("Circuit Tracks · Synth 1 patch's slot to recall").waitFor({ timeout: 5000 });
