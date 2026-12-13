@@ -139,13 +139,13 @@ const lifted = (slug: string, of: string, title: string, tags: readonly string[]
 };
 
 export const SEED_DEFAULTS: readonly SeedInstrumentPage[] = [
-  lifted('drum-kit', 'drumkit', 'Drum kit', ['audition', 'drums'], 'drums-breakbeat'),
-  lifted('acid-bass', 'acidbass', 'Acid bass', ['audition', 'bass'], 'bassline-octaves'),
+  lifted('drum-kit', 'drumkit', 'Drum kit', ['drums'], 'drums-breakbeat'),
+  lifted('acid-bass', 'acidbass', 'Acid bass', ['bass'], 'bassline-octaves'),
   {
     slug: 'sub-bass',
     id: 'seed_sub_bass',
     title: 'Sub bass',
-    tags: ['audition', 'bass'],
+    tags: ['bass'],
     plays: 'bassline-root-fifth',
     about:
       'A sine, round and low, under a low-pass. Its knobs: `tone` (where the low-pass opens to, 80 Hz to 1.2 kHz) and `body` (how long each note rings, 100 ms to 1 s, which a load moves). It sits at C2 and sounds from C1 to C3.',
@@ -156,6 +156,6 @@ export const SEED_DEFAULTS: readonly SeedInstrumentPage[] = [
       '&body .5',
     ),
   },
-  lifted('stab', 'synthstab', 'Stab', ['audition', 'keys'], 'chords-stabs'),
+  lifted('stab', 'synthstab', 'Stab', ['keys'], 'chords-stabs'),
   lifted('fx', 'synthfx', 'FX', ['fx'], 'melody-a-minor'),
 ];

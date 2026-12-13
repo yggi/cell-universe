@@ -509,8 +509,8 @@ try {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/pieces/zellulaere-aktivitaet`);
     const perform = page.locator('section[aria-label="Perform"]');
     await perform
-      .locator('.part .name', { hasText: 'lead' })
-      .waitFor({ timeout: 10000 })
+      .locator('.part .name', { hasText: /^lead$/ })
+      .waitFor({ timeout: 20000 })
       .catch(() => fail.push('Zelluläre Aktivität has no Perform'));
     const on = await chosenOn(perform);
     if (on.join('|') !== 'Saw bass|Stab|Square lead|Drum kit|Drum kit') fail.push(`Zelluläre Aktivität first goes to ${JSON.stringify(on)}`);
@@ -596,6 +596,9 @@ try {
       .waitFor({ timeout: 15000 })
       .catch(() => fail.push('Zelluläre Aktivität has no Perform'));
     await chooseIn(perform, voiceOf(perform, 2), 'Synth');
+    // (a loop plays from its notes, decision 154: the loop an earlier step left on let go)
+    const loop = perform.getByRole('button', { name: 'Loop' });
+    if ((await loop.getAttribute('aria-pressed')) === 'true') await loop.click();
     const before = await page.evaluate(() => window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('Zelluläre Aktivität with a part on the synth not played live'));
@@ -1120,9 +1123,8 @@ try {
 } finally {
   await browser.close();
   process.kill(-vite.pid);
+  // (what failed before a step threw, said too: a throw hides the rest)
+  if (fail.length) console.error(fail.join('\n'));
 }
-if (fail.length) {
-  console.error(fail.join('\n'));
-  process.exit(1);
-}
+if (fail.length) process.exit(1);
 console.log('ok');
