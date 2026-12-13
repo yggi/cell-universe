@@ -9,7 +9,7 @@ import { parameterModel, type DeviceModel, type Driver } from '../sdk';
 import { CHIPCELL_MANIFEST_TEXT, CHROMAFIELD_MANIFEST_TEXT, SOUNDPAL_MANIFEST_TEXT, type Manifest } from './manifest';
 import { CMD, fnv1a, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, rd14, u14 } from './protocol';
 import { encodeRoute } from './routes';
-import { appDescription, rd21, rd32, statusMessage, u21, unpack7, UPDATE } from './update';
+import { appDescription, pack7, rd21, rd32, statusMessage, u21, unpack7, UPDATE } from './update';
 
 const CHUNK = 192;
 
@@ -24,6 +24,8 @@ interface MicrocellModelSpec {
   readonly music: string;
   /** The jacks its notes sound on: none where it only lights them. */
   readonly sounds: readonly string[];
+  /** Its light's width and height, where it has one: a frame answered (SysEx 50), the keys held lit. */
+  readonly light?: readonly [number, number];
 }
 
 export const chromafieldModel = (driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel =>
@@ -36,6 +38,7 @@ export const chromafieldModel = (driver: Driver, options: Readonly<Record<string
     version: '0.2.0',
     music: 'its light: what its engines make of the notes on its music port',
     sounds: [],
+    light: [16, 16],
   });
 
 export const chipcellModel = (driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel =>
@@ -60,6 +63,7 @@ export const soundpalModel = (driver: Driver, options: Readonly<Record<string, u
     version: '0.1.0',
     music: 'its sound and light: what its chip and field play of the notes on its music port; and what its hands send there',
     sounds: ['audio-out'],
+    light: [8, 8],
   });
 
 const ROUTES_PER_MSG = 16;
@@ -161,7 +165,23 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
         return nak(cmd, 1);
     }
   };
-  return parameterModel(driver, {
+  // its light, not its field: each key held a column lit, drums white, a pitch its hue; enough for a preview to show it moves
+  const frameParts = (): number[][] => {
+    const [w, h] = spec.light!;
+    const rgb = new Uint8Array(w * h * 3);
+    for (const key of model.pitches()) {
+      const x = key % w;
+      for (let y = 0; y < h; y++) rgb.set([200, 90 + ((key * 37) & 0x7f), 255 - ((key * 53) & 0x7f)], (y * w + x) * 3);
+    }
+    const per = Math.max(1, Math.floor(168 / (w * 3)));
+    const out: number[][] = [];
+    for (let y = 0; y < h; y += per) {
+      const rows = Math.min(per, h - y);
+      out.push([...head, CMD.frameReply, ...u14(w), ...u14(h), ...u14(y), rows, y + rows >= h ? 1 : 0, ...pack7(rgb.subarray(y * w * 3, (y + rows) * w * 3)), 0xf7]);
+    }
+    return out;
+  };
+  const model = parameterModel(driver, {
     ports: [
       { id: 'config', name: `${spec.name} Config`, manufacturer: spec.manufacturer, system: 'linux', spoken: true, seen: `${MICROCELL_DOC}: its second cable's jack name` },
       { id: 'music', name: spec.name, manufacturer: spec.manufacturer, system: 'linux', spoken: false, plays: true, seen: `${MICROCELL_DOC}: its first cable` },
@@ -172,6 +192,14 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
       { what: 'Its manifest given in chunks of 192 bytes', seen: MICROCELL_DOC },
       { what: 'Its controls set by NRPN and its programs recalled by Bank Select and Program Change, as its parameters say', seen: MICROCELL_DOC },
       { what: 'Its notes held on its music port, a melody and drums on the channels set for them (decision 164)', seen: MICROCELL_DOC },
+      ...(spec.light
+        ? [
+            {
+              what: `A frame of its light given (SysEx 50), ${spec.light.join(' × ')}, its keys held lit as columns: not its field's drawing`,
+              seen: 'yggi/microcell docs/control-protocol.md ("frame"), yggi/microcell#15',
+            },
+          ]
+        : []),
       ...(routes ? [{ what: 'Its routes given in parts of 16, its firmware’s defaults', seen: MICROCELL_DOC }] : []),
       {
         what: 'An update taken (SysEx 40 to 47): its status, an image begun, its chunks in order (one out of order refused with the one expected), ended, booted as the version its app description says, pending until confirmed',
@@ -216,6 +244,7 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
         ];
       }
       if (b[0] === 0xf0 && b[1] === MANUFACTURER && b[4]! >= UPDATE.BEGIN && b[4]! <= UPDATE.BOOTLOADER) return updateReply(b);
+      if (ours(b, CMD.frame)) return spec.light ? frameParts() : [[...head, CMD.nak, CMD.frame, 1, 0xf7]];
       if (ours(b, CMD.routes)) return routes ? routeParts(routes) : [[...head, CMD.nak, CMD.routes, 1, 0xf7]];
       if (ours(b, CMD.manifest)) {
         const c = rd14(b, 5);
@@ -225,4 +254,5 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
       return null;
     },
   });
+  return model;
 }

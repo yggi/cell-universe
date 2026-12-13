@@ -1,6 +1,6 @@
 # 164 · A device's parts on the port that carries them, and its light a role
 
-**Date:** 2026-12-13 · **Status:** accepted, built for the microcell family (the owner, 2026-12-13, on the plan "Make ChromaField playable in cell-universe": "go ahead, open the issues", then "go ahead with the implementation"; the preview "Mirror from the unit") · Builds on [020](020-live-control.md), [068](068-where-notes-are-heard-by-device.md), [081](081-a-generic-driver-and-a-devices-ports-told-apart.md), [102](102-a-device-has-roles.md), [106](106-the-matrix-whole-keys-outputs-profiles-and-the-clock-heard-back.md), [157](157-microcell-devices-declare-their-controls.md) and [160](160-an-instrument-is-played-on-one-widget-its-audition-a-duet.md) · cell-universe#299, #300, #302, #303
+**Date:** 2026-12-13 · **Status:** accepted, built for the microcell family (the owner, 2026-12-13, on the plan "Make ChromaField playable in cell-universe": "go ahead, open the issues", then "go ahead with the implementation"; the preview "Mirror from the unit") · Builds on [020](020-live-control.md), [068](068-where-notes-are-heard-by-device.md), [081](081-a-generic-driver-and-a-devices-ports-told-apart.md), [102](102-a-device-has-roles.md), [106](106-the-matrix-whole-keys-outputs-profiles-and-the-clock-heard-back.md), [157](157-microcell-devices-declare-their-controls.md) and [160](160-an-instrument-is-played-on-one-widget-its-audition-a-duet.md) · cell-universe#299, #300, #302, #303, #304
 
 ## Context
 
@@ -18,6 +18,8 @@ Nothing gave the role `visual` either: the roles came from facts of sound and MI
 - **A driver's `light` is a fact the roles read**: a device that renders light is `visual`; one whose voices only light it, with no audio out, is no synthesizer. The play widget plays a visual device's voices too: playing it is how it is seen.
 - **A microcell device's remote control comes from its manifest** (`microcell/remote.ts`): its parts on the configuration port as before, a melody (channel 1) and drums (channel 10) on its music port as its firmware takes them; a face with a button for each engine, its performance controls as knobs (a morph's X and Y one pad) and its keys or pads; every other control folded below by group. Every control is set by its NRPN on the configuration port, not its performance CC on the music port, so its state follows and nothing but notes goes where every channel is content.
 
+- **Its light mirrored on its face** (the owner's choice: "Mirror from the unit"): the face's screen asks a unit with light for its frame (SysEx 50, yggi/microcell#14) on its configuration port, one request at a time and at most ten a second, only while the face is shown and the unit is here, and draws it (`ui/LedGrid`); its model answers a frame of its keys held, not its field's drawing.
+
 ## Why
 
 - **By role, not by guess**: a sibling's role is already how a driver says what its other ports are; naming the playing one keeps every other driver as it was.
@@ -26,4 +28,4 @@ Nothing gave the role `visual` either: the roles came from facts of sound and MI
 
 ## Next
 
-The program editor (cell-universe#301), the unit's light mirrored on its face (yggi/microcell#14, cell-universe#304), channels read from a unit.
+The program editor (cell-universe#301), channels read from a unit, the frames kept out of the MIDI log.

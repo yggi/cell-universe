@@ -15,6 +15,7 @@ import {
   encodeRoute,
   readChipcell,
   readChromafield,
+  readFrame,
   readManifestText,
   readRoutes,
   readSoundpal,
@@ -315,5 +316,26 @@ describe('played on its music port (decision 164)', () => {
     const struck = pads.strike(pads.panel.controls[0]!.key, 36);
     expect(struck).toEqual([[0x99, 36, expect.any(Number)]]);
     expect(isPlayed(struck[0]!)).toBe(true);
+  });
+});
+
+describe('its light read for a preview (decision 164, yggi/microcell#14)', () => {
+  it('reads a frame in parts of whole rows, the keys held lit', async () => {
+    const model = modelOf(CHROMAFIELD_DRIVER)!;
+    const link = modelLink(model);
+    const dark = await readFrame(link);
+    expect([dark?.width, dark?.height, dark?.rgb.length]).toEqual([16, 16, 768]);
+    expect(dark!.rgb.every((b) => b === 0)).toBe(true);
+    model.receive([0x90, 64, 100], 'music', '1970-01-01T00:00:00.000Z');
+    const lit = (await readFrame(link))!;
+    // column 64 % 16 = 0 lit down every row, its top bits carried by the packing
+    expect([...lit.rgb.subarray(0, 3)]).toEqual([200, 90 + ((64 * 37) & 0x7f), 255 - ((64 * 53) & 0x7f)]);
+    expect([...lit.rgb.subarray(15 * 48, 15 * 48 + 3)]).toEqual([...lit.rgb.subarray(0, 3)]);
+    expect(lit.rgb[3]).toBe(0);
+    expect((await readFrame(modelLink(modelOf(SOUNDPAL_DRIVER)!)))?.width).toBe(8);
+  });
+
+  it('reads none from a device without light', async () => {
+    expect(await readFrame(modelLink(modelOf(CHIPCELL_DRIVER)!))).toBeNull();
   });
 });

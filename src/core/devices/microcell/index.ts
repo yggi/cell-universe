@@ -33,11 +33,13 @@ export {
   type ManifestRoute,
   type RouteTarget,
 } from './manifest';
+export { microcellControl, MICROCELL_DRUMS, MUSIC_PORT } from './remote';
 export { chromaParameters, chromaParts, fromWire, toWire, WIRE_MAX } from './parameters';
 export { joinUrl, MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers, offersOf, readIndex, readRelease, type PagesIndex, type PagesRelease } from './feed';
 export { appDescription, CHUNK, confirmUpdate, pack7, parseReply, sendUpdate, unpack7, updateStatus, UPDATE, UPDATE_REASONS, WINDOW } from './update';
 export { CMD, fnv1a, readChunk, readHello, readManifestText, request } from './protocol';
 export { chipcellModel, chromafieldModel, soundpalModel } from './model';
+export { FRAME_DOC, readFrame, readFramePart, type LightFrame } from './frame';
 export { decodeRoute, encodeRoute, NOTE_FROM_SIGNAL, readRoutes, readRoutesPart, routeLine, ROUTE_TARGETS } from './routes';
 
 /** What this folder gives the app (decision 144). */
