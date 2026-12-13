@@ -146,13 +146,19 @@ try {
   step('Checks, of what is plugged in: the Circuit Tracks played, the L6max listened to and set');
   await page.goto(`http://localhost:${port}/#/checks`);
   const detail = page.getByRole('complementary', { name: 'The check chosen' });
+  // each tier a line that opens into its checks (decision 158): every one opened before a row is looked for
+  const opened = async () => {
+    const closed = page.locator('.tiers article.cell-ui-fold button.toggle[aria-expanded="false"]');
+    while (await closed.count()) await closed.first().click();
+  };
   const row = (name) => page.locator('tr[data-key]').filter({ hasText: name }).first();
-  const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
+  const tab = async (name) => (await page.getByRole('group', { name: 'What the checks do' }).getByRole('button', { name, exact: true }).click(), await opened());
+  await opened();
   await row('Audio routes').click();
   await detail.getByText(/Plays Circuit Tracks/).waitFor({ timeout: 10000 });
   expect((await detail.innerText()).includes('listens on LiveTrak L6max'), 'listens on the L6max');
   expect(await detail.getByText(/Set LiveTrak L6max's levels and sends/).isVisible(), 'the mixer offered');
-  for (const t of ['Device', 'Wire', 'Interplay']) expect(await page.getByRole('region', { name: t }).isVisible(), `the ${t.toLowerCase()} tier listed`);
+  for (const t of ['Device', 'Wire', 'Interplay']) expect(await page.getByRole('article', { name: t }).isVisible(), `the ${t.toLowerCase()} tier listed`);
   await shot(page, '1-checks');
 
   step('what this computer hears, listened to: the L6max opened at its 14 channels, not yet told from a microphone');
@@ -212,7 +218,8 @@ try {
 
   step('captured as a new setup, its routes on its page');
   await page.goto(`http://localhost:${port}/#/checks`);
-  await tab('Capture').click();
+  await opened();
+  await tab('Capture');
   await row('Audio routes').click();
   await detail.getByLabel("The setup's title").fill('Probed');
   // what it would change shown before it is kept (decision 111): a new setup, its two routes, where each device is heard
@@ -240,6 +247,8 @@ try {
     /^format: routing-map@1$/m.test(map) && /^setup: .*\[\[setups\/probed\]\]/m.test(map) && /^heard:$/m.test(map) && /^sends:$/m.test(map),
     `the routing map's page:\n${map}`,
   );
+  await page.locator('.tiers article.cell-ui-fold').first().waitFor({ timeout: 10000 });
+  await opened();
   await row('Audio routes').waitFor({ timeout: 10000 });
   const kept = await row('Audio routes').innerText();
   expect(/heard/.test(kept) && /Probed · routing/.test(kept), `the capture in the table, on its page: ${kept}`);
@@ -260,7 +269,7 @@ try {
   await shot(page, '5-captures');
 
   step('verified against the capture');
-  await tab('Verify').click();
+  await tab('Verify');
   await row('Audio routes').click();
   await detail.getByRole('button', { name: 'Verify', exact: true }).click();
   await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
@@ -274,7 +283,7 @@ try {
 
   step("the input swapped for one channel, as a tablet's microphone in its place: warned");
   await page.evaluate(() => (window.__mic = true));
-  await tab('Evaluate').click();
+  await tab('Evaluate');
   await row('What this computer hears').click();
   await detail.getByRole('button', { name: 'Listen', exact: true }).click();
   await page.waitForFunction(() => document.body.innerText.includes('its USB audio gives 14'), null, { timeout: 10000 });

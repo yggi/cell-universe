@@ -69,17 +69,17 @@ try {
 
   step('its Overview as a Table: a device a row, the Circuit Tracks unfolded onto its routes and settings');
   await page.getByRole('button', { name: 'Table' }).click();
-  await page.locator('article.device').first().waitFor({ timeout: 5000 });
-  const rowsShown = await page.locator('article.device .who b').allInnerTexts();
+  await page.locator('.device article.cell-ui-fold').first().waitFor({ timeout: 5000 });
+  const rowsShown = await page.locator('.device article.cell-ui-fold .t').allInnerTexts();
   expect(rowsShown.length === 2 && rowsShown.includes('Circuit Tracks') && rowsShown.includes('Scarlett 2i2 USB'), `a row a device: ${rowsShown.join(' | ')}`);
   expect((await page.locator('.svelte-flow__node').count()) === 0, 'no graph while the Table is shown');
-  await page.locator('article.device[data-device="devices/circuit-tracks"] button.sum').click();
-  const details = await page.locator('article.device[data-device="devices/circuit-tracks"] .details').innerText();
+  await page.locator('.device[data-device="devices/circuit-tracks"] button.toggle').click();
+  const details = await page.locator('.device[data-device="devices/circuit-tracks"] .details').innerText();
   expect(/routes/i.test(details) && /USB/.test(details) && /settings/i.test(details), `its routes and settings unfolded: ${details}`);
   await shot(page, '1a-table');
   // kept for the setup across a visit
   await page.reload();
-  await page.locator('article.device').first().waitFor({ timeout: 10000 });
+  await page.locator('.device article.cell-ui-fold').first().waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Flow' }).click();
   await page.locator('.svelte-flow__node').first().waitFor({ timeout: 10000 });
 
