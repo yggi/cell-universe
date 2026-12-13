@@ -2,10 +2,16 @@
   // An event processor's page (decision 049): its engine and its parameters as the page sets them over the engine's
   // defaults; a score of the library run through it, the result drawn and played as a score is; saved as a score of its
   // own, its `source` the processor. One written in cells (decision 059) runs its block in cells' worker, and an engine's
-  // page the piece its parameters write (decision 066).
+  // page the piece its parameters write (decision 066). One over the keys held (`&held`, decision 133) runs over no score:
+  // it is played by hand, an instrument of cells chosen and its keys pressed through it.
   import { eventEngineOf, linkTo, madeScorePages, parametersOf, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
   import { sha256 } from '../web/codec';
-  import { defaultInput, isCellsProcessor, midiOf, processed, scores } from './auditions.svelte';
+  import { processorInput } from '../core/cells/events';
+  import { instrumentOf, instrumentText } from '../core/cells/through';
+  import { cellsTargets, defaultInput, isCellsProcessor, midiOf, processed, scores } from './auditions.svelte';
+  import { cells } from './cells.svelte';
+  import { hands } from './hands.svelte';
+  import TargetPicker from './TargetPicker.svelte';
   import { pageNamed } from './remotes.svelte';
   import { route } from './route.svelte';
   import { keep } from './changes.svelte';
@@ -23,9 +29,34 @@
   const input = $derived(chosen ?? defaultInput()?.name);
   let result = $state.raw<{ for: string; file: MidiFile; bytes: Uint8Array } | null>(null);
   let problem = $state('');
+  /** A processor in cells: what it plays over and the fragment its keys go through, read off its text. */
+  let read = $state.raw<{ for: string; over: 'score' | 'keys' | undefined; fragment: string | undefined } | null>(null);
+  const keys = $derived(inCells && read?.for === page.name && read.over === 'keys');
+  const pitched = $derived(keys ? cellsTargets().filter((t) => t.role === 'pitched') : []);
+
+  $effect(() => {
+    const p = page;
+    let gone = false;
+    if (!isCellsProcessor(p)) return;
+    void cells.textOf(p).then((md) => {
+      if (gone) return;
+      const text = instrumentText(md);
+      read = { for: p.name, over: text === undefined ? undefined : processorInput(text), fragment: instrumentOf(md) };
+    });
+    return () => (gone = true);
+  });
+
+  /** An instrument of cells played by hand through this processor: chosen there, and gone to. */
+  function playOn(instrument: string) {
+    const fragment = read?.fragment;
+    if (!fragment) return;
+    hands.choose(instrument, fragment, page.title);
+    route.go('instruments', instrument);
+  }
 
   $effect(() => {
     const name = input;
+    if (inCells && read?.for === page.name && read.over === 'keys') return;
     const p = page;
     let gone = false;
     problem = '';
@@ -69,7 +100,18 @@
 
 {#if engine || inCells}
   <section class="processor">
-    {#if inCells}
+    {#if keys}
+      <p class="soft">
+        Written in cells over the keys held, <code>&amp;held</code>: an instrument of cells played by hand plays through it, its keys passed on as it passes them. Cross it between
+        a keyboard and an instrument in a setup's patch, or play it here on one of yours.
+      </p>
+      {#if !read?.fragment}<p class="warn">Its piece takes no fragment to pass the keys through: its first <code>from</code> names one.</p>{/if}
+      {#if pitched.length && read?.fragment}
+        <TargetPicker targets={pitched} label="Play it on" withOutput={false} onchoose={(t) => playOn(t.id)} />
+      {:else if !pitched.length}
+        <p class="soft">No instrument of cells to play it on: add one, or add the seed (in the palette, Ctrl K).</p>
+      {/if}
+    {:else if inCells}
       <p class="soft">Written in cells: its piece plays over a stand-in <code>&amp;in</code>, and the score chosen takes its place, run in cells' worker.</p>
     {:else if engine}
       <p class="soft">
@@ -87,17 +129,17 @@
         </tbody>
       </table>
     {/if}
-    <div class="controls">
-      <label>
-        Over <select value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>
-          {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
-        </select>
-      </label>
-      <button type="button" disabled={!result || !!session.busy} onclick={save}><Icon name="plus" />Save as a score</button>
-    </div>
-    {#if !inputs.length}<p class="soft">No score to run it over: import a MIDI file, or add the seed (in the palette, Ctrl K).</p>{/if}
-    {#if problem}<p class="warn">{problem}</p>{/if}
-    {#if result}
+    {#if !keys}<div class="controls">
+        <label>
+          Over <select value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>
+            {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
+          </select>
+        </label>
+        <button type="button" disabled={!result || !!session.busy} onclick={save}><Icon name="plus" />Save as a score</button>
+      </div>{/if}
+    {#if !keys && !inputs.length}<p class="soft">No score to run it over: import a MIDI file, or add the seed (in the palette, Ctrl K).</p>{/if}
+    {#if problem && !keys}<p class="warn">{problem}</p>{/if}
+    {#if result && !keys}
       {#key result.for}<ScoreView
           bytes={result.bytes}
           title={`${page.title}, over ${pageNamed(result.for.slice(page.name.length + 1))?.title ?? 'a score'}`}

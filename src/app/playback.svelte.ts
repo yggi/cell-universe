@@ -17,6 +17,8 @@ export interface Handle {
   loop?(on: boolean): void;
   /** Its speed moved to `rate` times the speed it began at, where the player can (decision 106): whether it moved. */
   retempo?(rate: number, from?: number): boolean;
+  /** Its pitched parts moved by semitones while it plays, where the player can (decision 160). */
+  transpose?(by: number, mode: 'now' | 'next' | 'once'): { readonly from: number; readonly inMs: number; readonly backInMs?: number };
 }
 
 /** What plays now, as the transport says it. */
@@ -95,6 +97,11 @@ class Playback {
   /** What plays under this key moved to `rate` times the speed it began at (decision 106): whether it moved. */
   retempo(key: string, rate: number, from?: number): boolean {
     return this.playing(key) && !!this.#handle?.retempo?.(rate, from);
+  }
+
+  /** What plays under this key transposed as it plays (decision 160): when that is heard, or nothing where it can't be. */
+  transpose(key: string, by: number, mode: 'now' | 'next' | 'once'): { readonly from: number; readonly inMs: number; readonly backInMs?: number } | undefined {
+    return this.playing(key) ? this.#handle?.transpose?.(by, mode) : undefined;
   }
 
   /** What plays now looped or not; nothing while nothing plays. */

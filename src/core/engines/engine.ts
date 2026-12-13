@@ -6,6 +6,7 @@
  * `implementation`. Pure.
  */
 import type { ItemPage } from '../format/library';
+import type { BroughtPage } from '../devices/driver';
 
 /** What a voice plays: pitches, drums on their keys, or notes passed on to an instrument (a processor). */
 export type VoiceRole = 'pitched' | 'drums' | 'passed';
@@ -27,6 +28,11 @@ export interface EnginePackage {
   readonly implementation?: Implementation;
   /** Where it comes from: a package at a tag, or the app's own code. */
   readonly via: string;
+  /**
+   * Pages it brings to a library, as a driver does (#272): its instruments, its processors, its pieces, the recordings
+   * it plays; offered to be added on the person's click. A driver that implements it brings them too.
+   */
+  readonly brings?: readonly BroughtPage[];
 }
 
 /** How a driver holds an engine (decision 155): as a capability, its device rendering it, or as an implementation, this computer rendering it. */

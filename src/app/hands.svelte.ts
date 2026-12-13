@@ -41,11 +41,14 @@ class Hands {
   #open: Open | null = null;
   /** The arpeggiator each page's keys go through, where the person chose one (`held_arp`). */
   through = $state<Record<string, string>>({});
+  /** What each fragment keys go through is called where a processor's page chose it: the page's title, by the fragment's id. */
+  throughTitles = $state<Record<string, string>>({});
 
-  /** Its keys through an arpeggiator, or (none) note for note: the shell opened anew at the next key. */
-  choose(page: string, through: string | undefined): void {
+  /** Its keys through an arpeggiator, or (none) note for note: the shell opened anew at the next key; `title`, what the person knows it by. */
+  choose(page: string, through: string | undefined, title?: string): void {
     const { [page]: _, ...rest } = this.through;
     this.through = through ? { ...rest, [page]: through } : rest;
+    if (through && title) this.throughTitles = { ...this.throughTitles, [through]: title };
     this.close(page);
   }
 

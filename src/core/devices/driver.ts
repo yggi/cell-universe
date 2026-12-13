@@ -363,6 +363,12 @@ export interface Driver {
    */
   readonly clock?: DeviceClock;
   /**
+   * What its own sequencer holds (decision 163): its units from the largest down (a Circuit Tracks' project, scene and
+   * pattern), the format of the library's pages that keep its largest, and where that is documented. Absent: its
+   * sequences aren't read.
+   */
+  readonly sequencer?: Sequencer;
+  /**
    * Its model (decision 112): what the device would do as its maker documents it, the messages it takes and sends back,
    * its state and what sounds, for the tests, the end-to-end runs and a setup's devices not plugged in. Absent: none yet.
    */
@@ -386,4 +392,18 @@ export interface Probing {
   readonly byDefault: boolean;
   /** Why, in a line: what documents it, or that nothing does. */
   readonly why: string;
+}
+
+/** A device's own sequencer (decision 163): what it holds, unit within unit, and how the library keeps it. */
+export interface Sequencer {
+  /** Its units from the largest down, each named as the device names it: `Project`, `Scene`, `Pattern`. */
+  readonly units: readonly string[];
+  /** The format of the pages that keep its largest unit (a Circuit Tracks project's `.ncs`), read for what it holds. */
+  readonly format: string;
+  /** Where its units are read from, in words: a sibling's file at a commit, a vendor's document. */
+  readonly seen: string;
+  /** Where its units come into the library, in words: an import, a read. */
+  readonly comes: string;
+  /** What of it is not read yet, in words: a unit, a generator (an arpeggiator). */
+  readonly unread?: readonly string[];
 }

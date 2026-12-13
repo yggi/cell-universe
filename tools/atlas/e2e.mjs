@@ -2,7 +2,7 @@
 // The seed is added from the palette and the recordings' view opens on its atlas; every recording is measured and drawn
 // with no long task over 50 ms, the drums at the top left and the pads lower right, few enough that each shows its
 // waveform at the whole atlas; zoomed in about the pad, a region ticked into the selection, a sound chosen by a tap and the arrows, the table one tap away and the choice kept across a reload;
-// the seed's crate drawn in miniature as its icon in the tree, and its features kept so a reload measures nothing.
+// a crate of the person's drawn in miniature as its icon in the tree, and its features kept so a reload measures nothing.
 // SHOTS=<dir> keeps pictures; PHONE=1 runs it on a phone's screen (`tools/phone.mjs`).
 //   node tools/atlas/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -41,7 +41,8 @@ try {
   await page.keyboard.type('Add the seed');
   await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
-  await page.getByText('Kick', { exact: true }).first().waitFor({ timeout: 30000 });
+  // (the seed lands on this computer's Manage, which brings it, #272)
+  await page.waitForURL(/#\/devices\/computer\/~manage/, { timeout: 30000 });
 
   step('the recordings’ view, on its atlas');
   const since = await page.evaluate(() => performance.now());
@@ -119,7 +120,17 @@ try {
   await atlas.waitFor();
   check(await until(async () => (await drawn()) === recordings, 3000), 'and after a reload the atlas draws from what was kept, measuring nothing');
 
-  step('the seed’s crate in miniature');
+  step('a crate of mine in miniature');
+  // (the seed has no crate, #272: one made from the kick's page, holding it)
+  await page.evaluate(() => (location.hash = '#/recordings/recordings/seed/drums/kick'));
+  const title = page
+    .getByRole('textbox', { name: 'A new crate’s title' })
+    .or(page.getByRole('textbox', { name: "A new crate's title" }))
+    .first();
+  await title.waitFor({ timeout: 15000 });
+  await title.fill('Drums');
+  await title.press('Enter');
+  await page.waitForTimeout(800);
   // the tree's Crates opened, and what it holds, so the seed's crate's row is drawn; on a phone the tree is a drawer
   if (phone) await page.getByRole('button', { name: 'The library' }).click();
   const cratesRow = page.locator('.tree [role=treeitem][aria-level="1"]', { hasText: 'Crates' }).first();

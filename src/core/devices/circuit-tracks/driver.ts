@@ -14,7 +14,7 @@ import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_MIX, CIRCUIT_TRACKS_THROUGH } from
 import { foldFirmware, MIDI_1_0, PROBED_ON_DEMAND, type DeviceState, type Driver, type Firmware, type Hardware, type Held, type Link, type ReadOptions } from '../sdk';
 import { CIRCUIT_TRACKS_SAMPLES, readCircuitSamples } from './samples';
 import { CIRCUIT_ENGINE, readPatchSysex } from '../../engines/circuit';
-import { SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
+import { PROJECT_FORMAT, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
 import { CIRCUIT_TRACKS_TEMPLATES, NTS_1_TEMPLATE_PAGE, readTemplates } from './templates';
@@ -264,6 +264,19 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
     // its clock (decision 080) and its synths', drums' and patch selects' parameters (decision 074), the guide's
     { id: 'clock', gives: { clock: CIRCUIT_TRACKS_CLOCK, parameters: CIRCUIT_TRACKS_CLOCK_PARAMETERS } },
     { id: 'sound', gives: { parameters: CIRCUIT_TRACKS_SOUND_PARAMETERS } },
+    // its projects, their patterns read as Circuit Hacks reads a project's file (decision 163, `circuit/project.ts`)
+    {
+      id: 'sequencer',
+      gives: {
+        sequencer: {
+          units: ['Project', 'Scene', 'Pattern'],
+          format: PROJECT_FORMAT,
+          seen: 'Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html @ a8be982, read (its patterns; not run on hardware)',
+          comes: 'from its SD card, imported',
+          unread: ['its scenes and their chains', 'its arpeggiators and their settings', 'the project it plays now'],
+        },
+      },
+    },
     // what it would do, as the guides document it, for the tests and the end-to-end runs (decision 112)
     { id: 'model', gives: { model: circuitTracksModel } },
   ],

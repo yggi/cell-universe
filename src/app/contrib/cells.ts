@@ -106,6 +106,10 @@ export const cellsProvider: Provider = {
           options: [
             { value: '', label: 'note for note' },
             { value: HELD_ARP, label: 'through the arpeggiator' },
+            // (a processor over the keys held, chosen on its page)
+            ...Object.entries(hands.throughTitles)
+              .filter(([id]) => id !== HELD_ARP)
+              .map(([value, title]) => ({ value, label: `through ${title}` })),
           ],
           value: hands.through[page.name] ?? '',
           choose: (v: string) => hands.choose(page.name, v || undefined),

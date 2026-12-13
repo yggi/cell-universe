@@ -5,8 +5,8 @@ import { resolverOf } from '@yggi/cells/library';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { readMidi } from '../midi/smf';
 import { readEntry } from '../format/library';
-import { SEED_CELLS_PROCESSORS } from '../seed';
-import { processorPiece, runCellsProcessor } from './events';
+import { SEED_CELLS_PROCESSORS, SEED_KEYS_PROCESSORS } from '../seed';
+import { processorInput, processorPiece, runCellsProcessor } from './events';
 import { seedFilesOnce } from '../../../tools/seed-files';
 
 const STAND_IN = '&bar meter("4/4") step=120bpm laps=4\n&in step=1m [0,4,7] [5,9,12] [7,11,14] [0,4,7]\n';
@@ -87,5 +87,14 @@ describe('the seed’s processors in cells (decision 059)', () => {
       // (0 2 1 2 3 2 of A minor's triad, begun again at each chord, %&in)
       [57, 64, 60, 64, 69, 64],
     ]);
+  });
+});
+
+describe('what a processor plays over', () => {
+  it('reads a score through its stand-in &in, the keys held through &held, or neither', () => {
+    expect(processorInput(ARP)).toBe('score');
+    for (const p of SEED_CELLS_PROCESSORS) expect(processorInput(p.text)).toBe('score');
+    for (const p of SEED_KEYS_PROCESSORS) expect(processorInput(p.text)).toBe('keys');
+    expect(processorInput('&lead s=saw loop=C4')).toBeUndefined();
   });
 });

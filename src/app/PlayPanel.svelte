@@ -33,6 +33,12 @@
   const backing = $derived(instrument.accompaniment(page));
   const backingList = $derived(instrument.backingList(page));
   const backingVoices = $derived(instrument.backingVoices(page));
+  /** When a transposition made while it plays is heard (decision 160). */
+  const WHEN = [
+    { value: 'now' as const, label: 'Now', title: 'From the next note, and it stays' },
+    { value: 'next' as const, label: 'Next', title: 'From the next time round, and it stays' },
+    { value: 'once' as const, label: 'Once', title: 'The next time round alone, then back' },
+  ];
   /** Its keys from the C at or below the lowest note it plays or auto-plays, to the C at or above the highest. */
   const span = $derived.by(() => {
     const k = keys;
@@ -190,6 +196,7 @@
           {/if}
           <span class="soft locked" title="The track it auditions plays on it alone">on {playable.voice.label}</span>
           <span class="end">
+            <Segmented small label="When a transposition is heard" options={WHEN} value={instrument.transposeMode} onchange={(v) => (instrument.transposeMode = v)} />
             <Transpose compact value={instrument.transposeOf(page)} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => instrument.transpose(page, v)} />
             <button
               type="button"

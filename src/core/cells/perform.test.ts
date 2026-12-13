@@ -2,7 +2,7 @@ import { codeShifts, compileSource, createPlayer, pieceAudio, pieceMidi, writeMi
 import { resolverOf } from '@yggi/cells/library';
 import { describe, expect, it } from 'vitest';
 import { readMidi } from '../midi/smf';
-import { SEED_KIT_MEMBERS, SEED_PITCHED, seedKit } from '../seed/instruments';
+import { SEED_DEFAULTS, SEED_KIT_MEMBERS, SEED_PITCHED, seedKit } from '../seed/instruments';
 import { SEED_PPQ, SEED_SCORES } from '../seed/scores';
 import { layerOf } from './cells';
 import { knobsOf } from '@yggi/cells/edit';
@@ -16,7 +16,7 @@ const kit = seedKit(
       .replace(/[^0-9a-f]/g, '0')
       .slice(0, 64)}`,
 );
-const all = [...SEED_PITCHED, kit];
+const all = [...SEED_PITCHED, kit, ...SEED_DEFAULTS];
 const pageOf = (i: (typeof all)[number]) => writePiece({ frontmatter: { id: i.id, kind: 'instrument', engine: 'cells' }, text: i.text, prose: i.about });
 const filed = layerOf(all.map((i) => ({ name: `instruments/seed/${i.slug}`, text: pageOf(i) })));
 const resolve = resolverOf(filed.layer);
@@ -78,6 +78,25 @@ describe('the seed’s instruments of cells (decision 105)', () => {
     });
     for (const i of SEED_PITCHED) expect(rangeOf(i.text, { resolve }), i.slug).not.toBeNull();
     expect(rangeOf(kit.text)).toBeNull();
+  });
+});
+
+describe('the rest of the seed’s default instruments (#272)', () => {
+  const pitched = SEED_DEFAULTS.filter((i) => !i.tags.includes('drums') && !i.tags.includes('fx'));
+  it('each has a panel of knobs, shares from 0 to 1, and a range where it sounds good', () => {
+    for (const i of SEED_DEFAULTS) {
+      const knobs = panelOf(i.text, { resolve });
+      expect(knobs.length, i.slug).toBeGreaterThanOrEqual(2);
+      for (const k of knobs) (expect(k.value).toBeGreaterThanOrEqual(0), expect(k.value).toBeLessThanOrEqual(1));
+    }
+    for (const i of pitched) expect(rangeOf(i.text, { resolve }), i.slug).not.toBeNull();
+  });
+  it('plays every melodic seed score as written on each pitched one, and every drum score on the drum kit', () => {
+    for (const i of pitched)
+      for (const s of SEED_SCORES.filter((x) => !x.tags.includes('drums'))) expect(keysOf(piece([voiceOf(s.slug, i.id)]), 8), `${s.slug} on ${i.slug}`).toEqual(keysIn(s.slug));
+    const drums = SEED_DEFAULTS.find((i) => i.slug === 'drum-kit')!;
+    for (const s of SEED_SCORES.filter((x) => x.tags.includes('drums')))
+      expect(keysOf(piece([{ ...voiceOf(s.slug, drums.id), members: membersOf(drums.text) }]), 4), s.slug).toEqual(keysIn(s.slug));
   });
 });
 

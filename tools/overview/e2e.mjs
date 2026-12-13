@@ -48,7 +48,8 @@ try {
   await page.keyboard.type('Add the seed');
   await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
-  await page.getByText('Kick', { exact: true }).first().waitFor({ timeout: 30000 });
+  // (the seed lands on this computer's Manage, which brings it, #272)
+  await page.waitForURL(/#\/devices\/computer\/~manage/, { timeout: 30000 });
   await page.goto(`http://localhost:${port}/#/recordings`);
   await page.getByRole('searchbox', { name: 'Search the library' }).fill('kick');
   const kick = row('Kick');

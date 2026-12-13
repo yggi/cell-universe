@@ -42,7 +42,6 @@
   {:else}
     <p>It follows no clock the app runs on. <a href={tierHref(page, 'edit/midi')}>Its clock</a> · <a href={hrefOf('setups')}>Setups</a></p>
   {/if}
-  {#if !isHostPage(page)}<p class="soft small">Its own patterns edited, kept and loaded wait for a vendor source: none documents them over MIDI (decision 004).</p>{/if}
 </section>
 
 <style>
@@ -73,8 +72,5 @@
   }
   .soft {
     color: var(--soft);
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>
