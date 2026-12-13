@@ -47,7 +47,7 @@ export const REMOTE_TOOL: DeviceTool = {
   label: 'Remote',
   group: 'control',
   icon: 'play',
-  roles: ['synthesizer', 'sampler', 'effect', 'control'],
+  roles: ['synthesizer', 'sampler', 'effect', 'control', 'visual'],
   hint: 'played and set live, as its face stands',
   online: true,
 };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { channelsFor, claimed, discover, driverRoles, messagesFor, modelLink, modelOf, portsOf, readIdentity } from '../index';
+import { PanelRuntime } from '@yggi/webmidi/panels';
+import { channelsFor, claimed, discover, driverRoles, faceProblems, isPlayed, messagesFor, modelLink, modelOf, playsBy, portsOf, readIdentity, voicesOf } from '../index';
 import { follow, INQUIRY, UNKNOWN_STATE, type DeviceParameter } from '../sdk';
 import {
   CHIPCELL_DRIVER,
@@ -228,5 +229,91 @@ describe('SoundPal Color (decision 159)', () => {
     const sent: number[][] = [];
     await readChipcell({ ...chip, request: (b, fits, ms) => (sent.push([...b]), chip.request(b, fits, ms)) });
     expect(sent).toEqual([[...INQUIRY], [...request(CMD.hello)]]);
+  });
+});
+
+describe('played on its music port (decision 164)', () => {
+  const ports = (driver: typeof CHROMAFIELD_DRIVER) => discover(portsOf(modelOf(driver)!)).find((f) => f.driver === driver)!;
+
+  it('plays its notes on its music port, a sibling its driver never speaks to otherwise', () => {
+    for (const d of [CHROMAFIELD_DRIVER, CHIPCELL_DRIVER, SOUNDPAL_DRIVER]) {
+      expect(playsBy(d)).toBe('music');
+      const found = ports(d);
+      expect(found.output?.name).toMatch(/Config$/);
+      expect(found.others?.find((o) => o.role === playsBy(d))?.output?.name).toBe(d.name);
+    }
+    expect(
+      [
+        [0x90, 60, 100],
+        [0x80, 60, 0],
+        [0xe0, 0, 64],
+        [0xd0, 9],
+        [0xb0, 123, 0],
+      ].every((m) => isPlayed(m)),
+    ).toBe(true);
+    expect(
+      [
+        [0xb0, 99, 1],
+        [0xb0, 6, 64],
+        [0xc0, 3],
+      ].some((m) => isPlayed(m)),
+    ).toBe(false);
+  });
+
+  it('has a melody on channel 1 and drums on 10 there, its controls kept on its configuration port', () => {
+    const control = CHROMAFIELD_DRIVER.remoteControl!;
+    expect(voicesOf(control).map((v) => [v.id, v.role, v.channel])).toEqual([
+      ['melody', 'pitched', 1],
+      ['drums', 'drums', 10],
+    ]);
+    expect(control.parts.map((p) => [p.id, p.channel, p.port])).toEqual([
+      ['device', 1, undefined],
+      ['chroma_melody', 2, undefined],
+      ['chroma_rhythm', 3, undefined],
+      ['melody', 1, 'music'],
+      ['drums', 10, 'music'],
+    ]);
+    // its parameters still on the configuration port's channels
+    expect(channelsFor(CHROMAFIELD_DRIVER)).toMatchObject({ device: 1, chroma_melody: 2, chroma_rhythm: 3 });
+    expect(voicesOf(CHIPCELL_DRIVER.remoteControl).map((v) => v.channel)).toEqual([1, 10]);
+  });
+
+  it('is played and seen: ChromaField a visual and no synthesizer, ChipCell a synthesizer', () => {
+    expect(driverRoles(CHROMAFIELD_DRIVER).map((r) => r.role)).toEqual(['control', 'visual']);
+    expect(driverRoles(CHIPCELL_DRIVER).map((r) => r.role)).toContain('synthesizer');
+    expect(driverRoles(SOUNDPAL_DRIVER).map((r) => r.role)).toEqual(expect.arrayContaining(['synthesizer', 'visual']));
+  });
+
+  it('holds the notes its music port takes, and none sent to its configuration port', () => {
+    const model = modelOf(CHIPCELL_DRIVER)!;
+    model.receive([0x90, 60, 100], 'config', '1970-01-01T00:00:00.000Z');
+    expect(model.pitches()).toEqual([]);
+    model.receive([0x90, 60, 100], 'music', '1970-01-01T00:00:00.000Z');
+    expect(model.pitches()).toEqual([60]);
+    expect(model.sounding()).toEqual(['audio-out']);
+    // a control on its music port does nothing here: every channel there is content
+    model.receive([0xb0, 99, 0], 'music', '1970-01-01T00:00:00.000Z');
+    expect(model.state).toEqual(modelOf(CHIPCELL_DRIVER)!.state);
+  });
+
+  it('draws a face from its manifest: a button for each engine, its performance controls as knobs by NRPN, its keys or pads', () => {
+    for (const d of [CHROMAFIELD_DRIVER, CHIPCELL_DRIVER, SOUNDPAL_DRIVER]) expect(faceProblems(d.remoteControl!.face!({}))).toEqual([]);
+    const face = CHROMAFIELD_DRIVER.remoteControl!.face!({});
+    expect(face.choices.map((c) => c.label)).toEqual(['Melody', 'Rhythm']);
+    const knobs = new PanelRuntime(face.parts['chroma_melody-knobs']!);
+    expect(knobs.panel.controls.map((c) => [c.type, c.label])).toEqual([
+      ['xy', 'Morph'],
+      ['knob', 'Harmonic Glow'],
+    ]);
+    // Harmonic Glow by its NRPN on the melody engine's channel of the configuration port, never a CC on the music port
+    const glow = CHROMAFIELD_MANIFEST.controls.find((c) => c.label === 'Harmonic Glow')!;
+    const sent = knobs.move(knobs.panel.controls[1]!.key, { x: 1 });
+    expect(sent[0]).toEqual([0xb1, 99, glow.nrpn! >> 7]);
+    expect(sent[1]).toEqual([0xb1, 98, glow.nrpn! & 0x7f]);
+    expect(sent.every((m) => !isPlayed(m))).toBe(true);
+    const pads = new PanelRuntime(face.parts['chroma_rhythm-play']!);
+    const struck = pads.strike(pads.panel.controls[0]!.key, 36);
+    expect(struck).toEqual([[0x99, 36, expect.any(Number)]]);
+    expect(isPlayed(struck[0]!)).toBe(true);
   });
 });

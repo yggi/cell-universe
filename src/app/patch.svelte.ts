@@ -1,7 +1,8 @@
 // The patch the app runs on (decision 095): where this computer passes what a device plays, kept in this browser as the
 // current setup's (as its clock is), or taken from a setup's page by "Run the app on it". While it runs, each device it
 // passes from is listened to, and each message it plays goes through webmidi's `forwardsOf` (channel voice only,
-// re-channelled per crossing, never a system message) and out with `devices.play`, judged by the person's allowance.
+// re-channelled per crossing, never a system message) and out with `devices.play`, judged by the person's allowance; a
+// device whose notes are played on a sibling port is passed to and heard on that one (decision 164).
 import { forwardsOf } from '@yggi/webmidi/core';
 import {
   bookOf,
@@ -35,7 +36,8 @@ export function patchEnds(
   const outputs: PatchEnd[] = [];
   for (const name of named) {
     const page = pages.find((p) => p.name === name);
-    const found = page && devices.foundFor(page);
+    // the ports it plays and is played by (decision 164): its playing sibling's where its driver names one
+    const found = page && devices.portsOf(page, 'played');
     const title = page?.title ?? name.split('/').pop() ?? name;
     if (found?.input || setup.patch?.some((r) => r.from === name)) inputs.push({ page: name, title, port: found?.input?.id });
     if (found?.output || setup.patch?.some((r) => r.to === name) || setup.clock?.followers.includes(name))
@@ -47,7 +49,7 @@ export function patchEnds(
 /** The devices plugged in that a setup doesn't name, which its matrix offers to add (decision 106). */
 export function patchOffered(setup: Pick<SetupPage, 'devices'>, pages: readonly DevicePage[] = devices.pages()): PatchEnd[] {
   return pages.flatMap((p) => {
-    const port = setup.devices.includes(p.name) ? undefined : devices.foundFor(p)?.output?.id;
+    const port = setup.devices.includes(p.name) ? undefined : devices.portsOf(p, 'played')?.output?.id;
     return port ? [{ page: p.name, title: p.title, port, midi: p.midi }] : [];
   });
 }
@@ -95,7 +97,7 @@ class Patchbay {
     const send = (data: ArrayLike<number>, row: string) => {
       for (const f of forwardsOf(book, PATCH_CONTEXT, row, data)) {
         const to = pages.find((p) => p.name === f.output);
-        if (to && devices.play(to, f.data)) this.passed++;
+        if (to && devices.play(to, f.data, undefined, 'person', false, 'played')) this.passed++;
       }
     };
     this.#keys = (data) => send(data, KEYS_ROW);
@@ -103,7 +105,7 @@ class Patchbay {
       const page = pages.find((p) => p.name === end.page);
       if (!page || !end.port) return [];
       const row = patchRow(end);
-      return [devices.listen(page, (data) => send(data, row))];
+      return [devices.listen(page, (data) => send(data, row), 'played')];
     });
     return () => {
       stops.forEach((s) => s());

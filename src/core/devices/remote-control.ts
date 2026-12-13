@@ -23,6 +23,8 @@ export interface ControlPart {
   readonly channels: readonly [number, number];
   /** Where the default and the range were read. */
   readonly seen: string;
+  /** The sibling port it is played on, by role (decision 164); absent, the port its driver speaks by. */
+  readonly port?: string;
 }
 
 /** A program change on a channel (1–16), program 1 … 128 as the guides count them. */
