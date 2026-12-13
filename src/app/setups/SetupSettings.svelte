@@ -12,6 +12,7 @@
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import HandChecks from './HandChecks.svelte';
+  import FromLayer from './FromLayer.svelte';
   import TierCheck from './TierCheck.svelte';
   import { tableState } from './tables.svelte';
 
@@ -111,7 +112,7 @@
   {@const load = page.loads?.[r.at]}
   {@const plan = r.at >= 0 ? plans[r.at] : undefined}
   {#if c.id === 'n'}<span class="num soft">{r.at >= 0 ? r.at + 1 : ''}</span>
-  {:else if c.id === 'for'}{r.label}
+  {:else if c.id === 'for'}{r.label}{#if r.at >= 0}<FromLayer {page} of="loads" row={r.key} />{/if}
   {:else if c.id === 'slot'}
     {#if r.recaller && r.recaller.domain.kind === 'choice'}
       <select

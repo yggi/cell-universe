@@ -8,6 +8,7 @@
 import type { Capability, Driver } from './driver';
 import type { Hardware } from './firmware';
 import type { EngineHold, EnginePackage } from '../engines';
+import { foldList } from '../layers';
 
 /** What a layer may give a driver: anything but its hardware, its capabilities (each layer's own) and its firmware. */
 export type LayerGives = Partial<Omit<Driver, keyof Hardware | 'capabilities' | 'firmware'>>;
@@ -89,27 +90,22 @@ export function layerProblems(owner: string, layers: readonly Layer[]): string[]
   return out;
 }
 
-/** Each layer's gifts combined by `MERGE`, in the stack's order. */
+/** Each layer's gifts combined by `MERGE`, in the stack's order: its lists folded as a setup's are (`../layers`). */
 function merged(layers: readonly Layer[]): LayerGives & { readonly engines: readonly string[] } {
   const out: Record<string, unknown> = {};
-  const byId = { parameters: new Map<string, unknown>(), tools: new Map<string, unknown>() };
-  const engines = new Set<string>();
+  for (const l of layers) for (const k of given(l.gives)) if (k !== 'engines' && k !== 'brings' && k !== 'parameters' && k !== 'tools') out[k] = l.gives[k];
+  const each = <K extends 'engines' | 'brings' | 'parameters' | 'tools'>(k: K) => layers.map((l) => ({ layer: l.id, items: l.gives[k] as LayerGives[K] }));
+  const engines = foldList(each('engines'), (e) => e, 'first').items;
   // (the pages each layer brings, gathered, each name once: the first layer's)
-  const brings = new Map<string, NonNullable<LayerGives['brings']>[number]>();
-  for (const l of layers)
-    for (const k of given(l.gives)) {
-      if (k === 'engines') for (const e of l.gives.engines ?? []) engines.add(e);
-      else if (k === 'brings') {
-        for (const b of l.gives.brings ?? []) if (!brings.has(b.name)) brings.set(b.name, b);
-      } else if (k === 'parameters' || k === 'tools') for (const x of l.gives[k] ?? []) byId[k].set(x.id, x);
-      else out[k] = l.gives[k];
-    }
+  const brings = foldList(each('brings'), (b) => b.name, 'first').items;
+  const parameters = foldList(each('parameters'), (p) => p.id).items;
+  const tools = foldList(each('tools'), (t) => t.id).items;
   return {
     ...out,
-    engines: [...engines],
-    ...(brings.size ? { brings: [...brings.values()] } : {}),
-    ...(byId.parameters.size ? { parameters: [...byId.parameters.values()] } : {}),
-    ...(byId.tools.size ? { tools: [...byId.tools.values()] } : {}),
+    engines,
+    ...(brings.length ? { brings } : {}),
+    ...(parameters.length ? { parameters } : {}),
+    ...(tools.length ? { tools } : {}),
   } as LayerGives & { readonly engines: readonly string[] };
 }
 

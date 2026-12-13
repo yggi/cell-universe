@@ -385,6 +385,32 @@ export interface SetupPage extends Common {
   readonly patch?: readonly PatchRoute[];
   /** A controller's controls bound to instruments' knobs (decision 129): a reader that doesn't know the key passes it by. */
   readonly controls?: readonly SetupControl[];
+  /** The setup it is a layer on (decision 168): everything that one says, then this page's own over it. */
+  readonly base?: string;
+  /** What must not be there (decision 168): a device plugged in, or a route heard, stands against it. */
+  readonly absent?: readonly SetupAbsence[];
+  /** The ranges its devices' values are kept in while the app runs on it (decision 168, #234). */
+  readonly ranges?: readonly SetupRange[];
+}
+
+/** A negative requirement of a setup (decision 168): a device that must not be plugged in, or a route that must not be heard. */
+export type SetupAbsence = { readonly device: string } | { readonly route: Pick<Route, 'from' | 'to' | 'signal'> };
+
+/** What a value outside its range does (decision 168): said once until it returns, or (once decided, decision 004) sent back. */
+export const RANGE_ACTS = ['warn', 'limit'] as const;
+export type RangeAct = (typeof RANGE_ACTS)[number];
+
+/**
+ * A range of a setup (decision 168, #234): a device's parameter kept between `min` and `max`, or each of its parameters
+ * between the values two presets give it (`between`, the lower's and the upper's, whichever is less first).
+ */
+export interface SetupRange {
+  readonly device: string;
+  readonly parameter?: string;
+  readonly min?: number;
+  readonly max?: number;
+  readonly between?: readonly [string, string];
+  readonly act: RangeAct;
 }
 
 /**
@@ -737,6 +763,10 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     const patch = setupPatchOf(fm.patch, linkedPage);
     // which controls turn which knobs: the person's, so a control that can't be read is passed by, as a mode is
     const controls = setupControlsOf(fm.controls, linkedPage);
+    // its layer, its absences and its ranges (decision 168): the person's, each passed by where it can't be read
+    const base = typeof fm.base === 'string' ? linkedPage(fm.base) : undefined;
+    const absent = setupAbsentOf(fm.absent, linkedPage);
+    const ranges = setupRangesOf(fm.ranges, linkedPage);
     result = {
       ...common(),
       kind,
@@ -748,6 +778,9 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       ...(clock ? { clock } : {}),
       ...(patch.length ? { patch } : {}),
       ...(controls.length ? { controls } : {}),
+      ...(base !== undefined ? { base } : {}),
+      ...(absent.length ? { absent } : {}),
+      ...(ranges.length ? { ranges } : {}),
     };
   } else if (kind === 'repository') {
     const mode = text('mode') ?? 'remote';
@@ -1047,6 +1080,9 @@ export function linksOf(page: LibraryPage): { readonly key: string; readonly pag
   if (page.kind === 'setup') {
     const ends = new Set([...page.devices, ...page.routes.flatMap((r) => [r.from, r.to])].filter((p) => !isHost(p)));
     for (const d of ends) out.push({ key: 'devices', page: d });
+    if (page.base) out.push({ key: 'base', page: page.base });
+    for (const a of page.absent ?? []) if ('device' in a && !ends.has(a.device)) out.push({ key: 'absent', page: a.device });
+    for (const p of new Set((page.ranges ?? []).flatMap((r) => r.between ?? []))) out.push({ key: 'ranges', page: p });
   }
   // a check's capture kept with its owner (decision 111): its setup's or its device's
   if (page.kind === 'data')
@@ -1273,6 +1309,52 @@ export function setupControlsOf(v: unknown, linked: (text: string) => string | u
     const c: SetupControl = { from, channel, cc, to, ...(voice ? { voice } : {}), knob };
     if (out.some((x) => (x.from === from && x.channel === channel && x.cc === cc) || (controlTarget(x) === controlTarget(c) && x.knob === knob))) continue;
     out.push(c);
+  }
+  return out;
+}
+
+/** A setup's `absent` as written (decision 168): each a device, or a route by its ends and signal; one that can't be read passed by. */
+export function setupAbsentOf(v: unknown, linked: (text: string) => string | undefined): SetupAbsence[] {
+  const out: SetupAbsence[] = [];
+  const end = (x: unknown) => (x === COMPUTER ? COMPUTER : typeof x === 'string' ? linked(x) : undefined);
+  for (const a of Array.isArray(v) ? v : []) {
+    if (typeof a !== 'object' || a === null || Array.isArray(a)) continue;
+    const o = a as Record<string, unknown>;
+    const device = typeof o.device === 'string' ? linked(o.device) : undefined;
+    if (device !== undefined) {
+      if (!out.some((x) => 'device' in x && x.device === device)) out.push({ device });
+      continue;
+    }
+    const r = typeof o.route === 'object' && o.route !== null && !Array.isArray(o.route) ? (o.route as Record<string, unknown>) : undefined;
+    const from = end(r?.from);
+    const to = end(r?.to);
+    if (from === undefined || to === undefined || !(SIGNALS as readonly unknown[]).includes(r?.signal)) continue;
+    const route = { from, to, signal: r!.signal as Signal };
+    if (!out.some((x) => 'route' in x && x.route.from === from && x.route.to === to && x.route.signal === route.signal)) out.push({ route });
+  }
+  return out;
+}
+
+/** A setup's `ranges` as written (decision 168, #234): a parameter's `min` and `max`, or two presets `between`; one that can't be read passed by. */
+export function setupRangesOf(v: unknown, linked: (text: string) => string | undefined): SetupRange[] {
+  const out: SetupRange[] = [];
+  const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
+  for (const a of Array.isArray(v) ? v : []) {
+    if (typeof a !== 'object' || a === null || Array.isArray(a)) continue;
+    const o = a as Record<string, unknown>;
+    const device = typeof o.device === 'string' ? linked(o.device) : undefined;
+    const act: RangeAct = (RANGE_ACTS as readonly unknown[]).includes(o.act) ? (o.act as RangeAct) : 'warn';
+    if (device === undefined) continue;
+    const between = Array.isArray(o.between) && o.between.length === 2 ? o.between.map((x) => (typeof x === 'string' ? linked(x) : undefined)) : undefined;
+    if (between?.[0] !== undefined && between[1] !== undefined) {
+      if (!out.some((x) => x.device === device && x.between)) out.push({ device, between: [between[0], between[1]], act });
+      continue;
+    }
+    const parameter = typeof o.parameter === 'string' && o.parameter ? o.parameter : undefined;
+    let [min, max] = [num(o.min), num(o.max)];
+    if (parameter === undefined || (min === undefined && max === undefined)) continue;
+    if (min !== undefined && max !== undefined && min > max) [min, max] = [max, min];
+    if (!out.some((x) => x.device === device && x.parameter === parameter)) out.push({ device, parameter, ...defined({ min, max }), act });
   }
   return out;
 }

@@ -8,9 +8,15 @@ import {
   isHost,
   endTitle,
   nowPage,
+  foldSetup,
+  inheritedFrom,
+  SETUP_KEYS,
+  type FoldedKey,
+  type FoldedSetup,
   NOW,
   matchOf,
-  byMatch,
+  MATCH_ORDER,
+  wireKey,
   type SetupMatch,
   driverOf,
   graphOf,
@@ -42,6 +48,8 @@ import {
   type Plugged,
   type SetupClock,
   type SetupPage,
+  type SetupAbsence,
+  type SetupRange,
   type Wire,
   type WireCheck,
 } from '../core';
@@ -131,24 +139,60 @@ class Setups {
 
   /** Setups in the order they are listed: the current one first, then those that match what is plugged in, partly, and the rest. */
   byMatch<T extends SetupPage>(pages: readonly T[]): T[] {
-    const online = new Set(
-      devices
-        .pages()
-        .filter((p) => devices.online(p))
-        .map((p) => p.name),
-    );
-    return byMatch(pages, (n) => online.has(n));
+    const rank = (p: T) => MATCH_ORDER.indexOf(this.match(p).match);
+    return [...pages].sort((x, y) => rank(x) - rank(y) || x.title.localeCompare(y.title));
+  }
+
+  /** The setup pages of the library, by name. */
+  #setupOf = (name: string): SetupPage | undefined => {
+    const p = session.library?.pages.get(name);
+    return p?.kind === 'setup' ? (p as SetupPage) : undefined;
+  };
+
+  /** A setup page with its bases folded under it (decision 168): what it says as a whole, and the layer each row came from. */
+  folded(page: SetupPage): FoldedSetup {
+    // (the library's own page by its name, so a setup handed on already folded folds the same)
+    return foldSetup(this.#setupOf(page.name) ?? page, this.#setupOf);
+  }
+
+  /** The base's title a row of a setup came from, where it is a base's and not the page's own (decision 168). */
+  from(page: SetupPage, key: FoldedKey, rowKey: string): string | undefined {
+    const at = inheritedFrom(this.folded(page), key, rowKey);
+    return at && (this.#setupOf(at)?.title ?? at);
+  }
+
+  /**
+   * A setup's keys as its page writes them, less what its base already says the same (decision 168): a layer writes
+   * only what it adds or changes, so a change made on a folded setup lands on the page as its own alone.
+   */
+  yaml(page: SetupPage, setup: Parameters<typeof setupFrontmatter>[2]): ReturnType<typeof setupFrontmatter> {
+    const base = page.base ? this.#setupOf(page.base) : undefined;
+    if (!base) return setupFrontmatter(page.title, '', setup);
+    const under = foldSetup(base, this.#setupOf).setup;
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const thin: Record<string, unknown> = { ...setup };
+    for (const k of Object.keys(SETUP_KEYS) as (keyof typeof SETUP_KEYS)[]) {
+      const list = setup[k as keyof typeof setup] as readonly unknown[] | undefined;
+      if (!list) continue;
+      const key = SETUP_KEYS[k] as (x: unknown) => string;
+      const theirs = new Map(((under[k] as readonly unknown[] | undefined) ?? []).map((x) => [key(x), x]));
+      thin[k] = list.filter((x) => !theirs.has(key(x)) || !same(theirs.get(key(x)), x));
+    }
+    if (setup.clock && same(setup.clock, under.clock)) delete thin.clock;
+    return setupFrontmatter(page.title, '', thin as Parameters<typeof setupFrontmatter>[2]);
   }
 
   /** How a setup stands against what is plugged in now: the current one, every device here, some, or none. */
-  match(page: Pick<SetupPage, 'name' | 'devices'>): SetupMatch {
+  match(page: SetupPage): SetupMatch {
     const online = new Set(
       devices
         .pages()
         .filter((p) => devices.online(p))
         .map((p) => p.name),
     );
-    return matchOf(page, (n) => online.has(n));
+    // a route heard: a cable between its ends checked through this session (decision 168's absences)
+    const heard = (r: Pick<Route, 'from' | 'to' | 'signal'>) => !!this.checks[wireKey({ ...r, via: 'cable' })]?.ok;
+    return matchOf(this.folded(page).setup, (n) => online.has(n), heard);
   }
 
   /**
@@ -175,7 +219,7 @@ class Setups {
       ...(clock && !gone(clock.leader) ? { clock: { ...clock, followers: clock.followers.filter((f) => !gone(f)) } } : {}),
       patch: (change.patch ?? page.patch ?? []).filter((r) => !gone(r.from) && !gone(r.to)),
     };
-    const yaml = setupFrontmatter(page.title, '', next);
+    const yaml = this.yaml(page, next);
     const rule = (t: string) => {
       let r: { readonly text: string } | { readonly problem: string } = { text: t };
       for (const k of ['devices', 'routes', 'places', 'modes', 'loads', 'clock', 'patch'] as const) if ('text' in r) r = withKey(r.text, k, yaml[k]);
@@ -187,9 +231,34 @@ class Setups {
     return { rule, say: said ? `${said}.` : `${page.title}'s patch changed.` };
   }
 
+  /** The setups a page may be a layer on (decision 168): every other one whose bases don't stand on it. */
+  bases(page: SetupPage): SetupPage[] {
+    const all = [...(session.library?.pages.values() ?? [])].filter((p): p is SetupPage => p.kind === 'setup' && p.name !== page.name);
+    return all.filter((p) => !foldSetup(p, this.#setupOf).layers.includes(page.name)).sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  /** The setup a page is a layer on set, or (none) let go of, with an Undo (decision 168): its own rows stay as written. */
+  setBase(page: SetupPage, base: string | undefined) {
+    const yaml = base ? setupFrontmatter(page.title, '', { devices: [], routes: [], base }).base : undefined;
+    const title = base ? (this.#setupOf(base)?.title ?? base) : undefined;
+    return editPage('Changing its base…', page, (t) => withKey(t, 'base', yaml), title ? `${page.title} is a layer on ${title}.` : `${page.title} stands on no other setup.`);
+  }
+
+  /** What a setup says must be absent set, with an Undo (decision 168): a device that must not be plugged in, a route that must not be heard. */
+  setAbsent(page: SetupPage, absent: readonly SetupAbsence[], say: string) {
+    const yaml = this.yaml(page, { devices: page.devices, routes: page.routes, absent }).absent;
+    return editPage('Changing what must be absent…', page, (t) => withKey(t, 'absent', yaml), say);
+  }
+
+  /** A setup's ranges set, with an Undo (decision 168, #234). */
+  setRanges(page: SetupPage, ranges: readonly SetupRange[], say: string) {
+    const yaml = this.yaml(page, { devices: page.devices, routes: page.routes, ranges }).ranges;
+    return editPage('Changing its ranges…', page, (t) => withKey(t, 'ranges', yaml), say);
+  }
+
   /** A setup's patch changed on its page, with an Undo (decision 095). */
   setPatch(page: SetupPage, patch: readonly PatchRoute[]) {
-    const yaml = patch.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, patch }).patch : undefined;
+    const yaml = patch.length ? this.yaml(page, { devices: page.devices, routes: page.routes, patch }).patch : undefined;
     const n = patch.length;
     return editPage(
       'Changing the patch…',
@@ -212,7 +281,7 @@ class Setups {
 
   /** What a clock does to a setup's page's text, and says: the person's change and an agent's share it. */
   clockChanged(page: SetupPage, clock: SetupClock | undefined): Edit {
-    const yaml = clock ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, clock }).clock : undefined;
+    const yaml = clock ? this.yaml(page, { devices: page.devices, routes: page.routes, clock }).clock : undefined;
     const say = clock
       ? `${page.title} runs on ${this.title(clock.leader)}'s clock${clock.followers.length ? `, ${clock.followers.map((f) => this.title(f)).join(', ')} following` : ''}.`
       : `${page.title} names no clock.`;
@@ -319,7 +388,7 @@ class Setups {
   routesAdded(page: SetupPage, routes: readonly Route[]): Edit {
     const ends = routes.flatMap((r) => [r.from, r.to]).filter((n) => !isHost(n));
     const next = { devices: [...new Set([...page.devices, ...ends])], routes: [...page.routes, ...routes] };
-    const yaml = setupFrontmatter(page.title, '', next);
+    const yaml = this.yaml(page, next);
     const one = routes.length === 1 ? routes[0]! : undefined;
     return {
       rule: (t) => {
@@ -332,7 +401,7 @@ class Setups {
 
   /** Where the graph's nodes stand, kept on a setup's page, or (none) forgotten, with an Undo (decision 053). */
   keepPlaces(page: SetupPage, places: readonly Place[] | undefined) {
-    const yaml = places && setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, places }).places;
+    const yaml = places && this.yaml(page, { devices: page.devices, routes: page.routes, places }).places;
     return editPage(
       places ? 'Keeping the places…' : 'Back to columns…',
       page,
@@ -427,7 +496,7 @@ class Setups {
     if (from < 0 || from >= loads.length || to < 0 || to >= loads.length || from === to) return Promise.resolve(false);
     const [moved] = loads.splice(from, 1);
     loads.splice(to, 0, moved!);
-    const yaml = setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, loads }).loads;
+    const yaml = this.yaml(page, { devices: page.devices, routes: page.routes, loads }).loads;
     return editPage('Moving a load…', page, (t) => withKey(t, 'loads', yaml), `${this.title(moved!.device)} loads ${to < from ? 'earlier' : 'later'} in ${page.title}.`);
   }
 
@@ -442,7 +511,7 @@ class Setups {
   loadChanged(page: SetupPage, device: string, part: string | undefined, load: Omit<Load, 'device' | 'part'> | null): Edit {
     const rest = (page.loads ?? []).filter((l) => !(l.device === device && l.part === part));
     const loads = load && (load.slot !== undefined || load.preset) ? [...rest, { device, ...(part ? { part } : {}), ...load }] : rest;
-    const yaml = loads.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, loads }).loads : undefined;
+    const yaml = loads.length ? this.yaml(page, { devices: page.devices, routes: page.routes, loads }).loads : undefined;
     const what = !load
       ? 'nothing'
       : [load.slot !== undefined ? this.#slotWords(device, part, load.slot) : '', load.preset ? (session.library?.pages.get(load.preset)?.title ?? load.preset) : '']
@@ -462,7 +531,7 @@ class Setups {
     const rest = (page.modes ?? []).filter((m) => !(m.device === node.id && m.jack === jack.id));
     const modes = jack.modes[0]?.id === mode ? rest : [...rest, { device: node.id, jack: jack.id, mode }];
     const label = jack.modes.find((m) => m.id === mode)?.label ?? mode;
-    const yaml = modes.length ? setupFrontmatter(page.title, '', { devices: page.devices, routes: page.routes, modes }).modes : undefined;
+    const yaml = modes.length ? this.yaml(page, { devices: page.devices, routes: page.routes, modes }).modes : undefined;
     return { rule: (t) => withKey(t, 'modes', yaml), say: `${node.title}'s ${jack.label} is used as ${label} in ${page.title}.` };
   }
 
@@ -480,7 +549,7 @@ class Setups {
       return channels ? { ...rest, channels } : rest;
     });
     return {
-      rule: (t) => withKey(t, 'routes', setupFrontmatter(page.title, '', { devices: page.devices, routes }).routes),
+      rule: (t) => withKey(t, 'routes', this.yaml(page, { devices: page.devices, routes }).routes),
       say: `The route from ${this.title(route.from)} to ${this.title(route.to)} takes ${channels ? 'the channels chosen' : 'every channel, each to its own'}.`,
     };
   }
@@ -495,7 +564,7 @@ class Setups {
   routeRemoved(page: SetupPage, route: Route): Edit {
     const routes = page.routes.filter((r) => r !== route);
     return {
-      rule: (t) => withKey(t, 'routes', setupFrontmatter(page.title, '', { devices: page.devices, routes }).routes),
+      rule: (t) => withKey(t, 'routes', this.yaml(page, { devices: page.devices, routes }).routes),
       say: `Removed the route from ${this.title(route.from)} to ${this.title(route.to)}.`,
     };
   }

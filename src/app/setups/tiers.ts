@@ -30,18 +30,26 @@ export interface SetupTierInfo {
 export const SETUP_TIERS: readonly SetupTierInfo[] = [
   { id: 'devices', label: 'Devices', icon: 'device', hint: 'who is in it, and each one in it' },
   { id: 'routes', label: 'Routes', icon: 'plug', hint: 'its cables, its patch and its clock' },
-  { id: 'settings', label: 'Settings', icon: 'settings', hint: 'what each device loads, its controls and its modes' },
+  { id: 'settings', label: 'Settings', icon: 'settings', hint: 'what each device loads, its controls, its ranges and its modes' },
 ];
 
 /** A tier's sub-pages after its first (the tier itself), in their order. */
 export function setupSubs(page: SetupPage, tier: SetupTier): SetupSub[] {
-  if (tier === 'devices') return page.devices.filter((n) => session.library?.pages.get(n)?.kind === 'device').map((n) => ({ id: n, label: setups.title(n), device: n }));
+  if (tier === 'devices')
+    return setups
+      .folded(page)
+      .setup.devices.filter((n) => session.library?.pages.get(n)?.kind === 'device')
+      .map((n) => ({ id: n, label: setups.title(n), device: n }));
   if (tier === 'routes')
     return [
       { id: 'patch', label: 'Patch', icon: 'midi' },
       { id: 'clock', label: 'Clock', icon: 'clock' },
     ];
-  return [{ id: 'controls', label: 'Controls', icon: 'midi' }, ...(hasModes(page) ? [{ id: 'modes', label: 'Modes', icon: 'settings' as const }] : [])];
+  return [
+    { id: 'controls', label: 'Controls', icon: 'midi' },
+    { id: 'ranges', label: 'Ranges', icon: 'gain' },
+    ...(hasModes(page) ? [{ id: 'modes', label: 'Modes', icon: 'settings' as const }] : []),
+  ];
 }
 
 export const isSetupTier = (t: string): t is SetupTier => t === 'devices' || t === 'routes' || t === 'settings';
