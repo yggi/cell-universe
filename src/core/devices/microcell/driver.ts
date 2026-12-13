@@ -19,6 +19,7 @@ import {
   type DeviceState,
   type Driver,
   type Firmware,
+  type FirmwareUpdates,
   type HardwareFamily,
   type DeviceLook,
   type Jack,
@@ -41,13 +42,36 @@ import {
 import { chipcellModel, chromafieldModel, soundpalModel } from './model';
 import { chromaParameters, chromaParts } from './parameters';
 import { CMD, fnv1a, isReply, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, request } from './protocol';
+import { MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers } from './feed';
 import { readRoutes } from './routes';
+import { confirmUpdate, sendUpdate, unitUpdates, updateStatus } from './update';
+
+const MICROCELL_UPDATES_DOC = 'yggi/microcell docs/control-protocol.md ("Updates") and docs/releases.md @ ec1680f';
+
+/** How a model is updated from here (decision 161): its releases on microcell's Pages, written over SysEx on its configuration port. */
+function microcellUpdates(device: string, model: number): FirmwareUpdates {
+  return {
+    index: MICROCELL_RELEASES,
+    via: `microcell's Pages (index.json, release.json), then SysEx 40 to 47 on its configuration port, ${MICROCELL_UPDATES_DOC}`,
+    flasher: MICROCELL_FLASHER,
+    keys: MICROCELL_KEYS,
+    offers: (get, _model, options) => microcellOffers(get, device, options),
+    async status(link) {
+      const s = await updateStatus(link);
+      if (typeof s === 'string') return s;
+      if (s.model !== model || s.device !== device) return `it says it is ${s.device} (model ${s.model}), not ${device} (model ${model})`;
+      return unitUpdates(s);
+    },
+    write: (link, image, progress) => sendUpdate(link, image, model, progress),
+    keep: (link) => confirmUpdate(link),
+  };
+}
 
 export const MICROCELL_FAMILY_HW: HardwareFamily = {
   id: 'microcell',
   label: 'microcell',
   maker: 'microcell',
-  recovery: `its firmware flashed again over USB or Wi-Fi from yggi/microcell (pio run -t upload, or its web UI's Firmware Update); its settings in its flash, its snapshots stored only by the person's word (${MICROCELL_DOC})`,
+  recovery: `an update over MIDI that fails its own checks, or is not kept, boots the release it ran before; a full flash over USB from microcell's flasher (${MICROCELL_FLASHER}) or pio run -t upload, which no signature stops; its settings in its flash, kept through an update, its snapshots stored only by the person's word (${MICROCELL_DOC})`,
   ports: [],
 };
 
@@ -109,6 +133,7 @@ function microcellDriver(spec: MicrocellSpec): Driver {
       },
     ],
     support: `https://github.com/yggi/microcell/tree/main/devices/${spec.device}`,
+    updates: microcellUpdates(spec.device, spec.model),
   });
 
   const expectedHash = fnv1a(spec.manifestText);
@@ -219,6 +244,17 @@ function microcellDriver(spec: MicrocellSpec): Driver {
             },
           ]
         : []),
+      {
+        id: 'updates',
+        capability: {
+          what: 'Its firmware updated from here: a release from microcell’s Pages checked, sent, booted and kept, the running one its way back',
+          tier: 'spec',
+          standing: 'done',
+          needs: ['midi'],
+          via: `SysEx 40 to 47 on its configuration port, ${MICROCELL_UPDATES_DOC}; a firmware with MC_OTA_UPDATES (yggi/microcell#9); asked first, never by an agent (decision 161)`,
+        },
+        gives: {},
+      },
       {
         id: 'store',
         capability: {
