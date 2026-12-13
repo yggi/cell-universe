@@ -1,7 +1,7 @@
 // A device's sub-pages every driver gets by what it declares (decision 147): Edit's General, MIDI and Audio and a
 // sampler's Samples and its Settings (decision 153); Use's Programs (decision 153), Record for an interface or a recorder, Sequence for a sequencer (decision 163) and this computer's Start · stop; Manage's Device and
 // Probe. Each a block of the Do side in its tier, its roles named so the device's role cards offer it.
-import { driverOf, type DevicePage } from '../../core';
+import { driverOf, hostLeads, running, type DevicePage } from '../../core';
 import DeviceProbe from '../DeviceProbe.svelte';
 import History from '../blocks/History.svelte';
 import General from '../device/General.svelte';
@@ -19,13 +19,41 @@ import { hasAudioPage, hasMidiPage, hasSamplesPage } from '../device/tiers';
 import { devices } from '../devices.svelte';
 import { isHostPage } from '../host-page';
 import { programs } from '../programs.svelte';
-import { block, type Provider } from './types';
+import { clocks } from '../clock.svelte';
+import { output } from '../output.svelte';
+import { tierHref } from '../route.svelte';
+import { block, glance, type GlanceCell, type Provider } from './types';
 
 const isDevice = (p: { kind: string }): p is DevicePage => p.kind === 'device';
 const page = (s: { page: unknown }) => ({ page: s.page as DevicePage });
 
 export const tiersProvider: Provider = {
   id: 'tiers',
+  // what this computer says at a glance (decision 167): the clock it leads, where it plays, its own interfaces
+  glances: [
+    glance({
+      id: 'host',
+      on: 'page',
+      order: 10,
+      when: (s) => isDevice(s.page) && isHostPage(s.page),
+      cells: (s): GlanceCell[] => {
+        const p = s.page as DevicePage;
+        const leads = hostLeads(clocks.chosen);
+        const n = devices.interfacePages().length + devices.unclaimedAudio().length;
+        return [
+          {
+            label: 'Clock',
+            value: leads ? `leads ${Math.round(clocks.own.bpm)} BPM` : clocks.chosen ? 'follows' : 'nobody leads',
+            says: leads ? (running(clocks.own) ? 'running' : 'stopped') : 'its own run',
+            href: tierHref(p, 'control/run'),
+            ...(leads ? { brief: true as const } : {}),
+          },
+          { label: 'Plays on', value: output.label || 'the system’s default', href: tierHref(p, 'edit/audio'), brief: true },
+          { label: 'Interfaces', value: `${n} interface${n === 1 ? '' : 's'}`, says: 'its own, no driver claims them', href: tierHref(p, 'edit/audio') },
+        ];
+      },
+    }),
+  ],
   blocks: [
     block({
       id: 'general',

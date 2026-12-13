@@ -121,8 +121,13 @@ try {
     'the NTS-1 speaking by its second port',
   );
   expect((await card('a MIDI device no driver knows yet').count()) === 1, 'the stranger offered as a MIDI device');
-  expect((await page.getByText(/Other MIDI ports/).count()) === 0, 'no port left a stranger');
   await shot(page, '1-devices');
+  // a port no device speaks for is this computer's own (decision 167): here, every one is a device's
+  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/midi`);
+  await page.getByText('Every MIDI port is a device’s.').waitFor({ timeout: 5000 });
+  expect(true, 'no port left a stranger: none among this computer’s own');
+  await page.goto(`http://localhost:${port}/#/devices`);
+  await card('Korg NTS-1').first().waitFor({ timeout: 10000 });
 
   step('the NTS-1 added: its page says where it is and its firmware chain');
   await card('Korg NTS-1').getByRole('button', { name: 'Add to the library' }).click();

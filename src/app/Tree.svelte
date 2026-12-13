@@ -10,7 +10,8 @@
   // its view, a page opens in the view, a folder its own page (decision 108), a page can be dragged onto a crate, a
   // bundle or the composer's slots. Each row reads as decision 096 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
   // setup expects them, then warned; a recording or a score heard from its row; a setup's devices counted, the loaded one marked.
-  import { slotted, VIEWS_FOLDER, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
+  import { driverOf, isOwnInterface, slotted, VIEWS_FOLDER, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
+  import { HOST_PAGE, isHostPage } from './host-page';
   import CrateIcon from './CrateIcon.svelte';
   import TreeEntry from '../ui/TreeEntry.svelte';
   import Chip from '../ui/Chip.svelte';
@@ -150,7 +151,12 @@
         const here = done.filter((a) => tierOfActivity(a) === where);
         const own = here.filter((a) => a.block);
         // a tier is its first sub-page (one view, one row): the rest are its rows, then what stood under the first
-        const under = (a: (typeof own)[number], at: string) => (a.id === 'general' ? [...kids(held, `${at}/on`), ...kids(forIt, `${at}/for`)] : []);
+        const under = (a: (typeof own)[number], at: string) =>
+          a.id === 'general'
+            ? [...kids(held, `${at}/on`), ...kids(forIt, `${at}/for`)]
+            : a.id === 'audio' && isHostPage(p)
+              ? kids(devices.interfacePages().sort(byTitle), `${at}/interfaces`)
+              : [];
         const nodes = own.slice(1).map((a): Node => {
           const at = `${id}/${where}/${a.id}`;
           const below = under(a, at);
@@ -242,10 +248,11 @@
     // the home first (decision 089), the way back from anywhere in the library
     const out: Node[] = filtering ? [] : [{ id: 'home', label: 'Home', data: { t: 'view', view: 'overview', label: 'Home', icon: 'home' } }];
     // the devices here (or expected and missed) first, the others folded under Offline (decision 096)
-    const mine = all.filter((p) => p.kind === 'device').sort(byTitle);
+    // this computer first, always here (decision 167); its own interfaces are its ports, rows of its Edit › Audio
+    const mine = all.filter((p) => p.kind === 'device' && !isOwnInterface(driverOf((p as DevicePage).driver))).sort(byTitle);
     const here = mine.filter((p) => devices.online(p as DevicePage) || expected.has(p.name));
     const away = mine.filter((p) => !here.includes(p));
-    const devs = here.map((d) => pageNode(d, 'devices', true, false)).filter((x): x is Node => !!x);
+    const devs = [HOST_PAGE, ...here].map((d) => pageNode(d, 'devices', true, false)).filter((x): x is Node => !!x);
     const awayKids = away.map((d) => pageNode(d, 'devices/offline', true, false)).filter((x): x is Node => !!x);
     if (awayKids.length) devs.push({ id: 'devices/offline', label: 'Offline', data: { t: 'sub', label: 'Offline', count: awayKids.length }, children: awayKids });
     if (devs.length || !filtering)
