@@ -48,6 +48,7 @@ export const MERGE: { readonly [K in keyof Required<LayerGives>]: 'one' | 'union
   remoteControl: 'one',
   mixer: 'one',
   mix: 'one',
+  light: 'one',
   effects: 'one',
   recorder: 'one',
   wholePresets: 'one',

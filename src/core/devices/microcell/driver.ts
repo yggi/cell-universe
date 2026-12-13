@@ -40,7 +40,8 @@ import {
   type ManifestRoute,
 } from './manifest';
 import { chipcellModel, chromafieldModel, soundpalModel } from './model';
-import { chromaParameters, chromaParts } from './parameters';
+import { chromaParameters } from './parameters';
+import { microcellControl, MUSIC_PORT, type MicrocellNotes } from './remote';
 import { CMD, fnv1a, isReply, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, request } from './protocol';
 import { MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers } from './feed';
 import { readRoutes } from './routes';
@@ -91,6 +92,10 @@ interface MicrocellSpec {
   readonly commit: string;
   readonly what: string;
   readonly modelOf: NonNullable<Driver['model']>;
+  /** Where its notes go on its music port, and what they do (decision 164). */
+  readonly notes: MicrocellNotes;
+  /** The light it makes from what it plays (decision 164), where it has LEDs its firmware renders. */
+  readonly light?: { readonly what: string; readonly seen: string };
 }
 
 function microcellDriver(spec: MicrocellSpec): Driver {
@@ -125,8 +130,10 @@ function microcellDriver(spec: MicrocellSpec): Driver {
     ],
     siblings: [
       {
-        role: 'music',
+        role: MUSIC_PORT,
         label: 'its music port, every channel content unless a management channel is set',
+        // its notes played here, not on its configuration port (decision 164)
+        plays: true,
         ports: [
           { pattern: new RegExp(`^${spec.name}$`, 'i'), nth: 0, alike: 2, seen: `the owner's ChromaField in Chrome, 2026-12-13: the first of its two ports named "${spec.name}"` },
           { pattern: new RegExp(`^${spec.name}$`, 'i'), alike: 1, seen: `${spec.source}, ${spec.board}: USB product and first cable "${spec.name}"` },
@@ -199,9 +206,19 @@ function microcellDriver(spec: MicrocellSpec): Driver {
     version: 'unread',
     seen: `${MICROCELL_DOC}; the release a unit runs read from its hello`,
     base: MIDI_1_0,
-    // its notes go to its music port, which this driver does not speak by; a voice there is to come
-    removes: ['notes'],
     replaces: [
+      // its notes on its music port (decision 164): a melody and drums, its face, its controls by NRPN on its configuration port
+      {
+        id: 'notes',
+        capability: {
+          what: 'Played live on its music port, a melody and drums, its performance controls and every other on its face',
+          tier: 'spec',
+          standing: 'done',
+          needs: ['midi'],
+          via: `notes on its music port, NRPN on its configuration port, ${MICROCELL_DOC}; its channels: ${spec.notes.channels}`,
+        },
+        gives: { remoteControl: microcellControl(spec.manifest, spec.notes) },
+      },
       // its own driver knows it: the device probe a tool on demand (decision 158)
       PROBED_ON_DEMAND,
       {
@@ -228,7 +245,6 @@ function microcellDriver(spec: MicrocellSpec): Driver {
         },
         gives: {
           engines: spec.manifest.engines.map((e) => e.id),
-          parts: chromaParts(spec.manifest),
           parameters: chromaParameters(spec.manifest),
           model: spec.modelOf,
         },
@@ -259,6 +275,8 @@ function microcellDriver(spec: MicrocellSpec): Driver {
             },
           ]
         : []),
+      // its LEDs, rendering what it plays (decision 164): a fact the roles read, nothing sent
+      ...(spec.light ? [{ id: 'light', gives: { light: spec.light } }] : []),
       {
         id: 'updates',
         capability: {
@@ -316,7 +334,7 @@ export const CHROMAFIELD_DRIVER: Driver = microcellDriver({
     body: '#15161a',
     ink: '#3a3d44',
     parts: [
-      { kind: 'screen', x: 8, y: 8, w: 84, h: 72 },
+      { kind: 'screen', x: 8, y: 8, w: 84, h: 72, tool: 'remote' },
       { kind: 'buttons', x: 30, y: 86, w: 40, h: 8, cols: 2, rows: 1 },
     ],
     seen: `drawn after what it is (${CHROMAFIELD_SOURCE}, README.md): a matrix of LEDs, any size; not a picture of a unit`,
@@ -324,6 +342,15 @@ export const CHROMAFIELD_DRIVER: Driver = microcellDriver({
   commit: MICROCELL_COMMIT,
   what: 'Every control its manifest declares set, its snapshots and both engines’ presets recalled',
   modelOf: chromafieldModel,
+  notes: {
+    channels:
+      'yggi/microcell lib/microcell_core/src/microcell/chroma/field.h @ 290638f: every channel of its music port is content, a style learned for each, channel 10 its drums',
+    settable: 'any channel: it renders every one',
+    drums: 'yggi/microcell lib/microcell_core/src/microcell/chroma/field.h @ 290638f: any note on channel 10 drawn as a drum',
+    melody: 'lit on its field in the style it learned for the channel',
+    beat: 'drawn as the beat behind the melody',
+  },
+  light: { what: 'its LED field, rendering the notes and drums it is sent', seen: `${CHROMAFIELD_SOURCE}, README.md: a WS2812 field rendering MIDI as light` },
 });
 
 export const CHIPCELL_DRIVER: Driver = microcellDriver({
@@ -342,7 +369,7 @@ export const CHIPCELL_DRIVER: Driver = microcellDriver({
     body: '#1a1d1a',
     ink: '#3c443c',
     parts: [
-      { kind: 'rect', x: 8, y: 12, w: 34, h: 40, fill: '#2a2f2a', round: 2 },
+      { kind: 'rect', x: 8, y: 12, w: 34, h: 40, fill: '#2a2f2a', round: 2, tool: 'remote' },
       { kind: 'rect', x: 46, y: 18, w: 16, h: 28, fill: '#8a8f7a', round: 8 },
       { kind: 'din', x: 66, y: 10, w: 26, h: 20 },
       { kind: 'din', x: 66, y: 34, w: 26, h: 20 },
@@ -352,6 +379,13 @@ export const CHIPCELL_DRIVER: Driver = microcellDriver({
   commit: CHIPCELL_COMMIT,
   what: 'Every control its manifest declares set, its snapshots, patches and kits recalled',
   modelOf: chipcellModel,
+  notes: {
+    channels: `yggi/microcell devices/chipcell/src/controls.h @ 290638f: midi.melody_channel 1 and midi.rhythm_channel 10, its notes elsewhere unheard`,
+    settable: 'set on it by its controls Melody channel and Rhythm channel',
+    drums: "yggi/microcell lib/microcell_core/src/microcell/chip/kits.h @ 290638f: the General MIDI drum keys folded onto a kit's eight",
+    melody: 'sounded by chip_melody, four voices',
+    beat: 'sounded by chip_rhythm, the kit it holds',
+  },
 });
 
 export const SOUNDPAL_DRIVER: Driver = microcellDriver({
@@ -371,7 +405,7 @@ export const SOUNDPAL_DRIVER: Driver = microcellDriver({
     ink: '#4a5060',
     parts: [
       { kind: 'knobs', x: 6, y: 17, w: 20, h: 22, count: 1, fill: '#1c1f26' },
-      { kind: 'screen', x: 34, y: 5, w: 32, h: 32 },
+      { kind: 'screen', x: 34, y: 5, w: 32, h: 32, tool: 'remote' },
       { kind: 'knobs', x: 42, y: 40, w: 16, h: 12, count: 1 },
       { kind: 'pads', x: 72, y: 12, w: 24, h: 32, cols: 2, rows: 3, lit: '#5ad1ff' },
     ],
@@ -380,6 +414,14 @@ export const SOUNDPAL_DRIVER: Driver = microcellDriver({
   commit: SOUNDPAL_COMMIT,
   what: 'Every control its manifest declares set, its snapshots, patches and kits recalled',
   modelOf: soundpalModel,
+  notes: {
+    channels: `yggi/microcell devices/soundpal_color/src/controls.h @ 290638f: midi.melody_channel 1 and midi.rhythm_channel 10, its notes elsewhere unheard`,
+    settable: 'set on it by its controls Melody channel and Rhythm channel',
+    drums: "yggi/microcell lib/microcell_core/src/microcell/chip/kits.h @ 290638f: the General MIDI drum keys folded onto a kit's eight",
+    melody: 'sounded by chip_melody, four voices and lit on its matrix',
+    beat: 'sounded by chip_rhythm, the kit it holds and lit on its matrix',
+  },
+  light: { what: 'its 8x8 matrix, rendering what it plays', seen: `${SOUNDPAL_SOURCE}, README.md: the chroma field lights its 8×8 matrix from what is played` },
 });
 
 /** Each one's read, by name (`<driver>.read`). */

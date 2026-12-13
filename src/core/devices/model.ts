@@ -17,8 +17,10 @@ export interface ModelPort {
   readonly name: string;
   readonly manufacturer: string;
   readonly system: PortSystem;
-  /** The port its driver speaks to it by; the others are its siblings', and take nothing. */
+  /** The port its driver speaks to it by; the others are its siblings', and take nothing but notes on the one that plays. */
   readonly spoken: boolean;
+  /** Its notes are played here (decision 164), not on the port it is spoken to by. */
+  readonly plays?: boolean;
   readonly seen: string;
 }
 
@@ -122,6 +124,8 @@ export function parameterModel(driver: Driver, spec: ModelSpec): DeviceModel {
   const parameters = driver.parameters ?? [];
   const channels: Record<string, number> = { ...channelsFor(driver), ...spec.channels };
   const spoken = spec.ports.find((p) => p.spoken)?.id;
+  // where its notes are played: a sibling's port that plays (decision 164), else the port it is spoken to by
+  const playing = spec.ports.find((p) => p.plays)?.id ?? spoken;
   const held = new Set<string>();
   let state: ParameterState = UNKNOWN_STATE;
   // what a held key sounds on: the sounds whose parts are on its channel and whose keys it is
@@ -143,17 +147,24 @@ export function parameterModel(driver: Driver, spec: ModelSpec): DeviceModel {
       return channels;
     },
     receive(bytes, port, at) {
-      if (port !== spoken || !bytes.length) return [];
-      const own = spec.receive?.(bytes);
-      if (own) return on(own);
+      if (!bytes.length || (port !== spoken && port !== playing)) return [];
       const kind = bytes[0]! & 0xf0;
       const channel = (bytes[0]! & 0x0f) + 1;
-      if (kind === 0x90 || kind === 0x80) {
-        const key = `${channel}:${bytes[1]}`;
-        if (kind === 0x90 && (bytes[2] ?? 0) > 0) held.add(key);
-        else held.delete(key);
+      const note = kind === 0x90 || kind === 0x80;
+      if (port === spoken) {
+        const own = spec.receive?.(bytes);
+        if (own) return on(own);
+      }
+      // its notes held where they are played (decision 164); a port that only plays takes nothing else
+      if (note) {
+        if (port === playing) {
+          const key = `${channel}:${bytes[1]}`;
+          if (kind === 0x90 && (bytes[2] ?? 0) > 0) held.add(key);
+          else held.delete(key);
+        }
         return [];
       }
+      if (port !== spoken) return [];
       state = follow(state, parameters, bytes, channels, 'sent', at);
       return [];
     },

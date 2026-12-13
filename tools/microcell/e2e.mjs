@@ -5,6 +5,9 @@
 // broken one is refused before a byte goes to the device; the good one is asked for, fetched, checked, kept under
 // firmware/, the device read, sent over its configuration port a window at a time and resent from where it stood, and,
 // booted, confirmed: its page then says it runs 0.2.0.
+// Then a ChromaField beside a Circuit Tracks (decision 164): its roles Control and Visual, its face's keys played on
+// its music port and a knob set by NRPN on its configuration port, and a patch passing the Circuit Tracks' channels
+// as played to its music port.
 // SHOTS=<dir> keeps pictures.
 //   node tools/microcell/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -178,6 +181,74 @@ try {
     .catch(() => []);
   expect(kept.includes('0-2-0.md'), `the build kept under firmware/: ${JSON.stringify(kept)}`);
   await shot(page, '3-installed');
+
+  step('ChromaField beside a Circuit Tracks: Control and Visual, played on its music port, set on its configuration port (decision 164)');
+  {
+    const field = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    field.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+    await field.addInitScript(fakeDevices, [{ driver: 'microcell-chromafield' }, { driver: 'circuit-tracks' }]);
+    await field.goto(`http://localhost:${port}/#/devices`);
+    await field
+      .getByText(/ChromaField/)
+      .first()
+      .waitFor({ timeout: 30000 });
+    for (let i = 0; i < 2; i++) {
+      await field.getByRole('button', { name: /^Add/ }).first().click();
+      await field.waitForTimeout(1200);
+    }
+    const log = (n) => field.evaluate((from) => window.__fakes.log.slice(from).map((l) => [l.to, l.bytes]), n);
+    const at = () => field.evaluate(() => window.__fakes.log.length);
+    await field.goto(`http://localhost:${port}/#/devices/devices/chromafield/~control/remote`);
+    for (const role of ['Control', 'Visual'])
+      await field
+        .getByText(role, { exact: true })
+        .first()
+        .waitFor({ timeout: 10000 })
+        .catch(() => fail.push(`ChromaField not said to be ${role}`));
+    await shot(field, '4-chromafield-face');
+    let n = await at();
+    const c4 = await field.getByRole('button', { name: 'C4', exact: true }).first().boundingBox();
+    await field.mouse.move(c4.x + c4.width / 2, c4.y + c4.height * 0.9);
+    await field.mouse.down();
+    await field.mouse.up();
+    await field.waitForTimeout(300);
+    const keys = await log(n);
+    expect(
+      keys.length === 2 && keys.every(([to, b]) => to === 'ChromaField' && (b[0] & 0xef) === 0x80 && b[1] === 60),
+      `C4 on its face played on its music port: ${JSON.stringify(keys)}`,
+    );
+    n = await at();
+    await field
+      .getByRole('slider', { name: /Harmonic Glow/i })
+      .first()
+      .focus();
+    await field.keyboard.press('ArrowUp');
+    await field.waitForTimeout(300);
+    const knob = await log(n);
+    expect(
+      knob.length > 0 && knob.every(([to, b]) => to === 'ChromaField Config' && b[0] === 0xb1),
+      `Harmonic Glow set by NRPN on channel 2 of its configuration port: ${JSON.stringify(knob)}`,
+    );
+    // the Circuit Tracks' channels passed as played (AS_PLAYED) to ChromaField: what the matrix keeps
+    await field.evaluate(() => localStorage.setItem('cell-universe.patch', JSON.stringify([{ from: 'devices/circuit-tracks', to: 'devices/chromafield', channel: 0 }])));
+    await field.reload();
+    await field.waitForTimeout(2500);
+    n = await at();
+    await field.evaluate(() => {
+      window.__fakes.emit('circuit-tracks', [0x90, 64, 90]);
+      window.__fakes.emit('circuit-tracks', [0x99, 36, 90]);
+    });
+    await field.waitForTimeout(500);
+    const passed = await log(n);
+    expect(
+      JSON.stringify(passed) ===
+        JSON.stringify([
+          ['ChromaField', [0x90, 64, 90]],
+          ['ChromaField', [0x99, 36, 90]],
+        ]),
+      `the Circuit Tracks' synth and drums passed to ChromaField's music port on their channels: ${JSON.stringify(passed)}`,
+    );
+  }
 } finally {
   await browser.close();
   process.kill(-vite.pid);
@@ -186,4 +257,4 @@ if (fail.length) {
   console.error(fail.map((f) => `✗ ${f}`).join('\n'));
   process.exit(1);
 }
-console.log('✓ a microcell update end to end');
+console.log('✓ a microcell update end to end, and ChromaField played');

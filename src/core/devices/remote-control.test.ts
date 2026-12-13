@@ -7,6 +7,7 @@ import { PATCH_AT, patchMessages, PROJECT_SECTIONS, SYNTH_SECTIONS } from './cir
 import { parameterPanel } from './parameter-panel';
 import { fieldById, liveMessages } from './circuit-tracks/editor';
 import { faceProblems, partsOf } from './device-face';
+import { CHIPCELL_DRIVER, CHROMAFIELD_DRIVER, SOUNDPAL_DRIVER } from './microcell';
 import {
   channelsOf,
   CIRCUIT_TRACKS_CONTROL,
@@ -186,8 +187,11 @@ describe('live control (decision 020)', () => {
 
   it('every control of every remote control resolves, and sends only live messages', () => {
     const controls = [...new Set(DRIVERS.flatMap((d) => (d.remoteControl ? [d.remoteControl] : [])))];
-    expect(controls).toEqual([CIRCUIT_TRACKS_CONTROL, EP_133_CONTROL, NTS_1_CONTROL, MS_70CDR_CONTROL, GENERIC_CONTROL]);
-    for (const panel of controls.flatMap((c) => [c.panel({}), ...(c.more?.({}) ?? []).map((m) => m.panel)])) {
+    const microcell = [CHROMAFIELD_DRIVER, CHIPCELL_DRIVER, SOUNDPAL_DRIVER].map((d) => d.remoteControl);
+    expect(controls).toEqual(expect.arrayContaining([CIRCUIT_TRACKS_CONTROL, EP_133_CONTROL, NTS_1_CONTROL, MS_70CDR_CONTROL, GENERIC_CONTROL, ...microcell]));
+    expect(controls).toHaveLength(8);
+    const faces = (c: (typeof controls)[number]) => (microcell.includes(c) ? Object.values(c.face!({}).parts) : []);
+    for (const panel of controls.flatMap((c) => [c.panel({}), ...faces(c), ...(c.more?.({}) ?? []).map((m) => m.panel)])) {
       const r = new PanelRuntime(panel);
       expect(r.panel.errors).toEqual([]);
       const sent = r.panel.controls.flatMap((c) => [

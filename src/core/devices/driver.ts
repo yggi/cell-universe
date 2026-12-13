@@ -178,6 +178,20 @@ export interface SiblingPorts {
   /** In words: `its MIDI IN and OUT jacks`. */
   readonly label: string;
   readonly ports: readonly PortPattern[];
+  /**
+   * Its notes are played here, not on the port its driver speaks by (decision 164): a note, its pressure and bend, and
+   * a channel's mode (CC 120–127) go here; the patch sends all it passes here, and hears what the device plays here.
+   */
+  readonly plays?: boolean;
+}
+
+/** The sibling port a driver's notes are played on (decision 164), by its role; none where they go to its main port. */
+export const playsBy = (driver: Pick<Driver, 'siblings'> | undefined): string | undefined => driver?.siblings?.find((s) => s.plays)?.role;
+
+/** A message that plays rather than sets (decision 164): a note on or off, its pressure, a bend, a channel's mode (CC 120–127). */
+export function isPlayed(data: ArrayLike<number>): boolean {
+  const kind = (data[0] ?? 0) & 0xf0;
+  return kind === 0x80 || kind === 0x90 || kind === 0xa0 || kind === 0xd0 || kind === 0xe0 || (kind === 0xb0 && (data[1] ?? 0) >= 120);
 }
 
 /** Whether a port's name (or its maker's, for MIDI) fits a driver's pattern. */
@@ -327,6 +341,8 @@ export interface Driver {
   readonly mixer?: MixerSpec;
   /** Its own mix (decision 142): its tracks, its voices and inputs, summed to its outputs, each by the controls that set its level and pan. */
   readonly mix?: DeviceMix;
+  /** The light it makes from events (decision 164): its LEDs or lit pads, what they show and where that was read; a fact the roles read, nothing sent. */
+  readonly light?: { readonly what: string; readonly seen: string };
   /** The effects an audio input passes through to an output (decision 142), each with its send's control. */
   readonly effects?: readonly EffectPassage[];
   /** What it records onboard (decision 142): onto which medium, how many tracks at once, in what files. */

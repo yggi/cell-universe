@@ -22,6 +22,8 @@ interface MicrocellModelSpec {
   readonly manifest: string;
   readonly version: string;
   readonly music: string;
+  /** The jacks its notes sound on: none where it only lights them. */
+  readonly sounds: readonly string[];
 }
 
 export const chromafieldModel = (driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel =>
@@ -33,6 +35,7 @@ export const chromafieldModel = (driver: Driver, options: Readonly<Record<string
     manifest: CHROMAFIELD_MANIFEST_TEXT,
     version: '0.2.0',
     music: 'its light: what its engines make of the notes on its music port',
+    sounds: [],
   });
 
 export const chipcellModel = (driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel =>
@@ -44,6 +47,7 @@ export const chipcellModel = (driver: Driver, options: Readonly<Record<string, u
     manifest: CHIPCELL_MANIFEST_TEXT,
     version: '0.1.0',
     music: 'its sound: what its chip plays of the notes on its music port',
+    sounds: ['audio-out'],
   });
 
 export const soundpalModel = (driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel =>
@@ -55,6 +59,7 @@ export const soundpalModel = (driver: Driver, options: Readonly<Record<string, u
     manifest: SOUNDPAL_MANIFEST_TEXT,
     version: '0.1.0',
     music: 'its sound and light: what its chip and field play of the notes on its music port; and what its hands send there',
+    sounds: ['audio-out'],
   });
 
 const ROUTES_PER_MSG = 16;
@@ -159,19 +164,21 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
   return parameterModel(driver, {
     ports: [
       { id: 'config', name: `${spec.name} Config`, manufacturer: spec.manufacturer, system: 'linux', spoken: true, seen: `${MICROCELL_DOC}: its second cable's jack name` },
-      { id: 'music', name: spec.name, manufacturer: spec.manufacturer, system: 'linux', spoken: false, seen: `${MICROCELL_DOC}: its first cable` },
+      { id: 'music', name: spec.name, manufacturer: spec.manufacturer, system: 'linux', spoken: false, plays: true, seen: `${MICROCELL_DOC}: its first cable` },
     ],
     behaviours: [
       { what: `The Universal Device Inquiry answered as microcell (7D, family 1) model ${spec.model} with its version`, seen: MICROCELL_DOC },
       { what: 'The hello answered with the manifest’s hash and length, the management channel, its id and version', seen: MICROCELL_DOC },
       { what: 'Its manifest given in chunks of 192 bytes', seen: MICROCELL_DOC },
       { what: 'Its controls set by NRPN and its programs recalled by Bank Select and Program Change, as its parameters say', seen: MICROCELL_DOC },
+      { what: 'Its notes held on its music port, a melody and drums on the channels set for them (decision 164)', seen: MICROCELL_DOC },
       ...(routes ? [{ what: 'Its routes given in parts of 16, its firmware’s defaults', seen: MICROCELL_DOC }] : []),
       {
         what: 'An update taken (SysEx 40 to 47): its status, an image begun, its chunks in order (one out of order refused with the one expected), ended, booted as the version its app description says, pending until confirmed',
         seen: 'yggi/microcell lib/microcell_core/src/microcell/ota/receiver.h @ ec1680f',
       },
     ],
+    sounds: [{ parts: ['melody', 'drums'], jacks: spec.sounds, seen: `${MICROCELL_DOC}: its notes on its music port` }],
     unmodelled: [
       spec.music,
       'get, dump, names and store (10, 12, 20, 22, 24)',

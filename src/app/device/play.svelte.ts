@@ -21,8 +21,10 @@ const allowed = $state<Record<string, true>>({});
 /** A device's page played, where it is an instrument with a voice; none otherwise. */
 export function devicePlayable(page: DevicePage): Playable | undefined {
   if (isHostPage(page)) return hostPlayable(page);
-  if (!deviceProbe.roles(page).some((r) => INSTRUMENTS.includes(r.role))) return undefined;
-  const voices = voicesOf(driverOf(page.driver)?.remoteControl, channelsSet(page));
+  // an instrument, or a device of light: playing it is how it is seen (decision 164)
+  if (!deviceProbe.roles(page).some((r) => INSTRUMENTS.includes(r.role) || r.role === 'visual')) return undefined;
+  const control = driverOf(page.driver)?.remoteControl;
+  const voices = voicesOf(control, channelsSet(page));
   const voice = voices.find((v) => v.id === chosen[page.name]) ?? voices[0];
   if (!voice) return undefined;
   const found = devices.foundFor(page);
@@ -42,7 +44,8 @@ export function devicePlayable(page: DevicePage): Playable | undefined {
   const pads =
     voice.role === 'drums' && voice.pads?.length ? drums.padsOf(page.name, voice).map((p) => ({ key: p.key, label: p.label, ...(p.name ? { name: p.name } : {}) })) : undefined;
   // the voice auto-play performs on (decision 160): this voice of it, its notes let through as its keys' are
-  const send = (d: readonly number[], at?: number) => void devices.play(page, [...d], at, 'person', asked);
+  const port = control?.parts.find((p) => p.id === voice.part)?.port;
+  const send = (d: readonly number[], at?: number) => void devices.play(page, [...d], at, 'person', asked, port);
   const target = part !== undefined ? voiceTargets(page).find((t) => t.id === `${page.name}#${voice.id}`) : undefined;
   const auto = target && { ...target, output: () => (devices.foundFor(page)?.output ? { send: (d: number[], at?: number) => send(d, at) } : undefined) };
   return {
