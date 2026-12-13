@@ -27,6 +27,11 @@ export interface Playing {
    * Says from which second of the score it holds and in how many ms that is heard, and for `once` when it goes back.
    */
   transpose(by: number, mode: TransposeMode): { readonly from: number; readonly inMs: number; readonly backInMs?: number };
+  /**
+   * Its parts laid anew as it plays (#272): from the next note not yet sent, each part's notes through its new output, a part
+   * now played by cells given no notes; what was already sent plays out where it was sent. Its lap and its length stand.
+   */
+  reroute(parts: readonly Part[]): void;
 }
 
 export type { TransposeMode };
@@ -138,12 +143,16 @@ export interface LiveStart {
 export function playParts(parts: readonly Part[], said: Said = {}, lap?: number, recordings: readonly AudioBuffer[] = [], bpm?: number, live?: LiveStart, from = 0): Playing {
   // (a part's notes and its controls on one timeline: a control as a note of no length, sent before a note at its second)
   type Due = { readonly n: Note; readonly i: number; readonly c?: readonly number[] };
-  const sorted: Due[] = parts
-    .flatMap((p, i): Due[] => [
-      ...(p.controlOutput ? (p.controls ?? []).map((c) => ({ n: { at: c.at, length: 0, key: 0, velocity: 0, channel: 0 }, i, c: c.data })) : []),
-      ...p.notes.map((n) => ({ n, i })),
-    ])
-    .sort((a, b) => a.n.at - b.n.at || (a.c ? -1 : 0) - (b.c ? -1 : 0));
+  const lay = (parts: readonly Part[]): Due[] =>
+    parts
+      .flatMap((p, i): Due[] => [
+        ...(p.controlOutput ? (p.controls ?? []).map((c) => ({ n: { at: c.at, length: 0, key: 0, velocity: 0, channel: 0 }, i, c: c.data })) : []),
+        ...p.notes.map((n) => ({ n, i })),
+      ])
+      .sort((a, b) => a.n.at - b.n.at || (a.c ? -1 : 0) - (b.c ? -1 : 0));
+  let sorted = lay(parts);
+  // (every part it has played through, so a stop silences an output a part has left)
+  const through = [...parts];
   const last = Math.max(
     sorted.reduce((m, { n }) => Math.max(m, n.at + n.length), 0),
     recordings.reduce((m, r) => Math.max(m, r.duration), 0),
@@ -282,6 +291,16 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
       loop = on && seconds > 0;
       sources.forEach((s) => (s.loop = loop));
     },
+    reroute(laid: readonly Part[]) {
+      if (done) return;
+      parts = laid;
+      through.push(...laid);
+      sorted = lay(laid);
+      // (from the first due after what the lookahead has sent, in the lap it is in)
+      const inLap = sentTo - laps * seconds;
+      const i = sorted.findIndex(({ n }) => n.at > inLap);
+      next = i < 0 ? sorted.length : i;
+    },
     stop() {
       finish();
       next = sorted.length;
@@ -289,7 +308,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
       sources.forEach((s) => s.stop());
       live?.close();
       // All Notes Off (CC 123) on each channel each output was sent: what was already sent stops sounding.
-      for (const p of parts) {
+      for (const p of through) {
         const out = p.output;
         if (!out) continue;
         const channels = new Set(p.notes.map((n) => n.channel));

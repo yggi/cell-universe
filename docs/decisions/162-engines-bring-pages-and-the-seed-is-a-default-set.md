@@ -12,7 +12,7 @@ A score of cells played from its text (decision 154) only when every part was on
 ## Decision
 
 - **A processor says what it plays over** (`processorInput`): a score through `&in`, or the keys held through `&held`. A keys processor's page offers the instruments of cells to play it on, and the chosen instrument's keys go through it.
-- **A cells score is primary; its MIDI is a rendition**, cells' own MIDI out of the same text. Played live, its parts of cells play from the text, and a part on a device or this browser's synth is off in the text and played from the MIDI beside it, on one clock. While it plays, a part of cells put on another instrument of cells, or turned off or on again, is swapped in on its beat (`voicesLive`), never played again from the top. A part moved between cells and a device still plays again as changed.
+- **A cells score is primary; its MIDI is a rendition**, cells' own MIDI out of the same text. Played live, its parts of cells play from the text, and a part on a device or this browser's synth is off in the text and played from the MIDI beside it, on one clock. While it plays, a part of cells put on another instrument of cells, or turned off or on again, is swapped in on its beat (`voicesLive`), never played again from the top. A part moved between cells and a device or this browser's synth is swapped in too: its part in the text turned off or on, and the MIDI side laid anew from the next note not yet sent (`Playing.reroute`), a part left where it was keeping what it was laid with.
 - **A kept performance is its score's.** Its `source` is a `performs` relation that owns it: shown under its score in the tree, not listed among processors. Its page stays `kind: processor, engine: perform`, so the format does not change.
 - **Engines bring pages as drivers do** (`EnginePackage.brings`, one `BroughtPage`). A driver that implements an engine brings its pages too, and a stack gathers every layer's (`MERGE`: union, each name once).
   - **cells** brings its instruments, its processors and its pieces.
@@ -29,9 +29,8 @@ A score of cells played from its text (decision 154) only when every part was on
 
 ## Next, in order
 
-1. Any part moved between engines live: every part laid on the MIDI side from the start, muted where cells plays it.
-2. One contract for processors, `&held`: a processor over a score reads its harmony as `&held`, so every processor plays over a score, on the keys and in a chain (amends 059 and 133).
-3. A processor on one part of a performance (a voicing's `through`): a format change, asked first.
+1. One contract for processors, `&held`: a processor over a score reads its harmony as `&held`, so every processor plays over a score, on the keys and in a chain (amends 059 and 133).
+2. A processor on one part of a performance (a voicing's `through`): a format change, asked first.
 
 ## Why
 
