@@ -27,6 +27,17 @@ const HELD_LEVEL = /^&heldLevel\b/;
 /** The lines of a processor's piece the score replaces: its stand-in `&in` and `&inLevel`, and its clock. */
 const GIVES_WAY = new RegExp(`^&(${CELLS_INPUT}|${CELLS_INPUT_LEVEL}|bar)\\b`);
 
+/**
+ * What a processor's piece plays over: a score run through it (its stand-in `&in`, decision 059), or the keys held
+ * (`&held`, the keys a player holds, decision 133 and cells' decision 128), or neither.
+ */
+export function processorInput(piece: string): 'score' | 'keys' | undefined {
+  const lines = piece.split('\n');
+  if (lines.some((l) => new RegExp(`^&${CELLS_INPUT}\\b`).test(l))) return 'score';
+  if (lines.some((l) => /&held\b/.test(l))) return 'keys';
+  return undefined;
+}
+
 /** A score (a MIDI file's bytes) run through a processor's piece, as one cells piece, or why not. */
 export function processorPiece(midi: Uint8Array, piece: string, title = 'Processor'): { readonly text: string; readonly from: number } | { readonly problem: string } {
   const own = piece.replace(/\s+$/, '').split('\n');
