@@ -9,14 +9,10 @@ import { output } from '../output.svelte';
 import { recorder } from '../record.svelte';
 import { route } from '../route.svelte';
 import { action, block, section, type Provider } from './types';
-import Audition from '../Audition.svelte';
 import Drums from '../drivers/Drums.svelte';
 import DevicePreset from '../drivers/DevicePreset.svelte';
 import { channelsSet } from '../drivers/channels';
-import { deviceTargets, voiceTargets } from '../device-targets';
-import { auditionTargets } from './index';
-import { chosen } from '../targets.svelte';
-import type { DevicePage } from '../../core';
+import { deviceTargets } from '../device-targets';
 import { devicePlayable } from '../device/play.svelte';
 
 export const deviceProvider: Provider = {
@@ -114,21 +110,6 @@ export const deviceProvider: Provider = {
       order: 20,
       component: DevicePreset,
       props: (s) => ({ page: s.page as ItemPage }),
-    }),
-    block({
-      id: 'audition',
-      side: 'do',
-      do: { group: 'control', label: 'Audition', icon: 'play', roles: ['synthesizer', 'sampler'] },
-      on: 'page',
-      // a device's voices heard over the library's auditions (decision 068): the voice last chosen on it, else its first
-      when: (s) => s.page.kind === 'device' && voiceTargets(s.page).length > 0,
-      order: 45,
-      component: Audition,
-      props: (s) => {
-        const mine = voiceTargets(s.page as DevicePage);
-        const last = chosen.for(false, mine);
-        return { targets: auditionTargets(), chosen: (last ?? mine[0])?.id };
-      },
     }),
     block({
       id: 'drums',

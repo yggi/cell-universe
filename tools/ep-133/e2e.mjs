@@ -82,17 +82,11 @@ try {
   if (!(await page.getByText('Group C').first().isVisible())) fail.push('the pads did not follow group C');
   await shot(page, '2-group-c');
 
-  step('its voices offered where notes are heard: the groups’ pads and its keys (decision 068)');
-  await at('control/audition');
+  step('its voices offered where it is played: the groups’ pads and its keys (decisions 068 and 160)');
+  await at('');
   {
-    // (the shared chooser, decision 154: opened, each option's name and whether it plays drums)
-    await page.locator('section.audition .chooser-trigger').click();
-    const through = await page
-      .locator('.chooser-list [role="option"]')
-      .evaluateAll((all) => all.map((o) => o.querySelector('.name')?.textContent + (/\bdrums\b/.test(o.querySelector('.detail')?.textContent ?? '') ? ' · drums' : '')));
-    await page.keyboard.press('Escape');
-    for (const want of ['Group A · drums', 'Group D · drums', 'Keys', 'Synth'])
-      if (!through.includes(want)) fail.push(`the EP-133's audition is offered through ${JSON.stringify(through)}, no ${want}`);
+    const voices = await page.locator('section[aria-label="Play it"]').getByRole('group', { name: 'Voice' }).getByRole('button').allTextContents();
+    for (const want of ['Group A', 'Group D', 'Keys']) if (!voices.map((v) => v.trim()).includes(want)) fail.push(`the EP-133 is played as ${JSON.stringify(voices)}, no ${want}`);
   }
 
   step('played from its own page: a voice chosen, its pads on that voice’s channel (decision 130)');

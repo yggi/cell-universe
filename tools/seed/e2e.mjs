@@ -776,34 +776,49 @@ try {
   const add = page.getByRole('button', { name: /^Add/ }).first();
   if (await add.isVisible().catch(() => false)) await add.click();
   await page.waitForTimeout(1500);
-  // its audition a thing done with it, a page under its Do (decision 091)
-  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/ct-audition`);
-  const audition = page.locator('section.audition');
-  await audition.waitFor({ timeout: 10000 });
-  await audition.locator('.chooser-trigger').click();
-  const through = await page
-    .locator('.chooser-list [role="option"]')
-    .evaluateAll((all) =>
-      all.map(
-        (o) =>
-          o.querySelector('.name')?.textContent +
-          (o.querySelector('.detail')?.textContent?.match(/\bdrums\b/) ? ' · drums' : o.querySelector('.detail')?.textContent?.match(/passed on/) ? ' · passed on' : ''),
-      ),
-    );
-  await page.keyboard.press('Escape');
-  // its voices by the device (decision 068): the synths, its drums and the MIDI tracks, beside cells' and this browser
-  for (const want of ['Synth 1', 'Synth 2', 'Drums · drums', 'MIDI 1 · passed on', 'Soft pad', 'Synth'])
-    if (!through.includes(want)) fail.push(`the Circuit Tracks’ audition is offered through ${JSON.stringify(through)}, no ${want}`);
-  await chooseIn(audition, audition.locator('.chooser-trigger'), 'Synth 2');
+  // its audition on its own page (decision 160): a voice chosen, the lead locked to it, a beat under it on a kit of cells'
+  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks`);
+  const play = page.locator('section[aria-label="Play it"]');
+  await play.waitFor({ timeout: 10000 });
+  // its voices by the device (decision 068): the synths, its drums and the MIDI tracks
+  const voices = (await play.getByRole('group', { name: 'Voice' }).getByRole('button').allTextContents()).map((v) => v.trim());
+  for (const want of ['Synth 1', 'Synth 2', 'Drums', 'MIDI 1', 'MIDI 2'])
+    if (!voices.includes(want)) fail.push(`the Circuit Tracks is played as ${JSON.stringify(voices)}, no ${want}`);
+  await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Synth 2', exact: true }).click();
+  const track = play.getByRole('group', { name: 'Auto-play' });
+  await track.waitFor({ timeout: 10000 });
   for (const name of ['Bassline', 'Arpeggio']) {
+    await track.getByLabel('Auto-play over').selectOption({ label: name });
     const before = await page.evaluate(() => window.__sent.length);
-    await audition.getByRole('button', { name, exact: true }).click();
+    await track.getByRole('button', { name: 'Auto-play', exact: true }).click();
     await page.waitForTimeout(700);
     const sent = await page.evaluate((n) => window.__sent.slice(n), before);
     const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90);
     if (!ons.length || !ons.every((b) => (b[0] & 0x0f) === 1)) fail.push(`${name}: expected notes on channel 2, saw ${JSON.stringify(sent.slice(0, 6))}`);
     await shot(page, `7-audition-${name.toLowerCase()}`);
-    await audition.getByRole('button', { name, exact: true }).click(); // stop
+    await track.getByRole('button', { name: 'Stop', exact: true }).click();
+  }
+  {
+    await play.getByRole('button', { name: 'Add drums' }).click();
+    const backing = play.getByRole('group', { name: 'Accompaniment' });
+    await backing.getByLabel('Accompaniment plays').waitFor({ timeout: 5000 });
+    await track.getByLabel('Auto-play over').selectOption({ label: 'Bassline' });
+    const before = await page.evaluate(() => window.__sent.length);
+    await track.getByRole('button', { name: 'Auto-play', exact: true }).click();
+    await page.waitForTimeout(1500);
+    const sent = await page.evaluate((n) => window.__sent.slice(n), before);
+    const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90);
+    // the beat rendered by cells, never sent to the device: only Synth 2's notes on the wire
+    if (!ons.length || !ons.every((b) => (b[0] & 0x0f) === 1))
+      fail.push(`the bassline over a beat: expected only Synth 2's notes on the wire, saw ${JSON.stringify(sent.slice(0, 6))}`);
+    const heading = await page
+      .getByRole('banner')
+      .innerText()
+      .catch(() => '');
+    if (!/Bassline on Circuit Tracks, Drums/.test(heading)) fail.push(`the playback does not name the beat under the bassline: ${heading.slice(0, 200)}`);
+    await shot(page, '7-audition-with-drums');
+    await track.getByRole('button', { name: 'Stop', exact: true }).click();
+    await backing.getByRole('button', { name: 'No accompaniment' }).click();
   }
 
   step('a Circuit Tracks patch auto-played on its keys once loaded into Synth 2, on Synth 2 alone, its notes lit (decisions 123 and 125)');

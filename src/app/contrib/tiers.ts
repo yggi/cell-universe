@@ -96,6 +96,7 @@ export const tiersProvider: Provider = {
       order: 45,
       when: (s) => isDevice(s.page) && isHostPage(s.page),
       component: HostKeys,
+      props: page,
     }),
     // its programs, every driver's one way (decision 153): MIDI 1.0's on its channel where its driver says none of its own
     block({

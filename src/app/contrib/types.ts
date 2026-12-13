@@ -264,6 +264,8 @@ export interface Playable {
     readonly options: readonly { readonly value: string; readonly label: string }[];
     readonly value: string;
     readonly choose: (value: string) => void;
+    /** Drawn as a list, not side by side: many to choose from, or long names. */
+    readonly list?: boolean;
   };
 }
 
