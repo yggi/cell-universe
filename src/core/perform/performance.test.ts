@@ -33,6 +33,15 @@ describe('a performance (decision 069)', () => {
     expect(performanceOf({ parameters: { setup: 'studio' } }).setup).toBeUndefined();
   });
 
+  it('names a processor a part goes through, as a link, and passes by one that is no link (#272)', () => {
+    const q = { ...p, voicings: [{ part: '0:0', to: 'instruments/seed/saw-bass', through: 'processors/seed/arpeggio-in-cells' }] };
+    const fm = performanceFrontmatter('Band, arpeggiated', '2026-12-13T12:00:00Z', 'scores/seed/band-a-minor', q);
+    expect(((fm.parameters as Record<string, unknown>).voices as Record<string, unknown>[])[0]!.through).toBe('[[processors/seed/arpeggio-in-cells]]');
+    expect(performanceOf(fm)).toEqual(q);
+    expect(samePerformance(performanceOf(fm), { ...q, voicings: [{ part: '0:0', to: 'instruments/seed/saw-bass' }] })).toBe(false);
+    expect(performanceOf({ parameters: { voices: [{ part: '0:0', to: 'x', through: 'arp' }] } }).voicings[0]!.through).toBeUndefined();
+  });
+
   it('passes by what is no voicing, and keeps numbers in range', () => {
     const got = performanceOf({
       parameters: {

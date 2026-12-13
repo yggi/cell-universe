@@ -1,12 +1,10 @@
 // A setup's chains run (decision 133, #202 rung 5): while the app runs on a patch, each crossing into a page of cells is
 // followed to its instrument, and the notes its head plays (a device's, or this computer's keys) on the channels it takes
-// are pressed into the instrument on cells' live shell, through its processor where it has one: the processor's fragment
-// over `&held`, the keys held (`held_arp`), as the instrument's own keys go through it by hand (decision 131). One shell
+// are pressed into the instrument on cells' live shell, through its processor where it has one: the processor's own piece,
+// the keys held its `&held` or `&in` (#272), as the instrument's own keys go through it by hand (decision 131). One shell
 // plays at a time, the instrument's whose key was struck last.
 import { CELLS_ENGINE, chainsOf, chainWords, isHost, endTitle, isItem, takesChannel, type Chain, type EndKind, type ItemPage, type PatchRoute } from '../core';
-import { instrumentOf } from '../core/cells/through';
 import { cellsTarget } from './auditions.svelte';
-import { cells } from './cells.svelte';
 import { devices } from './devices.svelte';
 import { hands } from './hands.svelte';
 import { instrument } from './instrument.svelte';
@@ -44,13 +42,6 @@ class Chains {
   problem = $state('');
   #keys: (data: readonly number[]) => void = () => {};
 
-  /** The fragment a processor's page passes its keys through: its own id, or a piece's first `from`. */
-  async #through(name: string): Promise<string | undefined> {
-    const p = pageOf(name);
-    if (!p || !isItem(p)) return undefined;
-    return instrumentOf(await cells.textOf(p));
-  }
-
   /**
    * The chains of a patch run (the shell's effect, as the patch or the devices change): each head listened to, its notes
    * on the channels it takes pressed into its instrument. A function that stops them.
@@ -64,9 +55,8 @@ class Chains {
     const ready = (async () => {
       for (const c of chains) {
         if (!was.has(c.to)) was.set(c.to, hands.through[c.to]);
-        const through = c.through ? await this.#through(c.through) : undefined;
-        if (c.through && !through) this.problem = `${titleOf(c.through)} names no fragment of cells to pass its keys through.`;
-        if (!stopped) hands.choose(c.to, through);
+        // (the processor's page itself: its own piece, the keys held its `&held` or `&in`, #272)
+        if (!stopped) hands.choose(c.to, c.through);
       }
     })();
     const play = (c: Chain, data: ArrayLike<number>) => {
@@ -113,8 +103,7 @@ class Chains {
     if (!p || !isItem(p) || this.testing) return;
     this.testing = key;
     try {
-      const through = c.through ? await this.#through(c.through) : undefined;
-      if (hands.through[c.to] !== through) hands.choose(c.to, through);
+      if (hands.through[c.to] !== c.through) hands.choose(c.to, c.through);
       hands.problem = '';
       hands.waited = null;
       await hands.strike(c.to, cellsTarget(p), 60, 100, instrument.knobs[c.to]);

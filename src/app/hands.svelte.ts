@@ -5,20 +5,26 @@
 // instead (#158, cells' decision 128): the keys held written as `&held` and loaded at each key struck or let go.
 import { headFor, type Knob } from '../core/cells/perform';
 import { handsKnobCell, handsPiece, handsPress, heldPiece, type HandsPiece } from '../core/cells/hands';
-import { instrumentOf } from '../core/cells/through';
+import { instrumentOf, instrumentText } from '../core/cells/through';
 import { panelOfPage } from '../web/cells/client';
 import { HANDS_RING, playLive, type LivePiece } from '../web/cells/live';
 import { output as audioOutput } from './audio';
 import { soundsFor } from './cells-sounds';
 import type { AuditionTarget } from './targets.svelte';
+import { isItem } from '../core';
+import { cells } from './cells.svelte';
+import { pageNamed } from './remotes.svelte';
 
 interface Open {
   readonly page: string;
   readonly target: AuditionTarget;
   readonly piece: Promise<LivePiece>;
   readonly drums: boolean;
-  /** The arpeggiator its keys go through, where they do. */
+  /** The arpeggiator its keys go through, where they do: a fragment's id, or a processor's page (#272). */
   readonly through?: string;
+  /** What its keys go through once read: a fragment's id, and a processor's own piece. */
+  fragment?: string;
+  own?: string;
   /** The instrument's fragment and the piece its keys are pressed into, once its text is read. */
   instrument: string;
   /** Of an instrument of several heads, the one its keys play (`headFor`). */
@@ -39,16 +45,13 @@ class Hands {
   /** The page whose shell is open. */
   page = $state<string | null>(null);
   #open: Open | null = null;
-  /** The arpeggiator each page's keys go through, where the person chose one (`held_arp`). */
+  /** What each page's keys go through, where the person chose it: cells' arpeggiator (`held_arp`), or a processor's page by its name (#272). */
   through = $state<Record<string, string>>({});
-  /** What each fragment keys go through is called where a processor's page chose it: the page's title, by the fragment's id. */
-  throughTitles = $state<Record<string, string>>({});
 
-  /** Its keys through an arpeggiator, or (none) note for note: the shell opened anew at the next key; `title`, what the person knows it by. */
-  choose(page: string, through: string | undefined, title?: string): void {
+  /** Its keys through an arpeggiator or a processor's page, or (none) note for note: the shell opened anew at the next key. */
+  choose(page: string, through: string | undefined): void {
     const { [page]: _, ...rest } = this.through;
     this.through = through ? { ...rest, [page]: through } : rest;
-    if (through && title) this.throughTitles = { ...this.throughTitles, [through]: title };
     this.close(page);
   }
 
@@ -135,7 +138,8 @@ class Hands {
           drums: false,
           knobs,
           ...(open.head ? { head: open.head } : {}),
-          ...(open.through ? { through: open.through } : {}),
+          ...(open.fragment ? { through: open.fragment } : {}),
+          ...(open.own ? { piece: open.own } : {}),
         });
         await piece.load(
           open.hands.held
@@ -175,9 +179,23 @@ class Hands {
       const panel = await panelOfPage(target.id, text).catch(() => null);
       const members = drums ? (panel?.members ?? undefined) : undefined;
       const head = drums ? undefined : headFor(panel?.heads ?? [], wanted);
-      const hands = handsPiece({ instrument, drums, ...(members ? { members } : {}), ...(head ? { head } : {}), ...(knobs ? { knobs } : {}), ...(through ? { through } : {}) });
+      // (a processor's page: its own piece, over `&in` or `&held`, the keys held its input; else its first fragment, #272)
+      const processor = through?.includes('/') ? pageNamed(through) : undefined;
+      const md = processor && isItem(processor) ? await cells.textOf(processor).catch(() => undefined) : undefined;
+      const piece = md ? instrumentText(md) : undefined;
+      const fragment = processor ? (md ? instrumentOf(md) : undefined) : through;
+      const hands = handsPiece({
+        instrument,
+        drums,
+        ...(members ? { members } : {}),
+        ...(head ? { head } : {}),
+        ...(knobs ? { knobs } : {}),
+        ...(fragment ? { through: fragment } : {}),
+        ...(piece ? { piece } : {}),
+      });
+      if (processor && !hands.held) this.problem = `${processor.title} has no voice to play its notes on, nor a fragment its keys go through: they play note for note.`;
       const { sounds } = await soundsFor(text);
-      return { text, instrument, head, hands, sounds };
+      return { text, instrument, head, hands, sounds, piece, fragment };
     })();
     const { context, node } = audioOutput();
     void context.resume();
@@ -191,8 +209,10 @@ class Hands {
       // (both set once its text is read: every key waits behind it)
       instrument: '',
       hands: { text: '' },
-      piece: ready.then(({ text, instrument, head, hands, sounds }) => {
+      piece: ready.then(({ text, instrument, head, hands, sounds, piece, fragment }) => {
         open.instrument = instrument;
+        if (piece) open.own = piece;
+        if (fragment) open.fragment = fragment;
         if (head) open.head = head;
         open.hands = hands;
         return playLive({ text: hands.text, pages: [{ name: target.id, text }], sounds, context, destination: node, ring: HANDS_RING });

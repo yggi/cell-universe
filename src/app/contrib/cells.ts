@@ -2,8 +2,8 @@
 // context, a cells page's body read by cells in place of the line that only named it, and its actions: heard, rendered,
 // opened among the fragments nearest it (decision 042); an instrument of cells played from its page, its keys auto-playing
 // an audition on it, its knobs there (decisions 122 and 125).
-import { isItem } from '../../core';
-import { cellsTarget, cellsTargets } from '../auditions.svelte';
+import { isItem, type ItemPage } from '../../core';
+import { cellsTarget, cellsTargets, isCellsProcessor } from '../auditions.svelte';
 import CellsPage from '../CellsPage.svelte';
 import InstrumentPanel from '../InstrumentPanel.svelte';
 import { instrument, isCellsInstrument } from '../instrument.svelte';
@@ -12,6 +12,7 @@ import { HELD_ARP } from '../../core/cells/hands';
 import CellsView from '../CellsView.svelte';
 import { cells, HEAR_SECONDS } from '../cells.svelte';
 import { route } from '../route.svelte';
+import { everyPage } from '../remotes.svelte';
 import { renderSamples } from '../samples.svelte';
 import { action, block, section, type Provider } from './types';
 
@@ -98,7 +99,7 @@ export const cellsProvider: Provider = {
     const voice = cellsTarget(page);
     const send = (data: readonly number[]) => hands.send(page.name, voice, data, instrument.knobs[page.name]);
     const drums = page.tags.includes('drums');
-    // (a pitched one's keys may go through cells' arpeggiator over the keys held, #158)
+    // (a pitched one's keys may go through cells' arpeggiator over the keys held, #158, or a processor's page, #272)
     const choices = drums
       ? undefined
       : {
@@ -106,10 +107,11 @@ export const cellsProvider: Provider = {
           options: [
             { value: '', label: 'note for note' },
             { value: HELD_ARP, label: 'through the arpeggiator' },
-            // (a processor over the keys held, chosen on its page)
-            ...Object.entries(hands.throughTitles)
-              .filter(([id]) => id !== HELD_ARP)
-              .map(([value, title]) => ({ value, label: `through ${title}` })),
+            // (every processor written in cells, over a score's `&in` or the keys' `&held`: the keys held its input, #272)
+            ...everyPage()
+              .filter((p): p is ItemPage => isItem(p as ItemPage) && (p as ItemPage).kind === 'processor' && isCellsProcessor(p as ItemPage))
+              .sort((a, b) => a.title.localeCompare(b.title))
+              .map((p) => ({ value: p.name, label: `through ${p.title}` })),
           ],
           value: hands.through[page.name] ?? '',
           choose: (v: string) => hands.choose(page.name, v || undefined),
