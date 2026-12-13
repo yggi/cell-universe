@@ -143,7 +143,7 @@
   <div class="run">
     <Fold title="Plan" label="Its plan" bind:open={planOpen}>
       {#snippet facts()}{planWords}{/snippet}
-      {#snippet status()}<span class="soft small">
+      {#snippet status()}<span class="soft small" title={problem || hearing?.says}>
           {#if problem}{problem}{:else}{seconds(runMs(plan))}{/if}{#if hearing}
             · {hearing.says}{:else if voice}
             · no route of the setup reaches an input from {voice.group}: choose where it is heard{/if}

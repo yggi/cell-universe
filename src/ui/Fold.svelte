@@ -163,6 +163,18 @@
     gap: var(--cell-ui-space-2);
     align-items: center;
   }
+  /* how it stands gives way before the title: a long line of words is cut, a pill never is */
+  .status {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .status > :global(*) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .body {
     border-top: 1px solid var(--cell-ui-line);
     padding: var(--cell-ui-space-4) var(--cell-ui-space-5) var(--cell-ui-space-5);

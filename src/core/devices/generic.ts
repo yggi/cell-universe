@@ -6,7 +6,7 @@
  * MIDI 1.0 Universal Device Inquiry, which asks and changes nothing. Pure.
  */
 import type { Panel } from '@yggi/webmidi/panels';
-import type { DeviceState, Link } from './driver';
+import type { DeviceState, Driver, Link, Probing } from './driver';
 import { foldFirmware, type Feature, type Firmware, type Hardware } from './firmware';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity, type Identity } from './identity';
 import { channelsOf, type RemoteControl } from './remote-control';
@@ -64,6 +64,25 @@ async function askIdentity(link: Link): Promise<DeviceState> {
   return { facts: namedIdentity(id), held: [], placements: [], problems: [], identity: id };
 }
 
+/** The device probe as MIDI 1.0's line offers it: a default operation, since nothing documents the device. */
+const PROBED_BY_DEFAULT: Probing = { byDefault: true, why: 'nothing documents it: probing is how it is learned' };
+
+/**
+ * The device probe on demand (decision 158): what a driver of its own puts in place of MIDI 1.0's `probed`, in its stock
+ * line's `replaces`, so the probe stays a tool under Manage, never a default operation, Evaluate all included.
+ */
+export const PROBED_ON_DEMAND: Feature = {
+  id: 'probed',
+  capability: {
+    what: 'Probed on demand: a tool under Manage, not a default check',
+    tier: 'read',
+    standing: 'done',
+    needs: ['midi', 'audio-in'],
+    via: 'the device probe (decisions 101 and 158); its driver documents what a probe would find',
+  },
+  gives: { probing: { byDefault: false, why: 'its driver documents it: a probe is a tool on demand' } },
+};
+
 /** Its one part: the channel it listens on, 1 until set on its page, since MIDI 1.0 leaves a device's channel its own. */
 const PART = { id: 'midi', label: 'MIDI', channel: 1, channels: [1, 16] as const, seen: 'MIDI 1.0: a device listens on a channel of its own; 1 assumed until set on its page' };
 
@@ -116,6 +135,17 @@ const MIDI_FEATURES: readonly Feature[] = [
     gives: { remoteControl: GENERIC_CONTROL, parameters: [MIDI_PROGRAM] },
   },
   {
+    id: 'probed',
+    capability: {
+      what: 'Probed by default: asked who it is, played, its programs switched and its CCs swept, heard on the inputs it reaches',
+      tier: 'read',
+      standing: 'done',
+      needs: ['midi', 'audio-in'],
+      via: 'the device probe (decisions 101 and 158); a driver of its own makes it a tool on demand',
+    },
+    gives: { probing: PROBED_BY_DEFAULT },
+  },
+  {
     id: 'listened',
     capability: {
       what: 'What it sends heard in the MIDI log, its controls learned on its page',
@@ -142,3 +172,6 @@ export const GENERIC_HARDWARE: Hardware = {
 };
 
 export const GENERIC_MIDI_DRIVER = foldFirmware(GENERIC_HARDWARE, MIDI_1_0);
+
+/** Whether the device probe is a default operation for a device of this driver (decision 158): yes where no driver of its own says otherwise. */
+export const probedByDefault = (driver: Pick<Driver, 'probing'> | undefined): boolean => driver?.probing?.byDefault ?? true;

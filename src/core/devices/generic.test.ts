@@ -102,7 +102,9 @@ describe('the generic driver: a MIDI device no driver knows yet (decision 081)',
 
   it('is midi@1.0: asked who it is on Read, played by notes on one channel set on its page', () => {
     expect(GENERIC_MIDI_DRIVER.firmware?.chain).toEqual(['midi@1.0']);
-    expect(GENERIC_MIDI_DRIVER.firmware?.features).toEqual(['identity', 'notes', 'listened']);
+    expect(GENERIC_MIDI_DRIVER.firmware?.features).toEqual(['identity', 'notes', 'probed', 'listened']);
+    // nothing documents it, so the device probe is a default operation (decision 158)
+    expect(GENERIC_MIDI_DRIVER.probing?.byDefault).toBe(true);
     expect(GENERIC_MIDI_DRIVER.probe).toBeUndefined();
     expect(voicesOf(GENERIC_MIDI_DRIVER.remoteControl, { midi: 3 }).map((v) => [v.label, v.channel, v.role])).toEqual([['Channel 3', 3, 'pitched']]);
     expect(voicesOf(GENERIC_MIDI_DRIVER.remoteControl, { midi: 17 }).map((v) => v.channel)).toEqual([1]);
@@ -190,7 +192,7 @@ describe('the NTS-1 digital kit mkII on Korg’s line (decision 081, cell-univer
     expect([found?.driver.id, found?.input?.id, found?.output?.id]).toEqual(['nts-1-mk2', 'n', 'm']);
     expect(NTS_1_MK2_DRIVER.firmware?.chain).toEqual([MIDI_1_0.id, 'korg-nts-1-mk2@unread']);
     expect(NTS_1_MK2_DRIVER.read).not.toBe(GENERIC_MIDI_DRIVER.read);
-    expect(NTS_1_MK2_DRIVER.capabilities.map((c) => c.standing)).toEqual(['done', 'done', 'done', 'done']);
+    expect(NTS_1_MK2_DRIVER.capabilities.map((c) => c.standing)).toEqual(['done', 'done', 'done', 'done', 'done']);
     expect(NTS_1_MK2_DRIVER.engines).toEqual(['logue']);
   });
 });
@@ -199,11 +201,13 @@ describe('the drivers written before the fold are hardware on stock lines (decis
   it('each on MIDI 1.0, taking away or replacing what its maker doesn’t document as MIDI 1.0 has it', () => {
     const lines = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER].map((d) => [d.id, d.firmware?.chain, d.firmware?.features.slice(0, 2)]);
     expect(lines).toEqual([
-      ['circuit-tracks', ['midi@1.0', 'novation-circuit-tracks@1.2'], ['notes', 'listened']],
+      ['circuit-tracks', ['midi@1.0', 'novation-circuit-tracks@1.2'], ['notes', 'probed']],
       ['ep-133', ['midi@1.0', 'te-ep-133@unread'], ['identity', 'notes']],
-      ['zoom-livetrak-l6', ['midi@1.0', 'zoom-livetrak-l6@unread'], ['listened', 'found']],
-      ['zoom-livetrak-l6max', ['midi@1.0', 'zoom-livetrak-l6max@unread'], ['listened', 'found']],
+      ['zoom-livetrak-l6', ['midi@1.0', 'zoom-livetrak-l6@unread'], ['probed', 'listened']],
+      ['zoom-livetrak-l6max', ['midi@1.0', 'zoom-livetrak-l6max@unread'], ['probed', 'listened']],
     ]);
+    // each known by a driver of its own, the device probe a tool on demand (decision 158)
+    expect([CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER].map((d) => d.probing?.byDefault)).toEqual([false, false, false, false]);
     // Novation and Zoom document no identity reply, so their Read never sends the inquiry; the L6s are played no notes
     expect(CIRCUIT_TRACKS_DRIVER.read).not.toBe(GENERIC_MIDI_DRIVER.read);
     expect([LIVETRAK_L6_DRIVER.read, LIVETRAK_L6MAX_DRIVER.read, LIVETRAK_L6MAX_DRIVER.remoteControl]).toEqual([undefined, undefined, undefined]);

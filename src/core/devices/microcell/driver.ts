@@ -11,6 +11,7 @@ import {
   INQUIRY,
   isIdentityReply,
   MIDI_1_0,
+  PROBED_ON_DEMAND,
   namedIdentity,
   readIdentity,
   type DeviceState,
@@ -141,6 +142,8 @@ function microcellDriver(spec: MicrocellSpec): Driver {
     // its notes go to its music port, which this driver does not speak by; a voice there is to come
     removes: ['notes'],
     replaces: [
+      // its own driver knows it: the device probe a tool on demand (decision 158)
+      PROBED_ON_DEMAND,
       {
         id: 'identity',
         capability: {

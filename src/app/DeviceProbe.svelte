@@ -194,7 +194,7 @@
   <div class="probe">
     <Fold title="Plan" label="Its plan" bind:open={planOpen}>
       {#snippet facts()}{summary}{/snippet}
-      {#snippet status()}<span class="soft small">
+      {#snippet status()}<span class="soft small" title={cannot || undefined}>
           {#if cannot}{cannot}{:else}{steps} step{steps === 1 ? '' : 's'} · about {seconds(steps)}{#if plays}
               · hears {inputs.map((p) => p.title).join(', ')}{/if}{/if}
         </span>{/snippet}

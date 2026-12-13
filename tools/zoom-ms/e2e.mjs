@@ -25,7 +25,8 @@ try {
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   await page.addInitScript(fakeDevices, [{ driver: 'zoom-ms-70cdr', options: { program: 12 } }]);
-  const card = (what) => page.locator('article.cell-ui-fold', { hasText: what });
+  // the view's lines, not the Drivers pane's beside it, which are Folds too
+  const card = (what) => page.locator('article.cell-ui-fold:not(.drivers article)', { hasText: what });
   const pageText = (name) =>
     page.evaluate(async (n) => {
       const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');

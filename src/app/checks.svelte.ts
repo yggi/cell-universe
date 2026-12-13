@@ -82,7 +82,8 @@ class Checks {
    */
   async runAll(s: CheckScope, all: readonly { readonly check: Check; readonly target: CheckTarget }[], mode: 'evaluate' | 'verify' = 'verify'): Promise<void> {
     if (this.readying) return;
-    const rows = all.filter(({ check, target }) => check.modes[mode]?.run && !check.modes[mode].blocked?.(s, target));
+    // a target run on demand alone (a known device's probe, decision 158) is left out of an evaluation of all
+    const rows = all.filter(({ check, target }) => check.modes[mode]?.run && !check.modes[mode].blocked?.(s, target) && !(mode === 'evaluate' && target.onDemand));
     const done = mode === 'verify' ? 'verified' : 'evaluated';
     this.#stop = false;
     this.ready = null;

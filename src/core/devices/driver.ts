@@ -266,6 +266,12 @@ export interface Driver {
    */
   readonly probe?: (link: Link) => Promise<boolean>;
   /**
+   * How the device probe (decisions 101 and 158) stands for it: a default operation where nothing documents it (MIDI 1.0's
+   * line offers it), else a tool on demand once its own driver knows it (its line says so): kept out of the checks and
+   * Evaluate all until a profile of it is kept, and offered under Manage › Probe alone.
+   */
+  readonly probing?: Probing;
+  /**
    * A note that makes it sound, as its maker documents it, with where (decision 048): played to hear whether its audio
    * reaches the computer; a note, as its remote control plays, so nothing is kept (decision 020). Channel 1–16.
    */
@@ -356,3 +362,10 @@ export const channelsFor = (driver: Driver, given: Readonly<Record<string, unkno
 /** A driver's controls by name on the channels given, its remote control's or its own. */
 export const controlsOn = (driver: Driver, channels: Readonly<Record<string, number>>): readonly NamedControl[] =>
   driver.remoteControl?.controls?.(channels) ?? driver.controls?.(channels) ?? [];
+
+/** How the device probe stands for a driver (decision 158): a default operation, or a tool on demand, and why. */
+export interface Probing {
+  readonly byDefault: boolean;
+  /** Why, in a line: what documents it, or that nothing does. */
+  readonly why: string;
+}

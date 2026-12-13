@@ -9,6 +9,7 @@ import {
   foldFirmware,
   hardwareOf,
   MIDI_1_0,
+  PROBED_ON_DEMAND,
   namedIdentity,
   readIdentity,
   type DeviceParameter,
@@ -126,6 +127,8 @@ export const MS_70CDR_STOCK: Firmware = {
   base: MIDI_1_0,
   removes: ['notes'],
   replaces: [
+    // its own driver knows it: the device probe a tool on demand (decision 158)
+    PROBED_ON_DEMAND,
     {
       id: 'identity',
       capability: {
