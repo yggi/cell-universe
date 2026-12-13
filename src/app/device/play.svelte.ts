@@ -1,12 +1,13 @@
 // A device that is an instrument played from its page (decision 130, after 123): one of its voices chosen (Synth 1, a
 // group of pads), the same lines as a patch loaded into it (MIDI open, the device plugged in, notes allowed), each with its
 // fix, and once they hold, keys on that voice's channel. Its voices are its remote control's (decision 068), the passed
-// ones left out: they play another device.
+// MIDI tracks (a Circuit Tracks' MIDI 1 and 2) played as a synth is, said to sound only on what they pass to; drums as their pads.
 import { driverOf, FIX_ALLOW, FIX_CONNECT, INSTRUMENTS, loadableReadiness, voicesOf, type DevicePage } from '../../core';
 import type { Playable } from '../contrib/types';
 import { deviceProbe } from '../device-probe.svelte';
 import { devices } from '../devices.svelte';
 import { channelsSet } from '../drivers/channels';
+import { drums } from '../drivers/drums.svelte';
 import { verdictFor } from '../impacts.svelte';
 
 /** The voice chosen on each device's page this visit, by its id. */
@@ -17,14 +18,14 @@ const allowed = $state<Record<string, true>>({});
 /** A device's page played, where it is an instrument with a voice; none otherwise. */
 export function devicePlayable(page: DevicePage): Playable | undefined {
   if (!deviceProbe.roles(page).some((r) => INSTRUMENTS.includes(r.role))) return undefined;
-  const voices = voicesOf(driverOf(page.driver)?.remoteControl, channelsSet(page)).filter((v) => v.role !== 'passed');
+  const voices = voicesOf(driverOf(page.driver)?.remoteControl, channelsSet(page));
   const voice = voices.find((v) => v.id === chosen[page.name]) ?? voices[0];
   if (!voice) return undefined;
   const found = devices.foundFor(page);
   const note = [0x90, 60, 100];
   const notes = verdictFor('person', devices.impactOf(page, note).impact);
   const asked = !!allowed[page.name];
-  const { lines, part } = loadableReadiness({
+  const { lines: ready, part } = loadableReadiness({
     kind: page.title,
     midi: !!devices.midi,
     ...(found?.output ? { device: page.title } : {}),
@@ -32,6 +33,10 @@ export function devicePlayable(page: DevicePage): Playable | undefined {
     notes,
     asked,
   });
+  // a track that passes its notes on: heard only on what its MIDI out reaches, said where the keys are
+  const lines = voice.role === 'passed' && part !== undefined ? [...ready, { verdict: 'clear' as const, says: `Notes on ${voice.label} are ${voice.about}.` }] : ready;
+  const pads =
+    voice.role === 'drums' && voice.pads?.length ? drums.padsOf(page.name, voice).map((p) => ({ key: p.key, label: p.label, ...(p.name ? { name: p.name } : {}) })) : undefined;
   return {
     lines,
     async fix(id) {
@@ -46,6 +51,7 @@ export function devicePlayable(page: DevicePage): Playable | undefined {
             low: voice.role === 'drums' ? 36 : 48,
             high: voice.role === 'drums' ? 60 : 72,
             label: `${voice.label} of ${page.title}`,
+            ...(pads ? { pads } : {}),
             send: (d: readonly number[]) => void devices.play(page, [(d[0]! & 0xf0) | (voice.channel - 1), d[1]!, d[2]!], undefined, 'person', asked),
           },
         }

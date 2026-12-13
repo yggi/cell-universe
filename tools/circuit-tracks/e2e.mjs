@@ -120,7 +120,7 @@ try {
     const row = page.getByRole('navigation', { name: 'Its tiers' });
     // a tier drawn as its icon, named by its label (decision 135)
     const tabs = await row.getByRole('link').evaluateAll((as) => as.map((a) => (a.getAttribute('aria-label') ?? a.textContent ?? '').trim()));
-    for (const want of ['Overview', 'Use', 'Patches', 'Edit', 'Manage']) if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
+    for (const want of ['Circuit Tracks', 'Use', 'Patches', 'Edit', 'Manage']) if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
     // a tier is its first sub-page (decision 156): Use is the remote, no tab of its own, and the open tier says its name
     if (tabs.includes('Remote')) fail.push(`Remote a tab beside Use: ${tabs.join(' | ')}`);
     const open = await row.locator('a[aria-current="page"]').innerText();

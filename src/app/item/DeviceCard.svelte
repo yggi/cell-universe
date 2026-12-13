@@ -3,7 +3,7 @@
   // (decision 146), the port it speaks by and its other ones by their labels, a choice of which where several share a
   // name, its audio, its firmware, what it can do, when it was read and what it said. The same device on the devices
   // view is `DeviceFold` (decision 158), in a line `DevicePill`; all read `device.ts`.
-  import type { DevicePage } from '../../core';
+  import { driverOf, type DevicePage } from '../../core';
   import Readout from '../blocks/Readout.svelte';
   import { devices } from '../devices.svelte';
   import { askFirmware } from '../pages.svelte';
@@ -14,6 +14,8 @@
   let { page }: { page: DevicePage } = $props();
   const d = $derived(deviceAtAGlance(page));
   const holding = $derived(devices.holdingOf(page));
+  // what its read said, its templates counted left out: they are Edit › MIDI › Templates', its Control card's link
+  const facts = $derived((holding?.facts ?? []).filter(([label]) => label !== driverOf(page.driver)?.templates?.label));
   // its look's parts open its tools (decision 146)
   const opens = $derived(toolHrefs(page));
   const problems = $derived(devices.live[page.name]?.state.problems ?? []);
@@ -57,7 +59,7 @@
         </dd>{/if}
     </dl>
   </div>
-  {#if holding?.facts.length}<Readout facts={holding.facts} small />{/if}
+  {#if facts.length}<Readout {facts} small />{/if}
   {#if problems.length}<p class="warn small">{problems.join('; ')}</p>{/if}
 </article>
 
