@@ -7,6 +7,7 @@ import {
   attachmentPath,
   cratedIn,
   isListed,
+  isPerformancePage,
   type Library,
   CELLS,
   CELLS_TAG,
@@ -280,7 +281,9 @@ const crated = new WeakMap<Library, Set<string>>();
  */
 export function listed(page: LibraryPage): boolean {
   const lib = session.library;
-  if (!lib || lib.pages.has(page.name)) return true;
+  if (!lib) return true;
+  // (a kept performance is read on its score's page, at home too, #272)
+  if (lib.pages.has(page.name)) return !isPerformancePage(page);
   let inCrates = crated.get(lib);
   if (!inCrates) crated.set(lib, (inCrates = cratedIn(lib.pages.values())));
   return isListed(page, {

@@ -1,5 +1,5 @@
 // The seed and its tools end to end (decision 049), run by hand, not by verify: it needs Chromium and takes about 30 s.
-// The seed is added from the palette and its crate opened; a recording and a score of it open; the arpeggiator's page
+// The seed is added from the palette and this computer's Manage opened; a recording and a score of it open; the arpeggiator's page
 // runs it over the chords, and its result is saved as a score; the arpeggio written in cells runs over them in cells' worker (decision 059); then a fake Circuit Tracks (its model on
 // tools/fakes/devices.mjs) is added, and its Synth 2 auditioned over the bassline and the arpeggio: notes on Synth 2's channel.
 // Before that, the bassline's page heard through cells' bass with no synth offered, and cells' bass and kit (decision 052): the bassline and a drum score rendered through each in cells' worker,
@@ -84,6 +84,20 @@ try {
     };
   });
 
+  step('what this computer brings, on its Manage › Device: each engine a line, the samples’ recordings added at once with an Undo (#272)');
+  {
+    await page.goto(`http://localhost:${port}/#/devices/computer/~manage`);
+    const samples = page.locator('article[aria-label="What Samples brings"]');
+    await samples.waitFor({ timeout: 15000 }).catch(() => fail.push('this computer’s page says nothing of what its samples bring'));
+    for (const engine of ['Cells', 'Samples']) if (!(await page.locator(`article[aria-label="What ${engine} brings"]`).count())) fail.push(`no line for what ${engine} brings`);
+    await samples.getByRole('button', { name: /^Add \d+$/ }).click();
+    await samples
+      .getByRole('button', { name: 'All here' })
+      .waitFor({ timeout: 20000 })
+      .catch(() => fail.push('the samples’ recordings not all added'));
+    await shot(page, '0-brings');
+  }
+
   step('the seed added from the palette');
   await page.goto(`http://localhost:${port}/#/overview`);
   await page.waitForTimeout(1500);
@@ -91,12 +105,9 @@ try {
   await page.keyboard.type('Add the seed');
   await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
-  await page
-    .getByText('Kick', { exact: true })
-    .first()
-    .waitFor({ timeout: 30000 })
-    .catch(() => fail.push('the seed’s crate does not list the kick'));
-  await shot(page, '1-crate');
+  // (no crate gathers it, #272: it lands on this computer's Manage, which brings it)
+  await page.waitForURL(/#\/devices\/computer\/~manage/, { timeout: 30000 }).catch(() => fail.push('the seed does not land on this computer’s Manage'));
+  await shot(page, '1-brought');
 
   step('a recording of it, and a score');
   await page.goto(`http://localhost:${port}/#/recordings/recordings/seed/drums/kick`);
@@ -316,7 +327,7 @@ try {
     if (struck !== 7) fail.push(`the breakbeat's kick struck ${struck} times`);
     const perform = page.locator('section[aria-label="Perform"]');
     const on = await chosenOn(perform);
-    if (on.join('|') !== 'Seed kit') fail.push(`the breakbeat is on ${JSON.stringify(on)}`);
+    if (on.join('|') !== 'Sample kit') fail.push(`the breakbeat is on ${JSON.stringify(on)}`);
     await perform.getByRole('button', { name: 'Loop' }).click();
     // recorded as a take (decision 116), so what played live is set against its moves rendered headless: the steps
     // struck as it plays are loads among them, heard where they were struck
@@ -417,7 +428,7 @@ try {
     const rows = await perform.locator('.part .who .name').evaluateAll((all) => all.map((t) => t.textContent?.trim()));
     if (rows.join('|') !== 'Channel 1|Channel 2|Channel 3|Drums') fail.push(`the band’s parts: ${JSON.stringify(rows)}`);
     const on = await chosenOn(perform);
-    if (on.join('|') !== 'Square lead|Saw bass|Soft pad|Seed kit') fail.push(`the band's parts first go to ${JSON.stringify(on)}`);
+    if (on.join('|') !== 'Square lead|Saw bass|Soft pad|Sample kit') fail.push(`the band's parts first go to ${JSON.stringify(on)}`);
     await perform.getByRole('checkbox', { name: 'Play Channel 3' }).uncheck();
     // the bassline doubled an octave up in this browser
     await perform.getByRole('button', { name: 'Choose Channel 2' }).click();
@@ -482,7 +493,7 @@ try {
     const kept = page.locator('section[aria-label="Perform"]');
     await kept.waitFor({ timeout: 10000 }).catch(() => fail.push('the performance’s page performs nothing'));
     const keptOn = await chosenOn(kept);
-    if (keptOn.join('|') !== 'Square lead|Saw bass|Synth|Seed kit') fail.push(`the performance kept ${JSON.stringify(keptOn)}`);
+    if (keptOn.join('|') !== 'Square lead|Saw bass|Synth|Sample kit') fail.push(`the performance kept ${JSON.stringify(keptOn)}`);
     if (!(await kept.getByText('a fourth up', { exact: true }).isVisible())) fail.push('the performance lost its transposition');
     await kept.getByRole('button', { name: 'Choose Channel 2' }).click();
     const keptBy = await kept.getByLabel('Channel 2 on this voice, transposed').evaluateAll((all) => all.map((s) => s.value));
@@ -491,34 +502,36 @@ try {
     await kept.getByRole('button', { name: 'Loop' }).click();
   }
 
-  step('42 Wales on its own page: performed on the instruments it takes, every part folded to a line, one heard, one played by hand on the keys (decision 140)');
+  step(
+    'Zelluläre Aktivität on its own page: performed on the seed’s default instruments, every part folded to a line, one heard, one played by hand on the keys (decision 140, #272)',
+  );
   {
-    await page.goto(`http://localhost:${port}/#/scores/scores/seed/pieces/42-wales`);
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/pieces/zellulaere-aktivitaet`);
     const perform = page.locator('section[aria-label="Perform"]');
     await perform
-      .locator('.part .name', { hasText: 'bleepV' })
-      .waitFor({ timeout: 10000 })
-      .catch(() => fail.push('42 Wales has no Perform'));
+      .locator('.part .name', { hasText: /^lead$/ })
+      .waitFor({ timeout: 20000 })
+      .catch(() => fail.push('Zelluläre Aktivität has no Perform'));
     const on = await chosenOn(perform);
-    if (on.length !== 6 || !on.every((x) => x?.startsWith('cells’'))) fail.push(`42 Wales first goes to ${JSON.stringify(on)}`);
+    if (on.join('|') !== 'Saw bass|Stab|Square lead|Drum kit|Drum kit') fail.push(`Zelluläre Aktivität first goes to ${JSON.stringify(on)}`);
     const shown = await perform.locator('.part.chosen').count();
-    if (shown !== 1) fail.push(`42 Wales lights ${shown} of its parts, not the one chosen`);
-    await perform.locator('.part .who').nth(4).click();
-    if (!(await perform.getByRole('slider', { name: /^riser: tone$/ }).isVisible())) fail.push('the riser’s knobs not shown when its part opens');
+    if (shown !== 1) fail.push(`Zelluläre Aktivität lights ${shown} of its parts, not the one chosen`);
+    await perform.locator('.part .who').nth(1).click();
+    if (!(await perform.getByRole('slider', { name: /^arpeggio: cutoff$/ }).isVisible())) fail.push('the arpeggio’s knobs not shown when its part opens');
     const before = await page.evaluate(() => window.__live);
     await perform.getByRole('button', { name: 'Loop' }).click();
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
-    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('42 Wales not played live'));
+    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('Zelluläre Aktivität not played live'));
     await page.waitForTimeout(1500);
     const problems = await page.locator('.notice, [role="alert"], .warn').allTextContents();
-    if (problems.some((t) => /not a head|Unknown cell/.test(t))) fail.push(`42 Wales: ${problems.join(' ')}`);
+    if (problems.some((t) => /not a head|Unknown cell/.test(t))) fail.push(`Zelluläre Aktivität: ${problems.join(' ')}`);
     await shot(page, '6d0-wales');
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
-    // (the keys play a part picked in its line: the bleep's, on cells' wales_bleep)
-    await perform.getByRole('button', { name: 'Choose bleepV' }).click();
+    // (the keys play a part picked in its line: the lead's, on the square lead)
+    await perform.getByRole('button', { name: 'Choose lead' }).click();
     const hands = perform.locator('.hands');
     const picked = await hands.locator('.keys-head strong').textContent();
-    if (picked !== 'bleepV') fail.push(`the keys play ${picked}, not the bleep picked`);
+    if (picked !== 'lead') fail.push(`the keys play ${picked}, not the lead picked`);
     const key = hands.getByRole('group', { name: /keys$/ }).locator('button.key').nth(12);
     await key.focus();
     await page.keyboard.down(' ');
@@ -528,11 +541,11 @@ try {
       .catch(() => null);
     await page.waitForTimeout(300);
     await page.keyboard.up(' ');
-    if (waited === null) fail.push(`42 Wales: a key struck on the bleep's keys was not pressed into it: ${await hands.locator('.warn').allTextContents()}`);
-    else console.log(`  (42 Wales' bleep by hand: a key heard ${Math.round(Number(waited) * 1000)} ms after it is struck)`);
+    if (waited === null) fail.push(`Zelluläre Aktivität: a key struck on the lead's keys was not pressed into it: ${await hands.locator('.warn').allTextContents()}`);
+    else console.log(`  (Zelluläre Aktivität's lead by hand: a key heard ${Math.round(Number(waited) * 1000)} ms after it is struck)`);
   }
 
-  step('42 Wales played from halfway, picked on its roll: cells’ live player seeks there, its readhead past the point (decision 143, yggi/cells#1140)');
+  step('Zelluläre Aktivität played from halfway, picked on its roll: cells’ live player seeks there, its readhead past the point (decision 143, yggi/cells#1140)');
   {
     const perform = page.locator('section[aria-label="Perform"]');
     await page
@@ -554,10 +567,10 @@ try {
       .catch(() => '');
     const [, m, sec] = said.match(/(\d+):(\d+)/) ?? [];
     const from = Number(m) * 60 + Number(sec);
-    if (!(from > 0)) fail.push(`42 Wales: no start picked on its roll: "${said}"`);
+    if (!(from > 0)) fail.push(`Zelluläre Aktivität: no start picked on its roll: "${said}"`);
     const before = await page.evaluate(() => window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
-    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('42 Wales not played live from a point'));
+    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('Zelluläre Aktivität not played live from a point'));
     await page.waitForTimeout(1000);
     const at = await page
       .locator('header.bar .readhead .num')
@@ -567,9 +580,61 @@ try {
     const [, am, as] = at.match(/(\d+):(\d+)/) ?? [];
     const heard = Number(am) * 60 + Number(as);
     const problems = await page.locator('.notice, [role="alert"], .warn').allTextContents();
-    console.log(`  (42 Wales from ${from} s: its readhead at ${at.replace(/\s+/g, ' ')})`);
-    if (!(heard >= from && heard <= from + 3)) fail.push(`42 Wales from ${from} s read ${at}`);
-    if (problems.some((t) => /from the top|didn’t start/.test(t))) fail.push(`42 Wales from a point: ${problems.join(' ')}`);
+    console.log(`  (Zelluläre Aktivität from ${from} s: its readhead at ${at.replace(/\s+/g, ' ')})`);
+    if (!(heard >= from && heard <= from + 3)) fail.push(`Zelluläre Aktivität from ${from} s read ${at}`);
+    if (problems.some((t) => /from the top|didn’t start/.test(t))) fail.push(`Zelluläre Aktivität from a point: ${problems.join(' ')}`);
+    await perform.getByRole('button', { name: 'Stop', exact: true }).click();
+  }
+
+  step(
+    'Zelluläre Aktivität live from its text with its lead on the browser’s synth from its MIDI beside it, its bass put on another instrument of cells and its arpeggio muted as it plays, never from the top (#272)',
+  );
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/pieces/zellulaere-aktivitaet`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    await voiceOf(perform, 2)
+      .waitFor({ timeout: 15000 })
+      .catch(() => fail.push('Zelluläre Aktivität has no Perform'));
+    await chooseIn(perform, voiceOf(perform, 2), 'Synth');
+    // (a loop plays from its notes, decision 154: the loop an earlier step left on let go)
+    const loop = perform.getByRole('button', { name: 'Loop' });
+    if ((await loop.getAttribute('aria-pressed')) === 'true') await loop.click();
+    const before = await page.evaluate(() => window.__live);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('Zelluläre Aktivität with a part on the synth not played live'));
+    const how = await page
+      .locator('[data-from-text]')
+      .first()
+      .getAttribute('data-from-text', { timeout: 5000 })
+      .catch(() => null);
+    if (how !== 'yes')
+      fail.push(
+        `Zelluläre Aktivität with a part on the synth plays from its notes: ${await page
+          .locator('[data-from-text]')
+          .first()
+          .innerText()
+          .catch(() => '')}`,
+      );
+    const at = async () => {
+      const [, m, sec] =
+        (
+          await page
+            .locator('header.bar .readhead .num')
+            .first()
+            .innerText()
+            .catch(() => '')
+        ).match(/(\d+):(\d+)/) ?? [];
+      return Number(m) * 60 + Number(sec);
+    };
+    await page.waitForTimeout(3000);
+    await chooseIn(perform, voiceOf(perform, 0), 'Sub bass');
+    await page.waitForTimeout(2000);
+    await perform.locator('.part input[type=checkbox]').nth(1).uncheck();
+    await page.waitForTimeout(2000);
+    const heard = await at();
+    if (!(heard >= 5)) fail.push(`Zelluläre Aktivität played again from the top as its voices changed: its readhead at ${heard} s`);
+    const on = await chosenOn(perform);
+    if (on[0] !== 'Sub bass') fail.push(`Zelluläre Aktivität's bass went to ${on[0]}`);
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
@@ -580,8 +645,7 @@ try {
     await perform.waitFor({ timeout: 10000 }).catch(() => fail.push('the piece’s performance performs nothing'));
     await unfold(perform);
     const on = await chosenOn(perform);
-    if (on.length < 4 || !on.some((x) => x?.startsWith('cells’ drumkit')) || !on.some((x) => x?.startsWith('cells’ zell_bass')))
-      fail.push(`the piece's parts are on ${JSON.stringify(on)}`);
+    if (on.length < 4 || !on.some((x) => x?.startsWith('Drum kit')) || !on.some((x) => x?.startsWith('Saw bass'))) fail.push(`the piece's parts are on ${JSON.stringify(on)}`);
     const cutoff = perform.getByRole('slider', { name: /: cutoff$/ }).first();
     await cutoff.waitFor({ timeout: 15000 }).catch(() => fail.push('no cutoff knob on a voice of cells'));
     await cutoff.fill('0.9').catch(() => fail.push('the cutoff knob does not turn'));
@@ -1059,9 +1123,8 @@ try {
 } finally {
   await browser.close();
   process.kill(-vite.pid);
+  // (what failed before a step threw, said too: a throw hides the rest)
+  if (fail.length) console.error(fail.join('\n'));
 }
-if (fail.length) {
-  console.error(fail.join('\n'));
-  process.exit(1);
-}
+if (fail.length) process.exit(1);
 console.log('ok');

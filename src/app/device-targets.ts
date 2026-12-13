@@ -43,6 +43,8 @@ export function voiceTargets(page: DevicePage): AuditionTarget[] {
     // a voice of drums as the person mapped its pads (decision 070)
     const voice = placed.role === 'drums' ? drumMapped(placed, drums.mapOf(page.name, placed)) : placed;
     const documented = deviceKnobs(driver?.parameters ?? [], voice.part, voice.label);
+    // the port its part is played on, where its driver names a sibling's (decision 164): a score's controllers go there too
+    const port = control?.parts.find((p) => p.id === voice.part)?.port;
     return {
       id: `${page.name}#${voice.id}`,
       label: voice.label,
@@ -53,14 +55,14 @@ export function voiceTargets(page: DevicePage): AuditionTarget[] {
       about: `${voice.about} Channel ${voice.channel}.`,
       channel: voice.channel,
       voice,
-      output: () => (devices.foundFor(page)?.output ? { send: (data: number[], at?: number) => void devices.play(page, data, at) } : undefined),
+      output: () => (devices.foundFor(page)?.output ? { send: (data: number[], at?: number) => void devices.play(page, data, at, 'person', false, port) } : undefined),
       // its knobs (decisions 117 and 119): what its driver documents of its part's sound, its patch first, then the
       // controls the person learned on its channel, sent as the person's
       knobs: [...documented, ...learnedKnobs(learnedControls(page.meta), voice.part, voice.channel, documented)],
       control: (messages: readonly number[][], context: string) => sendAsked(page, messages, context),
       // a score's own controllers and programs (decision 132): asked for as it starts, then sent as the person's
       allow: (messages: readonly number[][], context: string) => askOnce(page, messages, context),
-      controlOutput: () => (devices.foundFor(page)?.output ? { send: (data: number[], at?: number) => void devices.play(page, data, at, 'person', true) } : undefined),
+      controlOutput: () => (devices.foundFor(page)?.output ? { send: (data: number[], at?: number) => void devices.play(page, data, at, 'person', true, port) } : undefined),
     };
   });
 }

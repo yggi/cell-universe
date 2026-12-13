@@ -42,12 +42,13 @@ export const MERGE: { readonly [K in keyof Required<LayerGives>]: 'one' | 'union
   pads: 'one',
   samples: 'one',
   templates: 'one',
-  brings: 'one',
+  brings: 'union',
   parts: 'one',
   controls: 'one',
   remoteControl: 'one',
   mixer: 'one',
   mix: 'one',
+  light: 'one',
   effects: 'one',
   recorder: 'one',
   wholePresets: 'one',
@@ -89,15 +90,20 @@ function merged(layers: readonly Layer[]): LayerGives & { readonly engines: read
   const out: Record<string, unknown> = {};
   const byId = { parameters: new Map<string, unknown>(), tools: new Map<string, unknown>() };
   const engines = new Set<string>();
+  // (the pages each layer brings, gathered, each name once: the first layer's)
+  const brings = new Map<string, NonNullable<LayerGives['brings']>[number]>();
   for (const l of layers)
     for (const k of given(l.gives)) {
       if (k === 'engines') for (const e of l.gives.engines ?? []) engines.add(e);
-      else if (k === 'parameters' || k === 'tools') for (const x of l.gives[k] ?? []) byId[k].set(x.id, x);
+      else if (k === 'brings') {
+        for (const b of l.gives.brings ?? []) if (!brings.has(b.name)) brings.set(b.name, b);
+      } else if (k === 'parameters' || k === 'tools') for (const x of l.gives[k] ?? []) byId[k].set(x.id, x);
       else out[k] = l.gives[k];
     }
   return {
     ...out,
     engines: [...engines],
+    ...(brings.size ? { brings: [...brings.values()] } : {}),
     ...(byId.parameters.size ? { parameters: [...byId.parameters.values()] } : {}),
     ...(byId.tools.size ? { tools: [...byId.tools.values()] } : {}),
   } as LayerGives & { readonly engines: readonly string[] };
@@ -123,7 +129,7 @@ export function implementsEngine(engine: EnginePackage): Layer {
   return {
     id: `engine:${engine.id}`,
     capability: { what: `Renders ${engine.label}’s voices here, heard on its output`, tier: 'read', standing: 'done', via: engine.implementation.via },
-    gives: { engines: [engine.id] },
+    gives: { engines: [engine.id], ...(engine.brings?.length ? { brings: engine.brings } : {}) },
   };
 }
 

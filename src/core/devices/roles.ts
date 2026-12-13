@@ -2,7 +2,7 @@
  * A device's roles (decision 102): what it does with audio, events and light, several at once (the EP-133 is a
  * sampler, a sequencer, a control and an interface). Each role is found where its driver says what it needs: a voice
  * not only its samples, a sample store, a mixer or a mix, an effect or a passage from an audio jack in to one out, a
- * clock it follows, a USB audio interface, a MIDI out, a recorder (decision 142); else said by the person, or found by the device probe (decision 101). A role keeps why
+ * clock it follows, a USB audio interface, a MIDI out, a recorder (decision 142), its light (decision 164); else said by the person, or found by the device probe (decision 101). A role keeps why
  * it is held, so a page can say it and a missing fact shows. They are the library's kinds (decision 012) one level up:
  * an instrument (a synthesizer, a sampler, an acoustic) turns events into sound, an effect audio into audio, a
  * sequencer holds its events and plays them. Pure.
@@ -52,7 +52,9 @@ export function driverRoles(d: Driver): HeldRole[] {
   const voices = voicesOf(d.remoteControl, {}).filter((v) => v.role !== 'passed');
 
   // a voice is a synthesizer's unless the device holds samples and hosts no engine: then its voices play its samples
-  if (voices.length && (d.engines.length || !d.samples)) add('synthesizer', `its ${voices.length === 1 ? 'voice' : `${voices.length} voices`}`);
+  // a device whose voices only light it (decision 164) is no synthesizer: it has light and no audio out
+  const lightOnly = !!d.light && !streams.some((x) => x.s.signal === 'audio' && x.s.direction === 'out');
+  if (voices.length && !lightOnly && (d.engines.length || !d.samples)) add('synthesizer', `its ${voices.length === 1 ? 'voice' : `${voices.length} voices`}`);
   if (d.samples) add('sampler', 'its sample slots');
   if (d.clock?.takes) add('sequencer', 'it follows a clock and its run');
   // audio in to audio out through it, one in at most: an effect; several ins to several outs, a mixer
@@ -70,6 +72,7 @@ export function driverRoles(d: Driver): HeldRole[] {
   if (d.recordTracks || (d.audio?.length && usbAudio)) add('interface', 'its USB audio');
   if (outer.some((x) => x.s.signal === 'midi' && x.s.direction === 'out') || streams.some((x) => x.jack.usb && x.s.signal === 'midi' && x.s.direction === 'out'))
     add('control', 'a MIDI out');
+  if (d.light) add('visual', d.light.what);
   if (d.recorder) add('recorder', `it records ${d.recorder.tracks} tracks onto its ${d.jacks?.find((j) => j.id === d.recorder!.onto)?.label ?? d.recorder.onto}`);
   return out.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role));
 }

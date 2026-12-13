@@ -40,12 +40,15 @@ import {
   type DevicePage,
   type DeviceState,
   type Found,
+  type Port,
   type ItemPage,
   type Link,
   type Placement,
   type Progress,
   type RemoteControl,
   type ReadOptions,
+  isPlayed,
+  playsBy,
 } from '../core';
 import { sha256 } from '../web/codec';
 import { connectMidi, midiGranted, type Midi } from '../web/local/midi';
@@ -346,14 +349,26 @@ class Devices {
   }
 
   /**
+   * A device's port pair by its role (decision 164): a sibling's by its role (`music`), else the one its driver speaks by.
+   * `played`, the one its notes are played on: its driver's playing sibling where it has one.
+   */
+  portsOf(page: DevicePage, role?: string): { readonly input?: Port; readonly output?: Port } | undefined {
+    const found = this.foundFor(page);
+    const r = role === 'played' ? playsBy(found?.driver) : role;
+    if (!found || !r) return found;
+    return found.others?.find((o) => o.role === r);
+  }
+
+  /**
    * A message sent to a device's output (decisions 020 and 073): a note, a control change or a program change, as
    * `isLive` holds, so nothing sends SysEx through here; and only as far as the actor's allowance goes, an impact that
    * must be asked about sent only once `asked` says the person said yes. `at` sends it then, on `performance.now()`'s
-   * clock (a sequence's step, decision 063). Returns whether it went out.
+   * clock (a sequence's step, decision 063). `port` names a sibling's port by its role, or `played`; where none is
+   * named, a note, its pressure and bend go to the port its notes are played on (decision 164). Returns whether it went out.
    */
-  play(page: DevicePage, data: readonly number[], at?: number, by: Actor = 'person', asked = false): boolean {
-    const found = this.foundFor(page);
-    const output = found?.output && this.midi?.output(found.output.id);
+  play(page: DevicePage, data: readonly number[], at?: number, by: Actor = 'person', asked = false, port?: string): boolean {
+    const pair = this.portsOf(page, port ?? (isPlayed(data) ? 'played' : undefined));
+    const output = pair?.output && this.midi?.output(pair.output.id);
     if (!output || !isLive(data)) return false;
     const verdict = verdictFor(by, this.impactOf(page, data).impact);
     if (verdict === 'never' || (verdict === 'ask' && !asked)) return false;
@@ -363,11 +378,12 @@ class Devices {
 
   /**
    * What a device's input sends, handed to `take` as it arrives, while the device is plugged in: a remote control follows
-   * the device with it (its knobs turned, its pads pressed). A function that stops; nothing is heard without an input.
+   * the device with it (its knobs turned, its pads pressed). On its main port, or a sibling's by role, or `played`
+   * (decision 164). A function that stops; nothing is heard without an input.
    */
-  listen(page: DevicePage, take: (data: Uint8Array) => void): () => void {
-    const found = this.foundFor(page);
-    return found?.input && this.midi ? this.midi.listen(found.input.id, take) : () => {};
+  listen(page: DevicePage, take: (data: Uint8Array) => void, port?: string): () => void {
+    const input = this.portsOf(page, port)?.input;
+    return input && this.midi ? this.midi.listen(input.id, take) : () => {};
   }
 
   /**

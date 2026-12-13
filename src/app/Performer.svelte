@@ -48,6 +48,7 @@
     sweepsOfTake,
     tempoLive,
     turnLive,
+    voicesLive,
     updatePerformance,
     suggestionsFor,
     voiceFor,
@@ -390,7 +391,8 @@
     if (!was || now === was) return;
     if (now === liveTurn) return; // (turned live: heard already)
     if (!playback.playing(key)) return;
-    const t = setTimeout(() => void play(), 200);
+    // (its parts of cells put on other instruments of cells, or off, swapped in on its beat where it plays from its text, #272)
+    const t = setTimeout(() => void voicesLive(key, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || void play()), 200);
     return () => clearTimeout(t);
   });
 
@@ -561,7 +563,7 @@
   {#if text && fromItsText.by[key] !== undefined}
     <p class="how small" class:own={fromItsText.by[key] === ''} data-from-text={fromItsText.by[key] === '' ? 'yes' : 'no'}>
       {#if fromItsText.by[key] === ''}<Icon name="cells" size="1em" /> Live from its own text of cells, each part on the instrument chosen below{:else}Live from its notes, as
-        {fromItsText.by[key]}; played as written on instruments of cells alone, it plays its own text{/if}
+        {fromItsText.by[key]}; played as written, its parts of cells play its own text{/if}
     </p>
   {/if}
   {#if leader}

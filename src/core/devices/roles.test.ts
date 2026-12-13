@@ -19,6 +19,14 @@ const OWNER: Record<string, readonly Role[]> = {
   'zoom-ms-70cdr': ['effect'],
 };
 
+describe('light (decision 164)', () => {
+  it('makes a device visual where its driver says it renders light', () => {
+    expect(roles('microcell-chromafield')).toEqual(['control', 'visual']);
+    expect(roles('microcell-soundpal')).toContain('visual');
+    expect(roles('microcell-chipcell')).not.toContain('visual');
+  });
+});
+
 describe("a device's roles (decision 102)", () => {
   it('finds each from a fact of its driver, and says which', () => {
     expect(driverRoles(driverOf('zoom-livetrak-l6max')!)).toEqual([

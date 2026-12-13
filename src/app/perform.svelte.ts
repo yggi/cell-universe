@@ -294,16 +294,16 @@ function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: strin
 /**
  * A performance played from its score's own text (decision 154): every part on an instrument of cells or off, as
  * written (not moved, not looped, no sweep), each part a voice the text takes `from` an instrument; the text with those
- * lines written anew, and the voices that hold each voicing's knobs. Else why it plays its notes instead.
+ * lines written anew, and the voices that hold each voicing's knobs. Else why it plays its notes instead. A part on a
+ * device or this browser's synth is off in the text and played from the score's MIDI beside it, cells' own rendition
+ * of the same text, so both keep one clock (#272).
  */
 function scoreText(
   text: string,
   file: MidiFile,
   p: Performance,
   c: CellsVoicing,
-  outside: number,
 ): { readonly text: string; readonly names: ReadonlyMap<number, readonly string[]> } | { readonly why: string } {
-  if (outside) return { why: 'a part plays on a device or this browser' };
   if (c.problems.length) return { why: c.problems[0]! };
   if (p.loop) return { why: 'it loops' };
   if (p.transpose || p.voicings.some((v) => v.transpose)) return { why: 'it is transposed' };
@@ -394,6 +394,8 @@ let live: {
   readonly text?: boolean;
   /** Its bpm as it began, and its tempo as a control (found once a tempo moves). */
   readonly bpm: number;
+  /** Its parts of cells put on other instruments of cells, or off, swapped in on its beat; false where it can't be (#272). */
+  revoice?: (p: Performance) => Promise<boolean>;
   control?: { readonly free: number; readonly lo: number; readonly hi: number } | null;
 } | null = null;
 
@@ -420,6 +422,18 @@ export async function turnLive(key: string, p: Performance, voicing: number, kno
   const l = await now.piece.load(text);
   if (l.ok) take.moves.push({ frame: l.frame, load: text, knob, value, voicing });
   return l.ok;
+}
+
+/**
+ * A performance's voices changed while it plays live from its score's text (#272): a part of cells put on another
+ * instrument of cells, or turned off or on again, the text written anew and swapped in on its beat, nothing played again
+ * from the top; false where it can't be (a part moved onto or off a device or this browser, laid from the score as it
+ * began, or anything but its voices changed), and it plays again as changed. The load is kept in the take.
+ */
+export async function voicesLive(key: string, p: Performance): Promise<boolean> {
+  const now = live;
+  if (!now || now.key !== key || !now.revoice) return false;
+  return now.revoice(p).catch(() => false);
 }
 
 /**
@@ -710,7 +724,7 @@ export async function perform(
   const p = followed(file, performed);
   const { out, used, cellsVoices, controls } = await voicesOf(file, p);
   // its own text where its parts allow (decision 154), its tempo set on it as it starts; else its notes
-  let own = text ? scoreText(text, file, p, cellsVoices, out.length) : null;
+  let own = text ? scoreText(text, file, p, cellsVoices) : null;
   const ownBpm = scoreBpm(file.tempos[0]?.micros, p.tempo);
   let ownTempo: { readonly free: number; readonly lo: number; readonly hi: number } | null = null;
   if (own && !('why' in own) && p.tempo !== 1) {
@@ -760,19 +774,48 @@ export async function perform(
       if (fromText && ownTempo) await piece.set(ownTempo.free, ownBpm);
       const lines = new Map(liveVoices.of.map((v, i) => [v, voiceLine(i)]));
       const it = piece;
+      // (the voicings on a device or this browser, laid from the score as it began: those can't change live)
+      const outside = (q: Performance) => JSON.stringify(q.voicings.filter((v) => !declared().find((t) => t.id === v.to)?.cells));
+      const rest = (q: Performance) => JSON.stringify({ ...q, voicings: [] });
+      const revoice = async (score: string, next: Performance): Promise<boolean> => {
+        const q = followed(file, next);
+        if (rest(q) !== rest(p) || outside(q) !== outside(p)) return false;
+        const v = await voicesOf(file, q);
+        if (v.out.length !== out.length || v.cellsVoices.problems.length) return false;
+        const r = scoreText(score, file, q, v.cellsVoices);
+        const now = live;
+        if ('why' in r || !now || now.piece !== it) return false;
+        // (every page and recording it took so far kept, so its take plays again headless as it was heard)
+        for (const pg of v.cellsVoices.pages) if (!liveVoices.pages.some((x) => x.name === pg.name)) liveVoices.pages.push(pg);
+        Object.assign(liveVoices.sounds, v.cellsVoices.sounds);
+        it.give(liveVoices.pages, liveVoices.sounds);
+        const l = await it.load(r.text);
+        if (!l.ok || live !== now) return false;
+        now.take.take.moves.push({ frame: l.frame, load: r.text });
+        live = {
+          ...now,
+          cell: (vi, k) => textKnobCell(r.names.get(vi) ?? [], k),
+          rebuild: (nx) => {
+            const b = scoreText(score, file, { ...q, voicings: nx.voicings }, v.cellsVoices);
+            return 'why' in b ? null : { text: b.text, lap: written.lap };
+          },
+        };
+        return true;
+      };
       live = {
         key: said.key,
         piece: it,
         cell: (v, k) => (fromText ? textKnobCell(fromText.names.get(v) ?? [], k) : lines.has(v) ? knobCellOf(lines.get(v)!, k) : undefined),
         rebuild: (next) => {
           if (text && fromText) {
-            const r = scoreText(text, file, { ...p, voicings: next.voicings }, liveVoices, 0);
+            const r = scoreText(text, file, { ...p, voicings: next.voicings }, liveVoices);
             return 'why' in r ? null : { text: r.text, lap: written.lap };
           }
           const r = livePiece(file, { ...p, voicings: next.voicings }, liveVoices, said.title);
           return 'problem' in r ? null : r;
         },
         ...(fromText ? { text: true, ...(ownTempo ? { control: ownTempo } : {}) } : {}),
+        ...(fromText && text ? { revoice: (next: Performance) => revoice(text, next) } : {}),
         alone: !out.length,
         pitched: liveVoices.voices.some((v) => !v.drums),
         lap: written.lap,

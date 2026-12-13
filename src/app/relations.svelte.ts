@@ -21,6 +21,8 @@ export const KEYS: { readonly [key: string]: KeyShown } = {
   device: { out: 'Read from', in: 'Snapshots', holds: 'in', owner: true },
   for: { out: 'For', in: 'For it', holds: 'in' },
   source: { out: 'Made from', in: 'Made from it' },
+  // a kept performance shown under the score it performs, not among processors (#272)
+  performs: { out: 'Performs', in: 'Performances', holds: 'in', owner: true },
   voices: { out: 'Plays on', in: 'Performances on it' },
   mentions: { out: 'Mentions', in: 'Mentioned by' },
 };

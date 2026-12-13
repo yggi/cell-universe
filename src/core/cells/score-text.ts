@@ -7,6 +7,8 @@
  * nothing of the language is parsed here. Pure.
  */
 import { fromLine, references, signatureOf, type Reference } from '@yggi/cells';
+import { gmDrumNote } from '@yggi/cells/midi';
+import { kitVoiceOf, SEED_FILES } from '@yggi/cells/library';
 import { CELLS_KIT } from './through';
 
 /** The voice a part is played on: an instrument of cells, as its page declares it. */
@@ -38,6 +40,18 @@ export const partNames = (label: string): string[] =>
     .filter((x) => /^[A-Za-z]\w*$/.test(x));
 
 const bare = (n: string) => n.replace(/^&/, '');
+
+/**
+ * A kit's drum's General MIDI note: its name's (`kick`), else the `note=` the kit of cells' it is taken from writes for it
+ * (`&hat note=42` in `ensemble_kit`), at the tag this app pins; or null.
+ */
+function drumNote(name: string, kit: string): number | null {
+  const own = gmDrumNote(name);
+  if (own !== null) return own;
+  const file = Object.values(SEED_FILES).find((t) => new RegExp(`^id: ${kit}$`, 'm').test(t));
+  const m = file && new RegExp(`^&${name}\\b[^\\n]*\\bnote=(\\d+)`, 'm').exec(file);
+  return m ? Number(m[1]) : null;
+}
 const share = (v: number) => String(Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000);
 
 /**
@@ -95,8 +109,13 @@ export function textPiece(text: string, parts: readonly TextPart[]): { readonly 
       else {
         id = v.instrument;
         if (v.drums) {
-          // (a kit: its drum by name, else lent by cells' kit)
-          if (v.members && !v.members.includes(took)) id = CELLS_KIT;
+          // (a kit: its drum by name, else by General MIDI's name for it (`kick` is `bd`), else lent by cells' kit, #272)
+          if (v.members && !v.members.includes(took)) {
+            const note = drumNote(took, r.id);
+            const gm = note === null ? null : kitVoiceOf(note);
+            if (gm) take = gm;
+            if (!gm || !v.members.includes(gm)) id = CELLS_KIT;
+          }
         } else take = v.heads.length > 1 && v.heads.includes(took) ? took : bare(name);
         const kept = (r.args ?? []).filter((a) => id === r.id || v.params.includes(a.name)).filter((a) => !(a.name in (v.knobs ?? {})));
         const knobs = Object.entries(v.knobs ?? {})
