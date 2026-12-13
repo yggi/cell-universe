@@ -267,7 +267,10 @@ try {
   step('its Patches tool: the patch pages listed, the new one loaded into Synth 2 from its row (decision 130)');
   await at('control/ct-patches');
   // grouped by category with nothing searched, then found by a search, kept for the device (decision 165)
-  await page.getByRole('table', { name: /^Patches in the library: / }).first().waitFor({ timeout: 10000 });
+  await page
+    .getByRole('table', { name: /^Patches in the library: / })
+    .first()
+    .waitFor({ timeout: 10000 });
   const finder = page.getByRole('search', { name: 'Find a patch' });
   if (!(await finder.getByRole('group', { name: 'Category' }).count()) && !(await finder.getByRole('group', { name: 'Tag' }).count()))
     console.log('… (one category and no tags among the patches: no facet chips to show)');
@@ -284,7 +287,11 @@ try {
   const rowLoads = await page.evaluate((n) => window.__sent.slice(n).filter((b) => b.length === 350 && b[6] === 0 && b[7] === 1).length, beforeRow);
   if (rowLoads !== 1) fail.push(`expected one Replace Current Patch to Synth 2 from the row, saw ${rowLoads}`);
   await shot(page, '13-patches');
-  const keptFind = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('cell-universe.ct-patches.')).map((k) => localStorage.getItem(k)));
+  const keptFind = await page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('cell-universe.ct-patches.'))
+      .map((k) => localStorage.getItem(k)),
+  );
   if (!keptFind.some((v) => v?.includes('"query":"Initial"'))) fail.push(`the patch search is not kept for the device: ${JSON.stringify(keptFind)}`);
   await page.getByRole('search', { name: 'Find a patch' }).getByRole('button', { name: 'Clear' }).click();
 
