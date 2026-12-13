@@ -100,6 +100,25 @@ describe('ChromaField (decision 157)', () => {
     expect(driverRoles(CHROMAFIELD_DRIVER).map((r) => r.role)).not.toContain('instrument');
   });
 
+  it('is found where both its cables are named by the product alone, its configuration port the second', () => {
+    const port = (id: string) => ({ id, name: 'ChromaField', manufacturer: 'ChromaField' });
+    const found = discover({ inputs: [port('i0'), port('i1'), { id: 'x', name: 'Circuit Tracks', manufacturer: 'Focusrite' }], outputs: [port('o0'), port('o1')] });
+    const field = found.find((f) => f.driver.id === 'microcell-chromafield');
+    expect([field?.input?.id, field?.output?.id]).toEqual(['i1', 'o1']);
+    expect(field?.others?.map((o) => [o.role, o.input?.id, o.output?.id])).toEqual([['music', 'i0', 'o0']]);
+    const windows = discover({
+      inputs: [
+        { id: 'a', name: 'ChromaField', manufacturer: '' },
+        { id: 'b', name: 'MIDIIN2 (ChromaField)', manufacturer: '' },
+      ],
+      outputs: [
+        { id: 'c', name: 'ChromaField', manufacturer: '' },
+        { id: 'd', name: 'MIDIOUT2 (ChromaField)', manufacturer: '' },
+      ],
+    });
+    expect(windows.filter((f) => f.driver.id === 'microcell-chromafield').map((f) => [f.input?.id, f.output?.id])).toEqual([['b', 'd']]);
+  });
+
   it('sends nothing but the inquiry and its hello on Read', async () => {
     const link = field();
     const sent: number[][] = [];

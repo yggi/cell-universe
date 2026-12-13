@@ -110,12 +110,27 @@ function microcellDriver(spec: MicrocellSpec): Driver {
         pattern: new RegExp(`^${spec.name} Config$`, 'i'),
         seen: `${spec.source}, ${spec.board}: the second USB cable's jack named "${spec.name} Config"; as Linux and macOS name it, read, not yet seen; Windows names a second cable its own way`,
       },
+      // where a system names both cables by the product alone, the second of the two (the firmware's cable 1)
+      {
+        pattern: new RegExp(`^${spec.name}$`, 'i'),
+        nth: 1,
+        alike: 2,
+        seen: `the owner's ChromaField in Chrome, 2026-12-13: its two cables both named "ChromaField", its jack names unused; the configuration port taken as the second, as the firmware numbers its cables (${spec.source}), not yet seen answering`,
+      },
+      {
+        pattern: new RegExp(`^MIDI(?:IN|OUT)2 \\(${spec.name}\\)$`, 'i'),
+        system: 'windows',
+        seen: `Windows' names for a second cable (MIDIIN2/MIDIOUT2 and the product), as the L6max's are documented; read, not yet seen for ${spec.name}`,
+      },
     ],
     siblings: [
       {
         role: 'music',
         label: 'its music port, every channel content unless a management channel is set',
-        ports: [{ pattern: new RegExp(`^${spec.name}$`, 'i'), seen: `${spec.source}, ${spec.board}: USB product and first cable "${spec.name}"` }],
+        ports: [
+          { pattern: new RegExp(`^${spec.name}$`, 'i'), nth: 0, alike: 2, seen: `the owner's ChromaField in Chrome, 2026-12-13: the first of its two ports named "${spec.name}"` },
+          { pattern: new RegExp(`^${spec.name}$`, 'i'), alike: 1, seen: `${spec.source}, ${spec.board}: USB product and first cable "${spec.name}"` },
+        ],
       },
     ],
     jacks: spec.jacks,
