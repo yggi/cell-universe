@@ -107,7 +107,10 @@ try {
     const channel = Number(/on channel (\d+)/.exec(said ?? '')?.[1]);
     if (!channel) fail.push(`the play panel does not say Group B's channel: ${said}`);
     // a group of pads drawn as its pads, the first (`.`) its group's lowest note: B's 48 (14.2)
-    const pad = play.getByRole('group', { name: /^Group B of / }).getByRole('button').first();
+    const pad = play
+      .getByRole('group', { name: /^Group B of / })
+      .getByRole('button')
+      .first();
     const box = await pad.boundingBox();
     const before = await page.evaluate(() => window.__sent.length);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.9);
