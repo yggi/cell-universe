@@ -21,8 +21,8 @@ This app is served over https, so it can't open the device's `ws://`; MIDI is it
 
 ## Next, in order
 
-1. A voice on its music port, so scores play on it, and a remote control drawn from its parameters' groups.
-2. Engine presets kept in the library as processor pages of `chroma_melody` and `chroma_rhythm` (decision 145) and sent as NRPN; a snapshot stored on the unit, its slot dumped first (decision 004).
+1. A voice on its music port, so scores play on it, and a remote control drawn from its parameters' groups: built (decision 164).
+2. Engine presets kept in the library as preset pages (decision 145) and sent as NRPN: built, the program editor (cell-universe#301): an engine's preset controls read as it holds them (SysEx 12, known as read), a factory preset read (SysEx 22) and set asked once with its Undo, kept, and a kept one loaded after what it overwrites was read (decision 004). Still to come: a snapshot stored on the unit, its slot dumped first.
 3. The manifest read from a unit whose hash differs, offered as its parameters.
 4. The companion's controls moved to the same table, then a second family model.
 

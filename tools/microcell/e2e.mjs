@@ -242,6 +242,52 @@ try {
       (await log(left)).every(([, b]) => b[4] !== 0x50),
       'no frame asked a second after its face was left',
     );
+    // its program edited (cell-universe#301): read as it holds it, a factory preset set with its Undo, kept, loaded back
+    n = await at();
+    await field.goto(`http://localhost:${port}/#/devices/devices/chromafield/~edit/microcell-program`);
+    const editor = field.getByRole('region', { name: 'Program editor' });
+    await editor.waitFor({ timeout: 10000 });
+    await field.waitForTimeout(800);
+    const cfg = async (from) => (await log(from)).filter(([to, b]) => to === 'ChromaField Config' && b[0] !== 0xf0);
+    expect(
+      (await log(n)).some(([to, b]) => to === 'ChromaField Config' && b[0] === 0xf0 && b[4] === 0x12),
+      'what it holds read on opening (SysEx 12) on its configuration port',
+    );
+    const factory = async (slot) => {
+      const from = await at();
+      await editor.getByLabel('Start from a factory preset').selectOption(String(slot));
+      await field.getByRole('button', { name: 'Set', exact: true }).click({ timeout: 5000 });
+      await field.waitForTimeout(500);
+      return from;
+    };
+    n = await factory(1);
+    const set = await cfg(n);
+    expect(
+      (await log(n)).some(([, b]) => b[0] === 0xf0 && b[4] === 0x22) && set.length >= 4 && set.length % 4 === 0 && set.every(([, b]) => b[0] === 0xb1),
+      `a factory preset read (SysEx 22) and set by NRPN on channel 2: ${set.length} messages`,
+    );
+    await editor.getByLabel("The preset's name").fill('Glow test');
+    await editor.getByRole('button', { name: 'Keep as preset' }).click();
+    await field.waitForURL(/processors/, { timeout: 5000 }).catch(() => fail.push('the preset not kept as a page'));
+    await field.goto(`http://localhost:${port}/#/devices/devices/chromafield/~edit/microcell-program`);
+    await editor.waitFor({ timeout: 10000 });
+    await field.waitForTimeout(800);
+    await factory(0);
+    n = await at();
+    await editor.getByLabel('Load a kept preset').selectOption({ label: 'Glow test' });
+    await field.getByRole('button', { name: 'Load', exact: true }).click({ timeout: 5000 });
+    await field.waitForTimeout(500);
+    const loaded = await cfg(n);
+    expect(
+      loaded.length === set.length && loaded.every(([, b]) => b[0] === 0xb1),
+      `the kept preset loaded back as its controls by NRPN: ${loaded.length} messages, ${set.length} set from the factory preset`,
+    );
+    n = await at();
+    await field.getByRole('button', { name: 'Undo' }).last().click({ timeout: 5000 });
+    await field.waitForTimeout(500);
+    const undone = await cfg(n);
+    expect(undone.length === loaded.length, `Undo sends back what it held before the load: ${undone.length} messages`);
+    await shot(field, '5-chromafield-program');
     // the Circuit Tracks' channels passed as played (AS_PLAYED) to ChromaField: what the matrix keeps
     await field.evaluate(() => localStorage.setItem('cell-universe.patch', JSON.stringify([{ from: 'devices/circuit-tracks', to: 'devices/chromafield', channel: 0 }])));
     await field.reload();
@@ -270,4 +316,4 @@ if (fail.length) {
   console.error(fail.map((f) => `✗ ${f}`).join('\n'));
   process.exit(1);
 }
-console.log('✓ a microcell update end to end, and ChromaField played');
+console.log('✓ a microcell update end to end, and ChromaField played and its program edited');

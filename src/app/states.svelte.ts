@@ -44,6 +44,19 @@ class States {
     this.#settle(page);
   }
 
+  /** What a read of the device gave back as the messages that set it (a remote control's recall, decision 021), known as read. */
+  read(page: DevicePage, messages: readonly (readonly number[])[]): void {
+    const parameters = parametersOf(page);
+    if (!parameters.length || !messages.length) return;
+    const channels = channelsSet(page);
+    const at = now();
+    const was = this.of(page);
+    const next = messages.reduce((s, m) => follow(s, parameters, m, channels, 'read', at), was);
+    if (next === was) return;
+    this.#states.set(page.name, next);
+    this.#settle(page);
+  }
+
   /** Everything known of a device let go: nothing known until heard, sent, read or said again. */
   forget(page: Pick<DevicePage, 'name'>): void {
     this.#states.delete(page.name);

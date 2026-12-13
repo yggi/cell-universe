@@ -4,6 +4,7 @@
 // none gets the generic device blocks.
 import { circuitTracks } from './circuit-tracks/provider';
 import { liveTrak } from './livetrak/provider';
+import { microcell } from './microcell/provider';
 import { samplers } from './samples';
 
-export const DRIVER_PROVIDERS = [circuitTracks, liveTrak, samplers];
+export const DRIVER_PROVIDERS = [circuitTracks, liveTrak, microcell, samplers];

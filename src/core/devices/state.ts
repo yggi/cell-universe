@@ -139,7 +139,7 @@ const isFine = (a: ParameterAddress): boolean => a.kind === 'nrpn' && !!a.fine;
 const bandOf = (a: ParameterAddress): number => (a.kind === 'nrpn' && a.band ? a.band[0] : 0);
 
 /**
- * The state after a message the device sent (`heard`) or the app sent it (`sent`), on its parts' channels (1–16, by part
+ * The state after a message the device sent (`heard`), the app sent it (`sent`) or a read of it gave back as messages (`read`), on its parts' channels (1–16, by part
  * id). A control change of a parameter's CC sets it; CC 99 and 98 select an NRPN on their channel, and Data Entry (CC 6)
  * then sets it. A program change sets its parameter, and where that parameter recalls a set, it forgets every other
  * parameter MIDI reaches on its part. Anything else leaves the state as it was.
@@ -149,7 +149,7 @@ export function follow(
   parameters: readonly DeviceParameter[],
   data: ArrayLike<number>,
   channels: Readonly<Record<string, number>>,
-  how: 'heard' | 'sent',
+  how: 'heard' | 'sent' | 'read',
   at: string,
 ): ParameterState {
   const status = data[0] ?? 0;
