@@ -11,6 +11,7 @@ import { playback } from '../playback.svelte';
 import { route } from '../route.svelte';
 import { session } from '../session.svelte';
 import { playableOf } from './index';
+import { isHostPage } from '../host-page';
 import { action, block, type Provider } from './types';
 
 /**
@@ -81,7 +82,8 @@ export const playProvider: Provider = {
       id: 'play',
       on: 'page',
       order: 4,
-      when: (s) => !!playableOf(s.page),
+      // (this computer's keys stand on its Use › Keys, decision 150, not over its overview)
+      when: (s) => !!playableOf(s.page) && !isHostPage(s.page),
       component: PlayPanel,
       props: (s) => ({ page: s.page }),
     }),

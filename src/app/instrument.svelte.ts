@@ -2,7 +2,9 @@
 // auto-play an audition on it and on nothing else, chosen in a list whose default suits it (a bass over the bassline),
 // the notes sounding lit on its keys; an instrument of cells' with its knobs as the page sets them, a knob turned while
 // it plays heard live (decision 114), or the audition played again as turned. The knobs are this visit's, by page.
-import { isReady, scorePartsOf, type ItemPage, type LibraryPage, type MidiFile, type Performance } from '../core';
+// The audition is a mini performance of two tracks (decision 160): the lead on the instrument itself, locked, and an
+// accompaniment, optional, on any other voice (a beat under a synth, a bassline over a kit), moved and looped as one.
+import { duet, isAccompaniment, isReady, scorePartsOf, type ItemPage, type LibraryPage, type MidiFile, type Performance } from '../core';
 import type { Knob } from '../core/cells/perform';
 import { panelOfPage } from '../web/cells/client';
 import { auditionFile, auditions, drumAuditions } from './auditions.svelte';
@@ -12,7 +14,7 @@ import { allOn, perform, playsLive, turnLive } from './perform.svelte';
 import { hands } from './hands.svelte';
 import { playback } from './playback.svelte';
 import { timed } from './player';
-import { takesDrums, type AuditionTarget } from './targets.svelte';
+import { takesDrums, targets, type AuditionTarget } from './targets.svelte';
 
 /** The audition an instrument's tag asks for first, by the audition's tag: a bass over the bassline, a pad over the chords. */
 const SUITS: readonly (readonly [string, string])[] = [
@@ -42,6 +44,12 @@ class InstrumentPlay {
   panels = $state<Record<string, readonly Knob[]>>({});
   /** The audition each page is heard over, where the person chose one. */
   picked = $state<Record<string, string>>({});
+  /** Each page's accompaniment, where one is on: the voice it plays on and the score it plays, by id and by page. */
+  backing = $state<Record<string, { readonly voice: string; readonly score?: string }>>({});
+  /** Each page's audition moved by semitones, drums kept on their keys. */
+  transposes = $state<Record<string, number>>({});
+  /** The pages whose audition plays once, not round and round. */
+  once = $state<Record<string, true>>({});
   problem = $state('');
   /** What auto-plays now: its page, the performance it plays as, and its notes in seconds. */
   #now = $state.raw<{ page: string; performance: Performance; notes: readonly Sounding[] } | null>(null);
@@ -74,6 +82,58 @@ class InstrumentPlay {
     if (picked) return picked;
     const suits = SUITS.filter(([tag]) => page.tags.includes(tag)).map(([, a]) => a);
     return all.find((a) => suits.some((t) => a.tags.includes(t))) ?? all[0];
+  }
+
+  /** What may accompany it: beats under a pitched instrument, the auditions over a kit. */
+  backingList(page: LibraryPage): ItemPage[] {
+    return this.drums(page) ? auditions() : drumAuditions();
+  }
+
+  /** The voices an accompaniment may play on: those of the other kind, the instrument's own left out. */
+  backingVoices(page: LibraryPage): AuditionTarget[] {
+    const own = this.voiceOf(page);
+    const drums = this.drums(page);
+    return targets().filter((t) => t.role !== 'passed' && takesDrums(t) !== drums && t.id !== own?.id);
+  }
+
+  /** Its accompaniment where one is on and its voice is still declared: the voice and the score (the first, else the one chosen). */
+  accompaniment(page: LibraryPage): { readonly voice: AuditionTarget; readonly score: ItemPage | undefined } | undefined {
+    const b = this.backing[page.name];
+    const voice = b && this.backingVoices(page).find((t) => t.id === b.voice);
+    if (!voice) return undefined;
+    const all = this.backingList(page);
+    return { voice, score: all.find((a) => a.name === b.score) ?? all[0] };
+  }
+
+  /** An accompaniment put on a voice, or taken off: heard from the start where it plays. */
+  accompany(page: LibraryPage, voice: string | undefined): void {
+    const { [page.name]: was, ...rest } = this.backing;
+    this.backing = voice ? { ...rest, [page.name]: { voice, ...(was?.score ? { score: was.score } : {}) } } : rest;
+    this.again(page);
+  }
+
+  /** The score its accompaniment plays. */
+  backWith(page: LibraryPage, score: string): void {
+    const b = this.backing[page.name];
+    if (!b) return;
+    this.backing = { ...this.backing, [page.name]: { ...b, score } };
+    this.again(page);
+  }
+
+  transposeOf = (page: LibraryPage): number => this.transposes[page.name] ?? 0;
+  loops = (page: LibraryPage): boolean => !this.once[page.name];
+
+  /** Moved by semitones: heard again from its start where it plays. */
+  transpose(page: LibraryPage, by: number): void {
+    this.transposes = { ...this.transposes, [page.name]: by };
+    this.again(page);
+  }
+
+  /** Looping or once: the playback's loop set in place. */
+  setLoop(page: LibraryPage, loop: boolean): void {
+    const { [page.name]: _, ...rest } = this.once;
+    this.once = loop ? rest : { ...rest, [page.name]: true };
+    if (playback.playing(this.key(page))) playback.setLoop(loop);
   }
 
   /** Its panel read by cells once, from its text. */
@@ -119,13 +179,28 @@ class InstrumentPlay {
     const audition = this.chosen(page);
     if (!audition) return void (this.problem = 'Nothing to play on it: add the seed (in the palette, Ctrl K), or tag a score `audition`.');
     const key = this.key(page);
+    const backing = this.accompaniment(page);
     try {
       playback.prepare(key);
-      const file = await auditionFile(audition);
+      const lead = await auditionFile(audition);
+      const other = backing?.score ? await auditionFile(backing.score) : undefined;
       if (playback.preparing !== key) return; // stopped while its notes were made
-      const performance: Performance = { ...this.performanceOn(page, voice, file), loop: true };
-      this.#now = { page: page.name, performance, notes: timed(file, performance.tempo, performance.swing).map((n) => ({ at: n.at, length: n.length, key: n.key })) };
-      await perform(file, performance, { key, title: `${audition.title} on ${page.title}`, page: page.name });
+      // the lead on it, the accompaniment on its own voice: one score, one performance (decision 160)
+      const both = other && backing ? duet(lead, other) : undefined;
+      const file = both?.file ?? lead;
+      const on = this.performanceOn(page, voice, file);
+      const performance: Performance = {
+        ...on,
+        voicings: on.voicings.map((v) => (both && backing && isAccompaniment(both, v.part) ? { part: v.part, to: backing.voice.id } : v)),
+        transpose: this.transposeOf(page),
+        loop: this.loops(page),
+      };
+      // the lead's notes lit where they sound: a drum on the pad it lands on, a pitch moved as the whole is
+      const lit = (k: number) => (takesDrums(voice) ? (voice.voice?.drum?.(k) ?? k) : k + performance.transpose);
+      const mine = timed(file, performance.tempo, performance.swing).filter((_, i) => !both || file.notes[i]!.track < both.split);
+      this.#now = { page: page.name, performance, notes: mine.map((n) => ({ at: n.at, length: n.length, key: lit(n.key) })) };
+      const title = `${audition.title} on ${page.title}${both && backing?.score ? `, ${backing.score.title} on ${backing.voice.label}` : ''}`;
+      await perform(file, performance, { key, title, page: page.name });
     } catch (e) {
       playback.prepare(null);
       this.problem = e instanceof Error ? e.message : String(e);
@@ -188,8 +263,8 @@ class InstrumentPlay {
     else this.loadLater = setTimeout(() => void go(), LOAD_AFTER);
   }
 
-  /** Played again from its start, as turned: where it couldn't be turned in place. */
-  private again(page: ItemPage): void {
+  /** Played again from its start, as turned or as changed: where it couldn't be changed in place. */
+  private again(page: LibraryPage): void {
     if (!playback.playing(this.key(page))) return;
     playback.stop();
     void this.hear(page);

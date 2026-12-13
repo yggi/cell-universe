@@ -9,6 +9,9 @@ import { devices } from '../devices.svelte';
 import { channelsSet } from '../drivers/channels';
 import { drums } from '../drivers/drums.svelte';
 import { verdictFor } from '../impacts.svelte';
+import { voiceTargets } from '../device-targets';
+import { isHostPage } from '../host-page';
+import { hostPlayable } from './host-play.svelte';
 
 /** The voice chosen on each device's page this visit, by its id. */
 const chosen = $state<Record<string, string>>({});
@@ -17,6 +20,7 @@ const allowed = $state<Record<string, true>>({});
 
 /** A device's page played, where it is an instrument with a voice; none otherwise. */
 export function devicePlayable(page: DevicePage): Playable | undefined {
+  if (isHostPage(page)) return hostPlayable(page);
   if (!deviceProbe.roles(page).some((r) => INSTRUMENTS.includes(r.role))) return undefined;
   const voices = voicesOf(driverOf(page.driver)?.remoteControl, channelsSet(page));
   const voice = voices.find((v) => v.id === chosen[page.name]) ?? voices[0];
@@ -37,8 +41,13 @@ export function devicePlayable(page: DevicePage): Playable | undefined {
   const lines = voice.role === 'passed' && part !== undefined ? [...ready, { verdict: 'clear' as const, says: `Notes on ${voice.label} are ${voice.about}.` }] : ready;
   const pads =
     voice.role === 'drums' && voice.pads?.length ? drums.padsOf(page.name, voice).map((p) => ({ key: p.key, label: p.label, ...(p.name ? { name: p.name } : {}) })) : undefined;
+  // the voice auto-play performs on (decision 160): this voice of it, its notes let through as its keys' are
+  const send = (d: readonly number[], at?: number) => void devices.play(page, [...d], at, 'person', asked);
+  const target = part !== undefined ? voiceTargets(page).find((t) => t.id === `${page.name}#${voice.id}`) : undefined;
+  const auto = target && { ...target, output: () => (devices.foundFor(page)?.output ? { send: (d: number[], at?: number) => send(d, at) } : undefined) };
   return {
     lines,
+    ...(auto ? { voice: auto } : {}),
     async fix(id) {
       if (id === FIX_CONNECT) return devices.connect();
       if (id === FIX_ALLOW && (await devices.allows(page, [note], 'person', `Play ${page.title}`))) allowed[page.name] = true;
@@ -52,7 +61,7 @@ export function devicePlayable(page: DevicePage): Playable | undefined {
             high: voice.role === 'drums' ? 60 : 72,
             label: `${voice.label} of ${page.title}`,
             ...(pads ? { pads } : {}),
-            send: (d: readonly number[]) => void devices.play(page, [(d[0]! & 0xf0) | (voice.channel - 1), d[1]!, d[2]!], undefined, 'person', asked),
+            send: (d: readonly number[]) => send([(d[0]! & 0xf0) | (voice.channel - 1), d[1]!, d[2]!]),
           },
         }
       : {}),

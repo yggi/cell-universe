@@ -418,7 +418,7 @@ try {
   await page.goto(`http://localhost:${port}/#/devices/computer/~control/keys`);
   const plays = page.getByRole('combobox', { name: "What this computer's keys play" });
   await plays.waitFor({ timeout: 5000 });
-  await plays.selectOption({ label: 'Synth 1' });
+  await plays.selectOption({ label: 'Synth 1 · Circuit Tracks' });
   const beforeOwn = await page.evaluate(() => window.__timed.length);
   await page.locator('main').getByRole('group', { name: "This computer's keys" }).getByRole('button', { name: 'C4', exact: true }).click({ force: true });
   await page.waitForTimeout(300);
