@@ -55,6 +55,8 @@ export interface Performance {
 
 /** The engine a performance's page names. */
 export const PERFORM_ENGINE = 'perform';
+/** Whether a page is a kept performance: a processor of `perform`, its score's, read on its score's page (#272). */
+export const isPerformancePage = (p: { readonly kind: string }): boolean => p.kind === 'processor' && (p as { readonly engine?: string }).engine === PERFORM_ENGINE;
 export const PERFORMANCE_TAG = 'performance';
 
 export const TRANSPOSE_RANGE = 48;

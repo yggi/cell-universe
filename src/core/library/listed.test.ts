@@ -18,6 +18,13 @@ describe('a page listed or for reference (decision 043)', () => {
     expect(isListed(seed, at(cells))).toBe(false);
   });
 
+  it('leaves a kept performance out of the lists, read on its score’s page; an arpeggiator stays (#272)', () => {
+    const performed = page('processors/band-performed', '---\nkind: processor\ntitle: Band, performed\nengine: perform\nstream: events\nsource: "[[scores/band]]"\n---\n');
+    const arp = page('processors/arp', '---\nkind: processor\ntitle: Arp\nengine: arpeggiator\nstream: events\n---\n');
+    expect(isListed(performed, at(undefined))).toBe(false);
+    expect(isListed(arp, at(undefined))).toBe(true);
+  });
+
   it('is listed where the person may write it, the adapter lists its kind, or a crate of theirs holds it', () => {
     expect(isListed(seed, at({ repository: { ...repository, access: 'write' }, adapter: { writes: true } }))).toBe(true);
     expect(isListed(seed, at({ repository: { ...repository, access: 'write', editable: ['pieces/'] }, adapter: { writes: true } }))).toBe(false);

@@ -5,7 +5,22 @@
  * (decision 046) folded into it as its ports, so a setup draws one computer and no soundcard wired to it by USB. What it
  * knows is this machine's, kept in this browser.
  */
-import { BROWSER_SYNTH_ENGINE, CELLS_ENGINE, implementsEngine, inp, jack, outp, stackOf, type Driver, type Hardware, type Host, type Jack, type Layer } from '../sdk';
+import {
+  BROWSER_SYNTH_ENGINE,
+  CELLS_ENGINE,
+  SAMPLES_ENGINE,
+  SEED_SCORE_PAGES,
+  implementsEngine,
+  inp,
+  jack,
+  outp,
+  stackOf,
+  type Driver,
+  type Hardware,
+  type Host,
+  type Jack,
+  type Layer,
+} from '../sdk';
 
 /** The computer the app runs on: what reaches it over USB, both ways, and nothing passed through it. */
 export const COMPUTER_JACKS: readonly Jack[] = [
@@ -96,6 +111,13 @@ export const LOCAL_LAYERS: readonly Layer[] = [
   // the engines it implements (decision 155), each a layer: the code that renders its voices here
   implementsEngine(CELLS_ENGINE),
   implementsEngine(BROWSER_SYNTH_ENGINE),
+  implementsEngine(SAMPLES_ENGINE),
+  // the scores its voices are auditioned with, brought to a library (#272)
+  {
+    id: 'auditions',
+    capability: { what: 'Brings scores its voices are auditioned with', tier: 'read', standing: 'done', via: 'the seed’s scores in A minor at 120 BPM (decision 049)' },
+    gives: { brings: SEED_SCORE_PAGES },
+  },
   {
     id: 'takes',
     capability: { what: 'Records takes from its inputs', tier: 'read', standing: 'done', needs: ['audio-in'], via: 'getUserMedia and the recorder worker (decision 024)' },

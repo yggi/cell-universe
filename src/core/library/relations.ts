@@ -5,7 +5,7 @@
 // instrument for an engine a device's driver hosts is `for` that device). Everything the app shows of how pages belong
 // together is a question asked of these edges, never a list kept by hand.
 import { documentOf, driverOf } from '../devices';
-import { performanceOf, PERFORM_ENGINE, voicePage } from '../perform/performance';
+import { isPerformancePage, performanceOf, PERFORM_ENGINE, voicePage } from '../perform/performance';
 import { isItem, linksOf, type Library, type LibraryPage, wikiLinks } from '../format/library';
 
 /** One page pointing at another, under a key. `derived` marks an edge a rule made, not a link written on the page. */
@@ -65,7 +65,9 @@ export function edgesOf(library: Library, rules: readonly Rule[] = RULES): Edge[
   };
   const pages = [...library.pages.values()];
   for (const p of pages) {
-    for (const l of linksOf(p)) add({ from: p.name, key: l.key, to: l.page });
+    // (a kept performance's `source` is the score it performs: owned by it, shown under it, #272)
+    const performs = isPerformancePage(p);
+    for (const l of linksOf(p)) add({ from: p.name, key: performs && l.key === 'source' ? 'performs' : l.key, to: l.page });
     for (const m of mentionsOf(p)) add({ from: p.name, key: 'mentions', to: m });
     // a kept performance plays on the devices and instruments its voices are (decision 069): derived from its parameters
     if (isItem(p) && p.kind === 'processor' && p.engine === PERFORM_ENGINE)

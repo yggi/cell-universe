@@ -2,13 +2,21 @@
   // This computer's Manage › Device (decision 150): its driver, what this browser offers it (decision 078's APIs, each
   // with what it is for here), its layers each with whether this browser can do it (decision 149), and where the library
   // is kept here. It has no page to delete and nothing to read: what the Drivers view showed of it, gathered.
-  import { HOST_APIS, HOST_WORDS, LOCAL_DRIVER, LOCAL_LAYERS, unmet } from '../../core';
+  import { engineOf, HOST_APIS, HOST_WORDS, LOCAL_DRIVER, LOCAL_LAYERS, unmet } from '../../core';
+  import Brings from './Brings.svelte';
   import { readHost } from '../../web/local/host';
   import { hrefOf } from '../route.svelte';
   import Dot from '../../ui/Dot.svelte';
   import Section from '../../ui/Section.svelte';
 
   const host = readHost();
+  /** What each of its layers brings to a library (#272): an engine's pages, its audition scores. */
+  const brings = LOCAL_LAYERS.flatMap((l) => {
+    const pages = l.gives.brings ?? [];
+    if (!pages.length) return [];
+    const engine = l.id.startsWith('engine:') ? engineOf(l.id.slice('engine:'.length)) : undefined;
+    return [{ id: l.id, title: engine?.label ?? l.capability?.what ?? l.id, sub: engine ? 'engine' : 'layer', pages }];
+  });
 </script>
 
 <div class="host">
@@ -33,6 +41,13 @@
       </p>
     {/each}
   </Section>
+  {#if brings.length}
+    <Section title="What it brings" count={brings.reduce((n, b) => n + b.pages.length, 0)} level={3}>
+      <div class="brings">
+        {#each brings as b (b.id)}<Brings title={b.title} sub={b.sub} pages={b.pages} />{/each}
+      </div>
+    </Section>
+  {/if}
   <p class="soft small">Where the library is kept here: <a href={hrefOf('settings')}>Settings</a> · what it is doing: the system tab.</p>
 </div>
 
@@ -53,6 +68,10 @@
   }
   .grow {
     flex: 1;
+  }
+  .brings {
+    display: grid;
+    gap: 0.4rem;
   }
   .soft {
     color: var(--soft);

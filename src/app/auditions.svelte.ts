@@ -128,6 +128,6 @@ export function addSeed(): Promise<boolean> {
       none = !files.length;
       return files.length ? { say: `Added the seed: ${files.filter((f) => f.path.endsWith('.md')).length} pages.`, write: files } : null;
     },
-    { made: () => route.go('crates', 'crates/seed') },
+    { made: () => route.go('devices', 'computer', 'manage') },
   ).then((ok) => (none && notify('The library has the seed already.', 'info'), ok));
 }

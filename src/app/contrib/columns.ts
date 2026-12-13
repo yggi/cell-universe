@@ -1,6 +1,6 @@
 // The columns of tables of pages (decision 035): each a field a query can name (`recordings where length < 1`), its
 // value for a page, and the kinds whose tables show it by default. A table is a query and these, never a list per view.
-import { categoryName, isItem, isSnapshot } from '../../core';
+import { categoryName, isItem, isPerformancePage, isSnapshot } from '../../core';
 import { folderOf, lengthOf, seconds } from '../kinds';
 import type { Column, Provider } from './types';
 
@@ -57,13 +57,14 @@ export const COLUMN_LIST: readonly Column[] = [
     id: 'stream',
     label: 'Stream',
     value: (p) => (isItem(p) ? p.stream : undefined),
-    brief: (p) => (isItem(p) && p.stream ? `${p.stream} → ${p.stream}` : undefined),
+    // (a kept performance passes nothing on: it is how its score plays, #272)
+    brief: (p) => (isItem(p) && p.stream && !isPerformancePage(p) ? `${p.stream} → ${p.stream}` : undefined),
     yields: 3,
     for: ['processor'],
     order: 9,
   },
   { id: 'length', label: 'Length', value: lengthOf, show: (p) => seconds(lengthOf(p)), num: true, for: ['recording', 'score'], order: 10 },
-  { id: 'engine', label: 'Engine', value: (p) => (isItem(p) ? p.engine : undefined), for: ['instrument', 'processor'], order: 11 },
+  { id: 'engine', label: 'Engine', value: (p) => (isItem(p) && !isPerformancePage(p) ? p.engine : undefined), for: ['instrument', 'processor'], order: 11 },
   {
     id: 'category',
     label: 'Category',
