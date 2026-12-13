@@ -2,6 +2,7 @@ import { createPlayer, writePiece } from '@yggi/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { describe, expect, it } from 'vitest';
 import { SEED_PITCHED, seedKit } from '../seed/instruments';
+import { SEED_CELLS_PROCESSORS, SEED_KEYS_PROCESSORS } from '../seed';
 import { layerOf } from './cells';
 import { codeShifts, compileSource, pieceMidi } from '@yggi/cells';
 import { HANDS_VOICE, HELD_ARP, handsKnobCell, handsPiece, handsPress, heldPiece } from './hands';
@@ -84,5 +85,30 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
     const soft = createPlayer({ sampleRate: 48000, compile: { resolve } });
     expect(soft.load(heldPiece(piece, [60, 64, 67], [40, 30, 20])).ok).toBe(true);
     expect(peak(soft.render(48000).mix[0])).toBeLessThan(loud * 0.5);
+  });
+
+  it('goes through a processor’s own piece (#272): the seed’s, over a score or the keys, each its keys held, on the instrument chosen', () => {
+    const played: Record<string, number[]> = {};
+    for (const p of [...SEED_CELLS_PROCESSORS, ...SEED_KEYS_PROCESSORS]) {
+      const piece = handsPiece({ instrument: 'seed_fm_piano', drums: false, piece: p.text });
+      expect(piece.held).toBe(true);
+      expect(piece.text).toMatch(new RegExp(`^&${HANDS_VOICE} loop=C4 from seed_fm_piano$`, 'm'));
+      expect(piece.text).not.toMatch(/&in\b|&inLevel\b| s=saw /);
+      const r = compileSource(heldPiece(piece, [57, 60, 64]), undefined, { resolve });
+      expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      played[p.slug] = pieceMidi(r, codeShifts(r), r.off, 'x', { seconds: 2 })
+        .smf.tracks.flatMap((t) => t.notes)
+        .slice(0, 4)
+        .map((n) => n.key);
+      const none = compileSource(heldPiece(piece, []), undefined, { resolve });
+      expect(pieceMidi(none, codeShifts(none), none.off, 'x', { seconds: 2 }).smf.tracks.flatMap((t) => t.notes)).toHaveLength(0);
+    }
+    // (A minor held: up two octaves, the sequence's root two octaves under, the pattern's tones, cells' own arpeggiator)
+    expect(played).toEqual({
+      'arpeggio-in-cells': [57, 60, 64, 69],
+      'sequence-in-cells': [33, 33, 45, 33],
+      'pattern-in-cells': [57, 64, 60, 64],
+      'keys-arpeggio': [57, 60, 64, 57],
+    });
   });
 });

@@ -195,7 +195,7 @@ try {
   }
 
   step(
-    'the seed’s saw bass and kit auto-played on their keys, over what suits each, the notes lit as they sound, a knob turned as it plays, then played by hand, the saw bass through the arpeggiator (decisions 122, 125 and 131)',
+    'the seed’s saw bass and kit auto-played on their keys, over what suits each, the notes lit as they sound, a knob turned as it plays, then played by hand, the saw bass through the arpeggiator and through the sequence written over a score’s &in (decisions 122, 125 and 131, #272)',
   );
   for (const [name, over] of [
     ['saw-bass', 'Bassline'],
@@ -270,6 +270,19 @@ try {
       await page.keyboard.up(' ');
       if (loaded === null) fail.push(`${name}: a key held was not taken by the arpeggiator: ${await panel.locator('.warn').allTextContents()}`);
       else console.log(`  (${name} through the arpeggiator: the keys held heard ${Math.round(Number(loaded) * 1000)} ms after a key is struck)`);
+      // (through a processor over a score's &in, its own piece, the keys held its &in: #272)
+      await panel.getByRole('button', { name: 'through Sequence, in cells' }).click();
+      await key.focus();
+      await page.keyboard.down(' ');
+      const sequenced = await panel
+        .locator('[data-waited]')
+        .getAttribute('data-waited', { timeout: 20000 })
+        .catch(() => null);
+      await page.waitForTimeout(600);
+      await page.keyboard.up(' ');
+      if (sequenced === null) fail.push(`${name}: a key held was not taken by the sequence in cells: ${await panel.locator('.warn').allTextContents()}`);
+      else console.log(`  (${name} through Sequence, in cells: the keys held heard ${Math.round(Number(sequenced) * 1000)} ms after a key is struck)`);
+      await panel.getByRole('button', { name: 'note for note' }).click();
     }
   }
 

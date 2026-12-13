@@ -29,6 +29,11 @@ export interface HandsInstrument {
    * (`held_arp`); keys pressed note for note where left out. A kit's pads are struck as they are.
    */
   readonly through?: string;
+  /**
+   * A processor's piece its keys go through, in place of `through` (#272): one over the keys held (`&held`) or over a
+   * score (`&in`), each read as the keys held, its voice the instrument's (`throughPiece`).
+   */
+  readonly piece?: string;
 }
 
 /** cells' arpeggiator over the keys held (its seed library's `held_arp`): up in the order struck, a sixteenth each. */
@@ -58,24 +63,55 @@ export function handsPiece(i: HandsInstrument): HandsPiece {
     return { text: fromLine({ names: members.map((m) => `&${m}`), id: i.instrument }), pads };
   }
   const knobs = Object.entries(i.knobs ?? {}).filter(([, x]) => Number.isFinite(x));
+  const voice = fromLine({
+    names: [i.head ? `&${HANDS_VOICE}=${i.head}` : `&${HANDS_VOICE}`],
+    head: ['loop=C4'],
+    id: i.instrument,
+    args: knobs.length ? knobs.map(([k, x]) => ({ name: k, value: share(x) })) : null,
+  });
+  if (i.piece) {
+    const text = throughPiece(i.piece, voice);
+    if (text) return { held: true, text };
+  }
   // (a line resting on it, so the voice is a line's and takes its level in the mix, a performance's voice's; a voice no
   // line plays would play its own 0 round and round)
   // (through an arpeggiator, at the level of the loudest key held, `&heldLevel`, cells#1116; pressed, at each key's own)
   const line = i.through ? [`&held ~`, `&heldLevel map=amp 0`, `&${HANDS_LINE} from ${i.through} &held`] : [`&${HANDS_LINE} step=4n ~`];
   return {
     ...(i.through ? { held: true } : {}),
-    text: [
-      '&bar meter("4/4") step=120bpm',
-      ...line,
-      fromLine({
-        names: [i.head ? `&${HANDS_VOICE}=${i.head}` : `&${HANDS_VOICE}`],
-        head: ['loop=C4'],
-        id: i.instrument,
-        args: knobs.length ? knobs.map(([k, x]) => ({ name: k, value: share(x) })) : null,
-      }),
-      `&out map=sample [&${HANDS_LINE} * &${HANDS_VOICE}${i.through ? ' * &heldLevel' : ''} * ${HANDS_LEVEL}]`,
-    ].join('\n'),
+    text: ['&bar meter("4/4") step=120bpm', ...line, voice, `&out map=sample [&${HANDS_LINE} * &${HANDS_VOICE}${i.through ? ' * &heldLevel' : ''} * ${HANDS_LEVEL}]`].join('\n'),
   };
+}
+
+const VOICE_LINE = /^&(\w+) s=\w+ loop=C4\b/;
+
+/**
+ * A processor's piece played by hand (#272, one contract over `&held`): its stand-in score (`&in`, `&inLevel`) or keys
+ * (`&held`, `&heldLevel`) the keys held, its clock kept round and round, its voice (`&lead s=saw loop=C4`) the
+ * instrument's `voice` line, named as the hands' voice so its knobs turn as they do; a step begun again at each chord
+ * (`%&in`) runs on. Null where it has no such voice.
+ */
+export function throughPiece(piece: string, voice: string): string | null {
+  const lines = piece.replace(/\s+$/, '').split('\n');
+  const own = lines.map((l) => VOICE_LINE.exec(l)?.[1]).find(Boolean);
+  if (!own) return null;
+  const named = new RegExp(`&${own}\\b`, 'g');
+  const out = lines.map((l) => {
+    if (/^&bar\b/.test(l)) return l.replace(/ laps=\d+/, '');
+    if (/^&(in|held)(?=[\s=]|$)/.test(l)) return '&held ~';
+    if (/^&(inLevel|heldLevel)(?=[\s=]|$)/.test(l)) return '&heldLevel map=amp 0';
+    if (VOICE_LINE.exec(l)?.[1] === own) return voice;
+    // (a step begun again at each chord struck, `%&in`, has no chord struck to count from on the keys: its steps run on)
+    return l
+      .replace(/%&(in|held)\b/g, '')
+      .replace(/&inLevel\b/g, '&heldLevel')
+      .replace(/&in\b/g, '&held')
+      .replace(named, `&${HANDS_VOICE}`);
+  });
+  if (!out.some((l) => /^&bar\b/.test(l))) out.unshift('&bar meter("4/4") step=120bpm');
+  if (!out.some((l) => /^&held(?=[\s=]|$)/.test(l))) out.splice(1, 0, '&held ~');
+  if (!out.some((l) => /^&heldLevel(?=[\s=]|$)/.test(l))) out.splice(2, 0, '&heldLevel map=amp 0');
+  return out.join('\n');
 }
 
 /** A key struck, as cells presses it: the voice, its key from C4 (none for a pad: the member's own), its velocity 0 to 1; null for a pad no member answers. */

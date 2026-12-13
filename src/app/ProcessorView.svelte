@@ -2,11 +2,12 @@
   // An event processor's page (decision 049): its engine and its parameters as the page sets them over the engine's
   // defaults; a score of the library run through it, the result drawn and played as a score is; saved as a score of its
   // own, its `source` the processor. One written in cells (decision 059) runs its block in cells' worker, and an engine's
-  // page the piece its parameters write (decision 066). One over the keys held (`&held`, decision 133) is played by hand,
-  // an instrument of cells chosen and its keys pressed through it, and runs over a score too, its harmony as `&held` (#272).
+  // page the piece its parameters write (decision 066). Every one in cells is played by hand too (#272),
+  // an instrument of cells chosen and the keys held its `&held` or `&in`, and runs over a score, its harmony as either.
   import { eventEngineOf, linkTo, madeScorePages, parametersOf, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
   import { sha256 } from '../web/codec';
   import { processorInput } from '../core/cells/events';
+  import { throughPiece } from '../core/cells/hands';
   import { instrumentOf, instrumentText } from '../core/cells/through';
   import { cellsTargets, defaultInput, isCellsProcessor, midiOf, processed, scores } from './auditions.svelte';
   import { cells } from './cells.svelte';
@@ -30,9 +31,11 @@
   let result = $state.raw<{ for: string; file: MidiFile; bytes: Uint8Array } | null>(null);
   let problem = $state('');
   /** A processor in cells: what it plays over and the fragment its keys go through, read off its text. */
-  let read = $state.raw<{ for: string; over: 'score' | 'keys' | undefined; fragment: string | undefined } | null>(null);
+  let read = $state.raw<{ for: string; over: 'score' | 'keys' | undefined; fragment: string | undefined; voiced: boolean } | null>(null);
   const keys = $derived(inCells && read?.for === page.name && read.over === 'keys');
-  const pitched = $derived(keys ? cellsTargets().filter((t) => t.role === 'pitched') : []);
+  /** Whether its keys can play through it (#272): its own piece over `&in` or `&held` with a voice to play on, or a fragment. */
+  const playable = $derived(inCells && read?.for === page.name && !!read.over && (read.voiced || !!read.fragment));
+  const pitched = $derived(playable ? cellsTargets().filter((t) => t.role === 'pitched') : []);
 
   $effect(() => {
     const p = page;
@@ -41,16 +44,20 @@
     void cells.textOf(p).then((md) => {
       if (gone) return;
       const text = instrumentText(md);
-      read = { for: p.name, over: text === undefined ? undefined : processorInput(text), fragment: instrumentOf(md) };
+      read = {
+        for: p.name,
+        over: text === undefined ? undefined : processorInput(text),
+        fragment: instrumentOf(md),
+        voiced: text !== undefined && throughPiece(text, '') !== null,
+      };
     });
     return () => (gone = true);
   });
 
   /** An instrument of cells played by hand through this processor: chosen there, and gone to. */
   function playOn(instrument: string) {
-    const fragment = read?.fragment;
-    if (!fragment) return;
-    hands.choose(instrument, fragment, page.title);
+    if (!playable) return;
+    hands.choose(instrument, page.name);
     route.go('instruments', instrument);
   }
 
@@ -99,19 +106,26 @@
 
 {#if engine || inCells}
   <section class="processor">
-    {#if keys}
-      <p class="soft">
-        Written in cells over the keys held, <code>&amp;held</code>: an instrument of cells played by hand plays through it, its keys passed on as it passes them. Cross it between
-        a keyboard and an instrument in a setup's patch, or play it here on one of yours. Over a score, the score's chords are the keys held.
-      </p>
-      {#if !read?.fragment}<p class="warn">Its piece takes no fragment to pass the keys through: its first <code>from</code> names one.</p>{/if}
-      {#if pitched.length && read?.fragment}
+    {#if inCells}
+      {#if keys}
+        <p class="soft">
+          Written in cells over the keys held, <code>&amp;held</code>: an instrument of cells played by hand plays through it. Cross it between a keyboard and an instrument in a
+          setup's patch, or play it here on one of yours. Over a score, the score's chords are the keys held.
+        </p>
+      {:else}
+        <p class="soft">
+          Written in cells: its piece plays over a stand-in <code>&amp;in</code>, and the score chosen takes its place, run in cells' worker. Played by hand on an instrument of
+          yours, the keys held are its <code>&amp;in</code>.
+        </p>
+      {/if}
+      {#if read?.for === page.name && read.over && !playable}<p class="warn">
+          Its piece has no voice to play its notes on (a line like <code>&amp;lead s=saw loop=C4</code>), nor a fragment to pass the keys through.
+        </p>{/if}
+      {#if pitched.length}
         <TargetPicker targets={pitched} label="Play it on" withOutput={false} onchoose={(t) => playOn(t.id)} />
-      {:else if !pitched.length}
+      {:else if playable}
         <p class="soft">No instrument of cells to play it on: add one, or add the seed (in the palette, Ctrl K).</p>
       {/if}
-    {:else if inCells}
-      <p class="soft">Written in cells: its piece plays over a stand-in <code>&amp;in</code>, and the score chosen takes its place, run in cells' worker.</p>
     {:else if engine}
       <p class="soft">
         {engine.label}: {engine.about} It plays as the cells piece its parameters write, in cells' worker; <em>Write it in cells</em> makes that piece a page to change.
