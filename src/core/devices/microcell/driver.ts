@@ -120,7 +120,7 @@ function microcellDriver(spec: MicrocellSpec): Driver {
       {
         pattern: new RegExp(`^MIDI(?:IN|OUT)2 \\(${spec.name}\\)$`, 'i'),
         system: 'windows',
-        seen: `Windows' names for a second cable (MIDIIN2/MIDIOUT2 and the product), as the L6max's are documented; read, not yet seen for ${spec.name}`,
+        seen: `Windows' names for a second cable (MIDIIN2/MIDIOUT2 and the product), as Zoom documents the L6max's (decision 081); read, not yet seen for ${spec.name}`,
       },
     ],
     siblings: [
