@@ -84,9 +84,9 @@ try {
     };
   });
 
-  step('what this computer brings, on its Manage › Device: each engine a line, the samples’ recordings added at once with an Undo (#272)');
+  step('what this computer brings, on its Manage › Engines: each engine a line, the samples’ recordings added at once with an Undo (#272)');
   {
-    await page.goto(`http://localhost:${port}/#/devices/computer/~manage`);
+    await page.goto(`http://localhost:${port}/#/devices/computer/~manage/engines`);
     const samples = page.locator('article[aria-label="What Samples brings"]');
     await samples.waitFor({ timeout: 15000 }).catch(() => fail.push('this computer’s page says nothing of what its samples bring'));
     for (const engine of ['Cells', 'Samples']) if (!(await page.locator(`article[aria-label="What ${engine} brings"]`).count())) fail.push(`no line for what ${engine} brings`);
@@ -105,8 +105,8 @@ try {
   await page.keyboard.type('Add the seed');
   await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
-  // (no crate gathers it, #272: it lands on this computer's Manage, which brings it)
-  await page.waitForURL(/#\/devices\/computer\/~manage/, { timeout: 30000 }).catch(() => fail.push('the seed does not land on this computer’s Manage'));
+  // (no crate gathers it, #272: it lands on this computer's Manage › Engines, which brings it)
+  await page.waitForURL(/#\/devices\/computer\/~manage\/engines/, { timeout: 30000 }).catch(() => fail.push('the seed does not land on this computer’s Manage › Engines'));
   await shot(page, '1-brought');
 
   step('a recording of it, and a score');
@@ -927,26 +927,38 @@ try {
     await backing.getByRole('button', { name: 'No accompaniment' }).click();
   }
 
-  step('a Circuit Tracks patch auto-played on its keys once loaded into Synth 2, on Synth 2 alone, its notes lit (decisions 123 and 125)');
+  step('a new Circuit Tracks patch found in Synth 1 by its sound, auto-played on its keys there, on Synth 1 alone, its notes lit (decisions 123 and 125, #220)');
   {
+    // (the fake's synths play the guide's defaults under other names, so a new patch sounds as Synth 1 does: once the
+    // synths are read the play panel says Synth 1 holds it and offers no load, cell-universe#315)
     await page.goto(`http://localhost:${port}/#/devices`);
     await page.getByRole('button', { name: /New Circuit Tracks patch/ }).click();
     const play = page.locator('section[aria-label="Play it"]');
-    await play.getByRole('button', { name: 'Load into Synth 2', exact: true }).click();
+    await play
+      .getByText(/^In Synth 1 of Circuit Tracks, on channel 1/)
+      .waitFor({ timeout: 10000 })
+      .catch(async () =>
+        fail.push(
+          `the new patch not found in Synth 1 by its sound: ${await play
+            .locator('.lines')
+            .innerText()
+            .catch(() => '')}`,
+        ),
+      );
     const auto = play.getByRole('group', { name: 'Auto-play' });
-    await auto.waitFor({ timeout: 10000 }).catch(() => fail.push('no auto-play on the patch once loaded'));
+    await auto.waitFor({ timeout: 10000 }).catch(() => fail.push('no auto-play on the patch once Synth 1 holds it'));
     await auto.getByLabel('Auto-play over').selectOption({ label: 'Bassline' });
     const before = await page.evaluate(() => window.__sent.length);
     await auto.getByRole('button', { name: 'Auto-play', exact: true }).click();
     await play
-      .getByRole('group', { name: /on Synth 2$/ })
+      .getByRole('group', { name: /on Synth 1$/ })
       .locator('button[aria-pressed="true"]')
       .first()
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('no key of the patch lit while the bassline plays on it'));
     const sent = await page.evaluate((n) => window.__sent.slice(n), before);
     const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90);
-    if (!ons.length || !ons.every((b) => (b[0] & 0x0f) === 1)) fail.push(`the patch auto-played: expected notes on channel 2 alone, saw ${JSON.stringify(sent.slice(0, 6))}`);
+    if (!ons.length || !ons.every((b) => (b[0] & 0x0f) === 0)) fail.push(`the patch auto-played: expected notes on channel 1 alone, saw ${JSON.stringify(sent.slice(0, 6))}`);
     await shot(page, '7b-patch-auto-play');
     await auto.getByRole('button', { name: 'Stop', exact: true }).click();
   }
