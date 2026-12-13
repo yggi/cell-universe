@@ -9,6 +9,7 @@ import { parameterModel, type DeviceModel, type Driver } from '../sdk';
 import { CHIPCELL_MANIFEST_TEXT, CHROMAFIELD_MANIFEST_TEXT, SOUNDPAL_MANIFEST_TEXT, type Manifest } from './manifest';
 import { CMD, fnv1a, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, rd14, u14 } from './protocol';
 import { encodeRoute } from './routes';
+import { appDescription, rd21, rd32, statusMessage, u21, unpack7, UPDATE } from './update';
 
 const CHUNK = 192;
 
@@ -60,7 +61,14 @@ const ROUTES_PER_MSG = 16;
 
 function microcellModel(driver: Driver, options: Readonly<Record<string, unknown>>, spec: MicrocellModelSpec): DeviceModel {
   const manifest = typeof options.manifest === 'string' ? options.manifest : spec.manifest;
-  const version = typeof options.version === 'string' ? options.version : spec.version;
+  let version = typeof options.version === 'string' ? options.version : spec.version;
+  // its updates (decision 161): a firmware without them answers nak 1; `drop` loses every n-th chunk, as a wire might
+  const updates = options.updates !== false;
+  const slot = typeof options.slot === 'number' ? options.slot : 1310720;
+  const drop = typeof options.drop === 'number' ? options.drop : 0;
+  let pending = options.pending === true;
+  let receiving: { size: number; next: number; bytes: number[] } | null = null;
+  let chunksSeen = 0;
   const management = typeof options.management === 'number' ? options.management : 0;
   const ours = (b: ArrayLike<number>, cmd: number) => b[0] === 0xf0 && b[1] === MANUFACTURER && b[2] === 0x6d && b[3] === 0x63 && b[4] === cmd;
   const head = [0xf0, MANUFACTURER, 0x6d, 0x63];
@@ -84,6 +92,70 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
     }
     return parts;
   };
+  const ack = (cmd: number) => [[...head, UPDATE.ACK, cmd, 0xf7]];
+  const nak = (cmd: number, reason: number, extra: number[] = []) => [[...head, UPDATE.NAK, cmd, reason, ...extra, 0xf7]];
+  const updateReply = (b: ArrayLike<number>): number[][] => {
+    const cmd = b[4]!;
+    if (!updates) return nak(cmd, 1);
+    const p = Array.from(b).slice(5, b.length - 1);
+    switch (cmd) {
+      case UPDATE.STATUS_REQ:
+        return [
+          Array.from(
+            statusMessage({
+              state: receiving ? 1 : 0,
+              pending,
+              model: spec.model,
+              received: receiving?.bytes.length ?? 0,
+              size: receiving?.size ?? 0,
+              slotSize: slot,
+              nextSeq: receiving?.next ?? 0,
+              device: spec.device,
+              version,
+            }),
+          ),
+        ];
+      case UPDATE.BEGIN: {
+        if (receiving) return nak(cmd, 5);
+        if (pending) return nak(cmd, 9);
+        const size = rd32(p);
+        if (!size || size > slot) return nak(cmd, 6);
+        if (p[5] !== spec.model) return nak(cmd, 7);
+        receiving = { size, next: 0, bytes: [] };
+        return ack(cmd);
+      }
+      case UPDATE.DATA: {
+        if (!receiving) return nak(cmd, 5);
+        if (drop && ++chunksSeen % drop === 0) return [];
+        const seq = rd21(p);
+        if (seq !== receiving.next) return nak(cmd, 8, u21(receiving.next));
+        receiving.bytes.push(...unpack7(p.slice(3)));
+        receiving.next++;
+        return [[...head, UPDATE.DATA_ACK, ...u21(receiving.next), 0xf7]];
+      }
+      case UPDATE.END: {
+        if (!receiving) return nak(cmd, 5);
+        const got = receiving;
+        receiving = null;
+        if (got.bytes.length !== got.size) return nak(cmd, 6);
+        if (unpack7(p).length !== 64) return nak(cmd, 2);
+        // its hash and signature are the unit's to check, and not modelled: what it boots is the image's version
+        const desc = appDescription(got.bytes);
+        if (!desc) return nak(cmd, 10);
+        version = desc.version;
+        pending = true;
+        return ack(cmd);
+      }
+      case UPDATE.ABORT:
+        receiving = null;
+        return ack(cmd);
+      case UPDATE.CONFIRM:
+        pending = false;
+        return ack(cmd);
+      default:
+        return nak(cmd, 1);
+    }
+  };
   return parameterModel(driver, {
     ports: [
       { id: 'config', name: `${spec.name} Config`, manufacturer: spec.manufacturer, system: 'linux', spoken: true, seen: `${MICROCELL_DOC}: its second cable's jack name` },
@@ -95,11 +167,20 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
       { what: 'Its manifest given in chunks of 192 bytes', seen: MICROCELL_DOC },
       { what: 'Its controls set by NRPN and its programs recalled by Bank Select and Program Change, as its parameters say', seen: MICROCELL_DOC },
       ...(routes ? [{ what: 'Its routes given in parts of 16, its firmware’s defaults', seen: MICROCELL_DOC }] : []),
+      {
+        what: 'An update taken (SysEx 40 to 47): its status, an image begun, its chunks in order (one out of order refused with the one expected), ended, booted as the version its app description says, pending until confirmed',
+        seen: 'yggi/microcell lib/microcell_core/src/microcell/ota/receiver.h @ ec1680f',
+      },
     ],
-    unmodelled: [spec.music, 'get, dump, names and store (10, 12, 20, 22, 24)', ...(routes ? ['a route set, stored or reset (32, 34, 35)'] : [])],
+    unmodelled: [
+      spec.music,
+      'get, dump, names and store (10, 12, 20, 22, 24)',
+      'an update’s hash, signature and image tag checked, its own checks, a rollback, the bootloader (48)',
+      ...(routes ? ['a route set, stored or reset (32, 34, 35)'] : []),
+    ],
     receive: (b) => {
       if (b[0] === 0xf0 && b[1] === 0x7e && b[3] === 0x06 && b[4] === 0x01) {
-        const [ma = 0, mi = 0, pa = 0] = version.split('.').map(Number);
+        const [ma = 0, mi = 0, pa = 0] = version.split('.').map((n) => parseInt(n, 10) & 0x7f || 0);
         return [[0xf0, 0x7e, 0x7f, 0x06, 0x02, MANUFACTURER, MICROCELL_FAMILY, 0x00, spec.model, 0x00, ma, mi, pa, 0, 0xf7]];
       }
       if (ours(b, CMD.hello)) {
@@ -127,6 +208,7 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
           ],
         ];
       }
+      if (b[0] === 0xf0 && b[1] === MANUFACTURER && b[4]! >= UPDATE.BEGIN && b[4]! <= UPDATE.BOOTLOADER) return updateReply(b);
       if (ours(b, CMD.routes)) return routes ? routeParts(routes) : [[...head, CMD.nak, CMD.routes, 1, 0xf7]];
       if (ours(b, CMD.manifest)) {
         const c = rd14(b, 5);

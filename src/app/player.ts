@@ -2,7 +2,7 @@
 // plain synth in the browser or a MIDI output, at a tempo and a swing the person chooses (decision 012's play freedom),
 // as the app's one playback, looping while it says so (decision 067).
 import { chaseMessages } from '../core/perform/from';
-import { secondsAt, swing, type MidiFile } from '../core';
+import { NO_SHIFT, secondsAt, shiftAt, shifted, swing, type MidiFile, type Shift, type TransposeMode } from '../core';
 import { heardAt, output as audioOutput, type Said } from './audio';
 import { clocks } from './clock.svelte';
 import { playback } from './playback.svelte';
@@ -21,7 +21,15 @@ export interface Playing {
    * moves from `from`, its seconds from its first frame, where cells' shell says its tempo moved.
    */
   retempo(rate: number, from?: number): boolean;
+  /**
+   * Its pitched parts moved by `by` semitones on top of what it began as (decision 160), from the next note not yet sent
+   * (`now`), or from the next lap's start (`next`), or for the next lap alone (`once`); a part `fixed` (drums) never moves.
+   * Says from which second of the score it holds and in how many ms that is heard, and for `once` when it goes back.
+   */
+  transpose(by: number, mode: TransposeMode): { readonly from: number; readonly inMs: number; readonly backInMs?: number };
 }
+
+export type { TransposeMode };
 
 interface Note {
   readonly at: number;
@@ -97,6 +105,8 @@ export interface Part {
   /** Its score's own controllers and program changes (decision 132), each at its second, sent through `controlOutput` once asked for. */
   readonly controls?: readonly { readonly at: number; readonly data: readonly number[] }[];
   readonly controlOutput?: Out;
+  /** Its keys kept as they are when what plays is transposed (a voice of drums, decision 161). */
+  readonly fixed?: boolean;
 }
 
 /**
@@ -185,8 +195,12 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   let sentTo = start;
   const wallOf = (s: number) => anchor.wall + (s - anchor.score) / rate;
   const scoreAt = (w: number) => anchor.score + (w - anchor.wall) * rate;
-  const send = (n: Note, part: number, t: number) => {
+  // what it is moved by from a second of the score on (decision 160), each lap counted: the latest that has begun
+  let shifts: readonly Shift[] = NO_SHIFT;
+  const send = (note: Note, part: number, t: number) => {
     const out = parts[part]!.output;
+    const by = parts[part]!.fixed ? 0 : shiftAt(shifts, t);
+    const n = by ? { ...note, key: Math.max(0, Math.min(127, note.key + by)) } : note;
     if (out) {
       out.send([0x90 | n.channel, n.key, n.velocity], tp0 + wallOf(t) * 1000);
       out.send([0x80 | n.channel, n.key, 0], tp0 + wallOf(t + n.length) * 1000);
@@ -257,6 +271,12 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
       anchor = { wall: wallOf(s), score: s };
       rate = to;
       return true;
+    },
+    transpose(by: number, mode: TransposeMode) {
+      const r = shifted(shifts, by, mode, sentTo, seconds, loop);
+      shifts = r.shifts;
+      const inMs = (t: number) => Math.max(0, (wallOf(t) - now()) * 1000);
+      return { from: r.from, inMs: inMs(r.from), ...(r.back !== undefined ? { backInMs: inMs(r.back) } : {}) };
     },
     loop(on: boolean) {
       loop = on && seconds > 0;

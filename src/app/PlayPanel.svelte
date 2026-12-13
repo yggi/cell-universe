@@ -14,6 +14,10 @@
   import Segmented from '../ui/Segmented.svelte';
   import PlayButton from '../ui/PlayButton.svelte';
   import Pads from '../ui/Pads.svelte';
+  import Transpose from '../ui/Transpose.svelte';
+  import { TRANSPOSE_STEPS, intervalName } from '../core';
+  import Icon from './Icon.svelte';
+  import TargetPicker from './TargetPicker.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
@@ -24,6 +28,17 @@
   const chosen = $derived(instrument.chosen(page));
   const playing = $derived(instrument.playing(page));
   const preparing = $derived(playback.preparing === instrument.key(page));
+  const drums = $derived(instrument.drums(page));
+  const loops = $derived(instrument.loops(page));
+  const backing = $derived(instrument.accompaniment(page));
+  const backingList = $derived(instrument.backingList(page));
+  const backingVoices = $derived(instrument.backingVoices(page));
+  /** When a transposition made while it plays is heard (decision 160). */
+  const WHEN = [
+    { value: 'now' as const, label: 'Now', title: 'From the next note, and it stays' },
+    { value: 'next' as const, label: 'Next', title: 'From the next time round, and it stays' },
+    { value: 'once' as const, label: 'Once', title: 'The next time round alone, then back' },
+  ];
   /** Its keys from the C at or below the lowest note it plays or auto-plays, to the C at or above the highest. */
   const span = $derived.by(() => {
     const k = keys;
@@ -111,7 +126,12 @@
 
 {#if playable}
   <section class="play" aria-label="Play it">
-    {#if playable.choices && playable.choices.options.length > 1}
+    {#if playable.choices && (playable.choices.list || playable.choices.options.length > 6)}
+      <!-- many to choose from (this computer's keys, every voice): a list -->
+      <select class="among" aria-label={playable.choices.label} value={playable.choices.value} onchange={(e) => playable.choices?.choose(e.currentTarget.value)}>
+        {#each playable.choices.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+      </select>
+    {:else if playable.choices && playable.choices.options.length > 1}
       <Segmented small label={playable.choices.label} options={playable.choices.options} value={playable.choices.value} onchange={(v) => playable.choices?.choose(v)} />
     {/if}
     {#if !ready || playable.lines.length}
@@ -148,29 +168,86 @@
       {#if hands.problem}<p class="warn">{hands.problem}</p>{/if}
     {/if}
     {#if playable.voice && ready}
-      <div class="auto" role="group" aria-label="Auto-play">
-        <PlayButton
-          {playing}
-          busy={preparing}
-          primary={playing}
-          label="Auto-play"
-          stopLabel={preparing ? 'Auto-play…' : 'Stop'}
-          title={chosen ? `${chosen.title} on ${page.title}, round and round` : undefined}
-          onplay={() => instrument.hear(page)}
-          onstop={() => playback.stop()}
-        />
-        {#if list.length}
-          <label>
-            <span class="soft">over</span>
-            <select aria-label="Auto-play over" value={chosen?.name} onchange={(e) => instrument.pick(page, e.currentTarget.value)}>
-              {#each list as a (a.name)}<option value={a.name}>{a.title}</option>{/each}
-            </select>
-          </label>
-        {:else}
-          <span class="soft">
-            nothing to play yet: add the seed (in the palette, Ctrl K), or tag a score {#if instrument.drums(page)}<code>drums</code>{:else}<code>audition</code>{/if}.
+      <!-- its audition, a mini performance of two tracks (decision 160): the lead on it, locked; an accompaniment, optional, on any other voice -->
+      <div class="tracks">
+        <div class="track" role="group" aria-label="Auto-play">
+          <span class="what">{drums ? 'Drums' : 'Melody'}</span>
+          <PlayButton
+            {playing}
+            busy={preparing}
+            primary={playing}
+            label="Auto-play"
+            stopLabel={preparing ? 'Auto-play…' : 'Stop'}
+            title={chosen ? `${chosen.title} on ${page.title}${loops ? ', round and round' : ''}` : undefined}
+            onplay={() => instrument.hear(page)}
+            onstop={() => playback.stop()}
+          />
+          {#if list.length}
+            <label>
+              <span class="soft">over</span>
+              <select aria-label="Auto-play over" value={chosen?.name} onchange={(e) => instrument.pick(page, e.currentTarget.value)}>
+                {#each list as a (a.name)}<option value={a.name}>{a.title}</option>{/each}
+              </select>
+            </label>
+          {:else}
+            <span class="soft">
+              nothing to play yet: add the seed (in the palette, Ctrl K), or tag a score {#if drums}<code>drums</code>{:else}<code>audition</code>{/if}.
+            </span>
+          {/if}
+          <span class="soft locked" title="The track it auditions plays on it alone">on {playable.voice.label}</span>
+          <span class="end">
+            <Segmented small label="When a transposition is heard" options={WHEN} value={instrument.transposeMode} onchange={(v) => (instrument.transposeMode = v)} />
+            <Transpose compact value={instrument.transposeOf(page)} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => instrument.transpose(page, v)} />
+            <button
+              type="button"
+              class="icon"
+              aria-label="Loop"
+              aria-pressed={loops}
+              title="Loop: the audition comes round at its end"
+              onclick={() => instrument.setLoop(page, !loops)}
+            >
+              <Icon name="loop" />
+            </button>
           </span>
-        {/if}
+        </div>
+        <div class="track" class:off={!backing} role="group" aria-label="Accompaniment">
+          <span class="what">{drums ? 'Melody' : 'Drums'}</span>
+          {#if backing}
+            {#if backingList.length}
+              <label>
+                <span class="soft">plays</span>
+                <select aria-label="Accompaniment plays" value={backing.score?.name} onchange={(e) => instrument.backWith(page, e.currentTarget.value)}>
+                  {#each backingList as a (a.name)}<option value={a.name}>{a.title}</option>{/each}
+                </select>
+              </label>
+            {:else}
+              <span class="soft">
+                nothing to accompany with: tag a score {#if drums}<code>audition</code>{:else}<code>drums</code>{/if}.
+              </span>
+            {/if}
+            <span class="soft">on</span>
+            <TargetPicker
+              targets={backingVoices}
+              chosen={backing.voice}
+              onchoose={(t) => instrument.accompany(page, t.id)}
+              label="Accompaniment on"
+              showLabel={false}
+              compact
+              withOutput={false}
+            />
+            <button type="button" class="ghost small" aria-label="No accompaniment" title="Take the accompaniment off" onclick={() => instrument.accompany(page, undefined)}>
+              ×
+            </button>
+          {:else if backingVoices.length}
+            <button type="button" class="ghost" onclick={() => instrument.accompany(page, (backingVoices.find((t) => t.kind === 'cells') ?? backingVoices[0])!.id)}>
+              <Icon name="plus" size="0.9em" />
+              {drums ? 'Add a melody' : 'Add drums'}
+            </button>
+            <span class="soft small">optional, on another voice</span>
+          {:else}
+            <span class="soft small">no other voice to accompany it: add the seed’s {drums ? 'instruments' : 'kits'}.</span>
+          {/if}
+        </div>
       </div>
     {/if}
     {#if problem || instrument.problem}<p class="warn">{problem || instrument.problem}</p>{/if}
@@ -200,8 +277,43 @@
   .lines li.clear {
     color: var(--soft);
   }
-  .auto,
-  .auto label {
+  .among {
+    align-self: flex-start;
+    max-width: 100%;
+  }
+  .tracks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cell-ui-space-3);
+    max-width: 52rem;
+  }
+  .track {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cell-ui-space-3);
+    align-items: center;
+    padding: var(--cell-ui-space-3) var(--cell-ui-space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--cell-ui-radius);
+  }
+  .track.off {
+    border-style: dashed;
+  }
+  .what {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
+    min-width: 4.5rem;
+  }
+  .end {
+    margin-left: auto;
+    display: flex;
+    gap: var(--cell-ui-space-3);
+    align-items: center;
+  }
+  .track label {
     display: flex;
     flex-wrap: wrap;
     gap: var(--cell-ui-space-3);

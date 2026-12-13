@@ -28,6 +28,7 @@ export type Hardware = Pick<Driver, 'id' | 'name' | 'maker' | 'recovery' | 'port
       | 'documents'
       | 'support'
       | 'releases'
+      | 'updates'
       | 'recordTracks'
     >
   >;

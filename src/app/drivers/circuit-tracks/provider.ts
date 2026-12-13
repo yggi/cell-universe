@@ -22,8 +22,6 @@ import { opened } from '../../opened.svelte';
 import { route } from '../../route.svelte';
 import { now, session } from '../../session.svelte';
 import { keep } from '../../changes.svelte';
-import Audition from '../../Audition.svelte';
-import { auditionTargets } from '../../contrib/index';
 import RemoteControl from '../RemoteControl.svelte';
 import Screen from './Screen.svelte';
 import { channelsFor, drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
@@ -95,9 +93,6 @@ const loadInto = (synth: Synth) =>
       return body && device && isPatch(s.page) && memory.load(device, synth, body, s.page);
     },
   });
-
-/** Every target declared now (decision 052), the synth chosen on this Circuit Tracks first. */
-const auditionOn = (page: DevicePage) => ({ targets: auditionTargets(), chosen: `${page.name}#${memory.track(page) === 'synth2' ? 'synth2' : 'synth1'}` });
 
 /** A patch page's patch to load: its editor's draft, else its file read. */
 async function bodyOf(page: ItemPage): Promise<Uint8Array | null> {
@@ -214,18 +209,6 @@ export const circuitTracks: Provider = {
       order: 40,
       component: SynthEditor,
       props: (s) => ({ page: s.page }),
-    }),
-    block({
-      id: 'ct-audition',
-      side: 'do',
-      do: { group: 'control', label: 'Audition', icon: 'play', roles: ['synthesizer', 'sampler'] },
-      on: 'page',
-      replaces: 'audition',
-      // the synths' patches heard over the pages tagged `audition` (decision 049), on the synth chosen
-      when: (s) => isCircuit(s.page) && !!devices.foundFor(s.page),
-      order: 45,
-      component: Audition,
-      props: (s) => auditionOn(s.page as DevicePage),
     }),
     block({ id: 'ct-patch', on: 'page', when: (s) => isPatch(s.page), order: 10, component: PatchPage, props: (s) => ({ page: s.page }) }),
     block({

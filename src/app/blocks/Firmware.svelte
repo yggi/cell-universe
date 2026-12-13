@@ -2,12 +2,26 @@
   // What a device runs (decisions 077 and 091): the release known and how, its chain from MIDI 1.0, what each release in
   // it lets the app do and how far that stands, the way back its maker gives, and the maker's page where its updater is.
   // Its line's releases as its maker announced them, the latest against what it runs, and each release's file kept in the
-  // library on a click (cell-universe#81). Nothing here writes firmware: changing it is the maker's tool's (decision 004, #180).
-  import { driverOf, firmwareKnown, releaseOf, releasePage, releaseFiles, releasesOf, updateFor, type DevicePage, type Release, type ReleaseFile } from '../../core';
+  // library on a click (cell-universe#81). Firmware is written from here only where a driver says a route its maker
+  // documents (decision 161): its releases looked up on a click, one installed once the person said so; else its maker's tool.
+  import {
+    driverOf,
+    firmwareKnown,
+    releaseOf,
+    releasePage,
+    releaseFiles,
+    releasesOf,
+    updateFor,
+    type DevicePage,
+    type Release,
+    type ReleaseFile,
+    type UpdateOffer,
+  } from '../../core';
   import { sha256 } from '../../web/codec';
   import { change } from '../changes.svelte';
   import { devices } from '../devices.svelte';
   import { chosen, fetchOrOpen, openedWords } from '../fetch-file';
+  import { install, lookForReleases, looked } from '../firmware-update.svelte';
   import { askFirmware } from '../pages.svelte';
   import { pageHref } from '../route.svelte';
   import { now, session } from '../session.svelte';
@@ -40,6 +54,21 @@
     const file = await chosen(input);
     if (file && (await keep(r, file.bytes, `downloaded by hand from ${r.file.url} as ${file.name}`))) waiting = { ...waiting, [r.version]: false };
   }
+  /** Whether a look for releases takes main's latest build too, and the build being installed. */
+  let withNext = $state(false);
+  let installing = $state('');
+  const online = $derived(devices.online(page));
+  const look = $derived(looked[page.name]);
+  const runsVersion = $derived(runs ? releaseOf(runs.release)?.version : undefined);
+  const offerKey = (o: UpdateOffer) => `${o.version} ${o.board}`;
+  async function installIt(o: UpdateOffer) {
+    installing = offerKey(o);
+    try {
+      await install(page, o, runsVersion);
+    } finally {
+      installing = '';
+    }
+  }
   const STANDING: Readonly<Record<string, string>> = { done: 'done', next: 'next', planned: 'planned', blocked: 'blocked' };
 </script>
 
@@ -65,7 +94,10 @@
     <dd>{driver?.recovery ?? 'not known'}</dd>
     <dt>Updated by</dt>
     <dd>
-      {#if driver?.support}<a href={driver.support} target="_blank" rel="noopener">its maker’s page</a>
+      {#if driver?.updates}<span>from here, once you say so</span>
+        {#if driver.updates.flasher}<a href={driver.updates.flasher} target="_blank" rel="noopener">its full flasher</a>{/if}
+        <span class="soft">· {driver.updates.via}</span>
+      {:else if driver?.support}<a href={driver.support} target="_blank" rel="noopener">its maker’s page</a>
         <span class="soft">· its maker’s tool, never from here</span>{:else}<span class="soft">its maker’s tool</span>{/if}
     </dd>
   </dl>
@@ -98,6 +130,46 @@
         </li>
       {/each}
     </ul>
+  {/if}
+  {#if driver?.updates}
+    <h2 class="label">Install from here</h2>
+    <div class="look">
+      <button onclick={() => lookForReleases(page, withNext)}>Look for releases</button>
+      <label><input type="checkbox" bind:checked={withNext} /> main’s latest build too</label>
+      {#if !online}<span class="soft">plug it in to install one</span>{/if}
+    </div>
+    {#if look && 'problem' in look}
+      <p class="soft">{look.problem}</p>
+    {:else if look}
+      {#if !look.offers.length}<p class="soft">No release of its firmware is published yet.</p>{/if}
+      <ul class="releases offers">
+        {#each look.offers as o (offerKey(o))}
+          <li>
+            <span class="what">
+              <span><code>{o.version}</code> for {o.board} <span class="soft">{o.chip}</span></span>
+              <span class="soft">
+                {[
+                  o.channel === 'next' ? 'a build of main' : 'release',
+                  o.date,
+                  `${(o.file.size / 1e6).toFixed(2)} MB`,
+                  o.file.signature ? `signed (${o.file.signature.key})` : 'not signed',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </span>
+            {#if runsVersion === o.version}<span class="soft">runs</span>{/if}
+            <button
+              disabled={!online || !!installing || !o.file.signature}
+              onclick={() => installIt(o)}
+              title="Fetch it, check it, keep it, read the device, then send it and keep it once it runs. Asked first."
+            >
+              {installing === offerKey(o) ? 'Installing…' : 'Install…'}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   {/if}
   {#if driver?.capabilities.length}
     <h2 class="label">What it lets the app do</h2>
@@ -140,6 +212,12 @@
   }
   h2 {
     margin: 0;
+  }
+  .look {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
   }
   .newer {
     color: var(--accent);
