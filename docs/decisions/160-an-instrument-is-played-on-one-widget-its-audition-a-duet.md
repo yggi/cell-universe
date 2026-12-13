@@ -15,6 +15,14 @@ The two said the same thing twice, a device's Audition sat a tab away from its k
 - **Use › Audition is gone** (the `audition` and `ct-audition` blocks): a device's audition is its overview's widget, on the voice chosen there.
 - **This computer's Use › Keys is the same widget** (`host-play.svelte.ts`): its voices as a list, its engines' first, or passed on as the patch crosses them (decision 106); not repeated over its overview.
 
+## Addendum: transposed as it plays (2026-12-13)
+
+The owner: "transpose has three modes: immediate (next note, stay) next (next sequence/loop start, stay) once (like next, but go back at the end)".
+
+- **A transposition made while it plays is heard as its mode says**: Now (from the next note not yet sent, and it stays), Next (from the next lap's start, and it stays) or Once (that lap alone, then back, the widget's value with it); chosen beside Transpose, Now by default.
+- **The player keeps the moves** (`core/perform/shifts.ts`): semitones from a second of the score on, laps counted, read as each note is sent; a part of drums (`Part.fixed`) never moves.
+- **A live piece of cells playing pitches alone** is written anew at the new transposition and swapped in on its beat as that second comes (and back, once); beside parts laid from the score it plays again as changed, as before.
+
 ## Consequences
 
 - A device's voices now give auto-play a voice, so a device's head has Hear and Stop as an instrument's has.
