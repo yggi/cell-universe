@@ -39,6 +39,7 @@ export * from './library/samples';
 export * from './library/scores';
 export * from './midi/smf';
 export * from './midi/parts';
+export * from './perform/duet';
 export * from './perform/performance';
 export * from './perform/readiness';
 export * from './devices';
