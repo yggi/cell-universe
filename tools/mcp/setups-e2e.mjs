@@ -71,10 +71,12 @@ try {
 
   await page.goto(`http://localhost:${port}/#/devices`);
   await page.locator('article.cell-ui-fold.fresh').filter({ hasText: 'Circuit Tracks' }).first().waitFor({ timeout: 30000 });
-  for (const name of ['Circuit Tracks', 'Scarlett 2i2 USB']) {
-    await page.locator('article.cell-ui-fold.fresh').filter({ hasText: name }).getByRole('button', { name: /^Add/ }).click();
-    await page.waitForTimeout(800);
-  }
+  await page.locator('article.cell-ui-fold.fresh').filter({ hasText: 'Circuit Tracks' }).getByRole('button', { name: /^Add/ }).click();
+  await page.waitForTimeout(800);
+  // the Scarlett, which no driver of its own claims, is this computer's: kept from its Edit › Audio (decision 167)
+  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/audio`);
+  await page.getByRole('list', { name: 'Its interfaces' }).getByRole('listitem').filter({ hasText: 'Scarlett 2i2 USB' }).getByRole('button', { name: 'Keep a page' }).click();
+  await page.waitForTimeout(800);
   await page.goto(`http://localhost:${port}/#/settings/agent`);
   const group = page.locator('#settings-agent');
   await group.getByLabel('Port').fill(String(bridgePort));

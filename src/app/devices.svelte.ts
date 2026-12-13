@@ -49,6 +49,7 @@ import {
   type ReadOptions,
   isPlayed,
   playsBy,
+  isOwnInterface,
 } from '../core';
 import { sha256 } from '../web/codec';
 import { connectMidi, midiGranted, type Midi } from '../web/local/midi';
@@ -204,9 +205,39 @@ class Devices {
     return this.found.find((f) => this.companion(f) === audio);
   }
 
-  /** Whether a device is plugged in, on its MIDI ports or its audio ports. */
+  /** Whether a device is plugged in, on its MIDI ports or its audio ports; this computer always is (decision 149's `host`). */
   online(page: DevicePage): boolean {
-    return !!this.foundFor(page) || !!this.audioFor(page);
+    return !!driverOf(page.driver)?.host || !!this.foundFor(page) || !!this.audioFor(page);
+  }
+
+  /** This computer's own audio interfaces kept as pages (decision 078): the soundcard's, shown under it, never among the devices. */
+  interfacePages(): DevicePage[] {
+    return this.pages().filter((p) => isOwnInterface(driverOf(p.driver)));
+  }
+
+  /** The audio interfaces plugged in that no driver of their own claims and no page keeps: this computer's, offered under it. */
+  unclaimedAudio(): AudioFound[] {
+    return this.audio.filter((a) => isOwnInterface(a.driver) && !this.pageForAudio(a));
+  }
+
+  /**
+   * The MIDI ports no device found speaks for (a system's Midi Through, a program's virtual port): this computer's own, by
+   * name once, with how many inputs and outputs go by it where a system names a device's ports alike (Android).
+   */
+  ownPorts(): readonly { readonly name: string; readonly inputs: number; readonly outputs: number }[] {
+    if (!this.midi) return [];
+    const ids = new Set(this.found.flatMap((f) => [f.input?.id, f.output?.id, ...(f.others ?? []).flatMap((o) => [o.input?.id, o.output?.id])]));
+    const { inputs, outputs } = this.midi.ports();
+    const count = new Map<string, { inputs: number; outputs: number }>();
+    const tally = (p: { id: string; name: string }, way: 'inputs' | 'outputs') => {
+      if (ids.has(p.id)) return;
+      const c = count.get(p.name) ?? { inputs: 0, outputs: 0 };
+      c[way]++;
+      count.set(p.name, c);
+    };
+    for (const p of inputs) tally(p, 'inputs');
+    for (const p of outputs) tally(p, 'outputs');
+    return [...count].map(([name, c]) => ({ name, ...c }));
   }
 
   pages(): DevicePage[] {

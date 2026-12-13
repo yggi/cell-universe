@@ -1,5 +1,6 @@
 // A device at a glance (decision 081, after 072): what its card and its pill show, from its page, what is found of it on
 // the ports, and its driver: whether it is there, the ports it speaks by and its other ones by their labels, its audio,
+import { readHost } from '../../web/local/host';
 // the firmware it is taken to run, what it can do, and when it was last read. One model, two sizes, as `facts.ts` is
 // for the other kinds.
 import { driverOf, driverWords, firmwareKnown, isHost, type AudioFound, type FirmwareKnown, type DevicePage, type Driver, type Found } from '../../core';
@@ -46,6 +47,12 @@ export interface DeviceAtAGlance {
 const ways = (p: { input?: unknown; output?: unknown }) => (p.input && p.output ? 'in · out' : p.input ? 'in' : 'out');
 const labelOf = (p: { input?: { id: string }; output?: { id: string } }) => (p.output ? devices.portLabel('tx', p.output.id) : devices.portLabel('rx', p.input?.id));
 
+/** This computer in a line: the browser the app runs in, and on what. */
+const hostWhat = (): string => {
+  const h = readHost();
+  return `${h.browser} · ${h.platform}`;
+};
+
 /** A device's face: its page's, with what is found of it now; or a device found and not yet added. */
 export function deviceAtAGlance(page: DevicePage | undefined, found: { readonly midi?: Found; readonly audio?: AudioFound } = {}): DeviceAtAGlance {
   const midi = found.midi ?? (page ? devices.foundFor(page) : undefined);
@@ -65,12 +72,13 @@ export function deviceAtAGlance(page: DevicePage | undefined, found: { readonly 
   const capabilities = driver?.capabilities ?? [];
   return {
     title: page?.title ?? driver?.title ?? (midi ?? audio)?.name ?? '?',
-    what: driver ? (driver.fallback || driver.generic ? driverWords(driver) : `${driver.maker} ${driver.name}`) : `driver ${page?.driver ?? '?'} (unknown)`,
+    // this computer is what the browser says it is: its browser and its platform (decision 167)
+    what: host ? hostWhat() : driver ? (driver.fallback || driver.generic ? driverWords(driver) : `${driver.maker} ${driver.name}`) : `driver ${page?.driver ?? '?'} (unknown)`,
     driver,
     ...(midi ? { midi } : {}),
     online,
     reading: !!page && devices.reading === page.name,
-    where: host ? 'always here: the app runs on it' : midi ? labelOf(midi) : audio ? `audio ${audio.name}` : devices.midi || page?.audio ? 'not plugged in' : 'MIDI not connected',
+    where: host ? 'always here' : midi ? labelOf(midi) : audio ? `audio ${audio.name}` : devices.midi || page?.audio ? 'not plugged in' : 'MIDI not connected',
     ports,
     ...(audio ? { audio: `${audio.name} · ${ways(audio)}` } : {}),
     ...(driver?.firmware ? { firmware: driver.firmware.chain.join(' → ') } : {}),

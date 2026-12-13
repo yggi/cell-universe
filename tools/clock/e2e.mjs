@@ -408,9 +408,12 @@ try {
 
   step("this computer's own page, from the devices' view: always here, its clock, keys and recorders in Use, its output in Edit, its driver in Manage (decision 150)");
   await page.goto(`http://localhost:${port}/#/devices`);
+  const known = page.getByRole('region', { name: 'Known' });
+  await known.getByText('This computer', { exact: true }).first().waitFor({ timeout: 5000 });
+  check((await known.innerText()).indexOf('This computer') < (await known.innerText()).indexOf('Circuit Tracks'), 'this computer is the first of the known devices (decision 167)');
   await page.getByRole('link', { name: 'This computer' }).first().click();
   await page.waitForURL(/#\/devices\/computer$/, { timeout: 5000 });
-  await page.getByText('always here: the app runs on it').first().waitFor({ timeout: 5000 });
+  await page.getByText('always here', { exact: true }).first().waitFor({ timeout: 5000 });
   check(true, "this computer's page is always here");
   await page.goto(`http://localhost:${port}/#/devices/computer/~control/run`);
   await page.getByRole('combobox', { name: "Who leads the app's clock" }).first().waitFor({ timeout: 5000 });
