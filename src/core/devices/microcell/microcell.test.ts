@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { channelsFor, claimed, discover, driverRoles, messagesFor, modelLink, modelOf, portsOf, readIdentity } from '../index';
 import { follow, INQUIRY, UNKNOWN_STATE, type DeviceParameter } from '../sdk';
-import { CHROMAFIELD_DRIVER, CHROMAFIELD_MANIFEST, CHROMAFIELD_MANIFEST_TEXT, CMD, fnv1a, readChromafield, readManifestText, request, toWire } from './index';
+import {
+  CHIPCELL_DRIVER,
+  CHIPCELL_MANIFEST,
+  CHIPCELL_MANIFEST_TEXT,
+  CHROMAFIELD_DRIVER,
+  CHROMAFIELD_MANIFEST,
+  CHROMAFIELD_MANIFEST_TEXT,
+  CMD,
+  fnv1a,
+  readChipcell,
+  readChromafield,
+  readManifestText,
+  request,
+  toWire,
+} from './index';
 
 const field = (options?: Record<string, unknown>) => modelLink(modelOf(CHROMAFIELD_DRIVER, options)!);
 const param = (id: string): DeviceParameter => CHROMAFIELD_DRIVER.parameters!.find((p) => p.id === id)!;
@@ -83,5 +97,41 @@ describe('ChromaField (decision 157)', () => {
     const sent: number[][] = [];
     await readChromafield({ ...link, request: (b, fits, ms) => (sent.push([...b]), link.request(b, fits, ms)) });
     expect(sent).toEqual([[...INQUIRY], [...request(CMD.hello)]]);
+  });
+});
+
+describe('ChipCell (decision 157)', () => {
+  const chip = (options?: Record<string, unknown>) => modelLink(modelOf(CHIPCELL_DRIVER, options)!);
+  const chipParam = (id: string): DeviceParameter => CHIPCELL_DRIVER.parameters!.find((p) => p.id === id)!;
+
+  it('keeps the manifest its firmware writes, by the hash the firmware gives it', () => {
+    // FNV-1a as the firmware computed it natively for ChipCell 0.1.0 (yggi/microcell @ 189a455)
+    expect(fnv1a(CHIPCELL_MANIFEST_TEXT)).toBe(0xa41b57c8);
+    expect(CHIPCELL_MANIFEST.engines.map((e) => [e.id, e.bank, e.factory.length])).toEqual([
+      ['chip_melody', 1, 12],
+      ['chip_rhythm', 2, 6],
+    ]);
+    expect(CHIPCELL_MANIFEST.controls).toHaveLength(59);
+  });
+
+  it('builds its parameters from its manifest as ChromaField’s are', () => {
+    const ids = CHIPCELL_DRIVER.parameters!.map((p) => p.id);
+    expect(ids.slice(0, 3)).toEqual(['snapshot', 'chip_melody.preset', 'chip_rhythm.preset']);
+    expect(ids).toHaveLength(3 + 59);
+    expect(chipParam('chip_melody.wave').address).toEqual({ kind: 'nrpn', part: 'chip_melody', msb: 2, lsb: 0x11, fine: true });
+    expect(chipParam('hw.audio_pin_a').address.kind).toBe('menu');
+    expect(CHIPCELL_DRIVER.engines).toEqual(['chip_melody', 'chip_rhythm']);
+    expect(channelsFor(CHIPCELL_DRIVER)).toMatchObject({ device: 1, chip_melody: 2, chip_rhythm: 3 });
+  });
+
+  it('reads who it is, and answers the inquiry as microcell’s model 2, found by its own configuration port', async () => {
+    const state = await readChipcell(chip());
+    expect(state.problems).toEqual([]);
+    expect(state.firmware).toBe('microcell-chipcell@0.1.0');
+    const reply = await chip().request(INQUIRY, () => true, 100);
+    expect(readIdentity(reply!)).toMatchObject({ manufacturer: [0x7d], family: 1, model: 2 });
+    const found = discover(portsOf(modelOf(CHIPCELL_DRIVER)!));
+    expect(found.map((f) => f.driver.id)).toEqual(['microcell-chipcell']);
+    expect(await readManifestText(chip())).toBe(CHIPCELL_MANIFEST_TEXT);
   });
 });

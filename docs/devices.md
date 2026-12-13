@@ -106,6 +106,16 @@ Each driver names its maker's page for the device (`support`): Korg's downloads 
 - **Programs:** bank 0 six snapshots, bank 1 `chroma_melody`'s eight presets, bank 2 `chroma_rhythm`'s eight, by Bank Select and Program Change; store by SysEx, not sent here yet [read: same].
 - **Management channel:** off as shipped; set in its web UI or by NRPN 0x020 [read: same].
 
+### microcell ChipCell
+
+- **Firmware:** yggi/microcell `devices/chipcell`, ours (decision 157), a four-voice retro chip synth; ESP32-S3 with USB MIDI, ESP32-C3 with serial MIDI alone [read: its source @ 189a455, yggi/microcell#2, not yet merged].
+- **Ports:** "ChipCell" (music) and "ChipCell Config" (control on every channel), USB manufacturer "microcell" [read: `board_chipcell.h` @ 189a455; not yet seen on a unit].
+- **Identity:** manufacturer 7D, family 01 00, model 02 00 [read: microcell `docs/control-protocol.md` @ 189a455].
+- **Jacks:** MIDI in through an optocoupler, MIDI out through two resistors, mono audio from one GPIO as 1-bit PDM into an RC line out or a piezo [read: its README @ 189a455].
+- **Controls:** 59, from its manifest (0.1.0, hash `a41b57c8`, the S3 build's): output, the chip, MIDI, its pins (set in its web page alone), `chip_melody` (31 and two macros) and `chip_rhythm` (8 and two macros), each by a 14-bit NRPN [read: same].
+- **Programs:** bank 0 eight snapshots, bank 1 `chip_melody`'s twelve patches, bank 2 `chip_rhythm`'s six kits; on its music port a Program Change on the melody (1) or rhythm (10) channel picks that engine's [read: same].
+- **Notes:** played on its music port, which this driver does not speak by yet.
+
 ## Extensions
 
 ### Zoom MultiStomp (MS-50G, MS-60B, MS-70CDR; the MS+ pedals a family of their own)
