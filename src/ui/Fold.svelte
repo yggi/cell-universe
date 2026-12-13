@@ -147,7 +147,7 @@
     min-width: 0;
   }
   .facts {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     max-width: 45%;
     min-width: 0;
     overflow: hidden;

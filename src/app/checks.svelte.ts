@@ -1,6 +1,6 @@
 // The Checks page's own state (decision 109): the mode shown, the row chosen, the routing probe's options, the audio
 // routes an evaluation found that the setup lacks (the routing probe's, and each device's kept profile's), and Verify
-// all, which runs every check's verify in tier order and stops at the first that warns.
+// all, which runs every check's verify in tier order and stops at the first that warns, and Evaluate all.
 import { profileRoutes, type CheckMode, type Route } from '../core';
 import type { Check, CheckScope, CheckTarget } from './contrib/types';
 import { deviceProbe } from './device-probe.svelte';
@@ -28,10 +28,10 @@ class Checks {
   addFound = $state(keptText('checks.add-found') === 'yes');
   /** Routes the person waved away, by scope. */
   #dismissed = $state<Readonly<Record<string, readonly string[]>>>({});
-  /** Verify all under way: the check at hand, how far along. */
-  readying = $state<{ readonly says: string; readonly n: number; readonly of: number } | null>(null);
-  /** What Verify all last said, in a line, and whether it stopped short. */
-  ready = $state<{ readonly says: string; readonly ok: boolean } | null>(null);
+  /** Evaluate all or Verify all under way: the check at hand, how far along. */
+  readying = $state<{ readonly says: string; readonly n: number; readonly of: number; readonly mode: CheckMode } | null>(null);
+  /** What Evaluate all or Verify all last said, in a line, and whether all was well. */
+  ready = $state<{ readonly says: string; readonly ok: boolean; readonly mode: CheckMode } | null>(null);
   #stop = false;
 
   setMode(m: CheckMode) {
@@ -76,33 +76,44 @@ class Checks {
   }
 
   /**
-   * Every check's verify in tier order (decision 098 §5's Ready, from what is built): each that can run here runs, and
-   * the first whose result warns or is blocked stops the rest, said with where.
+   * Every check's run of a mode in tier order (decision 098 §5's Ready, from what is built; Evaluate all, decision 158):
+   * each that can run here runs; a verify whose result warns or is blocked stops the rest, said with where, while an
+   * evaluation runs on past it, since seeing what is going on is its point.
    */
-  async verifyAll(s: CheckScope, all: readonly { readonly check: Check; readonly target: CheckTarget }[]): Promise<void> {
+  async runAll(s: CheckScope, all: readonly { readonly check: Check; readonly target: CheckTarget }[], mode: 'evaluate' | 'verify' = 'verify'): Promise<void> {
     if (this.readying) return;
-    const rows = all.filter(({ check, target }) => check.modes.verify && !check.modes.verify.blocked?.(s, target));
+    const rows = all.filter(({ check, target }) => check.modes[mode]?.run && !check.modes[mode].blocked?.(s, target));
+    const done = mode === 'verify' ? 'verified' : 'evaluated';
     this.#stop = false;
     this.ready = null;
+    let looks = 0;
     try {
       for (let i = 0; i < rows.length; i++) {
         if (this.#stop) {
-          this.ready = { says: 'Stopped.', ok: false };
+          this.ready = { says: 'Stopped.', ok: false, mode };
           return;
         }
         const { check, target } = rows[i]!;
         const what = target.label === check.label ? check.label : `${check.label}: ${target.label}`;
-        this.readying = { says: what, n: i + 1, of: rows.length };
+        this.readying = { says: what, n: i + 1, of: rows.length, mode };
         this.chosen = `${check.id}:${target.key}`;
-        await check.modes.verify!.run?.(s, target);
-        const r = check.result(s, target, 'verify');
+        await check.modes[mode]!.run?.(s, target);
+        const r = check.result(s, target, mode);
         const err = check.error?.(s, target);
+        if (mode === 'evaluate') {
+          if (err || !r || r.verdict !== 'clear') looks++;
+          continue;
+        }
         if (err || !r || r.verdict === 'warn' || r.verdict === 'blocked') {
-          this.ready = { says: `${what} ${err ? `could not run: ${err}` : r ? 'warns: see what it says.' : 'said nothing.'}`, ok: false };
+          this.ready = { says: `${what} ${err ? `could not run: ${err}` : r ? 'warns: see what it says.' : 'said nothing.'}`, ok: false, mode };
           return;
         }
       }
-      this.ready = rows.length ? { says: `All ${rows.length} verified.`, ok: true } : { says: 'Nothing to verify yet: evaluate and capture first.', ok: false };
+      this.ready = !rows.length
+        ? { says: mode === 'verify' ? 'Nothing to verify yet: evaluate and capture first.' : 'Nothing here can be evaluated.', ok: false, mode }
+        : looks
+          ? { says: `All ${rows.length} ${done}; ${looks} want${looks === 1 ? 's' : ''} a look.`, ok: false, mode }
+          : { says: `All ${rows.length} ${done}.`, ok: true, mode };
     } finally {
       this.readying = null;
     }

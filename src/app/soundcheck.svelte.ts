@@ -95,6 +95,8 @@ class Soundcheck {
   /** The voice and where it was heard, for the run's results. */
   ran = $state.raw<{ readonly voice: AuditionTarget; readonly heard: string } | null>(null);
   error = $state('');
+  /** The crate the run's notes were last kept as, until the next run. */
+  kept = $state<string | null>(null);
   #stop = false;
 
   /** The targets, as Settings keeps them. */
@@ -158,6 +160,7 @@ class Soundcheck {
     this.#stop = false;
     this.results = [];
     this.summary = null;
+    this.kept = null;
     const targets = this.targets;
     const pitched = o.voice.role === 'pitched';
     const driver = driverOf(o.device.driver);
@@ -252,7 +255,13 @@ class Soundcheck {
         }
       };
       return { say: `Kept ${names.length} note${names.length === 1 ? '' : 's'} of ${voice.label} as recordings, and the crate ${title}.`, write };
-    }).then((ok) => (ok && after(), ok));
+    }).then((ok) => {
+      if (ok) {
+        after();
+        this.kept = title;
+      }
+      return ok;
+    });
   }
 }
 

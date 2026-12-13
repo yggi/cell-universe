@@ -1,7 +1,9 @@
 <script lang="ts">
   // A soundcheck (decision 097): a device's voice chosen, a range of notes (or its pads), where it is heard as the setup
   // routes it (an interface's input and the track its route enters) or as chosen here; the notes played and measured
-  // one by one against the targets in Settings, the run said in words, and the notes kept as recordings and a crate.
+  // one by one against the targets in Settings, the run said in words, and the notes kept as recordings and a crate. As
+  // decision 158's probe is: its plan a `Fold` (a line of what will play, opened to change it), Play and Keep as `Steps`,
+  // and what it found a `Fold`, its verdict and its gist on its line, its notes' table inside.
   import { keyOf, keysOf, NOTE_DEFAULTS, noteName, planProblem, runMs, type SetupPage } from '../core';
   import { devices } from './devices.svelte';
   import { hrefOf, route } from './route.svelte';
@@ -10,7 +12,10 @@
   import { namedTracks, soundcheck, voices } from './soundcheck.svelte';
   import ViewHead from './ViewHead.svelte';
   import Says from './Says.svelte';
+  import Verdict from './Verdict.svelte';
+  import Fold from '../ui/Fold.svelte';
   import { dbWord } from '../ui/levels';
+  import Steps, { type Step } from '../ui/Steps.svelte';
 
   // the setup it runs in: the page open, if a setup, else what is plugged in now
   const setupPage = $derived.by(() => {
@@ -62,7 +67,59 @@
   let title = $state('');
   const keepTitle = $derived(title.trim() || (soundcheck.ran ? `${soundcheck.ran.voice.group} ${soundcheck.ran.voice.label}` : 'Sampled'));
 
+  const heard = $derived(soundcheck.results.filter((r) => r.measure.heard).length);
+  const planWords = $derived(
+    [
+      voice ? `${voice.group}: ${voice.label}` : '',
+      drums ? `its ${keys.length} pads` : `${lo} to ${hi}, every ${every}`,
+      `velocity ${velocity}`,
+      `held ${holdMs} ms, ring ${tailMs} ms`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
+  const notes = (n: number) => `${n} note${n === 1 ? '' : 's'}`;
+  const cannot = $derived(problem || (!at ? 'choose where it is heard' : !session.library ? 'no library is open' : ''));
+  const runSteps = $derived<Step[]>([
+    {
+      id: 'play',
+      label: 'Play',
+      says: soundcheck.results.length ? `${soundcheck.results.length} played, ${heard} heard` : `${notes(keys.length)}, measured one by one`,
+      state: soundcheck.results.length && !soundcheck.running ? 'done' : cannot ? 'later' : 'next',
+      why: cannot || undefined,
+    },
+    {
+      id: 'keep',
+      label: 'Keep',
+      says: soundcheck.kept ? `kept as ${soundcheck.kept}` : heard ? `${notes(heard)} as recordings and a crate` : 'the notes heard as recordings',
+      state: soundcheck.kept ? 'done' : heard && !soundcheck.running ? 'next' : 'later',
+      why: heard ? undefined : 'play them first',
+    },
+  ]);
+  function step(id: string) {
+    if (id === 'play') start();
+    else void soundcheck.keep(keepTitle);
+  }
+  // the plan folds once a run has results, and what it found opens
+  let planOpen = $state(!soundcheck.results.length);
+  let foundOpen = $state(true);
+  const verdict = $derived.by(() => {
+    const vs = soundcheck.results.flatMap((r) => r.findings.map((f) => f.verdict));
+    return soundcheck.running || !soundcheck.results.length ? undefined : vs.includes('warn') ? 'warn' : vs.includes('look') ? 'look' : 'clear';
+  });
+  const gist = $derived(
+    soundcheck.summary
+      ? [
+          soundcheck.summary.says[0]?.says ?? 'every note heard, in tune, over a quiet floor',
+          soundcheck.summary.says.length > 1 ? `${soundcheck.summary.says.length - 1} more` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : `${soundcheck.results.length} of ${soundcheck.at?.of ?? soundcheck.results.length} notes`,
+  );
+
   function start() {
+    planOpen = false;
     if (!voice || !at) return;
     const routed = at.name === hearing?.device.name && track === '';
     void soundcheck.run({
@@ -83,100 +140,120 @@
 {#if !list.length}
   <p class="soft">No device with voices is plugged in on MIDI: plug one in and add it on the Devices view.</p>
 {:else}
-  <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), start())}>
-    <label>
-      Voice
-      <select bind:value={voiceId} disabled={soundcheck.running}>
-        {#each list as v (v.id)}<option value={v.id}>{v.group}: {v.label}</option>{/each}
-      </select>
-    </label>
-    {#if drums}
-      <span class="soft">its {keys.length} pads, one by one</span>
-    {:else}
-      <label>From <input class="note" bind:value={lo} disabled={soundcheck.running} aria-invalid={keyOf(lo) === undefined} /></label>
-      <label>to <input class="note" bind:value={hi} disabled={soundcheck.running} aria-invalid={keyOf(hi) === undefined} /></label>
-      <label>every <input type="number" min="1" max="12" bind:value={every} disabled={soundcheck.running} /> semitones</label>
+  <div class="run">
+    <Fold title="Plan" label="Its plan" bind:open={planOpen}>
+      {#snippet facts()}{planWords}{/snippet}
+      {#snippet status()}<span class="soft small">
+          {#if problem}{problem}{:else}{seconds(runMs(plan))}{/if}{#if hearing}
+            · {hearing.says}{:else if voice}
+            · no route of the setup reaches an input from {voice.group}: choose where it is heard{/if}
+        </span>{/snippet}
+      <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), start())}>
+        <label>
+          Voice
+          <select bind:value={voiceId} disabled={soundcheck.running}>
+            {#each list as v (v.id)}<option value={v.id}>{v.group}: {v.label}</option>{/each}
+          </select>
+        </label>
+        {#if drums}
+          <span class="soft">its {keys.length} pads, one by one</span>
+        {:else}
+          <label>From <input class="note" bind:value={lo} disabled={soundcheck.running} aria-invalid={keyOf(lo) === undefined} /></label>
+          <label>to <input class="note" bind:value={hi} disabled={soundcheck.running} aria-invalid={keyOf(hi) === undefined} /></label>
+          <label>every <input type="number" min="1" max="12" bind:value={every} disabled={soundcheck.running} /> semitones</label>
+        {/if}
+        <label>Velocity <input type="number" min="1" max="127" bind:value={velocity} disabled={soundcheck.running} /></label>
+        <label>Held <input type="number" min="50" max="10000" step="50" bind:value={holdMs} disabled={soundcheck.running} /> ms</label>
+        <label>Ring <input type="number" min="0" max="10000" step="50" bind:value={tailMs} disabled={soundcheck.running} /> ms</label>
+      </form>
+      <div class="plan cell-ui-row">
+        <label>
+          Heard on
+          <select bind:value={inputName} disabled={soundcheck.running}>
+            <option value="">{hearing ? `as routed: ${hearing.device.title}` : 'choose an input'}</option>
+            {#each inputs as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
+          </select>
+        </label>
+        <label>
+          Track
+          <select bind:value={track} disabled={soundcheck.running}>
+            <option value="">{hearing?.jack && at?.name === hearing.device.name ? `as routed (${hearing.jack})` : 'the whole input'}</option>
+            <option value="*">the whole input</option>
+            {#each tracks as t (t.name)}<option value={t.name}>{t.name}</option>{/each}
+          </select>
+        </label>
+      </div>
+    </Fold>
+
+    <Steps label="Its steps" steps={runSteps} busy={soundcheck.running || session.busy} onstep={step}>
+      {#snippet end()}
+        {#if soundcheck.running}
+          <button type="button" onclick={() => soundcheck.stop()}>Stop</button>
+          {#if soundcheck.at}<span class="num">{noteName(soundcheck.at.key)} · {soundcheck.at.n} of {soundcheck.at.of}</span>{/if}
+        {:else if heard}
+          <label class="title">Kept as <input bind:value={title} placeholder={keepTitle} aria-label="The crate's title" /></label>
+          <span class="soft small">each note heard a recording, and a crate of them</span>
+        {:else}
+          <span class="soft small">Each note is measured against the targets in Settings; the notes heard can then be kept as recordings.</span>
+        {/if}
+      {/snippet}
+    </Steps>
+    {#if soundcheck.error}<p class="warn" role="alert">{soundcheck.error}</p>{/if}
+
+    {#if soundcheck.results.length}
+      <section class="found" aria-label="What it found">
+        <h2 class="label">{soundcheck.summary ? 'What it found' : 'What it hears, note by note'}</h2>
+        <Fold title={soundcheck.ran?.voice.label ?? 'The run'} sub="on {soundcheck.ran?.heard}" bind:open={foundOpen}>
+          {#snippet status()}{#if verdict}<Verdict {verdict} />{/if}{/snippet}
+          {#snippet facts()}{gist}{/snippet}
+          {#if soundcheck.summary}
+            {#if soundcheck.summary.says.length}
+              <Says lines={soundcheck.summary.says} />
+            {:else}
+              <p class="clear">Every note heard, in its window, in tune, over a quiet floor.</p>
+            {/if}
+          {/if}
+          <table>
+            <thead><tr><th>Note</th><th>Peak</th><th>Loudness</th><th>Cents</th><th>Silence</th><th>Hum</th><th>Found</th></tr></thead>
+            <tbody>
+              {#each soundcheck.results as r (r.key)}
+                <tr>
+                  <td>{noteName(r.key)}</td>
+                  <td class="num">{db(r.measure.peakDb)}</td>
+                  <td class="num">{db(r.measure.loudnessDb)}</td>
+                  <td class="num">{r.measure.cents === undefined ? '—' : `${r.measure.cents > 0 ? '+' : ''}${r.measure.cents.toFixed(0)}`}</td>
+                  <td class="num">{db(r.measure.floorDb)}</td>
+                  <td class="num">{r.measure.hum ? `${r.measure.hum.hz} Hz +${r.measure.hum.db.toFixed(0)}` : '—'}</td>
+                  <td>
+                    {#each r.findings as f, i (i)}<span class="finding {f.verdict}">{f.says}</span>{:else}<span class="soft">—</span>{/each}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </Fold>
+      </section>
     {/if}
-    <label>Velocity <input type="number" min="1" max="127" bind:value={velocity} disabled={soundcheck.running} /></label>
-    <label>Held <input type="number" min="50" max="10000" step="50" bind:value={holdMs} disabled={soundcheck.running} /> ms</label>
-    <label>Ring <input type="number" min="0" max="10000" step="50" bind:value={tailMs} disabled={soundcheck.running} /> ms</label>
-  </form>
-
-  <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), start())}>
-    <label>
-      Heard on
-      <select bind:value={inputName} disabled={soundcheck.running}>
-        <option value="">{hearing ? `as routed: ${hearing.device.title}` : 'choose an input'}</option>
-        {#each inputs as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
-      </select>
-    </label>
-    <label>
-      Track
-      <select bind:value={track} disabled={soundcheck.running}>
-        <option value="">{hearing?.jack && at?.name === hearing.device.name ? `as routed (${hearing.jack})` : 'the whole input'}</option>
-        <option value="*">the whole input</option>
-        {#each tracks as t (t.name)}<option value={t.name}>{t.name}</option>{/each}
-      </select>
-    </label>
-    {#if soundcheck.running}
-      <button type="button" onclick={() => soundcheck.stop()}>Stop</button>
-    {:else}
-      <button class="primary" disabled={!!problem || !at || !session.library}>Play {keys.length} note{keys.length === 1 ? '' : 's'}</button>
-    {/if}
-    <span class="soft small">
-      {#if problem}{problem}{:else}{seconds(runMs(plan))}{/if}
-      {#if hearing}· {hearing.says}{:else if voice}· no route of the setup reaches an input from {voice.group}: choose where it is heard{/if}
-    </span>
-  </form>
-{/if}
-
-{#if soundcheck.at}
-  <p class="num">{noteName(soundcheck.at.key)} · {soundcheck.at.n} of {soundcheck.at.of}</p>
-{/if}
-{#if soundcheck.error}<p class="warn" role="alert">{soundcheck.error}</p>{/if}
-
-{#if soundcheck.summary}
-  <h2 class="label">What it found</h2>
-  {#if soundcheck.summary.says.length}
-    <Says lines={soundcheck.summary.says} />
-  {:else}
-    <p class="clear">Every note heard, in its window, in tune, over a quiet floor.</p>
-  {/if}
-{/if}
-
-{#if soundcheck.results.length}
-  <h2 class="label">{soundcheck.ran?.voice.label} on {soundcheck.ran?.heard}</h2>
-  <table>
-    <thead><tr><th>Note</th><th>Peak</th><th>Loudness</th><th>Cents</th><th>Silence</th><th>Hum</th><th>Found</th></tr></thead>
-    <tbody>
-      {#each soundcheck.results as r (r.key)}
-        <tr>
-          <td>{noteName(r.key)}</td>
-          <td class="num">{db(r.measure.peakDb)}</td>
-          <td class="num">{db(r.measure.loudnessDb)}</td>
-          <td class="num">{r.measure.cents === undefined ? '—' : `${r.measure.cents > 0 ? '+' : ''}${r.measure.cents.toFixed(0)}`}</td>
-          <td class="num">{db(r.measure.floorDb)}</td>
-          <td class="num">{r.measure.hum ? `${r.measure.hum.hz} Hz +${r.measure.hum.db.toFixed(0)}` : '—'}</td>
-          <td>
-            {#each r.findings as f, i (i)}<span class="finding {f.verdict}">{f.says}</span>{/each}
-          </td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
-  {#if !soundcheck.running}
-    <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), void soundcheck.keep(keepTitle))}>
-      <input bind:value={title} placeholder={keepTitle} aria-label="The crate's title" />
-      <button disabled={session.busy || !session.library || !soundcheck.results.some((r) => r.measure.heard)}>Keep the notes heard</button>
-      <span class="soft small">each a recording, and a crate of them</span>
-    </form>
-  {/if}
+  </div>
 {/if}
 
 <style>
+  .run {
+    display: grid;
+    gap: var(--cell-ui-space-4);
+    margin-top: var(--cell-ui-space-3);
+  }
+  .found {
+    display: grid;
+    gap: var(--cell-ui-space-3);
+  }
   .plan {
-    --lay-gap: var(--cell-ui-space-4);
-    margin: 0.75rem 0;
+    --lay-gap: var(--cell-ui-space-3) var(--cell-ui-space-5);
+  }
+  .title {
+    display: flex;
+    gap: var(--cell-ui-space-3);
+    align-items: center;
   }
   .plan label {
     display: flex;
@@ -190,7 +267,7 @@
     width: 4rem;
   }
   h2 {
-    margin: 1.5rem 0 0.5rem;
+    margin: var(--cell-ui-space-3) 0 0;
   }
   .finding {
     display: block;
