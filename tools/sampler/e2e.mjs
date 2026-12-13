@@ -199,8 +199,11 @@ try {
   // paused, the buffer holds: no slice comes, the flow says so; let go, they come again
   await page.getByRole('button', { name: 'Pause the buffer' }).click();
   check(await until(() => page.locator('dialog .flow .held-word').isVisible(), 3000), 'Pause holds the buffer, the flow saying so');
+  // (the page says held at once; the worker gets the pause after the blocks already sent it, and a slice sounding then
+  // may still end and come: a second for it to, on a slow runner, before counting, then two held, cell-universe#266)
+  await page.waitForTimeout(1000);
   const pausedCount = await chips.count();
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(2000);
   check((await chips.count()) === pausedCount, `nothing comes while it is held (${pausedCount} slices)`);
   await page.getByRole('button', { name: 'Let the buffer run on' }).click();
   check(await until(() => chips.count().then((n) => n > pausedCount), 8000), 'let go, slices come again');
