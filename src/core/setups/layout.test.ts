@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { driverOf } from '../devices';
 import { COMPUTER, readEntry, type DevicePage, type LibraryPage } from '../format/library';
-import { COLUMN, GAP, HEAD, ROW, USB_ROW, columnOf, graphOf, heightOf, placesOf, sidesOf } from './index';
+import { GAP, HEAD, LABEL_ROOM, ROW, USB_ROW, columnsOf, graphOf, heightOf, placesOf, sidesOf, widthOf } from './index';
 
 const device = (name: string, driver: string, extra = ''): DevicePage =>
   (readEntry(`devices/${name}`, `---\nkind: device\ntitle: ${name}\ndriver: ${driver}\n${extra}---\n`) as { page: LibraryPage }).page as DevicePage;
@@ -27,16 +27,40 @@ describe("a setup's graph (decisions 051 and 053, cell-universe#80)", () => {
     expect(heightOf(node(COMPUTER))).toBe(HEAD + 3 * ROW);
   });
 
-  it('stands what only plays at the left and below, the audio interfaces in the middle, the computer once at the right', () => {
+  it('stands the devices a column before the computer, its column after theirs, each column centred', () => {
     expect(nodes.map((n) => n.id)).toEqual([COMPUTER, 'devices/ct', 'devices/ep']);
-    expect([COMPUTER, 'devices/ct', 'devices/ep'].map((n) => columnOf(n, wires))).toEqual([2, 0, 1]);
+    // no route between two devices: both next to the computer
+    expect(Object.fromEntries(columnsOf(nodes, wires))).toEqual({ [COMPUTER]: 1, 'devices/ct': 0, 'devices/ep': 0 });
     const at = placesOf(nodes, wires);
     const h = (id: string) => heightOf(node(id));
-    expect(at.get(COMPUTER)).toEqual({ x: 2 * COLUMN, y: Math.round(-h(COMPUTER) / 2) });
-    expect(at.get('devices/ep')).toEqual({ x: COLUMN, y: Math.round(-h('devices/ep') / 2) });
-    // below the interfaces' column, so its wires to the computer pass them by
-    expect(at.get('devices/ct')!.y).toBe(Math.round(h('devices/ep') / 2 + GAP));
+    expect(at.get(COMPUTER)).toEqual({ x: at.get(COMPUTER)!.x, y: Math.round(-h(COMPUTER) / 2) });
+    expect(at.get(COMPUTER)!.x).toBeGreaterThanOrEqual(widthOf(node('devices/ct')) + LABEL_ROOM);
+    const tall = h('devices/ct') + h('devices/ep') + GAP;
+    expect([at.get('devices/ct')!.y, at.get('devices/ep')!.y].sort((a, b) => a - b)).toEqual([
+      Math.round(-tall / 2),
+      Math.round(-tall / 2 + h(at.get('devices/ct')!.y < at.get('devices/ep')!.y ? 'devices/ct' : 'devices/ep') + GAP),
+    ]);
     expect(at.size).toBe(3);
+  });
+
+  it('stands a device after those whose audio it takes, MIDI back to them no loop', () => {
+    const chain = graphOf(
+      {
+        devices: ['devices/ct', 'devices/ep', 'devices/card'],
+        routes: [
+          { from: 'devices/ct', to: 'devices/ep', signal: 'audio' },
+          { from: 'devices/ep', to: 'devices/card', signal: 'audio' },
+          { from: 'devices/ep', to: 'devices/ct', signal: 'midi' },
+        ],
+      },
+      (n) => pages.get(n),
+      driverOf,
+    );
+    expect(Object.fromEntries(columnsOf(chain.nodes, chain.wires))).toEqual({ [COMPUTER]: 2, 'devices/ct': 0, 'devices/ep': 1 });
+    const at = placesOf(chain.nodes, chain.wires);
+    expect(at.get('devices/ct')!.x).toBe(0);
+    expect(at.get('devices/ep')!.x).toBeGreaterThan(widthOf(node('devices/ct')));
+    expect(at.get(COMPUTER)!.x).toBeGreaterThan(at.get('devices/ep')!.x + widthOf(node('devices/ep')));
   });
 
   it('keeps a place the person kept', () => {

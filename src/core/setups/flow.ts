@@ -42,14 +42,16 @@ export function usbStreams(node: Node | undefined, wires: readonly Wire[], clock
   return out;
 }
 
-/** A USB cable's streams in a line, as its label reads left to right (the device, then the computer): `MIDI ⇄ · audio 6 → · 2 ← · clock`. */
+/** A USB cable's streams in a line, as its label reads left to right (the device, then the computer): `MIDI ⇄ · audio 6→ 2← · clock`. */
 export function usbWords(streams: readonly UsbStream[]): string {
   const words: string[] = [];
   const midi = streams.filter((s) => s.signal === 'midi');
   if (midi.length === 2) words.push('MIDI ⇄');
   else if (midi.length === 1) words.push(`MIDI ${midi[0]!.toComputer ? '→' : '←'}`);
   const audio = streams.filter((s) => s.signal === 'audio');
-  audio.forEach((s, i) => words.push(`${i ? '' : 'audio '}${s.channels ? `${s.channels} ` : ''}${s.toComputer ? '→' : '←'}`));
+  const counted = audio.some((s) => s.channels);
+  if (audio.length === 2 && !counted) words.push('audio ⇄');
+  else if (audio.length) words.push(`audio ${audio.map((s) => `${s.channels ?? ''}${s.toComputer ? '→' : '←'}`).join(' ')}`);
   if (streams.some((s) => s.signal === 'clock')) words.push('clock');
   return words.join(' · ');
 }
@@ -131,6 +133,7 @@ export function settingLines(
   setup: Pick<SetupPage, 'loads' | 'controls'>,
   title: (page: string) => string,
   partTitle: (part: string) => string = (p) => p,
+  drawn: (node: string) => boolean = () => false,
 ): SettingLine[] {
   const out: SettingLine[] = [];
   const loads = (setup.loads ?? []).filter((l) => l.device === node.id);
@@ -143,6 +146,8 @@ export function settingLines(
   for (const j of node.jacks)
     if (j.modes.length > 1 && node.modes[j.id] && node.modes[j.id] !== j.modes[0]!.id) out.push({ kind: 'mode', words: `${j.label} as ${modeOf(j, node.modes[j.id]).label}` });
   for (const c of setup.controls ?? []) {
+    // bound between two nodes, the controller's line says it and a dotted wire leads to the instrument
+    if (c.to === node.id && drawn(c.from)) continue;
     if (c.from === node.id) out.push({ kind: 'control', words: `CC ${c.cc} ch ${c.channel} → ${title(c.to)}${c.voice ? ` ${c.voice}` : ''} ${c.knob}` });
     else if (c.to === node.id) out.push({ kind: 'control', words: `${c.voice ? `${c.voice} ` : ''}${c.knob} ← CC ${c.cc}, ${title(c.from)}` });
   }

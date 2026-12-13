@@ -46,7 +46,7 @@
   /** The width of a node, and of its lane between its two sides where something passes inside it. */
   const WIDTH = NODE_WIDTH;
   const WIDE = NODE_WIDE;
-  const LANE = { from: 116, to: WIDE - 116 };
+  const LANE = { from: 108, to: WIDE - 108 };
   // where a stream's row stands: its side and its height; a USB stream at the USB row
   const rowAt = (key: string): { x: number; y: number } | undefined => {
     const k = data.usbKeys?.includes(key) ? 'usb' : key;
@@ -363,7 +363,7 @@
     text-align: right;
   }
   .row.narrow {
-    max-width: 100px;
+    max-width: 94px;
   }
   .node :global(.svelte-flow__handle) {
     width: 9px;

@@ -10,7 +10,7 @@
   // sound pass on it, dim while idle; what passes inside a device drawn in its node; under each device the settings the
   // setup gives it and what its parts hold now, under the computer its patch; the controls bound as dotted wires; the
   // soundcheck run last on the wire it measured; the devices plugged in and left out faint, with an Add.
-  import { SvelteFlow, Controls, Panel, type Edge, type Node as FlowNode, type Connection } from '@xyflow/svelte';
+  import { SvelteFlow, Controls, type Edge, type Node as FlowNode, type Connection } from '@xyflow/svelte';
   import type { Snippet } from 'svelte';
   import '@xyflow/svelte/dist/style.css';
   import { untrack } from 'svelte';
@@ -28,6 +28,12 @@
     SIGNAL_NAMES,
     USB_ROW,
     heightOf,
+    HEAD,
+    ROW,
+    routeWires,
+    widthOf,
+    type Box,
+    type WireEnds,
     NODE_WIDE,
     NODE_WIDTH,
     placesOf,
@@ -168,7 +174,7 @@
       return { lines: [...f.shown], more: f.more, ...(page ? { href: tierHref(page, 'routes') } : {}), title: 'Its patch: what this computer passes on, and on which channel' };
     }
     const holds = holdsOf(n).map((h) => ({ kind: 'holds', words: `now ${h.label} ${h.words}`, edited: h.edited }));
-    const given = page ? settingLines(n, page, title) : [];
+    const given = page ? settingLines(n, page, title, undefined, (id) => graphNodes.some((x) => x.id === id)) : [];
     const f = foldSettings([...holds, ...given]);
     if (!f.shown.length) return undefined;
     return {
@@ -197,6 +203,10 @@
   // the nodes, placed by column or where they were kept; a node moved keeps its place for as long as the graph is open
   let nodes = $state.raw<FlowNode[]>([]);
   let moved = $state(false);
+  // where the nodes are laid out, as columns place them: the graph is fitted again when it changes
+  let laid = $state('');
+  // the nodes dragged since the places were last kept or forgotten: only they keep where they stand as the setup changes
+  const dragged = new Set<string>();
   let keptAt = '';
   $effect(() => {
     const at = placesOf(graphNodes, wires, kept, (id) => {
@@ -208,13 +218,15 @@
     const now = JSON.stringify(kept);
     const fresh = now !== keptAt;
     keptAt = now;
-    if (fresh) moved = false;
+    if (fresh) {
+      moved = false;
+      dragged.clear();
+    }
+    laid = JSON.stringify([...at].map(([id, p]) => [id, p.x, p.y, settingsOf(graphNodes.find((n) => n.id === id)!)?.lines.length ?? 0]));
     const was = new Map(
-      fresh
-        ? []
-        : untrack(() => nodes)
-            .filter((n) => n.type === 'device')
-            .map((n) => [n.id, n.position]),
+      untrack(() => nodes)
+        .filter((n) => n.type === 'device' && dragged.has(n.id))
+        .map((n) => [n.id, n.position]),
     );
     const devicesDrawn: FlowNode[] = graphNodes.map((n) => {
       const { left, right } = sidesOf(n);
@@ -223,6 +235,9 @@
       return {
         id: n.id,
         type: 'device',
+        // its size known before it is measured, so the graph is fitted to it at once
+        width: widthOf(n),
+        height: heightOf(n),
         position: was.get(n.id) ?? at.get(n.id)!,
         data: {
           title: n.title,
@@ -260,7 +275,19 @@
     const under = graphNodes.flatMap((n): FlowNode[] => {
       const s = settingsOf(n);
       if (!s) return [];
-      return [{ id: `${n.id}::settings`, type: 'settings', parentId: n.id, position: { x: 0, y: heightOf(n) + UNDER_GAP }, draggable: false, selectable: false, data: s }];
+      return [
+        {
+          id: `${n.id}::settings`,
+          type: 'settings',
+          parentId: n.id,
+          position: { x: 0, y: heightOf(n) + UNDER_GAP },
+          width: s.width ?? NODE_WIDTH,
+          height: underHeight(s),
+          draggable: false,
+          selectable: false,
+          data: s,
+        },
+      ];
     });
     nodes = [...devicesDrawn, ...under];
   });
@@ -277,7 +304,7 @@
   const lit = $derived(litWires(wires, traffic.now, passedOf, (input) => sounds(levels.get(input))));
   // the soundcheck run last, on the wire it measured (decision 097)
   const measured = $derived(soundchecked({ nodes: graphNodes, wires }));
-  const edges = $derived.by<Edge[]>(() => {
+  const plainEdges = $derived.by<Edge[]>(() => {
     const out: Edge[] = [];
     const usb = new Map<string, Wire[]>();
     for (const w of wires) if (w.via === 'usb') usb.set(w.cable, [...(usb.get(w.cable) ?? []), w]);
@@ -350,7 +377,7 @@
     for (const c of page?.controls ?? []) {
       if (!graphNodes.some((n) => n.id === c.from) || !graphNodes.some((n) => n.id === c.to) || c.from === c.to) continue;
       const key = `${c.from}>${c.to}`;
-      bound.set(key, [...(bound.get(key) ?? []), `CC ${c.cc} → ${c.voice ? `${c.voice} ` : ''}${c.knob}`]);
+      bound.set(key, [...(bound.get(key) ?? []), `CC ${c.cc}`, `${c.voice ? `${c.voice} ` : ''}${c.knob}`]);
     }
     for (const [key, said] of bound) {
       const [from, to] = key.split('>') as [string, string];
@@ -362,11 +389,12 @@
         targetHandle: null,
         type: 'wire',
         selectable: false,
-        ariaLabel: `${title(from)}'s controls bound to ${title(to)}: ${said.join('; ')}`,
+        ariaLabel: `${title(from)}'s controls bound to ${title(to)}: ${said.flatMap((x, i) => (i % 2 ? [] : [`${x} turns ${said[i + 1]}`])).join('; ')}`,
         data: {
           state: 'unverified',
           signal: 'control',
-          label: said.length > 2 ? `${said.slice(0, 2).join(', ')} +${said.length - 2}` : said.join(', '),
+          // its CCs on the wire, what each turns in the controller's settings
+          label: said.filter((_, i) => i % 2 === 0).join(' · '),
           control: true,
           flowing: false,
           selected: false,
@@ -378,6 +406,40 @@
       });
     }
     return out;
+  });
+  // each wire's path (cell-universe#282): runs and right angles in lanes between the columns, never behind a node, from
+  // where its nodes stand now, so it follows a node dragged
+  const top = (i: number) => HEAD + ROW * i + ROW / 2;
+  let hovered = $state<string | null>(null);
+  const edges = $derived.by<Edge[]>(() => {
+    const placed = new Map(nodes.filter((n) => n.type === 'device').map((n) => [n.id, n.position]));
+    const boxes: Box[] = [];
+    const sides = new Map<string, { left: string[]; right: string[]; w: number }>();
+    for (const n of graphNodes) {
+      const at = placed.get(n.id);
+      if (!at) continue;
+      const w = widthOf(n);
+      const under = settingsOf(n);
+      boxes.push({ id: n.id, x: at.x, y: at.y, w, h: heightOf(n) + (under ? UNDER_GAP + underHeight(under) : 0) });
+      const { left, right } = sidesOf(n);
+      sides.set(n.id, { left: left.map((r) => r.key), right: right.map((r) => r.key), w });
+    }
+    const end = (node: string, handle: string | null | undefined, side: 'left' | 'right') => {
+      const at = placed.get(node);
+      const s = sides.get(node);
+      if (!at || !s) return undefined;
+      const i = handle ? s[side].indexOf(handle) : -1;
+      return { x: at.x + (side === 'right' ? s.w : 0), y: at.y + (i >= 0 ? top(i) : HEAD / 2) };
+    };
+    const ends: WireEnds[] = [];
+    for (const e of plainEdges) {
+      const a = end(e.source, e.sourceHandle, 'right');
+      const b = end(e.target, e.targetHandle, 'left');
+      if (a && b) ends.push({ id: e.id, from: e.source, to: e.target, sx: a.x, sy: a.y, tx: b.x, ty: b.y });
+    }
+    const paths = routeWires(boxes, ends);
+    // a node pointed at: its wires lit as kin, so each can be followed to its other end
+    return plainEdges.map((e) => ({ ...e, data: { ...e.data, points: paths.get(e.id), kin: !!hovered && (e.source === hovered || e.target === hovered) } }));
   });
   /** The wire an edge chosen stands for: the wire, or a USB cable's first. */
   const wireOf = (edge: string) => wires.find((w) => w.key === edge) ?? wires.find((w) => w.cable === edge);
@@ -399,7 +461,17 @@
   const STATES: WireState[] = ['verified', 'failed', 'unverified', 'absent'];
 </script>
 
-<div class="graph" class:tall data-zoomable role="figure" aria-label="The setup as a graph: its devices and the wires between them">
+<!-- the clock's run and the places kept above the canvas, never over a node -->
+{#if run || (onkeep && (moved || kept.length))}
+  <div class="bar">
+    {#if run}{@render run()}{/if}
+    {#if onkeep && (moved || kept.length)}<span class="places">
+        {#if moved}<button class="ghost" onclick={keep}>Keep these places</button>{/if}
+        {#if kept.length}<button class="ghost" onclick={() => onkeep(undefined)}>Back to columns</button>{/if}
+      </span>{/if}
+  </div>
+{/if}
+<div class="graph" class:tall class:tracing={!!hovered} data-zoomable role="figure" aria-label="The setup as a graph: its devices and the wires between them">
   <svg class="defs" aria-hidden="true" width="0" height="0">
     <defs>
       {#each STATES as s (s)}
@@ -415,7 +487,7 @@
     {nodeTypes}
     {edgeTypes}
     fitView
-    fitViewOptions={{ padding: 0.2, maxZoom: 1.1 }}
+    fitViewOptions={{ padding: 56, maxZoom: 1.1 }}
     minZoom={0.3}
     maxZoom={2}
     nodesConnectable={!!onconnect}
@@ -424,22 +496,20 @@
     preventScrolling={false}
     onconnect={connect}
     isValidConnection={valid}
-    onnodedragstop={() => (moved = true)}
+    onnodedragstop={({ nodes: those }) => {
+      for (const n of those) dragged.add(n.id);
+      moved = true;
+    }}
     onedgeclick={({ edge }) => {
       const w = wireOf(edge.id);
       onselect(!w || selected === w.key ? null : w.key);
     }}
     onpaneclick={() => onselect(null)}
+    onnodepointerenter={({ node }) => (hovered = node.type === 'device' ? node.id : (node.parentId ?? null))}
+    onnodepointerleave={() => (hovered = null)}
   >
     <Controls showLock={false} position="top-right" />
-    <Refit count={graphNodes.length} />
-    {#if onkeep && (moved || kept.length)}
-      <Panel position="top-left" class="places">
-        {#if moved}<button class="ghost" onclick={keep}>Keep these places</button>{/if}
-        {#if kept.length}<button class="ghost" onclick={() => onkeep(undefined)}>Back to columns</button>{/if}
-      </Panel>
-    {/if}
-    {#if run}<Panel position="bottom-left" class="run">{@render run()}</Panel>{/if}
+    <Refit count={nodes.length} {laid} />
   </SvelteFlow>
 </div>
 
@@ -464,11 +534,32 @@
     --xy-controls-box-shadow: none;
     --xy-attribution-background-color: transparent;
   }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.4rem;
+  }
+  .places {
+    margin-left: auto;
+    display: flex;
+    gap: 0.4rem;
+  }
   .graph.tall {
-    height: clamp(460px, calc(100dvh - 15rem), 1400px);
+    height: clamp(460px, calc(100dvh - 17rem), 1400px);
   }
   .defs {
     position: absolute;
+  }
+  /* tracing: a node pointed at, or a wire, and every other wire steps back */
+  .graph.tracing :global(g.wire:not(.kin)),
+  .graph :global(.svelte-flow__edges:has(g.wire:hover) g.wire:not(:hover)) {
+    opacity: 0.25;
+  }
+  .graph :global(g.wire:hover .svelte-flow__edge-path) {
+    stroke: var(--accent);
+    filter: drop-shadow(0 0 3px var(--accent));
   }
   marker path {
     fill: var(--soft);

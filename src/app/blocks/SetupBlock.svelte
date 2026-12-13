@@ -306,7 +306,7 @@
         roles={clockRoles(setup.clock, clock, isApp ? (clocks.run?.bpm ?? clocks.leading()?.bpm) : undefined)}
         beat={isApp ? beatMs : undefined}
         {proposed}
-        run={setup.clock ? clockRun : undefined}
+        run={setup.clock && (isApp || part !== 'overview') ? clockRun : undefined}
         {page}
         {outside}
         onadd={page ? (d) => setups.patchChanged(page, { devices: [...page.devices, d] }) : undefined}
@@ -539,7 +539,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cell-ui-space-3);
-    padding: var(--cell-ui-space-2) var(--cell-ui-space-3);
+    padding: var(--cell-ui-space-1) var(--cell-ui-space-3);
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--panel);

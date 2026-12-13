@@ -106,8 +106,8 @@ try {
   check(problems === 0, 'the Circuit Tracks follows over USB with its Clock Rx as it leaves the factory, nothing in the way');
   await page.locator('.svelte-flow .role.follows').first().waitFor({ timeout: 5000 });
   check((await page.locator('.svelte-flow .role.leads').count()) === 1, 'the graph says who leads and who follows');
-  // the run over the graph's foot (decision 109): where the clock is, its tempo, Start and Stop
-  const run = page.locator('.svelte-flow').getByRole('group', { name: "The clock's run" });
+  // the run over the graph, in the bar above it (decision 109, cell-universe#282): where the clock is, its tempo, Start and Stop
+  const run = page.locator('.bar').getByRole('group', { name: "The clock's run" });
   await run.waitFor({ timeout: 5000 });
   check((await run.innerText()).includes('this computer') && (await run.innerText()).includes('1.1.1'), `the graph's run says who leads and where: ${await run.innerText()}`);
   await run.getByRole('button', { name: 'Start', exact: true }).click();

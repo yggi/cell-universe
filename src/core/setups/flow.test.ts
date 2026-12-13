@@ -21,7 +21,7 @@ describe("a setup's Flow view (cell-universe#282)", () => {
   it('names what a USB cable carries, from its jacks: MIDI both ways, audio by channels each way, the clock where it goes', () => {
     expect(usbWords(usbStreams(node('devices/ct'), usbOf('devices/ct'), false))).toBe('MIDI ⇄');
     expect(usbWords(usbStreams(node('devices/ct'), usbOf('devices/ct'), true))).toBe('MIDI ⇄ · clock');
-    expect(usbWords(usbStreams(node('devices/l6'), usbOf('devices/l6'), false))).toMatch(/^MIDI ⇄ · audio 14 → · \d+ ←$/);
+    expect(usbWords(usbStreams(node('devices/l6'), usbOf('devices/l6'), false))).toMatch(/^MIDI ⇄ · audio 14→ \d+←$/);
   });
 
   it("draws what passes inside a device as its driver says: the Circuit Tracks' mix, its MIDI Thru only in its Thru mode", () => {
