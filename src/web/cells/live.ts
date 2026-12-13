@@ -29,6 +29,8 @@ export interface LivePiece {
   load(text: string): Promise<LiveMoved>;
   /** A played `free()` of the piece, by its place among them, held at `value` from now (cells' decision 127): no compile. */
   set(free: number, value: number): Promise<LiveMoved>;
+  /** The pages its `from` lines may name and the recordings its voices play, given anew before a load that takes another instrument. */
+  give(pages: readonly { readonly name: string; readonly text: string }[], sounds: Readonly<Record<string, Uint8Array>>): void;
   /** A key pressed into a voice of the piece (cells' decision 129), from now: its key from C4, its velocity 0 to 1. */
   press(voice: string, key: number | undefined, velocity: number): Promise<LiveMoved>;
   /** A key let go, from now. */
@@ -119,6 +121,10 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
       const asked = playing();
       const m = await shell.set(free, value);
       return moved(asked, m.ok, m.frame);
+    },
+    give(pages, sounds) {
+      tell({ type: 'universe:pages', pages });
+      tell({ type: 'universe:sounds', sounds });
     },
     async press(voice, key, velocity) {
       const asked = playing();

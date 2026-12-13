@@ -573,6 +573,55 @@ try {
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
+  step(
+    'Zelluläre Aktivität live from its text with its lead on the browser’s synth from its MIDI beside it, its bass put on another instrument of cells and its arpeggio muted as it plays, never from the top (#272)',
+  );
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/pieces/zellulaere-aktivitaet`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    await voiceOf(perform, 2)
+      .waitFor({ timeout: 15000 })
+      .catch(() => fail.push('Zelluläre Aktivität has no Perform'));
+    await chooseIn(perform, voiceOf(perform, 2), 'Synth');
+    const before = await page.evaluate(() => window.__live);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('Zelluläre Aktivität with a part on the synth not played live'));
+    const how = await page
+      .locator('[data-from-text]')
+      .first()
+      .getAttribute('data-from-text', { timeout: 5000 })
+      .catch(() => null);
+    if (how !== 'yes')
+      fail.push(
+        `Zelluläre Aktivität with a part on the synth plays from its notes: ${await page
+          .locator('[data-from-text]')
+          .first()
+          .innerText()
+          .catch(() => '')}`,
+      );
+    const at = async () => {
+      const [, m, sec] =
+        (
+          await page
+            .locator('header.bar .readhead .num')
+            .first()
+            .innerText()
+            .catch(() => '')
+        ).match(/(\d+):(\d+)/) ?? [];
+      return Number(m) * 60 + Number(sec);
+    };
+    await page.waitForTimeout(3000);
+    await chooseIn(perform, voiceOf(perform, 0), 'cells’ synthbass');
+    await page.waitForTimeout(2000);
+    await perform.locator('.part input[type=checkbox]').nth(1).uncheck();
+    await page.waitForTimeout(2000);
+    const heard = await at();
+    if (!(heard >= 5)) fail.push(`Zelluläre Aktivität played again from the top as its voices changed: its readhead at ${heard} s`);
+    const on = await chosenOn(perform);
+    if (on[0] !== 'cells’ synthbass') fail.push(`Zelluläre Aktivität's bass went to ${on[0]}`);
+    await perform.getByRole('button', { name: 'Stop', exact: true }).click();
+  }
+
   step('one of cells’ pieces performed on the instruments it takes: a knob turned, kept, rendered whole to a recording (decisions 105, 140)');
   {
     await page.goto(`http://localhost:${port}/#/processors/processors/seed/zellulaere-aktivitaet-performed`);
