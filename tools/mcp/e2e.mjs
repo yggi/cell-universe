@@ -9,6 +9,7 @@
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { watcher } from '../watch.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -58,9 +59,10 @@ check((await toolNames()).join() === 'cell_universe_status', 'before a tab links
 const port = 5300 + Math.floor(Math.random() * 500);
 const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
 await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
-const browser = await chromium.launch();
+const watched = watcher();
+const browser = watched.browser(await chromium.launch(watched.launch()));
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+  const page = watched.page(await browser.newPage({ viewport: { width: 1280, height: 1000 } }));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   await page.goto(`http://localhost:${port}/#/settings/agent`);
   await page.getByText('Everything is at its default').waitFor({ timeout: 30000 });
@@ -229,6 +231,7 @@ try {
   const status = await call('cell_universe_status');
   check(status.content[0].text.includes(`code ${code}`), 'and the status says how to link again');
 } finally {
+  watched.closing();
   await browser.close();
   bridge.kill();
   process.kill(-vite.pid);

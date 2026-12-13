@@ -9,6 +9,7 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { watcher } from '../watch.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -18,10 +19,11 @@ const step = (what) => console.log(`… ${what}`);
 const port = 5300 + Math.floor(Math.random() * 500);
 const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
 await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
-const browser = await chromium.launch();
+const watched = watcher();
+const browser = watched.browser(await chromium.launch(watched.launch()));
 const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }));
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = watched.page(await browser.newPage({ viewport: { width: 1440, height: 1000 } }));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   await page.addInitScript(() => {
     window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Studio', { create: true });
@@ -131,6 +133,7 @@ try {
 } catch (e) {
   fail.push(String(e));
 } finally {
+  watched.closing();
   await browser.close();
   process.kill(-vite.pid);
 }

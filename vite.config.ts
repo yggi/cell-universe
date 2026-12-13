@@ -49,9 +49,10 @@ export default defineConfig(({ mode }) => {
     base: './',
     plugins: [svelte(), versionFile(b)],
     define: { __BUILD__: JSON.stringify(b), __BUILD_ID__: JSON.stringify(buildId(b)) },
-    // cells is imported only by its worker, and pdf.js only when a PDF opens, so both are found late by Vite's scan: named here,
-    // so a cold dev server doesn't reload the page the first time either loads (decision 039).
-    optimizeDeps: { include: ['@yggi/cells', '@yggi/cells/library', '@yggi/cells/repository', 'pdfjs-dist'] },
+    // cells is imported only by its workers (the cells worker's, the live player's), and pdf.js only when a PDF opens, so both
+    // are found late by Vite's scan: named here, so a cold dev server doesn't reload the page the first time either loads
+    // (decision 039; the live player's left out, a cold run's tab reloaded under it, cell-universe#266).
+    optimizeDeps: { include: ['@yggi/cells', '@yggi/cells/library', '@yggi/cells/repository', '@yggi/cells/web', '@yggi/cells/web/worker', 'pdfjs-dist'] },
     // one worker reused across files (the tests hold no state between files, checked with their files shuffled): half the time
     test: { include: ['src/**/*.test.ts', 'tools/**/*.test.ts'], isolate: false },
   };
