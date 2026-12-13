@@ -21,7 +21,12 @@ const IDS = [
   'ins-ct',
   'ins-ct-unloaded',
   'ins-cells',
+  'devices-lines',
+  'devices-cards',
+  'probe-plan',
+  'probe-found',
 ];
+const ONLY = process.env.IDS?.split(',');
 const OUT = process.env.OUT ?? 'docs/decisions/130';
 mkdirSync(OUT, { recursive: true });
 const port = 5300 + Math.floor(Math.random() * 500);
@@ -30,10 +35,10 @@ await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes(
 const browser = await chromium.launch();
 const fail = [];
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: Number(process.env.WIDTH ?? 1440), height: 900 } });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  for (const id of IDS) {
+  for (const id of ONLY ?? IDS) {
     await page.goto(`http://localhost:${port}/tools/mockups/#${id}`);
     await page.locator(`[data-mock="${id}"]`).waitFor({ timeout: 30000 });
     await page.waitForTimeout(600);
