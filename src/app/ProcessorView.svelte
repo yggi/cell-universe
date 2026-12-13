@@ -2,8 +2,8 @@
   // An event processor's page (decision 049): its engine and its parameters as the page sets them over the engine's
   // defaults; a score of the library run through it, the result drawn and played as a score is; saved as a score of its
   // own, its `source` the processor. One written in cells (decision 059) runs its block in cells' worker, and an engine's
-  // page the piece its parameters write (decision 066). One over the keys held (`&held`, decision 133) runs over no score:
-  // it is played by hand, an instrument of cells chosen and its keys pressed through it.
+  // page the piece its parameters write (decision 066). One over the keys held (`&held`, decision 133) is played by hand,
+  // an instrument of cells chosen and its keys pressed through it, and runs over a score too, its harmony as `&held` (#272).
   import { eventEngineOf, linkTo, madeScorePages, parametersOf, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
   import { sha256 } from '../web/codec';
   import { processorInput } from '../core/cells/events';
@@ -56,7 +56,6 @@
 
   $effect(() => {
     const name = input;
-    if (inCells && read?.for === page.name && read.over === 'keys') return;
     const p = page;
     let gone = false;
     problem = '';
@@ -103,7 +102,7 @@
     {#if keys}
       <p class="soft">
         Written in cells over the keys held, <code>&amp;held</code>: an instrument of cells played by hand plays through it, its keys passed on as it passes them. Cross it between
-        a keyboard and an instrument in a setup's patch, or play it here on one of yours.
+        a keyboard and an instrument in a setup's patch, or play it here on one of yours. Over a score, the score's chords are the keys held.
       </p>
       {#if !read?.fragment}<p class="warn">Its piece takes no fragment to pass the keys through: its first <code>from</code> names one.</p>{/if}
       {#if pitched.length && read?.fragment}
@@ -129,17 +128,17 @@
         </tbody>
       </table>
     {/if}
-    {#if !keys}<div class="controls">
-        <label>
-          Over <select value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>
-            {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
-          </select>
-        </label>
-        <button type="button" disabled={!result || !!session.busy} onclick={save}><Icon name="plus" />Save as a score</button>
-      </div>{/if}
-    {#if !keys && !inputs.length}<p class="soft">No score to run it over: import a MIDI file, or add the seed (in the palette, Ctrl K).</p>{/if}
-    {#if problem && !keys}<p class="warn">{problem}</p>{/if}
-    {#if result && !keys}
+    <div class="controls">
+      <label>
+        Over <select value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>
+          {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
+        </select>
+      </label>
+      <button type="button" disabled={!result || !!session.busy} onclick={save}><Icon name="plus" />Save as a score</button>
+    </div>
+    {#if !inputs.length}<p class="soft">No score to run it over: import a MIDI file, or add the seed (in the palette, Ctrl K).</p>{/if}
+    {#if problem}<p class="warn">{problem}</p>{/if}
+    {#if result}
       {#key result.for}<ScoreView
           bytes={result.bytes}
           title={`${page.title}, over ${pageNamed(result.for.slice(page.name.length + 1))?.title ?? 'a score'}`}

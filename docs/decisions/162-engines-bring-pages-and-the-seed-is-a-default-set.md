@@ -29,7 +29,7 @@ A score of cells played from its text (decision 154) only when every part was on
 
 ## Next, in order
 
-1. One contract for processors, `&held`: a processor over a score reads its harmony as `&held`, so every processor plays over a score, on the keys and in a chain (amends 059 and 133).
+1. One contract for processors, `&held` (amends 059 and 133). Its first half is built: a processor over the keys held runs over a score too, the score's harmony its `&held` as cells' import names it, its own stand-in `&held` and `&bar` giving way (`processorPiece`), and its page offers Over and Save as a score. Left: a processor over `&in` played on the keys and in a chain, which today pass the keys through a page's first fragment, not its piece.
 2. A processor on one part of a performance (a voicing's `through`): a format change, asked first.
 
 ## Why
