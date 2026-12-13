@@ -50,6 +50,7 @@ try {
   expect(usb.filter((t) => /^CHECKED/i.test(t) && /MIDI/.test(t)).length === 2, `both MIDI wires checked by the probe: ${usb.join(' | ')}`);
   // the Scarlett is the computer's own interface (cell-universe#80): no USB wires of its own, its jacks the computer's
   expect(!usb.some((t) => /Scarlett/.test(t)), `no USB wires for the Scarlett: ${usb.join(' | ')}`);
+  await page.locator('.svelte-flow__node[data-id="computer"] .row').first().waitFor({ timeout: 10000 });
   const ports = await page.locator('.svelte-flow__node[data-id="computer"] .row').allInnerTexts();
   expect(ports.includes('Scarlett 2i2 USB inputs') && ports.includes('USB'), `the Scarlett's inputs among the computer's rows: ${ports.join(' | ')}`);
   await shot(page, '1-current');
@@ -135,7 +136,7 @@ try {
   expect(notes >= 1, `Drum 1 played on channel 10: ${notes} notes`);
   await shot(page, '2-checked');
 
-  step('the graph: two nodes, the computer once, a USB cable one line, the route solid with its signal moving');
+  step('the graph: two nodes, the computer once, a USB cable one line, the route solid and still while nothing passes (cell-universe#282)');
   await page.evaluate(() => (location.hash = '#/setups/setups/studio'));
   await page.locator('.svelte-flow__node').first().waitFor({ timeout: 10000 });
   await page.waitForTimeout(400);
@@ -145,7 +146,10 @@ try {
   const drawn = () => page.locator('g.wire').count();
   expect((await drawn()) === 2, `a line for the USB cable and one for the route: ${await drawn()} drawn`);
   const cable = page.locator(`g.wire[data-wire="${CABLE}"]`);
-  expect(await cable.evaluate((g) => g.classList.contains('verified') && !!g.querySelector('animateMotion')), 'the route drawn verified, its signal moving');
+  expect(
+    await cable.evaluate((g) => g.classList.contains('verified') && !g.classList.contains('lit') && !g.querySelector('animateMotion')),
+    'the route drawn verified, dim while idle',
+  );
 
   step("the graph's jacks: the Circuit Tracks' outputs anchor the route, a USB cable chosen as one");
   const ctNode = page.locator('.svelte-flow__node[data-id="devices/circuit-tracks"]');

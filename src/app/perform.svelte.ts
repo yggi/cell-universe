@@ -653,6 +653,19 @@ export async function sendDeviceKnobs(p: Performance, used: readonly AuditionTar
   return refused;
 }
 
+/** A voice a performance plays on now, by its id (`<device page>#<voice>`, an instrument's page), with its part's place among the score's parts (its colour) and its words. */
+export interface Performing {
+  readonly to: string;
+  readonly part: number;
+  readonly words: string;
+}
+
+/** The voices the performance playing now plays on, for a setup's Flow view to light (cell-universe#282); none while none plays. */
+export const performing = new (class {
+  key = $state<string | null>(null);
+  voices = $state.raw<readonly Performing[]>([]);
+})();
+
 /** Whether a performance plays live now, by its key. */
 export const playsLive = (key: string): boolean => live?.key === key;
 
@@ -792,6 +805,15 @@ export async function perform(
       from,
     );
     piece = null;
+    // its voices lit on a setup's graph while it plays, each in its part's colour (cell-universe#282)
+    const partsAt = scorePartsOf(file).map((x) => x.id);
+    performing.key = said.key;
+    performing.voices = p.voicings.flatMap((v, i) => (used.some((t) => t.id === v.to) ? [{ to: v.to, part: Math.max(0, partsAt.indexOf(v.part)), words: named(i) }] : []));
+    void playing.ended.then(() => {
+      if (performing.key !== said.key) return;
+      performing.key = null;
+      performing.voices = [];
+    });
     // a device leading: its tempo followed while it plays (decision 106), a part cells renders keeping it where it began
     const began = clocks.leading()?.bpm;
     if (began && !it) void playing.ended.then(clocks.onTempo((bpm) => playback.retempo(said.key, bpm / began)));
