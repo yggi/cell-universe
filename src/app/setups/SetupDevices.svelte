@@ -11,6 +11,9 @@
   import { hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
+  import FromLayer from './FromLayer.svelte';
+  import SetupAbsent from './SetupAbsent.svelte';
+  import { isKept } from '../host-page';
   import TierCheck from './TierCheck.svelte';
   import { tableState } from './tables.svelte';
 
@@ -45,13 +48,15 @@
     <input
       type="checkbox"
       checked={r.inSetup}
-      disabled={session.busy || (!r.inSetup && !r.declared)}
+      disabled={session.busy || (!r.inSetup && !r.declared) || (r.inSetup && !!setups.from(page, 'devices', r.name))}
       aria-label="{r.title} in {page.title}"
       onchange={(e) => toggle(r, e.currentTarget.checked)}
     />
   {:else if c.id === 'title'}
     <span class="row">
-      {#if r.driver}<DeviceIcon driver={r.driver} online={r.online} height={18} />{/if}{#if r.declared}<a href={hrefOf('devices', r.name)}>{r.title}</a>{:else}{r.title}{/if}
+      {#if r.driver}<DeviceIcon driver={r.driver} online={r.online} height={18} />{/if}{#if r.declared}<a href={hrefOf('devices', r.name)}>
+          {r.title}
+        </a>{:else}{r.title}{/if}<FromLayer {page} of="devices" row={r.name} />
     </span>
   {:else if c.id === 'standing'}<span class="row"><Dot tone={STANDING[r.standing].tone} />{STANDING[r.standing].words}</span>
   {:else if c.id === 'online'}<Dot tone={r.online ? 'on' : 'off'} title={r.online ? 'online' : 'not online'} />
@@ -76,6 +81,7 @@
   <p class="row">
     <a href={hrefOf('devices')}>Add device…</a><span class="soft small">ticking a row takes it in or out, with an Undo; taken out, its routes, loads and modes go with it</span>
   </p>
+  {#if isKept(page)}<SetupAbsent {page} />{/if}
 </div>
 
 <style>

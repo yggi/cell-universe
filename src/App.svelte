@@ -45,6 +45,8 @@
   import { agent } from './app/agent.svelte';
   // last: it reaches the devices, which the app's own imports load first (the states read them as they start)
   import { background } from './app/background.svelte';
+  // the loaded setup's ranges watched, a value outside said once (decision 168)
+  import './app/setups/ranges.svelte';
   import { recorder } from './app/record.svelte';
 
   // what a closed tab recorded in the background offered again once the library is open (decision 088)

@@ -13,6 +13,7 @@
   import SetupDeviceDetails from './SetupDeviceDetails.svelte';
   import SetupDevices from './SetupDevices.svelte';
   import SetupRoutes from './SetupRoutes.svelte';
+  import SetupRanges from './SetupRanges.svelte';
   import SetupSettings from './SetupSettings.svelte';
   import { driverOf, type DevicePage } from '../../core';
   import Dot from '../../ui/Dot.svelte';
@@ -42,6 +43,7 @@
   {:else if tier === 'routes' && sub === 'clock'}<SetupBlock setup={page} page={kept} part="clock" />
   {:else if tier === 'routes'}<SetupRoutes {page} />
   {:else if tier === 'settings' && sub === 'controls'}<SetupControls {page} />
+  {:else if tier === 'settings' && sub === 'ranges'}<SetupRanges {page} />
   {:else if tier === 'settings' && sub === 'modes'}<SetupBlock setup={page} {page} part="modes" />
   {:else if tier === 'settings'}<SetupSettings {page} />
   {/if}

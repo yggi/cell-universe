@@ -14,10 +14,12 @@
   import DeviceOverview from './device/DeviceOverview.svelte';
   import SideNav from './device/SideNav.svelte';
   import SetupBlock from './blocks/SetupBlock.svelte';
+  import SetupBase from './setups/SetupBase.svelte';
   import SetupNav from './setups/SetupNav.svelte';
   import SetupTable from './setups/SetupTable.svelte';
   import SetupTier from './setups/SetupTier.svelte';
   import { overview } from './setups/overview.svelte';
+  import { setups } from './setups.svelte';
   import { isSetupTier, movedSetupTier } from './setups/tiers';
   import { tierHref, route } from './route.svelte';
 
@@ -41,7 +43,8 @@
   // (`control/<id>`, `edit/<id>`, `manage/<id>`), each a page of its own
   const device = $derived(page.kind === 'device' ? page : null);
   // a setup's page has tiers of its own, Devices, Routes and Settings, its tables its sub-pages (decisions 152 and 156)
-  const setup = $derived(page.kind === 'setup' ? page : null);
+  // (with its bases folded under it, decision 168: its rows its own and its bases', changes landing on its own page)
+  const setup = $derived(page.kind === 'setup' ? (void session.library, setups.folded(page).setup) : null);
   const subject = $derived({ type: 'page' as const, page });
   const tiers = $derived(device ? tiersHere(subject) : []);
   const tier = $derived(tiers.length || setup ? route.tier : null);
@@ -69,6 +72,7 @@
     {#if !tier}
       <!-- its Overview: its Flow (the graph) or its Table (a device a row), the summary line over either -->
       {@const table = overview.as(setup.name) === 'table'}
+      <SetupBase page={setup} />
       <SetupBlock {setup} page={setup} part={table ? 'summary' : 'overview'} />
       {#if table}<SetupTable page={setup} />{/if}
       <Blocks subject={{ type: 'page', page }} side={null} skip={['setup']} />

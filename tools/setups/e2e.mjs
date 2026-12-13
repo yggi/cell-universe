@@ -267,6 +267,60 @@ try {
     `the page as written:\n${text}`,
   );
   console.log(text);
+
+  step('a layer on Studio (decision 168): what is plugged in kept as Phones, Studio chosen as its base, its routes from Studio');
+  const phonesPage = () =>
+    page.evaluate(async () => {
+      for (let i = 0; ; i++)
+        try {
+          const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
+          return await (await (await dir.getFileHandle('phones.md')).getFile()).text();
+        } catch (e) {
+          if (i > 20) throw e;
+          await new Promise((r) => setTimeout(r, 50));
+        }
+    });
+  const written = async (what, test) => {
+    for (let t = Date.now(); !test(await phonesPage());) {
+      if (Date.now() - t > 10000) throw new Error(`${what} never written:\n${await phonesPage()}`);
+      await page.waitForTimeout(100);
+    }
+  };
+  await keepNow(page, port, 'Phones');
+  await page.getByLabel('The setup Phones is a layer on').selectOption({ label: 'Studio' });
+  await written('its base', (t) => t.includes('base: "[[setups/studio]]"'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/phones/~routes'));
+  await page.locator('a.from', { hasText: 'from Studio' }).first().waitFor({ timeout: 10000 });
+  expect((await page.locator('a.from', { hasText: 'from Studio' }).count()) >= 2, "Studio's routes said to come from it");
+  await shot(page, '6-layer-routes');
+
+  step('a route that must not be heard, on Devices: written as `absent`');
+  await page.evaluate(() => (location.hash = '#/setups/setups/phones/~devices'));
+  const absent = page.getByRole('region', { name: 'What must be absent' });
+  await absent.getByLabel('Route that must not be heard, from').selectOption({ label: 'Circuit Tracks' });
+  await absent.getByLabel('Route that must not be heard, to').selectOption({ label: 'Circuit Tracks' });
+  await absent.getByRole('button', { name: 'Must not be heard' }).click();
+  await written('its absence', (t) => t.includes('absent:') && t.includes('signal: audio'));
+  await absent.getByText('not heard').first().waitFor({ timeout: 5000 });
+  await shot(page, '7-absent');
+
+  step('a range on Settings › Ranges (#234): a parameter of the Circuit Tracks kept at most 0, written as `ranges`');
+  await page.evaluate(() => (location.hash = '#/setups/setups/phones/~settings/ranges'));
+  await page.getByLabel('The device a range is kept on').selectOption({ label: 'Circuit Tracks' });
+  await page.getByLabel('The parameter kept in range').selectOption({ index: 1 });
+  await page.getByLabel('Its highest value').fill('0');
+  await page.getByRole('button', { name: 'Keep in range' }).click();
+  await written('its range', (t) => t.includes('ranges:') && t.includes('max: 0') && t.includes('act: warn'));
+  await page.getByRole('table', { name: "Phones's ranges" }).waitFor({ timeout: 5000 });
+  await shot(page, '8-ranges');
+
+  step('the table of setups: Phones a layer on Studio, both matching what is plugged in');
+  await page.goto(`http://localhost:${port}/#/setups`);
+  const phonesRow = page.locator('table tbody tr', { hasText: 'Phones' });
+  await phonesRow.waitFor({ timeout: 10000 });
+  const phonesSaid = await phonesRow.innerText();
+  expect(/Studio/.test(phonesSaid) && /matches/.test(phonesSaid), `Phones's row: ${phonesSaid.replace(/\n/g, ' / ')}`);
+  await shot(page, '9-table');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

@@ -351,7 +351,7 @@ export function narrow(
 export function setupFrontmatter(
   title: string,
   added: string,
-  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'controls'>,
+  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'controls' | 'base' | 'absent' | 'ranges'>,
 ): { [key: string]: YamlValue } {
   const end = (n: string) => (isHost(n) ? COMPUTER : linkTo(n));
   return {
@@ -395,6 +395,26 @@ export function setupFrontmatter(
             to: linkTo(c.to),
             ...(c.voice ? { voice: c.voice } : {}),
             knob: c.knob,
+          })),
+        }
+      : {}),
+    ...(setup.base ? { base: linkTo(setup.base) } : {}),
+    ...(setup.absent?.length
+      ? {
+          absent: setup.absent.map((a): { [key: string]: YamlValue } =>
+            'device' in a ? { device: linkTo(a.device) } : { route: { from: end(a.route.from), to: end(a.route.to), signal: a.route.signal } },
+          ),
+        }
+      : {}),
+    ...(setup.ranges?.length
+      ? {
+          ranges: setup.ranges.map((r) => ({
+            device: linkTo(r.device),
+            ...(r.between ? { between: r.between.map(linkTo) } : {}),
+            ...(r.parameter ? { parameter: r.parameter } : {}),
+            ...(r.min !== undefined ? { min: r.min } : {}),
+            ...(r.max !== undefined ? { max: r.max } : {}),
+            act: r.act,
           })),
         }
       : {}),

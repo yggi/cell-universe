@@ -2,6 +2,7 @@
 // current setup first among them (`#/setups/now`, drawn by the app), and keeping that one as a setup of its own.
 import { isNow, MATCH_ORDER, MATCH_WORDS, type LibraryPage, type SetupPage } from '../../core';
 import { editPage } from '../pages.svelte';
+import { session } from '../session.svelte';
 import { setups } from '../setups.svelte';
 import { action, type Provider } from './types';
 
@@ -32,6 +33,24 @@ export const setupsProvider: Provider = {
       num: true,
       for: ['setup'],
       order: 4,
+    },
+    {
+      id: 'base',
+      label: 'Base',
+      // the setup it is a layer on (decision 168), by title
+      value: (p) => (isSetup(p) && p.base ? (session.library?.pages.get(p.base)?.title ?? p.base) : undefined),
+      for: ['setup'],
+      order: 2,
+    },
+    {
+      id: 'against',
+      label: 'In the way',
+      // what it says must be absent and is there (decision 168)
+      value: (p) =>
+        isSetup(p) ? setups.match(p).against.map((a) => ('device' in a ? setups.title(a.device) : `${setups.title(a.route.from)} → ${setups.title(a.route.to)}`)) : undefined,
+      yields: 2,
+      for: ['setup'],
+      order: 8,
     },
     {
       id: 'away',

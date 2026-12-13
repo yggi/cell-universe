@@ -4,6 +4,7 @@
   // device's USB cable one row. Grouped by kind or by the pair it joins. Add offers only the jacks no cable takes;
   // a found route added in a tap; Check, Works, Doesn't and Remove as the one column's rows had them.
   import {
+    SETUP_KEYS,
     channelChoices,
     COMPUTER,
     freeEnds,
@@ -21,6 +22,7 @@
   } from '../../core';
 
   import Dot from '../../ui/Dot.svelte';
+  import FromLayer from './FromLayer.svelte';
   import Icon from '../Icon.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import Table from '../../ui/Table.svelte';
@@ -86,7 +88,11 @@
   {@const w = r.wire}
   {#if c.id === 'state'}<span class="row" data-wire={r.key} data-state={r.state}><Dot tone={TONE[r.state]} />{r.state}</span>
   {:else if c.id === 'kind'}<span class="sig">{ROUTE_KIND_WORDS[r.kind]}</span>
-  {:else if c.id === 'from'}{setups.title(r.from)}{#if r.out && r.kind !== 'usb'}<span class="soft"> · {r.out}</span>{/if}
+  {:else if c.id === 'from'}{setups.title(r.from)}{#if r.out && r.kind !== 'usb'}<span class="soft"> · {r.out}</span>{/if}{#if w.route}<FromLayer
+        {page}
+        of="routes"
+        row={SETUP_KEYS.routes(w.route)}
+      />{/if}
   {:else if c.id === 'to'}
     {setups.title(r.to)}{#if r.in && r.kind !== 'usb'}<span class="soft"> · {r.in}</span>{/if}
   {:else if c.id === 'channels'}
@@ -121,7 +127,12 @@
           <button class="ghost mark" title="It gets through: checked by ear or by eye" aria-label="Works" onclick={() => setups.mark(w, true)}>✓</button>
           <button class="ghost mark" title="It doesn't get through" aria-label="Doesn't" onclick={() => setups.mark(w, false)}>✗</button>
         {/if}
-        {#if w.route}<button class="ghost mark" title="Take this route off the setup" aria-label="Remove" onclick={() => setups.removeRoute(page, w.route!)}>
+        {#if w.route && !setups.from(page, 'routes', SETUP_KEYS.routes(w.route))}<button
+            class="ghost mark"
+            title="Take this route off the setup"
+            aria-label="Remove"
+            onclick={() => setups.removeRoute(page, w.route!)}
+          >
             <Icon name="trash" />
           </button>{/if}
       {/if}
