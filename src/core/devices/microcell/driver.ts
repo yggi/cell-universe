@@ -1,9 +1,11 @@
 /**
  * Devices running yggi/microcell firmware (decision 157), a family of our own making: what they say of themselves is
  * their vendor's document, their manifest, kept here at a commit of microcell and compared on Read with the hash a unit
- * says. ChromaField, an ESP32 LED field that renders MIDI as light, and ChipCell, a four-voice retro chip synth: each
- * a model of the family, its controls and programs read from its manifest and set over its configuration port by the
- * microcell control protocol, built here from the same few facts (`microcellDriver`). Read, not run (cell-universe#60).
+ * says. ChromaField, an ESP32 LED field that renders MIDI as light, ChipCell, a four-voice retro chip synth, and
+ * SoundPal Color, a handheld playing that synth with touch pads, a joystick and an encoder: each a model of the family,
+ * its controls and programs read from its manifest and set over its configuration port by the microcell control
+ * protocol, built here from the same few facts (`microcellDriver`). A model with input modules also says its inputs and
+ * default routes, and its live routes are read (decision 159). Read, not run (cell-universe#60).
  */
 import {
   foldFirmware,
@@ -21,11 +23,24 @@ import {
   type Jack,
   type Link,
 } from '../sdk';
-import { CHIPCELL_JACKS, CHIPCELL_SOURCE, CHROMAFIELD_JACKS, CHROMAFIELD_SOURCE } from './jacks';
-import { CHIPCELL_COMMIT, CHIPCELL_MANIFEST, CHIPCELL_MANIFEST_TEXT, CHROMAFIELD_MANIFEST, CHROMAFIELD_MANIFEST_TEXT, MICROCELL_COMMIT, type Manifest } from './manifest';
-import { chipcellModel, chromafieldModel } from './model';
+import { CHIPCELL_JACKS, CHIPCELL_SOURCE, CHROMAFIELD_JACKS, CHROMAFIELD_SOURCE, SOUNDPAL_JACKS, SOUNDPAL_SOURCE } from './jacks';
+import {
+  CHIPCELL_COMMIT,
+  CHIPCELL_MANIFEST,
+  CHIPCELL_MANIFEST_TEXT,
+  CHROMAFIELD_MANIFEST,
+  CHROMAFIELD_MANIFEST_TEXT,
+  MICROCELL_COMMIT,
+  SOUNDPAL_COMMIT,
+  SOUNDPAL_MANIFEST,
+  SOUNDPAL_MANIFEST_TEXT,
+  type Manifest,
+  type ManifestRoute,
+} from './manifest';
+import { chipcellModel, chromafieldModel, soundpalModel } from './model';
 import { chromaParameters, chromaParts } from './parameters';
 import { CMD, fnv1a, isReply, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, request } from './protocol';
+import { readRoutes } from './routes';
 
 export const MICROCELL_FAMILY_HW: HardwareFamily = {
   id: 'microcell',
@@ -106,8 +121,12 @@ function microcellDriver(spec: MicrocellSpec): Driver {
     const h = await link.request(request(CMD.hello), isReply(CMD.helloReply), 1000);
     const hello = h ? readHello(h) : null;
     if (!hello) problems.push('no hello in a second: its firmware may be older than the control protocol');
-    if (hello && hello.hash !== expectedHash)
+    const known = !!hello && hello.hash === expectedHash;
+    if (hello && !known)
       problems.push(`its manifest (${hex(hello.hash)}) is not the one this driver knows (${hex(expectedHash)}, ${spec.name} ${spec.manifest.version}): its controls may differ`);
+    // its live routes, where it has inputs and runs the manifest they are named by
+    const routes = known && spec.manifest.inputs ? await readRoutes(link, spec.manifest) : null;
+    if (known && spec.manifest.inputs && !routes) problems.push('no routes in half a second (SysEx 30)');
     return {
       facts: [
         ...(id ? namedIdentity(id) : []),
@@ -118,6 +137,7 @@ function microcellDriver(spec: MicrocellSpec): Driver {
               { label: 'Manifest', value: hex(hello.hash) },
             ]
           : []),
+        ...(routes ? [{ label: 'Routes', value: routesSaid(routes, spec.manifest.routes ?? []) }] : []),
       ],
       held: [],
       placements: [],
@@ -170,6 +190,32 @@ function microcellDriver(spec: MicrocellSpec): Driver {
           model: spec.modelOf,
         },
       },
+      ...(spec.manifest.inputs
+        ? [
+            {
+              id: 'routes',
+              capability: {
+                what: `Its ${spec.manifest.inputs.length} inputs and where its routes send them read: its firmware's ${spec.manifest.routes?.length ?? 0} and those it holds`,
+                tier: 'read' as const,
+                standing: 'done' as const,
+                needs: ['midi' as const],
+                via: `its manifest's inputs and routes, and SysEx 30 (routes, 12 bytes each), ${MICROCELL_DOC}`,
+              },
+              gives: {},
+            },
+            {
+              id: 'route-edit',
+              capability: {
+                what: 'Its routes set, stored and reset from here',
+                tier: 'spec' as const,
+                standing: 'planned' as const,
+                needs: ['midi' as const],
+                via: `SysEx 32 (set a route), 34 (store) and 35 (the defaults again), ${MICROCELL_DOC}; asked first (decision 022)`,
+              },
+              gives: {},
+            },
+          ]
+        : []),
       {
         id: 'store',
         capability: {
@@ -189,8 +235,16 @@ function microcellDriver(spec: MicrocellSpec): Driver {
 
 const hex = (n: number) => n.toString(16).padStart(8, '0');
 
+/** How many routes it holds, and whether they are its firmware's or were edited on it. */
+function routesSaid(live: readonly (ManifestRoute | null)[], defaults: readonly ManifestRoute[]): string {
+  const same = live.length === defaults.length && live.every((r, i) => JSON.stringify(r) === JSON.stringify(defaults[i]));
+  const unread = live.filter((r) => !r).length;
+  return `${live.length}, ${same ? 'as its firmware ships them' : 'edited on it'}${unread ? ` (${unread} not read: an input or control this driver doesn't know)` : ''}`;
+}
+
 export const CHROMAFIELD_LINE = 'microcell-chromafield';
 export const CHIPCELL_LINE = 'microcell-chipcell';
+export const SOUNDPAL_LINE = 'microcell-soundpal_color';
 
 export const CHROMAFIELD_DRIVER: Driver = microcellDriver({
   id: 'microcell-chromafield',
@@ -246,6 +300,35 @@ export const CHIPCELL_DRIVER: Driver = microcellDriver({
   modelOf: chipcellModel,
 });
 
+export const SOUNDPAL_DRIVER: Driver = microcellDriver({
+  id: 'microcell-soundpal',
+  name: 'SoundPal Color',
+  device: 'soundpal_color',
+  model: MICROCELL_MODELS.soundpal,
+  manifest: SOUNDPAL_MANIFEST,
+  manifestText: SOUNDPAL_MANIFEST_TEXT,
+  source: SOUNDPAL_SOURCE,
+  board: 'board_soundpal.h',
+  jacks: SOUNDPAL_JACKS,
+  // a handheld held sideways: the stick at the left, the 8x8 matrix as its screen, the encoder below it, five pads at the right
+  look: {
+    aspect: 1.8,
+    body: '#2b2f3a',
+    ink: '#4a5060',
+    parts: [
+      { kind: 'knobs', x: 6, y: 17, w: 20, h: 22, count: 1, fill: '#1c1f26' },
+      { kind: 'screen', x: 34, y: 5, w: 32, h: 32 },
+      { kind: 'knobs', x: 42, y: 40, w: 16, h: 12, count: 1 },
+      { kind: 'pads', x: 72, y: 12, w: 24, h: 32, cols: 2, rows: 3, lit: '#5ad1ff' },
+    ],
+    seen: `drawn after what it is (${SOUNDPAL_SOURCE}, README.md): a joystick, an 8x8 matrix, an encoder and five touch pads; not a picture of a unit`,
+  },
+  commit: SOUNDPAL_COMMIT,
+  what: 'Every control its manifest declares set, its snapshots, patches and kits recalled',
+  modelOf: soundpalModel,
+});
+
 /** Each one's read, by name (`<driver>.read`). */
 export const readChromafield = (link: Link): Promise<DeviceState> => CHROMAFIELD_DRIVER.read!(link);
 export const readChipcell = (link: Link): Promise<DeviceState> => CHIPCELL_DRIVER.read!(link);
+export const readSoundpal = (link: Link): Promise<DeviceState> => SOUNDPAL_DRIVER.read!(link);
