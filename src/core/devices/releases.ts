@@ -2,13 +2,13 @@
  * A firmware line's releases as its maker announces them (cell-universe#81, decision 113): each version, the file its maker
  * serves if any, its notes, and where that was read. A unit's update is the latest of the line it runs against what it
  * runs (decision 077); a release's file is kept in the library as a `data` page with the file beside it, only on the
- * person's click, fetched where the maker's server allows it, else downloaded by hand and taken in. Nothing here flashes
- * (cell-universe#180). Pure.
+ * person's click, fetched where the maker's server allows it, else downloaded by hand and taken in. A line whose maker
+ * documents an update route is updated from here (`FirmwareUpdates`, decision 161); the rest by their maker's tool. Pure.
  */
 import { attachmentPath } from '../format/library';
 import { pageHash, slug, type LibraryFile, type Sha256 } from '../format/names';
 import { writePage } from '../format/page';
-import type { Driver } from './driver';
+import type { Driver, Link } from './driver';
 import { releaseOf, type FirmwareKnown } from './firmware';
 
 /** The file a maker serves for a release. */
@@ -96,12 +96,19 @@ export async function releaseFiles(
   driver: string,
   r: Release & { readonly file: ReleaseFile },
   bytes: Uint8Array,
-  options: { readonly sha256: Sha256; readonly added: string; readonly title: string; readonly from?: string },
+  options: {
+    readonly sha256: Sha256;
+    readonly added: string;
+    readonly title: string;
+    readonly from?: string;
+    /** Its last sentence, where it is more than kept: "Kept, not flashed: its maker's tool installs it." else. */
+    readonly why?: string;
+  },
 ): Promise<{ readonly files: readonly LibraryFile[]; readonly name: string }> {
   const name = releasePage(driver, r);
   const file = releaseFile(r);
   const hash = await pageHash(options.sha256, bytes);
-  const body = `${options.title}, as ${options.from ?? `served at ${r.file.url}`} on ${options.added.slice(0, 10)}.${r.notes ? ` Its notes: ${r.notes}.` : ''} Kept, not flashed: its maker's tool installs it.\n`;
+  const body = `${options.title}, as ${options.from ?? `served at ${r.file.url}`} on ${options.added.slice(0, 10)}.${r.notes ? ` Its notes: ${r.notes}.` : ''} ${options.why ?? "Kept, not flashed: its maker's tool installs it."}\n`;
   return {
     name,
     files: [
@@ -133,3 +140,62 @@ export async function releaseFiles(
 /** Whether a page is a release's file kept, and whose. */
 export const keptReleaseOf = (page: { readonly kind: string; readonly meta?: Readonly<Record<string, unknown>> }): { driver: string; release: string } | undefined =>
   page.kind === 'data' && typeof page.meta?.driver === 'string' && typeof page.meta?.release === 'string' ? { driver: page.meta.driver, release: page.meta.release } : undefined;
+
+/**
+ * A line updated from here (decision 161): its maker's releases looked up on the person's click, a release's image for a
+ * unit's board checked, written over the unit's link, and kept once it runs. A driver's hardware says it where its maker
+ * documents such a route; the rest are updated by their maker's tool. The link is the unit's own, as Read speaks to it.
+ */
+export interface FirmwareUpdates {
+  /** Where its maker publishes its releases: fetched on a click, never on its own. */
+  readonly index: string;
+  /** The route, in words, with its document. */
+  readonly via: string;
+  /** Its maker's page that flashes a unit whole (the way back when an update can't be sent): opened, never run here. */
+  readonly flasher?: string;
+  /** The keys its releases are signed with, by name: a public point (P-256, uncompressed, hex). */
+  readonly keys: Readonly<Record<string, string>>;
+  /** Its releases a model takes, the newest first, `next` too where asked: what the index and the releases it names say. */
+  offers(get: (url: string) => Promise<unknown>, model: string, options?: { readonly next?: boolean }): Promise<UpdateOffer[] | string>;
+  /** What the unit says of its updates: why not, where it takes none. */
+  status(link: Link): Promise<UnitUpdates | string>;
+  /** An image written to its spare slot, checked by it, and booted: null once it said so, else why not. */
+  write(link: Link, image: UpdateImage, progress?: (sent: number, total: number) => void): Promise<string | null>;
+  /** The running release kept (its rollback cancelled): null once it said so, else why not. */
+  keep(link: Link): Promise<string | null>;
+}
+
+/** A release a model takes, on one board: its image, where it is served, its hash and signature. */
+export interface UpdateOffer {
+  readonly line: string;
+  readonly version: string;
+  readonly channel: 'release' | 'next';
+  readonly date?: string;
+  readonly notes?: string;
+  /** The board it is built for, and its chip. */
+  readonly board: string;
+  readonly chip: string;
+  readonly file: { readonly url: string; readonly size: number; readonly sha256: string; readonly signature?: { readonly key: string; readonly value: string } };
+  /** Where this was read. */
+  readonly seen: string;
+}
+
+/** An image to write: its bytes, its SHA-256 and signature as its release says them (hex). */
+export interface UpdateImage {
+  readonly bytes: Uint8Array;
+  readonly sha256: string;
+  readonly signature: string;
+}
+
+/** What a unit says of its updates. */
+export interface UnitUpdates {
+  /** Its id and version, as it says them. */
+  readonly device: string;
+  readonly version: string;
+  /** The running release still waits to be kept: it goes back to the last unless it is. */
+  readonly pending: boolean;
+  /** An update is being received. */
+  readonly receiving: boolean;
+  /** The spare slot's size in bytes. */
+  readonly slot: number;
+}
