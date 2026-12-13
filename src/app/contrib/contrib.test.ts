@@ -122,7 +122,7 @@ describe('what the providers offer where', () => {
       'programs',
       'ct-editor',
       'drums',
-      'run',
+      'sequence',
     ]);
     // at a glance (decision 158): the driver's synths and its samples in the slots' place, then its setups
     expect(glanceOf(page('devices/ct')).map((c) => c.label)).toEqual(['Synth 1 · ch 1', 'Synth 2 · ch 2', 'Samples', 'Used in']);
@@ -138,7 +138,7 @@ describe('what the providers offer where', () => {
     expect(activitiesHere(ct).map((a) => [a.group, a.id, a.block ? 'page' : 'action'])).toEqual([
       ['control', 'ct-patches', 'page'],
       ['control', 'programs', 'page'],
-      ['control', 'run', 'page'],
+      ['control', 'sequence', 'page'],
       ['edit', 'general', 'page'],
       ['edit', 'midi', 'page'],
       ['edit', 'audio', 'page'],
@@ -177,7 +177,8 @@ describe('what the providers offer where', () => {
     expect(movedTier(ct, 'edit/general')).toBe('edit');
     expect(movedTier(ct, 'edit/midi/templates')).toBe('edit/midi/templates');
     expect(movedTier(ct, 'on/history')).toBe('manage/history');
-    expect(movedTier(ct, 'control/run')).toBe('control/run');
+    // a sequencer's Start · stop is its Sequence (decision 163)
+    expect(movedTier(ct, 'control/run')).toBe('control/sequence');
     expect(tiersHere(page('packs/a'))).toEqual([]);
   });
 
