@@ -10,10 +10,18 @@ import {
   CHROMAFIELD_MANIFEST_TEXT,
   CMD,
   fnv1a,
+  decodeRoute,
+  encodeRoute,
   readChipcell,
   readChromafield,
   readManifestText,
+  readRoutes,
+  readSoundpal,
   request,
+  routeLine,
+  SOUNDPAL_DRIVER,
+  SOUNDPAL_MANIFEST,
+  SOUNDPAL_MANIFEST_TEXT,
   toWire,
 } from './index';
 
@@ -133,5 +141,73 @@ describe('ChipCell (decision 157)', () => {
     const found = discover(portsOf(modelOf(CHIPCELL_DRIVER)!));
     expect(found.map((f) => f.driver.id)).toEqual(['microcell-chipcell']);
     expect(await readManifestText(chip())).toBe(CHIPCELL_MANIFEST_TEXT);
+  });
+});
+
+describe('SoundPal Color (decision 159)', () => {
+  const pal = (options?: Record<string, unknown>) => modelLink(modelOf(SOUNDPAL_DRIVER, options)!);
+  const m = SOUNDPAL_MANIFEST;
+
+  it('keeps the manifest its firmware writes, its inputs and default routes with it', () => {
+    // FNV-1a as the firmware computed it natively for SoundPal Color 0.1.0 (yggi/microcell @ 4d19826)
+    expect(fnv1a(SOUNDPAL_MANIFEST_TEXT)).toBe(0x05e23e5f);
+    expect(m.controls).toHaveLength(69);
+    expect(m.engines.map((e) => [e.id, e.bank, e.factory.length])).toEqual([
+      ['chip_melody', 1, 12],
+      ['chip_rhythm', 2, 6],
+    ]);
+    expect(m.inputs!.map((i) => i.id)).toEqual(['pad.1', 'pad.2', 'pad.3', 'pad.4', 'pad.5', 'joy.x', 'joy.y', 'joy.click', 'enc.turn', 'enc.push']);
+    expect(m.routes).toHaveLength(13);
+    expect(m.routes!.map(routeLine).slice(0, 2)).toEqual(['pad.1 → note (its own) on channel 1', 'pad.1 → poly pressure on channel 1']);
+    expect(m.routes!.map(routeLine).slice(-3)).toEqual(['joy.x → pitch bend on channel 1', 'joy.y → CC 1 on channel 1', 'enc.turn → CC 16 (relative) on channel 1']);
+  });
+
+  it('shares ChipCell’s chip controls, by the same NRPNs', () => {
+    const chip = CHIPCELL_MANIFEST.controls.filter((c) => c.scope !== 'device');
+    for (const c of chip) expect(m.controls.find((x) => x.id === c.id)).toEqual(c);
+  });
+
+  it('encodes each default route as its firmware does, and decodes it back as the manifest writes it', () => {
+    // the bytes yggi/microcell route::encode gave for these routes @ 4d19826
+    expect(encodeRoute(m, m.routes![0]!)).toEqual([0, 7, 0x7f, 0x7f, 1, 0x40, 0, 0x7f, 0x7f, 0, 0, 1]);
+    expect(encodeRoute(m, m.routes![11]!)).toEqual([6, 3, 0, 1, 1, 0, 1, 0x7f, 0x7f, 0, 0, 1]);
+    expect(encodeRoute(m, m.routes![12]!)).toEqual([8, 4, 0, 0x10, 1, 0x40, 0, 0x7f, 0x7f, 0, 0, 1]);
+    for (const r of m.routes!) expect(decodeRoute(m, encodeRoute(m, r)!)).toEqual(r);
+  });
+
+  it('names a control route by its control, and refuses one to a control or input it lacks', () => {
+    const r = { source: 'joy.y', target: 'control', control: 'chip_melody.cutoff', number: 0x124, lo: 0, hi: 1, curve: 'exp', amount: 0.5 } as const;
+    const bytes = encodeRoute(m, r)!;
+    expect(bytes.slice(2, 4)).toEqual([0x124 >> 7, 0x124 & 0x7f]);
+    expect(decodeRoute(m, bytes)).toEqual({ ...r, amount: 0.5039 });
+    expect(encodeRoute(m, { ...r, control: 'nope' })).toBeNull();
+    expect(decodeRoute(m, [0x7f, ...bytes.slice(1)])).toBeNull();
+    expect(decodeRoute(CHIPCELL_MANIFEST, bytes)).toBeNull();
+  });
+
+  it('reads who it is and its live routes, as its firmware ships them', async () => {
+    const state = await readSoundpal(pal());
+    expect(state.problems).toEqual([]);
+    expect(state.firmware).toBe('microcell-soundpal_color@0.1.0');
+    expect(state.facts.find((f) => f.label === 'Routes')?.value).toBe('13, as its firmware ships them');
+    expect(await readRoutes(pal(), m)).toEqual(m.routes);
+  });
+
+  it('answers the inquiry as microcell’s model 3, found by its own configuration port, a synthesizer and a control', async () => {
+    const reply = await pal().request(INQUIRY, () => true, 100);
+    expect(readIdentity(reply!)).toMatchObject({ manufacturer: [0x7d], family: 1, model: 3 });
+    const found = discover(portsOf(modelOf(SOUNDPAL_DRIVER)!));
+    expect(found.map((f) => f.driver.id)).toEqual(['microcell-soundpal']);
+    expect(await readManifestText(pal())).toBe(SOUNDPAL_MANIFEST_TEXT);
+    expect(driverRoles(SOUNDPAL_DRIVER).map((r) => r.role)).toContain('control');
+    expect(SOUNDPAL_DRIVER.engines).toEqual(['chip_melody', 'chip_rhythm']);
+  });
+
+  it('reads no routes from a device without inputs: ChipCell says nak, and its Read asks for none', async () => {
+    const chip = modelLink(modelOf(CHIPCELL_DRIVER)!);
+    expect(await readRoutes(chip, CHIPCELL_MANIFEST, 100)).toBeNull();
+    const sent: number[][] = [];
+    await readChipcell({ ...chip, request: (b, fits, ms) => (sent.push([...b]), chip.request(b, fits, ms)) });
+    expect(sent).toEqual([[...INQUIRY], [...request(CMD.hello)]]);
   });
 });

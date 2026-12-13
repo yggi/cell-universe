@@ -1,23 +1,41 @@
-// Devices running yggi/microcell firmware (decision 157): the family, ChromaField and ChipCell its models (`driver.ts`),
-// their manifests as kept here (`manifest.ts`), the parameters read from them (`parameters.ts`), the control protocol
-// (`protocol.ts`) and their models (`model.ts`).
+// Devices running yggi/microcell firmware (decision 157): the family, ChromaField, ChipCell and SoundPal Color its models
+// (`driver.ts`), their manifests as kept here (`manifest.ts`), the parameters read from them (`parameters.ts`), the
+// inputs and routes of a model with input modules (`routes.ts`, decision 159), the control protocol (`protocol.ts`) and
+// their models (`model.ts`).
 import { driverPackage } from '../sdk';
-import { CHIPCELL_DRIVER, CHROMAFIELD_DRIVER, MICROCELL_FAMILY_HW } from './driver';
+import { CHIPCELL_DRIVER, CHROMAFIELD_DRIVER, MICROCELL_FAMILY_HW, SOUNDPAL_DRIVER } from './driver';
 
-export { CHIPCELL_DRIVER, CHIPCELL_LINE, CHROMAFIELD_DRIVER, CHROMAFIELD_LINE, MICROCELL_FAMILY_HW, readChipcell, readChromafield } from './driver';
+export {
+  CHIPCELL_DRIVER,
+  CHIPCELL_LINE,
+  CHROMAFIELD_DRIVER,
+  CHROMAFIELD_LINE,
+  MICROCELL_FAMILY_HW,
+  readChipcell,
+  readChromafield,
+  readSoundpal,
+  SOUNDPAL_DRIVER,
+  SOUNDPAL_LINE,
+} from './driver';
 export {
   CHIPCELL_MANIFEST,
   CHIPCELL_MANIFEST_TEXT,
   CHROMAFIELD_MANIFEST,
   CHROMAFIELD_MANIFEST_TEXT,
   MICROCELL_COMMIT,
+  SOUNDPAL_MANIFEST,
+  SOUNDPAL_MANIFEST_TEXT,
   type Manifest,
   type ManifestControl,
   type ManifestEngine,
+  type ManifestInput,
+  type ManifestRoute,
+  type RouteTarget,
 } from './manifest';
 export { chromaParameters, chromaParts, fromWire, toWire, WIRE_MAX } from './parameters';
 export { CMD, fnv1a, readChunk, readHello, readManifestText, request } from './protocol';
-export { chipcellModel, chromafieldModel } from './model';
+export { chipcellModel, chromafieldModel, soundpalModel } from './model';
+export { decodeRoute, encodeRoute, NOTE_FROM_SIGNAL, readRoutes, readRoutesPart, routeLine, ROUTE_TARGETS } from './routes';
 
 /** What this folder gives the app (decision 144). */
-export const MICROCELL_PACKAGE = driverPackage({ id: 'microcell', label: MICROCELL_FAMILY_HW.label, drivers: [CHROMAFIELD_DRIVER, CHIPCELL_DRIVER] });
+export const MICROCELL_PACKAGE = driverPackage({ id: 'microcell', label: MICROCELL_FAMILY_HW.label, drivers: [CHROMAFIELD_DRIVER, CHIPCELL_DRIVER, SOUNDPAL_DRIVER] });
