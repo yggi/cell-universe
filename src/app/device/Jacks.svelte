@@ -5,6 +5,7 @@
   // and its templates are MIDI's sections of their own (`MidiPage.svelte`). With no setup loaded it says so and offers to make one of what is
   // plugged in, or to run the app on one.
   import { driverOf, type DevicePage, type Route, type RouteChannels, type SetupPage } from '../../core';
+  import { endOf } from '../host-page';
   import OutputPicker from '../OutputPicker.svelte';
   import HostInterfaces from './HostInterfaces.svelte';
   import OutputRouting from '../OutputRouting.svelte';
@@ -19,8 +20,10 @@
   const driver = $derived(driverOf(page.driver));
   const jacks = $derived(jacksFor(page, signal));
   const setup = $derived(setups.loadedPage());
-  const routes = $derived(setup ? routesOf(setup, page.name, signal) : []);
-  const used = (jack: string) => routes.filter((r) => jackOf(r.from === page.name ? r.out : r.in) === jack).length;
+  // the name a setup gives it: `computer` for this computer's page, kept or not (decision 167)
+  const end = $derived(endOf(page));
+  const routes = $derived(setup ? routesOf(setup, end, signal) : []);
+  const used = (jack: string) => routes.filter((r) => jackOf(r.from === end ? r.out : r.in) === jack).length;
   const ways = (id: string) => [
     ...new Set(
       jacks.find((j) => j.id === id)!.modes.flatMap((m) => m.streams.filter((s) => s.signal === signal || (signal === 'midi' && s.signal === 'clock')).map((s) => s.direction)),
@@ -29,7 +32,7 @@
   const titleOf = (name: string) => session.library?.pages.get(name)?.title ?? name;
   /** A route's end on this device and its other end, in words. */
   const ends = (r: Route) => {
-    const out = r.from === page.name;
+    const out = r.from === end;
     const mine = jackOf(out ? r.out : r.in);
     const theirs = jackOf(out ? r.in : r.out);
     const other = out ? r.to : r.from;
@@ -111,11 +114,11 @@
   {/if}
 
   {#if signal === 'midi'}
-    {#if setup && clock && (clock.leader === page.name || clock.followers.includes(page.name))}
+    {#if setup && clock && (clock.leader === end || clock.followers.includes(end))}
       <Section title="Clock" level={3}>
         <p class="line">
           <Dot tone="ok" />
-          {#if clock.leader === page.name}It leads the clock in {setup.title}{:else}It follows {titleOf(clock.leader)}’s clock{/if}{#if clock.tempo}, {clock.tempo} BPM{/if}.
+          {#if clock.leader === end}It leads the clock in {setup.title}{:else}It follows {titleOf(clock.leader)}’s clock{/if}{#if clock.tempo}, {clock.tempo} BPM{/if}.
         </p>
       </Section>
     {/if}

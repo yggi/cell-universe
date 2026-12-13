@@ -449,6 +449,19 @@ try {
   await page.goto(`http://localhost:${port}/#/devices/computer/~manage/library`);
   await page.getByText('Repositories it reads').first().waitFor({ timeout: 5000 });
   check(true, 'its Manage › Library says where the library is kept and what it reads');
+  // its own page kept (decision 167): a device page of driver local, its notes and tags like any device's, still once and first
+  await page.goto(`http://localhost:${port}/#/devices/computer/~edit`);
+  await page.getByRole('region', { name: 'Its page' }).getByRole('button', { name: 'Keep a page' }).click();
+  await page.waitForTimeout(800);
+  const hostKept = await fileOf(page, 'devices/this-computer.md');
+  check(!!hostKept && /^driver: local$/m.test(hostKept), 'its page kept as devices/this-computer.md, of driver local');
+  await page.goto(`http://localhost:${port}/#/devices/computer`);
+  await page.getByText('Say its roles…').first().waitFor({ timeout: 5000 });
+  check(true, 'kept, its roles can be said and its notes kept, as any device’s');
+  await page.goto(`http://localhost:${port}/#/devices`);
+  const knownNow = page.getByRole('region', { name: 'Known' });
+  await knownNow.getByText('This computer', { exact: true }).first().waitFor({ timeout: 5000 });
+  check((await knownNow.getByText('This computer', { exact: true }).count()) === 1, 'still once among the known devices, first');
   await shot(page, '5-this-computer');
 } finally {
   await browser.close();

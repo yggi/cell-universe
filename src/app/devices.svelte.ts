@@ -240,8 +240,9 @@ class Devices {
     return [...count].map(([name, c]) => ({ name, ...c }));
   }
 
+  /** The person's devices: every device page but this computer's, which a setup names `computer` (decision 167). */
   pages(): DevicePage[] {
-    return session.pages.filter((p): p is DevicePage => p.kind === 'device');
+    return session.pages.filter((p): p is DevicePage => p.kind === 'device' && !driverOf((p as DevicePage).driver)?.host);
   }
 
   /** The device found on the ports that a page is, if it is plugged in. */
