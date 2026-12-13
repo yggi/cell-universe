@@ -5,6 +5,8 @@
 // 098, 099, 101 and 106). The Checks page draws them and names none.
 import {
   chainWords,
+  driverOf,
+  probedByDefault,
   isHost,
   endTitle,
   devicesCheck,
@@ -313,10 +315,16 @@ const clockRun: Check = {
 };
 
 // ── each device's profile (decision 101)
+// a device its own driver knows is probed on demand (decision 158): a row here once a profile of it is kept, never in
+// Evaluate all; one nothing documents is probed by default
 const deviceTargets = (s: CheckScope): CheckTarget[] =>
   s.setup.devices.flatMap((n) => {
     const p = pageOf(n);
-    return p && (devices.foundFor(p)?.output || deviceProbe.kept(p)) ? [{ key: n, label: p.title, href: hrefOf('probe', n) }] : [];
+    if (!p) return [];
+    const byDefault = probedByDefault(driverOf(p.driver));
+    const kept = !!deviceProbe.kept(p);
+    if (!(byDefault ? devices.foundFor(p)?.output || kept : kept)) return [];
+    return [{ key: n, label: p.title, href: hrefOf('probe', n), ...(byDefault ? {} : { onDemand: true }) }];
   });
 /** Each device's profile, a check in each tier its probe's parts reach (decision 139), verified by those parts alone. */
 const PROFILE_CHECKS: readonly { readonly tier: CheckTier; readonly label: string; readonly about: string }[] = [

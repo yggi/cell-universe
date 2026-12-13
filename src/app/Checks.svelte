@@ -75,6 +75,10 @@
   const chosen = $derived(rows.find((r) => r.id === checks.chosen) ?? rows[0]);
   const chosenResult = $derived(chosen ? results.get(chosen.id) : null);
 
+  // the chosen check's detail stands beside the tiers from this width (two of Split's 22rem and its gap), else under its row
+  const SIDE_BY_SIDE = 46 * 16;
+  let width = $state(0);
+
   const MODES: readonly { id: CheckMode; label: string; about: string }[] = [
     { id: 'evaluate', label: 'Evaluate', about: 'See what is going on: each check run on what is plugged in now, nothing kept.' },
     {
@@ -88,9 +92,9 @@
   // the three modes as steps: how many evaluated, how many kept, what Verify all last said
   const evaluated = $derived.by(() => {
     void [probe.result, probe.hearing, deviceProbe.results, setups.checks, clocks.backs, clocks.chosen];
-    return rows.filter((r) => offered(r, 'evaluate') && r.check.result(scope, r.target, 'evaluate'));
+    return evaluable.filter((r) => r.check.result(scope, r.target, 'evaluate'));
   });
-  const evaluable = $derived(rows.filter((r) => offered(r, 'evaluate')?.run));
+  const evaluable = $derived(rows.filter((r) => offered(r, 'evaluate')?.run && !r.target.onDemand));
   const capturable = $derived(rows.filter((r) => offered(r, 'capture')));
   const keptCount = $derived(capturable.filter((r) => captures.get(r.id)).length);
   const said = (m: CheckMode) => (checks.ready?.mode === m ? checks.ready : undefined);
@@ -247,111 +251,123 @@
   {/if}
 {/snippet}
 
-<Split shares={[3, 2]} min="22rem" label="The checks, and the one chosen">
-  {#snippet start()}
-    <div class="tiers">
-      {#each tiers as t (t.id)}
-        {@const v = mode === 'capture' ? undefined : tierVerdict(t.id)}
-        {@const n = tierRows(t.id).length}
-        <Fold title={t.label} sub={n === 1 ? '1 check' : `${n} checks`} bind:open={() => opens(t.id), (o) => (tierOpen = { ...tierOpen, [`${mode}:${t.id}`]: o })}>
-          {#snippet status()}{#if v}<Verdict verdict={v} />{/if}{/snippet}
-          {#snippet facts()}{gist(t.id)}{/snippet}
-          <p class="soft small tierline">{t.modes[mode]}</p>
-          {#if mode === 'capture'}
-            <Table
-              columns={KEPT}
-              rows={tierRows(t.id)}
-              key={(r) => r.id}
-              label="What each {t.label} check keeps"
-              selected={chosen?.id ?? null}
-              onselect={(k) => (checks.chosen = k)}
-              compact
-            >
-              {#snippet cell(r, c)}
-                {@const k = captures.get(r.id)}
-                {#if c.id === 'check'}{@render checkCell(r)}
-                {:else if c.id === 'kept'}
-                  {#if k}
-                    <span class="kept-says">{k.says}</span>
-                    <span class="soft where">
-                      {k.at ? `${when(k.at)}, ` : ''}in {#if k.href}<a href={k.href}>{k.where}</a>{:else}{k.where}{/if}
-                    </span>
-                  {:else}<span class="soft">nothing kept yet</span>{/if}
-                {:else if c.id === 'act'}
-                  <span class="acts">
-                    {#if !k || !blockedOf(r, 'capture')}{@render act(r, 'capture')}{/if}
-                    {#if k?.local && r.check.forget}<button
-                        class="ghost small-btn"
-                        disabled={busy}
-                        title="Forget what it kept in this browser"
-                        onclick={(e) => (e.stopPropagation(), r.check.forget!(scope, r.target))}
-                      >
-                        Forget
-                      </button>{/if}
+{#snippet tiersList(inline: boolean)}
+  <div class="tiers">
+    {#each tiers as t (t.id)}
+      {@const v = mode === 'capture' ? undefined : tierVerdict(t.id)}
+      {@const n = tierRows(t.id).length}
+      <Fold title={t.label} sub={n === 1 ? '1 check' : `${n} checks`} bind:open={() => opens(t.id), (o) => (tierOpen = { ...tierOpen, [`${mode}:${t.id}`]: o })}>
+        {#snippet status()}{#if v}<Verdict verdict={v} />{/if}{/snippet}
+        {#snippet facts()}{gist(t.id)}{/snippet}
+        <p class="soft small tierline">{t.modes[mode]}</p>
+        {#if mode === 'capture'}
+          <Table
+            columns={KEPT}
+            rows={tierRows(t.id)}
+            key={(r) => r.id}
+            label="What each {t.label} check keeps"
+            selected={chosen?.id ?? null}
+            onselect={(k) => (checks.chosen = k)}
+            compact
+          >
+            {#snippet cell(r, c)}
+              {@const k = captures.get(r.id)}
+              {#if c.id === 'check'}{@render checkCell(r)}
+              {:else if c.id === 'kept'}
+                {#if k}
+                  <span class="kept-says">{k.says}</span>
+                  <span class="soft where">
+                    {k.at ? `${when(k.at)}, ` : ''}in {#if k.href}<a href={k.href}>{k.where}</a>{:else}{k.where}{/if}
                   </span>
-                {/if}
-              {/snippet}
-            </Table>
-          {:else}
-            <Table columns={LIST} rows={tierRows(t.id)} key={(r) => r.id} label="{t.label} checks" selected={chosen?.id ?? null} onselect={(k) => (checks.chosen = k)} compact>
-              {#snippet cell(r, c)}
-                {#if c.id === 'dot'}<Dot tone={toneOf(r)} title={results.get(r.id)?.verdict ?? (runningOf(r) ? 'running' : 'not run')} />
-                {:else if c.id === 'check'}{@render checkCell(r)}
-                {:else if c.id === 'says'}<span class="says" class:soft={!results.get(r.id)}>{firstLine(r)}</span>
-                {:else if c.id === 'act'}{@render act(r)}{/if}
-              {/snippet}
-            </Table>
-          {/if}
-        </Fold>
-      {:else}
-        <p class="soft">{mode === 'capture' ? 'Nothing here can be captured.' : 'Nothing to check: plug something in, or open a setup.'}</p>
-      {/each}
-    </div>
-  {/snippet}
-  {#snippet end()}
-    {#if chosen}
-      {@const progress = chosen.check.progress?.(scope, chosen.target)}
-      {@const error = chosen.check.error?.(scope, chosen.target)}
-      {@const kept = captures.get(chosen.id)}
-      {@const est = chosen.check.estimateMs?.(scope, chosen.target, mode)}
-      {@const Detail = chosen.check.detail}
-      {@const pending = chosen.check.pending?.(scope, chosen.target)}
-      <aside class="detail" aria-label="The check chosen">
-        <Section
-          title={chosen.target.key === 'setup' || chosen.target.label === chosen.check.label ? chosen.check.label : `${chosen.check.label} · ${chosen.target.label}`}
-          level={2}
-        >
-          {#snippet status()}{#if chosenResult}<Verdict verdict={chosenResult.verdict} />{/if}{/snippet}
-          {#snippet actions()}
-            {#if runningOf(chosen) && chosen.check.stop}<button onclick={() => chosen.check.stop!()}>Stop</button>
-            {:else}{@render act(chosen)}{/if}
-          {/snippet}
-          {#if chosen.check.about}<p class="small">{chosen.check.about}</p>{/if}
-          {#if est && offered(chosen)?.run}<p class="soft small">About {seconds(est)}.</p>{/if}
-          {#if offered(chosen) && blockedOf(chosen) && !runningOf(chosen)}<p class="small look">{blockedOf(chosen)}</p>{/if}
-          {#if progress}<Meter value={progress.n / progress.of} progress label="How far along" text="{progress.says} · {progress.n} of {progress.of}" />{/if}
-          {#if error}<p class="warn small" role="alert">{error}</p>{/if}
-          {#if chosenResult}<Says lines={chosenResult.lines} />{/if}
-          {#if kept}
-            <p class="small kept">
-              <span class="cell-ui-caps">Kept</span>
-              {kept.says}{kept.at ? `, ${when(kept.at)}` : ''}, in {#if kept.href}<a href={kept.href}>{kept.where}</a>{:else}{kept.where}{/if}.
-            </p>
-          {/if}
-          {#if mode === 'capture' && pending?.length}
-            <div class="pending">
-              <span class="cell-ui-caps">A capture would change</span>
-              <Delta rows={pending} label="What a capture changes" />
-            </div>
-          {/if}
-          {#if Detail}<Detail {scope} target={chosen.target} {mode} />{/if}
-        </Section>
-      </aside>
+                {:else}<span class="soft">nothing kept yet</span>{/if}
+              {:else if c.id === 'act'}
+                <span class="acts">
+                  {#if !k || !blockedOf(r, 'capture')}{@render act(r, 'capture')}{/if}
+                  {#if k?.local && r.check.forget}<button
+                      class="ghost small-btn"
+                      disabled={busy}
+                      title="Forget what it kept in this browser"
+                      onclick={(e) => (e.stopPropagation(), r.check.forget!(scope, r.target))}
+                    >
+                      Forget
+                    </button>{/if}
+                </span>
+              {/if}
+            {/snippet}
+          </Table>
+        {:else}
+          <Table columns={LIST} rows={tierRows(t.id)} key={(r) => r.id} label="{t.label} checks" selected={chosen?.id ?? null} onselect={(k) => (checks.chosen = k)} compact>
+            {#snippet cell(r, c)}
+              {#if c.id === 'dot'}<Dot tone={toneOf(r)} title={results.get(r.id)?.verdict ?? (runningOf(r) ? 'running' : 'not run')} />
+              {:else if c.id === 'check'}{@render checkCell(r)}
+              {:else if c.id === 'says'}<span class="says" class:soft={!results.get(r.id)}>{firstLine(r)}</span>
+              {:else if c.id === 'act'}{@render act(r)}{/if}
+            {/snippet}
+          </Table>
+        {/if}
+        {#if inline && chosen?.check.tier === t.id && tierRows(t.id).includes(chosen)}{@render chosenDetail(true)}{/if}
+      </Fold>
     {:else}
-      <p class="soft">Nothing to check: plug something in, or open a setup.</p>
-    {/if}
-  {/snippet}
-</Split>
+      <p class="soft">{mode === 'capture' ? 'Nothing here can be captured.' : 'Nothing to check: plug something in, or open a setup.'}</p>
+    {/each}
+    {#if inline && chosen && !listed.includes(chosen)}{@render chosenDetail(true)}{/if}
+  </div>
+{/snippet}
+{#snippet chosenDetail(inline: boolean)}
+  {#if chosen}
+    {@const progress = chosen.check.progress?.(scope, chosen.target)}
+    {@const error = chosen.check.error?.(scope, chosen.target)}
+    {@const kept = captures.get(chosen.id)}
+    {@const est = chosen.check.estimateMs?.(scope, chosen.target, mode)}
+    {@const Detail = chosen.check.detail}
+    {@const pending = chosen.check.pending?.(scope, chosen.target)}
+    <aside class="detail" class:inline aria-label="The check chosen">
+      <Section
+        title={chosen.target.key === 'setup' || chosen.target.label === chosen.check.label ? chosen.check.label : `${chosen.check.label} · ${chosen.target.label}`}
+        level={2}
+      >
+        {#snippet status()}{#if chosenResult}<Verdict verdict={chosenResult.verdict} />{/if}{/snippet}
+        {#snippet actions()}
+          {#if runningOf(chosen) && chosen.check.stop}<button onclick={() => chosen.check.stop!()}>Stop</button>
+          {:else}{@render act(chosen)}{/if}
+        {/snippet}
+        {#if chosen.check.about}<p class="small">{chosen.check.about}</p>{/if}
+        {#if est && offered(chosen)?.run}<p class="soft small">About {seconds(est)}.</p>{/if}
+        {#if offered(chosen) && blockedOf(chosen) && !runningOf(chosen)}<p class="small look">{blockedOf(chosen)}</p>{/if}
+        {#if progress}<Meter value={progress.n / progress.of} progress label="How far along" text="{progress.says} · {progress.n} of {progress.of}" />{/if}
+        {#if error}<p class="warn small" role="alert">{error}</p>{/if}
+        {#if chosenResult}<Says lines={chosenResult.lines} />{/if}
+        {#if kept}
+          <p class="small kept">
+            <span class="cell-ui-caps">Kept</span>
+            {kept.says}{kept.at ? `, ${when(kept.at)}` : ''}, in {#if kept.href}<a href={kept.href}>{kept.where}</a>{:else}{kept.where}{/if}.
+          </p>
+        {/if}
+        {#if mode === 'capture' && pending?.length}
+          <div class="pending">
+            <span class="cell-ui-caps">A capture would change</span>
+            <Delta rows={pending} label="What a capture changes" />
+          </div>
+        {/if}
+        {#if Detail}<Detail {scope} target={chosen.target} {mode} />{/if}
+      </Section>
+    </aside>
+  {:else if !inline}
+    <p class="soft">Nothing to check: plug something in, or open a setup.</p>
+  {/if}
+{/snippet}
+
+<!-- beside the tiers where there is room for both; else under its row, inside its tier (a tablet with the side pane open) -->
+<div class="checks" bind:clientWidth={width}>
+  {#if width && width < SIDE_BY_SIDE}
+    {@render tiersList(true)}
+  {:else}
+    <Split shares={[3, 2]} min="22rem" label="The checks, and the one chosen">
+      {#snippet start()}{@render tiersList(false)}{/snippet}
+      {#snippet end()}{@render chosenDetail(false)}{/snippet}
+    </Split>
+  {/if}
+</div>
 
 <style>
   .of {
@@ -413,6 +429,9 @@
     padding: 0 0.55rem;
     font-size: 0.78rem;
     white-space: nowrap;
+  }
+  .detail.inline {
+    position: static;
   }
   .detail {
     position: sticky;

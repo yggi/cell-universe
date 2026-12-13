@@ -272,6 +272,8 @@ export interface CheckTarget {
   readonly label: string;
   /** Where it is in the app: its page. */
   readonly href?: string;
+  /** Run only when asked, row by row: left out of Evaluate all (a known device's probe, decision 158). */
+  readonly onDemand?: boolean;
 }
 
 /** What a capture kept: when, in a line, and where (the setup's page, this browser, pages of their own). */

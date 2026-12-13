@@ -45,7 +45,13 @@ The proposal was drawn as mockups with the app's components (decision 130's tool
 - **Drivers** ([the devices view's side pane](158/drivers.png)): each driver a `Fold`, its maker beside its name and how much of it is built, opened onto its capabilities, where it was a bare `<details>`.
 
 `Steps` gained what Checks needs: a step's button may say what it does (`act`: Evaluate all), and where the steps are also what a view shows (`current`, `onshow`) each one's name shows it; a step wraps its button under its name when its room is short.
-A `Fold`'s facts keep their room (up to 45 % of the line) before the word on what it is, which goes first.
+A `Fold`'s facts keep their room (up to 45 % of the line) before the word on what it is, which goes first. How it stands gives way after them: a long line of words there is cut, its whole in its title.
+
+**The device probe by default only where nothing documents the device** (the owner, 2026-12-13: "probes as 'default operations' only on unknown devices. known drivers disable probing by default, not in evaluate all, etc. still available in manage as tool on demand"):
+
+- MIDI 1.0's line, every stock line's base, has a layer `probed` that gives `probing: { byDefault: true }` (`Driver.probing`, merged as `one`); a driver of its own puts `PROBED_ON_DEMAND` in its stock line's `replaces`, so the parent layer offers the probe and the device's layer configures it. Every known driver does (Circuit Tracks, EP-133, LiveTrak L6 and L6max, MS-70CDR, microcell, NTS-1); the generic MIDI device keeps it by default.
+- On demand, a device's probe is left out of the checks until a profile of it is kept (then its rows are marked `onDemand` and Evaluate all passes them by), its page has no **Probe…** action, and **Manage › Probe** keeps it ([a known device's](158/probe-on-demand.png)).
+- Checks' chosen check stands beside the tiers where there is room for both (46rem); narrower (a tablet with the side pane open), it opens under its row inside its tier ([under its row](158/checks-tablet.png)).
 
 ## Consequences
 

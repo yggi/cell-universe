@@ -108,7 +108,8 @@ try {
 
   step('the devices view: the L6max once, the NTS-1 by its second port, and the stranger as a MIDI device; no port left over');
   await page.goto(`http://localhost:${port}/#/devices`);
-  const card = (what) => page.locator('article.cell-ui-fold', { hasText: what });
+  // the view's lines, not the Drivers pane's beside it, which are Folds too
+  const card = (what) => page.locator('article.cell-ui-fold:not(.drivers article)', { hasText: what });
   await card('NTS-1').first().waitFor({ timeout: 30000 });
   expect((await card('LiveTrak L6max').count()) === 1, 'the L6max found once');
   expect((await card('L6max').getByText('L6max #2').count()) === 1, 'the L6max speaking by its second port');

@@ -41,6 +41,7 @@ import {
   isIdentityReply,
   isSlot,
   MIDI_1_0,
+  PROBED_ON_DEMAND,
   readIdentity,
   slotName,
   type DeviceState,
@@ -356,6 +357,8 @@ export const EP_133_STOCK: Firmware = {
   seen: "TE's EP-133 guide and ep133-sysex v0.3.0; the release a unit runs not yet read",
   base: MIDI_1_0,
   replaces: [
+    // its own driver knows it: the device probe a tool on demand (decision 158)
+    PROBED_ON_DEMAND,
     {
       id: 'identity',
       capability: { what: 'Found and identified', tier: 'read', standing: 'done', needs: ['midi'], via: 'the Universal Device Inquiry, as TE’s tool sends it' },
