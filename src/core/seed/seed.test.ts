@@ -12,7 +12,9 @@ import { scorePartsOf } from '../midi/parts';
 import { performanceOf } from '../perform/performance';
 import {
   SEED_CELLS_PROCESSORS,
+  SEED_DEFAULTS,
   SEED_INSTRUMENTS,
+  SEED_PITCHED,
   SEED_KEYS_PROCESSORS,
   SEED_PIECES,
   SEED_PROCESSORS,
@@ -79,37 +81,32 @@ describe('the seed', () => {
     }
   });
 
-  it('performs each of cells’ pieces on the instruments it takes: every part on a copy of its voice’s instrument of cells, a piece that takes none on the seed’s own (decisions 105, 140)', async () => {
+  it('performs each of its three pieces on its default instruments: every part on the one for what its voice’s instrument of cells plays, a piece that takes none by range (decision 105, #272)', async () => {
     const { files, library } = await seedLibrary();
+    expect(SEED_PIECES.map((p) => p.key)).toEqual(['zell', 'ensemble', 'bwv847']);
+    const defaults = new Set([...SEED_PITCHED, ...SEED_DEFAULTS].map((i) => `instruments/seed/${i.slug}`).concat('instruments/seed/seed-kit'));
     for (const p of SEED_PIECES) {
       const midi = readMidi(files.find((f) => f.path === `scores/seed/pieces/${p.slug}.mid`)!.data as Uint8Array);
       if ('problem' in midi) throw new Error(midi.problem);
       const parts = scorePartsOf(midi);
       expect(parts.length, p.slug).toBeGreaterThanOrEqual(3);
-      const page = library.pages.get(`processors/seed/${p.slug}-performed`)!;
-      const { voicings } = performanceOf(page.meta);
+      const { voicings } = performanceOf(library.pages.get(`processors/seed/${p.slug}-performed`)!.meta);
       expect(
         voicings.map((v) => v.part),
         p.slug,
       ).toEqual(parts.map((x) => x.id));
-      for (const v of voicings) expect(library.pages.get(v.to)?.kind, `${p.slug} ${v.part}`).toBe('instrument');
-      const kit = p.key === 'bwv847' ? 'seed-kit' : `cells-${{ zell: 'drumkit', ensemble: 'ensemble-kit', '42wales': 'wales-kit' }[p.key] ?? `${p.key}-kit`}`;
-      for (const x of parts.filter((x) => x.drums)) expect(voicings.find((v) => v.part === x.id)?.to).toBe(`instruments/seed/${kit}`);
-      if (p.key !== 'bwv847')
-        expect(
-          voicings.every((v) => v.to.startsWith('instruments/seed/cells-')),
-          p.slug,
-        ).toBe(true);
+      for (const v of voicings) expect(defaults.has(v.to), `${p.slug} ${v.part} on ${v.to}`).toBe(true);
+      for (const x of parts.filter((x) => x.drums)) expect(voicings.find((v) => v.part === x.id)?.to).toBe('instruments/seed/drum-kit');
     }
-    expect(performanceOf(library.pages.get('processors/seed/cellular-brothers-performed')!.meta).voicings.map((v) => v.to.split('/').pop())).toEqual([
-      'cells-brothers-kit',
-      'cells-acidbass',
-      'cells-brothers-stab',
-      'cells-brothers-fx',
-      'cells-brothers-fx',
-      'cells-brothers-sub',
-      'cells-brothers-kit',
+    expect(performanceOf(library.pages.get('processors/seed/zellulaere-aktivitaet-performed')!.meta).voicings.map((v) => v.to.split('/').pop())).toEqual([
+      'saw-bass',
+      'stab',
+      'square-lead',
+      'drum-kit',
+      'drum-kit',
     ]);
+    // (no copy of cells' own instruments is left: cells' repository brings those)
+    expect([...library.pages.keys()].some((n) => n.startsWith('instruments/seed/cells-'))).toBe(false);
   });
 
   it('has drums and a few of each other kind of sound, and each kind of score', () => {

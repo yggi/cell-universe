@@ -15,8 +15,8 @@ import * as sound from './sound';
 import { SEED_PPQ, SEED_SCORES } from './scores';
 import { writePiece } from '@yggi/cells';
 import { performanceFrontmatter } from '../perform/performance';
-import { SEED_PITCHED, seedKit, type SeedInstrumentPage } from './instruments';
-import { SEED_PIECES, cellsInstrumentPages, pieceInstruments, pieceScore, pieceText, pieceTitle, seedPerformance } from './pieces';
+import { SEED_DEFAULTS, SEED_PITCHED, seedKit, type SeedInstrumentPage } from './instruments';
+import { SEED_PIECES, pieceInstruments, pieceScore, pieceText, pieceTitle, seedPerformance } from './pieces';
 import { pageHash } from '../format/names';
 import type { BroughtPage } from '../devices/driver';
 
@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 9;
+export const SEED_VERSION = 10;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -205,11 +205,11 @@ export const SEED_KEYS_PROCESSORS: readonly SeedCellsProcessor[] = [
  * cells block is a seed score played through it, as cells imports the score and writes the `from` line; heard as any
  * cells piece is, and offered where a score is auditioned.
  */
-export { SEED_PITCHED, SEED_KIT_MEMBERS, seedKit, type SeedInstrumentPage } from './instruments';
-export { SEED_PIECES, cellsInstrumentPages } from './pieces';
+export { SEED_DEFAULTS, SEED_PITCHED, SEED_KIT_MEMBERS, seedKit, type SeedInstrumentPage } from './instruments';
+export { DEFAULT_FOR, SEED_PIECES } from './pieces';
 
-/** The seed's instruments of cells (decision 105): the pitched four, then the kit (its members named by the hashes of the seed's drums). */
-export const SEED_INSTRUMENTS: readonly Pick<SeedInstrumentPage, 'slug' | 'id' | 'title' | 'tags'>[] = [...SEED_PITCHED, seedKit(() => ''), ...cellsInstrumentPages()];
+/** The seed's instruments of cells, its default set (decision 105, #272): the pitched four, the kit of its drums (named by their hashes), and the rest. */
+export const SEED_INSTRUMENTS: readonly Pick<SeedInstrumentPage, 'slug' | 'id' | 'title' | 'tags'>[] = [...SEED_PITCHED, seedKit(() => ''), ...SEED_DEFAULTS];
 
 const SEED_TIME = '2026-12-06T00:00:00Z';
 
@@ -307,27 +307,18 @@ export const SEED_PROCESSOR_PAGES: readonly BroughtPage[] = [
   ),
 ];
 
-/** The seed's instruments of cells: the pitched four, the kit of the seed's drums, and the copies of cells' its pieces take. */
-export const SEED_INSTRUMENT_PAGES: readonly BroughtPage[] = [
-  ...[...SEED_PITCHED, seedKit(() => '')].map((i) =>
-    brought(instrumentPage(i.slug), i.title, i.about, async (sha256) => {
-      // (the kit names each drum by its recording's hash)
-      const hashes = new Map<string, string>();
-      if (i.slug === 'seed-kit') for (const r of SEED_RECORDINGS.filter((x) => x.folder === 'drums')) hashes.set(r.slug, await pageHash(sha256, wavOf(r)));
-      const made = i.slug === 'seed-kit' ? seedKit((r) => hashes.get(r)!) : i;
-      const frontmatter = { id: made.id, kind: 'instrument', ...common(made.title, made.tags), engine: 'cells' };
-      const prose = `${made.about} An instrument of cells: its block is the instrument, its optional parameters its knobs, each a share from 0 to 1, set beside it where a score is performed on it. Made by cell-universe’s seed, free to use (CC0).\n`;
-      return [{ path: `${instrumentPage(made.slug)}.md`, data: writePiece({ frontmatter, text: made.text, prose }) }];
-    }),
-  ),
-  ...cellsInstrumentPages().map((i) =>
-    brought(instrumentPage(i.slug), i.title, i.about, () => {
-      const frontmatter = { id: i.id, kind: 'instrument', ...common(i.title, i.tags), engine: 'cells' };
-      const prose = `${i.about}\n\nA copy of cells’ \`${i.of}\` at the tag this app pins, as cells writes it, so a seed piece’s performance plays each part on the instrument the piece takes for it. From yggi/cells’ seed.\n`;
-      return [{ path: `${instrumentPage(i.slug)}.md`, data: writePiece({ frontmatter, text: i.text, prose }) }];
-    }),
-  ),
-];
+/** The seed's instruments of cells, its default set (#272): the pitched four, the kit of its drums, and the rest, each named for what it plays. */
+export const SEED_INSTRUMENT_PAGES: readonly BroughtPage[] = [...SEED_PITCHED, seedKit(() => ''), ...SEED_DEFAULTS].map((i) =>
+  brought(instrumentPage(i.slug), i.title, i.about, async (sha256) => {
+    // (the kit names each drum by its recording's hash)
+    const hashes = new Map<string, string>();
+    if (i.slug === 'seed-kit') for (const r of SEED_RECORDINGS.filter((x) => x.folder === 'drums')) hashes.set(r.slug, await pageHash(sha256, wavOf(r)));
+    const made = i.slug === 'seed-kit' ? seedKit((r) => hashes.get(r)!) : i;
+    const frontmatter = { id: made.id, kind: 'instrument', ...common(made.title, made.tags), engine: 'cells' };
+    const prose = `${made.about} An instrument of cells: its block is the instrument, its optional parameters its knobs, each a share from 0 to 1, set beside it where a score is performed on it. Made by cell-universe’s seed, free to use (CC0).\n`;
+    return [{ path: `${instrumentPage(made.slug)}.md`, data: writePiece({ frontmatter, text: made.text, prose }) }];
+  }),
+);
 
 /** The seed's pieces of cells: each a score (its MIDI as cells writes it, its text below) and its performance on the seed's instruments. */
 export const SEED_PIECE_PAGES: readonly BroughtPage[] = SEED_PIECES.flatMap((p) => {
@@ -368,7 +359,7 @@ export const SEED_PIECE_PAGES: readonly BroughtPage[] = SEED_PIECES.flatMap((p) 
           path: `processors/seed/${p.slug}-performed.md`,
           data: writePage({
             frontmatter: performanceFrontmatter(performed, SEED_TIME, at, seedPerformance(read, instrumentPage, pieceInstruments(p.key))),
-            body: `\nHow [[${at}]] is performed on the seed’s instruments: each part on a copy of the instrument of cells the piece takes for it, or, where it takes none, on the one its range or its drums ask for, every knob at its default. Made by cell-universe’s seed.\n`,
+            body: `\nHow [[${at}]] is performed on the seed’s instruments: each part on the default instrument that plays what the instrument of cells the piece takes for it plays, or, where it takes none, on the one its range or its drums ask for, every knob at its default. Made by cell-universe’s seed.\n`,
           }),
         },
       ];
@@ -388,7 +379,7 @@ export async function seedFiles(sha256: Sha256): Promise<LibraryFile[]> {
     path: 'crates/seed.md',
     data: writePage({
       frontmatter: { kind: 'crate', title: 'The seed', added: SEED_TIME, source: SEED_SOURCE, members: items },
-      body: `\nWhat cell-universe’s seed brought: drums, leads, pads, basses and effects; melodies, basslines, drums, arpeggios and chords in A minor at 120 BPM; arpeggiators and step sequencers, three of them written in cells; four instruments of cells with knobs and a kit of the drums; six of cells’ pieces as scores, each with a performance on the instruments of cells the piece takes. A page tagged \`audition\` is offered where a sound is auditioned.\n`,
+      body: `\nWhat cell-universe’s seed brought: drums, leads, pads, basses and effects; melodies, basslines, drums, arpeggios and chords in A minor at 120 BPM; arpeggiators and step sequencers, three of them written in cells; a default set of ten instruments of cells with knobs, a kit of the drums among them; three of cells’ pieces as scores, each with a performance on the default instruments. A page tagged \`audition\` is offered where a sound is auditioned.\n`,
     }),
   });
   return out;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXAMPLES, readPiece } from '@yggi/cells';
+import { EXAMPLES, readPiece, references } from '@yggi/cells';
 import { linesOf, partNames, textPiece, type TextVoice } from './score-text';
 
 const zell = (() => {
@@ -41,6 +41,16 @@ describe('a score of cells performed from its text (decision 154)', () => {
     const lent = textPiece(zell, [{ names: ['metal'], on: kit }]);
     if ('problem' in lent) throw new Error(lent.problem);
     expect(line(lent.text, 'beat')).toEqual(['&bd, &sd tags="beat" from drumkit', '&metal=tick tags="beat" from gm_kit']);
+  });
+
+  it('puts a kit’s drums on another kit by General MIDI’s name for each, `kick` its `bd` (#272)', () => {
+    const f = readPiece(EXAMPLES.ensemble.file);
+    if ('problems' in f) throw new Error('ensemble');
+    const names = (references(f.text).find((r) => r.id === 'ensemble_kit')?.names ?? []).map((n) => n.replace(/^&/, ''));
+    expect(names).toEqual(expect.arrayContaining(['kick', 'snare', 'hat']));
+    const r = textPiece(f.text, [{ names, on: { ...kit, instrument: 'seed_drumkit' } }]);
+    if ('problem' in r) throw new Error(r.problem);
+    expect(line(r.text, 'seed_drumkit')[0]).toMatch(/&kick=bd, &snare=sd, &hat=hh\b.* from seed_drumkit/);
   });
 
   it('takes the heads of a voice of several, parts of their own, together', () => {

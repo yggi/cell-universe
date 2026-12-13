@@ -6,6 +6,8 @@
  * ends. The kit is a collection of the seed's drum recordings on General MIDI's keys, by their hashes (decision 071).
  * Written as text here and read by cells; nothing here parses it. Pure.
  */
+import { readPiece } from '@yggi/cells';
+import { SEED_FILES } from '@yggi/cells/library';
 
 /** A seed instrument: its page's slug, its fragment's id, its title and tags, what it is, and its cells text. */
 export interface SeedInstrumentPage {
@@ -108,10 +110,52 @@ export function seedKit(hashOf: (recording: string) => string): SeedInstrumentPa
   return {
     slug: 'seed-kit',
     id: 'seed_kit',
-    title: 'Seed kit',
+    title: 'Sample kit',
     tags: ['audition', 'drums'],
     plays: 'drums-breakbeat',
     about: `The seed’s ${SEED_KIT_MEMBERS.length} drum recordings on General MIDI’s keys, each played as recorded; a drum it lacks is taken from cells’ General MIDI kit.`,
     text: lines(`* from style=${POINT}`, ...SEED_KIT_MEMBERS.map((m) => `&${m.name} note=${m.note} s=sound(${hashOf(m.recording)}) oneshot=1`)),
   };
 }
+
+/** One of cells' instruments at the tag this app pins, by its id: its text and the first line of its prose. */
+function ofCells(id: string): { readonly text: string; readonly about: string } {
+  const path = Object.keys(SEED_FILES).find((p) => p.startsWith('instruments/') && new RegExp(`^id: ${id}$`, 'm').test(SEED_FILES[p]!));
+  if (!path) throw new Error(`cells has no instrument ${id}`);
+  const file = readPiece(SEED_FILES[path]!);
+  if ('problems' in file) throw new Error(`cells' ${id}: ${file.problems.map((x) => x.message).join('; ')}`);
+  const about = (SEED_FILES[path]!.split('```').slice(2).join('```').trim().split('\n')[0] ?? '').trim();
+  return { text: file.text, about };
+}
+
+/**
+ * The rest of the default set (#272), so every part of the seed's pieces plays on one of the seed's own, named plainly:
+ * a drum kit, an acid bass, a stab and the riser and siren, each a copy of cells' own at the tag this app pins (lifted
+ * from yggi/cells fragments/instruments/ at that tag, read here, never retyped), and a sub bass written here.
+ */
+const lifted = (slug: string, of: string, title: string, tags: readonly string[], plays: string): SeedInstrumentPage => {
+  const c = ofCells(of);
+  return { slug, id: `seed_${of}`, title, tags, plays, about: `${c.about} A copy of cells’ \`${of}\` at the tag this app pins.`, text: c.text };
+};
+
+export const SEED_DEFAULTS: readonly SeedInstrumentPage[] = [
+  lifted('drum-kit', 'drumkit', 'Drum kit', ['audition', 'drums'], 'drums-breakbeat'),
+  lifted('acid-bass', 'acidbass', 'Acid bass', ['audition', 'bass'], 'bassline-octaves'),
+  {
+    slug: 'sub-bass',
+    id: 'seed_sub_bass',
+    title: 'Sub bass',
+    tags: ['audition', 'bass'],
+    plays: 'bassline-root-fifth',
+    about:
+      'A sine, round and low, under a low-pass. Its knobs: `tone` (where the low-pass opens to, 80 Hz to 1.2 kHz) and `body` (how long each note rings, 100 ms to 1 s, which a load moves). It sits at C2 and sounds from C1 to C3.',
+    text: lines(
+      `&sub from (&tone, &body) style=${POINT}`,
+      '&sub s=sine loop=C2 range=C1..C3 lpf=80..1200 * &tone env=&(map=adsr attack=.005 decay=.1..1 * &body sustain=.6 release=.1)',
+      '&tone .4',
+      '&body .5',
+    ),
+  },
+  lifted('stab', 'synthstab', 'Stab', ['audition', 'keys'], 'chords-stabs'),
+  lifted('fx', 'synthfx', 'FX', ['fx'], 'melody-a-minor'),
+];
