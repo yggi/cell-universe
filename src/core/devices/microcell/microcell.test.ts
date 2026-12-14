@@ -10,11 +10,15 @@ import {
   CHROMAFIELD_MANIFEST,
   CHROMAFIELD_MANIFEST_TEXT,
   CMD,
+  COMPANION_DRIVER,
+  COMPANION_MANIFEST,
+  COMPANION_MANIFEST_TEXT,
   fnv1a,
   decodeRoute,
   encodeRoute,
   readChipcell,
   readChromafield,
+  readCompanion,
   readFrame,
   readDump,
   readValues,
@@ -235,6 +239,54 @@ describe('SoundPal Color (decision 159)', () => {
     const sent: number[][] = [];
     await readChipcell({ ...chip, request: (b, fits, ms) => (sent.push([...b]), chip.request(b, fits, ms)) });
     expect(sent).toEqual([[...INQUIRY], [...request(CMD.hello)]]);
+  });
+});
+
+describe('Companion, reached over DIN (decision 170)', () => {
+  const unit = (options?: Record<string, unknown>) => modelLink(modelOf(COMPANION_DRIVER, options)!);
+  const m = COMPANION_MANIFEST;
+
+  it('keeps the manifest its firmware writes: its clock, keys, gear, eight tracks and the L6max’s strips, no engines', () => {
+    // FNV-1a as the firmware computed it natively for KeyCompanion 3.1.0 (yggi/microcell @ 68f1ce0, test_controls)
+    expect(fnv1a(COMPANION_MANIFEST_TEXT)).toBe(0x17adef76);
+    expect(m.controls).toHaveLength(213);
+    expect(m.engines).toEqual([]);
+    expect(m.snapshots.slots).toBe(0);
+    expect(m.controls.filter((c) => c.id.startsWith('t1.')).map((c) => c.nrpn)).toEqual(Array.from({ length: 20 }, (_, i) => 0x100 + i));
+  });
+
+  it('declares a parameter for each control, on its device part, and no snapshot or preset to recall', () => {
+    const params = COMPANION_DRIVER.parameters!;
+    expect(params).toHaveLength(213); // no program change of MIDI 1.0's either
+    expect(params.find((p) => p.id === 't3.volume')!.address).toEqual({ kind: 'nrpn', part: 'device', msb: 0x144 >> 7, lsb: 0x144 & 0x7f, fine: true });
+    expect(params.some((p) => p.address.kind === 'program')).toBe(false);
+    const volume = COMPANION_MANIFEST.controls.find((c) => c.id === 't3.volume')!;
+    const channels = channelsFor(COMPANION_DRIVER);
+    expect(channels).toEqual({ device: 1 });
+    expect(messagesFor([{ parameter: params.find((p) => p.id === 't3.volume')!, to: toWire(volume, 100) }], channels)[0]).toEqual([0xb0, 99, 0x144 >> 7]);
+  });
+
+  it('is reached through an interface: no port of its own name, no music port, no updates from here, no notes played', () => {
+    expect(COMPANION_DRIVER.ports).toEqual([]);
+    expect(COMPANION_DRIVER.siblings ?? []).toEqual([]);
+    expect(COMPANION_DRIVER.updates).toBeUndefined();
+    expect(COMPANION_DRIVER.remoteControl).toBeUndefined();
+    expect(COMPANION_DRIVER.firmware?.features).not.toContain('updates');
+    expect(COMPANION_DRIVER.through?.map((t) => [t.from, t.to])).toEqual([['midi-in.midi.in', 'midi-out.midi.out']]);
+    expect(discover(portsOf(modelOf(COMPANION_DRIVER)!))[0]!.driver.id).toBe('midi-device');
+  });
+
+  it('reads who it is over that port, its firmware and manifest, asking nothing else', async () => {
+    const reply = await unit().request(INQUIRY, () => true, 100);
+    expect(readIdentity(reply!)).toMatchObject({ manufacturer: [0x7d], family: 1, model: 5 });
+    const sent: number[][] = [];
+    const link = unit();
+    const state = await readCompanion({ ...link, request: (b, fits, ms) => (sent.push([...b]), link.request(b, fits, ms)) });
+    expect(state.problems).toEqual([]);
+    expect(state.firmware).toBe('microcell-companion@3.1.0');
+    expect(sent).toEqual([[...INQUIRY], [...request(CMD.hello)]]);
+    expect(await readManifestText(unit())).toBe(COMPANION_MANIFEST_TEXT);
+    expect(microcellManifestOf(COMPANION_DRIVER.id)).toBe(m);
   });
 });
 

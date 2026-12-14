@@ -1,7 +1,7 @@
 // ChromaField's jacks (decision 053), as yggi/microcell devices/chromafield (README.md and platformio.ini @ 7464287)
 // builds them: USB MIDI on the S3 (two ports, music and configuration), a serial MIDI in on its RX pin. Its LEDs are
 // light, no stream this app carries. Read in its source, not yet seen on a unit.
-import { inp, jack, outp, type Jack } from '../sdk';
+import { inp, jack, outp, streamKey, type Jack, type Through } from '../sdk';
 
 export const CHROMAFIELD_SOURCE = 'yggi/microcell devices/chromafield @ 7464287';
 
@@ -78,4 +78,53 @@ export const SOUNDPAL_JACKS: readonly Jack[] = [
     [outp('audio', 1)],
     `${SOUNDPAL_SOURCE}: mono 1-bit PDM on GPIO 43, a piezo through 470 Ω bridged with GPIO 3 inverted as built, or filtered by 1 kΩ/10 nF and 10 kΩ/1 nF to a line out`,
   ),
+];
+
+// Companion's jacks (decision 170), as yggi/microcell devices/companion (README.md, board_atoms3r.h @ 68f1ce0,
+// yggi/microcell#17) builds them on an M5Stack AtomS3R with an M5Stack Unit MIDI: its USB-C hosts the Launchkey Mini MK4
+// and is no computer's MIDI device; the Unit MIDI's DIN in is its configuration port, and in the unit's Bypass mode
+// passes on to its DIN out, the AtomS3R's own sends reaching only the SAM2695, whose sound leaves by the unit's audio
+// jack; two TRS outs, Bus B for the L6max and Bus C for other gear and its replies. Read in its source and M5Stack's
+// page for the Unit MIDI (docs.m5stack.com/en/unit/Unit_MIDI), not yet seen answering.
+export const COMPANION_SOURCE = 'yggi/microcell devices/companion @ 68f1ce0';
+
+export const COMPANION_JACKS: readonly Jack[] = [
+  jack(
+    'usb-host',
+    'USB-C (host)',
+    'USB-C',
+    [inp('midi'), outp('midi')],
+    `${COMPANION_SOURCE}, README.md: USB host for the Launchkey Mini MK4 (its DAW port's pads, encoders and OLED); no USB MIDI device toward a computer`,
+  ),
+  jack(
+    'midi-in',
+    'MIDI IN',
+    'DIN (Unit MIDI)',
+    [inp('midi')],
+    `${COMPANION_SOURCE}, board_atoms3r.h: the Unit MIDI's DIN in, on the AtomS3R's GPIO 1 (Bus A's RX): its configuration port`,
+  ),
+  jack(
+    'midi-out',
+    'MIDI OUT',
+    'DIN (Unit MIDI)',
+    [outp('midi')],
+    `M5Stack's page for the Unit MIDI: in Bypass mode (as ${COMPANION_SOURCE}, README.md sets it) DIN out repeats DIN in, the AtomS3R's sends going to the SAM2695 alone`,
+  ),
+  jack('audio-out', 'Audio out', '3.5 mm (Unit MIDI)', [outp('audio')], `M5Stack's page for the Unit MIDI: its SAM2695's sound on a 3.5 mm jack; companion plays it on Bus A`),
+  jack('bus-b', 'Bus B', 'TRS type A', [outp('midi')], `${COMPANION_SOURCE}, README.md and board_atoms3r.h: TRS MIDI out on GPIO 5 for the Zoom LiveTrak L6max's mixer CCs`),
+  jack(
+    'bus-c',
+    'Bus C',
+    'TRS type A',
+    [outp('midi')],
+    `${COMPANION_SOURCE}, README.md and board_atoms3r.h: TRS MIDI out on GPIO 6 for other synths and grooveboxes, and the replies to what came in on MIDI IN (docs/control-protocol.md)`,
+  ),
+];
+
+export const COMPANION_THROUGH: readonly Through[] = [
+  {
+    from: streamKey('midi-in', inp('midi')),
+    to: streamKey('midi-out', outp('midi')),
+    seen: "M5Stack's page for the Unit MIDI: Bypass mode passes DIN in to DIN out; read, not run",
+  },
 ];
