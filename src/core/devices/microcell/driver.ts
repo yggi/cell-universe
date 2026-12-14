@@ -59,7 +59,7 @@ import {
 import { chipcellModel, chromafieldModel, companionModel, soundpalModel } from './model';
 import { chromaParameters, chromaParts } from './parameters';
 import { microcellControl, MUSIC_PORT, type MicrocellNotes } from './remote';
-import { CMD, fnv1a, isReply, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, request } from './protocol';
+import { CMD, fnv1a, isReply, manifestTextAs, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, request } from './protocol';
 import { MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers } from './feed';
 import { readRoutes } from './routes';
 import { confirmUpdate, sendUpdate, unitUpdates, updateStatus } from './update';
@@ -211,7 +211,8 @@ function microcellDriver(spec: MicrocellSpec): Driver {
     const h = await link.request(request(CMD.hello), isReply(CMD.helloReply), 1000);
     const hello = h ? readHello(h) : null;
     if (!hello) problems.push('no hello in a second: its firmware may be older than the control protocol');
-    const known = !!hello && hello.hash === expectedHash;
+    // the controls this driver knows, as its build writes them: the same table in another version's build is known
+    const known = !!hello && (hello.hash === expectedHash || hello.hash === fnv1a(manifestTextAs(spec.manifestText, hello.firmware)));
     if (hello && !known)
       problems.push(`its manifest (${hex(hello.hash)}) is not the one this driver knows (${hex(expectedHash)}, ${spec.name} ${spec.manifest.version}): its controls may differ`);
     // its live routes, where it has inputs and runs the manifest they are named by

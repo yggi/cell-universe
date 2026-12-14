@@ -53,6 +53,13 @@ export function fnv1a(text: string): number {
   return h >>> 0;
 }
 
+/**
+ * A manifest's text as a build of another version writes it: the firmware writes its version into its manifest
+ * (`"version":"…"`, the first key of that name), so the same controls hash differently in every build (a release's
+ * `0.1.0`, a `0.0.0-next.N` from main, yggi/microcell tools/release/release.py). A hello names its build's version.
+ */
+export const manifestTextAs = (text: string, version: string): string => text.replace(/"version":"[^"]*"/, () => `"version":${JSON.stringify(version)}`);
+
 /** What a hello says: the protocol's version, the manifest's hash and length, the management channel (0 off), the device and its firmware. */
 export interface Hello {
   readonly version: number;
