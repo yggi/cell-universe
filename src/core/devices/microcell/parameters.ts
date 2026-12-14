@@ -79,5 +79,6 @@ export function chromaParameters(m: Manifest): readonly DeviceParameter[] {
     loses: { says: `Recalling a preset sets ${e.label}'s ${presetIds(e.id).length} preset controls; what they were set to stays only in a snapshot or a preset kept here.` },
     seen: `${MICROCELL_DOC}: bank ${e.bank}, ${e.factory.length} factory presets, read-only`,
   }));
-  return [snapshot, ...presets, ...controls];
+  // a device without snapshots (companion) has no snapshot to recall
+  return [...(m.snapshots.slots ? [snapshot] : []), ...presets, ...controls];
 }

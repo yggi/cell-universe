@@ -6,7 +6,7 @@
  * inputs gives its routes (SysEx 30) as its firmware's defaults, one without answers nak.
  */
 import { parameterModel, type DeviceModel, type Driver } from '../sdk';
-import { CHIPCELL_MANIFEST_TEXT, CHROMAFIELD_MANIFEST_TEXT, SOUNDPAL_MANIFEST_TEXT, type Manifest } from './manifest';
+import { CHIPCELL_MANIFEST_TEXT, CHROMAFIELD_MANIFEST_TEXT, COMPANION_MANIFEST_TEXT, SOUNDPAL_MANIFEST_TEXT, type Manifest } from './manifest';
 import { CMD, fnv1a, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, rd14, u14 } from './protocol';
 import { encodeRoute } from './routes';
 import { toWire } from './parameters';
@@ -27,6 +27,8 @@ interface MicrocellModelSpec {
   readonly sounds: readonly string[];
   /** Its light's width and height, where it has one: a frame answered (SysEx 50), the keys held lit. */
   readonly light?: readonly [number, number];
+  /** Reached over DIN through an interface (decision 170): one port both ways, no music port, no updates. */
+  readonly din?: boolean;
 }
 
 export const chromafieldModel = (driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel =>
@@ -66,6 +68,23 @@ export const soundpalModel = (driver: Driver, options: Readonly<Record<string, u
     sounds: ['audio-out'],
     light: [8, 8],
   });
+
+export const companionModel = (driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel =>
+  microcellModel(
+    driver,
+    { updates: false, ...options },
+    {
+      device: 'companion',
+      name: 'KeyCompanion',
+      manufacturer: 'a MIDI interface',
+      model: MICROCELL_MODELS.companion,
+      manifest: COMPANION_MANIFEST_TEXT,
+      version: '3.1.0',
+      music: 'what it plays: its sequencer and keys on the SAM2695, the L6max and other gear, none of it from here',
+      sounds: [],
+      din: true,
+    },
+  );
 
 const ROUTES_PER_MSG = 16;
 
@@ -209,10 +228,21 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
     return out;
   };
   const model = parameterModel(driver, {
-    ports: [
-      { id: 'config', name: `${spec.name} Config`, manufacturer: spec.manufacturer, system: 'linux', spoken: true, seen: `${MICROCELL_DOC}: its second cable's jack name` },
-      { id: 'music', name: spec.name, manufacturer: spec.manufacturer, system: 'linux', spoken: false, plays: true, seen: `${MICROCELL_DOC}: its first cable` },
-    ],
+    ports: spec.din
+      ? [
+          {
+            id: 'interface',
+            name: 'MIDI interface',
+            manufacturer: spec.manufacturer,
+            system: 'linux',
+            spoken: true,
+            seen: "a stand-in: its MIDI IN and Bus C reached through an interface, whose port's name is the interface's (decision 170)",
+          },
+        ]
+      : [
+          { id: 'config', name: `${spec.name} Config`, manufacturer: spec.manufacturer, system: 'linux', spoken: true, seen: `${MICROCELL_DOC}: its second cable's jack name` },
+          { id: 'music', name: spec.name, manufacturer: spec.manufacturer, system: 'linux', spoken: false, plays: true, seen: `${MICROCELL_DOC}: its first cable` },
+        ],
     behaviours: [
       { what: `The Universal Device Inquiry answered as microcell (7D, family 1) model ${spec.model} with its version`, seen: MICROCELL_DOC },
       { what: 'The hello answered with the manifest’s hash and length, the management channel, its id and version', seen: MICROCELL_DOC },
@@ -220,7 +250,7 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
       { what: 'Its controls set by NRPN and its programs recalled by Bank Select and Program Change, as its parameters say', seen: MICROCELL_DOC },
       { what: 'Every control’s value given (SysEx 12), as it was set here, else its default', seen: MICROCELL_DOC },
       { what: 'A program’s preset values given (SysEx 22), a stand-in for each slot: the first its defaults, the others shifted', seen: MICROCELL_DOC },
-      { what: 'Its notes held on its music port, a melody and drums on the channels set for them (decision 164)', seen: MICROCELL_DOC },
+      ...(spec.din ? [] : [{ what: 'Its notes held on its music port, a melody and drums on the channels set for them (decision 164)', seen: MICROCELL_DOC }]),
       ...(spec.light
         ? [
             {
@@ -230,12 +260,14 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
           ]
         : []),
       ...(routes ? [{ what: 'Its routes given in parts of 16, its firmware’s defaults', seen: MICROCELL_DOC }] : []),
-      {
-        what: 'An update taken (SysEx 40 to 47): its status, an image begun, its chunks in order (one out of order refused with the one expected), ended, booted as the version its app description says, pending until confirmed',
-        seen: 'yggi/microcell lib/microcell_core/src/microcell/ota/receiver.h @ ec1680f',
-      },
+      updates
+        ? {
+            what: 'An update taken (SysEx 40 to 47): its status, an image begun, its chunks in order (one out of order refused with the one expected), ended, booted as the version its app description says, pending until confirmed',
+            seen: 'yggi/microcell lib/microcell_core/src/microcell/ota/receiver.h @ ec1680f',
+          }
+        : { what: 'An update refused (SysEx 40 to 47 answered nak 1): its firmware takes none over MIDI', seen: 'yggi/microcell devices/companion/src/main.cpp @ 68f1ce0' },
     ],
-    sounds: [{ parts: ['melody', 'drums'], jacks: spec.sounds, seen: `${MICROCELL_DOC}: its notes on its music port` }],
+    sounds: spec.din ? [] : [{ parts: ['melody', 'drums'], jacks: spec.sounds, seen: `${MICROCELL_DOC}: its notes on its music port` }],
     unmodelled: [
       spec.music,
       'get, names and store (10, 20, 24); a factory preset’s or a snapshot’s own values (22 gives a stand-in)',

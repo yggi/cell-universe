@@ -5,7 +5,9 @@
  * SoundPal Color, a handheld playing that synth with touch pads, a joystick and an encoder: each a model of the family,
  * its controls and programs read from its manifest and set over its configuration port by the microcell control
  * protocol, built here from the same few facts (`microcellDriver`). A model with input modules also says its inputs and
- * default routes, and its live routes are read (decision 159). Read, not run (cell-universe#60).
+ * default routes, and its live routes are read (decision 159). Companion, an AtomS3R between a Launchkey and its gear,
+ * is reached over DIN through a MIDI interface, no music port, no updates from here (decision 170). Read, not run
+ * (cell-universe#60).
  */
 import {
   foldFirmware,
@@ -23,9 +25,21 @@ import {
   type HardwareFamily,
   type DeviceLook,
   type Jack,
+  type Layer,
   type Link,
+  type Through,
 } from '../sdk';
-import { CHIPCELL_JACKS, CHIPCELL_SOURCE, CHROMAFIELD_JACKS, CHROMAFIELD_SOURCE, SOUNDPAL_JACKS, SOUNDPAL_SOURCE } from './jacks';
+import {
+  CHIPCELL_JACKS,
+  CHIPCELL_SOURCE,
+  CHROMAFIELD_JACKS,
+  CHROMAFIELD_SOURCE,
+  COMPANION_JACKS,
+  COMPANION_SOURCE,
+  COMPANION_THROUGH,
+  SOUNDPAL_JACKS,
+  SOUNDPAL_SOURCE,
+} from './jacks';
 import {
   CHIPCELL_COMMIT,
   CHIPCELL_MANIFEST,
@@ -33,14 +47,17 @@ import {
   CHROMAFIELD_MANIFEST,
   CHROMAFIELD_MANIFEST_TEXT,
   MICROCELL_COMMIT,
+  COMPANION_COMMIT,
+  COMPANION_MANIFEST,
+  COMPANION_MANIFEST_TEXT,
   SOUNDPAL_COMMIT,
   SOUNDPAL_MANIFEST,
   SOUNDPAL_MANIFEST_TEXT,
   type Manifest,
   type ManifestRoute,
 } from './manifest';
-import { chipcellModel, chromafieldModel, soundpalModel } from './model';
-import { chromaParameters } from './parameters';
+import { chipcellModel, chromafieldModel, companionModel, soundpalModel } from './model';
+import { chromaParameters, chromaParts } from './parameters';
 import { microcellControl, MUSIC_PORT, type MicrocellNotes } from './remote';
 import { CMD, fnv1a, isReply, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, request } from './protocol';
 import { MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers } from './feed';
@@ -88,18 +105,31 @@ interface MicrocellSpec {
   readonly source: string;
   readonly board: string;
   readonly jacks: readonly Jack[];
+  /** What passes it from a jack in to a jack out, where known. */
+  readonly through?: readonly Through[];
   readonly look: DeviceLook;
   readonly commit: string;
   readonly what: string;
   readonly modelOf: NonNullable<Driver['model']>;
-  /** Where its notes go on its music port, and what they do (decision 164). */
-  readonly notes: MicrocellNotes;
+  /** Where its notes go on its music port, and what they do (decision 164); none where it has no music port. */
+  readonly notes?: MicrocellNotes;
+  /**
+   * How it is reached (decision 170): `usb`, its two cables named after it (the configuration port and the music port);
+   * `din`, its configuration port a DIN in and its replies a DIN out, through a MIDI interface whose port's name is the
+   * interface's, so it is found by what it answers.
+   */
+  readonly reach?: 'usb' | 'din';
+  /** Updated from here over SysEx (decision 161); false where its firmware takes no updates that way. */
+  readonly updates?: boolean;
   /** The light it makes from what it plays (decision 164), where it has LEDs its firmware renders. */
   readonly light?: { readonly what: string; readonly seen: string };
 }
 
 function microcellDriver(spec: MicrocellSpec): Driver {
   const line = `microcell-${spec.device}`;
+  const din = spec.reach === 'din';
+  const updates = spec.updates !== false;
+  const notes = spec.notes;
   const hardware = hardwareOf(MICROCELL_FAMILY_HW, {
     id: spec.id,
     name: spec.name,
@@ -110,37 +140,49 @@ function microcellDriver(spec: MicrocellSpec): Driver {
       model: spec.model,
       seen: `${MICROCELL_DOC}: F0 7E 7F 06 02 7D 01 00 ${spec.model.toString(16).padStart(2, '0').toUpperCase()} 00 <major minor patch 0> F7`,
     },
-    ports: [
-      {
-        pattern: new RegExp(`^${spec.name} Config$`, 'i'),
-        seen: `${spec.source}, ${spec.board}: the second USB cable's jack named "${spec.name} Config"; as Linux and macOS name it, read, not yet seen; Windows names a second cable its own way`,
-      },
-      // where a system names both cables by the product alone, the second of the two (the firmware's cable 1)
-      {
-        pattern: new RegExp(`^${spec.name}$`, 'i'),
-        nth: 1,
-        alike: 2,
-        seen: `the owner's ChromaField in Chrome, 2026-12-13: its two cables both named "ChromaField", its jack names unused; the configuration port taken as the second, as the firmware numbers its cables (${spec.source}), not yet seen answering`,
-      },
-      {
-        pattern: new RegExp(`^MIDI(?:IN|OUT)2 \\(${spec.name}\\)$`, 'i'),
-        system: 'windows',
-        seen: `Windows' names for a second cable (MIDIIN2/MIDIOUT2 and the product), as Zoom documents the L6max's (decision 081); read, not yet seen for ${spec.name}`,
-      },
-    ],
-    siblings: [
-      {
-        role: MUSIC_PORT,
-        label: 'its music port, every channel content unless a management channel is set',
-        // its notes played here, not on its configuration port (decision 164)
-        plays: true,
-        ports: [
-          { pattern: new RegExp(`^${spec.name}$`, 'i'), nth: 0, alike: 2, seen: `the owner's ChromaField in Chrome, 2026-12-13: the first of its two ports named "${spec.name}"` },
-          { pattern: new RegExp(`^${spec.name}$`, 'i'), alike: 1, seen: `${spec.source}, ${spec.board}: USB product and first cable "${spec.name}"` },
+    // by USB, its cables by name; over DIN, its port the interface's, found by what it answers (decision 170)
+    ports: din
+      ? []
+      : [
+          {
+            pattern: new RegExp(`^${spec.name} Config$`, 'i'),
+            seen: `${spec.source}, ${spec.board}: the second USB cable's jack named "${spec.name} Config"; as Linux and macOS name it, read, not yet seen; Windows names a second cable its own way`,
+          },
+          // where a system names both cables by the product alone, the second of the two (the firmware's cable 1)
+          {
+            pattern: new RegExp(`^${spec.name}$`, 'i'),
+            nth: 1,
+            alike: 2,
+            seen: `the owner's ChromaField in Chrome, 2026-12-13: its two cables both named "ChromaField", its jack names unused; the configuration port taken as the second, as the firmware numbers its cables (${spec.source}), not yet seen answering`,
+          },
+          {
+            pattern: new RegExp(`^MIDI(?:IN|OUT)2 \\(${spec.name}\\)$`, 'i'),
+            system: 'windows',
+            seen: `Windows' names for a second cable (MIDIIN2/MIDIOUT2 and the product), as Zoom documents the L6max's (decision 081); read, not yet seen for ${spec.name}`,
+          },
         ],
-      },
-    ],
+    siblings:
+      din || !spec.notes
+        ? []
+        : [
+            {
+              role: MUSIC_PORT,
+              label: 'its music port, every channel content unless a management channel is set',
+              // its notes played here, not on its configuration port (decision 164)
+              plays: true,
+              ports: [
+                {
+                  pattern: new RegExp(`^${spec.name}$`, 'i'),
+                  nth: 0,
+                  alike: 2,
+                  seen: `the owner's ChromaField in Chrome, 2026-12-13: the first of its two ports named "${spec.name}"`,
+                },
+                { pattern: new RegExp(`^${spec.name}$`, 'i'), alike: 1, seen: `${spec.source}, ${spec.board}: USB product and first cable "${spec.name}"` },
+              ],
+            },
+          ],
     jacks: spec.jacks,
+    ...(spec.through ? { through: spec.through } : {}),
     look: spec.look,
     documents: [
       {
@@ -155,7 +197,7 @@ function microcellDriver(spec: MicrocellSpec): Driver {
       },
     ],
     support: `https://github.com/yggi/microcell/tree/main/devices/${spec.device}`,
-    updates: microcellUpdates(spec.device, spec.model),
+    ...(updates ? { updates: microcellUpdates(spec.device, spec.model) } : {}),
   });
 
   const expectedHash = fnv1a(spec.manifestText);
@@ -206,19 +248,25 @@ function microcellDriver(spec: MicrocellSpec): Driver {
     version: 'unread',
     seen: `${MICROCELL_DOC}; the release a unit runs read from its hello`,
     base: MIDI_1_0,
+    // nothing it plays from here where it has no music port: on its configuration port every message is control
+    ...(notes ? {} : { removes: ['notes'] }),
     replaces: [
       // its notes on its music port (decision 164): a melody and drums, its face, its controls by NRPN on its configuration port
-      {
-        id: 'notes',
-        capability: {
-          what: 'Played live on its music port, a melody and drums, its performance controls and every other on its face',
-          tier: 'spec',
-          standing: 'done',
-          needs: ['midi'],
-          via: `notes on its music port, NRPN on its configuration port, ${MICROCELL_DOC}; its channels: ${spec.notes.channels}`,
-        },
-        gives: { remoteControl: microcellControl(spec.manifest, spec.notes) },
-      },
+      ...(notes
+        ? ([
+            {
+              id: 'notes',
+              capability: {
+                what: 'Played live on its music port, a melody and drums, its performance controls and every other on its face',
+                tier: 'spec',
+                standing: 'done',
+                needs: ['midi'],
+                via: `notes on its music port, NRPN on its configuration port, ${MICROCELL_DOC}; its channels: ${notes.channels}`,
+              },
+              gives: { remoteControl: microcellControl(spec.manifest, notes) },
+            },
+          ] satisfies Layer[])
+        : []),
       // its own driver knows it: the device probe a tool on demand (decision 158)
       PROBED_ON_DEMAND,
       {
@@ -247,6 +295,8 @@ function microcellDriver(spec: MicrocellSpec): Driver {
           engines: spec.manifest.engines.map((e) => e.id),
           parameters: chromaParameters(spec.manifest),
           model: spec.modelOf,
+          // its parts on its configuration port, where no remote control declares them (no music port)
+          ...(notes ? {} : { parts: chromaParts(spec.manifest) }),
         },
       },
       ...(spec.manifest.inputs
@@ -276,53 +326,65 @@ function microcellDriver(spec: MicrocellSpec): Driver {
           ]
         : []),
       // an engine's program edited live and kept as a page (cell-universe#301): the program editor (decision 146)
-      {
-        id: 'program-edit',
-        capability: {
-          what: 'An engine’s program edited live on it: read as it holds it or from a factory preset, kept as a preset page, loaded back',
-          tier: 'spec',
-          standing: 'done',
-          needs: ['midi'],
-          via: `SysEx 12 (get all) and 22 (dump), NRPN on its configuration port, ${MICROCELL_DOC}; a load asked first, its Undo what was read before (decision 004)`,
-        },
-        gives: {
-          tools: [
+      ...(spec.manifest.engines.length
+        ? ([
             {
-              id: 'program-editor',
-              label: 'Program editor',
-              group: 'edit' as const,
-              icon: 'edit',
-              roles: spec.light ? (['visual'] as const) : (['synthesizer'] as const),
-              hint: 'an engine’s preset controls, read, set, kept and loaded',
-              online: true,
+              id: 'program-edit',
+              capability: {
+                what: 'An engine’s program edited live on it: read as it holds it or from a factory preset, kept as a preset page, loaded back',
+                tier: 'spec',
+                standing: 'done',
+                needs: ['midi'],
+                via: `SysEx 12 (get all) and 22 (dump), NRPN on its configuration port, ${MICROCELL_DOC}; a load asked first, its Undo what was read before (decision 004)`,
+              },
+              gives: {
+                tools: [
+                  {
+                    id: 'program-editor',
+                    label: 'Program editor',
+                    group: 'edit' as const,
+                    icon: 'edit',
+                    roles: spec.light ? (['visual'] as const) : (['synthesizer'] as const),
+                    hint: 'an engine’s preset controls, read, set, kept and loaded',
+                    online: true,
+                  },
+                ],
+              },
             },
-          ],
-        },
-      },
+          ] satisfies Layer[])
+        : []),
       // its LEDs, rendering what it plays (decision 164): a fact the roles read, nothing sent
       ...(spec.light ? [{ id: 'light', gives: { light: spec.light } }] : []),
-      {
-        id: 'updates',
-        capability: {
-          what: 'Its firmware updated from here: a release from microcell’s Pages checked, sent, booted and kept, the running one its way back',
-          tier: 'spec',
-          standing: 'done',
-          needs: ['midi'],
-          via: `SysEx 40 to 47 on its configuration port, ${MICROCELL_UPDATES_DOC}; a firmware with MC_OTA_UPDATES (yggi/microcell#9); asked first, never by an agent (decision 161)`,
-        },
-        gives: {},
-      },
-      {
-        id: 'store',
-        capability: {
-          what: 'A snapshot stored on it, and presets of its engines kept on it',
-          tier: 'spec',
-          standing: 'planned',
-          needs: ['midi'],
-          via: `SysEx dump (22) of the slot first, then store (24), ${MICROCELL_DOC}; asked first (decision 022)`,
-        },
-        gives: {},
-      },
+      ...(updates
+        ? ([
+            {
+              id: 'updates',
+              capability: {
+                what: 'Its firmware updated from here: a release from microcell’s Pages checked, sent, booted and kept, the running one its way back',
+                tier: 'spec',
+                standing: 'done',
+                needs: ['midi'],
+                via: `SysEx 40 to 47 on its configuration port, ${MICROCELL_UPDATES_DOC}; a firmware with MC_OTA_UPDATES (yggi/microcell#9); asked first, never by an agent (decision 161)`,
+              },
+              gives: {},
+            },
+          ] satisfies Layer[])
+        : []),
+      ...(spec.manifest.snapshots.slots
+        ? ([
+            {
+              id: 'store',
+              capability: {
+                what: 'A snapshot stored on it, and presets of its engines kept on it',
+                tier: 'spec',
+                standing: 'planned',
+                needs: ['midi'],
+                via: `SysEx dump (22) of the slot first, then store (24), ${MICROCELL_DOC}; asked first (decision 022)`,
+              },
+              gives: {},
+            },
+          ] satisfies Layer[])
+        : []),
     ],
   };
 
@@ -448,7 +510,37 @@ export const SOUNDPAL_DRIVER: Driver = microcellDriver({
   light: { what: 'its 8x8 matrix, rendering what it plays', seen: `${SOUNDPAL_SOURCE}, README.md: the chroma field lights its 8×8 matrix from what is played` },
 });
 
+export const COMPANION_LINE = 'microcell-companion';
+
+export const COMPANION_DRIVER: Driver = microcellDriver({
+  id: 'microcell-companion',
+  name: 'KeyCompanion',
+  device: 'companion',
+  model: MICROCELL_MODELS.companion,
+  manifest: COMPANION_MANIFEST,
+  manifestText: COMPANION_MANIFEST_TEXT,
+  source: COMPANION_SOURCE,
+  board: 'board_atoms3r.h',
+  jacks: COMPANION_JACKS,
+  through: COMPANION_THROUGH,
+  reach: 'din',
+  // its firmware is flashed over USB or HTTP OTA on its own Wi-Fi page, not over MIDI (yggi/microcell#17)
+  updates: false,
+  // an AtomS3R: a small cube whose face is its screen and its button
+  look: {
+    aspect: 1,
+    body: '#3a3d44',
+    ink: '#5a5d63',
+    parts: [{ kind: 'screen', x: 14, y: 14, w: 72, h: 72 }],
+    seen: `drawn after what it is (${COMPANION_SOURCE}, README.md): an M5Stack AtomS3R, its face a screen that is its button; not a picture of a unit`,
+  },
+  commit: COMPANION_COMMIT,
+  what: 'Every control its manifest declares set: its clock, the keys’ transposition, the SAM2695’s effects, the Circuit Tracks’ filter, its Cells loop, its eight tracks and the L6max’s strips',
+  modelOf: companionModel,
+});
+
 /** Each one's read, by name (`<driver>.read`). */
 export const readChromafield = (link: Link): Promise<DeviceState> => CHROMAFIELD_DRIVER.read!(link);
 export const readChipcell = (link: Link): Promise<DeviceState> => CHIPCELL_DRIVER.read!(link);
 export const readSoundpal = (link: Link): Promise<DeviceState> => SOUNDPAL_DRIVER.read!(link);
+export const readCompanion = (link: Link): Promise<DeviceState> => COMPANION_DRIVER.read!(link);

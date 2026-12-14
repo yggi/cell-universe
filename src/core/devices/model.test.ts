@@ -20,7 +20,7 @@ const nameOf = (bytes: Uint8Array) => {
 describe('every model', () => {
   const models = DRIVERS.flatMap((d) => (d.model ? [[d.id, modelOf(d)!] as const] : []));
 
-  it('is the Circuit Tracks’, the EP-133’s, the L6max’s, ChromaField’s, ChipCell’s, SoundPal Color’s, the NTS-1’s, the MS-70CDR’s and the soundcard’s so far', () => {
+  it('is the Circuit Tracks’, the EP-133’s, the L6max’s, ChromaField’s, ChipCell’s, SoundPal Color’s, Companion’s, the NTS-1’s, the MS-70CDR’s and the soundcard’s so far', () => {
     expect(models.map(([id]) => id)).toEqual([
       'circuit-tracks',
       'ep-133',
@@ -28,6 +28,7 @@ describe('every model', () => {
       'microcell-chromafield',
       'microcell-chipcell',
       'microcell-soundpal',
+      'microcell-companion',
       'nts-1-mk2',
       'zoom-ms-70cdr',
       'soundcard',
