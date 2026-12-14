@@ -4,7 +4,7 @@
 // offered to keep what plays first: its driver's own way where its app half registers one (the Circuit Tracks' synth
 // patch kept as an instrument page), else what the state knows of the parts it resets kept as a preset (decision 145).
 // The impact gate (decision 073) judges it as it judges every message.
-import { IMPACT_WORDS, driverOf, programMessage, programWarning, programWords, programsOf, recalledWith, type Actor, type DevicePage, type ProgramSelect } from '../core';
+import { IMPACT_WORDS, driverOf, programMessages, programWarning, programWords, programsOf, recalledWith, type Actor, type DevicePage, type ProgramSelect } from '../core';
 import { channelsSet } from './drivers/channels';
 import { knownOn, keepPreset } from './drivers/presets';
 import { devices } from './devices.svelte';
@@ -85,7 +85,9 @@ class Programs {
    * warning off); then sent. Whether it went out.
    */
   async load(page: DevicePage, select: ProgramSelect, value: number, by: Actor = 'person'): Promise<boolean> {
-    const message = programMessage(select, value);
+    // its bank first where it has one (decision 153's program change, as a setup's recall sends it)
+    const messages = programMessages(select, value);
+    const message = messages.at(-1)!;
     const { impact } = devices.impactOf(page, message);
     const verdict = verdictFor(by, impact);
     if (verdict === 'never') {
@@ -116,7 +118,7 @@ class Programs {
         return false;
       }
     } else if (verdict === 'ask' && !(await devices.allows(page, [message], by))) return false;
-    const sent = devices.play(page, message, undefined, by, true);
+    const sent = messages.every((m) => devices.play(page, m, undefined, by, true));
     if (!sent) notify(`${page.title} is not plugged in: ${select.label} not loaded.`, 'warn');
     return sent;
   }

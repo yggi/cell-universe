@@ -88,6 +88,17 @@ export function programImpacts(parameters: readonly DeviceParameter[], channels:
 /** The message that loads a program's value (0–127) on its channel. */
 export const programMessage = (s: Pick<ProgramSelect, 'channel'>, value: number): number[] => [0xc0 | ((s.channel - 1) & 0x0f), value & 0x7f];
 
+/**
+ * The messages that load a program's value: its bank's Bank Select (CC 0) first where its address names one, as
+ * `messagesFor` sends a recall, then the program change. A device that keeps a bank a channel recalls the slot of the
+ * bank it was last told otherwise (a microcell unit's snapshots, bank 0, where an engine's preset was meant).
+ */
+export function programMessages(s: Pick<ProgramSelect, 'channel' | 'parameter'>, value: number): number[][] {
+  const a = s.parameter.address;
+  const bank = a.kind === 'program' ? a.bank : undefined;
+  return [...(bank !== undefined ? [[0xb0 | ((s.channel - 1) & 0x0f), 0, bank & 0x7f]] : []), programMessage(s, value)];
+}
+
 /** A program's value in words, as the device names it. */
 export const programWords = (s: ProgramSelect, value: number): string => s.values.find((v) => v.value === value)?.label ?? String(value);
 

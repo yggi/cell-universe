@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PanelRuntime } from '@yggi/webmidi/panels';
 import { toolsOf, channelsFor, claimed, discover, driverRoles, faceProblems, isPlayed, messagesFor, modelLink, modelOf, playsBy, portsOf, readIdentity, voicesOf } from '../index';
-import { follow, INQUIRY, UNKNOWN_STATE, type DeviceParameter } from '../sdk';
+import { follow, INQUIRY, MIDI_PROGRAM, programMessages, programsOf, UNKNOWN_STATE, type DeviceParameter } from '../sdk';
 import {
   CHIPCELL_DRIVER,
   CHIPCELL_MANIFEST,
@@ -15,6 +15,7 @@ import {
   COMPANION_MANIFEST_TEXT,
   fnv1a,
   decodeRoute,
+  manifestTextAs,
   encodeRoute,
   readChipcell,
   readChromafield,
@@ -171,6 +172,27 @@ describe('ChipCell (decision 157)', () => {
     const found = discover(portsOf(modelOf(CHIPCELL_DRIVER)!));
     expect(found.map((f) => f.driver.id)).toEqual(['microcell-chipcell']);
     expect(await readManifestText(chip())).toBe(CHIPCELL_MANIFEST_TEXT);
+  });
+
+  it('knows its controls in a build of another version, whose manifest says that version', async () => {
+    // a main build of the same table, hashed natively (yggi/microcell @ 219ba3b, CHIPCELL_VERSION "0.0.0-next.24")
+    const next = manifestTextAs(CHIPCELL_MANIFEST_TEXT, '0.0.0-next.24');
+    expect(fnv1a(next)).toBe(0xa0500573);
+    const state = await readChipcell(chip({ manifest: next, version: '0.0.0-next.24' }));
+    expect(state.problems).toEqual([]);
+    expect(state.firmware).toBe('microcell-chipcell@0.0.0-next.24');
+    const other = await readChipcell(chip({ manifest: manifestTextAs(CHROMAFIELD_MANIFEST_TEXT, '0.0.0-next.24'), version: '0.0.0-next.24' }));
+    expect(other.problems[0]).toMatch(/not the one this driver knows/);
+  });
+
+  it('loads an engine’s preset after its bank, so a unit doesn’t recall the snapshot of that number', () => {
+    const select = programsOf(CHIPCELL_DRIVER.parameters!, channelsFor(CHIPCELL_DRIVER)).find((s) => s.id === 'chip_melody.preset')!;
+    expect(programMessages(select, 4)).toEqual([
+      [0xb1, 0, 1],
+      [0xc1, 4],
+    ]);
+    const generic = programsOf([MIDI_PROGRAM], { midi: 3 })[0]!;
+    expect(programMessages(generic, 7)).toEqual([[0xc2, 7]]);
   });
 });
 
