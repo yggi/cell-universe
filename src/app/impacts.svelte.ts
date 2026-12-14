@@ -4,6 +4,8 @@ import { allowanceKey } from './contrib/impacts';
 import { settings } from './settings.svelte';
 
 export function allowanceOf(actor: Actor): Allowance {
+  // the limiter's is fixed, no setting raises it (decision 169)
+  if (actor === 'limit') return ALLOWANCES.limit;
   const free = settings.get(allowanceKey(actor, 'free'));
   const asked = settings.get(allowanceKey(actor, 'asked'));
   return { free: isImpact(free) ? free : ALLOWANCES[actor].free, asked: isImpact(asked) ? asked : ALLOWANCES[actor].asked };
