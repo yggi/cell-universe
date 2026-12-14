@@ -8,6 +8,9 @@ import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const LIMIT_S = Number(process.env.E2E_LIMIT_S ?? 240);
+// a failed run's last lines shown: enough for a browser's last words (tools/watch.mjs) with the failure after them; all of
+// them where DEBUG asks for more (the nightly's debug input)
+const TAIL = process.env.DEBUG ? Infinity : 150;
 const SKIP = new Set(['tools/local/e2e.mjs']);
 
 const runs = [];
@@ -67,7 +70,7 @@ for (const run of chosen) {
         await endLeftOf(mark);
         child.stdout.destroy();
         child.stderr.destroy();
-        if (code !== 0) process.stdout.write(`\n── ${run} FAILED\n${out.split('\n').slice(-40).join('\n')}\n`);
+        if (code !== 0) process.stdout.write(`\n── ${run} FAILED\n${out.split('\n').slice(-TAIL).join('\n')}\n`);
         resolve(code === 0);
       }, 200);
     });

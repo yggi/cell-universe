@@ -6,6 +6,15 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      runs:
+        description: 'only the runs whose path names one of these, space-separated (tools/e2e.mjs), else every run'
+        required: false
+        default: ''
+      debug:
+        description: "Node's DEBUG for the runs, as pw:browser for the browser's own lines and its exit"
+        required: false
+        default: ''
 concurrency:
   group: nightly
   cancel-in-progress: true
@@ -23,4 +32,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       # Playwright is no dependency of the app: the runs require it as a cloud session's machine provides it
       - run: npm install --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
-      - run: node tools/e2e.mjs
+      # (the input through the environment, never spliced into the script)
+      - run: node tools/e2e.mjs $RUNS
+        env:
+          RUNS: ${{ inputs.runs }}
+          DEBUG: ${{ inputs.debug }}
