@@ -277,17 +277,17 @@ describe('Companion, reached over DIN (decision 170)', () => {
   const m = COMPANION_MANIFEST;
 
   it('keeps the manifest its firmware writes: its clock, keys, gear, eight tracks and the L6max’s strips, no engines', () => {
-    // FNV-1a as the firmware computed it natively for KeyCompanion 3.1.0 (yggi/microcell @ 68f1ce0, test_controls)
-    expect(fnv1a(COMPANION_MANIFEST_TEXT)).toBe(0x17adef76);
-    expect(m.controls).toHaveLength(213);
+    // FNV-1a as the firmware computed it natively for KeyCompanion 3.2.0 (yggi/microcell @ 0fabbba, test_controls)
+    expect(fnv1a(COMPANION_MANIFEST_TEXT)).toBe(0xc37cdc86);
+    expect(m.controls).toHaveLength(285);
     expect(m.engines).toEqual([]);
     expect(m.snapshots.slots).toBe(0);
-    expect(m.controls.filter((c) => c.id.startsWith('t1.')).map((c) => c.nrpn)).toEqual(Array.from({ length: 20 }, (_, i) => 0x100 + i));
+    expect(m.controls.filter((c) => c.id.startsWith('t1.')).map((c) => c.nrpn)).toEqual(Array.from({ length: 29 }, (_, i) => 0x100 + i));
   });
 
   it('declares a parameter for each control, on its device part, and no snapshot or preset to recall', () => {
     const params = COMPANION_DRIVER.parameters!;
-    expect(params).toHaveLength(213); // no program change of MIDI 1.0's either
+    expect(params).toHaveLength(285); // no program change of MIDI 1.0's either
     expect(params.find((p) => p.id === 't3.volume')!.address).toEqual({ kind: 'nrpn', part: 'device', msb: 0x144 >> 7, lsb: 0x144 & 0x7f, fine: true });
     expect(params.some((p) => p.address.kind === 'program')).toBe(false);
     const volume = COMPANION_MANIFEST.controls.find((c) => c.id === 't3.volume')!;
@@ -313,7 +313,7 @@ describe('Companion, reached over DIN (decision 170)', () => {
     const link = unit();
     const state = await readCompanion({ ...link, request: (b, fits, ms) => (sent.push([...b]), link.request(b, fits, ms)) });
     expect(state.problems).toEqual([]);
-    expect(state.firmware).toBe('microcell-companion@3.1.0');
+    expect(state.firmware).toBe('microcell-companion@3.2.0');
     expect(sent).toEqual([[...INQUIRY], [...request(CMD.hello)]]);
     expect(await readManifestText(unit())).toBe(COMPANION_MANIFEST_TEXT);
     expect(microcellManifestOf(COMPANION_DRIVER.id)).toBe(m);
@@ -325,10 +325,10 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
   const m = FIFTH_MANIFEST;
 
   it('keeps the manifest its firmware writes, its face in layouts', () => {
-    // FNV-1a as the firmware computed it natively for fifth 0.0.0-next.1 (yggi/microcell @ 23e9f43, test_controls)
-    expect(fnv1a(FIFTH_MANIFEST_TEXT)).toBe(0x567e2224);
+    // FNV-1a as the firmware computed it natively for fifth 0.0.0-next.3 (yggi/microcell @ 0fabbba)
+    expect(fnv1a(FIFTH_MANIFEST_TEXT)).toBe(0xaa6fc451);
     expect(m.device).toBe('fifth');
-    expect(m.controls).toHaveLength(213);
+    expect(m.controls).toHaveLength(285);
     expect(m.layouts?.face).toBeDefined();
   });
 
@@ -337,21 +337,21 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
     expect(readIdentity(reply!)).toMatchObject({ manufacturer: [0x7d], family: 1, model: 6 });
     const state = await readFifth(unit());
     expect(state.problems).toEqual([]);
-    expect(state.firmware).toBe('microcell-fifth@0.0.0-next.1');
+    expect(state.firmware).toBe('microcell-fifth@0.0.0-next.3');
     expect(await readManifestText(unit())).toBe(FIFTH_MANIFEST_TEXT);
     expect(microcellManifestOf(FIFTH_DRIVER.id)).toBe(m);
     expect(FIFTH_DRIVER.updates).toBeUndefined();
   });
 
-  it('draws the face its screen draws: its six pages, its own node types as labels, on the channel given', () => {
+  it('draws the face its screen draws: its eleven pages, its own node types as labels, on the channel given', () => {
     const read = manifestFace(m);
     expect(read.problems).toEqual([]);
     const face = read.face!;
-    expect(face.choices.map((c) => c.id)).toEqual(['play', 'steps', 'mixer', 'fx', 'keys', 'routes']);
+    expect(face.choices.map((c) => c.id)).toEqual(['play', 'sound', 'tone', 'steps', 'euclid', 'cells', 'mixer', 'l6', 'fx', 'keys', 'routes']);
     expect(faceProblems(face)).toEqual([]);
     const labels = JSON.stringify(face.parts);
     expect(labels).toContain('on its screen');
-    expect(labels).not.toMatch(/"type":"(steps|tracks)"/);
+    expect(labels).not.toMatch(/"type":"(steps|tracks|program|perform|drums|euclid|cells|encoder|action)"/);
     const on3 = JSON.stringify(manifestFace(m, 3).face!.parts);
     expect(on3).toContain('"channel":3');
     expect(on3).not.toContain('"channel":1');
@@ -368,7 +368,7 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
       format: 'microcell-set',
       version: 1,
       device: 'fifth',
-      firmware: '0.0.0-next.1',
+      firmware: '0.0.0-next.3',
       name: 'Sunday',
       saved: '2026-12-15T06:12:00',
       controls: { 'clock.bpm': 96, 'no.such': 1 },
