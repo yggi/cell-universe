@@ -128,3 +128,34 @@ export const COMPANION_THROUGH: readonly Through[] = [
     seen: "M5Stack's page for the Unit MIDI: Bypass mode passes DIN in to DIN out; read, not run",
   },
 ];
+
+// fifth's jacks (decision 171), as yggi/microcell devices/fifth (README.md "The brain" and "MIDI wiring", board_tab5.h
+// @ 23e9f43) builds them on an M5Stack Tab5: its USB-A hosts the Launchkey (TinyUSB's host), its USB-C is a computer's
+// USB MIDI device of two cables, "fifth" (the clock out) and "fifth Config" (its configuration port); companion's buses
+// on the Tab5's ports: Bus A on Port A to an M5Stack Unit MIDI (the SAM2695 and its DIN out), Bus B and C TRS outs on
+// the M5-Bus; its speaker and headphone jack. Read in its source and run on the owner's Tab5 (its hardware test, all 17
+// checks, 2026-12-14); the brain's ports not yet checked one by one.
+export const FIFTH_SOURCE = 'yggi/microcell devices/fifth @ 23e9f43';
+
+export const FIFTH_JACKS: readonly Jack[] = [
+  jack(
+    'usb-c',
+    'USB-C',
+    'USB-C',
+    [inp('midi'), outp('midi')],
+    `${FIFTH_SOURCE}, README.md: a USB MIDI device of two cables, "fifth" (its clock out) and "fifth Config" (its configuration port)`,
+    { usb: true },
+  ),
+  jack('usb-host', 'USB-A (host)', 'USB-A', [inp('midi'), outp('midi')], `${FIFTH_SOURCE}, README.md: USB host for the Launchkey MK4 (TinyUSB), its pages companion's`),
+  jack(
+    'bus-a',
+    'Port A (Unit MIDI)',
+    'Grove',
+    [inp('midi'), outp('midi')],
+    `${FIFTH_SOURCE}, README.md "MIDI wiring": Bus A on Port A (G53/G54), an M5Stack Unit MIDI as on companion: the SAM2695 and its DIN out`,
+  ),
+  jack('bus-b', 'Bus B', 'TRS type A (M5-Bus G6)', [outp('midi')], `${FIFTH_SOURCE}, README.md "MIDI wiring": TRS MIDI out on G6, the L6max's as on companion`),
+  jack('bus-c', 'Bus C', 'TRS type A (M5-Bus G52)', [outp('midi')], `${FIFTH_SOURCE}, README.md "MIDI wiring": TRS MIDI out on G52, for other gear as on companion`),
+  jack('speaker', 'Speaker', 'built in', [outp('audio')], `${FIFTH_SOURCE}, README.md: the ES8388's speaker; a click only in its first version`),
+  jack('headphones', 'Headphones', '3.5 mm', [outp('audio')], `${FIFTH_SOURCE}, README.md: the ES8388's jack`),
+];

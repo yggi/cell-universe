@@ -9,7 +9,7 @@ export const MICROCELL_DOC = 'yggi/microcell docs/control-protocol.md @ 7464287'
 export const MANUFACTURER = 0x7d;
 /** The family its identity reply says (`01 00`), and each model's. */
 export const MICROCELL_FAMILY = 0x01;
-export const MICROCELL_MODELS = { chromafield: 0x01, chipcell: 0x02, soundpal: 0x03, companion: 0x05 } as const;
+export const MICROCELL_MODELS = { chromafield: 0x01, chipcell: 0x02, soundpal: 0x03, companion: 0x05, fifth: 0x06 } as const;
 
 export const CMD = {
   hello: 0x01,

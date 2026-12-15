@@ -37,6 +37,8 @@ import {
   COMPANION_JACKS,
   COMPANION_SOURCE,
   COMPANION_THROUGH,
+  FIFTH_JACKS,
+  FIFTH_SOURCE,
   SOUNDPAL_JACKS,
   SOUNDPAL_SOURCE,
 } from './jacks';
@@ -50,15 +52,18 @@ import {
   COMPANION_COMMIT,
   COMPANION_MANIFEST,
   COMPANION_MANIFEST_TEXT,
+  FIFTH_COMMIT,
+  FIFTH_MANIFEST,
+  FIFTH_MANIFEST_TEXT,
   SOUNDPAL_COMMIT,
   SOUNDPAL_MANIFEST,
   SOUNDPAL_MANIFEST_TEXT,
   type Manifest,
   type ManifestRoute,
 } from './manifest';
-import { chipcellModel, chromafieldModel, companionModel, soundpalModel } from './model';
+import { chipcellModel, chromafieldModel, companionModel, fifthModel, soundpalModel } from './model';
 import { chromaParameters, chromaParts } from './parameters';
-import { microcellControl, MUSIC_PORT, type MicrocellNotes } from './remote';
+import { layoutControl, microcellControl, MUSIC_PORT, type MicrocellNotes } from './remote';
 import { CMD, fnv1a, isReply, manifestTextAs, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, request } from './protocol';
 import { MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers } from './feed';
 import { readRoutes } from './routes';
@@ -130,6 +135,8 @@ function microcellDriver(spec: MicrocellSpec): Driver {
   const din = spec.reach === 'din';
   const updates = spec.updates !== false;
   const notes = spec.notes;
+  // a model that draws its own face: that face, from its manifest, its remote control (decision 171)
+  const ownFace = notes ? undefined : layoutControl(spec.manifest);
   const hardware = hardwareOf(MICROCELL_FAMILY_HW, {
     id: spec.id,
     name: spec.name,
@@ -161,26 +168,27 @@ function microcellDriver(spec: MicrocellSpec): Driver {
             seen: `Windows' names for a second cable (MIDIIN2/MIDIOUT2 and the product), as Zoom documents the L6max's (decision 081); read, not yet seen for ${spec.name}`,
           },
         ],
-    siblings:
-      din || !spec.notes
-        ? []
-        : [
-            {
-              role: MUSIC_PORT,
-              label: 'its music port, every channel content unless a management channel is set',
-              // its notes played here, not on its configuration port (decision 164)
-              plays: true,
-              ports: [
-                {
-                  pattern: new RegExp(`^${spec.name}$`, 'i'),
-                  nth: 0,
-                  alike: 2,
-                  seen: `the owner's ChromaField in Chrome, 2026-12-13: the first of its two ports named "${spec.name}"`,
-                },
-                { pattern: new RegExp(`^${spec.name}$`, 'i'), alike: 1, seen: `${spec.source}, ${spec.board}: USB product and first cable "${spec.name}"` },
-              ],
-            },
-          ],
+    siblings: din
+      ? []
+      : [
+          {
+            role: MUSIC_PORT,
+            label: spec.notes
+              ? 'its music port, every channel content unless a management channel is set'
+              : 'its music port, its clock out; nothing played on it from here (decision 171)',
+            // its notes played here, not on its configuration port (decision 164)
+            plays: !!spec.notes,
+            ports: [
+              {
+                pattern: new RegExp(`^${spec.name}$`, 'i'),
+                nth: 0,
+                alike: 2,
+                seen: `the owner's ChromaField in Chrome, 2026-12-13: the first of its two ports named "${spec.name}"`,
+              },
+              { pattern: new RegExp(`^${spec.name}$`, 'i'), alike: 1, seen: `${spec.source}, ${spec.board}: USB product and first cable "${spec.name}"` },
+            ],
+          },
+        ],
     jacks: spec.jacks,
     ...(spec.through ? { through: spec.through } : {}),
     look: spec.look,
@@ -297,9 +305,25 @@ function microcellDriver(spec: MicrocellSpec): Driver {
           parameters: chromaParameters(spec.manifest),
           model: spec.modelOf,
           // its parts on its configuration port, where no remote control declares them (no music port)
-          ...(notes ? {} : { parts: chromaParts(spec.manifest) }),
+          ...(notes || ownFace ? {} : { parts: chromaParts(spec.manifest) }),
         },
       },
+      // its own face, as its screen draws it (decision 171)
+      ...(ownFace
+        ? ([
+            {
+              id: 'face',
+              capability: {
+                what: 'Its own face, the pages its screen draws, its controls set by NRPN on its configuration port',
+                tier: 'spec',
+                standing: 'done',
+                needs: ['midi'],
+                via: `its manifest's layouts.face (this app's DeviceFace shape), NRPN on its configuration port, ${MICROCELL_DOC}`,
+              },
+              gives: { remoteControl: ownFace },
+            },
+          ] satisfies Layer[])
+        : []),
       ...(spec.manifest.inputs
         ? [
             {
@@ -540,8 +564,36 @@ export const COMPANION_DRIVER: Driver = microcellDriver({
   modelOf: companionModel,
 });
 
+export const FIFTH_LINE = 'microcell-fifth';
+
+export const FIFTH_DRIVER: Driver = microcellDriver({
+  id: 'microcell-fifth',
+  name: 'fifth',
+  device: 'fifth',
+  model: MICROCELL_MODELS.fifth,
+  manifest: FIFTH_MANIFEST,
+  manifestText: FIFTH_MANIFEST_TEXT,
+  source: FIFTH_SOURCE,
+  board: 'board_tab5.h',
+  jacks: FIFTH_JACKS,
+  // full flash from the web flasher for now; MIDI updates once the P4 shows a second slot and rollback (yggi/microcell, the plan's sixth pick)
+  updates: false,
+  // an M5Stack Tab5 held landscape: its 5-inch screen nearly the whole of its face
+  look: {
+    aspect: 1.75,
+    body: '#2a2c31',
+    ink: '#4a4d55',
+    parts: [{ kind: 'screen', x: 5, y: 4, w: 90, h: 49, tool: 'remote' }],
+    seen: `drawn after what it is (${FIFTH_SOURCE}, README.md): an M5Stack Tab5, its 1280 x 720 screen held landscape; not a picture of a unit`,
+  },
+  commit: FIFTH_COMMIT,
+  what: 'Every control its manifest declares set: its clock, the keys’ transposition, the SAM2695’s effects, the Circuit Tracks’ filter, its Cells loop, its eight tracks and the L6max’s strips',
+  modelOf: fifthModel,
+});
+
 /** Each one's read, by name (`<driver>.read`). */
 export const readChromafield = (link: Link): Promise<DeviceState> => CHROMAFIELD_DRIVER.read!(link);
 export const readChipcell = (link: Link): Promise<DeviceState> => CHIPCELL_DRIVER.read!(link);
 export const readSoundpal = (link: Link): Promise<DeviceState> => SOUNDPAL_DRIVER.read!(link);
 export const readCompanion = (link: Link): Promise<DeviceState> => COMPANION_DRIVER.read!(link);
+export const readFifth = (link: Link): Promise<DeviceState> => FIFTH_DRIVER.read!(link);

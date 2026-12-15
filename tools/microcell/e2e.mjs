@@ -8,6 +8,7 @@
 // Then a ChromaField beside a Circuit Tracks (decision 164): its roles Control and Visual, its face's keys played on
 // its music port and a knob set by NRPN on its configuration port, its light mirrored on its face while it is shown, and a patch passing the Circuit Tracks' channels
 // as played to its music port.
+// Then fifth (decision 171): its own face, from its manifest's layouts, its Tempo set by NRPN on its configuration port.
 // SHOTS=<dir> keeps pictures.
 //   node tools/microcell/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -308,6 +309,39 @@ try {
       `the Circuit Tracks' synth and drums passed to ChromaField's music port on their channels: ${JSON.stringify(passed)}`,
     );
   }
+  step('fifth: its own face, from its manifest, set by NRPN on its configuration port (decision 171)');
+  {
+    const fifth = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    fifth.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+    await fifth.addInitScript(fakeDevices, [{ driver: 'microcell-fifth' }]);
+    await fifth.goto(`http://localhost:${port}/#/devices`);
+    await fifth.getByText(/fifth/).first().waitFor({ timeout: 30000 });
+    await fifth.getByRole('button', { name: /^Add/ }).first().click();
+    await fifth.waitForTimeout(1200);
+    await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~control/remote`);
+    await fifth
+      .getByRole('slider', { name: /Tempo/i })
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push("fifth's face shows no Tempo"));
+    await shot(fifth, '6-fifth-face');
+    const n = await fifth.evaluate(() => window.__fakes.log.length);
+    await fifth.getByRole('slider', { name: /Tempo/i }).first().focus();
+    await fifth.keyboard.press('ArrowUp');
+    await fifth.waitForTimeout(300);
+    const knob = await fifth.evaluate(
+      (from) =>
+        window.__fakes.log
+          .slice(from)
+          .filter((l) => l.bytes[0] !== 0xf0)
+          .map((l) => [l.to, l.bytes]),
+      n,
+    );
+    expect(
+      knob.length > 0 && knob.every(([to, b]) => to === 'fifth Config' && b[0] === 0xb0) && knob[0][1][2] === 0,
+      `Tempo set by NRPN 0 on channel 1 of its configuration port: ${JSON.stringify(knob)}`,
+    );
+  }
 } finally {
   await browser.close();
   process.kill(-vite.pid);
@@ -316,4 +350,4 @@ if (fail.length) {
   console.error(fail.map((f) => `✗ ${f}`).join('\n'));
   process.exit(1);
 }
-console.log('✓ a microcell update end to end, and ChromaField played and its program edited');
+console.log('✓ a microcell update end to end, ChromaField played and its program edited, and fifth set from its own face');
