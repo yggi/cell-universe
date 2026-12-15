@@ -1,11 +1,11 @@
-// Devices running yggi/microcell firmware (decision 157): the family, ChromaField, ChipCell, SoundPal Color and Companion its models
+// Devices running yggi/microcell firmware (decision 157): the family, ChromaField, ChipCell, SoundPal Color, Companion and fifth its models
 // (`driver.ts`), their manifests as kept here (`manifest.ts`), the parameters read from them (`parameters.ts`), the
 // inputs and routes of a model with input modules (`routes.ts`, decision 159), the control protocol (`protocol.ts`) and
 // their models (`model.ts`); their releases on microcell's Pages (`feed.ts`) and an update sent over SysEx (`update.ts`,
-// decision 161).
+// decision 161); a face a model's manifest carries (`layout.ts`, decision 171) and its sets read (`set.ts`).
 import { driverPackage } from '../sdk';
-import { CHIPCELL_DRIVER, CHROMAFIELD_DRIVER, COMPANION_DRIVER, MICROCELL_FAMILY_HW, SOUNDPAL_DRIVER } from './driver';
-import { CHIPCELL_MANIFEST, CHROMAFIELD_MANIFEST, COMPANION_MANIFEST, SOUNDPAL_MANIFEST, type Manifest } from './manifest';
+import { CHIPCELL_DRIVER, CHROMAFIELD_DRIVER, COMPANION_DRIVER, FIFTH_DRIVER, MICROCELL_FAMILY_HW, SOUNDPAL_DRIVER } from './driver';
+import { CHIPCELL_MANIFEST, CHROMAFIELD_MANIFEST, COMPANION_MANIFEST, FIFTH_MANIFEST, SOUNDPAL_MANIFEST, type Manifest } from './manifest';
 
 export {
   CHIPCELL_DRIVER,
@@ -14,10 +14,13 @@ export {
   CHROMAFIELD_LINE,
   COMPANION_DRIVER,
   COMPANION_LINE,
+  FIFTH_DRIVER,
+  FIFTH_LINE,
   MICROCELL_FAMILY_HW,
   readChipcell,
   readChromafield,
   readCompanion,
+  readFifth,
   readSoundpal,
   SOUNDPAL_DRIVER,
   SOUNDPAL_LINE,
@@ -29,6 +32,9 @@ export {
   CHROMAFIELD_MANIFEST_TEXT,
   COMPANION_MANIFEST,
   COMPANION_MANIFEST_TEXT,
+  FIFTH_COMMIT,
+  FIFTH_MANIFEST,
+  FIFTH_MANIFEST_TEXT,
   MICROCELL_COMMIT,
   SOUNDPAL_MANIFEST,
   SOUNDPAL_MANIFEST_TEXT,
@@ -39,12 +45,14 @@ export {
   type ManifestRoute,
   type RouteTarget,
 } from './manifest';
-export { microcellControl, MICROCELL_DRUMS, MUSIC_PORT, programControls, programPanel } from './remote';
+export { layoutControl, microcellControl, MICROCELL_DRUMS, MUSIC_PORT, programControls, programPanel } from './remote';
+export { manifestFace, type ManifestFace } from './layout';
+export { readMicrocellSet, microcellSetMessages, microcellSetSummary, type MicrocellSet, type SetStep, type SetTrack } from './set';
 export { chromaParameters, chromaParts, fromWire, toWire, WIRE_MAX } from './parameters';
 export { joinUrl, MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers, offersOf, readIndex, readRelease, type PagesIndex, type PagesRelease } from './feed';
 export { appDescription, CHUNK, confirmUpdate, pack7, parseReply, sendUpdate, unpack7, updateStatus, UPDATE, UPDATE_REASONS, WINDOW } from './update';
 export { CMD, fnv1a, manifestTextAs, readChunk, readHello, readManifestText, request } from './protocol';
-export { chipcellModel, chromafieldModel, companionModel, soundpalModel } from './model';
+export { chipcellModel, chromafieldModel, companionModel, fifthModel, soundpalModel } from './model';
 export { readDump, readDumpPart, readValues, readValuesPart, valuesMessages } from './values';
 export { FRAME_DOC, readFrame, readFramePart, type LightFrame } from './frame';
 export { decodeRoute, encodeRoute, NOTE_FROM_SIGNAL, readRoutes, readRoutesPart, routeLine, ROUTE_TARGETS } from './routes';
@@ -53,7 +61,7 @@ export { decodeRoute, encodeRoute, NOTE_FROM_SIGNAL, readRoutes, readRoutesPart,
 export const MICROCELL_PACKAGE = driverPackage({
   id: 'microcell',
   label: MICROCELL_FAMILY_HW.label,
-  drivers: [CHROMAFIELD_DRIVER, CHIPCELL_DRIVER, SOUNDPAL_DRIVER, COMPANION_DRIVER],
+  drivers: [CHROMAFIELD_DRIVER, CHIPCELL_DRIVER, SOUNDPAL_DRIVER, COMPANION_DRIVER, FIFTH_DRIVER],
 });
 
 /** A microcell model's manifest by its driver's id (the program editor's, cell-universe#301); none for another driver. */
@@ -66,5 +74,7 @@ export function microcellManifestOf(driver: string): Manifest | undefined {
         ? SOUNDPAL_MANIFEST
         : driver === COMPANION_DRIVER.id
           ? COMPANION_MANIFEST
-          : undefined;
+          : driver === FIFTH_DRIVER.id
+            ? FIFTH_MANIFEST
+            : undefined;
 }

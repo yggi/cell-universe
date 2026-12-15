@@ -9,6 +9,8 @@
 import type { Binding, Panel, PanelNode } from '@yggi/webmidi/panels';
 import type { ControlPart, DeviceFace, DeviceVoice, MoreControl, RemoteControl } from '../sdk';
 import type { Manifest, ManifestControl } from './manifest';
+import { manifestFace } from './layout';
+import { chromaParts } from './parameters';
 import { channelsOf } from '../sdk';
 import { toWire, WIRE_MAX } from './parameters';
 import { MICROCELL_DOC } from './protocol';
@@ -239,4 +241,49 @@ export function microcellControl(m: Manifest, notes: MicrocellNotes): RemoteCont
     sources: [MICROCELL_DOC, notes.channels, notes.drums],
   };
   return control;
+}
+
+/**
+ * A remote control for a microcell model that draws its own face (decision 171): the face its manifest carries
+ * (`layout.ts`), on its configuration port; every control below it, a tab for each group; nothing on a music port.
+ * Undefined when its manifest carries no face that stands.
+ */
+export function layoutControl(m: Manifest): RemoteControl | undefined {
+  const first = manifestFace(m);
+  if (!first.face) return undefined;
+  const parts = chromaParts(m);
+  const faceOn = (given: Readonly<Record<string, unknown>>) => manifestFace(m, channelsOf({ parts }, given).device!).face!;
+  return {
+    parts,
+    face: faceOn,
+    panel(given): Panel {
+      const face = faceOn(given);
+      return {
+        id: `${m.device}-control`,
+        name: m.label,
+        children: [
+          {
+            group: 'parts',
+            tabs: true,
+            children: Object.entries(face.parts).map(([id, p]) => ({ group: id.replace(/[^A-Za-z0-9]+/g, '_'), label: p.name, children: p.children })),
+          },
+        ],
+        channel: channelsOf({ parts }, given).device!,
+      };
+    },
+    more(given): readonly MoreControl[] {
+      const panel = groupsPanel(m, 'device', channelsOf({ parts }, given).device!);
+      return panel ? [{ id: `${m.device}-device`, label: `${panel.name} · every control`, note: 'Its controls by group, set by NRPN on its configuration port.', panel }] : [];
+    },
+    async recall(link, given) {
+      const values = await readValues(link);
+      if (!values) return { messages: [], problems: ['no values in half a second (SysEx 12): its firmware may be older'] };
+      return { messages: valuesMessages(m, values, channelsOf({ parts }, given)), problems: [] };
+    },
+    leftOut: [
+      ...first.notes.map((n) => ({ what: n, why: 'its own screen draws it from its sequencer, which no control holds' })),
+      { what: 'Controls applied after a restart, and hidden ones', why: 'not on its face; set on the unit' },
+    ],
+    sources: [MICROCELL_DOC],
+  };
 }

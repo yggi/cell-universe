@@ -13,7 +13,15 @@ import {
   COMPANION_DRIVER,
   COMPANION_MANIFEST,
   COMPANION_MANIFEST_TEXT,
+  FIFTH_DRIVER,
+  FIFTH_MANIFEST,
+  FIFTH_MANIFEST_TEXT,
   fnv1a,
+  manifestFace,
+  readFifth,
+  readMicrocellSet,
+  microcellSetMessages,
+  microcellSetSummary,
   decodeRoute,
   manifestTextAs,
   encodeRoute,
@@ -309,6 +317,107 @@ describe('Companion, reached over DIN (decision 170)', () => {
     expect(sent).toEqual([[...INQUIRY], [...request(CMD.hello)]]);
     expect(await readManifestText(unit())).toBe(COMPANION_MANIFEST_TEXT);
     expect(microcellManifestOf(COMPANION_DRIVER.id)).toBe(m);
+  });
+});
+
+describe('fifth, a brain with its face in its manifest (decision 171)', () => {
+  const unit = (options?: Record<string, unknown>) => modelLink(modelOf(FIFTH_DRIVER, options)!);
+  const m = FIFTH_MANIFEST;
+
+  it('keeps the manifest its firmware writes, its face in layouts', () => {
+    // FNV-1a as the firmware computed it natively for fifth 0.0.0-next.1 (yggi/microcell @ 23e9f43, test_controls)
+    expect(fnv1a(FIFTH_MANIFEST_TEXT)).toBe(0x567e2224);
+    expect(m.device).toBe('fifth');
+    expect(m.controls).toHaveLength(213);
+    expect(m.layouts?.face).toBeDefined();
+  });
+
+  it('reads who it is over its configuration port: model 6, its firmware, its manifest', async () => {
+    const reply = await unit().request(INQUIRY, () => true, 100);
+    expect(readIdentity(reply!)).toMatchObject({ manufacturer: [0x7d], family: 1, model: 6 });
+    const state = await readFifth(unit());
+    expect(state.problems).toEqual([]);
+    expect(state.firmware).toBe('microcell-fifth@0.0.0-next.1');
+    expect(await readManifestText(unit())).toBe(FIFTH_MANIFEST_TEXT);
+    expect(microcellManifestOf(FIFTH_DRIVER.id)).toBe(m);
+    expect(FIFTH_DRIVER.updates).toBeUndefined();
+  });
+
+  it('draws the face its screen draws: its six pages, its own node types as labels, on the channel given', () => {
+    const read = manifestFace(m);
+    expect(read.problems).toEqual([]);
+    const face = read.face!;
+    expect(face.choices.map((c) => c.id)).toEqual(['play', 'steps', 'mixer', 'fx', 'keys', 'routes']);
+    expect(faceProblems(face)).toEqual([]);
+    const labels = JSON.stringify(face.parts);
+    expect(labels).toContain('on its screen');
+    expect(labels).not.toMatch(/"type":"(steps|tracks)"/);
+    const on3 = JSON.stringify(manifestFace(m, 3).face!.parts);
+    expect(on3).toContain('"channel":3');
+    expect(on3).not.toContain('"channel":1');
+  });
+
+  it('is played from its own face, its remote control', () => {
+    const control = FIFTH_DRIVER.remoteControl!;
+    expect(faceProblems(control.face!({}))).toEqual([]);
+    expect(control.panel({}).channel).toBe(1);
+  });
+
+  it('reads a set as its card holds it, and its controls as the messages that would set them', () => {
+    const text = JSON.stringify({
+      format: 'microcell-set',
+      version: 1,
+      device: 'fifth',
+      firmware: '0.0.0-next.1',
+      name: 'Sunday',
+      saved: '2026-12-15T06:12:00',
+      controls: { 'clock.bpm': 96, 'no.such': 1 },
+      tracks: [
+        {
+          steps: [
+            {
+              i: 0,
+              on: true,
+              notes: [
+                [64, 90],
+                [60, 100],
+              ],
+              gate: 50,
+            },
+            { i: 99, on: true },
+          ],
+          lanes: [],
+        },
+        { steps: [], lanes: [{ i: 2, steps: 8, pulses: 3 }] },
+      ],
+    });
+    const read = readMicrocellSet(text);
+    if (!('set' in read)) throw new Error(read.problem);
+    const s = read.set;
+    expect(s.tracks).toHaveLength(8);
+    expect(s.tracks[0]!.steps).toHaveLength(1);
+    expect(s.tracks[0]!.steps[0]).toMatchObject({
+      i: 0,
+      on: true,
+      notes: [
+        [60, 100],
+        [64, 90],
+      ],
+      gate: 50,
+      vel: 100,
+      cutoff: null,
+    });
+    expect(s.tracks[1]!.lanes[0]).toMatchObject({ i: 2, steps: 8, pulses: 3, rotation: 0 });
+    expect(microcellSetSummary(s)).toBe('Sunday · saved 2026-12-15 06:12:00 · 96 BPM · tracks 1, 2');
+    const bpm = m.controls.find((c) => c.id === 'clock.bpm')!;
+    const { messages, unknown } = microcellSetMessages(m, s);
+    expect(unknown).toEqual(['no.such']);
+    expect(messages.slice(0, 2)).toEqual([
+      [0xb0, 99, bpm.nrpn! >> 7],
+      [0xb0, 98, bpm.nrpn! & 0x7f],
+    ]);
+    expect(readMicrocellSet('{"format":"microcell-set","version":2}')).toEqual({ problem: 'a set from a newer firmware (version 2)' });
+    expect(readMicrocellSet('[]')).toEqual({ problem: 'not a microcell-set' });
   });
 });
 

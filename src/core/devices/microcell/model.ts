@@ -6,7 +6,7 @@
  * inputs gives its routes (SysEx 30) as its firmware's defaults, one without answers nak.
  */
 import { parameterModel, type DeviceModel, type Driver } from '../sdk';
-import { CHIPCELL_MANIFEST_TEXT, CHROMAFIELD_MANIFEST_TEXT, COMPANION_MANIFEST_TEXT, SOUNDPAL_MANIFEST_TEXT, type Manifest } from './manifest';
+import { CHIPCELL_MANIFEST_TEXT, CHROMAFIELD_MANIFEST_TEXT, COMPANION_MANIFEST_TEXT, FIFTH_MANIFEST_TEXT, SOUNDPAL_MANIFEST_TEXT, type Manifest } from './manifest';
 import { CMD, fnv1a, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, rd14, u14 } from './protocol';
 import { encodeRoute } from './routes';
 import { toWire } from './parameters';
@@ -83,6 +83,22 @@ export const companionModel = (driver: Driver, options: Readonly<Record<string, 
       music: 'what it plays: its sequencer and keys on the SAM2695, the L6max and other gear, none of it from here',
       sounds: [],
       din: true,
+    },
+  );
+
+export const fifthModel = (driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel =>
+  microcellModel(
+    driver,
+    { updates: false, ...options },
+    {
+      device: 'fifth',
+      name: 'fifth',
+      manufacturer: 'microcell',
+      model: MICROCELL_MODELS.fifth,
+      manifest: FIFTH_MANIFEST_TEXT,
+      version: '0.0.0-next.1',
+      music: 'what it plays: its sequencer and keys on its gear, and its clock on its music port, none of it from here',
+      sounds: [],
     },
   );
 
