@@ -105,6 +105,8 @@ try {
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   await page.addInitScript(fakeAndroid);
+  // its firmware unread until Read is clicked, and one inquiry then: no read as it connects (decision 173)
+  await page.addInitScript(() => localStorage.setItem('cell-universe.device-read-on-connect', 'off'));
 
   step('the devices view: the L6max once, the NTS-1 by its second port, and the stranger as a MIDI device; no port left over');
   await page.goto(`http://localhost:${port}/#/devices`);

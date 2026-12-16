@@ -5,7 +5,9 @@
   // its page deleted, asked first with what goes and what stays (decision 136). A device no driver knows is handed to one
   // from the devices' view. This computer's driver is the browser itself: what it offers is said too (decision 078); what
   // its engines bring is on Manage › Engines.
-  import { driverOf, HOST_APIS, HOST_WORDS, unmet, type DevicePage } from '../../core';
+  import { driverOf, HOST_APIS, HOST_WORDS, isLearned, unmet, type DevicePage } from '../../core';
+  import { devices } from '../devices.svelte';
+  import { forgetLearned } from '../learned';
   import Firmware from '../blocks/Firmware.svelte';
   import { activitiesHere, type Activity } from '../contrib';
   import Icon from '../Icon.svelte';
@@ -29,6 +31,13 @@
   const capabilities = $derived(driver?.capabilities ?? []);
   /** Only a page the library keeps is deleted: this computer's, drawn by the app, is not (decision 150). */
   const kept = $derived(isKept(page));
+  // read again when a driver is learned or forgotten
+  const learnedHere = $derived(devices.learned >= 0 && isLearned(page.driver));
+  const auto = $derived(devices.autoReads[page.name]);
+  function forget() {
+    forgetLearned(page.driver);
+    devices.learned++;
+  }
 </script>
 
 <div class="manage">
@@ -40,6 +49,21 @@
     </p>
     {#if generic}
       <p class="line soft">No driver knows it: it is spoken to as any MIDI device. <a href={hrefOf('devices')}>Hand it to a driver</a></p>
+    {/if}
+    <!-- its driver learned from the manifest it brought (decision 172): forgotten here, the package's again until it is read -->
+    {#if learnedHere}
+      <p class="line">
+        <span class="what">Learned from the manifest it brought: its controls and face are its own build's, not the ones its driver keeps.</span>
+        <button type="button" onclick={forget}>Forget it</button>
+      </p>
+    {/if}
+    {#if driver?.read && !driver.host}
+      <p class="line">
+        <label>
+          <input type="checkbox" checked={devices.readsOnConnect(page)} onchange={(e) => devices.setReadsOnConnect(page, e.currentTarget.checked)} /> Read it when it connects
+        </label>
+        {#if auto}<span class="soft">last {auto.at.slice(11, 16)}: {auto.problem ?? auto.said}</span>{/if}
+      </p>
     {/if}
   </Section>
   {#if driver?.firmware}<Firmware {page} />{/if}

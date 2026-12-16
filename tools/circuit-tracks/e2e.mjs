@@ -58,8 +58,16 @@ try {
   step('its MIDI templates on Edit › MIDI › Templates: read with a Read, each knob what it sends, one kept as a page');
   {
     await at('edit/midi/templates');
-    await page.getByRole('button', { name: 'Read it' }).click();
-    await page.getByRole('tab', { name: '8' }).waitFor({ timeout: 20000 });
+    // read already as it connected (decision 173), else read here
+    const tab8 = page.getByRole('tab', { name: '8' });
+    if (
+      !(await tab8.waitFor({ timeout: 3000 }).then(
+        () => true,
+        () => false,
+      ))
+    )
+      await page.getByRole('button', { name: 'Read it' }).click();
+    await tab8.waitFor({ timeout: 20000 });
     await page.getByRole('cell', { name: 'CC 74' }).waitFor({ timeout: 5000 });
     await page.getByRole('button', { name: 'Keep as a page…' }).click();
     await page.getByRole('button', { name: 'Keep', exact: true }).click();

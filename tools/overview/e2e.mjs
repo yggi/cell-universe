@@ -76,6 +76,8 @@ try {
   await add.waitFor({ state: 'detached', timeout: 15000 });
   const ct = row('Circuit Tracks');
   await ct.waitFor({ timeout: 5000 });
+  // read as it is added (decision 173): its row says so until the read ends
+  for (let i = 0; i < 150 && (await ct.innerText()).includes('being read'); i++) await page.waitForTimeout(100);
   check((await ct.getByRole('img', { name: /Circuit Tracks, online/ }).count()) === 1, 'its row drawn as its icon, online');
   await shot(page, '2a-online', page.locator('.pane.tree'));
   check((await ct.innerText()).includes('Circuit Tracks MIDI'), `its port under its title (${(await ct.innerText()).replace(/\n/g, ' / ')})`);

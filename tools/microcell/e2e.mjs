@@ -354,13 +354,13 @@ try {
     await fifth.getByText(/fifth/).first().waitFor({ timeout: 30000 });
     await fifth.getByRole('button', { name: /^Add/ }).first().click();
     await fifth.waitForTimeout(1200);
+    // read as it connects (added here), no click: its own manifest asked of it, its Pages out of reach
     await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth`);
-    await fifth.getByRole('button', { name: /^Read/ }).first().click();
     await fifth
       .getByText(/its own: 285 controls, read from it/)
       .first()
-      .waitFor({ timeout: 20000 })
-      .catch(() => fail.push("fifth's page doesn't say the manifest it brought was read"));
+      .waitFor({ timeout: 30000 })
+      .catch(() => fail.push("fifth isn't read as it connects, or its page doesn't say the manifest it brought was read"));
     const asked = await fifth.evaluate(() => window.__fakes.log.filter((l) => l.bytes[0] === 0xf0 && l.bytes[4] === 0x03).length);
     expect(asked > 300, `its manifest asked for chunk by chunk (SysEx 03): ${asked} requests`);
     await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~control/remote`);
@@ -377,6 +377,18 @@ try {
       .first()
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push("fifth's learned face is gone after a reload"));
+    // forgotten on Manage: the controls its driver keeps again
+    await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~manage/driver`);
+    await fifth
+      .getByRole('button', { name: 'Forget it' })
+      .click({ timeout: 10000 })
+      .catch(() => fail.push('no Forget it on its Manage page'));
+    await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~control/remote`);
+    await fifth
+      .getByRole('slider', { name: /Tempo/ })
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push("fifth's face isn't its driver's own once forgotten"));
   }
 } finally {
   await browser.close();

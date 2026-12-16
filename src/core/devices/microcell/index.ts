@@ -52,7 +52,20 @@ export { layoutControl, microcellControl, MICROCELL_DRUMS, MUSIC_PORT, programCo
 export { manifestFace, type ManifestFace } from './layout';
 export { readMicrocellSet, microcellSetMessages, microcellSetSummary, type MicrocellSet, type SetStep, type SetTrack } from './set';
 export { chromaParameters, chromaParts, fromWire, toWire, WIRE_MAX } from './parameters';
-export { joinUrl, MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers, offersOf, readIndex, readRelease, type PagesIndex, type PagesRelease } from './feed';
+export {
+  joinUrl,
+  MICROCELL_FLASHER,
+  MICROCELL_KEYS,
+  MICROCELL_RELEASES,
+  manifestOnPages,
+  MANIFEST_LOOKUP_RELEASES,
+  microcellOffers,
+  offersOf,
+  readIndex,
+  readRelease,
+  type PagesIndex,
+  type PagesRelease,
+} from './feed';
 export { appDescription, CHUNK, confirmUpdate, pack7, parseReply, sendUpdate, unpack7, updateStatus, UPDATE, UPDATE_REASONS, WINDOW } from './update';
 export { CMD, fnv1a, manifestTextAs, readChunk, readHello, readManifestText, request } from './protocol';
 export { chipcellModel, chromafieldModel, companionModel, fifthModel, soundpalModel } from './model';

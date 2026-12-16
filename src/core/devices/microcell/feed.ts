@@ -36,6 +36,8 @@ export interface PagesTarget {
   readonly board: string;
   readonly chip: string;
   readonly files: readonly PagesFile[];
+  /** The controls manifest the build carries (yggi/microcell tools/release/release.py `collect`): its path, size, SHA-256 and FNV-1a hash. */
+  readonly manifest?: { readonly hash: string; readonly path: string; readonly size: number; readonly sha256: string };
 }
 
 export interface PagesRelease {
@@ -132,4 +134,39 @@ export async function microcellOffers(
     }
   }
   return out;
+}
+
+/** How many releases a lookup by hash reads past `next`, newest first: a build older than these is asked of the unit. */
+export const MANIFEST_LOOKUP_RELEASES = 8;
+
+/**
+ * A manifest its Pages publish for a device whose FNV-1a hash is this one (decision 172): `next` first, then the newest
+ * releases; its text and where it was read, or null where none is published or the Pages can't be read. The caller
+ * checks the text against the hash.
+ */
+export async function manifestOnPages(
+  getText: (url: string) => Promise<string>,
+  device: string,
+  hash: number,
+  base: string = MICROCELL_RELEASES,
+): Promise<{ readonly text: string; readonly url: string } | null> {
+  const want = hash.toString(16).padStart(8, '0');
+  try {
+    const index = readIndex(JSON.parse(await getText(joinUrl(base, 'index.json'))));
+    if (typeof index === 'string') return null;
+    const paths = [...(index.next ? [index.next.path] : []), ...index.releases.slice(0, MANIFEST_LOOKUP_RELEASES).map((r) => r.path)];
+    for (const path of paths) {
+      const at = joinUrl(base, path);
+      const r = readRelease(JSON.parse(await getText(at)));
+      if (typeof r === 'string') continue;
+      const t = r.targets.find((x) => x.device === device && x.manifest?.hash === want);
+      if (t?.manifest) {
+        const url = joinUrl(at, t.manifest.path);
+        return { text: await getText(url), url };
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }

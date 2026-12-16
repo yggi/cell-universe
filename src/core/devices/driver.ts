@@ -112,6 +112,11 @@ export interface ReadOptions {
    * doesn't keep is asked for its own only when none is kept under the hash its hello says.
    */
   readonly keptManifest?: (hash: number) => string | undefined;
+  /**
+   * The network, for a read that may look a document up where its maker publishes it (decision 172: a microcell
+   * manifest on its Pages by hash, before the unit is asked for it); absent: nothing is fetched.
+   */
+  readonly fetchText?: (url: string) => Promise<string>;
   /** Stops the read between requests; what was read until then is returned. */
   readonly signal?: { readonly aborted: boolean };
   /** Each part's channel as set on its page (1–16, by part id): where a request that names a channel is sent. */
