@@ -38,6 +38,7 @@ import {
   fnv1a,
   MANIFESTS,
   manifestOfDriver,
+  manifestOnPages,
   manifestFace,
   readFifth,
   readMicrocellSet,
@@ -388,6 +389,59 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
     // a manifest of another device is not its
     expect(FIFTH_DRIVER.learn!(COMPANION_MANIFEST_TEXT)).toBeUndefined();
     expect(FIFTH_DRIVER.learn!('not json')).toBeUndefined();
+  });
+
+  it('fetches the manifest a unit runs from microcell’s Pages by its hash before asking the unit (decision 172)', async () => {
+    const theirs = manifestTextAs(FIFTH_MANIFEST_TEXT, '0.0.0-next.79').replace('"label":"Tempo"', '"label":"BPM"');
+    const base = 'https://yggi.github.io/microcell/firmware/';
+    const hash = fnv1a(theirs).toString(16).padStart(8, '0');
+    const files: Record<string, string> = {
+      [`${base}index.json`]: JSON.stringify({
+        schema: 1,
+        family: 'microcell',
+        latest: null,
+        releases: [],
+        next: { version: '0.0.0-next.79', date: '', commit: 'abc', path: 'next/release.json' },
+      }),
+      [`${base}next/release.json`]: JSON.stringify({
+        schema: 1,
+        family: 'microcell',
+        version: '0.0.0-next.79',
+        channel: 'next',
+        commit: 'abc',
+        date: '',
+        targets: [
+          {
+            device: 'fifth',
+            name: 'fifth',
+            model: 6,
+            board: 'tab5',
+            chip: 'esp32p4',
+            files: [],
+            manifest: { hash, path: 'fifth/tab5/manifest.json', size: theirs.length, sha256: '' },
+          },
+        ],
+      }),
+      [`${base}next/fifth/tab5/manifest.json`]: theirs,
+    };
+    const fetched: string[] = [];
+    const fetchText = async (url: string) => {
+      fetched.push(url);
+      const f = files[url];
+      if (f === undefined) throw new Error('404');
+      return f;
+    };
+    expect(await manifestOnPages(fetchText, 'fifth', fnv1a(theirs))).toEqual({ text: theirs, url: `${base}next/fifth/tab5/manifest.json` });
+    expect(await manifestOnPages(fetchText, 'fifth', 1)).toBeNull();
+    expect(await manifestOnPages(async () => Promise.reject(new Error('offline')), 'fifth', fnv1a(theirs))).toBeNull();
+    const link = unit({ manifest: theirs, version: '0.0.0-next.79' });
+    const state = await FIFTH_DRIVER.read!(link, { fetchText });
+    expect(state.problems).toEqual([]);
+    expect(state.manifest).toBe(theirs);
+    expect(state.facts.find((f) => f.label === 'Manifest')?.value).toMatch(/fetched from https:\/\/yggi\.github\.io/);
+    // offline: asked of the unit instead
+    const asked = await FIFTH_DRIVER.read!(unit({ manifest: theirs, version: '0.0.0-next.79' }), { fetchText: () => Promise.reject(new Error('offline')) });
+    expect(asked.facts.find((f) => f.label === 'Manifest')?.value).toMatch(/read from it/);
   });
 
   it('puts a learned driver in the place of its package’s until it is forgotten', () => {

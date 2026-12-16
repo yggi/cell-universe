@@ -64,7 +64,7 @@ import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
 import { dialogs } from './dialogs.svelte';
 import { playback } from './playback.svelte';
-import { keepJson, keptJson, keptRecord } from './kept';
+import { keepJson, keptJson, keptRecord, keptText } from './kept';
 
 /** What a device holds, as its driver read it: the facts it says of itself and its slots, when, and whether it is kept. */
 export interface Holding {
@@ -136,7 +136,48 @@ class Devices {
   scan(): void {
     const was = this.pages().filter((p) => !!this.foundFor(p));
     this.#discovered = this.midi ? discover(this.midi.ports()) : [];
-    this.#saw([...was, ...this.pages().filter((p) => !!this.foundFor(p))]);
+    const here = this.pages().filter((p) => !!this.foundFor(p));
+    this.#saw([...was, ...here]);
+    // each device read as it connects (or as MIDI is first granted), one after another, unless its page says not to
+    const came = here.filter((p) => !was.some((w) => w.name === p.name));
+    for (const p of came) if (this.readsOnConnect(p) && driverOf(p.driver)?.read && !this.#arrivals.includes(p.name)) this.#arrivals.push(p.name);
+    void this.#readArrivals();
+  }
+
+  /** Device pages whose read on connection is turned off, by name, kept in this browser; every other is read as it connects. */
+  #noAutoRead = $state<readonly string[]>(((v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []))(keptJson('device-no-auto-read')));
+  /** Whether a device is read as it connects: every one, unless its page said not to. */
+  readsOnConnect(page: DevicePage): boolean {
+    return keptText('device-read-on-connect') !== 'off' && !this.#noAutoRead.includes(page.name);
+  }
+  setReadsOnConnect(page: DevicePage, on: boolean): void {
+    this.#noAutoRead = on ? this.#noAutoRead.filter((n) => n !== page.name) : [...this.#noAutoRead.filter((n) => n !== page.name), page.name];
+    keepJson('device-no-auto-read', this.#noAutoRead);
+  }
+  /** Each device's last read on connection, by page: when, and what it said or why it failed. Told on its page, never as a toast. */
+  autoReads = $state<Record<string, { readonly at: string; readonly said?: string; readonly problem?: string }>>({});
+  /** The devices that connected and wait for their read, by page name, the first first. */
+  #arrivals: string[] = [];
+  #reading = false;
+  async #readArrivals(): Promise<void> {
+    if (this.#reading) return;
+    this.#reading = true;
+    try {
+      for (let name = this.#arrivals.shift(); name; name = this.#arrivals.shift()) {
+        // a read the person started, or a pull, goes first: its device's link is busy until then
+        while (this.reading || this.pull) await new Promise((r) => setTimeout(r, 300));
+        const page = this.pages().find((p) => p.name === name);
+        if (!page || !this.foundFor(page) || !this.readsOnConnect(page)) continue;
+        try {
+          const { said } = await this.#read(page, {});
+          this.autoReads = { ...this.autoReads, [name]: { at: now(), said } };
+        } catch (e) {
+          this.autoReads = { ...this.autoReads, [name]: { at: now(), problem: e instanceof Error ? e.message : String(e) } };
+        }
+      }
+    } finally {
+      this.#reading = false;
+    }
   }
 
   /** When each device page was last seen on its ports here (decision 158), kept in this browser: its Offline line says it. */
@@ -302,15 +343,28 @@ class Devices {
   /** Adds a device found on MIDI ports, on audio ports, or both, as a page. */
   add(found: { readonly midi?: Found; readonly audio?: AudioFound }): Promise<boolean> {
     const name = (found.midi ?? found.audio)?.name ?? 'a device';
-    return change(`Adding ${name} to the library…`, () => {
+    const added = change(`Adding ${name} to the library…`, () => {
       const file = devicePage(found, now());
       return { say: `Added ${file.path.slice(0, -3)}.`, write: [file] };
+    });
+    // a device added is one that connected: read as it would have been (its page's own say-so on it to come)
+    return added.then((ok) => {
+      const page = ok && found.midi ? this.pageFor(found.midi) : undefined;
+      if (page && this.readsOnConnect(page) && driverOf(page.driver)?.read && !this.#arrivals.includes(page.name)) {
+        this.#arrivals.push(page.name);
+        void this.#readArrivals();
+      }
+      return ok;
     });
   }
 
   /** Reads a device and saves what it held as a snapshot, keeping in the library what it held that the library lacks. */
   sync(page: DevicePage): Promise<boolean> {
-    return session.task(`Reading ${page.title}…`, () => this.#read(page, {}));
+    return session.task(`Reading ${page.title}…`, async () => {
+      const { said, problems } = await this.#read(page, {});
+      session.problems = problems;
+      return said;
+    });
   }
 
   /**
@@ -327,8 +381,8 @@ class Devices {
     return session
       .task(
         options.only ? `Pulling ${options.only.join(', ')} from ${page.title}…` : options.download ? `Pulling ${page.title}'s samples…` : `Listing ${page.title}'s samples…`,
-        () =>
-          this.#read(page, {
+        async () => {
+          const { said, problems } = await this.#read(page, {
             samples: true,
             download: options.download,
             kept: keptFrom(this.lastSnapshot(page), session.library?.pages.values() ?? []),
@@ -338,7 +392,10 @@ class Devices {
               this.pull = { device: page.name, download: options.download, progress };
               session.progress = `${page.title}: ${progress.phase} ${progress.done} of ${progress.total}${progress.current ? `, ${progress.current}` : ''}…`;
             },
-          }),
+          });
+          session.problems = problems;
+          return said;
+        },
       )
       .finally(() => {
         this.pull = null;
@@ -546,7 +603,8 @@ class Devices {
     return { ...snap, changes: was ? changesBetween(was, snap.held) : null };
   }
 
-  async #read(page: DevicePage, options: ReadOptions): Promise<void> {
+  /** Reads a device into a snapshot: what it says of the read, and the read's problems. */
+  async #read(page: DevicePage, options: ReadOptions): Promise<{ readonly said: string; readonly problems: readonly string[] }> {
     const found = this.foundFor(page);
     const driver = driverOf(page.driver);
     if (!this.midi || !found || !driver?.read) throw new Error(`${page.title} is not plugged in, or its driver reads nothing yet.`);
@@ -555,7 +613,7 @@ class Devices {
     this.reading = page.name;
     let state: DeviceState;
     try {
-      state = await driver.read(link, { channels: channelsSet(page), keptManifest: keptManifest(page.driver, fnv1a), ...options });
+      state = await driver.read(link, { channels: channelsSet(page), keptManifest: keptManifest(page.driver, fnv1a), fetchText, ...options });
     } finally {
       link.close();
       this.reading = null;
@@ -573,16 +631,23 @@ class Devices {
     const kept = Math.max(0, snap.files.filter((f) => f.path.endsWith('.md')).length - 1);
     const slots = state.placements.length;
     const items = kept ? `, and kept ${kept} new item${kept === 1 ? '' : 's'}` : '';
-    session.said = snap.since
+    const said = snap.since
       ? `Read ${page.title}: unchanged since ${snap.since.slice(0, 16).replace('T', ' ')}.`
       : snap.changes
         ? `Read ${page.title}: ${snap.changes.length} change${snap.changes.length === 1 ? '' : 's'} since it was last read${items}.`
         : `Read ${page.title}: its history begins${slots ? ` with ${slots} slot${slots === 1 ? '' : 's'}` : ''}${items}.`;
-    session.problems = state.problems;
+    return { said, problems: state.problems };
   }
 }
 
 // the drivers learned on an earlier visit (decision 172), before any page asks for one
 learnKept();
+
+/** A document a read may look up where its maker publishes it (decision 172): fetched as this app fetches releases. */
+async function fetchText(url: string): Promise<string> {
+  const res = await fetch(url, { mode: 'cors', cache: 'no-cache' });
+  if (!res.ok) throw new Error(`${url}: ${res.status} ${res.statusText}`);
+  return res.text();
+}
 
 export const devices = new Devices();

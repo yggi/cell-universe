@@ -66,7 +66,7 @@ import { chipcellModel, chromafieldModel, companionModel, fifthModel, soundpalMo
 import { chromaParameters, chromaParts } from './parameters';
 import { layoutControl, microcellControl, MUSIC_PORT, type MicrocellNotes } from './remote';
 import { CMD, fnv1a, isReply, manifestTextAs, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, readManifestText, request } from './protocol';
-import { MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers } from './feed';
+import { manifestOnPages, MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers } from './feed';
 import { readRoutes } from './routes';
 import { confirmUpdate, sendUpdate, unitUpdates, updateStatus } from './update';
 
@@ -243,7 +243,11 @@ function microcellDriver(spec: MicrocellSpec): Driver {
       const kept = options.keptManifest?.(hello.hash);
       const keptOwn = kept ? itsOwn(kept, hello.hash) : null;
       if (kept && typeof keptOwn !== 'string' && keptOwn) own = { text: kept, manifest: keptOwn, from: 'kept in this browser' };
-      else if (!options.signal?.aborted) {
+      // published by its CI on microcell's Pages under that hash: fetched rather than asked of it a chunk at a time
+      const pages = !own && options.fetchText ? await manifestOnPages(options.fetchText, spec.device, hello.hash) : null;
+      const pagesOwn = pages ? itsOwn(pages.text, hello.hash) : null;
+      if (pages && pagesOwn && typeof pagesOwn !== 'string') own = { text: pages.text, manifest: pagesOwn, from: `fetched from ${pages.url}` };
+      if (!own && !options.signal?.aborted) {
         const text = await readManifestText(link);
         const read = text === null ? 'a chunk did not come in half a second' : itsOwn(text, hello.hash);
         if (text !== null && typeof read !== 'string') own = { text, manifest: read, from: `read from it, ${text.length} bytes` };

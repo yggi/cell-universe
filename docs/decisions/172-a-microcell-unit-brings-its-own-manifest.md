@@ -23,7 +23,7 @@ Every unit can say its manifest itself: SysEx 03 asks it a chunk at a time (192 
 - **Cheap once**: fifth's 64 kB is about 340 requests, a second or two over USB and about 15 s over DIN (companion's), then kept by hash.
 - **Kept here as a cache, not in the library**: what a unit runs is the moment's; the library's pages keep what was read (its firmware, its facts), not a second copy of a document the unit holds.
 
-## Not yet
+## Since
 
-- A manifest looked up on microcell's Pages by its hash before asking the unit (faster over DIN).
-- A learned driver forgotten by hand (`forgetLearned` exists; no action offers it yet).
+- **Looked up on microcell's Pages first** (`manifestOnPages`, `ReadOptions.fetchText`): `next` and the newest eight releases searched for the device's manifest of that hash, fetched and checked as the unit's would be; the unit asked only where none is published or the Pages can't be reached (2026-12-16).
+- **Forgotten by hand**: Manage › Driver says a driver was learned and offers _Forget it_; its package's driver again until the next read (2026-12-16).
