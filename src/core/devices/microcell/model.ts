@@ -96,7 +96,7 @@ export const fifthModel = (driver: Driver, options: Readonly<Record<string, unkn
       manufacturer: 'microcell',
       model: MICROCELL_MODELS.fifth,
       manifest: FIFTH_MANIFEST_TEXT,
-      version: '0.0.0-next.3',
+      version: '0.0.0-next.5',
       music: 'what it plays: its sequencer and keys on its gear, and its clock on its music port, none of it from here',
       sounds: [],
     },
