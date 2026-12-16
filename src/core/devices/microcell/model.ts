@@ -6,7 +6,19 @@
  * inputs gives its routes (SysEx 30) as its firmware's defaults, one without answers nak.
  */
 import { parameterModel, type DeviceModel, type Driver } from '../sdk';
-import { CHIPCELL_MANIFEST_TEXT, CHROMAFIELD_MANIFEST_TEXT, COMPANION_MANIFEST_TEXT, FIFTH_MANIFEST_TEXT, SOUNDPAL_MANIFEST_TEXT, type Manifest } from './manifest';
+import {
+  CHIPCELL_MANIFEST,
+  CHIPCELL_MANIFEST_TEXT,
+  CHROMAFIELD_MANIFEST,
+  CHROMAFIELD_MANIFEST_TEXT,
+  COMPANION_MANIFEST,
+  COMPANION_MANIFEST_TEXT,
+  FIFTH_MANIFEST,
+  FIFTH_MANIFEST_TEXT,
+  SOUNDPAL_MANIFEST,
+  SOUNDPAL_MANIFEST_TEXT,
+  type Manifest,
+} from './manifest';
 import { CMD, fnv1a, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, rd14, u14 } from './protocol';
 import { encodeRoute } from './routes';
 import { toWire } from './parameters';
@@ -38,7 +50,7 @@ export const chromafieldModel = (driver: Driver, options: Readonly<Record<string
     manufacturer: 'ChromaField',
     model: MICROCELL_MODELS.chromafield,
     manifest: CHROMAFIELD_MANIFEST_TEXT,
-    version: '0.2.0',
+    version: CHROMAFIELD_MANIFEST.version,
     music: 'its light: what its engines make of the notes on its music port',
     sounds: [],
     light: [16, 16],
@@ -51,7 +63,7 @@ export const chipcellModel = (driver: Driver, options: Readonly<Record<string, u
     manufacturer: 'microcell',
     model: MICROCELL_MODELS.chipcell,
     manifest: CHIPCELL_MANIFEST_TEXT,
-    version: '0.1.0',
+    version: CHIPCELL_MANIFEST.version,
     music: 'its sound: what its chip plays of the notes on its music port',
     sounds: ['audio-out'],
   });
@@ -63,7 +75,7 @@ export const soundpalModel = (driver: Driver, options: Readonly<Record<string, u
     manufacturer: 'microcell',
     model: MICROCELL_MODELS.soundpal,
     manifest: SOUNDPAL_MANIFEST_TEXT,
-    version: '0.1.0',
+    version: SOUNDPAL_MANIFEST.version,
     music: 'its sound and light: what its chip and field play of the notes on its music port; and what its hands send there',
     sounds: ['audio-out'],
     light: [8, 8],
@@ -79,7 +91,7 @@ export const companionModel = (driver: Driver, options: Readonly<Record<string, 
       manufacturer: 'a MIDI interface',
       model: MICROCELL_MODELS.companion,
       manifest: COMPANION_MANIFEST_TEXT,
-      version: '3.2.0',
+      version: COMPANION_MANIFEST.version,
       music: 'what it plays: its sequencer and keys on the SAM2695, the L6max and other gear, none of it from here',
       sounds: [],
       din: true,
@@ -96,7 +108,7 @@ export const fifthModel = (driver: Driver, options: Readonly<Record<string, unkn
       manufacturer: 'microcell',
       model: MICROCELL_MODELS.fifth,
       manifest: FIFTH_MANIFEST_TEXT,
-      version: '0.0.0-next.5',
+      version: FIFTH_MANIFEST.version,
       music: 'what it plays: its sequencer and keys on its gear, and its clock on its music port, none of it from here',
       sounds: [],
     },
