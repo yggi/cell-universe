@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { PanelRuntime } from '@yggi/webmidi/panels';
-import { toolsOf, channelsFor, claimed, discover, driverRoles, faceProblems, isPlayed, messagesFor, modelLink, modelOf, playsBy, portsOf, readIdentity, voicesOf } from '../index';
+import {
+  toolsOf,
+  channelsFor,
+  claimed,
+  discover,
+  driverOf,
+  driverRoles,
+  faceProblems,
+  forgetDriver,
+  isLearned,
+  isPlayed,
+  learnDriver,
+  messagesFor,
+  modelLink,
+  modelOf,
+  playsBy,
+  portsOf,
+  readIdentity,
+  voicesOf,
+} from '../index';
 import { follow, INQUIRY, MIDI_PROGRAM, programMessages, programsOf, UNKNOWN_STATE, type DeviceParameter } from '../sdk';
 import {
   CHIPCELL_DRIVER,
@@ -18,6 +37,7 @@ import {
   FIFTH_MANIFEST_TEXT,
   fnv1a,
   MANIFESTS,
+  manifestOfDriver,
   manifestFace,
   readFifth,
   readMicrocellSet,
@@ -342,6 +362,44 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
     expect(await readManifestText(unit())).toBe(FIFTH_MANIFEST_TEXT);
     expect(microcellManifestOf(FIFTH_DRIVER.id)).toBe(m);
     expect(FIFTH_DRIVER.updates).toBeUndefined();
+  });
+
+  it('learns the controls a unit runs that its driver does not keep, from the manifest it brings (decision 172)', async () => {
+    const theirs = manifestTextAs(FIFTH_MANIFEST_TEXT, '0.0.0-next.77').replace('"label":"Tempo"', '"label":"BPM"');
+    const own = { manifest: theirs, version: '0.0.0-next.77' };
+    const state = await readFifth(unit(own));
+    expect(state.problems).toEqual([]);
+    expect(state.manifest).toBe(theirs);
+    expect(state.facts.find((f) => f.label === 'Manifest')?.value).toMatch(/its own: 285 controls, read from it/);
+    // kept here under its hash: not asked again
+    const kept = await FIFTH_DRIVER.read!(unit(own), { keptManifest: (h) => (h === fnv1a(theirs) ? theirs : undefined) });
+    expect(kept.facts.find((f) => f.label === 'Manifest')?.value).toMatch(/kept in this browser/);
+    // a kept text that is not the one said is not taken: read from it again
+    const wrong = await FIFTH_DRIVER.read!(unit(own), { keptManifest: () => FIFTH_MANIFEST_TEXT });
+    expect(wrong.manifest).toBe(theirs);
+    // its driver learned from it: the same device on the controls it runs, and that driver knows the unit
+    const learned = FIFTH_DRIVER.learn!(theirs)!;
+    expect(learned.id).toBe(FIFTH_DRIVER.id);
+    expect(manifestOfDriver(learned)?.controls.find((c) => c.id === 'clock.bpm')?.label).toBe('BPM');
+    expect(manifestOfDriver(FIFTH_DRIVER)).toBe(m);
+    const again = await learned.read!(unit(own));
+    expect(again.problems).toEqual([]);
+    expect(again.manifest).toBeUndefined();
+    // a manifest of another device is not its
+    expect(FIFTH_DRIVER.learn!(COMPANION_MANIFEST_TEXT)).toBeUndefined();
+    expect(FIFTH_DRIVER.learn!('not json')).toBeUndefined();
+  });
+
+  it('puts a learned driver in the place of its package’s until it is forgotten', () => {
+    const learned = FIFTH_DRIVER.learn!(manifestTextAs(FIFTH_MANIFEST_TEXT, '0.0.0-next.78').replace('"label":"Tempo"', '"label":"BPM"'))!;
+    learnDriver(learned);
+    try {
+      expect(driverOf(FIFTH_DRIVER.id)).toBe(learned);
+      expect(isLearned(FIFTH_DRIVER.id)).toBe(true);
+    } finally {
+      forgetDriver(FIFTH_DRIVER.id);
+    }
+    expect(driverOf(FIFTH_DRIVER.id)).toBe(FIFTH_DRIVER);
   });
 
   it('draws the face its screen draws: its eleven pages, its own node types as labels, on the channel given', () => {

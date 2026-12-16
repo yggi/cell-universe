@@ -50,6 +50,7 @@ import {
   isPlayed,
   playsBy,
   isOwnInterface,
+  fnv1a,
 } from '../core';
 import { sha256 } from '../web/codec';
 import { connectMidi, midiGranted, type Midi } from '../web/local/midi';
@@ -58,6 +59,7 @@ import { now, session } from './session.svelte';
 import { change } from './changes.svelte';
 import { setDriver, setFirmware } from './pages.svelte';
 import { channelsSet } from './drivers/channels';
+import { keptManifest, learnFrom, learnKept } from './learned';
 import { verdictFor } from './impacts.svelte';
 import { notify } from './notify.svelte';
 import { dialogs } from './dialogs.svelte';
@@ -109,6 +111,8 @@ class Devices {
   /** What each device page was read holding this session, and when. */
   live = $state.raw<Readonly<Record<string, { readonly state: DeviceState; readonly at: string }>>>({});
   reading = $state<string | null>(null);
+  /** How many drivers were learned this visit from what their devices brought (decision 172): a page that draws one reads it again. */
+  learned = $state(0);
   /** A pull of a device's samples under way: the device page's name, whether audio is pulled, how far it has come. */
   pull = $state<{ readonly device: string; readonly download: boolean; readonly progress: Progress | null } | null>(null);
   #stop: { aborted: boolean } | null = null;
@@ -551,7 +555,7 @@ class Devices {
     this.reading = page.name;
     let state: DeviceState;
     try {
-      state = await driver.read(link, { channels: channelsSet(page), ...options });
+      state = await driver.read(link, { channels: channelsSet(page), keptManifest: keptManifest(page.driver, fnv1a), ...options });
     } finally {
       link.close();
       this.reading = null;
@@ -561,6 +565,8 @@ class Devices {
     const snap = await this.keep(page, state, at);
     // the release it said it runs kept on its page, as last read (decision 077)
     if (state.firmware && state.firmware !== page.firmware) await setFirmware(page, state.firmware, `${page.title} runs ${state.firmware}, as read.`);
+    // the controls it runs, where its driver keeps others: its driver learned from the manifest it brought (decision 172)
+    if (learnFrom(page.driver, state)) this.learned++;
     // a device the generic driver read is its own driver's where its identity says so (decision 126): its page handed over
     const own = driver.generic && state.identity ? driverByIdentity(state.identity) : undefined;
     if (own) await setDriver(page, own.id, `${page.title} answered as ${driverWords(own)}: its page is that driver's now.`);
@@ -575,5 +581,8 @@ class Devices {
     session.problems = state.problems;
   }
 }
+
+// the drivers learned on an earlier visit (decision 172), before any page asks for one
+learnKept();
 
 export const devices = new Devices();

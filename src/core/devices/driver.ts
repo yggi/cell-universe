@@ -107,6 +107,11 @@ export interface ReadOptions {
   readonly only?: readonly string[];
   /** The last snapshot's placements, for the slots a read with `only` leaves alone. */
   readonly placed?: readonly Placement[];
+  /**
+   * A manifest this browser kept, by its FNV-1a hash (decision 172): a microcell unit that runs controls its driver
+   * doesn't keep is asked for its own only when none is kept under the hash its hello says.
+   */
+  readonly keptManifest?: (hash: number) => string | undefined;
   /** Stops the read between requests; what was read until then is returned. */
   readonly signal?: { readonly aborted: boolean };
   /** Each part's channel as set on its page (1–16, by part id): where a request that names a channel is sent. */
@@ -150,6 +155,11 @@ export interface DeviceState {
   readonly firmware?: string;
   /** Who it said it is, where its read asked (the generic driver's, decision 081): a driver it answers as is its own (decision 126). */
   readonly identity?: Identity;
+  /**
+   * The controls manifest it brought (decision 172), where it runs other controls than its driver keeps: read from it
+   * (or kept under its hash) and checked against the hash it says; its driver learned from it by `Driver.learn`.
+   */
+  readonly manifest?: string;
 }
 
 /** A port's name a driver knows its device by, with where it was seen; one it fits but `except` does not. */
@@ -274,6 +284,11 @@ export interface Driver {
    * the link's `session`; absent: requests are all it needs.
    */
   readonly protocol?: string;
+  /**
+   * Its driver as a manifest its read brought builds it (decision 172): the same device, with the controls, face and
+   * routes that manifest declares; undefined where the manifest isn't its device's.
+   */
+  readonly learn?: (manifest: string) => Driver | undefined;
   /** Reads its state over a link; absent when nothing may be asked of it yet. */
   readonly read?: (link: Link, options?: ReadOptions) => Promise<DeviceState>;
   /**

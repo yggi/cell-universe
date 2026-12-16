@@ -27,6 +27,7 @@ import {
   type Jack,
   type Layer,
   type Link,
+  type ReadOptions,
   type Through,
 } from '../sdk';
 import {
@@ -64,7 +65,7 @@ import {
 import { chipcellModel, chromafieldModel, companionModel, fifthModel, soundpalModel } from './model';
 import { chromaParameters, chromaParts } from './parameters';
 import { layoutControl, microcellControl, MUSIC_PORT, type MicrocellNotes } from './remote';
-import { CMD, fnv1a, isReply, manifestTextAs, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, request } from './protocol';
+import { CMD, fnv1a, isReply, manifestTextAs, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, readManifestText, request } from './protocol';
 import { MICROCELL_FLASHER, MICROCELL_KEYS, MICROCELL_RELEASES, microcellOffers } from './feed';
 import { readRoutes } from './routes';
 import { confirmUpdate, sendUpdate, unitUpdates, updateStatus } from './update';
@@ -210,8 +211,23 @@ function microcellDriver(spec: MicrocellSpec): Driver {
 
   const expectedHash = fnv1a(spec.manifestText);
 
-  /** Its read: who it is (the inquiry), then its hello: its firmware, its management channel, and whether it runs the controls this driver knows. */
-  async function read(link: Link): Promise<DeviceState> {
+  /** A manifest that is this device's and says the hash it is said by: the text, parsed; else why not. */
+  function itsOwn(text: string, hash: number): Manifest | string {
+    if (fnv1a(text) !== hash) return `its hash is ${hex(fnv1a(text))}`;
+    try {
+      const m = JSON.parse(text) as Manifest;
+      if (m.device !== spec.device || !Array.isArray(m.controls)) return `it is no manifest of ${spec.device}'s`;
+      return m;
+    } catch {
+      return 'it is no JSON';
+    }
+  }
+
+  /**
+   * Its read: who it is (the inquiry), then its hello: its firmware, its management channel, and whether it runs the
+   * controls this driver knows; where it doesn't, the manifest it runs, kept under its hash or read from it (decision 172).
+   */
+  async function read(link: Link, options: ReadOptions = {}): Promise<DeviceState> {
     const problems: string[] = [];
     const reply = await link.request(INQUIRY, isIdentityReply, 1000);
     const id = reply ? readIdentity(reply) : null;
@@ -221,11 +237,26 @@ function microcellDriver(spec: MicrocellSpec): Driver {
     if (!hello) problems.push('no hello in a second: its firmware may be older than the control protocol');
     // the controls this driver knows, as its build writes them: the same table in another version's build is known
     const known = !!hello && (hello.hash === expectedHash || hello.hash === fnv1a(manifestTextAs(spec.manifestText, hello.firmware)));
-    if (hello && !known)
-      problems.push(`its manifest (${hex(hello.hash)}) is not the one this driver knows (${hex(expectedHash)}, ${spec.name} ${spec.manifest.version}): its controls may differ`);
-    // its live routes, where it has inputs and runs the manifest they are named by
-    const routes = known && spec.manifest.inputs ? await readRoutes(link, spec.manifest) : null;
-    if (known && spec.manifest.inputs && !routes) problems.push('no routes in half a second (SysEx 30)');
+    // controls this driver doesn't keep: the manifest it runs, kept here under its hash, else read from it (SysEx 03)
+    let own: { readonly text: string; readonly manifest: Manifest; readonly from: string } | null = null;
+    if (hello && !known) {
+      const kept = options.keptManifest?.(hello.hash);
+      const keptOwn = kept ? itsOwn(kept, hello.hash) : null;
+      if (kept && typeof keptOwn !== 'string' && keptOwn) own = { text: kept, manifest: keptOwn, from: 'kept in this browser' };
+      else if (!options.signal?.aborted) {
+        const text = await readManifestText(link);
+        const read = text === null ? 'a chunk did not come in half a second' : itsOwn(text, hello.hash);
+        if (text !== null && typeof read !== 'string') own = { text, manifest: read, from: `read from it, ${text.length} bytes` };
+        else
+          problems.push(
+            `its manifest (${hex(hello.hash)}) is not the one this driver knows (${hex(expectedHash)}, ${spec.name} ${spec.manifest.version}), and its own could not be read (${read}): its controls may differ`,
+          );
+      }
+    }
+    // its live routes, where it has inputs and runs a manifest that names them
+    const runs = own?.manifest ?? (known ? spec.manifest : null);
+    const routes = runs?.inputs ? await readRoutes(link, runs) : null;
+    if (runs?.inputs && !routes) problems.push('no routes in half a second (SysEx 30)');
     return {
       facts: [
         ...(id ? namedIdentity(id) : []),
@@ -233,16 +264,20 @@ function microcellDriver(spec: MicrocellSpec): Driver {
           ? [
               { label: 'Firmware', value: hello.firmware },
               { label: 'Management channel', value: hello.management ? `channel ${hello.management}` : 'off' },
-              { label: 'Manifest', value: hex(hello.hash) },
+              {
+                label: 'Manifest',
+                value: own ? `${hex(hello.hash)}, its own: ${own.manifest.controls.length} controls, ${own.from}` : hex(hello.hash),
+              },
             ]
           : []),
-        ...(routes ? [{ label: 'Routes', value: routesSaid(routes, spec.manifest.routes ?? []) }] : []),
+        ...(routes ? [{ label: 'Routes', value: routesSaid(routes, runs?.routes ?? []) }] : []),
       ],
       held: [],
       placements: [],
       problems,
       ...(hello ? { firmware: `${line}@${hello.firmware}` } : {}),
       ...(id ? { identity: id } : {}),
+      ...(own ? { manifest: own.text } : {}),
     };
   }
 
@@ -413,8 +448,30 @@ function microcellDriver(spec: MicrocellSpec): Driver {
     ],
   };
 
-  return foldFirmware(hardware, stock);
+  const driver: Driver = {
+    ...foldFirmware(hardware, stock),
+    // the same device on the manifest it brought (decision 172): its controls, face and routes as that manifest says
+    learn: (text) => {
+      const m = (() => {
+        try {
+          return JSON.parse(text) as Manifest;
+        } catch {
+          return null;
+        }
+      })();
+      if (!m || m.device !== spec.device || !Array.isArray(m.controls)) return undefined;
+      return microcellDriver({ ...spec, manifest: m, manifestText: text, commit: `its unit's own manifest ${hex(fnv1a(text))}` });
+    },
+  };
+  MANIFEST_OF.set(driver, spec.manifest);
+  return driver;
 }
+
+/** Each microcell driver's manifest, its package's or the one it was learned from (decision 172). */
+const MANIFEST_OF = new WeakMap<Driver, Manifest>();
+
+/** The manifest a microcell driver was built from, learned or its package's; undefined for any other driver. */
+export const manifestOfDriver = (driver: Driver | undefined): Manifest | undefined => (driver ? MANIFEST_OF.get(driver) : undefined);
 
 const hex = (n: number) => n.toString(16).padStart(8, '0');
 

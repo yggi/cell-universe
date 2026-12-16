@@ -9,6 +9,7 @@
   import { isItem, type LibraryPage } from '../core';
   import { opened } from './opened.svelte';
   import { session } from './session.svelte';
+  import { devices } from './devices.svelte';
   import { movedTier, tiersHere, type DoGroup } from './contrib';
   import ControlPage from './device/ControlPage.svelte';
   import DeviceOverview from './device/DeviceOverview.svelte';
@@ -87,16 +88,19 @@
   <article class:fit={!!tier}>
     <!-- its overview draws its face large in its card; its tiers draw it small in the head -->
     <PageHead {page} picture={!!tier} />
-    <SideNav {page} />
-    {#if !tier}
-      <Blocks subject={{ type: 'page', page }} side={null} />
-      <DeviceOverview page={device} />
-      {@render notesOf()}
-    {:else if top === 'control' || top === 'edit' || top === 'manage'}
-      <ControlPage {page} group={top as DoGroup} tool={sub} />
-    {:else}
-      <p class="soft">{page.title} has no tier {tier}.</p>
-    {/if}
+    <!-- drawn again when a driver is learned from what its device brought (decision 172): its controls and face its own -->
+    {#key devices.learned}
+      <SideNav {page} />
+      {#if !tier}
+        <Blocks subject={{ type: 'page', page }} side={null} />
+        <DeviceOverview page={device} />
+        {@render notesOf()}
+      {:else if top === 'control' || top === 'edit' || top === 'manage'}
+        <ControlPage {page} group={top as DoGroup} tool={sub} />
+      {:else}
+        <p class="soft">{page.title} has no tier {tier}.</p>
+      {/if}
+    {/key}
   </article>
 {:else}
   <article>

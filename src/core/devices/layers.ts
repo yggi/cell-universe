@@ -36,6 +36,7 @@ export const MERGE: { readonly [K in keyof Required<LayerGives>]: 'one' | 'union
   tools: 'unique-id',
   fallback: 'one',
   protocol: 'one',
+  learn: 'one',
   read: 'one',
   probe: 'one',
   probing: 'one',
