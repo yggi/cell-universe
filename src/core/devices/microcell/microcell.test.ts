@@ -325,8 +325,8 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
   const m = FIFTH_MANIFEST;
 
   it('keeps the manifest its firmware writes, its face in layouts', () => {
-    // FNV-1a as the firmware computed it natively for fifth 0.0.0-next.3 (yggi/microcell @ 0fabbba)
-    expect(fnv1a(FIFTH_MANIFEST_TEXT)).toBe(0xaa6fc451);
+    // FNV-1a as the firmware computed it natively for fifth 0.0.0-next.5 (yggi/microcell @ d4dd910)
+    expect(fnv1a(FIFTH_MANIFEST_TEXT)).toBe(0xa2c85ffc);
     expect(m.device).toBe('fifth');
     expect(m.controls).toHaveLength(285);
     expect(m.layouts?.face).toBeDefined();
@@ -337,7 +337,7 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
     expect(readIdentity(reply!)).toMatchObject({ manufacturer: [0x7d], family: 1, model: 6 });
     const state = await readFifth(unit());
     expect(state.problems).toEqual([]);
-    expect(state.firmware).toBe('microcell-fifth@0.0.0-next.3');
+    expect(state.firmware).toBe('microcell-fifth@0.0.0-next.5');
     expect(await readManifestText(unit())).toBe(FIFTH_MANIFEST_TEXT);
     expect(microcellManifestOf(FIFTH_DRIVER.id)).toBe(m);
     expect(FIFTH_DRIVER.updates).toBeUndefined();
