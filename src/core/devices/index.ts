@@ -51,7 +51,26 @@ export * from './history';
 export * from './documents';
 export * from './releases';
 
-export const driverOf = (id: string): Driver | undefined => DRIVERS.find((d) => d.id === id);
+/**
+ * Drivers learned from what a device brought (decision 172), by id: each in place of the driver of that id it was
+ * learned from, until forgotten. One a driver: a second unit that brings other controls replaces the first's.
+ */
+const LEARNED = new Map<string, Driver>();
+
+/** A driver learned from what its device brought takes the place of the one of its id (decision 172). */
+export function learnDriver(driver: Driver): void {
+  LEARNED.set(driver.id, driver);
+}
+
+/** Forgets a learned driver: the one of its id is the package's again. */
+export function forgetDriver(id: string): void {
+  LEARNED.delete(id);
+}
+
+/** Whether a driver of this id was learned (decision 172). */
+export const isLearned = (id: string): boolean => LEARNED.has(id);
+
+export const driverOf = (id: string): Driver | undefined => LEARNED.get(id) ?? DRIVERS.find((d) => d.id === id);
 
 /** The driver a device's identity reply says it is (decision 126): the first whose `identity` it answers, else none. */
 export const driverByIdentity = (id: Identity, drivers: readonly Driver[] = DRIVERS): Driver | undefined => drivers.find((d) => d.identity && answersAs(d.identity, id));

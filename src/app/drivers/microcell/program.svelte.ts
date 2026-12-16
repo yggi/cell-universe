@@ -2,7 +2,7 @@
 // read, so a preset kept from here keeps it and a load's Undo sends it back (decision 004); a factory preset read
 // (SysEx 22) and set as values are, asked once with its Undo (decision 153); a kept preset page loaded as a setup's load
 // is (decision 145), after what it overwrites was read.
-import { driverOf, microcellManifestOf, presetFor, programControls, readDump, readValues, valuesMessages, type DevicePage, type ItemPage, type Manifest } from '../../../core';
+import { driverOf, manifestOfDriver, presetFor, programControls, readDump, readValues, valuesMessages, type DevicePage, type ItemPage, type Manifest } from '../../../core';
 import { assignValues } from '../../assign.svelte';
 import { devices } from '../../devices.svelte';
 import { session } from '../../session.svelte';
@@ -11,7 +11,8 @@ import { states } from '../../states.svelte';
 import { channelsSet } from '../channels';
 
 /** The manifest of a microcell device's page; none for another driver. */
-export const manifestOf = (page: Pick<DevicePage, 'driver'>): Manifest | undefined => microcellManifestOf(page.driver);
+// its driver's, so a driver learned from what its unit brought gives its own (decision 172)
+export const manifestOf = (page: Pick<DevicePage, 'driver'>): Manifest | undefined => manifestOfDriver(driverOf(page.driver));
 
 /** What the device holds read and known as read; the messages that set it (for a panel to take in), or why not. */
 export async function readProgram(page: DevicePage): Promise<number[][] | string> {

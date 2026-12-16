@@ -24,6 +24,7 @@ export {
   readSoundpal,
   SOUNDPAL_DRIVER,
   SOUNDPAL_LINE,
+  manifestOfDriver,
 } from './driver';
 export {
   CHIPCELL_MANIFEST,

@@ -8,7 +8,8 @@
 // Then a ChromaField beside a Circuit Tracks (decision 164): its roles Control and Visual, its face's keys played on
 // its music port and a knob set by NRPN on its configuration port, its light mirrored on its face while it is shown, and a patch passing the Circuit Tracks' channels
 // as played to its music port.
-// Then fifth (decision 171): its own face, from its manifest's layouts, its Tempo set by NRPN on its configuration port.
+// Then fifth (decision 171): its own face, from its manifest's layouts, its Tempo set by NRPN on its configuration port;
+// and a fifth on controls its driver doesn't keep: Read asks it for its manifest, its driver is learned and kept (decision 172).
 // SHOTS=<dir> keeps pictures.
 //   node tools/microcell/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -342,6 +343,41 @@ try {
       `Tempo set by NRPN 0 on channel 1 of its configuration port: ${JSON.stringify(knob)}`,
     );
   }
+  step('fifth on controls its driver does not keep: its own manifest read and its driver learned from it (decision 172)');
+  {
+    const kept = JSON.parse(readFileSync(new URL('../../src/core/devices/microcell/manifests.json', import.meta.url), 'utf8')).manifests.fifth.text;
+    const theirs = kept.replace(/"version":"[^"]*"/, '"version":"0.0.0-next.77"').replaceAll('"label":"Tempo"', '"label":"BPM"');
+    const fifth = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    fifth.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+    await fifth.addInitScript(fakeDevices, [{ driver: 'microcell-fifth', options: { manifest: theirs, version: '0.0.0-next.77' } }]);
+    await fifth.goto(`http://localhost:${port}/#/devices`);
+    await fifth.getByText(/fifth/).first().waitFor({ timeout: 30000 });
+    await fifth.getByRole('button', { name: /^Add/ }).first().click();
+    await fifth.waitForTimeout(1200);
+    await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth`);
+    await fifth.getByRole('button', { name: /^Read/ }).first().click();
+    await fifth
+      .getByText(/its own: 285 controls, read from it/)
+      .first()
+      .waitFor({ timeout: 20000 })
+      .catch(() => fail.push("fifth's page doesn't say the manifest it brought was read"));
+    const asked = await fifth.evaluate(() => window.__fakes.log.filter((l) => l.bytes[0] === 0xf0 && l.bytes[4] === 0x03).length);
+    expect(asked > 300, `its manifest asked for chunk by chunk (SysEx 03): ${asked} requests`);
+    await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~control/remote`);
+    await fifth
+      .getByRole('slider', { name: /BPM/ })
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push("fifth's learned face shows no BPM"));
+    await shot(fifth, '7-fifth-learned');
+    // kept in this browser: the next visit knows it before it is read
+    await fifth.reload();
+    await fifth
+      .getByRole('slider', { name: /BPM/ })
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push("fifth's learned face is gone after a reload"));
+  }
 } finally {
   await browser.close();
   process.kill(-vite.pid);
@@ -350,4 +386,4 @@ if (fail.length) {
   console.error(fail.map((f) => `✗ ${f}`).join('\n'));
   process.exit(1);
 }
-console.log('✓ a microcell update end to end, ChromaField played and its program edited, and fifth set from its own face');
+console.log('✓ a microcell update end to end, ChromaField played and its program edited, fifth set from its own face, and its own manifest learned');
