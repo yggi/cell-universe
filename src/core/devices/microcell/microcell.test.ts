@@ -17,6 +17,7 @@ import {
   FIFTH_MANIFEST,
   FIFTH_MANIFEST_TEXT,
   fnv1a,
+  MANIFESTS,
   manifestFace,
   readFifth,
   readMicrocellSet,
@@ -50,8 +51,8 @@ const param = (id: string): DeviceParameter => CHROMAFIELD_DRIVER.parameters!.fi
 
 describe('ChromaField (decision 157)', () => {
   it('keeps the manifest its firmware writes, by the hash the firmware gives it', () => {
-    // FNV-1a as the firmware computed it natively for ChromaField 0.2.0 (yggi/microcell @ 7464287)
-    expect(fnv1a(CHROMAFIELD_MANIFEST_TEXT)).toBe(0x0ed2b3bf);
+    // FNV-1a as the firmware computes it, kept beside the text (manifests.json: microcell's CI's own, or computed natively)
+    expect(fnv1a(CHROMAFIELD_MANIFEST_TEXT)).toBe(parseInt(MANIFESTS.chromafield.hash, 16));
     expect(CHROMAFIELD_MANIFEST.engines.map((e) => [e.id, e.bank, e.factory.length])).toEqual([
       ['chroma_melody', 1, 8],
       ['chroma_rhythm', 2, 8],
@@ -100,7 +101,7 @@ describe('ChromaField (decision 157)', () => {
   it('reads who it is, its firmware and management channel, and says when its manifest differs', async () => {
     const state = await readChromafield(field({ management: 16 }));
     expect(state.problems).toEqual([]);
-    expect(state.firmware).toBe('microcell-chromafield@0.2.0');
+    expect(state.firmware).toBe(`microcell-chromafield@${CHROMAFIELD_MANIFEST.version}`);
     expect(state.facts.find((f) => f.label === 'Management channel')?.value).toBe('channel 16');
     const other = await readChromafield(field({ manifest: '{"protocol":1}' }));
     expect(other.problems).toHaveLength(1);
@@ -152,8 +153,8 @@ describe('ChipCell (decision 157)', () => {
   const chipParam = (id: string): DeviceParameter => CHIPCELL_DRIVER.parameters!.find((p) => p.id === id)!;
 
   it('keeps the manifest its firmware writes, by the hash the firmware gives it', () => {
-    // FNV-1a as the firmware computed it natively for ChipCell 0.1.0 (yggi/microcell @ 189a455)
-    expect(fnv1a(CHIPCELL_MANIFEST_TEXT)).toBe(0xa41b57c8);
+    // FNV-1a as the firmware computes it, kept beside the text (manifests.json: microcell's CI's own, or computed natively)
+    expect(fnv1a(CHIPCELL_MANIFEST_TEXT)).toBe(parseInt(MANIFESTS.chipcell.hash, 16));
     expect(CHIPCELL_MANIFEST.engines.map((e) => [e.id, e.bank, e.factory.length])).toEqual([
       ['chip_melody', 1, 12],
       ['chip_rhythm', 2, 6],
@@ -174,7 +175,7 @@ describe('ChipCell (decision 157)', () => {
   it('reads who it is, and answers the inquiry as microcell’s model 2, found by its own configuration port', async () => {
     const state = await readChipcell(chip());
     expect(state.problems).toEqual([]);
-    expect(state.firmware).toBe('microcell-chipcell@0.1.0');
+    expect(state.firmware).toBe(`microcell-chipcell@${CHIPCELL_MANIFEST.version}`);
     const reply = await chip().request(INQUIRY, () => true, 100);
     expect(readIdentity(reply!)).toMatchObject({ manufacturer: [0x7d], family: 1, model: 2 });
     const found = discover(portsOf(modelOf(CHIPCELL_DRIVER)!));
@@ -183,9 +184,9 @@ describe('ChipCell (decision 157)', () => {
   });
 
   it('knows its controls in a build of another version, whose manifest says that version', async () => {
-    // a main build of the same table, hashed natively (yggi/microcell @ 219ba3b, CHIPCELL_VERSION "0.0.0-next.24")
+    // a main build of the same table: its version is in the text, so it hashes differently
     const next = manifestTextAs(CHIPCELL_MANIFEST_TEXT, '0.0.0-next.24');
-    expect(fnv1a(next)).toBe(0xa0500573);
+    expect(fnv1a(next)).not.toBe(fnv1a(CHIPCELL_MANIFEST_TEXT));
     const state = await readChipcell(chip({ manifest: next, version: '0.0.0-next.24' }));
     expect(state.problems).toEqual([]);
     expect(state.firmware).toBe('microcell-chipcell@0.0.0-next.24');
@@ -209,8 +210,8 @@ describe('SoundPal Color (decision 159)', () => {
   const m = SOUNDPAL_MANIFEST;
 
   it('keeps the manifest its firmware writes, its inputs and default routes with it', () => {
-    // FNV-1a as the firmware computed it natively for SoundPal Color 0.1.0 (yggi/microcell @ 4d19826)
-    expect(fnv1a(SOUNDPAL_MANIFEST_TEXT)).toBe(0x05e23e5f);
+    // FNV-1a as the firmware computes it, kept beside the text (manifests.json: microcell's CI's own, or computed natively)
+    expect(fnv1a(SOUNDPAL_MANIFEST_TEXT)).toBe(parseInt(MANIFESTS.soundpal_color.hash, 16));
     expect(m.controls).toHaveLength(69);
     expect(m.engines.map((e) => [e.id, e.bank, e.factory.length])).toEqual([
       ['chip_melody', 1, 12],
@@ -248,7 +249,7 @@ describe('SoundPal Color (decision 159)', () => {
   it('reads who it is and its live routes, as its firmware ships them', async () => {
     const state = await readSoundpal(pal());
     expect(state.problems).toEqual([]);
-    expect(state.firmware).toBe('microcell-soundpal_color@0.1.0');
+    expect(state.firmware).toBe(`microcell-soundpal_color@${SOUNDPAL_MANIFEST.version}`);
     expect(state.facts.find((f) => f.label === 'Routes')?.value).toBe('13, as its firmware ships them');
     expect(await readRoutes(pal(), m)).toEqual(m.routes);
   });
@@ -277,8 +278,8 @@ describe('Companion, reached over DIN (decision 170)', () => {
   const m = COMPANION_MANIFEST;
 
   it('keeps the manifest its firmware writes: its clock, keys, gear, eight tracks and the L6max’s strips, no engines', () => {
-    // FNV-1a as the firmware computed it natively for KeyCompanion 3.2.0 (yggi/microcell @ 0fabbba, test_controls)
-    expect(fnv1a(COMPANION_MANIFEST_TEXT)).toBe(0xc37cdc86);
+    // FNV-1a as the firmware computes it, kept beside the text (manifests.json: microcell's CI's own, or computed natively)
+    expect(fnv1a(COMPANION_MANIFEST_TEXT)).toBe(parseInt(MANIFESTS.companion.hash, 16));
     expect(m.controls).toHaveLength(285);
     expect(m.engines).toEqual([]);
     expect(m.snapshots.slots).toBe(0);
@@ -325,8 +326,8 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
   const m = FIFTH_MANIFEST;
 
   it('keeps the manifest its firmware writes, its face in layouts', () => {
-    // FNV-1a as the firmware computed it natively for fifth 0.0.0-next.5 (yggi/microcell @ d4dd910)
-    expect(fnv1a(FIFTH_MANIFEST_TEXT)).toBe(0xa2c85ffc);
+    // FNV-1a as the firmware computes it, kept beside the text (manifests.json: microcell's CI's own, or computed natively)
+    expect(fnv1a(FIFTH_MANIFEST_TEXT)).toBe(parseInt(MANIFESTS.fifth.hash, 16));
     expect(m.device).toBe('fifth');
     expect(m.controls).toHaveLength(285);
     expect(m.layouts?.face).toBeDefined();
@@ -337,7 +338,7 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
     expect(readIdentity(reply!)).toMatchObject({ manufacturer: [0x7d], family: 1, model: 6 });
     const state = await readFifth(unit());
     expect(state.problems).toEqual([]);
-    expect(state.firmware).toBe('microcell-fifth@0.0.0-next.5');
+    expect(state.firmware).toBe(`microcell-fifth@${FIFTH_MANIFEST.version}`);
     expect(await readManifestText(unit())).toBe(FIFTH_MANIFEST_TEXT);
     expect(microcellManifestOf(FIFTH_DRIVER.id)).toBe(m);
     expect(FIFTH_DRIVER.updates).toBeUndefined();

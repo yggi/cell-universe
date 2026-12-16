@@ -1,0 +1,79 @@
+# microcell's manifests from its Pages, once a night (tools/microcell/manifests.ts): when a build of yggi/microcell's main
+# changed a device's controls or face, a pull request on the branch bot/microcell-manifests writes it into
+# src/core/devices/microcell/manifests.json, verify's result in its body (a draft when verify fails: a test pinning a
+# count or a label needs a hand). A build that changed only its version changes nothing. The PR is opened with this
+# workflow's token, which starts no pull_request run, so the job runs verify itself and asks ci for its check.
+# Needs Settings › Actions › General › "Allow GitHub Actions to create and approve pull requests".
+# The family's CI budget (yggi/music-commons CI-BUDGET.md): run where Actions is free (a public repository) or turned on.
+name: microcell-manifests
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'a release version to read instead of the latest build of main (next)'
+        required: false
+        default: ''
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency:
+  group: microcell-manifests
+  cancel-in-progress: true
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private || vars.CI == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BRANCH: bot/microcell-manifests
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # (the input through the environment, never spliced into the script)
+      - name: Read the manifests from microcell's Pages
+        run: node tools/microcell/manifests.ts --summary "$RUNNER_TEMP/summary.md" ${RELEASE:+--release "$RELEASE"}
+        env:
+          RELEASE: ${{ inputs.release }}
+      - id: diff
+        run: git diff --quiet -- src/core/devices/microcell/manifests.json || echo "changed=true" >> "$GITHUB_OUTPUT"
+      - id: verify
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        run: npm run verify
+      - name: Open or update the pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          VERIFIED: ${{ steps.verify.outcome }}
+          REPO: ${{ github.repository }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C "$BRANCH"
+          git add src/core/devices/microcell/manifests.json
+          git commit -q -m 'microcell: manifests from its Pages' -m "$(cat "$RUNNER_TEMP/summary.md")"
+          git push -f origin "$BRANCH"
+          {
+            echo 'microcell changed a device'"'"'s controls or face; this writes its manifest as its CI published it ([the workflow](.github/workflows/microcell-manifests.yml), `tools/microcell/manifests.ts`).'
+            echo
+            cat "$RUNNER_TEMP/summary.md"
+            echo
+            if [ "$VERIFIED" = success ]; then echo '`npm run verify` passed in the workflow.'
+            else echo '`npm run verify` **failed** in the workflow: a test pins what changed. A draft until a hand fixes it on this branch.'; fi
+          } > "$RUNNER_TEMP/body.md"
+          draft=false; [ "$VERIFIED" = success ] || draft=true
+          number=$(gh api "repos/$REPO/pulls?head=${REPO%%/*}:$BRANCH&state=open" --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            gh api "repos/$REPO/pulls" -f title='microcell: manifests from its Pages' -f head="$BRANCH" -f base=main \
+              -F body=@"$RUNNER_TEMP/body.md" -F draft=$draft --jq '.html_url'
+          else
+            gh api -X PATCH "repos/$REPO/pulls/$number" -F body=@"$RUNNER_TEMP/body.md" --jq '.html_url'
+          fi
+          gh api -X POST "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="$BRANCH"
