@@ -1,7 +1,8 @@
 // The MS-70CDR end to end (decision 126, cell-universe#207), run by hand, not by verify: it needs Chromium and takes
-// about 20 s. Its model answers on a port whose name no driver knows, so the generic driver finds it; added, then Read,
-// its identity answers as the MS-70CDR's and its page is handed over to that driver, its release read as 2.10 and its
-// patch as 12; the devices view then shows it by its own driver, and nothing but the community's requests was sent.
+// about 20 s. Its model answers on a port whose name no driver knows, so the generic driver finds it; added, it is read
+// as it is added (decision 173), its identity answers as the MS-70CDR's and its page is handed over to that driver; Read
+// there reads its release as 2.10 and its patch as 12; the devices view then shows it by its own driver, and nothing but
+// the community's requests was sent.
 // SHOTS=<dir> keeps pictures.
 //   node tools/zoom-ms/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -37,25 +38,25 @@ try {
   await page.goto(`http://localhost:${port}/#/devices`);
   await card('a MIDI device no driver knows yet').first().waitFor({ timeout: 30000 });
   await card('a MIDI device no driver knows yet').getByRole('button', { name: 'Add to the library' }).click();
-  await page.waitForTimeout(1500);
-  const name = await page.evaluate(async () => {
-    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
-    for await (const [n] of dir.entries()) if (n.endsWith('.md')) return n.slice(0, -3);
-  });
-  expect(/\ndriver: midi-device\n/.test(await pageText(name)), 'added as a MIDI device');
+  let name;
+  for (let i = 0; i < 40 && !name; i++)
+    name = await page.waitForTimeout(250).then(() =>
+      page.evaluate(async () => {
+        const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
+        for await (const [n] of dir.entries()) if (n.endsWith('.md')) return n.slice(0, -3);
+      }),
+    );
   await shot(page, '1-found');
 
-  step('Read: it answers as the MS-70CDR, and its page is handed over to that driver');
-  await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
-  await page.getByRole('button', { name: /^Read/ }).first().click();
+  step('read as it is added (decision 173): it answers as the MS-70CDR, and its page is handed over to that driver');
   let text = '';
   for (let i = 0; i < 40 && !/\ndriver: zoom-ms-70cdr\n/.test(text); i++) text = await page.waitForTimeout(250).then(() => pageText(name));
   expect(/\ndriver: zoom-ms-70cdr\n/.test(text), `its page handed over: ${(/driver: .*/.exec(text) ?? ['none'])[0]}`);
   expect(/\ntags: \[zoom-ms-70cdr\]\n/.test(text) && !/midi-device/.test(text), `its driver's tag with it: ${text}`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
   await shot(page, '2-handed-over');
 
   step('Read again by its own driver: its release and its patch read, only the community’s requests sent');
-  await page.reload();
   await page.getByRole('button', { name: /^Read/ }).first().waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: /^Read/ }).first().click();
   for (let i = 0; i < 40 && !/\nfirmware: zoom-ms-70cdr@2\.10\n/.test(text); i++) text = await page.waitForTimeout(250).then(() => pageText(name));

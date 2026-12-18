@@ -23,7 +23,7 @@
   const db = (v: number) => `${dbWord(v)} dB`;
 </script>
 
-<div class="suggest" aria-label="Suggested tags">
+<div class="suggest">
   {#if features === null}
     <p class="soft small">Measuring…</p>
   {:else if features === undefined}
