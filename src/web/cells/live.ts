@@ -2,7 +2,8 @@
 // that plays its blocks from a ring on the app's own context, so a knob turned is heard a ring's depth later with nothing
 // rendered again. One shell a play: its piece is its first load, so the piece's start is the shell's, and where that
 // start was heard, by the context's clock, is read off the worklet's own report (`stats().clock`).
-import { createLivePlayer, type LivePlayer } from '@yggi/cells/web';
+import { voiceTap } from '@yggi/cells';
+import { createLivePlayer, type LivePlayer, type ShellHeardOnset, type ShellTapFrame } from '@yggi/cells/web';
 import type { ToLiveWorker } from './live-messages';
 
 /** A move as the shell made it: whether it took, the player's frame it is heard from, and how long after it was asked. */
@@ -39,6 +40,15 @@ export interface LivePiece {
   late(): Promise<number>;
   /** The piece's frame playing out of the worklet now, by the context's clock. */
   playing(): number;
+  /**
+   * Its voices read as they play (cells' taps, decision 133), each by its name in the piece (`v1Voice`, a kit's `bd`):
+   * those it doesn't render (a voice not in it now) refused. Asked again, those not named are let go. Needs `voices`.
+   */
+  tap(voices: readonly string[]): Promise<void>;
+  /** The newest readings the listener hears now (cells' `heard()`), or null before any. */
+  heard(): ShellTapFrame | null;
+  /** The notes played since the last call, each at the context's second its sound started (cells' probe, #1161): none unless `probe`. */
+  onsets(): ShellHeardOnset[];
   close(): void;
 }
 
@@ -53,7 +63,14 @@ export interface LiveAsk {
   readonly from?: number;
   /** The ring's depth in frames (`LIVE_RING` where left out). */
   readonly ring?: number;
+  /** Render a stem a voice, so its voices can be tapped (more work in the worker for each voice). */
+  readonly voices?: boolean;
+  /** Say each note as it is played (cells' onset probe, #1161): for an end-to-end check to count and time what plays. */
+  readonly probe?: boolean;
 }
+
+/** Tap readings a second: a meter's, fewer than cells' most (30). */
+export const TAP_HZ = 20;
 
 /** The ring's depth in frames: what a turn waits to be heard, against the quanta played late when the worker falls behind. */
 export const LIVE_RING = 2048;
@@ -68,7 +85,14 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
   tell({ type: 'universe:sounds', sounds: ask.sounds });
   let shell: LivePlayer;
   try {
-    shell = await createLivePlayer({ worker, context: ask.context, destination: ask.destination, ring: ask.ring ?? LIVE_RING });
+    shell = await createLivePlayer({
+      worker,
+      context: ask.context,
+      destination: ask.destination,
+      ring: ask.ring ?? LIVE_RING,
+      ...(ask.voices ? { voices: true, hz: TAP_HZ } : {}),
+      ...(ask.probe ? { probe: true } : {}),
+    });
   } catch (e) {
     worker.terminate();
     throw e;
@@ -101,6 +125,7 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
   const first = startFrame;
   const playing = () => Math.round(ask.context.currentTime * rate) - first;
   const moved = (asked: number, ok: boolean, frame: number): LiveMoved => ({ ok, frame, wait: Math.max(0, frame - asked) / rate });
+  let tapped = new Set<string>();
   return {
     start: first / rate,
     startFrame: first,
@@ -138,6 +163,15 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
     },
     late: async () => (await shell.stats()).late,
     playing,
+    async tap(voices) {
+      const want = new Set(voices.map(voiceTap));
+      for (const s of tapped) if (!want.has(s)) await shell.untap(s);
+      const now = new Set<string>();
+      for (const s of want) if ((await shell.tap(s)).ok) now.add(s);
+      tapped = now;
+    },
+    heard: () => shell.heard(),
+    onsets: () => shell.onsets(),
     close,
   };
 }

@@ -581,6 +581,7 @@ try {
     const [, m, sec] = said.match(/(\d+):(\d+)/) ?? [];
     const from = Number(m) * 60 + Number(sec);
     if (!(from > 0)) fail.push(`Zelluläre Aktivität: no start picked on its roll: "${said}"`);
+    await page.evaluate(() => ((window.__probeLive = true), (window.__onsets = [])));
     const before = await page.evaluate(() => window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('Zelluläre Aktivität not played live from a point'));
@@ -596,6 +597,37 @@ try {
     console.log(`  (Zelluläre Aktivität from ${from} s: its readhead at ${at.replace(/\s+/g, ' ')})`);
     if (!(heard >= from && heard <= from + 3)) fail.push(`Zelluläre Aktivität from ${from} s read ${at}`);
     if (problems.some((t) => /from the top|didn’t start/.test(t))) fail.push(`Zelluläre Aktivität from a point: ${problems.join(' ')}`);
+    // (each part's meter, read back from cells' taps as it plays: from its middle, where every part sounds, each within 4 s)
+    const meters = perform.getByRole('meter', { name: /’s level$/ });
+    const loudest = new Map();
+    for (let t = 0; t < 40; t++) {
+      for (const m of await meters.all()) {
+        const name = await m.getAttribute('aria-label');
+        loudest.set(name, Math.max(loudest.get(name) ?? 0, Number(await m.getAttribute('aria-valuenow'))));
+      }
+      await page.waitForTimeout(100);
+    }
+    if (loudest.size !== 5) fail.push(`Zelluläre Aktivität shows ${loudest.size} parts' meters, not its 5`);
+    const quiet = [...loudest].filter(([, v]) => v <= 0).map(([n]) => n);
+    if (quiet.length) fail.push(`Zelluläre Aktivität's meters never moved: ${quiet.join(', ')}`);
+    await shot(page, '6d1-meters');
+    console.log(`  (its parts' meters, loudest over 4 s: ${[...loudest].map(([n, v]) => `${n.replace(/’s level$/, '')} ${v} %`).join(', ')})`);
+    // (each note it played, said by cells' onset probe (#1161): at the context's second its sound started, on the piece's
+    // sixteenths at 112 bpm counted from its first frame, since it starts from a sixteenth (decision 143))
+    const onsets = await page.evaluate(() => ((window.__probeLive = false), window.__onsets.filter((o) => !o.pressed)));
+    const sixteenth = 60 / 112 / 4;
+    const off = onsets.map((o) => {
+      const at = (o.time - o.start) / sixteenth;
+      return Math.abs(at - Math.round(at)) * sixteenth * 1000;
+    });
+    const voices = new Set(onsets.map((o) => o.voice));
+    const farthest = Math.max(0, ...off);
+    console.log(`  (cells' probe: ${onsets.length} notes in about 5 s on ${voices.size} voices, the farthest ${farthest.toFixed(3)} ms off its sixteenths)`);
+    if (onsets.length < 40) fail.push(`Zelluläre Aktivität from a point: cells' probe said ${onsets.length} notes in about 5 s, not 40 or more`);
+    if (voices.size < 5) fail.push(`Zelluläre Aktivität from a point: notes on ${[...voices].join(', ')} alone`);
+    if (farthest > 0.1) fail.push(`Zelluläre Aktivität from a point: a note ${farthest.toFixed(3)} ms off its sixteenth`);
+    if (onsets.some((o, i) => o.time < o.start || (i > 0 && o.time < onsets[i - 1].time)))
+      fail.push('Zelluläre Aktivität from a point: a note heard before its piece began, or out of order');
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
