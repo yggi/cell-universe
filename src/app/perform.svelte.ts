@@ -39,7 +39,7 @@ import { resolverOf } from '@yggi/cells/library';
 import { knobMessages } from '../core/perform/device-knobs';
 import { changesPatch, partControls, type PartControl } from '../core/perform/score-controls';
 import { differenceDb, LIVE_CHUNK, movesTold, type Take, type TakeMove } from '../core/cells/take';
-import { readWav, writeWav } from '@yggi/cells';
+import { readWav, voiceTap, writeWav } from '@yggi/cells';
 import { instrumentOf } from '../core/cells/through';
 import { panelOfPage, performOf, replayOf, type Sounds } from '../web/cells/client';
 import { playLive, type LivePiece } from '../web/cells/live';
@@ -383,6 +383,61 @@ interface Began {
   readonly text?: boolean;
 }
 
+/**
+ * A voicing's voices in a live piece written from its notes (`livePiece`): a pitched one its line's voice (`v1Voice`), a
+ * kit its members by name (`bd`, `sd`), so two drum parts on one kit read the same drums.
+ */
+const lineStems = (c: CellsVoicing, count: number): string[][] =>
+  Array.from({ length: count }, (_, v) => c.of.flatMap((w, j) => (w !== v ? [] : c.voices[j]!.drums ? [...(c.voices[j]!.members ?? [])] : [`${voiceLine(j)}Voice`])));
+/** A voicing's voices in a piece played from its text (decision 154): its names there, a head of several (`hookV_hookA`) by its voice too. */
+const textStems = (names: ReadonlyMap<number, readonly string[]>, count: number): string[][] =>
+  Array.from({ length: count }, (_, v) => [...new Set((names.get(v) ?? []).flatMap((n) => [n, n.split('_')[0]!]))]);
+
+/** Each voicing's level as it plays live on cells' shell, by its place: its voices' loudest peak heard now, 0 to 1 (−1 for one not of cells). */
+export const liveLevels = new (class {
+  key = $state<string | null>(null);
+  of = $state.raw<readonly number[]>([]);
+})();
+
+/**
+ * Whether an end-to-end check asks what plays live to say each note it plays (cells' onset probe, #1161): it sets
+ * `__probeLive`, and reads them on `__onsets`, each with `start`, the context's second the piece's first frame played at.
+ */
+const probing = (): boolean => (globalThis as { __probeLive?: unknown }).__probeLive === true;
+const probed = (got: readonly object[], start: number) => {
+  const g = globalThis as { __onsets?: object[] };
+  (g.__onsets ??= []).push(...got.map((o) => ({ ...o, start })));
+};
+
+/** A peak meter's fall: the share of its last level a frame keeps (about 20 dB a second at 60 frames). */
+const FALL = 0.96;
+
+/** The voices of what plays live tapped anew (its voicings' voices may have changed), and their levels read each frame until it stops. */
+async function meterLive(now: NonNullable<typeof live>): Promise<void> {
+  await now.piece.tap([...new Set(now.stems.flat())]).catch(() => {});
+  if (liveLevels.key === now.key) return;
+  liveLevels.key = now.key;
+  liveLevels.of = [];
+  let at = -1;
+  const step = () => {
+    const it = live;
+    if (!it || it.key !== now.key) {
+      if (liveLevels.key === now.key) ((liveLevels.key = null), (liveLevels.of = []));
+      return;
+    }
+    const got = it.piece.onsets();
+    if (got.length) probed(got, it.piece.start);
+    const f = it.piece.heard();
+    const peaks = new Map(f && f.frame !== at ? f.readings.map((r) => [r.source, Math.max(r.peak[0], r.peak[1])]) : []);
+    if (f) at = f.frame;
+    const was = liveLevels.of;
+    const next = it.stems.map((names, v) => (names.length ? Math.max(Math.max(0, was[v] ?? 0) * FALL, ...names.map((n) => peaks.get(voiceTap(n)) ?? 0)) : -1));
+    if (next.some((x, v) => Math.abs(x - (was[v] ?? 0)) > 1e-4) || next.length !== was.length) liveLevels.of = next;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /** What plays live now: the performance's key, the piece, how its voicings are its lines, and its take (#156). */
 let live: {
   readonly key: string;
@@ -390,6 +445,8 @@ let live: {
   rebuild(p: Performance): { readonly text: string; readonly lap: number } | null;
   /** The cell that holds a voicing's knob in the piece. */
   cell(voicing: number, knob: string): string | undefined;
+  /** Each voicing's voices in the piece by name, by its place (none for one not of cells): what its meter reads (cells' taps). */
+  readonly stems: readonly (readonly string[])[];
   /** Every part it plays is of cells, in the live piece: nothing else was laid from the score. */
   readonly alone: boolean;
   /** A voice of it in the live piece plays pitches, which a transposition moves. */
@@ -464,14 +521,17 @@ export async function reloadLive(key: string, file: MidiFile, p: Performance): P
   if (!l.ok) return false;
   now.take.take.moves.push({ frame: l.frame, load: r.text });
   // (a knob turned after it rebuilt from this score)
-  if (live === now)
+  if (live === now) {
     live = {
       ...now,
+      stems: lineStems(cellsVoices, q.voicings.length),
       rebuild: (next) => {
         const b = livePiece(file, { ...q, voicings: next.voicings }, cellsVoices, now.title);
         return 'problem' in b ? null : b;
       },
     };
+    void meterLive(live);
+  }
   return true;
 }
 
@@ -781,7 +841,7 @@ export async function perform(
     // (the MIDI side's parts laid anew as it plays, once it plays)
     let reroute: ((parts: readonly Part[]) => void) | null = null;
     if (written) {
-      piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: node, from });
+      piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: node, from, voices: true, probe: probing() });
       if (playback.preparing !== said.key) return piece.close(); // stopped while it started
       // (its text's tempo moved as it starts, the transport laid at it: written as the score is, set on its bar's control)
       if (fromText && ownTempo) await piece.set(ownTempo.free, ownBpm);
@@ -827,17 +887,20 @@ export async function perform(
         live = {
           ...now,
           cell: (vi, k) => textKnobCell(r.names.get(vi) ?? [], k),
+          stems: textStems(r.names, q.voicings.length),
           rebuild: (nx) => {
             const b = scoreText(score, file, { ...q, voicings: nx.voicings }, v.cellsVoices);
             return 'why' in b ? null : { text: b.text, lap: written.lap };
           },
         };
+        void meterLive(live);
         return true;
       };
       live = {
         key: said.key,
         piece: it,
         cell: (v, k) => (fromText ? textKnobCell(fromText.names.get(v) ?? [], k) : lines.has(v) ? knobCellOf(lines.get(v)!, k) : undefined),
+        stems: fromText ? textStems(fromText.names, p.voicings.length) : lineStems(liveVoices, p.voicings.length),
         rebuild: (next) => {
           if (text && fromText) {
             const r = scoreText(text, file, { ...p, voicings: next.voicings }, liveVoices);
@@ -870,6 +933,8 @@ export async function perform(
         },
       };
       recording = null;
+      // (each part's level read back as it plays, cells' taps: its meter on the page)
+      void meterLive(live);
     }
     const it = piece;
     const taken = live?.piece === it ? live.take : null;

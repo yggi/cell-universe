@@ -39,6 +39,7 @@
     perform,
     performancesOf,
     playsLive,
+    liveLevels,
     reloadLive,
     renderPerformance,
     renderTake,
@@ -60,6 +61,7 @@
   import { setups } from './setups.svelte';
   import { session } from './session.svelte';
   import Dot from '../ui/Dot.svelte';
+  import Meter from '../ui/Meter.svelte';
   import type { SetupControl, SetupPage } from '../core';
   import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../core/perform/device-knobs';
   import { choiceOf, type Choice, type Sweep, type Voicing } from '../core/perform/performance';
@@ -69,6 +71,9 @@
   import { chosen, targets as declared, type AuditionTarget } from './targets.svelte';
   import { isEventProcessor } from './auditions.svelte';
   import { everyPage } from './remotes.svelte';
+
+  /** A part's meter, in dB below full scale at its empty end: its voices' peak as cells' taps read it. */
+  const METER_FLOOR = 48;
 
   let {
     file,
@@ -615,6 +620,19 @@
             <span class="name">{p.label}</span>
             <span class="meta num">{p.notes} notes · {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]}–${p.range[1]}`}{p.drums ? ' · drums' : ''}</span>
           </button>
+          <!-- its level as it plays live on cells' shell, read back by cells' taps (decision 133 there) -->
+          <span class="level">
+            {#if liveLevels.key === key}
+              {@const level = Math.max(-1, ...mine.map(({ i }) => liveLevels.of[i] ?? -1))}
+              {@const db = level > 0 ? 20 * Math.log10(level) : -Infinity}
+              {#if level >= 0}<Meter
+                  thin
+                  value={Math.max(0, (db + METER_FLOOR) / METER_FLOOR)}
+                  label="{p.label}’s level"
+                  text={Number.isFinite(db) ? `${db.toFixed(0)} dBFS` : 'silent'}
+                />{/if}
+            {/if}
+          </span>
           <span class="ons">
             {#each mine as { v, i } (i)}
               <TargetPicker
@@ -912,7 +930,7 @@
   }
   .line {
     display: grid;
-    grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+    grid-template-columns: 1.4rem minmax(0, 1fr) auto minmax(9rem, auto);
     align-items: center;
     gap: 0.5rem;
     padding: 0.3rem 0.5rem;
@@ -971,6 +989,13 @@
     gap: 0.4rem 0.8rem;
     align-items: center;
     padding: 0.2rem 0.6rem 0.6rem 2.3rem;
+  }
+  .level {
+    display: block;
+    width: 6rem;
+  }
+  .level:empty {
+    width: 0;
   }
   .voice {
     display: inline-flex;
