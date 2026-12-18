@@ -43,6 +43,7 @@
   import Toaster from './ui/Toaster.svelte';
   import { notices } from './app/notify.svelte';
   import { attention } from './app/attention/attention.svelte';
+  import { history } from './app/journal/history.svelte';
   import { agent } from './app/agent.svelte';
   // last: it reaches the devices, which the app's own imports load first (the states read them as they start)
   import { background } from './app/background.svelte';
@@ -115,6 +116,8 @@
   });
   // what asks for attention, its moments as conditions begin and end (decision 175)
   $effect(() => attention.watch());
+  // and kept in the library's `.history/`, read back as it opens (decision 176)
+  $effect(() => history.watch());
   // a problem never moves the view (decision 174): a new one is told as a toast that offers the system tab's list, where
   // each is taken away or ignored; one an alarm raised was told already, as its error
   let toldProblems = new Set<string>();

@@ -1,7 +1,7 @@
 // The library's mirror (decision 015): its home is this browser's storage (OPFS) and a folder the person picks on the
 // desktop is a mirror, synced both ways by core's plan (src/core/sync/mirror.ts). A directory handle, either side's, is a `Side`; the folder's
 // handle is kept in IndexedDB, so it is offered again after a reload, its permission asked for with a click.
-import { ChangedSince, NEVER_SYNCED, syncSides, type Entry, type Expect, type Side, type Step, type SyncReport, type SyncState, LIBRARY_PAGE } from '../core';
+import { ChangedSince, NEVER_SYNCED, syncSides, type Entry, type Expect, type Side, type Step, type SyncReport, type SyncState, LIBRARY_PAGE, HISTORY_FOLDER } from '../core';
 import { sha256 } from './codec';
 import { dirOf, FRESH_LIBRARY_PAGE, walkFiles, type Store } from './store';
 import { canPickFolder, pickFolder } from './local/folder';
@@ -11,7 +11,8 @@ import { canPickFolder, pickFolder } from './local/folder';
  * an expectation checks the file's token first (cell-universe#104), so a file another program changed since the sync
  * listed it is left; the gap left is the check's own.
  */
-export function directorySide(root: FileSystemDirectoryHandle, label: string): Side {
+/** A folder as a side of a sync; `kept` the hidden folders it lists too (the library's `.history/`, decision 176). */
+export function directorySide(root: FileSystemDirectoryHandle, label: string, kept: readonly string[] = []): Side {
   const at = (path: string, create: boolean) => dirOf(root, path, create);
   const token = (f: File) => `${f.size}:${f.lastModified}`;
   const check = async (path: string, expect: Expect | undefined) => {
@@ -29,7 +30,7 @@ export function directorySide(root: FileSystemDirectoryHandle, label: string): S
     label,
     async list() {
       const out: Entry[] = [];
-      await walkFiles(root, async (path, handle) => void out.push({ path, token: token(await handle.getFile()) }));
+      await walkFiles(root, async (path, handle) => void out.push({ path, token: token(await handle.getFile()) }), kept);
       return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     },
     async get(path) {
@@ -184,7 +185,8 @@ export async function syncMirror(
 ): Promise<{ readonly report: SyncReport } | { readonly problem: string }> {
   const record = await readRecord(home);
   const state = record && record.folder === folder.name ? record.state : NEVER_SYNCED;
-  const homeSide = directorySide(home.root, home.label);
+  // the history travels with the library to its folder (decision 176); a SilverBullet space lists no hidden folder, so it stays home there
+  const homeSide = directorySide(home.root, home.label, [HISTORY_FOLDER]);
   if (state === NEVER_SYNCED) {
     const listed = await homeSide.list();
     if (listed.length === 1 && listed[0]!.path === ROOT_PAGE && new TextDecoder().decode(await homeSide.get(ROOT_PAGE)) === FRESH_LIBRARY_PAGE) {
@@ -192,7 +194,7 @@ export async function syncMirror(
       if (mirrorHas) await homeSide.remove(ROOT_PAGE);
     }
   }
-  const r = await syncSides(homeSide, directorySide(folder, folder.name), state, confirm, undefined, sha256);
+  const r = await syncSides(homeSide, directorySide(folder, folder.name, [HISTORY_FOLDER]), state, confirm, undefined, sha256);
   if ('problem' in r) return r;
   await writeRecord(home, { folder: folder.name, synced: now, state: r.state, ...(page ? { page } : {}) });
   return { report: r.report };

@@ -39,15 +39,16 @@ export async function dirOf(root: FileSystemDirectoryHandle, path: string, creat
 }
 
 /**
- * Every file under a folder, by its path, those under a name starting with `.` left out (`.sync/`, `.peaks/`). Folders
+ * Every file under a folder, by its path, those under a name starting with `.` left out (`.sync/`, `.peaks/`) but the
+ * top-level folders named in `kept` (the library's `.history/`, decision 176, where a mirror syncs it). Folders
  * and files are visited at once, not one after another (a library of 600 pages read in a quarter of the time), so a
  * visit may not count on any order.
  */
-export async function walkFiles(root: FileSystemDirectoryHandle, visit: (path: string, file: FileSystemFileHandle) => Promise<void>): Promise<void> {
+export async function walkFiles(root: FileSystemDirectoryHandle, visit: (path: string, file: FileSystemFileHandle) => Promise<void>, kept: readonly string[] = []): Promise<void> {
   const walk = async (dir: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
     const pending: Promise<void>[] = [];
     for await (const [name, handle] of dir as unknown as AsyncIterable<[string, FileSystemHandle]>) {
-      if (name.startsWith('.')) continue;
+      if (name.startsWith('.') && !(prefix === '' && kept.includes(name))) continue;
       pending.push(handle.kind === 'directory' ? walk(handle as FileSystemDirectoryHandle, `${prefix}${name}/`) : visit(`${prefix}${name}`, handle as FileSystemFileHandle));
     }
     await Promise.all(pending);

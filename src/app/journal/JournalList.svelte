@@ -24,6 +24,11 @@
           <span class="mark" class:undone={r.change.undone}><Icon name={r.change.by === 'agent' ? 'sparkle' : 'edit'} size="0.9em" /></span>
           <span class="what" class:undone={r.change.undone}>{r.change.what}</span>
           {#if !r.change.undone}<button class="ghost act" onclick={() => undoChange(r.change.id)}>Undo</button>{/if}
+        {:else if 'kept' in r}
+          <span class="mark"><Icon name={r.kept.kind === 'moment' ? 'bell' : r.kept.by === 'agent' ? 'sparkle' : 'edit'} size="0.9em" /></span>
+          {#if r.kept.subject && session.library?.pages.has(r.kept.subject)}
+            <a class="what" href={pageHref(session.library.pages.get(r.kept.subject)!)}>{r.kept.what}</a>
+          {:else}<span class="what">{r.kept.what}</span>{/if}
         {:else if 'moment' in r}
           <span class="mark"><Icon name="bell" size="0.9em" /></span>
           {#if r.moment.subject && session.library?.pages.has(r.moment.subject)}

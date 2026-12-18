@@ -144,6 +144,21 @@ try {
   });
   await page.reload();
   await page.getByRole('region', { name: 'Setup', exact: true }).waitFor({ timeout: 15000 });
+  // the history kept in the library's .history/ (decision 176): read back after the reload
+  const kept = await page.evaluate(async () => {
+    const lib = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+    const dir = await lib.getDirectoryHandle('.history');
+    const out = [];
+    for await (const [, h] of dir) out.push(await (await h.getFile()).text());
+    return out.join('');
+  });
+  expect(/Added devices\/circuit-tracks/.test(kept) && /Circuit Tracks started/.test(kept), `the history kept in .history/: ${kept.slice(0, 400)}`);
+  const afterReload = page.getByRole('complementary', { name: 'Context' }).getByRole('region', { name: 'History' });
+  await afterReload
+    .getByText(/Added devices\/circuit-tracks/)
+    .first()
+    .waitFor({ timeout: 10000 });
+  expect(/Circuit Tracks started/.test(await afterReload.innerText()), `the moments read back after a reload: ${await afterReload.innerText()}`);
   const problems = page.getByRole('region', { name: 'Status' }).getByRole('list', { name: 'Problems' });
   await problems.waitFor({ timeout: 15000 });
   expect((await problems.innerText()).includes('broken'), `the broken page among the problems: ${await problems.innerText()}`);
