@@ -2,7 +2,7 @@
  * A microcell device's model (decision 112): its two USB ports, the configuration port answering the inquiry, the hello
  * and its manifest's chunks as the firmware does, and following what its parameters are set to. Read in its firmware's
  * source and tests (yggi/microcell test/test_controls), not run against a unit (cell-universe#60). ChromaField,
- * ChipCell and SoundPal Color differ in their names, model code, manifest and what their music port does; a device with
+ * ChipCell and SoundPal differ in their names, model code, manifest and what their music port does; a device with
  * inputs gives its routes (SysEx 30) as its firmware's defaults, one without answers nak.
  */
 import { parameterModel, type DeviceModel, type Driver } from '../sdk';
@@ -70,8 +70,8 @@ export const chipcellModel = (driver: Driver, options: Readonly<Record<string, u
 
 export const soundpalModel = (driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel =>
   microcellModel(driver, options, {
-    device: 'soundpal_color',
-    name: 'SoundPal Color',
+    device: 'soundpal',
+    name: 'SoundPal',
     manufacturer: 'microcell',
     model: MICROCELL_MODELS.soundpal,
     manifest: SOUNDPAL_MANIFEST_TEXT,

@@ -152,7 +152,7 @@ describe('microcell’s releases on its Pages (decision 161)', () => {
       signature: { key: 'dev', value: SIG },
     });
     expect(await CHIPCELL_DRIVER.updates!.offers(get, 'chipcell', { next: true })).toHaveLength(3);
-    expect(await SOUNDPAL_DRIVER.updates!.offers(get, 'soundpal_color')).toEqual([]);
+    expect(await SOUNDPAL_DRIVER.updates!.offers(get, 'soundpal')).toEqual([]);
   });
 
   it('says why where its index can’t be read', async () => {
