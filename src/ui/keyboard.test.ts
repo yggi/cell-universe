@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fitSpan, hueOf, keyboardLayout, keyName, shiftSpan, spanOf, velocityAt, whitesIn } from './keyboard';
+import { fitSpan, hueOf, keyboardLayout, keyName, shiftSpan, spanOf, whitesIn } from './keyboard';
+import { velocityAt } from './surface.svelte';
 
 describe('a keyboard’s geometry (decision 178)', () => {
   it('lays out 88 keys, 52 white, each black straddling the line after its white', () => {
