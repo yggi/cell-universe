@@ -5,7 +5,8 @@
 // to their pages; its uses a table, Use, Edit and Manage by its roles; its Start and clock a moment over the table, its
 // plate and its Sequencer's head lit; its graph large in the app's one sheet and back by Escape; on a phone's width its
 // graph downwards with nothing scrolling sideways; this computer's keys held by two fingers, one sliding on, an
-// octave up (decision 178); the home's diagram large by the same badge. SHOTS=<dir> keeps pictures.
+// octave up (decision 178); its drums' pads struck by two fingers, one sliding on (decision 179); the home's diagram
+// large by the same badge. SHOTS=<dir> keeps pictures.
 //   node tools/device-page/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -165,6 +166,45 @@ try {
     expect(hue === '0', `C4 lit in C's hue: ${hue}`);
     await page.locator('#side-pane').getByRole('button', { name: 'Octave up' }).click();
     expect(await keys.getByRole('button', { name: 'C5', exact: true }).count(), 'an octave up reaches C5');
+  }
+
+  step("its drums' pads (decision 179): two struck at once, one slid onto the next, all let go");
+  {
+    const play = page.getByRole('region', { name: 'Play it' });
+    await play
+      .getByRole('radio', { name: 'Drums' })
+      .or(play.getByRole('button', { name: 'Drums', exact: true }))
+      .first()
+      .click();
+    const pads = play.locator('.pads');
+    await pads.waitFor({ timeout: 5000 });
+    const all = pads.locator('button.pad');
+    expect((await all.count()) === 4, `its 4 drums a pad each: ${await all.count()}`);
+    const mid = async (i) => {
+      const b = await all.nth(i).boundingBox();
+      return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height - 6) };
+    };
+    const [p0, p1, p2] = [await mid(0), await mid(1), await mid(2)];
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    const lit = () => all.evaluateAll((bs) => bs.map((b, i) => (b.getAttribute('aria-pressed') === 'true' ? i : -1)).filter((i) => i >= 0));
+    await touch('touchStart', [{ ...p0, id: 1 }]);
+    await touch('touchStart', [
+      { ...p0, id: 1 },
+      { ...p1, id: 2 },
+    ]);
+    await page.waitForTimeout(100);
+    expect((await lit()).join() === '0,1', `two pads struck at once: ${(await lit()).join()}`);
+    await touch('touchMove', [
+      { ...p0, id: 1 },
+      { ...p2, id: 2 },
+    ]);
+    await page.waitForTimeout(100);
+    expect((await lit()).join() === '0,2', `a finger slid onto the third pad: ${(await lit()).join()}`);
+    await shot(page, '6-pads', pads);
+    await touch('touchEnd', []);
+    await page.waitForTimeout(100);
+    expect((await lit()).length === 0, 'every pad let go');
   }
 
   step("the home's diagram large by the same badge");

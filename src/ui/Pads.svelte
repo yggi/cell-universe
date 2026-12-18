@@ -10,71 +10,71 @@
 </script>
 
 <script lang="ts">
-  // A device's drum pads as a row of squares to strike, as Keys draws a pitched voice's keys: each pad its note, struck
-  // by pointer (held until let go) or by Space or Enter on the one focused; a pad lit while its note sounds, from the hand
-  // or from a score auto-played. Wraps onto rows where they are many (an EP-133's twelve), four to a row at least.
+  // A voice of drums' pads to strike (cell-universe decisions 118 and 179): the keyboard's surface laid out as a grid,
+  // 1 to 64 pads, as many to a row as `columns` (4 to 8 where unsaid, by how many), each pad its note. Every finger a
+  // pointer of its own, so pads are struck together and a finger sliding across them strikes each it crosses; struck
+  // lower is louder; Space or Enter on the focused one. As the keyboard, `shown` is lit faintly, to be read, and what
+  // sounds (the pads held here, and `sounding` from elsewhere) lit full. It says what is struck and let go (`onnote`)
+  // and plays nothing itself.
+  import { Touches, type NoteEvent } from './surface.svelte';
+
+  /** The most pads drawn. */
+  const MOST = 64;
+
   let {
     pads,
     label,
-    lit = new Set<number>(),
-    onstrike,
-    onunstrike,
+    columns,
+    shown,
+    sounding,
+    onnote,
   }: {
     pads: readonly Pad[];
     /** What they are, for a reader: `Drums of Circuit Tracks`. */
     label: string;
-    lit?: ReadonlySet<number>;
-    onstrike: (key: number, velocity: number) => void;
-    onunstrike: (key: number) => void;
+    /** Pads to a row, 1 to 8. */
+    columns?: number | undefined;
+    /** Notes to read, lit faintly. */
+    shown?: ReadonlySet<number> | undefined;
+    /** Notes sounding from elsewhere, lit as the pads held here are. */
+    sounding?: ReadonlySet<number> | undefined;
+    onnote?: ((e: NoteEvent) => void) | undefined;
   } = $props();
 
-  /** The pads held now, by the pointer holding each. */
-  const held = new Map<number, number>();
-  let down = $state<ReadonlySet<number>>(new Set());
-  const mark = () => (down = new Set(held.values()));
-
-  function strike(e: PointerEvent, key: number) {
-    if (e.button !== 0) return;
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    held.set(e.pointerId, key);
-    mark();
-    onstrike(key, 100);
-  }
-  function letGo(e: PointerEvent) {
-    const key = held.get(e.pointerId);
-    if (key === undefined) return;
-    held.delete(e.pointerId);
-    mark();
-    onunstrike(key);
-  }
-  function keyDown(e: KeyboardEvent, key: number) {
-    if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat) return;
-    e.preventDefault();
-    held.set(-1 - key, key);
-    mark();
-    onstrike(key, 100);
-  }
-  function keyUp(e: KeyboardEvent, key: number) {
-    if (e.key !== ' ' && e.key !== 'Enter') return;
-    held.delete(-1 - key);
-    mark();
-    onunstrike(key);
-  }
+  const drawn = $derived(pads.slice(0, MOST));
+  const cols = $derived(Math.max(1, Math.min(8, Math.round(columns ?? Math.min(8, Math.max(4, drawn.length))))));
+  const touches = new Touches(() => onnote);
+  $effect(() => {
+    void drawn;
+    return touches.letGo;
+  });
+  const isOn = (n: number) => touches.holds(n) || !!sounding?.has(n);
 </script>
 
-<div class="pads" role="group" aria-label={label} style:--cols={Math.min(8, Math.max(4, pads.length))}>
-  {#each pads as p (p.key)}
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+  class="pads"
+  role="group"
+  aria-label={label}
+  style:--cols={cols}
+  onpointerdown={touches.pointer}
+  onpointermove={touches.pointer}
+  onpointerup={touches.pointer}
+  onpointercancel={touches.pointer}
+  onlostpointercapture={touches.pointer}
+>
+  {#each drawn as p (p.key)}
     <button
       type="button"
       class="pad"
-      class:lit={lit.has(p.key) || down.has(p.key)}
+      class:lit={isOn(p.key)}
+      class:shown={!isOn(p.key) && !!shown?.has(p.key)}
       aria-label={p.name ? `${p.label}, ${p.name}` : p.label}
+      aria-pressed={isOn(p.key)}
       title="{p.label}{p.name ? ` · ${p.name}` : ''} · note {p.key}"
-      onpointerdown={(e) => strike(e, p.key)}
-      onpointerup={letGo}
-      onpointercancel={letGo}
-      onkeydown={(e) => keyDown(e, p.key)}
-      onkeyup={(e) => keyUp(e, p.key)}
+      data-note={p.key}
+      onkeydown={(e) => touches.key(e, p.key)}
+      onkeyup={(e) => touches.key(e, p.key)}
     >
       <span class="name">{p.label}</span>
       {#if p.name}<span class="held">{p.name}</span>{/if}
@@ -84,6 +84,9 @@
 
 <style>
   .pads {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
     display: grid;
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
     gap: var(--cell-ui-space-3);
@@ -110,6 +113,10 @@
   }
   .pad:hover {
     background: var(--cell-ui-hover);
+  }
+  .pad.shown {
+    background: var(--cell-ui-accent-soft);
+    border-color: var(--cell-ui-accent);
   }
   .pad.lit {
     background: var(--cell-ui-accent);
