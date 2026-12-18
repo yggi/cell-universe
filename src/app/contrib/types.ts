@@ -239,6 +239,8 @@ export interface Provider {
   readonly fences?: readonly Fence[];
   /** How things stand, now (decision 089): each a lamp of the annunciator, a gauge, a line of the system tab. */
   readonly lamps?: () => readonly Lamp[];
+  /** What asks for attention, as conditions that hold now (decision 175): each begun and ended a moment of its own. */
+  readonly attention?: () => readonly Attention[];
   /** The layouts a page names in its frontmatter's `layout:` (decision 089). */
   readonly layouts?: readonly Layout[];
   /** What can be checked, each in a tier, evaluated, captured and verified (decision 109). */
@@ -398,6 +400,29 @@ export interface Lamp {
   readonly group?: LampGroup;
   /** What can be done from it, beside going to it: the first its quick action, the rest behind ⋯. */
   readonly actions?: readonly LampAction[];
+}
+
+/**
+ * A condition that holds now and may ask for attention (decision 175): a device online, the clock running, a device
+ * the setup needs not here, a page that can't be read. While it holds it is lasting (`look` and `warn` stay until it
+ * ends; `live` is activity); as it begins and as it ends it is a moment, said in its own words for 8 s and kept in the
+ * History. It names what it is about (a page's name) and the domain it stands in: `status`, where we are (the setup,
+ * devices, the clock, what runs), or `options`, what we have (the library).
+ */
+export interface Attention {
+  /** Stable while it holds: its kind and its subject (`online:devices/ct`). */
+  readonly key: string;
+  readonly subject?: string;
+  readonly domain: 'status' | 'options';
+  readonly tone: 'normal' | 'live' | 'look' | 'warn';
+  /** What it is while it holds. */
+  readonly says: string;
+  /** The moment it begins, in words; none: no moment. */
+  readonly began?: string;
+  /** The moment it ends, in words; none: no moment. */
+  readonly ended?: string;
+  /** The status grid's tile it lights. */
+  readonly lamp?: string;
 }
 
 export type LampGroup = 'use' | 'edit' | 'manage' | 'library';

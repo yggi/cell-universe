@@ -15,6 +15,7 @@ import { deviceProvider } from './devices';
 import { features } from './features';
 import { fences } from './fences';
 import { status } from './status';
+import { attentionProvider } from './attention';
 import { playProvider } from './play';
 import { library } from './library';
 import { page } from './page';
@@ -30,6 +31,7 @@ import { setupsProvider } from './setups';
 import { BROWSER, declareTargets, type AuditionTarget } from '../targets.svelte';
 import type {
   AgentTool,
+  Attention,
   AnyAction,
   AnyBlock,
   AnyGlance,
@@ -88,6 +90,7 @@ export const PROVIDERS = [
   impactsProvider,
   fences,
   status,
+  attentionProvider,
   playProvider,
   ...DRIVER_PROVIDERS,
 ];
@@ -341,6 +344,9 @@ const LAYOUTS: readonly Layout[] = PROVIDERS.flatMap((p) => p.layouts ?? []);
 export const layoutOf = (name: unknown): Layout | undefined => LAYOUTS.find((l) => l.name === name);
 /** The area a block's `area=` names in a layout, an old name read as its own (decision 138: `mimic` is `setup`). */
 export const areaIn = (layout: Layout, area: string | undefined): string => (area === undefined ? '' : (layout.aliases?.[area] ?? area));
+/** Every condition that asks for attention now (decision 175), as providers declare them. */
+export const attentions = (): readonly Attention[] => PROVIDERS.flatMap((p) => p.attention?.() ?? []);
+
 /** How everything stands now (decision 089): every provider's lamps, in order, those with nothing to say left off. */
 export const lamps = (all = false): readonly Lamp[] =>
   PROVIDERS.flatMap((p) => p.lamps?.() ?? [])
@@ -394,6 +400,7 @@ export function columnsFor(kinds: readonly string[], select?: readonly string[])
 
 export type {
   AgentTool,
+  Attention,
   Captured,
   Check,
   CheckRun,

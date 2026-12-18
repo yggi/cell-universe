@@ -108,6 +108,23 @@ try {
   expect(/2 of 2 wires/.test(after ?? ''), `the wires lamp after the check: ${before} → ${after}`);
   expect((await diagram.locator('g.run.verified').count()) >= 1, 'the USB cable drawn checked');
 
+  step('the Circuit Tracks starts its clock: a moment said, its tile and plate lit, kept in the History');
+  await page.evaluate(async () => {
+    window.__fakes.emit('circuit-tracks', [0xfa]);
+    for (let i = 0; i < 48; i++) {
+      window.__fakes.emit('circuit-tracks', [0xf8]);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  });
+  const moment = page.getByRole('region', { name: 'Status' }).locator('p.moment');
+  await page.waitForFunction(() => /Circuit Tracks (started|stopped)/.test(document.querySelector('[aria-label="Status"] p.moment')?.textContent ?? ''), null, { timeout: 10000 });
+  expect(/Circuit Tracks (started \(Start\)|started sending its clock)/.test(await moment.innerText()), `the moment said: ${await moment.innerText()}`);
+  expect((await page.getByRole('region', { name: 'Status' }).locator('.tile.moment').count()) >= 1, 'a tile lit by the moment');
+  expect((await diagram.locator('.plate.moment').count()) === 1, 'the Circuit Tracks plate lit by the moment');
+  const history = await page.getByRole('complementary', { name: 'Context' }).getByRole('region', { name: 'History' }).innerText();
+  expect(/Circuit Tracks started/.test(history), `the moment in the History: ${history}`);
+  await shot(page, '1b-moment');
+
   step("a plate chosen: the device's actions in the strip, its page beside them");
   await diagram.locator('.plate').filter({ hasText: 'Circuit Tracks' }).click();
   const strip = page.getByLabel('Circuit Tracks: what it can do');
@@ -127,6 +144,21 @@ try {
   });
   await page.reload();
   await page.getByRole('region', { name: 'Setup', exact: true }).waitFor({ timeout: 15000 });
+  // the history kept in the library's .history/ (decision 176): read back after the reload
+  const kept = await page.evaluate(async () => {
+    const lib = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+    const dir = await lib.getDirectoryHandle('.history');
+    const out = [];
+    for await (const [, h] of dir) out.push(await (await h.getFile()).text());
+    return out.join('');
+  });
+  expect(/Added devices\/circuit-tracks/.test(kept) && /Circuit Tracks started/.test(kept), `the history kept in .history/: ${kept.slice(0, 400)}`);
+  const afterReload = page.getByRole('complementary', { name: 'Context' }).getByRole('region', { name: 'History' });
+  await afterReload
+    .getByText(/Added devices\/circuit-tracks/)
+    .first()
+    .waitFor({ timeout: 10000 });
+  expect(/Circuit Tracks started/.test(await afterReload.innerText()), `the moments read back after a reload: ${await afterReload.innerText()}`);
   const problems = page.getByRole('region', { name: 'Status' }).getByRole('list', { name: 'Problems' });
   await problems.waitFor({ timeout: 15000 });
   expect((await problems.innerText()).includes('broken'), `the broken page among the problems: ${await problems.innerText()}`);

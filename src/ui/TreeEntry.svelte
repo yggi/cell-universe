@@ -3,7 +3,9 @@
   // say how its thing stands, a title and under it a subtitle, a mark when it wants a look or warns, a count or a
   // measure, and a quick action at its end that acts without choosing the row. It folds as `TreeView` folds the row it
   // is drawn in; the action shows while the row is pointed at, focused or chosen, or always where it is `pinned`.
+  // What just happened to its thing (a `moment`, cell-universe decision 175) stands it on a bright hairline a while.
   import type { Snippet } from 'svelte';
+  import Hairline from './Hairline.svelte';
 
   let {
     title,
@@ -16,6 +18,7 @@
     pinned = false,
     icon,
     action,
+    moment,
   }: {
     title: string;
     subtitle?: string | undefined;
@@ -32,10 +35,13 @@
     pinned?: boolean;
     icon?: Snippet;
     action?: Snippet;
+    /** What just happened to it, in words: its title while said. */
+    moment?: string | undefined;
   } = $props();
 </script>
 
-<span class="entry {tone}" class:strong class:two={!!subtitle}>
+<span class="entry {tone}" class:strong class:two={!!subtitle} class:moment={!!moment} title={moment}>
+  {#if moment}<Hairline intensity="bright" />{/if}
   {#if icon}<span class="icon">{@render icon()}</span>{/if}
   <span class="words">
     <span class="title">{title}</span>
@@ -52,6 +58,7 @@
 
 <style>
   .entry {
+    position: relative;
     flex: 1;
     display: flex;
     align-items: center;
