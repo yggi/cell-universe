@@ -28,6 +28,8 @@
     readonly group?: string | undefined;
     /** What can be done from it: the first its quick action, all of them behind ⋯. */
     readonly actions?: readonly StatusAction[] | undefined;
+    /** What just happened to it, said for a moment: the tile drawn on the hairline's colours, its words its title. */
+    readonly moment?: string | undefined;
   }
 </script>
 
@@ -93,7 +95,7 @@
         {#each ordered(s.items) as i (i.id)}
           {@const name = `${i.label}: ${i.says}`}
           {@const quick = i.actions?.[0]}
-          <div class="tile {i.state}" class:seen={i.seen} class:large={large.includes(i.id)}>
+          <div class="tile {i.state}" class:seen={i.seen} class:large={large.includes(i.id)} class:moment={!!i.moment} title={i.moment}>
             {#if i.href}
               <a class="go" href={i.href} title={i.says} aria-label={name}>{@render face(i)}</a>
             {:else if i.open}
@@ -125,7 +127,8 @@
                 </Popover>
               {/if}
             </span>
-            {#if i.state === 'working'}<Hairline motion="rotating" />
+            {#if i.moment}<Hairline intensity="bright" />
+            {:else if i.state === 'working'}<Hairline motion="rotating" />
             {:else if i.state === 'live'}<Hairline motion="throbbing" beat={i.beat ?? 500} />{/if}
           </div>
         {/each}
@@ -317,6 +320,11 @@
   }
   .off {
     color: var(--cell-ui-faint);
+  }
+  /* a moment: what just happened to it, on the hairline's spectrum, for as long as it is said */
+  .moment {
+    border-color: var(--cell-ui-line-strong);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cell-ui-text) 25%, transparent);
   }
   .off .word {
     color: var(--cell-ui-faint);

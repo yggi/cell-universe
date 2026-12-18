@@ -7,6 +7,7 @@
   import KindTag from '../KindTag.svelte';
   import { pageHref } from '../route.svelte';
   import { journalRows, journalWhen } from './journal.svelte';
+  import { session } from '../session.svelte';
 
   let { under, limit = 8, fill = false }: { under?: string | undefined; limit?: number; fill?: boolean } = $props();
   let all = $state(false);
@@ -23,6 +24,11 @@
           <span class="mark" class:undone={r.change.undone}><Icon name={r.change.by === 'agent' ? 'sparkle' : 'edit'} size="0.9em" /></span>
           <span class="what" class:undone={r.change.undone}>{r.change.what}</span>
           {#if !r.change.undone}<button class="ghost act" onclick={() => undoChange(r.change.id)}>Undo</button>{/if}
+        {:else if 'moment' in r}
+          <span class="mark"><Icon name="bell" size="0.9em" /></span>
+          {#if r.moment.subject && session.library?.pages.has(r.moment.subject)}
+            <a class="what" href={pageHref(session.library.pages.get(r.moment.subject)!)}>{r.moment.says}</a>
+          {:else}<span class="what">{r.moment.says}</span>{/if}
         {:else}
           <KindTag page={r.page} />
           <a class="what" href={pageHref(r.page)}>{r.page.title}</a>

@@ -35,6 +35,7 @@ export * from './library/crates';
 export * from './library/editing';
 export * from './library/sections';
 export * from './library/recipe-changes';
+export * from './library/story';
 export * from './library/pages';
 export * from './library/samples';
 export * from './library/scores';

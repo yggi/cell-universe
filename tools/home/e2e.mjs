@@ -108,6 +108,23 @@ try {
   expect(/2 of 2 wires/.test(after ?? ''), `the wires lamp after the check: ${before} → ${after}`);
   expect((await diagram.locator('g.run.verified').count()) >= 1, 'the USB cable drawn checked');
 
+  step('the Circuit Tracks starts its clock: a moment said, its tile and plate lit, kept in the History');
+  await page.evaluate(async () => {
+    window.__fakes.emit('circuit-tracks', [0xfa]);
+    for (let i = 0; i < 48; i++) {
+      window.__fakes.emit('circuit-tracks', [0xf8]);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  });
+  const moment = page.getByRole('region', { name: 'Status' }).locator('p.moment');
+  await page.waitForFunction(() => /Circuit Tracks (started|stopped)/.test(document.querySelector('[aria-label="Status"] p.moment')?.textContent ?? ''), null, { timeout: 10000 });
+  expect(/Circuit Tracks (started \(Start\)|started sending its clock)/.test(await moment.innerText()), `the moment said: ${await moment.innerText()}`);
+  expect((await page.getByRole('region', { name: 'Status' }).locator('.tile.moment').count()) >= 1, 'a tile lit by the moment');
+  expect((await diagram.locator('.plate.moment').count()) === 1, 'the Circuit Tracks plate lit by the moment');
+  const history = await page.getByRole('complementary', { name: 'Context' }).getByRole('region', { name: 'History' }).innerText();
+  expect(/Circuit Tracks started/.test(history), `the moment in the History: ${history}`);
+  await shot(page, '1b-moment');
+
   step("a plate chosen: the device's actions in the strip, its page beside them");
   await diagram.locator('.plate').filter({ hasText: 'Circuit Tracks' }).click();
   const strip = page.getByLabel('Circuit Tracks: what it can do');

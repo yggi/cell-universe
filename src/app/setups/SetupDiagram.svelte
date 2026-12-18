@@ -12,6 +12,7 @@
   import { devices } from '../devices.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
+  import { attention } from '../attention/attention.svelte';
 
   let {
     setup,
@@ -185,10 +186,9 @@
     {#if r}<span class="sub role">{r}</span>{/if}
     {#if on && usbOf(n.id).length}<span class="sub usb {worst(usbOf(n.id))}">USB {USB_WORDS[worst(usbOf(n.id))]}</span>{/if}
   </span>
-  {#if chosen === n.id}<Hairline intensity="bright" />{:else if devices.reading === n.id}<Hairline motion="rotating" />{:else if r.startsWith('leads') && clocks.run}<Hairline
-      motion="throbbing"
-      beat={60_000 / clocks.run.bpm}
-    />{/if}
+  {#if chosen === n.id || attention.freshFor({ subject: n.id })}<Hairline intensity="bright" />{:else if devices.reading === n.id}<Hairline
+      motion="rotating"
+    />{:else if r.startsWith('leads') && clocks.run}<Hairline motion="throbbing" beat={60_000 / clocks.run.bpm} />{/if}
 {/snippet}
 
 <div class="diagram" class:narrow bind:clientWidth={w} bind:clientHeight={h}>
@@ -196,7 +196,17 @@
     <ul class="list">
       {#each plates as n (n.id)}
         <li>
-          <button class="plate" class:off={!online(n.id)} class:chosen={chosen === n.id} aria-pressed={chosen === n.id} onclick={() => choose(n.id)}>{@render plate(n)}</button>
+          <button
+            class="plate {attention.lasting(n.id)?.tone ?? ''}"
+            class:off={!online(n.id)}
+            class:chosen={chosen === n.id}
+            class:moment={!!attention.freshFor({ subject: n.id })}
+            title={attention.freshFor({ subject: n.id })?.says ?? attention.lasting(n.id)?.says}
+            aria-pressed={chosen === n.id}
+            onclick={() => choose(n.id)}
+          >
+            {@render plate(n)}
+          </button>
         </li>
       {/each}
     </ul>
@@ -222,9 +232,11 @@
     {#each plates as n (n.id)}
       {@const p = place.get(n.id)!}
       <button
-        class="plate"
+        class="plate {attention.lasting(n.id)?.tone ?? ''}"
         class:off={!online(n.id)}
         class:chosen={chosen === n.id}
+        class:moment={!!attention.freshFor({ subject: n.id })}
+        title={attention.freshFor({ subject: n.id })?.says ?? attention.lasting(n.id)?.says}
         style:left="{p.x}px"
         style:top="{p.y}px"
         style:width="{PW}px"
@@ -340,6 +352,16 @@
   .plate.chosen {
     border-color: var(--text);
     background: var(--raise);
+  }
+  /* what asks for attention on it (decision 175): a moment on the hairline, a lasting look amber, a warning red */
+  .plate.moment {
+    border-color: var(--text);
+  }
+  .plate.look {
+    border-color: var(--look);
+  }
+  .plate.warn {
+    border-color: var(--warn);
   }
   .plate.off {
     border: 1px dashed var(--look);

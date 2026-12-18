@@ -14,6 +14,7 @@
   import { hostPage } from './host-page';
   import CrateIcon from './CrateIcon.svelte';
   import TreeEntry from '../ui/TreeEntry.svelte';
+  import { attention } from './attention/attention.svelte';
   import Chip from '../ui/Chip.svelte';
   import Count from '../ui/Count.svelte';
   import Dot from '../ui/Dot.svelte';
@@ -554,6 +555,7 @@
                       : [g.what, g.read].filter(Boolean).join(' · ')}
                 tone={miss ? 'warn' : g.online ? 'normal' : 'quiet'}
                 alert={miss ? `${p.title} is not plugged in: ${expectedBy(p.name)}` : undefined}
+                moment={attention.freshFor({ subject: p.name })?.says}
               >
                 {#snippet icon()}<DeviceIcon driver={g.driver} page={p as DevicePage} found={g.midi} online={g.online} reading={g.reading} height={20} />{/snippet}
               </TreeEntry>
@@ -587,6 +589,7 @@
                 measure={lengthOf(p) !== undefined ? seconds(lengthOf(p)) : undefined}
                 count={lengthOf(p) === undefined && n.children?.length ? n.children.length : undefined}
                 pinned={hearing.playing(p)}
+                moment={attention.freshFor({ subject: p.name })?.says}
               >
                 {#snippet icon()}{#if d.mixed}<KindTag page={p} />{/if}{#if p.kind === 'crate'}<CrateIcon page={p as CratePage} />{/if}<Waveicon page={p} />{/snippet}
                 {#snippet action()}{#if audible(p)}<PlayButton page={p} />{/if}{/snippet}

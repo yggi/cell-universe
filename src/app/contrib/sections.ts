@@ -1,6 +1,6 @@
 // The context's blocks that are the library's own (decision 034): a page's identity, where it is put, its properties;
 // where the library lives; and the few lines a tool's view needs beside it.
-import { isSnapshot } from '../../core';
+import { isSnapshot, storyOf } from '../../core';
 import { isKept } from '../host-page';
 import { KIND, kindsOf } from '../kinds';
 import ItemSection from '../ItemSection.svelte';
@@ -32,7 +32,16 @@ export const sections: Provider = {
     }),
     // the journal as the context's history (decision 174): the library's on the home, a page's or a folder's own
     section({ id: 'history', on: 'view', title: 'History', views: ['overview'], order: 10, component: HistorySection, summary: () => journalSummary(journalRows()) }),
-    section({ id: 'history', on: 'page', title: 'History', order: 95, component: HistorySection, folded: true, summary: (s) => journalSummary(journalRows(s.page.name)) }),
+    section({
+      id: 'history',
+      on: 'page',
+      title: 'History',
+      order: 95,
+      component: HistorySection,
+      folded: true,
+      // its story's first line, where its facts tell one (decision 175), else the journal's count
+      summary: (s) => storyOf(s.page, session.pages)[0]?.says ?? journalSummary(journalRows(s.page.name)),
+    }),
     section({
       id: 'history',
       on: 'folder',

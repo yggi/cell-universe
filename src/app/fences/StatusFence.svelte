@@ -4,7 +4,9 @@
   // doing; Edit: how they are set up; Manage: what they are) and the library's heads after them. Those its text names
   // after `large` draw their reading large; `only` names the lamps shown, none meaning all.
   // Under it, in words, what asks for a look, and the problems with what can be done about each, so what needs
-  // attention is in the view for it. Amber pulses until acknowledged; red stays until fixed.
+  // attention is in the view for it. Amber pulses until acknowledged; red stays until fixed. What just happened
+  // (decision 175) lights its tile for a moment and is said in one line under the head, a line always there so nothing
+  // moves; every moment is in the context's History.
   import StatusGrid from '../../ui/StatusGrid.svelte';
   import { lamps } from '../contrib';
   import type { FenceProps } from '../contrib/types';
@@ -13,6 +15,13 @@
   import { session } from '../session.svelte';
   import Icon from '../Icon.svelte';
   import { isIcon } from '../icons';
+  import { attention } from '../attention/attention.svelte';
+  import { fresh } from '../attention/moments';
+  import { journalWhen } from '../journal/journal.svelte';
+  import { clocks } from '../clock.svelte';
+
+  // the clocks devices send are heard while the home is open, so their starts and stops are moments
+  $effect(() => clocks.watch());
 
   const GROUPS = [
     { id: 'use', title: 'Use' },
@@ -38,7 +47,8 @@
     const all = lamps(true);
     return only.length ? only.flatMap((id) => all.filter((l) => l.id === id)) : all;
   });
-  const items = $derived(shown.map((l) => ({ ...l, seen: seenLamps.seen(l) })));
+  const items = $derived(shown.map((l) => ({ ...l, seen: seenLamps.seen(l), moment: attention.freshFor({ lamp: l.id })?.says })));
+  const latest = $derived(attention.moments[0]);
   // the problems lamp's words are the list below it
   const asking = $derived(shown.filter((l) => (l.state === 'look' || l.state === 'warn') && l.id !== 'problems'));
 </script>
@@ -48,6 +58,9 @@
     <h2 class="label">Status</h2>
     {#if seenLamps.waiting(shown)}<button class="ack" onclick={() => seenLamps.acknowledge(shown)}>Acknowledge</button>{/if}
   </div>
+  <p class="moment" class:fresh={!!latest && fresh(latest, attention.clock)} aria-live="polite">
+    {#if latest}<time class="num">{journalWhen(latest.at)}</time>{latest.says}{:else}<span class="soft">Nothing has happened yet.</span>{/if}
+  </p>
   <StatusGrid {items} {large} groups={GROUPS}>
     {#snippet glyph(name: string)}{#if isIcon(name)}<Icon {name} size="1em" />{/if}{/snippet}
   </StatusGrid>
@@ -119,6 +132,25 @@
   }
   .sq.warn {
     background: var(--warn);
+  }
+  .moment {
+    display: flex;
+    gap: 0.5rem;
+    height: 1.3rem;
+    margin: -0.2rem 0 0;
+    overflow: hidden;
+    color: var(--soft);
+    font-size: 0.78rem;
+    line-height: 1.3rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .moment.fresh {
+    color: var(--text);
+  }
+  .moment time {
+    flex: none;
+    font-size: 0.7rem;
   }
   .problems {
     padding-top: 0.4rem;
