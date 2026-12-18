@@ -226,13 +226,13 @@ describe('ChipCell (decision 157)', () => {
   });
 });
 
-describe('SoundPal Color (decision 159)', () => {
+describe('SoundPal (decision 159)', () => {
   const pal = (options?: Record<string, unknown>) => modelLink(modelOf(SOUNDPAL_DRIVER, options)!);
   const m = SOUNDPAL_MANIFEST;
 
   it('keeps the manifest its firmware writes, its inputs and default routes with it', () => {
     // FNV-1a as the firmware computes it, kept beside the text (manifests.json: microcell's CI's own, or computed natively)
-    expect(fnv1a(SOUNDPAL_MANIFEST_TEXT)).toBe(parseInt(MANIFESTS.soundpal_color.hash, 16));
+    expect(fnv1a(SOUNDPAL_MANIFEST_TEXT)).toBe(parseInt(MANIFESTS.soundpal.hash, 16));
     expect(m.controls).toHaveLength(69);
     expect(m.engines.map((e) => [e.id, e.bank, e.factory.length])).toEqual([
       ['chip_melody', 1, 12],
@@ -270,7 +270,7 @@ describe('SoundPal Color (decision 159)', () => {
   it('reads who it is and its live routes, as its firmware ships them', async () => {
     const state = await readSoundpal(pal());
     expect(state.problems).toEqual([]);
-    expect(state.firmware).toBe(`microcell-soundpal_color@${SOUNDPAL_MANIFEST.version}`);
+    expect(state.firmware).toBe(`microcell-soundpal@${SOUNDPAL_MANIFEST.version}`);
     expect(state.facts.find((f) => f.label === 'Routes')?.value).toBe('13, as its firmware ships them');
     expect(await readRoutes(pal(), m)).toEqual(m.routes);
   });

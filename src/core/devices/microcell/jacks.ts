@@ -55,12 +55,12 @@ export const CHIPCELL_JACKS: readonly Jack[] = [
   ),
 ];
 
-// SoundPal Color's jacks, as yggi/microcell devices/soundpal_color (README.md and board_soundpal.h @ 4d19826,
+// SoundPal's jacks, as yggi/microcell devices/soundpal (README.md and board_soundpal.h @ fc46cc7,
 // yggi/microcell#6) builds them on an ESP32-S3 Super Mini: USB MIDI (music and configuration; its hands go out as
 // notes, pressure, bend and CCs on the music port), and its sound from one GPIO as 1-bit PDM, a piezo bridged with a
 // second pin by default, or an RC line out. No DIN: the board's fifteen header pins are all its controls'. Its matrix
 // is light, no stream this app carries. Read in its source, not yet seen on a unit.
-export const SOUNDPAL_SOURCE = 'yggi/microcell devices/soundpal_color @ 4d19826';
+export const SOUNDPAL_SOURCE = 'yggi/microcell devices/soundpal @ fc46cc7';
 
 export const SOUNDPAL_JACKS: readonly Jack[] = [
   jack(
@@ -68,7 +68,7 @@ export const SOUNDPAL_JACKS: readonly Jack[] = [
     'USB',
     'USB-C',
     [inp('midi'), outp('midi')],
-    `${SOUNDPAL_SOURCE}: TinyUSB MIDI, its ports "SoundPal Color" and "SoundPal Color Config" (board_soundpal.h); its pads, joystick and encoder out on the first by its routes`,
+    `${SOUNDPAL_SOURCE}: TinyUSB MIDI, its ports "SoundPal" and "SoundPal Config" (board_soundpal.h); its pads, joystick and encoder out on the first by its routes`,
     { usb: true },
   ),
   jack(

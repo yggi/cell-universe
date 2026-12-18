@@ -1,4 +1,4 @@
-// Devices running yggi/microcell firmware (decision 157): the family, ChromaField, ChipCell, SoundPal Color, Companion and fifth its models
+// Devices running yggi/microcell firmware (decision 157): the family, ChromaField, ChipCell, SoundPal, Companion and fifth its models
 // (`driver.ts`), their manifests as kept here (`manifest.ts`), the parameters read from them (`parameters.ts`), the
 // inputs and routes of a model with input modules (`routes.ts`, decision 159), the control protocol (`protocol.ts`) and
 // their models (`model.ts`); their releases on microcell's Pages (`feed.ts`) and an update sent over SysEx (`update.ts`,

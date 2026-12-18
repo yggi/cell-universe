@@ -19,7 +19,7 @@ export interface KeptManifest {
 }
 
 /** The manifests kept, by device id (`manifests.json`). */
-export const MANIFESTS: Readonly<Record<'chromafield' | 'chipcell' | 'soundpal_color' | 'companion' | 'fifth', KeptManifest>> = MANIFESTS_FILE.manifests;
+export const MANIFESTS: Readonly<Record<'chromafield' | 'chipcell' | 'soundpal' | 'companion' | 'fifth', KeptManifest>> = MANIFESTS_FILE.manifests;
 
 /** A control as the manifest declares it (yggi/microcell `docs/control-protocol.md`). */
 export interface ManifestControl {
@@ -115,15 +115,15 @@ export const CHIPCELL_MANIFEST = JSON.parse(CHIPCELL_MANIFEST_TEXT) as Manifest;
 export const CHIPCELL_COMMIT: string = MANIFESTS.chipcell.commit;
 
 /**
- * SoundPal Color's manifest (decision 159): a handheld of five touch pads, a joystick and an encoder playing the chip
+ * SoundPal's manifest (decision 159): a handheld of five touch pads, a joystick and an encoder playing the chip
  * synth's engines, and the inputs and default routes that make it a controller (yggi/microcell#6; one build, the ESP32-S3
  * Super Mini's).
  */
-export const SOUNDPAL_MANIFEST_TEXT: string = MANIFESTS.soundpal_color.text;
+export const SOUNDPAL_MANIFEST_TEXT: string = MANIFESTS.soundpal.text;
 
 export const SOUNDPAL_MANIFEST = JSON.parse(SOUNDPAL_MANIFEST_TEXT) as Manifest;
 
-export const SOUNDPAL_COMMIT: string = MANIFESTS.soundpal_color.commit;
+export const SOUNDPAL_COMMIT: string = MANIFESTS.soundpal.commit;
 
 /**
  * Companion's manifest (decision 170): an AtomS3R between a Launchkey Mini MK4 and its gear, an eight-track sequencer, the

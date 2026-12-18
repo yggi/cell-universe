@@ -116,13 +116,13 @@ Each driver names its maker's page for the device (`support`): Korg's downloads 
 - **Programs:** bank 0 eight snapshots, bank 1 `chip_melody`'s twelve patches, bank 2 `chip_rhythm`'s six kits; on its music port a Program Change on the melody (1) or rhythm (10) channel picks that engine's [read: same].
 - **Notes:** played on its music port, which this driver does not speak by yet.
 
-### microcell SoundPal Color
+### microcell SoundPal
 
-- **Firmware:** yggi/microcell `devices/soundpal_color`, ours (decisions 157 and 159), a handheld on an ESP32-S3 Super Mini: five touch pads, a joystick and a push encoder play ChipCell's chip synth, an 8x8 matrix shows the chroma field [read: its source @ 4d19826, yggi/microcell#6].
-- **Ports:** "SoundPal Color" (music) and "SoundPal Color Config" (control on every channel), USB manufacturer "microcell" [read: `board_soundpal.h` @ 4d19826; not yet seen on a unit].
+- **Firmware:** yggi/microcell `devices/soundpal`, ours (decisions 157 and 159), a handheld on an ESP32-S3 Super Mini: five touch pads, a joystick and a push encoder play ChipCell's chip synth, an 8x8 matrix shows the chroma field [read: its source @ 4d19826, yggi/microcell#6].
+- **Ports:** "SoundPal" (music) and "SoundPal Config" (control on every channel), USB manufacturer "microcell" [read: `board_soundpal.h` @ fc46cc7; not yet seen on a unit].
 - **Identity:** manufacturer 7D, family 01 00, model 03 00 [read: microcell `docs/control-protocol.md` @ 4d19826].
 - **Jacks:** USB MIDI both ways, mono audio from one GPIO as 1-bit PDM to a piezo (bridged with a second pin) or an RC line out; no DIN, the board's fifteen header pins all its controls' [read: its README @ 4d19826].
-- **Controls:** 69, from its manifest (0.1.0, hash `05e23e5f`): output, the chip, MIDI, play (local play, the pads' engine, root, scale, octave, transpose, latch, pressure to Tone), its light, and `chip_melody` and `chip_rhythm` by ChipCell's NRPNs [read: same].
+- **Controls:** 69, from its manifest (0.1.0, hash `834bdc9e`, `05e23e5f` before the rename): output, the chip, MIDI, play (local play, the pads' engine, root, scale, octave, transpose, latch, pressure to Tone), its light, and `chip_melody` and `chip_rhythm` by ChipCell's NRPNs [read: same].
 - **Inputs and routes:** ten inputs (`pad.1`–`pad.5`, `joy.x`, `joy.y`, `joy.click`, `enc.turn`, `enc.push`) and thirteen default routes: each pad a note and its poly pressure, the stick pitch bend and CC 1, the encoder relative CC 16, all on channel 1 (a pad's note on the rhythm channel while the pads play drums); the live ones read by SysEx 30 (decision 159) [read: same].
 - **Programs:** as ChipCell's: bank 0 eight snapshots, bank 1 twelve patches, bank 2 six kits; its encoder picks a patch and sends that Program Change on its music port [read: same].
 

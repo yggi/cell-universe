@@ -2,7 +2,7 @@
  * Devices running yggi/microcell firmware (decision 157), a family of our own making: what they say of themselves is
  * their vendor's document, their manifest, kept here at a commit of microcell and compared on Read with the hash a unit
  * says. ChromaField, an ESP32 LED field that renders MIDI as light, ChipCell, a four-voice retro chip synth, and
- * SoundPal Color, a handheld playing that synth with touch pads, a joystick and an encoder: each a model of the family,
+ * SoundPal, a handheld playing that synth with touch pads, a joystick and an encoder: each a model of the family,
  * its controls and programs read from its manifest and set over its configuration port by the microcell control
  * protocol, built here from the same few facts (`microcellDriver`). A model with input modules also says its inputs and
  * default routes, and its live routes are read (decision 159). Companion, an AtomS3R between a Launchkey and its gear,
@@ -488,7 +488,7 @@ function routesSaid(live: readonly (ManifestRoute | null)[], defaults: readonly 
 
 export const CHROMAFIELD_LINE = 'microcell-chromafield';
 export const CHIPCELL_LINE = 'microcell-chipcell';
-export const SOUNDPAL_LINE = 'microcell-soundpal_color';
+export const SOUNDPAL_LINE = 'microcell-soundpal';
 
 export const CHROMAFIELD_DRIVER: Driver = microcellDriver({
   id: 'microcell-chromafield',
@@ -562,8 +562,8 @@ export const CHIPCELL_DRIVER: Driver = microcellDriver({
 
 export const SOUNDPAL_DRIVER: Driver = microcellDriver({
   id: 'microcell-soundpal',
-  name: 'SoundPal Color',
-  device: 'soundpal_color',
+  name: 'SoundPal',
+  device: 'soundpal',
   model: MICROCELL_MODELS.soundpal,
   manifest: SOUNDPAL_MANIFEST,
   manifestText: SOUNDPAL_MANIFEST_TEXT,
@@ -587,7 +587,7 @@ export const SOUNDPAL_DRIVER: Driver = microcellDriver({
   what: 'Every control its manifest declares set, its snapshots, patches and kits recalled',
   modelOf: soundpalModel,
   notes: {
-    channels: `yggi/microcell devices/soundpal_color/src/controls.h @ 290638f: midi.melody_channel 1 and midi.rhythm_channel 10, its notes elsewhere unheard`,
+    channels: `yggi/microcell devices/soundpal/src/controls.h @ fc46cc7: midi.melody_channel 1 and midi.rhythm_channel 10, its notes elsewhere unheard`,
     settable: 'set on it by its controls Melody channel and Rhythm channel',
     drums: "yggi/microcell lib/microcell_core/src/microcell/chip/kits.h @ 290638f: the General MIDI drum keys folded onto a kit's eight",
     melody: 'sounded by chip_melody, four voices and lit on its matrix',
