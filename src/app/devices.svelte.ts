@@ -53,7 +53,7 @@ import {
   fnv1a,
 } from '../core';
 import { sha256 } from '../web/codec';
-import { connectMidi, midiGranted, type Midi } from '../web/local/midi';
+import { connectMidi, midiGranted, type Midi, type Tapped } from '../web/local/midi';
 import { audioPorts, listsAudio, onAudioChange } from '../web/local/audio';
 import { now, session } from './session.svelte';
 import { change } from './changes.svelte';
@@ -74,8 +74,39 @@ export interface Holding {
   readonly saved: boolean;
 }
 
+/** The port this computer's surface comes in on, as a tap names it (decision 182): no port of the browser's. */
+export const SURFACE_PORT = 'computer:surface';
+export const SURFACE_LABEL = "This computer's keys";
+
 class Devices {
   midi = $state.raw<Midi | null>(null);
+  /** Who listens to this computer's surface (its keys and pads, decision 182), as `listen` hands a device's input. */
+  #surface = new Set<(data: Uint8Array) => void>();
+  /** Who taps every message (`tap`): this computer's surface's as well as the wire's. */
+  #surfaceTaps = new Set<(m: Tapped) => void>();
+
+  /**
+   * A message this computer's surface plays (decision 182): its keys and pads are its control, as a Launchkey's are a
+   * Launchkey's, so what they play comes in where a device's MIDI does: to each listener of its page (the patch's
+   * crossings, the chains) and to every tap (the MIDI log, knob learn), said to come in on `SURFACE_PORT`.
+   */
+  fromSurface(data: readonly number[]): void {
+    const bytes = Uint8Array.from(data);
+    for (const take of this.#surface) take(bytes);
+    if (!this.#surfaceTaps.size) return;
+    const m: Tapped = { dir: 'rx', port: SURFACE_LABEL, id: SURFACE_PORT, data: bytes, time: performance.now() };
+    for (const take of this.#surfaceTaps) take(m);
+  }
+
+  /** Every message over the wire both ways (`Midi.tap`, decision 027) and what this computer's surface plays; a function that stops. */
+  tap(take: (m: Tapped) => void): () => void {
+    this.#surfaceTaps.add(take);
+    const stop = this.midi?.tap(take);
+    return () => {
+      this.#surfaceTaps.delete(take);
+      stop?.();
+    };
+  }
   error = $state('');
   /** The devices on the MIDI ports, as the drivers find them. */
   #discovered = $state.raw<readonly Found[]>([]);
@@ -475,6 +506,11 @@ class Devices {
    * (decision 164). A function that stops; nothing is heard without an input.
    */
   listen(page: DevicePage, take: (data: Uint8Array) => void, port?: string): () => void {
+    // this computer's surface is its input (decision 182): heard as a device's is, MIDI connected or not
+    if (driverOf(page.driver)?.host) {
+      this.#surface.add(take);
+      return () => void this.#surface.delete(take);
+    }
     const input = this.portsOf(page, port)?.input;
     return input && this.midi ? this.midi.listen(input.id, take) : () => {};
   }

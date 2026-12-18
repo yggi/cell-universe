@@ -6,6 +6,7 @@
 import type { DevicePage } from '../../core';
 import type { Playable } from '../contrib/types';
 import { hands } from '../hands.svelte';
+import { devices } from '../devices.svelte';
 import { patchbay } from '../patch.svelte';
 import { hostVoices, targets, type AuditionTarget } from '../targets.svelte';
 
@@ -22,7 +23,7 @@ function voices(): AuditionTarget[] {
 
 /** Its keys' sender for a voice: cells' shell, a device's channel, else the patch's crossing. */
 function sender(page: DevicePage, t: AuditionTarget | undefined): (data: readonly number[]) => void {
-  if (!t) return (data) => patchbay.keys(data);
+  if (!t) return (data) => devices.fromSurface(data);
   if (t.cells) return (data) => hands.send(page.name, t, data, undefined);
   return (data) => t.output?.()?.send([(data[0]! & 0xf0) | (t.channel! - 1), data[1]!, data[2]!]);
 }

@@ -25,7 +25,7 @@ class Traffic {
       $effect(() => {
         const midi = devices.midi;
         return midi
-          ? midi.tap((m) => {
+          ? devices.tap((m) => {
               const key = `${m.dir}|${m.id}`;
               let t = this.#tallies.get(key);
               if (!t) this.#tallies.set(key, (t = new WayTallier()));
