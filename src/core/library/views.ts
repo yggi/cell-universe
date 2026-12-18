@@ -37,7 +37,7 @@ current
 \`\`\`
 
 \`\`\`status area=status
-large clock wires library storage
+large clock setup storage
 \`\`\`
 `;
 export const HOME_LAYOUT = 'home';

@@ -65,8 +65,16 @@ try {
   const status = page.getByRole('region', { name: 'Status' });
   expect(await status.isVisible(), 'the status shown');
   expect(await page.getByRole('complementary', { name: 'Context' }).getByRole('region', { name: 'History' }).isVisible(), "the History in the home's context");
-  const names = await status.locator('.gauge .name, .lamp .name').allInnerTexts();
-  expect(names.length === new Set(names).size && names.includes('CLOCK'), `each reading once in the status: ${names.join()}`);
+  const names = (await status.locator('.tile .word').allInnerTexts()).map((t) => t.trim().toUpperCase());
+  expect(names.length === new Set(names).size && names.includes('CLOCK') && names.includes('RECORDINGS'), `each reading once in the status: ${names.join()}`);
+  const sections = await status.locator('section.section > h3').allInnerTexts();
+  expect(sections.map((t) => t.toUpperCase()).join() === 'USE,EDIT,MANAGE,LIBRARY', `the status in sections: ${sections.join()}`);
+  // a tile's ⋯ holds its way and its actions: Recordings' Record among them
+  await status.getByRole('button', { name: 'More for Recordings' }).click();
+  expect(await status.getByRole('menuitem', { name: 'Record', exact: true }).isVisible(), 'Record among the actions of Recordings');
+  await page.keyboard.press('Escape');
+  const stored = await status.getByLabel(/^Storage:/).innerText();
+  expect(/\d+ pages?/.test(stored), `the library's pages on the Storage tile: ${stored}`);
   const midi = status.getByLabel(/^MIDI:/);
   expect(/1 device answering/.test((await midi.getAttribute('aria-label')) ?? ''), `the MIDI lamp: ${await midi.getAttribute('aria-label')}`);
   const still = await page.evaluate(() => {
@@ -149,13 +157,13 @@ try {
       await w.write(text);
       await w.close();
     },
-    home.replace('large clock wires library storage', 'large midi library'),
+    home.replace('large clock setup storage', 'large midi recordings'),
   );
   await page.goto(`http://localhost:${port}/#/overview`);
   await page.reload();
   await page.getByRole('region', { name: 'Setup', exact: true }).waitFor({ timeout: 15000 });
-  const gauges = await page.getByRole('region', { name: 'Status' }).locator('.gauge .name').allInnerTexts();
-  expect(gauges.join() === 'MIDI,LIBRARY', `the gauges as the page names them: ${gauges.join()}`);
+  const gauges = (await page.getByRole('region', { name: 'Status' }).locator('.tile.large .word').allInnerTexts()).map((t) => t.trim().toUpperCase());
+  expect(gauges.join() === 'MIDI,RECORDINGS', `the large tiles as the page names them: ${gauges.join()}`);
   expect(
     await page
       .getByRole('region', { name: 'Status' })
