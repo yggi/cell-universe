@@ -3,8 +3,7 @@
   // on cells' shell, its input and what it plays as two meters, its controls as sliders moved as it plays.
   import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
   import type { ItemPage } from '../core';
-  import Meter from '../ui/Meter.svelte';
-  import Slider from '../ui/Slider.svelte';
+  import { Meter, Slider } from '@yggi/cell-ui/ui';
   import Icon from './Icon.svelte';
   import { through } from './through.svelte';
 

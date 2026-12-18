@@ -4,8 +4,7 @@
   // value as the device would say it. It edits whatever it is given, a page's patch or a synth's working memory: each
   // change goes to `onset`, which keeps it and, for a synth, sends it. `from` marks the fields changed since a patch.
   import { LIVE_ONLY, PATCH_EDITOR, fieldValue, shownValue, type Parameter, type PatchField, type PatchFieldGroup } from '../../../core';
-  import Slider from '../../../ui/Slider.svelte';
-  import TabList from '../../../ui/TabList.svelte';
+  import { Slider, TabList } from '@yggi/cell-ui/ui';
   import { keepText, keptText } from '../../kept';
 
   let {
@@ -60,7 +59,7 @@
 {/snippet}
 
 <div class="editor" style:--tint={tint}>
-  <TabList tabs={PATCH_EDITOR.map((p) => ({ id: p.id, label: p.label, count: changedOn(p) }))} value={page.id} label="Patch" onselect={(id) => ((tab = id), show(id))} />
+  <TabList tabs={PATCH_EDITOR.map((p) => ({ id: p.id, label: p.label, count: changedOn(p) }))} value={page.id} label="Patch" onchange={(id) => ((tab = id), show(id))} />
   <p class="note">{page.note} A double click sets a slider to its default.</p>
 
   {#if page.id === 'matrix'}

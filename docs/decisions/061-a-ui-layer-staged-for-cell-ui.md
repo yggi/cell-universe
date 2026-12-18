@@ -4,6 +4,8 @@
 
 Amended by [076](076-the-side-pane-is-four-tabs-of-the-bars-icons.md) (2026-12-07): `NoticeBell` gave way to `NoticeList`, the notices drawn in the side pane's log tab.
 
+Done (2026-12-18): the layer is cell-ui's, `@yggi/cell-ui/ui` (its decisions 009 to 014, tags v0.8.0 to v0.10.0), and the app imports it from there; `src/ui/` keeps the sampler's rails (`TimeRail`, `LevelRail`, `RailHints`, `SectionStrip`, `SliceCards`, `level.ts`, `scale.ts`), to be reconciled with cell-ui's edit layers. The keyboard and pads are cell-ui's `Keys` and `Pads` (its 011), the level maths `@yggi/cell-ui/dsp`, `LiveFlow`, `LevelLanes` and `Atlas` its widgets; a lamp's state reaches its faces as a `Tone` and `busy` (`lampFace`).
+
 ## Context
 
 yggi/cell-ui#26 lifts the app components that know no library into cell-ui's new `src/ui/` layer (`@yggi/cell-ui/ui`, accepted by the owner on 2026-12-06), one a pull request, cell-universe moving to each at the tag that ships it.

@@ -2,7 +2,7 @@
   // A section of a side pane's tab (decision 076): the ui layer's Section (decision 107), padded and ruled as the side
   // pane's, its rows drawn the pane's way.
   import type { Snippet } from 'svelte';
-  import Section from '../../ui/Section.svelte';
+  import { Section } from '@yggi/cell-ui/ui';
 
   let { title, actions, children }: { title: string; actions?: Snippet; children: Snippet } = $props();
 </script>

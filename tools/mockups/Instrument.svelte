@@ -4,13 +4,12 @@
   // the way with its fix, else its keys and auto-play over an audition), then its knobs (cells' optional parameters, the
   // patch's eight macros: what the device's own knobs turn), then its editor folded under them (cells' text, the patch
   // editor's tabs).
-  import { Keys } from '@yggi/webmidi/ui/panels';
+  import { Keys } from '@yggi/cell-ui/widgets';
   import { driverOf, initialPatch } from '../../src/core';
   import PatchEditor from '../../src/app/drivers/circuit-tracks/PatchEditor.svelte';
   import DeviceIcon from '../../src/app/item/DeviceIcon.svelte';
   import Icon from '../../src/app/Icon.svelte';
-  import Dot from '../../src/ui/Dot.svelte';
-  import Slider from '../../src/ui/Slider.svelte';
+  import { Dot, Slider } from '@yggi/cell-ui/ui';
   import Head from './Head.svelte';
 
   let { of, loaded = true }: { of: 'cells' | 'circuit'; loaded?: boolean } = $props();
@@ -58,7 +57,7 @@
         <li><Dot tone="look" />No synth holds it <button type="button">Load into Synth 1</button><button type="button">Synth 2</button></li>
       </ul>
     {:else}
-      <div class="keys"><Keys low={36} high={60} label="Keys" onstrike={() => undefined} onunstrike={() => undefined} /></div>
+      <div class="keys"><Keys low={36} high={60} label="Keys" height="5rem" /></div>
       <div class="auto">
         <button type="button"><Icon name="play" size="0.9em" /> Auto-play</button>
         <span class="soft">over</span>
@@ -105,7 +104,6 @@
     flex-wrap: wrap;
   }
   .keys {
-    --wm-keys-height: 5rem;
     flex: 0 1 38rem;
   }
   .auto {

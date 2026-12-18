@@ -7,17 +7,7 @@
 </script>
 
 <script lang="ts">
-  import Expand from '../ui/Expand.svelte';
-  import Slider from '../ui/Slider.svelte';
-  import NumberField from '../ui/NumberField.svelte';
-  import Field from '../ui/Field.svelte';
-  import KeepButton from '../ui/KeepButton.svelte';
-  import KeyList from '../ui/KeyList.svelte';
-  import Dot from '../ui/Dot.svelte';
-  import Pill from '../ui/Pill.svelte';
-  import Segmented from '../ui/Segmented.svelte';
-  import Popover from '../ui/Popover.svelte';
-  import Sheet from '../ui/Sheet.svelte';
+  import { Expand, Slider, NumberField, Field, KeepButton, KeyList, Dot, Pill, Segmented, Popover, Sheet, Choice } from '@yggi/cell-ui/ui';
   import Icon from './Icon.svelte';
   // A recording edited (decision 019): its recipe drafted on the waveform (trim by its handles or a finger's grips,
   // fades, gain, reverse, normalise, an effect rendered by cells), heard as it will sound, zoomed by wheel or two
@@ -41,7 +31,7 @@
   // waveform drawn as the hull leaves it. Each slice is named from its sound, its tags suggested, and what
   // saving makes said before it is made. Its commands are named (`commands.ts`, decision 092), so keys drive it now and
   // a MIDI binding can later.
-  import { qOf } from '@yggi/cell-ui/dsp';
+  import { qOf, dbSaid } from '@yggi/cell-ui/dsp';
   import type { Geometry } from '@yggi/cell-ui/web';
   import { Harmonograph, Scalogram, Spectrograph, Spectrum, Waveform } from '@yggi/cell-ui/widgets';
   import { onMount, untrack } from 'svelte';
@@ -124,12 +114,10 @@
   import { declaredSettings } from './contrib';
   import { bounce, chop, chopBounced, overwriteFile, overwriteRecipe, saveEdit, splitSides } from './edits.svelte';
   import { pinch } from './pinch';
-  import Choice from '../ui/Choice.svelte';
   import { editorAsk } from './editor/open.svelte';
   import SliceCards from '../ui/SliceCards.svelte';
   import HullLayer, { type HullHandle } from './editor/HullLayer.svelte';
   import { said } from '../ui/level';
-  import { dbSaid } from '../ui/levels';
   import SectionLayer from './editor/SectionLayer.svelte';
   import SectionStrip from '../ui/SectionStrip.svelte';
   import TimeRail from '../ui/TimeRail.svelte';
@@ -1286,7 +1274,7 @@
           </Pill>
           {#if changes.length}<button class="ghost icon" onclick={resetAll} aria-label="Reset every change" title="Every change put back as kept"><Icon name="undo" /></button>{/if}
         {:else}
-          <Pill tone="quiet">Unchanged</Pill>
+          <Pill tone="off">Unchanged</Pill>
         {/if}
         <span class="sep"></span>
         <button class="ghost icon" onclick={fit} disabled={fitted} title="The whole recording (F)" aria-label="Fit"><Icon name="fit" /></button>

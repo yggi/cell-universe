@@ -4,7 +4,7 @@
   // (decision 015), or the SilverBullet space it is kept in where the app is served beside one (decision 060).
   import { remotes } from './remotes.svelte';
   import Icon from './Icon.svelte';
-  import Meter from '../ui/Meter.svelte';
+  import { Meter } from '@yggi/cell-ui/ui';
   import { session } from './session.svelte';
 
   const mb = (n?: number) => (n === undefined ? '?' : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(2)} GB`);

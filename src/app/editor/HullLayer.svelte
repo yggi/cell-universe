@@ -21,10 +21,9 @@
   // Dimmed (`dim`), it draws no line and no point: the picture under it darkened by what the hull takes away, for a
   // picture that is not redrawn as the hull leaves it (a spectrogram, whose analysis would start over at each change).
   import type { Geometry } from '@yggi/cell-ui/web';
-  import { pixelOf, valueAtPixel } from '@yggi/cell-ui/dsp';
+  import { pixelOf, valueAtPixel, dbOf as dbOfGain } from '@yggi/cell-ui/dsp';
   import { envelopeAt, shaped, type Curve, type EnvelopePoint } from '../../core';
   import { heightOf, levelAt, said } from '../../ui/level';
-  import { dbOf as dbOfGain } from '../../ui/levels';
 
   let {
     g,

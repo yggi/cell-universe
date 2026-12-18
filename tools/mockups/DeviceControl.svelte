@@ -4,17 +4,14 @@
   // roles each serves. The Circuit Tracks' Patches tab lists every patch page for it, each loaded into a synth in a tap,
   // the synths' lanes beside saying what each plays and how to go back.
   import { PanelRuntime } from '@yggi/webmidi/panels';
-  import { Keys } from '@yggi/webmidi/ui/panels';
+  import { Keys } from '@yggi/cell-ui/widgets';
   import { channelsOf, driverOf, initialPatch, L6MAX_CONTROLS, ROLE_WORDS, type DevicePage } from '../../src/core';
   import DeviceFace from '../../src/app/drivers/DeviceFace.svelte';
   import Strips from '../../src/app/drivers/livetrak/Strips.svelte';
   import PatchEditor from '../../src/app/drivers/circuit-tracks/PatchEditor.svelte';
   import DeviceIcon from '../../src/app/item/DeviceIcon.svelte';
   import Icon from '../../src/app/Icon.svelte';
-  import Chip from '../../src/ui/Chip.svelte';
-  import Dot from '../../src/ui/Dot.svelte';
-  import TabList from '../../src/ui/TabList.svelte';
-  import Table from '../../src/ui/Table.svelte';
+  import { Chip, Dot, TabList, Table } from '@yggi/cell-ui/ui';
   import Head from './Head.svelte';
   import { rolesFor, type Mock } from './data';
 
@@ -63,7 +60,7 @@
       <button type="button"><Icon name="keep" size="0.9em" /> Keep as a page</button>
       <button type="button"><Icon name="edit" size="0.9em" /> Edit</button>
     </div>
-    <div class="keys"><Keys low={48} high={72} label="Synth {n}" onstrike={() => undefined} onunstrike={() => undefined} /></div>
+    <div class="keys"><Keys low={48} high={72} label="Synth {n}" height="3.5rem" /></div>
   </article>
 {/snippet}
 
@@ -202,9 +199,6 @@
     gap: 0.3rem;
     align-items: center;
     font-size: 0.8rem;
-  }
-  .keys {
-    --wm-keys-height: 3.5rem;
   }
   .todo {
     border: 1px dashed var(--line-strong);

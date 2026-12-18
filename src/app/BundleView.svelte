@@ -9,8 +9,7 @@
   import { dialogs } from './dialogs.svelte';
   import ItemCard from './item/ItemCard.svelte';
   import ItemPill from './item/ItemPill.svelte';
-  import Segmented from '../ui/Segmented.svelte';
-  import TabList from '../ui/TabList.svelte';
+  import { Segmented, TabList } from '@yggi/cell-ui/ui';
   import { notify } from './notify.svelte';
   import { setSlots } from './organize.svelte';
   import { session } from './session.svelte';
@@ -165,7 +164,7 @@
   tabs={layout.lists.map((l) => ({ id: l.key, label: l.key, count: `${(slots[l.key] ?? []).filter(Boolean).length}${l.count ? `/${l.count}` : ''}` }))}
   value={list.key}
   label="Lists"
-  onselect={(id) => (tab = id)}
+  onchange={(id) => (tab = id)}
 >
   {#snippet after()}
     {#if plain}<button class="ghost" onclick={addList} disabled={session.busy}>+ List</button>{/if}

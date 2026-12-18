@@ -7,10 +7,7 @@
   // plays now (decision 123; what stands in the way is its play panel's). One row (decision 134), what doesn't fit of
   // what it is faded out, all of it in the context pane; on a phone the context pane is a drawer away.
   import { driverOf, isCircuitPatch, isReady, isSnapshot, ROLE_WORDS, type LibraryPage } from '../../core';
-  import Chip from '../../ui/Chip.svelte';
-  import Dot from '../../ui/Dot.svelte';
-  import Facts from '../../ui/Facts.svelte';
-  import type { Tone } from '../../ui/tone';
+  import { Chip, Dot, Facts, type Tone } from '@yggi/cell-ui/ui';
   import { playableOf } from '../contrib';
   import { deviceProbe } from '../device-probe.svelte';
   import KindTag from '../KindTag.svelte';

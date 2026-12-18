@@ -3,7 +3,7 @@
    hub's pitch-colour contract) where something is chosen, working or live, and colour otherwise only for a verdict:
    red to warn, amber to look, green a moment for clear; the kinds by their group's colour, numbers in monospace; IBM Plex Sans for words and JetBrains Mono for figures, both bundled so the app looks the same offline.
    Every colour, size and step is a token here; the components use the tokens, and the native controls (a select, a
-   slider, a number, a box) are drawn once in src/ui/controls.css, from these tokens mapped below, so every view gets
+   slider, a number, a box) are drawn once in cell-ui's ui/controls.css, from these tokens mapped below, so every view gets
    them right without asking. */
 :root,
 :root[data-theme='dark'] {
@@ -49,7 +49,7 @@
   --shadow: 0 12px 40px rgb(0 0 0 / 55%);
 }
 /* cell-ui's tokens (its decision 003), mapped to the app's for both themes (decision 025); the controls' and the ui
-   layer's (src/ui/controls.css, decision 061) the same way. */
+   layer's (`@yggi/cell-ui/ui/controls.css`, decision 061) the same way. */
 :root {
   --cell-ui-field: var(--bg);
   --cell-ui-panel: var(--panel);
@@ -70,6 +70,9 @@
   --cell-ui-danger: var(--warn);
   --cell-ui-shadow: var(--shadow);
   --cell-ui-radius: var(--radius);
+  /* a played control's square and a fader's travel (cell-ui decision 010), at cell-ui's sizes */
+  --cell-ui-unit: 52px;
+  --cell-ui-fader: 132px;
   --cell-ui-ctl: var(--ctl);
   --cell-ui-ctl-s: var(--ctl-s);
   --cell-ui-space-1: 0.15rem;

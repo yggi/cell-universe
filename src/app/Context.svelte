@@ -2,7 +2,7 @@
   // The right pane (decisions 017 and 034): what the providers show for where the person is, a section each, in order.
   // What can be done is in the view's head; how a page belongs with others is at its foot. Each section folds to its
   // head and a line of what it holds (decision 174), folded or open as the person left it, kept in this browser.
-  import Section from '../ui/Section.svelte';
+  import { Section } from '@yggi/cell-ui/ui';
   import { sectionsHere } from './contrib';
   import { here } from './here.svelte';
   import { keepJson, keptJson } from './kept';

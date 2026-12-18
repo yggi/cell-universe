@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { typing } from '../ui/typing';
-  import { inView } from '../ui/inView';
+  import { typing, inView } from '@yggi/cell-ui/ui';
   // The actions for where the person is (decision 034), as providers declared them: the primary filled and first,
   // those shown beside it, the rest behind ⋯, the dangerous last. A key an action names runs it here. In a head that runs
   // out of room (decision 134) those shown are their icons; on a phone's (decision 135) they fold behind ⋯ too, first.

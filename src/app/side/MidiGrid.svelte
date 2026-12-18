@@ -13,7 +13,7 @@
   import { hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
   import { traffic } from '../traffic.svelte';
-  import Meter from '../../ui/Meter.svelte';
+  import { Meter } from '@yggi/cell-ui/ui';
 
   /** Lit this long after it passed; warm until `WARM_MS`, then cold. */
   const HOT_MS = 300;

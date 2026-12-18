@@ -1,9 +1,9 @@
 <script lang="ts">
   // A ```gauges block (decision 089): the lamps named in its text, each as a gauge, its reading large, side by side in
   // one ruled row; none named, the ones with a reading worth a figure.
-  import Gauge from '../../ui/Gauge.svelte';
+  import { Gauge } from '@yggi/cell-ui/ui';
   import { lamps } from '../contrib';
-  import type { FenceProps } from '../contrib/types';
+  import { lampFace, type FenceProps } from '../contrib/types';
 
   let { text, fill = false }: FenceProps = $props();
   const DEFAULT = ['clock', 'wires', 'library', 'storage'];
@@ -16,7 +16,7 @@
 
 <section class="gauges" class:fill aria-label="Gauges" style:--n={shown.length || 1}>
   {#each shown as l (l.id)}
-    <Gauge label={l.label} state={l.state} says={l.says} value={l.value} unit={l.unit} detail={l.detail} level={l.level} beat={l.beat} href={l.href} />
+    <Gauge label={l.label} {...lampFace(l.state)} says={l.says} value={l.value} unit={l.unit} detail={l.detail} level={l.level} beat={l.beat} href={l.href} />
   {/each}
 </section>
 

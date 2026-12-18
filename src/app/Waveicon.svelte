@@ -1,7 +1,7 @@
 <script lang="ts">
   // A recording's waveform as a small icon (decision 023): the ui layer's drawing, its outline read once it is on screen
   // (`waveicons.svelte.ts`), in the static kinds' colour. Anything else without a waveform draws nothing.
-  import Drawing from '../ui/Waveicon.svelte';
+  import { Waveicon as Drawing } from '@yggi/cell-ui/ui';
   import type { LibraryPage } from '../core';
   import { hasWave, outlineOf } from './waveicons.svelte';
 

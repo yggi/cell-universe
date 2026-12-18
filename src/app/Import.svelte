@@ -1,8 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { SvelteMap } from 'svelte/reactivity';
-  import Drawing from '../ui/Waveicon.svelte';
-  import Chip from '../ui/Chip.svelte';
+  import { Waveicon as Drawing, Chip } from '@yggi/cell-ui/ui';
   import { outlineOfWav } from './waveicons.svelte';
   // Bringing things into the library: a Circuit Tracks pack split into its parts, WAV files as samples, the EP-133 later.
   import ViewHead from './ViewHead.svelte';

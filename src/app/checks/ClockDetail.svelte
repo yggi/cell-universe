@@ -7,7 +7,7 @@
   import { devices } from '../devices.svelte';
   import { hrefOf } from '../route.svelte';
   import { setups } from '../setups.svelte';
-  import Dot from '../../ui/Dot.svelte';
+  import { Dot } from '@yggi/cell-ui/ui';
 
   let { scope }: { scope: CheckScope; target: CheckTarget; mode: CheckMode } = $props();
   const followers = $derived.by(() => {

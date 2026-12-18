@@ -4,7 +4,7 @@
   // trim's start or end it trims, in between it chops (what it makes is the app's: cell-universe's `timeTap`), the
   // trim's span saying so in its place. Keys on a focused handle: the arrows move it (Shift by more), Delete takes it
   // off. Seconds throughout, on the same view as the pictures above and below it.
-  import { nudgeOf } from './keys';
+  import { nudgeOf } from '@yggi/cell-ui/ui';
   import { niceTicks, timeScale } from './scale';
   import RailHints from './RailHints.svelte';
 

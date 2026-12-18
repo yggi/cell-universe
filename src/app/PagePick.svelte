@@ -3,7 +3,7 @@
   // pages that fit, searched and filtered by kind, ticked one by one or a range with Shift; already placed ones shown
   // ticked and not picked again.
   import { matchesText, type LibraryPage } from '../core';
-  import type { Take } from '../ui/Dialogs.svelte';
+  import { type Take } from '@yggi/cell-ui/ui';
   import type { PickOptions } from './dialogs.svelte';
   import { KIND_ORDER, pluralOf, lengthOf, seconds } from './kinds';
   import KindTag from './KindTag.svelte';

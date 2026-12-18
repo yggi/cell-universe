@@ -3,7 +3,7 @@
   // (decision 046), shown in the Settings view beside the declared settings.
   import AudioOutput from '../AudioOutput.svelte';
   import { theme } from '../theme.svelte';
-  import Segmented from '../../ui/Segmented.svelte';
+  import { Segmented } from '@yggi/cell-ui/ui';
 </script>
 
 <div class="row cell-ui-split">

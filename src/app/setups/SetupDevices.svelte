@@ -3,9 +3,7 @@
   // then each other device page; whether it is in it (a toggle with an Undo, its routes, loads and modes going with it,
   // as the matrix's, decision 106), how it stands, online, its page, its roles and the jacks a route takes.
   import { deviceRows, driverOf, ROLE_WORDS, type DeviceRow, type SetupPage } from '../../core';
-  import Dot from '../../ui/Dot.svelte';
-  import Table from '../../ui/Table.svelte';
-  import type { Tone } from '../../ui/tone';
+  import { Dot, Table, type Tone } from '@yggi/cell-ui/ui';
   import { devices } from '../devices.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';
   import { hrefOf } from '../route.svelte';

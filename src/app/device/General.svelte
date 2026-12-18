@@ -13,8 +13,7 @@
   import { keep } from '../changes.svelte';
   import { now, session } from '../session.svelte';
   import { setups } from '../setups.svelte';
-  import Section from '../../ui/Section.svelte';
-  import Dot from '../../ui/Dot.svelte';
+  import { Section, Dot } from '@yggi/cell-ui/ui';
   import { activitiesHere, addressOf } from '../contrib';
   import { generalSkips, hasSamplesPage } from './tiers';
 

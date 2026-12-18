@@ -3,7 +3,7 @@
   // role, those its driver or the probe holds ticked and fixed, the person's a tick kept on its page as `roles:`.
   import { ROLE_WORDS, ROLES, type DevicePage, type Role } from '../../core';
   import { deviceProbe } from '../device-probe.svelte';
-  import Popover from '../../ui/Popover.svelte';
+  import { Popover } from '@yggi/cell-ui/ui';
 
   let { page }: { page: DevicePage } = $props();
   const roles = $derived(deviceProbe.roles(page));

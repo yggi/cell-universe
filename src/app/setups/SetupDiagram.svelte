@@ -7,7 +7,7 @@
   // actions are the strip's below; on a narrow screen the plates are a list. The graph to edit is the setup's page.
   import { isHost, LOCAL_DRIVER, SIGNAL_NAMES, stateOf, type Node, type Wire, type WireState } from '../../core';
   import { MediaQuery } from 'svelte/reactivity';
-  import Hairline from '../../ui/Hairline.svelte';
+  import { Hairline } from '@yggi/cell-ui/ui';
   import { clocks } from '../clock.svelte';
   import { devices } from '../devices.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';

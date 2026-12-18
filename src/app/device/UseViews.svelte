@@ -5,7 +5,7 @@
   // address of its own (`control/remote/setup`).
   import type { Component } from 'svelte';
   import type { DevicePage, RemoteControl as Control } from '../../core';
-  import Segmented from '../../ui/Segmented.svelte';
+  import { Segmented } from '@yggi/cell-ui/ui';
   import { playableOf } from '../contrib/index';
   import RemoteControl from '../drivers/RemoteControl.svelte';
   import type { ScreenProps } from '../drivers/face';

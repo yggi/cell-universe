@@ -7,7 +7,7 @@
   import { instrument } from './instrument.svelte';
   import { knobLearn } from './knob-learn.svelte';
   import { setups } from './setups.svelte';
-  import Slider from '../ui/Slider.svelte';
+  import { Slider } from '@yggi/cell-ui/ui';
   import Icon from './Icon.svelte';
 
   let { page }: { page: ItemPage } = $props();

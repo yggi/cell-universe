@@ -6,8 +6,8 @@ import '../../src/app/states.svelte';
 import '@fontsource-variable/ibm-plex-sans';
 import '@fontsource-variable/jetbrains-mono';
 import '../../src/app/theme.css';
-import '../../src/ui/controls.css';
-import '../../src/ui/layout.css';
+import '@yggi/cell-ui/ui/controls.css';
+import '@yggi/cell-ui/ui/layout.css';
 import Mockups from './Mockups.svelte';
 
 mount(Mockups, { target: document.getElementById('app')! });

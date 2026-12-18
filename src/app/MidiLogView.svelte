@@ -10,8 +10,7 @@
   import { midiLog, shown, type Entry, type LogFilter } from './midilog.svelte';
   import { session } from './session.svelte';
   import { tapScript, TAP_TOOLS } from './tap';
-  import PlayButton from '../ui/PlayButton.svelte';
-  import Segmented from '../ui/Segmented.svelte';
+  import { PlayButton, Segmented } from '@yggi/cell-ui/ui';
 
   let filter = $state<LogFilter>({ dir: 'both', stream: false, port: '', kind: '', words: '' });
   const rows = $derived(midiLog.entries.filter((e) => shown(e, filter)));

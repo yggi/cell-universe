@@ -154,21 +154,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    --wm-text: var(--text);
-    --wm-muted: var(--soft);
-    --wm-faint: var(--faint);
-    --wm-off: var(--line-strong);
-    --wm-line: var(--line-strong);
-    --wm-panel: var(--bg);
-    --wm-panel-2: var(--raise);
-    --wm-accent: var(--accent);
-    --wm-live: var(--accent);
-    --wm-warn: var(--warn);
-    --wm-surface: var(--bg);
-    --wm-font: var(--sans);
-    --wm-font-label: var(--sans);
-    --wm-font-num: var(--mono);
-    --wm-radius: 0.4;
   }
   header,
   .row,

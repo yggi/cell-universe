@@ -7,7 +7,7 @@
   import { driverOf, isItem, type DevicePage } from '../../core';
   import Icon from '../Icon.svelte';
   import Waveicon from '../Waveicon.svelte';
-  import Meter from '../../ui/Meter.svelte';
+  import { Meter } from '@yggi/cell-ui/ui';
   import { devices } from '../devices.svelte';
   import { notify } from '../notify.svelte';
   import { session } from '../session.svelte';

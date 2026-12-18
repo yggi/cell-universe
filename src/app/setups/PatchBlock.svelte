@@ -119,21 +119,6 @@
 
 <style>
   .patch {
-    --wm-text: var(--text);
-    --wm-muted: var(--soft);
-    --wm-faint: var(--faint);
-    --wm-off: var(--faint);
-    --wm-line: var(--line);
-    --wm-panel: var(--panel);
-    --wm-panel-2: var(--raise);
-    --wm-surface: var(--bg);
-    --wm-accent: var(--accent);
-    --wm-live: var(--ok);
-    --wm-warn: var(--warn);
-    --wm-font: var(--sans);
-    --wm-font-num: var(--mono);
-    --wm-font-label: var(--sans);
-    --wm-radius: var(--radius);
     overflow-x: auto;
     margin-bottom: 0.4rem;
   }

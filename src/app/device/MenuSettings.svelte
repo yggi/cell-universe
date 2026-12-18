@@ -3,8 +3,7 @@
   // it is set on the device, as it leaves the factory, as known now and how, and as its history last kept it; the person
   // says what each is set to, kept in its state as said (nothing is sent). A setup's Use › Settings checks the ones it needs.
   import { holdsOf, knownWords, valueWords, type DevicePage, type DeviceParameter } from '../../core';
-  import Table from '../../ui/Table.svelte';
-  import Dot from '../../ui/Dot.svelte';
+  import { Table, Dot } from '@yggi/cell-ui/ui';
   import { devices } from '../devices.svelte';
   import { parametersOf, states } from '../states.svelte';
   import SayValue from './SayValue.svelte';

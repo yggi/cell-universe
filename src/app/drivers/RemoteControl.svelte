@@ -16,9 +16,7 @@
   import DeviceFace from './DeviceFace.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';
   import KeepPreset from './KeepPreset.svelte';
-  import Popover from '../../ui/Popover.svelte';
-  import Expand from '../../ui/Expand.svelte';
-  import Fit from '../../ui/Fit.svelte';
+  import { Popover, Expand, Fit } from '@yggi/cell-ui/ui';
   import Icon from '../Icon.svelte';
   import { channelsOf, driverOf, IMPACT_WORDS, mixerBlock, type DevicePage, type Impact, type RemoteControl } from '../../core';
   import { programs as programLoads } from '../programs.svelte';
@@ -272,23 +270,6 @@
     gap: 0.6rem;
     flex: 1;
     min-height: 0;
-    /* webmidi's panels drawn in the app's tokens, so they follow its theme switch rather than the system's */
-    --wm-text: var(--text);
-    --wm-muted: var(--soft);
-    --wm-faint: var(--faint);
-    --wm-off: var(--line-strong);
-    --wm-line: var(--line-strong);
-    --wm-panel: var(--bg);
-    --wm-panel-2: var(--raise);
-    --wm-accent: var(--accent);
-    --wm-live: var(--accent);
-    --wm-warn: var(--warn);
-    --wm-surface: var(--bg);
-    --wm-font: var(--sans);
-    --wm-font-label: var(--sans);
-    --wm-font-num: var(--mono);
-    /* the app's 4 px corners (--radius) on webmidi's widgets: 0.4 of theirs (webmidi's decision 015) */
-    --wm-radius: 0.4;
   }
   header {
     display: flex;
@@ -381,8 +362,7 @@
   /* 44 px touch targets (decision 016): a control a unit wide (a switch 0.8 of it), a white key its own width */
   @media (pointer: coarse) {
     .remote {
-      --wm-panel-unit: 56px;
-      --wm-key-width: 44px;
+      --cell-ui-unit: 56px;
     }
   }
 </style>

@@ -3,8 +3,7 @@
   // that must not be heard; each here and in the way, or away as it should be; a base's said so. Added from the devices
   // and ends the library knows, taken off with an Undo, a base's left to the base.
   import { absenceKey, COMPUTER, isHost, SIGNAL_NAMES, SIGNALS, type SetupAbsence, type SetupPage, type Signal } from '../../core';
-  import Dot from '../../ui/Dot.svelte';
-  import Table from '../../ui/Table.svelte';
+  import { Dot, Table } from '@yggi/cell-ui/ui';
   import Icon from '../Icon.svelte';
   import { devices } from '../devices.svelte';
   import { session } from '../session.svelte';

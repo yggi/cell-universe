@@ -10,6 +10,7 @@ import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
 import type { IconName } from '../icons';
 import type { Folder } from '../folders.svelte';
+import type { Tone } from '@yggi/cell-ui/ui';
 
 export type Subject =
   | { readonly type: 'library' }
@@ -374,6 +375,11 @@ export interface FenceProps {
  * reading larger, with its unit, its detail and its level from 0 to 1.
  */
 export type LampState = 'off' | 'normal' | 'working' | 'live' | 'look' | 'warn';
+/** A lamp's state as cell-ui's faces take it: one `Tone`, and working as `busy` on it (cell-ui decision 014). */
+export const lampFace = (state: LampState): { readonly tone: Tone; readonly busy: boolean } => ({
+  tone: state === 'normal' || state === 'working' ? 'on' : state,
+  busy: state === 'working',
+});
 export interface Lamp {
   readonly id: string;
   readonly label: string;

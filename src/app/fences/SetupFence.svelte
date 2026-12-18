@@ -4,9 +4,7 @@
   // device chosen on it brings its actions, as its providers declare them, into the strip below, beside its page. Large
   // on its corner's badge, as every picture is (decision 177).
   import { isHost, stateOf, type SetupPage } from '../../core';
-  import Expand from '../../ui/Expand.svelte';
-  import Hairline from '../../ui/Hairline.svelte';
-  import TabList from '../../ui/TabList.svelte';
+  import { Expand, Hairline, TabList } from '@yggi/cell-ui/ui';
   import ActionBar from '../ActionBar.svelte';
   import { clocks } from '../clock.svelte';
   import type { FenceProps } from '../contrib/types';
@@ -59,7 +57,7 @@
         value={which ?? ''}
         label="The setup shown"
         flush
-        onselect={(id) => ((shown = id || null), (chosen = null))}
+        onchange={(id) => ((shown = id || null), (chosen = null))}
       />
     </div>
     <span data-grow></span>

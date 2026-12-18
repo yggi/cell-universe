@@ -16,7 +16,7 @@
     type PatchField,
   } from '../../../core';
   import { sha256 } from '../../../web/codec';
-  import PatchIcon from '../../../ui/PatchIcon.svelte';
+  import { PatchIcon } from '@yggi/cell-ui/ui';
   import Icon from '../../Icon.svelte';
   import { dialogs } from '../../dialogs.svelte';
   import { opened } from '../../opened.svelte';

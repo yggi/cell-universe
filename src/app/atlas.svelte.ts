@@ -4,8 +4,8 @@
 // they are read, its icon's outline (decision 023).
 import { SvelteMap } from 'svelte/reactivity';
 import { ATLAS_RULES, downOf, noteWord, PAD_GRIDS, placeOf, soundWord, standings, type Arrangement, type Features, type ItemPage, type LibraryPage, type Peaks } from '../core';
-import type { AtlasPoint, Shape } from '../ui/atlas';
-import { dbSaid } from '../ui/levels';
+import { type AtlasPoint, type AtlasShape as Shape } from '@yggi/cell-ui/widgets';
+import { dbSaid } from '@yggi/cell-ui/dsp';
 import { known, shades } from './features-kept.svelte';
 import { lengthOf, seconds } from './kinds';
 import { featuresFor, measurable } from './suggest.svelte';

@@ -14,7 +14,7 @@
   import { session } from './session.svelte';
   import { pictures } from './pictures.svelte';
   import Waveicon from './Waveicon.svelte';
-  import PlayButton from '../ui/PlayButton.svelte';
+  import { PlayButton } from '@yggi/cell-ui/ui';
 
   let { take: t, fresh = false }: { take: SessionTake; fresh?: boolean } = $props();
 

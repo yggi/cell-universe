@@ -7,7 +7,7 @@
   import { addTags, retitle } from './pages.svelte';
   import { session } from './session.svelte';
   import { featuresFor, freshOf, isGuess } from './suggest.svelte';
-  import { dbWord } from '../ui/levels';
+  import { dbWord } from '@yggi/cell-ui/dsp';
 
   let { page }: { page: ItemPage } = $props();
   let features = $state.raw<Features | undefined | null>(null);

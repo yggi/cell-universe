@@ -32,12 +32,8 @@
   import ViewHead from './ViewHead.svelte';
   import Says from './Says.svelte';
   import Verdict from './Verdict.svelte';
-  import { dbSaid } from '../ui/levels';
-  import Delta from '../ui/Delta.svelte';
-  import Chip from '../ui/Chip.svelte';
-  import Fold from '../ui/Fold.svelte';
-  import Pill from '../ui/Pill.svelte';
-  import Steps, { type Step } from '../ui/Steps.svelte';
+  import { dbSaid } from '@yggi/cell-ui/dsp';
+  import { Delta, Chip, Fold, Pill, Steps, type Step } from '@yggi/cell-ui/ui';
 
   /** `embedded`: drawn on its device's Manage › Probe (decision 147), under the device's own head. */
   let { embedded = false }: { embedded?: boolean } = $props();

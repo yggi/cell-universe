@@ -8,8 +8,7 @@
   import { dialogs } from './dialogs.svelte';
   import { KIND_ORDER, pluralOf, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
-  import Segmented from '../ui/Segmented.svelte';
-  import TabList from '../ui/TabList.svelte';
+  import { Segmented, TabList } from '@yggi/cell-ui/ui';
   import { addToCrate, crateable, setMembers, sortCrate } from './organize.svelte';
   import { session } from './session.svelte';
   import { selection } from './selection.svelte';
@@ -136,7 +135,7 @@
     tabs={[{ id: '*', label: 'All', count: members.length }, ...present.map((k) => ({ id: k, label: pluralOf(k), count: members.filter((m) => get(m)?.kind === k).length }))]}
     value={only ?? '*'}
     label="Kinds"
-    onselect={(id) => (only = id === '*' ? null : id)}
+    onchange={(id) => (only = id === '*' ? null : id)}
   >
     {#snippet tab(t)}
       {#if t.id !== '*'}<KindTag kind={t.id as PageKind} />{/if}{t.label} <span class="num tally">{t.count}</span>

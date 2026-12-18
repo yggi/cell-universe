@@ -3,7 +3,7 @@
   // configuration port, one request at a time and at most ten a second, while the page is shown and the device is
   // here; the engine chosen and its channel beside it. Nothing is asked while it is away: the grid stays dark.
   import { readFrame, type LightFrame } from '../../../core';
-  import LedGrid from '../../../ui/LedGrid.svelte';
+  import { LedGrid } from '@yggi/cell-ui/ui';
   import { devices } from '../../devices.svelte';
   import type { ScreenProps } from '../face';
 

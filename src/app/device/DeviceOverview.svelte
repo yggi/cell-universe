@@ -11,10 +11,7 @@
   import { activitiesHere, DO_GROUPS, tierOfActivity, type Activity } from '../contrib';
   import { deviceProbe } from '../device-probe.svelte';
   import { devices } from '../devices.svelte';
-  import Expand from '../../ui/Expand.svelte';
-  import Facts, { type Fact } from '../../ui/Facts.svelte';
-  import Matrix, { type MatrixAxis } from '../../ui/Matrix.svelte';
-  import Split from '../../ui/Split.svelte';
+  import { Expand, Facts, type Fact, Matrix, type MatrixAxis, Split } from '@yggi/cell-ui/ui';
   import { attention } from '../attention/attention.svelte';
   import { clocks } from '../clock.svelte';
   import { fresh } from '../attention/moments';

@@ -3,7 +3,7 @@
   // this computer's Use › Record (decision 150).
   import { recorder as r } from './record.svelte';
   import TakeRow from './TakeRow.svelte';
-  import Bar from '../ui/Bar.svelte';
+  import { Bar } from '@yggi/cell-ui/ui';
 </script>
 
 <Bar gap={5} class="takeshead">

@@ -2,9 +2,9 @@
   // A ```lamps block (decision 089): the annunciator, every lamp the providers declare in a window of its own, in fixed
   // places, so a lamp is found where it was; the ids in the block's text choose and order them, none means all. Amber
   // pulses until acknowledged; red stays until fixed; the lines below say in words what asks for a look.
-  import Lamp from '../../ui/Lamp.svelte';
+  import { Lamp } from '@yggi/cell-ui/ui';
   import { lamps } from '../contrib';
-  import type { FenceProps } from '../contrib/types';
+  import { lampFace, type FenceProps } from '../contrib/types';
   import { seenLamps } from '../lamps.svelte';
 
   let { text, args, fill = false }: FenceProps = $props();
@@ -24,7 +24,7 @@
   </div>
   <div class="grid" style:--cols={cols}>
     {#each shown as l (l.id)}
-      <Lamp label={l.label} state={l.state} says={l.says} value={l.value} beat={l.beat} seen={seenLamps.seen(l)} href={l.href} onopen={l.open} />
+      <Lamp label={l.label} {...lampFace(l.state)} says={l.says} value={l.value} beat={l.beat} seen={seenLamps.seen(l)} href={l.href} onopen={l.open} />
     {/each}
   </div>
   {#if asking.length}

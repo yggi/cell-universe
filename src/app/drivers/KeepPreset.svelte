@@ -6,7 +6,7 @@
   import { states, parametersOf } from '../states.svelte';
   import { route } from '../route.svelte';
   import { keepPreset } from './presets';
-  import Popover from '../../ui/Popover.svelte';
+  import { Popover } from '@yggi/cell-ui/ui';
 
   let { page }: { page: DevicePage } = $props();
   const parameters = $derived(parametersOf(page));

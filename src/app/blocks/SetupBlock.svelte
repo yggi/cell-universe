@@ -39,8 +39,7 @@
   import { isKept } from '../host-page';
   import FoundRoutes from '../checks/FoundRoutes.svelte';
   import { clocks } from '../clock.svelte';
-  import NumberField from '../../ui/NumberField.svelte';
-  import PlayButton from '../../ui/PlayButton.svelte';
+  import { NumberField, PlayButton } from '@yggi/cell-ui/ui';
   import { patchbay } from '../patch.svelte';
   import PatchBlock from '../setups/PatchBlock.svelte';
   import { devices } from '../devices.svelte';

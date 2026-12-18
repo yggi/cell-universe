@@ -4,7 +4,7 @@
   // name, then its other sub-pages; a folded one is its icon alone. On the Overview, Flow or Table at the row's end, as
   // a folder offers Atlas or Table.
   import type { SetupPage } from '../../core';
-  import Segmented from '../../ui/Segmented.svelte';
+  import { Segmented } from '@yggi/cell-ui/ui';
   import Icon from '../Icon.svelte';
   import { pageHref, route, tierHref } from '../route.svelte';
   import { overview, type OverviewAs } from './overview.svelte';

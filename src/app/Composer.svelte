@@ -32,8 +32,7 @@
   import { composer } from './composer.svelte';
   import PageList from './PageList.svelte';
   import Waveicon from './Waveicon.svelte';
-  import TabList from '../ui/TabList.svelte';
-  import Meter from '../ui/Meter.svelte';
+  import { TabList, Meter } from '@yggi/cell-ui/ui';
   import { carry, taken, takenPages } from './dnd';
   import { now, session } from './session.svelte';
   import { change } from './changes.svelte';
@@ -171,7 +170,7 @@
       tabs={SLOT_KINDS.map((k) => ({ id: k, label: k[0]!.toUpperCase() + k.slice(1), count: `${used(k)}/${c.slots[k].length}` }))}
       value={what}
       label="Slots"
-      onselect={(id) => {
+      onchange={(id) => {
         const k = id as SlotKind;
         what = k;
         selected = firstEmpty(c, k) >= 0 ? firstEmpty(c, k) : 0;

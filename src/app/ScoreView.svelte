@@ -4,7 +4,7 @@
   // A key or a tapped note is heard on the first voice, moved as it is. Small on the page, large in a sheet on a tap,
   // where its keys play and it zooms (decision 079).
   import { Roll } from '@yggi/cell-ui/widgets';
-  import Expand from '../ui/Expand.svelte';
+  import { Expand } from '@yggi/cell-ui/ui';
   import { onDestroy } from 'svelte';
   import type { RollPick } from '@yggi/cell-ui/widgets';
   import { bpm, isDrumScore, stepAt, readMidi, scorePartsOf, withNote, withNotes, withoutNote, type ItemPage, type NoteToWrite, type Performance } from '../core';
@@ -228,8 +228,7 @@
             {playhead}
             bind:view
             bind:pitches={rows}
-            onpress={press}
-            onrelease={release}
+            onnote={(e) => (e.on ? press(e.note, e.velocity) : release(e.note))}
             onpick={(p) =>
               editing
                 ? pickToEdit(p)

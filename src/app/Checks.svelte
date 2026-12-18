@@ -19,16 +19,7 @@
   import Says from './Says.svelte';
   import Verdict from './Verdict.svelte';
   import ViewHead from './ViewHead.svelte';
-  import Delta from '../ui/Delta.svelte';
-  import Dot from '../ui/Dot.svelte';
-  import Fold from '../ui/Fold.svelte';
-  import Meter from '../ui/Meter.svelte';
-  import Pill from '../ui/Pill.svelte';
-  import Section from '../ui/Section.svelte';
-  import Split from '../ui/Split.svelte';
-  import Steps, { type Step } from '../ui/Steps.svelte';
-  import Table, { type TableColumn } from '../ui/Table.svelte';
-  import type { Tone } from '../ui/tone';
+  import { Delta, Dot, Fold, Meter, Pill, Section, Split, Steps, type Step, Table, type TableColumn, type Tone } from '@yggi/cell-ui/ui';
 
   // the setup it checks: the page open, if a setup, else what is plugged in now
   const setupPage = $derived.by(() => {
@@ -223,7 +214,7 @@
 {/snippet}
 <p class="soft small intro">
   {MODES.find((m) => m.id === mode)!.about}
-  {#if said(mode)}<Pill tone={said(mode)!.ok ? 'normal' : 'warn'}>{said(mode)!.says}</Pill>{/if}
+  {#if said(mode)}<Pill tone={said(mode)!.ok ? 'on' : 'warn'}>{said(mode)!.says}</Pill>{/if}
 </p>
 
 {#snippet act(r: Row, m: CheckMode = mode)}

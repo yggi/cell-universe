@@ -2,8 +2,7 @@
   // A table's tier's check at its head (decisions 139 and 152): what it says of the table in a line, and the Checks view
   // opened on the setup to run it.
   import { TIERS, type CheckTier, type SetupPage } from '../../core';
-  import Dot from '../../ui/Dot.svelte';
-  import type { Tone } from '../../ui/tone';
+  import { Dot, type Tone } from '@yggi/cell-ui/ui';
   import { hrefOf } from '../route.svelte';
 
   let { page, tier, says, tone = 'off' }: { page: SetupPage; tier: CheckTier; says: string; tone?: Tone } = $props();

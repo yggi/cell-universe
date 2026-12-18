@@ -2,7 +2,7 @@
   // Where what plays is (decision 067): a bar filling as it plays, its time beside it, for the key given or for whatever
   // plays; read each frame from the one playback while it plays, still otherwise.
   import { playback } from './playback.svelte';
-  import Meter from '../ui/Meter.svelte';
+  import { Meter } from '@yggi/cell-ui/ui';
 
   let { key, time = true }: { key?: string; time?: boolean } = $props();
 

@@ -3,9 +3,7 @@
   // applied, then the controls bound from it. Drawn folded under its row of the Overview's Table and on its own sub-page
   // (Devices › the device) alike, so the row's details are what its page shows (rule 7).
   import { loadWords, ofDevice, routeRows, ROUTE_KIND_WORDS, settingRows, type RouteRow, type RouteState, type SettingRow, type SetupPage } from '../../core';
-  import Dot from '../../ui/Dot.svelte';
-  import Table from '../../ui/Table.svelte';
-  import type { Tone } from '../../ui/tone';
+  import { Dot, Table, type Tone } from '@yggi/cell-ui/ui';
   import { tierHref } from '../route.svelte';
   import { setups } from '../setups.svelte';
   import { tableState } from './tables.svelte';

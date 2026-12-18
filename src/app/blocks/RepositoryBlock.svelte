@@ -2,7 +2,7 @@
   // A repository's page (decision 040): what it is, how its pages come in, what may be written, and for the folder that
   // mirrors the library its state here: connected or not, its last sync, what it left for the person to settle.
   import Icon from '../Icon.svelte';
-  import Dot from '../../ui/Dot.svelte';
+  import { Dot } from '@yggi/cell-ui/ui';
   import { adapterOf, CELLS, mayWrite, SILVERBULLET, type RepositoryPage } from '../../core';
   import { KIND_ORDER, pluralOf, type PageKind } from '../kinds';
   import { relist } from '../pages.svelte';

@@ -7,7 +7,7 @@
   // words under their jacks.
   import { driverOf, isHost, LOCAL_DRIVER, SIGNAL_NAMES, stateOf, type DevicePage, type Jack, type Node, type Wire, type WireState } from '../../core';
   import { MediaQuery } from 'svelte/reactivity';
-  import Hairline from '../../ui/Hairline.svelte';
+  import { Hairline } from '@yggi/cell-ui/ui';
   import { attention } from '../attention/attention.svelte';
   import { clocks } from '../clock.svelte';
   import { devices } from '../devices.svelte';

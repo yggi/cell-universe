@@ -107,7 +107,7 @@
 
 <style>
   .face {
-    --unit: var(--wm-panel-unit, 52px);
+    --unit: var(--cell-ui-unit, 52px);
     display: grid;
     gap: 0.55rem 0.4rem;
     align-items: stretch;
@@ -119,14 +119,13 @@
     color: var(--ink);
     border: 1px solid color-mix(in oklab, var(--tint) 35%, var(--edge));
     overflow-x: auto;
-    /* webmidi's panels on the device's face */
-    --wm-panel: var(--face);
-    --wm-panel-2: color-mix(in oklab, var(--face) 85%, var(--ink));
-    --wm-surface: var(--face);
-    --wm-text: var(--ink);
-    --wm-muted: color-mix(in oklab, var(--ink) 65%, var(--face));
-    --wm-faint: color-mix(in oklab, var(--ink) 45%, var(--face));
-    --wm-line: var(--edge);
+    /* the panels (webmidi's, drawn by cell-ui) on the device's face */
+    --cell-ui-panel: var(--face);
+    --cell-ui-raise: color-mix(in oklab, var(--face) 85%, var(--ink));
+    --cell-ui-text: var(--ink);
+    --cell-ui-soft: color-mix(in oklab, var(--ink) 65%, var(--face));
+    --cell-ui-faint: color-mix(in oklab, var(--ink) 45%, var(--face));
+    --cell-ui-line: var(--edge);
   }
   .area {
     min-width: 0;

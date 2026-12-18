@@ -3,8 +3,8 @@
   // mix heard as it stands, kept on the page as the bundle's `mix` with an Undo, and bounced into a stereo recording of
   // its own, 32-bit float. Each track sounds through its own recipe, so a track is trimmed or shaped on its own page.
   import { untrack } from 'svelte';
-  import Slider from '../ui/Slider.svelte';
-  import { dbSaid } from '../ui/levels';
+  import { Slider } from '@yggi/cell-ui/ui';
+  import { dbSaid } from '@yggi/cell-ui/dsp';
   import { mixOf, type BundlePage, type Mix, type MixTrack } from '../core';
   import { stop } from './audio';
   import Icon from './Icon.svelte';

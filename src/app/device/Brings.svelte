@@ -5,7 +5,7 @@
   import { hrefOf, viewOf } from '../route.svelte';
   import { session } from '../session.svelte';
   import { bring, bringAll } from '../templates.svelte';
-  import Fold from '../../ui/Fold.svelte';
+  import { Fold } from '@yggi/cell-ui/ui';
 
   let { title, sub, pages }: { title: string; sub?: string; pages: readonly BroughtPage[] } = $props();
   const here = $derived((void session.library, pages.filter((p) => session.library?.pages.has(p.name))));

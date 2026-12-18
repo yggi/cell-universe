@@ -9,11 +9,7 @@
   import { HOST_APIS, HOST_WORDS, LOCAL_DRIVER, LOCAL_LAYERS, outputRouting, rolesOf, ROLE_WORDS, toolsOf, unmet, type Host } from '../../src/core';
   import DeviceIcon from '../../src/app/item/DeviceIcon.svelte';
   import Icon from '../../src/app/Icon.svelte';
-  import Dot from '../../src/ui/Dot.svelte';
-  import Meter from '../../src/ui/Meter.svelte';
-  import Segmented from '../../src/ui/Segmented.svelte';
-  import TabList from '../../src/ui/TabList.svelte';
-  import Table from '../../src/ui/Table.svelte';
+  import { Dot, Meter, Segmented, TabList, Table } from '@yggi/cell-ui/ui';
   import Head from './Head.svelte';
 
   type View = 'overview' | 'keys' | 'run' | 'record' | 'audio' | 'device';
@@ -383,9 +379,6 @@
   }
   .chips .on {
     outline: 2px solid var(--accent, currentColor);
-  }
-  .keys {
-    --wm-keys-height: 6rem;
   }
   .ring {
     height: 6rem;

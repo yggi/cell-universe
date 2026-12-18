@@ -9,9 +9,7 @@
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
   import { session } from '../session.svelte';
-  import Dot from '../../ui/Dot.svelte';
-  import NumberField from '../../ui/NumberField.svelte';
-  import PlayButton from '../../ui/PlayButton.svelte';
+  import { Dot, NumberField, PlayButton } from '@yggi/cell-ui/ui';
 
   const titleOf = (name: string) => session.library?.pages.get(name)?.title ?? name.split('/').pop() ?? name;
   const chosen = $derived(clocks.chosen);

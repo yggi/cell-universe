@@ -142,7 +142,7 @@ try {
     const f4 = at(await box('F4'));
     const cdp = await page.context().newCDPSession(page);
     const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, i) => ({ ...p, id: p.id ?? i })) });
-    const pressed = () => keys.locator('button.key[aria-pressed="true"]').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
+    const pressed = () => keys.locator('button[data-note][aria-pressed="true"]').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
     await touch('touchStart', [{ ...c4, id: 1 }]);
     await touch('touchStart', [
       { ...c4, id: 1 },
@@ -162,10 +162,20 @@ try {
     await touch('touchEnd', []);
     await page.waitForTimeout(100);
     expect((await pressed()).length === 0, 'every key let go');
-    const hue = await keys.getByRole('button', { name: 'C4', exact: true }).evaluate((b) => getComputedStyle(b).getPropertyValue('--hue').trim());
-    expect(hue === '0', `C4 lit in C's hue: ${hue}`);
+    // coloured by pitch class, the hub's pitch-colour v1 (cell-ui decision 011): C4 in C5's hue (its register its lightness), not E4's
+    const swatch = (name) => keys.getByRole('button', { name, exact: true }).evaluate((b) => getComputedStyle(b).getPropertyValue('--swatch').trim());
+    const [sc4, se4] = [await swatch('C4'), await swatch('E4')];
     await page.locator('#side-pane').getByRole('button', { name: 'Octave up' }).click();
     expect(await keys.getByRole('button', { name: 'C5', exact: true }).count(), 'an octave up reaches C5');
+    const sc5 = await swatch('C5');
+    const hueOf = (hex) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const max = Math.max(r, g, b);
+      const d = max - Math.min(r, g, b);
+      const h = !d ? 0 : max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return Math.round((h * 60 + 360) % 360);
+    };
+    expect(hueOf(sc4) === hueOf(sc5) && hueOf(sc4) !== hueOf(se4), `C4 in C5's hue (${sc4}, ${sc5}), not E4's (${se4})`);
   }
 
   step('its Use in two views, Remote and Setup (decision 181): its voices played there, not over its overview, a synth’s patch and eight macros sent as turned, the view kept');
@@ -215,7 +225,7 @@ try {
       .or(play.getByRole('button', { name: 'Drums', exact: true }))
       .first()
       .click();
-    const pads = play.locator('.pads');
+    const pads = play.locator('.cell-ui-pads');
     await pads.waitFor({ timeout: 5000 });
     const all = pads.locator('button.pad');
     expect((await all.count()) === 4, `its 4 drums a pad each: ${await all.count()}`);

@@ -26,7 +26,7 @@ import { fileOf } from './page-file';
 import { editPage } from './pages.svelte';
 import { route } from './route.svelte';
 import { now, session } from './session.svelte';
-import { dbOf } from '../ui/levels';
+import { dbOf } from '@yggi/cell-ui/dsp';
 
 const taken = (files: readonly LibraryFile[]) => (name: string) => !!session.library?.pages.has(name) || files.some((f) => f.path === `${name}.md`);
 

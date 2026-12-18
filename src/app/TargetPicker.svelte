@@ -4,7 +4,7 @@
   // by what they play (their tags: bass, pad, drums), those that fit the part first; what the one chosen is in a line,
   // and, for one the app renders or synthesises, the output it is heard through, chosen here as a device's "Play
   // through it" chooses it (decision 046).
-  import Chooser, { type ChooserItem } from '../ui/Chooser.svelte';
+  import { Chooser, type ChooserItem } from '@yggi/cell-ui/ui';
   import OutputPicker from './OutputPicker.svelte';
   import type { AuditionTarget } from './targets.svelte';
 
@@ -53,7 +53,7 @@
     {suggested}
     suggestedLabel="Fits this part"
     search="Search instruments and voices"
-    onchoose={(id) => {
+    onchange={(id) => {
       const t = targets.find((x) => x.id === id);
       if (t) onchoose(t);
     }}

@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { typing } from './ui/typing';
+  import { typing, Spinner, Hairline, Splitter, type PaletteCommand as Command, DialogHost as Dialogs, Toaster } from '@yggi/cell-ui/ui';
   import { untrack } from 'svelte';
   import Icon from './app/Icon.svelte';
-  import Spinner from './ui/Spinner.svelte';
-  import Hairline from './ui/Hairline.svelte';
   import { playback } from './app/playback.svelte';
   // The shell (decision 017): a bar across the top, then three panes: the library's tree, the open view, and the side
   // pane, its tabs the bar's icons (decision 076). A pane the screen has no room for is a drawer, opened from the bar.
@@ -19,7 +17,6 @@
   import { contextFixed, contextWidth, treeFixed, treeWidth } from './app/layout.svelte';
   import Playback from './app/Playback.svelte';
   import Crumbs from './app/Crumbs.svelte';
-  import Splitter from './ui/Splitter.svelte';
   import { alarm, errorText } from './app/alarms';
   import PageView from './app/PageView.svelte';
   import { route } from './app/route.svelte';
@@ -31,16 +28,13 @@
   import './app/theme.svelte';
   import Tree from './app/Tree.svelte';
   import LibraryPalette from './app/LibraryPalette.svelte';
-  import type { Command } from './ui/Palette.svelte';
   import { actionsAnywhere, actionsHere, screenOf, type Subject } from './app/contrib';
   import { selection } from './app/selection.svelte';
   import { here } from './app/here.svelte';
-  import Dialogs from './ui/Dialogs.svelte';
   import PagePick from './app/PagePick.svelte';
   import SamplesPick from './app/SamplesPick.svelte';
   import type { SamplesOptions } from './app/samples.svelte';
   import { dialogs, type PickOptions } from './app/dialogs.svelte';
-  import Toaster from './ui/Toaster.svelte';
   import { notices } from './app/notify.svelte';
   import { attention } from './app/attention/attention.svelte';
   import { history } from './app/journal/history.svelte';
