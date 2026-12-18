@@ -914,8 +914,8 @@ try {
   const add = page.getByRole('button', { name: /^Add/ }).first();
   if (await add.isVisible().catch(() => false)) await add.click();
   await page.waitForTimeout(1500);
-  // its audition on its own page (decision 160): a voice chosen, the lead locked to it, a beat under it on a kit of cells'
-  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks`);
+  // its audition on its Use › Setup (decisions 160 and 181): a voice chosen, the lead locked to it, a beat under it on a kit of cells'
+  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/remote/setup`);
   const play = page.locator('section[aria-label="Play it"]');
   await play.waitFor({ timeout: 10000 });
   // its voices by the device (decision 068): the synths, its drums and the MIDI tracks

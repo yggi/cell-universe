@@ -117,12 +117,12 @@ export const tiersProvider: Provider = {
       component: RecordFrom,
       props: page,
     }),
-    // keys played into a voice of its own or a device's (decision 150), where a layer gives the tool: this computer's
+    // keys played into a voice of its own or a device's (decision 150), where a layer gives the tool: this computer's Use › Setup (decision 181)
     block({
       id: 'keys',
       tool: 'keys',
       side: 'do',
-      do: { group: 'control', label: 'Keys', icon: 'instrument', roles: ['control'] },
+      do: { group: 'control', label: 'Setup', icon: 'instrument', roles: ['control'] },
       on: 'page',
       order: 45,
       when: (s) => isDevice(s.page) && hasTool(s.page, 'keys'),

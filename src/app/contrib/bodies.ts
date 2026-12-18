@@ -17,7 +17,7 @@ import PdfView from '../PdfView.svelte';
 import MixerView from '../MixerView.svelte';
 import DevicePanel from '../DevicePanel.svelte';
 import { devices } from '../devices.svelte';
-import RemoteControl from '../drivers/RemoteControl.svelte';
+import UseViews from '../device/UseViews.svelte';
 import LightScreen from '../drivers/microcell/LightScreen.svelte';
 import { opened } from '../opened.svelte';
 import ScoreView from '../ScoreView.svelte';
@@ -135,7 +135,8 @@ export const bodies: Provider = {
       tool: 'remote',
       on: 'page',
       order: 30,
-      component: RemoteControl,
+      // in two views, Remote and, where it is an instrument, Setup (decision 181)
+      component: UseViews,
       props: (s) => {
         const d = s.page.kind === 'device' ? driverOf(s.page.driver) : undefined;
         // a microcell device's light mirrored on its face's screen (decision 164)
