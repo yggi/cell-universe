@@ -107,7 +107,7 @@
     {:else}What a device plays into this computer is passed on as the patch crosses it, notes and controls only.{/if}
   </p>
   {#if running.length}<p class="soft small" data-chains={running.length}>
-      Into cells: {running.map((c) => chainWords(c, titleOf)).join('; ')}.
+      Through processors: {running.map((c) => chainWords(c, titleOf)).join('; ')}.
       {#if hands.page && running.some((c) => c.to === hands.page) && hands.waited !== null}<span data-chain-waited={hands.waited}>
           A note heard {Math.round(hands.waited * 1000)} ms after it was played.
         </span>{/if}

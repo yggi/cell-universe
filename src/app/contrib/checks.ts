@@ -22,7 +22,7 @@ import {
   type DevicePage,
   type SetupClock,
 } from '../../core';
-import { chains, chainsIn, titleOf } from '../chains.svelte';
+import { chains, chainsIn, endKind, titleOf } from '../chains.svelte';
 import { checks, scopeKey } from '../checks.svelte';
 import ClockDetail from '../checks/ClockDetail.svelte';
 import DeviceDetail from '../checks/DeviceDetail.svelte';
@@ -404,7 +404,11 @@ const profileCheck = (c: (typeof PROFILE_CHECKS)[number]): Check => {
 };
 
 // ── sound through a chain: a note played into its head (decision 133)
-const chainTargets = (s: CheckScope): CheckTarget[] => chainsIn(s.setup.patch ?? []).chains.map((c) => ({ key: chainWords(c, titleOf), label: chainWords(c, titleOf) }));
+// (into an instrument of cells; a chain into a device plays as a crossing does, decision 183)
+const chainTargets = (s: CheckScope): CheckTarget[] =>
+  chainsIn(s.setup.patch ?? [])
+    .chains.filter((c) => endKind(c.to) === 'instrument')
+    .map((c) => ({ key: chainWords(c, titleOf), label: chainWords(c, titleOf) }));
 const chainOf = (s: CheckScope, t: CheckTarget) => chainsIn(s.setup.patch ?? []).chains.find((c) => chainWords(c, titleOf) === t.key);
 const chainSound: Check = {
   id: 'chain-sound',

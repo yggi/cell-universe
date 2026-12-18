@@ -10,7 +10,7 @@ import type { YamlValue } from '../format/yaml';
 import type { LibraryFile, Sha256 } from '../format/names';
 import { encodeWav16 } from '../wav';
 import { midiFacts, readMidi, writeMidi } from '../midi/smf';
-import { ARPEGGIATOR, STAND_IN, STEP_SEQUENCER, type EventEngine } from '../events/processors';
+import { ARPEGGIATOR, AUTOCHORD, STAND_IN, STEP_SEQUENCER, type EventEngine } from '../events/processors';
 import * as sound from './sound';
 import { SEED_PPQ, SEED_SCORES } from './scores';
 import { writePiece } from '@yggi/cells';
@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 12;
+export const SEED_VERSION = 13;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -145,6 +145,14 @@ export const SEED_PROCESSORS: readonly SeedProcessor[] = [
     engine: STEP_SEQUENCER,
     parameters: { steps: [0, 12, 0, 12, 0, 12, 7, 12], rate: '1/8', octave: -1, gate: 0.6, latch: true },
     about: 'Eighths jumping an octave over the lowest note held, latched so it plays on between chords.',
+  },
+  {
+    slug: 'autochord-c-major',
+    title: 'Autochord, C major',
+    tags: ['autochord'],
+    engine: AUTOCHORD,
+    parameters: { key: 'C', scale: 'major', chord: 'seventh', voicing: 'close' },
+    about: 'Each key a seventh chord of C major built on it, run here note for note: cross the keys into it and it into a synth.',
   },
 ];
 

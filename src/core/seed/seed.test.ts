@@ -172,7 +172,7 @@ describe('the seed', () => {
       if (!isItem(page)) throw new Error(name);
       const engine = eventEngineOf(page.engine)!;
       // (its engine's cells piece, decision 066)
-      const out = runCellsProcessor(bytes, engineCells(engine, page.meta), chords);
+      const out = runCellsProcessor(bytes, engineCells(engine, page.meta)!, chords);
       if ('problem' in out) throw new Error(out.problem);
       expect(out.notes.length, name).toBeGreaterThan(30);
       if (name.endsWith('arpeggiator-up')) expect(out.notes.slice(0, 6).map((n) => n.key)).toEqual([57, 60, 64, 69, 72, 76]);
