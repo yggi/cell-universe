@@ -157,7 +157,11 @@ export const LOCAL_LAYERS: readonly Layer[] = [
   {
     id: 'keys',
     capability: { what: 'Plays its keys into a voice of its own or a device’s', tier: 'read', standing: 'done', via: 'webmidi’s Keys, the play widget (decision 160)' },
-    gives: { tools: [{ id: 'keys', label: 'Keys', group: 'control', icon: 'instrument', roles: ['control'], hint: 'its keys, played into the voice chosen beside them' }] },
+    gives: {
+      tools: [
+        { id: 'keys', label: 'Setup', group: 'control', icon: 'instrument', roles: ['control'], hint: 'its keys played in full, into the voice chosen beside them (decision 181)' },
+      ],
+    },
   },
 ];
 

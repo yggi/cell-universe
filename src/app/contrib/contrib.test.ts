@@ -114,7 +114,7 @@ describe('what the providers offer where', () => {
       'samples',
       // the Circuit engine it holds (decision 167)
       'engines',
-      'play',
+      // (played on its Use › Setup, decision 181, not over its overview)
       'menus',
       'ct-synths',
       'samples-held',

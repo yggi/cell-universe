@@ -22,7 +22,7 @@ import { opened } from '../../opened.svelte';
 import { route } from '../../route.svelte';
 import { now, session } from '../../session.svelte';
 import { keep } from '../../changes.svelte';
-import RemoteControl from '../RemoteControl.svelte';
+import UseViews from '../../device/UseViews.svelte';
 import Screen from './Screen.svelte';
 import { channelsFor, drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
 import PatchPage from './PatchPage.svelte';
@@ -185,7 +185,8 @@ export const circuitTracks: Provider = {
       when: (s) => isCircuit(s.page),
       replaces: 'remote',
       order: 30,
-      component: RemoteControl,
+      // in Remote and Setup, as every remote (decision 181)
+      component: UseViews,
       props: (s) => ({ page: s.page, control: CIRCUIT_TRACKS_CONTROL, Screen }),
     }),
     block({
