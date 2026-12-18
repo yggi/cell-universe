@@ -389,6 +389,25 @@ export interface Lamp {
   readonly beat?: number;
   /** Lower first. */
   readonly order?: number;
+  /** Its icon, chosen by how it stands where that says more (playing, paused) (decision 174). */
+  readonly icon?: IconName;
+  /**
+   * The status grid's section it stands in (decision 174): what things are doing (`use`, decision 139's state), how they
+   * are set up (`edit`), what they are (`manage`), and what the library holds (`library`, the options).
+   */
+  readonly group?: LampGroup;
+  /** What can be done from it, beside going to it: the first its quick action, the rest behind ⋯. */
+  readonly actions?: readonly LampAction[];
+}
+
+export type LampGroup = 'use' | 'edit' | 'manage' | 'library';
+
+/** A thing done from a lamp's tile: a word, an icon, and what it runs or where it goes. */
+export interface LampAction {
+  readonly label: string;
+  readonly icon?: IconName;
+  readonly run?: () => unknown;
+  readonly href?: string;
 }
 
 /**

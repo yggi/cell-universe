@@ -1,6 +1,8 @@
 <script lang="ts">
-  // A ```status block (decision 174): the annunciator and the gauges as one grid (`StatusGrid`), each lamp once: those
-  // its text names after `large` as gauges on top, the rest as lamps. `only` names the lamps shown, none meaning all.
+  // A ```status block (decision 174): the annunciator and the gauges as one grid (`StatusGrid`), each lamp once, a tile
+  // with its icon, its way to go, its quick action and ⋯; in sections by decision 139's tiers (Use: what things are
+  // doing; Edit: how they are set up; Manage: what they are) and the library's heads after them. Those its text names
+  // after `large` draw their reading large; `only` names the lamps shown, none meaning all.
   // Under it, in words, what asks for a look, and the problems with what can be done about each, so what needs
   // attention is in the view for it. Amber pulses until acknowledged; red stays until fixed.
   import StatusGrid from '../../ui/StatusGrid.svelte';
@@ -9,8 +11,17 @@
   import { seenLamps } from '../lamps.svelte';
   import ProblemList from '../ProblemList.svelte';
   import { session } from '../session.svelte';
+  import Icon from '../Icon.svelte';
+  import { isIcon } from '../icons';
 
-  let { text, args, fill = false }: FenceProps = $props();
+  const GROUPS = [
+    { id: 'use', title: 'Use' },
+    { id: 'edit', title: 'Edit' },
+    { id: 'manage', title: 'Manage' },
+    { id: 'library', title: 'Library' },
+  ];
+
+  let { text, fill = false }: FenceProps = $props();
   /** The ids a line of the block's text names after its word: `large clock wires`. */
   const named = (word: string) =>
     text.split('\n').flatMap((l) =>
@@ -30,7 +41,6 @@
   const items = $derived(shown.map((l) => ({ ...l, seen: seenLamps.seen(l) })));
   // the problems lamp's words are the list below it
   const asking = $derived(shown.filter((l) => (l.state === 'look' || l.state === 'warn') && l.id !== 'problems'));
-  const cols = $derived(Math.max(1, Math.min(8, Number(args.cols) || 3)));
 </script>
 
 <section class="status" class:fill aria-label="Status">
@@ -38,7 +48,9 @@
     <h2 class="label">Status</h2>
     {#if seenLamps.waiting(shown)}<button class="ack" onclick={() => seenLamps.acknowledge(shown)}>Acknowledge</button>{/if}
   </div>
-  <StatusGrid {items} {large} {cols} />
+  <StatusGrid {items} {large} groups={GROUPS}>
+    {#snippet glyph(name: string)}{#if isIcon(name)}<Icon {name} size="1em" />{/if}{/snippet}
+  </StatusGrid>
   {#if asking.length}
     <ul class="asking">
       {#each asking as l (l.id)}<li><span class="sq {l.state}"></span>{l.says}</li>{/each}

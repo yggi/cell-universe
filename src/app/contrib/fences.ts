@@ -26,7 +26,7 @@ export const fences: Provider = {
     {
       name: 'home',
       areas: ['setup status'],
-      columns: 'minmax(0, 1fr) clamp(16rem, 38%, 22rem)',
+      columns: 'minmax(0, 1fr) clamp(16rem, 46%, 36rem)',
       rows: 'minmax(0, 1fr)',
       stack: ['status', 'setup'],
       aliases: { mimic: 'setup', annunciator: 'status' },

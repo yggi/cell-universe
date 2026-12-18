@@ -2,19 +2,26 @@
 // is doing, the problems, the notices, where the library is kept, its storage, its format and the app's version. Each
 // is grey while all is well, the hairline while it works or is live, amber to look at and red to warn; the
 // annunciator, the gauges, the bar's system tab and the agent's `status_read` all read these.
-import { FORMAT, said, stateOf } from '../../core';
+import { FORMAT, isSnapshot, said, stateOf } from '../../core';
 import { agent } from '../agent.svelte';
 import { clocks } from '../clock.svelte';
 import { devices } from '../devices.svelte';
 import { seconds, lengthOf } from '../kinds';
 import { notices } from '../notify.svelte';
 import { playback } from '../playback.svelte';
-import { hrefOf } from '../route.svelte';
+import { hrefOf, pageHref, tierHref } from '../route.svelte';
 import { session } from '../session.svelte';
 import { setups } from '../setups.svelte';
 import { sidebar } from '../sidebar.svelte';
 import { update } from '../update.svelte';
-import type { Lamp, Provider } from './types';
+import { isIcon, type IconName } from '../icons';
+import { KIND, KIND_ORDER } from '../kinds';
+import { route, VIEWS } from '../route.svelte';
+import { library as libraryProvider } from './library';
+import type { Lamp, LampAction, Provider } from './types';
+
+/** One of the library's own actions, run by its id. */
+const libraryAction = (id: string) => void (libraryProvider.actions?.find((a) => a.id === id)?.run as (() => unknown) | undefined)?.();
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const GB = 1024 ** 3;
@@ -159,50 +166,96 @@ function kept(): Lamp {
   return { id: 'sync', label: 'Sync', state: 'off', value: 'here', says: 'Kept in this browser alone.', order: 80 };
 }
 
-function library(): Lamp {
-  const lib = session.library;
-  const pages = lib ? [...lib.pages.values()] : [];
-  const audio = pages.reduce((s, p) => s + (p.kind === 'recording' ? (lengthOf(p) ?? 0) : 0), 0);
-  if (lib?.format && lib.format !== FORMAT)
-    return {
-      id: 'library',
-      label: 'Library',
-      state: 'look',
-      value: String(pages.length),
-      unit: 'pages',
-      detail: 'an upgrade waits',
-      says: `The library is in ${lib.format}; ${FORMAT} waits.`,
-      href: hrefOf('overview'),
-      order: 90,
-    };
-  return {
-    id: 'library',
-    label: 'Library',
-    state: lib ? 'normal' : 'off',
-    value: String(pages.length),
-    unit: 'pages',
-    detail: audio ? `${seconds(audio)} of audio` : undefined,
-    says: `${plural(pages.length, 'page')}${audio ? `, ${seconds(audio)} of audio` : ''}.`,
-    href: hrefOf('recordings'),
-    order: 90,
-  };
-}
-
 function storage(): Lamp {
+  // the library's pages and its format with where it is kept (decision 174): what it holds, in how much room
+  const lib = session.library;
+  const pages = lib?.pages.size ?? 0;
+  const old = !!lib?.format && lib.format !== FORMAT;
   const s = session.storage;
-  if (!s?.quota) return { id: 'storage', label: 'Storage', state: 'off', value: '?', says: 'How much this browser keeps is not known.', order: 100 };
+  const held = `${plural(pages, 'page')}${old ? `, ${lib!.format}: an upgrade waits` : ''}`;
+  if (!s?.quota)
+    return {
+      id: 'storage',
+      label: 'Storage',
+      state: old ? 'look' : 'off',
+      value: String(pages),
+      unit: 'pages',
+      detail: held,
+      says: `${held}; how much this browser keeps is not known.`,
+      order: 100,
+    };
   const level = (s.used ?? 0) / s.quota;
   return {
     id: 'storage',
     label: 'Storage',
-    state: level > 0.9 ? 'warn' : level > 0.75 ? 'look' : 'normal',
+    state: level > 0.9 ? 'warn' : level > 0.75 || old ? 'look' : 'normal',
     value: size(s.used ?? 0),
     unit: `of ${size(s.quota)}`,
     level,
-    detail: s.persisted ? 'kept' : 'may be cleared',
-    says: `${size(s.used ?? 0)} of ${size(s.quota)} used in this browser${s.persisted ? '' : ', which may clear it'}.`,
+    detail: `${plural(pages, 'page')} · ${s.persisted ? 'kept' : 'may be cleared'}`,
+    says: `${held}; ${size(s.used ?? 0)} of ${size(s.quota)} used in this browser${s.persisted ? '' : ', which may clear it'}.`,
     order: 100,
   };
+}
+
+/** The setup loaded (decision 096), or what is plugged in now: its devices here of those it needs. */
+function setup(): Lamp {
+  const page = setups.loadedPage();
+  const expected = [...setups.expected()];
+  const here = expected.filter((n) => {
+    const d = session.library?.pages.get(n);
+    return d?.kind === 'device' && devices.online(d as Parameters<typeof devices.online>[0]);
+  }).length;
+  const missing = expected.length - here;
+  const title = page?.title ?? 'Now';
+  return {
+    id: 'setup',
+    label: 'Setup',
+    state: missing ? 'look' : page ? 'normal' : 'off',
+    value: title,
+    detail: expected.length ? `${here} of ${expected.length} devices here` : 'what is plugged in',
+    says: page ? `${title} is loaded${missing ? `; ${plural(missing, 'device')} it needs not here` : ''}.` : 'No setup is loaded: the setup is what is plugged in now.',
+    href: page ? pageHref(page) : hrefOf('setups', 'now'),
+    order: 35,
+  };
+}
+
+/** One tile a head of the library (decision 174): how many pages of its kinds, where its view is. */
+function heads(): Lamp[] {
+  const pages = session.pages;
+  const out: Lamp[] = [];
+  VIEWS.forEach((v, i) => {
+    if (!['Static', 'Transform', 'Hold'].includes(v.group) || v.id === 'devices') return;
+    const kinds = KIND_ORDER.filter((k) => KIND[k].view === v.id);
+    if (!kinds.length) return;
+    const mine = pages.filter((p) => kinds.includes(p.kind) && !isSnapshot(p));
+    const audio = v.id === 'recordings' ? mine.reduce((t, p) => t + (lengthOf(p) ?? 0), 0) : 0;
+    out.push({
+      id: v.id,
+      label: v.label,
+      state: mine.length ? 'normal' : 'off',
+      value: String(mine.length),
+      detail: audio ? seconds(audio) : undefined,
+      says: `${plural(mine.length, KIND[kinds[0]!].code === 'REC' ? 'recording' : 'page')} in ${v.label}${audio ? `, ${seconds(audio)} of audio` : ''}.`,
+      href: hrefOf(v.id),
+      icon: KIND[kinds[0]!].icon,
+      group: 'library',
+      order: 200 + i,
+    });
+  });
+  const tags = new Set(pages.flatMap((p) => p.tags));
+  out.push({
+    id: 'tags',
+    label: 'Tags',
+    state: tags.size ? 'normal' : 'off',
+    value: String(tags.size),
+    says: `${plural(tags.size, 'tag')} on the library's pages.`,
+    href: hrefOf('tags'),
+    icon: 'tag',
+    group: 'library',
+    order: 290,
+  });
+  return out;
 }
 
 function others(): Lamp[] {
@@ -236,7 +289,92 @@ function others(): Lamp[] {
   return out;
 }
 
-const all = (): Lamp[] => [midi(), clock(), playing(), wires(), work(), problems(), told(), kept(), library(), storage(), ...others()];
+/**
+ * What each lamp is on the status grid (decision 174): its icon, chosen by how it stands where that says more, its
+ * section (decision 139's tiers: what things do, how they are set up, what they are), and what can be done from it.
+ */
+function adorned(l: Lamp): Lamp {
+  const go = (label: string, href: string, icon?: IconName): LampAction => ({ label, href, ...(icon ? { icon } : {}) });
+  switch (l.id) {
+    case 'clock':
+      return {
+        ...l,
+        icon: 'clock',
+        group: 'use',
+        actions: clocks.chosen
+          ? [clocks.run ? { label: 'Stop the clock', icon: 'stop', run: () => clocks.halt() } : { label: 'Start the clock', icon: 'play', run: () => clocks.begin('top') }]
+          : [],
+      };
+    case 'play':
+      return { ...l, icon: playback.now ? 'speaker' : 'play', group: 'use', actions: playback.now ? [{ label: 'Stop', icon: 'stop', run: () => playback.stop() }] : [] };
+    case 'work':
+      return { ...l, icon: 'sync', group: 'use' };
+    case 'setup':
+      return {
+        ...l,
+        icon: 'setup',
+        group: 'edit',
+        actions: [
+          go('Its routes', setups.loadedPage() ? tierHref(setups.loadedPage()!, 'routes') : hrefOf('setups', 'now', 'routes'), 'plug'),
+          go('Every setup', hrefOf('setups'), 'list'),
+          go('Checks', hrefOf('checks'), 'flag'),
+        ],
+      };
+    case 'wires':
+      return { ...l, icon: 'plug', group: 'edit', actions: [go('Checks', hrefOf('checks'), 'flag'), go('Soundcheck', hrefOf('soundcheck'), 'gain')] };
+    case 'midi':
+      return { ...l, icon: 'midi', group: 'manage', actions: [go('MIDI log', hrefOf('midi'), 'log'), go('Devices', hrefOf('devices'), 'device')] };
+    case 'problems':
+      return { ...l, icon: 'flag', group: 'manage', actions: session.shownProblems.length ? [{ label: 'Ignore all', icon: 'close', run: () => session.ignoreProblems() }] : [] };
+    case 'notices':
+      return { ...l, icon: 'note', group: 'manage', actions: notices.unread ? [{ label: 'Clear', icon: 'close', run: () => notices.clear() }] : [] };
+    case 'sync':
+      return {
+        ...l,
+        icon: 'sync',
+        group: 'manage',
+        actions:
+          session.mirror || session.backend ? [{ label: 'Sync now', icon: 'sync', run: () => libraryAction('sync') }] : [go('Repositories', hrefOf('repositories'), 'repository')],
+      };
+    case 'storage':
+      return {
+        ...l,
+        icon: 'file',
+        group: 'manage',
+        actions: [
+          ...(session.storage && !session.storage.persisted ? [{ label: 'Ask the browser to keep it', icon: 'keep' as const, run: () => session.keep() }] : []),
+          { label: 'Export the library', icon: 'export', run: () => libraryAction('export') },
+        ],
+      };
+    case 'update':
+      return { ...l, icon: 'down', group: 'manage', actions: update.newer ? [{ label: 'Reload', icon: 'undo', run: () => update.reload() }] : [] };
+    case 'agent':
+      return { ...l, icon: 'sparkle', group: 'manage' };
+    case 'recordings':
+      return {
+        ...l,
+        actions: [
+          { label: 'Record', icon: 'record', run: () => route.go('record') },
+          { label: 'Import files', icon: 'import', run: () => route.go('import') },
+        ],
+      };
+    case 'scores':
+      return { ...l, actions: [{ label: 'Import files', icon: 'import', run: () => route.go('import') }] };
+    case 'crates':
+      return { ...l, actions: [{ label: 'New crate', icon: 'plus', run: () => libraryAction('crate') }] };
+    case 'bundles':
+      return { ...l, actions: [{ label: 'New bundle', icon: 'plus', run: () => libraryAction('bundle') }, go('Compose a pack', hrefOf('compose'), 'compose')] };
+    default:
+      return l;
+  }
+}
+
+const all = (): Lamp[] =>
+  [midi(), clock(), playing(), setup(), wires(), work(), problems(), told(), kept(), storage(), ...others(), ...heads()].map((l) => {
+    const a = adorned(l);
+    // an icon a name the app doesn't draw is left off
+    return a.icon && !isIcon(a.icon) ? { ...a, icon: undefined } : a;
+  });
 
 export const status: Provider = {
   id: 'status',
