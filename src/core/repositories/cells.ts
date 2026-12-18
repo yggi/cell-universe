@@ -21,13 +21,10 @@ export const CELLS: Adapter = {
 };
 
 /** The tag of cells whose files this app is built with: they are here with no network. */
-export const CELLS_TAG = 'v0.36.0';
+export const CELLS_TAG = 'v0.37.1';
 
-/**
- * What package.json installs: the tag, or a commit past it. Now yggi/cells#1142's merge, untagged yet: v0.36.0 and the live
- * player's seek, `load(code, at, { from })` (#1140), a performance with a voice of cells heard from a point (decision 143).
- */
-export const CELLS_PIN = '366d5b30a55a9da732d0508744b3ad9cf22b6d01';
+/** What package.json installs: the tag, or a commit past it where a change the app needs is untagged yet. Now the tag itself. */
+export const CELLS_PIN = CELLS_TAG;
 
 /** A cells repository's address, `github:yggi/cells#v0.35.2`, and back. */
 export const cellsAddress = (tag: string): string => `github:yggi/cells#${tag}`;
