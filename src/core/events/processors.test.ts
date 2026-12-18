@@ -28,8 +28,9 @@ describe('an engine is a cells piece written from its parameters (decision 066)'
   });
 
   it('plays on its own over the stand-in, with every parameter at its default', () => {
-    for (const engine of EVENT_ENGINES) {
-      const r = compileSource(engineCells(engine, {}), undefined, { resolve: resolverOf(EMPTY_LAYER) });
+    // (those written in cells: the autochord runs here, decision 183)
+    for (const engine of EVENT_ENGINES.filter((e) => e.piece)) {
+      const r = compileSource(engineCells(engine, {})!, undefined, { resolve: resolverOf(EMPTY_LAYER) });
       expect(
         r.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message),
         engine.id,
@@ -40,12 +41,12 @@ describe('an engine is a cells piece written from its parameters (decision 066)'
   });
 
   it('says its order, octaves, gate, velocity and seed in cells’ words', () => {
-    const arp = (parameters: Record<string, unknown>) => engineCells(ARPEGGIATOR, { parameters: parameters as never }).split('\n');
+    const arp = (parameters: Record<string, unknown>) => engineCells(ARPEGGIATOR, { parameters: parameters as never })!.split('\n');
     expect(arp({ mode: 'updown', rate: '1/8t', octaves: 2, gate: 0.8 })).toContain('&arp over=&in gaps step=8t legato=0.8 updown(2)');
     expect(arp({ mode: 'random', seed: 7 })).toContain('&arp over=&in gaps step=16n legato=0.5 seed=7 pick(1)');
     expect(arp({ velocity: 0 }).at(-1)).toBe('&out map=sample [&arp * &inLevel * &lead]');
     expect(arp({ velocity: 127 }).at(-1)).toBe('&out map=sample [&arp * 1 * &lead]');
-    const seq = engineCells(STEP_SEQUENCER, { parameters: { steps: [0, null, 7], octave: -1, accents: [1], velocity: 90, latch: true } }).split('\n');
+    const seq = engineCells(STEP_SEQUENCER, { parameters: { steps: [0, null, 7], octave: -1, accents: [1], velocity: 90, latch: true } })!.split('\n');
     expect(seq).toContain('&root over=&in hold step=&in 0');
     expect(seq).toContain('&steps step=16n legato=0.5 -12 ~ -5');
     expect(seq).toContain('&accent map=amp step=16n 1 0.502 0.502');
@@ -58,7 +59,8 @@ describe('an engine is a cells piece written from its parameters (decision 066)'
     );
     expect(scores.length).toBeGreaterThan(4);
     const seen: string[] = [];
-    for (const p of SEED_PROCESSORS) {
+    // (those written in cells: the autochord runs here, decision 183)
+    for (const p of SEED_PROCESSORS.filter((x) => x.engine.piece)) {
       if (p.parameters.mode === 'random') continue; // (cells draws its own order from the seed: the same each time, not the engine's)
       const engine = eventEngineOf(p.engine.id)!;
       const values = parametersOf(engine, { parameters: p.parameters });
@@ -66,7 +68,7 @@ describe('an engine is a cells piece written from its parameters (decision 066)'
         const input = readMidi(s.data as Uint8Array);
         if ('problem' in input) throw new Error(input.problem);
         const was = runRetired(input, engine === ARPEGGIATOR ? RETIRED_ARPEGGIATOR : RETIRED_STEP_SEQUENCER, values);
-        const now = runCellsProcessor(s.data as Uint8Array, engineCells(engine, { parameters: p.parameters }), input);
+        const now = runCellsProcessor(s.data as Uint8Array, engineCells(engine, { parameters: p.parameters })!, input);
         if ('problem' in now) throw new Error(`${p.slug}: ${now.problem}`);
         const pair = `${p.slug} × ${s.path.replace(/^scores\/seed\/|\.mid$/g, '')}`;
         if (DIFFERS[pair]) seen.push(pair);

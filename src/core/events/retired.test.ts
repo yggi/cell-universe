@@ -15,7 +15,7 @@ function processEvents(f: MidiFile, engine: EventEngine, values: Record<string, 
   const was = runRetired(f, RETIRED.get(engine)!, values as never);
   // (a random order is drawn otherwise: cells' pick(n) from seed= at each step, the same each time)
   if (values.mode === 'random' || differs) return was;
-  const translated = runCellsProcessor(writeMidi({ ppq: f.ppq, notes: f.notes, end: f.end }), engineCells(engine, { parameters: values as never }), f);
+  const translated = runCellsProcessor(writeMidi({ ppq: f.ppq, notes: f.notes, end: f.end }), engineCells(engine, { parameters: values as never })!, f);
   if ('problem' in translated) throw new Error(translated.problem);
   expect(
     translated.notes.map((n) => `${n.key}@${n.tick}`),

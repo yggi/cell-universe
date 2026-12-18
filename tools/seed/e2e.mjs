@@ -1206,6 +1206,59 @@ try {
       .catch(() => fail.push('the wire tier doesn’t follow the chain'));
     await shot(page, '9-chain');
   }
+
+  step('this computer’s keys through the seed’s autochord into the Circuit Tracks: a chain of processors run here, a key a seventh chord on Synth 1 (decision 183)');
+  {
+    await page.evaluate(async () => {
+      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+      dir = await dir.getDirectoryHandle('setups', { create: true });
+      const w = await (await dir.getFileHandle('chords.md', { create: true })).createWritable();
+      await w.write(
+        [
+          '---',
+          'kind: setup',
+          'title: Chords',
+          'devices:',
+          '  - "[[devices/circuit-tracks]]"',
+          'patch:',
+          '  - from: computer',
+          '    to: "[[processors/seed/autochord-c-major]]"',
+          '    channel: 0',
+          '  - from: "[[processors/seed/autochord-c-major]]"',
+          '    to: "[[devices/circuit-tracks]]"',
+          '---',
+          '',
+        ].join('\n'),
+      );
+      await w.close();
+    });
+    await page.goto(`http://localhost:${port}/#/setups/setups/chords`);
+    await page.reload();
+    await page
+      .getByRole('button', { name: 'Run the app on it' })
+      .first()
+      .click({ timeout: 15000 })
+      .catch(() => fail.push('the chords’ setup offers no run'));
+    await page.evaluate(() => (location.hash = '#/setups/setups/chords/~routes/patch'));
+    const running = page.locator('[data-chains]');
+    await running.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain through the autochord runs'));
+    const words = (await running.textContent().catch(() => '')) ?? '';
+    if (!/keys → Autochord, C major → Circuit Tracks/.test(words)) fail.push(`the autochord's chain reads ${JSON.stringify(words)}`);
+    const midiTab = page.getByRole('button', { name: /^MIDI/ }).first();
+    if ((await midiTab.getAttribute('aria-pressed')) !== 'true') await midiTab.click();
+    const before = await page.evaluate(() => window.__sent.length);
+    const d = page.locator('#side-pane').getByRole('group', { name: "This computer's keys" }).getByRole('button', { name: 'D4', exact: true });
+    await d.click({ force: true });
+    await page.waitForTimeout(300);
+    const sent = await page.evaluate((n) => window.__sent.slice(n), before);
+    const ons = sent.filter((b) => b[0] === 0x90 && b[2] > 0).map((b) => b[1]);
+    const offs = sent.filter((b) => b[0] === 0x80 || (b[0] === 0x90 && b[2] === 0)).map((b) => b[1]);
+    // D in C major, a seventh: D F A C
+    if (JSON.stringify(ons) !== '[62,65,69,72]' || JSON.stringify([...offs].sort()) !== '[62,65,69,72]')
+      fail.push(`D4 through the autochord sent ${JSON.stringify(sent)}, not Dm7 on Synth 1 struck and let go`);
+    else console.log('  (D4 through the autochord: D F A C on Synth 1, struck and let go)');
+    await shot(page, '10-autochord');
+  }
 } finally {
   await browser.close();
   process.kill(-vite.pid);

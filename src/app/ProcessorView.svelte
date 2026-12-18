@@ -128,7 +128,9 @@
       {/if}
     {:else if engine}
       <p class="soft">
-        {engine.label}: {engine.about} It plays as the cells piece its parameters write, in cells' worker; <em>Write it in cells</em> makes that piece a page to change.
+        {engine.label}: {engine.about}
+        {#if engine.piece}It plays as the cells piece its parameters write, in cells' worker; <em>Write it in cells</em> makes that piece a page to change.{:else}It runs here, note
+          for note: over a score as over the keys, and in a setup's chain between them and an instrument or a device.{/if}
       </p>
       <table>
         <tbody>
