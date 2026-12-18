@@ -2,6 +2,7 @@
 export * from './format/names';
 export * from './format/page';
 export * from './format/library';
+export { crossingsOf, partName, type PlayChain, type PlayInstrument, type PlayMix, type PlayPart } from './format/play';
 export type { YamlValue } from './format/yaml';
 export * from './zip';
 export * from './wav';
@@ -43,6 +44,7 @@ export * from './library/scores';
 export * from './midi/smf';
 export * from './midi/parts';
 export * from './perform/duet';
+export * from './perform/accompany';
 export * from './perform/shifts';
 export * from './perform/performance';
 export * from './perform/readiness';

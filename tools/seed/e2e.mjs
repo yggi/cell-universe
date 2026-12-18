@@ -956,6 +956,15 @@ try {
     if (!/Bassline on Circuit Tracks, Drums/.test(heading)) fail.push(`the playback does not name the beat under the bassline: ${heading.slice(0, 200)}`);
     await shot(page, '7-audition-with-drums');
     await track.getByRole('button', { name: 'Stop', exact: true }).click();
+    // played along (#350 step 5): the beat alone heard, the bassline left to a hand, so nothing of it on the wire
+    await backing.getByRole('button', { name: 'Play along' }).click();
+    const along = await page.evaluate(() => window.__sent.length);
+    await track.getByRole('button', { name: 'Auto-play', exact: true }).click();
+    await page.waitForTimeout(1500);
+    const alongSent = await page.evaluate((n) => window.__sent.slice(n), along);
+    if (alongSent.some((b) => (b[0] & 0xf0) === 0x90 && b[2] > 0)) fail.push(`played along: expected the bassline left to a hand, saw ${JSON.stringify(alongSent.slice(0, 6))}`);
+    await track.getByRole('button', { name: 'Stop', exact: true }).click();
+    await backing.getByRole('button', { name: 'Play along' }).click();
     await backing.getByRole('button', { name: 'No accompaniment' }).click();
   }
 

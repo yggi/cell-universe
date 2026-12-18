@@ -234,6 +234,16 @@
               compact
               withOutput={false}
             />
+            <button
+              type="button"
+              class="ghost small"
+              aria-pressed={instrument.playsAlong(page)}
+              title="Play along: the accompaniment alone, the lead shown on the keys for your hands"
+              disabled={!backing.score}
+              onclick={() => instrument.setAlong(page, !instrument.playsAlong(page))}
+            >
+              Play along
+            </button>
             <button type="button" class="ghost small" aria-label="No accompaniment" title="Take the accompaniment off" onclick={() => instrument.accompany(page, undefined)}>
               ×
             </button>
