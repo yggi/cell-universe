@@ -12,6 +12,7 @@ export interface Moment {
   /** Whether the condition began (`began`) or ended (`ended`). */
   readonly how: 'began' | 'ended';
   readonly lamp?: string;
+  readonly role?: Attention['role'];
 }
 
 /** How long a moment is said, in ms: drawn fresh on its tile, its plate and its row. */
@@ -21,7 +22,13 @@ export const QUIET_MS = 1000;
 /** How many moments are kept, the newest first. */
 export const KEPT = 50;
 
-const strip = (a: Attention) => ({ key: a.key, domain: a.domain, ...(a.subject ? { subject: a.subject } : {}), ...(a.lamp ? { lamp: a.lamp } : {}) });
+const strip = (a: Attention) => ({
+  key: a.key,
+  domain: a.domain,
+  ...(a.subject ? { subject: a.subject } : {}),
+  ...(a.lamp ? { lamp: a.lamp } : {}),
+  ...(a.role ? { role: a.role } : {}),
+});
 
 /**
  * The moments between the conditions held before and those held now, at `at`: each begun and each ended that has words

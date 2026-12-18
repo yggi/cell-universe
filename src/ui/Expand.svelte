@@ -2,7 +2,9 @@
   // A picture small on its page and large on a tap (cell-universe decision 079): `peek` drawn small and inert inside
   // one button, `children` beside it as they are, and `large` in a modal sheet while open, near the whole screen, Escape
   // or the backdrop or the close button to put it back. The peek and its neighbours are not drawn while the sheet is
-  // open, so a live picture runs once and a control is in one place.
+  // open, so a live picture runs once and a control is in one place. A `live` picture (a graph, an atlas, a face) is
+  // touched where it is: drawn as it is with the same badge at its corner to open it large (decision 177), the one way
+  // every picture of the app goes full screen.
   import type { Snippet } from 'svelte';
   import Glyph from './Glyph.svelte';
 
@@ -16,6 +18,8 @@
     expand = (l: string) => `Open ${l} large`,
     close = 'Close',
     fill = false,
+    live = false,
+    whole = false,
   }: {
     open?: boolean;
     /** What it is, for its sheet's heading and its buttons' names. */
@@ -32,6 +36,10 @@
     close?: string;
     /** The sheet's body is the large snippet's to lay out, edge to edge and never scrolled: it keeps its own parts in view. */
     fill?: boolean;
+    /** The peek is touched where it is, its badge a button of its own; `large` is then drawn in its place while open. */
+    live?: boolean;
+    /** The sheet is the whole screen, edge to edge: a face played large (decision 134). */
+    whole?: boolean;
   } = $props();
 
   let sheet = $state<HTMLDialogElement>();
@@ -42,15 +50,22 @@
   });
 </script>
 
-<div class="expand">
-  <button type="button" class="peek" aria-label={expand(label)} title={expand(label)} onclick={() => (open = true)}>
-    {#if !open}<span class="inert" inert>{@render peek()}</span>{/if}
-    <span class="badge" aria-hidden="true"><Glyph shape="expand" size="0.9em" /></span>
-  </button>
+<div class="expand" class:live>
+  {#if live}
+    <div class="peek">
+      {#if !open}{@render peek()}{/if}
+      <button type="button" class="badge" aria-label={expand(label)} title={expand(label)} onclick={() => (open = true)}><Glyph shape="expand" size="0.9em" /></button>
+    </div>
+  {:else}
+    <button type="button" class="peek" aria-label={expand(label)} title={expand(label)} onclick={() => (open = true)}>
+      {#if !open}<span class="inert" inert>{@render peek()}</span>{/if}
+      <span class="badge" aria-hidden="true"><Glyph shape="expand" size="0.9em" /></span>
+    </button>
+  {/if}
   {#if !open}{@render children?.()}{/if}
 </div>
 
-<dialog bind:this={sheet} class="sheet" aria-label={label} onclose={() => (open = false)} onclick={(e) => e.target === sheet && (open = false)}>
+<dialog bind:this={sheet} class="sheet" class:whole aria-label={label} onclose={() => (open = false)} onclick={(e) => e.target === sheet && (open = false)}>
   {#if open}
     <header>
       <h3>{label}</h3>
@@ -91,6 +106,38 @@
   .inert {
     display: contents;
   }
+  /* a live picture: touched where it is, only its badge opens it large */
+  .live {
+    height: 100%;
+  }
+  .live > .peek {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+    cursor: auto;
+  }
+  .live > .peek > :global(*:not(.badge)) {
+    flex: 1 1 auto;
+    min-height: 0;
+    pointer-events: auto;
+  }
+  .live .badge {
+    z-index: 2;
+    margin: 0;
+    min-height: 0;
+    border: 1px solid var(--cell-ui-line);
+    cursor: zoom-in;
+  }
+  .live .badge:hover,
+  .live .badge:focus-visible {
+    color: var(--cell-ui-accent);
+    border-color: var(--cell-ui-accent);
+    opacity: 1;
+  }
   .peek:hover,
   .peek:focus-visible {
     border-color: var(--cell-ui-accent);
@@ -122,6 +169,15 @@
     background: var(--cell-ui-panel);
     color: var(--cell-ui-text);
     box-shadow: var(--cell-ui-shadow);
+  }
+  .sheet.whole {
+    width: 100vw;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--cell-ui-panel);
+    overscroll-behavior: contain;
   }
   .sheet[open] {
     display: flex;

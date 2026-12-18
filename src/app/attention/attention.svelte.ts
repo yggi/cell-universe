@@ -55,14 +55,20 @@ class Attentions {
     return this.moments.filter((m) => fresh(m, this.clock));
   }
 
-  /** The newest fresh moment about a subject (a page's name), or lighting a tile. */
-  freshFor(o: { readonly subject?: string; readonly lamp?: string }): Moment | undefined {
-    return this.fresh.find((m) => (o.subject !== undefined && m.subject === o.subject) || (o.lamp !== undefined && m.lamp === o.lamp));
+  /**
+   * The newest fresh moment about a subject (a page's name), or lighting a tile, or of a condition by its key; with
+   * `role` too, only one about that role of the subject's device (decision 177).
+   */
+  freshFor(o: { readonly subject?: string; readonly lamp?: string; readonly key?: string; readonly role?: string }): Moment | undefined {
+    if (o.role !== undefined) return this.fresh.find((m) => m.subject === o.subject && m.role === o.role);
+    return this.fresh.find((m) => (o.subject !== undefined && m.subject === o.subject) || (o.lamp !== undefined && m.lamp === o.lamp) || (o.key !== undefined && m.key === o.key));
   }
 
-  /** The worst lasting condition about a subject, look or warn, with what it says. */
-  lasting(subject: string): Attention | undefined {
-    return this.now.filter((a) => a.subject === subject && (a.tone === 'look' || a.tone === 'warn')).sort((a, b) => WORST[b.tone] - WORST[a.tone])[0];
+  /** The worst lasting condition about a subject, look or warn, with what it says; with `role`, about that role alone. */
+  lasting(subject: string, role?: string): Attention | undefined {
+    return this.now
+      .filter((a) => a.subject === subject && (role === undefined || a.role === role) && (a.tone === 'look' || a.tone === 'warn'))
+      .sort((a, b) => WORST[b.tone] - WORST[a.tone])[0];
   }
 
   /** The moments about a page and what is under it, or all. */

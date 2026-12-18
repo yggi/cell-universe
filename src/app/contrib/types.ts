@@ -423,6 +423,8 @@ export interface Attention {
   readonly ended?: string;
   /** The status grid's tile it lights. */
   readonly lamp?: string;
+  /** The role of its subject's device it is about, whose column it lights on the device's page (decision 177). */
+  readonly role?: Role;
 }
 
 export type LampGroup = 'use' | 'edit' | 'manage' | 'library';

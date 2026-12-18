@@ -41,6 +41,7 @@ function status(): Attention[] {
         began: `${d.title} started sending its clock`,
         ended: `${d.title} stopped sending its clock`,
         lamp: 'clock',
+        role: 'sequencer',
       });
     if (heard?.running)
       out.push({
@@ -52,6 +53,7 @@ function status(): Attention[] {
         began: `${d.title} started (Start)`,
         ended: `${d.title} stopped (Stop)`,
         lamp: 'clock',
+        role: 'sequencer',
       });
   }
   const run = clocks.run;

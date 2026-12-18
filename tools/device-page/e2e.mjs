@@ -1,0 +1,147 @@
+// A device's own page end to end (decision 177), run by hand, not by verify: it needs Chromium and takes about 40 s. A
+// fake Circuit Tracks and a Scarlett hearing it are added, what is plugged in kept as Studio with a route from the
+// Circuit Tracks' outputs to the Scarlett's inputs, and loaded. The Circuit Tracks' page: its graph its jacks
+// a row each, the route on Outputs and its USB cable to this computer, the Scarlett and this computer plates that lead
+// to their pages; its uses a table, Use, Edit and Manage by its roles; its Start and clock a moment over the table, its
+// plate and its Sequencer's head lit; its graph large in the app's one sheet and back by Escape; on a phone's width its
+// graph downwards with nothing scrolling sideways; the home's diagram large by the same badge. SHOTS=<dir> keeps pictures.
+//   node tools/device-page/e2e.mjs            (starts Vite on a free port, and stops it)
+
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fakeDevices, SCARLETT } from '../fakes/devices.mjs';
+import { keepNow } from '../setups/keep-now.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const fail = [];
+const expect = (ok, what) => (ok ? console.log(`ok ${what}`) : fail.push(what));
+const step = (what) => console.log(`… ${what}`);
+const port = 5300 + Math.floor(Math.random() * 500);
+const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
+await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
+const browser = await chromium.launch();
+const shot = async (page, name, clip) => process.env.SHOTS && (await (clip ?? page).screenshot({ path: `${process.env.SHOTS}/${name}.png` }));
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
+  page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+  await page.addInitScript(fakeDevices, [{ driver: 'circuit-tracks' }, SCARLETT]);
+
+  step('the Circuit Tracks and the Scarlett added');
+  await page.goto(`http://localhost:${port}/#/devices`);
+  const fresh = page.locator('article.cell-ui-fold.fresh').filter({ hasText: 'Circuit Tracks' }).first();
+  await fresh.waitFor({ timeout: 30000 });
+  await fresh.getByRole('button', { name: /^Add/ }).click();
+  await page.waitForTimeout(800);
+  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/audio`);
+  await page.getByRole('list', { name: 'Its interfaces' }).getByRole('listitem').filter({ hasText: 'Scarlett 2i2 USB' }).getByRole('button', { name: 'Keep a page' }).click();
+  await page.waitForTimeout(800);
+
+  step('Studio kept, a route from its outputs to the Scarlett, loaded');
+  await keepNow(page, port, 'Studio');
+  await page.evaluate(() => (location.hash = '#/setups/setups/studio/~routes'));
+  await page.locator('form.add select[aria-label="Route from"]').selectOption({ label: 'Circuit Tracks' });
+  await page.locator('form.add select[aria-label="Route to"]').selectOption({ label: 'Scarlett 2i2 USB' });
+  await page.getByRole('button', { name: 'Add a route' }).click();
+  await page.waitForTimeout(800);
+  // loaded: its devices expected, from its row in the tree (decision 096)
+  const studio = page
+    .getByRole('tree', { name: 'The library' })
+    .getByRole('treeitem')
+    .filter({ has: page.getByText('Studio', { exact: true }) })
+    .first();
+  await studio.hover();
+  await studio.getByRole('button', { name: /^Expect its devices/ }).click();
+  await page.waitForTimeout(300);
+
+  step('its page: its graph, its jacks a row each, the route and its USB cable');
+  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks`);
+  const graph = page.getByRole('region', { name: 'Its graph' });
+  const jacks = graph.getByRole('list', { name: 'Its jacks' });
+  await jacks.waitFor({ timeout: 15000 });
+  const rows = await jacks.getByRole('listitem').allInnerTexts();
+  expect(rows.length >= 6, `a row a jack: ${rows.length}`);
+  const outs = rows.find((r) => /^Outputs/.test(r)) ?? '';
+  expect(/AUDIO/i.test(outs), `the route on its outputs: ${outs.replace(/\n/g, ' ')}`);
+  const usb = rows.find((r) => /^USB/.test(r)) ?? '';
+  expect(/USB/.test(usb.slice(3)), `its USB cable on its USB row: ${usb.replace(/\n/g, ' ')}`);
+  expect(/in Studio/.test(await graph.innerText()), 'drawn in the loaded setup, Studio');
+  const runs = await graph.locator('svg g.run').count();
+  expect(runs === 2, `two wires drawn, the route and the cable: ${runs}`);
+  const scarlett = graph.getByRole('link', { name: /Scarlett 2i2 USB/ });
+  expect((await scarlett.getAttribute('href'))?.includes('scarlett-2i2-usb'), 'the Scarlett a plate leading to its page');
+  expect((await graph.getByRole('link', { name: /This computer/ }).count()) === 1, 'this computer a plate at its USB cable');
+
+  step('its uses: a table, Use, Edit and Manage by its roles');
+  const table = page.getByRole('table', { name: 'What is done with it, by role' });
+  const heads = (await table.locator('thead th').allInnerTexts()).map((t) => t.split('\n')[0].trim().toLowerCase());
+  for (const r of ['synthesizer', 'sampler', 'sequencer']) expect(heads.includes(r), `a column for its ${r}: ${heads.join(' | ')}`);
+  const sides = (await table.locator('tbody th').allInnerTexts()).map((t) => t.trim().toLowerCase());
+  expect(sides.join('|') === 'use|edit|manage', `Use, Edit and Manage down its side: ${sides.join(' | ')}`);
+  const synth = heads.indexOf('synthesizer');
+  const useCell = await table.locator('tbody tr').first().locator('td').nth(synth).innerText();
+  expect(/Patches/.test(useCell), `the synthesizer's Use holds Patches: ${useCell.replace(/\n/g, ' ')}`);
+  await shot(page, '1-page');
+
+  step('its Start and clock: a moment over the table, its plate and its Sequencer lit');
+  await page.waitForTimeout(9000); // its coming online no longer fresh
+  await page.evaluate(async () => {
+    window.__fakes.emit('circuit-tracks', [0xfa]);
+    for (let i = 0; i < 48; i++) {
+      window.__fakes.emit('circuit-tracks', [0xf8]);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  });
+  const line = page.getByRole('region', { name: 'Its uses' }).locator('p.moment');
+  await page.waitForFunction(() => /Circuit Tracks (started|stopped)/.test(document.querySelector('[aria-label="Its uses"] p.moment')?.textContent ?? ''), null, {
+    timeout: 10000,
+  });
+  expect(/Circuit Tracks started/.test(await line.innerText()), `the moment said: ${await line.innerText()}`);
+  expect(await graph.locator('.plate.me.moment').count(), 'its plate lit');
+  const lit = await table.locator('thead th.moment').allInnerTexts();
+  expect(
+    lit.some((t) => /sequencer/i.test(t)),
+    `its Sequencer's head lit: ${lit.join(' | ')}`,
+  );
+  await shot(page, '2-moment');
+
+  step('its graph large in the one sheet, back by Escape');
+  await graph.getByRole('button', { name: 'Open Circuit Tracks in the setup large' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Circuit Tracks in the setup' });
+  await sheet.getByRole('list', { name: 'Its jacks' }).waitFor({ timeout: 5000 });
+  const big = await sheet.evaluate((d) => d.getBoundingClientRect().width);
+  expect(big > 1000, `the sheet near the whole screen: ${big}`);
+  expect((await page.locator('ul[aria-label="Its jacks"]').count()) === 1, 'the graph drawn once while large');
+  await shot(page, '3-large');
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'hidden', timeout: 5000 });
+
+  step("on a phone's width: its graph downwards, nothing scrolling sideways");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(600);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+  expect(!wide, 'nothing scrolls sideways');
+  expect((await graph.locator('svg g.run').count()) === 2, 'its wires drawn downwards');
+  await shot(page, '4-phone');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  step("the home's diagram large by the same badge");
+  await page.goto(`http://localhost:${port}/#/overview`);
+  const diagram = page.getByRole('region', { name: 'Setup', exact: true });
+  await diagram.getByRole('button', { name: /^Open .* large$/ }).click();
+  const homeSheet = page.getByRole('dialog', { name: /its diagram$/ });
+  await homeSheet.waitFor({ timeout: 5000 });
+  expect((await homeSheet.locator('.plate').count()) >= 1, 'its plates in the sheet');
+  await page.keyboard.press('Escape');
+  await homeSheet.waitFor({ state: 'hidden', timeout: 5000 });
+} finally {
+  await browser.close();
+  process.kill(-vite.pid);
+}
+if (fail.length) {
+  console.log(`\n${fail.length} failed:\n${fail.join('\n')}`);
+  process.exit(1);
+}
+console.log('\nall passed');

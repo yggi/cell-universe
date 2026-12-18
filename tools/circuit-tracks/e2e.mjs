@@ -137,7 +137,7 @@ try {
     if (tabs.includes('Patch editor')) fail.push('Edit’s tools laid out while Control is open');
     if (await page.getByRole('tablist', { name: 'Its tools' }).count()) fail.push('a second row of tabs under the parts');
     await page.getByRole('button', { name: 'Full screen' }).click();
-    const whole = page.getByRole('dialog', { name: /full screen/ });
+    const whole = page.getByRole('dialog', { name: 'Circuit Tracks', exact: true });
     await whole.waitFor({ timeout: 5000 });
     const fits = await whole.evaluate((d) => {
       const r = d.getBoundingClientRect();

@@ -2,9 +2,11 @@
   // Pages of recordings as an atlas (decision 103), the lens beside a table: each measured recording where its length
   // and its tone put it, its features measured as it is first shown and kept; a sound tapped is heard and chosen (its
   // line below), twice opened; a region ticked joins the app's one selection (decision 036) and its actions. Arranged by
-  // sound, as an album or on a device's pads, the arrangement kept in this browser under `keep`.
+  // sound, as an album or on a device's pads, the arrangement kept in this browser under `keep`. Large on its corner's
+  // badge, as every picture is (decision 177).
   import { ARRANGEMENTS, arrangementOf, isItem, isWav, type LibraryPage } from '../core';
   import Atlas from '../ui/Atlas.svelte';
+  import Expand from '../ui/Expand.svelte';
   import Choice from '../ui/Choice.svelte';
   import { keepText, keptText } from './kept';
   import { sourceOf } from '../web/renditions';
@@ -50,6 +52,8 @@
   const drawn = $derived(pointsOf(pages, arrangement));
   const byName = $derived(new Map(pages.flatMap((p) => (p ? [[p.name, p] as const] : []))));
   let chosen = $state<string | undefined>();
+  /** Open large, in the app's one sheet (decision 177). */
+  let big = $state(false);
   const chosenPage = $derived(chosen ? byName.get(chosen) : undefined);
 
   async function hear(name: string): Promise<void> {
@@ -67,24 +71,31 @@
   }
 </script>
 
+{#snippet atlas()}
+  <Atlas
+    points={drawn.points}
+    label="{label} · {ARRANGEMENTS.find((a) => a.id === picked)?.label ?? ''}"
+    shape={drawn.shape}
+    rules={RULES}
+    {...arrangement.kind === 'sound' ? {} : { words: null }}
+    ticked={(k) => selection.has(k)}
+    {chosen}
+    wave={(k) => waveOf(byName.get(k))}
+    shade={(k) => shadeOf(byName.get(k))}
+    onchoose={hear}
+    onopen={open}
+    {...tickable ? { ontick: tick } : {}}
+    busy={drawn.measuring ? { done: drawn.points.length, of: drawn.points.length + drawn.measuring, what: 'Measuring' } : undefined}
+  />
+{/snippet}
+
 <div class="lens">
   {#if bar}<SelectionBar />{/if}
   <div class="stage">
-    <Atlas
-      points={drawn.points}
-      label="{label} · {ARRANGEMENTS.find((a) => a.id === picked)?.label ?? ''}"
-      shape={drawn.shape}
-      rules={RULES}
-      {...arrangement.kind === 'sound' ? {} : { words: null }}
-      ticked={(k) => selection.has(k)}
-      {chosen}
-      wave={(k) => waveOf(byName.get(k))}
-      shade={(k) => shadeOf(byName.get(k))}
-      onchoose={hear}
-      onopen={open}
-      {...tickable ? { ontick: tick } : {}}
-      busy={drawn.measuring ? { done: drawn.points.length, of: drawn.points.length + drawn.measuring, what: 'Measuring' } : undefined}
-    />
+    <Expand bind:open={big} {label} live fill>
+      {#snippet peek()}{@render atlas()}{/snippet}
+      {#snippet large()}{@render atlas()}{/snippet}
+    </Expand>
   </div>
   <p class="foot">
     {#if chosenPage}<span class="chosen"><ItemPill page={chosenPage} facts={3} /></span>{/if}
