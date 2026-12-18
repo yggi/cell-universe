@@ -8,6 +8,7 @@ import { runCellsProcessor } from '../cells/events';
 import { featuresOf, suggestTags } from '../audio/features';
 import { readCells } from '../cells/cells';
 import { instrumentOf } from '../cells/through';
+import { isPerformancePage } from '../perform/performance';
 import { scorePartsOf } from '../midi/parts';
 import { performanceOf } from '../perform/performance';
 import {
@@ -52,15 +53,15 @@ describe('the seed', () => {
     const kinds = (k: string) => pages.filter((p) => p.kind === k);
     expect(kinds('recording')).toHaveLength(SEED_RECORDINGS.length);
     expect(kinds('score')).toHaveLength(SEED_SCORES.length + SEED_PIECES.length);
-    expect(kinds('processor')).toHaveLength(
-      SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_KEYS_PROCESSORS.length + SEED_AUDIO_PROCESSORS.length + SEED_PIECES.length,
-    );
+    expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_KEYS_PROCESSORS.length + SEED_AUDIO_PROCESSORS.length);
+    // (a piece's performance is a play, decision 184)
+    expect(kinds('play')).toHaveLength(SEED_PIECES.length);
     expect(library.pages.get('processors/seed/tape-echo')?.meta).toMatchObject({ stream: 'audio', engine: 'cells' });
     expect(kinds('instrument')).toHaveLength(SEED_INSTRUMENTS.length);
     // (no crate gathers them: each page's source names what brought it, #272)
     expect(kinds('crate')).toEqual([]);
     // (a performance's source is the score it performs, decision 069: the seed's are of the seed's pieces)
-    const performances = pages.filter((p) => isItem(p) && p.engine === 'perform');
+    const performances = pages.filter((p) => isPerformancePage(p));
     expect(performances.map((p) => p.meta.source)).toEqual(SEED_PIECES.map((x) => `[[scores/seed/pieces/${x.slug}]]`));
     expect(pages.filter((p) => !performances.includes(p)).every((p) => isSeed(p) && String(p.meta.source).startsWith(`${SEED_SOURCE}, brought by `))).toBe(true);
     expect(library.pages.get('recordings/seed/drums/kick')?.meta.source).toBe(`${SEED_SOURCE}, brought by the samples engine`);

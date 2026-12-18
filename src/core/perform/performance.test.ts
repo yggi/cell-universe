@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readEntry } from '../format/library';
 import { writePage } from '../format/page';
-import { intervalName, performanceFrontmatter, performanceOf, plainPerformance, samePerformance } from './performance';
+import { intervalName, performanceFrontmatter, performanceOf, performanceParameters, plainPerformance, samePerformance } from './performance';
 
 describe('a performance (decision 069)', () => {
   const p = {
@@ -15,11 +15,25 @@ describe('a performance (decision 069)', () => {
     loop: true,
   };
 
-  it('is kept as a processor page of engine perform, its source the score, and read back as it was', () => {
+  it('is kept as a play, its source the score, a part on two voices its layers, and read back as it was (decision 184)', () => {
     const text = writePage({ frontmatter: performanceFrontmatter('Band, live', '2026-12-07T12:00:00Z', 'scores/seed/band-a-minor', p), body: '' });
     const read = readEntry('processors/band-live', text);
     if (!('page' in read)) throw new Error('not a page');
-    expect(read.page).toMatchObject({ kind: 'processor', engine: 'perform', stream: 'events', tags: ['performance'], source: { page: 'scores/seed/band-a-minor' } });
+    expect(read.page).toMatchObject({ kind: 'play', tags: ['performance'], source: { page: 'scores/seed/band-a-minor' } });
+    expect(read.page.meta.parts).toEqual([
+      {
+        part: '0:0',
+        chain: {
+          layers: [
+            { instrument: { to: '[[devices/circuit-tracks]]', voice: 'synth1' } },
+            { instrument: { to: '[[instruments/seed/soft-pad]]', transpose: 12, knobs: { cutoff: 0.25, attack: 1 } } },
+          ],
+        },
+      },
+      { part: '0:9', chain: { instrument: { to: '[[devices/ep-133]]', voice: 'ep133:A' } } },
+    ]);
+    // version 7's page reads the same
+    expect(performanceOf({ parameters: performanceParameters(p) })).toEqual(p);
     expect(performanceOf(read.page.meta)).toEqual(p);
     expect(samePerformance(performanceOf(read.page.meta), p)).toBe(true);
   });
@@ -27,7 +41,7 @@ describe('a performance (decision 069)', () => {
   it('names the setup it is performed with, as a link, and passes by one that is no link (decision 129)', () => {
     const q = { ...p, setup: 'setups/studio' };
     const fm = performanceFrontmatter('Band, live', '2026-12-09T12:00:00Z', 'scores/seed/band-a-minor', q);
-    expect((fm.parameters as Record<string, unknown>).setup).toBe('[[setups/studio]]');
+    expect(fm.setup).toBe('[[setups/studio]]');
     expect(performanceOf(fm)).toEqual(q);
     expect(samePerformance(performanceOf(fm), p)).toBe(false);
     expect(performanceOf({ parameters: { setup: 'studio' } }).setup).toBeUndefined();
@@ -36,7 +50,7 @@ describe('a performance (decision 069)', () => {
   it('names a processor a part goes through, as a link, and passes by one that is no link (#272)', () => {
     const q = { ...p, voicings: [{ part: '0:0', to: 'instruments/seed/saw-bass', through: 'processors/seed/arpeggio-in-cells' }] };
     const fm = performanceFrontmatter('Band, arpeggiated', '2026-12-13T12:00:00Z', 'scores/seed/band-a-minor', q);
-    expect(((fm.parameters as Record<string, unknown>).voices as Record<string, unknown>[])[0]!.through).toBe('[[processors/seed/arpeggio-in-cells]]');
+    expect((fm.parts as { chain: { events: string[] } }[])[0]!.chain.events).toEqual(['[[processors/seed/arpeggio-in-cells]]']);
     expect(performanceOf(fm)).toEqual(q);
     expect(samePerformance(performanceOf(fm), { ...q, voicings: [{ part: '0:0', to: 'instruments/seed/saw-bass' }] })).toBe(false);
     expect(performanceOf({ parameters: { voices: [{ part: '0:0', to: 'x', through: 'arp' }] } }).voicings[0]!.through).toBeUndefined();
@@ -89,9 +103,9 @@ describe('a performance (decision 069)', () => {
     const got = performanceOf(meta);
     expect(got.voicings[0]!.chosen).toEqual({ synth2_patch: 6, osc_type: 'saw', named: 12 });
     // written as it was read
-    const written = performanceFrontmatter('A', '2026-12-09', 'scores/a', got).parameters as { voices: { chosen?: unknown }[] };
-    expect(written.voices[0]!.chosen).toEqual({ synth2_patch: 6, osc_type: 'saw', named: 12 });
-    expect(performanceOf({ parameters: written })).toEqual(got);
+    const written = performanceFrontmatter('A', '2026-12-09', 'scores/a', got);
+    expect((written.parts as { chain: { instrument: { chosen?: unknown } } }[])[0]!.chain.instrument.chosen).toEqual({ synth2_patch: 6, osc_type: 'saw', named: 12 });
+    expect(performanceOf(written)).toEqual(got);
   });
 
   it('names a transposition', () => {

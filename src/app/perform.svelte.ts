@@ -20,7 +20,9 @@ import {
   PEAK_BLOCK,
   peaksOfWav,
   samplePages,
-  PERFORM_ENGINE,
+  isPerformancePage,
+  performanceParameters,
+  type LibraryPage,
   PERFORMANCE_TAG,
   type ItemPage,
   type MidiFile,
@@ -107,12 +109,12 @@ export function lastPerformance(page: string, parts: readonly ScorePart[], list:
   return own ?? defaultPerformance(parts, list);
 }
 
-export const keepPerformance = (page: string, p: Performance): void => keepJson(KEY(page), performanceFrontmatter('', '', page, p).parameters);
+export const keepPerformance = (page: string, p: Performance): void => keepJson(KEY(page), performanceParameters(p));
 
 /** The performances kept of a score, by title. */
-export const performancesOf = (score: string): ItemPage[] =>
+export const performancesOf = (score: string): LibraryPage[] =>
   everyPage()
-    .filter((p): p is ItemPage => isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).engine === PERFORM_ENGINE)
+    .filter((p) => isPerformancePage(p))
     .filter((p) => !!p.source && 'page' in p.source && p.source.page === score)
     .sort((a, b) => a.title.localeCompare(b.title));
 
@@ -147,7 +149,7 @@ export async function savePerformance(score: ItemPage, p: Performance, title: st
 }
 
 /** A kept performance changed to this one, its title and its page's prose kept. */
-export async function updatePerformance(page: ItemPage, score: string, p: Performance): Promise<void> {
+export async function updatePerformance(page: LibraryPage, score: string, p: Performance): Promise<void> {
   const added = typeof page.meta.added === 'string' ? page.meta.added : now();
   await session.task('Keeping the performance…', async () => {
     await keep({
@@ -156,7 +158,7 @@ export async function updatePerformance(page: ItemPage, score: string, p: Perfor
         {
           path: `${page.name}.md`,
           data: writePage({
-            frontmatter: { ...(page.meta as Record<string, YamlValue>), ...performanceFrontmatter(page.title, added, score, p), tags: [...page.tags] },
+            frontmatter: { ...withoutVersion7(page.meta as Record<string, YamlValue>), ...performanceFrontmatter(page.title, added, score, p), tags: [...page.tags] },
             body: page.body,
           }),
         },
@@ -164,6 +166,10 @@ export async function updatePerformance(page: ItemPage, score: string, p: Perfor
     });
   });
 }
+
+/** A performance's page's other keys, less what version 7 kept and a play holds otherwise (decision 184). */
+const withoutVersion7 = (meta: Record<string, YamlValue>): Record<string, YamlValue> =>
+  Object.fromEntries(Object.entries(meta).filter(([k]) => !['engine', 'stream', 'parameters'].includes(k)));
 
 export const openPerformance = (name: string): void => route.go('processors', name);
 

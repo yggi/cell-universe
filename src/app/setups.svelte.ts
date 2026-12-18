@@ -167,10 +167,12 @@ class Setups {
    */
   yaml(page: SetupPage, setup: Parameters<typeof setupFrontmatter>[2]): ReturnType<typeof setupFrontmatter> {
     const base = page.base ? this.#setupOf(page.base) : undefined;
-    if (!base) return setupFrontmatter(page.title, '', setup);
+    const kindOf = (n: string) => session.library?.pages.get(n)?.kind;
+    const withParts = { ...setup, ...(setup.patch && !setup.parts ? { parts: page.parts } : {}) };
+    if (!base) return setupFrontmatter(page.title, '', withParts, kindOf);
     const under = foldSetup(base, this.#setupOf).setup;
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-    const thin: Record<string, unknown> = { ...setup };
+    const thin: Record<string, unknown> = { ...withParts };
     for (const k of Object.keys(SETUP_KEYS) as (keyof typeof SETUP_KEYS)[]) {
       const list = setup[k as keyof typeof setup] as readonly unknown[] | undefined;
       if (!list) continue;
@@ -179,7 +181,7 @@ class Setups {
       thin[k] = list.filter((x) => !theirs.has(key(x)) || !same(theirs.get(key(x)), x));
     }
     if (setup.clock && same(setup.clock, under.clock)) delete thin.clock;
-    return setupFrontmatter(page.title, '', thin as Parameters<typeof setupFrontmatter>[2]);
+    return setupFrontmatter(page.title, '', thin as Parameters<typeof setupFrontmatter>[2], kindOf);
   }
 
   /** How a setup stands against what is plugged in now: the current one, every device here, some, or none. */
@@ -222,7 +224,7 @@ class Setups {
     const yaml = this.yaml(page, next);
     const rule = (t: string) => {
       let r: { readonly text: string } | { readonly problem: string } = { text: t };
-      for (const k of ['devices', 'routes', 'places', 'modes', 'loads', 'clock', 'patch'] as const) if ('text' in r) r = withKey(r.text, k, yaml[k]);
+      for (const k of ['devices', 'routes', 'places', 'modes', 'loads', 'clock', 'parts', 'patch'] as const) if ('text' in r) r = withKey(r.text, k, yaml[k]);
       return r;
     };
     const left = page.devices.filter(gone).map((n) => this.title(n));
@@ -258,12 +260,15 @@ class Setups {
 
   /** A setup's patch changed on its page, with an Undo (decision 095). */
   setPatch(page: SetupPage, patch: readonly PatchRoute[]) {
-    const yaml = patch.length ? this.yaml(page, { devices: page.devices, routes: page.routes, patch }).patch : undefined;
+    const yaml = patch.length ? this.yaml(page, { devices: page.devices, routes: page.routes, patch }) : undefined;
     const n = patch.length;
     return editPage(
       'Changing the patch…',
       page,
-      (t) => withKey(t, 'patch', yaml),
+      (t) => {
+        const r = withKey(t, 'parts', yaml?.parts);
+        return 'text' in r ? withKey(r.text, 'patch', yaml?.patch) : r;
+      },
       n ? `${page.title} passes on ${n} crossing${n === 1 ? '' : 's'}.` : `${page.title} passes nothing on.`,
     );
   }
@@ -365,7 +370,11 @@ class Setups {
     const base = `setups/${slug(title, 'setup')}`;
     let name = base;
     for (let i = 2; session.library?.pages.has(name); i++) name = `${base}-${i}`;
-    return { name, file: { path: `${name}.md`, data: writePage({ frontmatter: setupFrontmatter(title, now(), setup), body: 'What is plugged in, and how it is wired.\n' }) } };
+    const kindOf = (n: string) => session.library?.pages.get(n)?.kind;
+    return {
+      name,
+      file: { path: `${name}.md`, data: writePage({ frontmatter: setupFrontmatter(title, now(), setup, kindOf), body: 'What is plugged in, and how it is wired.\n' }) },
+    };
   }
 
   /** A route added to a setup's page, its ends among its devices, with an Undo. */

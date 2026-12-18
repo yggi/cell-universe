@@ -1,6 +1,6 @@
 // The seed and the tools built on it (decision 049): the seed added to the library, an event processor's page run over a
 // score (its result performed as a score is, decision 069), and a kept performance's page performing its score.
-import { cellsProcessorPage, eventEngineOf, isItem, PERFORM_ENGINE } from '../../core';
+import { cellsProcessorPage, eventEngineOf, isItem, isPerformancePage } from '../../core';
 import { keep } from '../changes.svelte';
 import { route } from '../route.svelte';
 import { now, session } from '../session.svelte';
@@ -54,7 +54,7 @@ export const seed: Provider = {
       id: 'performance',
       on: 'page',
       order: 10,
-      when: (s) => isItem(s.page) && s.page.kind === 'processor' && s.page.engine === PERFORM_ENGINE,
+      when: (s) => isPerformancePage(s.page),
       component: PerformancePage,
       props: (s) => ({ page: s.page }),
     }),
