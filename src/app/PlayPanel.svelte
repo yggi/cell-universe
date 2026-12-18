@@ -3,7 +3,6 @@
   // its fixes, and once every line holds, its keys (webmidi's), each note sent where the instrument plays, whatever is
   // held let go as the keys go away; and their auto-play, an audition on this instrument alone, its notes lit on the keys
   // as they sound, the keys widened to reach them. Moved by octaves where played by hand; a voice of drums its pads.
-  import { Keys } from '@yggi/webmidi/ui/panels';
   import { isReady, type LibraryPage } from '../core';
   import { playableOf } from './contrib/index';
   import { instrument } from './instrument.svelte';
@@ -13,6 +12,7 @@
   import Dot from '../ui/Dot.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import PlayButton from '../ui/PlayButton.svelte';
+  import Keyboard from '../ui/Keyboard.svelte';
   import Pads from '../ui/Pads.svelte';
   import Transpose from '../ui/Transpose.svelte';
   import { TRANSPOSE_STEPS, intervalName } from '../core';
@@ -44,14 +44,12 @@
     const k = keys;
     if (!k) return undefined;
     const s = instrument.span(page);
-    const low = k.low + 12 * octave;
-    const high = k.high + 12 * octave;
+    const low = k.low;
+    const high = k.high;
     return { low: Math.min(low, s ? s.low - (s.low % 12) : low), high: Math.max(high, s ? s.high + ((12 - (s.high % 12)) % 12) : high) };
   });
-  /** Octaves its keys are moved by, from where its playable puts them: within MIDI's notes. */
+  /** Octaves its keys are moved by, from where its playable puts them: within MIDI's notes (the keyboard's switcher). */
   let octave = $state(0);
-  const canShift = (by: number) => !!keys && keys.low + 12 * (octave + by) >= 0 && keys.high + 12 * (octave + by) <= 127;
-  const C = (n: number) => `C${Math.floor(n / 12) - 1}`;
   $effect(() => {
     void page.name;
     octave = 0;
@@ -151,17 +149,16 @@
       <Pads pads={keys.pads} label={keys.label} {lit} onstrike={strike} onunstrike={unstrike} />
     {:else if keys && span}
       <div class="keys" title={keys.send ? undefined : 'Its keys show what auto-play sounds; played by hand next (cell-universe#202).'}>
-        <Keys low={span.low} high={span.high} label={keys.label} lit={byHand ? new Set([...lit, ...hands.held]) : lit} onstrike={strike} onunstrike={unstrike} />
+        <Keyboard
+          low={span.low}
+          high={span.high}
+          bind:shift={octave}
+          switcher={!!keys.send}
+          label={keys.label}
+          sounding={byHand ? new Set([...lit, ...hands.held]) : lit}
+          onnote={(e) => (e.on ? strike(e.note, e.velocity) : unstrike(e.note))}
+        />
       </div>
-      {#if keys.send}
-        <div class="octave" role="group" aria-label="Octave">
-          <button type="button" class="small" aria-label="Octave down" disabled={!canShift(-1)} onclick={() => (letGo(), (octave -= 1))}>−</button>
-          <span class="soft small" title="The keys' lowest and highest C">
-            {C(span.low)}–{C(span.high)}{#if octave}<span class="num"> · {octave > 0 ? '+' : '−'}{Math.abs(octave)} oct</span>{/if}
-          </span>
-          <button type="button" class="small" aria-label="Octave up" disabled={!canShift(1)} onclick={() => (letGo(), (octave += 1))}>+</button>
-        </div>
-      {/if}
       {#if byHand && hands.waited !== null}<p class="soft small" data-waited={hands.waited}>
           Played by hand on cells’ live player: a key heard {Math.round(hands.waited * 1000)} ms after it is struck.
         </p>{/if}
@@ -322,16 +319,7 @@
   .soft {
     color: var(--soft);
   }
-  .octave {
-    display: flex;
-    gap: var(--cell-ui-space-3);
-    align-items: center;
-  }
-  .octave button {
-    min-width: 2rem;
-  }
   .keys {
-    --wm-keys-height: 5rem;
     max-width: 40rem;
   }
   .warn {
