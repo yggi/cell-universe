@@ -20,12 +20,13 @@ A score of cells played from its text (decision 154) only when every part was on
   - **This computer's `auditions` layer** brings the MIDI scores.
   - The seed is what this computer brings, and no crate: each page's `source` names the seed's version and what brought it (`cell-universe seed 10, brought by the cells engine`).
 - **Where they are offered**: on this computer's Manage › Device, as a line for each engine (the shared `Fold`), with Add for the missing pages at once and one Undo. The palette's "Add the seed" still adds them all, then opens that Manage. The Brings lines there are the "brought by" view.
-- **The seed's instruments are a default set of ten, named plainly**, here, not in cells:
+- **The seed's instruments are a default set of twelve, named plainly**, here, not in cells:
   - Saw bass, Square lead, Soft pad and FM piano (its own);
   - Sample kit (its recorded drums; it was "Seed kit");
   - Drum kit, Acid bass, Stab and FX, copies of cells' `drumkit`, `acidbass`, `synthstab` and `synthfx` read at the pinned tag;
-  - Sub bass, written here.
-- **The seed keeps three pieces**: Zelluläre Aktivität, the ensemble and Bach's BWV 847. Each part is performed on the default for what its piece's instrument of cells plays (`DEFAULT_FOR`), or by range where it takes none. Cellular Brothers, Hypercell and 42 Wales, and the 23 copies, are no longer in the seed: cells' repository brings them ([decision 040](040-repositories.md)). A kit's drum missing from the kit it is moved to is taken by its General MIDI name (`kick` becomes `bd`, `&hat note=42` becomes `hh`), else lent by cells' kit. `SEED_VERSION` is 10.
+  - Sub bass, written here;
+  - Kalimba and Marimba, struck: resonators of cells (`body=tine`, `body=bar`), which sound in cells' own render since v0.37.1, an exciter a semitone across each range; no knobs, since cells can't yet turn what a resonator is (yggi/cells#1185) (seed 11).
+- **The seed keeps three pieces**: Zelluläre Aktivität, the ensemble and Bach's BWV 847. Each part is performed on the default for what its piece's instrument of cells plays (`DEFAULT_FOR`), or by range where it takes none. Cellular Brothers, Hypercell and 42 Wales, and the 23 copies, are no longer in the seed: cells' repository brings them ([decision 040](040-repositories.md)). A kit's drum missing from the kit it is moved to is taken by its General MIDI name (`kick` becomes `bd`, `&hat note=42` becomes `hh`), else lent by cells' kit. `SEED_VERSION` is 11.
 
 ## Next
 

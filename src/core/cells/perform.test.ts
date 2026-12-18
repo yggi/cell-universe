@@ -2,7 +2,7 @@ import { codeShifts, compileSource, createPlayer, pieceAudio, pieceMidi, writeMi
 import { resolverOf } from '@yggi/cells/library';
 import { describe, expect, it } from 'vitest';
 import { readMidi } from '../midi/smf';
-import { SEED_DEFAULTS, SEED_KIT_MEMBERS, SEED_PITCHED, seedKit } from '../seed/instruments';
+import { SEED_DEFAULTS, SEED_KIT_MEMBERS, SEED_PITCHED, SEED_STRUCK, seedKit } from '../seed/instruments';
 import { SEED_PPQ, SEED_SCORES } from '../seed/scores';
 import { layerOf } from './cells';
 import { knobsOf } from '@yggi/cells/edit';
@@ -16,7 +16,7 @@ const kit = seedKit(
       .replace(/[^0-9a-f]/g, '0')
       .slice(0, 64)}`,
 );
-const all = [...SEED_PITCHED, kit, ...SEED_DEFAULTS];
+const all = [...SEED_PITCHED, kit, ...SEED_DEFAULTS, ...SEED_STRUCK];
 const pageOf = (i: (typeof all)[number]) => writePiece({ frontmatter: { id: i.id, kind: 'instrument', engine: 'cells' }, text: i.text, prose: i.about });
 const filed = layerOf(all.map((i) => ({ name: `instruments/seed/${i.slug}`, text: pageOf(i) })));
 const resolve = resolverOf(filed.layer);
@@ -98,6 +98,56 @@ describe('the rest of the seed’s default instruments (#272)', () => {
     for (const s of SEED_SCORES.filter((x) => x.tags.includes('drums')))
       expect(keysOf(piece([{ ...voiceOf(s.slug, drums.id), members: membersOf(drums.text) }]), 4), s.slug).toEqual(keysIn(s.slug));
   });
+});
+
+/** A render's strongest partial from 50 Hz to 2 kHz, in Hz: 32768 frames from 50 ms in, by FFT, its peak placed between bins by a parabola. */
+function pitchOf(x: Float32Array, rate: number): number {
+  const n = 32768;
+  const re = new Float64Array(n);
+  const im = new Float64Array(n);
+  re.set(x.subarray(Math.round(rate * 0.05), Math.round(rate * 0.05) + n));
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) (([re[i], re[j]] = [re[j]!, re[i]!]), ([im[i], im[j]] = [im[j]!, im[i]!]));
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = (-2 * Math.PI) / len;
+    for (let i = 0; i < n; i += len)
+      for (let k = 0; k < len / 2; k++) {
+        const [c, s] = [Math.cos(a * k), Math.sin(a * k)];
+        const [p, q] = [i + k, i + k + len / 2];
+        const [tr, ti] = [re[q]! * c - im[q]! * s, re[q]! * s + im[q]! * c];
+        ((re[q] = re[p]! - tr), (im[q] = im[p]! - ti), (re[p] = re[p]! + tr), (im[p] = im[p]! + ti));
+      }
+  }
+  const mag = (k: number) => Math.hypot(re[k]!, im[k]!);
+  let best = 0;
+  for (let k = Math.ceil((50 * n) / rate); k < (2000 * n) / rate; k++) if (mag(k) > mag(best)) best = k;
+  const [l, m, r] = [mag(best - 1), mag(best), mag(best + 1)];
+  return ((best + (0.5 * (l - r)) / (l - 2 * m + r)) * rate) / n;
+}
+
+describe('the seed’s struck instruments: resonators of cells', () => {
+  it('have no knobs, and a range where each sounds', () => {
+    for (const i of SEED_STRUCK) {
+      expect(panelOf(i.text, { resolve }), i.slug).toEqual([]);
+      expect(rangeOf(i.text, { resolve }), i.slug).not.toBeNull();
+    }
+  });
+  // (one note at every fourth semitone of each range, 1 s each: seconds on a slow runner, so its own budget)
+  it('sound every fourth key of their range in tune, their strongest partial within 10 cents of it', () => {
+    for (const i of SEED_STRUCK) {
+      const { lo, hi } = rangeOf(i.text, { resolve })!;
+      for (let key = lo; key <= hi; key += 4) {
+        const text = piece([{ notes: [{ key, tick: 0, ticks: SEED_PPQ, velocity: 100, channel: 0, track: 0 }] as never, instrument: i.id, drums: false }]);
+        const r = compiled(text);
+        const f = pitchOf(pieceAudio(r, codeShifts(r), { seconds: 1, sampleRate: 48000 }).mix[0], 48000);
+        expect(Math.abs(1200 * Math.log2(f / (440 * 2 ** ((key - 69) / 12)))), `${i.slug} at ${key}`).toBeLessThan(10);
+      }
+    }
+  }, 60_000);
 });
 
 describe('a performance’s cells voices as one piece (decision 105)', () => {

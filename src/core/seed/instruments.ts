@@ -159,3 +159,36 @@ export const SEED_DEFAULTS: readonly SeedInstrumentPage[] = [
   lifted('stab', 'synthstab', 'Stab', ['keys'], 'chords-stabs'),
   lifted('fx', 'synthfx', 'FX', ['fx'], 'melody-a-minor'),
 ];
+
+/** Exciters from `lo` to `hi` semitones about a resonator's `loop=`, its braid: every key of its range a tine or bar of its own. */
+const exciters = (lo: number, hi: number): string => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).join(' ');
+
+/**
+ * The seed's struck instruments: resonators (cells' `body=`, sounding in cells' own render since v0.37.1), each a set of
+ * exciters one a semitone across its range, a note striking the one at its pitch, all on one board that carries each to
+ * the others. They have no knobs: what a resonator is (`ring=`, `hard=`) is read as the piece is built and can't be
+ * turned, and a filter or a room on it isn't heard (yggi/cells#1185). Each exciter costs the render: 25 to 37 of them
+ * take 10 to 16 % of a core at 48 kHz where they were measured.
+ */
+export const SEED_STRUCK: readonly SeedInstrumentPage[] = [
+  {
+    slug: 'kalimba',
+    id: 'seed_kalimba',
+    title: 'Kalimba',
+    tags: ['keys'],
+    plays: 'melody-a-minor',
+    about:
+      'Steel tines on a wooden box, plucked: a tine a semitone from C4 to C6, each ringing three seconds, the box carrying each to the others, which answer faintly. A resonator of cells (`body=tine`). It sits at C4 and sounds from C4 to C6.',
+    text: lines(`&kalimba from style=${POINT}`, `&kalimba body=tine loop=C4 range=C4..C6 ring=3 hard=.3 board=box coupling=.04 ${exciters(0, 24)}`),
+  },
+  {
+    slug: 'marimba',
+    id: 'seed_marimba',
+    title: 'Marimba',
+    tags: ['keys'],
+    plays: 'arpeggio-broken-chords',
+    about:
+      'Wooden bars struck with soft mallets: a bar a semitone from C3 to C6, each ringing a second and a half over a box. A resonator of cells (`body=bar`). It sits at C4 and sounds from C3 to C6.',
+    text: lines(`&marimba from style=${POINT}`, `&marimba body=bar loop=C4 range=C3..C6 ring=1.5 hard=.2 board=box coupling=.02 ${exciters(-12, 24)}`),
+  },
+];

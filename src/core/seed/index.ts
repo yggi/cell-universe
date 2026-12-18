@@ -15,7 +15,7 @@ import * as sound from './sound';
 import { SEED_PPQ, SEED_SCORES } from './scores';
 import { writePiece } from '@yggi/cells';
 import { performanceFrontmatter } from '../perform/performance';
-import { SEED_DEFAULTS, SEED_PITCHED, seedKit, type SeedInstrumentPage } from './instruments';
+import { SEED_DEFAULTS, SEED_PITCHED, SEED_STRUCK, seedKit, type SeedInstrumentPage } from './instruments';
 import { SEED_PIECES, pieceInstruments, pieceScore, pieceText, pieceTitle, seedPerformance } from './pieces';
 import { pageHash } from '../format/names';
 import type { BroughtPage } from '../devices/driver';
@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 10;
+export const SEED_VERSION = 11;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -205,11 +205,11 @@ export const SEED_KEYS_PROCESSORS: readonly SeedCellsProcessor[] = [
  * cells block is a seed score played through it, as cells imports the score and writes the `from` line; heard as any
  * cells piece is, and offered where a score is auditioned.
  */
-export { SEED_DEFAULTS, SEED_PITCHED, SEED_KIT_MEMBERS, seedKit, type SeedInstrumentPage } from './instruments';
+export { SEED_DEFAULTS, SEED_PITCHED, SEED_STRUCK, SEED_KIT_MEMBERS, seedKit, type SeedInstrumentPage } from './instruments';
 export { DEFAULT_FOR, SEED_PIECES } from './pieces';
 
-/** The seed's instruments of cells, its default set (decision 105, #272): the pitched four, the kit of its drums (named by their hashes), and the rest. */
-export const SEED_INSTRUMENTS: readonly Pick<SeedInstrumentPage, 'slug' | 'id' | 'title' | 'tags'>[] = [...SEED_PITCHED, seedKit(() => ''), ...SEED_DEFAULTS];
+/** The seed's instruments of cells, its default set (decision 105, #272): the pitched four, the kit of its drums (named by their hashes), the rest, and the struck ones. */
+export const SEED_INSTRUMENTS: readonly Pick<SeedInstrumentPage, 'slug' | 'id' | 'title' | 'tags'>[] = [...SEED_PITCHED, seedKit(() => ''), ...SEED_DEFAULTS, ...SEED_STRUCK];
 
 const SEED_TIME = '2026-12-06T00:00:00Z';
 
@@ -315,8 +315,8 @@ export const SEED_PROCESSOR_PAGES: readonly BroughtPage[] = [
   ),
 ];
 
-/** The seed's instruments of cells, its default set (#272): the pitched four, the kit of its drums, and the rest, each named for what it plays. */
-export const SEED_INSTRUMENT_PAGES: readonly BroughtPage[] = [...SEED_PITCHED, seedKit(() => ''), ...SEED_DEFAULTS].map((i) =>
+/** The seed's instruments of cells, its default set (#272): the pitched four, the kit of its drums, the rest, each named for what it plays, and the struck ones. */
+export const SEED_INSTRUMENT_PAGES: readonly BroughtPage[] = [...SEED_PITCHED, seedKit(() => ''), ...SEED_DEFAULTS, ...SEED_STRUCK].map((i) =>
   brought(instrumentPage(i.slug), i.title, i.about, async (sha256) => {
     // (the kit names each drum by its recording's hash)
     const hashes = new Map<string, string>();
