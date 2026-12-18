@@ -66,6 +66,10 @@ export interface Section<T extends SubjectType = SubjectType> {
   readonly text?: readonly string[] | ((s: SubjectOf<T>) => readonly string[]);
   /** Shown for a remote repository's page too (decision 040): it edits nothing. */
   readonly remote?: boolean;
+  /** What it holds in a line, said while it is folded (decision 174). */
+  readonly summary?: (s: SubjectOf<T>) => string | undefined;
+  /** Folded until opened; then as the person left it, in this browser. */
+  readonly folded?: boolean;
 }
 
 /** A page's sides (decision 087): on it, for it, done with it; each a page of its own under the page (decision 091). */

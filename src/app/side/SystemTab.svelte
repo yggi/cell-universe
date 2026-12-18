@@ -14,6 +14,7 @@
   import { theme } from '../theme.svelte';
   import { notify } from '../notify.svelte';
   import ChangeList from '../ChangeList.svelte';
+  import ProblemList from '../ProblemList.svelte';
   import { devices } from '../devices.svelte';
   import { notices } from '../notify.svelte';
   import { perf } from '../perf.svelte';
@@ -32,7 +33,7 @@
     replaced: 'Another tab took the agent’s link',
   };
   const working = $derived(session.tasks.length > 0 || !!devices.reading || !!devices.pull || !!playback.preparing || agent.state !== 'off');
-  const problems = $derived([...session.shownProblems, ...(devices.error ? [devices.error] : [])]);
+  const problems = $derived(session.shownProblems.length + (devices.error ? 1 : 0));
   let heap = $state<number | undefined>(perf.heap());
   $effect(() => {
     const t = setInterval(() => (heap = perf.heap()), 2000);
@@ -116,13 +117,10 @@
   {/if}
 </Section>
 
-{#if problems.length}
+{#if problems || session.ignoredProblems}
   <Section title="Problems">
-    {#snippet actions()}{#if session.shownProblems.length}<button onclick={() => session.dismissProblems()}>Dismiss</button>{/if}{/snippet}
-    <ul class="rows" aria-label="Problems">
-      {#each problems.slice(0, 30) as p, i (i)}<li class="warn"><span class="problem">{p}</span></li>{/each}
-      {#if problems.length > 30}<li class="soft">and {problems.length - 30} more</li>{/if}
-    </ul>
+    {#snippet actions()}{#if session.shownProblems.length}<button onclick={() => session.ignoreProblems()}>Ignore all</button>{/if}{/snippet}
+    <ProblemList />
   </Section>
 {/if}
 
@@ -201,10 +199,6 @@
     align-items: center;
     gap: 0.5rem;
     font-size: 0.85rem;
-  }
-  .problem {
-    overflow-wrap: anywhere;
-    font-size: 0.8rem;
   }
   dl {
     display: grid;

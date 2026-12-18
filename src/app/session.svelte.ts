@@ -24,6 +24,7 @@ import { declaredBackend } from '../web/silverbullet';
 import { browserStore, load, readBytes, writeFiles, type Store } from '../web/store';
 import { dialogs } from './dialogs.svelte';
 import { notify, type Notice } from './notify.svelte';
+import { keepJson, keptJson } from './kept';
 import { perf } from './perf.svelte';
 
 /** The mirror as the app shows it: its folder, whether it may be written without a click, and its last sync. */
@@ -52,6 +53,18 @@ const SETTLE_MS = 1_000;
 /** More deletions at home than this in one sync are shown first: a backend emptied by mistake must not empty the home. */
 const ASK_OVER = 10;
 
+/** A problem shown (decision 174): its words, the key it is ignored by, and the page and line it is on, where it is a page's. */
+export interface Problem {
+  readonly key: string;
+  readonly text: string;
+  readonly page?: string;
+  readonly line?: number;
+}
+
+/** Where the library's ignored problems are kept in this browser. */
+const IGNORED = 'ignored-problems';
+const stringsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
 /** A running task's own words: what it is, how far it got, what it did. */
 export interface TaskWords {
   readonly what: string;
@@ -79,8 +92,6 @@ class Session {
   problems = $state<readonly string[]>([]);
   /** The tasks running, the latest last: each its own words, so one ending never clears another's. */
   #tasks = $state<TaskWords[]>([]);
-  /** The library's own problems as last read, dismissed until it is read again. */
-  #dismissed = $state<Library | null>(null);
   readonly #canMirror = canMirror();
   /** Whether a folder may mirror the library here: a desktop browser, and no backend keeping it. */
   get canMirror(): boolean {
@@ -123,18 +134,41 @@ class Session {
     if (t) t.offer = action;
   }
 
-  /** What the library's pages have wrong, as read. */
-  readonly libraryProblems = $derived(this.library?.problems.map((p) => `${p.page}:${p.line} ${p.message}`) ?? []);
+  /** What the library's pages have wrong, as read: each with its page and line, so it can be opened or set aside. */
+  readonly libraryProblems = $derived<readonly Problem[]>(
+    this.library?.problems.map((p) => ({ key: `${p.page}:${p.line} ${p.message}`, text: `${p.page}:${p.line} ${p.message}`, page: p.page, line: p.line })) ?? [],
+  );
 
-  /** Every problem to show: the latest action's, then the library's unless dismissed since it was read. */
-  get shownProblems(): readonly string[] {
-    return [...this.problems, ...(this.#dismissed === this.library ? [] : this.libraryProblems)];
+  /** The problems ignored, by key: the library's kept in this browser (each until it changes), the actions' for this visit. */
+  #ignored = $state<ReadonlySet<string>>(new Set(stringsOf(keptJson(IGNORED))));
+
+  /** Every problem to show: the latest action's, then the library's, neither ignored. */
+  get shownProblems(): readonly Problem[] {
+    const actions = this.problems.map((text) => ({ key: `action ${text}`, text }));
+    return [...actions, ...this.libraryProblems].filter((p) => !this.#ignored.has(p.key));
   }
 
-  /** The problems shown put away: the action's for good, the library's until it is read again. */
-  dismissProblems(): void {
-    this.problems = [];
-    this.#dismissed = this.library;
+  /** How many of the library's problems are ignored now. */
+  get ignoredProblems(): number {
+    return this.libraryProblems.filter((p) => this.#ignored.has(p.key)).length;
+  }
+
+  /** Problems set aside (decision 174): an action's for good, a page's in this browser until what it says changes. */
+  ignoreProblems(keys: readonly string[] = this.shownProblems.map((p) => p.key)): void {
+    const actions = new Set(keys.filter((k) => k.startsWith('action ')).map((k) => k.slice('action '.length)));
+    if (actions.size) this.problems = this.problems.filter((t) => !actions.has(t));
+    const pages = keys.filter((k) => !k.startsWith('action '));
+    if (!pages.length) return;
+    // only the library's problems as they are now stay ignored: one fixed and broken again is said again
+    const now = new Set(this.libraryProblems.map((p) => p.key));
+    this.#ignored = new Set([...this.#ignored, ...pages].filter((k) => now.has(k)));
+    keepJson(IGNORED, [...this.#ignored]);
+  }
+
+  /** The library's ignored problems shown again. */
+  unignoreProblems(): void {
+    this.#ignored = new Set();
+    keepJson(IGNORED, undefined);
   }
 
   /** A page's text as kept at home. */

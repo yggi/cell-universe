@@ -67,7 +67,10 @@
     min-width: 0;
     white-space: nowrap;
   }
+  /* the reading is never squeezed: its unit gives way first */
   b {
+    flex: none;
+    max-width: 100%;
     overflow: hidden;
     font: 600 1.45rem/1.1 var(--cell-ui-mono);
     font-variant-numeric: tabular-nums;

@@ -1,9 +1,9 @@
 <script lang="ts">
-  // Home (decisions 017 and 089): a control room, the library's own page `views/screens/home.md` drawn whole on one
-  // screen, its blocks in its layout's areas: the setup now as a control room draws its plant, the annunciator, the journal, the gauges. The
+  // Home (decisions 017, 089 and 174): the library's own page `views/screens/home.md` drawn whole on one screen, its
+  // blocks in its layout's areas: the setup now as a control room draws its plant, and the status grid beside it. The
   // page is the person's to change (Edit the home, among the library's actions in its head); where it is gone the home
   // is drawn as it was first written. An old format waits above it to be upgraded.
-  import { FORMAT, LIBRARY_PAGE, homePage, migrateLibrary, readEntry, screenPageName, type LibraryPage } from '../core';
+  import { FORMAT, LIBRARY_PAGE, homePage, isPastHome, migrateLibrary, readEntry, screenPageName, type LibraryPage } from '../core';
   import ActionBar from './ActionBar.svelte';
   import { change } from './changes.svelte';
   import Laid from './Laid.svelte';
@@ -16,7 +16,8 @@
     const read = readEntry(NAME, homePage().data as string);
     return 'page' in read ? read.page : undefined;
   })();
-  const page = $derived<LibraryPage | undefined>(own ?? fallback);
+  // a home still as the app wrote an older one was never the person's: drawn as the home is first written now (decision 174)
+  const page = $derived<LibraryPage | undefined>(own && !isPastHome(own) ? own : fallback);
   const old = $derived(library?.format && library.format !== FORMAT);
 
   const upgrade = () =>
@@ -31,9 +32,9 @@
 
 <div class="home">
   <header>
-    <h1>{library?.name ?? 'Library'}</h1>
+    <h1>Home</h1>
     <span class="where num">
-      {library?.format ?? FORMAT} · {session.store?.label}{session.backend
+      {library?.name ? `${library.name} · ` : ''}{library?.format ?? FORMAT} · {session.store?.label}{session.backend
         ? ` · SilverBullet ${session.backend.space}`
         : session.mirror
           ? ` · mirrored to ${session.mirror.folder.name}`

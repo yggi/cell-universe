@@ -62,8 +62,9 @@ describe('what the providers offer where', () => {
   });
 
   it('shows the sections for a subject, in order', () => {
-    expect(ids(sectionsHere(page('s/kick')))).toEqual(['item', 'put', 'properties']);
-    expect(ids(sectionsHere(page('devices/ct')))).toEqual(['item', 'properties']);
+    expect(ids(sectionsHere(page('s/kick')))).toEqual(['item', 'put', 'properties', 'history']);
+    expect(ids(sectionsHere(page('devices/ct')))).toEqual(['item', 'properties', 'history']);
+    expect(ids(sectionsHere({ type: 'view', view: 'overview' }))).toEqual(['history', 'storage']);
     expect(ids(sectionsHere({ type: 'view', view: 'recordings' }))).toEqual(['about-kind']);
     expect(ids(sectionsHere({ type: 'view', view: 'devices' }))).toEqual(['midi', 'audio-output', 'drivers']);
     expect(ids(sectionsHere({ type: 'view', view: 'record' }))).toContain('audio-output');
