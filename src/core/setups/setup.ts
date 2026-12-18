@@ -5,7 +5,8 @@
  * is plugged in and what was checked come in, states and sentences go out.
  */
 
-import { COMPUTER, isHost, hostWords, linkTo, type DevicePage, type Route, type SetupPage, type Signal } from '../format/library';
+import { COMPUTER, isHost, hostWords, linkTo, type DevicePage, type PatchRoute, type Route, type SetupPage, type Signal } from '../format/library';
+import { crossingsOf, mixYaml, partsOfCrossings, partYaml, type PlayPart } from '../format/play';
 import { speaksMidi } from '../devices/audio';
 import type { Driver } from '../devices/driver';
 import { anchorFor, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Anchor, type Jack } from '../devices/jacks';
@@ -347,12 +348,40 @@ export function narrow(
   };
 }
 
-/** A setup's page, written from its devices and routes (decision 048). */
+/**
+ * A setup's patch as its live parts (version 8, decision 184): a part it had whose crossings all still stand kept as
+ * written (its layers, its audio, its chain's page, its name), the rest followed from each device or this computer through
+ * the processors it reaches (`kindOf` says which pages are processors and devices); crossings no source reaches stay
+ * in `patch`, which version 8 passes by.
+ */
+export function partsOfPatch(
+  patch: readonly PatchRoute[],
+  before: readonly PlayPart[] = [],
+  kindOf: (page: string) => string | undefined = () => undefined,
+): { readonly parts: PlayPart[]; readonly stranded: PatchRoute[] } {
+  const key = (r: PatchRoute) => `${r.from}\u0000${r.to}\u0000${JSON.stringify(r.channel)}`;
+  const have = new Set(patch.map(key));
+  const kept = before.filter((p) => {
+    const made = crossingsOf([p]);
+    return made.length > 0 && made.every((r) => have.has(key(r)));
+  });
+  const used = new Set(crossingsOf(kept).map(key));
+  const rest = patch.filter((r) => !used.has(key(r)));
+  // a page that passes notes on is a processor where the library can't say (a crossing leaves it)
+  const isProcessor = (n: string) => (kindOf(n) !== undefined ? kindOf(n) === 'processor' : !isHost(n) && patch.some((r) => r.from === n) && patch.some((r) => r.to === n));
+  const isDevice = (n: string) => isHost(n) || (kindOf(n) !== undefined ? kindOf(n) === 'device' : !patch.some((r) => r.from === n));
+  const { parts, stranded } = partsOfCrossings(rest, isProcessor, isDevice);
+  return { parts: [...kept, ...parts], stranded };
+}
+
+/** A setup's page, written from its devices and routes (decision 048); its patch as its live parts (decision 184). */
 export function setupFrontmatter(
   title: string,
   added: string,
-  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'controls' | 'base' | 'absent' | 'ranges'>,
+  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'parts' | 'mix' | 'controls' | 'base' | 'absent' | 'ranges'>,
+  kindOf?: (page: string) => string | undefined,
 ): { [key: string]: YamlValue } {
+  const played = setup.patch?.length ? partsOfPatch(setup.patch, setup.parts, kindOf) : { parts: [], stranded: [] };
   const end = (n: string) => (isHost(n) ? COMPUTER : linkTo(n));
   return {
     kind: 'setup',
@@ -383,9 +412,11 @@ export function setupFrontmatter(
     ...(setup.clock
       ? { clock: { leader: end(setup.clock.leader), followers: setup.clock.followers.map(end), ...(setup.clock.tempo !== undefined ? { tempo: setup.clock.tempo } : {}) } }
       : {}),
-    ...(setup.patch?.length
-      ? { patch: setup.patch.map((r) => ({ from: end(r.from), to: linkTo(r.to), channel: typeof r.channel === 'number' ? r.channel : [...r.channel] })) }
+    ...(played.parts.length ? { parts: played.parts.map(partYaml) } : {}),
+    ...(played.stranded.length
+      ? { patch: played.stranded.map((r) => ({ from: end(r.from), to: linkTo(r.to), channel: typeof r.channel === 'number' ? r.channel : [...r.channel] })) }
       : {}),
+    ...(setup.mix && (setup.mix.strips.length || setup.mix.main.length) ? { mix: mixYaml(setup.mix) } : {}),
     ...(setup.controls?.length
       ? {
           controls: setup.controls.map((c) => ({

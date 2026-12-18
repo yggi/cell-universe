@@ -6,17 +6,18 @@
 import { pageLines, readPage, writePage, type Frontmatter, type Problem } from './page';
 import { writeYaml, type YamlValue } from './yaml';
 import { folderOf } from './names';
+import { crossingsOf, mixOf, partsOf, partsOfCrossings, partYaml, playOfV7, type PlayMix, type PlayPart } from './play';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/7';
+export const FORMAT = 'cell-universe/8';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
  * recipe's effect (decision 075), version 6 version 5 with a recipe's curves and gain envelope and a bundle's mix
- * (decision 084), version 7 version 6 with a recipe's channels and their pan (decision 088); `migrateLibrary` writes any
- * as version 7.
+ * (decision 084), version 7 version 6 with a recipe's channels and their pan (decision 088), version 8 version 7 with
+ * plays, chains and a setup's parts and mix (decision 184); `migrateLibrary` writes any as version 8.
  */
-export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', 'cell-universe/4', 'cell-universe/5', 'cell-universe/6', FORMAT] as const;
+export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', 'cell-universe/4', 'cell-universe/5', 'cell-universe/6', 'cell-universe/7', FORMAT] as const;
 /** Whether a library's format is `at` or later. */
 export const formatAtLeast = (format: FormatVersion, at: FormatVersion): boolean => FORMATS.indexOf(format) >= FORMATS.indexOf(at);
 export type FormatVersion = (typeof FORMATS)[number];
@@ -34,9 +35,9 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
 
 /**
  * The kinds a page's `kind` may name: the items', the two that hold others (a bundle, a crate), a device, a repository
- * (version 3) and a setup (version 4).
+ * (version 3), a setup (version 4), and a chain and a play (version 8, decision 184).
  */
-export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository', 'setup'] as const;
+export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository', 'setup', 'chain', 'play'] as const;
 
 /**
  * A device's roles (decision 102): what it does with audio, events and light, several at once. A device page's `roles`
@@ -381,8 +382,15 @@ export interface SetupPage extends Common {
   readonly clock?: SetupClock;
   /** What each device loads when the setup is applied (decision 074): a reader that doesn't know the key passes it by. */
   readonly loads?: readonly Load[];
-  /** Where this computer passes what each device plays (decision 095): a reader that doesn't know the key passes it by. */
+  /**
+   * Where this computer passes what each device plays (decision 095): version 7's `patch`, or version 8's `parts` as
+   * the crossings they make (`crossingsOf`).
+   */
   readonly patch?: readonly PatchRoute[];
+  /** Its live parts as written (version 8, decision 184): each a device's or this computer's keys, and its chain. */
+  readonly parts?: readonly PlayPart[];
+  /** Its mix (version 8, decision 184): its parts' strips and the main chain. */
+  readonly mix?: PlayMix;
   /** A controller's controls bound to instruments' knobs (decision 129): a reader that doesn't know the key passes it by. */
   readonly controls?: readonly SetupControl[];
   /** The setup it is a layer on (decision 168): everything that one says, then this page's own over it. */
@@ -532,7 +540,19 @@ export interface ProsePage extends Common {
   readonly kind: 'prose';
 }
 
-export type LibraryPage = ItemPage | DevicePage | RepositoryPage | SetupPage | BundlePage | CratePage | ProsePage;
+export type LibraryPage = ItemPage | DevicePage | RepositoryPage | SetupPage | BundlePage | CratePage | ChainPage | PlayPage | ProsePage;
+
+/** A chain kept as a page (decision 184): events, an instrument or layers, audio; read whole by `chainOf` from its `meta`. */
+export interface ChainPage extends Common {
+  readonly kind: 'chain';
+}
+
+/** A play (decision 184): parts, their chains and a mix, run by `perform`; read whole by `performanceOf` from its `meta`. */
+export interface PlayPage extends Common {
+  readonly kind: 'play';
+  /** The setup it is played with, where it names one (decision 129). */
+  readonly setup?: string;
+}
 
 export const isItem = (page: LibraryPage | undefined): page is ItemPage => !!page && (ITEM_KINDS as readonly string[]).includes(page.kind);
 
@@ -760,7 +780,13 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     // whose clock it runs on: the person's choice, so a clock that can't be read is passed by, as a mode is
     const clock = setupClockOf(fm.clock, linkedPage);
     // where this computer passes what is played: a crossing that can't be read is passed by, as a mode is
-    const patch = setupPatchOf(fm.patch, linkedPage);
+    // version 8 keeps them as its live parts (decision 184), each a chain, a chain kept as a page followed by `readLibrary`;
+    // version 7's crossings still read beside them, and version 7 reads version 8's, as the app writes 8 before an upgrade
+    const seven = formatAtLeast(format, 'cell-universe/7');
+    const parts = seven ? partsOf(fm.parts, linkedPage) : [];
+    const mix = seven ? mixOf(fm.mix, linkedPage) : undefined;
+    const made = crossingsOf(parts);
+    const patch = [...made, ...setupPatchOf(fm.patch, linkedPage).filter((r) => !made.some((x) => x.from === r.from && x.to === r.to))];
     // which controls turn which knobs: the person's, so a control that can't be read is passed by, as a mode is
     const controls = setupControlsOf(fm.controls, linkedPage);
     // its layer, its absences and its ranges (decision 168): the person's, each passed by where it can't be read
@@ -777,11 +803,19 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       ...(loads.length ? { loads } : {}),
       ...(clock ? { clock } : {}),
       ...(patch.length ? { patch } : {}),
+      ...(parts.length ? { parts } : {}),
+      ...(mix ? { mix } : {}),
       ...(controls.length ? { controls } : {}),
       ...(base !== undefined ? { base } : {}),
       ...(absent.length ? { absent } : {}),
       ...(ranges.length ? { ranges } : {}),
     };
+  } else if (kind === 'chain' || kind === 'play') {
+    // version 7 reads them too: the app writes version 8's pages before a library is upgraded (decision 184)
+    if (!formatAtLeast(format, 'cell-universe/7'))
+      return { problems: [{ line: lineOf('kind'), message: `a ${kind} is a kind of cell-universe/8; this library is in ${format}, upgrade it first` }] };
+    const setup = kind === 'play' && typeof fm.setup === 'string' ? linkedPage(fm.setup) : undefined;
+    result = { ...common(), kind, ...(setup ? { setup } : {}) };
   } else if (kind === 'repository') {
     const mode = text('mode') ?? 'remote';
     if (!(REPOSITORY_MODES as readonly string[]).includes(mode)) bad('mode', `\`mode\` is ${JSON.stringify(mode)}: one of ${REPOSITORY_MODES.join(', ')}`);
@@ -1132,6 +1166,18 @@ export function readLibrary(texts: Readonly<Record<string, string>>, files: read
     else pages.set(name, read.page);
   }
 
+  // a setup's part that names a chain kept as a page is read with that page (decision 184)
+  const chainPage = (n: string) => {
+    const c = pages.get(n);
+    return c?.kind === 'chain' ? c.meta : undefined;
+  };
+  for (const page of [...pages.values()]) {
+    if (page.kind !== 'setup' || !page.parts || !JSON.stringify(page.meta.parts ?? null).includes('"chain":"[[')) continue;
+    const parts = partsOf(page.meta.parts, linkedPage, chainPage);
+    const made = crossingsOf(parts);
+    const patch = [...made, ...setupPatchOf(page.meta.patch, linkedPage).filter((r) => !made.some((x) => x.from === r.from && x.to === r.to))];
+    pages.set(page.name, { ...page, parts, ...(patch.length ? { patch } : {}) });
+  }
   const fileSet = new Set(files.map((f) => f.replace(/\\/g, '/')));
   const byHash = new Map<string, string[]>();
   // a page of a remote repository is the repository's to hold, named under its page (decision 040)
@@ -1202,7 +1248,7 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
     // versions 2 to 6 are version 7 without the repository's kind, the setup's, a recipe's effect, its curves and envelope, a mix, or a recipe's channels: only the library's page changes
     if (!('problems' in read) && read.format !== FORMATS[0]) {
       const data = rewrite(root, 'format', () => FORMAT);
-      return data === undefined ? [] : [{ path: `${LIBRARY_PAGE}.md`, data }];
+      return data === undefined ? [] : [{ path: `${LIBRARY_PAGE}.md`, data }, ...toVersion8(texts)];
     }
   }
   const isPage = (name: string) => texts[`${name}.md`] !== undefined;
@@ -1243,6 +1289,49 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
       }
     }
     if (data !== text) out.push({ path, data });
+  }
+  return out;
+}
+
+/**
+ * Version 7's pages as version 8 writes them (decision 184): a performance (a processor of engine `perform`) a play
+ * (`playOfV7`), a setup's `patch` its `parts`, each crossing from a device or this computer followed through the
+ * processors it reaches; a crossing no source reaches is kept in `patch`, which version 8 passes by. Rewritten in place,
+ * so links hold; the files to write.
+ */
+function toVersion8(texts: Readonly<Record<string, string>>): { path: string; data: string }[] {
+  const kinds = new Map<string, { kind?: string; stream?: string; engine?: string }>();
+  const read = new Map<string, ReturnType<typeof readPage>>();
+  for (const [path, text] of Object.entries(texts)) {
+    const page = readPage(text);
+    read.set(path, page);
+    if ('problems' in page) continue;
+    const fm = page.frontmatter;
+    const word = (k: string) => (typeof fm[k] === 'string' ? (fm[k] as string) : undefined);
+    kinds.set(path.replace(/\.md$/, ''), { kind: word('kind'), stream: word('stream'), engine: word('engine') });
+  }
+  const isProcessor = (n: string) => kinds.get(n)?.kind === 'processor';
+  const isDevice = (n: string) => isHost(n) || kinds.get(n)?.kind === 'device';
+  const out: { path: string; data: string }[] = [];
+  for (const [path, page] of read) {
+    if (!page || 'problems' in page || path === `${LIBRARY_PAGE}.md`) continue;
+    const fm = page.frontmatter;
+    if (fm.kind === 'processor' && fm.engine === 'perform') {
+      out.push({ path, data: writePage({ ...page, frontmatter: playOfV7(fm, linkedPage) }) });
+    } else if (fm.kind === 'setup' && fm.patch !== undefined) {
+      const patch = setupPatchOf(fm.patch, linkedPage);
+      const { parts, stranded } = partsOfCrossings(patch, isProcessor, isDevice);
+      const end = (n: string) => (isHost(n) ? COMPUTER : linkTo(n));
+      const next: { [key: string]: YamlValue } = {};
+      for (const [k, v] of Object.entries(fm)) {
+        if (k !== 'patch') next[k] = v;
+        else {
+          if (parts.length) next.parts = parts.map(partYaml);
+          if (stranded.length) next.patch = stranded.map((r) => ({ from: end(r.from), to: linkTo(r.to), channel: typeof r.channel === 'number' ? r.channel : [...r.channel] }));
+        }
+      }
+      out.push({ path, data: writePage({ ...page, frontmatter: next }) });
+    }
   }
   return out;
 }

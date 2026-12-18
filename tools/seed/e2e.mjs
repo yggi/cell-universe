@@ -1148,9 +1148,7 @@ try {
     if (ons.length < 8 || ons.length > 20) fail.push(`about half of its ~29 notes sent from halfway: ${ons.length}`);
   }
 
-  step(
-    'a setup’s patch crossing the Circuit Tracks into the seed’s arpeggio of the keys held and on into the saw bass: its notes heard through it, its chain checked (decision 133)',
-  );
+  step('a setup’s part, the Circuit Tracks through the seed’s arpeggio of the keys held into the saw bass: its notes heard through it, its chain checked (decisions 133 and 184)');
   {
     await page.evaluate(async () => {
       let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
@@ -1163,12 +1161,13 @@ try {
           'title: Chain',
           'devices:',
           '  - "[[devices/circuit-tracks]]"',
-          'patch:',
+          'parts:',
           '  - from: "[[devices/circuit-tracks]]"',
-          '    to: "[[processors/seed/keys-arpeggio]]"',
-          '    channel: 0',
-          '  - from: "[[processors/seed/keys-arpeggio]]"',
-          '    to: "[[instruments/seed/saw-bass]]"',
+          '    chain:',
+          '      events:',
+          '        - "[[processors/seed/keys-arpeggio]]"',
+          '      instrument:',
+          '        to: "[[instruments/seed/saw-bass]]"',
           '---',
           '',
         ].join('\n'),
@@ -1220,12 +1219,13 @@ try {
           'title: Chords',
           'devices:',
           '  - "[[devices/circuit-tracks]]"',
-          'patch:',
+          'parts:',
           '  - from: computer',
-          '    to: "[[processors/seed/autochord-c-major]]"',
-          '    channel: 0',
-          '  - from: "[[processors/seed/autochord-c-major]]"',
-          '    to: "[[devices/circuit-tracks]]"',
+          '    chain:',
+          '      events:',
+          '        - "[[processors/seed/autochord-c-major]]"',
+          '      instrument:',
+          '        to: "[[devices/circuit-tracks]]"',
           '---',
           '',
         ].join('\n'),

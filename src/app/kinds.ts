@@ -79,6 +79,22 @@ export const KIND: { readonly [K in PageKind]: KindShown } = {
     table: true,
     about: 'Places outside the library that hold pages, added as a device is: a folder synced both ways, and later cells, SilverBullet, a shared library, the web.',
   },
+  chain: {
+    code: 'CHN',
+    icon: 'processor',
+    group: 'transform',
+    view: 'processors',
+    table: false,
+    about: 'Events in, audio out, in three stages: event processors, an instrument or layers of chains, audio processors.',
+  },
+  play: {
+    code: 'PLY',
+    icon: 'play',
+    group: 'transform',
+    view: 'processors',
+    table: false,
+    about: 'What perform plays: parts, each filled by a chain, ending in the mix; a performance of a score is one.',
+  },
   data: { code: 'DAT', icon: 'file', group: 'other', view: 'data', table: true, about: 'A file of unknown use, kept as it is.' },
   prose: { code: 'TXT', icon: 'note', group: 'other', view: 'data', table: true },
 };

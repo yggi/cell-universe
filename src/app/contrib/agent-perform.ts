@@ -11,8 +11,9 @@ import {
   readMidi,
   said,
   scorePartsOf,
-  PERFORM_ENGINE,
+  isPerformancePage,
   type ItemPage,
+  type LibraryPage,
   type MidiFile,
   type Performance,
   type ScorePart,
@@ -36,9 +37,9 @@ function scoreNamed(name: string): ItemPage {
 }
 
 /** A kept performance's page by name, and its score's. */
-function keptNamed(name: string): { readonly kept: ItemPage; readonly score: ItemPage } {
+function keptNamed(name: string): { readonly kept: LibraryPage; readonly score: ItemPage } {
   const p = pageNamed(String(name).replace(/\.md$/, ''));
-  if (!p || !isItem(p) || p.kind !== 'processor' || p.engine !== PERFORM_ENGINE) throw new Error(`${name} is no kept performance: score_parts lists a score's.`);
+  if (!p || !isPerformancePage(p)) throw new Error(`${name} is no kept performance: score_parts lists a score's.`);
   const source = p.source && 'page' in p.source ? p.source.page : undefined;
   if (!source) throw new Error(`${p.name} names no score.`);
   return { kept: p, score: scoreNamed(source) };
