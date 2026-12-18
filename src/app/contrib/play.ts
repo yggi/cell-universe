@@ -1,7 +1,7 @@
 // An instrument played from its page (decisions 123 and 125): whatever provider plays a page says what stands in the
 // way, each line with its fixes, and once they hold, its keys, which auto-play an audition on it alone; one panel draws
 // them for every instrument and names none. Its head's Hear is that auto-play; a score is given to it as a performance.
-import { driverOf, isReady, toolsOf, type DevicePage, type LibraryPage } from '../../core';
+import { isReady, type LibraryPage } from '../../core';
 import PlayPanel from '../PlayPanel.svelte';
 import { isMidiScore, midiOf } from '../auditions.svelte';
 import { dialogs } from '../dialogs.svelte';
@@ -81,8 +81,8 @@ export const playProvider: Provider = {
       id: 'play',
       on: 'page',
       order: 4,
-      // (keys a layer gives stand on their own Use › Keys, decision 150, not over its overview)
-      when: (s) => !!playableOf(s.page) && !(s.page.kind === 'device' && toolsOf(driverOf((s.page as DevicePage).driver)).some((t) => t.id === 'keys')),
+      // (a device's stand on its Use › Setup, decision 181, and this computer's Use › Setup, not over its overview)
+      when: (s) => !!playableOf(s.page) && s.page.kind !== 'device',
       component: PlayPanel,
       props: (s) => ({ page: s.page }),
     }),

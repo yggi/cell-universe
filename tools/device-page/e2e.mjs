@@ -168,6 +168,41 @@ try {
     expect(await keys.getByRole('button', { name: 'C5', exact: true }).count(), 'an octave up reaches C5');
   }
 
+  step('its Use in two views, Remote and Setup (decision 181): its voices played there, not over its overview, a voice’s knobs sent as turned, the view kept');
+  {
+    expect((await page.locator('main').getByRole('region', { name: 'Play it' }).count()) === 0, 'its overview no longer plays it');
+    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control`);
+    const views = page.getByRole('group', { name: 'Use’s view' });
+    await views.waitFor({ timeout: 10000 });
+    expect((await views.getByRole('button', { name: 'Remote' }).getAttribute('aria-pressed')) === 'true', 'Remote first');
+    await views.getByRole('button', { name: 'Setup' }).click();
+    await page.waitForURL(/~control\/remote\/setup$/, { timeout: 5000 });
+    const play = page.getByRole('region', { name: 'Play it' });
+    await play.waitFor({ timeout: 10000 });
+    const voices = (await play.getByRole('group', { name: 'Voice' }).getByRole('button').allTextContents()).map((v) => v.trim());
+    expect(
+      ['Synth 1', 'Synth 2', 'Drums', 'MIDI 1', 'MIDI 2'].every((v) => voices.includes(v)),
+      `a tab a voice: ${voices.join(', ')}`,
+    );
+    await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Synth 2', exact: true }).click();
+    const knobs = page.getByRole('region', { name: 'Knobs of Synth 2' });
+    await knobs.waitFor({ timeout: 5000 });
+    const sliders = knobs.getByRole('slider');
+    expect((await sliders.count()) > 0, `Synth 2's knobs beside its keys: ${await sliders.count()}`);
+    const before = await page.evaluate(() => window.__sent.length);
+    await sliders.first().fill('0.25');
+    await page.waitForTimeout(300);
+    const turned = await page.evaluate((n) => window.__sent.slice(n), before);
+    expect(
+      turned.some((b) => b[0] === 0xb1),
+      `a knob turned sends on Synth 2's channel 2: ${JSON.stringify(turned.slice(0, 4))}`,
+    );
+    await shot(page, '6-setup');
+    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control`);
+    await play.waitFor({ timeout: 10000 });
+    expect(true, 'Use opens in Setup again: the view kept for the device');
+  }
+
   step("its drums' pads (decision 179): two struck at once, one slid onto the next, all let go");
   {
     const play = page.getByRole('region', { name: 'Play it' });

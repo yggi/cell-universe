@@ -82,15 +82,16 @@ try {
   if (!(await page.getByText('Group C').first().isVisible())) fail.push('the pads did not follow group C');
   await shot(page, '2-group-c');
 
-  step('its voices offered where it is played: the groups’ pads and its keys (decisions 068 and 160)');
-  await at('');
+  step('its voices offered on its Use › Setup: the groups’ pads and its keys (decisions 068, 160 and 181)');
+  await at('control/remote/setup');
   {
+    await page.locator('section[aria-label="Play it"]').waitFor({ timeout: 10000 });
     const voices = await page.locator('section[aria-label="Play it"]').getByRole('group', { name: 'Voice' }).getByRole('button').allTextContents();
     for (const want of ['Group A', 'Group D', 'Keys']) if (!voices.map((v) => v.trim()).includes(want)) fail.push(`the EP-133 is played as ${JSON.stringify(voices)}, no ${want}`);
   }
 
-  step('played from its own page: a voice chosen, its pads on that voice’s channel (decision 130)');
-  await at('');
+  step('played from its Use › Setup: a voice chosen, its pads on that voice’s channel (decisions 130 and 181)');
+  await at('control/remote/setup');
   {
     const play = page.locator('section[aria-label="Play it"]');
     await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Group B', exact: true }).click();
