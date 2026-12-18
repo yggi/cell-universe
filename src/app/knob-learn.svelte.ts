@@ -137,7 +137,7 @@ class KnobLearn {
   /** Listening only while a knob learns or a view turns knobs. */
   #listen(): void {
     const wanted = !!this.learning || this.#turns.size > 0;
-    if (wanted && !this.#stop && devices.midi) this.#stop = devices.midi.tap((m) => this.#take(m));
+    if (wanted && !this.#stop && devices.midi) this.#stop = devices.tap((m) => this.#take(m));
     else if (!wanted && this.#stop) {
       this.#stop();
       this.#stop = null;

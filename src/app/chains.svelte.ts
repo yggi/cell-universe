@@ -7,6 +7,7 @@ import { CELLS_ENGINE, chainsOf, chainWords, isHost, endTitle, isItem, takesChan
 import { cellsTarget } from './auditions.svelte';
 import { devices } from './devices.svelte';
 import { hands } from './hands.svelte';
+import { HOST_PAGE } from './host-page';
 import { instrument } from './instrument.svelte';
 import { session } from './session.svelte';
 
@@ -40,7 +41,6 @@ class Chains {
   /** The chains running now. */
   running = $state.raw<readonly Chain[]>([]);
   problem = $state('');
-  #keys: (data: readonly number[]) => void = () => {};
 
   /**
    * The chains of a patch run (the shell's effect, as the patch or the devices change): each head listened to, its notes
@@ -67,28 +67,20 @@ class Chains {
       if (!p || !isItem(p)) return;
       void ready.then(() => !stopped && hands.send(c.to, cellsTarget(p as ItemPage), [status, data[1] ?? 0, data[2] ?? 0], instrument.knobs[c.to]));
     };
+    // (this computer's surface a head as any device is, decision 182)
     const stops = chains.flatMap((c) => {
-      if (isHost(c.from)) return [];
-      const head = devices.pages().find((p) => p.name === c.from);
+      const head = isHost(c.from) ? HOST_PAGE : devices.pages().find((p) => p.name === c.from);
       return head ? [devices.listen(head, (data) => play(c, data))] : [];
     });
-    const keyed = chains.filter((c) => isHost(c.from));
-    this.#keys = (data) => keyed.forEach((c) => play(c, data));
     return () => {
       stopped = true;
       stops.forEach((s) => s());
-      this.#keys = () => {};
       this.running = [];
       for (const [page, through] of was) {
         hands.close(page);
         if (hands.through[page] !== through) hands.choose(page, through);
       }
     };
-  }
-
-  /** A note played on this computer's keys: into each chain the patch crosses its keys to. */
-  keys(data: readonly number[]): void {
-    this.#keys(data);
   }
 
   /** The chain a note is being played into now, by its words. */

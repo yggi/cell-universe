@@ -178,7 +178,7 @@ try {
     expect(hueOf(sc4) === hueOf(sc5) && hueOf(sc4) !== hueOf(se4), `C4 in C5's hue (${sc4}, ${sc5}), not E4's (${se4})`);
   }
 
-  step('its Use in two views, Remote and Setup (decision 181): its voices played there, not over its overview, a voice’s knobs sent as turned, the view kept');
+  step('its Use in two views, Remote and Setup (decision 181): its voices played there, not over its overview, a synth’s patch and eight macros sent as turned, the view kept');
   {
     expect((await page.locator('main').getByRole('region', { name: 'Play it' }).count()) === 0, 'its overview no longer plays it');
     await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control`);
@@ -198,7 +198,11 @@ try {
     const knobs = page.getByRole('region', { name: 'Knobs of Synth 2' });
     await knobs.waitFor({ timeout: 5000 });
     const sliders = knobs.getByRole('slider');
-    expect((await sliders.count()) > 0, `Synth 2's knobs beside its keys: ${await sliders.count()}`);
+    const macros = (await knobs.locator('label').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+    expect(
+      (await sliders.count()) === 8 && macros[0] === 'patch' && macros.slice(1).join(',') === 'Macro 1,Macro 2,Macro 3,Macro 4,Macro 5,Macro 6,Macro 7,Macro 8',
+      `Synth 2 played by its patch and its eight macros alone: ${macros.join(', ')}`,
+    );
     const before = await page.evaluate(() => window.__sent.length);
     await sliders.first().fill('0.25');
     await page.waitForTimeout(300);

@@ -22,7 +22,7 @@ class Activity {
     $effect.root(() => {
       $effect(() => {
         const midi = devices.midi;
-        return midi ? midi.tap((m) => this.#take(m)) : undefined;
+        return midi ? devices.tap((m) => this.#take(m)) : undefined;
       });
     });
   }

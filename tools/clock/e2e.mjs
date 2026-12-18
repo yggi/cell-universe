@@ -214,7 +214,7 @@ try {
   check(!(await page.evaluate((n) => window.__timed.slice(n), beforeNote)).some((m) => m.b[0] === 0xf8), 'a clock played into it is never passed on');
   await shot(page, '3-patch');
 
-  step("this computer's keys crossed to the Circuit Tracks on channel 3, played from the MIDI tab (decision 106)");
+  step("this computer's keys crossed to the Circuit Tracks on channel 3, played from the MIDI tab as a controller's (decisions 106 and 182)");
   await page
     .getByRole('button', { name: /^Keys to Circuit Tracks/ })
     .first()
@@ -229,10 +229,24 @@ try {
     .waitFor({ timeout: 5000 });
   const midiTab2 = page.getByRole('button', { name: /^MIDI/ }).first();
   if ((await midiTab2.getAttribute('aria-pressed')) !== 'true') await midiTab2.click();
-  const beforeKey = await page.evaluate(() => window.__timed.length);
+  const listen = page.locator('#side-pane').getByRole('button', { name: 'Listen', exact: true });
+  if (await listen.count()) await listen.first().click();
+  const beforeKey = await page.evaluate(() => {
+    // when the finger came down, on the clock the sends are timed by
+    addEventListener('pointerdown', (e) => (window.__down = e.timeStamp), { capture: true, once: true });
+    return window.__timed.length;
+  });
   await page.locator('#side-pane').getByRole('group', { name: "This computer's keys" }).getByRole('button', { name: 'C4', exact: true }).click({ force: true });
   await page.waitForTimeout(300);
   const keyed = await page.evaluate((n) => window.__timed.slice(n).map((m) => m.b), beforeKey);
+  // the surface a controller (decision 182): its note in where a device's comes in, out through the crossing at once
+  const late = await page.evaluate((n) => {
+    const on = window.__timed.slice(n).find((m) => m.b[0] === 0x92 && m.b[1] === 60);
+    return on ? on.at - window.__down : undefined;
+  }, beforeKey);
+  const logged = await page.locator('#side-pane').getByRole('list', { name: 'The last messages' }).locator('li.rx').filter({ hasText: "This computer's keys" }).count();
+  check(logged >= 2, `the MIDI log hears the keys come in as a device's input: ${logged} received from them`);
+  check(late !== undefined && late <= 10, `C4 reached the Circuit Tracks through the crossing ${late?.toFixed(1)} ms after the finger came down (10 ms at most)`);
   check(
     keyed.some((b) => b[0] === 0x92 && b[1] === 60) && keyed.some((b) => (b[0] === 0x82 || (b[0] === 0x92 && b[2] === 0)) && b[1] === 60),
     `C4 on the keys sent on channel 3, then let go (${keyed.map((b) => b.map((x) => x.toString(16)).join(' ')).join(', ')})`,

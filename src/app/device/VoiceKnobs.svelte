@@ -17,12 +17,14 @@
 
   /** The least time between two messages of one knob, in ms. */
   const LEAST_MS = 30;
-  const knobs = $derived(target.knobs ?? []);
+  /** Where its driver names the knobs it is played by (a Circuit Tracks' eight macros, decision 181): those and its patch alone. */
+  const played = $derived((target.knobs ?? []).some((k) => k.parameter.played));
+  const knobs = $derived((target.knobs ?? []).filter((k) => !played || k.parameter.played || k.parameter.recalls));
   /** Its knobs by the section their parameter's id names between its part and its own name (`synth1.osc1.Wave`: osc 1), in order. */
   const sections = $derived.by(() => {
     const by = new Map<string, DeviceKnob[]>();
     for (const k of knobs) {
-      const at = k.parameter.id.split('.').slice(1, -1).join(' ');
+      const at = played ? '' : k.parameter.id.split('.').slice(1, -1).join(' ');
       by.set(at, [...(by.get(at) ?? []), k]);
     }
     return [...by].map(([id, ks]) => ({ id, title: id.replace(/(\D)(\d)/g, '$1 $2'), knobs: ks }));
