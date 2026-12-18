@@ -3,7 +3,7 @@
 // beside the shell's (which `serve` passes by), and the library's recordings its `s=sound(…)` voices play.
 import { readWav } from '@yggi/cells';
 import { resolverOf } from '@yggi/cells/library';
-import { serve, type ServeOptions } from '@yggi/cells/web/worker';
+import { serve, type ServeOptions, type WorkerScope } from '@yggi/cells/web/worker';
 import { withPages, type LearnedLayer } from '../../core/cells/cells';
 import type { ToLiveWorker } from './live-messages';
 
@@ -29,4 +29,6 @@ self.addEventListener('message', (e: MessageEvent) => {
 
 // (the recordings are read as the shell asks for them: those posted before its first load are heard from its start)
 const options: ServeOptions = { resolve: (id: string, hash?: string) => resolve(id, hash), sounds };
-serve(self, options);
+// (`self` is typed as the DOM's window here; in the worker it is a DedicatedWorkerGlobalScope, whose
+// `postMessage(message, transfer)` is the shell's, which since cells v0.37.1 hands a tap's buffers over by transfer)
+serve(self as unknown as WorkerScope, options);
