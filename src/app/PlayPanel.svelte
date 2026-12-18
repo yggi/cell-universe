@@ -155,6 +155,7 @@
           high={span.high}
           bind:shift={octave}
           switcher={!!keys.send}
+          height="5rem"
           label={keys.label}
           sounding={byHand ? new Set([...lit, ...hands.held]) : lit}
           onnote={(e) => (e.on ? strike(e.note, e.velocity) : unstrike(e.note))}

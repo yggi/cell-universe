@@ -147,7 +147,7 @@ try {
   await page.getByLabel('CCs to').fill('75');
   const dialog = page.locator('dialog.dialog');
   // its steps (decision 158): Probe while none ran, "Probe again" once it did
-  const probeButton = () => page.getByRole('group', { name: 'Its steps' }).getByRole('button', { name: /^Probe( again)?$/ });
+  const probeButton = () => page.getByRole('group', { name: 'Its steps' }).getByRole('button', { name: /^Probe(: Again)?$/ });
   // what it found, each tier a line opened into what it said
   const said = async () => {
     const closed = page.locator('section[aria-label="What it found"] button.toggle[aria-expanded="false"]');

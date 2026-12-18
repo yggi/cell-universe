@@ -243,7 +243,7 @@ try {
     await shot(page, `6-cells-${name}`);
     await actions.getByRole('button', { name: 'Stop', exact: true }).click();
     // (played by hand: a key pressed into it on cells' shell at the ring for hands, heard a ring's depth later; #202 rung 3)
-    const key = panel.getByRole('group', { name: /keys$/ }).locator('button.key').first();
+    const key = panel.getByRole('group', { name: /keys$/ }).locator('button[data-note]').first();
     await key.focus();
     await page.keyboard.down(' ');
     const waited = await panel
@@ -545,7 +545,7 @@ try {
     const hands = perform.locator('.hands');
     const picked = await hands.locator('.keys-head strong').textContent();
     if (picked !== 'lead') fail.push(`the keys play ${picked}, not the lead picked`);
-    const key = hands.getByRole('group', { name: /keys$/ }).locator('button.key').nth(12);
+    const key = hands.getByRole('group', { name: /keys$/ }).locator('button[data-note]').nth(12);
     await key.focus();
     await page.keyboard.down(' ');
     const waited = await hands
