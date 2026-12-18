@@ -4,6 +4,8 @@
 // playback (decision 067), cells' voices live on its shell, a score of cells from its own text (decision 154). What a score's page was last performed as is kept in this
 // browser; a performance worth keeping is a page of its own, engine `perform`, kept and sent like a mixer's preset.
 import {
+  accompanied,
+  crossingsOf,
   forVoice,
   freeName,
   freeTitle,
@@ -57,7 +59,8 @@ import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
 import { playParts, timed, timedControls, type Part, type TransposeMode } from './player';
 import { everyPage, pageNamed } from './remotes.svelte';
-import { isEventProcessor, processed } from './auditions.svelte';
+import { isEventProcessor, isMidiScore, midiOf, processed } from './auditions.svelte';
+import { along } from './chains.svelte';
 import { route } from './route.svelte';
 import { notify } from './notify.svelte';
 import { now, session } from './session.svelte';
@@ -789,6 +792,38 @@ export const performing = new (class {
 /** Whether a performance plays live now, by its key. */
 export const playsLive = (key: string): boolean => live?.key === key;
 
+/** A play's score with its parts of other scores beside it (decision 184), each score read from its page; one that can't be, passed by. */
+async function accompaniedOf(file: MidiFile, p: Performance): Promise<{ readonly file: MidiFile; readonly performance: Performance }> {
+  const names = [...new Set((p.others ?? []).flatMap((x) => (x.score ? [x.score] : [])))];
+  if (!names.length) return { file, performance: p };
+  const read = new Map<string, MidiFile>();
+  for (const n of names) {
+    const page = pageNamed(n);
+    if (page && isMidiScore(page))
+      await midiOf(page).then(
+        (f) => read.set(n, f),
+        () => notify(`${page.title} can’t be read: its parts are left out.`, 'warn'),
+      );
+  }
+  return accompanied(file, p, (n) => read.get(n));
+}
+
+/**
+ * A play's live parts run while it plays (decision 184): each part's notes from its source through its chain's
+ * processors into its instrument, as a setup's chains are; a device's voice on its channel. A function that stops them.
+ */
+function runAlong(p: Performance): () => void {
+  const list = declared();
+  const live = (p.others ?? []).flatMap((x) => {
+    const i = x.from !== undefined ? x.chain?.instrument : undefined;
+    if (!i || !x.chain) return [];
+    const channel = i.voice ? list.find((t) => t.id === `${i.to}#${i.voice}`)?.channel : i.channel;
+    return [{ ...x, chain: { ...x.chain, instrument: { ...i, ...(channel !== undefined ? { channel } : {}) } } }];
+  });
+  if (!live.length) return () => {};
+  return along.run(crossingsOf(live));
+}
+
 /** Plays a score as performed, every voice together; settles once it has begun, or throws why not. */
 export async function perform(
   file: MidiFile,
@@ -798,6 +833,11 @@ export async function perform(
   /** The score's own text of cells, where it has one: played as it is, its parts on their instruments (decision 154). */
   text?: string,
 ): Promise<void> {
+  // its parts of other scores laid beside its own (decision 184): their text of cells no longer its own
+  const others = await accompaniedOf(file, performed);
+  if (others.file !== file) text = undefined;
+  file = others.file;
+  performed = others.performance;
   const p = followed(file, performed);
   const { out, outOf, used, cellsVoices, controls } = await voicesOf(file, p);
   // its own text where its parts allow (decision 154), its tempo set on it as it starts; else its notes
@@ -982,6 +1022,9 @@ export async function perform(
     );
     piece = null;
     reroute = (parts) => playing.reroute(parts);
+    // its live parts (this computer's keys, a device's) through their chains while it plays (decision 184)
+    const stopAlong = runAlong(p);
+    void playing.ended.then(stopAlong);
     // its voices lit on a setup's graph while it plays, each in its part's colour (cell-universe#282)
     const partsAt = scorePartsOf(file).map((x) => x.id);
     performing.key = said.key;

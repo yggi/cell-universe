@@ -239,7 +239,7 @@ export function performanceParameters(p: Performance): { [key: string]: YamlValu
 const targetOf = (i: PlayInstrument): string => (i.to === 'computer' ? 'browser' : i.voice ? `${i.to}#${i.voice}` : i.to);
 
 /** A chain's voicings for a part: one for its instrument, one a layer (nested layers flattened, outer events first). */
-function voicingsOfChain(part: string, c: PlayChain, before: readonly string[], sweeps: Readonly<Record<string, Sweep>> | undefined): Voicing[] {
+export function voicingsOfChain(part: string, c: PlayChain, before: readonly string[], sweeps: Readonly<Record<string, Sweep>> | undefined): Voicing[] {
   const events = [...before, ...c.events];
   if (c.layers) return c.layers.flatMap((l) => voicingsOfChain(part, l, events, undefined));
   const i = c.instrument!;

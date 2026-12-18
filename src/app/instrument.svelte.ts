@@ -50,6 +50,8 @@ class InstrumentPlay {
   transposes = $state<Record<string, number>>({});
   /** The pages whose audition plays once, not round and round. */
   once = $state<Record<string, true>>({});
+  /** The pages played along: their accompaniment alone heard, their lead shown on the keys for a hand to play (#350 step 5). */
+  alongs = $state<Record<string, true>>({});
   problem = $state('');
   /** What auto-plays now: its page, the performance it plays as, and its notes in seconds. */
   #now = $state.raw<{
@@ -131,6 +133,14 @@ class InstrumentPlay {
     this.again(page);
   }
 
+  /** Played along or not: heard from the start where it plays. */
+  setAlong(page: LibraryPage, on: boolean): void {
+    const { [page.name]: _, ...rest } = this.alongs;
+    this.alongs = on ? { ...rest, [page.name]: true } : rest;
+    this.again(page);
+  }
+
+  playsAlong = (page: LibraryPage): boolean => !!this.alongs[page.name];
   transposeOf = (page: LibraryPage): number => this.transposes[page.name] ?? 0;
   loops = (page: LibraryPage): boolean => !this.once[page.name];
 
@@ -216,11 +226,15 @@ class InstrumentPlay {
       if (playback.preparing !== key) return; // stopped while its notes were made
       // the lead on it, the accompaniment on its own voice: one score, one performance (decision 160)
       const both = other && backing ? duet(lead, other) : undefined;
+      // played along: the lead left to a hand, its notes still lit on the keys as what to play
+      const along = !!both && this.playsAlong(page);
       const file = both?.file ?? lead;
       const on = this.performanceOn(page, voice, file);
       const performance: Performance = {
         ...on,
-        voicings: on.voicings.map((v) => (both && backing && isAccompaniment(both, v.part) ? { part: v.part, to: backing.voice.id } : v)),
+        voicings: on.voicings
+          .filter((v) => !along || (both && isAccompaniment(both, v.part)))
+          .map((v) => (both && backing && isAccompaniment(both, v.part) ? { part: v.part, to: backing.voice.id } : v)),
         transpose: this.transposeOf(page),
         loop: this.loops(page),
       };

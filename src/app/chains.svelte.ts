@@ -84,7 +84,7 @@ export const isCellsEnd = (name: string): boolean => {
   return k === 'processor' || k === 'instrument';
 };
 
-class Chains {
+export class Chains {
   /** The chains running now. */
   running = $state.raw<readonly Chain[]>([]);
   problem = $state('');
@@ -170,3 +170,6 @@ class Chains {
 }
 
 export const chains = new Chains();
+
+/** The chains of a play's live parts, run while it plays (decision 184): apart from the setup's, so neither stops the other. */
+export const along = new Chains();
