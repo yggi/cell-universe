@@ -1,10 +1,11 @@
-// The home end to end (decision 089), run by hand, not by verify: it needs Chromium and takes about 25 s. Web MIDI is
-// stubbed with the Circuit Tracks' model and the audio with a Scarlett 2i2 USB hearing it (tools/fakes/devices.mjs). Both are
-// added; the home draws the current setup's diagram (a plate for the Circuit Tracks, the Scarlett the computer's), the
-// annunciator's lamps and the gauges, all on one screen with nothing scrolling; its wires are checked from the setup's diagram and
-// the lamps follow; a plate chosen brings the device's actions; nothing is drawn green but a toast; the home's page is
-// written on Edit, changed, and the home follows it; on a phone the areas stack with no sideways scroll. SHOTS=<dir>
-// keeps pictures.
+// The home end to end (decisions 089 and 174), run by hand, not by verify: it needs Chromium and takes about 30 s. Web MIDI
+// is stubbed with the Circuit Tracks' model and the audio with a Scarlett 2i2 USB hearing it (tools/fakes/devices.mjs). Both
+// are added; the home draws the current setup's diagram (a plate for the Circuit Tracks, the Scarlett the computer's) and the
+// status grid, its gauges and lamps each once, all on one screen with nothing scrolling, the journal the context's History;
+// its wires are checked from the setup's diagram and the lamps follow; a plate chosen brings the device's actions; nothing is
+// drawn green but a toast; a page that can't be read is a problem that moves nothing, listed in the status with Ignore;
+// the home's page is written on Edit, changed, and the home follows it; on a phone the areas stack with no sideways scroll.
+// SHOTS=<dir> keeps pictures.
 //   node tools/home/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -54,15 +55,19 @@ try {
   const onDevices = await greens();
   expect(!onDevices.length, `nothing green on the devices view: ${onDevices.join(', ')}`);
 
-  step('the home: the setup, the annunciator, the journal and the gauges, on one screen');
+  step('the home: the setup and the status grid on one screen, the journal the context’s History');
   await page.goto(`http://localhost:${port}/#/overview`);
   const diagram = page.getByRole('region', { name: 'Setup', exact: true });
   await diagram.waitFor({ timeout: 10000 });
   await diagram.locator('.plate').filter({ hasText: 'Circuit Tracks' }).waitFor({ timeout: 10000 });
   expect((await diagram.locator('.plate').count()) === 1, `one plate, the Scarlett the computer's: ${await diagram.locator('.plate').allInnerTexts()}`);
   expect((await diagram.locator('.computer').innerText()).includes('Scarlett 2i2 USB'), "the Scarlett among the computer's audio");
-  for (const name of ['Annunciator', 'Journal', 'Gauges']) expect(await page.getByRole('region', { name }).isVisible(), `the ${name} shown`);
-  const midi = page.getByRole('region', { name: 'Annunciator' }).getByLabel(/^MIDI:/);
+  const status = page.getByRole('region', { name: 'Status' });
+  expect(await status.isVisible(), 'the status shown');
+  expect(await page.getByRole('complementary', { name: 'Context' }).getByRole('region', { name: 'History' }).isVisible(), "the History in the home's context");
+  const names = await status.locator('.gauge .name, .lamp .name').allInnerTexts();
+  expect(names.length === new Set(names).size && names.includes('CLOCK'), `each reading once in the status: ${names.join()}`);
+  const midi = status.getByLabel(/^MIDI:/);
   expect(/1 device answering/.test((await midi.getAttribute('aria-label')) ?? ''), `the MIDI lamp: ${await midi.getAttribute('aria-label')}`);
   const still = await page.evaluate(() => {
     const view = document.querySelector('main.view');
@@ -83,13 +88,13 @@ try {
   step('its wires checked from the setup’s diagram, the lamp and the runs following');
   const check = diagram.getByRole('button', { name: /^Check \d wires?/ });
   const before = await page
-    .getByRole('region', { name: 'Annunciator' })
+    .getByRole('region', { name: 'Status' })
     .getByLabel(/^Wires:/)
     .getAttribute('aria-label');
   await check.click();
   await page.waitForFunction(() => !document.querySelector('[aria-label="Setup"]')?.textContent.includes('Checking…'), null, { timeout: 15000 });
   const after = await page
-    .getByRole('region', { name: 'Annunciator' })
+    .getByRole('region', { name: 'Status' })
     .getByLabel(/^Wires:/)
     .getAttribute('aria-label');
   expect(/2 of 2 wires/.test(after ?? ''), `the wires lamp after the check: ${before} → ${after}`);
@@ -103,17 +108,39 @@ try {
   expect((await strip.getByRole('link', { name: 'Its page' }).getAttribute('href')) === '#/devices/devices/circuit-tracks', 'its page linked');
   await shot(page, '2-chosen');
 
-  step('the home edited: its page written, the journal taken away and the gauges changed, the home following');
+  step('a page that can’t be read: a problem told, nothing moved, listed in the status, ignored');
+  const top = async () => page.evaluate(() => document.querySelector('[aria-label="Setup"]')?.getBoundingClientRect().top ?? -1);
+  const was = await top();
+  await page.evaluate(async () => {
+    const lib = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+    const w = await (await lib.getFileHandle('broken.md', { create: true })).createWritable();
+    await w.write('---\ntitle: Broken\nkind: nothing-at-all\n---\n');
+    await w.close();
+  });
+  await page.reload();
+  await page.getByRole('region', { name: 'Setup', exact: true }).waitFor({ timeout: 15000 });
+  const problems = page.getByRole('region', { name: 'Status' }).getByRole('list', { name: 'Problems' });
+  await problems.waitFor({ timeout: 15000 });
+  expect((await problems.innerText()).includes('broken'), `the broken page among the problems: ${await problems.innerText()}`);
+  expect((await top()) === was, `the setup where it was: ${was} → ${await top()}`);
+  await problems.getByRole('listitem').filter({ hasText: 'broken' }).getByRole('button', { name: 'Ignore' }).click();
+  expect(!(await problems.count()), 'the problem ignored');
+  await page.reload();
+  await page.getByRole('region', { name: 'Setup', exact: true }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(1500);
+  expect(!(await page.getByRole('region', { name: 'Status' }).getByRole('list', { name: 'Problems' }).count()), 'still ignored after a reload');
+
+  step('the home edited: its page written, its gauges changed, the home following');
   await page.getByRole('toolbar', { name: 'Actions' }).first().getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Edit the home' }).click();
   await page.waitForURL(/#\/data\/views\/screens\/home/, { timeout: 10000 });
-  await page.getByRole('region', { name: 'Annunciator' }).waitFor({ timeout: 10000 });
+  await page.getByRole('region', { name: 'Status' }).waitFor({ timeout: 10000 });
   const home = await page.evaluate(async () => {
     const lib = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
     const dir = await (await lib.getDirectoryHandle('views')).getDirectoryHandle('screens');
     return (await (await dir.getFileHandle('home.md')).getFile()).text();
   });
-  expect(home.includes('layout: control-room') && home.includes('```setup area=setup'), `the home's page:\n${home}`);
+  expect(home.includes('layout: home') && home.includes('```setup area=setup') && home.includes('```status area=status'), `the home's page:\n${home}`);
   await page.evaluate(
     async (text) => {
       const lib = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
@@ -122,20 +149,26 @@ try {
       await w.write(text);
       await w.close();
     },
-    home.replace(/```journal[\s\S]*?```\n/, '').replace('clock wires library storage', 'midi library'),
+    home.replace('large clock wires library storage', 'large midi library'),
   );
   await page.goto(`http://localhost:${port}/#/overview`);
   await page.reload();
   await page.getByRole('region', { name: 'Setup', exact: true }).waitFor({ timeout: 15000 });
-  expect(!(await page.getByRole('region', { name: 'Journal' }).count()), 'the journal gone with its block');
-  const gauges = await page.getByRole('region', { name: 'Gauges' }).locator('.gauge .name').allInnerTexts();
+  const gauges = await page.getByRole('region', { name: 'Status' }).locator('.gauge .name').allInnerTexts();
   expect(gauges.join() === 'MIDI,LIBRARY', `the gauges as the page names them: ${gauges.join()}`);
+  expect(
+    await page
+      .getByRole('region', { name: 'Status' })
+      .getByLabel(/^Clock:/)
+      .isVisible(),
+    'the clock a lamp now',
+  );
 
-  step('on a phone: the areas stacked, the annunciator first, nothing sideways');
+  step('on a phone: the areas stacked, the status first, nothing sideways');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(600);
-  const order = await page.evaluate(() => ['Annunciator', 'Setup', 'Gauges'].map((n) => document.querySelector(`[aria-label="${n}"]`)?.getBoundingClientRect().top ?? -1));
-  expect(order[0] < order[1] && order[1] < order[2], `stacked in order: ${order.join(', ')}`);
+  const order = await page.evaluate(() => ['Status', 'Setup'].map((n) => document.querySelector(`[aria-label="${n}"]`)?.getBoundingClientRect().top ?? -1));
+  expect(order[0] < order[1], `stacked in order: ${order.join(', ')}`);
   expect((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'no sideways scroll on a phone');
   await shot(page, '3-phone');
 } finally {

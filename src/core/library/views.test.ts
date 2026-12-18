@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readEntry, type LibraryPage } from '../format/library';
 import { fencedParts } from './fences';
-import { viewPage, viewPagesToWrite, viewQuery } from './views';
+import { isPastHome, PAST_HOME_BODIES, screenPage, viewPage, viewPagesToWrite, viewQuery } from './views';
 
 const page = (name: string, text: string) => (readEntry(name, text) as { page: LibraryPage }).page;
 const VIEWS = [
@@ -18,12 +18,23 @@ describe('the views as pages', () => {
     expect(p.title).toBe('Scores');
     expect(viewQuery(p, 'scores').text).toBe('scores where listed group by folder');
   });
-  it('writes the home as a screen in its layout, its blocks each in an area (decision 089)', () => {
+  it('writes the home as a screen in its layout, its blocks each in an area (decisions 089 and 174)', () => {
     const home = page('views/screens/home', viewPagesToWrite([], VIEWS).at(-1)!.data as string);
     expect(home.title).toBe('Home');
-    expect(home.meta.layout).toBe('control-room');
-    const blocks = fencedParts(home.body, ['setup', 'lamps', 'journal', 'gauges']).flatMap((p) => ('fence' in p ? [`${p.fence}@${p.args.area}`] : []));
-    expect(blocks).toEqual(['setup@setup', 'lamps@annunciator', 'journal@journal', 'gauges@gauges']);
+    expect(home.meta.layout).toBe('home');
+    const blocks = fencedParts(home.body, ['setup', 'status']).flatMap((p) => ('fence' in p ? [`${p.fence}@${p.args.area}`] : []));
+    expect(blocks).toEqual(['setup@setup', 'status@status']);
+    expect(isPastHome(home)).toBe(false);
+  });
+  it('knows a home the app wrote before, the person never changed (decision 174)', () => {
+    for (const body of PAST_HOME_BODIES) {
+      const old = page('views/screens/home', screenPage('home', 'Home', 'control-room', body).data as string);
+      expect(isPastHome(old)).toBe(true);
+      const mimic = page('views/screens/home', screenPage('home', 'Home', 'control-room', body.replace('setup area=setup', 'setup area=mimic')).data as string);
+      expect(isPastHome(mimic)).toBe(true);
+      const mine = page('views/screens/home', screenPage('home', 'Home', 'control-room', body.replace('limit 8', 'limit 4')).data as string);
+      expect(isPastHome(mine)).toBe(false);
+    }
   });
   it('writes none once the library has any view of the person’s', () => {
     const mine = page('views/scores', viewPage('scores', 'Scores', 'scores').data as string);

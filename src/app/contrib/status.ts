@@ -114,18 +114,19 @@ function work(): Lamp {
 }
 
 function problems(): Lamp {
-  const lib = session.library;
-  const unread = lib?.problems.length ?? 0;
-  const app = session.shownProblems.length;
-  const n = unread + app;
-  if (!n) return { id: 'problems', label: 'Problems', state: 'off', value: 'none', says: 'No problem.', open: () => sidebar.toggle('system'), order: 60 };
+  // the ones shown, not those ignored (decision 174)
+  const shown = session.shownProblems;
+  const unread = shown.filter((p) => p.page).length;
+  const app = shown.length - unread;
+  const n = shown.length;
+  if (!n) return { id: 'problems', label: 'Problems', state: 'off', value: 'none', says: 'No problem.', open: () => sidebar.show('system'), order: 60 };
   return {
     id: 'problems',
     label: 'Problems',
     state: 'warn',
     value: String(n),
     says: [unread ? `${plural(unread, 'page')} could not be read` : '', app ? `${plural(app, 'problem')} in the app` : ''].filter(Boolean).join('; ') + '.',
-    open: () => sidebar.toggle('system'),
+    open: () => sidebar.show('system'),
     order: 60,
   };
 }

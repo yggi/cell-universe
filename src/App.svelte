@@ -112,6 +112,19 @@
   $effect(() => {
     if (contextFixed.current) untrack(() => (sidebar.drawer = false));
   });
+  // a problem never moves the view (decision 174): a new one is told as a toast that offers the system tab's list, where
+  // each is taken away or ignored; one an alarm raised was told already, as its error
+  let toldProblems = new Set<string>();
+  $effect(() => {
+    const shown = session.shownProblems;
+    untrack(() => {
+      const fresh = shown.filter((p) => !toldProblems.has(p.key) && !notices.history.some((n) => n.text === p.text));
+      toldProblems = new Set(shown.map((p) => p.key));
+      if (!fresh.length) return;
+      const text = fresh.length === 1 ? fresh[0]!.text : `${fresh.length} problems: ${fresh[0]!.text}, and more.`;
+      notices.notify(text, 'warn', { label: 'Show', run: () => sidebar.show('system') });
+    });
+  });
   // a view that fails raises an alarm: an error notice and a problem the system tab lists (decision 081)
   const report = (what: string) => (e: unknown) => alarm(what, e);
   const MAC = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '');
@@ -198,15 +211,6 @@
   {/if}
 
   <main class="pane view" bind:this={main}>
-    {#if session.shownProblems.length}
-      <div class="problems" role="alert">
-        <ul>
-          {#each session.shownProblems.slice(0, 20) as p, i (i)}<li>{p}</li>{/each}
-          {#if session.shownProblems.length > 20}<li>and {session.shownProblems.length - 20} more</li>{/if}
-        </ul>
-        <button class="ghost" aria-label="Dismiss" onclick={() => session.dismissProblems()}><Icon name="close" /></button>
-      </div>
-    {/if}
     <div class="inner" class:full={screen?.full && !page && !route.page}>
       <!-- a view that fails says so and the rest of the app goes on; its error among the problems, to be retried -->
       <svelte:boundary onerror={report('This view')}>
@@ -488,26 +492,6 @@
   .failed p {
     margin: 0;
     flex: 1;
-  }
-  .problems {
-    display: flex;
-    gap: 0.5rem;
-    align-items: flex-start;
-    background: var(--warn-soft);
-    border-bottom: 1px solid var(--warn);
-    color: var(--warn);
-    padding: 0.35rem 0.6rem 0.35rem 1rem;
-    font-size: 0.85rem;
-  }
-  .problems ul {
-    flex: 1;
-    margin: 0.3rem 0;
-    padding-left: 1rem;
-    max-height: 9rem;
-    overflow-y: auto;
-  }
-  .problems button {
-    color: var(--warn);
   }
   .drawer {
     padding: 0;

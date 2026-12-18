@@ -97,7 +97,7 @@
             : route.page
               ? route.page
               : route.view === 'overview'
-                ? 'Library'
+                ? 'Home'
                 : view.label,
   );
   const siblings = $derived.by(() => {

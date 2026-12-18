@@ -3,7 +3,7 @@
 import { KIND, type PageKind } from './kinds';
 
 export const VIEWS = [
-  { id: 'overview', label: 'Library', group: '' },
+  { id: 'overview', label: 'Home', group: '' },
   { id: 'recordings', label: 'Recordings', group: 'Static' },
   { id: 'scores', label: 'Scores', group: 'Static' },
   { id: 'instruments', label: 'Instruments', group: 'Transform' },

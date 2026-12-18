@@ -1,6 +1,6 @@
 // The kinds' views as pages (decision 044): each view's query read from `views/<view>.md`, a note of the person's,
 // written once with the default on a library's first opening with none of them; the default where its page is gone.
-import { homePage, screenPageName, viewPage, viewPageName, viewPagesToWrite, viewQuery } from '../core';
+import { homePage, isPastHome, screenPageName, viewPage, viewPageName, viewPagesToWrite, viewQuery } from '../core';
 import { kindQuery, kindsOf } from './kinds';
 import { route, VIEWS } from './route.svelte';
 import { session } from './session.svelte';
@@ -27,10 +27,11 @@ export async function editView(view: string): Promise<void> {
   route.go('data', name);
 }
 
-/** The home's page opened, to change its blocks (decision 089): written first as it was first written where it is gone. */
+/** The home's page opened, to change its blocks (decision 089): written first as it was first written where it is gone, or still as the app wrote an older home (decision 174). */
 export async function editHome(): Promise<void> {
   const name = screenPageName('home');
-  if (!session.library?.pages.has(name) && !(await session.task('Writing the home…', () => session.write([homePage()])))) return;
+  const own = session.library?.pages.get(name);
+  if ((!own || isPastHome(own)) && !(await session.task('Writing the home…', () => session.write([homePage()])))) return;
   route.go('data', name);
 }
 

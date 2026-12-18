@@ -7,6 +7,9 @@ import ItemSection from '../ItemSection.svelte';
 import MembershipSection from '../MembershipSection.svelte';
 import PropertiesSection from '../PropertiesSection.svelte';
 import Storage from '../Storage.svelte';
+import HistorySection from '../journal/HistorySection.svelte';
+import { journalRows, journalSummary } from '../journal/journal.svelte';
+import { session } from '../session.svelte';
 import { section, type Provider } from './types';
 
 export const sections: Provider = {
@@ -27,7 +30,35 @@ export const sections: Provider = {
         'The list is the query over it, kept on this view’s page in `views/`: tap it to change what is shown.',
       ],
     }),
-    section({ id: 'storage', on: 'view', title: 'Where it lives', views: ['overview'], component: Storage }),
+    // the journal as the context's history (decision 174): the library's on the home, a page's or a folder's own
+    section({ id: 'history', on: 'view', title: 'History', views: ['overview'], order: 10, component: HistorySection, summary: () => journalSummary(journalRows()) }),
+    section({ id: 'history', on: 'page', title: 'History', order: 95, component: HistorySection, folded: true, summary: (s) => journalSummary(journalRows(s.page.name)) }),
+    section({
+      id: 'history',
+      on: 'folder',
+      title: 'History',
+      order: 95,
+      when: (s) => !!s.folder.path,
+      component: HistorySection,
+      folded: true,
+      summary: (s) => journalSummary(journalRows(s.folder.path)),
+    }),
+    section({
+      id: 'storage',
+      on: 'view',
+      title: 'Where it lives',
+      views: ['overview'],
+      order: 20,
+      component: Storage,
+      summary: () =>
+        [
+          session.backend ? `SilverBullet ${session.backend.space}` : 'this browser',
+          session.mirror ? `mirrored to ${session.mirror.folder.name}` : '',
+          session.storage?.persisted === false ? 'may be cleared' : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+    }),
     section({
       id: 'controls',
       on: 'view',

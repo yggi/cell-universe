@@ -28,8 +28,26 @@ export function viewPage(view: string, title: string, query: string): LibraryFil
 export const SCREENS_FOLDER = `${VIEWS_FOLDER}/screens`;
 export const screenPageName = (screen: string): string => `${SCREENS_FOLDER}/${screen}`;
 
-/** The home as first written (decision 089): the control room's blocks, each in its area. */
+/** The home as first written (decisions 089 and 174): the setup and the status grid, side by side. */
 export const HOME_BODY = `
+The home: what is plugged in and how it stands. Each block is drawn in the area its \`area\` names, in the home's layout; change, move or take one away and the home follows; delete this page and the home is drawn as first written. What happened is the context's History.
+
+\`\`\`setup area=setup
+current
+\`\`\`
+
+\`\`\`status area=status
+large clock wires library storage
+\`\`\`
+`;
+export const HOME_LAYOUT = 'home';
+
+/**
+ * The homes the app wrote before, as written (decision 174): a home page still as one of them was never the person's,
+ * so the home is drawn as first written now, and Edit the home writes the new one over it.
+ */
+export const PAST_HOME_BODIES: readonly string[] = [
+  `
 The home: what is plugged in and how it stands. Each block is drawn in the area its \`area\` names, in the control room's layout; change, move or take one away and the home follows; delete this page and the home is drawn as first written.
 
 \`\`\`setup area=setup
@@ -46,13 +64,21 @@ limit 8
 \`\`\`gauges area=gauges
 clock wires library storage
 \`\`\`
-`;
+`,
+];
+
+/** Whether a home page is one the app wrote before and the person never changed. */
+export const isPastHome = (page: LibraryPage): boolean => {
+  // a home written before decision 138 named the setup's area `mimic`
+  const body = page.body.replaceAll('setup area=mimic', 'setup area=setup').trim();
+  return PAST_HOME_BODIES.some((b) => b.trim() === body);
+};
 
 /** A screen's page as first written: a note titled as the screen, in its layout, its blocks the body. */
 export function screenPage(screen: string, title: string, layout: string, body: string): LibraryFile {
   return { path: `${screenPageName(screen)}.md`, data: writePage({ frontmatter: { title, layout, tags: [] }, body }) };
 }
-export const homePage = (): LibraryFile => screenPage('home', 'Home', 'control-room', HOME_BODY);
+export const homePage = (): LibraryFile => screenPage('home', 'Home', HOME_LAYOUT, HOME_BODY);
 
 /** The views' pages a library lacks, when it has none of them: written once, never again once the person has any. */
 export function viewPagesToWrite(pages: Iterable<LibraryPage>, views: readonly { readonly view: string; readonly title: string; readonly query: string }[]): LibraryFile[] {
