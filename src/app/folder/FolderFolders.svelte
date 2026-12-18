@@ -2,7 +2,7 @@
   // The folders in a folder (decision 108): each a link to its own page, with how many pages it holds and of what kinds,
   // its recordings in miniature on the atlas (decision 103).
   import type { SubjectOf } from '../contrib/types';
-  import AtlasMini from '../../ui/AtlasMini.svelte';
+  import { AtlasMini } from '@yggi/cell-ui/widgets';
   import Icon from '../Icon.svelte';
   import KindTag from '../KindTag.svelte';
   import { pointsOf } from '../atlas.svelte';

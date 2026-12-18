@@ -8,7 +8,7 @@
   import BackgroundRecord from '../side/BackgroundRecord.svelte';
   import { background } from '../background.svelte';
   import Takes from '../Takes.svelte';
-  import Section from '../../ui/Section.svelte';
+  import { Section } from '@yggi/cell-ui/ui';
 
   onMount(() => void recorder.recover());
 </script>

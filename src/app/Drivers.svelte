@@ -3,7 +3,7 @@
   // 158), its maker beside its name and how many of its capabilities are built on its line, opened onto its capabilities.
   import { DRIVERS, hostFacts, unmet, type Driver } from '../core';
   import { readHost } from '../web/local/host';
-  import Fold from '../ui/Fold.svelte';
+  import { Fold } from '@yggi/cell-ui/ui';
 
   const TIER = { read: 'read only', spec: "vendor's spec", replay: 'replays vendor traces' } as const;
   const about = (d: Driver) =>

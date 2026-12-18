@@ -4,9 +4,7 @@
   // said, differs, or unchecked while only the factory's value is assumed. Checked here one by one: "It is" says the
   // value it needs, or another said; kept in the device's state as said, and in its history, for a problem looked into later.
   import { handChecks, knownWords, neededValue, valueWords, type DevicePage, type HandCheck, type SetupPage } from '../../core';
-  import Table from '../../ui/Table.svelte';
-  import Dot from '../../ui/Dot.svelte';
-  import type { Tone } from '../../ui/tone';
+  import { Table, Dot, type Tone } from '@yggi/cell-ui/ui';
   import SayValue from '../device/SayValue.svelte';
   import { pageHref, tierHref } from '../route.svelte';
   import { setups } from '../setups.svelte';

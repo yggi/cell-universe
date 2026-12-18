@@ -4,7 +4,7 @@
   // crate's members and a note's mentions are the same question.
   import { isSnapshot, type LibraryPage } from '../core';
   import ItemPill from './item/ItemPill.svelte';
-  import Count from '../ui/Count.svelte';
+  import { Count } from '@yggi/cell-ui/ui';
   import { groupsOf } from './relations.svelte';
 
   let { page, skip = [] }: { page: LibraryPage; skip?: readonly string[] } = $props();

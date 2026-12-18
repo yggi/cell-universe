@@ -21,12 +21,7 @@
   // Drawn with the ui layer's head since decision 135, as the app's pages are.
   import type { Snippet } from 'svelte';
   import Icon from '../../src/app/Icon.svelte';
-  import Chip from '../../src/ui/Chip.svelte';
-  import Dot from '../../src/ui/Dot.svelte';
-  import TabList from '../../src/ui/TabList.svelte';
-  import Head from '../../src/ui/Head.svelte';
-  import Facts from '../../src/ui/Facts.svelte';
-  import type { Tone } from '../../src/ui/tone';
+  import { Chip, Dot, TabList, Head, Facts, type Tone } from '@yggi/cell-ui/ui';
 
   let {
     title,

@@ -7,18 +7,9 @@
   // in the tab while it records or is previewed, and each lane has the sample recorder's layout (decision 110): its
   // history, a scope of what comes in now and its meter at the right; Preview opens the inputs ticked to be seen first.
   import { RECORD_BOUNDS } from '../../core';
-  import Expand from '../../ui/Expand.svelte';
-  import Field from '../../ui/Field.svelte';
-  import KeepButton from '../../ui/KeepButton.svelte';
-  import KeyList from '../../ui/KeyList.svelte';
-  import LevelLanes, { type Lane } from '../../ui/LevelLanes.svelte';
-  import { dbOf, dbWord, reach, ZONES } from '../../ui/levels';
-  import Dot from '../../ui/Dot.svelte';
-  import Pill from '../../ui/Pill.svelte';
-  import PlayButton from '../../ui/PlayButton.svelte';
-  import Popover from '../../ui/Popover.svelte';
-  import Tabs from '../../ui/Tabs.svelte';
-  import Sheet from '../../ui/Sheet.svelte';
+  import { Expand, Field, KeepButton, KeyList, Dot, Pill, PlayButton, Popover, Tabs, Sheet } from '@yggi/cell-ui/ui';
+  import { LevelLanes, type Lane } from '@yggi/cell-ui/widgets';
+  import { dbOf, dbWord, reach, ZONES } from '@yggi/cell-ui/dsp';
   import { background, clock, HISTORY_RATE } from '../background.svelte';
   import { BACKGROUND_COMMANDS, keysOf, listen, type BackgroundCommandId } from '../commands';
   import Icon from '../Icon.svelte';
@@ -140,7 +131,7 @@
     </div>
   {/snippet}
   {#snippet head()}
-    <Pill tone={rec ? 'warn' : 'quiet'}>{rec ? `Recording ${clock(background.seconds)}` : 'Not recording'}</Pill>
+    <Pill tone={rec ? 'warn' : 'off'}>{rec ? `Recording ${clock(background.seconds)}` : 'Not recording'}</Pill>
   {/snippet}
 
   {#if rec}

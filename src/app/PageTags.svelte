@@ -1,7 +1,7 @@
 <script lang="ts">
   // A page's tags edited where they show (decision 023): the ui layer's editor with the library's tags offered, each
   // chip opening the tag's view, a change written with an Undo (`retag`).
-  import TagEditor from '../ui/TagEditor.svelte';
+  import { TagEditor } from '@yggi/cell-ui/ui';
   import { normalTag, tagCounts, type LibraryPage } from '../core';
   import { retag } from './pages.svelte';
   import { hrefOf } from './route.svelte';

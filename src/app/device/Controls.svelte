@@ -11,8 +11,7 @@
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import { controllers, newTemplateFor, templates, templatesFor } from '../templates.svelte';
-  import Dot from '../../ui/Dot.svelte';
-  import Section from '../../ui/Section.svelte';
+  import { Dot, Section } from '@yggi/cell-ui/ui';
 
   let { page }: { page: DevicePage } = $props();
   const store = $derived(driverOf(page.driver)?.templates);

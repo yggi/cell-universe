@@ -17,9 +17,7 @@
   import { session } from '../session.svelte';
   import { isKept } from '../host-page';
   import { readHost } from '../../web/local/host';
-  import Act from '../../ui/Act.svelte';
-  import Dot from '../../ui/Dot.svelte';
-  import Section from '../../ui/Section.svelte';
+  import { Act, Dot, Section } from '@yggi/cell-ui/ui';
 
   let { page }: { page: DevicePage } = $props();
   const subject = $derived({ type: 'page' as const, page });

@@ -1,7 +1,7 @@
 // The app's icons (decision 042): drawn here on a 24-unit grid in one stroke, so every sign shares a weight and a
 // corner, and none is a font's guess at a glyph. A name is what a declaration says (`icon: 'import'`); the shapes are
-// SVG path data, filled where the name says so, in the ui layer's notation, its own glyphs (`src/ui/glyphs.ts`) first.
-import { GLYPHS } from '../ui/glyphs';
+// SVG path data, filled where the name says so, in the ui layer's notation, its own glyphs (cell-ui's `GLYPHS`) first.
+import { GLYPHS } from '@yggi/cell-ui/ui';
 
 export const ICONS = {
   ...GLYPHS,

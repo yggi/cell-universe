@@ -5,7 +5,7 @@
   import { runQuery, tagCounts } from '../core';
   import { columnsFor, FIELDS } from './contrib';
   import PageTable from './PageTable.svelte';
-  import Segmented from '../ui/Segmented.svelte';
+  import { Segmented } from '@yggi/cell-ui/ui';
   import { route, hrefOf } from './route.svelte';
   import { session } from './session.svelte';
 

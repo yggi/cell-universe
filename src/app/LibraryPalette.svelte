@@ -1,7 +1,7 @@
 <script lang="ts">
   // The palette on Ctrl or ⌘ K (decision 023), with the library's words: the pages opened last, the actions given, the
   // views; typed, the tags and the pages that match too, the ones a title starts with first.
-  import Palette, { type Command } from '../ui/Palette.svelte';
+  import { Palette, type PaletteCommand as Command } from '@yggi/cell-ui/ui';
   import { tagCounts } from '../core';
   import { codeOf } from './kinds';
   import { route, VIEWS, viewOf } from './route.svelte';

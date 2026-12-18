@@ -6,7 +6,7 @@
   import { driverOf, engineHold, engineOf, isItem, type DevicePage, type EnginePackage, type ItemPage } from '../../core';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
-  import Section from '../../ui/Section.svelte';
+  import { Section } from '@yggi/cell-ui/ui';
   import Brings from './Brings.svelte';
 
   let { page }: { page: DevicePage } = $props();

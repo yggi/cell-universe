@@ -6,8 +6,7 @@
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
   import { pageHref } from '../route.svelte';
-  import Dot from '../../ui/Dot.svelte';
-  import Section from '../../ui/Section.svelte';
+  import { Dot, Section } from '@yggi/cell-ui/ui';
   import type { AudioFound, DevicePage } from '../../core';
 
   type Row = { readonly key: string; readonly title: string; readonly page?: DevicePage; readonly found?: AudioFound };

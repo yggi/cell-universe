@@ -12,8 +12,7 @@
   import { hrefOf, pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
-  import Dot from '../../ui/Dot.svelte';
-  import Section from '../../ui/Section.svelte';
+  import { Dot, Section } from '@yggi/cell-ui/ui';
   import { jackOf, jacksFor, routesOf } from './tiers';
 
   let { page, signal }: { page: DevicePage; signal: 'midi' | 'audio' } = $props();

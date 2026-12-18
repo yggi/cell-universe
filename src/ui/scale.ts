@@ -1,6 +1,6 @@
 // Seconds along a width (decision 107): the rails, the strip and the pictures above them share one view of the time,
 // and this is how each places a second and reads one back.
-import { clamp } from './num';
+import { clamp } from '@yggi/cell-ui/ui';
 
 export interface TimeScale {
   /** The seconds the view spans, never 0. */

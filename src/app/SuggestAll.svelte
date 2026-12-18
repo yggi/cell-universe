@@ -7,7 +7,7 @@
   import { session } from './session.svelte';
   import { suggestFor } from '../core';
   import { featuresFor, freshOf, isGuess } from './suggest.svelte';
-  import Meter from '../ui/Meter.svelte';
+  import { Meter } from '@yggi/cell-ui/ui';
 
   let { pages, onclose }: { pages: readonly ItemPage[]; onclose: () => void } = $props();
 

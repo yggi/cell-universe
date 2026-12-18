@@ -5,7 +5,7 @@
   // checklist (decision 153); then the captures a check kept to verify against, the
   // setup's routing map and each device's profile (decision 111). Load sends them all, asked once, with one Undo.
   import { partOfParameter, presetFor, loadWords, profilePageName, routingPageName, type DeviceParameter, type ItemPage, type Node, type SetupPage } from '../../core';
-  import Table from '../../ui/Table.svelte';
+  import { Table } from '@yggi/cell-ui/ui';
   import { keptMap, keptProfile } from '../captures';
   import { notify } from '../notify.svelte';
   import { pageHref } from '../route.svelte';

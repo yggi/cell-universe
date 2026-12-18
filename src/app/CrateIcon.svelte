@@ -2,7 +2,7 @@
   // A crate's smart icon (decision 103): its recordings in miniature on the atlas, so where they stand says what it
   // holds before it is opened; a crate of no measured recording draws nothing.
   import type { CratePage, LibraryPage } from '../core';
-  import AtlasMini from '../ui/AtlasMini.svelte';
+  import { AtlasMini } from '@yggi/cell-ui/widgets';
   import { pointsOf } from './atlas.svelte';
   import { session } from './session.svelte';
 

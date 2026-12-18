@@ -23,7 +23,7 @@
   import { bring, newTemplateFor, templates } from '../templates.svelte';
   import { pageHref } from '../route.svelte';
   import { now, session } from '../session.svelte';
-  import Section from '../../ui/Section.svelte';
+  import { Section } from '@yggi/cell-ui/ui';
   import TemplateTable from './TemplateTable.svelte';
 
   let { page, store }: { page: DevicePage; store: TemplateStore } = $props();

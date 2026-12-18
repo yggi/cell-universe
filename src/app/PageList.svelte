@@ -4,7 +4,7 @@
   import type { LibraryPage } from '../core';
   import Waveicon from './Waveicon.svelte';
   import { carry } from './dnd';
-  import Chip from '../ui/Chip.svelte';
+  import { Chip } from '@yggi/cell-ui/ui';
 
   let {
     pages,

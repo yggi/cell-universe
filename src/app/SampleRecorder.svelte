@@ -17,23 +17,11 @@
   // flow's left, the buffer running on their right. The slice chosen that the buffer lets go is in limbo, held until
   // another is chosen and said so; dropping a kept one asks first. Pause holds the buffer as it is.
   import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
-  import { Spectrum, Tuner, Waterfall } from '@yggi/cell-ui/widgets';
+  import { Spectrum, Tuner, Waterfall, LiveFlow, type FlowKept, type FlowSpan } from '@yggi/cell-ui/widgets';
   import { PEAK_BLOCK, ROLLING_BOUNDS, TAKE_BOUNDS, type SliceSeen } from '../core';
-  import Choice from '../ui/Choice.svelte';
-  import Expand from '../ui/Expand.svelte';
-  import Field from '../ui/Field.svelte';
-  import KeepButton from '../ui/KeepButton.svelte';
-  import KeyList from '../ui/KeyList.svelte';
-  import LiveFlow, { type FlowKept, type FlowSpan } from '../ui/LiveFlow.svelte';
-  import Bar from '../ui/Bar.svelte';
-  import Pill from '../ui/Pill.svelte';
-  import PlayButton from '../ui/PlayButton.svelte';
-  import Popover from '../ui/Popover.svelte';
+  import { Choice, Expand, Field, KeepButton, KeyList, Bar, Pill, PlayButton, Popover, Slider, Tabs, Sheet } from '@yggi/cell-ui/ui';
   import SliceCards, { type SliceCard } from '../ui/SliceCards.svelte';
-  import Slider from '../ui/Slider.svelte';
-  import Tabs from '../ui/Tabs.svelte';
-  import Sheet from '../ui/Sheet.svelte';
-  import { dbSaid } from '../ui/levels';
+  import { dbSaid } from '@yggi/cell-ui/dsp';
   import { playhead, stop } from './audio';
   import { clocks } from './clock.svelte';
   import { RECORDER_COMMANDS, keysOf, listen, type RecorderCommandId } from './commands';
@@ -224,7 +212,7 @@
             : `Preview: ${STATE[r.state]}`,
   );
   const recording = $derived(r.mode === 'direct' || (r.mode === 'armed' && (r.state === 'recording' || r.state === 'releasing')));
-  const tone = $derived(!r.capture || r.paused ? 'quiet' : recording ? 'warn' : r.mode === 'armed' ? 'live' : 'normal');
+  const tone = $derived(!r.capture || r.paused ? 'off' : recording ? 'warn' : r.mode === 'armed' ? 'live' : 'on');
   const under_ = $derived(r.current ? (r.ring.end - r.current.from) / rate : 0);
 </script>
 

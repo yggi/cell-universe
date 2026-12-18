@@ -3,7 +3,7 @@
   // this computer's engines' first, the devices' after, or passed on as the setup's patch crosses them (decision 106);
   // what it plays, and its auditions, as `host-play.svelte.ts` says.
   import type { DevicePage } from '../../core';
-  import Section from '../../ui/Section.svelte';
+  import { Section } from '@yggi/cell-ui/ui';
   import PlayPanel from '../PlayPanel.svelte';
 
   let { page }: { page: DevicePage } = $props();

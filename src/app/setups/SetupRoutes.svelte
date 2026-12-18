@@ -21,12 +21,9 @@
     type Signal,
   } from '../../core';
 
-  import Dot from '../../ui/Dot.svelte';
+  import { Dot, Segmented, Table, type Tone } from '@yggi/cell-ui/ui';
   import FromLayer from './FromLayer.svelte';
   import Icon from '../Icon.svelte';
-  import Segmented from '../../ui/Segmented.svelte';
-  import Table from '../../ui/Table.svelte';
-  import type { Tone } from '../../ui/tone';
   import { checks } from '../checks.svelte';
   import { keepText, keptText } from '../kept';
   import { session } from '../session.svelte';

@@ -9,8 +9,7 @@
   import PatchEditor from '../../src/app/drivers/circuit-tracks/PatchEditor.svelte';
   import DeviceIcon from '../../src/app/item/DeviceIcon.svelte';
   import Icon from '../../src/app/Icon.svelte';
-  import Dot from '../../src/ui/Dot.svelte';
-  import Slider from '../../src/ui/Slider.svelte';
+  import { Dot, Slider } from '@yggi/cell-ui/ui';
   import Head from './Head.svelte';
 
   let { of, loaded = true }: { of: 'cells' | 'circuit'; loaded?: boolean } = $props();

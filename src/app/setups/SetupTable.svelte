@@ -3,8 +3,7 @@
   // routes and settings counted with a failed or missing route said, and how it stands; open, its routes and its settings
   // (`SetupDeviceDetails`, as its own sub-page draws them) and a link there. Devices it leaves out are Devices' to list.
   import { deviceRows, driverOf, loadWords, ofDevice, routeRows, ROLE_WORDS, settingRows, type DeviceRow, type SetupPage } from '../../core';
-  import Fold from '../../ui/Fold.svelte';
-  import Pill from '../../ui/Pill.svelte';
+  import { Fold, Pill } from '@yggi/cell-ui/ui';
   import { devices } from '../devices.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';
   import { tierHref } from '../route.svelte';
@@ -39,7 +38,7 @@
         {#snippet picture()}<DeviceIcon driver={d.driver} online={d.online} height={24} />{/snippet}
         {#snippet facts()}{mine.routes.length ? plural(mine.routes.length, 'route') : 'no routes'}{#if bad}, <span class="bad">{bad} failed</span>{/if}{#if mine.settings.length}
             · {plural(mine.settings.length, 'setting')}{/if}{/snippet}
-        {#snippet status()}<Pill tone={d.online ? 'normal' : 'look'}>{STANDS[d.standing]}</Pill>{/snippet}
+        {#snippet status()}<Pill tone={d.online ? 'on' : 'look'}>{STANDS[d.standing]}</Pill>{/snippet}
         <SetupDeviceDetails {page} device={d.name} compact />
         <a class="more" href={tierHref(page, `devices/${d.name}`)}>{d.title} in {page.title} →</a>
       </Fold>

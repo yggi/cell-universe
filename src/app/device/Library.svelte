@@ -6,7 +6,7 @@
   import { hrefOf, pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import Storage from '../Storage.svelte';
-  import Section from '../../ui/Section.svelte';
+  import { Section } from '@yggi/cell-ui/ui';
 
   const repositories = $derived(session.pages.filter((p: LibraryPage) => p.kind === 'repository').sort((a, b) => a.title.localeCompare(b.title)));
 </script>

@@ -8,7 +8,7 @@
   import { route as at } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
-  import Section from '../../ui/Section.svelte';
+  import { Section } from '@yggi/cell-ui/ui';
 
   let { scope, level = 3 }: { scope: CheckScope; level?: 2 | 3 | 4 } = $props();
   const found = $derived(checks.found(scope));

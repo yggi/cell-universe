@@ -5,7 +5,7 @@
   // the pages that keep its largest, each opened for what it holds (a project's patterns kept as scores). Then what of
   // it isn't read yet, its arpeggiators among them, said rather than guessed (decision 004).
   import { driverOf, type DevicePage } from '../../core';
-  import Section from '../../ui/Section.svelte';
+  import { Section } from '@yggi/cell-ui/ui';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import Run from './Run.svelte';

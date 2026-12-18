@@ -6,7 +6,7 @@
   import { devices } from '../devices.svelte';
   import { programs } from '../programs.svelte';
   import { states } from '../states.svelte';
-  import Dot from '../../ui/Dot.svelte';
+  import { Dot } from '@yggi/cell-ui/ui';
 
   let { page }: { page: DevicePage } = $props();
   const selects = $derived(programs.of(page));

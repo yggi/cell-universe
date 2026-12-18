@@ -10,7 +10,7 @@
   // Where they rest is unknown until turned: shown at the factory's value, or the middle.
   import { choiceOf } from '../../core/perform/performance';
   import { knobMessages, restingChoice, waitFor, type DeviceKnob } from '../../core/perform/device-knobs';
-  import Slider from '../../ui/Slider.svelte';
+  import { Slider } from '@yggi/cell-ui/ui';
   import type { AuditionTarget } from '../targets.svelte';
 
   let { target }: { target: AuditionTarget } = $props();

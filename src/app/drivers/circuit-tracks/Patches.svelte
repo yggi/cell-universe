@@ -4,13 +4,7 @@
   // how to go back. Found by a search and by facets, category, genre and tag (decision 165), kept per device in this
   // browser; with none, grouped by category, each group a line that folds.
   import { categoryName, isCircuitPatch, isItem, readPatchSysex, type DevicePage, type ItemPage } from '../../../core';
-  import Chip from '../../../ui/Chip.svelte';
-  import Dot from '../../../ui/Dot.svelte';
-  import Facets from '../../../ui/Facets.svelte';
-  import { filtered, filtering, shown, type Facet, type Picked } from '../../../ui/facets';
-  import Fold from '../../../ui/Fold.svelte';
-  import PatchIcon from '../../../ui/PatchIcon.svelte';
-  import Table from '../../../ui/Table.svelte';
+  import { Chip, Dot, Facets, filtered, filtering, shown, type Facet, type Picked, Fold, PatchIcon, Table } from '@yggi/cell-ui/ui';
   import { devices } from '../../devices.svelte';
   import { notify } from '../../notify.svelte';
   import { opened } from '../../opened.svelte';

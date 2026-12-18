@@ -4,8 +4,7 @@
   // action runs from here. A group with nothing in it for this device is left out.
   import type { DevicePage } from '../../core';
   import { activitiesHere, DO_GROUPS, tierOfActivity, type Activity, type DoGroup } from '../contrib';
-  import Act from '../../ui/Act.svelte';
-  import Card from '../../ui/Card.svelte';
+  import { Act, Card } from '@yggi/cell-ui/ui';
   import { ICONS } from '../icons';
   import { tierHref } from '../route.svelte';
   import { session } from '../session.svelte';

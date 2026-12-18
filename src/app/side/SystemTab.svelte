@@ -2,9 +2,7 @@
   // The system tab (decision 076): the way to Settings, by its groups, and the theme; what the app is doing now (its
   // tasks, a device read or pulled, a render, the agent's link), what went wrong, what it said, the library's changes
   // with their Undo, how it is doing (long tasks, how long its tasks took, memory and storage) and what build it is.
-  import NoticeList from '../../ui/NoticeList.svelte';
-  import Spinner from '../../ui/Spinner.svelte';
-  import Dot from '../../ui/Dot.svelte';
+  import { NoticeList, Spinner, Dot } from '@yggi/cell-ui/ui';
   import { FORMAT, RENDITION, SEED_VERSION } from '../../core';
   import { agent } from '../agent.svelte';
   import { BUILD, commitHref } from '../build';

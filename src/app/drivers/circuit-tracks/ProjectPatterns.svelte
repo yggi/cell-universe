@@ -2,7 +2,7 @@
   // A Circuit Tracks project's patterns (`src/core/circuit/project.ts`): those holding notes listed by track, with their
   // steps and rate, each saved as a score of its own (a MIDI file of one loop), or all of them at once.
   import { madeScorePages, patternLabel, patternMidi, projectName, RATE_NAMES, readPatterns, writeMidi, type ItemPage, type LibraryFile, type Pattern } from '../../../core';
-  import Table from '../../../ui/Table.svelte';
+  import { Table } from '@yggi/cell-ui/ui';
   import { sha256 } from '../../../web/codec';
   import { change } from '../../changes.svelte';
   import { fileOf } from '../../page-file';

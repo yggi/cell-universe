@@ -3,8 +3,7 @@
   // `Dialogs`: its lowest and highest notes, every how many semitones, how long each is held and rings, how hard; the
   // count and length beside the buttons, and a spread over its bounds refused with why.
   import { noteName, sampleKeys, spreadProblem, spreadSeconds, type SampleSpread } from '../core';
-  import type { Take } from '../ui/Dialogs.svelte';
-  import NumberField from '../ui/NumberField.svelte';
+  import { type Take, NumberField } from '@yggi/cell-ui/ui';
   import type { SamplesOptions } from './samples.svelte';
 
   let { o, take }: { o: SamplesOptions; take: Take } = $props();

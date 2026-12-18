@@ -1,6 +1,6 @@
-// What the app tells the person (decision 023): one list of notices, the ui layer's (`src/ui/notices.svelte.ts`),
+// What the app tells the person (decision 023): one list of notices, the ui layer's (cell-ui's `Notices`),
 // shown by its toaster and its bell in the bar.
-import { Notices, type Notice, type Tone } from '../ui/notices.svelte';
+import { Notices, type Notice, type NoticeTone as Tone } from '@yggi/cell-ui/ui';
 
 export type { Notice, Tone };
 export const notices = new Notices();

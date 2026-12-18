@@ -11,12 +11,11 @@
   import { hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
   import MidiGrid from './MidiGrid.svelte';
-  import Keyboard from '../../ui/Keyboard.svelte';
+  import { Keys } from '@yggi/cell-ui/widgets';
   import { patchbay } from '../patch.svelte';
   import ClockDeck from './ClockDeck.svelte';
   import Section from './Section.svelte';
-  import Dot from '../../ui/Dot.svelte';
-  import PlayButton from '../../ui/PlayButton.svelte';
+  import { Dot, PlayButton } from '@yggi/cell-ui/ui';
 
   const TAIL = 14;
   const tail = $derived(
@@ -53,7 +52,7 @@
 
 <Section title="Keys">
   <div class="keys">
-    <Keyboard low={48} high={72} switcher label="This computer's keys" onnote={(e) => patchbay.keys(e.on ? [0x90, e.note, e.velocity] : [0x80, e.note, 0])} />
+    <Keys low={48} high={72} switcher label="This computer's keys" onnote={(e) => patchbay.keys(e.on ? [0x90, e.note, e.velocity] : [0x80, e.note, 0])} />
   </div>
   <p class="soft small">
     {patchbay.keysCrossed() ? 'Played into the devices the patch crosses them to, with the mouse or a finger.' : 'Cross Keys to a device in a setup’s patch to play it from here.'}

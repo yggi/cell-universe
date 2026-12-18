@@ -1,7 +1,7 @@
-// The app's dialogs (decision 026): the ui layer's (`src/ui/dialogs.svelte.ts`), and pages picked from the library as a
+// The app's dialogs (decision 026): the ui layer's (cell-ui's `Dialogs`), and pages picked from the library as a
 // kind of the app's own, drawn by `PagePick.svelte`.
 import type { LibraryPage } from '../core';
-import { Dialogs, type AskOptions } from '../ui/dialogs.svelte';
+import { Dialogs, type AskOptions } from '@yggi/cell-ui/ui';
 
 export interface PickOptions extends AskOptions {
   /** Which pages may be picked; the rest are not listed. */

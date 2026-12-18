@@ -2,9 +2,7 @@
   // A trace read (decision 027): its messages by direction, kind, port and SysEx maker, then each told in words, filtered,
   // a SysEx shown whole on a click: an analyzer for what a vendor's tool was recorded doing.
   import { bytesOf, describe, readTrace, summarize } from '../core';
-  import Chip from '../ui/Chip.svelte';
-  import Row from '../ui/Row.svelte';
-  import Segmented from '../ui/Segmented.svelte';
+  import { Chip, Row, Segmented } from '@yggi/cell-ui/ui';
 
   let { bytes }: { bytes: Uint8Array } = $props();
 

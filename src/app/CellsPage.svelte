@@ -9,7 +9,7 @@
   import { cells } from './cells.svelte';
   import { remotes } from './remotes.svelte';
   import Icon from './Icon.svelte';
-  import Spinner from '../ui/Spinner.svelte';
+  import { Spinner } from '@yggi/cell-ui/ui';
   import { session } from './session.svelte';
 
   /** How long after a keystroke cells is asked again, in ms. */

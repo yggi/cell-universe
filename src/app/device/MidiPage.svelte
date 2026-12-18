@@ -6,7 +6,7 @@
   import { driverOf, type DevicePage } from '../../core';
   import Controls from './Controls.svelte';
   import { route, tierHref } from '../route.svelte';
-  import Segmented from '../../ui/Segmented.svelte';
+  import { Segmented } from '@yggi/cell-ui/ui';
   import HostPorts from './HostPorts.svelte';
   import Jacks from './Jacks.svelte';
   import Patchbay from './Patchbay.svelte';

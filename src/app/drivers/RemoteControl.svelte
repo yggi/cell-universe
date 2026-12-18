@@ -16,9 +16,7 @@
   import DeviceFace from './DeviceFace.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';
   import KeepPreset from './KeepPreset.svelte';
-  import Popover from '../../ui/Popover.svelte';
-  import Expand from '../../ui/Expand.svelte';
-  import Fit from '../../ui/Fit.svelte';
+  import { Popover, Expand, Fit } from '@yggi/cell-ui/ui';
   import Icon from '../Icon.svelte';
   import { channelsOf, driverOf, IMPACT_WORDS, mixerBlock, type DevicePage, type Impact, type RemoteControl } from '../../core';
   import { programs as programLoads } from '../programs.svelte';

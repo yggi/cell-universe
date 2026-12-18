@@ -19,15 +19,13 @@
     type ScorePart,
   } from '../core';
   import { untrack } from 'svelte';
-  import Slider from '../ui/Slider.svelte';
-  import Transpose from '../ui/Transpose.svelte';
-  import PlayButton from '../ui/PlayButton.svelte';
+  import { Slider, Transpose, PlayButton, Dot, Meter } from '@yggi/cell-ui/ui';
   import Icon from './Icon.svelte';
   import OutputPicker from './OutputPicker.svelte';
   import { clocks } from './clock.svelte';
   import type { Knob } from '../core/cells/perform';
   import { panelOfPage } from '../web/cells/client';
-  import Keyboard from '../ui/Keyboard.svelte';
+  import { Keys } from '@yggi/cell-ui/widgets';
   import { groupHex } from '@yggi/cell-ui/dsp';
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
@@ -60,8 +58,6 @@
   import { setupReadiness } from '../core/perform/readiness';
   import { setups } from './setups.svelte';
   import { session } from './session.svelte';
-  import Dot from '../ui/Dot.svelte';
-  import Meter from '../ui/Meter.svelte';
   import type { SetupControl, SetupPage } from '../core';
   import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../core/perform/device-knobs';
   import { choiceOf, type Choice, type Sweep, type Voicing } from '../core/perform/performance';
@@ -766,7 +762,7 @@
         <span class="swatch" style:background={groupHex(parts.indexOf(handsVoice.part))}></span>
         The keys play <strong>{handsVoice.part.label}</strong> on {handsVoice.target.label}
       </p>
-      <Keyboard
+      <Keys
         low={handsSpan.low}
         high={handsSpan.high}
         switcher

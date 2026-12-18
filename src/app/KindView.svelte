@@ -16,7 +16,7 @@
   import { measurable, suggester } from './suggest.svelte';
   import { selection } from './selection.svelte';
   import AtlasLens from './AtlasLens.svelte';
-  import Segmented from '../ui/Segmented.svelte';
+  import { Segmented } from '@yggi/cell-ui/ui';
   import { keepText, keptText } from './kept';
 
   let { kinds, view }: { kinds: readonly PageKind[]; view: string } = $props();

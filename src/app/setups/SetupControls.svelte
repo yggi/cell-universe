@@ -2,7 +2,7 @@
   // A setup's controls as a table (decisions 152 and 156, Settings › Controls): each a controller's control change bound to an
   // instrument's knob (decision 129), learned on the instrument's page while the app runs on the setup.
   import { controlTarget, type SetupControl, type SetupPage } from '../../core';
-  import Table from '../../ui/Table.svelte';
+  import { Table } from '@yggi/cell-ui/ui';
   import { devices } from '../devices.svelte';
   import { midiLog } from '../midilog.svelte';
   import { setups } from '../setups.svelte';

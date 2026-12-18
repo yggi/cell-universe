@@ -20,8 +20,7 @@
     type SetupPage,
     type SetupRange,
   } from '../../core';
-  import Dot from '../../ui/Dot.svelte';
-  import Table from '../../ui/Table.svelte';
+  import { Dot, Table } from '@yggi/cell-ui/ui';
   import Icon from '../Icon.svelte';
   import { devices } from '../devices.svelte';
   import { session } from '../session.svelte';

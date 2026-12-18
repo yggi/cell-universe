@@ -42,9 +42,8 @@
   // chop in halves keeps each card under its half; short of room they keep their least and the row scrolls. A `body`
   // fills each card below its head, scrolled on its own: an editor's changes, what it offers and its keeping.
   import type { Snippet } from 'svelte';
-  import { dbSaid } from './levels';
-  import Glyph from './Glyph.svelte';
-  import Hairline from './Hairline.svelte';
+  import { dbSaid } from '@yggi/cell-ui/dsp';
+  import { Glyph, Hairline } from '@yggi/cell-ui/ui';
 
   let {
     slices,

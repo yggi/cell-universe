@@ -1,9 +1,12 @@
 // The app's surfaces and what each does by name (decisions 082, 092 and 093): the sample editor's, the sample recorder's
-// and the background recorder's commands, run through the ui layer's machinery (`src/ui/commands.ts`), a MIDI binding
+// and the background recorder's commands, run through cell-ui's ui layer (its `commands`), a MIDI binding
 // reaching the one open through `surfaces`.
-import { listen as listenOn, type Command } from '../ui/commands';
+import { listen as listenOn, type Command } from '@yggi/cell-ui/ui';
 
-export { commandOfKey, keysOf, sliceOfNote, type Command } from '../ui/commands';
+export { commandOfKey, keysOf, type Command } from '@yggi/cell-ui/ui';
+
+/** The slice a pad's note plays: from `base` up (36, C1: General MIDI's kick, a pad controller's first pad). */
+export const sliceOfNote = (note: number, base = 36): number | undefined => (note >= base ? note - base : undefined);
 
 export type Surface = 'editor' | 'recorder' | 'background';
 /** The surfaces open now: a MIDI binding runs their commands through here; nothing while one is closed. */

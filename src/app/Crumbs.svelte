@@ -1,6 +1,6 @@
 <script lang="ts">
   import { here as where } from './here.svelte';
-  import { inView } from '../ui/inView';
+  import { inView } from '@yggi/cell-ui/ui';
   import Icon from './Icon.svelte';
   // Where the app is, as a trail across the bar after the signet, which is the library's: the view or the device a page belongs under, its folders,
   // then the page, whose ▾ lists the pages beside it to step to. A folder's crumb opens the folder's own page (decision

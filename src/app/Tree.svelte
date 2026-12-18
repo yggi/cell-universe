@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { typing } from '../ui/typing';
+  import { typing, TreeEntry, Chip, Count, Dot, TreeView, type TreeNode } from '@yggi/cell-ui/ui';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
   import { activitiesHere, dropOn, holdingScreens, TIER_LABELS, tierOfActivity, tiersHere, takesHere, type DoGroup, type Subject } from './contrib';
@@ -13,11 +13,7 @@
   import { driverOf, isOwnInterface, slotted, VIEWS_FOLDER, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
   import { hostPage } from './host-page';
   import CrateIcon from './CrateIcon.svelte';
-  import TreeEntry from '../ui/TreeEntry.svelte';
   import { attention } from './attention/attention.svelte';
-  import Chip from '../ui/Chip.svelte';
-  import Count from '../ui/Count.svelte';
-  import Dot from '../ui/Dot.svelte';
   import DeviceIcon from './item/DeviceIcon.svelte';
   import { deviceAtAGlance } from './item/device';
   import { audible, hearing } from './item/hearing.svelte';
@@ -28,7 +24,6 @@
   import { folderOf, KIND_ORDER, pluralOf, lengthOf, seconds, type PageKind } from './kinds';
   import KindTag from './KindTag.svelte';
   import { heldGroups, ownerOf } from './relations.svelte';
-  import TreeView, { type TreeNode } from '../ui/TreeView.svelte';
   import { DRAG } from './dnd';
   import Waveicon from './Waveicon.svelte';
   import { route, viewOf, VIEWS, type View } from './route.svelte';
@@ -503,7 +498,7 @@
                 title={d.label}
                 strong
                 count={devs ? undefined : d.count}
-                tone={devs && missing.length ? 'warn' : 'normal'}
+                tone={devs && missing.length ? 'warn' : 'on'}
                 alert={devs && missing.length ? `${missing.map((m) => m.title).join(', ')} expected and not here` : undefined}
               >
                 {#snippet icon()}
@@ -553,7 +548,7 @@
                     : g.online
                       ? `${g.what} · ${g.where}`
                       : [g.what, g.read].filter(Boolean).join(' · ')}
-                tone={miss ? 'warn' : g.online ? 'normal' : 'quiet'}
+                tone={miss ? 'warn' : g.online ? 'on' : 'off'}
                 alert={miss ? `${p.title} is not plugged in: ${expectedBy(p.name)}` : undefined}
                 moment={attention.freshFor({ subject: p.name })?.says}
               >
@@ -565,7 +560,7 @@
               <TreeEntry
                 title={p.title}
                 subtitle={`${loaded ? 'loaded · ' : ''}${s.all ? `${s.here} of ${s.all} here` : 'no devices'}`}
-                tone={loaded && s.here < s.all ? 'look' : 'normal'}
+                tone={loaded && s.here < s.all ? 'look' : 'on'}
                 alert={loaded && s.here < s.all ? `${s.all - s.here} of its devices not here` : undefined}
                 pinned={loaded}
               >

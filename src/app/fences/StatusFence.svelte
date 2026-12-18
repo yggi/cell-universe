@@ -7,9 +7,9 @@
   // attention is in the view for it. Amber pulses until acknowledged; red stays until fixed. What just happened
   // (decision 175) lights its tile for a moment and is said in one line under the head, a line always there so nothing
   // moves; every moment is in the context's History.
-  import StatusGrid from '../../ui/StatusGrid.svelte';
+  import { StatusGrid } from '@yggi/cell-ui/ui';
   import { lamps } from '../contrib';
-  import type { FenceProps } from '../contrib/types';
+  import { lampFace, type FenceProps } from '../contrib/types';
   import { seenLamps } from '../lamps.svelte';
   import ProblemList from '../ProblemList.svelte';
   import { session } from '../session.svelte';
@@ -47,7 +47,7 @@
     const all = lamps(true);
     return only.length ? only.flatMap((id) => all.filter((l) => l.id === id)) : all;
   });
-  const items = $derived(shown.map((l) => ({ ...l, seen: seenLamps.seen(l), moment: attention.freshFor({ lamp: l.id })?.says })));
+  const items = $derived(shown.map((l) => ({ ...l, ...lampFace(l.state), seen: seenLamps.seen(l), moment: attention.freshFor({ lamp: l.id })?.says })));
   const latest = $derived(attention.moments[0]);
   // the problems lamp's words are the list below it
   const asking = $derived(shown.filter((l) => (l.state === 'look' || l.state === 'warn') && l.id !== 'problems'));

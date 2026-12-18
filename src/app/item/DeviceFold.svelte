@@ -14,10 +14,7 @@
   import { setups } from '../setups.svelte';
   import Icon from '../Icon.svelte';
   import { ICONS } from '../icons';
-  import Act from '../../ui/Act.svelte';
-  import Fold from '../../ui/Fold.svelte';
-  import Pill from '../../ui/Pill.svelte';
-  import Popover from '../../ui/Popover.svelte';
+  import { Act, Fold, Pill, Popover } from '@yggi/cell-ui/ui';
   import { deviceAtAGlance } from './device';
   import DeviceIcon from './DeviceIcon.svelte';
   import { toolLinks } from './device-tools';
@@ -94,9 +91,9 @@
 {#snippet facts()}{line}{/snippet}
 {#snippet status()}
   {#if problems.length}<Pill tone="warn" title={problems.join('; ')}>problem</Pill>
-  {:else if presence === 'new'}<Pill tone={unknown ? 'look' : 'normal'}>{unknown ? 'unknown' : 'new'}</Pill>
+  {:else if presence === 'new'}<Pill tone={unknown ? 'look' : 'on'}>{unknown ? 'unknown' : 'new'}</Pill>
   {:else if missed}<Pill tone="look">{loaded?.title ?? 'the setup'} misses it</Pill>
-  {:else if page && loaded?.devices.includes(page.name)}<Pill tone="normal">in {loaded.title}</Pill>
+  {:else if page && loaded?.devices.includes(page.name)}<Pill tone="on">in {loaded.title}</Pill>
   {/if}
 {/snippet}
 {#snippet action()}

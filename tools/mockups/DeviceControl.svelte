@@ -11,10 +11,7 @@
   import PatchEditor from '../../src/app/drivers/circuit-tracks/PatchEditor.svelte';
   import DeviceIcon from '../../src/app/item/DeviceIcon.svelte';
   import Icon from '../../src/app/Icon.svelte';
-  import Chip from '../../src/ui/Chip.svelte';
-  import Dot from '../../src/ui/Dot.svelte';
-  import TabList from '../../src/ui/TabList.svelte';
-  import Table from '../../src/ui/Table.svelte';
+  import { Chip, Dot, TabList, Table } from '@yggi/cell-ui/ui';
   import Head from './Head.svelte';
   import { rolesFor, type Mock } from './data';
 

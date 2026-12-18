@@ -13,9 +13,8 @@
   import ViewHead from './ViewHead.svelte';
   import Says from './Says.svelte';
   import Verdict from './Verdict.svelte';
-  import Fold from '../ui/Fold.svelte';
-  import { dbWord } from '../ui/levels';
-  import Steps, { type Step } from '../ui/Steps.svelte';
+  import { Fold, Steps, type Step } from '@yggi/cell-ui/ui';
+  import { dbWord } from '@yggi/cell-ui/dsp';
 
   // the setup it runs in: the page open, if a setup, else what is plugged in now
   const setupPage = $derived.by(() => {

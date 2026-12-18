@@ -12,7 +12,7 @@
   import { session } from './session.svelte';
   import { keepText, keptText } from './kept';
   import ViewHead from './ViewHead.svelte';
-  import Segmented from '../ui/Segmented.svelte';
+  import { Segmented } from '@yggi/cell-ui/ui';
 
   // the person's devices, less this computer's own interfaces, which are its ports and listed under it (decision 078)
   const mine = $derived(session.pages.filter((p): p is DevicePage => p.kind === 'device' && !isOwnInterface(driverOf(p.driver)) && !driverOf(p.driver)?.host));

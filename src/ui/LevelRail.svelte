@@ -18,7 +18,7 @@
   // on the rail makes one smartly: near a slice's start a fade in, near its end a fade out, in between a duck
   // (what it makes is the app's: cell-universe's `hullTap`), each slice without a point saying so in its place. Levels are dragged on the waveform below.
   // Seconds throughout, on the pictures' view.
-  import { nudgeOf } from './keys';
+  import { nudgeOf } from '@yggi/cell-ui/ui';
   import { timeScale } from './scale';
   import RailHints from './RailHints.svelte';
 

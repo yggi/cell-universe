@@ -2,7 +2,7 @@
 // height, linear in amplitude below it and in decibels above it up to `TOP` dB at the top; a level near full snaps to
 // it. A level is in dB as shown, the overall gain in it; `-Infinity` is silence.
 
-import { dbSaid } from './levels';
+import { dbSaid } from '@yggi/cell-ui/dsp';
 
 /** Where full stands, from the foot, as a fraction of the height. */
 export const FULL = 0.7;

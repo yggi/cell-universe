@@ -7,8 +7,7 @@
   // drawer, with their names.
   import { background, clock } from '../background.svelte';
   import { devices } from '../devices.svelte';
-  import Count from '../../ui/Count.svelte';
-  import Hairline from '../../ui/Hairline.svelte';
+  import { Count, Hairline } from '@yggi/cell-ui/ui';
   import Icon from '../Icon.svelte';
   import type { IconName } from '../icons';
   import { midiLog } from '../midilog.svelte';

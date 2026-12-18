@@ -15,7 +15,7 @@
   import BackgroundRecord from './BackgroundRecord.svelte';
   import Hear from './Hear.svelte';
   import Section from './Section.svelte';
-  import Dot from '../../ui/Dot.svelte';
+  import { Dot } from '@yggi/cell-ui/ui';
 
   const nowPage = $derived(playback.now?.page ? session.library?.pages.get(playback.now.page) : undefined);
   const where = $derived(output.label || "the system's default");

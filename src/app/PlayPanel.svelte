@@ -9,12 +9,8 @@
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
   import { playback } from './playback.svelte';
-  import Dot from '../ui/Dot.svelte';
-  import Segmented from '../ui/Segmented.svelte';
-  import PlayButton from '../ui/PlayButton.svelte';
-  import Keyboard from '../ui/Keyboard.svelte';
-  import Pads from '../ui/Pads.svelte';
-  import Transpose from '../ui/Transpose.svelte';
+  import { Dot, Segmented, PlayButton, Transpose } from '@yggi/cell-ui/ui';
+  import { Keys, Pads } from '@yggi/cell-ui/widgets';
   import { TRANSPOSE_STEPS, intervalName } from '../core';
   import Icon from './Icon.svelte';
   import TargetPicker from './TargetPicker.svelte';
@@ -146,10 +142,15 @@
       </ul>
     {/if}
     {#if keys?.pads}
-      <Pads pads={keys.pads} label={keys.label} sounding={lit} onnote={(e) => (e.on ? strike(e.note, e.velocity) : unstrike(e.note))} />
+      <Pads
+        pads={keys.pads.map((p) => ({ note: p.key, label: p.label, ...(p.name ? { name: p.name } : {}) }))}
+        label={keys.label}
+        sounding={lit}
+        onnote={(e) => (e.on ? strike(e.note, e.velocity) : unstrike(e.note))}
+      />
     {:else if keys && span}
       <div class="keys" title={keys.send ? undefined : 'Its keys show what auto-play sounds; played by hand next (cell-universe#202).'}>
-        <Keyboard
+        <Keys
           low={span.low}
           high={span.high}
           bind:shift={octave}

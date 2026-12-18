@@ -7,11 +7,8 @@
   import { driverOf, ROLE_WORDS } from '../../src/core';
   import { DO_GROUPS } from '../../src/app/contrib/types';
   import { ICONS } from '../../src/app/icons';
-  import Act from '../../src/ui/Act.svelte';
-  import Card from '../../src/ui/Card.svelte';
+  import { Act, Card, Dot, Segmented } from '@yggi/cell-ui/ui';
   import DeviceIcon from '../../src/app/item/DeviceIcon.svelte';
-  import Dot from '../../src/ui/Dot.svelte';
-  import Segmented from '../../src/ui/Segmented.svelte';
   import Head from './Head.svelte';
   import { rolesFor, type Mock } from './data';
 

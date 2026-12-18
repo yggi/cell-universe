@@ -10,9 +10,7 @@
   import ViewHead from './ViewHead.svelte';
   import { session } from './session.svelte';
   import Icon from './Icon.svelte';
-  import Spinner from '../ui/Spinner.svelte';
-  import Meter from '../ui/Meter.svelte';
-  import Segmented from '../ui/Segmented.svelte';
+  import { Spinner, Meter, Segmented } from '@yggi/cell-ui/ui';
 
   let filter = $state('');
   let source = $state<'all' | 'mine' | 'seed'>('all');

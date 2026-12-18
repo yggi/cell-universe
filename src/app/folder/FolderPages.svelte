@@ -6,7 +6,7 @@
   import { columnsFor } from '../contrib';
   import AtlasLens from '../AtlasLens.svelte';
   import PageTable from '../PageTable.svelte';
-  import Segmented from '../../ui/Segmented.svelte';
+  import { Segmented } from '@yggi/cell-ui/ui';
   import { mostlyRecordings } from '../folders.svelte';
   import { keepText, keptText } from '../kept';
 

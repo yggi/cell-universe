@@ -5,9 +5,8 @@
   // sound, as an album or on a device's pads, the arrangement kept in this browser under `keep`. Large on its corner's
   // badge, as every picture is (decision 177).
   import { ARRANGEMENTS, arrangementOf, isItem, isWav, type LibraryPage } from '../core';
-  import Atlas from '../ui/Atlas.svelte';
-  import Expand from '../ui/Expand.svelte';
-  import Choice from '../ui/Choice.svelte';
+  import { Atlas } from '@yggi/cell-ui/widgets';
+  import { Expand, Choice } from '@yggi/cell-ui/ui';
   import { keepText, keptText } from './kept';
   import { sourceOf } from '../web/renditions';
   import { pointsOf, RULES, shadeOf, waveOf } from './atlas.svelte';

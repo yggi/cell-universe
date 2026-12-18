@@ -1,9 +1,9 @@
 <script lang="ts">
-  // A view's head (decisions 034 and 134): the ui layer's head (`src/ui/Head.svelte`) with the actions for where the
+  // A view's head (decisions 034 and 134): the ui layer's head (cell-ui's `Head`) with the actions for where the
   // person is at its end. Every view has this one head. Pages dragged onto it are taken by what is here, as its providers
   // declare (decision 038): onto a crate's head they join it, onto a tag's they are tagged.
   import type { Snippet } from 'svelte';
-  import Head from '../ui/Head.svelte';
+  import { Head } from '@yggi/cell-ui/ui';
   import ActionBar from './ActionBar.svelte';
   import { dropOn, takesHere } from './contrib';
   import { carries, takenPages } from './dnd';

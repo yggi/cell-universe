@@ -16,7 +16,7 @@
   import SetupRanges from './SetupRanges.svelte';
   import SetupSettings from './SetupSettings.svelte';
   import { driverOf, type DevicePage } from '../../core';
-  import Dot from '../../ui/Dot.svelte';
+  import { Dot } from '@yggi/cell-ui/ui';
   import type { SetupTier as Tier } from './tiers';
 
   let { page, tier, sub }: { page: SetupPage; tier: Tier; sub?: string | undefined } = $props();
