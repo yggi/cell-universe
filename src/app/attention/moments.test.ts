@@ -23,6 +23,11 @@ describe('the moments of attention (decision 175)', () => {
     ]);
     expect(ms[0]).toMatchObject({ subject: 'b', lamp: 'midi', at: 10_000 });
   });
+  it('keeps the role it is about, for a device’s page to light its column (decision 177)', () => {
+    const transport: Attention = { key: 'transport:a', subject: 'a', domain: 'status', tone: 'live', says: 'runs', began: 'a started (Start)', role: 'sequencer' };
+    expect(momentsBetween([], [transport], 0)[0]).toMatchObject({ subject: 'a', role: 'sequencer' });
+    expect(momentsBetween([], [online('b')], 0)[0]).not.toHaveProperty('role');
+  });
   it('says nothing of a condition without words, nor of one that holds', () => {
     expect(momentsBetween([online('a')], [online('a'), quiet], 0)).toEqual([]);
   });

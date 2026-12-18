@@ -1,8 +1,10 @@
 <script lang="ts">
   // A ```setup block (decision 089): a setup's diagram, the current one (`current`, the default) or a saved one by its
   // page's name, with the saved setups beside Now to look at instead; its wires checked from here, its page a link. A
-  // device chosen on it brings its actions, as its providers declare them, into the strip below, beside its page.
+  // device chosen on it brings its actions, as its providers declare them, into the strip below, beside its page. Large
+  // on its corner's badge, as every picture is (decision 177).
   import { isHost, stateOf, type SetupPage } from '../../core';
+  import Expand from '../../ui/Expand.svelte';
   import Hairline from '../../ui/Hairline.svelte';
   import TabList from '../../ui/TabList.svelte';
   import ActionBar from '../ActionBar.svelte';
@@ -36,11 +38,17 @@
   }
   const isApp = $derived(!page || (!!setup.clock && JSON.stringify(setup.clock) === JSON.stringify(clocks.chosen)));
   let chosen = $state<string | null>(null);
+  /** Its diagram large, in the app's one sheet (decision 177). */
+  let big = $state(false);
   const node = $derived(graph.nodes.find((n) => n.id === chosen && !isHost(n.id)));
   const device = $derived(node?.device);
   // the tabs: now, and the saved setups, so many as fit a line
   const tabs = $derived([{ name: null as string | null, title: 'Now' }, ...saved.slice(0, 4).map((p) => ({ name: p.name as string | null, title: p.title }))]);
 </script>
+
+{#snippet diagram()}
+  <SetupDiagram {setup} {chosen} onchoose={(n) => (chosen = n)} ticking={isApp && (!!clocks.run || !!clocks.leading()?.running)} />
+{/snippet}
 
 <section class="setup" class:fill aria-label="Setup">
   <div class="head cell-ui-row nowrap">
@@ -65,7 +73,10 @@
   </div>
   <div class="body">
     {#if setup.devices.length}
-      <SetupDiagram {setup} {chosen} onchoose={(n) => (chosen = n)} ticking={isApp && (!!clocks.run || !!clocks.leading()?.running)} />
+      <Expand bind:open={big} label="{page?.title ?? 'The setup now'}, its diagram" live fill>
+        {#snippet peek()}{@render diagram()}{/snippet}
+        {#snippet large()}{@render diagram()}{/snippet}
+      </Expand>
     {:else}
       <p class="empty soft">
         Nothing of the library is plugged in. Plug a device in, connect MIDI or allow an audio input, then add it on <a href={hrefOf('devices')}>Devices</a>.

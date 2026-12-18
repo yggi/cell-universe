@@ -17,6 +17,7 @@
   import DeviceIcon from '../item/DeviceIcon.svelte';
   import KeepPreset from './KeepPreset.svelte';
   import Popover from '../../ui/Popover.svelte';
+  import Expand from '../../ui/Expand.svelte';
   import Fit from '../../ui/Fit.svelte';
   import Icon from '../Icon.svelte';
   import { channelsOf, driverOf, IMPACT_WORDS, mixerBlock, type DevicePage, type Impact, type RemoteControl } from '../../core';
@@ -31,13 +32,8 @@
   let { page, control, Screen }: { page: DevicePage; control: RemoteControl; Screen?: Component<ScreenProps> } = $props();
 
   let picked = $derived(channelsSet(page));
-  /** Full screen (decision 134): the face alone in a modal dialog, the inline one not drawn meanwhile. */
-  let full = $state<HTMLDialogElement>();
+  /** Full screen (decisions 134 and 177): the face alone in the app's one large sheet (`Expand`), the inline one not drawn meanwhile. */
   let whole = $state(false);
-  const fullScreen = () => {
-    whole = true;
-    full?.showModal();
-  };
   const channels = $derived(channelsOf(control, picked));
   const laid = $derived(control.face?.(channels));
   const parts = $derived(laid?.parts);
@@ -217,7 +213,6 @@
       </div>
     </Popover>
     <KeepPreset {page} />
-    {#if laid}<button type="button" class="ghost" title="The face full screen" onclick={fullScreen}><Icon name="expand" size="0.9em" /> Full screen</button>{/if}
   </header>
   {#if pending && !whole}{@render ask(pending)}{/if}
   {#if quietHere}
@@ -227,17 +222,15 @@
     </p>
   {/if}
   {#if laid}
-    {#if !whole}<Fit min={0.55}><DeviceFace {page} face={laid} {channels} runtimes={faceParts} onsend={send} {Screen} /></Fit>{/if}
-    <dialog class="whole" bind:this={full} aria-label="{page.title}, full screen" onclose={() => (whole = false)}>
-      {#if whole}
-        <header>
-          <span class="label">{page.title}</span>
-          <button type="button" class="ghost" onclick={() => full?.close()}><Icon name="close" size="0.9em" /> Close</button>
-        </header>
-        {#if pending}{@render ask(pending)}{/if}
-        <Fit min={0.1} max={2.5} middle><DeviceFace {page} face={laid} {channels} runtimes={faceParts} onsend={send} {Screen} /></Fit>
-      {/if}
-    </dialog>
+    <div class="faced">
+      <Expand bind:open={whole} label={page.title} live fill whole expand={() => 'Full screen'}>
+        {#snippet peek()}<Fit min={0.55}><DeviceFace {page} face={laid} {channels} runtimes={faceParts} onsend={send} {Screen} /></Fit>{/snippet}
+        {#snippet large()}
+          {#if pending}{@render ask(pending)}{/if}
+          <Fit min={0.1} max={2.5} middle><DeviceFace {page} face={laid} {channels} runtimes={faceParts} onsend={send} {Screen} /></Fit>
+        {/snippet}
+      </Expand>
+    </div>
   {:else}
     <!-- no face of its own (the generic driver's): its look above its panel, lit as it plays (cell-universe#113) -->
     <div class="look"><DeviceIcon driver={driverOf(page.driver)} {page} found={devices.foundFor(page)} online={!!devices.foundFor(page)} height={72} /></div>
@@ -260,6 +253,18 @@
     display: flex;
     justify-content: center;
     padding: 0.3rem 0 0.6rem;
+  }
+  /* the face's room, a flex column as the remote is, so it fits as it did before it could go large */
+  .faced {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .faced > :global(.expand),
+  .faced > :global(.expand > .peek) {
+    flex: 1 1 0;
+    min-height: 0;
   }
   .remote {
     display: flex;
@@ -352,28 +357,6 @@
   }
   .more {
     border-top: 1px solid var(--line);
-  }
-  /* the face full screen (decision 134): the whole viewport, nothing in it scrolls, the face scaled to what is left */
-  .whole {
-    width: 100vw;
-    height: 100dvh;
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    padding: 0.6rem 0.8rem 0.8rem;
-    border: 0;
-    background: var(--bg);
-    color: var(--text);
-    overflow: hidden;
-    overscroll-behavior: contain;
-  }
-  .whole[open] {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-  .whole::backdrop {
-    background: var(--bg);
   }
   .more summary {
     display: flex;

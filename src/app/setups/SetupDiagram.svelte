@@ -13,6 +13,7 @@
   import DeviceIcon from '../item/DeviceIcon.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
   import { attention } from '../attention/attention.svelte';
+  import WireRun, { RUN_HUES } from './WireRun.svelte';
 
   let {
     setup,
@@ -214,7 +215,7 @@
     <svg class="wires" width={w} height={Math.max(h, bottom + 30)} aria-hidden="true">
       <defs>
         <linearGradient id="{grad}-run" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="240" y2="0" spreadMethod="repeat">
-          {#each [0, 15, 30, 42.5, 55, 120, 157.5, 195, 232.5, 270, 295, 320, 360] as hue, i (i)}<stop offset={i / 12} stop-color="hsl({hue} 85% 62%)" />{/each}
+          {#each RUN_HUES as hue, i (i)}<stop offset={i / 12} stop-color="hsl({hue} 85% 62%)" />{/each}
           <animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="240 0" dur="2.4s" repeatCount="indefinite" />
         </linearGradient>
       </defs>
@@ -224,9 +225,7 @@
         <text class="tag" x={busX - 4} y={tall + 10} text-anchor="end">USB</text>
       {/if}
       {#each runs as r (r.key)}
-        <g class="run {r.state} {r.signal}"><title>{r.title}</title><path d={r.d} /></g>
-        {#if r.moving}<path class="signal" d={r.d} stroke="url(#{grad}-run)" />{/if}
-        {#if r.label}<text class="tag" x={r.lx} y={r.ly}>{r.label.toUpperCase()}</text>{/if}
+        <WireRun d={r.d} state={r.state} signal={r.signal} moving={r.moving} label={r.label} lx={r.lx} ly={r.ly} title={r.title} gradient="{grad}-run" />
       {/each}
     </svg>
     {#each plates as n (n.id)}
@@ -284,40 +283,10 @@
     inset: 0 auto auto 0;
     overflow: visible;
   }
-  .run path,
-  .bus,
-  .signal {
+  .bus {
     fill: none;
     stroke-linecap: square;
     stroke-linejoin: miter;
-  }
-  .run path {
-    stroke: var(--soft);
-    stroke-width: 1.5;
-    stroke-dasharray: 5 4;
-  }
-  .run.audio path {
-    stroke-width: 2.5;
-  }
-  .run.usb path {
-    stroke-width: 3;
-  }
-  .run.verified path {
-    stroke: color-mix(in srgb, var(--text) 78%, transparent);
-    stroke-dasharray: none;
-  }
-  .run.failed path {
-    stroke: var(--warn);
-    stroke-dasharray: none;
-  }
-  .run.absent path {
-    stroke: var(--faint);
-    stroke-dasharray: 1 5;
-  }
-  .signal {
-    stroke-width: 1.5;
-  }
-  .bus {
     stroke: var(--line-strong);
     stroke-width: 7;
   }
