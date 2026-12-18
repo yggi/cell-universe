@@ -26,7 +26,7 @@ A score of cells played from its text (decision 154) only when every part was on
   - Drum kit, Acid bass, Stab and FX, copies of cells' `drumkit`, `acidbass`, `synthstab` and `synthfx` read at the pinned tag;
   - Sub bass, written here;
   - Kalimba and Marimba, struck: resonators of cells (`body=tine`, `body=bar`), which sound in cells' own render since v0.37.1, an exciter a semitone across each range; no knobs, since cells can't yet turn what a resonator is (yggi/cells#1185) (seed 11).
-- **The seed keeps three pieces**: Zelluläre Aktivität, the ensemble and Bach's BWV 847. Each part is performed on the default for what its piece's instrument of cells plays (`DEFAULT_FOR`), or by range where it takes none. Cellular Brothers, Hypercell and 42 Wales, and the 23 copies, are no longer in the seed: cells' repository brings them ([decision 040](040-repositories.md)). A kit's drum missing from the kit it is moved to is taken by its General MIDI name (`kick` becomes `bd`, `&hat note=42` becomes `hh`), else lent by cells' kit. `SEED_VERSION` is 11.
+- **The seed keeps three pieces**: Zelluläre Aktivität, the ensemble and Bach's BWV 847. Each part is performed on the default for what its piece's instrument of cells plays (`DEFAULT_FOR`), or by range where it takes none. Cellular Brothers, Hypercell and 42 Wales, and the 23 copies, are no longer in the seed: cells' repository brings them ([decision 040](040-repositories.md)). A kit's drum missing from the kit it is moved to is taken by its General MIDI name (`kick` becomes `bd`, `&hat note=42` becomes `hh`), else lent by cells' kit. `SEED_VERSION` is 12 (the tape echo of [decision 180](180-audio-played-live-through-a-processor-of-cells.md)).
 
 ## Next
 

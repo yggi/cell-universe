@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 11;
+export const SEED_VERSION = 12;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -201,6 +201,29 @@ export const SEED_KEYS_PROCESSORS: readonly SeedCellsProcessor[] = [
 ];
 
 /**
+ * The seed's processors of audio written in cells (decision 180): a piece over the live input it is played through,
+ * `&in s=input(in)`, heard live on cells' shell with an audio input of this computer's played into it.
+ */
+export const SEED_AUDIO_PROCESSORS: readonly SeedCellsProcessor[] = [
+  {
+    slug: 'tape-echo',
+    title: 'Tape echo',
+    tags: ['effect', 'echo', 'cells'],
+    text: [
+      '&lapNote label="A loop of tape as long as a beat: what the input plays is recorded, read back a lap later, and recorded over less than wholly, so it comes round again, quieter and darker each lap." about=&tape',
+      '&in s=input(in) label="the input"',
+      '&dry [&in]',
+      '&time step=free(150bpm, 40..600) 0 label="time: a repeat a beat at this tempo"',
+      '&tape write=&dry length=&time erase=free(.5, .1..1) tone=4500 drive=.3 hiss=.002 label="the tape: erase, how much of each lap is wiped"',
+      '&back read=&tape at=&time wander=.0005 wanderhz=.7 label="the head, a lap behind"',
+      '&out map=sample [&in, &back * free(.5, 0..1)]',
+    ].join('\n'),
+    about:
+      'A tape echo over what an audio input plays, written in cells: a loop of tape a beat long (`time`, 40 to 600 bpm), its head a lap behind the write head, each lap wiped by `erase` (.1 leaves many repeats, 1 one), darkened and saturated as tape is, and the echo mixed under the input (`out`). All three move as it plays.',
+  },
+];
+
+/**
  * A seed instrument (decision 052): one of cells' library (`id`), a page of `kind: instrument` and `engine: cells` whose
  * cells block is a seed score played through it, as cells imports the score and writes the `from` line; heard as any
  * cells piece is, and offered where a score is auditioned.
@@ -304,6 +327,13 @@ export const SEED_PROCESSOR_PAGES: readonly BroughtPage[] = [
     brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
       const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), engine: 'cells', stream: 'events' };
       const prose = `${p.about} Its piece plays on its own over the seed’s chords as \`&in\`; run over a score, the score takes their place. Made by cell-universe’s seed, free to use (CC0).\n`;
+      return [{ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose }) }];
+    }),
+  ),
+  ...SEED_AUDIO_PROCESSORS.map((p) =>
+    brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
+      const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), engine: 'cells', stream: 'audio' };
+      const prose = `${p.about} Its piece plays over \`&in\`, the live input: play a device or a microphone through it from its page. Made by cell-universe’s seed, free to use (CC0).\n`;
       return [{ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose }) }];
     }),
   ),
