@@ -24,6 +24,9 @@ const addressOf = (part: string, live: Parameter): DeviceParameter['address'] =>
 
 const OFF_ON = ['off', 'on'];
 
+/** A macro knob's position, by its field's id: `macro3.position`. */
+const MACRO = /^macro(\d)\.position$/;
+
 /**
  * A parameter on an NRPN shared by a band of its values (decision 153): an LFO's flag (off and on, two values) or its fade
  * mode (four), its own values from 0 and its band where the guide puts it.
@@ -62,7 +65,8 @@ export const CIRCUIT_TRACKS_SOUND_PARAMETERS: readonly DeviceParameter[] = [
     },
     ...PATCH_FIELDS.filter((f) => f.live && !f.live.toggle && (f.live.cc !== undefined || f.live.nrpn)).map((f): DeviceParameter => ({
       id: synthParameterId(part, f.id),
-      name: `${label} ${f.label}`,
+      // (its eight macro knobs, CC 80–87, what it is played by: decision 181)
+      ...(MACRO.test(f.id) ? { name: `${label} Macro ${MACRO.exec(f.id)![1]}`, played: true } : { name: `${label} ${f.label}` }),
       aspect: 'sound',
       domain: domainOf({ lo: f.lo, hi: f.hi, ...(f.values ? { values: f.values } : {}) }),
       address: addressOf(part, f.live!),

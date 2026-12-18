@@ -19,9 +19,10 @@ import {
   type PatchRoute,
   type SetupPage,
 } from '../core';
-import { chains, isCellsEnd } from './chains.svelte';
+import { isCellsEnd } from './chains.svelte';
 import { editPages } from './pages.svelte';
 import { clocks } from './clock.svelte';
+import { HOST_PAGE } from './host-page';
 import { devices } from './devices.svelte';
 import { keepJson, keptJson } from './kept';
 
@@ -101,29 +102,22 @@ class Patchbay {
         if (to && this.through(to, f.data).every((d) => devices.play(to, d, undefined, 'person', false, 'played'))) this.passed++;
       }
     };
-    this.#keys = (data) => send(data, KEYS_ROW);
-    const stops = inputs.flatMap((end) => {
-      const page = pages.find((p) => p.name === end.page);
-      if (!page || !end.port) return [];
-      const row = patchRow(end);
-      return [devices.listen(page, (data) => send(data, row), 'played')];
-    });
-    return () => {
-      stops.forEach((s) => s());
-      this.#keys = () => {};
-    };
+    // this computer's surface heard as any device's input (decision 182), its row the patch's Keys
+    const own = patch.some((r) => isHost(r.from)) ? [devices.listen(HOST_PAGE, (data) => send(data, KEYS_ROW))] : [];
+    const stops = [
+      ...own,
+      ...inputs.flatMap((end) => {
+        const page = pages.find((p) => p.name === end.page);
+        if (!page || !end.port) return [];
+        const row = patchRow(end);
+        return [devices.listen(page, (data) => send(data, row), 'played')];
+      }),
+    ];
+    return () => stops.forEach((s) => s());
   }
-
-  #keys: (data: readonly number[]) => void = () => {};
 
   /** What a message passed on to a device becomes on the way: itself, or the limits' clamp (decision 169), set by them. */
   through: (to: DevicePage, data: ArrayLike<number>) => number[][] = (_, data) => [Array.from(data)];
-
-  /** A note played on this computer's keys (decision 106): passed on where the patch crosses its keys to a device. */
-  keys(data: readonly number[]): void {
-    this.#keys(data);
-    chains.keys(data);
-  }
 
   /** Whether the patch crosses this computer's keys to anything. */
   keysCrossed(): boolean {

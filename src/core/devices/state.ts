@@ -71,6 +71,11 @@ export interface DeviceParameter {
   readonly loses?: { readonly says: string; readonly impact?: Impact };
   /** Its value as the device leaves the factory, where its source says one (decision 080): what is assumed until known. */
   readonly initial?: number;
+  /**
+   * A knob the voice is played by (a Circuit Tracks synth's eight macros, decision 181): where any of a part's
+   * parameters says so, its Use › Setup shows those and its patch alone, the rest being the patch's editing.
+   */
+  readonly played?: boolean;
   readonly seen: string;
 }
 

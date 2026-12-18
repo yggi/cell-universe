@@ -131,7 +131,7 @@ class MidiLog {
   start(): void {
     if (this.#stop || !devices.midi) return;
     this.#start = performance.now();
-    this.#stop = devices.midi.tap((m) => this.#take(m));
+    this.#stop = devices.tap((m) => this.#take(m));
     this.on = true;
   }
 
