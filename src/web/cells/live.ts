@@ -45,6 +45,12 @@ export interface LivePiece {
    * those it doesn't render (a voice not in it now) refused. Asked again, those not named are let go. Needs `voices`.
    */
   tap(voices: readonly string[]): Promise<void>;
+  /** Sources read as they play by cells' own names (`mix`, `voice:<name>`, `mix:<name>`): those not named are let go. */
+  tapSources(sources: readonly string[]): Promise<void>;
+  /** A source played into a live input of the piece's, `s=input(<name>)` (cells' decision 118): a device's audio, a microphone. */
+  connect(input: string, source: AudioNode): void;
+  /** Its frames heard before they came, so played as silence (cells' `stats().inputLate`), on every input. */
+  inputLate(): Promise<number>;
   /** The newest readings the listener hears now (cells' `heard()`), or null before any. */
   heard(): ShellTapFrame | null;
   /** The notes played since the last call, each at the context's second its sound started (cells' probe, #1161): none unless `probe`. */
@@ -67,6 +73,8 @@ export interface LiveAsk {
   readonly voices?: boolean;
   /** Say each note as it is played (cells' onset probe, #1161): for an end-to-end check to count and time what plays. */
   readonly probe?: boolean;
+  /** The live inputs its `s=input(<name>)` voices play (cells' decision 118), each connected after with `connect`. */
+  readonly inputs?: readonly string[];
 }
 
 /** Tap readings a second: a meter's, fewer than cells' most (30). */
@@ -92,6 +100,7 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
       ring: ask.ring ?? LIVE_RING,
       ...(ask.voices ? { voices: true, hz: TAP_HZ } : {}),
       ...(ask.probe ? { probe: true } : {}),
+      ...(ask.inputs?.length ? { inputs: ask.inputs } : {}),
     });
   } catch (e) {
     worker.terminate();
@@ -126,6 +135,13 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
   const playing = () => Math.round(ask.context.currentTime * rate) - first;
   const moved = (asked: number, ok: boolean, frame: number): LiveMoved => ({ ok, frame, wait: Math.max(0, frame - asked) / rate });
   let tapped = new Set<string>();
+  const tapSources = async (sources: readonly string[]) => {
+    const want = new Set(sources);
+    for (const s of tapped) if (!want.has(s)) await shell.untap(s);
+    const now = new Set<string>();
+    for (const s of want) if ((await shell.tap(s)).ok) now.add(s);
+    tapped = now;
+  };
   return {
     start: first / rate,
     startFrame: first,
@@ -163,13 +179,10 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
     },
     late: async () => (await shell.stats()).late,
     playing,
-    async tap(voices) {
-      const want = new Set(voices.map(voiceTap));
-      for (const s of tapped) if (!want.has(s)) await shell.untap(s);
-      const now = new Set<string>();
-      for (const s of want) if ((await shell.tap(s)).ok) now.add(s);
-      tapped = now;
-    },
+    tap: (voices) => tapSources(voices.map(voiceTap)),
+    tapSources,
+    connect: (input, source) => shell.connect(input, source),
+    inputLate: async () => (await shell.stats()).inputLate,
     heard: () => shell.heard(),
     onsets: () => shell.onsets(),
     close,

@@ -1,0 +1,55 @@
+import { compileSource, createPlayer } from '@yggi/cells';
+import { controlsOf } from '@yggi/cells/edit';
+import { describe, expect, it } from 'vitest';
+import { AUDIO_INPUT, takesInput } from './audio';
+import { SEED_AUDIO_PROCESSORS } from '../seed';
+
+const RATE = 48000;
+/** The tape echo over a click of 5 ms at 0.1 s: its loudest sample in each 50 ms, above −40 dB, by its start in seconds. */
+function heard(text: string, sets: readonly [number, number][] = []): Map<number, number> {
+  const player = createPlayer({ sampleRate: RATE });
+  expect(player.load(text).ok).toBe(true);
+  for (const [free, value] of sets) expect(player.set(free, value)).toBe(true);
+  const click = new Float32Array(RATE * 3);
+  for (let i = 0; i < 240; i++) click[Math.round(RATE * 0.1) + i] = Math.sin(i / 3) * 0.8;
+  player.input(AUDIO_INPUT, 0, [click]);
+  const mix = player.render(RATE * 3).mix[0];
+  const out = new Map<number, number>();
+  for (let w = 0; w < 60; w++) {
+    let peak = 0;
+    for (let i = w * 2400; i < (w + 1) * 2400; i++) peak = Math.max(peak, Math.abs(mix[i]!));
+    if (peak > 0.01) out.set(Math.round(w * 50) / 1000, peak);
+  }
+  return out;
+}
+
+describe('a processor of audio written in cells (decision 180)', () => {
+  it('plays over the live input named in, on a line of its own', () => {
+    expect(takesInput('&in s=input(in)\n&out map=sample [&in]')).toBe(true);
+    expect(takesInput('&guitar lpf=900 s=input(in)\n&out map=sample [&guitar]')).toBe(true);
+    expect(takesInput('&ep s=input(EP-133)\n&out map=sample [&ep]')).toBe(false);
+    expect(takesInput('# s=input(in)\n&lead s=saw loop=C4')).toBe(false);
+  });
+
+  const echo = SEED_AUDIO_PROCESSORS.find((p) => p.slug === 'tape-echo')!;
+  it('the seed’s tape echo compiles with no diagnostic, over the input, its three controls moved live', () => {
+    const r = compileSource(echo.text);
+    expect(r.diagnostics.map((d) => d.message)).toEqual([]);
+    expect(takesInput(echo.text)).toBe(true);
+    expect(controlsOf(r, echo.text).map((c) => [c.label, c.played])).toEqual([
+      [expect.any(String), true],
+      [expect.any(String), true],
+      [expect.any(String), true],
+    ]);
+  });
+  it('the tape echo repeats a click each lap of its loop, 0.4 s at 150 bpm, each repeat quieter; a lap of 0.6 s at 100 bpm, set live', () => {
+    // (a repeat's start: the first of a run of windows, the head's wander moving it a window either way)
+    const at = (h: Map<number, number>) => [...h.keys()].filter((t) => !h.has(Math.round((t - 0.05) * 1000) / 1000));
+    const near = (got: number[], want: number[]) => expect(got.slice(0, want.length).map((t, i) => Math.abs(t - want[i]!) < 0.06)).toEqual(want.map(() => true));
+    const first = heard(echo.text);
+    near(at(first), [0.1, 0.5, 0.9, 1.3]);
+    const levels = at(first).map((t) => Math.max(first.get(t)!, first.get(Math.round((t + 0.05) * 1000) / 1000) ?? 0));
+    for (let i = 2; i < 4; i++) expect(levels[i]!).toBeLessThan(levels[i - 1]!);
+    near(at(heard(echo.text, [[0, 100]])), [0.1, 0.7, 1.3]);
+  });
+});

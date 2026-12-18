@@ -16,6 +16,7 @@ import {
   SEED_INSTRUMENTS,
   SEED_PITCHED,
   SEED_KEYS_PROCESSORS,
+  SEED_AUDIO_PROCESSORS,
   SEED_PIECES,
   SEED_PROCESSORS,
   SEED_RECORDINGS,
@@ -51,7 +52,10 @@ describe('the seed', () => {
     const kinds = (k: string) => pages.filter((p) => p.kind === k);
     expect(kinds('recording')).toHaveLength(SEED_RECORDINGS.length);
     expect(kinds('score')).toHaveLength(SEED_SCORES.length + SEED_PIECES.length);
-    expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_KEYS_PROCESSORS.length + SEED_PIECES.length);
+    expect(kinds('processor')).toHaveLength(
+      SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_KEYS_PROCESSORS.length + SEED_AUDIO_PROCESSORS.length + SEED_PIECES.length,
+    );
+    expect(library.pages.get('processors/seed/tape-echo')?.meta).toMatchObject({ stream: 'audio', engine: 'cells' });
     expect(kinds('instrument')).toHaveLength(SEED_INSTRUMENTS.length);
     // (no crate gathers them: each page's source names what brought it, #272)
     expect(kinds('crate')).toEqual([]);

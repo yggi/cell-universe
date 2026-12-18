@@ -48,8 +48,11 @@ export function cellsTarget(p: ItemPage): AuditionTarget {
 /** Whether a page is an event processor this app runs. */
 export const isEventProcessor = (p: { kind: string }): p is ItemPage =>
   isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).stream === 'events' && (isCellsProcessor(p as ItemPage) || !!eventEngineOf((p as ItemPage).engine));
+/** A processor of audio written in cells (decision 180): `stream: audio`, `engine: cells`, its piece over the live input `&in`. */
+export const isAudioCellsProcessor = (p: { kind: string }): p is ItemPage =>
+  isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).stream === 'audio' && (p as ItemPage).engine === CELLS_ENGINE.id && !!(p as ItemPage).cells;
 /** An event processor written in cells (decision 059): `engine: cells`, its ```cells piece run over a score in cells' worker. */
-export const isCellsProcessor = (p: ItemPage): boolean => p.engine === CELLS_ENGINE.id && !!p.cells;
+export const isCellsProcessor = (p: ItemPage): boolean => p.engine === CELLS_ENGINE.id && !!p.cells && p.stream !== 'audio';
 export const isMidiScore = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'score' && (p as ItemPage).format === 'midi' && !!(p as ItemPage).attachment;
 
 /** The order auditions are offered in, by a tag each may have; the rest after, by title. */
