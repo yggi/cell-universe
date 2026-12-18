@@ -27,7 +27,7 @@
   import { clocks } from './clock.svelte';
   import type { Knob } from '../core/cells/perform';
   import { panelOfPage } from '../web/cells/client';
-  import { Keys } from '@yggi/webmidi/ui/panels';
+  import Keyboard from '../ui/Keyboard.svelte';
   import { groupHex } from '@yggi/cell-ui/dsp';
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
@@ -748,13 +748,14 @@
         <span class="swatch" style:background={groupHex(parts.indexOf(handsVoice.part))}></span>
         The keys play <strong>{handsVoice.part.label}</strong> on {handsVoice.target.label}
       </p>
-      <Keys
+      <Keyboard
         low={handsSpan.low}
         high={handsSpan.high}
+        switcher
         label="{handsVoice.part.label}’s keys"
-        lit={hands.playing(handsId) ? hands.held : new Set()}
-        onstrike={strikeKey}
-        onunstrike={unstrikeKey}
+        height="4.5rem"
+        sounding={hands.playing(handsId) ? hands.held : undefined}
+        onnote={(e) => (e.on ? strikeKey(e.note, e.velocity) : unstrikeKey(e.note))}
       />
       {#if hands.playing(handsId) && hands.waited !== null}<p class="soft small" data-waited={hands.waited}>
           Played by hand on cells’ live player: a key heard {Math.round(hands.waited * 1000)} ms after it is struck.
@@ -1019,7 +1020,6 @@
   .hands {
     display: grid;
     gap: 0.4rem;
-    --wm-keys-height: 4.5rem;
   }
   .knob {
     display: inline-flex;
