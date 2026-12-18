@@ -1,7 +1,7 @@
 // Auditions (decision 049): a sound heard over a bassline, chords, a melody, an arpeggio or a sequence, each a page of
 // the library tagged `audition`: a score plays as it is; an event processor plays over the first audition score tagged
 // `chords`. The seed brings five; a person's own page joins by its tag. The seed itself is added here too.
-import { CELLS_ENGINE, engineCells, eventEngineOf, hostWords, isItem, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
+import { CELLS_ENGINE, engineCells, eventEngineOf, hostWords, isItem, overNotes, parametersOf, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
 import { eventsOf } from '../web/cells/client';
 import { sha256 } from '../web/codec';
 import { cells } from './cells.svelte';
@@ -100,13 +100,18 @@ export async function midiOf(page: ItemPage): Promise<MidiFile> {
 export async function processorText(processor: ItemPage): Promise<string> {
   if (isCellsProcessor(processor)) return cells.textOf(processor);
   const engine = eventEngineOf(processor.engine);
-  if (!engine) throw new Error(`no event engine ${processor.engine ?? ''}`);
+  const piece = engine && engineCells(engine, processor.meta);
+  if (piece === undefined) throw new Error(`no cells piece for event engine ${processor.engine ?? ''}`);
   // (as a page holds it: the worker reads a page's ```cells block)
-  return '```cells\n' + engineCells(engine, processor.meta) + '\n```\n';
+  return '```cells\n' + piece + '\n```\n';
 }
 
 /** A score run through an event processor page, in cells' worker: its cells block, or its engine's piece (decision 066). */
 export async function processed(processor: ItemPage, input: MidiFile): Promise<MidiFile> {
+  // one that runs here, note for note (decision 183): the score's notes played through it as keys would be
+  const engine = isCellsProcessor(processor) ? undefined : eventEngineOf(processor.engine);
+  const live = engine?.live;
+  if (live && !engine.piece) return { ...input, notes: overNotes(() => live(parametersOf(engine, processor.meta)), input.notes) };
   const bytes = writeMidi({ ppq: input.ppq, name: processor.title, micros: input.tempos[0]?.micros, meter: input.meters[0], notes: input.notes, end: input.end });
   return eventsOf(bytes, await processorText(processor), processor.title);
 }

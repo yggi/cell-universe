@@ -3,7 +3,23 @@
 // are pressed into the instrument on cells' live shell, through its processor where it has one: the processor's own piece,
 // the keys held its `&held` or `&in` (#272), as the instrument's own keys go through it by hand (decision 131). One shell
 // plays at a time, the instrument's whose key was struck last.
-import { CELLS_ENGINE, chainsOf, chainWords, isHost, endTitle, isItem, takesChannel, type Chain, type EndKind, type ItemPage, type PatchRoute } from '../core';
+import {
+  CELLS_ENGINE,
+  chainsOf,
+  chainWords,
+  eventEngineOf,
+  isHost,
+  endTitle,
+  isItem,
+  parametersOf,
+  takesChannel,
+  type Chain,
+  type DevicePage,
+  type EndKind,
+  type ItemPage,
+  type LiveProcessor,
+  type PatchRoute,
+} from '../core';
 import { cellsTarget } from './auditions.svelte';
 import { devices } from './devices.svelte';
 import { hands } from './hands.svelte';
@@ -21,15 +37,46 @@ export function endKind(name: string): EndKind {
   if (p.kind === 'device') return 'device';
   // a page of cells is a voice of this computer's cells engine (decision 149): a processor passes notes on, an instrument plays them
   const voice = isItem(p) ? CELLS_ENGINE.voice?.(p) : undefined;
-  if (voice === 'passed') return 'processor';
+  if (voice === 'passed' || runsHere(name)) return 'processor';
   if (voice) return 'instrument';
   return 'other';
 }
 
 export const titleOf = (name: string) => endTitle(name, (n) => pageOf(n)?.title);
 
+/** A processor page that runs here, note for note (decision 183): an event engine's with no cells piece, an autochord. */
+function liveEngine(name: string) {
+  const p = pageOf(name);
+  const engine = p && isItem(p) && p.kind === 'processor' && p.stream === 'events' ? eventEngineOf(p.engine) : undefined;
+  return engine?.live && !engine.piece && p ? { engine, live: engine.live, meta: p.meta } : undefined;
+}
+export const runsHere = (name: string): boolean => !!liveEngine(name);
+
+/** A run of a processor page that runs here, from its parameters as the page sets them. */
+const liveRun = (name: string): LiveProcessor | undefined => {
+  const e = liveEngine(name);
+  return e && e.live(parametersOf(e.engine, e.meta));
+};
+
 /** A patch's chains and what stops one, its pages titled. */
-export const chainsIn = (patch: readonly PatchRoute[]) => chainsOf(patch, endKind, titleOf);
+export const chainsIn = (patch: readonly PatchRoute[]) => chainsOf(patch, endKind, titleOf, runsHere);
+
+/** The processor of cells a chain's notes go through into its instrument, where one does: its last, as the instrument's keys do. */
+const cellsThrough = (c: Chain): string | undefined => [...(c.through ?? [])].reverse().find((t) => !runsHere(t));
+
+/**
+ * A note through a chain's processors that run here, in their order (decision 183): each takes what the one before gave,
+ * the chord an autochord gives into the next; MIDI bytes in, MIDI bytes out on the note's own channel.
+ */
+function throughHere(runs: readonly LiveProcessor[], data: ArrayLike<number>): number[][] {
+  const status = data[0] ?? 0;
+  const kind = status & 0xf0;
+  if (!runs.length || (kind !== 0x80 && kind !== 0x90)) return [Array.from(data)];
+  const on = kind === 0x90 && (data[2] ?? 0) > 0;
+  let notes = [{ note: data[1] ?? 0, velocity: data[2] ?? 0, on }];
+  for (const r of runs) notes = notes.flatMap((n) => r.take(n));
+  return notes.map((n) => [(n.on ? 0x90 : 0x80) | (status & 0x0f), n.note, n.on ? n.velocity : 0]);
+}
 
 /** Whether an end of a patch is a page of cells, not a device: a column of its own in the matrix. */
 export const isCellsEnd = (name: string): boolean => {
@@ -54,18 +101,24 @@ class Chains {
     const was = new Map<string, string | undefined>();
     const ready = (async () => {
       for (const c of chains) {
+        if (endKind(c.to) === 'device') continue;
         if (!was.has(c.to)) was.set(c.to, hands.through[c.to]);
         // (the processor's page itself: its own piece, the keys held its `&held` or `&in`, #272)
-        if (!stopped) hands.choose(c.to, c.through);
+        if (!stopped) hands.choose(c.to, cellsThrough(c));
       }
     })();
+    // each chain's processors that run here, a run of each its own (decision 183)
+    const runs = new Map(chains.map((c) => [c, (c.through ?? []).flatMap((t) => liveRun(t) ?? [])]));
     const play = (c: Chain, data: ArrayLike<number>) => {
       const status = data[0] ?? 0;
       const kind = status & 0xf0;
       if ((kind !== 0x80 && kind !== 0x90) || !takesChannel(c, (status & 0x0f) + 1)) return;
       const p = pageOf(c.to);
+      const out = throughHere(runs.get(c) ?? [], data);
+      // into a device where every processor runs here: played on it as the person's, as a crossing's notes are
+      if (p?.kind === 'device') return void out.forEach((d) => devices.play(p as DevicePage, d, undefined, 'person', false, 'played'));
       if (!p || !isItem(p)) return;
-      void ready.then(() => !stopped && hands.send(c.to, cellsTarget(p as ItemPage), [status, data[1] ?? 0, data[2] ?? 0], instrument.knobs[c.to]));
+      for (const d of out) void ready.then(() => !stopped && hands.send(c.to, cellsTarget(p as ItemPage), d, instrument.knobs[c.to]));
     };
     // (this computer's surface a head as any device is, decision 182)
     const stops = chains.flatMap((c) => {
@@ -95,7 +148,7 @@ class Chains {
     if (!p || !isItem(p) || this.testing) return;
     this.testing = key;
     try {
-      if (hands.through[c.to] !== c.through) hands.choose(c.to, c.through);
+      if (hands.through[c.to] !== cellsThrough(c)) hands.choose(c.to, cellsThrough(c));
       hands.problem = '';
       hands.waited = null;
       await hands.strike(c.to, cellsTarget(p), 60, 100, instrument.knobs[c.to]);

@@ -1,6 +1,9 @@
 /**
- * Event processors of cell-universe's own (decision 049): an arpeggiator and a transposing step sequencer, each an engine
- * a processor page names (`engine: arpeggiator`, `stream: events`) with its parameters in the page's `parameters` map.
+ * Event processors of cell-universe's own (decisions 049 and 183): an arpeggiator, a transposing step sequencer and an
+ * autochord, each an engine a processor page names (`engine: arpeggiator`, `stream: events`) with its parameters in the
+ * page's `parameters` map. One contract, `EventProcessor`: its parameters as data, and how it runs: as a cells piece
+ * (`piece`, timed by cells), or here, note for note (`live`, a key in and its notes out at once), over the keys held
+ * and over a score alike (`overNotes`).
  * Since cells v0.35.1 each is a cells piece written from its parameters (decision 066): a processor over a stand-in
  * `&in` (decision 059), run over a score as any processor written in cells is (`../cells/events.ts`), so an engine's page
  * and a page of `engine: cells` play alike, and a page may be turned into the piece it plays. Each engine's parameters
@@ -10,6 +13,7 @@ import { writePiece } from '@yggi/cells';
 import type { YamlValue } from '../format/yaml';
 import { freeName, slug, type LibraryFile } from '../format/names';
 import { linkTo } from '../format/library';
+import type { MidiNote } from '../midi/smf';
 
 /** A parameter of an event engine: its name, its default, and what it may be (choices, or a range of numbers). */
 export interface EventParameter {
@@ -22,15 +26,38 @@ export interface EventParameter {
   readonly max?: number;
 }
 
-/** An event engine: its name (a processor page's `engine`), its parameters, and the cells piece they write. */
-export interface EventEngine {
+/** A note as a processor takes and gives it (decision 183): a MIDI key, its velocity (1–127), struck or let go. */
+export interface ProcessedNote {
+  readonly note: number;
+  readonly velocity: number;
+  readonly on: boolean;
+}
+
+/** A processor running here (decision 183): each note taken gives the notes it plays now; a key let go lets go what it struck. */
+export interface LiveProcessor {
+  take(n: ProcessedNote): ProcessedNote[];
+}
+
+/**
+ * An event processor (decisions 049, 066 and 183): its name (a processor page's `engine`), its parameters (the knobs a
+ * surface draws), and how it runs: a cells piece its values write (`piece`, timed by cells: an arpeggiator, a
+ * sequencer), or here, note for note (`live`: an autochord), or both; and a widget of its own where it has one (`steps`,
+ * a step grid over its `steps` parameter).
+ */
+export interface EventProcessor {
   readonly id: string;
   readonly label: string;
   readonly about: string;
   readonly parameters: readonly EventParameter[];
   /** The piece its values write: a processor written in cells, over a stand-in `&in` the score run through it replaces. */
-  readonly piece: (values: Readonly<Record<string, YamlValue>>) => string;
+  readonly piece?: (values: Readonly<Record<string, YamlValue>>) => string;
+  /** A run of it here, from its values: notes in, notes out at once. */
+  readonly live?: (values: Readonly<Record<string, YamlValue>>) => LiveProcessor;
+  readonly widget?: 'steps';
 }
+
+/** An event engine: an event processor by its older name. */
+export type EventEngine = EventProcessor;
 
 const RATES = ['1/4', '1/8', '1/8t', '1/16', '1/16t', '1/32'];
 /** A rate as cells taps it: `1/16` is `16n`, `1/8t` `8t`; a rate not known, a sixteenth. */
@@ -86,6 +113,7 @@ export const STEP_SEQUENCER: EventEngine = {
   id: 'step-sequencer',
   label: 'Step sequencer',
   about: 'A pattern of steps played over and over, each a number of semitones over the lowest note held then, or a rest (null); what is played transposes it.',
+  widget: 'steps',
   parameters: [
     { name: 'steps', label: 'Steps', about: 'semitones over the note held, a step each; null a rest', default: [0, 12, 0, 7] },
     { name: 'rate', label: 'Rate', about: 'a step’s length', default: '1/16', choices: RATES },
@@ -116,8 +144,116 @@ export const STEP_SEQUENCER: EventEngine = {
   },
 };
 
+/** The pitch classes a key is named by, from C. */
+export const KEY_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+/** The scales an autochord builds in, each its seven steps from the key's tonic. */
+export const SCALES: Readonly<Record<string, readonly number[]>> = {
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  phrygian: [0, 1, 3, 5, 7, 8, 10],
+  lydian: [0, 2, 4, 6, 7, 9, 11],
+  mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  'harmonic minor': [0, 2, 3, 5, 7, 8, 11],
+};
+/** How many tones a chord stacks, by its name: a triad's three, a seventh's four, a ninth's five. */
+const CHORD_TONES: Readonly<Record<string, number>> = { triad: 3, seventh: 4, ninth: 5 };
+
+/**
+ * The chord an autochord plays for a key (decision 183): the key moved down onto the scale where it is off it, then the
+ * scale's thirds stacked over it (a triad, a seventh, a ninth), the key itself the lowest; `open` lifts the second
+ * tone an octave. Each a MIDI key within 0–127.
+ */
+export function chordOf(key: number, o: { readonly tonic: number; readonly scale: readonly number[]; readonly tones: number; readonly open?: boolean }): number[] {
+  const from = (((key - o.tonic) % 12) + 12) % 12;
+  // the scale's step at or below the key
+  const degree = o.scale.reduce((at, step, i) => (step <= from ? i : at), 0);
+  const root = key - (from - o.scale[degree]!);
+  const n = o.scale.length;
+  const tones = Array.from({ length: o.tones }, (_, i) => {
+    const d = degree + 2 * i;
+    return root - o.scale[degree]! + o.scale[d % n]! + 12 * Math.floor(d / n);
+  });
+  if (o.open && tones.length > 2) tones[1]! += 12;
+  return tones.filter((t) => t >= 0 && t <= 127).sort((a, b) => a - b);
+}
+
+/** The autochord: a key in, a chord of the scale out, the key its lowest. Runs here, note for note. */
+export const AUTOCHORD: EventProcessor = {
+  id: 'autochord',
+  label: 'Autochord',
+  about: 'Each key struck plays a chord of the scale built on it, the key its lowest tone; a key off the scale moves down onto it.',
+  parameters: [
+    { name: 'key', label: 'Key', about: 'the scale’s tonic', default: 'C', choices: KEY_NAMES },
+    { name: 'scale', label: 'Scale', about: 'the scale its chords are built in', default: 'major', choices: Object.keys(SCALES) },
+    { name: 'chord', label: 'Chord', about: 'how many thirds are stacked: a triad, a seventh, a ninth', default: 'triad', choices: Object.keys(CHORD_TONES) },
+    { name: 'voicing', label: 'Voicing', about: 'close, or open with its second tone an octave up', default: 'close', choices: ['close', 'open'] },
+  ],
+  live(v) {
+    const tonic = Math.max(0, KEY_NAMES.indexOf(text(v.key, 'C')));
+    const scale = SCALES[text(v.scale, 'major')] ?? SCALES.major!;
+    const tones = CHORD_TONES[text(v.chord, 'triad')] ?? 3;
+    const open = text(v.voicing, 'close') === 'open';
+    // what each key held struck, and how many keys hold each tone: a tone two chords share sounds until both let go
+    const struck = new Map<number, number[]>();
+    const holding = new Map<number, number>();
+    return {
+      take(n) {
+        if (n.on) {
+          const chord = chordOf(n.note, { tonic, scale, tones, open });
+          struck.set(n.note, chord);
+          return chord.flatMap((t) => {
+            const was = holding.get(t) ?? 0;
+            holding.set(t, was + 1);
+            return was ? [] : [{ note: t, velocity: n.velocity, on: true }];
+          });
+        }
+        const chord = struck.get(n.note) ?? [];
+        struck.delete(n.note);
+        return chord.flatMap((t) => {
+          const left = (holding.get(t) ?? 1) - 1;
+          if (left > 0) return (void holding.set(t, left), []);
+          holding.delete(t);
+          return [{ note: t, velocity: 0, on: false }];
+        });
+      },
+    };
+  },
+};
+
 /** Every event engine, by id. */
-export const EVENT_ENGINES: readonly EventEngine[] = [ARPEGGIATOR, STEP_SEQUENCER];
+export const EVENT_ENGINES: readonly EventEngine[] = [ARPEGGIATOR, STEP_SEQUENCER, AUTOCHORD];
+
+/**
+ * A score's notes run through a processor running here (decision 183), as its keys would be played: each note struck
+ * and let go in time, what the processor gives back made notes again, on the channel and track of the note that struck it.
+ */
+export function overNotes(make: () => LiveProcessor, notes: readonly MidiNote[]): MidiNote[] {
+  const live = make();
+  const events = notes
+    .flatMap((n, i) => [
+      { tick: n.tick, on: true, i },
+      { tick: n.tick + n.ticks, on: false, i },
+    ])
+    // (at one tick, what ends first, then what starts, in the score's order)
+    .sort((a, b) => a.tick - b.tick || Number(a.on) - Number(b.on) || a.i - b.i);
+  const open = new Map<number, { readonly at: number; readonly velocity: number; readonly from: MidiNote }>();
+  const out: MidiNote[] = [];
+  for (const e of events) {
+    const from = notes[e.i]!;
+    for (const g of live.take({ note: from.key, velocity: from.velocity, on: e.on })) {
+      if (g.on) {
+        open.set(g.note, { at: e.tick, velocity: g.velocity, from });
+        continue;
+      }
+      const o = open.get(g.note);
+      if (!o) continue;
+      open.delete(g.note);
+      out.push({ track: o.from.track, channel: o.from.channel, key: g.note, velocity: o.velocity, tick: o.at, ticks: e.tick - o.at });
+    }
+  }
+  return out.sort((a, b) => a.tick - b.tick || a.key - b.key);
+}
 export const eventEngineOf = (id: string | undefined): EventEngine | undefined => EVENT_ENGINES.find((e) => e.id === id);
 
 /** A processor page's parameters: its `parameters` map over its engine's defaults. */
@@ -128,10 +264,10 @@ export function parametersOf(engine: EventEngine, meta: Readonly<Record<string, 
 }
 
 /** The cells piece a processor page of an engine plays: its parameters written into the engine's piece. */
-export const engineCells = (engine: EventEngine, meta: Readonly<Record<string, YamlValue>>): string => engine.piece(parametersOf(engine, meta));
+export const engineCells = (engine: EventEngine, meta: Readonly<Record<string, YamlValue>>): string | undefined => engine.piece?.(parametersOf(engine, meta));
 
 /**
- * A processor page of an engine written as a page of `engine: cells` (decision 066): its piece the engine's with the
+ * A processor page of an engine written as a page of `engine: cells` (decision 066; an engine with a `piece` alone): its piece the engine's with the
  * page's parameters, its title and tags kept, `source` the page it came from; a free name beside it. The person edits
  * the piece from there; the engine's page is left as it is.
  */
@@ -152,5 +288,5 @@ export function cellsProcessorPage(
     stream: 'events',
   };
   const prose = `[[${from.name}]]’s ${engine.label.toLowerCase()} written as the cells piece it plays: its piece plays on its own over the seed’s chords as \`&in\`; run over a score, the score takes their place.\n`;
-  return { name, file: { path: `${name}.md`, data: writePiece({ frontmatter, text: engineCells(engine, from.meta), prose }) } };
+  return { name, file: { path: `${name}.md`, data: writePiece({ frontmatter, text: engineCells(engine, from.meta) ?? '', prose }) } };
 }

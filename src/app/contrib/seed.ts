@@ -32,7 +32,7 @@ export const seed: Provider = {
       hint: 'a processor page of engine cells, the piece this one plays',
       rank: 'shown',
       remote: true,
-      when: (s) => isItem(s.page) && s.page.kind === 'processor' && !!eventEngineOf(s.page.engine),
+      when: (s) => isItem(s.page) && s.page.kind === 'processor' && !!eventEngineOf(s.page.engine)?.piece,
       run: (s) => {
         const page = s.page;
         const engine = isItem(page) ? eventEngineOf(page.engine) : undefined;
