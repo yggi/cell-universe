@@ -380,9 +380,6 @@
   .chips .on {
     outline: 2px solid var(--accent, currentColor);
   }
-  .keys {
-    --wm-keys-height: 6rem;
-  }
   .ring {
     height: 6rem;
     border-radius: 4px;

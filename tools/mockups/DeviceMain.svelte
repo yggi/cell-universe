@@ -3,7 +3,7 @@
   // 102). The face at the left with how it stands and, for an instrument, its keys to play it as an instrument's page
   // plays (decision 123); at the right a card for each role, why it is held, and two quick actions, each marked by when
   // it is safe (decision 091's groups). A dashed action is new, a dotted one built but elsewhere today.
-  import { Keys } from '@yggi/webmidi/ui/panels';
+  import { Keys } from '@yggi/cell-ui/widgets';
   import { driverOf, ROLE_WORDS } from '../../src/core';
   import { DO_GROUPS } from '../../src/app/contrib/types';
   import { ICONS } from '../../src/app/icons';
@@ -60,7 +60,7 @@
             <span class="label">Play</span>
             <Segmented small label="Voice" options={mock.voices.map((v) => ({ value: v, label: v }))} value={voice || mock.voices[0]!} onchange={(v) => (voice = v)} />
           </div>
-          <div class="keys"><Keys low={48} high={72} label={voice || mock.voices[0]!} onstrike={() => undefined} onunstrike={() => undefined} /></div>
+          <div class="keys"><Keys low={48} high={72} label={voice || mock.voices[0]!} height="4.5rem" /></div>
         </div>
       {/if}
     </section>
@@ -133,9 +133,6 @@
     display: flex;
     align-items: center;
     gap: 0.6rem;
-  }
-  .keys {
-    --wm-keys-height: 4.5rem;
   }
   .roles {
     display: grid;
