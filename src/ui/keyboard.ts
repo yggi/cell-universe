@@ -1,9 +1,9 @@
-// Lifted from yggi/webmidi src/core/keyboard.ts @ v0.18.0 (keyboardLayout, isBlackKey, keyName, velocityAt there lifted
+// Lifted from yggi/webmidi src/core/keyboard.ts @ v0.18.0 (keyboardLayout, isBlackKey, keyName there lifted
 // from yggi/cell-studio and yggi/jambot); the fit to a width, the octave shift and the pitch classes' hues are new here.
 /**
  * A keyboard's geometry (cell-universe decision 178): which keys a span shows, where each sits (percent of the width over
  * the white keys), how many fit a width before a key is narrower than a finger, the span moved by octaves inside MIDI's
- * notes, a key's name, how hard a key struck at a height is played, and each pitch class's hue. Pure: `Keyboard.svelte`
+ * notes, a key's name, and each pitch class's hue (how hard a key is struck is the surface's, `surface.svelte.ts`). Pure: `Keyboard.svelte`
  * draws it.
  */
 
@@ -87,15 +87,6 @@ export const spanOf = (octave: number, octaves: number): Span => {
 
 /** A key's name, scientific pitch (C4 middle C, sharps and flats as the theory names them): what a screen reader says. */
 export const keyName = (note: number): string => `${NOTE_NAMES[pitchClass(note)]}${Math.floor(note / 12) - 1}`;
-
-/** The softest velocity a key gives when struck at its very top; its bottom gives 127 (lower is louder, as a piano's key). */
-export const SOFTEST = 32;
-
-/** The velocity (1 … 127) of a key struck `y` px down a key `height` px tall: lower is louder; outside the key, its edge. */
-export function velocityAt(y: number, height: number): number {
-  const t = height > 0 && Number.isFinite(y) ? Math.max(0, Math.min(1, y / height)) : 1;
-  return Math.round(SOFTEST + (127 - SOFTEST) * t);
-}
 
 /**
  * Each pitch class's hue, C red round to B (the chromatic hairline's twelve stops, `--cell-ui-spectrum`), the colour a

@@ -146,7 +146,7 @@
       </ul>
     {/if}
     {#if keys?.pads}
-      <Pads pads={keys.pads} label={keys.label} {lit} onstrike={strike} onunstrike={unstrike} />
+      <Pads pads={keys.pads} label={keys.label} sounding={lit} onnote={(e) => (e.on ? strike(e.note, e.velocity) : unstrike(e.note))} />
     {:else if keys && span}
       <div class="keys" title={keys.send ? undefined : 'Its keys show what auto-play sounds; played by hand next (cell-universe#202).'}>
         <Keyboard
