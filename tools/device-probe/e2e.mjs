@@ -1,7 +1,8 @@
 // The device probe end to end (decision 101), run by hand, not by verify: it needs Chromium and takes about 60 s. Two
 // unknown devices on Web MIDI, taken by the generic driver, and a "Scarlett 2i2 USB" that hears both:
-// - "Probe Synth" answers the Universal Device Inquiry, sounds on channel 3 only, an octave up from program 2, nothing at
-//   program 4, brighter with CC 74 (its other CCs do nothing), and echoes each program change it is sent;
+// - "Probe Synth" answers the Universal Device Inquiry as no driver's device, sounds on channel 3 only, an octave up
+//   from program 2, nothing at program 4, brighter with CC 74 (its other CCs do nothing), and echoes each program
+//   change it is sent;
 // - "FX Pedal" passes a tone played from the computer's output, quieter with CC 7 at 0.
 // The synth is probed as an instrument (its channel found, 4 programs, CCs 70 to 75), captured, its CC 74 then broken
 // and verify warning of it; its CC sweep then run alone (decision 139), asking nothing and switching no program; the
@@ -80,7 +81,8 @@ function fakes() {
   };
   const synthOut = (b) => {
     if (b[0] === 0xf0 && b[1] === 0x7e && b[3] === 0x06 && b[4] === 0x01)
-      deliver('synth-in', [0xf0, 0x7e, 0x00, 0x06, 0x02, 0x7d, 0x01, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0xf7]);
+      // 7D's family 0x7f: no driver's, so its read as it connects (decision 173) hands it to none (family 1 is microcell's)
+      deliver('synth-in', [0xf0, 0x7e, 0x00, 0x06, 0x02, 0x7d, 0x7f, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0xf7]);
     const kind = b[0] & 0xf0;
     const ch = (b[0] & 0x0f) + 1;
     if (ch !== 3) return;
