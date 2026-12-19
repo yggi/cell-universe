@@ -38,6 +38,9 @@ import {
   slug,
   withKey,
   innerGraph,
+  partYaml,
+  withLivePart,
+  type PlayPart,
   partsOfPatch,
   mixYaml,
   writePage,
@@ -224,6 +227,22 @@ class Setups {
   patchChanged(page: SetupPage, change: PatchChange) {
     const { rule, say } = this.patchEdit(page, change);
     return editPage('Changing the setup…', page, rule, say);
+  }
+
+  /**
+   * A live part kept in a setup (decision 184, #350 step 8): one from the same source into the same instrument replaced,
+   * else added; the app runs on it again where it runs on the setup, so the part plays at once.
+   */
+  async keepPart(page: SetupPage, part: PlayPart): Promise<void> {
+    const parts = withLivePart(page.parts ?? [], part);
+    await editPage(
+      'Keeping it in the setup…',
+      page,
+      (t) => withKey(t, 'parts', parts.map(partYaml)),
+      `${page.title} plays ${part.name ?? 'a part'} into ${this.title(part.chain?.instrument?.to ?? '')}.`,
+    );
+    const fresh = this.loadedPage();
+    if (fresh?.name === page.name) this.runOn(fresh);
   }
 
   /** A setup's main chain changed (decision 184): its processors of audio, in order, on everything this computer plays. */
