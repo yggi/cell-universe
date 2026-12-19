@@ -40,6 +40,7 @@ import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance
 import { paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
 import { startAt } from '../core/perform/from';
+import { eventsOfVoicing, rigOf, type RigKnows } from '../core/perform/rig';
 import { withPages } from '../core/cells/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { knobMessages } from '../core/perform/device-knobs';
@@ -250,6 +251,15 @@ async function cellsVoice(into: CellsVoicing, at: number, target: AuditionTarget
   into.of.push(at);
 }
 
+/** The rig told of the library: a page's title, and whether it is a processor of events (decision 185). */
+const rigKnows: RigKnows = {
+  title: (name) => pageNamed(name)?.title,
+  isEvents: (name) => {
+    const page = pageNamed(name);
+    return !!page && isItem(page) && isEventProcessor(page);
+  },
+};
+
 /** A performance's parts sorted: those a device or this browser plays, timed, and those cells renders, as one piece. */
 async function voicesOf(file: MidiFile, p: Performance) {
   const list = declared();
@@ -261,16 +271,17 @@ async function voicesOf(file: MidiFile, p: Performance) {
   const cellsVoices: CellsVoicing = { voices: [], of: [], pages: [], sounds: {}, problems: [] };
   // a device's voice's part's own controllers and programs (decision 132), by its place among `out`: asked for as it starts
   const controls: { readonly at: number; readonly target: AuditionTarget; readonly controls: readonly PartControl[] }[] = [];
+  const rig = rigOf(p, rigKnows);
   for (const [at, v] of p.voicings.entries()) {
     const part = parts.find((x) => x.id === v.part);
     const target = list.find((t) => t.id === v.to);
     if (!part || !target) continue;
     used.push(target);
-    // (through a processor first, where its voicing names one, #272: what it plays is what the voice plays)
-    const through = v.through ? pageNamed(v.through) : undefined;
-    if (v.through && !(through && isItem(through) && isEventProcessor(through))) throw new Error(`${v.through} is no processor of events to put a part through.`);
-    const own = partFile(file, part);
-    const f = moved(through ? await processed(through as ItemPage, own) : own, p.transpose + (v.transpose ?? 0));
+    // (through its chain's processors of events in turn, each over what the one before gave, decision 185: what the
+    // last gives is what the voice plays; one the rig refused is left out, said once below)
+    let own = partFile(file, part);
+    for (const e of rig.lanes[at]!.events) own = await processed(pageNamed(e) as ItemPage, own);
+    const f = moved(own, p.transpose + (v.transpose ?? 0));
     if (target.cells) {
       await cellsVoice(cellsVoices, at, target, f, v, part);
       continue;
@@ -296,7 +307,7 @@ async function voicesOf(file: MidiFile, p: Performance) {
       }
     }
   }
-  return { out, outOf, used, cellsVoices, controls };
+  return { out, outOf, used, cellsVoices, controls, problems: rig.problems };
 }
 
 /** A voice of cells' strip from its voicing's, as the mix has it heard (decision 184): muted, its level 0. */
@@ -359,7 +370,7 @@ function scoreText(
   if (p.loop) return { why: 'it loops' };
   if (p.transpose || p.voicings.some((v) => v.transpose)) return { why: 'it is transposed' };
   if (p.voicings.some((v) => v.sweeps && Object.keys(v.sweeps).length)) return { why: 'a knob plays a sweep' };
-  if (p.voicings.some((v) => v.through)) return { why: 'a part goes through a processor' };
+  if (p.voicings.some((v) => eventsOfVoicing(v).length)) return { why: 'a part goes through a processor' };
   if (p.mix?.strips.length) return { why: 'its mix moves a part' };
   const given = new Map<string, number>();
   for (const [i, v] of p.voicings.entries()) {
@@ -888,7 +899,8 @@ export async function perform(
   // its mix on its voices: each part's level, pan and whether it is heard (decision 184)
   performed = mixed(others.performance);
   const p = followed(file, performed);
-  const { out, outOf, used, cellsVoices, controls } = await voicesOf(file, p);
+  const { out, outOf, used, cellsVoices, controls, problems } = await voicesOf(file, p);
+  if (problems.length) notify(`${problems.join('; ')}.`, 'warn');
   // its own text where its parts allow (decision 154), its tempo set on it as it starts; else its notes
   let own = text ? scoreText(text, file, p, cellsVoices) : null;
   const ownBpm = scoreBpm(file.tempos[0]?.micros, p.tempo);
