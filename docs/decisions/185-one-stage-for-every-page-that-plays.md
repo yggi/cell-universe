@@ -1,6 +1,6 @@
 # 185 · One stage for every page that plays
 
-**Date:** 2026-12-19 · **Status:** accepted, steps 1 to 3 built (the owner, 2026-12-19: "a shared core and overhaul of score, instrument and processor pages … one perform-engine and ui for all purposes. everything sits at its place"; on the proposal: "we keep 'part' (if there are multiple), chained shells as recommended, open issue for doing it cells. go ahead") · Builds on [069](069-a-score-performed-part-by-part.md), [160](160-an-instrument-is-played-on-one-widget-its-audition-a-duet.md), [180](180-audio-played-live-through-a-processor-of-cells.md), [183](183-one-event-processor-contract-chains-of-three.md) and [184](184-parts-chains-and-the-mix.md)
+**Date:** 2026-12-19 · **Status:** accepted, steps 1 to 4 built (the owner, 2026-12-19: "a shared core and overhaul of score, instrument and processor pages … one perform-engine and ui for all purposes. everything sits at its place"; on the proposal: "we keep 'part' (if there are multiple), chained shells as recommended, open issue for doing it cells. go ahead") · Builds on [069](069-a-score-performed-part-by-part.md), [160](160-an-instrument-is-played-on-one-widget-its-audition-a-duet.md), [180](180-audio-played-live-through-a-processor-of-cells.md), [183](183-one-event-processor-contract-chains-of-three.md) and [184](184-parts-chains-and-the-mix.md)
 
 ## Context
 
@@ -32,9 +32,16 @@ Decision 184 keeps what plays sound as one model, a play: parts, each filled by 
 - A performance runs a part through every processor of events of its chain in turn, each over what the one before gave, where it ran only the first; a processor that can't run is left out with a warning, where it stopped the play. A part through any processor plays from its notes, not the score's text.
 - Layers stay a voicing each, cells' voices one piece, as before; the event snapshots unmoved. The duet of an instrument's page and the keys played by hand move onto the rig with their pages (step 6).
 
+## Step 4, as built
+
+- The performer is the stage (`src/app/stage/Stage.svelte`), on a score's page and a kept play's (whose page still only finds its score): under the transport, a lane a part in columns as its notes go, under one row of heads: the part (played or not, chosen), its input (its notes in the score; this computer's keys while it is chosen, not kept), its processors of events, its instruments, its processors of audio, its strip (level, mute, solo, its meter as it plays).
+- A part's processors of events are its lane's: each a card linking its page, taken off by its ×, up to 3 added in order (`withEvents` in `rig.ts`), the same on each of its voices; a voice added takes them, a voice's instrument changed keeps them and its audio. This browser keeps them with the last performance played.
+- Its processors of audio and a play's main chain are drawn as kept, not played (step 7); the mix's row shows each part's level into the main chain, out on the output this computer plays.
+- The part chosen opens under its line as before: its pan, each voice's transposition and knobs, a voice added.
+- [A score's page](185/step-4-score.png), [a kept play](185/step-4-kept-play.png).
+
 ## The rest, in order
 
-4. The stage on scores and kept plays, in place of `Performer` and `PerformancePage`.
 5. A decision on five additions to format 8, each optional: a part's several inputs (a score part and a controller), an audio part (`audio:` a recording, an input or a part), a layer's level, a play's main chain, a play's outputs.
 6. Instrument and event processor pages on the stage, the duet and the keys by hand run by the rig; the arpeggiator's latch and the notes it holds.
 7. Audio on the stage: audio stages played (route A), strips as gains, a play's main chain and outputs, audio parts; the audio processor's page on it.

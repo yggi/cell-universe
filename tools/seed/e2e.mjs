@@ -727,7 +727,12 @@ try {
     if (problems.some((t) => /processor|not a head|Unknown cell/.test(t))) fail.push(`the bassline through the arpeggio: ${problems.join(' ')}`);
     await shot(page, '6e-through');
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
-    await through.selectOption({ label: 'nothing' });
+    // (taken off its lane's events by its card, decision 185)
+    await perform
+      .getByRole('button', { name: /^Take Arpeggio, in cells off / })
+      .first()
+      .click();
+    if (await perform.locator('[data-event]').count()) fail.push('the arpeggio still on the bassline after it was taken off');
   }
 
   step('one of cells’ pieces performed on the instruments it takes: a knob turned, kept, rendered whole to a recording (decisions 105, 140)');
