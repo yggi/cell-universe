@@ -8,12 +8,15 @@
 //   node tools/repositories/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { watcher } from '../watch.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
+// the library's current version, as docs/format.md's title says it, so a new version doesn't leave the run behind
+const VERSION = Number(/version (\d+)/.exec(readFileSync(new URL('../../docs/format.md', import.meta.url), 'utf8'))[1]);
 const fail = [];
 const step = (what) => console.log(`… ${what}`);
 const port = 5300 + Math.floor(Math.random() * 500);
@@ -42,10 +45,7 @@ try {
 
   step('a library of version 2, mirrored to a folder, as before repositories');
   await page.goto(`http://localhost:${port}/#/overview`);
-  await page
-    .getByText(/cell-universe\/7/)
-    .first()
-    .waitFor({ timeout: 30000 });
+  await page.getByText(`cell-universe/${VERSION}`).first().waitFor({ timeout: 30000 });
   await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
     const put = async (dir, name, text) => {
@@ -83,7 +83,7 @@ try {
     .first()
     .waitFor({ timeout: 20000 });
   const home = await opfs('library/universe.md');
-  if (!home?.includes('format: cell-universe/7')) fail.push(`the library's page is not version 7: ${home}`);
+  if (!home?.includes(`format: cell-universe/${VERSION}`)) fail.push(`the library's page is not version ${VERSION}: ${home}`);
   const homePage = await opfs('library/repositories/studio.md');
   const folderPage = await opfs('Studio/repositories/studio.md');
   console.log(homePage?.split('\n').slice(0, 8).join(' | '));

@@ -201,7 +201,7 @@ try {
   const keptName = field(keptBand, 'page');
   check(!keptBand.isError && keptName === 'processors/performances/agent-band' && field(keptBand, 'change'), 'keep_performance keeps it as a page, a change');
   const keptRead = await call('library_page', { name: keptName });
-  check(!keptRead.isError && /engine.*perform/.test(keptRead.content[0].text), 'its page is a performance');
+  check(!keptRead.isError && /"kind": "play"/.test(keptRead.content[0].text), 'its page is a performance, a play (format 8)');
   const fromKept = await call('perform_score', { performance: keptName });
   check(!fromKept.isError && /Performing Agent band/.test(fromKept.content[0].text), `perform_score performs a kept performance: ${fromKept.content?.[0]?.text?.slice(0, 200)}`);
   await call('stop_playing');
