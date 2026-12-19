@@ -8,7 +8,20 @@ import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { runCellsProcessor } from '../cells/events';
 import { readMidi, type MidiFile } from '../midi/smf';
 import { SEED_PROCESSORS } from '../seed';
-import { ARPEGGIATOR, EVENT_ENGINES, STEP_SEQUENCER, cellsProcessorPage, cellsRate, engineCells, eventEngineOf, parametersOf } from './processors';
+import {
+  ARPEGGIATOR,
+  EVENT_ENGINES,
+  STEP_SEQUENCER,
+  TRANSPOSE,
+  cellsProcessorPage,
+  cellsRate,
+  engineCells,
+  eventEngineOf,
+  keepsDrums,
+  overNotes,
+  parametersOf,
+} from './processors';
+import type { YamlValue } from '../format/yaml';
 import { RETIRED_ARPEGGIATOR, RETIRED_STEP_SEQUENCER, runRetired } from './retired';
 import { seedFilesOnce } from '../../../tools/seed-files';
 
@@ -100,5 +113,22 @@ describe('an engine’s page written in cells (decision 066)', () => {
       cells: { role: 'piece' },
     });
     expect(made.file.data as string).toContain('&arp over=&in gaps step=16n legato=0.5 down(2)');
+  });
+});
+
+describe('the transposition, a stage like any other (decision 186)', () => {
+  it('moves each note within MIDI’s keys, and keeps drums unless set to move them', () => {
+    const notes = [
+      { track: 0, channel: 0, key: 60, velocity: 90, tick: 0, ticks: 10 },
+      { track: 0, channel: 0, key: 125, velocity: 90, tick: 10, ticks: 10 },
+    ];
+    const up = (v: Record<string, YamlValue>) => overNotes(() => TRANSPOSE.live!(parametersOf(TRANSPOSE, {}, v)), notes).map((n) => n.key);
+    expect(up({ semitones: 7 })).toEqual([67, 127]);
+    expect(up({ semitones: -12 })).toEqual([48, 113]);
+    expect(keepsDrums(TRANSPOSE, parametersOf(TRANSPOSE, {}))).toBe(true);
+    expect(keepsDrums(TRANSPOSE, parametersOf(TRANSPOSE, {}, { drums: 'move' }))).toBe(false);
+    expect(keepsDrums(ARPEGGIATOR, {})).toBe(false);
+    // (a stage's values where it is used over its page's parameters)
+    expect(parametersOf(ARPEGGIATOR, { parameters: { octaves: 2, mode: 'down' } }, { octaves: 3 })).toMatchObject({ octaves: 3, mode: 'down' });
   });
 });

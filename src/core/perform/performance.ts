@@ -5,7 +5,24 @@
  * events whose engine is `perform`, its voices in its `parameters`, read alike. Its source is the score. Pure.
  */
 import { linkedPage, linkTo } from '../format/library';
-import { mixOf, mixYaml, partsOf, partYaml, type PlayChain, type PlayInstrument, type PlayMix, type PlayPart } from '../format/play';
+import {
+  STAGE_MOST,
+  engineStage,
+  mixOf,
+  mixYaml,
+  outputsOf,
+  outputsYaml,
+  partsOf,
+  partYaml,
+  stagesOf,
+  stagesYaml,
+  type PlayChain,
+  type PlayInstrument,
+  type PlayMix,
+  type PlayPart,
+  type StageValues,
+  type Stages,
+} from '../format/play';
 import type { YamlValue } from '../format/yaml';
 
 /** A part played on a voice: the part's id (`track:channel`), the target's (`devices/circuit-tracks#synth2`, an instrument's page, `browser`), semitones of its own. */
@@ -32,8 +49,14 @@ export interface Voicing {
   readonly through?: string;
   /** Every event processor of its chain, in order, where it has more than one (decision 183); `through` is the first. */
   readonly events?: readonly string[];
+  /** Each of its event stages' values where it is used, by place among `events` (or `through`'s alone), decision 186. */
+  readonly eventValues?: readonly (StageValues | undefined)[];
   /** Its chain's audio processors (decision 184), kept as written until a play plays them. */
   readonly audio?: readonly string[];
+  /** Each of its audio stages' values where it is used, by place (decision 186). */
+  readonly audioValues?: readonly (StageValues | undefined)[];
+  /** Its layer's level in its part's stack, 0 to 1, where it is one of several (decision 186); absent, 1. */
+  readonly layerLevel?: number;
   /** Its strip's level as it plays, 0 to 1 (`mixed`, decision 184): set from the mix, never written. */
   readonly level?: number;
   /** Its strip's pan as it plays, -1 to 1 (`mixed`): set from the mix, never written. */
@@ -74,6 +97,40 @@ export interface Performance {
   readonly others?: readonly PlayPart[];
   /** Its parts' names in the mix where they have their own, by `track:channel`. */
   readonly names?: Readonly<Record<string, string>>;
+  /** Its own event stages, after its transposition, run on each of its parts before the part's own (decision 186). */
+  readonly events?: readonly string[];
+  readonly eventValues?: readonly (StageValues | undefined)[];
+  /** Where its audio goes: `computer`, or devices' pages (decision 186); absent, this computer's chosen output. */
+  readonly outputs?: readonly string[];
+}
+
+/** The transposition as a stage (decision 186): an engine of this computer's, not a key of its own. */
+export const TRANSPOSE_STAGE = engineStage('transpose');
+/** Whether a stage is a plain transposition, drums kept on their keys: what a performance's `transpose` and a voicing's are. */
+const plainTranspose = (stage: string | undefined, values: StageValues | undefined): boolean =>
+  stage === TRANSPOSE_STAGE && (values?.drums ?? 'keep') === 'keep' && Object.keys(values ?? {}).every((k) => k === 'semitones' || k === 'drums');
+const semitonesOf = (values: StageValues | undefined): number => clampInt(values?.semitones, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0);
+/** A transposition as its stage's values. */
+export const transposeValues = (semitones: number): StageValues => ({ semitones });
+
+/** Stages and their values, the values left out where none has any. */
+const withValues = (stages: readonly string[], values: readonly (StageValues | undefined)[]): { stages: string[]; values?: (StageValues | undefined)[] } => ({
+  stages: [...stages],
+  ...(values.some((x) => x) ? { values: stages.map((_, i) => values[i]) } : {}),
+});
+
+/** A play's own stages as a performance holds them: a plain transposition first its `transpose`, the rest its `events`. */
+function ownStages(st: Stages, legacy: number): { transpose: number; events?: readonly string[]; eventValues?: readonly (StageValues | undefined)[] } {
+  const first = plainTranspose(st.stages[0], st.values?.[0]);
+  const transpose = Math.max(-TRANSPOSE_RANGE, Math.min(TRANSPOSE_RANGE, legacy + (first ? semitonesOf(st.values?.[0]) : 0)));
+  const rest = withValues(st.stages.slice(first ? 1 : 0), (st.values ?? []).slice(first ? 1 : 0));
+  return { transpose, ...(rest.stages.length ? { events: rest.stages } : {}), ...(rest.values ? { eventValues: rest.values } : {}) };
+}
+
+/** A performance's own stages as a play writes them: its transposition first, then its events. */
+export function playStages(p: Performance): { stages: string[]; values?: (StageValues | undefined)[] } {
+  const own = p.events ?? [];
+  return withValues([...(p.transpose ? [TRANSPOSE_STAGE] : []), ...own], [...(p.transpose ? [transposeValues(p.transpose)] : []), ...own.map((_, i) => p.eventValues?.[i])]);
 }
 
 /** The engine a performance's page names. */
@@ -183,12 +240,25 @@ function instrumentOfVoicing(v: Voicing): PlayInstrument {
   };
 }
 
-/** A voicing's chain: its event processors, its instrument, its audio processors. */
-export const chainOfVoicing = (v: Voicing): PlayChain => ({
-  events: v.events?.length && v.events[0] === v.through ? [...v.events] : v.through ? [v.through] : [],
-  instrument: instrumentOfVoicing(v),
-  audio: [...(v.audio ?? [])],
-});
+/**
+ * A voicing's chain: its event processors, its transposition the last of them (decision 186) where there is room, else its
+ * instrument's as version 8 wrote it, its instrument, its audio processors.
+ */
+export function chainOfVoicing(v: Voicing): PlayChain {
+  const named = v.events?.length && v.events[0] === v.through ? [...v.events] : v.through ? [v.through] : [];
+  const room = !!v.transpose && named.length < STAGE_MOST;
+  const events = withValues([...named, ...(room ? [TRANSPOSE_STAGE] : [])], [...named.map((_, i) => v.eventValues?.[i]), ...(room ? [transposeValues(v.transpose!)] : [])]);
+  const instrument = instrumentOfVoicing(room ? { ...v, transpose: 0 } : v);
+  const audio = withValues([...(v.audio ?? [])], v.audioValues ?? []);
+  return {
+    events: events.stages,
+    ...(events.values ? { eventValues: events.values } : {}),
+    instrument,
+    audio: audio.stages,
+    ...(audio.values ? { audioValues: audio.values } : {}),
+    ...(v.layerLevel !== undefined && v.layerLevel !== 1 ? { level: v.layerLevel } : {}),
+  };
+}
 
 /** A voicing's sweeps as written, shares at three places. */
 const sweepsYaml = (w: Readonly<Record<string, Sweep>>): YamlValue => Object.fromEntries(Object.entries(w).map(([k, x]) => [k, { step: x.step, values: x.values.map(shareOf) }]));
@@ -211,6 +281,7 @@ export function performanceParts(p: Performance): PlayPart[] {
 
 /** A performance's page (decision 184): a play, its source the score it performs. */
 export function performanceFrontmatter(title: string, added: string, score: string, p: Performance, tags: readonly string[] = []): { [key: string]: YamlValue } {
+  const own = playStages(p);
   return {
     kind: 'play',
     title,
@@ -218,12 +289,14 @@ export function performanceFrontmatter(title: string, added: string, score: stri
     added,
     source: `[[${score}]]`,
     ...(p.setup ? { setup: linkTo(p.setup) } : {}),
-    transpose: p.transpose,
+    // (the score's face, decision 186: what its transport sets)
     tempo: Math.round(p.tempo * 100) / 100,
     swing: Math.round(p.swing * 100) / 100,
     loop: p.loop,
+    ...(own.stages.length ? { events: stagesYaml(own.stages, own.values) } : {}),
     parts: performanceParts(p).map(partYaml),
     ...(p.mix && (p.mix.strips.length || p.mix.main.length) ? { mix: mixYaml(p.mix) } : {}),
+    ...(p.outputs?.length ? { outputs: outputsYaml(p.outputs) } : {}),
   };
 }
 
@@ -252,19 +325,40 @@ export function performanceParameters(p: Performance): { [key: string]: YamlValu
 /** A play's instrument as a voicing's target: this computer `browser`, a device's voice `<page>#<voice>`, else its page. */
 const targetOf = (i: PlayInstrument): string => (i.to === 'computer' ? 'browser' : i.voice ? `${i.to}#${i.voice}` : i.to);
 
-/** A chain's voicings for a part: one for its instrument, one a layer (nested layers flattened, outer events first). */
-export function voicingsOfChain(part: string, c: PlayChain, before: readonly string[], sweeps: Readonly<Record<string, Sweep>> | undefined): Voicing[] {
-  const events = [...before, ...c.events];
-  if (c.layers) return c.layers.flatMap((l) => voicingsOfChain(part, l, events, undefined));
+/**
+ * A chain's voicings for a part: one for its instrument, one a layer (nested layers flattened, outer events first, a
+ * layer's level the product of its own and those around it); a plain transposition last among its events its
+ * `transpose` (decision 186), with version 8's instrument's.
+ */
+export function voicingsOfChain(
+  part: string,
+  c: PlayChain,
+  before: readonly string[],
+  sweeps: Readonly<Record<string, Sweep>> | undefined,
+  beforeValues: readonly (StageValues | undefined)[] = [],
+  level = 1,
+): Voicing[] {
+  const all = [...before, ...c.events];
+  const allValues = [...before.map((_, i) => beforeValues[i]), ...c.events.map((_, i) => c.eventValues?.[i])];
+  const lv = level * (c.level ?? 1);
+  if (c.layers) return c.layers.flatMap((l) => voicingsOfChain(part, l, all, undefined, allValues, lv));
   const i = c.instrument!;
+  const last = plainTranspose(all.at(-1), allValues.at(-1));
+  const kept = withValues(last ? all.slice(0, -1) : all, last ? allValues.slice(0, -1) : allValues);
+  const events = kept.stages;
+  const t = Math.max(-TRANSPOSE_RANGE, Math.min(TRANSPOSE_RANGE, (i.transpose ?? 0) + (last ? semitonesOf(allValues.at(-1)) : 0)));
+  const audio = withValues(c.audio, c.audioValues ?? []);
   return [
     {
       part,
       to: targetOf(i),
-      ...(i.transpose ? { transpose: i.transpose } : {}),
+      ...(t ? { transpose: t } : {}),
       ...(events.length ? { through: events[0]! } : {}),
       ...(events.length > 1 ? { events } : {}),
+      ...(kept.values ? { eventValues: kept.values } : {}),
       ...(c.audio.length ? { audio: [...c.audio] } : {}),
+      ...(audio.values ? { audioValues: audio.values } : {}),
+      ...(lv !== 1 ? { layerLevel: Math.round(lv * 1000) / 1000 } : {}),
       ...(i.knobs ? { knobs: i.knobs } : {}),
       ...(i.chosen ? { chosen: i.chosen } : {}),
       ...(sweeps ? { sweeps } : {}),
@@ -287,9 +381,13 @@ function playPerformance(meta: Readonly<Record<string, unknown>>, chainPage?: (p
     voicingsOfChain(p.part, p.chain, [], p.chain.instrument ? sweepsOf(p.sweeps) : undefined).forEach((v) => voicings.push(v));
   }
   const mix = mixOf(meta.mix, linkedPage);
+  // (its own stages, a plain transposition first its `transpose`, with version 8's key; decision 186)
+  const own = ownStages(stagesOf(meta.events, linkedPage), clampInt(meta.transpose, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0));
+  const outputs = outputsOf(meta.outputs, linkedPage);
   return {
     voicings,
-    transpose: clampInt(meta.transpose, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0),
+    ...own,
+    ...(outputs.length ? { outputs } : {}),
     tempo: clamp(meta.tempo, 0.25, 4, 1),
     swing: clamp(meta.swing, 0.5, 0.75, 0.5),
     loop: meta.loop === true,

@@ -5,6 +5,10 @@
 // browser; a performance worth keeping is a page of its own, engine `perform`, kept and sent like a mixer's preset.
 import {
   accompanied,
+  engineOfStage,
+  eventEngineOf,
+  keepsDrums,
+  parametersOf,
   crossingsOf,
   mixed,
   WITH_SETUP_TAG,
@@ -62,7 +66,7 @@ import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
 import { playParts, timed, timedControls, type Part, type TransposeMode } from './player';
 import { everyPage, pageNamed } from './remotes.svelte';
-import { isEventProcessor, isMidiScore, midiOf, processed } from './auditions.svelte';
+import { isEventProcessor, isMidiScore, midiOf, processed, processedBy } from './auditions.svelte';
 import { along } from './chains.svelte';
 import { route } from './route.svelte';
 import { notify } from './notify.svelte';
@@ -279,9 +283,20 @@ async function voicesOf(file: MidiFile, p: Performance) {
     used.push(target);
     // (through its chain's processors of events in turn, each over what the one before gave, decision 185: what the
     // last gives is what the voice plays; one the rig refused is left out, said once below)
-    let own = partFile(file, part);
-    for (const e of rig.lanes[at]!.events) own = await processed(pageNamed(e) as ItemPage, own);
-    const f = moved(own, p.transpose + (v.transpose ?? 0));
+    // (the play's own stages first, then the part's, each with its values where it is used; a stage that keeps drums on
+    // their keys passes a part of drums by, decision 186)
+    // (the play's transposition its first stage, a voice's its last, decision 186)
+    let own = moved(partFile(file, part), p.transpose);
+    const lane = rig.lanes[at]!;
+    const drums = part.drums || target.role === 'drums';
+    for (const [n, e] of lane.events.entries()) {
+      const here = lane.values[n];
+      const engineId = engineOfStage(e);
+      const engine = engineId !== undefined ? eventEngineOf(engineId) : undefined;
+      if (drums && engine && keepsDrums(engine, parametersOf(engine, {}, here))) continue;
+      own = engineId !== undefined ? await processedBy(engineId, own, here) : await processed(pageNamed(e) as ItemPage, own, here);
+    }
+    const f = moved(own, v.transpose ?? 0);
     if (target.cells) {
       await cellsVoice(cellsVoices, at, target, f, v, part);
       continue;
@@ -370,7 +385,7 @@ function scoreText(
   if (p.loop) return { why: 'it loops' };
   if (p.transpose || p.voicings.some((v) => v.transpose)) return { why: 'it is transposed' };
   if (p.voicings.some((v) => v.sweeps && Object.keys(v.sweeps).length)) return { why: 'a knob plays a sweep' };
-  if (p.voicings.some((v) => eventsOfVoicing(v).length)) return { why: 'a part goes through a processor' };
+  if (p.events?.length || p.voicings.some((v) => eventsOfVoicing(v).length)) return { why: 'a part goes through a processor' };
   if (p.mix?.strips.length) return { why: 'its mix moves a part' };
   const given = new Map<string, number>();
   for (const [i, v] of p.voicings.entries()) {
