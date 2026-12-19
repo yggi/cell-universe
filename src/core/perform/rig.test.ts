@@ -10,7 +10,7 @@ const knows = {
 describe('a play’s rig', () => {
   it('runs a part through every event processor of its chain, in order', () => {
     const r = rigOf(plain([{ part: '0:1', to: 'browser', through: 'processors/chord', events: ['processors/chord', 'processors/arp'] }]), knows);
-    expect(r.lanes[0]).toEqual({ at: 0, part: '0:1', events: ['processors/chord', 'processors/arp'], to: 'browser', audio: [] });
+    expect(r.lanes[0]).toEqual({ at: 0, part: '0:1', events: ['processors/chord', 'processors/arp'], values: [undefined, undefined], to: 'browser', audio: [] });
     expect(r.problems).toEqual([]);
     expect(eventsOfVoicing({ part: '0:1', to: 'browser', through: 'processors/arp' })).toEqual(['processors/arp']);
     expect(eventsOfVoicing({ part: '0:1', to: 'browser' })).toEqual([]);
@@ -53,5 +53,27 @@ describe('a play’s rig', () => {
     expect(withEvents(q, '0:1', []).voicings[1]).toEqual({ part: '0:1', to: 'instruments/saw' });
     const back = performanceOf({ parameters: performanceParameters(q) });
     expect(back.voicings.map(eventsOfVoicing)).toEqual(q.voicings.map(eventsOfVoicing));
+  });
+
+  it('runs the play’s own stages first on each part, an engine’s by its id, each with its values (decision 186)', () => {
+    const p = {
+      ...plain([
+        { part: '0:1', to: 'browser', through: 'processors/arp', eventValues: [{ octaves: 2 }] },
+        { part: '0:2', to: 'browser' },
+      ]),
+      events: ['engine:transpose', 'engine:nothing'],
+      eventValues: [{ semitones: 5 }, undefined],
+    };
+    const r = rigOf(p, knows);
+    expect(r.lanes.map((l) => l.events)).toEqual([['engine:transpose', 'processors/arp'], ['engine:transpose']]);
+    expect(r.lanes[0]!.values).toEqual([{ semitones: 5 }, { octaves: 2 }]);
+    expect(r.problems).toEqual(['No engine nothing here: 0:1 plays without it', 'No engine nothing here: 0:2 plays without it']);
+    // (a stage's values go with it as the part's processors are set anew)
+    const q = withEvents(
+      plain([{ part: '0:1', to: 'browser', through: 'processors/chord', events: ['processors/chord', 'processors/arp'], eventValues: [undefined, { octaves: 2 }] }]),
+      '0:1',
+      ['processors/arp'],
+    );
+    expect(q.voicings[0]).toEqual({ part: '0:1', to: 'browser', through: 'processors/arp', eventValues: [{ octaves: 2 }] });
   });
 });

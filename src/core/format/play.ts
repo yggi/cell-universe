@@ -12,6 +12,26 @@ const HOST = 'computer';
 
 /** At most, a chain's event processors and its audio processors, a setup's main chain's (decisions 180, 183). */
 export const STAGE_MOST = 3;
+
+/**
+ * A stage named by an engine of this computer's rather than a page (decision 186): `engine:transpose`. A chain's stages
+ * are each a page's name or such a reference; what each is set to where it is used is its values, beside it.
+ */
+export const ENGINE_STAGE = 'engine:';
+/** A stage of an engine, by the engine's id. */
+export const engineStage = (id: string): string => `${ENGINE_STAGE}${id}`;
+/** The engine a stage names, where it names one rather than a page. */
+export const engineOfStage = (stage: string): string | undefined => (stage.startsWith(ENGINE_STAGE) ? stage.slice(ENGINE_STAGE.length) : undefined);
+
+/** A stage's values where it is used (decision 186): each by its parameter's name, over its page's or its engine's own. */
+export type StageValues = Readonly<Record<string, YamlValue>>;
+
+/** A list of stages as read: each a page's name or an engine's stage, and what each is set to here, where it is. */
+export interface Stages {
+  readonly stages: readonly string[];
+  /** By place among `stages`; absent where none has values of its own. */
+  readonly values?: readonly (StageValues | undefined)[];
+}
 /** Layers in an instrument's place, at least and at most, and how deep they nest. */
 export const LAYERS_LEAST = 2;
 export const LAYERS_MOST = 8;
@@ -30,17 +50,33 @@ export interface PlayInstrument {
 /** Events, then an instrument or layers, then audio; a page of kind `chain` where it is named by a link (`page`). */
 export interface PlayChain {
   readonly events: readonly string[];
+  /** Each event stage's values where it is used, by its place (decision 186). */
+  readonly eventValues?: readonly (StageValues | undefined)[];
   readonly instrument?: PlayInstrument;
   readonly layers?: readonly PlayChain[];
   readonly audio: readonly string[];
+  /** Each audio stage's values where it is used, by its place (decision 186). */
+  readonly audioValues?: readonly (StageValues | undefined)[];
+  /** A layer's level in its stack, 0 to 1; absent, 1 (decision 186). */
+  readonly level?: number;
   /** The chain's page, where the part names one by a link rather than writing it inline. */
   readonly page?: string;
 }
 
-/** A named slot where events become sound: a score's part, or a live one from a device or this computer. */
+/**
+ * What an audio part plays (decision 186): a recording's page, this computer's audio inputs (1 and up, a pair a stereo
+ * one), or another part's audio, by its name in the mix, before its strip.
+ */
+export type PlayAudioIn = { readonly recording: string } | { readonly input: readonly number[] } | { readonly after: string };
+
+/**
+ * A named slot where sound is made: a score's part, a live one from a device or this computer, both (a score's part
+ * with a controller played into it, decision 186), or an audio part, whose chain is audio stages alone.
+ */
 export interface PlayPart {
   readonly part?: string;
   readonly from?: string;
+  readonly audio?: PlayAudioIn;
   /** A live part's: the channel its notes are taken from, 0 or absent every one, or a list. */
   readonly channel?: number | readonly number[];
   readonly score?: string;
@@ -60,6 +96,8 @@ export interface Strip {
 export interface PlayMix {
   readonly strips: readonly Strip[];
   readonly main: readonly string[];
+  /** Each main stage's values where it is used, by its place (decision 186). */
+  readonly mainValues?: readonly (StageValues | undefined)[];
 }
 
 type Linked = (text: string) => string | undefined;
@@ -79,12 +117,74 @@ export function channelOf(v: unknown): number | readonly number[] | undefined {
   return set.length === 0 ? undefined : set.length === 1 ? set[0] : set;
 }
 
-const links = (v: unknown, linked: Linked): string[] =>
-  (Array.isArray(v) ? v : [])
-    .map((x) => (typeof x === 'string' ? linked(x) : undefined))
-    .filter((x): x is string => x !== undefined)
-    .slice(0, STAGE_MOST);
+const linkTo = (page: string) => `[[${page}]]`;
 
+/** A stage's values as written: a map of names to values, a name a word; none, undefined. */
+function valuesOf(v: unknown): StageValues | undefined {
+  if (!isMap(v)) return undefined;
+  const out = Object.fromEntries(Object.entries(v).filter(([k]) => WORD.test(k)));
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * Stages as written (decision 186): each a link to a processor's page, or a map naming a `page` (a link) or an `engine`
+ * (an engine of this computer's, a word) with the `values` it is set to here; at most `STAGE_MOST`, those that can't be
+ * read passed by.
+ */
+export function stagesOf(v: unknown, linked: Linked): Stages {
+  const stages: string[] = [];
+  const values: (StageValues | undefined)[] = [];
+  for (const x of Array.isArray(v) ? v : []) {
+    if (stages.length >= STAGE_MOST) break;
+    const page = typeof x === 'string' ? linked(x) : isMap(x) && typeof x.page === 'string' ? linked(x.page) : undefined;
+    const engine = isMap(x) && page === undefined && typeof x.engine === 'string' && WORD.test(x.engine) ? engineStage(x.engine) : undefined;
+    const stage = page ?? engine;
+    if (stage === undefined) continue;
+    stages.push(stage);
+    values.push(isMap(x) ? valuesOf(x.values) : undefined);
+  }
+  return { stages, ...(values.some((x) => x) ? { values } : {}) };
+}
+
+/** A stage as a page writes it: its link where it has no values of its own, else a map. */
+export function stageYaml(stage: string, values?: StageValues): YamlValue {
+  const engine = engineOfStage(stage);
+  if (engine === undefined && !values) return linkTo(stage);
+  return { ...(engine !== undefined ? { engine } : { page: linkTo(stage) }), ...(values ? { values: { ...values } } : {}) };
+}
+
+/** Stages as a page writes them. */
+export const stagesYaml = (stages: readonly string[], values?: readonly (StageValues | undefined)[]): YamlValue[] => stages.map((x, i) => stageYaml(x, values?.[i]));
+
+/** An audio part's input as written (decision 186): `recording` a link, `input` 1 and up or a list, `after` a part's name. */
+export function audioInOf(v: unknown, linked: Linked): PlayAudioIn | undefined {
+  if (!isMap(v)) return undefined;
+  if (typeof v.recording === 'string' && linked(v.recording)) return { recording: linked(v.recording)! };
+  const ins = (Array.isArray(v.input) ? v.input : [v.input]).filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= 64);
+  if (ins.length) return { input: [...new Set(ins)].slice(0, 2) };
+  if (typeof v.after === 'string' && v.after.trim()) return { after: v.after.trim() };
+  return undefined;
+}
+
+/** An audio part's input as a page writes it. */
+export function audioInYaml(a: PlayAudioIn): { [key: string]: YamlValue } {
+  if ('recording' in a) return { recording: linkTo(a.recording) };
+  if ('input' in a) return { input: a.input.length === 1 ? a.input[0]! : [...a.input] };
+  return { after: a.after };
+}
+
+/** A play's outputs as written (decision 186): `computer` (this computer's own) or links to devices whose audio in it plays to. */
+export function outputsOf(v: unknown, linked: Linked): string[] {
+  const out: string[] = [];
+  for (const x of Array.isArray(v) ? v : []) {
+    const to = x === HOST ? HOST : typeof x === 'string' ? linked(x) : undefined;
+    if (to !== undefined && !out.includes(to)) out.push(to);
+  }
+  return out;
+}
+
+/** A play's outputs as a page writes them. */
+export const outputsYaml = (outputs: readonly string[]): YamlValue[] => outputs.map((o) => (o === HOST ? HOST : linkTo(o)));
 function instrumentOf(v: unknown, linked: Linked): PlayInstrument | undefined {
   if (!isMap(v)) return undefined;
   const to = v.to === HOST ? HOST : typeof v.to === 'string' ? linked(v.to) : undefined;
@@ -121,16 +221,20 @@ export function chainOf(
   chainPage: (page: string) => Map_ | undefined = () => undefined,
   depth = 0,
   seen: readonly string[] = [],
+  audioOnly = false,
 ): PlayChain | undefined {
   if (depth >= LAYERS_DEEP) return undefined;
   if (typeof v === 'string') {
     const page = linked(v);
     if (page === undefined || seen.includes(page)) return undefined;
     const fm = chainPage(page);
-    const c = fm ? chainOf(fm, linked, chainPage, depth, [...seen, page]) : undefined;
+    const c = fm ? chainOf(fm, linked, chainPage, depth, [...seen, page], audioOnly) : undefined;
     return c ? { ...c, page } : undefined;
   }
   if (!isMap(v)) return undefined;
+  const audio = stagesOf(v.audio, linked);
+  // (an audio part's chain: its audio stages alone, decision 186)
+  if (audioOnly) return { events: [], audio: audio.stages, ...(audio.values ? { audioValues: audio.values } : {}) };
   const instrument = instrumentOf(v.instrument, linked);
   const layers = instrument
     ? undefined
@@ -139,7 +243,16 @@ export function chainOf(
         .filter((l): l is PlayChain => l !== undefined)
         .slice(0, LAYERS_MOST);
   if (!instrument && (!layers || layers.length < LAYERS_LEAST)) return undefined;
-  return { events: links(v.events, linked), ...(instrument ? { instrument } : { layers: layers! }), audio: links(v.audio, linked) };
+  const events = stagesOf(v.events, linked);
+  const level = depth > 0 && typeof v.level === 'number' && Number.isFinite(v.level) ? share(v.level) : undefined;
+  return {
+    events: events.stages,
+    ...(events.values ? { eventValues: events.values } : {}),
+    ...(instrument ? { instrument } : { layers: layers! }),
+    audio: audio.stages,
+    ...(audio.values ? { audioValues: audio.values } : {}),
+    ...(level !== undefined && level !== 1 ? { level } : {}),
+  };
 }
 
 /** A play's or a setup's `parts` as written: those that can be read, a part either a score's (`part`) or a live one (`from`). */
@@ -149,12 +262,16 @@ export function partsOf(v: unknown, linked: Linked, chainPage?: (page: string) =
     if (!isMap(p)) continue;
     const part = typeof p.part === 'string' && PART.test(p.part) ? p.part : undefined;
     const from = p.from === HOST ? HOST : typeof p.from === 'string' ? linked(p.from) : undefined;
-    if ((part === undefined) === (from === undefined)) continue;
-    const chain = p.chain === undefined ? undefined : chainOf(p.chain, linked, chainPage);
+    // (an audio part: no events, its chain audio stages alone; a score's part and a live source may share a part, decision 186)
+    const audio = part === undefined && from === undefined ? audioInOf(p.audio, linked) : undefined;
+    if (part === undefined && from === undefined && audio === undefined) continue;
+    const chain = p.chain === undefined ? undefined : chainOf(p.chain, linked, chainPage, 0, [], audio !== undefined);
     const channel = from !== undefined && p.channel !== undefined ? channelOf(p.channel) : undefined;
     const score = part !== undefined && typeof p.score === 'string' ? linked(p.score) : undefined;
     out.push({
-      ...(part !== undefined ? { part } : { from: from! }),
+      ...(part !== undefined ? { part } : {}),
+      ...(from !== undefined ? { from } : {}),
+      ...(audio !== undefined ? { audio } : {}),
       ...(channel !== undefined ? { channel } : {}),
       ...(score !== undefined ? { score } : {}),
       ...(typeof p.name === 'string' && p.name.trim() ? { name: p.name.trim() } : {}),
@@ -165,8 +282,8 @@ export function partsOf(v: unknown, linked: Linked, chainPage?: (page: string) =
   return out;
 }
 
-/** A part's name in the mix: its own, else its score part, its source's page, or `computer`. */
-export const partName = (p: PlayPart): string => p.name ?? p.part ?? p.from ?? HOST;
+/** A part's name in the mix: its own, else its score part, its source's page, or `computer` (an audio part's, `audio`). */
+export const partName = (p: PlayPart): string => p.name ?? p.part ?? p.from ?? (p.audio ? 'audio' : HOST);
 
 /** A mix as written: strips that can be read (a level 0 to 1, a pan -1 to 1), and a main chain of up to three; none, none. */
 export function mixOf(v: unknown, linked: Linked): PlayMix | undefined {
@@ -185,11 +302,10 @@ export function mixOf(v: unknown, linked: Linked): PlayMix | undefined {
       ...(s.solo === true ? { solo: true } : {}),
     });
   }
-  const main = links(v.main, linked);
-  return strips.length || main.length ? { strips, main } : undefined;
+  const main = stagesOf(v.main, linked);
+  return strips.length || main.stages.length ? { strips, main: main.stages, ...(main.values ? { mainValues: main.values } : {}) } : undefined;
 }
 
-const linkTo = (page: string) => `[[${page}]]`;
 const end = (n: string) => (n === HOST ? HOST : linkTo(n));
 const channelYaml = (c: number | readonly number[]): YamlValue => (typeof c === 'number' ? c : [...c]);
 
@@ -209,15 +325,18 @@ export function instrumentYaml(i: PlayInstrument): { [key: string]: YamlValue } 
 export function chainYaml(c: PlayChain, whole = false): YamlValue {
   if (c.page && !whole) return linkTo(c.page);
   return {
-    ...(c.events.length ? { events: c.events.map(linkTo) } : {}),
-    ...(c.instrument ? { instrument: instrumentYaml(c.instrument) } : { layers: (c.layers ?? []).map((l) => chainYaml(l)) }),
-    ...(c.audio.length ? { audio: c.audio.map(linkTo) } : {}),
+    ...(c.events.length ? { events: stagesYaml(c.events, c.eventValues) } : {}),
+    ...(c.instrument ? { instrument: instrumentYaml(c.instrument) } : c.layers?.length ? { layers: c.layers.map((l) => chainYaml(l)) } : {}),
+    ...(c.audio.length ? { audio: stagesYaml(c.audio, c.audioValues) } : {}),
+    ...(c.level !== undefined && c.level !== 1 ? { level: c.level } : {}),
   };
 }
 
 export function partYaml(p: PlayPart): { [key: string]: YamlValue } {
   return {
-    ...(p.part !== undefined ? { part: p.part } : { from: end(p.from ?? HOST) }),
+    ...(p.part !== undefined ? { part: p.part } : {}),
+    ...(p.from !== undefined || (p.part === undefined && !p.audio) ? { from: end(p.from ?? HOST) } : {}),
+    ...(p.audio ? { audio: audioInYaml(p.audio) } : {}),
     ...(p.channel !== undefined && p.channel !== 0 ? { channel: channelYaml(p.channel) } : {}),
     ...(p.score ? { score: linkTo(p.score) } : {}),
     ...(p.name ? { name: p.name } : {}),
@@ -229,7 +348,7 @@ export function partYaml(p: PlayPart): { [key: string]: YamlValue } {
 export function mixYaml(m: PlayMix): { [key: string]: YamlValue } {
   return {
     ...(m.strips.length ? { strips: m.strips.map((s) => ({ ...s })) } : {}),
-    ...(m.main.length ? { main: m.main.map(linkTo) } : {}),
+    ...(m.main.length ? { main: stagesYaml(m.main, m.mainValues) } : {}),
   };
 }
 
@@ -255,7 +374,8 @@ export function crossingsOf(parts: readonly PlayPart[]): Crossing[] {
   const walk = (from: string, taken: number | readonly number[], c: PlayChain) => {
     let at = from;
     let ch = taken;
-    for (const e of c.events) {
+    // (an engine's stage is no page a wire reaches: the chain runs it where it is, decision 186)
+    for (const e of c.events.filter((x) => engineOfStage(x) === undefined)) {
       add({ from: at, to: e, channel: at === from ? ch : 0 });
       at = e;
       ch = 0;
@@ -354,4 +474,48 @@ export function playOfV7(fm: Map_, linked: Linked): { [key: string]: YamlValue }
     ...(p.loop !== undefined ? { loop: p.loop } : {}),
     parts,
   };
+}
+
+/** A transposition of version 8 as a stage of version 9 (decision 186). */
+const transposeYaml = (semitones: number): Map_ => ({ engine: 'transpose', values: { semitones } });
+const semis = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-48, Math.min(48, Math.round(v))) : 0);
+
+/**
+ * A chain of version 8 as version 9 writes it (decision 186): an instrument's `transpose` the last of its chain's event
+ * stages where there is room, kept on the instrument where there is none; layers alike. A link to a chain's page is
+ * left as it is (the page is migrated itself).
+ */
+export function chainV9(v: YamlValue): YamlValue {
+  if (!isMap(v)) return v;
+  const out: { [key: string]: YamlValue } = { ...v };
+  if (Array.isArray(v.layers)) out.layers = v.layers.map(chainV9);
+  const i = v.instrument;
+  const events = Array.isArray(v.events) ? v.events : [];
+  if (isMap(i) && semis(i.transpose) && events.length < STAGE_MOST) {
+    const { transpose, ...rest } = i;
+    out.instrument = rest;
+    out.events = [...events, transposeYaml(semis(transpose))];
+  }
+  return out;
+}
+
+/**
+ * A page of version 8 as version 9 writes it, or undefined where nothing changes: a play's `transpose` the first of its
+ * own event stages, run on each part (decision 186); every chain of a play's, a setup's and a chain's page by `chainV9`.
+ */
+export function pageV9(fm: Map_): { [key: string]: YamlValue } | undefined {
+  const next: { [key: string]: YamlValue } = {};
+  const kind = fm.kind;
+  for (const [k, x] of Object.entries(fm)) {
+    if (kind === 'play' && k === 'transpose') {
+      if (semis(x)) next.events = [transposeYaml(semis(x)), ...(Array.isArray(fm.events) ? fm.events : [])].slice(0, STAGE_MOST);
+      continue;
+    }
+    if (kind === 'play' && k === 'events' && next.events !== undefined) continue;
+    if ((kind === 'play' || kind === 'setup') && k === 'parts' && Array.isArray(x))
+      next.parts = x.map((p) => (isMap(p) && p.chain !== undefined ? { ...p, chain: chainV9(p.chain) } : p));
+    else next[k] = x;
+  }
+  const whole = kind === 'chain' ? (chainV9(next) as { [key: string]: YamlValue }) : next;
+  return JSON.stringify(whole) === JSON.stringify(fm) ? undefined : whole;
 }

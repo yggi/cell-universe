@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { FORMAT, linkedPage, migrateLibrary, readLibrary, type SetupPage } from './library';
 import { readPage, writePage } from './page';
-import { chainOf, crossingsOf, mixOf, partsOf, partsOfCrossings, partYaml, type PlayPart } from './play';
+import {
+  chainOf,
+  chainYaml,
+  crossingsOf,
+  engineOfStage,
+  mixOf,
+  mixYaml,
+  outputsOf,
+  outputsYaml,
+  partsOf,
+  partsOfCrossings,
+  partYaml,
+  stagesOf,
+  stagesYaml,
+  type PlayPart,
+} from './play';
 import { setupFrontmatter } from '../setups/setup';
 import { performanceOf } from '../perform/performance';
 
@@ -44,17 +59,28 @@ describe('a chain (decision 184)', () => {
     expect(chainOf('[[chains/loop]]', linkedPage, page)).toBeUndefined();
   });
 
-  it('a part is a score’s or a live one, never both, and the mix keeps strips in range and a main chain of three', () => {
+  it('a part is a score’s, a live one, both, or an audio one, and the mix keeps strips in range and a main chain of three', () => {
     const parts = partsOf(
       [
         { part: '0:1', chain: { instrument: { to: 'computer' } } },
         { from: '[[devices/keystep]]', channel: 2, name: 'Keys', chain: { instrument: { to: '[[devices/ct]]', channel: 1 } } },
         { part: '0:2', from: 'computer' },
         { part: 'x' },
+        { audio: { recording: '[[recordings/take]]' }, name: 'Take', chain: { audio: ['[[processors/echo]]'], instrument: { to: 'computer' } } },
+        { audio: { input: [1, 2, 2] } },
+        { audio: { after: 'Keys' } },
+        { audio: {} },
       ],
       linkedPage,
     );
-    expect(parts.map((p) => p.part ?? p.from)).toEqual(['0:1', 'devices/keystep']);
+    expect(parts.map((p) => p.part ?? p.from ?? p.audio)).toEqual(['0:1', 'devices/keystep', '0:2', { recording: 'recordings/take' }, { input: [1, 2] }, { after: 'Keys' }]);
+    // (a score's part with a controller played into it, decision 186)
+    expect(parts[2]).toEqual({ part: '0:2', from: 'computer' });
+    expect(partYaml(parts[2]!)).toEqual({ part: '0:2', from: 'computer' });
+    // (an audio part's chain is its audio stages alone)
+    expect(parts[3]).toEqual({ audio: { recording: 'recordings/take' }, name: 'Take', chain: { events: [], audio: ['processors/echo'] } });
+    expect(partYaml(parts[3]!)).toEqual({ audio: { recording: '[[recordings/take]]' }, name: 'Take', chain: { audio: ['[[processors/echo]]'] } });
+    expect(partYaml(parts[4]!)).toEqual({ audio: { input: [1, 2] } });
     expect(parts.map(partYaml)[1]).toEqual({ from: '[[devices/keystep]]', channel: 2, name: 'Keys', chain: { instrument: { to: '[[devices/ct]]', channel: 1 } } });
     expect(mixOf({ strips: [{ part: '0:1', level: 2, pan: -3, mute: true }, { part: '0:1' }], main: ['[[processors/room]]'] }, linkedPage)).toEqual({
       strips: [{ part: '0:1', level: 1, pan: -1, mute: true }],
@@ -171,7 +197,10 @@ describe('version 7 to 8 (decision 184)', () => {
     const files = Object.fromEntries(migrateLibrary(v7).map((f) => [f.path, f.data]));
     expect(Object.keys(files).sort()).toEqual(['processors/performances/s.md', 'setups/s.md', 'universe.md']);
     const play = fm(files['processors/performances/s.md']!);
-    expect(play).toMatchObject({ kind: 'play', title: 'S, live', source: '[[scores/s]]', transpose: 2, tempo: 1.5, loop: true });
+    expect(play).toMatchObject({ kind: 'play', title: 'S, live', source: '[[scores/s]]', tempo: 1.5, loop: true });
+    // (then version 9's: its transposition the first of its own stages, decision 186)
+    expect(play.transpose).toBeUndefined();
+    expect(play.events).toEqual([{ engine: 'transpose', values: { semitones: 2 } }]);
     expect(play.engine).toBeUndefined();
     expect(play.parts).toEqual([
       { part: '0:1', chain: { events: ['[[processors/chord]]'], instrument: { to: '[[devices/ct]]', voice: 'synth1', chosen: { synth1_patch: 6 } } } },
@@ -189,5 +218,100 @@ describe('version 7 to 8 (decision 184)', () => {
     expect(now).toEqual({ ...was, voicings: was.voicings.map((v) => (v.part === '0:2' ? { part: v.part, to: v.to } : v)) });
     expect((after.pages.get('setups/s') as SetupPage).patch).toEqual((before.pages.get('setups/s') as SetupPage).patch);
     expect(migrateLibrary({ ...v7, ...files })).toEqual([]);
+  });
+});
+
+describe('version 8 to 9 (decision 186)', () => {
+  const v8: Record<string, string> = {
+    'universe.md': '---\nformat: cell-universe/8\n---\n',
+    'processors/performances/s.md': writePage({
+      frontmatter: {
+        kind: 'play',
+        title: 'S, live',
+        source: '[[scores/s]]',
+        transpose: -3,
+        tempo: 1,
+        parts: [
+          { part: '0:1', chain: { events: ['[[processors/chord]]'], instrument: { to: 'computer', transpose: 12 } } },
+          { part: '0:2', chain: { layers: [{ instrument: { to: 'computer', transpose: 7 } }, { instrument: { to: '[[instruments/pad]]' } }] } },
+          { part: '0:3', chain: { events: ['[[processors/a]]', '[[processors/b]]', '[[processors/c]]'], instrument: { to: 'computer', transpose: 5 } } },
+        ],
+      },
+      body: '',
+    }),
+    'chains/up.md': writePage({ frontmatter: { kind: 'chain', title: 'Up', instrument: { to: 'computer', transpose: 12 } }, body: '' }),
+    'scores/s.md': writePage({ frontmatter: { kind: 'score', title: 'S', transpose: 4 }, body: '' }),
+  };
+
+  it('moves every transposition into a stage where there is room, and plays as before', () => {
+    const before = readLibrary(v8);
+    const files = Object.fromEntries(migrateLibrary(v8).map((f) => [f.path, f.data]));
+    expect(Object.keys(files).sort()).toEqual(['chains/up.md', 'processors/performances/s.md', 'universe.md']);
+    const play = fm(files['processors/performances/s.md']!);
+    const t = (semitones: number) => ({ engine: 'transpose', values: { semitones } });
+    expect(play.transpose).toBeUndefined();
+    expect(play.events).toEqual([t(-3)]);
+    expect(play.parts).toEqual([
+      { part: '0:1', chain: { events: ['[[processors/chord]]', t(12)], instrument: { to: 'computer' } } },
+      { part: '0:2', chain: { layers: [{ instrument: { to: 'computer' }, events: [t(7)] }, { instrument: { to: '[[instruments/pad]]' } }] } },
+      // (no room for a fourth stage: kept on the instrument, as version 8 wrote it)
+      { part: '0:3', chain: { events: ['[[processors/a]]', '[[processors/b]]', '[[processors/c]]'], instrument: { to: 'computer', transpose: 5 } } },
+    ]);
+    expect(fm(files['chains/up.md']!)).toEqual({ kind: 'chain', title: 'Up', instrument: { to: 'computer' }, events: [t(12)] });
+    const after = readLibrary({ ...v8, ...files });
+    expect(after.problems).toEqual([]);
+    expect(performanceOf(after.pages.get('processors/performances/s')!.meta)).toEqual(performanceOf(before.pages.get('processors/performances/s')!.meta));
+    expect(migrateLibrary({ ...v8, ...files })).toEqual([]);
+  });
+});
+
+describe('stages with their own values (decision 186)', () => {
+  it('names a page or an engine, each with what it is set to where it is used, at most three', () => {
+    const st = stagesOf(
+      [
+        '[[processors/arp]]',
+        { page: '[[processors/arp]]', values: { octaves: 2, 'no name': 1 } },
+        { engine: 'transpose', values: { semitones: -12 } },
+        { engine: 'not a word' },
+        '[[processors/fourth]]',
+      ],
+      linkedPage,
+    );
+    expect(st).toEqual({ stages: ['processors/arp', 'processors/arp', 'engine:transpose'], values: [undefined, { octaves: 2 }, { semitones: -12 }] });
+    expect(stagesYaml(st.stages, st.values)).toEqual([
+      '[[processors/arp]]',
+      { page: '[[processors/arp]]', values: { octaves: 2 } },
+      { engine: 'transpose', values: { semitones: -12 } },
+    ]);
+    expect(stagesOf(['[[processors/arp]]'], linkedPage)).toEqual({ stages: ['processors/arp'] });
+    expect(engineOfStage('engine:transpose')).toBe('transpose');
+    expect(engineOfStage('processors/arp')).toBeUndefined();
+  });
+
+  it('keeps a chain’s stages’ values, a layer’s level, a main chain’s values and a play’s outputs', () => {
+    const c = chainOf(
+      {
+        events: [{ engine: 'transpose', values: { semitones: 7 } }],
+        layers: [
+          { instrument: { to: 'computer' }, level: 0.5 },
+          { instrument: { to: '[[instruments/pad]]' }, audio: [{ page: '[[processors/echo]]', values: { time: 0.3 } }], level: 2 },
+        ],
+      },
+      linkedPage,
+    )!;
+    expect(c.eventValues).toEqual([{ semitones: 7 }]);
+    expect(c.layers!.map((l) => l.level)).toEqual([0.5, undefined]);
+    expect(c.layers![1]!.audioValues).toEqual([{ time: 0.3 }]);
+    expect(chainYaml(c)).toEqual({
+      events: [{ engine: 'transpose', values: { semitones: 7 } }],
+      layers: [
+        { instrument: { to: 'computer' }, level: 0.5 },
+        { instrument: { to: '[[instruments/pad]]' }, audio: [{ page: '[[processors/echo]]', values: { time: 0.3 } }] },
+      ],
+    });
+    const m = mixOf({ main: [{ page: '[[processors/room]]', values: { size: 0.8 } }] }, linkedPage)!;
+    expect(mixYaml(m)).toEqual({ main: [{ page: '[[processors/room]]', values: { size: 0.8 } }] });
+    expect(outputsOf(['computer', '[[devices/interface]]', 'computer', 'plain'], linkedPage)).toEqual(['computer', 'devices/interface']);
+    expect(outputsYaml(['computer', 'devices/interface'])).toEqual(['computer', '[[devices/interface]]']);
   });
 });

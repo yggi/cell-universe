@@ -6,10 +6,10 @@
 import { pageLines, readPage, writePage, type Frontmatter, type Problem } from './page';
 import { writeYaml, type YamlValue } from './yaml';
 import { folderOf } from './names';
-import { crossingsOf, mixOf, partsOf, partsOfCrossings, partYaml, playOfV7, type PlayMix, type PlayPart } from './play';
+import { crossingsOf, mixOf, pageV9, partsOf, partsOfCrossings, partYaml, playOfV7, type PlayMix, type PlayPart } from './play';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/8';
+export const FORMAT = 'cell-universe/9';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
@@ -17,7 +17,17 @@ export const FORMAT = 'cell-universe/8';
  * (decision 084), version 7 version 6 with a recipe's channels and their pan (decision 088), version 8 version 7 with
  * plays, chains and a setup's parts and mix (decision 184); `migrateLibrary` writes any as version 8.
  */
-export const FORMATS = ['cell-universe/1', 'cell-universe/2', 'cell-universe/3', 'cell-universe/4', 'cell-universe/5', 'cell-universe/6', 'cell-universe/7', FORMAT] as const;
+export const FORMATS = [
+  'cell-universe/1',
+  'cell-universe/2',
+  'cell-universe/3',
+  'cell-universe/4',
+  'cell-universe/5',
+  'cell-universe/6',
+  'cell-universe/7',
+  'cell-universe/8',
+  FORMAT,
+] as const;
 /** Whether a library's format is `at` or later. */
 export const formatAtLeast = (format: FormatVersion, at: FormatVersion): boolean => FORMATS.indexOf(format) >= FORMATS.indexOf(at);
 export type FormatVersion = (typeof FORMATS)[number];
@@ -1248,7 +1258,12 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
     // versions 2 to 6 are version 7 without the repository's kind, the setup's, a recipe's effect, its curves and envelope, a mix, or a recipe's channels: only the library's page changes
     if (!('problems' in read) && read.format !== FORMATS[0]) {
       const data = rewrite(root, 'format', () => FORMAT);
-      return data === undefined ? [] : [{ path: `${LIBRARY_PAGE}.md`, data }, ...toVersion8(texts)];
+      if (data === undefined) return [];
+      // (version 8's pages from version 7's, then version 9's from those: a file written twice is written as the last wrote it)
+      const v8 = formatAtLeast(read.format, 'cell-universe/8') ? [] : toVersion8(texts);
+      const v9 = toVersion9({ ...texts, ...Object.fromEntries(v8.map((f) => [f.path, f.data])) });
+      const files = new Map([...v8, ...v9].map((f) => [f.path, f.data]));
+      return [{ path: `${LIBRARY_PAGE}.md`, data }, ...[...files].map(([path, d]) => ({ path, data: d }))];
     }
   }
   const isPage = (name: string) => texts[`${name}.md`] !== undefined;
@@ -1332,6 +1347,22 @@ function toVersion8(texts: Readonly<Record<string, string>>): { path: string; da
       }
       out.push({ path, data: writePage({ ...page, frontmatter: next }) });
     }
+  }
+  return out;
+}
+
+/**
+ * Version 8's pages as version 9 writes them (decision 186): a play's `transpose` the first of its own event stages, an
+ * instrument's the last of its chain's, in plays, setups and chains' pages (`pageV9`). Rewritten in place; the files to write.
+ */
+function toVersion9(texts: Readonly<Record<string, string>>): { path: string; data: string }[] {
+  const out: { path: string; data: string }[] = [];
+  for (const [path, text] of Object.entries(texts)) {
+    if (path === `${LIBRARY_PAGE}.md`) continue;
+    const page = readPage(text);
+    if ('problems' in page || !['play', 'setup', 'chain'].includes(String(page.frontmatter.kind))) continue;
+    const next = pageV9(page.frontmatter);
+    if (next) out.push({ path, data: writePage({ ...page, frontmatter: next }) });
   }
   return out;
 }

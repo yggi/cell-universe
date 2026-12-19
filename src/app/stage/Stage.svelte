@@ -72,7 +72,8 @@
   import { isEventProcessor } from '../auditions.svelte';
   import { everyPage, pageNamed } from '../remotes.svelte';
   import { pageHref, route } from '../route.svelte';
-  import { STAGE_MOST } from '../../core/format/play';
+  import { STAGE_MOST, engineOfStage } from '../../core/format/play';
+  import { eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, withEvents } from '../../core/perform/rig';
 
   /** A part's meter, in dB below full scale at its empty end: its voices' peak as cells' taps read it. */
@@ -176,7 +177,10 @@
           // (its processors of events and of audio stay as its voice changes: they are its lane's, #272, decision 185)
           ...(v.through ? { through: v.through } : {}),
           ...(v.events ? { events: v.events } : {}),
+          ...(v.eventValues ? { eventValues: v.eventValues } : {}),
           ...(v.audio ? { audio: v.audio } : {}),
+          ...(v.audioValues ? { audioValues: v.audioValues } : {}),
+          ...(v.layerLevel !== undefined ? { layerLevel: v.layerLevel } : {}),
           ...(knobs && Object.keys(knobs).length ? { knobs } : {}),
           ...(chosen && Object.keys(chosen).length ? { chosen } : {}),
           ...(sweeps && Object.keys(sweeps).length ? { sweeps } : {}),
@@ -187,7 +191,16 @@
   /** A part's processors of events set, on each of its voices (decision 185): its lane's events column. */
   const setEvents = (part: ScorePart, events: readonly string[]) => set(withEvents(perf, part.id, events));
   /** A page's title where the library has it, else its name. */
-  const titleOf = (name: string) => pageNamed(name)?.title ?? name.split('/').pop() ?? name;
+  const titleOf = (name: string) => {
+    const engine = engineOfStage(name);
+    return engine !== undefined ? (eventEngineOf(engine)?.label ?? engine) : (pageNamed(name)?.title ?? name.split('/').pop() ?? name);
+  };
+  /** The play's own processors of events, run on every part before its own (decision 186), set anew. */
+  const setOwnEvents = (events: readonly string[]) => {
+    const { events: was, eventValues: values, ...rest } = perf;
+    const keep = events.map((e) => values?.[(was ?? []).indexOf(e)]);
+    set({ ...rest, ...(events.length ? { events: [...events] } : {}), ...(keep.some((x) => x) ? { eventValues: keep } : {}) });
+  };
   /** A part's processors of audio, as its first voice keeps them (decision 184): drawn, played from step 7. */
   const audioOf = (part: ScorePart): readonly string[] => voicesOf(part)[0]?.v.audio ?? [];
 
@@ -669,6 +682,25 @@
     <div class="heads" aria-hidden="true">
       <span>Part</span><span>Input</span><span>Events</span><span>Instrument</span><span>Audio</span><span>Mix</span>
     </div>
+    {#if perf.events?.length}
+      <!-- the play's own processors of events, after the score and before it is split into parts: each part's notes go through them first (decision 186) -->
+      <div class="part every" role="listitem" data-part="every" style:--part="var(--soft)">
+        <div class="line">
+          <span class="head"><span class="name">Every part</span></span>
+          <span class="col input"><span class="chip" title="The score, before it is split into parts"><Icon name="score" size="1em" /></span></span>
+          <span class="col events" role="group" aria-label="The play’s own processors of events">
+            {#each perf.events as e (e)}
+              <span class="card events-card" data-event={e}>
+                <a href={engineOfStage(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}>{titleOf(e)}</a>
+                <button type="button" class="ghost icon" aria-label="Take {titleOf(e)} off every part" onclick={() => setOwnEvents(perf.events!.filter((x) => x !== e))}>
+                  <Icon name="close" />
+                </button>
+              </span>
+            {/each}
+          </span>
+        </div>
+      </div>
+    {/if}
     {#each parts as p, at (p.id)}
       {@const mine = voicesOf(p)}
       {@const isChosen = chosenPart?.id === p.id}
@@ -701,7 +733,10 @@
           <span class="col events" role="group" aria-label="{p.label}’s processors of events">
             {#each events as e, n (e)}
               <span class="card events-card" data-event={e}>
-                <a href={pageNamed(e) ? pageHref(pageNamed(e)!) : undefined} title="Its notes go through {titleOf(e)}{n ? `, after ${titleOf(events[n - 1]!)}` : ''}">
+                <a
+                  href={engineOfStage(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}
+                  title="Its notes go through {titleOf(e)}{n ? `, after ${titleOf(events[n - 1]!)}` : ''}"
+                >
                   {titleOf(e)}
                 </a>
                 <button

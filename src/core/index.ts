@@ -2,7 +2,20 @@
 export * from './format/names';
 export * from './format/page';
 export * from './format/library';
-export { crossingsOf, mixYaml, partName, partYaml, type PlayChain, type PlayInstrument, type PlayMix, type PlayPart } from './format/play';
+export {
+  crossingsOf,
+  engineOfStage,
+  engineStage,
+  mixYaml,
+  partName,
+  partYaml,
+  type PlayAudioIn,
+  type PlayChain,
+  type PlayInstrument,
+  type PlayMix,
+  type PlayPart,
+  type StageValues,
+} from './format/play';
 export type { YamlValue } from './format/yaml';
 export * from './zip';
 export * from './wav';

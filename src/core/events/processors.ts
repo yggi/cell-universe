@@ -221,8 +221,30 @@ export const AUTOCHORD: EventProcessor = {
   },
 };
 
+/**
+ * The transposition (decision 186): each note moved by semitones, kept within MIDI's keys; a part of drums left on its keys
+ * unless it is set to move them. Not hardwired anywhere: a stage like any other, in a play's own chain (every part) or a
+ * part's (that part alone), named by its engine where it is used, with its values there.
+ */
+export const TRANSPOSE: EventProcessor = {
+  id: 'transpose',
+  label: 'Transpose',
+  about: 'Each note moved by semitones; a part of drums kept on its keys unless set to move.',
+  parameters: [
+    { name: 'semitones', label: 'Semitones', about: 'how far each note moves, up or down', default: 0, min: -48, max: 48 },
+    { name: 'drums', label: 'Drums', about: 'a part of drums kept on its keys, or moved too', default: 'keep', choices: ['keep', 'move'] },
+  ],
+  live(v) {
+    const by = Math.round(num(v.semitones, 0, -48, 48));
+    return { take: (n) => [{ ...n, note: Math.max(0, Math.min(127, n.note + by)) }] };
+  },
+};
+
+/** Whether a processor leaves a part of drums as it is, with these values (decision 186): the transposition, set to keep them. */
+export const keepsDrums = (engine: EventEngine, values: Readonly<Record<string, YamlValue>>): boolean => engine.id === TRANSPOSE.id && text(values.drums, 'keep') === 'keep';
+
 /** Every event engine, by id. */
-export const EVENT_ENGINES: readonly EventEngine[] = [ARPEGGIATOR, STEP_SEQUENCER, AUTOCHORD];
+export const EVENT_ENGINES: readonly EventEngine[] = [ARPEGGIATOR, STEP_SEQUENCER, AUTOCHORD, TRANSPOSE];
 
 /**
  * A score's notes run through a processor running here (decision 183), as its keys would be played: each note struck
@@ -256,15 +278,16 @@ export function overNotes(make: () => LiveProcessor, notes: readonly MidiNote[])
 }
 export const eventEngineOf = (id: string | undefined): EventEngine | undefined => EVENT_ENGINES.find((e) => e.id === id);
 
-/** A processor page's parameters: its `parameters` map over its engine's defaults. */
-export function parametersOf(engine: EventEngine, meta: Readonly<Record<string, YamlValue>>): Record<string, YamlValue> {
+/** A processor page's parameters: its `parameters` map over its engine's defaults, and a stage's values where it is used over both (decision 186). */
+export function parametersOf(engine: EventEngine, meta: Readonly<Record<string, YamlValue>>, here?: Readonly<Record<string, YamlValue>>): Record<string, YamlValue> {
   const given = meta.parameters;
   const map = given && typeof given === 'object' && !Array.isArray(given) ? (given as Readonly<Record<string, YamlValue>>) : {};
-  return Object.fromEntries(engine.parameters.map((p) => [p.name, map[p.name] ?? p.default]));
+  return Object.fromEntries(engine.parameters.map((p) => [p.name, here?.[p.name] ?? map[p.name] ?? p.default]));
 }
 
 /** The cells piece a processor page of an engine plays: its parameters written into the engine's piece. */
-export const engineCells = (engine: EventEngine, meta: Readonly<Record<string, YamlValue>>): string | undefined => engine.piece?.(parametersOf(engine, meta));
+export const engineCells = (engine: EventEngine, meta: Readonly<Record<string, YamlValue>>, here?: Readonly<Record<string, YamlValue>>): string | undefined =>
+  engine.piece?.(parametersOf(engine, meta, here));
 
 /**
  * A processor page of an engine written as a page of `engine: cells` (decision 066; an engine with a `piece` alone): its piece the engine's with the

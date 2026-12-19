@@ -1,6 +1,6 @@
-# The library's format, version 8
+# The library's format, version 9
 
-How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), its setups [decision 048](decisions/048-setups.md), a recipe's curves and envelope and a multitrack's mix [decision 084](decisions/084-a-hull-a-mix-and-names-suggested.md), a recipe's channels [decision 088](decisions/088-a-recipes-channels-and-recording-in-the-background.md), and what plays sound, parts, chains and a mix, [decision 184](decisions/184-parts-chains-and-the-mix.md).
+How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), its setups [decision 048](decisions/048-setups.md), a recipe's curves and envelope and a multitrack's mix [decision 084](decisions/084-a-hull-a-mix-and-names-suggested.md), a recipe's channels [decision 088](decisions/088-a-recipes-channels-and-recording-in-the-background.md), and what plays sound, parts, chains and a mix, [decision 184](decisions/184-parts-chains-and-the-mix.md), with stages set where they are used, [decision 186](decisions/186-format-9-stages-with-their-own-values.md).
 The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a library of version 1 holding every kind of page, which the tests read and migrate.
 
 ## A library is a folder of pages
@@ -251,11 +251,15 @@ patch:
 Events, then an instrument, then audio, each stage optional but the instrument.
 A chain is written whole where it is used (a map, **inline**), or as a page of kind `chain` named by a link; the keys are the same.
 
+A **stage** (each of `events` and `audio`, a mix's `main`, a play's own `events`) is a link to a processor's page, or, from version 9, a map ([decision 186](decisions/186-format-9-stages-with-their-own-values.md)): `page` (that link) or `engine` (an engine of this computer's by its id, `transpose`, `arpeggiator`, `step-sequencer`, `autochord`, with no page), and `values`, what its parameters are set to where it is used, by name, over its page's `parameters` and its engine's defaults.
+The transposition is such a stage, `engine: transpose` with `semitones` (−48 to 48) and `drums` (`keep`, a part of drums left on its keys, or `move`): no key of its own anywhere.
+
 | Key          | Value                                                                                                                                                                                                                                                      |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `events`     | optional: up to 3 links to processors of events (`stream: events`), in order, the events going through each before the instrument; those run here first, one of cells last ([decision 183](decisions/183-one-event-processor-contract-chains-of-three.md)) |
 | `instrument` | what the events sound on, a map (below); or, instead of it, `layers`                                                                                                                                                                                       |
 | `layers`     | 2 to 8 chains, each a link to a chain or a chain inline, each getting the same events: a stack, or a split where their processors keep apart what each takes; a layer may hold layers, at most 4 deep                                                      |
+| `level`      | optional, a layer's: its level in its stack, 0 to 1; absent, 1 (version 9)                                                                                                                                                                                 |
 | `audio`      | optional: up to 3 links to processors of audio (`stream: audio`), in order, after the instrument, where its audio reaches this computer ([decision 180](decisions/180-audio-played-live-through-a-processor-of-cells.md))                                  |
 
 An **instrument** is a map:
@@ -265,7 +269,7 @@ An **instrument** is a map:
 | `to`        | a link to an instrument's page (an instrument of cells, a synth's patch), a link to a device, or `computer`, this computer's own synth (version 7's `browser`) |
 | `voice`     | a device's: the voice its driver names (`synth2`, [decision 068](decisions/068-where-notes-are-heard-by-device.md)); absent, the notes go out on `channel`     |
 | `channel`   | a device's without a voice: 1 to 16, 0 as played, or a list to send each on; absent, as played (version 7's crossing's `channel`)                              |
-| `transpose` | optional: semitones of its own, drums kept on their keys                                                                                                       |
+| `transpose` | version 8's: semitones of its own, drums kept on their keys; version 9 writes it as its chain's last event stage, here only where the chain has no room        |
 | `knobs`     | optional: an instrument of cells' or a device's voice's knobs, each a share from 0 to 1 by name (decisions 105 and 117)                                        |
 | `chosen`    | optional: a device's voice's choices, each a choice as the device labels it by name, a number where the label is one (decision 119)                            |
 
@@ -286,14 +290,15 @@ instrument:
 A named slot where events become sound: a score's part, or a live one.
 A play's and a setup's `parts` are lists of maps:
 
-| Key      | Value                                                                                                                                                            |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `part`   | a score's part, its track's notes on a channel (`track:channel`, decision 069); or                                                                               |
-| `from`   | a live one's source: a link to a device whose MIDI comes in, or `computer`, what is played on this computer's keys and pads (decision 182)                       |
-| `score`  | optional, a play's score parts: a link to the score the part is of, where it isn't the play's `source` (an accompaniment's)                                      |
-| `name`   | optional: its name in the mix, unique in its page; absent, its `part`, or its `from`'s page name, or `computer`                                                  |
-| `chain`  | what fills it: a link to a chain, or a chain inline                                                                                                              |
-| `sweeps` | optional, a score part's: its instrument's knobs moved over time, each by name a `step` (`64n`) and `values`, a share a step (decision 124); on layers passed by |
+| Key      | Value                                                                                                                                                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `part`   | a score's part, its track's notes on a channel (`track:channel`, decision 069); and, or                                                                                                                                                       |
+| `from`   | a live one's source: a link to a device whose MIDI comes in, or `computer`, what is played on this computer's keys and pads (decision 182); both, a controller played into a score's part (version 9); or                                     |
+| `audio`  | an audio part's input (version 9), a map: `recording` (a link to a recording), `input` (this computer's audio input, 1 and up, or a pair) or `after` (another part's name: its audio before its strip); its chain is its `audio` stages alone |
+| `score`  | optional, a play's score parts: a link to the score the part is of, where it isn't the play's `source` (an accompaniment's)                                                                                                                   |
+| `name`   | optional: its name in the mix, unique in its page; absent, its `part`, or its `from`'s page name, or `computer`                                                                                                                               |
+| `chain`  | what fills it: a link to a chain, or a chain inline                                                                                                                                                                                           |
+| `sweeps` | optional, a score part's: its instrument's knobs moved over time, each by name a `step` (`64n`) and `values`, a share a step (decision 124); on layers passed by                                                                              |
 
 A part with no `chain` is silent; two parts may share a source, each a strip.
 
@@ -304,23 +309,25 @@ Where chains end, a map; a play's holds its parts' strips, a setup's its parts' 
 | Key      | Value                                                                                                                                                                                                                                                                                                                       |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `strips` | optional: a list, each a map: `part` (a part's name), `level` (0 to 1, 1 as played), `pan` (-1 to 1, 0 the middle), `mute` and `solo` (true or false); a part with none as played; where a chain's audio stays in hardware, its level and pan are not applied (the strip says so) and `mute` and `solo` hold back its notes |
-| `main`   | a setup's: up to 3 links to processors of audio, in order, on everything this computer plays before its outputs                                                                                                                                                                                                             |
+| `main`   | a setup's and, from version 9, a play's: up to 3 stages of audio, in order, on everything this computer plays before its outputs                                                                                                                                                                                            |
 
 ### `play`
 
 What `perform` runs: its parts, each through its chain, into the mix, on one clock.
 A performance is a play whose parts are a score's; an audition is one whose instrument is pinned and whose part is `computer`; an audition with accompaniment adds a score's parts beside it.
 
-| Key         | Value                                                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `source`    | optional: a link to the score its parts are of (decision 105's `source`); absent, its parts are live or name their own |
-| `parts`     | its parts                                                                                                              |
-| `mix`       | optional: its strips                                                                                                   |
-| `setup`     | optional: a link to the setup it is played with (decision 129); any where absent                                       |
-| `transpose` | semitones, the whole play's, drums kept on their keys, -48 to 48                                                       |
-| `tempo`     | 1 as written, 0.25 to 4                                                                                                |
-| `swing`     | 0.5 straight, to 0.75                                                                                                  |
-| `loop`      | true or false                                                                                                          |
+| Key         | Value                                                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`    | optional: a link to the score its parts are of (decision 105's `source`); absent, its parts are live or name their own                              |
+| `parts`     | its parts                                                                                                                                           |
+| `mix`       | optional: its strips                                                                                                                                |
+| `setup`     | optional: a link to the setup it is played with (decision 129); any where absent                                                                    |
+| `events`    | optional, version 9's: up to 3 stages of events after the score, before it is split: each part's notes through them, then its own chain's           |
+| `transpose` | version 8's: semitones, the whole play's, drums kept on their keys, -48 to 48; version 9 writes it as the first of `events`                         |
+| `tempo`     | 1 as written, 0.25 to 4: the score's face, which its transport sets                                                                                 |
+| `swing`     | 0.5 straight, to 0.75: the score's face, as `tempo`                                                                                                 |
+| `loop`      | true or false                                                                                                                                       |
+| `outputs`   | optional, version 9's: where its audio goes, a list of `computer` (this computer's chosen output) or links to devices whose audio inputs it reaches |
 
 ```yaml
 kind: play
@@ -331,7 +338,10 @@ setup: '[[setups/studio]]'
 tempo: 1
 swing: 0.55
 loop: true
-transpose: 0
+events:
+  - engine: transpose
+    values:
+      semitones: -2
 parts:
   - part: '0:1'
     chain:
@@ -373,6 +383,16 @@ mix:
 - A cells page is identified by cells' `e3:` identity, computed by cells and never stored (cells decision 106).
 - The hash is SHA-256 of the attachment's bytes, as written; a rendition is a derived file and is never a page.
 - A folder or file whose name begins with a dot is not the library's: readers skip it. `.renditions/` is cell-universe's cache of renditions ([decision 010](decisions/010-renditions.md)) `.peaks/` its cache of recordings' waveform peaks ([decision 030](decisions/030-peaks-are-kept-beside-the-library.md)) and `.heads/` its cache of the first second of recipes only their whole can give ([decision 121](decisions/121-a-recordings-head-plays-at-once.md)), each deletable at any time; a SilverBullet space opened on the library may need them in its ignore list. `.history/` is the one that is the library's own ([decision 176](decisions/176-the-librarys-history-kept-in-history.md)): its history, a JSON line a change or a moment in a file a month (`2026-12.jsonl`), synced with a folder mirror, never read as pages.
+
+## From version 8
+
+`migrateLibrary` writes a library of version 8 as version 9 (decision 186):
+
+- **A play's `transpose`** becomes the first of its own `events`, `engine: transpose` with its `semitones`; a play of 0 drops the key.
+- **An instrument's `transpose`**, in a play's, a setup's or a chain's page, becomes the last of its chain's `events` where the chain has fewer than 3; where it has 3, it stays on the instrument, which version 9 still reads.
+- Nothing else is touched; a library of version 7 or before is written as version 8 first, then as 9.
+
+Version 9 reads version 8's pages as they are; version 8 passes a stage written as a map by, so a page the app writes in version 9 plays without its values there, which is why it is a version.
 
 ## From version 7
 

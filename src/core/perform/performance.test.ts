@@ -26,12 +26,16 @@ describe('a performance (decision 069)', () => {
         chain: {
           layers: [
             { instrument: { to: '[[devices/circuit-tracks]]', voice: 'synth1' } },
-            { instrument: { to: '[[instruments/seed/soft-pad]]', transpose: 12, knobs: { cutoff: 0.25, attack: 1 } } },
+            // (its transposition a stage of its chain, decision 186)
+            { events: [{ engine: 'transpose', values: { semitones: 12 } }], instrument: { to: '[[instruments/seed/soft-pad]]', knobs: { cutoff: 0.25, attack: 1 } } },
           ],
         },
       },
       { part: '0:9', chain: { instrument: { to: '[[devices/ep-133]]', voice: 'ep133:A' } } },
     ]);
+    // the whole play's transposition the first of its own stages, run on each part (decision 186)
+    expect(read.page.meta.events).toEqual([{ engine: 'transpose', values: { semitones: -5 } }]);
+    expect(read.page.meta.transpose).toBeUndefined();
     // version 7's page reads the same
     expect(performanceOf({ parameters: performanceParameters(p) })).toEqual(p);
     expect(performanceOf(read.page.meta)).toEqual(p);

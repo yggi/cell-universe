@@ -1,7 +1,21 @@
 // Auditions (decision 049): a sound heard over a bassline, chords, a melody, an arpeggio or a sequence, each a page of
 // the library tagged `audition`: a score plays as it is; an event processor plays over the first audition score tagged
 // `chords`. The seed brings five; a person's own page joins by its tag. The seed itself is added here too.
-import { CELLS_ENGINE, engineCells, eventEngineOf, hostWords, isItem, overNotes, parametersOf, readMidi, seedToAdd, writeMidi, type ItemPage, type MidiFile } from '../core';
+import {
+  CELLS_ENGINE,
+  engineCells,
+  eventEngineOf,
+  hostWords,
+  isItem,
+  overNotes,
+  parametersOf,
+  readMidi,
+  seedToAdd,
+  writeMidi,
+  type ItemPage,
+  type MidiFile,
+  type StageValues,
+} from '../core';
 import { eventsOf } from '../web/cells/client';
 import { sha256 } from '../web/codec';
 import { cells } from './cells.svelte';
@@ -97,23 +111,42 @@ export async function midiOf(page: ItemPage): Promise<MidiFile> {
 }
 
 /** The cells piece an event processor page plays: its own block, or its engine's written from its parameters (decision 066). */
-export async function processorText(processor: ItemPage): Promise<string> {
+export async function processorText(processor: ItemPage, here?: StageValues): Promise<string> {
   if (isCellsProcessor(processor)) return cells.textOf(processor);
   const engine = eventEngineOf(processor.engine);
-  const piece = engine && engineCells(engine, processor.meta);
+  const piece = engine && engineCells(engine, processor.meta, here);
   if (piece === undefined) throw new Error(`no cells piece for event engine ${processor.engine ?? ''}`);
   // (as a page holds it: the worker reads a page's ```cells block)
   return '```cells\n' + piece + '\n```\n';
 }
 
-/** A score run through an event processor page, in cells' worker: its cells block, or its engine's piece (decision 066). */
-export async function processed(processor: ItemPage, input: MidiFile): Promise<MidiFile> {
+/**
+ * A score run through an event processor page, in cells' worker: its cells block, or its engine's piece (decision 066);
+ * `here` its values where it is used, over its page's (decision 186).
+ */
+export async function processed(processor: ItemPage, input: MidiFile, here?: StageValues): Promise<MidiFile> {
   // one that runs here, note for note (decision 183): the score's notes played through it as keys would be
   const engine = isCellsProcessor(processor) ? undefined : eventEngineOf(processor.engine);
   const live = engine?.live;
-  if (live && !engine.piece) return { ...input, notes: overNotes(() => live(parametersOf(engine, processor.meta)), input.notes) };
+  if (live && !engine.piece) return { ...input, notes: overNotes(() => live(parametersOf(engine, processor.meta, here)), input.notes) };
   const bytes = writeMidi({ ppq: input.ppq, name: processor.title, micros: input.tempos[0]?.micros, meter: input.meters[0], notes: input.notes, end: input.end });
-  return eventsOf(bytes, await processorText(processor), processor.title);
+  return eventsOf(bytes, await processorText(processor, here), processor.title);
+}
+
+/**
+ * A score run through a stage named by an engine of this computer's (decision 186): as a page of that engine with no
+ * parameters of its own would run it, its values those it is set to where it is used.
+ */
+export async function processedBy(engineId: string, input: MidiFile, here?: StageValues): Promise<MidiFile> {
+  const engine = eventEngineOf(engineId);
+  if (!engine) throw new Error(`No engine ${engineId} here.`);
+  const values = parametersOf(engine, {}, here);
+  const live = engine.live;
+  if (live && !engine.piece) return { ...input, notes: overNotes(() => live(values), input.notes) };
+  const piece = engine.piece?.(values);
+  if (piece === undefined) throw new Error(`no cells piece for event engine ${engineId}`);
+  const bytes = writeMidi({ ppq: input.ppq, name: engine.label, micros: input.tempos[0]?.micros, meter: input.meters[0], notes: input.notes, end: input.end });
+  return eventsOf(bytes, '```cells\n' + piece + '\n```\n', engine.label);
 }
 
 /** What an audition plays: a score's notes, or a processor's over its input (the default's when none is named). */
