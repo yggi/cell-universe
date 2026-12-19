@@ -4,13 +4,14 @@
 //   node tools/e2e.mjs clock seed      the runs whose path names one of these
 // The local stack's (it needs nix-shell and SilverBullet) and the mockups' pictures (they write docs/) are left out.
 import { spawn } from 'node:child_process';
-import { readdirSync, existsSync, readFileSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const LIMIT_S = Number(process.env.E2E_LIMIT_S ?? 240);
-// a failed run's last lines shown: enough for a browser's last words (tools/watch.mjs) with the failure after them; all of
-// them where DEBUG asks for more (the nightly's debug input)
-const TAIL = process.env.DEBUG ? Infinity : 150;
+// a failed run's last lines shown: enough for a browser's last words (tools/watch.mjs) with the failure after them; its
+// whole output kept as a file in E2E_LOGS where that names a folder (the nightly's, uploaded when a run fails)
+const TAIL = 150;
+const LOGS = process.env.E2E_LOGS;
 const SKIP = new Set(['tools/local/e2e.mjs']);
 
 const runs = [];
@@ -70,7 +71,13 @@ for (const run of chosen) {
         await endLeftOf(mark);
         child.stdout.destroy();
         child.stderr.destroy();
-        if (code !== 0) process.stdout.write(`\n── ${run} FAILED\n${out.split('\n').slice(-TAIL).join('\n')}\n`);
+        if (code !== 0) {
+          process.stdout.write(`\n── ${run} FAILED\n${out.split('\n').slice(-TAIL).join('\n')}\n`);
+          if (LOGS) {
+            mkdirSync(LOGS, { recursive: true });
+            writeFileSync(join(LOGS, `${run.replace(/[/.]/g, '_')}.log`), out);
+          }
+        }
         resolve(code === 0);
       }, 200);
     });
@@ -84,4 +91,5 @@ const total = results.reduce((t, r) => t + r.s, 0);
 console.log(
   `\ne2e: ${results.length - failed.length} of ${results.length} passed in ${(total / 60).toFixed(1)} min${failed.length ? `; failed: ${failed.map((r) => r.run).join(', ')}` : ''}`,
 );
-process.exit(failed.length ? 1 : 0);
+// (the exit code set, not exit called: a pipe takes the output written before it, the whole of it)
+process.exitCode = failed.length ? 1 : 0;

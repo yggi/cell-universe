@@ -47,3 +47,11 @@ jobs:
           DEBUG: ${{ inputs.debug }}
           E2E_CHANNEL: ${{ inputs.channel }}
           E2E_BROWSER_ARGS: ${{ inputs.browser_args }}
+          E2E_LOGS: e2e-logs
+      # a failed run's whole output, which the log cuts to its last lines
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: e2e-logs/
+          retention-days: 14
