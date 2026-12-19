@@ -5,7 +5,8 @@
 //   const watched = watcher();
 //   const browser = watched.browser(await chromium.launch(watched.launch()));
 //   const page = watched.page(await browser.newPage());   …   finally { watched.closing(); await browser.close(); }
-// E2E_CHANNEL launches another build of Chromium (`chromium` for the full one rather than the headless shell).
+// E2E_CHANNEL launches another build of Chromium (`chromium` for the full one rather than the headless shell);
+// E2E_BROWSER_ARGS adds switches to it, space-separated (`--enable-logging=stderr --v=1` for its own log, with DEBUG=pw:browser).
 const LINES = 80;
 
 export function watcher() {
@@ -29,6 +30,7 @@ export function watcher() {
     launch: (options = {}) => ({
       ...options,
       ...(process.env.E2E_CHANNEL ? { channel: process.env.E2E_CHANNEL } : {}),
+      ...(process.env.E2E_BROWSER_ARGS ? { args: [...(options.args ?? []), ...process.env.E2E_BROWSER_ARGS.split(' ').filter(Boolean)] } : {}),
       logger: {
         isEnabled: (name) => name === 'browser',
         log: (_name, _severity, message) => /dbus|CheckMediaAccessPermission/.test(String(message)) || note(`browser: ${message}`),
