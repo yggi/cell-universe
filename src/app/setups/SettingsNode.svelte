@@ -1,7 +1,7 @@
 <script lang="ts">
   // What hangs under a node of a setup's graph and moves with it (cell-universe#282): the settings the setup gives its
   // device (its loads in order, its jacks' modes, the controls bound, decisions 055, 074 and 129), what each of its parts
-  // holds now (074, 153), and under the computer its patch's crossings, each with its channel (095, 106). Past
+  // holds now (074, 153), and under the computer its chains, a line each (184), else its patch's crossings, each with its channel (095, 106). Past
   // `SETTINGS_SHOWN` lines the rest fold into a link to where they are all listed.
   import type { Node, NodeProps } from '@xyflow/svelte';
 
@@ -67,6 +67,12 @@
   }
   .line.patch::before {
     content: '→';
+  }
+  .line.chain::before {
+    content: '⛓';
+  }
+  .line.warned {
+    color: var(--warn);
   }
   .line.holds {
     color: var(--text);
