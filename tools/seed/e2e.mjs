@@ -47,6 +47,17 @@ const chooseIn = async (scope, trigger, name) => {
 // what each part's voices are on: its pickers' names, in order
 const chosenOn = (perform) => perform.locator('.ons .chooser-trigger .name').allTextContents();
 const voiceOf = (perform, n) => perform.locator('.ons .chooser-trigger').nth(n);
+// a stage's knob (a cell-ui knob, role slider) turned by its keys to a share, a hundredth a press: 0 to 1 as 0 to 100
+const turnTo = async (knob, x) => {
+  await knob.focus();
+  for (let i = 0; i < 120; i++) {
+    const now = Number(await knob.getAttribute('aria-valuenow'));
+    const want = Math.round(x * 100);
+    if (now === want) return;
+    await knob.press(now < want ? 'ArrowUp' : 'ArrowDown');
+  }
+  throw new Error(`the knob did not reach ${x}`);
+};
 const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }));
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -236,7 +247,7 @@ try {
       .catch(() => fail.push(`${name}: no key lit while ${over} plays on it`));
     if (name === 'saw-bass') {
       const lives = await page.evaluate(() => window.__live);
-      await knobs.getByRole('slider', { name: 'cutoff' }).fill('0.8');
+      await turnTo(knobs.getByRole('slider', { name: 'cutoff' }), 0.8);
       await page.waitForTimeout(600);
       if ((await page.evaluate(() => window.__live)) !== lives) fail.push(`${name}: the cutoff turned started it again`);
     }
@@ -729,7 +740,7 @@ try {
     if (on.length < 4 || !on.some((x) => x?.startsWith('Drum kit')) || !on.some((x) => x?.startsWith('Saw bass'))) fail.push(`the piece's parts are on ${JSON.stringify(on)}`);
     const cutoff = perform.getByRole('slider', { name: /: cutoff$/ }).first();
     await cutoff.waitFor({ timeout: 15000 }).catch(() => fail.push('no cutoff knob on a voice of cells'));
-    await cutoff.fill('0.9').catch(() => fail.push('the cutoff knob does not turn'));
+    await turnTo(cutoff, 0.9).catch(() => fail.push('the cutoff knob does not turn'));
     await perform.getByRole('button', { name: 'Keep as it plays now' }).click();
     await page.waitForTimeout(500);
     await page.reload();
@@ -738,9 +749,9 @@ try {
     const kept = await perform
       .getByRole('slider', { name: /: cutoff$/ })
       .first()
-      .inputValue({ timeout: 15000 })
+      .getAttribute('aria-valuenow', { timeout: 15000 })
       .catch(() => '');
-    if (kept !== '0.9') fail.push(`the cutoff kept as ${kept}`);
+    if (kept !== '90') fail.push(`the cutoff kept as ${kept} %`);
     await shot(page, '6d-piece-knobs');
     // played live on cells' shell (#156): a knob turned while it plays is heard without a new start, one a load moves likewise
     const live0 = await page.evaluate(() => window.__live);
@@ -754,13 +765,10 @@ try {
     await page.waitForFunction((n) => window.__live > n, live0, { timeout: 30000 }).catch(() => fail.push('the piece’s voices of cells are not played live'));
     await page.waitForTimeout(1500);
     const started = await page.evaluate(() => window.__live);
-    await perform
-      .getByRole('slider', { name: /: cutoff$/ })
-      .first()
-      .fill('0.3');
+    await turnTo(perform.getByRole('slider', { name: /: cutoff$/ }).first(), 0.3);
     await page.waitForTimeout(600);
     const decay = perform.getByRole('slider', { name: /: decay$/ }).first();
-    if (await decay.count()) await decay.fill('0.8');
+    if (await decay.count()) await turnTo(decay, 0.8);
     await page.waitForTimeout(800);
     // a controller's knob learned onto the cutoff (decisions 115 and 129): the next control change binds it, the next turns it
     await perform
@@ -792,8 +800,8 @@ try {
     const turned = await perform
       .getByRole('slider', { name: /: cutoff$/ })
       .first()
-      .inputValue();
-    if (turned !== '1') fail.push(`CC 74 at 127 left the cutoff at ${turned}`);
+      .getAttribute('aria-valuenow');
+    if (turned !== '100') fail.push(`CC 74 at 127 left the cutoff at ${turned}`);
     if ((await page.evaluate(() => window.__live)) !== started) fail.push('a knob turned while it played live started it again');
     if (!(await page.locator('header.bar [aria-label="Playing"]').isVisible())) fail.push('it stopped playing as a knob turned');
     await shot(page, '6d2-piece-live');
@@ -811,12 +819,7 @@ try {
     const t1 = Date.now();
     for (let i = 0; Date.now() - t1 < takeSeconds * 1000; i++) {
       await page.evaluate((v) => window.__fakes.emit('circuit-tracks', [0xb0, 74, v]), (i * 17) % 128);
-      if (i % 25 === 12)
-        await perform
-          .getByRole('slider', { name: /: res$|: decay$/ })
-          .first()
-          .fill(String((i % 10) / 10))
-          .catch(() => {});
+      if (i % 25 === 12) await turnTo(perform.getByRole('slider', { name: /: res$|: decay$/ }).first(), (i % 10) / 10).catch(() => {});
       await page.waitForTimeout(40);
     }
     await perform.getByRole('button', { name: 'Stop' }).click();
@@ -1032,7 +1035,10 @@ try {
     const slider = perform.getByRole('slider', { name: `Channel 2: ${name}` });
     await slider.waitFor({ timeout: 5000 }).catch(() => fail.push(`no slider for ${name} on Channel 2`));
     const before = await page.evaluate(() => window.__sent.length);
-    for (let x = 0; x <= 10; x++) await slider.fill(String(x / 10));
+    // (eleven turns at once by its keys: to the bottom, then a coarse step up ten times)
+    await slider.focus();
+    await slider.press('Home');
+    for (let x = 0; x < 10; x++) await slider.press('PageUp');
     await page.waitForTimeout(600);
     const sent = await page.evaluate((n) => window.__sent.slice(n), before);
     // (the audition's stop, its all notes off, a channel mode message, aside)

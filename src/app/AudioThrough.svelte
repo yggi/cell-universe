@@ -1,9 +1,11 @@
 <script lang="ts">
   // A processor of audio's page (decision 180): an audio input of this computer's chosen and played live through its piece
-  // on cells' shell, its input and what it plays as two meters, its controls as sliders moved as it plays.
+  // on cells' shell, its input and what it plays as two meters, its controls as knobs moved as it plays.
   import { inputDevices, type InputDevice } from '@yggi/cell-ui/web';
   import type { ItemPage } from '../core';
-  import { Meter, Slider } from '@yggi/cell-ui/ui';
+  import { freeFace, freeValue } from '../core/perform/face';
+  import { Meter } from '@yggi/cell-ui/ui';
+  import Face from './stage/Face.svelte';
   import Icon from './Icon.svelte';
   import { through } from './through.svelte';
 
@@ -26,6 +28,12 @@
   }
   const db = (x: number) => (x > 0 ? 20 * Math.log10(x) : -Infinity);
   const share = (x: number) => Math.max(0, (db(x) + FLOOR) / FLOOR);
+  // its controls as a face (the one stage, step 1): each moved as it plays, no compile
+  const face = $derived({ params: freeFace(through.controls, (c) => through.values[c.index] ?? c.value) });
+  function move(name: string, v: string | number | boolean) {
+    const c = through.controls.find((c) => String(c.index) === name);
+    if (c) void through.set(c.index, freeValue(c, v));
+  }
   const said = (x: number) => (Number.isFinite(db(x)) ? `${db(x).toFixed(0)} dBFS` : 'silent');
 </script>
 
@@ -54,13 +62,7 @@
       <span class="soft small">in</span><Meter thin value={share(through.levels.input)} label="The input’s level" text={said(through.levels.input)} />
       <span class="soft small">out</span><Meter thin value={share(through.levels.out)} label="What it plays, its level" text={said(through.levels.out)} />
     </div>
-    {#each through.controls as c (c.index)}
-      <label class="control">
-        <span class="name">{c.cell} <span class="soft small">{c.label}</span></span>
-        <Slider min={c.lo} max={c.hi} step={c.step} value={through.values[c.index] ?? c.value} aria-label={`${c.cell}: ${c.label}`} oninput={(v) => void through.set(c.index, v)} />
-        <span class="num small">{(through.values[c.index] ?? c.value).toFixed(c.step >= 1 ? 0 : 2)}{c.unit ? ` ${c.unit}` : ''}</span>
-      </label>
-    {/each}
+    <Face {face} onchange={move} />
   {/if}
   {#if through.problem && (playing || !through.page)}<p class="warn" role="alert">{through.problem}</p>{/if}
 </section>
@@ -87,13 +89,6 @@
     grid-template-columns: 2rem minmax(0, 16rem);
     gap: 0.3rem 0.5rem;
     align-items: center;
-  }
-  .control .name {
-    min-width: 7rem;
-  }
-  .num {
-    font-family: var(--mono, monospace);
-    min-width: 5rem;
   }
   .soft {
     color: var(--soft);

@@ -21,7 +21,7 @@
     type ScorePart,
   } from '../core';
   import { untrack } from 'svelte';
-  import { Slider, Transpose, PlayButton, Dot, Meter } from '@yggi/cell-ui/ui';
+  import { Slider, Transpose, Dot, Meter } from '@yggi/cell-ui/ui';
   import Icon from './Icon.svelte';
   import OutputPicker from './OutputPicker.svelte';
   import { clocks } from './clock.svelte';
@@ -57,6 +57,9 @@
   } from './perform.svelte';
   import { route } from './route.svelte';
   import { knobLearn } from './knob-learn.svelte';
+  import Face from './stage/Face.svelte';
+  import Transport from './stage/Transport.svelte';
+  import type { Face as FaceOf, FaceParam } from '../core/perform/face';
   import { controlName, latest, voicesTurned } from '../core/perform/learn';
   import { setupReadiness } from '../core/perform/readiness';
   import { setups } from './setups.svelte';
@@ -65,7 +68,6 @@
   import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../core/perform/device-knobs';
   import { choiceOf, type Choice, type Sweep, type Voicing } from '../core/perform/performance';
   import { playback } from './playback.svelte';
-  import Readhead from './Readhead.svelte';
   import TargetPicker from './TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from './targets.svelte';
   import { isEventProcessor } from './auditions.svelte';
@@ -81,7 +83,8 @@
     page,
     preset,
     performance = $bindable(),
-    from = 0,
+    from = $bindable(0),
+    duration = 0,
     text,
     selected = $bindable(),
   }: {
@@ -97,6 +100,8 @@
     performance?: Performance;
     /** Seconds into it, as played, where Play starts it (decision 143); 0 from the top. */
     from?: number;
+    /** Its length as played, in seconds: the time bar's. */
+    duration?: number;
     /** The score's own text of cells, where it has one: played as it is where its parts allow (decision 154). */
     text?: string;
     /** The part chosen (its id): highlighted, its voices and knobs open, its keys below, a note added into it. */
@@ -213,6 +218,30 @@
   /** Whether a voice holds a device's knob: a share, or a choice (decision 119). */
   const holds = (v: Voicing, k: DeviceKnob) => (k.choices ? v.chosen?.[k.name] : v.knobs?.[k.name]) !== undefined;
   const knobLabel = (to: string, name: string) => deviceKnob(to, name)?.label ?? name;
+  /** A voice's knobs as a face (the one stage, step 1): a device's choice picked, any other knob a share turned. */
+  const voiceFace = (v: Voicing): FaceOf => ({
+    params: shownKnobs(v).map((k): FaceParam => {
+      const dk = deviceKnob(v.to, k.name);
+      const about = dk ? `${dk.label}, sent as ${dk.parameter.seen}` : undefined;
+      if (dk?.choices)
+        return { name: k.name, label: dk.label, ...(about ? { about } : {}), domain: { kind: 'choice', choices: dk.choices }, value: String(v.chosen?.[k.name] ?? '') };
+      return {
+        name: k.name,
+        label: knobLabel(v.to, k.name),
+        ...(about ? { about } : {}),
+        domain: { kind: 'range', lo: 0, hi: 1, step: 0.01 },
+        value: knobOf(v, k),
+        rest: k.value,
+        ...(k.live ? {} : { later: k.why ?? 'a load moves it' }),
+      };
+    }),
+  });
+  function faceMoved(i: number, v: Voicing, name: string, x: FaceParam['value']) {
+    const dk = deviceKnob(v.to, name);
+    if (dk?.choices) return pickChoice(i, v, dk, choiceOf(String(x)));
+    const k = shownKnobs(v).find((k) => k.name === name);
+    if (k) void turn(i, v, k, Number(x));
+  }
   // (a sweep sends at most one message a knob a sixteenth at the tempo, its latest value when the wait is over)
   const sent = new Map<string, { at: number; timer?: ReturnType<typeof setTimeout>; value: number }>();
   function sendDeviceKnob(i: number, to: string, name: string, x: number) {
@@ -340,6 +369,12 @@
   function toggle(part: ScorePart, on: boolean) {
     if (on) addVoice(part);
     else set({ ...perf, voicings: perf.voicings.filter((v) => v.part !== part.id) });
+  }
+
+  /** Where Play starts it moved (decision 143): played from there at once where it plays now. */
+  export function seek(at: number) {
+    from = Math.max(0, duration > 0 ? Math.min(at, duration) : at);
+    if (playing && !recording) void play();
   }
 
   async function play(record = false) {
@@ -558,9 +593,27 @@
         </span>{/if}
     </p>
   {/if}
-  <div class="transport" role="group" aria-label="Transport">
-    <div class="buttons">
-      <PlayButton playing={playing || busy} {busy} primary stopLabel={busy ? 'Starting…' : 'Stop'} onplay={() => play()} onstop={() => playback.stop()} />
+  <Transport
+    {key}
+    {busy}
+    loop={perf.loop}
+    bpm={bpm(file.tempos[0]!)}
+    tempo={perf.tempo}
+    swing={perf.swing}
+    {duration}
+    {from}
+    onplay={() => play()}
+    onpause={(at) => {
+      from = Math.max(0, at);
+      playback.stop();
+    }}
+    onstop={() => playback.stop()}
+    onloop={(on) => set({ ...perf, loop: on })}
+    ontempo={setTempo}
+    onswing={(v) => set({ ...perf, swing: v })}
+    onseek={seek}
+  >
+    {#snippet record()}
       {#if ofCells}
         <button
           type="button"
@@ -577,26 +630,13 @@
           <Icon name="record" />
         </button>
       {/if}
-      <button type="button" class="icon" aria-label="Loop" aria-pressed={perf.loop} title="Loop: it comes round at its end" onclick={() => set({ ...perf, loop: !perf.loop })}>
-        <Icon name="loop" />
-      </button>
-    </div>
-    <label class="slide">
-      <span class="label">Tempo</span>
-      <Slider min="0.5" max="2" step="0.01" value={perf.tempo} oninput={setTempo} />
-      <span class="num">{Math.round(bpm(file.tempos[0]!) * perf.tempo)} BPM</span>
-    </label>
-    <label class="slide">
-      <span class="label">Swing</span>
-      <Slider min="0.5" max="0.75" step="0.01" value={perf.swing} oninput={(v) => set({ ...perf, swing: v })} />
-      <span class="num">{Math.round(perf.swing * 100)} %</span>
-    </label>
+    {/snippet}
     <div class="slide transpose">
       <span class="label">Transpose</span>
       <Transpose compact value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => set({ ...perf, transpose: v })} />
       {#if perf.transpose}<span class="soft small">{intervalName(perf.transpose)}</span>{/if}
     </div>
-  </div>
+  </Transport>
   {#if text && fromItsText.by[key] !== undefined}
     <p class="how small" class:own={fromItsText.by[key] === ''} data-from-text={fromItsText.by[key] === '' ? 'yes' : 'no'}>
       {#if fromItsText.by[key] === ''}<Icon name="cells" size="1em" /> Live from its own text of cells, each part on the instrument chosen below{:else}Live from its notes, as
@@ -612,7 +652,6 @@
   {:else if sendsTo}
     <p class="clock"><Icon name="clock" /> Sends a clock and Start to {sendsTo} as it plays</p>
   {/if}
-  {#if playing}<Readhead {key} />{/if}
 
   <div class="parts" role="list" aria-label="Parts and their voices">
     {#each parts as p, at (p.id)}
@@ -731,61 +770,40 @@
                     </select>
                   </label>
                 {/if}
-                {#each shownKnobs(v) as k (k.name)}
-                  {@const dk = deviceKnob(v.to, k.name)}
-                  {#if dk?.choices}
-                    <!-- a choice (decision 119): a patch a program change recalls, a type; picked, not swept -->
-                    <label class="knob" title="{dk.label}, sent as {dk.parameter.seen}">
-                      <span class="soft small">{dk.label}</span>
-                      <select
-                        class="ghost small"
-                        aria-label="{p.label}: {dk.label}"
-                        value={String(v.chosen?.[k.name] ?? '')}
-                        onchange={(e) => pickChoice(i, v, dk, choiceOf(e.currentTarget.value))}
-                      >
-                        {#each dk.choices as c, at (at)}<option value={c}>{c}</option>{/each}
-                      </select>
-                    </label>
-                  {:else}
-                    <label
-                      class="knob"
-                      title="{dk ? `${dk.label}, sent as ${dk.parameter.seen}` : k.name}: {Math.round(knobOf(v, k) * 100)} %, at rest {Math.round(k.value * 100)} %{k.live
-                        ? ''
-                        : ` · ${k.why ?? 'a load moves it'}`}"
-                    >
-                      <span class="soft small">{knobLabel(v.to, k.name)}</span>
-                      <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {knobLabel(v.to, k.name)}" oninput={(x) => void turn(i, v, k, x)} />
-                    </label>
-                    {#if v.sweeps?.[k.name]}
-                      {@const w = v.sweeps[k.name]!}
+                <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
+                  {#snippet after(f)}
+                    {@const dk = deviceKnob(v.to, f.name)}
+                    {@const k = shownKnobs(v).find((k) => k.name === f.name)!}
+                    {#if !dk?.choices && v.sweeps?.[f.name]}
+                      {@const w = v.sweeps[f.name]!}
                       <button
                         type="button"
                         class="ghost learn swept"
-                        aria-label="{p.label}: {k.name} swept; let its sweep go"
-                        title="{k.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
+                        aria-label="{p.label}: {f.name} swept; let its sweep go"
+                        title="{f.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
                           Math.max(...w.values) * 100,
                         )} %. Turning it takes it back; click to let the sweep go."
-                        onclick={() => letGo(i, v, k.name)}
+                        onclick={() => letGo(i, v, f.name)}
                       >
                         swept ×
                       </button>
                     {/if}
-                  {/if}
-                  {#if !dk?.choices}<button
-                      type="button"
-                      class="ghost learn"
-                      class:bound={!!knobLearn.controlOf({ to: v.to, knob: k.name })}
-                      aria-pressed={knobLearn.isLearning({ to: v.to, knob: k.name })}
-                      aria-label="{p.label}: {learnTitle(v.to, k)}"
-                      title={learnTitle(v.to, k)}
-                      onclick={() => learnClick(v.to, k)}
-                    >
-                      {knobLearn.isLearning({ to: v.to, knob: k.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: k.name })?.cc ?? 'learn')}
-                    </button>{/if}
-                  {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, k.name)}>
-                      ×
-                    </button>{/if}
-                {/each}
+                    {#if !dk?.choices}<button
+                        type="button"
+                        class="ghost learn"
+                        class:bound={!!knobLearn.controlOf({ to: v.to, knob: f.name })}
+                        aria-pressed={knobLearn.isLearning({ to: v.to, knob: f.name })}
+                        aria-label="{p.label}: {learnTitle(v.to, k)}"
+                        title={learnTitle(v.to, k)}
+                        onclick={() => learnClick(v.to, k)}
+                      >
+                        {knobLearn.isLearning({ to: v.to, knob: f.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: f.name })?.cc ?? 'learn')}
+                      </button>{/if}
+                    {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, f.name)}>
+                        ×
+                      </button>{/if}
+                  {/snippet}
+                </Face>
                 {#if targetOf(v.to)?.knobs?.length}
                   {@const left = targetOf(v.to)!.knobs!.filter((k) => !holds(v, k))}
                   {#if left.length}
@@ -926,21 +944,6 @@
 
 <style>
   /* the transport: play, take and loop, then tempo, swing and the whole moved, on one band that wraps */
-  .transport {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.6rem 1rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-  }
-  .buttons {
-    display: inline-flex;
-    gap: 0.4rem;
-    align-items: center;
-  }
   .slide {
     display: inline-flex;
     gap: 0.5rem;
@@ -948,10 +951,6 @@
   }
   .slide :global(input[type='range']) {
     width: 6rem;
-  }
-  .slide .num {
-    min-width: 3.6rem;
-    color: var(--soft);
   }
   .how {
     display: flex;
