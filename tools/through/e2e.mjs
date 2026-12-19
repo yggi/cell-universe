@@ -76,7 +76,9 @@ try {
 
   step('its time moved as it plays: a set, no new start');
   const time = through.getByRole('slider', { name: /^time/ });
-  await time.fill('100');
+  // (a knob of its face, turned by its keys: a coarse step down)
+  await time.focus();
+  await time.press('PageDown');
   await page.waitForTimeout(1500);
   if ((await page.evaluate(() => window.__live)) !== lives) fail.push('moving its time started it again');
   const late = await through.locator('[data-latency]').innerText();
