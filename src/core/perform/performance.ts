@@ -139,18 +139,21 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>, chainPage
   const voicings: Voicing[] = [];
   for (const v of voices) {
     if (!v || typeof v !== 'object') continue;
-    const { part, to, transpose, knobs, chosen, sweeps, through } = v as Record<string, unknown>;
+    const { part, to, transpose, knobs, chosen, sweeps, through, events } = v as Record<string, unknown>;
     if (typeof part !== 'string' || !/^\d+:\d+$/.test(part) || typeof to !== 'string' || !to) continue;
     const t = clampInt(transpose, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0);
     const k = knobsOf(knobs);
     const c = chosenOf(chosen);
     const w = sweepsOf(sweeps);
     const by = typeof through === 'string' ? linkedPage(through) : undefined;
+    // (every processor of its chain, where it has several and the first is its `through`: decision 185, step 4)
+    const all = by && Array.isArray(events) ? events.flatMap((e) => (typeof e === 'string' && linkedPage(e) ? [linkedPage(e)!] : [])) : [];
     voicings.push({
       part,
       to,
       ...(t ? { transpose: t } : {}),
       ...(by ? { through: by } : {}),
+      ...(all.length > 1 && all[0] === by ? { events: all } : {}),
       ...(k ? { knobs: k } : {}),
       ...(c ? { chosen: c } : {}),
       ...(w ? { sweeps: w } : {}),
@@ -237,6 +240,7 @@ export function performanceParameters(p: Performance): { [key: string]: YamlValu
       to: v.to,
       ...(v.transpose ? { transpose: v.transpose } : {}),
       ...(v.through ? { through: linkTo(v.through) } : {}),
+      ...(v.events && v.events.length > 1 ? { events: v.events.map(linkTo) } : {}),
       ...(v.knobs && Object.keys(v.knobs).length ? { knobs: Object.fromEntries(Object.entries(v.knobs).map(([k, x]) => [k, shareOf(x)])) } : {}),
       ...(v.chosen && Object.keys(v.chosen).length ? { chosen: { ...v.chosen } } : {}),
       ...(v.sweeps && Object.keys(v.sweeps).length ? { sweeps: sweepsYaml(v.sweeps) } : {}),

@@ -53,3 +53,25 @@ export function rigOf(p: Performance, knows: RigKnows): Rig {
   });
   return { lanes, problems: [...problems] };
 }
+
+/** A part's event processors, as its lane shows them: its first voicing's (every voicing of a part shares them on the stage). */
+export const eventsOfPart = (p: Performance, part: string): readonly string[] => {
+  const v = p.voicings.find((x) => x.part === part);
+  return v ? eventsOfVoicing(v) : [];
+};
+
+/**
+ * The performance with a part's event processors set (decision 185, step 4): on every voicing of the part, the first as
+ * its `through`, all of them as its `events` where there are several; at most 3, a name twice kept once.
+ */
+export function withEvents(p: Performance, part: string, events: readonly string[]): Performance {
+  const list = [...new Set(events)].slice(0, STAGE_MOST);
+  return {
+    ...p,
+    voicings: p.voicings.map((v): Voicing => {
+      if (v.part !== part) return v;
+      const { through: _, events: __, ...rest } = v;
+      return { ...rest, ...(list.length ? { through: list[0]! } : {}), ...(list.length > 1 ? { events: list } : {}) };
+    }),
+  };
+}
