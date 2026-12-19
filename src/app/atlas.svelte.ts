@@ -62,7 +62,7 @@ export function pointOf(page: LibraryPage, measured: Features): AtlasPoint {
     u: p.u,
     v: p.v,
     seconds: p.seconds,
-    colour: `hsl(${p.colour.h.toFixed(1)} ${p.colour.s.toFixed(0)}% ${p.colour.l.toFixed(0)}%)`,
+    colour: p.colour.css,
     weight: p.weight,
     label: page.title,
     detail: [seconds(f.seconds), tonal ? note(f.pitchHz) : 'noise', Number.isFinite(f.loudnessDb) ? dbSaid(f.loudnessDb, 0) : 'silent'].filter(Boolean).join(' · '),

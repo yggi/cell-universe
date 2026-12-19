@@ -1,0 +1,3831 @@
+{
+  "lifted": "Lifted from yggi/music-commons contracts/face/vectors.json @ 15e8620",
+  "contract": "face",
+  "version": 1,
+  "more": "fifth is in lifted.json",
+  "faces": {
+    "phone": {
+      "choices": [
+        {
+          "id": "dial",
+          "label": "Dial",
+          "tint": "#ff735f"
+        },
+        {
+          "id": "lab",
+          "label": "Lab",
+          "tint": "#00c55b"
+        },
+        {
+          "id": "mix",
+          "label": "Mix",
+          "tint": "#0eafff"
+        }
+      ],
+      "chosen": "dial",
+      "columns": [1, 1, 1],
+      "areas": ["screen screen screen", "main main main", "main main main", "main main main", "pages pages pages"],
+      "cells": {
+        "screen": {
+          "kind": "screen"
+        },
+        "main": {
+          "kind": "part",
+          "part": "{choice}-main"
+        },
+        "pages": {
+          "kind": "keys",
+          "columns": 3,
+          "keys": [
+            {
+              "choice": "dial"
+            },
+            {
+              "choice": "lab"
+            },
+            {
+              "choice": "mix"
+            }
+          ]
+        }
+      },
+      "parts": {
+        "dial-main": {
+          "id": "dial-main",
+          "name": "Dial",
+          "children": [
+            {
+              "type": "xy",
+              "label": "Line",
+              "size": 2,
+              "rows": 2,
+              "bind": [
+                {
+                  "kind": "nrpn",
+                  "number": 256,
+                  "axis": "x"
+                },
+                {
+                  "kind": "nrpn",
+                  "number": 257,
+                  "axis": "y"
+                }
+              ]
+            },
+            {
+              "type": "knob",
+              "label": "Cutoff",
+              "bind": [
+                {
+                  "kind": "nrpn",
+                  "number": 258
+                }
+              ]
+            },
+            {
+              "type": "knob",
+              "label": "Decay",
+              "bind": [
+                {
+                  "kind": "nrpn",
+                  "number": 259
+                }
+              ]
+            }
+          ]
+        },
+        "lab-main": {
+          "id": "lab-main",
+          "name": "Lab",
+          "columns": 4,
+          "children": [
+            {
+              "type": "knob",
+              "label": "Wheel 1",
+              "bind": [
+                {
+                  "kind": "nrpn",
+                  "number": 260
+                }
+              ]
+            },
+            {
+              "type": "knob",
+              "label": "Wheel 2",
+              "bind": [
+                {
+                  "kind": "nrpn",
+                  "number": 261
+                }
+              ]
+            },
+            {
+              "type": "knob",
+              "label": "Wheel 3",
+              "bind": [
+                {
+                  "kind": "nrpn",
+                  "number": 262
+                }
+              ]
+            },
+            {
+              "type": "knob",
+              "label": "Wheel 4",
+              "bind": [
+                {
+                  "kind": "nrpn",
+                  "number": 263
+                }
+              ]
+            },
+            {
+              "type": "pads",
+              "label": "Kit",
+              "size": 4
+            }
+          ]
+        },
+        "mix-main": {
+          "id": "mix-main",
+          "name": "Mix",
+          "children": [
+            {
+              "group": "Levels",
+              "columns": 6,
+              "children": [
+                {
+                  "type": "fader",
+                  "label": "1",
+                  "rows": 2,
+                  "bind": [
+                    {
+                      "kind": "nrpn",
+                      "number": 264
+                    }
+                  ]
+                },
+                {
+                  "type": "fader",
+                  "label": "2",
+                  "rows": 2,
+                  "bind": [
+                    {
+                      "kind": "nrpn",
+                      "number": 265
+                    }
+                  ]
+                },
+                {
+                  "type": "fader",
+                  "label": "3",
+                  "rows": 2,
+                  "bind": [
+                    {
+                      "kind": "nrpn",
+                      "number": 266
+                    }
+                  ]
+                },
+                {
+                  "type": "fader",
+                  "label": "4",
+                  "rows": 2,
+                  "bind": [
+                    {
+                      "kind": "nrpn",
+                      "number": 267
+                    }
+                  ]
+                },
+                {
+                  "type": "fader",
+                  "label": "5",
+                  "rows": 2,
+                  "bind": [
+                    {
+                      "kind": "nrpn",
+                      "number": 268
+                    }
+                  ]
+                },
+                {
+                  "type": "fader",
+                  "label": "6",
+                  "rows": 2,
+                  "bind": [
+                    {
+                      "kind": "nrpn",
+                      "number": 269
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "look": {
+        "face": "#17181c",
+        "key": "#22242a",
+        "ink": "#e8e9ee",
+        "line": "#3a3d44"
+      }
+    },
+    "tiny": {
+      "choices": [
+        {
+          "id": "play",
+          "label": "Play"
+        }
+      ],
+      "chosen": "play",
+      "columns": ["auto", 1],
+      "areas": ["keys screen", "keys main", "keys main"],
+      "cells": {
+        "keys": {
+          "kind": "keys",
+          "columns": 1,
+          "keys": [
+            {
+              "label": "Shift"
+            },
+            {
+              "label": "Play",
+              "legend": "Stop"
+            }
+          ]
+        },
+        "screen": {
+          "kind": "screen"
+        },
+        "main": {
+          "kind": "part",
+          "part": "play-main"
+        }
+      },
+      "parts": {
+        "play-main": {
+          "id": "play-main",
+          "name": "Play",
+          "children": [
+            {
+              "type": "knob",
+              "label": "Tempo",
+              "bind": [
+                {
+                  "kind": "nrpn",
+                  "number": 1
+                }
+              ]
+            },
+            {
+              "type": "knob",
+              "label": "Swing",
+              "bind": [
+                {
+                  "kind": "nrpn",
+                  "number": 2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "look": {
+        "face": "#17181c",
+        "key": "#22242a",
+        "ink": "#e8e9ee",
+        "line": "#3a3d44"
+      }
+    },
+    "widths": {
+      "choices": [
+        {
+          "id": "one",
+          "label": "One"
+        }
+      ],
+      "chosen": "one",
+      "columns": ["auto", 2, 1, "auto"],
+      "areas": ["a b b c", "a d e c", "f f e ."],
+      "cells": {
+        "a": {
+          "kind": "screen"
+        },
+        "b": {
+          "kind": "screen"
+        },
+        "c": {
+          "kind": "screen"
+        },
+        "d": {
+          "kind": "screen"
+        },
+        "e": {
+          "kind": "screen"
+        },
+        "f": {
+          "kind": "screen"
+        }
+      },
+      "parts": {},
+      "look": {
+        "face": "#17181c",
+        "key": "#22242a",
+        "ink": "#e8e9ee",
+        "line": "#3a3d44"
+      }
+    }
+  },
+  "vectors": [
+    {
+      "kind": "problems",
+      "face": "fifth",
+      "problems": []
+    },
+    {
+      "kind": "problems",
+      "face": "phone",
+      "problems": []
+    },
+    {
+      "kind": "problems",
+      "face": "tiny",
+      "problems": []
+    },
+    {
+      "kind": "problems",
+      "face": "widths",
+      "problems": []
+    },
+    {
+      "kind": "problems",
+      "name": "a row short",
+      "face": {
+        "choices": [
+          {
+            "id": "dial",
+            "label": "Dial",
+            "tint": "#ff735f"
+          },
+          {
+            "id": "lab",
+            "label": "Lab",
+            "tint": "#00c55b"
+          },
+          {
+            "id": "mix",
+            "label": "Mix",
+            "tint": "#0eafff"
+          }
+        ],
+        "chosen": "dial",
+        "columns": [1, 1, 1],
+        "areas": ["screen screen screen", "main main main", "main main main", "main main main", "pages pages"],
+        "cells": {
+          "screen": {
+            "kind": "screen"
+          },
+          "main": {
+            "kind": "part",
+            "part": "{choice}-main"
+          },
+          "pages": {
+            "kind": "keys",
+            "columns": 3,
+            "keys": [
+              {
+                "choice": "dial"
+              },
+              {
+                "choice": "lab"
+              },
+              {
+                "choice": "mix"
+              }
+            ]
+          }
+        },
+        "parts": {
+          "dial-main": {
+            "id": "dial-main",
+            "name": "Dial",
+            "children": [
+              {
+                "type": "xy",
+                "label": "Line",
+                "size": 2,
+                "rows": 2,
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 256,
+                    "axis": "x"
+                  },
+                  {
+                    "kind": "nrpn",
+                    "number": 257,
+                    "axis": "y"
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Cutoff",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 258
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Decay",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 259
+                  }
+                ]
+              }
+            ]
+          },
+          "lab-main": {
+            "id": "lab-main",
+            "name": "Lab",
+            "columns": 4,
+            "children": [
+              {
+                "type": "knob",
+                "label": "Wheel 1",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 260
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 2",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 261
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 3",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 262
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 4",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 263
+                  }
+                ]
+              },
+              {
+                "type": "pads",
+                "label": "Kit",
+                "size": 4
+              }
+            ]
+          },
+          "mix-main": {
+            "id": "mix-main",
+            "name": "Mix",
+            "children": [
+              {
+                "group": "Levels",
+                "columns": 6,
+                "children": [
+                  {
+                    "type": "fader",
+                    "label": "1",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 264
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "2",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 265
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "3",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 266
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "4",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 267
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "5",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 268
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "6",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 269
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "look": {
+          "face": "#17181c",
+          "key": "#22242a",
+          "ink": "#e8e9ee",
+          "line": "#3a3d44"
+        }
+      },
+      "problems": ["each row has 3 areas"]
+    },
+    {
+      "kind": "problems",
+      "name": "an area not described, a gap not one",
+      "face": {
+        "choices": [
+          {
+            "id": "dial",
+            "label": "Dial",
+            "tint": "#ff735f"
+          },
+          {
+            "id": "lab",
+            "label": "Lab",
+            "tint": "#00c55b"
+          },
+          {
+            "id": "mix",
+            "label": "Mix",
+            "tint": "#0eafff"
+          }
+        ],
+        "chosen": "dial",
+        "columns": [1, 1, 1],
+        "areas": ["screen clock .", "main main main", "main main main", "main main main", "pages pages pages"],
+        "cells": {
+          "screen": {
+            "kind": "screen"
+          },
+          "main": {
+            "kind": "part",
+            "part": "{choice}-main"
+          },
+          "pages": {
+            "kind": "keys",
+            "columns": 3,
+            "keys": [
+              {
+                "choice": "dial"
+              },
+              {
+                "choice": "lab"
+              },
+              {
+                "choice": "mix"
+              }
+            ]
+          }
+        },
+        "parts": {
+          "dial-main": {
+            "id": "dial-main",
+            "name": "Dial",
+            "children": [
+              {
+                "type": "xy",
+                "label": "Line",
+                "size": 2,
+                "rows": 2,
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 256,
+                    "axis": "x"
+                  },
+                  {
+                    "kind": "nrpn",
+                    "number": 257,
+                    "axis": "y"
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Cutoff",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 258
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Decay",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 259
+                  }
+                ]
+              }
+            ]
+          },
+          "lab-main": {
+            "id": "lab-main",
+            "name": "Lab",
+            "columns": 4,
+            "children": [
+              {
+                "type": "knob",
+                "label": "Wheel 1",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 260
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 2",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 261
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 3",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 262
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 4",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 263
+                  }
+                ]
+              },
+              {
+                "type": "pads",
+                "label": "Kit",
+                "size": 4
+              }
+            ]
+          },
+          "mix-main": {
+            "id": "mix-main",
+            "name": "Mix",
+            "children": [
+              {
+                "group": "Levels",
+                "columns": 6,
+                "children": [
+                  {
+                    "type": "fader",
+                    "label": "1",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 264
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "2",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 265
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "3",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 266
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "4",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 267
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "5",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 268
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "6",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 269
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "look": {
+          "face": "#17181c",
+          "key": "#22242a",
+          "ink": "#e8e9ee",
+          "line": "#3a3d44"
+        }
+      },
+      "problems": ["area clock is not described"]
+    },
+    {
+      "kind": "problems",
+      "name": "the first choice not a choice",
+      "face": {
+        "choices": [
+          {
+            "id": "dial",
+            "label": "Dial",
+            "tint": "#ff735f"
+          },
+          {
+            "id": "lab",
+            "label": "Lab",
+            "tint": "#00c55b"
+          },
+          {
+            "id": "mix",
+            "label": "Mix",
+            "tint": "#0eafff"
+          }
+        ],
+        "chosen": "call",
+        "columns": [1, 1, 1],
+        "areas": ["screen screen screen", "main main main", "main main main", "main main main", "pages pages pages"],
+        "cells": {
+          "screen": {
+            "kind": "screen"
+          },
+          "main": {
+            "kind": "part",
+            "part": "{choice}-main"
+          },
+          "pages": {
+            "kind": "keys",
+            "columns": 3,
+            "keys": [
+              {
+                "choice": "dial"
+              },
+              {
+                "choice": "lab"
+              },
+              {
+                "choice": "mix"
+              }
+            ]
+          }
+        },
+        "parts": {
+          "dial-main": {
+            "id": "dial-main",
+            "name": "Dial",
+            "children": [
+              {
+                "type": "xy",
+                "label": "Line",
+                "size": 2,
+                "rows": 2,
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 256,
+                    "axis": "x"
+                  },
+                  {
+                    "kind": "nrpn",
+                    "number": 257,
+                    "axis": "y"
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Cutoff",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 258
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Decay",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 259
+                  }
+                ]
+              }
+            ]
+          },
+          "lab-main": {
+            "id": "lab-main",
+            "name": "Lab",
+            "columns": 4,
+            "children": [
+              {
+                "type": "knob",
+                "label": "Wheel 1",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 260
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 2",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 261
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 3",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 262
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 4",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 263
+                  }
+                ]
+              },
+              {
+                "type": "pads",
+                "label": "Kit",
+                "size": 4
+              }
+            ]
+          },
+          "mix-main": {
+            "id": "mix-main",
+            "name": "Mix",
+            "children": [
+              {
+                "group": "Levels",
+                "columns": 6,
+                "children": [
+                  {
+                    "type": "fader",
+                    "label": "1",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 264
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "2",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 265
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "3",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 266
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "4",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 267
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "5",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 268
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "6",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 269
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "look": {
+          "face": "#17181c",
+          "key": "#22242a",
+          "ink": "#e8e9ee",
+          "line": "#3a3d44"
+        }
+      },
+      "problems": ["the choice made first, call, is not a choice"]
+    },
+    {
+      "kind": "problems",
+      "name": "a choice's part missing",
+      "face": {
+        "choices": [
+          {
+            "id": "dial",
+            "label": "Dial",
+            "tint": "#ff735f"
+          },
+          {
+            "id": "lab",
+            "label": "Lab",
+            "tint": "#00c55b"
+          },
+          {
+            "id": "mix",
+            "label": "Mix",
+            "tint": "#0eafff"
+          }
+        ],
+        "chosen": "dial",
+        "columns": [1, 1, 1],
+        "areas": ["screen screen screen", "main main main", "main main main", "main main main", "pages pages pages"],
+        "cells": {
+          "screen": {
+            "kind": "screen"
+          },
+          "main": {
+            "kind": "part",
+            "part": "{choice}-main"
+          },
+          "pages": {
+            "kind": "keys",
+            "columns": 3,
+            "keys": [
+              {
+                "choice": "dial"
+              },
+              {
+                "choice": "lab"
+              },
+              {
+                "choice": "mix"
+              }
+            ]
+          }
+        },
+        "parts": {
+          "dial-main": {
+            "id": "dial-main",
+            "name": "Dial",
+            "children": [
+              {
+                "type": "xy",
+                "label": "Line",
+                "size": 2,
+                "rows": 2,
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 256,
+                    "axis": "x"
+                  },
+                  {
+                    "kind": "nrpn",
+                    "number": 257,
+                    "axis": "y"
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Cutoff",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 258
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Decay",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 259
+                  }
+                ]
+              }
+            ]
+          },
+          "mix-main": {
+            "id": "mix-main",
+            "name": "Mix",
+            "children": [
+              {
+                "group": "Levels",
+                "columns": 6,
+                "children": [
+                  {
+                    "type": "fader",
+                    "label": "1",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 264
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "2",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 265
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "3",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 266
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "4",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 267
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "5",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 268
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "6",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 269
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "look": {
+          "face": "#17181c",
+          "key": "#22242a",
+          "ink": "#e8e9ee",
+          "line": "#3a3d44"
+        }
+      },
+      "problems": ["area main: no part lab-main"]
+    },
+    {
+      "kind": "problems",
+      "name": "a plain part missing",
+      "face": {
+        "choices": [
+          {
+            "id": "play",
+            "label": "Play"
+          }
+        ],
+        "chosen": "play",
+        "columns": ["auto", 1],
+        "areas": ["keys screen", "keys main", "keys main"],
+        "cells": {
+          "keys": {
+            "kind": "keys",
+            "columns": 1,
+            "keys": [
+              {
+                "label": "Shift"
+              },
+              {
+                "label": "Play",
+                "legend": "Stop"
+              }
+            ]
+          },
+          "screen": {
+            "kind": "screen"
+          },
+          "main": {
+            "kind": "part",
+            "part": "perform"
+          }
+        },
+        "parts": {
+          "play-main": {
+            "id": "play-main",
+            "name": "Play",
+            "children": [
+              {
+                "type": "knob",
+                "label": "Tempo",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 1
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Swing",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 2
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "look": {
+          "face": "#17181c",
+          "key": "#22242a",
+          "ink": "#e8e9ee",
+          "line": "#3a3d44"
+        }
+      },
+      "problems": ["area main: no part perform"]
+    },
+    {
+      "kind": "problems",
+      "name": "a key for no choice",
+      "face": {
+        "choices": [
+          {
+            "id": "dial",
+            "label": "Dial",
+            "tint": "#ff735f"
+          },
+          {
+            "id": "lab",
+            "label": "Lab",
+            "tint": "#00c55b"
+          },
+          {
+            "id": "mix",
+            "label": "Mix",
+            "tint": "#0eafff"
+          }
+        ],
+        "chosen": "dial",
+        "columns": [1, 1, 1],
+        "areas": ["screen screen screen", "main main main", "main main main", "main main main", "pages pages pages"],
+        "cells": {
+          "screen": {
+            "kind": "screen"
+          },
+          "main": {
+            "kind": "part",
+            "part": "{choice}-main"
+          },
+          "pages": {
+            "kind": "keys",
+            "columns": 4,
+            "keys": [
+              {
+                "choice": "dial"
+              },
+              {
+                "choice": "lab"
+              },
+              {
+                "choice": "mix"
+              },
+              {
+                "choice": "call"
+              }
+            ]
+          }
+        },
+        "parts": {
+          "dial-main": {
+            "id": "dial-main",
+            "name": "Dial",
+            "children": [
+              {
+                "type": "xy",
+                "label": "Line",
+                "size": 2,
+                "rows": 2,
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 256,
+                    "axis": "x"
+                  },
+                  {
+                    "kind": "nrpn",
+                    "number": 257,
+                    "axis": "y"
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Cutoff",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 258
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Decay",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 259
+                  }
+                ]
+              }
+            ]
+          },
+          "lab-main": {
+            "id": "lab-main",
+            "name": "Lab",
+            "columns": 4,
+            "children": [
+              {
+                "type": "knob",
+                "label": "Wheel 1",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 260
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 2",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 261
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 3",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 262
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 4",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 263
+                  }
+                ]
+              },
+              {
+                "type": "pads",
+                "label": "Kit",
+                "size": 4
+              }
+            ]
+          },
+          "mix-main": {
+            "id": "mix-main",
+            "name": "Mix",
+            "children": [
+              {
+                "group": "Levels",
+                "columns": 6,
+                "children": [
+                  {
+                    "type": "fader",
+                    "label": "1",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 264
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "2",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 265
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "3",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 266
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "4",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 267
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "5",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 268
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "6",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 269
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "look": {
+          "face": "#17181c",
+          "key": "#22242a",
+          "ink": "#e8e9ee",
+          "line": "#3a3d44"
+        }
+      },
+      "problems": ["area pages: no choice call"]
+    },
+    {
+      "kind": "problems",
+      "name": "an area not a rectangle",
+      "face": {
+        "choices": [
+          {
+            "id": "dial",
+            "label": "Dial",
+            "tint": "#ff735f"
+          },
+          {
+            "id": "lab",
+            "label": "Lab",
+            "tint": "#00c55b"
+          },
+          {
+            "id": "mix",
+            "label": "Mix",
+            "tint": "#0eafff"
+          }
+        ],
+        "chosen": "dial",
+        "columns": [1, 1, 1],
+        "areas": ["screen screen main", "main main main", "main main main", "main main main", "pages pages pages"],
+        "cells": {
+          "screen": {
+            "kind": "screen"
+          },
+          "main": {
+            "kind": "part",
+            "part": "{choice}-main"
+          },
+          "pages": {
+            "kind": "keys",
+            "columns": 3,
+            "keys": [
+              {
+                "choice": "dial"
+              },
+              {
+                "choice": "lab"
+              },
+              {
+                "choice": "mix"
+              }
+            ]
+          }
+        },
+        "parts": {
+          "dial-main": {
+            "id": "dial-main",
+            "name": "Dial",
+            "children": [
+              {
+                "type": "xy",
+                "label": "Line",
+                "size": 2,
+                "rows": 2,
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 256,
+                    "axis": "x"
+                  },
+                  {
+                    "kind": "nrpn",
+                    "number": 257,
+                    "axis": "y"
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Cutoff",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 258
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Decay",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 259
+                  }
+                ]
+              }
+            ]
+          },
+          "lab-main": {
+            "id": "lab-main",
+            "name": "Lab",
+            "columns": 4,
+            "children": [
+              {
+                "type": "knob",
+                "label": "Wheel 1",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 260
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 2",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 261
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 3",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 262
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Wheel 4",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 263
+                  }
+                ]
+              },
+              {
+                "type": "pads",
+                "label": "Kit",
+                "size": 4
+              }
+            ]
+          },
+          "mix-main": {
+            "id": "mix-main",
+            "name": "Mix",
+            "children": [
+              {
+                "group": "Levels",
+                "columns": 6,
+                "children": [
+                  {
+                    "type": "fader",
+                    "label": "1",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 264
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "2",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 265
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "3",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 266
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "4",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 267
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "5",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 268
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "6",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 269
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "look": {
+          "face": "#17181c",
+          "key": "#22242a",
+          "ink": "#e8e9ee",
+          "line": "#3a3d44"
+        }
+      },
+      "problems": ["area main is not a rectangle"]
+    },
+    {
+      "kind": "problems",
+      "name": "everything at once",
+      "face": {
+        "choices": [
+          {
+            "id": "dial",
+            "label": "Dial",
+            "tint": "#ff735f"
+          },
+          {
+            "id": "lab",
+            "label": "Lab",
+            "tint": "#00c55b"
+          },
+          {
+            "id": "mix",
+            "label": "Mix",
+            "tint": "#0eafff"
+          }
+        ],
+        "chosen": "x",
+        "columns": [1, 1, 1],
+        "areas": ["screen hint", "main main", "pages main"],
+        "cells": {
+          "screen": {
+            "kind": "screen"
+          },
+          "main": {
+            "kind": "part",
+            "part": "{choice}-main"
+          },
+          "pages": {
+            "kind": "keys",
+            "columns": 3,
+            "keys": [
+              {
+                "choice": "dial"
+              },
+              {
+                "choice": "lab"
+              },
+              {
+                "choice": "mix"
+              }
+            ]
+          }
+        },
+        "parts": {
+          "dial-main": {
+            "id": "dial-main",
+            "name": "Dial",
+            "children": [
+              {
+                "type": "xy",
+                "label": "Line",
+                "size": 2,
+                "rows": 2,
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 256,
+                    "axis": "x"
+                  },
+                  {
+                    "kind": "nrpn",
+                    "number": 257,
+                    "axis": "y"
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Cutoff",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 258
+                  }
+                ]
+              },
+              {
+                "type": "knob",
+                "label": "Decay",
+                "bind": [
+                  {
+                    "kind": "nrpn",
+                    "number": 259
+                  }
+                ]
+              }
+            ]
+          },
+          "mix-main": {
+            "id": "mix-main",
+            "name": "Mix",
+            "children": [
+              {
+                "group": "Levels",
+                "columns": 6,
+                "children": [
+                  {
+                    "type": "fader",
+                    "label": "1",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 264
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "2",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 265
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "3",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 266
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "4",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 267
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "5",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 268
+                      }
+                    ]
+                  },
+                  {
+                    "type": "fader",
+                    "label": "6",
+                    "rows": 2,
+                    "bind": [
+                      {
+                        "kind": "nrpn",
+                        "number": 269
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "look": {
+          "face": "#17181c",
+          "key": "#22242a",
+          "ink": "#e8e9ee",
+          "line": "#3a3d44"
+        }
+      },
+      "problems": ["each row has 3 areas", "area hint is not described", "the choice made first, x, is not a choice", "area main: no part lab-main", "area main is not a rectangle"]
+    },
+    {
+      "kind": "layout",
+      "face": "fifth",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1280,
+        "h": 720
+      },
+      "gap": 8,
+      "auto": {},
+      "areas": [
+        {
+          "name": "screen",
+          "x": 0,
+          "y": 0,
+          "w": 763,
+          "h": 96
+        },
+        {
+          "name": "transport",
+          "x": 771,
+          "y": 0,
+          "w": 509,
+          "h": 96
+        },
+        {
+          "name": "pages",
+          "x": 0,
+          "y": 104,
+          "w": 1280,
+          "h": 96
+        },
+        {
+          "name": "main",
+          "x": 0,
+          "y": 208,
+          "w": 1280,
+          "h": 512
+        }
+      ]
+    },
+    {
+      "kind": "layout",
+      "face": "fifth",
+      "box": {
+        "x": 0,
+        "y": 64,
+        "w": 1280,
+        "h": 656
+      },
+      "gap": 8,
+      "auto": {},
+      "areas": [
+        {
+          "name": "screen",
+          "x": 0,
+          "y": 64,
+          "w": 763,
+          "h": 86
+        },
+        {
+          "name": "transport",
+          "x": 771,
+          "y": 64,
+          "w": 509,
+          "h": 86
+        },
+        {
+          "name": "pages",
+          "x": 0,
+          "y": 158,
+          "w": 1280,
+          "h": 86
+        },
+        {
+          "name": "main",
+          "x": 0,
+          "y": 252,
+          "w": 1280,
+          "h": 462
+        }
+      ]
+    },
+    {
+      "kind": "layout",
+      "face": "phone",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240
+      },
+      "gap": 4,
+      "auto": {},
+      "areas": [
+        {
+          "name": "screen",
+          "x": 0,
+          "y": 0,
+          "w": 320,
+          "h": 44
+        },
+        {
+          "name": "main",
+          "x": 0,
+          "y": 48,
+          "w": 320,
+          "h": 140
+        },
+        {
+          "name": "pages",
+          "x": 0,
+          "y": 192,
+          "w": 320,
+          "h": 44
+        }
+      ]
+    },
+    {
+      "kind": "layout",
+      "face": "phone",
+      "box": {
+        "x": 2,
+        "y": 2,
+        "w": 317,
+        "h": 236
+      },
+      "gap": 3,
+      "auto": {},
+      "areas": [
+        {
+          "name": "screen",
+          "x": 2,
+          "y": 2,
+          "w": 317,
+          "h": 44
+        },
+        {
+          "name": "main",
+          "x": 2,
+          "y": 49,
+          "w": 317,
+          "h": 138
+        },
+        {
+          "name": "pages",
+          "x": 2,
+          "y": 190,
+          "w": 317,
+          "h": 44
+        }
+      ]
+    },
+    {
+      "kind": "layout",
+      "face": "tiny",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 128
+      },
+      "gap": 2,
+      "auto": {
+        "keys": 40
+      },
+      "areas": [
+        {
+          "name": "keys",
+          "x": 0,
+          "y": 0,
+          "w": 40,
+          "h": 127
+        },
+        {
+          "name": "screen",
+          "x": 42,
+          "y": 0,
+          "w": 86,
+          "h": 41
+        },
+        {
+          "name": "main",
+          "x": 42,
+          "y": 43,
+          "w": 86,
+          "h": 84
+        }
+      ]
+    },
+    {
+      "kind": "layout",
+      "face": "tiny",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 128
+      },
+      "gap": 2,
+      "auto": {},
+      "areas": [
+        {
+          "name": "keys",
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 127
+        },
+        {
+          "name": "screen",
+          "x": 2,
+          "y": 0,
+          "w": 126,
+          "h": 41
+        },
+        {
+          "name": "main",
+          "x": 2,
+          "y": 43,
+          "w": 126,
+          "h": 84
+        }
+      ]
+    },
+    {
+      "kind": "layout",
+      "face": "widths",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 500,
+        "h": 200
+      },
+      "gap": 10,
+      "auto": {
+        "a": 50,
+        "b": 999,
+        "c": 30,
+        "d": 999,
+        "e": 999,
+        "f": 999
+      },
+      "areas": [
+        {
+          "name": "a",
+          "x": 0,
+          "y": 0,
+          "w": 50,
+          "h": 130
+        },
+        {
+          "name": "b",
+          "x": 60,
+          "y": 0,
+          "w": 400,
+          "h": 60
+        },
+        {
+          "name": "c",
+          "x": 470,
+          "y": 0,
+          "w": 30,
+          "h": 130
+        },
+        {
+          "name": "d",
+          "x": 60,
+          "y": 70,
+          "w": 260,
+          "h": 60
+        },
+        {
+          "name": "e",
+          "x": 330,
+          "y": 70,
+          "w": 130,
+          "h": 130
+        },
+        {
+          "name": "f",
+          "x": 0,
+          "y": 140,
+          "w": 320,
+          "h": 60
+        }
+      ]
+    },
+    {
+      "kind": "layout",
+      "face": "widths",
+      "box": {
+        "x": 10,
+        "y": 20,
+        "w": 100,
+        "h": 100
+      },
+      "gap": 10,
+      "auto": {
+        "a": 80,
+        "c": 80
+      },
+      "areas": [
+        {
+          "name": "a",
+          "x": 10,
+          "y": 20,
+          "w": 80,
+          "h": 62
+        },
+        {
+          "name": "b",
+          "x": 100,
+          "y": 20,
+          "w": 10,
+          "h": 26
+        },
+        {
+          "name": "c",
+          "x": 120,
+          "y": 20,
+          "w": 80,
+          "h": 62
+        },
+        {
+          "name": "d",
+          "x": 100,
+          "y": 56,
+          "w": 0,
+          "h": 26
+        },
+        {
+          "name": "e",
+          "x": 110,
+          "y": 56,
+          "w": 0,
+          "h": 62
+        },
+        {
+          "name": "f",
+          "x": 10,
+          "y": 92,
+          "w": 90,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "transport",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 7,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 173,
+          "h": 520
+        },
+        {
+          "x": 181,
+          "y": 0,
+          "w": 173,
+          "h": 520
+        },
+        {
+          "x": 362,
+          "y": 0,
+          "w": 354,
+          "h": 520
+        },
+        {
+          "x": 724,
+          "y": 0,
+          "w": 354,
+          "h": 520
+        },
+        {
+          "x": 1086,
+          "y": 0,
+          "w": 173,
+          "h": 520
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "play-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 8,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1264,
+          "h": 97
+        },
+        {
+          "x": 0,
+          "y": 105,
+          "w": 1264,
+          "h": 202
+        },
+        {
+          "x": 0,
+          "y": 315,
+          "w": 1264,
+          "h": 202
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "sound-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 8,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1264,
+          "h": 97
+        },
+        {
+          "x": 0,
+          "y": 105,
+          "w": 787,
+          "h": 412
+        },
+        {
+          "x": 795,
+          "y": 105,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 954,
+          "y": 105,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 1113,
+          "y": 105,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 795,
+          "y": 210,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 954,
+          "y": 210,
+          "w": 310,
+          "h": 97
+        },
+        {
+          "x": 795,
+          "y": 315,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 954,
+          "y": 315,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 1113,
+          "y": 315,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 795,
+          "y": 420,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 954,
+          "y": 420,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 1113,
+          "y": 420,
+          "w": 151,
+          "h": 97
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "tone-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 8,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1264,
+          "h": 97
+        },
+        {
+          "x": 0,
+          "y": 105,
+          "w": 469,
+          "h": 202
+        },
+        {
+          "x": 477,
+          "y": 105,
+          "w": 469,
+          "h": 202
+        },
+        {
+          "x": 954,
+          "y": 105,
+          "w": 151,
+          "h": 202
+        },
+        {
+          "x": 1113,
+          "y": 105,
+          "w": 151,
+          "h": 202
+        },
+        {
+          "x": 0,
+          "y": 315,
+          "w": 1264,
+          "h": 202
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "steps-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 8,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1264,
+          "h": 67
+        },
+        {
+          "x": 0,
+          "y": 75,
+          "w": 1264,
+          "h": 217
+        },
+        {
+          "x": 0,
+          "y": 300,
+          "w": 1264,
+          "h": 67
+        },
+        {
+          "x": 0,
+          "y": 375,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 159,
+          "y": 375,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 318,
+          "y": 375,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 477,
+          "y": 375,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 636,
+          "y": 375,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 795,
+          "y": 375,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 954,
+          "y": 375,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 1113,
+          "y": 375,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 0,
+          "y": 450,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 159,
+          "y": 450,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 318,
+          "y": 450,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 477,
+          "y": 450,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 636,
+          "y": 450,
+          "w": 151,
+          "h": 67
+        },
+        {
+          "x": 795,
+          "y": 450,
+          "w": 151,
+          "h": 67
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "euclid-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 8,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1264,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 88,
+          "w": 1264,
+          "h": 256
+        },
+        {
+          "x": 0,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "cells-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 8,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1264,
+          "h": 412
+        },
+        {
+          "x": 0,
+          "y": 420,
+          "w": 310,
+          "h": 97
+        },
+        {
+          "x": 318,
+          "y": 420,
+          "w": 310,
+          "h": 97
+        },
+        {
+          "x": 636,
+          "y": 420,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 795,
+          "y": 420,
+          "w": 151,
+          "h": 97
+        },
+        {
+          "x": 954,
+          "y": 420,
+          "w": 310,
+          "h": 97
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "mixer-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 8,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 159,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 318,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 477,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 636,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 795,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 954,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 1113,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 0,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "l6-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 8,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 159,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 318,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 477,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 636,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 795,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 954,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 1113,
+          "y": 88,
+          "w": 151,
+          "h": 256
+        },
+        {
+          "x": 0,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "fx-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 8,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 151,
+          "h": 202
+        },
+        {
+          "x": 159,
+          "y": 0,
+          "w": 151,
+          "h": 202
+        },
+        {
+          "x": 318,
+          "y": 0,
+          "w": 151,
+          "h": 202
+        },
+        {
+          "x": 477,
+          "y": 0,
+          "w": 151,
+          "h": 202
+        },
+        {
+          "x": 636,
+          "y": 0,
+          "w": 151,
+          "h": 202
+        },
+        {
+          "x": 795,
+          "y": 0,
+          "w": 151,
+          "h": 202
+        },
+        {
+          "x": 954,
+          "y": 0,
+          "w": 151,
+          "h": 202
+        },
+        {
+          "x": 1113,
+          "y": 0,
+          "w": 151,
+          "h": 202
+        },
+        {
+          "x": 0,
+          "y": 210,
+          "w": 1264,
+          "h": 307
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "keys-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 4,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 310,
+          "h": 344
+        },
+        {
+          "x": 318,
+          "y": 0,
+          "w": 310,
+          "h": 344
+        },
+        {
+          "x": 636,
+          "y": 0,
+          "w": 310,
+          "h": 344
+        },
+        {
+          "x": 954,
+          "y": 0,
+          "w": 310,
+          "h": 168
+        },
+        {
+          "x": 954,
+          "y": 176,
+          "w": 310,
+          "h": 168
+        },
+        {
+          "x": 0,
+          "y": 352,
+          "w": 310,
+          "h": 168
+        },
+        {
+          "x": 318,
+          "y": 352,
+          "w": 310,
+          "h": 168
+        },
+        {
+          "x": 636,
+          "y": 352,
+          "w": 628,
+          "h": 168
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "fifth",
+      "part": "routes-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1264,
+        "h": 520
+      },
+      "gap": 8,
+      "columns": 8,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 0,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 88,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 88,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 88,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 88,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 88,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 88,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 88,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 88,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 176,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 176,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 176,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 176,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 176,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 176,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 176,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 176,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 264,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 264,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 264,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 264,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 264,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 264,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 264,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 264,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 352,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 0,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 159,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 318,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 477,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 636,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 795,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 954,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        },
+        {
+          "x": 1113,
+          "y": 440,
+          "w": 151,
+          "h": 80
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "phone",
+      "part": "dial-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 160
+      },
+      "gap": 4,
+      "columns": 4,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 158,
+          "h": 160
+        },
+        {
+          "x": 162,
+          "y": 0,
+          "w": 77,
+          "h": 78
+        },
+        {
+          "x": 243,
+          "y": 0,
+          "w": 77,
+          "h": 78
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "phone",
+      "part": "lab-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 160
+      },
+      "gap": 4,
+      "columns": 4,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 77,
+          "h": 78
+        },
+        {
+          "x": 81,
+          "y": 0,
+          "w": 77,
+          "h": 78
+        },
+        {
+          "x": 162,
+          "y": 0,
+          "w": 77,
+          "h": 78
+        },
+        {
+          "x": 243,
+          "y": 0,
+          "w": 77,
+          "h": 78
+        },
+        {
+          "x": 0,
+          "y": 82,
+          "w": 320,
+          "h": 78
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "phone",
+      "part": "mix-main",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 160
+      },
+      "gap": 4,
+      "columns": 6,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 50,
+          "h": 160
+        },
+        {
+          "x": 54,
+          "y": 0,
+          "w": 50,
+          "h": 160
+        },
+        {
+          "x": 108,
+          "y": 0,
+          "w": 50,
+          "h": 160
+        },
+        {
+          "x": 162,
+          "y": 0,
+          "w": 50,
+          "h": 160
+        },
+        {
+          "x": 216,
+          "y": 0,
+          "w": 50,
+          "h": 160
+        },
+        {
+          "x": 270,
+          "y": 0,
+          "w": 50,
+          "h": 160
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "face": "tiny",
+      "part": "play-main",
+      "box": {
+        "x": 44,
+        "y": 44,
+        "w": 84,
+        "h": 84
+      },
+      "gap": 2,
+      "columns": 2,
+      "controls": [
+        {
+          "x": 44,
+          "y": 44,
+          "w": 41,
+          "h": 84
+        },
+        {
+          "x": 87,
+          "y": 44,
+          "w": 41,
+          "h": 84
+        }
+      ]
+    }
+  ]
+}

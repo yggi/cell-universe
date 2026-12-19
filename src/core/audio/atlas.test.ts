@@ -50,6 +50,9 @@ describe('a recording’s place on the atlas (decision 103)', () => {
     expect(a.s).toBeGreaterThan(colourOf({ pitchHz: 440, slopeDb: -3 }, 0.6).s);
     expect(colourOf({ slopeDb: -6 }, 0.1).h).toBe(25);
     expect(colourOf({ pitchHz: 440, slopeDb: -6 }, 0.3).h).toBe(25);
+    expect(a.h).toBe(270);
+    expect(a.css).toMatch(/^oklch\(0\.720 0\.\d+ 270\.0\)$/);
+    expect(colourOf({ slopeDb: -6 }, 0.1).css).toMatch(/^hsl\(25\.0 /);
   });
 
   it('weighs its outline by its loudness, silence weightless', () => {

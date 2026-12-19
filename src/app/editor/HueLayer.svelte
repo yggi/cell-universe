@@ -6,7 +6,7 @@
   import type { Geometry } from '@yggi/cell-ui/web';
   import { pixelOf, valueAtPixel } from '@yggi/cell-ui/dsp';
   import { untrack } from 'svelte';
-  import { HueJob } from '../../core';
+  import { HueJob, hueColour } from '../../core';
 
   let { g, mono, rate }: { g: Geometry; mono: Float32Array; rate: number } = $props();
   let canvas = $state<HTMLCanvasElement>();
@@ -39,7 +39,7 @@
         const x0 = (drawn / cols) * box.w * dpr;
         const y0 = yOf(k.hi);
         const y1 = yOf(k.lo);
-        ctx.fillStyle = `hsl(${k.hue.toFixed(0)} ${Math.round(k.sat * 90)}% 50%)`;
+        ctx.fillStyle = hueColour(k.hue, k.sat * 0.9);
         ctx.fillRect(x0, Math.min(y0, y1) - dpr, Math.ceil(COLUMN * dpr), Math.abs(y1 - y0) + 2 * dpr);
       }
     };

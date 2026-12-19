@@ -65,8 +65,10 @@ export const partsOf = (face: DeviceFace, choice: string): string[] =>
   Object.values(face.cells).flatMap((c) => (c.kind === 'part' && c.part.includes('{choice}') ? [partFor(c.part, choice)] : []));
 
 /**
- * What is wrong with a face, in words: an area named in the rows but not described, a part named but not given, a
- * choice key for no choice, rows of unequal width. Empty when it stands.
+ * What is wrong with a face, in words, in the order and the words of the hub's face contract (music-commons
+ * contracts/face, version 1): rows of unequal width, an area named in the rows but not described, a first choice that
+ * isn't one, a part named but not given, a choice key for no choice, an area that isn't a rectangle. Empty when it
+ * stands.
  */
 export function faceProblems(face: DeviceFace): string[] {
   const problems: string[] = [];
@@ -79,6 +81,13 @@ export function faceProblems(face: DeviceFace): string[] {
     if (cell.kind === 'part')
       for (const id of cell.part.includes('{choice}') ? ids : ['']) if (!face.parts[partFor(cell.part, id)]) problems.push(`area ${name}: no part ${partFor(cell.part, id)}`);
     if (cell.kind === 'keys') for (const k of cell.keys) if (isChoiceKey(k) && !ids.has(k.choice)) problems.push(`area ${name}: no choice ${k.choice}`);
+  }
+  for (const name of Object.keys(face.cells)) {
+    const at = rows.flatMap((r, i) => r.flatMap((n, k) => (n === name ? [[i, k] as const] : [])));
+    if (!at.length) continue;
+    const [r0, r1] = [Math.min(...at.map((a) => a[0])), Math.max(...at.map((a) => a[0]))];
+    const [c0, c1] = [Math.min(...at.map((a) => a[1])), Math.max(...at.map((a) => a[1]))];
+    if (at.length !== (r1 - r0 + 1) * (c1 - c0 + 1)) problems.push(`area ${name} is not a rectangle`);
   }
   return problems;
 }
