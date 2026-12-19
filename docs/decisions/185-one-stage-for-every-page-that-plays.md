@@ -1,6 +1,6 @@
 # 185 · One stage for every page that plays
 
-**Date:** 2026-12-19 · **Status:** accepted, step 1 built (the owner, 2026-12-19: "a shared core and overhaul of score, instrument and processor pages … one perform-engine and ui for all purposes. everything sits at its place"; on the proposal: "we keep 'part' (if there are multiple), chained shells as recommended, open issue for doing it cells. go ahead") · Builds on [069](069-a-score-performed-part-by-part.md), [160](160-an-instrument-is-played-on-one-widget-its-audition-a-duet.md), [180](180-audio-played-live-through-a-processor-of-cells.md), [183](183-one-event-processor-contract-chains-of-three.md) and [184](184-parts-chains-and-the-mix.md)
+**Date:** 2026-12-19 · **Status:** accepted, steps 1 and 2 built (the owner, 2026-12-19: "a shared core and overhaul of score, instrument and processor pages … one perform-engine and ui for all purposes. everything sits at its place"; on the proposal: "we keep 'part' (if there are multiple), chained shells as recommended, open issue for doing it cells. go ahead") · Builds on [069](069-a-score-performed-part-by-part.md), [160](160-an-instrument-is-played-on-one-widget-its-audition-a-duet.md), [180](180-audio-played-live-through-a-processor-of-cells.md), [183](183-one-event-processor-contract-chains-of-three.md) and [184](184-parts-chains-and-the-mix.md)
 
 ## Context
 
@@ -20,9 +20,14 @@ Decision 184 keeps what plays sound as one model, a play: parts, each filled by 
 - An instrument of cells' knobs, a performance's voices' knobs and a device voice's choices, and a processor of audio's controls are drawn by the same card; their learn, sweep and take-off buttons beside each.
 - The end-to-end runs turn a knob by its keys (a cell-ui knob is no range input): `tools/seed/e2e.mjs`, `tools/through/e2e.mjs`.
 
+## Step 2, as built
+
+- One transport (`src/app/stage/Transport.svelte`): Play and Stop, **Pause** (stopped where it is, Play going on from there, decision 143's start), the take, Loop, the tempo and the swing, the transposition beside them, and a **time bar**: where it plays, read each frame from the one playback, where Play starts it while it rests, moved to seek. It replaces the performer's own row and its readhead.
+- The score's mini roll is touched where it is (cell-ui's `Expand live`): a tap moves where it plays, and plays from there at once where it plays; its badge opens it large, where Edit notes is the toggle it was.
+- A processor's page draws the same, its result being a score.
+
 ## The rest, in order
 
-2. A transport and a score strip shared (pause, the time bar, a tap seeking, the Edit toggle in the sheet).
 3. `rigOf(play)` in core and its runner: event parts, chains of 3 in any part, layers as layers, one cells piece as today; performances, the duet and keys by hand onto it, the event snapshots unmoved.
 4. The stage on scores and kept plays, in place of `Performer` and `PerformancePage`.
 5. A decision on five additions to format 8, each optional: a part's several inputs (a score part and a controller), an audio part (`audio:` a recording, an input or a part), a layer's level, a play's main chain, a play's outputs.

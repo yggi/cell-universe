@@ -1,8 +1,8 @@
 <script lang="ts">
   // A MIDI score: its notes drawn as cell-ui's roll in seconds as they play (decision 025), its readhead the one
   // playback's (decision 067), and performed in one place (decision 069): each part on its voices, moved, looped, kept.
-  // A key or a tapped note is heard on the first voice, moved as it is. Small on the page, large in a sheet on a tap,
-  // where its keys play and it zooms (decision 079).
+  // A key or a tapped note is heard on the first voice, moved as it is. Small on the page, a tap there moving where it
+  // plays (decision 185); large in a sheet from its badge, where its keys play, it zooms and its notes are edited (decision 079).
   import { Roll } from '@yggi/cell-ui/widgets';
   import { Expand } from '@yggi/cell-ui/ui';
   import { onDestroy } from 'svelte';
@@ -149,6 +149,9 @@
     void tempo;
     from = 0;
   });
+  let performer = $state<{ seek: (at: number) => void } | undefined>();
+  /** Where Play starts it, moved by a tap on the roll or the time bar: played from there at once where it plays. */
+  const seek = (at: number) => (performer ? performer.seek(at) : (from = Math.max(0, Math.min(at, duration))));
   let playhead = $state<number | undefined>();
   $effect(() => {
     if (!playing) return void (playhead = from > 0 ? from : undefined);
@@ -214,10 +217,11 @@
   <p class="warn">{file.problem}</p>
 {:else}
   {#if notes.length}
-    <Expand label="{title}, its notes">
+    <Expand label="{title}, its notes" live>
       {#snippet peek()}
+        <!-- a tap moves where it plays (decision 185): played from there at once where it plays; its badge opens it large -->
         <div class="peek">
-          <Roll {notes} {duration} {playhead} keys={false} look={pictures.look} {colour} label="The score's notes" />
+          <Roll {notes} {duration} {playhead} keys={false} look={pictures.look} {colour} label="The score's notes" onpick={(p) => seek(p.time)} />
         </div>
       {/snippet}
       {#snippet large()}
@@ -230,11 +234,7 @@
             bind:pitches={rows}
             onnote={(e) => (e.on ? press(e.note, e.velocity) : release(e.note))}
             onpick={(p) =>
-              editing
-                ? pickToEdit(p)
-                : p.note
-                  ? (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250))
-                  : (from = Math.max(0, Math.min(p.time, duration)))}
+              editing ? pickToEdit(p) : p.note ? (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250)) : seek(p.time)}
             look={pictures.look}
             {colour}
             label="The score's notes"
@@ -280,9 +280,9 @@
   {/if}
   {#if from > 0}<p class="soft from">
       Plays from {clockOf(from)}
-      <button type="button" class="ghost small" title="Play it from the top again" onclick={() => (from = 0)}>from the top</button>
+      <button type="button" class="ghost small" title="Play it from the top again" onclick={() => seek(0)}>from the top</button>
     </p>{/if}
-  <Performer {file} {key} {title} {page} {preset} {from} text={changed ? undefined : ownText} bind:performance={perf} bind:selected />
+  <Performer bind:this={performer} {file} {key} {title} {page} {preset} bind:from {duration} text={changed ? undefined : ownText} bind:performance={perf} bind:selected />
 {/if}
 
 <style>
