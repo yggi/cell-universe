@@ -13,6 +13,8 @@
     performanceOf,
     samePerformance,
     scorePartsOf,
+    stripOf,
+    withStrip,
     type ItemPage,
     type MidiFile,
     type Performance,
@@ -48,6 +50,7 @@
     tempoLive,
     turnLive,
     voicesLive,
+    mixLive,
     updatePerformance,
     suggestionsFor,
     voiceFor,
@@ -131,6 +134,13 @@
     if (to) set({ ...perf, voicings: [...perf.voicings, { part: part.id, to: to.id }] });
   }
   const removeVoice = (i: number) => set({ ...perf, voicings: perf.voicings.filter((_, j) => j !== i) });
+  // each part's strip in the mix (decision 184): its level and pan where this computer plays it, muted or soloed anywhere
+  const strip = (part: ScorePart) => stripOf(perf, part.id);
+  const setStrip = (part: ScorePart, change: Parameters<typeof withStrip>[2]) => set(withStrip(perf, part.id, change));
+  /** Whether a part is heard through this computer (cells or this browser): its level and pan apply; a device's mix is its own. */
+  const mixedHere = (part: ScorePart) => voicesOf(part).some(({ v }) => !!targetOf(v.to) && targetOf(v.to)!.kind !== 'midi');
+  const panWords = (x: number) => (Math.abs(x) < 0.025 ? 'middle' : `${Math.round(Math.abs(x) * 100)} % ${x < 0 ? 'left' : 'right'}`);
+  const soloed = $derived(!!perf.mix?.strips.some((x) => x.solo));
   const changeVoice = (
     i: number,
     change: Partial<{
@@ -411,8 +421,15 @@
     if (!was || now === was) return;
     if (now === liveTurn) return; // (turned live: heard already)
     if (!playback.playing(key)) return;
+    const snap = () => $state.snapshot(untrack(() => perf)) as Performance;
+    // (only its mix changed: its strips swapped in on its beat where it plays alone on cells' shell, decision 184)
+    const unmixed = (x: string) => JSON.stringify({ ...JSON.parse(x), mix: undefined });
+    if (unmixed(now) === unmixed(was)) {
+      const t = setTimeout(() => void mixLive(key, snap()).then((ok) => ok || void play()), 60);
+      return () => clearTimeout(t);
+    }
     // (its parts of cells put on other instruments of cells, or off, swapped in on its beat where it plays from its text, #272)
-    const t = setTimeout(() => void voicesLive(key, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || void play()), 200);
+    const t = setTimeout(() => void voicesLive(key, snap()).then((ok) => ok || void play()), 200);
     return () => clearTimeout(t);
   });
 
@@ -629,6 +646,29 @@
                 />{/if}
             {/if}
           </span>
+          <span class="ms">
+            <button
+              type="button"
+              class="ghost small"
+              aria-pressed={!!strip(p)?.mute}
+              aria-label="Mute {p.label}"
+              title="Mute: {p.label} not heard as it plays"
+              onclick={() => setStrip(p, { mute: !strip(p)?.mute })}
+            >
+              M
+            </button>
+            <button
+              type="button"
+              class="ghost small"
+              class:quiet={soloed && !strip(p)?.solo}
+              aria-pressed={!!strip(p)?.solo}
+              aria-label="Solo {p.label}"
+              title="Solo: only the soloed parts heard"
+              onclick={() => setStrip(p, { solo: !strip(p)?.solo })}
+            >
+              S
+            </button>
+          </span>
           <span class="ons">
             {#each mine as { v, i } (i)}
               <TargetPicker
@@ -647,6 +687,22 @@
           </span>
         </div>
         {#if isChosen && mine.length}
+          <div class="strip" role="group" aria-label="{p.label}’s strip">
+            {#if mixedHere(p)}
+              <label class="knob">
+                <span class="soft small">level</span>
+                <Slider min="0" max="1" step="0.01" value={strip(p)?.level ?? 1} aria-label="{p.label}: level" oninput={(x) => setStrip(p, { level: x })} />
+                <span class="num small">{Math.round((strip(p)?.level ?? 1) * 100)} %</span>
+              </label>
+              <label class="knob">
+                <span class="soft small">pan</span>
+                <Slider min="-1" max="1" step="0.05" value={strip(p)?.pan ?? 0} aria-label="{p.label}: pan" oninput={(x) => setStrip(p, { pan: x })} />
+                <span class="num small">{panWords(strip(p)?.pan ?? 0)}</span>
+              </label>
+            {:else}
+              <span class="soft small">Mixed on its device: its level and pan are the device’s own.</span>
+            {/if}
+          </div>
           <div class="voices">
             {#each mine as { v, i } (i)}
               <span class="voice">
@@ -926,7 +982,7 @@
   }
   .line {
     display: grid;
-    grid-template-columns: 1.4rem minmax(0, 1fr) auto minmax(9rem, auto);
+    grid-template-columns: 1.4rem minmax(0, 1fr) auto auto minmax(9rem, auto);
     align-items: center;
     gap: 0.5rem;
     padding: 0.3rem 0.5rem;
@@ -989,6 +1045,28 @@
   .level {
     display: block;
     width: 6rem;
+  }
+  .ms {
+    display: inline-flex;
+    gap: 0.15rem;
+  }
+  .ms button {
+    min-width: 1.6rem;
+    padding: 0.1rem 0.3rem;
+    font-weight: 600;
+  }
+  .ms button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--part) 30%, var(--raise));
+  }
+  .ms .quiet {
+    opacity: 0.5;
+  }
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    align-items: center;
+    padding: 0.2rem 0.6rem 0 2.3rem;
   }
   .level:empty {
     width: 0;

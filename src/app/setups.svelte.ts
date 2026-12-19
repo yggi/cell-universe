@@ -37,6 +37,7 @@ import {
   setupFrontmatter,
   slug,
   withKey,
+  mixYaml,
   writePage,
   type DevicePage,
   type Jack,
@@ -205,6 +206,19 @@ class Setups {
   patchChanged(page: SetupPage, change: PatchChange) {
     const { rule, say } = this.patchEdit(page, change);
     return editPage('Changing the setup…', page, rule, say);
+  }
+
+  /** A setup's main chain changed (decision 184): its processors of audio, in order, on everything this computer plays. */
+  mainChanged(page: SetupPage, main: readonly string[]) {
+    const strips = page.mix?.strips ?? [];
+    const mix = strips.length || main.length ? mixYaml({ strips, main }) : undefined;
+    const titles = main.map((n) => session.library?.pages.get(n)?.title ?? n);
+    return editPage(
+      'Changing the main chain…',
+      page,
+      (t) => withKey(t, 'mix', mix),
+      titles.length ? `${page.title}'s main chain: ${titles.join(', then ')}.` : `${page.title}'s main chain taken away.`,
+    );
   }
 
   /** What `patchChanged` does to a setup's page's text, and says: the person's change and an agent's share it. */

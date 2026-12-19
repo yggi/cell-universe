@@ -6,6 +6,7 @@
 import {
   accompanied,
   crossingsOf,
+  mixed,
   forVoice,
   freeName,
   freeTitle,
@@ -253,6 +254,8 @@ async function voicesOf(file: MidiFile, p: Performance) {
       await cellsVoice(cellsVoices, at, target, f, v, part);
       continue;
     }
+    // (muted in the mix, or another part soloed: a device's or this browser's voice is not sent its notes, decision 184)
+    if (v.muted) continue;
     const notes = timed(f, p.tempo, p.swing);
     const sent = target.voice ? forVoice(notes, target.voice) : target.channel ? notes.map((n) => ({ ...n, channel: target.channel! - 1 })) : notes;
     // (a voice of drums keeps its keys when what plays is transposed as it plays, decision 160)
@@ -275,11 +278,18 @@ async function voicesOf(file: MidiFile, p: Performance) {
   return { out, outOf, used, cellsVoices, controls };
 }
 
+/** A voice of cells' strip from its voicing's, as the mix has it heard (decision 184): muted, its level 0. */
+function stripFor(v: Voicing | undefined): { level?: number; pan?: number } {
+  const level = v?.muted ? 0 : v?.level;
+  return { ...(level !== undefined && level !== 1 ? { level } : {}), ...(v?.pan ? { pan: v.pan } : {}) };
+}
+
 /** The cells voices rendered by cells as one piece, at the performance's tempo; for `seconds`, or cells' own window. */
 function renderVoices(file: MidiFile, p: Performance, c: CellsVoicing, title: string, seconds?: number) {
   const micros = Math.round((file.tempos[0]?.micros ?? 500000) / p.tempo);
+  const voices = c.voices.map((v, i) => ({ ...v, ...stripFor(p.voicings[c.of[i]!]) }));
   // (a snapshot: a voice's knobs are the view's state, which a worker's message can't clone)
-  const performance = $state.snapshot({ ppq: file.ppq, micros, ...(file.meters[0] ? { meter: file.meters[0] } : {}), end: file.end, title, voices: c.voices });
+  const performance = $state.snapshot({ ppq: file.ppq, micros, ...(file.meters[0] ? { meter: file.meters[0] } : {}), end: file.end, title, voices });
   return performOf(performance, c.pages, seconds, c.sounds as Sounds);
 }
 
@@ -289,6 +299,7 @@ function livePerformance(file: MidiFile, p: Performance, c: CellsVoicing, title:
   const voices = c.voices.map((v, i) => {
     const { knobs, sweeps } = p.voicings[c.of[i]!] ?? {};
     return {
+      ...stripFor(p.voicings[c.of[i]!]),
       notes: v.notes,
       instrument: v.instrument,
       drums: v.drums,
@@ -328,6 +339,7 @@ function scoreText(
   if (p.transpose || p.voicings.some((v) => v.transpose)) return { why: 'it is transposed' };
   if (p.voicings.some((v) => v.sweeps && Object.keys(v.sweeps).length)) return { why: 'a knob plays a sweep' };
   if (p.voicings.some((v) => v.through)) return { why: 'a part goes through a processor' };
+  if (p.mix?.strips.length) return { why: 'its mix moves a part' };
   const given = new Map<string, number>();
   for (const [i, v] of p.voicings.entries()) {
     if (given.has(v.part)) return { why: 'a part has two voices' };
@@ -494,7 +506,7 @@ export async function turnLive(key: string, p: Performance, voicing: number, kno
       return true;
     }
   }
-  const text = now.rebuild(p)?.text;
+  const text = now.rebuild(mixed(p))?.text;
   if (text === undefined) return false;
   const l = await now.piece.load(text);
   if (l.ok) take.moves.push({ frame: l.frame, load: text, knob, value, voicing });
@@ -514,6 +526,21 @@ export async function voicesLive(key: string, p: Performance): Promise<boolean> 
 }
 
 /**
+ * A performance's mix changed while it plays live, alone on cells' shell (decision 184): the piece written anew with its
+ * strips and swapped in on its beat, nothing played again from the top; false where it can't be (a part laid from the
+ * score, on a device or this browser, or played from its own text), and it plays again as changed. Kept in the take.
+ */
+export async function mixLive(key: string, p: Performance): Promise<boolean> {
+  const now = live;
+  if (!now || now.key !== key || !now.alone || now.text) return false;
+  const text = now.rebuild(mixed(p))?.text;
+  if (text === undefined) return false;
+  const l = await now.piece.load(text);
+  if (l.ok) now.take.take.moves.push({ frame: l.frame, load: text });
+  return l.ok;
+}
+
+/**
  * A score changed while its performance plays live (a drum pattern's steps, decision 118): the piece written anew from it
  * and swapped in on its beat, as a knob a load moves; false where it can't be (a part on a device or this browser, laid
  * from the score as it was, or a new length), and it plays again as changed. The load is kept in the take.
@@ -521,7 +548,7 @@ export async function voicesLive(key: string, p: Performance): Promise<boolean> 
 export async function reloadLive(key: string, file: MidiFile, p: Performance): Promise<boolean> {
   const now = live;
   if (!now || now.key !== key || !now.alone || now.text) return false;
-  const q = { ...followed(file, p), tempo: now.tempo };
+  const q = mixed({ ...followed(file, p), tempo: now.tempo });
   const { out, cellsVoices } = await voicesOf(file, q);
   if (out.length || cellsVoices.problems.length || live !== now) return false;
   const r = livePiece(file, q, cellsVoices, now.title);
@@ -837,7 +864,8 @@ export async function perform(
   const others = await accompaniedOf(file, performed);
   if (others.file !== file) text = undefined;
   file = others.file;
-  performed = others.performance;
+  // its mix on its voices: each part's level, pan and whether it is heard (decision 184)
+  performed = mixed(others.performance);
   const p = followed(file, performed);
   const { out, outOf, used, cellsVoices, controls } = await voicesOf(file, p);
   // its own text where its parts allow (decision 154), its tempo set on it as it starts; else its notes
@@ -1051,10 +1079,11 @@ export async function perform(
 export async function renderPerformance(file: MidiFile, p: Performance, score: string, title: string): Promise<string | undefined> {
   let at: string | undefined;
   await session.task(`Rendering ${title}…`, async () => {
-    const { used, cellsVoices } = await voicesOf(file, { ...p, loop: false });
+    const q = mixed({ ...p, loop: false });
+    const { used, cellsVoices } = await voicesOf(file, q);
     if (!cellsVoices.voices.length) throw new Error('No voice of it is an instrument of cells: only those render.');
     const left = used.filter((t) => !t.cells).map((t) => `${t.group} ${t.label}`);
-    const r = await renderVoices(file, p, cellsVoices, title, lengthOf(file, p.tempo));
+    const r = await renderVoices(file, q, cellsVoices, title, lengthOf(file, p.tempo));
     const said = [...cellsVoices.problems, ...r.diagnostics];
     const got = await samplePages(
       { name: `${title}.wav`, bytes: r.wav },

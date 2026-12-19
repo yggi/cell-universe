@@ -11,6 +11,8 @@
   import { devices } from './app/devices.svelte';
   import { clocks } from './app/clock.svelte';
   import { chains } from './app/chains.svelte';
+  import { mainChain } from './app/main-chain.svelte';
+  import { setups } from './app/setups.svelte';
   import { patchbay } from './app/patch.svelte';
   // each device's state follows the wire from the start, whatever view is open (decision 074)
   import './app/states.svelte';
@@ -83,6 +85,12 @@
   $effect(() => {
     void [devices.midi, devices.found, patchbay.chosen, session.library];
     return untrack(() => chains.run(patchbay.chosen));
+  });
+  // the loaded setup's main chain on everything this computer plays (decision 184), again as the setup or its main chain change
+  const mainOf = $derived(JSON.stringify(setups.loadedPage()?.mix?.main ?? []));
+  $effect(() => {
+    const main = JSON.parse(mainOf) as string[];
+    return untrack(() => mainChain.run(main));
   });
   $effect(() => {
     void route.view;

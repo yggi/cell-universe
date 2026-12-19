@@ -32,8 +32,14 @@ export interface Voicing {
   readonly through?: string;
   /** Every event processor of its chain, in order, where it has more than one (decision 183); `through` is the first. */
   readonly events?: readonly string[];
-  /** Its chain's audio processors (decision 184), kept as written until a play plays them (#350 step 6). */
+  /** Its chain's audio processors (decision 184), kept as written until a play plays them. */
   readonly audio?: readonly string[];
+  /** Its strip's level as it plays, 0 to 1 (`mixed`, decision 184): set from the mix, never written. */
+  readonly level?: number;
+  /** Its strip's pan as it plays, -1 to 1 (`mixed`): set from the mix, never written. */
+  readonly pan?: number;
+  /** Silent as it plays, muted or another part soloed (`mixed`): set from the mix, never written. */
+  readonly muted?: boolean;
 }
 
 /** A knob's moves as a line on the piece's grid: `64n`, 64 steps to a whole note, each step's value a share from 0 to 1. */
@@ -62,7 +68,7 @@ export interface Performance {
   readonly loop: boolean;
   /** The setup it is performed with (decision 129), by its page: its controls, clock and patch; any setup where none. */
   readonly setup?: string;
-  /** Its mix (decision 184), kept as written until a play mixes (#350 step 6). */
+  /** Its mix (decision 184): a strip a part, applied as it plays (`mixed`). */
   readonly mix?: PlayMix;
   /** Its parts no voice can hold (live ones, another score's), kept as written until a play plays them (#350 step 5). */
   readonly others?: readonly PlayPart[];
@@ -129,6 +135,7 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>, chainPage
   if (meta.kind === 'play' || (meta.parameters === undefined && Array.isArray(meta.parts))) return playPerformance(meta, chainPage);
   const p = meta.parameters && typeof meta.parameters === 'object' && !Array.isArray(meta.parameters) ? (meta.parameters as Record<string, unknown>) : {};
   const voices = Array.isArray(p.voices) ? p.voices : [];
+  const mixed = mixOf(p.mix, linkedPage);
   const voicings: Voicing[] = [];
   for (const v of voices) {
     if (!v || typeof v !== 'object') continue;
@@ -156,6 +163,8 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>, chainPage
     swing: clamp(p.swing, 0.5, 0.75, 0.5),
     loop: p.loop === true,
     ...(typeof p.setup === 'string' && linkedPage(p.setup) ? { setup: linkedPage(p.setup)! } : {}),
+    // (this browser's last performance keeps its mix beside version 7's voices)
+    ...(mixed ? { mix: mixed } : {}),
   };
 }
 
@@ -232,6 +241,7 @@ export function performanceParameters(p: Performance): { [key: string]: YamlValu
       ...(v.chosen && Object.keys(v.chosen).length ? { chosen: { ...v.chosen } } : {}),
       ...(v.sweeps && Object.keys(v.sweeps).length ? { sweeps: sweepsYaml(v.sweeps) } : {}),
     })),
+    ...(p.mix && p.mix.strips.length ? { mix: mixYaml(p.mix) } : {}),
   };
 }
 

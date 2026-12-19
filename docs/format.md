@@ -301,10 +301,10 @@ A part with no `chain` is silent; two parts may share a source, each a strip.
 
 Where chains end, a map; a play's holds its parts' strips, a setup's its parts' strips and the main chain.
 
-| Key      | Value                                                                                                                                                                                                                                                            |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `strips` | optional: a list, each a map: `part` (a part's name), `level` (0 to 1, 1 as played), `pan` (-1 to 1, 0 the middle), `mute` and `solo` (true or false); a part with none as played; where a chain's audio stays in hardware, its strip says so and is not applied |
-| `main`   | a setup's: up to 3 links to processors of audio, in order, on everything this computer plays before its outputs                                                                                                                                                  |
+| Key      | Value                                                                                                                                                                                                                                                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `strips` | optional: a list, each a map: `part` (a part's name), `level` (0 to 1, 1 as played), `pan` (-1 to 1, 0 the middle), `mute` and `solo` (true or false); a part with none as played; where a chain's audio stays in hardware, its level and pan are not applied (the strip says so) and `mute` and `solo` hold back its notes |
+| `main`   | a setup's: up to 3 links to processors of audio, in order, on everything this computer plays before its outputs                                                                                                                                                                                                             |
 
 ### `play`
 
