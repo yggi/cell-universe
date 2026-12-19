@@ -499,6 +499,10 @@ try {
     await page.waitForTimeout(300);
     if (await bar.isVisible()) fail.push('the bar still shows a performance after Stop');
 
+    // its mix (decision 184): the bassline at half its level, the drums soloed, kept with it
+    await perform.getByRole('button', { name: 'Choose Channel 2' }).click();
+    await perform.getByRole('slider', { name: 'Channel 2: level' }).fill('0.5');
+    await perform.getByRole('button', { name: 'Solo Drums' }).click();
     // kept as a page of its own, performing its score as kept
     await perform.getByLabel('The performance’s title').or(perform.getByLabel("The performance's title")).fill('Band, live');
     await perform.getByRole('button', { name: 'Keep this performance' }).click();
@@ -511,6 +515,9 @@ try {
     await kept.getByRole('button', { name: 'Choose Channel 2' }).click();
     const keptBy = await kept.getByLabel('Channel 2 on this voice, transposed').evaluateAll((all) => all.map((s) => s.value));
     if (keptBy.join('|') !== '0|12') fail.push(`the bassline's voices kept transposed by ${JSON.stringify(keptBy)}`);
+    if ((await kept.getByRole('button', { name: 'Solo Drums' }).getAttribute('aria-pressed')) !== 'true') fail.push('the performance lost its drums soloed');
+    const level = await kept.getByRole('slider', { name: 'Channel 2: level' }).inputValue();
+    if (Number(level) !== 0.5) fail.push(`the bassline's level kept as ${level}, not 0.5`);
     await shot(page, '6c-kept');
     await kept.getByRole('button', { name: 'Loop' }).click();
   }

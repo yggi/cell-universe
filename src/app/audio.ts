@@ -232,10 +232,23 @@ export function output(): { readonly context: AudioContext; readonly node: Audio
   return { context, node: outputOf(context).node };
 }
 
+let speakers = true;
+/**
+ * The output heard straight, or not (decision 184): while a setup's main chain runs, the output is played into it and its
+ * last processor is what reaches the speakers, so the output itself is taken off them.
+ */
+export function straight(on: boolean): void {
+  if (on === speakers) return;
+  speakers = on;
+  if (!context || !out) return;
+  if (on) out.node.connect(context.destination);
+  else out.node.disconnect(context.destination);
+}
+
 function outputOf(c: AudioContext): { node: GainNode; tap: Tap } {
   if (out) return out;
   const node = c.createGain();
-  node.connect(c.destination);
+  if (speakers) node.connect(c.destination);
   return (out = { node, tap: analyserTap(node, 1) });
 }
 

@@ -241,3 +241,38 @@ describe('a performance’s cells voices as one piece (decision 105)', () => {
     expect(performancePiece({ ppq: 96, micros: 500000, end: 0, title: 'x', voices: [] })).toHaveProperty('problem');
   });
 });
+
+describe('a voice’s strip in the piece (decision 184, #350 step 6)', () => {
+  const rms = (x: Float32Array) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
+  const heard = (text: string) => {
+    const r = compiled(text);
+    return pieceAudio(r, codeShifts(r), { seconds: 2 }).mix;
+  };
+  const bass = voiceOf('bassline-root-fifth', 'seed_saw_bass');
+  const beat = voiceOf('drums-breakbeat', kit.id);
+
+  it('leaves a piece as it was where every strip is as played', () => {
+    expect(piece([{ ...bass, level: 1, pan: 0 }, beat])).toBe(piece([bass, beat]));
+  });
+
+  it('scales a voice’s lines in the mix by its level, the others kept', () => {
+    const full = piece([bass, beat]);
+    const half = piece([{ ...bass, level: 0.5 }, beat]);
+    const mixOf = (t: string) => t.split('\n').find((l) => l.startsWith('&out '))!;
+    expect(mixOf(full)).toMatch(/&v1Voice \* \.25/);
+    expect(mixOf(half)).toMatch(/&v1Voice \* 0\.125/);
+    expect(mixOf(half).replace(/&v1Voice \* [\d.]+/, '')).toBe(mixOf(full).replace(/&v1Voice \* [\d.]+/, ''));
+    const a = rms(heard(piece([bass]))[0]!);
+    const b = rms(heard(piece([{ ...bass, level: 0.5 }]))[0]!);
+    expect(b / a).toBeCloseTo(0.5, 1);
+    expect(rms(heard(piece([{ ...bass, level: 0 }]))[0]!)).toBe(0);
+  });
+
+  it('pans a voice’s lines, a drum voice’s too', () => {
+    const left = heard(piece([{ ...bass, pan: -1 }]));
+    expect(rms(left[1]!)).toBeLessThan(rms(left[0]!) * 0.05);
+    const text = piece([bass, { ...beat, pan: 1 }]);
+    expect(text).toMatch(/^&v2 pan=1 step=/m);
+    expect(text).not.toMatch(/^&v1 pan=/m);
+  });
+});

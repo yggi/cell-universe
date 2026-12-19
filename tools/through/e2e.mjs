@@ -2,11 +2,12 @@
 // Chromium and takes about 30 s. The seed added, its tape echo's page opened, Chromium's fake microphone (a beep each
 // second) played live through it on cells' shell: its input's meter and its output's move, the output going on between
 // the beeps as the tape repeats them, none of its input's frames late; its time moved as it plays with no new start;
-// Stop letting the input go. SHOTS=<dir> keeps pictures.
+// Stop letting the input go; then a setup's main chain of it (decision 184) written and run. SHOTS=<dir> keeps pictures.
 //   node tools/through/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { keepNow } from '../setups/keep-now.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -87,6 +88,27 @@ try {
   await page.waitForTimeout(300);
   if (await out.count()) fail.push('its meters stay after Stop');
   if (!(await through.getByRole('button', { name: 'Play live through it' }).isVisible())) fail.push('no Play after Stop');
+
+  step('a setup’s main chain (decision 184): the tape echo on everything this computer plays, written on the page, run with the app');
+  await keepNow(page, port, 'Echoed');
+  await page.evaluate(() => (location.hash = '#/setups/setups/echoed/~routes/patch'));
+  const main = page.getByRole('list', { name: 'The main chain' });
+  await main.waitFor({ timeout: 10000 });
+  await page.getByLabel('Add a processor of audio to the main chain').selectOption({ label: 'Tape echo' });
+  await main.getByRole('listitem').filter({ hasText: 'Tape echo' }).waitFor({ timeout: 10000 });
+  const before = await page.evaluate(() => window.__live);
+  await page.getByRole('button', { name: 'Run the app on it' }).last().click();
+  await page
+    .getByText('Everything this computer plays goes through it')
+    .waitFor({ timeout: 20000 })
+    .catch(async () => fail.push(`the main chain did not start: ${await page.locator('.warn').allTextContents()}`));
+  if (!((await page.evaluate(() => window.__live)) > before)) fail.push('the main chain started no piece on cells’ shell');
+  await shot(page, 'main-chain');
+  await main.getByRole('button', { name: 'Take Tape echo out of the main chain' }).click();
+  await page
+    .getByText('goes straight to its outputs')
+    .waitFor({ timeout: 10000 })
+    .catch(() => fail.push('the main chain stays after it is taken away'));
 } catch (e) {
   fail.push(String(e));
 } finally {

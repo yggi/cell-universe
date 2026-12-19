@@ -75,6 +75,10 @@ export interface CellsVoice {
   readonly members?: readonly string[];
   /** Of an instrument of several heads, the one a pitched voice takes, renamed its line's (`&v5Voice=riser`, cells' decision 075). */
   readonly head?: string;
+  /** Its strip's level, 0 to 1 (decision 184): its lines' gain in the mix times it; 1 where left out. */
+  readonly level?: number;
+  /** Its strip's pan, -1 left to 1 right (decision 184): on its lines, after its instrument's own; the middle where left out. */
+  readonly pan?: number;
 }
 
 export interface CellsPerformance {
@@ -171,7 +175,49 @@ export function performancePiece(p: CellsPerformance): { readonly text: string; 
       .filter(Boolean)
       .join('\n');
   }
-  return { text: lines.join('\n'), lap };
+  return { text: mixedLines(lines, p.voices).join('\n'), lap };
+}
+
+const MIX_LINE = /^&out map=sample \[(.*)\]$/;
+const ENTRY = /^&(\w+)( \* &(v\d+)Voice)? \* ([\d.]+)$/;
+const round = (v: number) => String(Math.round(v * 1000) / 1000);
+
+/**
+ * The piece's lines with each voice's strip on them (decision 184): its lines' gains in the sound card's mix times its
+ * level, and `pan=` on each line it plays (cells' line pan, after the voice's own: 0 left, .5 the middle, 1 right). A
+ * pitched line is the voice its `&vNVoice` factor names; a drum line the voice of its name, else the one voice of drums.
+ */
+function mixedLines(lines: readonly string[], voices: readonly CellsVoice[]): string[] {
+  if (!voices.some((v) => (v.level ?? 1) !== 1 || v.pan)) return [...lines];
+  const drums = voices.flatMap((v, i) => (v.drums ? [i] : []));
+  const at = lines.findIndex((l) => MIX_LINE.test(l));
+  if (at < 0) return [...lines];
+  const panned = new Map<string, number>();
+  const entries = MIX_LINE.exec(lines[at]!)![1]!
+    .split(', ')
+    .map((e) => {
+      const m = ENTRY.exec(e);
+      if (!m) return e;
+      const [, line, , voice, gain] = m;
+      const named = voice
+        ? Number(voice.slice(1)) - 1
+        : /^v\d+$/.test(line!) && voices[Number(line!.slice(1)) - 1]?.drums
+          ? Number(line!.slice(1)) - 1
+          : drums.length === 1
+            ? drums[0]!
+            : -1;
+      const v = voices[named];
+      if (!v) return e;
+      if (v.pan) panned.set(line!, v.pan);
+      const level = v.level ?? 1;
+      return level === 1 ? e : e.replace(/ \* [\d.]+$/, ` * ${round(Number(gain) * Math.max(0, Math.min(1, level)))}`);
+    });
+  return lines.map((l, i) => {
+    if (i === at) return `&out map=sample [${entries.join(', ')}]`;
+    const name = /^&(\w+) step=/.exec(l)?.[1];
+    const pan = name !== undefined ? panned.get(name) : undefined;
+    return pan === undefined ? l : l.replace(/^&\w+ /, (h) => `${h}pan=${round((Math.max(-1, Math.min(1, pan)) + 1) / 2)} `);
+  });
 }
 
 /**
