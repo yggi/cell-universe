@@ -8,6 +8,7 @@
   import { everyPage } from '../remotes.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
+  import { runSetup } from '../run-setup';
 
   let { page }: { page: SetupPage } = $props();
 
@@ -61,7 +62,7 @@
   {:else if loaded}
     Starting…
   {:else}
-    Runs while the app runs on this setup. <button type="button" class="ghost small" onclick={() => setups.runOn(page)}>Run the app on it</button>
+    Runs while the app runs on this setup. <button type="button" class="ghost small" onclick={() => runSetup(page)}>Run the app on it</button>
   {/if}
 </p>
 {#if loaded && mainChain.problem}<p class="warn small">{mainChain.problem}</p>{/if}

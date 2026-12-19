@@ -1,8 +1,3 @@
-<script lang="ts" module>
-  /** Where each voice's knobs were left this visit, by its target's id and the knob's name: back as the page comes back. */
-  const turned = $state<Record<string, Record<string, number | string>>>({});
-</script>
-
 <script lang="ts">
   // A device's voice's knobs beside its keys (decisions 117 and 181): each a slider from 0 to 1, a choice (a patch, an
   // oscillator's type) a list, sent as turned on the voice's channel as the person's, asked first where the allowance
@@ -12,6 +7,7 @@
   import { knobMessages, restingChoice, waitFor, type DeviceKnob } from '../../core/perform/device-knobs';
   import { Slider } from '@yggi/cell-ui/ui';
   import type { AuditionTarget } from '../targets.svelte';
+  import { turned } from './voice-turned.svelte';
 
   let { target }: { target: AuditionTarget } = $props();
 

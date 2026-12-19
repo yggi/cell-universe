@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditionPlay, keysPart, withLivePart } from './kept-audition';
+import { auditionPlay, keysPart, withLivePart, WITH_SETUP_TAG } from './kept-audition';
 import { performanceFrontmatter, performanceOf } from './performance';
 import { accompanied } from './accompany';
 import type { MidiFile } from '../midi/smf';
@@ -42,6 +42,12 @@ describe('an audition kept (decision 184, #350 step 8)', () => {
     });
     const a = accompanied(f(0), auditionPlay(now), () => f(9));
     expect(a.performance.voicings.map((v) => `${v.part} ${v.to}`)).toEqual(['0:0 instruments/seed/saw-bass', '1:9 instruments/seed/kit']);
+  });
+
+  it('is tagged to start with its setup where it is kept in one', () => {
+    const page = performanceFrontmatter('t', '2026-12-19T00:00:00Z', 'scores/x', auditionPlay(now), [WITH_SETUP_TAG]);
+    expect(page.tags).toEqual(['performance', WITH_SETUP_TAG]);
+    expect(performanceFrontmatter('t', '', 'scores/x', auditionPlay(now)).tags).toEqual(['performance']);
   });
 
   it('leaves the lead to a hand where it is played along', () => {

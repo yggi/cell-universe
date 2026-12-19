@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { playWith } from '../run-setup';
   // A setup (decisions 048 and 051): its graph, its devices as nodes and its wires between them, then its wires as lists, the USB ones each device has to the
   // computer and the routes the person declared, each absent, unverified, verified or failed, checked here where it can
   // be (a MIDI round trip, a sound played and listened for) or by the person's word; what a failed check found, in a
@@ -154,8 +155,11 @@
   function runOn() {
     void clocks.choose(setup.clock);
     patchbay.choose(setup.patch ?? []);
-    // the setup run on is the one loaded, its devices expected in the tree (decision 096)
-    if (page) setups.setLoaded(page.name);
+    // the setup run on is the one loaded, its devices expected in the tree (decision 096), the play kept in it started (184)
+    if (page) {
+      setups.setLoaded(page.name);
+      playWith(page);
+    }
   }
   // the beat the graph's badges keep while the app runs on this setup's clock
   const beatMs = $derived.by(() => {

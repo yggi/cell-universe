@@ -207,11 +207,11 @@ export function performanceParts(p: Performance): PlayPart[] {
 }
 
 /** A performance's page (decision 184): a play, its source the score it performs. */
-export function performanceFrontmatter(title: string, added: string, score: string, p: Performance): { [key: string]: YamlValue } {
+export function performanceFrontmatter(title: string, added: string, score: string, p: Performance, tags: readonly string[] = []): { [key: string]: YamlValue } {
   return {
     kind: 'play',
     title,
-    tags: [PERFORMANCE_TAG],
+    tags: [PERFORMANCE_TAG, ...tags.filter((t) => t !== PERFORMANCE_TAG)],
     added,
     source: `[[${score}]]`,
     ...(p.setup ? { setup: linkTo(p.setup) } : {}),
