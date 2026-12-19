@@ -7,13 +7,16 @@
   import { instrument } from './instrument.svelte';
   import { knobLearn } from './knob-learn.svelte';
   import { setups } from './setups.svelte';
-  import { Slider } from '@yggi/cell-ui/ui';
+  import { knobFace } from '../core/perform/face';
   import Icon from './Icon.svelte';
+  import Face from './stage/Face.svelte';
 
   let { page }: { page: ItemPage } = $props();
 
   $effect(() => void instrument.panel(page));
   const knobs = $derived(instrument.panels[page.name] ?? []);
+  // its knobs as a face (the one stage, step 1): each a knob, its learn button beside it
+  const face = $derived({ params: knobFace(knobs, (k) => instrument.value(page, k)) });
 
   $effect(() =>
     knobLearn.attach((c: SetupControl, x: number) => {
@@ -40,28 +43,27 @@
 {#if knobs.length}
   <section class="instrument" aria-label="Knobs">
     <div class="knobs">
-      {#each knobs as k (k.name)}
-        {@const v = instrument.value(page, k)}
-        <label class="knob" title={k.live ? `${k.name}: heard as it turns` : `${k.name}: heard on the next beat${k.why ? ` (${k.why})` : ''}`}>
-          <span class="name">{k.name}</span>
-          <Slider min="0" max="1" step="0.01" value={v} aria-label={k.name} oninput={(x) => instrument.turn(page, k, x)} />
-          <span class="num">{v.toFixed(2)}</span>
+      <Face
+        {face}
+        onchange={(name, x) => {
+          const k = knobs.find((k) => k.name === name);
+          if (k) instrument.turn(page, k, Number(x));
+        }}
+      >
+        {#snippet after(p)}
           <button
             type="button"
             class="ghost learn"
-            class:bound={!!knobLearn.controlOf({ to: page.name, knob: k.name })}
-            aria-pressed={knobLearn.isLearning({ to: page.name, knob: k.name })}
-            aria-label="{k.name}: {learnTitle(k.name)}"
-            title={learnTitle(k.name)}
-            onclick={(e) => {
-              e.preventDefault();
-              learnClick(k.name);
-            }}
+            class:bound={!!knobLearn.controlOf({ to: page.name, knob: p.name })}
+            aria-pressed={knobLearn.isLearning({ to: page.name, knob: p.name })}
+            aria-label="{p.name}: {learnTitle(p.name)}"
+            title={learnTitle(p.name)}
+            onclick={() => learnClick(p.name)}
           >
-            {knobLearn.isLearning({ to: page.name, knob: k.name }) ? 'move…' : (knobLearn.controlOf({ to: page.name, knob: k.name })?.cc ?? 'learn')}
+            {knobLearn.isLearning({ to: page.name, knob: p.name }) ? 'move…' : (knobLearn.controlOf({ to: page.name, knob: p.name })?.cc ?? 'learn')}
           </button>
-        </label>
-      {/each}
+        {/snippet}
+      </Face>
       {#if instrument.turned(page)}<button type="button" class="ghost" onclick={() => instrument.reset(page)}><Icon name="undo" />Defaults</button>{/if}
     </div>
   </section>
@@ -72,12 +74,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--cell-ui-space-3) var(--cell-ui-space-5);
-    align-items: center;
-  }
-  .knob {
-    display: grid;
-    grid-template-columns: 4.5rem minmax(7rem, 12rem) 2.5rem auto;
-    gap: var(--cell-ui-space-3);
     align-items: center;
   }
   .learn {
@@ -91,9 +87,5 @@
   }
   .learn[aria-pressed='true'] {
     color: var(--warn);
-  }
-  .name {
-    font-family: var(--mono);
-    font-size: 0.85rem;
   }
 </style>

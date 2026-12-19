@@ -4,7 +4,9 @@
   // own, its `source` the processor. One written in cells (decision 059) runs its block in cells' worker, and an engine's
   // page the piece its parameters write (decision 066). Every one in cells is played by hand too (#272),
   // an instrument of cells chosen and the keys held its `&held` or `&in`, and runs over a score, its harmony as either.
-  import { eventEngineOf, linkTo, madeScorePages, parametersOf, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
+  import { eventEngineOf, eventFace, linkTo, madeScorePages, parametersOf, withKey, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
+  import { editPage } from './pages.svelte';
+  import Face from './stage/Face.svelte';
   import { sha256 } from '../web/codec';
   import { processorInput } from '../core/cells/events';
   import { throughPiece } from '../core/cells/hands';
@@ -23,7 +25,10 @@
   let { page }: { page: ItemPage } = $props();
 
   const engine = $derived(eventEngineOf(page.engine));
-  const values = $derived(engine ? parametersOf(engine, page.meta) : {});
+  /** Its parameters turned here and not yet kept on its page: a knob's while a hand is on it. */
+  let turned = $state<{ readonly for: string; readonly values: Record<string, YamlValue> }>({ for: '', values: {} });
+  const values = $derived(engine ? { ...parametersOf(engine, page.meta), ...(turned.for === page.name ? turned.values : {}) } : {});
+  const face = $derived(engine ? eventFace(engine, values) : undefined);
   const inCells = $derived(isCellsProcessor(page));
   const inputs = $derived(scores());
   let chosen = $state<string | undefined>();
@@ -80,7 +85,35 @@
     return () => (gone = true);
   });
 
-  const show = (v: YamlValue): string => (Array.isArray(v) ? v.map((x) => (x === null ? '·' : String(x))).join(' ') : v === null ? '–' : String(v));
+  // its parameters as its face sets them (the one stage, step 1): kept on its page as its `parameters`, with an Undo; a
+  // knob's once the hand lets go, a choice, a flag or its steps at once; the score run through it again as kept
+  function turn(name: string, value: YamlValue) {
+    turned = { for: page.name, values: { ...(turned.for === page.name ? turned.values : {}), [name]: value } };
+  }
+  /** How long a knob turned by keys rests before it is kept, in ms. */
+  const REST_MS = 700;
+  let resting: ReturnType<typeof setTimeout> | undefined;
+  const keepSoon = (name: string) => {
+    clearTimeout(resting);
+    resting = setTimeout(() => keepParameters(sayOf(name)), REST_MS);
+  };
+  $effect(() => () => clearTimeout(resting));
+  function keepParameters(said: string) {
+    clearTimeout(resting);
+    const e = engine;
+    const p = page;
+    if (!e || turned.for !== p.name || !Object.keys(turned.values).length) return;
+    const all = { ...parametersOf(e, p.meta), ...turned.values };
+    // (only what differs from the engine's defaults is written, so a page keeps its own values and no more)
+    const own = Object.fromEntries(e.parameters.flatMap((x) => (JSON.stringify(all[x.name]) === JSON.stringify(x.default) ? [] : [[x.name, all[x.name]!]])));
+    void editPage('Saving…', p, (t) => withKey(t, 'parameters', Object.keys(own).length ? own : undefined), `${p.title}: ${said}.`).finally(() => {
+      if (turned.for === p.name) turned = { for: '', values: {} };
+    });
+  }
+  const sayOf = (name: string): string => {
+    const p = face?.params.find((x) => x.name === name);
+    return p ? `${p.label} ${typeof p.value === 'boolean' ? (p.value ? 'on' : 'off') : String(p.value)}` : name;
+  };
 
   function save() {
     const r = result;
@@ -132,17 +165,24 @@
         {#if engine.piece}It plays as the cells piece its parameters write, in cells' worker; <em>Write it in cells</em> makes that piece a page to change.{:else}It runs here, note
           for note: over a score as over the keys, and in a setup's chain between them and an instrument or a device.{/if}
       </p>
-      <table>
-        <tbody>
-          {#each engine.parameters as p (p.name)}
-            <tr title={p.about}>
-              <th scope="row">{p.label}</th>
-              <td class="num">{show(values[p.name] ?? p.default)}</td>
-              <td class="soft">{p.about}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+      {#if face}
+        <Face
+          {face}
+          label={page.title}
+          onchange={(name, v) => {
+            turn(name, v);
+            // (a knob is kept once the hand lets go, or turned by keys once they rest; a choice or a flag at once)
+            if (face.params.find((x) => x.name === name)?.domain.kind !== 'range') keepParameters(sayOf(name));
+            else keepSoon(name);
+          }}
+          onlift={(name) => keepParameters(sayOf(name))}
+          onsteps={(steps, accents) => {
+            turn('steps', steps);
+            turn('accents', accents);
+            keepParameters('its steps changed');
+          }}
+        />
+      {/if}
     {/if}
     <div class="controls">
       <label>
@@ -169,20 +209,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-  }
-  table {
-    border-collapse: collapse;
-    font-size: 0.92em;
-  }
-  th,
-  td {
-    text-align: left;
-    padding: 0.2rem 0.8rem 0.2rem 0;
-    vertical-align: baseline;
-  }
-  .num {
-    font-family: var(--mono, monospace);
-    white-space: nowrap;
   }
   .soft {
     color: var(--soft);

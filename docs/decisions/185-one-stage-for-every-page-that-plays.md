@@ -1,0 +1,46 @@
+# 185 · One stage for every page that plays
+
+**Date:** 2026-12-19 · **Status:** accepted, step 1 built (the owner, 2026-12-19: "a shared core and overhaul of score, instrument and processor pages … one perform-engine and ui for all purposes. everything sits at its place"; on the proposal: "we keep 'part' (if there are multiple), chained shells as recommended, open issue for doing it cells. go ahead") · Builds on [069](069-a-score-performed-part-by-part.md), [160](160-an-instrument-is-played-on-one-widget-its-audition-a-duet.md), [180](180-audio-played-live-through-a-processor-of-cells.md), [183](183-one-event-processor-contract-chains-of-three.md) and [184](184-parts-chains-and-the-mix.md)
+
+## Context
+
+Decision 184 keeps what plays sound as one model, a play: parts, each filled by a chain (up to 3 event processors, an instrument or layers, up to 3 audio processors), ending in a mix and a main chain. The app still runs it as six players (a performance's voicings, the audition's duet, keys by hand, a setup's live chains, audio through a processor, the main chain), a chain's audio stages are kept but not played, and five views draw it (`Performer`, `PlayPanel`, `ProcessorView`, `AudioThrough`, `InstrumentPanel`), each with its own way of drawing a knob.
+
+## Decision
+
+1. **One stage on every page that plays**, in one order: the page's head; a transport (play and pause, loop, tempo, swing, a time bar); the score as a mini roll (a tap moves the playhead; expanded, an Edit toggle edits its notes); a lane a part (its input, its events, its instrument or layers, its audio, its level), the selected lane open; the mix (the main chain, the outputs); this computer's keys or pads on the selected lane, for the visit only.
+2. **A page says what it puts on its stage**, as it declares blocks: a score its parts on their suggested voices, the score pinned; an instrument one lane into it from the keys, no score (one that suits offered); an event processor one lane through it into a suggested instrument, the keys in, a score optional; an audio processor one audio lane (a recording, a live input, another part's output) through it.
+3. **One engine**: `perform` plays a play as written, its audio stages too; the other players move onto it. A part with audio stages runs its instrument and its processors in shells of their own chained by Web Audio, as the main chain is (route A); doing it inside one piece of cells is yggi/cells#1214.
+4. **One face for every stage** (step 1, built): a stage's parameters as data (`src/core/perform/face.ts`: a range, a choice or a flag, with its value, where it rests, whether a load moves it; a step sequencer's steps as a widget), from what already declares them: an event processor's parameters (183), an instrument of cells' knobs (105), a device voice's knobs and choices (117, 119), a processor of audio's `free()`s (180). One card draws them (`src/app/stage/Face.svelte`): a range a cell-ui knob with its name and reading, a few short choices side by side and more in a list, a flag a switch, the steps a row, each its semitones or a rest, an accent marked.
+5. **Words**: "part" stays (184), said on screen where there are several; a lane is only its row.
+
+## Step 1, as built
+
+- An event processor's page draws its face in place of its table of parameters: a knob kept on its page's `parameters` once the hand lets go (or 700 ms after keys turn it), a choice, a flag or its steps at once, with an Undo; only what differs from the processor's defaults is written. The step sequencer's steps and accents are edited there for the first time.
+- An instrument of cells' knobs, a performance's voices' knobs and a device voice's choices, and a processor of audio's controls are drawn by the same card; their learn, sweep and take-off buttons beside each.
+- The end-to-end runs turn a knob by its keys (a cell-ui knob is no range input): `tools/seed/e2e.mjs`, `tools/through/e2e.mjs`.
+
+## The rest, in order
+
+2. A transport and a score strip shared (pause, the time bar, a tap seeking, the Edit toggle in the sheet).
+3. `rigOf(play)` in core and its runner: event parts, chains of 3 in any part, layers as layers, one cells piece as today; performances, the duet and keys by hand onto it, the event snapshots unmoved.
+4. The stage on scores and kept plays, in place of `Performer` and `PerformancePage`.
+5. A decision on five additions to format 8, each optional: a part's several inputs (a score part and a controller), an audio part (`audio:` a recording, an input or a part), a layer's level, a play's main chain, a play's outputs.
+6. Instrument and event processor pages on the stage; the arpeggiator's latch and the notes it holds.
+7. Audio on the stage: audio stages played (route A), strips as gains, a play's main chain and outputs, audio parts; the audio processor's page on it.
+8. A setup's live stage and a device's Use › Setup on the same view.
+
+Follow-ups named by the owner: a send (a lane fed by another chain's output), an equalizer.
+
+## Pictures
+
+Proposed, drawn with cell-ui's own components (the scratch page kept outside the repository, in the project's files):
+
+- [A score](185/score.png), [an instrument](185/instrument.png), [an event processor](185/event-processor.png), [an audio processor](185/audio-processor.png), [a play built out](185/built-out.png).
+
+## Gaps
+
+1. The arpeggiator declares no latch, and nothing reads back the notes it holds.
+2. A layer has no level of its own; a play has no main chain or outputs (step 5).
+3. Route A costs a shell and its ring for each audio processor (yggi/cells#1214).
+4. A knob turned on an event processor's page is kept on the page at once (with an Undo), not held for the visit as an instrument's knobs are; step 6 decides which a stage does.

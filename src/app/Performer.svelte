@@ -57,6 +57,8 @@
   } from './perform.svelte';
   import { route } from './route.svelte';
   import { knobLearn } from './knob-learn.svelte';
+  import Face from './stage/Face.svelte';
+  import type { Face as FaceOf, FaceParam } from '../core/perform/face';
   import { controlName, latest, voicesTurned } from '../core/perform/learn';
   import { setupReadiness } from '../core/perform/readiness';
   import { setups } from './setups.svelte';
@@ -213,6 +215,30 @@
   /** Whether a voice holds a device's knob: a share, or a choice (decision 119). */
   const holds = (v: Voicing, k: DeviceKnob) => (k.choices ? v.chosen?.[k.name] : v.knobs?.[k.name]) !== undefined;
   const knobLabel = (to: string, name: string) => deviceKnob(to, name)?.label ?? name;
+  /** A voice's knobs as a face (the one stage, step 1): a device's choice picked, any other knob a share turned. */
+  const voiceFace = (v: Voicing): FaceOf => ({
+    params: shownKnobs(v).map((k): FaceParam => {
+      const dk = deviceKnob(v.to, k.name);
+      const about = dk ? `${dk.label}, sent as ${dk.parameter.seen}` : undefined;
+      if (dk?.choices)
+        return { name: k.name, label: dk.label, ...(about ? { about } : {}), domain: { kind: 'choice', choices: dk.choices }, value: String(v.chosen?.[k.name] ?? '') };
+      return {
+        name: k.name,
+        label: knobLabel(v.to, k.name),
+        ...(about ? { about } : {}),
+        domain: { kind: 'range', lo: 0, hi: 1, step: 0.01 },
+        value: knobOf(v, k),
+        rest: k.value,
+        ...(k.live ? {} : { later: k.why ?? 'a load moves it' }),
+      };
+    }),
+  });
+  function faceMoved(i: number, v: Voicing, name: string, x: FaceParam['value']) {
+    const dk = deviceKnob(v.to, name);
+    if (dk?.choices) return pickChoice(i, v, dk, choiceOf(String(x)));
+    const k = shownKnobs(v).find((k) => k.name === name);
+    if (k) void turn(i, v, k, Number(x));
+  }
   // (a sweep sends at most one message a knob a sixteenth at the tempo, its latest value when the wait is over)
   const sent = new Map<string, { at: number; timer?: ReturnType<typeof setTimeout>; value: number }>();
   function sendDeviceKnob(i: number, to: string, name: string, x: number) {
@@ -731,61 +757,40 @@
                     </select>
                   </label>
                 {/if}
-                {#each shownKnobs(v) as k (k.name)}
-                  {@const dk = deviceKnob(v.to, k.name)}
-                  {#if dk?.choices}
-                    <!-- a choice (decision 119): a patch a program change recalls, a type; picked, not swept -->
-                    <label class="knob" title="{dk.label}, sent as {dk.parameter.seen}">
-                      <span class="soft small">{dk.label}</span>
-                      <select
-                        class="ghost small"
-                        aria-label="{p.label}: {dk.label}"
-                        value={String(v.chosen?.[k.name] ?? '')}
-                        onchange={(e) => pickChoice(i, v, dk, choiceOf(e.currentTarget.value))}
-                      >
-                        {#each dk.choices as c, at (at)}<option value={c}>{c}</option>{/each}
-                      </select>
-                    </label>
-                  {:else}
-                    <label
-                      class="knob"
-                      title="{dk ? `${dk.label}, sent as ${dk.parameter.seen}` : k.name}: {Math.round(knobOf(v, k) * 100)} %, at rest {Math.round(k.value * 100)} %{k.live
-                        ? ''
-                        : ` · ${k.why ?? 'a load moves it'}`}"
-                    >
-                      <span class="soft small">{knobLabel(v.to, k.name)}</span>
-                      <Slider min="0" max="1" step="0.01" value={knobOf(v, k)} aria-label="{p.label}: {knobLabel(v.to, k.name)}" oninput={(x) => void turn(i, v, k, x)} />
-                    </label>
-                    {#if v.sweeps?.[k.name]}
-                      {@const w = v.sweeps[k.name]!}
+                <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
+                  {#snippet after(f)}
+                    {@const dk = deviceKnob(v.to, f.name)}
+                    {@const k = shownKnobs(v).find((k) => k.name === f.name)!}
+                    {#if !dk?.choices && v.sweeps?.[f.name]}
+                      {@const w = v.sweeps[f.name]!}
                       <button
                         type="button"
                         class="ghost learn swept"
-                        aria-label="{p.label}: {k.name} swept; let its sweep go"
-                        title="{k.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
+                        aria-label="{p.label}: {f.name} swept; let its sweep go"
+                        title="{f.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
                           Math.max(...w.values) * 100,
                         )} %. Turning it takes it back; click to let the sweep go."
-                        onclick={() => letGo(i, v, k.name)}
+                        onclick={() => letGo(i, v, f.name)}
                       >
                         swept ×
                       </button>
                     {/if}
-                  {/if}
-                  {#if !dk?.choices}<button
-                      type="button"
-                      class="ghost learn"
-                      class:bound={!!knobLearn.controlOf({ to: v.to, knob: k.name })}
-                      aria-pressed={knobLearn.isLearning({ to: v.to, knob: k.name })}
-                      aria-label="{p.label}: {learnTitle(v.to, k)}"
-                      title={learnTitle(v.to, k)}
-                      onclick={() => learnClick(v.to, k)}
-                    >
-                      {knobLearn.isLearning({ to: v.to, knob: k.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: k.name })?.cc ?? 'learn')}
-                    </button>{/if}
-                  {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, k.name)}>
-                      ×
-                    </button>{/if}
-                {/each}
+                    {#if !dk?.choices}<button
+                        type="button"
+                        class="ghost learn"
+                        class:bound={!!knobLearn.controlOf({ to: v.to, knob: f.name })}
+                        aria-pressed={knobLearn.isLearning({ to: v.to, knob: f.name })}
+                        aria-label="{p.label}: {learnTitle(v.to, k)}"
+                        title={learnTitle(v.to, k)}
+                        onclick={() => learnClick(v.to, k)}
+                      >
+                        {knobLearn.isLearning({ to: v.to, knob: f.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: f.name })?.cc ?? 'learn')}
+                      </button>{/if}
+                    {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, f.name)}>
+                        ×
+                      </button>{/if}
+                  {/snippet}
+                </Face>
                 {#if targetOf(v.to)?.knobs?.length}
                   {@const left = targetOf(v.to)!.knobs!.filter((k) => !holds(v, k))}
                   {#if left.length}
