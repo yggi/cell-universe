@@ -12,7 +12,7 @@
   import { hold, timed } from './player';
   import { pictures } from './pictures.svelte';
   import { playback } from './playback.svelte';
-  import Performer from './Performer.svelte';
+  import Stage from './stage/Stage.svelte';
   import { targets as declared } from './targets.svelte';
   import Icon from './Icon.svelte';
   import StepGrid from './StepGrid.svelte';
@@ -282,7 +282,7 @@
       Plays from {clockOf(from)}
       <button type="button" class="ghost small" title="Play it from the top again" onclick={() => seek(0)}>from the top</button>
     </p>{/if}
-  <Performer bind:this={performer} {file} {key} {title} {page} {preset} bind:from {duration} text={changed ? undefined : ownText} bind:performance={perf} bind:selected />
+  <Stage bind:this={performer} {file} {key} {title} {page} {preset} bind:from {duration} text={changed ? undefined : ownText} bind:performance={perf} bind:selected />
 {/if}
 
 <style>

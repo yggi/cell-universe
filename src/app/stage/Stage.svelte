@@ -19,18 +19,18 @@
     type MidiFile,
     type Performance,
     type ScorePart,
-  } from '../core';
+  } from '../../core';
   import { untrack } from 'svelte';
   import { Slider, Transpose, Dot, Meter } from '@yggi/cell-ui/ui';
-  import Icon from './Icon.svelte';
-  import OutputPicker from './OutputPicker.svelte';
-  import { clocks } from './clock.svelte';
-  import type { Knob } from '../core/cells/perform';
-  import { panelOfPage } from '../web/cells/client';
+  import Icon from '../Icon.svelte';
+  import OutputPicker from '../OutputPicker.svelte';
+  import { clocks } from '../clock.svelte';
+  import type { Knob } from '../../core/cells/perform';
+  import { panelOfPage } from '../../web/cells/client';
   import { Keys } from '@yggi/cell-ui/widgets';
   import { groupHex } from '@yggi/cell-ui/dsp';
-  import { hands } from './hands.svelte';
-  import { devices } from './devices.svelte';
+  import { hands } from '../hands.svelte';
+  import { devices } from '../devices.svelte';
   import {
     armed,
     keepPerformance,
@@ -54,24 +54,26 @@
     updatePerformance,
     suggestionsFor,
     voiceFor,
-  } from './perform.svelte';
-  import { route } from './route.svelte';
-  import { knobLearn } from './knob-learn.svelte';
-  import Face from './stage/Face.svelte';
-  import Transport from './stage/Transport.svelte';
-  import type { Face as FaceOf, FaceParam } from '../core/perform/face';
-  import { controlName, latest, voicesTurned } from '../core/perform/learn';
-  import { setupReadiness } from '../core/perform/readiness';
-  import { setups } from './setups.svelte';
-  import { session } from './session.svelte';
-  import type { SetupControl, SetupPage } from '../core';
-  import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../core/perform/device-knobs';
-  import { choiceOf, type Choice, type Sweep, type Voicing } from '../core/perform/performance';
-  import { playback } from './playback.svelte';
-  import TargetPicker from './TargetPicker.svelte';
-  import { chosen, targets as declared, type AuditionTarget } from './targets.svelte';
-  import { isEventProcessor } from './auditions.svelte';
-  import { everyPage } from './remotes.svelte';
+  } from '../perform.svelte';
+  import { knobLearn } from '../knob-learn.svelte';
+  import Face from './Face.svelte';
+  import Transport from './Transport.svelte';
+  import type { Face as FaceOf, FaceParam } from '../../core/perform/face';
+  import { controlName, latest, voicesTurned } from '../../core/perform/learn';
+  import { setupReadiness } from '../../core/perform/readiness';
+  import { setups } from '../setups.svelte';
+  import { session } from '../session.svelte';
+  import type { SetupControl, SetupPage } from '../../core';
+  import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../../core/perform/device-knobs';
+  import { choiceOf, type Choice, type Sweep, type Voicing } from '../../core/perform/performance';
+  import { playback } from '../playback.svelte';
+  import TargetPicker from '../TargetPicker.svelte';
+  import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
+  import { isEventProcessor } from '../auditions.svelte';
+  import { everyPage, pageNamed } from '../remotes.svelte';
+  import { pageHref, route } from '../route.svelte';
+  import { STAGE_MOST } from '../../core/format/play';
+  import { eventsOfPart, withEvents } from '../../core/perform/rig';
 
   /** A part's meter, in dB below full scale at its empty end: its voices' peak as cells' taps read it. */
   const METER_FLOOR = 48;
@@ -136,7 +138,8 @@
       first && !mine.has(first.id)
         ? first
         : (targets.find((t) => !mine.has(t.id) && t.role !== 'passed' && (t.role === 'drums') === part.drums) ?? targets.find((t) => !mine.has(t.id)));
-    if (to) set({ ...perf, voicings: [...perf.voicings, { part: part.id, to: to.id }] });
+    // (a voice added to a part takes the part's processors of events: they are its lane's, decision 185)
+    if (to) set(withEvents({ ...perf, voicings: [...perf.voicings, { part: part.id, to: to.id }] }, part.id, eventsOfPart(perf, part.id)));
   }
   const removeVoice = (i: number) => set({ ...perf, voicings: perf.voicings.filter((_, j) => j !== i) });
   // each part's strip in the mix (decision 184): its level and pan where this computer plays it, muted or soloed anywhere
@@ -151,7 +154,6 @@
     change: Partial<{
       to: string;
       transpose: number;
-      through: string | null;
       knobs: Readonly<Record<string, number>>;
       chosen: Readonly<Record<string, Choice>>;
       sweeps: Readonly<Record<string, Sweep>>;
@@ -163,8 +165,6 @@
         if (j !== i) return v;
         const to = change.to ?? v.to;
         const transpose = change.transpose ?? v.transpose;
-        // (the processor its notes go through stays as its voice changes, #272; null takes it away)
-        const through = change.through === null ? undefined : (change.through ?? v.through);
         // (another instrument has another panel: its knobs start at its defaults)
         const knobs = to === v.to ? (change.knobs ?? v.knobs) : undefined;
         const chosen = to === v.to ? (change.chosen ?? v.chosen) : undefined;
@@ -173,13 +173,23 @@
           part: v.part,
           to,
           ...(transpose ? { transpose } : {}),
-          ...(through ? { through } : {}),
+          // (its processors of events and of audio stay as its voice changes: they are its lane's, #272, decision 185)
+          ...(v.through ? { through: v.through } : {}),
+          ...(v.events ? { events: v.events } : {}),
+          ...(v.audio ? { audio: v.audio } : {}),
           ...(knobs && Object.keys(knobs).length ? { knobs } : {}),
           ...(chosen && Object.keys(chosen).length ? { chosen } : {}),
           ...(sweeps && Object.keys(sweeps).length ? { sweeps } : {}),
         };
       }),
     });
+
+  /** A part's processors of events set, on each of its voices (decision 185): its lane's events column. */
+  const setEvents = (part: ScorePart, events: readonly string[]) => set(withEvents(perf, part.id, events));
+  /** A page's title where the library has it, else its name. */
+  const titleOf = (name: string) => pageNamed(name)?.title ?? name.split('/').pop() ?? name;
+  /** A part's processors of audio, as its first voice keeps them (decision 184): drawn, played from step 7. */
+  const audioOf = (part: ScorePart): readonly string[] => voicesOf(part)[0]?.v.audio ?? [];
 
   /** The processors a part's notes may go through (#272): every processor of events but a performance, by title. */
   const processors = $derived(
@@ -653,62 +663,79 @@
     <p class="clock"><Icon name="clock" /> Sends a clock and Start to {sendsTo} as it plays</p>
   {/if}
 
+  <!-- the stage's lanes (decision 185): a part each, its input, its processors of events, its instruments, its processors
+       of audio and its strip, read left to right as its notes go; the part chosen open under its line -->
   <div class="parts" role="list" aria-label="Parts and their voices">
+    <div class="heads" aria-hidden="true">
+      <span>Part</span><span>Input</span><span>Events</span><span>Instrument</span><span>Audio</span><span>Mix</span>
+    </div>
     {#each parts as p, at (p.id)}
       {@const mine = voicesOf(p)}
       {@const isChosen = chosenPart?.id === p.id}
+      {@const events = eventsOfPart(perf, p.id)}
+      {@const audio = audioOf(p)}
       <div class="part" class:off={!mine.length} class:chosen={isChosen} role="listitem" style:--part={parts.length > 1 ? groupHex(at) : 'var(--accent)'} data-part={p.id}>
         <div class="line">
-          <input type="checkbox" class="on" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} />
-          <button
-            type="button"
-            class="who"
-            aria-pressed={isChosen}
-            aria-label="Choose {p.label}"
-            title="Choose {p.label}: its voices and knobs, its keys"
-            onclick={() => (selected = p.id)}
-          >
-            {#if parts.length > 1}<span class="swatch" title="Its notes’ colour on the roll"></span>{/if}
-            <span class="name">{p.label}</span>
-            <span class="meta num">{p.notes} notes · {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]}–${p.range[1]}`}{p.drums ? ' · drums' : ''}</span>
-          </button>
-          <!-- its level as it plays live on cells' shell, read back by cells' taps (decision 133 there) -->
-          <span class="level">
-            {#if liveLevels.key === key}
-              {@const level = Math.max(-1, ...mine.map(({ i }) => liveLevels.of[i] ?? -1))}
-              {@const db = level > 0 ? 20 * Math.log10(level) : -Infinity}
-              {#if level >= 0}<Meter
-                  thin
-                  value={Math.max(0, (db + METER_FLOOR) / METER_FLOOR)}
-                  label="{p.label}’s level"
-                  text={Number.isFinite(db) ? `${db.toFixed(0)} dBFS` : 'silent'}
-                />{/if}
-            {/if}
-          </span>
-          <span class="ms">
+          <span class="head">
+            <input type="checkbox" class="on" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} />
             <button
               type="button"
-              class="ghost small"
-              aria-pressed={!!strip(p)?.mute}
-              aria-label="Mute {p.label}"
-              title="Mute: {p.label} not heard as it plays"
-              onclick={() => setStrip(p, { mute: !strip(p)?.mute })}
+              class="who"
+              aria-pressed={isChosen}
+              aria-label="Choose {p.label}"
+              title="Choose {p.label}: its voices and knobs, its keys"
+              onclick={() => (selected = p.id)}
             >
-              M
-            </button>
-            <button
-              type="button"
-              class="ghost small"
-              class:quiet={soloed && !strip(p)?.solo}
-              aria-pressed={!!strip(p)?.solo}
-              aria-label="Solo {p.label}"
-              title="Solo: only the soloed parts heard"
-              onclick={() => setStrip(p, { solo: !strip(p)?.solo })}
-            >
-              S
+              {#if parts.length > 1}<span class="swatch" title="Its notes’ colour on the roll"></span>{/if}
+              <span class="name">{p.label}</span>
             </button>
           </span>
-          <span class="ons">
+          <span class="col input">
+            <span class="chip" title="Its notes in the score: {p.notes}, {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]} to ${p.range[1]}`}{p.drums ? ', drums' : ''}">
+              <Icon name="score" size="1em" /><span class="num">{p.notes}</span>
+            </span>
+            {#if isChosen && handsVoice?.part.id === p.id}<span class="chip keys" title="This computer’s keys, below, play this part while it is chosen; not kept">
+                <Icon name="keyboard" size="1em" /><span class="sr">keys</span>
+              </span>{/if}
+          </span>
+          <span class="col events" role="group" aria-label="{p.label}’s processors of events">
+            {#each events as e, n (e)}
+              <span class="card events-card" data-event={e}>
+                <a href={pageNamed(e) ? pageHref(pageNamed(e)!) : undefined} title="Its notes go through {titleOf(e)}{n ? `, after ${titleOf(events[n - 1]!)}` : ''}">
+                  {titleOf(e)}
+                </a>
+                <button
+                  type="button"
+                  class="ghost icon"
+                  aria-label="Take {titleOf(e)} off {p.label}"
+                  onclick={() =>
+                    setEvents(
+                      p,
+                      events.filter((x) => x !== e),
+                    )}
+                >
+                  <Icon name="close" />
+                </button>
+              </span>
+            {/each}
+            {#if !p.drums && mine.length && processors.length && events.length < STAGE_MOST && (isChosen || !events.length)}
+              <!-- a processor its notes go through (#272, decision 183): an arpeggiator, a sequence, one written in cells -->
+              <select
+                class="ghost small add"
+                aria-label="{p.label}: through a processor"
+                value=""
+                onchange={(e) => {
+                  const name = e.currentTarget.value;
+                  e.currentTarget.value = '';
+                  if (name) setEvents(p, [...events, name]);
+                }}
+              >
+                <option value="">+ processor</option>
+                {#each processors.filter((x) => !events.includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+              </select>
+            {:else if !events.length}<span class="none">–</span>{/if}
+          </span>
+          <span class="col ons">
             {#each mine as { v, i } (i)}
               <TargetPicker
                 {targets}
@@ -724,24 +751,59 @@
               <button type="button" class="ghost add" onclick={() => addVoice(p)}>silent · give it a voice</button>
             {/each}
           </span>
+          <span class="col audio" role="group" aria-label="{p.label}’s processors of audio">
+            {#each audio as a (a)}
+              <span class="card audio-card" title="Kept on its chain; played on the stage from step 7 of decision 185">{titleOf(a)} <span class="soft small">kept</span></span>
+            {:else}<span class="none">–</span>{/each}
+          </span>
+          <span class="col mix">
+            {#if mine.length && mixedHere(p)}
+              <Slider min="0" max="1" step="0.01" value={strip(p)?.level ?? 1} aria-label="{p.label}: level" oninput={(x) => setStrip(p, { level: x })} />
+            {:else if mine.length}<span class="soft small" title="Mixed on its device: its level and pan are the device’s own">on its device</span>{/if}
+            <span class="ms">
+              <button
+                type="button"
+                class="ghost small"
+                aria-pressed={!!strip(p)?.mute}
+                aria-label="Mute {p.label}"
+                title="Mute: {p.label} not heard as it plays"
+                onclick={() => setStrip(p, { mute: !strip(p)?.mute })}
+              >
+                M
+              </button>
+              <button
+                type="button"
+                class="ghost small"
+                class:quiet={soloed && !strip(p)?.solo}
+                aria-pressed={!!strip(p)?.solo}
+                aria-label="Solo {p.label}"
+                title="Solo: only the soloed parts heard"
+                onclick={() => setStrip(p, { solo: !strip(p)?.solo })}
+              >
+                S
+              </button>
+            </span>
+            <!-- its level as it plays live on cells' shell, read back by cells' taps (decision 133 there) -->
+            {#if liveLevels.key === key}
+              {@const level = Math.max(-1, ...mine.map(({ i }) => liveLevels.of[i] ?? -1))}
+              {@const db = level > 0 ? 20 * Math.log10(level) : -Infinity}
+              {#if level >= 0}<span class="level">
+                  <Meter thin value={Math.max(0, (db + METER_FLOOR) / METER_FLOOR)} label="{p.label}’s level" text={Number.isFinite(db) ? `${db.toFixed(0)} dBFS` : 'silent'} />
+                </span>{/if}
+            {/if}
+          </span>
         </div>
         {#if isChosen && mine.length}
-          <div class="strip" role="group" aria-label="{p.label}’s strip">
-            {#if mixedHere(p)}
-              <label class="knob">
-                <span class="soft small">level</span>
-                <Slider min="0" max="1" step="0.01" value={strip(p)?.level ?? 1} aria-label="{p.label}: level" oninput={(x) => setStrip(p, { level: x })} />
-                <span class="num small">{Math.round((strip(p)?.level ?? 1) * 100)} %</span>
-              </label>
+          {#if mixedHere(p)}
+            <div class="strip" role="group" aria-label="{p.label}’s strip">
               <label class="knob">
                 <span class="soft small">pan</span>
                 <Slider min="-1" max="1" step="0.05" value={strip(p)?.pan ?? 0} aria-label="{p.label}: pan" oninput={(x) => setStrip(p, { pan: x })} />
                 <span class="num small">{panWords(strip(p)?.pan ?? 0)}</span>
               </label>
-            {:else}
-              <span class="soft small">Mixed on its device: its level and pan are the device’s own.</span>
-            {/if}
-          </div>
+              <span class="num small soft">level {Math.round((strip(p)?.level ?? 1) * 100)} %</span>
+            </div>
+          {/if}
           <div class="voices">
             {#each mine as { v, i } (i)}
               <span class="voice">
@@ -755,21 +817,6 @@
                     label="{p.label} on this voice, transposed"
                     onchange={(t) => changeVoice(i, { transpose: t })}
                   />{/if}
-                {#if !p.drums && processors.length}
-                  <!-- a processor its notes go through first (#272): an arpeggiator, a sequence, one written in cells -->
-                  <label class="knob">
-                    <span class="soft small">through</span>
-                    <select
-                      class="ghost small"
-                      aria-label="{p.label}: through a processor"
-                      value={v.through ?? ''}
-                      onchange={(e) => changeVoice(i, { through: e.currentTarget.value || null })}
-                    >
-                      <option value="">nothing</option>
-                      {#each processors as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-                    </select>
-                  </label>
-                {/if}
                 <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
                   {#snippet after(f)}
                     {@const dk = deviceKnob(v.to, f.name)}
@@ -830,6 +877,25 @@
       </div>
     {/each}
   </div>
+  <!-- the mix (decision 184): the parts' strips into the main chain, out where this computer plays -->
+  <div class="master" role="group" aria-label="The mix">
+    <span class="label">Mix</span>
+    <span class="mixrow">
+      {#each parts as p, at (p.id)}<span
+          class="mx"
+          style:--part={parts.length > 1 ? groupHex(at) : 'var(--accent)'}
+          title="{p.label}: {strip(p)?.mute ? 'muted' : `${Math.round((strip(p)?.level ?? 1) * 100)} %`}"
+        >
+          <i style:height="{voicesOf(p).length && !strip(p)?.mute ? Math.round((strip(p)?.level ?? 1) * 100) : 0}%"></i>
+        </span>{/each}
+      <span class="soft" aria-hidden="true">→</span>
+      {#each perf.mix?.main ?? [] as a (a)}<span class="card audio-card" title="Kept on its main chain; played on the stage from step 7 of decision 185">
+          {titleOf(a)}
+        </span>{:else}<span class="soft small">no main chain</span>{/each}
+      <span class="soft" aria-hidden="true">→</span>
+      {#if rendered}<OutputPicker />{:else}<span class="soft small">its devices’ own outputs</span>{/if}
+    </span>
+  </div>
   {#if handsVoice && handsSpan}
     <div class="hands" aria-label="Keys">
       <p class="soft small keys-head" data-part={handsVoice.part.id}>
@@ -851,7 +917,6 @@
       {#if hands.problem && hands.playing(handsId)}<p class="warn small">{hands.problem}</p>{/if}
     </div>
   {/if}
-  {#if rendered}<p class="row"><OutputPicker /></p>{/if}
   {#if lastTake}
     <p class="row take" data-frames={lastTake.frames} data-rate={lastTake.take.rate} data-played={lastTake.played} data-late={lastTake.late} data-wait={lastTake.worstWait ?? ''}>
       <span>Take kept: <a href="#/recordings/{lastTake.page}">{lastTake.page.split('/').pop()}</a></span>
@@ -959,10 +1024,133 @@
     margin: 0;
     color: var(--soft);
   }
-  /* the parts: a line each, its instrument chosen on it; the part chosen lit in its colour, its voices open under it */
+  /* the lanes: a part each, its columns as its notes go (input, events, instrument, audio, mix), under one row of heads;
+     the part chosen lit in its colour, its voices open under it */
   .parts {
+    --lanes: minmax(6.5rem, 1fr) 4.2rem minmax(6rem, 1.2fr) minmax(6rem, 1.2fr) minmax(2.5rem, 0.6fr) 7.2rem;
     display: grid;
     gap: 0.35rem;
+  }
+  .heads {
+    display: grid;
+    grid-template-columns: var(--lanes);
+    gap: 0.5rem;
+    padding: 0 0.5rem 0 calc(0.5rem + 3px);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+  .col {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.05rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    font-size: 0.78rem;
+    color: var(--soft);
+    white-space: nowrap;
+  }
+  .chip.keys {
+    border-style: dashed;
+    color: var(--accent);
+  }
+  .card {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.05rem 0.2rem 0.05rem 0.45rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+  .events-card {
+    box-shadow: inset 3px 0 0 var(--stage-events, #a77bff);
+  }
+  .audio-card {
+    box-shadow: inset 3px 0 0 var(--stage-audio, #ffb547);
+    padding-right: 0.45rem;
+  }
+  .card a {
+    color: inherit;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card {
+    max-width: 100%;
+  }
+  .col select.add {
+    width: auto;
+    max-width: 100%;
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .card .icon {
+    padding: 0 0.15rem;
+  }
+  .none {
+    color: var(--soft);
+    opacity: 0.6;
+  }
+  .mix {
+    flex-wrap: nowrap;
+  }
+  .mix :global(input[type='range']) {
+    width: 3.5rem;
+  }
+  .master {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+    align-items: center;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .master .label {
+    font-weight: 600;
+  }
+  .mixrow {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .mx {
+    position: relative;
+    width: 0.5rem;
+    height: 1.6rem;
+    border-radius: 2px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .mx i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--part);
   }
   .part {
     border: 1px solid var(--line);
@@ -981,7 +1169,7 @@
   }
   .line {
     display: grid;
-    grid-template-columns: 1.4rem minmax(0, 1fr) auto auto minmax(9rem, auto);
+    grid-template-columns: var(--lanes);
     align-items: center;
     gap: 0.5rem;
     padding: 0.3rem 0.5rem;
@@ -1009,11 +1197,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .who .meta {
-    color: var(--soft);
-    font-size: 0.8rem;
-    white-space: nowrap;
-  }
   .swatch {
     flex: none;
     align-self: center;
@@ -1028,12 +1211,6 @@
   .part.off .name {
     color: var(--soft);
   }
-  .ons {
-    display: inline-flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.35rem;
-  }
   .voices {
     display: flex;
     flex-wrap: wrap;
@@ -1043,7 +1220,7 @@
   }
   .level {
     display: block;
-    width: 6rem;
+    width: 2.5rem;
   }
   .ms {
     display: inline-flex;
@@ -1066,9 +1243,6 @@
     gap: 0.4rem 1rem;
     align-items: center;
     padding: 0.2rem 0.6rem 0 2.3rem;
-  }
-  .level:empty {
-    width: 0;
   }
   .voice {
     display: inline-flex;
