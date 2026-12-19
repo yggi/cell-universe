@@ -18,6 +18,7 @@
   import StepGrid from './StepGrid.svelte';
   import { contentOf, stepEdits } from './step-edits.svelte';
   import { cellsBlockOf } from '../core/cells/block';
+  import { cellsPlayerOf } from '../core/cells/player';
   import { isItem } from '../core';
   import { cells } from './cells.svelte';
   import { pageNamed } from './remotes.svelte';
@@ -106,6 +107,14 @@
       .then((t) => !gone && (ownText = cellsBlockOf(t)?.text))
       .catch(() => {});
     return () => (gone = true);
+  });
+  // a MIDI score's own cells player where it has no text of cells (decision 187): its notes in cells, every one where
+  // it was, its tempo and swing its bar's free()s, each part a voice put on an instrument by writing its line anew
+  const player = $derived.by(() => {
+    const s = scorePage;
+    if ((s && isItem(s) && s.cells) || 'problem' in saved) return undefined;
+    const p = cellsPlayerOf(saved, title);
+    return 'why' in p ? undefined : p;
   });
   const current = $derived(changed ? edited!.bytes : bytes);
   function edit(next: readonly NoteToWrite[]) {
@@ -282,7 +291,7 @@
       Plays from {clockOf(from)}
       <button type="button" class="ghost small" title="Play it from the top again" onclick={() => seek(0)}>from the top</button>
     </p>{/if}
-  <Stage bind:this={performer} {file} {key} {title} {page} {preset} bind:from {duration} text={changed ? undefined : ownText} bind:performance={perf} bind:selected />
+  <Stage bind:this={performer} {file} {key} {title} {page} {preset} bind:from {duration} text={changed ? undefined : (ownText ?? player)} bind:performance={perf} bind:selected />
 {/if}
 
 <style>
