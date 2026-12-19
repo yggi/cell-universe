@@ -5,7 +5,7 @@
  * slope (brown, pink, white); its outline weighed by its loudness. Overview over exactness: places too close are pushed
  * apart a little (`spreadPlaces`), so a cluster reads as many and not as one.
  */
-import { midiOf, pitchColour } from '@yggi/cell-ui/dsp';
+import { maxChroma, midiOf, pitchColour } from '@yggi/cell-ui/dsp';
 import type { Features } from './features';
 
 /** The shortest and longest lengths the atlas spans, s: shorter sits at its top, longer at its foot. */
@@ -25,6 +25,13 @@ export interface Hsl {
   readonly l: number;
 }
 
+/** The colour a sound casts: its hue in degrees, how saturated it is in percent of what that hue can be, its CSS. */
+export interface Tint {
+  readonly h: number;
+  readonly s: number;
+  readonly css: string;
+}
+
 export interface AtlasPlace {
   /** Across, 0 (noise) to 1 (a sine). */
   readonly u: number;
@@ -33,7 +40,7 @@ export interface AtlasPlace {
   readonly seconds: number;
   /** How tonal it is, 0 to 1 (`u` before it was spread). */
   readonly tone: number;
-  readonly colour: Hsl;
+  readonly colour: Tint;
   /** Its loudness, 0 (−40 dBFS or quieter) to 1 (−3 dBFS or louder): its outline's weight. */
   readonly weight: number;
 }
@@ -70,17 +77,22 @@ export function noiseTint(slopeDb: number): Hsl {
 }
 
 /**
- * The colour a sound casts: with a pitch and a tone of a half or more, its pitch's colour by the contract (its lightness
- * kept between 38 and 78 so a low bass and a high bell both read), as saturated as it is tonal; otherwise its noise's
- * tint, greyed as it nears a tone it doesn't hold.
+ * The colour a sound casts: with a pitch and a tone of a half or more, its pitch's colour by the hub's pitch-colour
+ * contract (v2, OKLCH: its lightness kept between 0.5 and 0.85 so a low bass and a high bell both read), as vivid as it is
+ * tonal, a share of the most that hue holds at that lightness; otherwise its noise's tint, greyed as it nears a tone it
+ * doesn't hold.
  */
-export function colourOf(f: Pick<Features, 'pitchHz' | 'slopeDb'>, tone: number): Hsl {
+export function colourOf(f: Pick<Features, 'pitchHz' | 'slopeDb'>, tone: number): Tint {
   if (f.pitchHz !== undefined && tone >= 0.5) {
     const c = pitchColour(midiOf(f.pitchHz));
-    return { h: c.hue, s: 20 + 70 * clamp01((tone - 0.5) / 0.4), l: Math.min(78, Math.max(38, c.l)) };
+    const s = 20 + 70 * clamp01((tone - 0.5) / 0.4);
+    const L = Math.min(0.85, Math.max(0.5, c.L));
+    const C = (maxChroma(L, c.hue) * s) / 100;
+    return { h: c.hue, s, css: `oklch(${L.toFixed(3)} ${C.toFixed(3)} ${c.hue.toFixed(1)})` };
   }
   const n = noiseTint(f.slopeDb);
-  return { ...n, s: n.s * (1 - 0.5 * clamp01(tone / 0.5)) };
+  const s = n.s * (1 - 0.5 * clamp01(tone / 0.5));
+  return { h: n.h, s, css: `hsl(${n.h.toFixed(1)} ${s.toFixed(0)}% ${n.l.toFixed(0)}%)` };
 }
 
 /** A recording's place on the atlas, before it is spread. */

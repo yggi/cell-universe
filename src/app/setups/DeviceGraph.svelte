@@ -17,7 +17,7 @@
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import { jackOf } from '../device/tiers';
-  import WireRun, { RUN_HUES } from './WireRun.svelte';
+  import WireRun, { RUN_COLOURS } from './WireRun.svelte';
   import ComputerChains from './ComputerChains.svelte';
 
   let { page }: { page: DevicePage } = $props();
@@ -269,7 +269,7 @@
       <svg class="wires" width={w} height={layout.height} aria-hidden="true">
         <defs>
           <linearGradient id="{grad}-run" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="240" y2="0" spreadMethod="repeat">
-            {#each RUN_HUES as hue, i (i)}<stop offset={i / 12} stop-color="hsl({hue} 85% 62%)" />{/each}
+            {#each RUN_COLOURS as colour, i (i)}<stop offset={i / 12} stop-color={colour} />{/each}
             <animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="240 0" dur="2.4s" repeatCount="indefinite" />
           </linearGradient>
         </defs>

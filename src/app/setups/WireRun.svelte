@@ -1,6 +1,8 @@
 <script lang="ts" module>
-  /** The moving colours of a signal along a wire, defined once in each drawing's `<defs>` under `id`. */
-  export const RUN_HUES = [0, 15, 30, 42.5, 55, 120, 157.5, 195, 232.5, 270, 295, 320, 360] as const;
+  import { pitchHex } from '@yggi/cell-ui/dsp';
+
+  /** The moving colours of a signal along a wire, the twelve pitch classes by the hub's pitch colour (v2) round to C again, defined once in each drawing's `<defs>` under `id`. */
+  export const RUN_COLOURS: readonly string[] = Array.from({ length: 13 }, (_, i) => pitchHex(60 + (i % 12)));
 </script>
 
 <script lang="ts">
@@ -30,7 +32,7 @@
     lx?: number;
     ly?: number;
     title: string;
-    /** The id of the drawing's moving gradient (`RUN_HUES`). */
+    /** The id of the drawing's moving gradient (`RUN_COLOURS`). */
     gradient: string;
     /** Something about it asks for attention now (decision 175). */
     lit?: boolean;

@@ -4,7 +4,7 @@
  * casts its shade and noise or silence stays grey. Measured a few columns at a time, so a long view never holds the
  * page: `step` measures the next ones and says whether any are left.
  */
-import { estimatePitch, midiOf, pitchHue } from '@yggi/cell-ui/dsp';
+import { estimatePitch, maxChroma, midiOf, oklchRgb, pitchHue } from '@yggi/cell-ui/dsp';
 
 /** One column: its pitch's hue (degrees), its saturation 0 to 1, and its span's lowest and highest sample. */
 export interface HueColumn {
@@ -15,6 +15,25 @@ export interface HueColumn {
 }
 
 const WINDOW = 2048;
+
+/** The most vivid chroma at each whole degree, for a lightness: worked out once a lightness. */
+const vivid = new Map<number, Float32Array>();
+
+/**
+ * A hue (degrees, the hub's pitch-colour v2: an OKLCH hue) as a CSS colour at `light` (OKLCH, 0 to 1), its chroma `sat`
+ * (0 to 1) of the most vivid sRGB shows there: a grey at 0, as light whatever the hue.
+ */
+export function hueColour(hue: number, sat: number, light = 0.62): string {
+  let t = vivid.get(light);
+  if (!t) {
+    t = new Float32Array(360);
+    for (let h = 0; h < 360; h++) t[h] = maxChroma(light, h);
+    vivid.set(light, t);
+  }
+  const h = ((Math.round(hue) % 360) + 360) % 360;
+  const [r, g, b] = oklchRgb(light, t[h]! * Math.min(1, Math.max(0, sat)), h);
+  return `rgb(${r} ${g} ${b})`;
+}
 
 export class HueJob {
   readonly columns: (HueColumn | undefined)[];
