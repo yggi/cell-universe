@@ -1,6 +1,6 @@
 # 185 · One stage for every page that plays
 
-**Date:** 2026-12-19 · **Status:** accepted, steps 1 and 2 built (the owner, 2026-12-19: "a shared core and overhaul of score, instrument and processor pages … one perform-engine and ui for all purposes. everything sits at its place"; on the proposal: "we keep 'part' (if there are multiple), chained shells as recommended, open issue for doing it cells. go ahead") · Builds on [069](069-a-score-performed-part-by-part.md), [160](160-an-instrument-is-played-on-one-widget-its-audition-a-duet.md), [180](180-audio-played-live-through-a-processor-of-cells.md), [183](183-one-event-processor-contract-chains-of-three.md) and [184](184-parts-chains-and-the-mix.md)
+**Date:** 2026-12-19 · **Status:** accepted, steps 1 to 3 built (the owner, 2026-12-19: "a shared core and overhaul of score, instrument and processor pages … one perform-engine and ui for all purposes. everything sits at its place"; on the proposal: "we keep 'part' (if there are multiple), chained shells as recommended, open issue for doing it cells. go ahead") · Builds on [069](069-a-score-performed-part-by-part.md), [160](160-an-instrument-is-played-on-one-widget-its-audition-a-duet.md), [180](180-audio-played-live-through-a-processor-of-cells.md), [183](183-one-event-processor-contract-chains-of-three.md) and [184](184-parts-chains-and-the-mix.md)
 
 ## Context
 
@@ -26,12 +26,17 @@ Decision 184 keeps what plays sound as one model, a play: parts, each filled by 
 - The score's mini roll is touched where it is (cell-ui's `Expand live`): a tap moves where it plays, and plays from there at once where it plays; its badge opens it large, where Edit notes is the toggle it was.
 - A processor's page draws the same, its result being a score.
 
+## Step 3, as built
+
+- A play's rig (`src/core/perform/rig.ts`, `rigOf`): a lane a voicing, its part, its event processors in order (`eventsOfVoicing`: its `events` where it names several, else its `through`), its instrument and its audio processors, and what stands in a lane's way said once: more than 3 processors of events (the first 3 play), one not in the library or no processor of events (the part plays without it), audio processors (kept, not played until step 7).
+- A performance runs a part through every processor of events of its chain in turn, each over what the one before gave, where it ran only the first; a processor that can't run is left out with a warning, where it stopped the play. A part through any processor plays from its notes, not the score's text.
+- Layers stay a voicing each, cells' voices one piece, as before; the event snapshots unmoved. The duet of an instrument's page and the keys played by hand move onto the rig with their pages (step 6).
+
 ## The rest, in order
 
-3. `rigOf(play)` in core and its runner: event parts, chains of 3 in any part, layers as layers, one cells piece as today; performances, the duet and keys by hand onto it, the event snapshots unmoved.
 4. The stage on scores and kept plays, in place of `Performer` and `PerformancePage`.
 5. A decision on five additions to format 8, each optional: a part's several inputs (a score part and a controller), an audio part (`audio:` a recording, an input or a part), a layer's level, a play's main chain, a play's outputs.
-6. Instrument and event processor pages on the stage; the arpeggiator's latch and the notes it holds.
+6. Instrument and event processor pages on the stage, the duet and the keys by hand run by the rig; the arpeggiator's latch and the notes it holds.
 7. Audio on the stage: audio stages played (route A), strips as gains, a play's main chain and outputs, audio parts; the audio processor's page on it.
 8. A setup's live stage and a device's Use › Setup on the same view.
 
