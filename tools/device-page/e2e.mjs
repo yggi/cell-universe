@@ -162,20 +162,41 @@ try {
     await touch('touchEnd', []);
     await page.waitForTimeout(100);
     expect((await pressed()).length === 0, 'every key let go');
-    // coloured by pitch class, the hub's pitch-colour v1 (cell-ui decision 011): C4 in C5's hue (its register its lightness), not E4's
+    // coloured by the hub's pitch-colour v2 (yggi/music-commons contracts/pitch-colour @ 413271b): in OKLCH, the hue the
+    // pitch class (30° a semitone, C at 0), the lightness the octave (0.72 at C4, 0.075 an octave); read back from each
+    // swatch's hex, so within 1° and 0.005 for its rounding to 8 bits
     const swatch = (name) => keys.getByRole('button', { name, exact: true }).evaluate((b) => getComputedStyle(b).getPropertyValue('--swatch').trim());
     const [sc4, se4] = [await swatch('C4'), await swatch('E4')];
     await page.locator('#side-pane').getByRole('button', { name: 'Octave up' }).click();
     expect(await keys.getByRole('button', { name: 'C5', exact: true }).count(), 'an octave up reaches C5');
     const sc5 = await swatch('C5');
-    const hueOf = (hex) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-      const max = Math.max(r, g, b);
-      const d = max - Math.min(r, g, b);
-      const h = !d ? 0 : max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-      return Math.round((h * 60 + 360) % 360);
+    const oklch = (hex) => {
+      const lin = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      const toLms = [
+        [0.4122214708, 0.5363325363, 0.0514459929],
+        [0.2119034982, 0.6806995451, 0.1073969566],
+        [0.0883024619, 0.2817188376, 0.6299787005],
+      ];
+      const toLab = [
+        [0.2104542553, 0.793617785, -0.0040720468],
+        [1.9779984951, -2.428592205, 0.4505937099],
+        [0.0259040371, 0.7827717662, -0.808675766],
+      ];
+      const lms = toLms.map((r) => Math.cbrt(r[0] * lin[0] + r[1] * lin[1] + r[2] * lin[2]));
+      const [L, a, b] = toLab.map((r) => r[0] * lms[0] + r[1] * lms[1] + r[2] * lms[2]);
+      return { L, hue: ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360 };
     };
-    expect(hueOf(sc4) === hueOf(sc5) && hueOf(sc4) !== hueOf(se4), `C4 in C5's hue (${sc4}, ${sc5}), not E4's (${se4})`);
+    const near = (hex, hue, L) => {
+      const c = oklch(hex);
+      return Math.abs(((c.hue - hue + 540) % 360) - 180) <= 1 && Math.abs(c.L - L) <= 0.005;
+    };
+    expect(
+      near(sc4, 0, 0.72) && near(sc5, 0, 0.795) && near(se4, 120, 0.72),
+      `C4, C5 and E4 in pitch-colour v2: hue 0, 0 and 120, lightness 0.72, 0.795 and 0.72 (${sc4}, ${sc5}, ${se4}: ${[sc4, sc5, se4].map((h) => `${Math.round(oklch(h).hue)}° L ${oklch(h).L.toFixed(3)}`).join(', ')})`,
+    );
   }
 
   step('its Use in two views, Remote and Setup (decision 181): its voices played there, not over its overview, a synth’s patch and eight macros sent as turned, the view kept');

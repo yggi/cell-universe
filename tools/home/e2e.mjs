@@ -134,6 +134,38 @@ try {
   await shot(page, '2-chosen');
 
   step('a page that can’t be read: a problem told, nothing moved, listed in the status, ignored');
+  // the library's .history/ as kept (decision 176): its files' text, or what the library holds instead where it isn't
+  // there yet, so a run that misses it says what there was (cell-universe#266)
+  const historyKept = () =>
+    page.evaluate(async () => {
+      const lib = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+      // (a month's file read while the app writes it again can be gone or unreadable for that moment: read again, up to
+      // ten times 100 ms apart; and its months' files alone, a write under way showing Chromium's swap file beside them)
+      let problem;
+      for (let tries = 0; tries < 10; tries++, await new Promise((r) => setTimeout(r, 100)))
+        try {
+          const dir = await lib.getDirectoryHandle('.history');
+          const out = [];
+          for await (const [name, h] of dir) if (name.endsWith('.jsonl')) out.push(await (await h.getFile()).text());
+          return out.join('');
+        } catch (e) {
+          problem = e.name;
+        }
+      const names = [];
+      for await (const [name] of lib) names.push(name);
+      return `(.history not read in ten tries: ${problem}; the library holds ${names.sort().join(', ')})`;
+    });
+  // (the history is written as it happens, a write at a time after the change: kept before the reload, or a reload
+  // under a write still queued loses it, as on a slow runner)
+  const keptBefore = Date.now();
+  for (let k = await historyKept(); !(/Added devices\/circuit-tracks/.test(k) && /Circuit Tracks started/.test(k)); k = await historyKept()) {
+    if (Date.now() - keptBefore > 10000) {
+      fail.push(`the history not kept within 10 s, before the reload: ${k.slice(0, 400)}`);
+      break;
+    }
+    await page.waitForTimeout(100);
+  }
+  console.log(`  (the history kept ${Date.now() - keptBefore} ms after the moment was seen)`);
   const top = async () => page.evaluate(() => document.querySelector('[aria-label="Setup"]')?.getBoundingClientRect().top ?? -1);
   const was = await top();
   await page.evaluate(async () => {
@@ -145,13 +177,7 @@ try {
   await page.reload();
   await page.getByRole('region', { name: 'Setup', exact: true }).waitFor({ timeout: 15000 });
   // the history kept in the library's .history/ (decision 176): read back after the reload
-  const kept = await page.evaluate(async () => {
-    const lib = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
-    const dir = await lib.getDirectoryHandle('.history');
-    const out = [];
-    for await (const [, h] of dir) out.push(await (await h.getFile()).text());
-    return out.join('');
-  });
+  const kept = await historyKept();
   expect(/Added devices\/circuit-tracks/.test(kept) && /Circuit Tracks started/.test(kept), `the history kept in .history/: ${kept.slice(0, 400)}`);
   const afterReload = page.getByRole('complementary', { name: 'Context' }).getByRole('region', { name: 'History' });
   await afterReload

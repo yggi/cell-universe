@@ -11,6 +11,10 @@ on:
         description: 'only the runs whose path names one of these, space-separated (tools/e2e.mjs), else every run'
         required: false
         default: ''
+      channel:
+        description: "the runs' Chromium (tools/watch.mjs's E2E_CHANNEL): chromium for the full build, else the headless shell"
+        required: false
+        default: ''
       debug:
         description: "Node's DEBUG for the runs, as pw:browser for the browser's own lines and its exit"
         required: false
@@ -37,3 +41,4 @@ jobs:
         env:
           RUNS: ${{ inputs.runs }}
           DEBUG: ${{ inputs.debug }}
+          E2E_CHANNEL: ${{ inputs.channel }}
