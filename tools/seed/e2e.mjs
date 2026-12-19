@@ -1203,6 +1203,14 @@ try {
     await into.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain into cells runs'));
     const words = (await into.textContent().catch(() => '')) ?? '';
     if (!/Circuit Tracks → Arpeggio of the keys held → Saw bass/.test(words)) fail.push(`the chain reads ${JSON.stringify(words)}`);
+    // the computer's inner graph (decision 184, #350 step 7): the chain a row, source to strip, each stage clear
+    const row = page.getByRole('list', { name: 'This computer’s chains' }).getByRole('listitem', { name: 'Circuit Tracks' });
+    const stages = await row
+      .locator('.stage')
+      .evaluateAll((all) => all.map((x) => `${x.querySelector('.words')?.textContent?.trim()}:${x.getAttribute('data-verdict')}`))
+      .catch(() => []);
+    if (stages.join('|') !== 'Circuit Tracks:clear|Arpeggio of the keys held:clear|Saw bass:clear|as played:clear')
+      fail.push(`the computer's chain row: ${JSON.stringify(stages)}`);
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 60, 100]));
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 64, 100]));
     const waited = await page
@@ -1220,6 +1228,14 @@ try {
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the wire tier doesn’t follow the chain'));
     await shot(page, '9-chain');
+    // the computer's device page opens into the same row
+    await page.goto(`http://localhost:${port}/#/devices/computer`);
+    await page
+      .getByRole('list', { name: 'This computer’s chains' })
+      .getByRole('listitem', { name: 'Circuit Tracks' })
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('the computer’s page does not open into its chains'));
+    await shot(page, '9b-computer-chains');
   }
 
   step('this computer’s keys through the seed’s autochord into the Circuit Tracks: a chain of processors run here, a key a seventh chord on Synth 1 (decision 183)');

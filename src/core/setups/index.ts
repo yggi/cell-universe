@@ -16,3 +16,4 @@ export * from './match';
 export * from './layers';
 export * from './ranges';
 export * from './limit';
+export * from './inner';

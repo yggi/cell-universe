@@ -96,6 +96,12 @@ try {
   await main.waitFor({ timeout: 10000 });
   await page.getByLabel('Add a processor of audio to the main chain').selectOption({ label: 'Tape echo' });
   await main.getByRole('listitem').filter({ hasText: 'Tape echo' }).waitFor({ timeout: 10000 });
+  // the computer's inner graph ends in it (decision 184, #350 step 7)
+  await page
+    .getByRole('listitem', { name: 'The main chain' })
+    .filter({ hasText: 'Tape echo' })
+    .waitFor({ timeout: 10000 })
+    .catch(() => fail.push('the computer’s inner graph does not end in the main chain'));
   const before = await page.evaluate(() => window.__live);
   await page.getByRole('button', { name: 'Run the app on it' }).last().click();
   await page

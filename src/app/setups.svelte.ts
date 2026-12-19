@@ -37,6 +37,8 @@ import {
   setupFrontmatter,
   slug,
   withKey,
+  innerGraph,
+  partsOfPatch,
   mixYaml,
   writePage,
   type DevicePage,
@@ -183,6 +185,22 @@ class Setups {
     }
     if (setup.clock && same(setup.clock, under.clock)) delete thin.clock;
     return setupFrontmatter(page.title, '', thin as Parameters<typeof setupFrontmatter>[2], kindOf);
+  }
+
+  /**
+   * The computer's inner graph in a setup (decision 184, #350 step 7): its live parts a row each, its main chain, and what
+   * its readiness says; the current setup's from the app's patch.
+   */
+  inner(page: SetupPage | undefined, shape: SetupShape = page ?? this.current()) {
+    const lib = session.library?.pages;
+    const kindOf = (n: string) => lib?.get(n)?.kind;
+    const { parts } = partsOfPatch(shape.patch ?? [], page?.parts ?? [], kindOf);
+    const p = this.plugged();
+    return innerGraph(parts, page?.mix, {
+      title: (n) => lib?.get(n)?.title,
+      kind: kindOf,
+      here: (n) => p.midi(n) || p.audioIn(n) || p.audioOut(n),
+    });
   }
 
   /** How a setup stands against what is plugged in now: the current one, every device here, some, or none. */
