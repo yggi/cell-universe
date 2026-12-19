@@ -1203,6 +1203,14 @@ try {
     await into.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain into cells runs'));
     const words = (await into.textContent().catch(() => '')) ?? '';
     if (!/Circuit Tracks → Arpeggio of the keys held → Saw bass/.test(words)) fail.push(`the chain reads ${JSON.stringify(words)}`);
+    // the computer's inner graph (decision 184, #350 step 7): the chain a row, source to strip, each stage clear
+    const row = page.getByRole('list', { name: 'This computer’s chains' }).getByRole('listitem', { name: 'Circuit Tracks' });
+    const stages = await row
+      .locator('.stage')
+      .evaluateAll((all) => all.map((x) => `${x.querySelector('.words')?.textContent?.trim()}:${x.getAttribute('data-verdict')}`))
+      .catch(() => []);
+    if (stages.join('|') !== 'Circuit Tracks:clear|Arpeggio of the keys held:clear|Saw bass:clear|as played:clear')
+      fail.push(`the computer's chain row: ${JSON.stringify(stages)}`);
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 60, 100]));
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 64, 100]));
     const waited = await page
@@ -1220,6 +1228,14 @@ try {
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the wire tier doesn’t follow the chain'));
     await shot(page, '9-chain');
+    // the computer's device page opens into the same row
+    await page.goto(`http://localhost:${port}/#/devices/computer`);
+    await page
+      .getByRole('list', { name: 'This computer’s chains' })
+      .getByRole('listitem', { name: 'Circuit Tracks' })
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('the computer’s page does not open into its chains'));
+    await shot(page, '9b-computer-chains');
   }
 
   step('this computer’s keys through the seed’s autochord into the Circuit Tracks: a chain of processors run here, a key a seventh chord on Synth 1 (decision 183)');
@@ -1274,6 +1290,34 @@ try {
       fail.push(`D4 through the autochord sent ${JSON.stringify(sent)}, not Dm7 on Synth 1 struck and let go`);
     else console.log('  (D4 through the autochord: D F A C on Synth 1, struck and let go)');
     await shot(page, '10-autochord');
+  }
+
+  step('an audition kept (decision 184, #350 step 8): Synth 2 over the bassline with drums kept in Chords, a play of its own and the keys among the setup’s parts');
+  {
+    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/remote/setup`);
+    const play = page.locator('section[aria-label="Play it"]');
+    await play.waitFor({ timeout: 10000 });
+    await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Synth 2', exact: true }).click();
+    await play.getByRole('group', { name: 'Auto-play' }).getByLabel('Auto-play over').selectOption({ label: 'Bassline' });
+    await play.getByRole('button', { name: 'Add drums' }).click();
+    await play.getByRole('group', { name: 'Accompaniment' }).getByLabel('Accompaniment plays').waitFor({ timeout: 5000 });
+    await play.getByRole('group', { name: 'Keep this audition' }).getByRole('button', { name: 'Keep in Chords' }).click();
+    await page.waitForURL(/#\/processors\/processors\/performances\//, { timeout: 15000 }).catch(() => fail.push(`the kept audition not opened: ${page.url()}`));
+    const name = decodeURIComponent(new URL(page.url()).hash.replace(/^#\/processors\//, '').split('/~')[0]);
+    const read = (path) =>
+      page.evaluate(async (path) => {
+        let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+        const at = path.split('/');
+        for (const d of at.slice(0, -1)) dir = await dir.getDirectoryHandle(d);
+        return (await (await dir.getFileHandle(`${at.at(-1)}.md`)).getFile()).text();
+      }, path);
+    const kept = await read(name).catch(() => '');
+    for (const want of ['kind: play', 'setup: "[[setups/chords]]"', 'from: computer', 'name: Keys', 'score: "[[scores/seed/'])
+      if (!kept.includes(want)) fail.push(`the kept audition lacks ${want}:\n${kept}`);
+    let chords = '';
+    for (let t = Date.now(); Date.now() - t < 10000 && !(chords = await read('setups/chords')).includes('name: Keys');) await page.waitForTimeout(200);
+    if (!chords.includes('name: Keys') || !chords.includes('autochord-c-major')) fail.push(`Chords keeps its parts as ${chords}`);
+    await shot(page, '11-audition-kept');
   }
 } finally {
   await browser.close();

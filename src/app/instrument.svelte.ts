@@ -4,13 +4,14 @@
 // it plays heard live (decision 114), or the audition played again as turned. The knobs are this visit's, by page.
 // The audition is a mini performance of two tracks (decision 160): the lead on the instrument itself, locked, and an
 // accompaniment, optional, on any other voice (a beat under a synth, a bassline over a kit), moved and looped as one.
-import { duet, isAccompaniment, isReady, scorePartsOf, type ItemPage, type LibraryPage, type MidiFile, type Performance } from '../core';
+import { auditionPlay, duet, isAccompaniment, isReady, keysPart, scorePartsOf, type ItemPage, type LibraryPage, type MidiFile, type Performance, type SetupPage } from '../core';
 import type { Knob } from '../core/cells/perform';
 import { panelOfPage } from '../web/cells/client';
 import { auditionFile, auditions, drumAuditions } from './auditions.svelte';
 import { cells } from './cells.svelte';
 import { playableOf } from './contrib/index';
-import { allOn, perform, playsLive, transposeLive, turnLive } from './perform.svelte';
+import { allOn, openPerformance, perform, playsLive, savePerformance, transposeLive, turnLive } from './perform.svelte';
+import { setups } from './setups.svelte';
 import { hands } from './hands.svelte';
 import { playback } from './playback.svelte';
 import { timed, type TransposeMode } from './player';
@@ -131,6 +132,40 @@ class InstrumentPlay {
     if (!b) return;
     this.backing = { ...this.backing, [page.name]: { ...b, score } };
     this.again(page);
+  }
+
+  /**
+   * What plays on it now kept as a play (decision 184, #350 step 8): its lead score's parts on its voice (none where it is
+   * played along), the accompaniment's with their score, this computer's keys a live part into it; kept in a setup too,
+   * where one is given, the keys' part among its live parts. The play's page, opened; none where nothing plays on it yet.
+   */
+  async keep(page: LibraryPage, setup?: SetupPage): Promise<string | undefined> {
+    this.problem = '';
+    const voice = this.voiceOf(page);
+    const audition = this.chosen(page);
+    if (!voice || !audition) return void (this.problem = 'Nothing to keep yet: it plays nothing.');
+    try {
+      const lead = await auditionFile(audition);
+      const backing = this.accompaniment(page);
+      const other = backing?.score ? await auditionFile(backing.score) : undefined;
+      const knobs = this.knobsFor(page, voice);
+      const now = {
+        lead: other && this.playsAlong(page) ? [] : this.performanceOn(page, voice, lead).voicings,
+        keys: { part: '', to: voice.id, ...(knobs ? { knobs } : {}) },
+        ...(voice.kind === 'midi' && voice.channel ? { channel: voice.channel } : {}),
+        ...(other && backing?.score ? { backing: { score: backing.score.name, parts: scorePartsOf(other).map((x) => x.id), to: backing.voice.id } } : {}),
+        transpose: this.transposeOf(page),
+        loop: this.loops(page),
+        ...(setup ? { setup: setup.name } : {}),
+      };
+      const at = await savePerformance(audition, auditionPlay(now), `${page.title}, ${audition.title}`);
+      if (setup) await setups.keepPart(setup, keysPart(now));
+      if (at) openPerformance(at);
+      return at;
+    } catch (e) {
+      this.problem = e instanceof Error ? e.message : String(e);
+      return undefined;
+    }
   }
 
   /** Played along or not: heard from the start where it plays. */

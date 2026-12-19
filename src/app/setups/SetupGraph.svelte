@@ -35,6 +35,7 @@
     type Box,
     type WireEnds,
     NODE_WIDE,
+    rowVerdict,
     NODE_WIDTH,
     placesOf,
     sidesOf,
@@ -52,6 +53,7 @@
   import { traffic } from '../traffic.svelte';
   import SettingsNode from './SettingsNode.svelte';
   import { tierHref } from '../route.svelte';
+  import { setups } from '../setups.svelte';
   import { LOCAL_DRIVER } from '../../core';
   import { devices } from '../devices.svelte';
   import DeviceNode from './DeviceNode.svelte';
@@ -167,11 +169,30 @@
   const channelWords = (c: number | readonly number[]) => (typeof c === 'number' ? (c ? `ch ${c}` : 'as played') : `ch ${c.join('+')}`);
   function settingsOf(n: Node): Under | undefined {
     if (isHost(n.id)) {
-      const patch = page?.patch ?? [];
-      if (!patch.length) return undefined;
-      const lines = patch.map((r) => ({ kind: 'patch', words: `${title(r.from)} → ${title(r.to)} · ${channelWords(r.channel)}` }));
+      // its chains, a line each, opened whole on its page (decision 184, #350 step 7); crossings no part holds after them
+      const inner = page ? setups.inner(page) : undefined;
+      const chained = (inner?.rows ?? []).map((r) => ({
+        kind: rowVerdict(r) === 'warn' ? 'chain warned' : 'chain',
+        words: r.stages
+          .filter((x) => x.kind !== 'strip')
+          .map((x) => x.words)
+          .join(' → '),
+      }));
+      const main = (inner?.main ?? []).filter((x) => x.kind === 'main');
+      const mixed = main.length
+        ? [{ kind: main.some((x) => x.verdict === 'warn') ? 'chain warned' : 'chain', words: `mix → ${main.map((x) => x.words).join(' → ')} → outputs` }]
+        : [];
+      const patch = chained.length ? [] : (page?.patch ?? []).map((r) => ({ kind: 'patch', words: `${title(r.from)} → ${title(r.to)} · ${channelWords(r.channel)}` }));
+      const lines = [...chained, ...mixed, ...patch];
+      if (!lines.length) return undefined;
       const f = foldSettings(lines);
-      return { lines: [...f.shown], more: f.more, ...(page ? { href: tierHref(page, 'routes') } : {}), title: 'Its patch: what this computer passes on, and on which channel' };
+      return {
+        lines: [...f.shown],
+        more: f.more,
+        href: page ? tierHref(page, 'routes/patch') : hrefOf('devices', n.id),
+        title: chained.length ? 'What this computer plays: a chain a line, each whole on its page' : 'Its patch: what this computer passes on, and on which channel',
+        width: chained.length ? NODE_WIDE : NODE_WIDTH,
+      };
     }
     const holds = holdsOf(n).map((h) => ({ kind: 'holds', words: `now ${h.label} ${h.words}`, edited: h.edited }));
     const given = page ? settingLines(n, page, title, undefined, (id) => graphNodes.some((x) => x.id === id)) : [];

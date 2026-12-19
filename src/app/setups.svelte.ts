@@ -37,6 +37,11 @@ import {
   setupFrontmatter,
   slug,
   withKey,
+  innerGraph,
+  partYaml,
+  withLivePart,
+  type PlayPart,
+  partsOfPatch,
   mixYaml,
   writePage,
   type DevicePage,
@@ -185,6 +190,22 @@ class Setups {
     return setupFrontmatter(page.title, '', thin as Parameters<typeof setupFrontmatter>[2], kindOf);
   }
 
+  /**
+   * The computer's inner graph in a setup (decision 184, #350 step 7): its live parts a row each, its main chain, and what
+   * its readiness says; the current setup's from the app's patch.
+   */
+  inner(page: SetupPage | undefined, shape: SetupShape = page ?? this.current()) {
+    const lib = session.library?.pages;
+    const kindOf = (n: string) => lib?.get(n)?.kind;
+    const { parts } = partsOfPatch(shape.patch ?? [], page?.parts ?? [], kindOf);
+    const p = this.plugged();
+    return innerGraph(parts, page?.mix, {
+      title: (n) => lib?.get(n)?.title,
+      kind: kindOf,
+      here: (n) => p.midi(n) || p.audioIn(n) || p.audioOut(n),
+    });
+  }
+
   /** How a setup stands against what is plugged in now: the current one, every device here, some, or none. */
   match(page: SetupPage): SetupMatch {
     const online = new Set(
@@ -206,6 +227,22 @@ class Setups {
   patchChanged(page: SetupPage, change: PatchChange) {
     const { rule, say } = this.patchEdit(page, change);
     return editPage('Changing the setup…', page, rule, say);
+  }
+
+  /**
+   * A live part kept in a setup (decision 184, #350 step 8): one from the same source into the same instrument replaced,
+   * else added; the app runs on it again where it runs on the setup, so the part plays at once.
+   */
+  async keepPart(page: SetupPage, part: PlayPart): Promise<void> {
+    const parts = withLivePart(page.parts ?? [], part);
+    await editPage(
+      'Keeping it in the setup…',
+      page,
+      (t) => withKey(t, 'parts', parts.map(partYaml)),
+      `${page.title} plays ${part.name ?? 'a part'} into ${this.title(part.chain?.instrument?.to ?? '')}.`,
+    );
+    const fresh = this.loadedPage();
+    if (fresh?.name === page.name) this.runOn(fresh);
   }
 
   /** A setup's main chain changed (decision 184): its processors of audio, in order, on everything this computer plays. */

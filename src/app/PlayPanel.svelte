@@ -14,6 +14,8 @@
   import { TRANSPOSE_STEPS, intervalName } from '../core';
   import Icon from './Icon.svelte';
   import TargetPicker from './TargetPicker.svelte';
+  import { session } from './session.svelte';
+  import { setups } from './setups.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
@@ -29,6 +31,16 @@
   const backing = $derived(instrument.accompaniment(page));
   const backingList = $derived(instrument.backingList(page));
   const backingVoices = $derived(instrument.backingVoices(page));
+  const inSetup = $derived((void session.library, setups.loadedPage()));
+  let keeping = $state(false);
+  async function keep(withSetup: boolean) {
+    keeping = true;
+    try {
+      await instrument.keep(page, withSetup ? inSetup : undefined);
+    } finally {
+      keeping = false;
+    }
+  }
   /** When a transposition made while it plays is heard (decision 160). */
   const WHEN = [
     { value: 'now' as const, label: 'Now', title: 'From the next note, and it stays' },
@@ -259,11 +271,34 @@
         </div>
       </div>
     {/if}
+    {#if ready && chosen}
+      <!-- what plays on it now kept (decision 184, #350 step 8): a play of its own, and in the setup the app runs on -->
+      <p class="keep" role="group" aria-label="Keep this audition">
+        <button type="button" class="ghost" disabled={keeping} onclick={() => keep(false)}><Icon name="plus" size="0.9em" />Keep as a play</button>
+        {#if inSetup}<button
+            type="button"
+            class="ghost"
+            disabled={keeping}
+            title="Kept as a play with {inSetup.title}, and this computer's keys into it among {inSetup.title}'s parts"
+            onclick={() => keep(true)}
+          >
+            <Icon name="plus" size="0.9em" />Keep in {inSetup.title}
+          </button>{/if}
+        <span class="soft small">{inSetup ? 'its keys then play it while the app runs on the setup' : 'with its accompaniment and its keys'}</span>
+      </p>
+    {/if}
     {#if problem || instrument.problem}<p class="warn">{problem || instrument.problem}</p>{/if}
   </section>
 {/if}
 
 <style>
+  .keep {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cell-ui-space-3);
+    align-items: center;
+    margin: 0;
+  }
   .play {
     display: flex;
     flex-direction: column;

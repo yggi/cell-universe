@@ -1,6 +1,6 @@
 // What asks for attention in the status and the options (decision 175): devices coming and going, a device the setup
 // needs not here, a device starting or stopping its clock or its transport, the clock this computer runs, a recording
-// in the background, a wire that failed its check; in the library, a page that can't be read. Each a condition that
+// in the background, a wire that failed its check, a chain of the computer's with a stage gone or away; in the library, a page that can't be read. Each a condition that
 // holds now; the store makes its beginning and its end moments.
 import { isHost, stateOf } from '../../core';
 import { background } from '../background.svelte';
@@ -93,6 +93,20 @@ function status(): Attention[] {
         lamp: 'wires',
       });
     }
+  // what stands in the way of a chain the loaded setup's computer plays (decision 184, #350 step 7), on the computer
+  const loaded = setups.loadedPage();
+  if (loaded)
+    for (const l of setups.inner(loaded).lines)
+      out.push({
+        key: `chain:${l.says}`,
+        subject: 'computer',
+        domain: 'status',
+        tone: l.verdict === 'warn' ? 'warn' : 'look',
+        says: `${l.says}.`,
+        began: l.says,
+        ended: `${l.says.split(':')[0]} plays again`,
+        lamp: 'setup',
+      });
   return out;
 }
 

@@ -18,6 +18,7 @@
   import { setups } from '../setups.svelte';
   import { jackOf } from '../device/tiers';
   import WireRun, { RUN_COLOURS } from './WireRun.svelte';
+  import ComputerChains from './ComputerChains.svelte';
 
   let { page }: { page: DevicePage } = $props();
 
@@ -313,9 +314,15 @@
       {here ? 'No wire of the setup touches it yet' : 'It is not here'}: <a href={hrefOf('setups', inLoaded && loaded ? loaded.name : 'now')}>the setup</a>.
     </p>
   {/if}
+  <!-- the computer opens into what it plays, a row a chain (decision 184, #350 step 7) -->
+  {#if isHost(id)}<div class="chains"><ComputerChains page={inLoaded ? loaded : undefined} /></div>{/if}
 </div>
 
 <style>
+  .chains {
+    flex: none;
+    padding: 0.5rem 0.75rem;
+  }
   .graph {
     display: flex;
     flex-direction: column;
