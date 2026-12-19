@@ -7,6 +7,7 @@ import {
   accompanied,
   crossingsOf,
   mixed,
+  WITH_SETUP_TAG,
   forVoice,
   freeName,
   freeTitle,
@@ -123,7 +124,7 @@ export const performancesOf = (score: string): LibraryPage[] =>
     .sort((a, b) => a.title.localeCompare(b.title));
 
 /** Where a performance of a score is kept and what is written there: a page beside the score's processors. */
-export function performancePlan(score: ItemPage, p: Performance, title: string): { readonly at: string; readonly plan: Plan } {
+export function performancePlan(score: ItemPage, p: Performance, title: string, tags: readonly string[] = []): { readonly at: string; readonly plan: Plan } {
   const name = freeTitle(title.trim() || `${score.title}, performed`, 'processors/performances/', session.library?.pages.values() ?? []);
   const at = freeName(`processors/performances/${slug(name, 'performance')}`, (n) => !!session.library?.pages.has(n));
   return {
@@ -134,7 +135,7 @@ export function performancePlan(score: ItemPage, p: Performance, title: string):
       write: [
         {
           path: `${at}.md`,
-          data: writePage({ frontmatter: performanceFrontmatter(name, now(), score.name, p), body: `\nHow [[${score.name}]] is performed: each part on its voices.\n` }),
+          data: writePage({ frontmatter: performanceFrontmatter(name, now(), score.name, p, tags), body: `\nHow [[${score.name}]] is performed: each part on its voices.\n` }),
         },
       ],
     },
@@ -142,14 +143,34 @@ export function performancePlan(score: ItemPage, p: Performance, title: string):
 }
 
 /** A performance kept as a page beside the score's processors; its page's name. */
-export async function savePerformance(score: ItemPage, p: Performance, title: string): Promise<string | undefined> {
+export async function savePerformance(score: ItemPage, p: Performance, title: string, tags: readonly string[] = []): Promise<string | undefined> {
   let at: string | undefined;
   await session.task('Keeping a performance…', async () => {
-    const made = performancePlan(score, p, title);
+    const made = performancePlan(score, p, title, tags);
     at = made.at;
     await keep(made.plan);
   });
   return at;
+}
+
+/** The play kept in a setup to start with it (decision 184): the latest tagged `with-setup` that names it, its score here. */
+export function setupPlay(setup: string): LibraryPage | undefined {
+  return everyPage()
+    .filter((p) => isPerformancePage(p) && p.tags.includes(WITH_SETUP_TAG) && performanceOf(p.meta).setup === setup)
+    .sort((a, b) => String(b.meta.added ?? '').localeCompare(String(a.meta.added ?? '')))[0];
+}
+
+/**
+ * The play kept in a setup started, as the person runs the app on it (#350 step 8): as its page plays it, the app's one
+ * playback the bar shows and stops; nothing where none is kept in it. Its title, where one starts.
+ */
+export async function startSetupPlay(setup: string): Promise<string | undefined> {
+  const kept = setupPlay(setup);
+  const source = kept?.source && 'page' in kept.source ? pageNamed(kept.source.page) : undefined;
+  if (!kept || !source || !isMidiScore(source)) return undefined;
+  const file = await midiOf(source);
+  await perform(file, performanceOf(kept.meta), { key: `performance:${kept.name}`, title: kept.title, page: kept.name });
+  return kept.title;
 }
 
 /** A kept performance changed to this one, its title and its page's prose kept. */

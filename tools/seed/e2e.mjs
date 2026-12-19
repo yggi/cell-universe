@@ -1301,6 +1301,10 @@ try {
     await play.getByRole('group', { name: 'Auto-play' }).getByLabel('Auto-play over').selectOption({ label: 'Bassline' });
     await play.getByRole('button', { name: 'Add drums' }).click();
     await play.getByRole('group', { name: 'Accompaniment' }).getByLabel('Accompaniment plays').waitFor({ timeout: 5000 });
+    // its patch picked and a macro turned on its Setup view, kept with it
+    const knobs = page.getByRole('region', { name: 'Knobs of Synth 2' });
+    await knobs.getByLabel('patch', { exact: true }).selectOption('6');
+    await knobs.getByRole('slider').first().fill('0.25');
     await play.getByRole('group', { name: 'Keep this audition' }).getByRole('button', { name: 'Keep in Chords' }).click();
     await page.waitForURL(/#\/processors\/processors\/performances\//, { timeout: 15000 }).catch(() => fail.push(`the kept audition not opened: ${page.url()}`));
     const name = decodeURIComponent(new URL(page.url()).hash.replace(/^#\/processors\//, '').split('/~')[0]);
@@ -1312,12 +1316,28 @@ try {
         return (await (await dir.getFileHandle(`${at.at(-1)}.md`)).getFile()).text();
       }, path);
     const kept = await read(name).catch(() => '');
-    for (const want of ['kind: play', 'setup: "[[setups/chords]]"', 'from: computer', 'name: Keys', 'score: "[[scores/seed/'])
+    for (const want of ['kind: play', 'setup: "[[setups/chords]]"', 'from: computer', 'name: Keys', 'score: "[[scores/seed/', 'with-setup', 'chosen:', 'knobs:'])
       if (!kept.includes(want)) fail.push(`the kept audition lacks ${want}:\n${kept}`);
     let chords = '';
     for (let t = Date.now(); Date.now() - t < 10000 && !(chords = await read('setups/chords')).includes('name: Keys');) await page.waitForTimeout(200);
     if (!chords.includes('name: Keys') || !chords.includes('autochord-c-major')) fail.push(`Chords keeps its parts as ${chords}`);
     await shot(page, '11-audition-kept');
+    // run on another setup, then on Chords again: the play kept in it starts
+    await page.goto(`http://localhost:${port}/#/setups/setups/chain`);
+    await page.getByRole('button', { name: 'Run the app on it' }).first().click({ timeout: 15000 });
+    await page.goto(`http://localhost:${port}/#/setups/setups/chords`);
+    await page.getByRole('button', { name: 'Run the app on it' }).first().click({ timeout: 15000 });
+    const keptTitle = (await page.evaluate((n) => n, name)).split('/').at(-1);
+    await page
+      .locator('header.bar [aria-label="Playing"]')
+      .waitFor({ timeout: 30000 })
+      .catch(async () => fail.push(`running Chords started no play (${keptTitle}): ${await page.locator('.warn, .toast').allTextContents()}`));
+    await shot(page, '11b-setup-plays');
+    await page
+      .locator('header.bar [aria-label="Playing"]')
+      .getByRole('button', { name: 'Stop' })
+      .click()
+      .catch(() => {});
   }
 } finally {
   await browser.close();

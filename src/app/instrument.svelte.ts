@@ -4,7 +4,20 @@
 // it plays heard live (decision 114), or the audition played again as turned. The knobs are this visit's, by page.
 // The audition is a mini performance of two tracks (decision 160): the lead on the instrument itself, locked, and an
 // accompaniment, optional, on any other voice (a beat under a synth, a bassline over a kit), moved and looped as one.
-import { auditionPlay, duet, isAccompaniment, isReady, keysPart, scorePartsOf, type ItemPage, type LibraryPage, type MidiFile, type Performance, type SetupPage } from '../core';
+import {
+  WITH_SETUP_TAG,
+  auditionPlay,
+  duet,
+  isAccompaniment,
+  isReady,
+  keysPart,
+  scorePartsOf,
+  type ItemPage,
+  type LibraryPage,
+  type MidiFile,
+  type Performance,
+  type SetupPage,
+} from '../core';
 import type { Knob } from '../core/cells/perform';
 import { panelOfPage } from '../web/cells/client';
 import { auditionFile, auditions, drumAuditions } from './auditions.svelte';
@@ -12,6 +25,7 @@ import { cells } from './cells.svelte';
 import { playableOf } from './contrib/index';
 import { allOn, openPerformance, perform, playsLive, savePerformance, transposeLive, turnLive } from './perform.svelte';
 import { setups } from './setups.svelte';
+import { turnedOf } from './device/voice-turned.svelte';
 import { hands } from './hands.svelte';
 import { playback } from './playback.svelte';
 import { timed, type TransposeMode } from './player';
@@ -148,17 +162,20 @@ class InstrumentPlay {
       const lead = await auditionFile(audition);
       const backing = this.accompaniment(page);
       const other = backing?.score ? await auditionFile(backing.score) : undefined;
-      const knobs = this.knobsFor(page, voice);
+      // (a device voice's knobs as turned and its patch as picked on its Setup view, sent again as the play starts)
+      const device = voice.kind === 'midi' ? turnedOf(voice.id) : {};
+      const knobs = this.knobsFor(page, voice) ?? device.knobs;
+      const sound = { ...(knobs ? { knobs } : {}), ...(device.chosen ? { chosen: device.chosen } : {}) };
       const now = {
-        lead: other && this.playsAlong(page) ? [] : this.performanceOn(page, voice, lead).voicings,
-        keys: { part: '', to: voice.id, ...(knobs ? { knobs } : {}) },
+        lead: other && this.playsAlong(page) ? [] : this.performanceOn(page, voice, lead).voicings.map((v) => ({ ...v, ...sound })),
+        keys: { part: '', to: voice.id, ...sound },
         ...(voice.kind === 'midi' && voice.channel ? { channel: voice.channel } : {}),
         ...(other && backing?.score ? { backing: { score: backing.score.name, parts: scorePartsOf(other).map((x) => x.id), to: backing.voice.id } } : {}),
         transpose: this.transposeOf(page),
         loop: this.loops(page),
         ...(setup ? { setup: setup.name } : {}),
       };
-      const at = await savePerformance(audition, auditionPlay(now), `${page.title}, ${audition.title}`);
+      const at = await savePerformance(audition, auditionPlay(now), `${page.title}, ${audition.title}`, setup ? [WITH_SETUP_TAG] : []);
       if (setup) await setups.keepPart(setup, keysPart(now));
       if (at) openPerformance(at);
       return at;

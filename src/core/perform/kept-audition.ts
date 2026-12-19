@@ -8,6 +8,9 @@
 import type { PlayChain, PlayPart } from '../format/play';
 import { chainOfVoicing, type Performance, type Voicing } from './performance';
 
+/** A play's tag where it starts as the person runs the app on its setup: an audition kept in the setup. */
+export const WITH_SETUP_TAG = 'with-setup';
+
 /** The keys' part's name in a kept audition's mix. */
 export const KEYS_PART = 'Keys';
 
