@@ -181,7 +181,7 @@ function instrumentOfVoicing(v: Voicing): PlayInstrument {
 }
 
 /** A voicing's chain: its event processors, its instrument, its audio processors. */
-const chainOfVoicing = (v: Voicing): PlayChain => ({
+export const chainOfVoicing = (v: Voicing): PlayChain => ({
   events: v.events?.length && v.events[0] === v.through ? [...v.events] : v.through ? [v.through] : [],
   instrument: instrumentOfVoicing(v),
   audio: [...(v.audio ?? [])],
