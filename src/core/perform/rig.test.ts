@@ -30,7 +30,6 @@ describe('a play’s rig', () => {
       '0:1 names 4 processors of events: the first 3 play',
       'processors/gone is not in the library: 0:1 plays without it',
       'X is no processor of events: 0:1 plays without it',
-      "Echo: a part's processors of audio are kept, not played yet",
     ]);
     expect(r.lanes[1]!.audio).toEqual(['processors/echo']);
   });

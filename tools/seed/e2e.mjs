@@ -760,6 +760,41 @@ try {
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
+  step('a part’s sound through the tape echo, on a shell of its own laid on the play’s start, then the play’s own main chain through it (decision 185 step 7)');
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/melody-a-minor`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    await perform.getByRole('button', { name: 'Play', exact: true }).waitFor({ timeout: 15000 });
+    const transport = perform.getByRole('group', { name: 'Transport' });
+    const shells = async (what, at_least) => {
+      const before = await page.evaluate(() => window.__live);
+      await transport.getByRole('button', { name: 'Play', exact: true }).click();
+      await page
+        .waitForFunction(([n, k]) => window.__live >= n + k, [before, at_least], { timeout: 30000 })
+        .catch(async () => fail.push(`${what}: ${(await page.evaluate(() => window.__live)) - before} shells started, not ${at_least}`));
+      await page.waitForTimeout(1500);
+      const toast = await page
+        .locator('[role="status"], .toast')
+        .allTextContents()
+        .catch(() => []);
+      if (toast.some((t) => /not heard|passed by|too late/.test(t))) fail.push(`${what}: ${toast.join(' / ')}`);
+      await transport.getByRole('button', { name: 'Stop', exact: true }).click();
+    };
+    await perform
+      .getByLabel(/: its sound through a processor$/)
+      .first()
+      .selectOption({ label: 'Tape echo' });
+    if (!(await perform.locator('[data-audio]').count())) fail.push('the tape echo is not on the part’s lane');
+    // (its instrument on a shell, the echo on another)
+    await shells('a part through the tape echo', 2);
+    await shot(page, '6f-lane-audio');
+    await perform.getByRole('button', { name: /^Take Tape echo off .*sound$/ }).click();
+    await perform.getByLabel('The main chain: through a processor').selectOption({ label: 'Tape echo' });
+    // (the play's piece on a shell, its main chain's echo on another)
+    await shells('the play through its main chain', 2);
+    await perform.getByRole('button', { name: 'Take Tape echo off the main chain' }).click();
+  }
+
   step('the bassline’s part put through the arpeggio written in cells, played on the saw bass from its notes, and taken out again (decision 166)');
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/bassline-root-fifth`);

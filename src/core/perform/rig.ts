@@ -64,7 +64,6 @@ export function rigOf(p: Performance, knows: RigKnows): Rig {
     const events = kept.map((x) => x.stage);
     const values = kept.map((x) => x.values);
     const audio = [...(v.audio ?? [])];
-    if (audio.length) problems.add(`${audio.map((a) => knows.title(a) ?? a).join(', ')}: a part's processors of audio are kept, not played yet`);
     return { at, part: v.part, events, values, to: v.to, audio };
   });
   return { lanes, problems: [...problems] };

@@ -73,7 +73,8 @@
   import { playback } from '../playback.svelte';
   import TargetPicker from '../TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
-  import { isEventProcessor } from '../auditions.svelte';
+  import { isAudioCellsProcessor, isEventProcessor } from '../auditions.svelte';
+  import { CHAIN_MOST } from '../audio-chain';
   import { everyPage, pageNamed } from '../remotes.svelte';
   import { pageHref, route } from '../route.svelte';
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
@@ -221,8 +222,27 @@
     const keep = events.map((e) => values?.[(was ?? []).indexOf(e)]);
     set({ ...rest, ...(events.length ? { events: [...events] } : {}), ...(keep.some((x) => x) ? { eventValues: keep } : {}) });
   };
-  /** A part's processors of audio, as its first voice keeps them (decision 184): drawn, played from step 7. */
+  /** A part's processors of audio, as its first voice keeps them (decision 184): played after its instrument (decision 185 step 7). */
   const audioOf = (part: ScorePart): readonly string[] => voicesOf(part)[0]?.v.audio ?? [];
+  /** A part's processors of audio set anew, on each of its voices, their values kept by place where a stage stays. */
+  const setAudio = (part: ScorePart, audio: readonly string[]) =>
+    set({
+      ...perf,
+      voicings: perf.voicings.map((v) => {
+        if (v.part !== part.id) return v;
+        const { audio: was, audioValues: values, ...rest } = v;
+        const keep = audio.map((a) => values?.[(was ?? []).indexOf(a)]);
+        return { ...rest, ...(audio.length ? { audio: [...audio] } : {}), ...(keep.some((x) => x) ? { audioValues: keep } : {}) };
+      }),
+    });
+  /** Its main chain set anew: what it plays on this computer through it, after the parts' strips. */
+  const setMain = (main: readonly string[]) => set({ ...perf, mix: { strips: perf.mix?.strips ?? [], main: [...main] } });
+  /** The processors of audio a part or the main chain may go through: every one written in cells, by title. */
+  const audioProcessors = $derived(
+    everyPage()
+      .filter((x): x is ItemPage => isAudioCellsProcessor(x as ItemPage))
+      .sort((a, b) => a.title.localeCompare(b.title)),
+  );
 
   /** The processors a part's notes may go through (#272): every processor of events but a performance, by title. */
   const processors = $derived(
@@ -897,9 +917,46 @@
             {/each}
           </span>
           <span class="col audio" role="group" aria-label="{p.label}’s processors of audio">
-            {#each audio as a (a)}
-              <span class="card audio-card" title="Kept on its chain; played on the stage from step 7 of decision 185">{titleOf(a)} <span class="soft small">kept</span></span>
-            {:else}<span class="none">–</span>{/each}
+            {#each audio as a, n (a)}
+              <span class="card audio-card" data-audio={a}>
+                <a
+                  href={engineOfStage(a) === undefined && pageNamed(a) ? pageHref(pageNamed(a)!) : undefined}
+                  title={targetOf(mine[0]?.v.to ?? '')?.cells
+                    ? `Its sound goes through ${titleOf(a)}${n ? `, after ${titleOf(audio[n - 1]!)}` : ''}`
+                    : `Kept on its chain: heard after an instrument of cells alone`}
+                >
+                  {titleOf(a)}
+                </a>
+                <button
+                  type="button"
+                  class="ghost icon"
+                  aria-label="Take {titleOf(a)} off {p.label}’s sound"
+                  onclick={() =>
+                    setAudio(
+                      p,
+                      audio.filter((x) => x !== a),
+                    )}
+                >
+                  <Icon name="close" />
+                </button>
+              </span>
+            {/each}
+            {#if mine.length && targetOf(mine[0]!.v.to)?.cells && audioProcessors.length && audio.length < CHAIN_MOST && (isChosen || !audio.length)}
+              <!-- a processor of audio its sound goes through (decision 185 step 7): its instrument on a shell of its own, the chain behind it -->
+              <select
+                class="ghost small add"
+                aria-label="{p.label}: its sound through a processor"
+                value=""
+                onchange={(e) => {
+                  const name = e.currentTarget.value;
+                  e.currentTarget.value = '';
+                  if (name) setAudio(p, [...audio, name]);
+                }}
+              >
+                <option value="">+ audio</option>
+                {#each audioProcessors.filter((x) => !audio.includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+              </select>
+            {:else if !audio.length}<span class="none">–</span>{/if}
           </span>
           <span class="col mix">
             {#if mine.length && mixedHere(p)}
@@ -1037,9 +1094,27 @@
           <i style:height="{voicesOf(p).length && !strip(p)?.mute ? Math.round((strip(p)?.level ?? 1) * 100) : 0}%"></i>
         </span>{/each}
       <span class="soft" aria-hidden="true">→</span>
-      {#each perf.mix?.main ?? [] as a (a)}<span class="card audio-card" title="Kept on its main chain; played on the stage from step 7 of decision 185">
+      {#each perf.mix?.main ?? [] as a (a)}<span class="card audio-card" data-main={a} title="What it plays on this computer goes through {titleOf(a)}">
           {titleOf(a)}
-        </span>{:else}<span class="soft small">no main chain</span>{/each}
+          <button type="button" class="ghost icon" aria-label="Take {titleOf(a)} off the main chain" onclick={() => setMain((perf.mix?.main ?? []).filter((x) => x !== a))}>
+            <Icon name="close" />
+          </button>
+        </span>{/each}
+      {#if audioProcessors.length && (perf.mix?.main ?? []).length < CHAIN_MOST}
+        <select
+          class="ghost small add"
+          aria-label="The main chain: through a processor"
+          value=""
+          onchange={(e) => {
+            const name = e.currentTarget.value;
+            e.currentTarget.value = '';
+            if (name) setMain([...(perf.mix?.main ?? []), name]);
+          }}
+        >
+          <option value="">{(perf.mix?.main ?? []).length ? '+ audio' : 'no main chain · + audio'}</option>
+          {#each audioProcessors.filter((x) => !(perf.mix?.main ?? []).includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+        </select>
+      {:else if !(perf.mix?.main ?? []).length}<span class="soft small">no main chain</span>{/if}
       <span class="soft" aria-hidden="true">→</span>
       {#if rendered}<OutputPicker />{:else}<span class="soft small">its devices’ own outputs</span>{/if}
     </span>
