@@ -40,19 +40,22 @@ Decision 184 keeps what plays sound as one model, a play: parts, each filled by 
 - The part chosen opens under its line as before: its pan, each voice's transposition and knobs, a voice added.
 - [A score's page](185/step-4-score.png), [a kept play](185/step-4-kept-play.png).
 
-## Step 6, as built: an instrument's page
+## Step 6, as built
 
 - An instrument's audition (decision 160) stands on the stage: its lead a lane per part on the instrument, its accompaniment's beside it on the voice chosen for it, each pinned (`auditionStage` in `src/core/perform/duet.ts`; the stage's `seed`, `pinned` and `own`). The page still chooses what it plays over, the accompaniment and its voice, and Play along (the lead's lane off, its keys lit); the stage's transport plays it, and its lanes take processors of events and a level as a score's do.
 - The pinned lanes show their voice locked; the instrument's own knobs stay on its page, kept on its lanes as turned there.
 - The transposition's modes (Now, Next, Once, decision 160) are on every stage's transport, a score's too: heard in place where it plays, else played again.
 - Its keys or pads stand under the stage. The head's Hear plays the stage as it stands; Keep as a play and Keep in a setup keep it so.
 - Nothing of an instrument's stage is kept in this browser but what the page keeps (what it plays over, its accompaniment, its knobs): a lane's processor or level lasts the visit.
-- [An instrument of cells](185/step-6-instrument.png), [a device's voice with drums under it](185/step-6-device-voice.png).
+- An event processor's page: the score it runs over stands on the stage, each pitched part's lane through the processor on the voice that suits it, the roll drawing what comes out (`ScoreView`'s `heard` and `seed`); Save as a score keeps that result as before.
+- A lane's keys (this computer's, on the part chosen) go through its first processor of events where its instrument is of cells, as its notes do: the processor's own piece over the keys held (an engine's the piece its parameters write).
+- The arpeggiator has a **Latch**: its harmony read without `gaps` (cells' decision 120), so the chord before a rest plays on; played by hand, the chord held plays on once its keys are let go, till a new one is struck, the notes it holds said under the keys.
+- [An instrument of cells](185/step-6-instrument.png), [a device's voice with drums under it](185/step-6-device-voice.png), [an event processor's page](185/step-6-processor.png).
 
 ## The rest, in order
 
 5. Built as [decision 186](186-format-9-stages-with-their-own-values.md): format 9, the five additions, stages set where they are used, the transposition a stage, a play's own chain; then cells for every score, [decision 187](187-cells-for-every-score.md).
-6. Instrument and event processor pages on the stage, the duet and the keys by hand run by the rig; the arpeggiator's latch and the notes it holds. An instrument's page built (above); next the event processor's page, then the keys by hand as a lane's input and the arpeggiator's latch.
+6. Instrument and event processor pages on the stage, the duet and the keys by hand run by the rig; the arpeggiator's latch and the notes it holds. Built (above); an instrument page's own key choices (note for note, through the arpeggiator) and the duet's live parts are still its own, not its lanes'.
 7. Audio on the stage: audio stages played (route A), strips as gains, a play's main chain and outputs, audio parts; the audio processor's page on it.
 8. A setup's live stage and a device's Use › Setup on the same view.
 

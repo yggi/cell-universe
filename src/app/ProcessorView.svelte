@@ -4,7 +4,26 @@
   // own, its `source` the processor. One written in cells (decision 059) runs its block in cells' worker, and an engine's
   // page the piece its parameters write (decision 066). Every one in cells is played by hand too (#272),
   // an instrument of cells chosen and the keys held its `&held` or `&in`, and runs over a score, its harmony as either.
-  import { eventEngineOf, eventFace, linkTo, madeScorePages, parametersOf, withKey, writeMidi, type ItemPage, type MidiFile, type YamlValue } from '../core';
+  // The score it runs over stands on the stage (decision 185 step 6): each pitched part's lane through it, on the voice
+  // that suits the part, the roll drawing what comes out.
+  import {
+    eventEngineOf,
+    eventFace,
+    linkTo,
+    madeScorePages,
+    parametersOf,
+    readMidi,
+    scorePartsOf,
+    withKey,
+    writeMidi,
+    type ItemPage,
+    type MidiFile,
+    type Performance,
+    type YamlValue,
+  } from '../core';
+  import { withEvents } from '../core/perform/rig';
+  import { defaultPerformance } from './perform.svelte';
+  import { fileOf } from './page-file';
   import { editPage } from './pages.svelte';
   import Face from './stage/Face.svelte';
   import { sha256 } from '../web/codec';
@@ -34,6 +53,8 @@
   let chosen = $state<string | undefined>();
   const input = $derived(chosen ?? defaultInput()?.name);
   let result = $state.raw<{ for: string; file: MidiFile; bytes: Uint8Array } | null>(null);
+  /** The score it runs over, as the stage plays it: its bytes, and each pitched part through this processor. */
+  let over = $state.raw<{ for: string; bytes: Uint8Array; seed: Performance } | null>(null);
   let problem = $state('');
   /** A processor in cells: what it plays over and the fragment its keys go through, read off its text. */
   let read = $state.raw<{ for: string; over: 'score' | 'keys' | undefined; fragment: string | undefined; voiced: boolean } | null>(null);
@@ -74,6 +95,13 @@
     if (!name) return;
     const from = pageNamed(name);
     if (!from || from.kind !== 'score') return;
+    void fileOf(from as ItemPage).then((bytes) => {
+      const m = readMidi(bytes);
+      if (gone || 'problem' in m) return;
+      const parts = scorePartsOf(m);
+      const seed = parts.filter((x) => !x.drums).reduce((q, x) => withEvents(q, x.id, [p.name]), defaultPerformance(parts));
+      over = { for: `${p.name} ${name}`, bytes, seed };
+    });
     void midiOf(from as ItemPage)
       .then((m) => processed(p, m))
       .then((file) => {
@@ -194,9 +222,11 @@
     </div>
     {#if !inputs.length}<p class="soft">No score to run it over: import a MIDI file, or add the seed (in the palette, Ctrl K).</p>{/if}
     {#if problem}<p class="warn">{problem}</p>{/if}
-    {#if result}
+    {#if result && over && over.for === result.for}
       {#key result.for}<ScoreView
-          bytes={result.bytes}
+          bytes={over.bytes}
+          heard={result.bytes}
+          seed={over.seed}
           title={`${page.title}, over ${pageNamed(result.for.slice(page.name.length + 1))?.title ?? 'a score'}`}
           key={`processor:${page.name}`}
         />{/key}

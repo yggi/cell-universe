@@ -5,7 +5,7 @@
   // as they sound, the keys widened to reach them. Moved by octaves where played by hand; a voice of drums its pads. The
   // audition stands on the stage every page that plays shares (decision 185 step 6): its transport, its lanes (the lead
   // and the accompaniment pinned to the voices chosen here), their processors and the mix.
-  import { isReady, type AuditionStage, type LibraryPage, type Performance } from '../core';
+  import { KEY_NAMES, isReady, type AuditionStage, type LibraryPage, type Performance } from '../core';
   import Stage from './stage/Stage.svelte';
   import { untrack } from 'svelte';
   import { playableOf } from './contrib/index';
@@ -285,6 +285,9 @@
       </div>
       {#if byHand && hands.waited !== null}<p class="soft small" data-waited={hands.waited}>
           Played by hand on cells’ live player: a key heard {Math.round(hands.waited * 1000)} ms after it is struck.
+        </p>{/if}
+      {#if byHand && hands.latched.length}<p class="soft small" data-latched={hands.latched.join(' ')}>
+          Latched: {hands.latched.map((n) => `${KEY_NAMES[n % 12]}${Math.floor(n / 12) - 1}`).join(' ')} plays on till a new chord is struck.
         </p>{/if}
       {#if hands.problem}<p class="warn">{hands.problem}</p>{/if}
     {/if}

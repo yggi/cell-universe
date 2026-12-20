@@ -2,7 +2,8 @@
 // the instrument loaded alone on cells' live shell, at the ring for hands, note for note with no render; a kit's pads its
 // members by General MIDI note. The shell opens at the first key struck (a gesture: the audio context may start), is the
 // page's while it shows, turns with its knobs, and closes when the page goes. Its keys may go through an arpeggiator
-// instead (#158, cells' decision 128): the keys held written as `&held` and loaded at each key struck or let go.
+// instead (#158, cells' decision 128): the keys held written as `&held` and loaded at each key struck or let go; an
+// arpeggiator latched (decision 185 step 6) keeps the last chord held once its keys are let go, till a new one is struck.
 import { headFor, type Knob } from '../core/cells/perform';
 import { handsKnobCell, handsPiece, handsPress, heldPiece, type HandsPiece } from '../core/cells/hands';
 import { instrumentOf, instrumentText } from '../core/cells/through';
@@ -11,8 +12,8 @@ import { HANDS_RING, playLive, type LivePiece } from '../web/cells/live';
 import { output as audioOutput } from './audio';
 import { soundsFor } from './cells-sounds';
 import type { AuditionTarget } from './targets.svelte';
-import { isItem } from '../core';
-import { cells } from './cells.svelte';
+import { eventEngineOf, isItem, parametersOf } from '../core';
+import { processorText } from './auditions.svelte';
 import { pageNamed } from './remotes.svelte';
 
 interface Open {
@@ -30,8 +31,10 @@ interface Open {
   /** Of an instrument of several heads, the one its keys play (`headFor`). */
   head?: string;
   hands: HandsPiece;
-  /** The keys held, in the order struck: an arpeggiator's `&held`. */
+  /** The keys held, in the order struck: an arpeggiator's `&held`; latched, the last chord's, kept once let go. */
   order: number[];
+  /** Whether what its keys go through is latched: its last chord kept once its keys are let go. */
+  latch?: boolean;
   /** The velocity each key held was struck at: an arpeggiator's `&heldLevel`. */
   velocities: Map<number, number>;
 }
@@ -44,6 +47,8 @@ class Hands {
   waited = $state<number | null>(null);
   /** The page whose shell is open. */
   page = $state<string | null>(null);
+  /** The notes a latched arpeggiator holds now, in the order struck: what plays on with no key down. */
+  latched = $state.raw<readonly number[]>([]);
   #open: Open | null = null;
   /** What each page's keys go through, where the person chose it: cells' arpeggiator (`held_arp`), or a processor's page by its name (#272). */
   through = $state<Record<string, string>>({});
@@ -73,8 +78,11 @@ class Hands {
 
   async strike(page: string, target: AuditionTarget, note: number, velocity: number, knobs?: Readonly<Record<string, number>>, head?: string): Promise<void> {
     const open = this.#openFor(page, target, knobs, head);
+    // (latched: the first key struck with none down starts a new chord)
+    if (open.latch && !this.held.size) open.order = [];
     this.held = new Set([...this.held, note]);
     if (!open.order.includes(note)) open.order.push(note);
+    if (open.latch) this.latched = [...open.order];
     open.velocities.set(note, velocity);
     try {
       const piece = await open.piece;
@@ -107,6 +115,8 @@ class Hands {
     const open = this.#open;
     if (open?.page !== page || !this.held.has(note)) return;
     this.held = new Set([...this.held].filter((n) => n !== note));
+    // (latched: the chord held plays on, nothing loaded)
+    if (open.latch) return;
     open.order = open.order.filter((n) => n !== note);
     open.velocities.delete(note);
     try {
@@ -162,6 +172,7 @@ class Hands {
     this.page = null;
     this.waited = null;
     this.held = new Set();
+    this.latched = [];
     void open.piece.then((p) => p.close()).catch(() => {});
   }
 
@@ -181,7 +192,8 @@ class Hands {
       const head = drums ? undefined : headFor(panel?.heads ?? [], wanted);
       // (a processor's page: its own piece, over `&in` or `&held`, the keys held its input; else its first fragment, #272)
       const processor = through?.includes('/') ? pageNamed(through) : undefined;
-      const md = processor && isItem(processor) ? await cells.textOf(processor).catch(() => undefined) : undefined;
+      // (an engine's page the piece its parameters write, as a stage plays it, decision 066)
+      const md = processor && isItem(processor) ? await processorText(processor).catch(() => undefined) : undefined;
       const piece = md ? instrumentText(md) : undefined;
       const fragment = processor ? (md ? instrumentOf(md) : undefined) : through;
       const hands = handsPiece({
@@ -199,11 +211,15 @@ class Hands {
     })();
     const { context, node } = audioOutput();
     void context.resume();
+    const processor = through?.includes('/') ? pageNamed(through) : undefined;
+    const item = processor && isItem(processor) ? processor : undefined;
+    const engine = item ? eventEngineOf(item.engine) : undefined;
     const open: Open = {
       page,
       target,
       drums,
       ...(through ? { through } : {}),
+      ...(engine && item && parametersOf(engine, item.meta).latch === true ? { latch: true } : {}),
       order: [],
       velocities: new Map(),
       // (both set once its text is read: every key waits behind it)

@@ -92,16 +92,19 @@ export const ARPEGGIATOR: EventEngine = {
     { name: 'gate', label: 'Gate', about: 'a note’s length, as a part of its step', default: 0.5, min: 0.05, max: 1 },
     { name: 'velocity', label: 'Velocity', about: 'each note’s; 0 keeps the held note’s own', default: 0, min: 0, max: 127 },
     { name: 'seed', label: 'Seed', about: 'the random order’s seed', default: 1, min: 1, max: 65535 },
+    // (cells' arpeggiator is latched where it reads its harmony without `gaps`, its decision 120: the chord before a rest kept)
+    { name: 'latch', label: 'Latch', about: 'whether the last chord held plays on once its keys are let go, till a new one is struck', default: false },
   ],
   piece(v) {
     const mode = FIGURES[text(v.mode, 'up')] ?? 'up';
+    const gaps = v.latch === true ? '' : ' gaps';
     const octaves = Math.round(num(v.octaves, 1, 1, 4));
     const gate = num(v.gate, 0.5, 0.05, 1);
     const velocity = Math.round(num(v.velocity, 0, 0, 127));
     const seed = mode === 'pick' ? ` seed=${Math.round(num(v.seed, 1, 1, 65535))}` : '';
     return [
       STAND_IN,
-      `&arp over=&in gaps step=${cellsRate(text(v.rate, '1/16'))} legato=${n3(gate)}${seed} ${mode}(${octaves})`,
+      `&arp over=&in${gaps} step=${cellsRate(text(v.rate, '1/16'))} legato=${n3(gate)}${seed} ${mode}(${octaves})`,
       '&lead s=saw loop=C4',
       `&out map=sample [&arp * ${velocity ? level(velocity) : '&inLevel'} * &lead]`,
     ].join('\n');

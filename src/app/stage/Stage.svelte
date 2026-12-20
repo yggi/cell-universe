@@ -77,7 +77,7 @@
   import { everyPage, pageNamed } from '../remotes.svelte';
   import { pageHref, route } from '../route.svelte';
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
-  import { eventEngineOf } from '../../core/events/processors';
+  import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, withEvents } from '../../core/perform/rig';
 
   /** A part's meter, in dB below full scale at its empty end: its voices' peak as cells' taps read it. */
@@ -669,6 +669,17 @@
       hands.close(id);
     };
   });
+  /** A MIDI note by its name and octave, middle C C4: `E4`. */
+  const noteName = (n: number) => `${KEY_NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
+  // the keys of a part on an instrument of cells go through its lane's first processor of events, as its notes do
+  // (decision 185 step 6): its own piece over the keys held, its `&held` or `&in`; note for note where it has none
+  $effect(() => {
+    const h = handsVoice;
+    const id = handsId;
+    if (!h?.target.cells) return;
+    const first = eventsOfPart(perf, h.part.id).find((e) => engineOfStage(e) === undefined);
+    if (untrack(() => hands.through[id]) !== first) hands.choose(id, first);
+  });
   // a keyboard's or pads' MIDI, heard on any input, plays the part the keys play: only listened to
   $effect(() => {
     const midi = devices.midi;
@@ -1050,6 +1061,9 @@
       />
       {#if hands.playing(handsId) && hands.waited !== null}<p class="soft small" data-waited={hands.waited}>
           Played by hand on cells’ live player: a key heard {Math.round(hands.waited * 1000)} ms after it is struck.
+        </p>{/if}
+      {#if hands.playing(handsId) && hands.latched.length}<p class="soft small" data-latched={hands.latched.join(' ')}>
+          Latched: {hands.latched.map(noteName).join(' ')} plays on till a new chord is struck.
         </p>{/if}
       {#if hands.problem && hands.playing(handsId)}<p class="warn small">{hands.problem}</p>{/if}
     </div>

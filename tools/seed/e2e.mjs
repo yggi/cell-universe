@@ -169,6 +169,29 @@ try {
     .catch(() => '');
   if (!/\b(1[0-9]{2}|[4-9][0-9]) notes/.test(notes ?? '')) fail.push(`the arpeggiator gave few notes: ${notes}`);
   await shot(page, '4-arpeggiator');
+  // latched (decision 185 step 6): the keys of its stage's lane through it, the chord held playing on once let go
+  {
+    const perform = page.locator('section[aria-label="Perform"]');
+    await page.getByRole('button', { name: 'Arpeggio: Latch', exact: true }).click();
+    await page.waitForTimeout(1200);
+    const keys = perform.getByRole('group', { name: /keys$/ });
+    for (const note of ['C4', 'E4']) {
+      await keys.getByRole('button', { name: note, exact: true }).focus();
+      await page.keyboard.down(' ');
+      await page.waitForTimeout(400);
+    }
+    await page.keyboard.up(' ');
+    await page.waitForTimeout(300);
+    const latched = await perform
+      .locator('[data-latched]')
+      .getAttribute('data-latched', { timeout: 15000 })
+      .catch(() => null);
+    if (latched === null) fail.push(`the arpeggiator latched held no chord once the keys were let go: ${await perform.locator('.warn').allTextContents()}`);
+    else console.log(`  (the arpeggiator latched: ${latched} held on)`);
+    await shot(page, '4b-arpeggiator-latched');
+    await page.getByRole('button', { name: 'Arpeggio: Latch', exact: true }).click();
+    await page.waitForTimeout(1200);
+  }
   await page.getByRole('button', { name: 'Save as a score' }).click();
   await page.waitForURL(/#\/scores\/scores\/arpeggio-over-chords/, { timeout: 10000 }).catch(() => fail.push(`the result not opened as a score: ${page.url()}`));
   await shot(page, '5-saved');
