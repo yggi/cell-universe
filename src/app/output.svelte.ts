@@ -30,6 +30,8 @@ class Output {
   problem = $state('');
   /** Whether this browser can send an audio context to an output of its choice. */
   readonly choosable = sinkable();
+  /** A play's own output while it plays (decision 185 step 7), by its label, in place of the one chosen; null where none. */
+  held = $state<string | null>(null);
   #contexts = new Set<AudioContext>();
   #watching = false;
 
@@ -52,6 +54,13 @@ class Output {
     await this.#applyAll();
   }
 
+  /** Everything sent to the output of this label while a play plays there, or back to the one chosen (null); not kept. */
+  async hold(label: string | null): Promise<void> {
+    this.held = label;
+    if (label && !this.devices.length) await this.list();
+    await this.#applyAll();
+  }
+
   /** A context whose sound goes to the chosen output, now and as the choice changes. */
   async attach(context: AudioContext): Promise<void> {
     this.#contexts.add(context);
@@ -69,13 +78,14 @@ class Output {
 
   async #apply(context: AudioContext): Promise<void> {
     if (!this.choosable || context.state === 'closed') return;
-    const device = this.label ? this.devices.find((d) => d.label === this.label) : undefined;
+    const label = this.held ?? this.label;
+    const device = label ? this.devices.find((d) => d.label === label) : undefined;
     const id = device?.id ?? '';
-    this.problem = this.label && !device && !this.unnamed ? `${this.label} is not connected; the default output plays.` : '';
+    this.problem = label && !device && !this.unnamed ? `${label} is not connected; the default output plays.` : '';
     try {
       await sendTo(context, id);
     } catch (error) {
-      this.problem = `${this.label || 'The default output'} could not be used: ${error instanceof Error ? error.message : String(error)}`;
+      this.problem = `${label || 'The default output'} could not be used: ${error instanceof Error ? error.message : String(error)}`;
     }
   }
 }

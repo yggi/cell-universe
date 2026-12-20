@@ -80,6 +80,7 @@
   import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
   import { isAudioCellsProcessor, isEventProcessor } from '../auditions.svelte';
   import { CHAIN_MOST } from '../audio-chain';
+  import { OWN_OUTPUT, playOutputs } from '../play-outputs';
   import { measurable } from '../suggest.svelte';
   import { lengthOf } from '../kinds';
   import { everyPage, pageNamed } from '../remotes.svelte';
@@ -251,6 +252,13 @@
       .sort((a, b) => a.title.localeCompare(b.title)),
   );
 
+  /** The audio interfaces it may be heard on, and the one it is (its first output; this computer's own the app's choice). */
+  const interfaces = $derived(playOutputs());
+  const ownOutput = $derived((perf.outputs ?? []).find((o) => o !== OWN_OUTPUT) ?? '');
+  const setOutput = (name: string) => {
+    const { outputs: _, ...rest } = perf;
+    set(name ? { ...rest, outputs: [name] } : rest);
+  };
   /** Its audio parts (a recording, this computer's input), each a lane after its score's parts (decision 185 step 7). */
   const audioParts = $derived(audioPartsOf(perf));
   const setAudioParts = (next: readonly AudioPart[]) => set(withAudioParts(perf, next));
@@ -1258,7 +1266,15 @@
         </select>
       {:else if !(perf.mix?.main ?? []).length}<span class="soft small">no main chain</span>{/if}
       <span class="soft" aria-hidden="true">→</span>
-      {#if rendered}<OutputPicker />{:else}<span class="soft small">its devices’ own outputs</span>{/if}
+      {#if rendered}
+        <!-- its own output (decision 186): an audio interface it is heard on while it plays, else the app's choice -->
+        {#if interfaces.length || ownOutput}<select class="ghost small" aria-label="Its output" value={ownOutput} onchange={(e) => setOutput(e.currentTarget.value)}>
+            <option value="">the app’s output</option>
+            {#each interfaces as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+            {#if ownOutput && !interfaces.some((x) => x.name === ownOutput)}<option value={ownOutput}>{titleOf(ownOutput)} (not plugged in)</option>{/if}
+          </select>{/if}
+        {#if !ownOutput}<OutputPicker />{/if}
+      {:else}<span class="soft small">its devices’ own outputs</span>{/if}
     </span>
   </div>
   {#if keys && handsVoice && handsSpan}

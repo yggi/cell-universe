@@ -45,6 +45,7 @@ import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance
 import { SWUNG, withSwing, type CellsPlayer } from '../core/cells/player';
 import { chainTexts, laneOf, playChain, type Lane } from './audio-chain';
 import { startAudioParts, type AudioParts } from './audio-parts';
+import { heardOn } from './play-outputs';
 import { paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
 import { startAt } from '../core/perform/from';
@@ -988,6 +989,9 @@ export async function perform(
     if (record && !written) throw new Error('Only a performance with a voice of cells records as it plays: render it instead.');
     recording = record ? await recordOutput({ context, node, format: 'float32', prefix: `take-${Date.now()}` }) : null;
     const recordedFrom = recording?.start ?? 0;
+    // its outputs (decision 186): heard on the first of them that is here while it plays
+    const back = await heardOn(p.outputs ?? [], (w) => notify(w, 'warn'));
+    if (back) handed.push(back);
     // its own main chain (decision 185 step 7): what it plays on this computer through it, then on as the rest is
     let into: AudioNode = node;
     const mainNames = (p.mix?.main ?? []).filter((a) => engineOfStage(a) === undefined);
