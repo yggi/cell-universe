@@ -15,6 +15,7 @@ So a piece of cells can process audio as it comes in, and this computer has inpu
 3. **What it says as it plays**: the input's level and what it plays, read back by cells' taps (`voice:in` and `mix`) as two meters; how long after it comes in it is heard (the shell's ring, the devices' own latencies on top), and frames that came too late.
 4. **Its controls are the piece's live `free()`s** (`controlsOf`, `played`), a slider each, named by their cell and what they set, moved as it plays with no compile.
 5. **The seed brings a tape echo** (`processors/seed/tape-echo`, `SEED_VERSION` 12): a loop of tape a beat long, its head a lap behind the write head, each lap wiped by `erase`, darkened and saturated as tape is, the echo mixed under the input. Its three controls (the beat's tempo, `erase`, the echo's level) move as it plays.
+   Beside it since `SEED_VERSION` 16 (the owner, 2026-12-20, on the audio processors' concept: a few general processors, the equalizer once cells has shelving and peaking bands): a **Filter** (`processors/seed/filter`: a low cut and a high cut in series, 24 dB an octave, each with its resonance, a drive, the output level; its cutoffs turned as frequencies, cells' `scale: 'log'`) and a **Compressor** (`processors/seed/compressor`: cells' voice compressor's threshold, ratio, knee, attack and release, and the output level), each control moved as it plays.
 
 ## Why
 

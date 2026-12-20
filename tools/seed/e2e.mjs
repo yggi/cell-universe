@@ -789,6 +789,13 @@ try {
     };
     // (no lane goes through a processor of audio yet: its column shut, opened by its strip, decision 185 step 8)
     await perform.getByRole('button', { name: 'audio processor' }).click();
+    // (the seed's general processors of audio offered beside the echo: a filter, a compressor)
+    const offered = await perform
+      .getByLabel(/: its sound through a processor$/)
+      .first()
+      .locator('option')
+      .allTextContents();
+    for (const want of ['Filter', 'Compressor']) if (!offered.includes(want)) fail.push(`${want} not offered as a processor of audio: ${offered.join(', ')}`);
     await perform
       .getByLabel(/: its sound through a processor$/)
       .first()
@@ -798,6 +805,21 @@ try {
     await shells('a part through the tape echo', 2);
     await shot(page, '6f-lane-audio');
     await perform.getByRole('button', { name: /^Take Tape echo off .*sound$/ }).click();
+    // (the filter on the lane in its place, its six knobs on its card's face)
+    await perform
+      .getByLabel(/: its sound through a processor$/)
+      .first()
+      .selectOption({ label: 'Filter' });
+    await perform.getByRole('button', { name: /^Filter’s controls on / }).click();
+    const filterFace = perform.locator('[data-audio="processors/seed/filter"] [data-stage-face]').getByRole('slider');
+    await filterFace
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => {});
+    const knobs = await filterFace.count();
+    if (knobs < 6) fail.push(`the filter's card shows ${knobs} controls, not 6`);
+    await shot(page, '6f-lane-filter');
+    await perform.getByRole('button', { name: /^Take Filter off .*sound$/ }).click();
     await perform.getByLabel('The main chain: through a processor').selectOption({ label: 'Tape echo' });
     // (the play's piece on a shell, its main chain's echo on another)
     await shells('the play through its main chain', 2);

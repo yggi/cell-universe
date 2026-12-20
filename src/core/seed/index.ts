@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 15;
+export const SEED_VERSION = 16;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -228,6 +228,28 @@ export const SEED_AUDIO_PROCESSORS: readonly SeedCellsProcessor[] = [
     ].join('\n'),
     about:
       'A tape echo over what an audio input plays, written in cells: a loop of tape a beat long (`time`, 40 to 600 bpm), its head a lap behind the write head, each lap wiped by `erase` (.1 leaves many repeats, 1 one), darkened and saturated as tape is, and the echo mixed under the input (`out`). All three move as it plays.',
+  },
+  {
+    slug: 'filter',
+    title: 'Filter',
+    tags: ['effect', 'filter', 'cells'],
+    text: [
+      '&in s=input(in) hpf=free(20, 20..2000) hpq=free(.7, .5..12) lpf=free(18000, 80..18000) lpq=free(.7, .5..20) ftype=24db drive=free(0, 0..1) label="the input through a low cut and a high cut, in series: a band between them"',
+      '&out map=sample [&in * free(1, 0..2)]',
+    ].join('\n'),
+    about:
+      'A filter over what an audio input plays, written in cells: a high-pass (`hpf`, the low cut, 20 to 2000 Hz) and a low-pass (`lpf`, the high cut, 80 to 18000 Hz) in series, 24 dB an octave each, each with its resonance (`hpq`, `lpq`), a drive before them and the output level after. Both open as it starts; a low cut, a high cut or a band between them as they are turned, all moving as it plays.',
+  },
+  {
+    slug: 'compressor',
+    title: 'Compressor',
+    tags: ['effect', 'dynamics', 'cells'],
+    text: [
+      '&in s=input(in) compressor=free(-24, -60..0) compressorRatio=free(4, 1..20) compressorKnee=free(6, 0..40) compressorAttack=free(.01, 0..0.3) compressorRelease=free(.25, .02..1) label="the input through a compressor"',
+      '&out map=sample [&in * free(1, 0..4)]',
+    ].join('\n'),
+    about:
+      'A compressor over what an audio input plays, written in cells: what passes its threshold (`compressor`, -60 to 0 dB) let through at its ratio (1:1 to 20:1), over a soft knee (0 to 40 dB), clamping down in its attack (0 to 300 ms) and letting go in its release (20 ms to 1 s), then brought up again by the output level (up to four times). All six move as it plays.',
   },
 ];
 
