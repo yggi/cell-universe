@@ -58,13 +58,15 @@ Decision 184 keeps what plays sound as one model, a play: parts, each filled by 
 - A play's own main chain plays: what it plays on this computer goes through it, then on into a setup's main chain where one runs (`playChain`, the setup's main chain on the same code).
 - On the stage, a lane's Audio takes up to 3 processors of audio written in cells (`+ audio`), each a card taken off by its ×, and the mix's row its main chain the same.
 - A part with processors of audio plays from its notes, not from its score's text (decision 154): its line can't leave the text's piece yet. Their values set where used (decision 186) aren't played yet.
-- [A part through the tape echo](185/step-7-lane-audio.png).
+- A play's audio parts play (`src/core/perform/audio-parts.ts`, `src/app/audio-parts.ts`): a recording decoded and started at the play's start (where it starts in it, coming round where the play loops), or this computer's input as it comes; each through its strip (level, pan, muted where it is or another part is soloed) and its processors of audio into the play's main chain. A play of audio parts alone plays. One after another chain's output (`after`) isn't played yet, and says so; a render leaves them out.
+- On the stage an audio part is a lane after the score's parts: what it plays (a recording a second long or more, at most 200 listed, or the input), its Audio, its level, M and S; `+ audio part` adds one (`Audio 1`, `Audio 2`), its × takes it and its strip off.
+- [A part through the tape echo](185/step-7-lane-audio.png), [an audio part through it](185/step-7-audio-part.png).
 
 ## The rest, in order
 
 5. Built as [decision 186](186-format-9-stages-with-their-own-values.md): format 9, the five additions, stages set where they are used, the transposition a stage, a play's own chain; then cells for every score, [decision 187](187-cells-for-every-score.md).
 6. Instrument and event processor pages on the stage, the duet and the keys by hand run by the rig; the arpeggiator's latch and the notes it holds. Built (above); an instrument page's own key choices (note for note, through the arpeggiator) and the duet's live parts are still its own, not its lanes'.
-7. Audio on the stage: audio stages played (route A), strips as gains, a play's main chain and outputs, audio parts; the audio processor's page on it. Built: a part's processors of audio and a play's main chain (above); next the outputs, audio parts and the audio processor's page.
+7. Audio on the stage: audio stages played (route A), strips as gains, a play's main chain and outputs, audio parts; the audio processor's page on it. Built: a part's processors of audio, a play's main chain and its audio parts (above); next the outputs and the audio processor's page.
 8. A setup's live stage and a device's Use › Setup on the same view.
 
 Follow-ups named by the owner: a send (a lane fed by another chain's output), an equalizer.

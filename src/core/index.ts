@@ -57,6 +57,7 @@ export * from './library/scores';
 export * from './midi/smf';
 export * from './midi/parts';
 export * from './perform/duet';
+export * from './perform/audio-parts';
 export * from './perform/accompany';
 export * from './perform/mix';
 export * from './perform/kept-audition';
