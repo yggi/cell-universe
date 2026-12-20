@@ -1393,6 +1393,68 @@ try {
     await shot(page, '9b-computer-chains');
   }
 
+  step('this computer’s keys through cells’ arpeggiator into the Circuit Tracks: a processor of cells played out on a device, its notes planned by cells (decision 188)');
+  {
+    await page.evaluate(async () => {
+      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+      dir = await dir.getDirectoryHandle('setups', { create: true });
+      const w = await (await dir.getFileHandle('arpeggio-out.md', { create: true })).createWritable();
+      await w.write(
+        [
+          '---',
+          'kind: setup',
+          'title: Arpeggio out',
+          'devices:',
+          '  - "[[devices/circuit-tracks]]"',
+          'parts:',
+          '  - from: computer',
+          '    chain:',
+          '      events:',
+          '        - "[[processors/seed/arpeggiator]]"',
+          '      instrument:',
+          '        to: "[[devices/circuit-tracks]]"',
+          '---',
+          '',
+        ].join('\n'),
+      );
+      await w.close();
+    });
+    await page.goto(`http://localhost:${port}/#/setups/setups/arpeggio-out`);
+    await page.reload();
+    await page
+      .getByRole('button', { name: 'Run the app on it' })
+      .first()
+      .click({ timeout: 15000 })
+      .catch(() => fail.push('the arpeggio’s setup offers no run'));
+    await page.evaluate(() => (location.hash = '#/setups/setups/arpeggio-out/~routes/patch'));
+    const running = page.locator('[data-chains]');
+    await running.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain through the arpeggiator runs'));
+    const words = (await running.textContent().catch(() => '')) ?? '';
+    if (!/keys → Arpeggiator → Circuit Tracks/.test(words)) fail.push(`the arpeggiator's chain reads ${JSON.stringify(words)}`);
+    const midiTab = page.getByRole('button', { name: /^MIDI/ }).first();
+    if ((await midiTab.getAttribute('aria-pressed')) !== 'true') await midiTab.click();
+    // (its piece read before a key: the plan made at the first)
+    await page.waitForTimeout(1000);
+    const before = await page.evaluate(() => window.__sent.length);
+    const d = page.locator('#side-pane').getByRole('group', { name: "This computer's keys" }).getByRole('button', { name: 'D4', exact: true });
+    await d.hover({ force: true });
+    await page.mouse.down();
+    await page.waitForTimeout(800);
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    const sent = await page.evaluate((n) => window.__sent.slice(n), before);
+    const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90 && b[2] > 0).map((b) => b[1]);
+    const offs = sent.filter((b) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && b[2] === 0)).length;
+    // (D held: up over two octaves, D and the D above, an eighth of a second each at 120 bpm, each let go; nothing once let go)
+    if (ons.length < 4 || ons.slice(0, 4).join(',') !== '62,74,62,74' || offs < ons.length)
+      fail.push(`D4 through cells’ arpeggiator sent ${JSON.stringify(sent)}, not D and the D above in turn, each let go`);
+    else console.log(`  (D4 held through cells’ arpeggiator: ${ons.length} notes out on Synth 1, ${ons.slice(0, 4).join(' ')} …)`);
+    const after = await page.evaluate(() => window.__sent.length);
+    await page.waitForTimeout(400);
+    if ((await page.evaluate(() => window.__sent.length)) !== after) fail.push('cells’ arpeggiator plays on into the Circuit Tracks once D4 is let go');
+    await shot(page, '10b-arpeggiator-out');
+  }
+
   step('this computer’s keys through the seed’s autochord into the Circuit Tracks: a chain of processors run here, a key a seventh chord on Synth 1 (decision 183)');
   {
     await page.evaluate(async () => {

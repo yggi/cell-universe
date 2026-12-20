@@ -20,7 +20,9 @@ import {
   type LiveProcessor,
   type PatchRoute,
 } from '../core';
-import { cellsTarget } from './auditions.svelte';
+import { cellsTarget, processorText } from './auditions.svelte';
+import { instrumentText } from '../core/cells/through';
+import { keysOut, type KeysOut } from './keys-out';
 import { devices } from './devices.svelte';
 import { hands } from './hands.svelte';
 import { HOST_PAGE } from './host-page';
@@ -109,14 +111,35 @@ export class Chains {
     })();
     // each chain's processors that run here, a run of each its own (decision 183)
     const runs = new Map(chains.map((c) => [c, (c.through ?? []).flatMap((t) => liveRun(t) ?? [])]));
+    // a processor of cells last into a device: its piece played out there, the keys after those run here its input (decision 188)
+    const outs = new Map<Chain, KeysOut>();
+    for (const c of chains) {
+      const last = cellsThrough(c);
+      const p = pageOf(c.to);
+      if (!last || p?.kind !== 'device') continue;
+      const page = pageOf(last);
+      if (!page || !isItem(page)) continue;
+      void processorText(page)
+        .then((md) => {
+          const text = instrumentText(md);
+          const out = !stopped && text !== undefined ? keysOut(text, (d, at) => void devices.play(p as DevicePage, d, at, 'person', false, 'played')) : null;
+          if (out) outs.set(c, out);
+          else if (!stopped) this.problem = `${titleOf(last)} plays over neither a score's harmony nor the keys held: nothing goes on into ${titleOf(c.to)}.`;
+        })
+        .catch((e: unknown) => (this.problem = e instanceof Error ? e.message : String(e)));
+    }
     const play = (c: Chain, data: ArrayLike<number>) => {
       const status = data[0] ?? 0;
       const kind = status & 0xf0;
       if ((kind !== 0x80 && kind !== 0x90) || !takesChannel(c, (status & 0x0f) + 1)) return;
       const p = pageOf(c.to);
       const out = throughHere(runs.get(c) ?? [], data);
-      // into a device where every processor runs here: played on it as the person's, as a crossing's notes are
-      if (p?.kind === 'device') return void out.forEach((d) => devices.play(p as DevicePage, d, undefined, 'person', false, 'played'));
+      // into a device: through its processor of cells, played out there, or where every processor runs here played on it
+      // as the person's, as a crossing's notes are
+      if (p?.kind === 'device') {
+        if (cellsThrough(c)) return void out.forEach((d) => outs.get(c)?.take(d));
+        return void out.forEach((d) => devices.play(p as DevicePage, d, undefined, 'person', false, 'played'));
+      }
       if (!p || !isItem(p)) return;
       for (const d of out) void ready.then(() => !stopped && hands.send(c.to, cellsTarget(p as ItemPage), d, instrument.knobs[c.to]));
     };
@@ -128,6 +151,7 @@ export class Chains {
     return () => {
       stopped = true;
       stops.forEach((s) => s());
+      outs.forEach((o) => o.stop());
       this.running = [];
       for (const [page, through] of was) {
         hands.close(page);

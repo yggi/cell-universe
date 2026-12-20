@@ -65,8 +65,7 @@ describe("a setup's chains (decision 133)", () => {
     expect(problems).toEqual([
       'gone isn’t in the library.',
       'plan is no device, processor or instrument: nothing goes into it.',
-      'keys-arpeggio runs in cells: it passes into an instrument of cells, not on into ct.',
-      'keys-arpeggio runs in cells: it passes into an instrument of cells, not on into other.',
+      'keys-arpeggio runs in cells: it passes into an instrument or a device, not on into other.',
       'saw-bass is an instrument: it plays what goes into it, and passes nothing on.',
       'other passes to nothing: cross it into an instrument.',
     ]);
@@ -131,6 +130,23 @@ describe("a setup's chains (decision 133)", () => {
       live,
     );
     expect(cellsFirst.chains).toEqual([]);
-    expect(cellsFirst.problems).toEqual(['keys-arpeggio runs in cells: it passes into an instrument of cells, not on into a.']);
+    expect(cellsFirst.problems).toEqual(['keys-arpeggio runs in cells: it passes into an instrument or a device, not on into a.']);
+  });
+
+  it('runs a processor of cells last into a device, its notes played out there (decision 188)', () => {
+    const live = (p: string) => p.startsWith('processors/live/');
+    const k = (p: string): EndKind => (p.startsWith('processors/live/') ? 'processor' : kindOf(p));
+    const { chains, problems } = chainsOf(
+      [
+        { from: COMPUTER, to: 'processors/live/up', channel: 0 },
+        { from: 'processors/live/up', to: 'processors/seed/keys-arpeggio', channel: 0 },
+        { from: 'processors/seed/keys-arpeggio', to: 'devices/ct', channel: 0 },
+      ],
+      k,
+      title,
+      live,
+    );
+    expect(problems).toEqual([]);
+    expect(chains.map((c) => chainWords(c, title))).toEqual(['This computer’s keys → up → keys-arpeggio → ct']);
   });
 });
