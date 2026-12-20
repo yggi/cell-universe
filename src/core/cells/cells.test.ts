@@ -158,7 +158,7 @@ describe('the cells repository at the pinned tag (decision 040)', () => {
     expect(problems).toEqual([]);
     const count = (kind: string) => pages.filter((p) => p.page.kind === kind).length;
     expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/examples/') && !p.made && p.page.name.split('/').length === 4)).toHaveLength(106);
-    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/fragments/') && p.page.kind !== 'crate')).toHaveLength(258);
+    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/fragments/') && p.page.kind !== 'crate')).toHaveLength(259);
     expect(count('crate')).toBe(24);
     expect(count('bundle')).toBe(1);
     const bank = named('banks/kinderlied')!.page;

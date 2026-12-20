@@ -57,7 +57,7 @@
   let over = $state.raw<{ for: string; bytes: Uint8Array; seed: Performance } | null>(null);
   let problem = $state('');
   /** A processor in cells: what it plays over and the fragment its keys go through, read off its text. */
-  let read = $state.raw<{ for: string; over: 'score' | 'keys' | undefined; fragment: string | undefined; voiced: boolean } | null>(null);
+  let read = $state.raw<{ for: string; over: 'score' | 'notes' | 'keys' | undefined; fragment: string | undefined; voiced: boolean; scoreOnly: boolean } | null>(null);
   const keys = $derived(inCells && read?.for === page.name && read.over === 'keys');
   /** Whether its keys can play through it (#272): its own piece over `&in` or `&held` with a voice to play on, or a fragment. */
   const playable = $derived(inCells && read?.for === page.name && !!read.over && (read.voiced || !!read.fragment));
@@ -75,6 +75,8 @@
         over: text === undefined ? undefined : processorInput(text),
         fragment: instrumentOf(md),
         voiced: text !== undefined && throughPiece(text, '') !== null,
+        // (one over a score's notes, or a chord struck at each change of a harmony: a score's, never the keys')
+        scoreOnly: text !== undefined && (processorInput(text) === 'notes' || / on=&in\b/.test(text)),
       };
     });
     return () => (gone = true);
@@ -179,7 +181,8 @@
           yours, the keys held are its <code>&amp;in</code>.
         </p>
       {/if}
-      {#if read?.for === page.name && read.over && !playable}<p class="warn">
+      {#if read?.for === page.name && read.scoreOnly}<p class="soft">It plays over a score, not over the keys held: run a score through it below.</p>
+      {:else if read?.for === page.name && read.over && !playable}<p class="warn">
           Its piece has no voice to play its notes on (a line like <code>&amp;lead s=saw loop=C4</code>), nor a fragment to pass the keys through.
         </p>{/if}
       {#if pitched.length}

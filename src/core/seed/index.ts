@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 16;
+export const SEED_VERSION = 17;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -169,6 +169,32 @@ export interface SeedCellsProcessor {
 }
 
 export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
+  // (cells' own processors of events, docs/language/processors.md @ v0.39.0, played out on a voice of their own to be
+  // heard on their page: a few general ones, each control a free(), decision 183's contract)
+  {
+    slug: 'arpeggiator',
+    title: 'Arpeggiator',
+    tags: ['arpeggiator', 'cells'],
+    text: `${STAND_IN}\n&arp over=&in gaps=free(1, 0..1, "latch gaps") step=4n*free(4, 1..8) legato=free(.5, .1..1) figure(free(0, 0..4, "up down updown played pick"), free(2, 1..4))\n&lead s=saw loop=C4\n&out map=sample [&arp * &inLevel * &lead]`,
+    about:
+      'The chord in force, one note at a time: its latch (`gaps` rests where nothing is held, `latch` plays the last chord on), its rate in notes a beat (1 to 8), its gate, its order (up, down, up and down, as played, or picked) and its octaves (1 to 4), each a control moved as it plays. Over the keys, a figure starts again at the key struck. cells’ Arpeggiator.',
+  },
+  {
+    slug: 'sequencer',
+    title: 'Sequencer',
+    tags: ['step-sequencer', 'cells'],
+    text: `${STAND_IN}\n&clock step=4n*free(4, 1..8) 0\n&root over=&in gaps hold step=&in 0\n&steps step=&clock legato=free(.5, .1..1) free(0 0 12 0 3 ~ 7 0 0 12 ~ 10 0 7 12 3 0)\n&accent map=amp step=&clock free(1 .5 .5 .5)\n&bass s=saw loop=C4\n&out map=sample [(&root + &steps + free(-24, -48..24)) * &accent * &inLevel * &bass]`,
+    about:
+      'Steps over the root of the chord in force, resting where nothing is held: its rate in steps a beat (1 to 8), its gate, its steps and accents as braids left free (each step semitones over the root, `~` a rest), and how far down it plays (-48 to 24 semitones, two octaves down as it starts). cells’ Sequencer.',
+  },
+  {
+    slug: 'chords',
+    title: 'Chords',
+    tags: ['autochord', 'cells'],
+    text: `${STAND_IN}\n&key scale(even(7, 12, free(5, 0..6, "locrian phrygian aeolian dorian mixolydian ionian lydian")), free(C))\n&chord over=&key on=&in step=&in free([0,2,4,6])\n&pad s=saw loop=C4\n&out map=sample [&chord * &inLevel * &pad]`,
+    about:
+      'The key’s chord on each note held: counted from the key’s degree nearest the lowest note (`on=&in`), its mode (locrian to lydian, ionian as it starts), its tonic, and its shape a braid left free (`[0,2,4,6]` a seventh, `[0,2,4]` a triad). cells’ Chords, in place of the autochord.',
+  },
   {
     slug: 'arpeggio-in-cells',
     title: 'Arpeggio, in cells',

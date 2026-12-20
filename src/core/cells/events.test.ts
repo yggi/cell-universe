@@ -107,6 +107,10 @@ describe('the seed’s processors in cells (decision 059)', () => {
       played.push(out.notes.slice(0, 6).map((n) => n.key));
     }
     expect(played).toEqual([
+      // (cells' own: the arpeggiator up two octaves, the sequencer two octaves under the root, A minor's seventh on A)
+      [57, 60, 64, 69, 72, 76],
+      [33, 33, 45, 33, 36, 40],
+      [57, 60, 64, 67, 57, 60],
       [57, 60, 64, 69, 72, 76],
       [33, 33, 45, 33, 36, 40],
       // (0 2 1 2 3 2 of A minor's triad, begun again at each chord, %&in)
@@ -121,5 +125,34 @@ describe('what a processor plays over', () => {
     for (const p of SEED_CELLS_PROCESSORS) expect(processorInput(p.text)).toBe('score');
     for (const p of SEED_KEYS_PROCESSORS) expect(processorInput(p.text)).toBe('keys');
     expect(processorInput('&lead s=saw loop=C4')).toBeUndefined();
+    expect(processorInput(TRANSPOSE)).toBe('notes');
+  });
+});
+
+// (cells' Transpose, docs/language/processors.md @ v0.39.0: a pitch held on a score's notes' mix, its stand-in's lines `&in…`)
+const TRANSPOSE = [
+  '&bar meter("4/4") step=120bpm laps=4',
+  '&inBass step=1m -15 -19 -12 -17',
+  '&inBassVoice s=saw loop=C4',
+  '&inNotes [&inBass * &inBassVoice * .25]',
+  '&shift hold step=1m free(5, -48..48)',
+  '&out map=sample [&inNotes * &shift]',
+].join('\n');
+
+describe('a processor over a score’s notes (cells#1220)', () => {
+  it('moves every pitched note of a score, each with its own start and length, and leaves its drums out', async () => {
+    const { midi, input } = await chords();
+    const out = runCellsProcessor(midi, TRANSPOSE, input);
+    if ('problem' in out) throw new Error(out.problem);
+    expect(out.notes.map((n) => [n.key - 5, n.tick, n.ticks])).toEqual(input.notes.map((n) => [n.key, n.tick, n.ticks]));
+    const band = await seedScore('scores/seed/band-a-minor.mid');
+    const file = readMidi(band);
+    if ('problem' in file) throw new Error(file.problem);
+    const moved = runCellsProcessor(band, TRANSPOSE, file);
+    if ('problem' in moved) throw new Error(moved.problem);
+    expect(moved.notes.length).toBe(file.notes.filter((n) => n.channel !== 9).length);
+    const made = processorPiece(band, TRANSPOSE);
+    expect('text' in made && made.text).toMatch(/^&inNotes \[/m);
+    expect('text' in made && made.text).not.toMatch(/note=\d+ /);
   });
 });
