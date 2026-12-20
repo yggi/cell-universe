@@ -12,6 +12,11 @@ import { instrumentText } from '../core/cells/through';
 import { HANDS_RING, playLive, type LiveAsk, type LivePiece } from '../web/cells/live';
 import { cells } from './cells.svelte';
 import { pageNamed } from './remotes.svelte';
+import { hardwareRouteOf, isDeviceStage, playHardware } from './hardware-stage';
+import { setups } from './setups.svelte';
+
+/** The audio routes a device's stage is sent and taken back by: the setup the app runs on's. */
+const chainRoutes = () => setups.loadedPage()?.routes ?? [];
 
 /** The most processors a chain holds. */
 export const CHAIN_MOST = 3;
@@ -45,29 +50,43 @@ export const moveStage = (where: string, stage: number, index: number, value: nu
 /** A processor of audio's controls: its piece's `free()`s it plays. */
 export const audioControls = (text: string): Control[] => controlsOf(compileSource(text), text).filter((c) => c.played);
 
-/** Each processor's piece over its live input, by page, in order; why not where one is none. */
-export async function chainTexts(names: readonly string[]): Promise<{ readonly texts: string[] } | { readonly why: string }> {
+/** A stage of a chain as it plays: a processor's piece of cells, or a device sent through and back (./hardware-stage.ts). */
+export type ChainStage = { readonly text: string } | { readonly device: string };
+
+/**
+ * Each processor's piece over its live input, by page, in order, a device's stage among them where its setup's routes
+ * reach it (`stages`; `texts` the pieces alone); why not where one is none.
+ */
+export async function chainTexts(names: readonly string[]): Promise<{ readonly texts: string[]; readonly stages: ChainStage[] } | { readonly why: string }> {
   const texts: string[] = [];
+  const stages: ChainStage[] = [];
   for (const n of names.slice(0, CHAIN_MOST)) {
+    if (isDeviceStage(n)) {
+      const route = hardwareRouteOf(n, chainRoutes());
+      if ('why' in route) return { why: `${pageNamed(n)!.title}: ${route.why}.` };
+      stages.push({ device: n });
+      continue;
+    }
     const page = pageNamed(n);
     if (!page || !isItem(page)) return { why: `${n} is not in the library.` };
     const text = instrumentText(await cells.textOf(page as ItemPage));
     if (!text || !takesInput(text)) return { why: `${page.title} plays over no live input: a line like &in s=input(${AUDIO_INPUT}).` };
     texts.push(text);
+    stages.push({ text });
   }
-  return { texts };
+  return { texts, stages };
 }
 
 /** Processors of audio played into `into`, the last first: the gain the first plays over is where its sound comes in. */
 export async function playChain(
   context: AudioContext,
-  texts: readonly string[],
+  texts: readonly (string | ChainStage)[],
   into: AudioNode,
   stopped: () => boolean = () => false,
   /** Each processor's values where it is used (decision 186), by its place: set as it starts. */
   values: readonly (StageValues | undefined)[] = [],
 ): Promise<PlayedChain> {
-  const pieces: LivePiece[] = [];
+  const pieces: { readonly latency: number; close(): void }[] = [];
   /** By place in the chain, first to last. */
   const at: (LivePiece | undefined)[] = [];
   const close = () => pieces.forEach((p) => p.close());
@@ -75,10 +94,19 @@ export async function playChain(
   try {
     for (let i = texts.length - 1; i >= 0; i--) {
       if (stopped()) break;
-      const piece = await playLive({ text: texts[i]!, pages: [], sounds: {}, context, destination: next, ring: HANDS_RING, voices: true, inputs: [AUDIO_INPUT] });
+      const stage = texts[i]!;
+      if (typeof stage !== 'string' && 'device' in stage) {
+        // a device: sent out of its interface and back (the owner's ask of 2026-12-20), its round trip its latency
+        const played = await playHardware(context, stage.device, chainRoutes(), next, values[i]);
+        pieces.push(played);
+        next = played.head;
+        continue;
+      }
+      const text = typeof stage === 'string' ? stage : stage.text;
+      const piece = await playLive({ text, pages: [], sounds: {}, context, destination: next, ring: HANDS_RING, voices: true, inputs: [AUDIO_INPUT] });
       pieces.push(piece);
       at[i] = piece;
-      for (const m of freeValuesOf(audioControls(texts[i]!), values[i])) await piece.set(m.index, m.value);
+      for (const m of freeValuesOf(audioControls(text), values[i])) await piece.set(m.index, m.value);
       const gain = context.createGain();
       piece.connect(AUDIO_INPUT, gain);
       next = gain;
@@ -120,7 +148,7 @@ export async function laneOf(
   const hold = context.createDelay(LANE_HOLD_MOST);
   hold.connect(gate);
   gate.connect(ask.into);
-  const chain = await playChain(context, texts.texts, hold, undefined, ask.values);
+  const chain = await playChain(context, texts.stages, hold, undefined, ask.values);
   let piece: LivePiece;
   try {
     piece = await playLive({ ...ask, destination: chain.head });
