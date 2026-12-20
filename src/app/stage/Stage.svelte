@@ -36,7 +36,7 @@
     type ScorePart,
   } from '../../core';
   import { untrack } from 'svelte';
-  import { Slider, Transpose, Dot, Meter, Segmented } from '@yggi/cell-ui/ui';
+  import { Fader as LevelFader, Knob as PanKnob, Transpose, Dot, Meter, Segmented } from '@yggi/cell-ui/ui';
   import type { TransposeMode } from '../player';
   import Icon from '../Icon.svelte';
   import OutputPicker from '../OutputPicker.svelte';
@@ -218,6 +218,7 @@
   /** Whether a part is heard through this computer (cells or this browser): its level and pan apply; a device's mix is its own. */
   const mixedHere = (part: ScorePart) => voicesOf(part).some(({ v }) => !!targetOf(v.to) && targetOf(v.to)!.kind !== 'midi');
   const panWords = (x: number) => (Math.abs(x) < 0.025 ? 'middle' : `${Math.round(Math.abs(x) * 100)} % ${x < 0 ? 'left' : 'right'}`);
+  const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
   const soloed = $derived(!!perf.mix?.strips.some((x) => x.solo));
   const changeVoice = (
     i: number,
@@ -342,7 +343,7 @@
   type Column = 'input' | 'events' | 'ons' | 'audio' | 'mix';
   let focusCol = $state<Column>('ons');
   const NARROW: Record<Column | 'head', string> = {
-    head: 'minmax(7.5rem, 0.9fr)',
+    head: 'minmax(9.5rem, 0.9fr)',
     input: '4.2rem',
     events: 'minmax(8rem, 1.1fr)',
     ons: 'minmax(6.5rem, 1.2fr)',
@@ -1111,6 +1112,47 @@
       {#each processors.filter((x) => !(perf.events ?? []).includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
     </select>
   {/snippet}
+  <!-- a lane's +: anything added to it, whichever column it goes in, a shut column opened by what it adds -->
+  {#snippet addTo(p: ScorePart, mine: { v: Voicing; i: number }[], events: readonly string[], audio: readonly string[])}
+    {@const evs = !p.drums && mine.length > 0 && events.length < STAGE_MOST}
+    {@const auds = mine.length > 0 && !!targetOf(mine[0]!.v.to)?.cells && audioProcessors.length > 0 && audio.length < CHAIN_MOST}
+    <select
+      class="ghost small row-add"
+      aria-label="Add to {p.label}"
+      title="Add to {p.label}: a processor its notes go through, another voice, a processor its sound goes through"
+      value=""
+      onchange={(e) => {
+        const to = e.currentTarget.value;
+        e.currentTarget.value = '';
+        if (to === 'voice') addVoice(p);
+        else if (to === `e:${TRANSPOSE_CARD}`) laneTransposed = { ...laneTransposed, [p.id]: true };
+        else if (to.startsWith('e:')) setEvents(p, [...events, to.slice(2)]);
+        else if (to.startsWith('a:')) setAudio(p, [...audio, to.slice(2)]);
+      }}
+    >
+      <option value="">+</option>
+      {#if evs}<optgroup label="Events">
+          {#if !laneTransposed[p.id] && !mine.some(({ v }) => v.transpose)}<option value="e:{TRANSPOSE_CARD}">Transpose</option>{/if}
+          {#each processors.filter((x) => !events.includes(x.name)) as x (x.name)}<option value="e:{x.name}">{x.title}</option>{/each}
+        </optgroup>{/if}
+      <optgroup label="Instrument"><option value="voice">{mine.length ? 'Another voice' : 'A voice'}</option></optgroup>
+      {#if auds}<optgroup label="Audio">
+          {#each audioProcessors.filter((x) => !audio.includes(x.name)) as x (x.name)}<option value="a:{x.name}">{x.title}</option>{/each}
+        </optgroup>{/if}
+    </select>
+  {/snippet}
+  <!-- a strip's level, a fader standing, and its pan, a knob (decision 010's played controls) -->
+  {#snippet faders(label: string, level: number, pan: number, onlevel: (x: number) => void, onpan: (x: number) => void)}
+    <LevelFader value={level} {label} tint="var(--part)" readout="{Math.round(level * 100)} %" onmove={(x) => onlevel(Math.round(clamp01(x) * 100) / 100)} />
+    <PanKnob
+      value={(pan + 1) / 2}
+      rest={0.5}
+      tint="var(--part)"
+      label={label.replace(/level$/, 'pan')}
+      readout={panWords(pan)}
+      onmove={(x) => onpan(Math.round((clamp01(x) * 2 - 1) * 20) / 20)}
+    />
+  {/snippet}
   <!-- the stage's lanes (decision 185): a part each, its input, its processors of events, its instruments, its processors
        of audio and its strip, read left to right as its notes go; the part chosen open under its line -->
   <div
@@ -1124,29 +1166,32 @@
     aria-label="Parts and their voices"
   >
     <div class="heads">
-      <span aria-hidden="true">Part</span><span aria-hidden="true">Input</span>
+      <span class="col-head" aria-hidden="true"><Icon name="list" size="1em" />Part</span>
+      <span class="col-head" aria-hidden="true"><Icon name="note" size="1em" />Input</span>
       <span class="shut-head">
         {#if eventsShut}<button
             type="button"
             class="ghost shut"
-            title="No lane goes through a processor of events yet: open the column to add one"
+            aria-label="Add an event processor"
+            title="Events: no lane goes through a processor of events yet; open the column to add one"
             onclick={() => (eventsOpen = true)}
           >
-            <Icon name="plus" size="0.9em" />event processor
-          </button>{:else}<span aria-hidden="true">Events</span>{/if}
+            <Icon name="processor" size="1em" />
+          </button>{:else}<span class="col-head" aria-hidden="true"><Icon name="processor" size="1em" />Events</span>{/if}
       </span>
-      <span aria-hidden="true">Instrument</span>
+      <span class="col-head" aria-hidden="true"><Icon name="instrument" size="1em" />Instrument</span>
       <span class="shut-head">
         {#if audioShut && !audioLanes}<span aria-hidden="true"></span>{:else if audioShut}<button
             type="button"
             class="ghost shut"
-            title="No lane goes through a processor of audio yet: open the column to add one"
+            aria-label="Add an audio processor"
+            title="Audio: no lane goes through a processor of audio yet; open the column to add one"
             onclick={() => (audioOpen = true)}
           >
-            <Icon name="plus" size="0.9em" />audio processor
-          </button>{:else}<span aria-hidden="true">Audio</span>{/if}
+            <Icon name="wave" size="1em" />
+          </button>{:else}<span class="col-head" aria-hidden="true"><Icon name="wave" size="1em" />Audio</span>{/if}
       </span>
-      <span aria-hidden="true">Mix</span>
+      <span class="col-head" aria-hidden="true"><Icon name="gain" size="1em" />Mix</span>
     </div>
     {#if parts.length && !eventsShut && everyUsed}
       <!-- the play's own processors of events, after the score and before it is split into parts: each part's notes go through
@@ -1208,6 +1253,7 @@
               {#if parts.length > 1}<span class="swatch" title="Its notes’ colour on the roll"></span>{/if}
               <span class="name">{p.label}</span>
             </button>
+            {@render addTo(p, mine, events, audio)}
           </span>
           <span class="col input">
             <span class="chip" title="Its notes in the score: {p.notes}, {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]} to ${p.range[1]}`}{p.drums ? ', drums' : ''}">
@@ -1441,14 +1487,14 @@
           </span>
           <span class="col mix">
             {#if mine.length && mixedHere(p)}
-              <Slider min="0" max="1" step="0.01" value={strip(p)?.level ?? 1} aria-label="{p.label}: level" oninput={(x) => setStrip(p, { level: x })} />
-            {:else if mine.length}<span class="soft small" title="Mixed on its device: its level and pan are the device’s own">on its device</span>{/if}
-            {#if isChosen && mine.length && mixedHere(p)}
-              <span class="pan" title="Its level {Math.round((strip(p)?.level ?? 1) * 100)} %">
-                <Slider min="-1" max="1" step="0.05" value={strip(p)?.pan ?? 0} aria-label="{p.label}: pan" oninput={(x) => setStrip(p, { pan: x })} />
-                <span class="num small soft">{panWords(strip(p)?.pan ?? 0)}</span>
-              </span>
-            {/if}
+              {@render faders(
+                `${p.label}: level`,
+                strip(p)?.level ?? 1,
+                strip(p)?.pan ?? 0,
+                (x) => setStrip(p, { level: x }),
+                (x) => setStrip(p, { pan: x }),
+              )}
+            {:else if mine.length}<span class="soft small device-mix" title="Mixed on its device: its level and pan are the device’s own">on its device</span>{/if}
             <span class="ms">
               <button
                 type="button"
@@ -1575,7 +1621,13 @@
             {/if}
           </span>
           <span class="col mix">
-            <Slider min="0" max="1" step="0.01" value={st?.level ?? 1} aria-label="{a.name}: level" oninput={(x) => set(withStrip(perf, a.name, { level: x }))} />
+            {@render faders(
+              `${a.name}: level`,
+              st?.level ?? 1,
+              st?.pan ?? 0,
+              (x) => set(withStrip(perf, a.name, { level: x })),
+              (x) => set(withStrip(perf, a.name, { pan: x })),
+            )}
             <span class="ms">
               <button
                 type="button"
@@ -1949,6 +2001,11 @@
   .shut-head {
     min-width: 0;
   }
+  .col-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
   .shut {
     position: absolute;
     top: 0;
@@ -2066,14 +2123,6 @@
     gap: 0.3rem;
     align-items: center;
   }
-  .pan {
-    display: inline-flex;
-    gap: 0.25rem;
-    align-items: center;
-  }
-  .pan :global(input[type='range']) {
-    width: 4rem;
-  }
   .audio-card {
     box-shadow: inset 3px 0 0 var(--stage-audio, #ffb547);
     padding-right: 0.45rem;
@@ -2121,16 +2170,46 @@
     color: var(--soft);
     opacity: 0.6;
   }
-  .mix {
-    flex-wrap: wrap;
+  /* a strip: its fader standing down the left, its pan knob over M S, its meter under them */
+  .col.mix {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    align-items: center;
+    column-gap: 0.35rem;
+    row-gap: 0.15rem;
+    --cell-ui-fader: 3.4rem;
+    --cell-ui-unit: 1.9rem;
   }
-  /* (its row open: level, pan and M S stacked, the column's width kept) */
-  .part.chosen .mix {
-    flex-direction: column;
-    align-items: flex-start;
+  .col.mix :global(.fader) {
+    grid-row: span 2;
+    width: 1.5rem;
+    height: 3.6rem;
   }
-  .mix :global(input[type='range']) {
-    width: 3.5rem;
+  .col.mix :global(.knob) {
+    justify-self: center;
+  }
+  .col.mix .device-mix,
+  .col.mix .level {
+    grid-column: 1 / -1;
+  }
+  /* (a + alone: the select's own arrow left off) */
+  .row-add {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-left: auto;
+    padding: 0;
+    appearance: none;
+    background-image: none;
+    text-align: center;
+    text-align-last: center;
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--soft);
+  }
+  .row-add:hover {
+    color: var(--text);
   }
   .master {
     display: flex;
