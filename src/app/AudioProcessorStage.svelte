@@ -28,7 +28,7 @@
 <section class="through" aria-label="Play through it">
   <p class="soft">A processor of audio written in cells, over <code>&amp;in</code>: a recording or this computer's input played through it, its controls on its card.</p>
   {#key page.name}
-    <Stage {file} key="audio-processor:{page.name}" title={page.title} {seed} keys={false} />
+    <Stage {file} key="audio-processor:{page.name}" title={page.title} {seed} keys={false} subject={page.name} />
   {/key}
 </section>
 

@@ -245,6 +245,21 @@ class Setups {
     if (fresh?.name === page.name) this.runOn(fresh);
   }
 
+  /**
+   * A setup's live parts set anew from its stage (decision 185 step 8), in one edit with one Undo (its mix is its main chain's block's); the app runs
+   * on it again where it runs on the setup, so they play at once.
+   */
+  async partsChanged(page: SetupPage, parts: readonly PlayPart[]): Promise<void> {
+    await editPage(
+      'Changing what it plays…',
+      page,
+      (t) => withKey(t, 'parts', parts.length ? parts.map(partYaml) : undefined),
+      `${page.title}'s live parts: ${parts.map((p) => p.name ?? 'a part').join(', ') || 'none'}.`,
+    );
+    const fresh = this.loadedPage();
+    if (fresh?.name === page.name) this.runOn(fresh);
+  }
+
   /** A setup's main chain changed (decision 184): its processors of audio, in order, on everything this computer plays. */
   mainChanged(page: SetupPage, main: readonly string[]) {
     const strips = page.mix?.strips ?? [];

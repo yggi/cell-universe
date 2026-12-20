@@ -19,6 +19,15 @@
     audioPartName,
     audioPartsOf,
     withAudioParts,
+    livePartsOf,
+    withLiveParts,
+    livePartName,
+    livePartOf,
+    liveTargetOf,
+    withLiveEvents,
+    withLiveTarget,
+    COMPUTER,
+    type PlayPart,
     type AudioPart,
     type ItemPage,
     type StageValues,
@@ -43,6 +52,7 @@
     armed,
     keepPerformance,
     lastPerformance,
+    pageDefault,
     openPerformance,
     perform,
     performancesOf,
@@ -85,6 +95,7 @@
   import { OWN_OUTPUT, playOutputs } from '../play-outputs';
   import { audioInput } from '../audio-input.svelte';
   import { audioMeters } from '../audio-parts.svelte';
+  import { unsaved } from '../unsaved.svelte';
   import { measurable } from '../suggest.svelte';
   import { lengthOf } from '../kinds';
   import { everyPage, pageNamed } from '../remotes.svelte';
@@ -111,6 +122,10 @@
     pinned = {},
     keys = true,
     own,
+    transport: hasTransport = true,
+    audioLanes = true,
+    subject,
+    onsave,
   }: {
     file: MidiFile;
     /** Who plays it, for the one playback. */
@@ -141,6 +156,14 @@
     keys?: boolean;
     /** The voice the page it stands on is (an instrument's): its knobs drawn by the page, not again on its lanes. */
     own?: string;
+    /** Whether it has a transport of its own; false where what it plays runs with something else (a setup's live parts). */
+    transport?: boolean;
+    /** Whether it has audio of its own: audio parts and the mix's row (a setup's live parts are events alone, its main chain a block of its own). */
+    audioLanes?: boolean;
+    /** The page it stands on, where that is a stage of its own (a processor's): its card lit and kept, till it is saved as a play. */
+    subject?: string;
+    /** Keeps it as a play, where the page it stands on can (an instrument's): offered once it is changed from its defaults. */
+    onsave?: () => void;
   } = $props();
 
   const parts = $derived(scorePartsOf(file));
@@ -154,6 +177,19 @@
   const playing = $derived(playback.playing(key));
   const busy = $derived(playback.preparing === key);
   const kept = $derived(page ? performancesOf(page.name) : []);
+  // what the page starts it as, nothing changed here (decision 185 step 8): changed, it offers Save and Revert, and is
+  // marked on the stage and on the page's row in the tree
+  const defaults = $derived(seed ?? (preset ? performanceOf(preset.meta) : pageDefault(page?.name ?? key, scorePartsOf(file))));
+  const changedHere = $derived(!samePerformance(perf, defaults));
+  const marked = $derived(subject ?? page?.name ?? preset?.name);
+  $effect(() => {
+    if (marked && hasTransport) unsaved.say(marked, changedHere);
+  });
+  // (a stage the page seeds keeps nothing: its mark goes with it; a score's is kept in this browser, and so is its mark)
+  $effect(() => () => {
+    if (seed && marked) unsaved.say(marked, false);
+  });
+  const revert = () => set(defaults);
   const changedFromPreset = $derived(!!preset && !samePerformance(perf, performanceOf(preset.meta)));
 
   function set(next: Performance) {
@@ -267,9 +303,54 @@
     const { outputs: _, ...rest } = perf;
     set(name ? { ...rest, outputs: [name] } : rest);
   };
+  /** Its live parts (decision 184): played from this computer's keys or a controller into an instrument while it plays. */
+  const liveParts = $derived(livePartsOf(perf));
+  const setLiveParts = (next: readonly PlayPart[]) => set(withLiveParts(perf, next));
+  const changeLive = (at: number, x: PlayPart) => setLiveParts(liveParts.map((y, j) => (j === at ? x : y)));
+  /** What a live part may be played from: this computer's keys, a device plugged in that sends notes. */
+  const liveSources = $derived([
+    { name: COMPUTER, title: 'This computer’s keys' },
+    ...devices
+      .pages()
+      .filter((d) => !!devices.foundFor(d)?.input)
+      .map((d) => ({ name: d.name, title: d.title }))
+      .sort((a, b) => a.title.localeCompare(b.title)),
+  ]);
+  /** Where a live part plays that no voice here names: a device on a channel, its page's title. */
+  const liveIntoWords = (x: PlayPart) => {
+    const i = x.chain?.instrument;
+    return i ? `${pageNamed(i.to)?.title ?? i.to}${i.channel !== undefined && !Array.isArray(i.channel) ? ` ch ${i.channel}` : ''}` : 'its layers';
+  };
+  const fromWords = (from: string) => (from === COMPUTER ? 'this computer’s keys' : (pageNamed(from)?.title ?? from));
+  /** A new live part from a source, into the instrument the page plays, else the first that isn't this browser. */
+  function addLivePart(from: string) {
+    const to = Object.values(pinned)[0] ?? perf.voicings[0]?.to ?? (targets.find((t) => t.kind !== 'browser') ?? targets[0])?.id;
+    if (to) setLiveParts([...liveParts, livePartOf(from, to, livePartName(liveParts))]);
+  }
   /** Its audio parts (a recording, this computer's input), each a lane after its score's parts (decision 185 step 7). */
   const audioParts = $derived(audioPartsOf(perf));
   const setAudioParts = (next: readonly AudioPart[]) => set(withAudioParts(perf, next));
+  /**
+   * A column no lane uses shut to a narrow strip, a "+ event processor" or "+ audio processor" down it, opened by it (decision 185
+   * step 8): the lanes read as what they go through.
+   */
+  const SHUT_COL = '1.7rem';
+  /** The transposition's card shown before it moves anything: on every part, and on a part's lane (decision 185 step 8). */
+  let transposeShown = $state(false);
+  let laneTransposed = $state<Record<string, boolean>>({});
+  let eventsOpen = $state(false);
+  let audioOpen = $state(false);
+  const eventsUsed = $derived(
+    !!perf.transpose ||
+      transposeShown ||
+      !!perf.events?.length ||
+      Object.values(laneTransposed).some((x) => x) ||
+      perf.voicings.some((v) => v.transpose) ||
+      parts.some((p) => eventsOfPart(perf, p.id).length) ||
+      liveParts.some((x) => x.chain?.events?.length),
+  );
+  const eventsShut = $derived(!eventsOpen && !eventsUsed);
+  const audioShut = $derived(!audioOpen && !parts.some((p) => audioOf(p).length) && !audioParts.some((a) => a.stages.length));
   const changeAudioPart = (name: string, change: Partial<AudioPart>) =>
     setAudioParts(
       audioParts.map((a) => {
@@ -596,6 +677,8 @@
     { value: 'once' as const, label: 'Once', title: 'The next time round alone, then back' },
   ];
   let transposeMode = $state<TransposeMode>('now');
+  /** The "+ processor" choice that shows a Transpose card (its stage is the play's or a voice's transposition, not a page). */
+  const TRANSPOSE_CARD = 'transpose:';
   /** What it began as where it plays: a transposition while it plays is heard as a move from it. */
   let began: Performance | null = null;
   /**
@@ -863,8 +946,8 @@
   });
 </script>
 
-{#snippet stageFace(where: string, label: string)}
-  {#if opened?.where === where && openedFace}
+{#snippet stageFace(where: string, n: number, label: string)}
+  {#if opened?.where === where && opened.n === n && openedFace}
     <div class="stage-face" role="group" aria-label="{titleOf(opened.name)} on {label}" data-stage-face={where}>
       <Face face={openedFace} label={titleOf(opened.name)} onchange={stageMoved} />
     </div>
@@ -881,69 +964,62 @@
         </span>{/if}
     </p>
   {/if}
-  <Transport
-    {key}
-    {busy}
-    loop={perf.loop}
-    bpm={bpm(file.tempos[0]!)}
-    tempo={perf.tempo}
-    swing={perf.swing}
-    tempoRange={transport?.tempo}
-    swingRange={transport?.swing}
-    {duration}
-    {from}
-    onplay={() => play()}
-    onpause={(at) => {
-      from = Math.max(0, at);
-      playback.stop();
-    }}
-    onstop={() => playback.stop()}
-    onloop={(on) => set({ ...perf, loop: on })}
-    ontempo={setTempo}
-    onswing={(v) => set({ ...perf, swing: v })}
-    onseek={seek}
-  >
-    {#snippet record()}
-      {#if ofCells}
-        <button
-          type="button"
-          class="icon"
-          class:taking={recording}
-          aria-label={recording ? 'Recording a take as it plays' : 'Play and record a take'}
-          aria-pressed={recording}
-          title={recording
-            ? 'Recording what plays, its knobs turned and all: Stop keeps it as a recording'
-            : 'Play it live and record what plays, its knobs turned and all, from its first frame'}
-          disabled={playing || busy}
-          onclick={() => play(true)}
-        >
-          <Icon name="record" />
-        </button>
-      {/if}
-      {#if text}
-        <button
-          type="button"
-          class="icon"
-          aria-label="Click"
-          aria-pressed={click}
-          title={click ? 'A click on every beat, its downbeat louder: tap to stop it' : 'Add a click on every beat of its meter, its downbeat louder'}
-          onclick={() => {
-            click = !click;
-            if (playback.playing(key)) void play();
-          }}
-        >
-          <Icon name="clock" />
-        </button>
-      {/if}
-    {/snippet}
-    <!-- (no notes, nothing to transpose: an audio lane alone) -->
-    {#if parts.length}<div class="slide transpose">
-        <span class="label">Transpose</span>
-        <Segmented small label="When a transposition is heard" options={WHEN} value={transposeMode} onchange={(v) => (transposeMode = v)} />
-        <Transpose compact value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={setTranspose} />
-        {#if perf.transpose}<span class="soft small">{intervalName(perf.transpose)}</span>{/if}
-      </div>{/if}
-  </Transport>
+  {#if hasTransport}<Transport
+      {key}
+      {busy}
+      loop={perf.loop}
+      bpm={bpm(file.tempos[0]!)}
+      tempo={perf.tempo}
+      swing={perf.swing}
+      tempoRange={transport?.tempo}
+      swingRange={transport?.swing}
+      {duration}
+      {from}
+      onplay={() => play()}
+      onpause={(at) => {
+        from = Math.max(0, at);
+        playback.stop();
+      }}
+      onstop={() => playback.stop()}
+      onloop={(on) => set({ ...perf, loop: on })}
+      ontempo={setTempo}
+      onswing={(v) => set({ ...perf, swing: v })}
+      onseek={seek}
+    >
+      {#snippet record()}
+        {#if ofCells}
+          <button
+            type="button"
+            class="icon"
+            class:taking={recording}
+            aria-label={recording ? 'Recording a take as it plays' : 'Play and record a take'}
+            aria-pressed={recording}
+            title={recording
+              ? 'Recording what plays, its knobs turned and all: Stop keeps it as a recording'
+              : 'Play it live and record what plays, its knobs turned and all, from its first frame'}
+            disabled={playing || busy}
+            onclick={() => play(true)}
+          >
+            <Icon name="record" />
+          </button>
+        {/if}
+        {#if text}
+          <button
+            type="button"
+            class="icon"
+            aria-label="Click"
+            aria-pressed={click}
+            title={click ? 'A click on every beat, its downbeat louder: tap to stop it' : 'Add a click on every beat of its meter, its downbeat louder'}
+            onclick={() => {
+              click = !click;
+              if (playback.playing(key)) void play();
+            }}
+          >
+            <Icon name="clock" />
+          </button>
+        {/if}
+      {/snippet}
+    </Transport>{/if}
   {#if text && fromItsText.by[key] !== undefined}
     <p class="how small" class:own={fromItsText.by[key] === ''} data-from-text={fromItsText.by[key] === '' ? 'yes' : 'no'}>
       {#if fromItsText.by[key] === ''}<Icon name="cells" size="1em" /> Live from {typeof text === 'string' ? 'its own text' : 'its player'} of cells, each part on the instrument chosen
@@ -960,27 +1036,104 @@
     <p class="clock"><Icon name="clock" /> Sends a clock and Start to {sendsTo} as it plays</p>
   {/if}
 
+  <!-- (a stage with no transport keeps each change at once, as a setup's live parts: nothing to save or revert) -->
+  {#if changedHere && hasTransport}
+    <p class="changed row" role="group" aria-label="Changed here" data-changed>
+      <Dot tone="look" title="changed" />
+      <span class="small">Changed from {seed ? 'what this page starts it as' : preset ? 'as kept' : 'its defaults'}, not kept yet.</span>
+      {#if onsave}<button type="button" class="small" onclick={onsave}><Icon name="plus" size="0.9em" />Save as a play</button>
+      {:else if page && !preset}<span class="soft small">Keep it below, as a performance.</span>{/if}
+      <button type="button" class="ghost small" onclick={revert}>Revert</button>
+    </p>
+  {/if}
   <!-- the stage's lanes (decision 185): a part each, its input, its processors of events, its instruments, its processors
        of audio and its strip, read left to right as its notes go; the part chosen open under its line -->
-  <div class="parts" role="list" aria-label="Parts and their voices">
-    <div class="heads" aria-hidden="true">
-      <span>Part</span><span>Input</span><span>Events</span><span>Instrument</span><span>Audio</span><span>Mix</span>
+  <div
+    class="parts"
+    class:shut-events={eventsShut}
+    class:shut-audio={audioShut}
+    style:--events-col={eventsShut ? SHUT_COL : null}
+    style:--audio-col={audioShut ? SHUT_COL : null}
+    role="list"
+    aria-label="Parts and their voices"
+  >
+    <div class="heads">
+      <span aria-hidden="true">Part</span><span aria-hidden="true">Input</span>
+      <span class="shut-head">
+        {#if eventsShut}<button
+            type="button"
+            class="ghost shut"
+            title="No lane goes through a processor of events yet: open the column to add one"
+            onclick={() => (eventsOpen = true)}
+          >
+            <Icon name="plus" size="0.9em" />event processor
+          </button>{:else}<span aria-hidden="true">Events</span>{/if}
+      </span>
+      <span aria-hidden="true">Instrument</span>
+      <span class="shut-head">
+        {#if audioShut && !audioLanes}<span aria-hidden="true"></span>{:else if audioShut}<button
+            type="button"
+            class="ghost shut"
+            title="No lane goes through a processor of audio yet: open the column to add one"
+            onclick={() => (audioOpen = true)}
+          >
+            <Icon name="plus" size="0.9em" />audio processor
+          </button>{:else}<span aria-hidden="true">Audio</span>{/if}
+      </span>
+      <span aria-hidden="true">Mix</span>
     </div>
-    {#if perf.events?.length}
-      <!-- the play's own processors of events, after the score and before it is split into parts: each part's notes go through them first (decision 186) -->
+    {#if parts.length && !eventsShut}
+      <!-- the play's own processors of events, after the score and before it is split into parts: each part's notes go through
+           them first (decision 186); its transposition one of them, a card like any other (decision 185 step 8) -->
       <div class="part every" role="listitem" data-part="every" style:--part="var(--soft)">
         <div class="line">
-          <span class="head"><span class="name">Every part</span></span>
+          <span class="head"><span class="name">{parts.length > 1 ? 'Every part' : 'The score'}</span></span>
           <span class="col input"><span class="chip" title="The score, before it is split into parts"><Icon name="score" size="1em" /></span></span>
           <span class="col events" role="group" aria-label="The play’s own processors of events">
-            {#each perf.events as e (e)}
-              <span class="card events-card" data-event={e}>
+            {#if perf.transpose || transposeShown}
+              <span class="card events-card transpose-card" data-event="transpose">
+                <span class="card-name">Transpose</span>
+                <button type="button" class="ghost icon" aria-label="Take Transpose off every part" onclick={() => ((transposeShown = false), setTranspose(0))}>
+                  <Icon name="close" />
+                </button>
+                <span class="stage-face">
+                  <Transpose compact value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={setTranspose} />
+                  {#if perf.transpose}<span class="soft small">{intervalName(perf.transpose)}</span>{/if}
+                  <Segmented small label="When a transposition is heard" options={WHEN} value={transposeMode} onchange={(v) => (transposeMode = v)} />
+                </span>
+              </span>
+            {/if}
+            {#each perf.events ?? [] as e (e)}
+              <span class:subject={e === subject} class="card events-card" data-event={e}>
                 <a href={engineOfStage(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}>{titleOf(e)}</a>
-                <button type="button" class="ghost icon" aria-label="Take {titleOf(e)} off every part" onclick={() => setOwnEvents(perf.events!.filter((x) => x !== e))}>
+                <button
+                  type="button"
+                  class="ghost icon"
+                  hidden={e === subject}
+                  aria-label="Take {titleOf(e)} off every part"
+                  onclick={() => setOwnEvents((perf.events ?? []).filter((x) => x !== e))}
+                >
                   <Icon name="close" />
                 </button>
               </span>
             {/each}
+            {#if (perf.events?.length ?? 0) < STAGE_MOST}
+              <select
+                class="ghost small add"
+                aria-label="Every part: through a processor"
+                value=""
+                onchange={(e) => {
+                  const name = e.currentTarget.value;
+                  e.currentTarget.value = '';
+                  if (name === TRANSPOSE_CARD) transposeShown = true;
+                  else if (name) setOwnEvents([...(perf.events ?? []), name]);
+                }}
+              >
+                <option value="">+ processor</option>
+                {#if !perf.transpose && !transposeShown}<option value={TRANSPOSE_CARD}>Transpose</option>{/if}
+                {#each processors.filter((x) => !(perf.events ?? []).includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+              </select>
+            {/if}
           </span>
         </div>
       </div>
@@ -1015,8 +1168,38 @@
               </span>{/if}
           </span>
           <span class="col events" role="group" aria-label="{p.label}’s processors of events">
+            {#if !p.drums && mine.length && (laneTransposed[p.id] || mine.some(({ v }) => v.transpose))}
+              <!-- its voices' transpositions, a card among its processors (decision 185 step 8): one control a voice, as they may differ -->
+              <span class="card events-card transpose-card" data-event="transpose">
+                <span class="card-name">Transpose</span>
+                <button
+                  type="button"
+                  class="ghost icon"
+                  aria-label="Take Transpose off {p.label}"
+                  onclick={() => {
+                    laneTransposed = { ...laneTransposed, [p.id]: false };
+                    for (const { v, i } of mine) if (v.transpose) changeVoice(i, { transpose: 0 });
+                  }}
+                >
+                  <Icon name="close" />
+                </button>
+                <span class="stage-face">
+                  {#each mine as { v, i } (i)}
+                    <Transpose
+                      compact
+                      value={v.transpose ?? 0}
+                      steps={TRANSPOSE_STEPS}
+                      name={intervalName}
+                      label="{p.label} on this voice, transposed"
+                      onchange={(t) => changeVoice(i, { transpose: t })}
+                    />
+                    {#if mine.length > 1}<span class="soft small">{targetOf(v.to)?.label ?? v.to}</span>{/if}
+                  {/each}
+                </span>
+              </span>
+            {/if}
             {#each events as e, n (e)}
-              <span class="card events-card" data-event={e}>
+              <span class:subject={e === subject} class="card events-card" data-event={e}>
                 <a
                   href={engineOfStage(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}
                   title="Its notes go through {titleOf(e)}{n ? `, after ${titleOf(events[n - 1]!)}` : ''}"
@@ -1026,6 +1209,7 @@
                 <button
                   type="button"
                   class="ghost icon"
+                  hidden={e === subject}
                   aria-label="Take {titleOf(e)} off {p.label}"
                   onclick={() =>
                     setEvents(
@@ -1037,7 +1221,7 @@
                 </button>
               </span>
             {/each}
-            {#if !p.drums && mine.length && processors.length && events.length < STAGE_MOST && (isChosen || !events.length)}
+            {#if !p.drums && mine.length && events.length < STAGE_MOST && (isChosen || !events.length)}
               <!-- a processor its notes go through (#272, decision 183): an arpeggiator, a sequence, one written in cells -->
               <select
                 class="ghost small add"
@@ -1046,10 +1230,12 @@
                 onchange={(e) => {
                   const name = e.currentTarget.value;
                   e.currentTarget.value = '';
-                  if (name) setEvents(p, [...events, name]);
+                  if (name === TRANSPOSE_CARD) laneTransposed = { ...laneTransposed, [p.id]: true };
+                  else if (name) setEvents(p, [...events, name]);
                 }}
               >
                 <option value="">+ processor</option>
+                {#if !laneTransposed[p.id] && !mine.some(({ v }) => v.transpose)}<option value={TRANSPOSE_CARD}>Transpose</option>{/if}
                 {#each processors.filter((x) => !events.includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
               </select>
             {:else if !events.length}<span class="none">–</span>{/if}
@@ -1079,7 +1265,7 @@
           </span>
           <span class="col audio" role="group" aria-label="{p.label}’s processors of audio">
             {#each audio as a, n (a)}
-              <span class="card audio-card" data-audio={a}>
+              <div class:subject={a === subject} class="card audio-card" data-audio={a}>
                 {#if audioSummary(`part:${p.id}`, n, a)}<span class="sum">{audioSummary(`part:${p.id}`, n, a)}</span>{/if}
                 <a
                   href={engineOfStage(a) === undefined && pageNamed(a) ? pageHref(pageNamed(a)!) : undefined}
@@ -1102,6 +1288,7 @@
                 <button
                   type="button"
                   class="ghost icon"
+                  hidden={a === subject}
                   aria-label="Take {titleOf(a)} off {p.label}’s sound"
                   onclick={() =>
                     setAudio(
@@ -1111,7 +1298,8 @@
                 >
                   <Icon name="close" />
                 </button>
-              </span>
+                {@render stageFace(`part:${p.id}`, n, `${p.label}’s sound`)}
+              </div>
             {/each}
             {#if mine.length && targetOf(mine[0]!.v.to)?.cells && audioProcessors.length && audio.length < CHAIN_MOST && (isChosen || !audio.length)}
               <!-- a processor of audio its sound goes through (decision 185 step 7): its instrument on a shell of its own, the chain behind it -->
@@ -1167,7 +1355,6 @@
             {/if}
           </span>
         </div>
-        {@render stageFace(`part:${p.id}`, `${p.label}’s sound`)}
         {#if isChosen && mine.length}
           {#if mixedHere(p)}
             <div class="strip" role="group" aria-label="{p.label}’s strip">
@@ -1184,14 +1371,6 @@
               <span class="voice">
                 <span class="on-name">{targetOf(v.to)?.label ?? v.to}</span>
                 {#if !targetOf(v.to)}<span class="warn small">{v.to} is not here</span>{/if}
-                {#if !p.drums}<Transpose
-                    compact
-                    value={v.transpose ?? 0}
-                    steps={TRANSPOSE_STEPS}
-                    name={intervalName}
-                    label="{p.label} on this voice, transposed"
-                    onchange={(t) => changeVoice(i, { transpose: t })}
-                  />{/if}
                 {#if v.to !== own}
                   <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
                     {#snippet after(f)}
@@ -1301,7 +1480,7 @@
           <span class="col instrument"><span class="soft small">its sound</span></span>
           <span class="col audio" role="group" aria-label="{a.name}’s processors of audio">
             {#each a.stages as x, n (x)}
-              <span class="card audio-card" data-audio={x}>
+              <div class:subject={x === subject} class="card audio-card" data-audio={x}>
                 {#if audioSummary(`audio:${a.name}`, n, x)}<span class="sum">{audioSummary(`audio:${a.name}`, n, x)}</span>{/if}
                 <a href={pageNamed(x) ? pageHref(pageNamed(x)!) : undefined} title="Its sound goes through {titleOf(x)}{n ? `, after ${titleOf(a.stages[n - 1]!)}` : ''}">
                   {titleOf(x)}
@@ -1319,12 +1498,14 @@
                 <button
                   type="button"
                   class="ghost icon"
+                  hidden={x === subject}
                   aria-label="Take {titleOf(x)} off {a.name}’s sound"
                   onclick={() => changeAudioPart(a.name, { stages: a.stages.filter((y) => y !== x) })}
                 >
                   <Icon name="close" />
                 </button>
-              </span>
+                {@render stageFace(`audio:${a.name}`, n, `${a.name}’s sound`)}
+              </div>
             {/each}
             {#if audioProcessors.length && a.stages.length < CHAIN_MOST}
               <select
@@ -1378,10 +1559,108 @@
             {#if a.stages.length}<span class="soft small full">heard {Math.round(m.latency * 1000)} ms after it comes in</span>{/if}
           </div>
         {/if}
-        {@render stageFace(`audio:${a.name}`, `${a.name}’s sound`)}
       </div>
     {/each}
-    <div class="add-audio">
+    {#each liveParts as x, at (x.name)}
+      {@const to = liveTargetOf(x)}
+      {@const evs = x.chain?.events ?? []}
+      <div class="part live-part" role="listitem" style:--part="var(--accent)" data-live-part={x.name}>
+        <div class="line">
+          <span class="head">
+            <span class="who" title={x.name}><Icon name="keyboard" size="1em" /><span class="name">{x.name}</span></span>
+            <button
+              type="button"
+              class="ghost icon"
+              aria-label="Take {x.name} off"
+              title="Take {x.name} off the play"
+              onclick={() => setLiveParts(liveParts.filter((_, j) => j !== at))}
+            >
+              <Icon name="close" />
+            </button>
+          </span>
+          <span class="col input">
+            <span class="chip" title="Played live from {fromWords(x.from!)}{x.channel ? `, channel ${x.channel}` : ''}">
+              <Icon name={x.from === COMPUTER ? 'keyboard' : 'plug'} size="1em" /><span class="from-words">{fromWords(x.from!)}</span>
+            </span>
+          </span>
+          <span class="col events" role="group" aria-label="{x.name}’s processors of events">
+            {#each evs as e, n (e)}
+              <span class:subject={e === subject} class="card events-card" data-event={e}>
+                <a
+                  href={engineOfStage(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}
+                  title="Its notes go through {titleOf(e)}{n ? `, after ${titleOf(evs[n - 1]!)}` : ''}"
+                >
+                  {titleOf(e)}
+                </a>
+                <button
+                  type="button"
+                  class="ghost icon"
+                  hidden={e === subject}
+                  aria-label="Take {titleOf(e)} off {x.name}"
+                  onclick={() =>
+                    changeLive(
+                      at,
+                      withLiveEvents(
+                        x,
+                        evs.filter((y) => y !== e),
+                      ),
+                    )}
+                >
+                  <Icon name="close" />
+                </button>
+              </span>
+            {/each}
+            {#if processors.length && evs.length < STAGE_MOST}
+              <select
+                class="ghost small add"
+                aria-label="{x.name}: through a processor"
+                value=""
+                onchange={(e) => {
+                  const name = e.currentTarget.value;
+                  e.currentTarget.value = '';
+                  if (name) changeLive(at, withLiveEvents(x, [...evs, name]));
+                }}
+              >
+                <option value="">+ processor</option>
+                {#each processors.filter((y) => !evs.includes(y.name)) as y (y.name)}<option value={y.name}>{y.title}</option>{/each}
+              </select>
+            {/if}
+          </span>
+          <span class="col ons">
+            {#if to && !targetOf(to)}<span class="chip" title="{x.name} plays {liveIntoWords(x)}">{liveIntoWords(x)}</span>{/if}
+            <TargetPicker
+              {targets}
+              chosen={to ? targetOf(to) : undefined}
+              onchoose={(t) => (pick(t), changeLive(at, withLiveTarget(x, t.id)))}
+              label="{x.name} on"
+              compact
+              showLabel={false}
+              withOutput={false}
+            />
+            {#if to && targetOf(to)}<span class="sum isum">{kindWords(targetOf(to)!)}</span>{/if}
+          </span>
+          <span class="col audio"><span class="none">–</span></span>
+          <span class="col mix"><span class="soft small" title="A live part is heard as its instrument plays it">live</span></span>
+        </div>
+      </div>
+    {/each}
+  </div>
+  <div class="add-audio">
+    <!-- a live part (decision 184): this computer's keys or a controller played into an instrument while it plays -->
+    <select
+      class="ghost small add"
+      aria-label="Add an event part"
+      value=""
+      onchange={(e) => {
+        const from = e.currentTarget.value;
+        e.currentTarget.value = '';
+        if (from) addLivePart(from);
+      }}
+    >
+      <option value="">+ event part</option>
+      {#each liveSources as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+    </select>
+    {#if audioLanes}
       <!-- an audio part (decision 186): a recording laid on the play's start, or this computer's input, through its own chain -->
       <select
         class="ghost small add"
@@ -1396,69 +1675,80 @@
         <option value="">+ audio part</option>
         <option value="input">This computer’s input</option>
         {#each recordings as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-      </select>
-    </div>
+      </select>{/if}
   </div>
-  <!-- the mix (decision 184): the parts' strips into the main chain, out where this computer plays -->
-  <div class="master" role="group" aria-label="The mix">
-    <span class="label">Mix</span>
-    <span class="mixrow">
-      {#each parts as p, at (p.id)}<span
-          class="mx"
-          style:--part={parts.length > 1 ? groupHex(at) : 'var(--accent)'}
-          title="{p.label}: {strip(p)?.mute ? 'muted' : `${Math.round((strip(p)?.level ?? 1) * 100)} %`}"
-        >
-          <i style:height="{voicesOf(p).length && !strip(p)?.mute ? Math.round((strip(p)?.level ?? 1) * 100) : 0}%"></i>
-        </span>{/each}
-      {#each audioParts as a (a.name)}<span class="mx" title="{a.name}: {audioStrip(a.name)?.mute ? 'muted' : `${Math.round((audioStrip(a.name)?.level ?? 1) * 100)} %`}">
-          <i style:height="{audioStrip(a.name)?.mute ? 0 : Math.round((audioStrip(a.name)?.level ?? 1) * 100)}%"></i>
-        </span>{/each}
-      <span class="soft" aria-hidden="true">→</span>
-      {#each perf.mix?.main ?? [] as a, n (a)}<span class="card audio-card" data-main={a} title="What it plays on this computer goes through {titleOf(a)}">
-          {#if audioSummary('main', n, a)}<span class="sum">{audioSummary('main', n, a)}</span>{/if}
-          {titleOf(a)}
-          <button
-            type="button"
-            class="ghost icon"
-            aria-label="{titleOf(a)}’s controls on the main chain"
-            aria-pressed={opened?.where === 'main' && opened.n === n}
-            title="Its controls here: kept on this play, moved as it plays"
-            onclick={() => openStage('main', n, a)}
+  {#if audioLanes}
+    <!-- the mix (decision 184): the parts' strips into the main chain, out where this computer plays -->
+    <div class="master" role="group" aria-label="The mix">
+      <span class="label">Mix</span>
+      <span class="mixrow">
+        {#each parts as p, at (p.id)}<span
+            class="mx"
+            style:--part={parts.length > 1 ? groupHex(at) : 'var(--accent)'}
+            title="{p.label}: {strip(p)?.mute ? 'muted' : `${Math.round((strip(p)?.level ?? 1) * 100)} %`}"
           >
-            <Icon name="settings" />
-          </button>
-          <button type="button" class="ghost icon" aria-label="Take {titleOf(a)} off the main chain" onclick={() => setMain((perf.mix?.main ?? []).filter((x) => x !== a))}>
-            <Icon name="close" />
-          </button>
-        </span>{/each}
-      {#if audioProcessors.length && (perf.mix?.main ?? []).length < CHAIN_MOST}
-        <select
-          class="ghost small add"
-          aria-label="The main chain: through a processor"
-          value=""
-          onchange={(e) => {
-            const name = e.currentTarget.value;
-            e.currentTarget.value = '';
-            if (name) setMain([...(perf.mix?.main ?? []), name]);
-          }}
-        >
-          <option value="">{(perf.mix?.main ?? []).length ? '+ audio' : 'no main chain · + audio'}</option>
-          {#each audioProcessors.filter((x) => !(perf.mix?.main ?? []).includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-        </select>
-      {:else if !(perf.mix?.main ?? []).length}<span class="soft small">no main chain</span>{/if}
-      <span class="soft" aria-hidden="true">→</span>
-      {#if rendered}
-        <!-- its own output (decision 186): an audio interface it is heard on while it plays, else the app's choice -->
-        {#if interfaces.length || ownOutput}<select class="ghost small" aria-label="Its output" value={ownOutput} onchange={(e) => setOutput(e.currentTarget.value)}>
-            <option value="">the app’s output</option>
-            {#each interfaces as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-            {#if ownOutput && !interfaces.some((x) => x.name === ownOutput)}<option value={ownOutput}>{titleOf(ownOutput)} (not plugged in)</option>{/if}
-          </select>{/if}
-        {#if !ownOutput}<OutputPicker />{/if}
-      {:else}<span class="soft small">its devices’ own outputs</span>{/if}
-    </span>
-  </div>
-  {@render stageFace('main', 'the main chain')}
+            <i style:height="{voicesOf(p).length && !strip(p)?.mute ? Math.round((strip(p)?.level ?? 1) * 100) : 0}%"></i>
+          </span>{/each}
+        {#each audioParts as a (a.name)}<span class="mx" title="{a.name}: {audioStrip(a.name)?.mute ? 'muted' : `${Math.round((audioStrip(a.name)?.level ?? 1) * 100)} %`}">
+            <i style:height="{audioStrip(a.name)?.mute ? 0 : Math.round((audioStrip(a.name)?.level ?? 1) * 100)}%"></i>
+          </span>{/each}
+        <span class="soft" aria-hidden="true">→</span>
+        {#each perf.mix?.main ?? [] as a, n (a)}<div
+            class:subject={a === subject}
+            class="card audio-card"
+            data-main={a}
+            title="What it plays on this computer goes through {titleOf(a)}"
+          >
+            {#if audioSummary('main', n, a)}<span class="sum">{audioSummary('main', n, a)}</span>{/if}
+            {titleOf(a)}
+            <button
+              type="button"
+              class="ghost icon"
+              aria-label="{titleOf(a)}’s controls on the main chain"
+              aria-pressed={opened?.where === 'main' && opened.n === n}
+              title="Its controls here: kept on this play, moved as it plays"
+              onclick={() => openStage('main', n, a)}
+            >
+              <Icon name="settings" />
+            </button>
+            <button
+              type="button"
+              class="ghost icon"
+              hidden={a === subject}
+              aria-label="Take {titleOf(a)} off the main chain"
+              onclick={() => setMain((perf.mix?.main ?? []).filter((x) => x !== a))}
+            >
+              <Icon name="close" />
+            </button>
+            {@render stageFace('main', n, 'the main chain')}
+          </div>{/each}
+        {#if audioProcessors.length && (perf.mix?.main ?? []).length < CHAIN_MOST}
+          <select
+            class="ghost small add"
+            aria-label="The main chain: through a processor"
+            value=""
+            onchange={(e) => {
+              const name = e.currentTarget.value;
+              e.currentTarget.value = '';
+              if (name) setMain([...(perf.mix?.main ?? []), name]);
+            }}
+          >
+            <option value="">{(perf.mix?.main ?? []).length ? '+ audio' : 'no main chain · + audio'}</option>
+            {#each audioProcessors.filter((x) => !(perf.mix?.main ?? []).includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+          </select>
+        {:else if !(perf.mix?.main ?? []).length}<span class="soft small">no main chain</span>{/if}
+        <span class="soft" aria-hidden="true">→</span>
+        {#if rendered}
+          <!-- its own output (decision 186): an audio interface it is heard on while it plays, else the app's choice -->
+          {#if interfaces.length || ownOutput}<select class="ghost small" aria-label="Its output" value={ownOutput} onchange={(e) => setOutput(e.currentTarget.value)}>
+              <option value="">the app’s output</option>
+              {#each interfaces as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+              {#if ownOutput && !interfaces.some((x) => x.name === ownOutput)}<option value={ownOutput}>{titleOf(ownOutput)} (not plugged in)</option>{/if}
+            </select>{/if}
+          {#if !ownOutput}<OutputPicker />{/if}
+        {:else}<span class="soft small">its devices’ own outputs</span>{/if}
+      </span>
+    </div>{/if}
   {#if keys && handsVoice && handsSpan}
     <div class="hands" aria-label="Keys">
       <p class="soft small keys-head" data-part={handsVoice.part.id}>
@@ -1509,14 +1799,14 @@
         </span>{/if}
     </p>
   {/if}
-  {#if ofCells && (page || preset)}
+  {#if hasTransport && ofCells && (page || preset)}
     <p class="row">
       <button type="button" onclick={renderIt} disabled={rendering} aria-busy={rendering}><Icon name="import" />{rendering ? 'Rendering…' : 'Render to a recording'}</button>
       <span class="soft small">Its voices of cells, whole, rendered by cells into a recording; a device’s or this browser’s are left out.</span>
     </p>
   {/if}
 
-  {#if setupPages.length || perf.setup}
+  {#if hasTransport && (setupPages.length || perf.setup)}
     <p class="row">
       <label class="soft small">
         Performed with
@@ -1574,15 +1864,6 @@
 </section>
 
 <style>
-  /* the transport: play, take and loop, then tempo, swing and the whole moved, on one band that wraps */
-  .slide {
-    display: inline-flex;
-    gap: 0.5rem;
-    align-items: center;
-  }
-  .slide :global(input[type='range']) {
-    width: 6rem;
-  }
   .how {
     display: flex;
     gap: 0.4rem;
@@ -1593,9 +1874,42 @@
   /* the lanes: a part each, its columns as its notes go (input, events, instrument, audio, mix), under one row of heads;
      the part chosen lit in its colour, its voices open under it */
   .parts {
-    --lanes: minmax(6.5rem, 1fr) 4.2rem minmax(6rem, 1.1fr) minmax(6.5rem, 1.2fr) minmax(6.5rem, 1.1fr) 7.2rem;
+    --lanes: minmax(6.5rem, 1fr) 4.2rem var(--events-col, minmax(6rem, 1.1fr)) minmax(6.5rem, 1.2fr) var(--audio-col, minmax(6.5rem, 1.1fr)) 7.2rem;
+    position: relative;
     display: grid;
     gap: 0.35rem;
+  }
+  /* a shut column: its lanes' cells empty, one strip down the lanes to open it */
+  .shut-events .col.events > *,
+  .shut-audio .col.audio > * {
+    display: none;
+  }
+  .shut-head {
+    min-width: 0;
+  }
+  .shut {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    width: 1.7rem;
+    padding: 0.4rem 0;
+    display: flex;
+    gap: 0.3rem;
+    align-items: center;
+    justify-content: flex-start;
+    writing-mode: vertical-rl;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: none;
+    color: var(--soft);
+    border: 1px dashed var(--line);
+    border-radius: 0.4rem;
+    background: var(--bg);
+  }
+  .shut:hover {
+    color: var(--text);
+    border-color: var(--accent);
   }
   .heads {
     display: grid;
@@ -1618,6 +1932,23 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.3rem;
+    min-width: 0;
+  }
+  /* (a button's own display would show it hidden: a card's ×, kept off its subject) */
+  .card [hidden] {
+    display: none;
+  }
+  .col.input :global(select) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .chip .from-words {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .col.input .chip {
+    max-width: 100%;
     min-width: 0;
   }
   .chip {
@@ -1657,6 +1988,9 @@
     padding-right: 0.45rem;
   }
   .card a {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
     color: inherit;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1934,7 +2268,37 @@
   .meters .full {
     grid-column: 1 / -1;
   }
+  .changed {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    border-left: 3px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
   .stage-face {
-    padding: 0.4rem 0.6rem;
+    order: 10;
+    flex-basis: 100%;
+    padding: 0.3rem 0 0.2rem;
+  }
+  /* a transposition's card: its name, then its controls on its face (decision 185 step 8) */
+  .card-name {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .transpose-card .stage-face {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    align-items: center;
+  }
+  .card.subject {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  }
+  .card:has(.stage-face) {
+    border-color: var(--stage-audio, #ffb547);
   }
 </style>

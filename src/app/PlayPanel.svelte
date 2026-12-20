@@ -259,6 +259,7 @@
           pinned={seed.stage.pinned}
           keys={false}
           own={playable?.voice?.id}
+          onsave={() => keep(false)}
         />
       {/key}
     {/if}
