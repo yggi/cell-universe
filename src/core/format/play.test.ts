@@ -198,9 +198,9 @@ describe('version 7 to 8 (decision 184)', () => {
     expect(Object.keys(files).sort()).toEqual(['processors/performances/s.md', 'setups/s.md', 'universe.md']);
     const play = fm(files['processors/performances/s.md']!);
     expect(play).toMatchObject({ kind: 'play', title: 'S, live', source: '[[scores/s]]', tempo: 1.5, loop: true });
-    // (then version 9's: its transposition the first of its own stages, decision 186)
+    // (then version 9's: its transposition the first of its own stages, decision 186; version 10's: cells' Transpose, decision 188)
     expect(play.transpose).toBeUndefined();
-    expect(play.events).toEqual([{ engine: 'transpose', values: { semitones: 2 } }]);
+    expect(play.events).toEqual([{ page: '[[processors/seed/transpose]]', values: { shift: 2 } }]);
     expect(play.engine).toBeUndefined();
     expect(play.parts).toEqual([
       { part: '0:1', chain: { events: ['[[processors/chord]]'], instrument: { to: '[[devices/ct]]', voice: 'synth1', chosen: { synth1_patch: 6 } } } },
@@ -248,7 +248,8 @@ describe('version 8 to 9 (decision 186)', () => {
     const files = Object.fromEntries(migrateLibrary(v8).map((f) => [f.path, f.data]));
     expect(Object.keys(files).sort()).toEqual(['chains/up.md', 'processors/performances/s.md', 'universe.md']);
     const play = fm(files['processors/performances/s.md']!);
-    const t = (semitones: number) => ({ engine: 'transpose', values: { semitones } });
+    // (and on to version 10: each cells' Transpose, its shift, decision 188)
+    const t = (shift: number) => ({ page: '[[processors/seed/transpose]]', values: { shift } });
     expect(play.transpose).toBeUndefined();
     expect(play.events).toEqual([t(-3)]);
     expect(play.parts).toEqual([
@@ -313,5 +314,35 @@ describe('stages with their own values (decision 186)', () => {
     expect(mixYaml(m)).toEqual({ main: [{ page: '[[processors/room]]', values: { size: 0.8 } }] });
     expect(outputsOf(['computer', '[[devices/interface]]', 'computer', 'plain'], linkedPage)).toEqual(['computer', 'devices/interface']);
     expect(outputsYaml(['computer', 'devices/interface'])).toEqual(['computer', '[[devices/interface]]']);
+  });
+});
+
+describe('version 9 to 10 (decision 188)', () => {
+  const v9 = {
+    'universe.md': '---\nformat: cell-universe/9\n---\n',
+    'processors/arp.md': '---\nkind: processor\ntitle: Arp\nstream: events\nengine: arpeggiator\nparameters:\n  mode: updown\n  octaves: 3\n---\n\nMy arpeggio.\n',
+    'processors/chord.md': '---\nkind: processor\ntitle: Chord\nstream: events\nengine: autochord\n---\n',
+    'plays/p.md': '---\nkind: play\nsource: "[[scores/s]]"\nevents:\n  - engine: transpose\n    values:\n      semitones: 3\n---\n',
+    'setups/s.md':
+      '---\nkind: setup\nparts:\n  - from: computer\n    chain:\n      events:\n        - "[[processors/arp]]"\n        - engine: transpose\n          values:\n            semitones: -2\n            drums: move\n      instrument:\n        to: computer\n---\n',
+  };
+  it('writes the arpeggiator’s page as cells’ own processor, its prose kept, and every transposition as cells’ Transpose', () => {
+    const files = Object.fromEntries(migrateLibrary(v9).map((f) => [f.path, f.data]));
+    expect(Object.keys(files).sort()).toEqual(['plays/p.md', 'processors/arp.md', 'setups/s.md', 'universe.md']);
+    expect(fm(files['universe.md']!).format).toBe(FORMAT);
+    const arp = files['processors/arp.md']!;
+    expect(fm(arp)).toMatchObject({ kind: 'processor', title: 'Arp', engine: 'cells', stream: 'events' });
+    expect(fm(arp).parameters).toBeUndefined();
+    expect(arp).toContain('My arpeggio.');
+    // (its order up and down, over three octaves: the starts of its controls)
+    expect(arp).toMatch(/figure\(free\(2, 0\.\.4, "up down updown played pick"\), free\(3, 1\.\.4\)\)/);
+    expect(fm(files['plays/p.md']!).events).toEqual([{ page: '[[processors/seed/transpose]]', values: { shift: 3 } }]);
+    expect((fm(files['setups/s.md']!).parts as { chain: { events: unknown[] } }[])[0]!.chain.events).toEqual([
+      '[[processors/arp]]',
+      { page: '[[processors/seed/transpose]]', values: { shift: -2, drums: 'move' } },
+    ]);
+    // (the autochord runs here still: its page as it was)
+    expect(files['processors/chord.md']).toBeUndefined();
+    expect(migrateLibrary({ ...v9, ...files })).toEqual([]);
   });
 });

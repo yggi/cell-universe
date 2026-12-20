@@ -152,8 +152,13 @@ export interface FreeLike {
 }
 
 /** A processor of audio's control's name where it is used (decision 186's values): its cell, with what it sets where its cell has more. */
-export const freeKeyOf = <C extends FreeLike>(c: C, controls: readonly C[]): string =>
-  controls.filter((x) => x.cell === c.cell).length > 1 && c.key ? `${c.cell} ${c.key}` : c.cell;
+export const freeKeyOf = <C extends FreeLike>(c: C, controls: readonly C[]): string => {
+  const base = (x: C) => (controls.filter((y) => y.cell === x.cell).length > 1 && x.key ? `${x.cell} ${x.key}` : x.cell);
+  // (two of a cell setting the same, as an arpeggiator's two choices: the later ones counted, `arp choice 2`)
+  const same = controls.filter((x) => base(x) === base(c));
+  const at = same.indexOf(c);
+  return at > 0 ? `${base(c)} ${at + 1}` : base(c);
+};
 
 /** A processor of audio's controls set where it is used, by their names, as the piece takes them: by place, each its value. */
 export function freeValuesOf<C extends FreeLike>(

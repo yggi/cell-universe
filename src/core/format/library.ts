@@ -6,16 +6,19 @@
 import { pageLines, readPage, writePage, type Frontmatter, type Problem } from './page';
 import { writeYaml, type YamlValue } from './yaml';
 import { folderOf } from './names';
-import { crossingsOf, mixOf, pageV9, partsOf, partsOfCrossings, partYaml, playOfV7, type PlayMix, type PlayPart } from './play';
+import { crossingsOf, mixOf, pageV10, pageV9, partsOf, partsOfCrossings, partYaml, playOfV7, type PlayMix, type PlayPart } from './play';
+import { cellsOfEngine, eventEngineOf, parametersOf } from '../events/processors';
+import { writePiece } from '@yggi/cells';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/9';
+export const FORMAT = 'cell-universe/10';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
  * recipe's effect (decision 075), version 6 version 5 with a recipe's curves and gain envelope and a bundle's mix
  * (decision 084), version 7 version 6 with a recipe's channels and their pan (decision 088), version 8 version 7 with
- * plays, chains and a setup's parts and mix (decision 184); `migrateLibrary` writes any as version 8.
+ * plays, chains and a setup's parts and mix (decision 184), version 9 version 8 with stages set where used (decision 186),
+ * version 10 version 9 with cells' processors for the engines' (decision 188); `migrateLibrary` writes any as version 10.
  */
 export const FORMATS = [
   'cell-universe/1',
@@ -26,6 +29,7 @@ export const FORMATS = [
   'cell-universe/6',
   'cell-universe/7',
   'cell-universe/8',
+  'cell-universe/9',
   FORMAT,
 ] as const;
 /** Whether a library's format is `at` or later. */
@@ -1261,8 +1265,9 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
       if (data === undefined) return [];
       // (version 8's pages from version 7's, then version 9's from those: a file written twice is written as the last wrote it)
       const v8 = formatAtLeast(read.format, 'cell-universe/8') ? [] : toVersion8(texts);
-      const v9 = toVersion9({ ...texts, ...Object.fromEntries(v8.map((f) => [f.path, f.data])) });
-      const files = new Map([...v8, ...v9].map((f) => [f.path, f.data]));
+      const v9 = formatAtLeast(read.format, 'cell-universe/9') ? [] : toVersion9({ ...texts, ...Object.fromEntries(v8.map((f) => [f.path, f.data])) });
+      const v10 = toVersion10({ ...texts, ...Object.fromEntries([...v8, ...v9].map((f) => [f.path, f.data])) });
+      const files = new Map([...v8, ...v9, ...v10].map((f) => [f.path, f.data]));
       return [{ path: `${LIBRARY_PAGE}.md`, data }, ...[...files].map(([path, d]) => ({ path, data: d }))];
     }
   }
@@ -1362,6 +1367,35 @@ function toVersion9(texts: Readonly<Record<string, string>>): { path: string; da
     const page = readPage(text);
     if ('problems' in page || !['play', 'setup', 'chain'].includes(String(page.frontmatter.kind))) continue;
     const next = pageV9(page.frontmatter);
+    if (next) out.push({ path, data: writePage({ ...page, frontmatter: next }) });
+  }
+  return out;
+}
+
+/**
+ * Version 9's pages as version 10 writes them (decision 188): a processor page of the arpeggiator or the step sequencer
+ * a page of cells, its piece cells' own processor with the page's parameters its controls' starts (`cellsOfEngine`, what
+ * the engine played, note for note), its prose kept; every transposition cells' Transpose (`pageV10`). Rewritten in
+ * place, so links hold; the files to write.
+ */
+function toVersion10(texts: Readonly<Record<string, string>>): { path: string; data: string }[] {
+  const out: { path: string; data: string }[] = [];
+  for (const [path, text] of Object.entries(texts)) {
+    if (path === `${LIBRARY_PAGE}.md`) continue;
+    const page = readPage(text);
+    if ('problems' in page) continue;
+    const fm = page.frontmatter;
+    if (fm.kind === 'processor' && typeof fm.engine === 'string') {
+      const engine = eventEngineOf(fm.engine);
+      const cells = engine && cellsOfEngine(engine, parametersOf(engine, fm));
+      if (!cells) continue;
+      const frontmatter = Object.fromEntries(Object.entries({ ...fm, engine: 'cells', stream: 'events' }).filter(([k]) => k !== 'parameters'));
+      const prose = page.body.replace(/^\s+/, '');
+      out.push({ path, data: writePiece({ frontmatter, text: cells, prose }) });
+      continue;
+    }
+    if (!['play', 'setup', 'chain'].includes(String(fm.kind))) continue;
+    const next = pageV10(fm);
     if (next) out.push({ path, data: writePage({ ...page, frontmatter: next }) });
   }
   return out;

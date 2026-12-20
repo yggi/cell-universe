@@ -10,7 +10,9 @@
  * `midiimport.ts` @ v0.35.1, decision 119), as `through.ts` reads it; a test holds it. Pure.
  */
 import { cellsFromMidi, codeShifts, compileSource, pieceMidi, readMidi as readCellsMidi, writeMidi as writeCellsMidi } from '@yggi/cells';
+import { controlsOf, setFree } from '@yggi/cells/edit';
 import { resolverOf } from '@yggi/cells/library';
+import { freeValuesOf } from '../perform/face';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { readMidi, type MidiFile } from '../midi/smf';
 
@@ -126,4 +128,19 @@ export function runCellsProcessor(midi: Uint8Array, piece: string, input: MidiFi
     ...input,
     notes: out.notes.map((n) => ({ ...n, tick: Math.round(n.tick * k), ticks: Math.max(1, Math.round(n.ticks * k)) })).filter((n) => n.tick < input.end),
   };
+}
+
+/**
+ * A processor's piece with its values where it is used written into its free()s (decision 186's values, decision 188):
+ * each by its name as a stage's face keys it, the last in the text written first so the others' places hold.
+ */
+export function withStageValues(text: string, values: Readonly<Record<string, unknown>> | undefined): string {
+  if (!values || !Object.keys(values).length) return text;
+  const controls = controlsOf(compileSource(text), text);
+  const set = freeValuesOf(controls, values);
+  const at = new Map(controls.map((c) => [c.index, c]));
+  return set
+    .map((m) => ({ m, c: at.get(m.index)! }))
+    .sort((a, b) => b.c.spec.span.line - a.c.spec.span.line || b.c.spec.span.col - a.c.spec.span.col)
+    .reduce((t, { m, c }) => setFree(t, c.spec, m.value), text);
 }

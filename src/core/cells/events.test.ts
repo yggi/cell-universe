@@ -5,8 +5,8 @@ import { resolverOf } from '@yggi/cells/library';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { readMidi } from '../midi/smf';
 import { readEntry } from '../format/library';
-import { SEED_CELLS_PROCESSORS, SEED_KEYS_PROCESSORS } from '../seed';
-import { processorInput, processorPiece, runCellsProcessor } from './events';
+import { SEED_CELLS_PROCESSORS } from '../seed';
+import { processorInput, processorPiece, runCellsProcessor, withStageValues } from './events';
 import { seedFilesOnce } from '../../../tools/seed-files';
 
 const STAND_IN = '&bar meter("4/4") step=120bpm laps=4\n&in step=1m [0,4,7] [5,9,12] [7,11,14] [0,4,7]\n';
@@ -80,19 +80,17 @@ describe('a processor over the keys held, run over a score (#272)', () => {
     expect(out.notes.slice(0, 5).map((n) => n.key)).toEqual([57, 60, 64, 69, 57]);
   });
 
-  it('the seed’s arpeggio of the keys held plays over its chords', async () => {
+  it('an arpeggio of the keys held through cells’ `held_arp` (the seed’s up to seed 16) plays over its chords', async () => {
     const { midi, input } = await chords();
-    for (const p of SEED_KEYS_PROCESSORS) {
-      const out = runCellsProcessor(midi, p.text, input);
-      if ('problem' in out) throw new Error(out.problem);
-      expect(out.notes.length).toBeGreaterThan(16);
-      expect(out.notes[0]!.key).toBe(57);
-    }
+    const out = runCellsProcessor(midi, '&bar meter("4/4") step=120bpm\n&held ~\n&arp from held_arp &held\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .25]', input);
+    if ('problem' in out) throw new Error(out.problem);
+    expect(out.notes.length).toBeGreaterThan(16);
+    expect(out.notes[0]!.key).toBe(57);
   });
 });
 
 describe('the seed’s processors in cells (decision 059)', () => {
-  it('are pages of engine cells, a piece each, running over the seed’s chords', async () => {
+  it('are pages of engine cells, a piece each, running over the seed’s chords: cells’ Arpeggiator, Sequencer, Chords and Transpose', async () => {
     const files = await seedFilesOnce();
     const { midi, input } = await chords();
     const played: number[][] = [];
@@ -107,14 +105,12 @@ describe('the seed’s processors in cells (decision 059)', () => {
       played.push(out.notes.slice(0, 6).map((n) => n.key));
     }
     expect(played).toEqual([
-      // (cells' own: the arpeggiator up two octaves, the sequencer two octaves under the root, A minor's seventh on A)
+      // (cells' own: the arpeggiator up two octaves, the sequencer two octaves under the root, A minor's seventh on A,
+      // the chords themselves moved by nothing as it starts)
       [57, 60, 64, 69, 72, 76],
       [33, 33, 45, 33, 36, 40],
       [57, 60, 64, 67, 57, 60],
-      [57, 60, 64, 69, 72, 76],
-      [33, 33, 45, 33, 36, 40],
-      // (0 2 1 2 3 2 of A minor's triad, begun again at each chord, %&in)
-      [57, 64, 60, 64, 69, 64],
+      [57, 60, 64, 53, 57, 60],
     ]);
   });
 });
@@ -122,8 +118,8 @@ describe('the seed’s processors in cells (decision 059)', () => {
 describe('what a processor plays over', () => {
   it('reads a score through its stand-in &in, the keys held through &held, or neither', () => {
     expect(processorInput(ARP)).toBe('score');
-    for (const p of SEED_CELLS_PROCESSORS) expect(processorInput(p.text)).toBe('score');
-    for (const p of SEED_KEYS_PROCESSORS) expect(processorInput(p.text)).toBe('keys');
+    for (const p of SEED_CELLS_PROCESSORS) expect(processorInput(p.text), p.slug).toBe(p.slug === 'transpose' ? 'notes' : 'score');
+    expect(processorInput('&held ~\n&arp over=&held step=16n 0 1\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead]')).toBe('keys');
     expect(processorInput('&lead s=saw loop=C4')).toBeUndefined();
     expect(processorInput(TRANSPOSE)).toBe('notes');
   });
@@ -154,5 +150,16 @@ describe('a processor over a score’s notes (cells#1220)', () => {
     const made = processorPiece(band, TRANSPOSE);
     expect('text' in made && made.text).toMatch(/^&inNotes \[/m);
     expect('text' in made && made.text).not.toMatch(/note=\d+ /);
+  });
+});
+
+describe('a processor’s values where it is used (decision 186)', () => {
+  it('are written into its free()s by name, a choice by its word, the rest kept', () => {
+    const arp = SEED_CELLS_PROCESSORS.find((p) => p.slug === 'arpeggiator')!.text;
+    const set = withStageValues(arp, { 'arp choice': 'latch', 'arp choice 2': 'down', 'arp legato': 0.8 });
+    expect(set).toContain('gaps=free(0, 0..1, "latch gaps")');
+    expect(set).toContain('figure(free(1, 0..4, "up down updown played pick"), free(2, 1..4))');
+    expect(set).toContain('legato=free(0.8, 0.1..1)');
+    expect(withStageValues(arp, undefined)).toBe(arp);
   });
 });

@@ -10,7 +10,7 @@ import type { YamlValue } from '../format/yaml';
 import type { LibraryFile, Sha256 } from '../format/names';
 import { encodeWav16 } from '../wav';
 import { midiFacts, readMidi, writeMidi } from '../midi/smf';
-import { ARPEGGIATOR, AUTOCHORD, STAND_IN, STEP_SEQUENCER, type EventEngine } from '../events/processors';
+import { AUTOCHORD, STAND_IN, type EventEngine } from '../events/processors';
 import * as sound from './sound';
 import { SEED_PPQ, SEED_SCORES } from './scores';
 import { writePiece } from '@yggi/cells';
@@ -107,46 +107,6 @@ export interface SeedProcessor {
 
 export const SEED_PROCESSORS: readonly SeedProcessor[] = [
   {
-    slug: 'arpeggiator-up',
-    title: 'Arpeggio',
-    tags: ['arpeggiator', 'audition'],
-    engine: ARPEGGIATOR,
-    parameters: { mode: 'up', rate: '1/16', octaves: 2, gate: 0.5 },
-    about: 'The chords held, one note at a time in sixteenths, up over two octaves.',
-  },
-  {
-    slug: 'arpeggiator-up-down-triplets',
-    title: 'Arpeggiator, up and down in triplets',
-    tags: ['arpeggiator'],
-    engine: ARPEGGIATOR,
-    parameters: { mode: 'updown', rate: '1/8t', octaves: 1, gate: 0.8 },
-    about: 'The chords held, up and down again in eighth triplets, over one octave.',
-  },
-  {
-    slug: 'arpeggiator-random',
-    title: 'Arpeggiator, random',
-    tags: ['arpeggiator'],
-    engine: ARPEGGIATOR,
-    parameters: { mode: 'random', rate: '1/16', octaves: 2, gate: 0.35, seed: 7 },
-    about: 'The chords held, in a seeded random order over two octaves: the same order every time.',
-  },
-  {
-    slug: 'step-sequencer-acid',
-    title: 'Sequence',
-    tags: ['step-sequencer', 'audition'],
-    engine: STEP_SEQUENCER,
-    parameters: { steps: [0, 0, 12, 0, 3, null, 7, 0, 0, 12, null, 10, 0, 7, 12, 3], rate: '1/16', octave: -2, gate: 0.5, accents: [1, 3, 9, 15], velocity: 90 },
-    about: 'Sixteen sixteenths, a line in the manner of an acid bass, two octaves under the lowest note held: the chords transpose it.',
-  },
-  {
-    slug: 'step-sequencer-pulse',
-    title: 'Step sequencer, an octave pulse',
-    tags: ['step-sequencer'],
-    engine: STEP_SEQUENCER,
-    parameters: { steps: [0, 12, 0, 12, 0, 12, 7, 12], rate: '1/8', octave: -1, gate: 0.6, latch: true },
-    about: 'Eighths jumping an octave over the lowest note held, latched so it plays on between chords.',
-  },
-  {
     slug: 'autochord-c-major',
     title: 'Autochord, C major',
     tags: ['autochord'],
@@ -158,7 +118,7 @@ export const SEED_PROCESSORS: readonly SeedProcessor[] = [
 
 /**
  * A seed processor written in cells (decision 059): a piece that plays on its own over a stand-in `&in`, the seed's
- * chords, and in place of it over the score it is run over. Not auditions: the engines' pages above are.
+ * chords, and in place of it over the score it is run over, or over the keys held; the Arpeggiator and the Sequencer are auditions.
  */
 export interface SeedCellsProcessor {
   readonly slug: string;
@@ -174,7 +134,7 @@ export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
   {
     slug: 'arpeggiator',
     title: 'Arpeggiator',
-    tags: ['arpeggiator', 'cells'],
+    tags: ['arpeggiator', 'cells', 'audition'],
     text: `${STAND_IN}\n&arp over=&in gaps=free(1, 0..1, "latch gaps") step=4n*free(4, 1..8) legato=free(.5, .1..1) figure(free(0, 0..4, "up down updown played pick"), free(2, 1..4))\n&lead s=saw loop=C4\n&out map=sample [&arp * &inLevel * &lead]`,
     about:
       'The chord in force, one note at a time: its latch (`gaps` rests where nothing is held, `latch` plays the last chord on), its rate in notes a beat (1 to 8), its gate, its order (up, down, up and down, as played, or picked) and its octaves (1 to 4), each a control moved as it plays. Over the keys, a figure starts again at the key struck. cells’ Arpeggiator.',
@@ -182,7 +142,7 @@ export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
   {
     slug: 'sequencer',
     title: 'Sequencer',
-    tags: ['step-sequencer', 'cells'],
+    tags: ['step-sequencer', 'cells', 'audition'],
     text: `${STAND_IN}\n&clock step=4n*free(4, 1..8) 0\n&root over=&in gaps hold step=&in 0\n&steps step=&clock legato=free(.5, .1..1) free(0 0 12 0 3 ~ 7 0 0 12 ~ 10 0 7 12 3 0)\n&accent map=amp step=&clock free(1 .5 .5 .5)\n&bass s=saw loop=C4\n&out map=sample [(&root + &steps + free(-24, -48..24)) * &accent * &inLevel * &bass]`,
     about:
       'Steps over the root of the chord in force, resting where nothing is held: its rate in steps a beat (1 to 8), its gate, its steps and accents as braids left free (each step semitones over the root, `~` a rest), and how far down it plays (-48 to 24 semitones, two octaves down as it starts). cells’ Sequencer.',
@@ -196,41 +156,21 @@ export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
       'The key’s chord on each note held: counted from the key’s degree nearest the lowest note (`on=&in`), its mode (locrian to lydian, ionian as it starts), its tonic, and its shape a braid left free (`[0,2,4,6]` a seventh, `[0,2,4]` a triad). cells’ Chords, in place of the autochord.',
   },
   {
-    slug: 'arpeggio-in-cells',
-    title: 'Arpeggio, in cells',
-    tags: ['arpeggiator', 'cells'],
-    text: `${STAND_IN}\n&arp over=&in gaps step=16n up(2)\n&lead s=saw loop=C4\n&out map=sample [&arp * &inLevel * &lead]`,
+    slug: 'transpose',
+    title: 'Transpose',
+    tags: ['transpose', 'cells'],
+    text: [
+      '&bar meter("4/4") step=120bpm laps=4',
+      '&inBass step=1m -15 -19 -12 -17',
+      '&inTune step=4n 9 12 16 12 5 9 12 9 7 12 16 12 7 11 14 11',
+      '&inBassVoice s=saw loop=C4',
+      '&inTuneVoice s=saw loop=C4',
+      '&inNotes [&inBass * &inBassVoice * .25, &inTune * &inTuneVoice * .2]',
+      '&shift hold step=1m free(0, -48..48)',
+      '&out map=sample [&inNotes * &shift]',
+    ].join('\n'),
     about:
-      'The chord in force, up over two octaves in sixteenths, written in cells: `up(2)` counts however many notes the chord has from where it was struck, `gaps` rests where nothing is held, and `&inLevel` is how loud each chord was played.',
-  },
-  {
-    slug: 'sequence-in-cells',
-    title: 'Sequence, in cells',
-    tags: ['step-sequencer', 'cells'],
-    text: `${STAND_IN}\n&root over=&in gaps hold step=&in 0\n&steps step=16n legato=.5 -24 -24 -12 -24 -21 ~ -17 -24 -24 -12 ~ -14 -24 -17 -12 -21\n&accent map=amp step=16n 1 .5 .5 .5 1 .5 .5 .5 .5 1 .5 .5 .5 .5 .5 1\n&bass s=saw loop=C4\n&out map=sample [(&root + &steps) * &accent * &bass]`,
-    about: 'Sixteen sixteenths over the root of the chord in force, two octaves down and accented, written in cells: the chords transpose it, and it rests where nothing is held.',
-  },
-  {
-    slug: 'pattern-in-cells',
-    title: 'Pattern over each chord, in cells',
-    tags: ['arpeggiator', 'cells'],
-    text: `${STAND_IN}\n&pattern over=&in gaps step=16n%&in legato=.6 0 2 1 2 3 2 1 2\n&lead s=saw loop=C4\n&out map=sample [&pattern * &inLevel * &lead]`,
-    about: 'A pattern of the chord’s tones, written out, begun again from its first step wherever a chord is struck (`step=16n%&in`), however long the chord before lasted.',
-  },
-];
-
-/**
- * The seed's processors over the keys a player holds (decision 133): a piece of cells whose first `from` is the fragment
- * the keys go through, over `&held`, which a setup's patch crosses a device into, on to an instrument of cells.
- */
-export const SEED_KEYS_PROCESSORS: readonly SeedCellsProcessor[] = [
-  {
-    slug: 'keys-arpeggio',
-    title: 'Arpeggio of the keys held',
-    tags: ['arpeggiator', 'cells'],
-    text: '&bar meter("4/4") step=120bpm\n&held ~\n&arp from held_arp &held\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .25]',
-    about:
-      'The keys held, up in the order struck, a sixteenth each, through cells’ `held_arp`: cross a keyboard into it and it into an instrument in a setup’s patch, and the instrument plays the arpeggio while the app runs on the setup.',
+      'Every note of a score moved by its `shift` (-48 to 48 semitones), each with its own start and length; the drums go past it. On its page it moves a stand-in bass and tune; run over a score, the score’s notes take their place. A play’s transposition is a stage of it, played as it plays (Now, Next, Once). cells’ Transpose.',
   },
 ];
 
@@ -382,7 +322,7 @@ export const SEED_PROCESSOR_PAGES: readonly BroughtPage[] = [
   ...SEED_CELLS_PROCESSORS.map((p) =>
     brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
       const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), engine: 'cells', stream: 'events' };
-      const prose = `${p.about} Its piece plays on its own over the seed’s chords as \`&in\`; run over a score, the score takes their place. Made by cell-universe’s seed, free to use (CC0).\n`;
+      const prose = `${p.about} Its piece plays on its own over a stand-in of its own; run over a score, the score takes its place. Made by cell-universe’s seed, free to use (CC0).\n`;
       return [{ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose }) }];
     }),
   ),
@@ -391,12 +331,6 @@ export const SEED_PROCESSOR_PAGES: readonly BroughtPage[] = [
       const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), engine: 'cells', stream: 'audio' };
       const prose = `${p.about} Its piece plays over \`&in\`, the live input: play a device or a microphone through it from its page. Made by cell-universe’s seed, free to use (CC0).\n`;
       return [{ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose }) }];
-    }),
-  ),
-  ...SEED_KEYS_PROCESSORS.map((p) =>
-    brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
-      const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), engine: 'cells', stream: 'events' };
-      return [{ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose: `${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) }];
     }),
   ),
 ];

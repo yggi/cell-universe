@@ -1,9 +1,11 @@
 // A processor of cells over the keys held, its notes played out (decision 188).
 import { describe, expect, it } from 'vitest';
-import { SEED_CELLS_PROCESSORS, SEED_KEYS_PROCESSORS } from '../seed';
+import { SEED_CELLS_PROCESSORS } from '../seed';
 import { keysPieceOf, keysPlan, notesOut } from './keys-out';
 
-const seed = (slug: string) => [...SEED_CELLS_PROCESSORS, ...SEED_KEYS_PROCESSORS].find((p) => p.slug === slug)!.text;
+// (the seed's arpeggio of the keys held up to seed 16, through cells' `held_arp`)
+const HELD_ARP = '&bar meter("4/4") step=120bpm\n&held ~\n&arp from held_arp &held\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .25]';
+const seed = (slug: string) => (slug === 'keys-arpeggio' ? HELD_ARP : SEED_CELLS_PROCESSORS.find((p) => p.slug === slug)!.text);
 const out = (slug: string, keys: number[], at: number, to = at + 1) => {
   const piece = keysPieceOf(seed(slug));
   if (!piece) throw new Error('no keys piece');

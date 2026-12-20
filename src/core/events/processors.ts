@@ -12,8 +12,10 @@
 import { writePiece } from '@yggi/cells';
 import type { YamlValue } from '../format/yaml';
 import { freeName, slug, type LibraryFile } from '../format/names';
-import { linkTo } from '../format/library';
 import type { MidiNote } from '../midi/smf';
+
+/** A page's wiki link (the library's `linkTo`, written here so the library may read the engines without a cycle). */
+const linkTo = (page: string): string => `[[${page}]]`;
 
 /** A parameter of an event engine: its name, its default, and what it may be (choices, or a range of numbers). */
 export interface EventParameter {
@@ -146,6 +148,51 @@ export const STEP_SEQUENCER: EventEngine = {
     ].join('\n');
   },
 };
+
+/** A rate as notes a beat, the factor of cells' `step=4n*n` (cells' processors' rate): `1/16` four, `1/8t` three. */
+const RATE_PER_BEAT: Readonly<Record<string, number>> = { '1/4': 1, '1/8': 2, '1/8t': 3, '1/16': 4, '1/16t': 6, '1/32': 8 };
+const perBeat = (rate: string): number => RATE_PER_BEAT[rate.trim()] ?? 4;
+const FIGURE_INDEX: Readonly<Record<string, number>> = { up: 0, down: 1, updown: 2, played: 3, random: 4 };
+
+/**
+ * An engine's page as cells' own processor writes it (decision 188, cells' `docs/language/processors.md` @ v0.39.0), its
+ * parameters the starts of its controls (`free()`s): the arpeggiator's latch, rate, gate, order and octaves, the step
+ * sequencer's rate, gate, steps, accents and octave; what the engine played, note for note. Undefined for an engine cells
+ * writes no processor for.
+ */
+export function cellsOfEngine(engine: EventEngine, values: Readonly<Record<string, YamlValue>>): string | undefined {
+  if (engine.id === ARPEGGIATOR.id) {
+    const mode = FIGURE_INDEX[text(values.mode, 'up')] ?? 0;
+    const octaves = Math.round(num(values.octaves, 1, 1, 4));
+    const gate = num(values.gate, 0.5, 0.05, 1);
+    const velocity = Math.round(num(values.velocity, 0, 0, 127));
+    const seed = mode === 4 ? ` seed=${Math.round(num(values.seed, 1, 1, 65535))}` : '';
+    return [
+      STAND_IN,
+      `&arp over=&in gaps=free(${values.latch === true ? 0 : 1}, 0..1, "latch gaps") step=4n*free(${perBeat(text(values.rate, '1/16'))}, 1..8) legato=free(${n3(gate)}, .05..1)${seed} figure(free(${mode}, 0..4, "up down updown played pick"), free(${octaves}, 1..4))`,
+      '&lead s=saw loop=C4',
+      `&out map=sample [&arp * ${velocity ? level(velocity) : '&inLevel'} * &lead]`,
+    ].join('\n');
+  }
+  if (engine.id === STEP_SEQUENCER.id) {
+    const given = Array.isArray(values.steps) ? values.steps.map((x) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x) : null)) : [0];
+    const steps = given.length ? given : [0];
+    const accents = new Set(Array.isArray(values.accents) ? values.accents.filter((a): a is number => typeof a === 'number') : []);
+    const octave = Math.round(num(values.octave, 0, -4, 4));
+    const gate = num(values.gate, 0.5, 0.05, 1);
+    const velocity = Math.round(num(values.velocity, 90, 1, 127));
+    return [
+      STAND_IN,
+      `&clock step=4n*free(${perBeat(text(values.rate, '1/16'))}, 1..8) 0`,
+      `&root over=&in${values.latch === true ? '' : ' gaps'} hold step=&in 0`,
+      `&steps step=&clock legato=free(${n3(gate)}, .05..1) free(${steps.map((x) => (x === null ? '~' : String(x))).join(' ')})`,
+      `&accent map=amp step=&clock free(${steps.map((_, i) => (accents.has(i + 1) ? '1' : level(velocity))).join(' ')})`,
+      '&bass s=saw loop=C4',
+      `&out map=sample [(&root + &steps + free(${12 * octave}, -48..48)) * &accent * &bass]`,
+    ].join('\n');
+  }
+  return undefined;
+}
 
 /** The pitch classes a key is named by, from C. */
 export const KEY_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];

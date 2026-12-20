@@ -50,6 +50,15 @@ export const moveStage = (where: string, stage: number, index: number, value: nu
 /** A processor of audio's controls: its piece's `free()`s it plays. */
 export const audioControls = (text: string): Control[] => controlsOf(compileSource(text), text).filter((c) => c.played);
 
+/** A processor of events' controls, its page's piece read by cells (decision 188): none where it is an engine's or not cells'. */
+export async function eventControls(name: string): Promise<Control[]> {
+  const page = pageNamed(name);
+  if (!page || !isItem(page) || !(page as ItemPage).cells) return [];
+  const text = instrumentText(await cells.textOf(page as ItemPage));
+  // (every one, not only those moved as it plays: a processor of events plays its piece anew with them)
+  return text ? controlsOf(compileSource(text), text) : [];
+}
+
 /** A stage of a chain as it plays: a processor's piece of cells, or a device sent through and back (./hardware-stage.ts). */
 export type ChainStage = { readonly text: string } | { readonly device: string };
 

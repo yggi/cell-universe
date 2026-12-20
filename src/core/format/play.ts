@@ -519,3 +519,41 @@ export function pageV9(fm: Map_): { [key: string]: YamlValue } | undefined {
   const whole = kind === 'chain' ? (chainV9(next) as { [key: string]: YamlValue }) : next;
   return JSON.stringify(whole) === JSON.stringify(fm) ? undefined : whole;
 }
+
+/** A stage of version 9 as version 10 writes it (decision 188): the transposition, an engine's, cells' Transpose's page, its semitones its `shift`. */
+function stageV10(x: YamlValue): YamlValue {
+  if (!isMap(x) || x.engine !== 'transpose') return x;
+  const values = isMap(x.values) ? x.values : {};
+  const shift = semis(values.semitones);
+  const rest = Object.fromEntries(Object.entries(values).filter(([k, v]) => k !== 'semitones' && !(k === 'drums' && v === 'keep')));
+  const next = { ...(shift ? { shift } : {}), ...rest };
+  return { page: linkTo(TRANSPOSE_PAGE), ...(Object.keys(next).length ? { values: next } : {}) };
+}
+/** The seed's page of cells' Transpose (decision 188), what a transposition is a stage of. */
+export const TRANSPOSE_PAGE = 'processors/seed/transpose';
+
+/** A chain of version 9 as version 10 writes it: its event stages by `stageV10`, layers alike. */
+function chainV10(v: YamlValue): YamlValue {
+  if (!isMap(v)) return v;
+  const out: { [key: string]: YamlValue } = { ...v };
+  if (Array.isArray(v.layers)) out.layers = v.layers.map(chainV10);
+  if (Array.isArray(v.events)) out.events = v.events.map(stageV10);
+  return out;
+}
+
+/**
+ * A page of version 9 as version 10 writes it, or undefined where nothing changes (decision 188): every transposition
+ * cells' Transpose, in a play's own stages and every chain of a play's, a setup's and a chain's page.
+ */
+export function pageV10(fm: Map_): { [key: string]: YamlValue } | undefined {
+  const kind = fm.kind;
+  const next: { [key: string]: YamlValue } = {};
+  for (const [k, x] of Object.entries(fm)) {
+    if (kind === 'play' && k === 'events' && Array.isArray(x)) next.events = x.map(stageV10);
+    else if ((kind === 'play' || kind === 'setup') && k === 'parts' && Array.isArray(x))
+      next.parts = x.map((p) => (isMap(p) && p.chain !== undefined ? { ...p, chain: chainV10(p.chain) } : p));
+    else next[k] = x;
+  }
+  const whole = kind === 'chain' ? (chainV10(next) as { [key: string]: YamlValue }) : next;
+  return JSON.stringify(whole) === JSON.stringify(fm) ? undefined : whole;
+}

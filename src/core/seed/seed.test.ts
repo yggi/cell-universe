@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMAT, isItem, readLibrary } from '../format/library';
 import { decodeWav } from '../wav';
 import { readMidi } from '../midi/smf';
-import { engineCells, eventEngineOf } from '../events/processors';
+import { readPiece } from '@yggi/cells';
 import { runCellsProcessor } from '../cells/events';
 import { featuresOf, suggestTags } from '../audio/features';
 import { readCells } from '../cells/cells';
@@ -16,7 +16,6 @@ import {
   SEED_DEFAULTS,
   SEED_INSTRUMENTS,
   SEED_PITCHED,
-  SEED_KEYS_PROCESSORS,
   SEED_AUDIO_PROCESSORS,
   SEED_PIECES,
   SEED_PROCESSORS,
@@ -53,7 +52,7 @@ describe('the seed', () => {
     const kinds = (k: string) => pages.filter((p) => p.kind === k);
     expect(kinds('recording')).toHaveLength(SEED_RECORDINGS.length);
     expect(kinds('score')).toHaveLength(SEED_SCORES.length + SEED_PIECES.length);
-    expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_KEYS_PROCESSORS.length + SEED_AUDIO_PROCESSORS.length);
+    expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_AUDIO_PROCESSORS.length);
     // (a piece's performance is a play, decision 184)
     expect(kinds('play')).toHaveLength(SEED_PIECES.length);
     expect(library.pages.get('processors/seed/tape-echo')?.meta).toMatchObject({ stream: 'audio', engine: 'cells' });
@@ -168,15 +167,15 @@ describe('the seed', () => {
     const bytes = files.find((f) => f.path === 'scores/seed/chords-am-f-c-g.mid')!.data as Uint8Array;
     const chords = readMidi(bytes);
     if ('problem' in chords) throw new Error(chords.problem);
-    for (const name of ['processors/seed/arpeggiator-up', 'processors/seed/step-sequencer-acid']) {
+    for (const name of ['processors/seed/arpeggiator', 'processors/seed/sequencer']) {
       const page = library.pages.get(name)!;
       if (!isItem(page)) throw new Error(name);
-      const engine = eventEngineOf(page.engine)!;
-      // (its engine's cells piece, decision 066)
-      const out = runCellsProcessor(bytes, engineCells(engine, page.meta)!, chords);
+      const piece = readPiece(files.find((f) => f.path === `${name}.md`)!.data as string);
+      if ('problems' in piece) throw new Error(piece.problems.join('; '));
+      const out = runCellsProcessor(bytes, piece.text, chords);
       if ('problem' in out) throw new Error(out.problem);
       expect(out.notes.length, name).toBeGreaterThan(30);
-      if (name.endsWith('arpeggiator-up')) expect(out.notes.slice(0, 6).map((n) => n.key)).toEqual([57, 60, 64, 69, 72, 76]);
+      if (name.endsWith('arpeggiator')) expect(out.notes.slice(0, 6).map((n) => n.key)).toEqual([57, 60, 64, 69, 72, 76]);
       else expect(out.notes[0]!.key).toBe(57 - 24);
     }
   });

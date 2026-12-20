@@ -7,7 +7,7 @@ import { resolverOf } from '@yggi/cells/library';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { runCellsProcessor } from '../cells/events';
 import { readMidi, type MidiFile } from '../midi/smf';
-import { SEED_PROCESSORS } from '../seed';
+import { RETIRED_PAGES } from './retired-pages.fixture';
 import {
   ARPEGGIATOR,
   EVENT_ENGINES,
@@ -41,7 +41,7 @@ describe('an engine is a cells piece written from its parameters (decision 066)'
   });
 
   it('plays on its own over the stand-in, with every parameter at its default', () => {
-    // (those written in cells: the autochord runs here, decision 183)
+    // (the seed's pages of them up to seed 16: the autochord runs here, decision 183)
     for (const engine of EVENT_ENGINES.filter((e) => e.piece)) {
       const r = compileSource(engineCells(engine, {})!, undefined, { resolve: resolverOf(EMPTY_LAYER) });
       expect(
@@ -74,16 +74,16 @@ describe('an engine is a cells piece written from its parameters (decision 066)'
     );
     expect(scores.length).toBeGreaterThan(4);
     const seen: string[] = [];
-    // (those written in cells: the autochord runs here, decision 183)
-    for (const p of SEED_PROCESSORS.filter((x) => x.engine.piece)) {
+    // (the seed's pages of them up to seed 16: the autochord runs here, decision 183)
+    for (const p of RETIRED_PAGES) {
       if (p.parameters.mode === 'random') continue; // (cells draws its own order from the seed: the same each time, not the engine's)
       const engine = eventEngineOf(p.engine.id)!;
-      const values = parametersOf(engine, { parameters: p.parameters });
+      const values = parametersOf(engine, { parameters: p.parameters as never });
       for (const s of scores) {
         const input = readMidi(s.data as Uint8Array);
         if ('problem' in input) throw new Error(input.problem);
         const was = runRetired(input, engine === ARPEGGIATOR ? RETIRED_ARPEGGIATOR : RETIRED_STEP_SEQUENCER, values);
-        const now = runCellsProcessor(s.data as Uint8Array, engineCells(engine, { parameters: p.parameters })!, input);
+        const now = runCellsProcessor(s.data as Uint8Array, engineCells(engine, { parameters: p.parameters as never })!, input);
         if ('problem' in now) throw new Error(`${p.slug}: ${now.problem}`);
         const pair = `${p.slug} × ${s.path.replace(/^scores\/seed\/|\.mid$/g, '')}`;
         if (DIFFERS[pair]) seen.push(pair);

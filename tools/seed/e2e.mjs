@@ -58,6 +58,12 @@ const turnTo = async (knob, x) => {
   }
   throw new Error(`the knob did not reach ${x}`);
 };
+// (a few ways side by side as buttons, more as a list)
+const keysPlay = async (panel, label) => {
+  const choice = panel.getByLabel('Its keys play');
+  if ((await choice.evaluate((e) => e.tagName)) === 'SELECT') await choice.selectOption({ label });
+  else await choice.getByRole('button', { name: label, exact: true }).click();
+};
 const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }));
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -155,8 +161,8 @@ try {
       .catch(() => {});
   }
 
-  step('the arpeggiator over the chords, saved as a score');
-  await page.goto(`http://localhost:${port}/#/processors/processors/seed/arpeggiator-up`);
+  step('cells’ arpeggiator over the chords, saved as a score');
+  await page.goto(`http://localhost:${port}/#/processors/processors/seed/arpeggiator`);
   await page
     .locator('.roll')
     .first()
@@ -169,61 +175,55 @@ try {
     .catch(() => '');
   if (!/\b(1[0-9]{2}|[4-9][0-9]) notes/.test(notes ?? '')) fail.push(`the arpeggiator gave few notes: ${notes}`);
   await shot(page, '4-arpeggiator');
-  // latched (decision 185 step 6): the keys of its stage's lane through it, the chord held playing on once let go
+  // (every control of cells' a knob or a choice on its face: its latch, rate, gate, order and octaves)
   {
-    const perform = page.locator('section[aria-label="Perform"]');
-    await page.getByRole('button', { name: 'Arpeggio: Latch', exact: true }).click();
-    await page.waitForTimeout(1200);
-    const keys = perform.getByRole('group', { name: /keys$/ });
-    for (const note of ['C4', 'E4']) {
-      await keys.getByRole('button', { name: note, exact: true }).focus();
-      await page.keyboard.down(' ');
-      await page.waitForTimeout(400);
-    }
-    await page.keyboard.up(' ');
-    await page.waitForTimeout(300);
-    const latched = await perform
-      .locator('[data-latched]')
-      .getAttribute('data-latched', { timeout: 15000 })
-      .catch(() => null);
-    if (latched === null) fail.push(`the arpeggiator latched held no chord once the keys were let go: ${await perform.locator('.warn').allTextContents()}`);
-    else console.log(`  (the arpeggiator latched: ${latched} held on)`);
-    await shot(page, '4b-arpeggiator-latched');
-    await page.getByRole('button', { name: 'Arpeggio: Latch', exact: true }).click();
-    await page.waitForTimeout(1200);
+    await page
+      .getByRole('button', { name: /^Arpeggiator’s controls on / })
+      .first()
+      .click({ timeout: 10000 })
+      .catch(() => fail.push('cells’ arpeggiator’s card opens no controls'));
+    const face = page.locator('[data-stage-face]').first();
+    await face
+      .getByRole('slider')
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => {});
+    const controls = (await face.getByRole('slider').count()) + (await face.getByRole('group').count()) + (await face.locator('select').count());
+    if (controls !== 5) fail.push(`cells’ arpeggiator shows ${controls} controls on its face, not its five`);
+    await shot(page, '4b-arpeggiator-face');
   }
   await page.getByRole('button', { name: 'Save as a score' }).click();
-  await page.waitForURL(/#\/scores\/scores\/arpeggio-over-chords/, { timeout: 10000 }).catch(() => fail.push(`the result not opened as a score: ${page.url()}`));
+  await page.waitForURL(/#\/scores\/scores\/arpeggiator-over-chords/, { timeout: 10000 }).catch(() => fail.push(`the result not opened as a score: ${page.url()}`));
   await shot(page, '5-saved');
 
-  step('the arpeggio written in cells over the chords, run in cells’ worker, played on the FM piano');
-  await page.goto(`http://localhost:${port}/#/processors/processors/seed/arpeggio-in-cells`);
+  step('cells’ sequencer over the chords, run in cells’ worker, played on the FM piano');
+  await page.goto(`http://localhost:${port}/#/processors/processors/seed/sequencer`);
   await page
     .locator('section.processor .roll')
     .first()
     .waitFor({ timeout: 15000 })
-    .catch(() => fail.push('the cells arpeggio’s result draws no roll'));
+    .catch(() => fail.push('the sequencer’s result draws no roll'));
   const warned = await page
     .locator('section.processor .warn')
     .textContent({ timeout: 500 })
     .catch(() => '');
-  if (warned) fail.push(`the cells arpeggio said: ${warned}`);
+  if (warned) fail.push(`the sequencer said: ${warned}`);
   const inCells = await page
     .locator('section.processor')
     .getByText(/\d+ notes/)
     .first()
     .textContent()
     .catch(() => '');
-  if (!/\b(1[0-9]{2}|[4-9][0-9]) notes/.test(inCells ?? '')) fail.push(`the cells arpeggio gave few notes: ${inCells}`);
-  await shot(page, '5b-arpeggio-in-cells');
-  // an arpeggiator on a piano (#158): the arpeggio in cells over the chords, played live on the seed's FM piano
+  if (!/\b(1[0-9]{2}|[4-9][0-9]) notes/.test(inCells ?? '')) fail.push(`the sequencer gave few notes: ${inCells}`);
+  await shot(page, '5b-sequencer');
+  // a sequencer on a piano (#158): cells' sequencer over the chords, played live on the seed's FM piano
   {
     const perform = page.locator('section[aria-label="Perform"]');
     await unfold(perform);
     await chooseIn(perform, voiceOf(perform, 0), 'FM piano');
     const before = await page.evaluate(() => window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
-    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('the arpeggio not played on the FM piano'));
+    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('the sequencer not played on the FM piano'));
     await page.waitForTimeout(800);
     await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
   }
@@ -293,7 +293,7 @@ try {
     }
     if (name === 'saw-bass') {
       // (through cells' arpeggiator over the keys held, its &held loaded at each key struck: #158; among the processors, a list)
-      await panel.getByLabel('Its keys play').selectOption({ label: 'through the arpeggiator' });
+      await keysPlay(panel, 'through the arpeggiator');
       await key.focus();
       await page.keyboard.down(' ');
       const loaded = await panel
@@ -304,8 +304,8 @@ try {
       await page.keyboard.up(' ');
       if (loaded === null) fail.push(`${name}: a key held was not taken by the arpeggiator: ${await panel.locator('.warn').allTextContents()}`);
       else console.log(`  (${name} through the arpeggiator: the keys held heard ${Math.round(Number(loaded) * 1000)} ms after a key is struck)`);
-      // (through a processor over a score's &in, its own piece, the keys held its &in: #272)
-      await panel.getByLabel('Its keys play').selectOption({ label: 'through Sequence, in cells' });
+      // (through cells' Sequencer, its own piece, the keys held its &in: #272)
+      await keysPlay(panel, 'through Sequencer');
       await key.focus();
       await page.keyboard.down(' ');
       const sequenced = await panel
@@ -315,8 +315,8 @@ try {
       await page.waitForTimeout(600);
       await page.keyboard.up(' ');
       if (sequenced === null) fail.push(`${name}: a key held was not taken by the sequence in cells: ${await panel.locator('.warn').allTextContents()}`);
-      else console.log(`  (${name} through Sequence, in cells: the keys held heard ${Math.round(Number(sequenced) * 1000)} ms after a key is struck)`);
-      await panel.getByLabel('Its keys play').selectOption({ label: 'note for note' });
+      else console.log(`  (${name} through cells’ Sequencer: the keys held heard ${Math.round(Number(sequenced) * 1000)} ms after a key is struck)`);
+      await keysPlay(panel, 'note for note');
     }
   }
 
@@ -852,7 +852,7 @@ try {
     }
   }
 
-  step('the bassline’s part put through the arpeggio written in cells, played on the saw bass from its notes, and taken out again (decision 166)');
+  step('the bassline’s part put through cells’ arpeggiator, played on the saw bass from its notes, and taken out again (decision 166)');
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/bassline-root-fifth`);
     const perform = page.locator('section[aria-label="Perform"]');
@@ -862,7 +862,7 @@ try {
       .catch(() => fail.push('the bassline’s shut events column has no strip to open it'));
     const through = perform.getByLabel(/through a processor$/).first();
     await through.waitFor({ timeout: 15000 }).catch(() => fail.push('the bassline’s part offers no processor to go through'));
-    await through.selectOption({ label: 'Arpeggio, in cells' });
+    await through.selectOption({ label: 'Arpeggiator' });
     const before = await page.evaluate(() => window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('the bassline through the arpeggio not played'));
@@ -873,7 +873,7 @@ try {
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
     // (taken off its lane's events by its card, decision 185)
     await perform
-      .getByRole('button', { name: /^Take Arpeggio, in cells off / })
+      .getByRole('button', { name: /^Take Arpeggiator off / })
       .first()
       .click();
     if (await perform.locator('[data-event]').count()) fail.push('the arpeggio still on the bassline after it was taken off');
@@ -1084,7 +1084,7 @@ try {
   await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Synth 2', exact: true }).click();
   const track = play.getByRole('group', { name: 'Auto-play' });
   await track.waitFor({ timeout: 10000 });
-  for (const name of ['Bassline', 'Arpeggio']) {
+  for (const name of ['Bassline', 'Arpeggiator']) {
     await track.getByLabel('Auto-play over').selectOption({ label: name });
     const before = await page.evaluate(() => window.__sent.length);
     await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Play', exact: true }).click();
@@ -1336,7 +1336,7 @@ try {
           '  - from: "[[devices/circuit-tracks]]"',
           '    chain:',
           '      events:',
-          '        - "[[processors/seed/keys-arpeggio]]"',
+          '        - "[[processors/seed/arpeggiator]]"',
           '      instrument:',
           '        to: "[[instruments/seed/saw-bass]]"',
           '---',
@@ -1357,15 +1357,14 @@ try {
     const into = page.locator('[data-chains]');
     await into.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain into cells runs'));
     const words = (await into.textContent().catch(() => '')) ?? '';
-    if (!/Circuit Tracks → Arpeggio of the keys held → Saw bass/.test(words)) fail.push(`the chain reads ${JSON.stringify(words)}`);
+    if (!/Circuit Tracks → Arpeggiator → Saw bass/.test(words)) fail.push(`the chain reads ${JSON.stringify(words)}`);
     // the computer's inner graph (decision 184, #350 step 7): the chain a row, source to strip, each stage clear
     const row = page.getByRole('list', { name: 'This computer’s chains' }).getByRole('listitem', { name: 'Circuit Tracks' });
     const stages = await row
       .locator('.stage')
       .evaluateAll((all) => all.map((x) => `${x.querySelector('.words')?.textContent?.trim()}:${x.getAttribute('data-verdict')}`))
       .catch(() => []);
-    if (stages.join('|') !== 'Circuit Tracks:clear|Arpeggio of the keys held:clear|Saw bass:clear|as played:clear')
-      fail.push(`the computer's chain row: ${JSON.stringify(stages)}`);
+    if (stages.join('|') !== 'Circuit Tracks:clear|Arpeggiator:clear|Saw bass:clear|as played:clear') fail.push(`the computer's chain row: ${JSON.stringify(stages)}`);
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 60, 100]));
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 64, 100]));
     const waited = await page
@@ -1378,7 +1377,7 @@ try {
     else console.log(`  (the keys held through the arpeggio into the saw bass: heard ${Math.round(Number(waited) * 1000)} ms after a key is struck)`);
     await page.goto(`http://localhost:${port}/#/checks/setups/chain`);
     await page
-      .getByText(/Circuit Tracks → Arpeggio of the keys held → Saw bass\./)
+      .getByText(/Circuit Tracks → Arpeggiator → Saw bass\./)
       .first()
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the wire tier doesn’t follow the chain'));
@@ -1572,10 +1571,10 @@ try {
     await keys.waitFor({ timeout: 15000 }).catch(() => fail.push('Chords’ keys are no lane on its live stage'));
     if (!(await stage.locator('[data-live-part] [data-event]').count())) fail.push('no live lane shows the autochord the patch goes through');
     if (await stage.getByRole('group', { name: 'Transport' }).count()) fail.push('a setup’s live stage has a transport');
-    await keys.getByLabel('Keys: through a processor').selectOption({ label: 'Arpeggio of the keys held' });
+    await keys.getByLabel('Keys: through a processor').selectOption({ label: 'Arpeggiator' });
     let chords = '';
-    for (let t = Date.now(); Date.now() - t < 10000 && !(chords = await read('setups/chords')).includes('keys-arpeggio');) await page.waitForTimeout(200);
-    if (!chords.includes('keys-arpeggio')) fail.push(`the arpeggio put on the keys’ lane not kept on Chords:\n${chords}`);
+    for (let t = Date.now(); Date.now() - t < 10000 && !(chords = await read('setups/chords')).includes('processors/seed/arpeggiator');) await page.waitForTimeout(200);
+    if (!chords.includes('processors/seed/arpeggiator')) fail.push(`the arpeggio put on the keys’ lane not kept on Chords:\n${chords}`);
     const lanes = await stage.locator('[data-live-part]').count();
     await stage.getByLabel('Add an event part').selectOption({ label: 'This computer’s keys' });
     const added = stage.locator('[data-live-part]').nth(lanes);

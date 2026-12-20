@@ -16,6 +16,7 @@ import {
   partYaml,
   stagesOf,
   stagesYaml,
+  TRANSPOSE_PAGE,
   type PlayChain,
   type PlayInstrument,
   type PlayMix,
@@ -104,14 +105,21 @@ export interface Performance {
   readonly outputs?: readonly string[];
 }
 
-/** The transposition as a stage (decision 186): an engine of this computer's, not a key of its own. */
-export const TRANSPOSE_STAGE = engineStage('transpose');
+/**
+ * The transposition as a stage (decisions 186 and 188): cells' Transpose, the seed's page, its `shift` the semitones;
+ * played here as it plays (decision 160's modes) where it is plain, a part of drums kept on its keys.
+ */
+export const TRANSPOSE_STAGE = TRANSPOSE_PAGE;
+/** The transposition as version 9 named it: an engine of this computer's. */
+const TRANSPOSE_ENGINE_STAGE = engineStage('transpose');
 /** Whether a stage is a plain transposition, drums kept on their keys: what a performance's `transpose` and a voicing's are. */
 const plainTranspose = (stage: string | undefined, values: StageValues | undefined): boolean =>
-  stage === TRANSPOSE_STAGE && (values?.drums ?? 'keep') === 'keep' && Object.keys(values ?? {}).every((k) => k === 'semitones' || k === 'drums');
-const semitonesOf = (values: StageValues | undefined): number => clampInt(values?.semitones, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0);
-/** A transposition as its stage's values. */
-export const transposeValues = (semitones: number): StageValues => ({ semitones });
+  (stage === TRANSPOSE_STAGE || stage === TRANSPOSE_ENGINE_STAGE) &&
+  (values?.drums ?? 'keep') === 'keep' &&
+  Object.keys(values ?? {}).every((k) => k === 'shift' || k === 'semitones' || k === 'drums');
+const semitonesOf = (values: StageValues | undefined): number => clampInt(values?.shift ?? values?.semitones, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0);
+/** A transposition as its stage's values: the Transpose's `shift`. */
+export const transposeValues = (semitones: number): StageValues => ({ shift: semitones });
 
 /** Stages and their values, the values left out where none has any. */
 const withValues = (stages: readonly string[], values: readonly (StageValues | undefined)[]): { stages: string[]; values?: (StageValues | undefined)[] } => ({
