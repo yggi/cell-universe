@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MidiFile, MidiNote } from '../midi/smf';
 import { scorePartsOf } from '../midi/parts';
-import { barsLength, duet, isAccompaniment } from './duet';
+import { auditionStage, barsLength, duet, isAccompaniment } from './duet';
 
 const note = (track: number, channel: number, key: number, tick: number, ticks = 10): MidiNote => ({ track, channel, key, velocity: 100, tick, ticks });
 const file = (ppq: number, notes: MidiNote[], tracks = 1): MidiFile => ({
@@ -52,5 +52,29 @@ describe('an audition as a duet (decision 160)', () => {
         ['2:9', true],
       ]),
     );
+  });
+});
+
+describe('an audition as a stage (decision 185 step 6)', () => {
+  const bass = file(96, [note(0, 0, 40, 0), note(0, 0, 43, 400)]);
+  const beat = file(48, [note(0, 9, 36, 0), note(0, 9, 38, 96)]);
+
+  it('puts every part of the lead on the instrument, its knobs with it, pinned', () => {
+    const s = auditionStage(bass, 'saw', { knobs: { cutoff: 0.8 } });
+    expect(s.performance.voicings).toEqual([{ part: '0:0', to: 'saw', knobs: { cutoff: 0.8 } }]);
+    expect(s.pinned).toEqual({ '0:0': 'saw' });
+    expect(s.lead).toEqual(['0:0']);
+    expect(s.performance.loop).toBe(true);
+  });
+
+  it('lays the accompaniment beside it on its own voice, and leaves the lead to a hand when played along', () => {
+    const s = auditionStage(bass, 'saw', { other: { file: beat, voice: 'kit' } });
+    expect(s.performance.voicings).toEqual([
+      { part: '0:0', to: 'saw' },
+      { part: '1:9', to: 'kit' },
+    ]);
+    expect(s.pinned).toEqual({ '0:0': 'saw', '1:9': 'kit' });
+    expect(s.lead).toEqual(['0:0']);
+    expect(auditionStage(bass, 'saw', { other: { file: beat, voice: 'kit' }, along: true }).performance.voicings).toEqual([{ part: '1:9', to: 'kit' }]);
   });
 });
