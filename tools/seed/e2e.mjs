@@ -191,6 +191,27 @@ try {
     const controls = (await face.getByRole('slider').count()) + (await face.getByRole('group').count()) + (await face.locator('select').count());
     if (controls !== 5) fail.push(`cells’ arpeggiator shows ${controls} controls on its face, not its five`);
     await shot(page, '4b-arpeggiator-face');
+    // (latched on its card, decision 186's values: the keys of its lane through it, the chord held playing on once let go)
+    const perform = page.locator('section[aria-label="Perform"]');
+    await face.getByRole('button', { name: 'latch', exact: true }).click();
+    await page.waitForTimeout(800);
+    const keys = perform.getByRole('group', { name: /keys$/ });
+    for (const note of ['C4', 'E4']) {
+      await keys.getByRole('button', { name: note, exact: true }).focus();
+      await page.keyboard.down(' ');
+      await page.waitForTimeout(400);
+    }
+    await page.keyboard.up(' ');
+    await page.waitForTimeout(300);
+    const latched = await perform
+      .locator('[data-latched]')
+      .getAttribute('data-latched', { timeout: 15000 })
+      .catch(() => null);
+    if (latched === null) fail.push(`cells’ arpeggiator latched on its card held no chord once the keys were let go: ${await perform.locator('.warn').allTextContents()}`);
+    else console.log(`  (cells’ arpeggiator latched on its card: ${latched} held on)`);
+    await shot(page, '4c-arpeggiator-latched');
+    await face.getByRole('button', { name: 'gaps', exact: true }).click();
+    await page.waitForTimeout(800);
   }
   await page.getByRole('button', { name: 'Save as a score' }).click();
   await page.waitForURL(/#\/scores\/scores\/arpeggiator-over-chords/, { timeout: 10000 }).catch(() => fail.push(`the result not opened as a score: ${page.url()}`));

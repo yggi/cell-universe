@@ -6,7 +6,7 @@ import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { readMidi } from '../midi/smf';
 import { readEntry } from '../format/library';
 import { SEED_CELLS_PROCESSORS } from '../seed';
-import { processorInput, processorPiece, runCellsProcessor, withStageValues } from './events';
+import { processorInput, processorPiece, runCellsProcessor, latchedText, withStageValues } from './events';
 import { seedFilesOnce } from '../../../tools/seed-files';
 
 const STAND_IN = '&bar meter("4/4") step=120bpm laps=4\n&in step=1m [0,4,7] [5,9,12] [7,11,14] [0,4,7]\n';
@@ -161,5 +161,7 @@ describe('a processor’s values where it is used (decision 186)', () => {
     expect(set).toContain('figure(free(1, 0..4, "up down updown played pick"), free(2, 1..4))');
     expect(set).toContain('legato=free(0.8, 0.1..1)');
     expect(withStageValues(arp, undefined)).toBe(arp);
+    expect(latchedText(arp)).toBe(false);
+    expect(latchedText(set)).toBe(true);
   });
 });

@@ -1030,8 +1030,12 @@
     const h = handsVoice;
     const id = handsId;
     if (!h?.target.cells) return;
-    const first = eventsOfPart(perf, h.part.id).find((e) => engineOfStage(e) === undefined);
-    if (untrack(() => hands.through[id]) !== first) hands.choose(id, first);
+    const { stages, values } = chainAt(`events:${h.part.id}`);
+    const n = stages.findIndex((e) => engineOfStage(e) === undefined);
+    const first = n < 0 ? undefined : stages[n];
+    // (with the values its card sets here, decision 186: a control moved opens the keys' shell anew at the next key)
+    const here = n < 0 ? undefined : values[n];
+    if (untrack(() => hands.through[id]) !== first || JSON.stringify(untrack(() => hands.values[id])) !== JSON.stringify(here)) hands.choose(id, first, here);
   });
   // a keyboard's or pads' MIDI, heard on any input, plays the part the keys play: only listened to
   $effect(() => {
