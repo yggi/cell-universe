@@ -227,6 +227,7 @@
           bytes={over.bytes}
           heard={result.bytes}
           seed={over.seed}
+          subject={page.name}
           title={`${page.title}, over ${pageNamed(result.for.slice(page.name.length + 1))?.title ?? 'a score'}`}
           key={`processor:${page.name}`}
         />{/key}

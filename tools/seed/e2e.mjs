@@ -482,12 +482,18 @@ try {
     await perform.getByRole('button', { name: 'Add a voice to Channel 2' }).click();
     await chooseIn(perform, voiceOf(perform, 2), 'Synth');
     await perform.getByRole('button', { name: 'Choose Channel 2' }).click();
+    // no lane goes through a processor of events yet: its column shut, opened by its strip; transposing a card there (step 8)
+    if (!(await perform.locator('.parts.shut-events').count())) fail.push('the events column is not shut while no lane uses it');
+    await perform.getByRole('button', { name: 'event processor' }).click();
+    await perform.getByLabel('Channel 2: through a processor').selectOption({ label: 'Transpose' });
     await perform.getByLabel('Channel 2 on this voice, transposed').nth(1).selectOption({ label: '+oct' });
     // and the chords' semitone list reaches a major third
     await perform.getByRole('button', { name: 'Choose Channel 1' }).click();
+    await perform.getByLabel('Channel 1: through a processor').selectOption({ label: 'Transpose' });
     if (!(await perform.getByLabel('Channel 1 on this voice, transposed').locator('option', { hasText: '+4 · a major third up' }).count()))
       fail.push('no semitone between the steps');
     // the whole a fourth up
+    await perform.getByLabel('Every part: through a processor').selectOption({ label: 'Transpose' });
     await perform.getByRole('combobox', { name: 'Transpose', exact: true }).selectOption('5');
     if (!(await perform.getByText('a fourth up', { exact: true }).isVisible())) fail.push('the transposition is not named');
     await perform.getByRole('button', { name: 'Loop' }).click();
@@ -780,6 +786,8 @@ try {
       if (toast.some((t) => /not heard|passed by|too late/.test(t))) fail.push(`${what}: ${toast.join(' / ')}`);
       await transport.getByRole('button', { name: 'Stop', exact: true }).click();
     };
+    // (no lane goes through a processor of audio yet: its column shut, opened by its strip, decision 185 step 8)
+    await perform.getByRole('button', { name: 'audio processor' }).click();
     await perform
       .getByLabel(/: its sound through a processor$/)
       .first()
@@ -825,6 +833,10 @@ try {
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/bassline-root-fifth`);
     const perform = page.locator('section[aria-label="Perform"]');
+    await perform
+      .getByRole('button', { name: 'event processor' })
+      .click({ timeout: 15000 })
+      .catch(() => fail.push('the bassline’s shut events column has no strip to open it'));
     const through = perform.getByLabel(/through a processor$/).first();
     await through.waitFor({ timeout: 15000 }).catch(() => fail.push('the bassline’s part offers no processor to go through'));
     await through.selectOption({ label: 'Arpeggio, in cells' });
@@ -1458,6 +1470,35 @@ try {
       .getByRole('button', { name: 'Stop' })
       .click()
       .catch(() => {});
+  }
+
+  step('a setup’s live stage (decision 185 step 8): Chords’ keys a lane, another processor put on it and kept on the setup, an event part added and taken off');
+  {
+    await page.goto(`http://localhost:${port}/#/setups/setups/chords/~routes/patch`);
+    const read = (path) =>
+      page.evaluate(async (path) => {
+        let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+        const at = path.split('/');
+        for (const d of at.slice(0, -1)) dir = await dir.getDirectoryHandle(d);
+        return (await (await dir.getFileHandle(`${at.at(-1)}.md`)).getFile()).text();
+      }, path);
+    const stage = page.locator('section[aria-label="What it plays live"]');
+    const keys = stage.locator('[data-live-part="Keys"]');
+    await keys.waitFor({ timeout: 15000 }).catch(() => fail.push('Chords’ keys are no lane on its live stage'));
+    if (!(await stage.locator('[data-live-part] [data-event]').count())) fail.push('no live lane shows the autochord the patch goes through');
+    if (await stage.getByRole('group', { name: 'Transport' }).count()) fail.push('a setup’s live stage has a transport');
+    await keys.getByLabel('Keys: through a processor').selectOption({ label: 'Arpeggio of the keys held' });
+    let chords = '';
+    for (let t = Date.now(); Date.now() - t < 10000 && !(chords = await read('setups/chords')).includes('keys-arpeggio');) await page.waitForTimeout(200);
+    if (!chords.includes('keys-arpeggio')) fail.push(`the arpeggio put on the keys’ lane not kept on Chords:\n${chords}`);
+    const lanes = await stage.locator('[data-live-part]').count();
+    await stage.getByLabel('Add an event part').selectOption({ label: 'This computer’s keys' });
+    const added = stage.locator('[data-live-part]').nth(lanes);
+    await added.waitFor({ timeout: 5000 }).catch(() => fail.push('an event part added has no lane'));
+    await shot(page, '12-setup-stage');
+    const named = await added.getAttribute('data-live-part');
+    await stage.getByRole('button', { name: `Take ${named} off`, exact: true }).click();
+    if ((await stage.locator('[data-live-part]').count()) !== lanes) fail.push('the event part still there after it was taken off');
   }
 } finally {
   await browser.close();

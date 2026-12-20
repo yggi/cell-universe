@@ -32,6 +32,7 @@
     key = `score:${page?.name ?? preset?.name ?? Math.random().toString(36).slice(2)}`,
     heard,
     seed,
+    subject,
   }: {
     bytes: Uint8Array;
     title?: string;
@@ -42,6 +43,8 @@
     heard?: Uint8Array;
     /** What its stage starts as, where the page it stands on says. */
     seed?: Performance;
+    /** The stage the page it stands on is (an event processor's): its card lit and kept on the stage. */
+    subject?: string;
   } = $props();
 
   // a drum score's steps changed here (decision 118): what is heard and drawn till they are saved or reverted
@@ -315,6 +318,7 @@
     {page}
     {preset}
     {seed}
+    {subject}
     bind:from
     {duration}
     text={changed ? undefined : (ownText ?? player)}

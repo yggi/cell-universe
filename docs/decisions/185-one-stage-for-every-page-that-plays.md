@@ -67,12 +67,24 @@ Decision 184 keeps what plays sound as one model, a play: parts, each filled by 
 - A lane's instrument says what it is and its first 3 values (`cells · cutoff 0.60 · echo 0.30`), a card of audio its first 3 values where it is used, as the mockups drew them.
 - [A part through the tape echo](185/step-7-lane-audio.png), [an audio part through it](185/step-7-audio-part.png), [the tape echo's page](185/step-7-audio-processor.png).
 
+## Step 8, as built: a setup's live stage, and the owner's notes on the pictures
+
+- A play's live parts are lanes (`src/core/perform/live-parts.ts`): this computer's keys or a controller (its input, a chip), its processors of events, the instrument it plays into (a device's channel named where no voice is chosen), `live` for its level; `+ event part` adds one (`Live 1`, `Live 2`), its × takes it off. They run as decision 184's `along` runs them.
+- A setup's live stage (`src/app/setups/SetupStage.svelte`, under its Patch, before its main chain): the stage over its live parts with no transport, no audio parts and no mix's row (its main chain keeps its own block); a change is written on the setup's `parts` at once, with an Undo (`setups.partsChanged`), and run again where the app runs on it. A device's Use › Setup was already the stage (`PlayPanel`, step 6).
+- The transposition is no control of its own (decision 186 made it a stage): a `Transpose` card among the play's own processors of events (`Every part`, `The score` where there is one part), with its modes (Now, Next, Once), and on a lane's Events, a control a voice since voices may differ; each added from `+ processor`, taken off by its × (back to 0).
+- A column no lane uses (Events, Audio) is shut to a narrow strip down the lanes, `+ event processor` or `+ audio processor`, which opens it; it shuts again only when the page is opened anew.
+- A processor's controls are on its card's face, opened by its settings button.
+- The page's subject (the processor a processor's page plays through) is lit on its card and has no ×: taken off only once the play is kept as one of its own.
+- A stage a page starts from its defaults (the page's kept performance, else its default; the audition's lanes; the processor's lane) says when it was changed and not kept: `Save as a play` where the page can keep one (an instrument's, a score's below), and `Revert`; the tree marks the page `●` while it is. A stage with no transport keeps each change at once, so says nothing.
+- Limits: the tree's mark is set once the page's stage has been opened in this visit; a processor's page has no `Save as a play` yet (a play needs a score to write on).
+- [A score: transpositions as cards, the audio column shut](185/step-8-score.png), [a setup's live stage](185/step-8-setup.png), [the tape echo's page, its card lit and kept](185/step-8-audio-processor.png).
+
 ## The rest, in order
 
 5. Built as [decision 186](186-format-9-stages-with-their-own-values.md): format 9, the five additions, stages set where they are used, the transposition a stage, a play's own chain; then cells for every score, [decision 187](187-cells-for-every-score.md).
 6. Instrument and event processor pages on the stage, the duet and the keys by hand run by the rig; the arpeggiator's latch and the notes it holds. Built (above); an instrument page's own key choices (note for note, through the arpeggiator) and the duet's live parts are still its own, not its lanes'.
 7. Audio on the stage: audio stages played (route A), strips as gains, a play's main chain and outputs, audio parts; the audio processor's page on it. Built: a part's processors of audio, a play's main chain, its audio parts and its output (above); and the audio processor's page on it. Left to step 8, a setup's live stage: `+ input` and `+ an event part` (a controller's live part, run by `along` today); and an output picked as chips with `+ output` waits for a submix per output.
-8. A setup's live stage and a device's Use › Setup on the same view.
+8. A setup's live stage and a device's Use › Setup on the same view. Built (above), with the owner's notes on step 7's pictures: the transposition a card, empty columns shut, a page's subject kept, a change from its defaults said and marked in the tree.
 
 Follow-ups named by the owner: a send (a lane fed by another chain's output), an equalizer.
 

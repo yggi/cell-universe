@@ -116,7 +116,14 @@ export function lastPerformance(page: string, parts: readonly ScorePart[], list:
     const voicings = p.voicings.filter((v) => ids.has(v.part));
     if (voicings.length || p.voicings.length === 0) return { ...p, voicings };
   }
-  // (else a performance kept of it, every voice of it declared here: a cells piece's on the instruments it takes, decision 140)
+  return pageDefault(page, parts, list);
+}
+
+/**
+ * What a score's page starts its play as, nothing changed here: a performance kept of it, every voice of it declared
+ * here (a cells piece's on the instruments it takes, decision 140), else each part on its suggested voice.
+ */
+export function pageDefault(page: string, parts: readonly ScorePart[], list: readonly AuditionTarget[] = declared()): Performance {
   const ids = new Set(list.map((t) => t.id));
   const own = performancesOf(page)
     .map((x) => performanceOf(x.meta))
