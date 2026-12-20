@@ -5,6 +5,8 @@
  * lead's, so a part says which score it came from by its track. Pure.
  */
 import type { MidiFile, MidiNote } from '../midi/smf';
+import { scorePartsOf } from '../midi/parts';
+import { plainPerformance, type Performance } from './performance';
 
 /** Two scores as one file, and which of its parts (`track:channel`, as `scorePartsOf` names them) are the lead's. */
 export interface Duet {
@@ -57,3 +59,44 @@ export function duet(lead: MidiFile, other: MidiFile): Duet {
 
 /** Whether a part of a duet (`track:channel`) is its accompaniment's. */
 export const isAccompaniment = (d: Pick<Duet, 'split'>, part: string): boolean => Number(part.split(':')[0]) >= d.split;
+
+/** An instrument's audition as a stage (decision 185 step 6): the score it plays, how it starts, and the parts the page pins. */
+export interface AuditionStage {
+  readonly file: MidiFile;
+  readonly performance: Performance;
+  /** Each part's voice, by part id, chosen on the instrument's page: the lead's its instrument, the accompaniment's its own. */
+  readonly pinned: Readonly<Record<string, string>>;
+  /** The lead's parts, those its instrument plays (its keys lit by them). */
+  readonly lead: readonly string[];
+}
+
+/**
+ * An instrument's audition (decision 160) as the stage starts it: every part of the lead on the instrument with its knobs,
+ * where an accompaniment is on every part of it on its own voice, laid beside as one score; the lead left to a hand where
+ * it is played along. Looped unless it plays once.
+ */
+export function auditionStage(
+  lead: MidiFile,
+  voice: string,
+  o: {
+    readonly knobs?: Readonly<Record<string, number>>;
+    readonly other?: { readonly file: MidiFile; readonly voice: string };
+    readonly along?: boolean;
+    readonly loop?: boolean;
+  } = {},
+): AuditionStage {
+  const both = o.other ? duet(lead, o.other.file) : undefined;
+  const file = both?.file ?? lead;
+  const pinned: Record<string, string> = {};
+  const voicings = scorePartsOf(file).flatMap((p) => {
+    const backing = !!both && isAccompaniment(both, p.id);
+    const to = backing ? o.other!.voice : voice;
+    pinned[p.id] = to;
+    if (!backing && o.along && both) return [];
+    return [{ part: p.id, to, ...(!backing && o.knobs && Object.keys(o.knobs).length ? { knobs: { ...o.knobs } } : {}) }];
+  });
+  const leads = scorePartsOf(file)
+    .filter((p) => !both || !isAccompaniment(both, p.id))
+    .map((p) => p.id);
+  return { file, performance: { ...plainPerformance(voicings), loop: o.loop ?? true }, pinned, lead: leads };
+}

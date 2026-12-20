@@ -30,7 +30,19 @@
     page,
     preset,
     key = `score:${page?.name ?? preset?.name ?? Math.random().toString(36).slice(2)}`,
-  }: { bytes: Uint8Array; title?: string; page?: ItemPage; preset?: ItemPage; key?: string } = $props();
+    heard,
+    seed,
+  }: {
+    bytes: Uint8Array;
+    title?: string;
+    page?: ItemPage;
+    preset?: ItemPage;
+    key?: string;
+    /** What it plays as, drawn in its place (an event processor's page: the score through it, decision 185 step 6); not edited here. */
+    heard?: Uint8Array;
+    /** What its stage starts as, where the page it stands on says. */
+    seed?: Performance;
+  } = $props();
 
   // a drum score's steps changed here (decision 118): what is heard and drawn till they are saved or reverted
   // (an edit of the file as it was: a file saved or read anew leaves it behind)
@@ -39,7 +51,10 @@
   const edited = $derived(stepEdits.get(key));
   const saved = $derived(readMidi(bytes));
   const file = $derived(edited?.of === content ? readMidi(edited.bytes) : saved);
-  const drums = $derived(!('problem' in saved) && isDrumScore(saved));
+  const drums = $derived(!heard && !('problem' in saved) && isDrumScore(saved));
+  const shownRead = $derived(heard ? readMidi(heard) : undefined);
+  /** What its roll draws: what it plays as, where that is given and read, else its notes. */
+  const shown = $derived(shownRead && !('problem' in shownRead) ? shownRead : file);
   let perf = $state<Performance | undefined>();
   const tempo = $derived(perf?.tempo ?? 1);
   const swingAmount = $derived(perf?.swing ?? 0.5);
@@ -59,11 +74,12 @@
     ),
   );
   const notes = $derived.by(() => {
-    if ('problem' in file) return [];
+    const f = shown;
+    if ('problem' in f) return [];
     const group = new Map(parts.map((p, i) => [`${p.track}:${p.channel}`, i]));
     const lit = parts.length > 1 ? part : -1;
-    return timed(file, tempo, swingAmount).map((n, i) => {
-      const g = group.get(`${file.notes[i]!.track}:${file.notes[i]!.channel}`);
+    return timed(f, tempo, swingAmount).map((n, i) => {
+      const g = group.get(`${f.notes[i]!.track}:${f.notes[i]!.channel}`);
       return {
         start: n.at,
         end: n.at + n.length,
@@ -88,7 +104,7 @@
   // its notes edited on the large roll (#235 item 3), beyond drums, whose steps are their grid's (decision 118): a tap
   // on a note takes it away, a tap beside one adds one on the sixteenth it falls in in the part chosen, as long as chosen;
   // kept, heard and played as the steps' changes are, till saved or reverted
-  const editable = $derived(!drums && !('problem' in saved));
+  const editable = $derived(!heard && !drums && !('problem' in saved));
   let editing = $state(false);
   let sixteenths = $state(2);
   const changed = $derived(edited?.of === content);
@@ -261,7 +277,7 @@
           .map((t) => t.name)
           .filter(Boolean)
           .join(', ')})`
-      : ''} · {file.notes.length} notes ·
+      : ''} · {'problem' in shown ? file.notes.length : shown.notes.length} notes{heard ? ' as it plays' : ''} ·
     {bpm(file.tempos[0]!)} BPM{file.tempos.length > 1 ? `, ${file.tempos.length - 1} tempo change${file.tempos.length > 2 ? 's' : ''}` : ''}{file.meters[0]
       ? ` · ${file.meters[0].numerator}/${file.meters[0].denominator}`
       : ''}
@@ -291,7 +307,20 @@
       Plays from {clockOf(from)}
       <button type="button" class="ghost small" title="Play it from the top again" onclick={() => seek(0)}>from the top</button>
     </p>{/if}
-  <Stage bind:this={performer} {file} {key} {title} {page} {preset} bind:from {duration} text={changed ? undefined : (ownText ?? player)} bind:performance={perf} bind:selected />
+  <Stage
+    bind:this={performer}
+    {file}
+    {key}
+    {title}
+    {page}
+    {preset}
+    {seed}
+    bind:from
+    {duration}
+    text={changed ? undefined : (ownText ?? player)}
+    bind:performance={perf}
+    bind:selected
+  />
 {/if}
 
 <style>

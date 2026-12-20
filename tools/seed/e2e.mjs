@@ -169,6 +169,29 @@ try {
     .catch(() => '');
   if (!/\b(1[0-9]{2}|[4-9][0-9]) notes/.test(notes ?? '')) fail.push(`the arpeggiator gave few notes: ${notes}`);
   await shot(page, '4-arpeggiator');
+  // latched (decision 185 step 6): the keys of its stage's lane through it, the chord held playing on once let go
+  {
+    const perform = page.locator('section[aria-label="Perform"]');
+    await page.getByRole('button', { name: 'Arpeggio: Latch', exact: true }).click();
+    await page.waitForTimeout(1200);
+    const keys = perform.getByRole('group', { name: /keys$/ });
+    for (const note of ['C4', 'E4']) {
+      await keys.getByRole('button', { name: note, exact: true }).focus();
+      await page.keyboard.down(' ');
+      await page.waitForTimeout(400);
+    }
+    await page.keyboard.up(' ');
+    await page.waitForTimeout(300);
+    const latched = await perform
+      .locator('[data-latched]')
+      .getAttribute('data-latched', { timeout: 15000 })
+      .catch(() => null);
+    if (latched === null) fail.push(`the arpeggiator latched held no chord once the keys were let go: ${await perform.locator('.warn').allTextContents()}`);
+    else console.log(`  (the arpeggiator latched: ${latched} held on)`);
+    await shot(page, '4b-arpeggiator-latched');
+    await page.getByRole('button', { name: 'Arpeggio: Latch', exact: true }).click();
+    await page.waitForTimeout(1200);
+  }
   await page.getByRole('button', { name: 'Save as a score' }).click();
   await page.waitForURL(/#\/scores\/scores\/arpeggio-over-chords/, { timeout: 10000 }).catch(() => fail.push(`the result not opened as a score: ${page.url()}`));
   await shot(page, '5-saved');
@@ -968,13 +991,13 @@ try {
   for (const name of ['Bassline', 'Arpeggio']) {
     await track.getByLabel('Auto-play over').selectOption({ label: name });
     const before = await page.evaluate(() => window.__sent.length);
-    await track.getByRole('button', { name: 'Auto-play', exact: true }).click();
+    await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForTimeout(700);
     const sent = await page.evaluate((n) => window.__sent.slice(n), before);
     const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90);
     if (!ons.length || !ons.every((b) => (b[0] & 0x0f) === 1)) fail.push(`${name}: expected notes on channel 2, saw ${JSON.stringify(sent.slice(0, 6))}`);
     await shot(page, `7-audition-${name.toLowerCase()}`);
-    await track.getByRole('button', { name: 'Stop', exact: true }).click();
+    await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Stop', exact: true }).click();
   }
   {
     await play.getByRole('button', { name: 'Add drums' }).click();
@@ -982,7 +1005,7 @@ try {
     await backing.getByLabel('Accompaniment plays').waitFor({ timeout: 5000 });
     await track.getByLabel('Auto-play over').selectOption({ label: 'Bassline' });
     const before = await page.evaluate(() => window.__sent.length);
-    await track.getByRole('button', { name: 'Auto-play', exact: true }).click();
+    await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForTimeout(1500);
     const sent = await page.evaluate((n) => window.__sent.slice(n), before);
     const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90);
@@ -995,15 +1018,15 @@ try {
       .catch(() => '');
     if (!/Bassline on Circuit Tracks, Drums/.test(heading)) fail.push(`the playback does not name the beat under the bassline: ${heading.slice(0, 200)}`);
     await shot(page, '7-audition-with-drums');
-    await track.getByRole('button', { name: 'Stop', exact: true }).click();
+    await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Stop', exact: true }).click();
     // played along (#350 step 5): the beat alone heard, the bassline left to a hand, so nothing of it on the wire
     await backing.getByRole('button', { name: 'Play along' }).click();
     const along = await page.evaluate(() => window.__sent.length);
-    await track.getByRole('button', { name: 'Auto-play', exact: true }).click();
+    await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForTimeout(1500);
     const alongSent = await page.evaluate((n) => window.__sent.slice(n), along);
     if (alongSent.some((b) => (b[0] & 0xf0) === 0x90 && b[2] > 0)) fail.push(`played along: expected the bassline left to a hand, saw ${JSON.stringify(alongSent.slice(0, 6))}`);
-    await track.getByRole('button', { name: 'Stop', exact: true }).click();
+    await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Stop', exact: true }).click();
     await backing.getByRole('button', { name: 'Play along' }).click();
     await backing.getByRole('button', { name: 'No accompaniment' }).click();
   }
@@ -1030,7 +1053,7 @@ try {
     await auto.waitFor({ timeout: 10000 }).catch(() => fail.push('no auto-play on the patch once Synth 1 holds it'));
     await auto.getByLabel('Auto-play over').selectOption({ label: 'Bassline' });
     const before = await page.evaluate(() => window.__sent.length);
-    await auto.getByRole('button', { name: 'Auto-play', exact: true }).click();
+    await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Play', exact: true }).click();
     await play
       .getByRole('group', { name: /on Synth 1$/ })
       .locator('button[aria-pressed="true"]')
@@ -1041,7 +1064,7 @@ try {
     const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90);
     if (!ons.length || !ons.every((b) => (b[0] & 0x0f) === 0)) fail.push(`the patch auto-played: expected notes on channel 1 alone, saw ${JSON.stringify(sent.slice(0, 6))}`);
     await shot(page, '7b-patch-auto-play');
-    await auto.getByRole('button', { name: 'Stop', exact: true }).click();
+    await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
   step(

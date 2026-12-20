@@ -21,7 +21,8 @@
     type ScorePart,
   } from '../../core';
   import { untrack } from 'svelte';
-  import { Slider, Transpose, Dot, Meter } from '@yggi/cell-ui/ui';
+  import { Slider, Transpose, Dot, Meter, Segmented } from '@yggi/cell-ui/ui';
+  import type { TransposeMode } from '../player';
   import Icon from '../Icon.svelte';
   import OutputPicker from '../OutputPicker.svelte';
   import { clocks } from '../clock.svelte';
@@ -54,6 +55,7 @@
     mixLive,
     updatePerformance,
     suggestionsFor,
+    transposeLive,
     voiceFor,
     type ScoreText,
   } from '../perform.svelte';
@@ -75,7 +77,7 @@
   import { everyPage, pageNamed } from '../remotes.svelte';
   import { pageHref, route } from '../route.svelte';
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
-  import { eventEngineOf } from '../../core/events/processors';
+  import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, withEvents } from '../../core/perform/rig';
 
   /** A part's meter, in dB below full scale at its empty end: its voices' peak as cells' taps read it. */
@@ -92,6 +94,10 @@
     duration = 0,
     text,
     selected = $bindable(),
+    seed,
+    pinned = {},
+    keys = true,
+    own,
   }: {
     file: MidiFile;
     /** Who plays it, for the one playback. */
@@ -111,11 +117,22 @@
     text?: ScoreText;
     /** The part chosen (its id): highlighted, its voices and knobs open, its keys below, a note added into it. */
     selected?: string;
+    /**
+     * What it starts as, where the page it stands on says (decision 185 step 6: an instrument's page, its audition):
+     * then nothing of it is kept in this browser, the page keeps what it needs.
+     */
+    seed?: Performance;
+    /** The parts whose instrument the page it stands on chooses, by part id: the voice each plays on, shown locked. */
+    pinned?: Readonly<Record<string, string>>;
+    /** Whether this computer's keys stand under it, on the part chosen; false where the page draws its own. */
+    keys?: boolean;
+    /** The voice the page it stands on is (an instrument's): its knobs drawn by the page, not again on its lanes. */
+    own?: string;
   } = $props();
 
   const parts = $derived(scorePartsOf(file));
   const targets = $derived(declared());
-  const start = (): Performance => (preset ? performanceOf(preset.meta) : page ? lastPerformance(page.name, scorePartsOf(file)) : lastPerformance(key, scorePartsOf(file)));
+  const start = (): Performance => seed ?? (preset ? performanceOf(preset.meta) : page ? lastPerformance(page.name, scorePartsOf(file)) : lastPerformance(key, scorePartsOf(file)));
   let perf = $state<Performance>(start());
   $effect(() => void (performance = perf));
   let problem = $state('');
@@ -128,14 +145,15 @@
 
   function set(next: Performance) {
     perf = next;
-    if (!preset) keepPerformance(page?.name ?? key, next);
+    if (!preset && !seed) keepPerformance(page?.name ?? key, next);
     if (next.loop !== playback.loop && playing) playback.setLoop(next.loop);
   }
   const voicesOf = (part: ScorePart) => perf.voicings.map((v, i) => ({ v, i })).filter((x) => x.v.part === part.id);
   const targetOf = (id: string): AuditionTarget | undefined => targets.find((t) => t.id === id);
   function addVoice(part: ScorePart) {
     const mine = new Set(voicesOf(part).map((x) => x.v.to));
-    const first = voiceFor(part, targets);
+    // (a pinned part back on its page's instrument first)
+    const first = (pinned[part.id] !== undefined ? targetOf(pinned[part.id]!) : undefined) ?? voiceFor(part, targets);
     // (a second voice of the same part: another of its kind, else this browser)
     const to =
       first && !mine.has(first.id)
@@ -402,6 +420,52 @@
     if (playing && !recording) void play();
   }
 
+  /** When a transposition made while it plays is heard (decision 160): the next note, the next lap's start, or that lap alone. */
+  const WHEN = [
+    { value: 'now' as const, label: 'Now', title: 'From the next note, and it stays' },
+    { value: 'next' as const, label: 'Next', title: 'From the next time round, and it stays' },
+    { value: 'once' as const, label: 'Once', title: 'The next time round alone, then back' },
+  ];
+  let transposeMode = $state<TransposeMode>('now');
+  /** What it began as where it plays: a transposition while it plays is heard as a move from it. */
+  let began: Performance | null = null;
+  /**
+   * Moved by semitones (decision 160, every stage's since decision 185 step 6): where it plays, as its mode says, in place
+   * where it can be, else played again as changed.
+   */
+  function setTranspose(to: number) {
+    const was = perf.transpose;
+    set({ ...perf, transpose: to });
+    if (!playback.playing(key) || !began) return;
+    const at = transposeLive(key, file, began, to, transposeMode);
+    if (!at) return;
+    liveTurn = JSON.stringify(perf);
+    if (at.backInMs === undefined) return;
+    setTimeout(() => {
+      // (once: back to what it was, unless it was moved again meanwhile)
+      if (perf.transpose !== to) return;
+      set({ ...perf, transpose: was });
+      liveTurn = JSON.stringify(perf);
+    }, at.backInMs);
+  }
+
+  /** Its pinned parts' knobs set by the page it stands on (an instrument's own knobs), heard there already: kept, not played again. */
+  export function retune(knobs: Readonly<Record<string, number>> | undefined) {
+    const voicings = perf.voicings.map((v) => {
+      if (pinned[v.part] === undefined || pinned[v.part] !== v.to) return v;
+      const { knobs: _, ...rest } = v;
+      return knobs && Object.keys(knobs).length ? { ...rest, knobs: { ...knobs } } : rest;
+    });
+    set({ ...perf, voicings });
+    liveTurn = JSON.stringify(perf);
+  }
+
+  /** Played from where Play starts it, or stopped where it plays: what an instrument's Hear does. */
+  export function hear(): Promise<void> {
+    if (playing || busy) return Promise.resolve(playback.stop());
+    return play();
+  }
+
   async function play(record = false) {
     problem = '';
     if (setupLine && setupLine.verdict !== 'clear') {
@@ -409,6 +473,7 @@
       return;
     }
     try {
+      began = $state.snapshot(perf) as Performance;
       await perform(file, perf, { key, title, from, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record, played);
       recording = record && playsLive(key);
     } catch (e) {
@@ -604,6 +669,17 @@
       hands.close(id);
     };
   });
+  /** A MIDI note by its name and octave, middle C C4: `E4`. */
+  const noteName = (n: number) => `${KEY_NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
+  // the keys of a part on an instrument of cells go through its lane's first processor of events, as its notes do
+  // (decision 185 step 6): its own piece over the keys held, its `&held` or `&in`; note for note where it has none
+  $effect(() => {
+    const h = handsVoice;
+    const id = handsId;
+    if (!h?.target.cells) return;
+    const first = eventsOfPart(perf, h.part.id).find((e) => engineOfStage(e) === undefined);
+    if (untrack(() => hands.through[id]) !== first) hands.choose(id, first);
+  });
   // a keyboard's or pads' MIDI, heard on any input, plays the part the keys play: only listened to
   $effect(() => {
     const midi = devices.midi;
@@ -685,7 +761,8 @@
     {/snippet}
     <div class="slide transpose">
       <span class="label">Transpose</span>
-      <Transpose compact value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => set({ ...perf, transpose: v })} />
+      <Segmented small label="When a transposition is heard" options={WHEN} value={transposeMode} onchange={(v) => (transposeMode = v)} />
+      <Transpose compact value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={setTranspose} />
       {#if perf.transpose}<span class="soft small">{intervalName(perf.transpose)}</span>{/if}
     </div>
   </Transport>
@@ -801,16 +878,20 @@
           </span>
           <span class="col ons">
             {#each mine as { v, i } (i)}
-              <TargetPicker
-                {targets}
-                chosen={targetOf(v.to)}
-                onchoose={(t) => (pick(t), changeVoice(i, { to: t.id }))}
-                label="{p.label}{mine.length > 1 ? ` voice ${mine.findIndex((x) => x.i === i) + 1}` : ''} on"
-                suggested={fitting(p)}
-                compact
-                showLabel={false}
-                withOutput={false}
-              />
+              {#if pinned[p.id] === v.to}
+                <span class="chip locked" data-pinned={v.to} title="{p.label} plays {targetOf(v.to)?.label ?? v.to}: this page’s instrument, chosen on the page">
+                  <Icon name="instrument" size="1em" />{targetOf(v.to)?.label ?? v.to}
+                </span>
+              {:else}<TargetPicker
+                  {targets}
+                  chosen={targetOf(v.to)}
+                  onchoose={(t) => (pick(t), changeVoice(i, { to: t.id }))}
+                  label="{p.label}{mine.length > 1 ? ` voice ${mine.findIndex((x) => x.i === i) + 1}` : ''} on"
+                  suggested={fitting(p)}
+                  compact
+                  showLabel={false}
+                  withOutput={false}
+                />{/if}
             {:else}
               <button type="button" class="ghost add" onclick={() => addVoice(p)}>silent · give it a voice</button>
             {/each}
@@ -881,40 +962,41 @@
                     label="{p.label} on this voice, transposed"
                     onchange={(t) => changeVoice(i, { transpose: t })}
                   />{/if}
-                <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
-                  {#snippet after(f)}
-                    {@const dk = deviceKnob(v.to, f.name)}
-                    {@const k = shownKnobs(v).find((k) => k.name === f.name)!}
-                    {#if !dk?.choices && v.sweeps?.[f.name]}
-                      {@const w = v.sweeps[f.name]!}
-                      <button
-                        type="button"
-                        class="ghost learn swept"
-                        aria-label="{p.label}: {f.name} swept; let its sweep go"
-                        title="{f.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
-                          Math.max(...w.values) * 100,
-                        )} %. Turning it takes it back; click to let the sweep go."
-                        onclick={() => letGo(i, v, f.name)}
-                      >
-                        swept ×
-                      </button>
-                    {/if}
-                    {#if !dk?.choices}<button
-                        type="button"
-                        class="ghost learn"
-                        class:bound={!!knobLearn.controlOf({ to: v.to, knob: f.name })}
-                        aria-pressed={knobLearn.isLearning({ to: v.to, knob: f.name })}
-                        aria-label="{p.label}: {learnTitle(v.to, k)}"
-                        title={learnTitle(v.to, k)}
-                        onclick={() => learnClick(v.to, k)}
-                      >
-                        {knobLearn.isLearning({ to: v.to, knob: f.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: f.name })?.cc ?? 'learn')}
-                      </button>{/if}
-                    {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, f.name)}>
-                        ×
-                      </button>{/if}
-                  {/snippet}
-                </Face>
+                {#if v.to !== own}
+                  <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
+                    {#snippet after(f)}
+                      {@const dk = deviceKnob(v.to, f.name)}
+                      {@const k = shownKnobs(v).find((k) => k.name === f.name)!}
+                      {#if !dk?.choices && v.sweeps?.[f.name]}
+                        {@const w = v.sweeps[f.name]!}
+                        <button
+                          type="button"
+                          class="ghost learn swept"
+                          aria-label="{p.label}: {f.name} swept; let its sweep go"
+                          title="{f.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
+                            Math.max(...w.values) * 100,
+                          )} %. Turning it takes it back; click to let the sweep go."
+                          onclick={() => letGo(i, v, f.name)}
+                        >
+                          swept ×
+                        </button>
+                      {/if}
+                      {#if !dk?.choices}<button
+                          type="button"
+                          class="ghost learn"
+                          class:bound={!!knobLearn.controlOf({ to: v.to, knob: f.name })}
+                          aria-pressed={knobLearn.isLearning({ to: v.to, knob: f.name })}
+                          aria-label="{p.label}: {learnTitle(v.to, k)}"
+                          title={learnTitle(v.to, k)}
+                          onclick={() => learnClick(v.to, k)}
+                        >
+                          {knobLearn.isLearning({ to: v.to, knob: f.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: f.name })?.cc ?? 'learn')}
+                        </button>{/if}
+                      {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, f.name)}>
+                          ×
+                        </button>{/if}
+                    {/snippet}
+                  </Face>{/if}
                 {#if targetOf(v.to)?.knobs?.length}
                   {@const left = targetOf(v.to)!.knobs!.filter((k) => !holds(v, k))}
                   {#if left.length}
@@ -932,7 +1014,9 @@
                     </select>
                   {/if}
                 {/if}
-                <button type="button" class="ghost icon" aria-label="Take this voice off {p.label}" onclick={() => removeVoice(i)}><Icon name="close" /></button>
+                {#if pinned[p.id] !== v.to}<button type="button" class="ghost icon" aria-label="Take this voice off {p.label}" onclick={() => removeVoice(i)}>
+                    <Icon name="close" />
+                  </button>{/if}
               </span>
             {/each}
             <button type="button" class="ghost add" aria-label="Add a voice to {p.label}" onclick={() => addVoice(p)}><Icon name="plus" />voice</button>
@@ -960,7 +1044,7 @@
       {#if rendered}<OutputPicker />{:else}<span class="soft small">its devices’ own outputs</span>{/if}
     </span>
   </div>
-  {#if handsVoice && handsSpan}
+  {#if keys && handsVoice && handsSpan}
     <div class="hands" aria-label="Keys">
       <p class="soft small keys-head" data-part={handsVoice.part.id}>
         <span class="swatch" style:background={groupHex(parts.indexOf(handsVoice.part))}></span>
@@ -977,6 +1061,9 @@
       />
       {#if hands.playing(handsId) && hands.waited !== null}<p class="soft small" data-waited={hands.waited}>
           Played by hand on cells’ live player: a key heard {Math.round(hands.waited * 1000)} ms after it is struck.
+        </p>{/if}
+      {#if hands.playing(handsId) && hands.latched.length}<p class="soft small" data-latched={hands.latched.join(' ')}>
+          Latched: {hands.latched.map(noteName).join(' ')} plays on till a new chord is struck.
         </p>{/if}
       {#if hands.problem && hands.playing(handsId)}<p class="warn small">{hands.problem}</p>{/if}
     </div>
@@ -1128,6 +1215,9 @@
     font-size: 0.78rem;
     color: var(--soft);
     white-space: nowrap;
+  }
+  .chip.locked {
+    color: inherit;
   }
   .chip.keys {
     border-style: dashed;

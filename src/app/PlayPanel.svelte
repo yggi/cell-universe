@@ -2,16 +2,18 @@
   // An instrument played from its page (decisions 123 and 125): what stands in the way, a line each with its verdict and
   // its fixes, and once every line holds, its keys (webmidi's), each note sent where the instrument plays, whatever is
   // held let go as the keys go away; and their auto-play, an audition on this instrument alone, its notes lit on the keys
-  // as they sound, the keys widened to reach them. Moved by octaves where played by hand; a voice of drums its pads.
-  import { isReady, type LibraryPage } from '../core';
+  // as they sound, the keys widened to reach them. Moved by octaves where played by hand; a voice of drums its pads. The
+  // audition stands on the stage every page that plays shares (decision 185 step 6): its transport, its lanes (the lead
+  // and the accompaniment pinned to the voices chosen here), their processors and the mix.
+  import { KEY_NAMES, isReady, type AuditionStage, type LibraryPage, type Performance } from '../core';
+  import Stage from './stage/Stage.svelte';
+  import { untrack } from 'svelte';
   import { playableOf } from './contrib/index';
   import { instrument } from './instrument.svelte';
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
-  import { playback } from './playback.svelte';
-  import { Dot, Segmented, PlayButton, Transpose } from '@yggi/cell-ui/ui';
+  import { Dot, Segmented } from '@yggi/cell-ui/ui';
   import { Keys, Pads } from '@yggi/cell-ui/widgets';
-  import { TRANSPOSE_STEPS, intervalName } from '../core';
   import Icon from './Icon.svelte';
   import TargetPicker from './TargetPicker.svelte';
   import { session } from './session.svelte';
@@ -25,9 +27,7 @@
   const list = $derived(instrument.list(page));
   const chosen = $derived(instrument.chosen(page));
   const playing = $derived(instrument.playing(page));
-  const preparing = $derived(playback.preparing === instrument.key(page));
   const drums = $derived(instrument.drums(page));
-  const loops = $derived(instrument.loops(page));
   const backing = $derived(instrument.accompaniment(page));
   const backingList = $derived(instrument.backingList(page));
   const backingVoices = $derived(instrument.backingVoices(page));
@@ -41,12 +41,37 @@
       keeping = false;
     }
   }
-  /** When a transposition made while it plays is heard (decision 160). */
-  const WHEN = [
-    { value: 'now' as const, label: 'Now', title: 'From the next note, and it stays' },
-    { value: 'next' as const, label: 'Next', title: 'From the next time round, and it stays' },
-    { value: 'once' as const, label: 'Once', title: 'The next time round alone, then back' },
-  ];
+  // its audition as the stage starts it, anew as what it is heard over changes (not as a knob turns: those are retuned)
+  let seed = $state.raw<{ readonly stage: AuditionStage; readonly title: string; readonly at: string } | null>(null);
+  $effect(() => {
+    const at = JSON.stringify([page.name, ready, playable?.voice?.id, chosen?.name, backing?.voice.id, backing?.score?.name, instrument.playsAlong(page)]);
+    if (!ready) return void (seed = null);
+    let gone = false;
+    void instrument
+      .seedOf(page)
+      .then((s) => !gone && (seed = 'why' in s ? null : { ...s, at }))
+      .catch((e: unknown) => !gone && (problem = e instanceof Error ? e.message : String(e)));
+    return () => (gone = true);
+  });
+  let stage = $state<ReturnType<typeof Stage> | undefined>();
+  let staged = $state.raw<Performance | undefined>();
+  $effect(() => {
+    const s = seed;
+    const p = staged;
+    const st = stage;
+    instrument.stage(page, s && p && st ? { file: s.stage.file, performance: p, lead: s.stage.lead, hear: () => st.hear() } : undefined);
+  });
+  $effect(() => {
+    const name = page;
+    return () => instrument.stage(name, undefined);
+  });
+  // (its knobs turned on its page: its lead's lanes keep them, heard already)
+  $effect(() => {
+    const v = playable?.voice;
+    const k = v ? instrument.knobsFor(page, v) : undefined;
+    const st = stage;
+    untrack(() => st?.retune(k));
+  });
   /** Its keys from the C at or below the lowest note it plays or auto-plays, to the C at or above the highest. */
   const span = $derived.by(() => {
     const k = keys;
@@ -153,46 +178,11 @@
         {/each}
       </ul>
     {/if}
-    {#if keys?.pads}
-      <Pads
-        pads={keys.pads.map((p) => ({ note: p.key, label: p.label, ...(p.name ? { name: p.name } : {}) }))}
-        label={keys.label}
-        sounding={lit}
-        onnote={(e) => (e.on ? strike(e.note, e.velocity) : unstrike(e.note))}
-      />
-    {:else if keys && span}
-      <div class="keys" title={keys.send ? undefined : 'Its keys show what auto-play sounds; played by hand next (cell-universe#202).'}>
-        <Keys
-          low={span.low}
-          high={span.high}
-          bind:shift={octave}
-          switcher={!!keys.send}
-          height="5rem"
-          label={keys.label}
-          sounding={byHand ? new Set([...lit, ...hands.held]) : lit}
-          onnote={(e) => (e.on ? strike(e.note, e.velocity) : unstrike(e.note))}
-        />
-      </div>
-      {#if byHand && hands.waited !== null}<p class="soft small" data-waited={hands.waited}>
-          Played by hand on cells’ live player: a key heard {Math.round(hands.waited * 1000)} ms after it is struck.
-        </p>{/if}
-      {#if hands.problem}<p class="warn">{hands.problem}</p>{/if}
-    {/if}
     {#if playable.voice && ready}
       <!-- its audition, a mini performance of two tracks (decision 160): the lead on it, locked; an accompaniment, optional, on any other voice -->
       <div class="tracks">
         <div class="track" role="group" aria-label="Auto-play">
           <span class="what">{drums ? 'Drums' : 'Melody'}</span>
-          <PlayButton
-            {playing}
-            busy={preparing}
-            primary={playing}
-            label="Auto-play"
-            stopLabel={preparing ? 'Auto-play…' : 'Stop'}
-            title={chosen ? `${chosen.title} on ${page.title}${loops ? ', round and round' : ''}` : undefined}
-            onplay={() => instrument.hear(page)}
-            onstop={() => playback.stop()}
-          />
           {#if list.length}
             <label>
               <span class="soft">over</span>
@@ -206,20 +196,6 @@
             </span>
           {/if}
           <span class="soft locked" title="The track it auditions plays on it alone">on {playable.voice.label}</span>
-          <span class="end">
-            <Segmented small label="When a transposition is heard" options={WHEN} value={instrument.transposeMode} onchange={(v) => (instrument.transposeMode = v)} />
-            <Transpose compact value={instrument.transposeOf(page)} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={(v) => instrument.transpose(page, v)} />
-            <button
-              type="button"
-              class="icon"
-              aria-label="Loop"
-              aria-pressed={loops}
-              title="Loop: the audition comes round at its end"
-              onclick={() => instrument.setLoop(page, !loops)}
-            >
-              <Icon name="loop" />
-            </button>
-          </span>
         </div>
         <div class="track" class:off={!backing} role="group" aria-label="Accompaniment">
           <span class="what">{drums ? 'Melody' : 'Drums'}</span>
@@ -270,6 +246,50 @@
           {/if}
         </div>
       </div>
+    {/if}
+    {#if seed && ready}
+      {#key seed.at}
+        <Stage
+          bind:this={stage}
+          bind:performance={staged}
+          file={seed.stage.file}
+          key={instrument.key(page)}
+          title={seed.title}
+          seed={seed.stage.performance}
+          pinned={seed.stage.pinned}
+          keys={false}
+          own={playable?.voice?.id}
+        />
+      {/key}
+    {/if}
+    <!-- its keys under its stage, playing its instrument (decision 185: the surface under everything) -->
+    {#if keys?.pads}
+      <Pads
+        pads={keys.pads.map((p) => ({ note: p.key, label: p.label, ...(p.name ? { name: p.name } : {}) }))}
+        label={keys.label}
+        sounding={lit}
+        onnote={(e) => (e.on ? strike(e.note, e.velocity) : unstrike(e.note))}
+      />
+    {:else if keys && span}
+      <div class="keys" title={keys.send ? undefined : 'Its keys show what auto-play sounds; played by hand next (cell-universe#202).'}>
+        <Keys
+          low={span.low}
+          high={span.high}
+          bind:shift={octave}
+          switcher={!!keys.send}
+          height="5rem"
+          label={keys.label}
+          sounding={byHand ? new Set([...lit, ...hands.held]) : lit}
+          onnote={(e) => (e.on ? strike(e.note, e.velocity) : unstrike(e.note))}
+        />
+      </div>
+      {#if byHand && hands.waited !== null}<p class="soft small" data-waited={hands.waited}>
+          Played by hand on cells’ live player: a key heard {Math.round(hands.waited * 1000)} ms after it is struck.
+        </p>{/if}
+      {#if byHand && hands.latched.length}<p class="soft small" data-latched={hands.latched.join(' ')}>
+          Latched: {hands.latched.map((n) => `${KEY_NAMES[n % 12]}${Math.floor(n / 12) - 1}`).join(' ')} plays on till a new chord is struck.
+        </p>{/if}
+      {#if hands.problem}<p class="warn">{hands.problem}</p>{/if}
     {/if}
     {#if ready && chosen}
       <!-- what plays on it now kept (decision 184, #350 step 8): a play of its own, and in the setup the app runs on -->

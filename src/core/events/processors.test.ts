@@ -58,6 +58,8 @@ describe('an engine is a cells piece written from its parameters (decision 066)'
     expect(arp({ mode: 'updown', rate: '1/8t', octaves: 2, gate: 0.8 })).toContain('&arp over=&in gaps step=8t legato=0.8 updown(2)');
     expect(arp({ mode: 'random', seed: 7 })).toContain('&arp over=&in gaps step=16n legato=0.5 seed=7 pick(1)');
     expect(arp({ velocity: 0 }).at(-1)).toBe('&out map=sample [&arp * &inLevel * &lead]');
+    // (latched: its harmony read without gaps, the chord before a rest kept, cells' decision 120)
+    expect(arp({ latch: true })).toContain('&arp over=&in step=16n legato=0.5 up(1)');
     expect(arp({ velocity: 127 }).at(-1)).toBe('&out map=sample [&arp * 1 * &lead]');
     const seq = engineCells(STEP_SEQUENCER, { parameters: { steps: [0, null, 7], octave: -1, accents: [1], velocity: 90, latch: true } })!.split('\n');
     expect(seq).toContain('&root over=&in hold step=&in 0');
