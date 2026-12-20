@@ -83,6 +83,7 @@
   import { CHAIN_MOST, audioControls, chainTexts, moveStage } from '../audio-chain';
   import type { Control } from '@yggi/cells/edit';
   import { OWN_OUTPUT, playOutputs } from '../play-outputs';
+  import { audioInput } from '../audio-input.svelte';
   import { measurable } from '../suggest.svelte';
   import { lengthOf } from '../kinds';
   import { everyPage, pageNamed } from '../remotes.svelte';
@@ -1235,7 +1236,26 @@
                 {#each recordings as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
                 <option value="input">This computer’s input</option>
               </select>
-            {:else}<span class="chip" title="This computer’s audio input, heard live as it comes"><Icon name="plug" size="1em" />{audioInWords(a.audio, titleOf)}</span>{/if}
+            {:else}
+              <!-- this computer's input, which interface chosen in this browser (not kept on the play) -->
+              <select
+                class="ghost small"
+                aria-label="{a.name}: this computer’s input"
+                title="This computer’s audio input, heard live as it comes: {audioInWords(a.audio, titleOf)}"
+                value={audioInput.label}
+                onfocus={() => void audioInput.list()}
+                onchange={(e) => {
+                  const v = e.currentTarget.value;
+                  if (v.startsWith('recording:')) changeAudioPart(a.name, { audio: { recording: v.slice(10) } });
+                  else audioInput.choose(v);
+                }}
+              >
+                <option value="">This computer’s input</option>
+                {#each audioInput.devices as d (d.id)}<option value={d.label}>{d.label}</option>{/each}
+                {#if audioInput.label && !audioInput.devices.some((d) => d.label === audioInput.label)}<option value={audioInput.label}>{audioInput.label}</option>{/if}
+                {#each recordings as x (x.name)}<option value="recording:{x.name}">{x.title}</option>{/each}
+              </select>
+            {/if}
           </span>
           <span class="col events"><span class="none" title="An audio part has no notes">–</span></span>
           <span class="col instrument"><span class="soft small">its sound</span></span>

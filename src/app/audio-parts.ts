@@ -4,6 +4,7 @@
 import type { AudioPart, Performance } from '../core';
 import { openInput } from '../web/local/audio';
 import { chainPlaying, chainTexts, playChain } from './audio-chain';
+import { audioInput } from './audio-input.svelte';
 import { fileOf } from './page-file';
 import { pageNamed } from './remotes.svelte';
 
@@ -82,7 +83,9 @@ export async function startAudioParts(o: {
           gate.gain.setValueAtTime(1, Math.max(context.currentTime, at));
         });
       } else if ('input' in a.audio) {
-        const stream = await openInput({ channels: Math.max(1, a.audio.input.length) });
+        const deviceId = await audioInput.deviceId();
+        const stream = await openInput({ channels: Math.max(1, a.audio.input.length), ...(deviceId ? { deviceId } : {}) });
+        void audioInput.list(); // (named once one is allowed)
         const source = context.createMediaStreamSource(stream);
         source.connect(gate);
         closes.push(() => {
