@@ -335,6 +335,53 @@
    * step 8): the lanes read as what they go through.
    */
   const SHUT_COL = '1.7rem';
+  /**
+   * The lanes as one grid (decision 185 step 8): a column each for input, events, instruments, audio and mix, the one
+   * last worked in widened for every lane, the chosen part's row open on its faces.
+   */
+  type Column = 'input' | 'events' | 'ons' | 'audio' | 'mix';
+  let focusCol = $state<Column>('ons');
+  const NARROW: Record<Column | 'head', string> = {
+    head: 'minmax(7.5rem, 0.9fr)',
+    input: '4.2rem',
+    events: 'minmax(8rem, 1.1fr)',
+    ons: 'minmax(6.5rem, 1.2fr)',
+    audio: 'minmax(6.5rem, 1.1fr)',
+    mix: '7.2rem',
+  };
+  const WIDE: Record<Column, string> = { input: 'minmax(8rem, 1.3fr)', events: 'minmax(11rem, 2fr)', ons: 'minmax(13rem, 2.6fr)', audio: 'minmax(11rem, 2fr)', mix: '10rem' };
+  const widthOf = (c: Column) => ((c === 'events' && eventsShut) || (c === 'audio' && audioShut) ? SHUT_COL : c === focusCol ? WIDE[c] : NARROW[c]);
+  const lanes = $derived([NARROW.head, ...(['input', 'events', 'ons', 'audio', 'mix'] as const).map(widthOf)].join(' '));
+  // (after a click, never on the press: a column widened under the pointer would move what it lets go on; a key's
+  // focus counts too, a pointer's doesn't)
+  let partsEl = $state<HTMLElement>();
+  $effect(() => {
+    const el = partsEl;
+    if (!el) return;
+    let pressing = false;
+    const press = () => (pressing = true);
+    const click = (e: Event) => ((pressing = false), focusFrom(e));
+    const focus = (e: Event) => {
+      if (!pressing) focusFrom(e);
+    };
+    el.addEventListener('pointerdown', press);
+    el.addEventListener('click', click);
+    el.addEventListener('focusin', focus);
+    return () => {
+      el.removeEventListener('pointerdown', press);
+      el.removeEventListener('click', click);
+      el.removeEventListener('focusin', focus);
+    };
+  });
+  /** A cell worked in: its column widened, its part chosen where it is one of the score's. */
+  function focusFrom(e: Event) {
+    const cell = (e.target as Element | null)?.closest?.('.col');
+    if (!cell) return;
+    const col = (['input', 'events', 'ons', 'instrument', 'audio', 'mix'] as const).find((k) => cell.classList.contains(k));
+    if (col) focusCol = col === 'instrument' ? 'ons' : col;
+    const id = cell.closest('[data-part]')?.getAttribute('data-part');
+    if (id && parts.some((p) => p.id === id)) selected = id;
+  }
   /** The transposition's card shown before it moves anything: on every part, and on a part's lane (decision 185 step 8). */
   let transposeShown = $state(false);
   let laneTransposed = $state<Record<string, boolean>>({});
@@ -349,6 +396,7 @@
       parts.some((p) => eventsOfPart(perf, p.id).length) ||
       liveParts.some((x) => x.chain?.events?.length),
   );
+  const everyUsed = $derived(!!perf.transpose || transposeShown || !!perf.events?.length);
   const eventsShut = $derived(!eventsOpen && !eventsUsed);
   const audioShut = $derived(!audioOpen && !parts.some((p) => audioOf(p).length) && !audioParts.some((a) => a.stages.length));
   const changeAudioPart = (name: string, change: Partial<AudioPart>) =>
@@ -1046,14 +1094,32 @@
       <button type="button" class="ghost small" onclick={revert}>Revert</button>
     </p>
   {/if}
+  {#snippet everySelect(first: string)}
+    <select
+      class="ghost small add"
+      aria-label="Every part: through a processor"
+      value=""
+      onchange={(e) => {
+        const name = e.currentTarget.value;
+        e.currentTarget.value = '';
+        if (name === TRANSPOSE_CARD) transposeShown = true;
+        else if (name) setOwnEvents([...(perf.events ?? []), name]);
+      }}
+    >
+      <option value="">{first}</option>
+      {#if !perf.transpose && !transposeShown}<option value={TRANSPOSE_CARD}>Transpose</option>{/if}
+      {#each processors.filter((x) => !(perf.events ?? []).includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+    </select>
+  {/snippet}
   <!-- the stage's lanes (decision 185): a part each, its input, its processors of events, its instruments, its processors
        of audio and its strip, read left to right as its notes go; the part chosen open under its line -->
   <div
     class="parts"
     class:shut-events={eventsShut}
     class:shut-audio={audioShut}
-    style:--events-col={eventsShut ? SHUT_COL : null}
-    style:--audio-col={audioShut ? SHUT_COL : null}
+    style:--lanes={lanes}
+    data-focus={focusCol}
+    bind:this={partsEl}
     role="list"
     aria-label="Parts and their voices"
   >
@@ -1082,7 +1148,7 @@
       </span>
       <span aria-hidden="true">Mix</span>
     </div>
-    {#if parts.length && !eventsShut}
+    {#if parts.length && !eventsShut && everyUsed}
       <!-- the play's own processors of events, after the score and before it is split into parts: each part's notes go through
            them first (decision 186); its transposition one of them, a card like any other (decision 185 step 8) -->
       <div class="part every" role="listitem" data-part="every" style:--part="var(--soft)">
@@ -1117,23 +1183,7 @@
                 </button>
               </span>
             {/each}
-            {#if (perf.events?.length ?? 0) < STAGE_MOST}
-              <select
-                class="ghost small add"
-                aria-label="Every part: through a processor"
-                value=""
-                onchange={(e) => {
-                  const name = e.currentTarget.value;
-                  e.currentTarget.value = '';
-                  if (name === TRANSPOSE_CARD) transposeShown = true;
-                  else if (name) setOwnEvents([...(perf.events ?? []), name]);
-                }}
-              >
-                <option value="">+ processor</option>
-                {#if !perf.transpose && !transposeShown}<option value={TRANSPOSE_CARD}>Transpose</option>{/if}
-                {#each processors.filter((x) => !(perf.events ?? []).includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-              </select>
-            {/if}
+            {#if (perf.events?.length ?? 0) < STAGE_MOST}{@render everySelect('+ processor')}{/if}
           </span>
         </div>
       </div>
@@ -1240,28 +1290,99 @@
               </select>
             {:else if !events.length}<span class="none">–</span>{/if}
           </span>
-          <span class="col ons">
+          <span class="col ons" role="group" aria-label="{p.label}’s instruments">
+            <!-- a card a voice (the mockups' instrument card): what it is, how it is set; the chosen part's open on their faces -->
             {#each mine as { v, i } (i)}
-              {#if pinned[p.id] === v.to}
-                <span class="chip locked" data-pinned={v.to} title="{p.label} plays {targetOf(v.to)?.label ?? v.to}: this page’s instrument, chosen on the page">
-                  <Icon name="instrument" size="1em" />{targetOf(v.to)?.label ?? v.to}
-                </span>
-              {:else}<TargetPicker
-                  {targets}
-                  chosen={targetOf(v.to)}
-                  onchoose={(t) => (pick(t), changeVoice(i, { to: t.id }))}
-                  label="{p.label}{mine.length > 1 ? ` voice ${mine.findIndex((x) => x.i === i) + 1}` : ''} on"
-                  suggested={fitting(p)}
-                  compact
-                  showLabel={false}
-                  withOutput={false}
-                />{/if}
-              <!-- what it is and how it is set, at a glance (the mockups' instrument card) -->
               {@const summary = cardSummary(voiceFace(v))}
-              {#if targetOf(v.to)}<span class="sum isum" data-summary={v.to}>{kindWords(targetOf(v.to)!)}{summary ? ` · ${summary}` : ''}</span>{/if}
+              <div class="card voice-card" class:subject={pinned[p.id] === v.to} data-voice={v.to}>
+                {#if pinned[p.id] === v.to}
+                  <span class="locked" data-pinned={v.to} title="{p.label} plays {targetOf(v.to)?.label ?? v.to}: this page’s instrument, chosen on the page">
+                    <Icon name="instrument" size="1em" />{targetOf(v.to)?.label ?? v.to}
+                  </span>
+                {:else}<TargetPicker
+                    {targets}
+                    chosen={targetOf(v.to)}
+                    onchoose={(t) => (pick(t), changeVoice(i, { to: t.id }))}
+                    label="{p.label}{mine.length > 1 ? ` voice ${mine.findIndex((x) => x.i === i) + 1}` : ''} on"
+                    suggested={fitting(p)}
+                    compact
+                    showLabel={false}
+                    withOutput={false}
+                  />
+                  {#if isChosen}<button type="button" class="ghost icon" aria-label="Take this voice off {p.label}" onclick={() => removeVoice(i)}>
+                      <Icon name="close" />
+                    </button>{/if}
+                {/if}
+                {#if targetOf(v.to)}<span class="sum isum" data-summary={v.to}>{kindWords(targetOf(v.to)!)}{summary && !isChosen ? ` · ${summary}` : ''}</span>
+                {:else}<span class="warn small">{v.to} is not here</span>{/if}
+                {#if isChosen && v.to !== own}
+                  <div class="stage-face voice-face">
+                    <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
+                      {#snippet after(f)}
+                        {@const dk = deviceKnob(v.to, f.name)}
+                        {@const k = shownKnobs(v).find((k) => k.name === f.name)!}
+                        {#if !dk?.choices && v.sweeps?.[f.name]}
+                          {@const w = v.sweeps[f.name]!}
+                          <button
+                            type="button"
+                            class="ghost learn swept"
+                            aria-label="{p.label}: {f.name} swept; let its sweep go"
+                            title="{f.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
+                              Math.max(...w.values) * 100,
+                            )} %. Turning it takes it back; click to let the sweep go."
+                            onclick={() => letGo(i, v, f.name)}
+                          >
+                            swept ×
+                          </button>
+                        {/if}
+                        {#if !dk?.choices}<button
+                            type="button"
+                            class="ghost learn"
+                            class:bound={!!knobLearn.controlOf({ to: v.to, knob: f.name })}
+                            aria-pressed={knobLearn.isLearning({ to: v.to, knob: f.name })}
+                            aria-label="{p.label}: {learnTitle(v.to, k)}"
+                            title={learnTitle(v.to, k)}
+                            onclick={() => learnClick(v.to, k)}
+                          >
+                            {knobLearn.isLearning({ to: v.to, knob: f.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: f.name })?.cc ?? 'learn')}
+                          </button>{/if}
+                        {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, f.name)}>
+                            ×
+                          </button>{/if}
+                      {/snippet}
+                    </Face>
+                    {#if targetOf(v.to)?.knobs?.length}
+                      {@const left = targetOf(v.to)!.knobs!.filter((k) => !holds(v, k))}
+                      {#if left.length}
+                        <select
+                          class="ghost small"
+                          aria-label="Add a knob of {targetOf(v.to)!.label} to {p.label}"
+                          title="Its driver's sound parameters on this voice, its patch first, each sent as its maker documents it, then the controls learned on its device's page"
+                          onchange={(e) => {
+                            addDeviceKnob(i, v, e.currentTarget.value);
+                            e.currentTarget.value = '';
+                          }}
+                        >
+                          <option value="">+ knob</option>
+                          {#each left as k (k.name)}<option value={k.name}>{k.label}</option>{/each}
+                        </select>
+                      {/if}
+                    {/if}
+                  </div>
+                {/if}
+              </div>
             {:else}
               <button type="button" class="ghost add" onclick={() => addVoice(p)}>silent · give it a voice</button>
             {/each}
+            {#if isChosen && mine.length}<button
+                type="button"
+                class="ghost small add"
+                aria-label="Add a voice to {p.label}"
+                title="Another instrument playing {p.label}, mixed with it"
+                onclick={() => addVoice(p)}
+              >
+                <Icon name="plus" size="0.9em" />voice
+              </button>{/if}
           </span>
           <span class="col audio" role="group" aria-label="{p.label}’s processors of audio">
             {#each audio as a, n (a)}
@@ -1322,6 +1443,12 @@
             {#if mine.length && mixedHere(p)}
               <Slider min="0" max="1" step="0.01" value={strip(p)?.level ?? 1} aria-label="{p.label}: level" oninput={(x) => setStrip(p, { level: x })} />
             {:else if mine.length}<span class="soft small" title="Mixed on its device: its level and pan are the device’s own">on its device</span>{/if}
+            {#if isChosen && mine.length && mixedHere(p)}
+              <span class="pan" title="Its level {Math.round((strip(p)?.level ?? 1) * 100)} %">
+                <Slider min="-1" max="1" step="0.05" value={strip(p)?.pan ?? 0} aria-label="{p.label}: pan" oninput={(x) => setStrip(p, { pan: x })} />
+                <span class="num small soft">{panWords(strip(p)?.pan ?? 0)}</span>
+              </span>
+            {/if}
             <span class="ms">
               <button
                 type="button"
@@ -1355,82 +1482,6 @@
             {/if}
           </span>
         </div>
-        {#if isChosen && mine.length}
-          {#if mixedHere(p)}
-            <div class="strip" role="group" aria-label="{p.label}’s strip">
-              <label class="knob">
-                <span class="soft small">pan</span>
-                <Slider min="-1" max="1" step="0.05" value={strip(p)?.pan ?? 0} aria-label="{p.label}: pan" oninput={(x) => setStrip(p, { pan: x })} />
-                <span class="num small">{panWords(strip(p)?.pan ?? 0)}</span>
-              </label>
-              <span class="num small soft">level {Math.round((strip(p)?.level ?? 1) * 100)} %</span>
-            </div>
-          {/if}
-          <div class="voices">
-            {#each mine as { v, i } (i)}
-              <span class="voice">
-                <span class="on-name">{targetOf(v.to)?.label ?? v.to}</span>
-                {#if !targetOf(v.to)}<span class="warn small">{v.to} is not here</span>{/if}
-                {#if v.to !== own}
-                  <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
-                    {#snippet after(f)}
-                      {@const dk = deviceKnob(v.to, f.name)}
-                      {@const k = shownKnobs(v).find((k) => k.name === f.name)!}
-                      {#if !dk?.choices && v.sweeps?.[f.name]}
-                        {@const w = v.sweeps[f.name]!}
-                        <button
-                          type="button"
-                          class="ghost learn swept"
-                          aria-label="{p.label}: {f.name} swept; let its sweep go"
-                          title="{f.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
-                            Math.max(...w.values) * 100,
-                          )} %. Turning it takes it back; click to let the sweep go."
-                          onclick={() => letGo(i, v, f.name)}
-                        >
-                          swept ×
-                        </button>
-                      {/if}
-                      {#if !dk?.choices}<button
-                          type="button"
-                          class="ghost learn"
-                          class:bound={!!knobLearn.controlOf({ to: v.to, knob: f.name })}
-                          aria-pressed={knobLearn.isLearning({ to: v.to, knob: f.name })}
-                          aria-label="{p.label}: {learnTitle(v.to, k)}"
-                          title={learnTitle(v.to, k)}
-                          onclick={() => learnClick(v.to, k)}
-                        >
-                          {knobLearn.isLearning({ to: v.to, knob: f.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: f.name })?.cc ?? 'learn')}
-                        </button>{/if}
-                      {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, f.name)}>
-                          ×
-                        </button>{/if}
-                    {/snippet}
-                  </Face>{/if}
-                {#if targetOf(v.to)?.knobs?.length}
-                  {@const left = targetOf(v.to)!.knobs!.filter((k) => !holds(v, k))}
-                  {#if left.length}
-                    <select
-                      class="ghost small"
-                      aria-label="Add a knob of {targetOf(v.to)!.label} to {p.label}"
-                      title="Its driver's sound parameters on this voice, its patch first, each sent as its maker documents it, then the controls learned on its device's page"
-                      onchange={(e) => {
-                        addDeviceKnob(i, v, e.currentTarget.value);
-                        e.currentTarget.value = '';
-                      }}
-                    >
-                      <option value="">+ knob</option>
-                      {#each left as k (k.name)}<option value={k.name}>{k.label}</option>{/each}
-                    </select>
-                  {/if}
-                {/if}
-                {#if pinned[p.id] !== v.to}<button type="button" class="ghost icon" aria-label="Take this voice off {p.label}" onclick={() => removeVoice(i)}>
-                    <Icon name="close" />
-                  </button>{/if}
-              </span>
-            {/each}
-            <button type="button" class="ghost add" aria-label="Add a voice to {p.label}" onclick={() => addVoice(p)}><Icon name="plus" />voice</button>
-          </div>
-        {/if}
       </div>
     {/each}
     {#each audioParts as a (a.name)}
@@ -1646,6 +1697,8 @@
     {/each}
   </div>
   <div class="add-audio">
+    <!-- (the play's own processors, on every part, a row of their own once there is one) -->
+    {#if parts.length && !everyUsed}{@render everySelect('+ processor on every part')}{/if}
     <!-- a live part (decision 184): this computer's keys or a controller played into an instrument while it plays -->
     <select
       class="ghost small add"
@@ -1874,10 +1927,19 @@
   /* the lanes: a part each, its columns as its notes go (input, events, instrument, audio, mix), under one row of heads;
      the part chosen lit in its colour, its voices open under it */
   .parts {
-    --lanes: minmax(6.5rem, 1fr) 4.2rem var(--events-col, minmax(6rem, 1.1fr)) minmax(6.5rem, 1.2fr) var(--audio-col, minmax(6.5rem, 1.1fr)) 7.2rem;
     position: relative;
     display: grid;
     gap: 0.35rem;
+  }
+  /* the cell worked in: its column widened, lit on the chosen part */
+  .parts[data-focus='input'] .part.chosen .col.input,
+  .parts[data-focus='events'] .part.chosen .col.events,
+  .parts[data-focus='ons'] .part.chosen .col.ons,
+  .parts[data-focus='audio'] .part.chosen .col.audio,
+  .parts[data-focus='mix'] .part.chosen .col.mix {
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--part) 7%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--part) 35%, transparent);
   }
   /* a shut column: its lanes' cells empty, one strip down the lanes to open it */
   .shut-events .col.events > *,
@@ -1962,9 +2024,6 @@
     color: var(--soft);
     white-space: nowrap;
   }
-  .chip.locked {
-    color: inherit;
-  }
   .chip.keys {
     border-style: dashed;
     color: var(--accent);
@@ -1982,6 +2041,38 @@
   }
   .events-card {
     box-shadow: inset 3px 0 0 var(--stage-events, #a77bff);
+  }
+  /* an instrument's card: what plays the part, its face open on the chosen part (decision 185 step 8) */
+  .voice-card {
+    box-shadow: inset 3px 0 0 var(--stage-instrument, #5aa9ff);
+    padding: 0.15rem 0.3rem 0.15rem 0.45rem;
+    width: 100%;
+  }
+  .voice-card .locked {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .voice-card :global(.target-picker),
+  .voice-card :global(button.picker) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .voice-face {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    align-items: center;
+  }
+  .pan {
+    display: inline-flex;
+    gap: 0.25rem;
+    align-items: center;
+  }
+  .pan :global(input[type='range']) {
+    width: 4rem;
   }
   .audio-card {
     box-shadow: inset 3px 0 0 var(--stage-audio, #ffb547);
@@ -2031,7 +2122,12 @@
     opacity: 0.6;
   }
   .mix {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+  }
+  /* (its row open: level, pan and M S stacked, the column's width kept) */
+  .part.chosen .mix {
+    flex-direction: column;
+    align-items: flex-start;
   }
   .mix :global(input[type='range']) {
     width: 3.5rem;
@@ -2087,7 +2183,7 @@
   .line {
     display: grid;
     grid-template-columns: var(--lanes);
-    align-items: center;
+    align-items: start;
     gap: 0.5rem;
     padding: 0.3rem 0.5rem;
   }
@@ -2132,13 +2228,6 @@
   .part.off .name {
     color: var(--soft);
   }
-  .voices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 0.8rem;
-    align-items: center;
-    padding: 0.2rem 0.6rem 0.6rem 2.3rem;
-  }
   .level {
     display: block;
     width: 2.5rem;
@@ -2157,27 +2246,6 @@
   }
   .ms .quiet {
     opacity: 0.5;
-  }
-  .strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 1rem;
-    align-items: center;
-    padding: 0.2rem 0.6rem 0 2.3rem;
-  }
-  .voice {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.35rem 0.6rem;
-    align-items: center;
-    padding: 0.3rem 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-  }
-  .on-name {
-    font-size: 0.85rem;
-    color: var(--soft);
   }
   .add {
     color: var(--soft);
@@ -2213,14 +2281,6 @@
   .hands {
     display: grid;
     gap: 0.4rem;
-  }
-  .knob {
-    display: inline-flex;
-    gap: 0.25rem;
-    align-items: center;
-  }
-  .knob :global(input[type='range']) {
-    width: 5rem;
   }
   .taking {
     color: var(--warn);
@@ -2298,7 +2358,7 @@
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, var(--panel));
   }
-  .card:has(.stage-face) {
+  .audio-card:has(.stage-face) {
     border-color: var(--stage-audio, #ffb547);
   }
 </style>
