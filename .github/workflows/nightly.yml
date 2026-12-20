@@ -11,6 +11,14 @@ on:
         description: 'only the runs whose path names one of these, space-separated (tools/e2e.mjs), else every run'
         required: false
         default: ''
+      channel:
+        description: "the runs' Chromium (tools/watch.mjs's E2E_CHANNEL): chromium for the full build, else the headless shell"
+        required: false
+        default: ''
+      browser_args:
+        description: "switches added to the runs' Chromium (tools/watch.mjs's E2E_BROWSER_ARGS), space-separated"
+        required: false
+        default: ''
       debug:
         description: "Node's DEBUG for the runs, as pw:browser for the browser's own lines and its exit"
         required: false
@@ -37,3 +45,13 @@ jobs:
         env:
           RUNS: ${{ inputs.runs }}
           DEBUG: ${{ inputs.debug }}
+          E2E_CHANNEL: ${{ inputs.channel }}
+          E2E_BROWSER_ARGS: ${{ inputs.browser_args }}
+          E2E_LOGS: e2e-logs
+      # a failed run's whole output, which the log cuts to its last lines
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: e2e-logs/
+          retention-days: 14
