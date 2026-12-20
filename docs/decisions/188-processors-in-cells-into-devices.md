@@ -24,6 +24,6 @@ A processor of cells passed only into an instrument of cells: a chain into a dev
 
 - The autochord engine stays until Chords plays from the keys: Chords is not played from the keys yet: `step=&in` over the keys held, a stack with no step, starts no notes (asked of cells). Over a score it plays.
 - A processor's notes reach a device 20 to 80 ms after they are planned, read ahead; a key struck is heard at the processor's next step, as on cells' own player.
-- Keys played by hand through a processor (a lane's keys, an instrument's page) play its page's own values, not the stage's yet.
+- Keys played by hand on a lane play its first processor with the values its card sets there, its latch too; an instrument page's "Its keys play" has no card and plays the processor's own.
 - A fader for each output waits for a submix of the outputs: one audio context reaches one output today.
 - `tools/seed/e2e.mjs` holds D4 through cells' Arpeggiator into the Circuit Tracks: D and the D above in turn on Synth 1, each let go, nothing once D4 is let go.
