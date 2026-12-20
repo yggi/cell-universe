@@ -93,6 +93,11 @@ const VOICE_LINE = /^&(\w+) s=\w+ loop=C4\b/;
  */
 export function throughPiece(piece: string, voice: string): string | null {
   const lines = piece.replace(/\s+$/, '').split('\n');
+  // (a processor over a score's notes, the Transpose, moves notes the keys don't hold: not played by hand)
+  if (lines.some((l) => /^&inNotes\b/.test(l))) return null;
+  // (nor a chord on the note held, the Chords: struck at each change of a harmony, `step=&in`, which the keys held, a
+  // stack with no step of its own, never make: nothing would start its notes)
+  if (lines.some((l) => / on=&(in|held)\b/.test(l) && / step=&(in|held)\b/.test(l))) return null;
   const own = lines.map((l) => VOICE_LINE.exec(l)?.[1]).find(Boolean);
   if (!own) return null;
   const named = new RegExp(`&${own}\\b`, 'g');

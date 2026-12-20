@@ -37,7 +37,7 @@ class MainChain {
         const texts = await chainTexts(names);
         if ('why' in texts) throw new Error(texts.why);
         const { context, node } = audioOutput();
-        played = await playChain(context, texts.texts, context.destination, () => stopped);
+        played = await playChain(context, texts.stages, context.destination, () => stopped);
         if (stopped) return played.close();
         node.connect(played.head);
         head = { from: node, to: played.head };

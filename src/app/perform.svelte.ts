@@ -8,6 +8,7 @@ import {
   engineOfStage,
   eventEngineOf,
   keepsDrums,
+  TRANSPOSE_STAGE,
   parametersOf,
   crossingsOf,
   mixed,
@@ -306,6 +307,12 @@ async function voicesOf(file: MidiFile, p: Performance) {
       const engineId = engineOfStage(e);
       const engine = engineId !== undefined ? eventEngineOf(engineId) : undefined;
       if (drums && engine && keepsDrums(engine, parametersOf(engine, {}, here))) continue;
+      // (cells' Transpose played here, as a plain one is: its shift each note's, a part of drums kept on its keys unless
+      // it moves them, decision 188)
+      if (e === TRANSPOSE_STAGE) {
+        if (!drums || here?.drums === 'move') own = moved(own, typeof here?.shift === 'number' ? Math.round(here.shift) : 0);
+        continue;
+      }
       own = engineId !== undefined ? await processedBy(engineId, own, here) : await processed(pageNamed(e) as ItemPage, own, here);
     }
     const f = moved(own, v.transpose ?? 0);
@@ -1009,7 +1016,7 @@ export async function perform(
       else {
         const played = await playChain(
           context,
-          texts.texts,
+          texts.stages,
           node,
           undefined,
           mainAt.map((n) => p.mix?.mainValues?.[n]),

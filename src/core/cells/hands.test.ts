@@ -2,7 +2,7 @@ import { createPlayer, writePiece } from '@yggi/cells';
 import { resolverOf } from '@yggi/cells/library';
 import { describe, expect, it } from 'vitest';
 import { SEED_PITCHED, seedKit } from '../seed/instruments';
-import { SEED_CELLS_PROCESSORS, SEED_KEYS_PROCESSORS } from '../seed';
+import { SEED_CELLS_PROCESSORS } from '../seed';
 import { layerOf } from './cells';
 import { codeShifts, compileSource, pieceMidi } from '@yggi/cells';
 import { HANDS_VOICE, HELD_ARP, handsKnobCell, handsPiece, handsPress, heldPiece } from './hands';
@@ -89,7 +89,8 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
 
   it('goes through a processor’s own piece (#272): the seed’s, over a score or the keys, each its keys held, on the instrument chosen', () => {
     const played: Record<string, number[]> = {};
-    for (const p of [...SEED_CELLS_PROCESSORS, ...SEED_KEYS_PROCESSORS]) {
+    // (the Chords aside: a chord struck at each change of a harmony the keys held never change on their own; the Transpose plays over a score's notes)
+    for (const p of SEED_CELLS_PROCESSORS.filter((x) => x.slug === 'arpeggiator' || x.slug === 'sequencer')) {
       const piece = handsPiece({ instrument: 'seed_fm_piano', drums: false, piece: p.text });
       expect(piece.held).toBe(true);
       expect(piece.text).toMatch(new RegExp(`^&${HANDS_VOICE} loop=C4 from seed_fm_piano$`, 'm'));
@@ -103,12 +104,10 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
       const none = compileSource(heldPiece(piece, []), undefined, { resolve });
       expect(pieceMidi(none, codeShifts(none), none.off, 'x', { seconds: 2 }).smf.tracks.flatMap((t) => t.notes)).toHaveLength(0);
     }
-    // (A minor held: up two octaves, the sequence's root two octaves under, the pattern's tones, cells' own arpeggiator)
+    // (A minor held: up two octaves, the sequence's root two octaves under)
     expect(played).toEqual({
-      'arpeggio-in-cells': [57, 60, 64, 69],
-      'sequence-in-cells': [33, 33, 45, 33],
-      'pattern-in-cells': [57, 64, 60, 64],
-      'keys-arpeggio': [57, 60, 64, 57],
+      arpeggiator: [57, 60, 64, 69],
+      sequencer: [33, 33, 45, 33],
     });
   });
 });

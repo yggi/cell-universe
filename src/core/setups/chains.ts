@@ -1,7 +1,7 @@
 /**
  * A setup's chains (decision 133, cell-universe#202 rung 5): its patch followed where a crossing passes notes into a page
  * of cells, from a device or this computer's keys (the head) through up to three processors to an instrument, or to a
- * device where each runs here (decision 183). A chain is
+ * device, the processors before the last run here (decisions 183 and 188). A chain is
  * what the app plays while it runs on the setup; what can't be followed is said, a problem in words. Pure.
  */
 import { isHost, hostWords, type PatchRoute } from '../format/library';
@@ -36,8 +36,8 @@ const isPage = (k: EndKind) => k === 'processor' || k === 'instrument';
 /**
  * The chains a patch makes, and what stops one: an end missing from the library or of no kind notes go into, a
  * processor passing to nothing, more than `MAX_THROUGH` processors in a row, an instrument passing on. A processor
- * runs here (`live`, an autochord) or in cells: one in cells passes into an instrument of cells alone, so it is a
- * chain's last processor; a chain whose processors all run here may end on a device (decision 183). `title` names a page.
+ * runs here (`live`, an autochord) or in cells: one in cells passes into an instrument of cells or a device, never into
+ * another processor, so it is a chain's last; a chain may end on a device (decisions 183 and 188). `title` names a page.
  */
 export function chainsOf(
   patch: readonly PatchRoute[],
@@ -49,7 +49,7 @@ export function chainsOf(
   const chains: Chain[] = [];
   const problems = new Set<string>();
   const onward = (page: string) => patch.filter((r) => r.from === page);
-  const cellsOnward = (from: string, to: string) => `${title(from)} runs in cells: it passes into an instrument of cells, not on into ${title(to)}.`;
+  const cellsOnward = (from: string, to: string) => `${title(from)} runs in cells: it passes into an instrument or a device, not on into ${title(to)}.`;
   for (const r of patch) {
     const from = kind(r.from);
     const to = kind(r.to);
@@ -57,7 +57,7 @@ export function chainsOf(
     if (to === 'missing') problems.add(`${title(r.to)} isn’t in the library.`);
     else if (to === 'other') problems.add(`${title(r.to)} is no device, processor or instrument: nothing goes into it.`);
     if (from === 'instrument') problems.add(`${title(r.from)} is an instrument: it plays what goes into it, and passes nothing on.`);
-    if (from === 'processor' && !live(r.from) && (to === 'device' || to === 'processor')) problems.add(cellsOnward(r.from, r.to));
+    if (from === 'processor' && !live(r.from) && to === 'processor') problems.add(cellsOnward(r.from, r.to));
   }
   // each crossing from a device into a page of cells followed, processor by processor
   const follow = (head: PatchRoute, page: string, through: readonly string[]): void => {
@@ -70,7 +70,8 @@ export function chainsOf(
     for (const n of out) {
       const k = kind(n.to);
       if (k === 'instrument' || (k === 'processor' && live(page))) follow(head, n.to, next);
-      else if (k === 'device' && next.every(live)) chains.push({ from: head.from, channel: head.channel, through: next, to: n.to });
+      // (into a device: the processors before the last run here, the last here or in cells, its notes played out, decision 188)
+      else if (k === 'device' && next.slice(0, -1).every(live)) chains.push({ from: head.from, channel: head.channel, through: next, to: n.to });
     }
   };
   for (const r of patch) if (kind(r.from) === 'device' && isPage(kind(r.to))) follow(r, r.to, []);

@@ -16,6 +16,8 @@ import {
   type MidiFile,
   type StageValues,
 } from '../core';
+import { withStageValues } from '../core/cells/events';
+import { instrumentText } from '../core/cells/through';
 import { eventsOf } from '../web/cells/client';
 import { sha256 } from '../web/codec';
 import { cells } from './cells.svelte';
@@ -112,7 +114,12 @@ export async function midiOf(page: ItemPage): Promise<MidiFile> {
 
 /** The cells piece an event processor page plays: its own block, or its engine's written from its parameters (decision 066). */
 export async function processorText(processor: ItemPage, here?: StageValues): Promise<string> {
-  if (isCellsProcessor(processor)) return cells.textOf(processor);
+  if (isCellsProcessor(processor)) {
+    // (its values where it is used written into its free()s, decision 188)
+    const md = await cells.textOf(processor);
+    const text = here ? instrumentText(md) : undefined;
+    return text ? '```cells\n' + withStageValues(text, here) + '\n```\n' : md;
+  }
   const engine = eventEngineOf(processor.engine);
   const piece = engine && engineCells(engine, processor.meta, here);
   if (piece === undefined) throw new Error(`no cells piece for event engine ${processor.engine ?? ''}`);

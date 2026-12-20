@@ -44,7 +44,17 @@ describe('a stage’s face', () => {
         { index: 0, cell: 'tape', key: 'erase', label: '', lo: 0, hi: 1, step: 0, value: 0 },
         { index: 1, cell: 'tape', key: 'tone', label: '', lo: 0, hi: 1, step: 0, value: 0 },
       ]).map((p) => p.label),
-    ).toEqual(['tape erase', 'tape tone']);
+    ).toEqual(['erase', 'tone']);
+    // (what it sets alone, but where two cells set the same: the filter's two cuts kept apart by their cells)
+    expect(
+      freeFace([
+        { index: 0, cell: 'low', key: 'lpf', label: '', lo: 20, hi: 2000, step: 1, value: 20 },
+        { index: 1, cell: 'low', key: 'lpq', label: '', lo: 0, hi: 1, step: 0, value: 0 },
+        { index: 2, cell: 'high', key: 'lpf', label: '', lo: 20, hi: 2000, step: 1, value: 20 },
+        { index: 3, cell: 'high', key: 'hpq', label: '', lo: 0, hi: 1, step: 0, value: 0 },
+        { index: 4, cell: 'out', label: '', lo: 0, hi: 2, step: 0, value: 1 },
+      ]).map((p) => p.label),
+    ).toEqual(['low lpf', 'lpq', 'high lpf', 'hpq', 'out']);
     expect(knobFace([{ name: 'cutoff', value: 0.4, live: true }], () => 0.8)[0]).toMatchObject({ name: 'cutoff', value: 0.8, rest: 0.4 });
     expect(knobFace([{ name: 'size', value: 0.5, live: false, why: 'a load' }])[0]!.later).toBe('a load');
     const c = { index: 2, cell: 'tape', label: 'erase', lo: 0, hi: 2, step: 1, value: 1, choices: ['off', 'half', 'all'] };

@@ -82,15 +82,18 @@
   import { controlName, latest, voicesTurned } from '../../core/perform/learn';
   import { setupReadiness } from '../../core/perform/readiness';
   import { setups } from '../setups.svelte';
+  import { hardwareRouteOf } from '../hardware-stage';
+  import { channelsSet } from '../drivers/channels';
   import { session } from '../session.svelte';
-  import type { SetupControl, SetupPage } from '../../core';
+  import type { SetupControl, SetupPage, DevicePage, ProgramSelect } from '../../core';
+  import { driverOf, programsOf, programWords } from '../../core';
   import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../../core/perform/device-knobs';
-  import { choiceOf, type Choice, type Sweep, type Voicing } from '../../core/perform/performance';
+  import { TRANSPOSE_STAGE, choiceOf, type Choice, type Sweep, type Voicing } from '../../core/perform/performance';
   import { playback } from '../playback.svelte';
   import TargetPicker from '../TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
   import { isAudioCellsProcessor, isEventProcessor } from '../auditions.svelte';
-  import { CHAIN_MOST, audioControls, chainPlays, chainTexts, moveStage } from '../audio-chain';
+  import { CHAIN_MOST, audioControls, chainPlays, chainTexts, eventControls, moveStage } from '../audio-chain';
   import type { Control } from '@yggi/cells/edit';
   import { OWN_OUTPUT, playOutputs } from '../play-outputs';
   import { audioInput } from '../audio-input.svelte';
@@ -102,7 +105,7 @@
   import { pageHref, route } from '../route.svelte';
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
   import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
-  import { eventsOfPart, withEvents } from '../../core/perform/rig';
+  import { eventsOfPart, eventsOfVoicing, withEvents } from '../../core/perform/rig';
 
   /** A part's meter, in dB below full scale at its empty end: its voices' peak as cells' taps read it. */
   const METER_FLOOR = 48;
@@ -291,11 +294,21 @@
     set({ ...perf, mix: { strips: perf.mix?.strips ?? [], main: [...main], ...(keep.some((x) => x) ? { mainValues: [...keep] } : {}) } });
   };
   /** The processors of audio a part or the main chain may go through: every one written in cells, by title. */
-  const audioProcessors = $derived(
-    everyPage()
+  const audioProcessors = $derived([
+    ...everyPage()
       .filter((x): x is ItemPage => isAudioCellsProcessor(x as ItemPage))
       .sort((a, b) => a.title.localeCompare(b.title)),
-  );
+    // a device the setup the app runs on sends to and takes back from (the owner's ask of 2026-12-20): a pedal as a stage
+    ...devices
+      .pages()
+      .filter((d) => !('why' in hardwareRouteOf(d.name, setups.loadedPage()?.routes ?? [])))
+      .sort((a, b) => a.title.localeCompare(b.title)),
+  ]);
+  /** A device stage's programs, as its driver offers them (its first program parameter): what its card recalls as it starts. */
+  const programsOfStage = (name: string): ProgramSelect | undefined => {
+    const page = pageNamed(name);
+    return page?.kind === 'device' ? programsOf(driverOf((page as DevicePage).driver)?.parameters ?? [], channelsSet(page as DevicePage))[0] : undefined;
+  };
 
   /** The audio interfaces it may be heard on, and the one it is (its first output; this computer's own the app's choice). */
   const interfaces = $derived(playOutputs());
@@ -420,8 +433,12 @@
     const o = opened;
     openedControls = [];
     if (!o) return;
+    if (o.where.startsWith('events:'))
+      return void eventControls(o.name).then((c) => {
+        if (opened === o) openedControls = c;
+      });
     void chainTexts([o.name]).then((t) => {
-      if (opened === o) openedControls = 'why' in t ? [] : audioControls(t.texts[0]!);
+      if (opened === o) openedControls = 'why' in t || !t.texts[0] ? [] : audioControls(t.texts[0]);
     });
   });
   /** Each processor of audio's controls on the play, by page, read once: its cards' values at a glance. */
@@ -430,10 +447,15 @@
   $effect(() => {
     for (const name of audioNames)
       if (!(name in untrack(() => stageControls)) && engineOfStage(name) === undefined)
-        void chainTexts([name]).then((t) => (stageControls = { ...stageControls, [name]: 'why' in t ? [] : audioControls(t.texts[0]!) }));
+        void chainTexts([name]).then((t) => (stageControls = { ...stageControls, [name]: 'why' in t || !t.texts[0] ? [] : audioControls(t.texts[0]) }));
   });
   /** A processor of audio's card's values at a glance, where it is used. */
   const audioSummary = (where: string, n: number, name: string): string => {
+    const programs = programsOfStage(name);
+    if (programs) {
+      const v = chainAt(where).values[n]?.program;
+      return `sent out and back${typeof v === 'number' ? ` · ${programs.label.toLowerCase()} ${programWords(programs, v)}` : ''}`;
+    }
     const controls = stageControls[name];
     if (!controls?.length) return '';
     const mine = chainAt(where).values[n];
@@ -448,6 +470,12 @@
   /** A chain's processors and their values, where it is. */
   const chainAt = (where: string): { readonly stages: readonly string[]; readonly values: readonly (StageValues | undefined)[] } => {
     if (where === 'main') return { stages: perf.mix?.main ?? [], values: perf.mix?.mainValues ?? [] };
+    // (a processor of events': the play's own, or a part's as its first voice keeps them, decision 186)
+    if (where === 'events:play') return { stages: perf.events ?? [], values: perf.eventValues ?? [] };
+    if (where.startsWith('events:')) {
+      const v = perf.voicings.find((x) => x.part === where.slice(7));
+      return { stages: v ? eventsOfVoicing(v) : [], values: v?.eventValues ?? [] };
+    }
     if (where.startsWith('audio:')) {
       const a = audioParts.find((x) => `audio:${x.name}` === where);
       return { stages: a?.stages ?? [], values: a?.values ?? [] };
@@ -465,22 +493,46 @@
       }),
     };
   });
+  /** One value of a stage of audio set where it is used: its chain's values written anew, by place. */
+  function setStageValue(where: string, n: number, key: string, value: number | string | undefined) {
+    const { stages, values } = chainAt(where);
+    const next = stages.map((_, i) => {
+      if (i !== n) return values[i];
+      const { [key]: _drop, ...rest } = values[i] ?? {};
+      const was = value === undefined ? rest : { ...rest, [key]: value };
+      return Object.keys(was).length ? was : undefined;
+    });
+    const kept = next.some((x) => x) ? next : undefined;
+    if (where === 'main') setMain(stages, next);
+    else if (where === 'events:play') {
+      const { eventValues: _, ...rest } = perf;
+      set({ ...rest, ...(kept ? { eventValues: kept } : {}) });
+    } else if (where.startsWith('events:'))
+      set({
+        ...perf,
+        voicings: perf.voicings.map((v) => {
+          if (v.part !== where.slice(7)) return v;
+          const { eventValues: _, ...rest } = v;
+          return { ...rest, ...(kept ? { eventValues: kept } : {}) };
+        }),
+      });
+    else if (where.startsWith('audio:')) changeAudioPart(where.slice(6), { values: next });
+    else
+      set({
+        ...perf,
+        voicings: perf.voicings.map((v) => (`part:${v.part}` === where ? { ...v, audioValues: next } : v)),
+      });
+  }
   /** An opened processor's control moved: kept where it is used, and moved on its chain as it plays. */
   function stageMoved(name: string, x: FaceParam['value']) {
     const o = opened;
     const c = openedControls.find((k) => String(k.index) === name);
     if (!o || !c) return;
-    const { stages, values } = chainAt(o.where);
     const key = freeKeyOf(c, openedControls);
-    const stored = c.choices?.length && typeof x === 'string' ? x : Number(x);
-    const next = stages.map((_, i) => (i === o.n ? { ...(values[i] ?? {}), [key]: stored } : values[i]));
-    if (o.where === 'main') setMain(stages, next);
-    else if (o.where.startsWith('audio:')) changeAudioPart(o.where.slice(6), { values: next });
-    else
-      set({
-        ...perf,
-        voicings: perf.voicings.map((v) => (`part:${v.part}` === o.where ? { ...v, audioValues: next } : v)),
-      });
+    setStageValue(o.where, o.n, key, c.choices?.length && typeof x === 'string' ? x : Number(x));
+    // (a processor of events' values heard as the play starts again from where it is)
+    if (o.where.startsWith('events:')) return;
+    const { stages } = chainAt(o.where);
     // (moved on it as it plays: not played again for it)
     if (chainPlays(o.where)) liveTurn = JSON.stringify(perf);
     // (its place on the chain as it plays: engines aren't on it)
@@ -511,10 +563,10 @@
   const addAudioPart = (what: string) =>
     setAudioParts([...audioParts, { name: audioPartName(perf), audio: what === 'input' ? { input: [1, 2] } : { recording: what }, stages: [] }]);
 
-  /** The processors a part's notes may go through (#272): every processor of events but a performance, by title. */
+  /** The processors a part's notes may go through (#272): every processor of events but a performance, by title; the Transpose is its card's. */
   const processors = $derived(
     everyPage()
-      .filter((x): x is ItemPage => isEventProcessor(x as ItemPage))
+      .filter((x): x is ItemPage => isEventProcessor(x as ItemPage) && x.name !== TRANSPOSE_STAGE)
       .sort((a, b) => a.title.localeCompare(b.title)),
   );
 
@@ -995,8 +1047,42 @@
   });
 </script>
 
+{#snippet eventFace(where: string, n: number, e: string, label: string)}
+  <!-- a processor of events' controls where it is used (decision 186's values): an engine's or the Transpose's have none here -->
+  {#if engineOfStage(e) === undefined && e !== TRANSPOSE_STAGE && (pageNamed(e) as ItemPage | undefined)?.cells}
+    <button
+      type="button"
+      class="ghost icon"
+      aria-label="{titleOf(e)}’s controls on {label}"
+      aria-pressed={opened?.where === where && opened.n === n}
+      title="Its controls here: kept on this play, heard as it plays again"
+      onclick={() => openStage(where, n, e)}
+    >
+      <Icon name="settings" />
+    </button>
+    {@render stageFace(where, n, label)}
+  {/if}
+{/snippet}
+
 {#snippet stageFace(where: string, n: number, label: string)}
-  {#if opened?.where === where && opened.n === n && openedFace}
+  {@const programs = opened?.where === where && opened.n === n ? programsOfStage(opened.name) : undefined}
+  {#if programs && opened}
+    <!-- a device's stage: its program recalled as it starts, the one thing its driver may send it (decision 004) -->
+    <div class="stage-face" role="group" aria-label="{titleOf(opened.name)} on {label}" data-stage-face={where}>
+      <label class="small">
+        {programs.label}
+        <select
+          class="ghost small"
+          aria-label="{titleOf(opened.name)}’s {programs.label.toLowerCase()} on {label}"
+          value={String(chainAt(where).values[n]?.program ?? '')}
+          onchange={(e) => setStageValue(where, n, 'program', e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value))}
+        >
+          <option value="">as it is</option>
+          {#each programs.values as x (x.value)}<option value={String(x.value)}>{x.label}</option>{/each}
+        </select>
+      </label>
+    </div>
+  {:else if opened?.where === where && opened.n === n && openedFace}
     <div class="stage-face" role="group" aria-label="{titleOf(opened.name)} on {label}" data-stage-face={where}>
       <Face face={openedFace} label={titleOf(opened.name)} onchange={stageMoved} />
     </div>
@@ -1214,7 +1300,7 @@
                 </span>
               </span>
             {/if}
-            {#each perf.events ?? [] as e (e)}
+            {#each perf.events ?? [] as e, n (e)}
               <span class:subject={e === subject} class="card events-card" data-event={e}>
                 <a href={engineOfStage(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}>{titleOf(e)}</a>
                 <button
@@ -1226,6 +1312,7 @@
                 >
                   <Icon name="close" />
                 </button>
+                {@render eventFace('events:play', n, e, 'every part')}
               </span>
             {/each}
             {#if (perf.events?.length ?? 0) < STAGE_MOST}{@render everySelect('+ processor')}{/if}
@@ -1315,6 +1402,7 @@
                 >
                   <Icon name="close" />
                 </button>
+                {@render eventFace(`events:${p.id}`, n, e, p.label)}
               </span>
             {/each}
             {#if !p.drums && mine.length && events.length < STAGE_MOST && (isChosen || !events.length)}

@@ -52,4 +52,44 @@ describe('a processor of audio written in cells (decision 180)', () => {
     for (let i = 2; i < 4; i++) expect(levels[i]!).toBeLessThan(levels[i - 1]!);
     near(at(heard(echo.text, [[0, 100]])), [0.1, 0.7, 1.3]);
   });
+
+  /** A sine of `hz` at `amp` through a text, its controls set: its level over the second half of a second, as an RMS. */
+  function rms(text: string, hz: number, amp: number, sets: readonly [number, number][] = []): number {
+    const player = createPlayer({ sampleRate: RATE });
+    expect(player.load(text).ok).toBe(true);
+    for (const [free, value] of sets) expect(player.set(free, value)).toBe(true);
+    const sine = new Float32Array(RATE);
+    for (let i = 0; i < RATE; i++) sine[i] = amp * Math.sin((2 * Math.PI * hz * i) / RATE);
+    player.input(AUDIO_INPUT, 0, [sine]);
+    const mix = player.render(RATE).mix[0]!;
+    let sum = 0;
+    for (let i = RATE / 2; i < RATE; i++) sum += mix[i]! * mix[i]!;
+    return Math.sqrt(sum / (RATE / 2));
+  }
+  const filter = SEED_AUDIO_PROCESSORS.find((p) => p.slug === 'filter')!;
+  const compressor = SEED_AUDIO_PROCESSORS.find((p) => p.slug === 'compressor')!;
+  it('the seed’s filter and compressor compile with no diagnostic, over the input, every control moved live, cutoffs turned as frequencies', () => {
+    for (const [p, n] of [
+      [filter, 6],
+      [compressor, 6],
+    ] as const) {
+      const r = compileSource(p.text);
+      expect(r.diagnostics.map((d) => d.message)).toEqual([]);
+      expect(takesInput(p.text)).toBe(true);
+      const controls = controlsOf(r, p.text);
+      expect(controls.map((c) => c.played)).toEqual(Array(n).fill(true));
+      if (p === filter) expect(controls.filter((c) => c.scale === 'log').map((c) => c.label)).toEqual(['hpf', 'lpf']);
+    }
+  });
+  it('the filter passes 100 Hz and 5 kHz open, loses 5 kHz under a high cut of 500 Hz and 100 Hz over a low cut of 1 kHz', () => {
+    const open = [rms(filter.text, 100, 0.3), rms(filter.text, 5000, 0.3)];
+    expect(Math.min(...open)).toBeGreaterThan(0.1);
+    expect(rms(filter.text, 5000, 0.3, [[2, 500]])).toBeLessThan(open[1]! / 100);
+    expect(rms(filter.text, 100, 0.3, [[0, 1000]])).toBeLessThan(open[0]! / 100);
+  });
+  it('the compressor squeezes a loud sine harder at a lower threshold', () => {
+    const at = (threshold: number) => rms(compressor.text, 440, 0.8, [[0, threshold]]);
+    expect(at(-60)).toBeLessThan(at(-24));
+    expect(at(-24)).toBeLessThan(at(0));
+  });
 });

@@ -152,8 +152,13 @@ export interface FreeLike {
 }
 
 /** A processor of audio's control's name where it is used (decision 186's values): its cell, with what it sets where its cell has more. */
-export const freeKeyOf = <C extends FreeLike>(c: C, controls: readonly C[]): string =>
-  controls.filter((x) => x.cell === c.cell).length > 1 && c.key ? `${c.cell} ${c.key}` : c.cell;
+export const freeKeyOf = <C extends FreeLike>(c: C, controls: readonly C[]): string => {
+  const base = (x: C) => (controls.filter((y) => y.cell === x.cell).length > 1 && x.key ? `${x.cell} ${x.key}` : x.cell);
+  // (two of a cell setting the same, as an arpeggiator's two choices: the later ones counted, `arp choice 2`)
+  const same = controls.filter((x) => base(x) === base(c));
+  const at = same.indexOf(c);
+  return at > 0 ? `${base(c)} ${at + 1}` : base(c);
+};
 
 /** A processor of audio's controls set where it is used, by their names, as the piece takes them: by place, each its value. */
 export function freeValuesOf<C extends FreeLike>(
@@ -169,10 +174,16 @@ export function freeValuesOf<C extends FreeLike>(
   });
 }
 
-/** A processor of audio's controls as a face, named by their place (`0`, `1`, …), labelled by their cell; a keypad's as a choice. */
+/** A control's label on a face: what it sets (`lpf`) where no other control sets the same, else its cell with it (`tape erase`), else its cell. */
+const freeLabelOf = <C extends FreeLike>(c: C, controls: readonly C[]): string => {
+  const short = (x: C) => (controls.filter((y) => y.cell === x.cell).length > 1 && x.key ? x.key : x.cell);
+  return controls.filter((x) => short(x) === short(c)).length > 1 ? freeKeyOf(c, controls) : short(c);
+};
+
+/** A processor of audio's controls as a face, named by their place (`0`, `1`, …), labelled by what they set; a keypad's as a choice. */
 export const freeFace = <C extends FreeLike>(controls: readonly C[], valueOf: (c: C) => number = (c) => c.value): FaceParam[] =>
   controls.map((c): FaceParam => {
-    const base = { name: String(c.index), label: freeKeyOf(c, controls), about: c.label };
+    const base = { name: String(c.index), label: freeLabelOf(c, controls), about: c.label };
     if (c.choices?.length) {
       const at = (v: number) => c.choices![clamp(Math.round(v - c.lo), 0, c.choices!.length - 1)]!;
       return { ...base, domain: { kind: 'choice', choices: c.choices }, value: at(valueOf(c)), rest: at(c.value) };

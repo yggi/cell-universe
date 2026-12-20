@@ -1,4 +1,4 @@
-# The library's format, version 9
+# The library's format, version 10
 
 How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), its setups [decision 048](decisions/048-setups.md), a recipe's curves and envelope and a multitrack's mix [decision 084](decisions/084-a-hull-a-mix-and-names-suggested.md), a recipe's channels [decision 088](decisions/088-a-recipes-channels-and-recording-in-the-background.md), and what plays sound, parts, chains and a mix, [decision 184](decisions/184-parts-chains-and-the-mix.md), with stages set where they are used, [decision 186](decisions/186-format-9-stages-with-their-own-values.md).
 The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a library of version 1 holding every kind of page, which the tests read and migrate.
@@ -383,6 +383,17 @@ mix:
 - A cells page is identified by cells' `e3:` identity, computed by cells and never stored (cells decision 106).
 - The hash is SHA-256 of the attachment's bytes, as written; a rendition is a derived file and is never a page.
 - A folder or file whose name begins with a dot is not the library's: readers skip it. `.renditions/` is cell-universe's cache of renditions ([decision 010](decisions/010-renditions.md)) `.peaks/` its cache of recordings' waveform peaks ([decision 030](decisions/030-peaks-are-kept-beside-the-library.md)) and `.heads/` its cache of the first second of recipes only their whole can give ([decision 121](decisions/121-a-recordings-head-plays-at-once.md)), each deletable at any time; a SilverBullet space opened on the library may need them in its ignore list. `.history/` is the one that is the library's own ([decision 176](decisions/176-the-librarys-history-kept-in-history.md)): its history, a JSON line a change or a moment in a file a month (`2026-12.jsonl`), synced with a folder mirror, never read as pages.
+
+## From version 9
+
+`migrateLibrary` writes a library of version 9 as version 10 (decision 188):
+
+- **A page of the arpeggiator or the step sequencer** (`kind: processor`, `engine: arpeggiator` or `step-sequencer`) is written in place as a page of cells, `engine: cells`, `stream: events`, its piece cells' own Arpeggiator or Sequencer set to its parameters, each a `free()` its stages may set; what it plays is the same, note for note. Its name, title, tags and prose stay, so every link to it holds. The autochord's pages stay as they are: cells' Chords plays from a score, not yet from the keys held.
+- **A transposition** (`engine: transpose`, its `semitones`, in a play's, a setup's or a chain's `events`) becomes a stage of the seed's Transpose page, `page: "[[processors/seed/transpose]]"`, its `values` `shift` (and `drums: move` where it moved them).
+- A stage of audio may name a device's page: its sound sent out of the audio interface it is patched to and back in, its `values` its `program` (decision 004: the one thing its driver may send it).
+- Nothing else is touched; a library of version 8 or before is written as version 9 first, then as 10.
+
+Version 10 reads version 9's pages as they are; version 9 knows no Transpose page nor a device as a stage of audio, which is why it is a version.
 
 ## From version 8
 
