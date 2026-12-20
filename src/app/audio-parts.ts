@@ -3,7 +3,7 @@
 // or another part is soloed) and its processors of audio (route A, ./audio-chain.ts), into the play's main chain.
 import type { AudioPart, Performance } from '../core';
 import { openInput } from '../web/local/audio';
-import { chainTexts, playChain } from './audio-chain';
+import { chainPlaying, chainTexts, playChain } from './audio-chain';
 import { fileOf } from './page-file';
 import { pageNamed } from './remotes.svelte';
 
@@ -48,9 +48,11 @@ export async function startAudioParts(o: {
       const pan = context.createStereoPanner();
       pan.pan.value = clamp(s?.pan ?? 0, -1, 1);
       gate.connect(level).connect(pan);
-      const chain = await playChain(context, texts.texts, o.into, o.stopped);
+      const chain = await playChain(context, texts.texts, o.into, o.stopped, a.values);
       pan.connect(chain.head);
+      const free = chainPlaying(`audio:${a.name}`, chain.move);
       closes.push(() => {
+        free();
         chain.close();
         pan.disconnect();
       });

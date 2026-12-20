@@ -5,7 +5,7 @@ import { performanceFrontmatter, performanceOf, plainPerformance } from './perfo
 describe('a play’s audio parts (decisions 185 step 7, 186)', () => {
   it('adds, names and keeps them among its other parts, written and read back as a play is', () => {
     let p = withAudioParts(plainPerformance([{ part: '0:0', to: 'saw' }]), [
-      { name: 'Audio 1', audio: { recording: 'recordings/seed/breakbeat' }, stages: ['processors/seed/tape-echo'] },
+      { name: 'Audio 1', audio: { recording: 'recordings/seed/breakbeat' }, stages: ['processors/seed/tape-echo'], values: [{ delay: 0.25 }] },
     ]);
     expect(audioPartName(p)).toBe('Audio 2');
     p = withAudioParts(p, [...audioPartsOf(p), { name: 'Audio 2', audio: { input: [1, 2] }, stages: [] }]);

@@ -43,7 +43,7 @@ import {
 } from '../core';
 import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
 import { SWUNG, withSwing, type CellsPlayer } from '../core/cells/player';
-import { chainTexts, laneOf, playChain, type Lane } from './audio-chain';
+import { chainPlaying, chainTexts, laneOf, playChain, type Lane } from './audio-chain';
 import { startAudioParts, type AudioParts } from './audio-parts';
 import { heardOn } from './play-outputs';
 import { paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
@@ -994,13 +994,21 @@ export async function perform(
     if (back) handed.push(back);
     // its own main chain (decision 185 step 7): what it plays on this computer through it, then on as the rest is
     let into: AudioNode = node;
-    const mainNames = (p.mix?.main ?? []).filter((a) => engineOfStage(a) === undefined);
+    const mainAt = (p.mix?.main ?? []).flatMap((a, n) => (engineOfStage(a) === undefined ? [n] : []));
+    const mainNames = mainAt.map((n) => p.mix!.main[n]!);
     if (mainNames.length) {
       const texts = await chainTexts(mainNames);
       if ('why' in texts) notify(`Its main chain is passed by: ${texts.why}`, 'warn');
       else {
-        const played = await playChain(context, texts.texts, node);
-        handed.push(() => played.close());
+        const played = await playChain(
+          context,
+          texts.texts,
+          node,
+          undefined,
+          mainAt.map((n) => p.mix?.mainValues?.[n]),
+        );
+        const free = chainPlaying('main', played.move);
+        handed.push(() => (free(), played.close()));
         into = played.head;
       }
     }
@@ -1016,9 +1024,21 @@ export async function perform(
         continue;
       }
       try {
-        const lane = await laneOf({ text: r.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, from, voices: true, into, audio: audioStagesOf(p.voicings[vi]) });
+        const v = p.voicings[vi]!;
+        const lane = await laneOf({
+          text: r.text,
+          pages: cellsVoices.pages,
+          sounds: cellsVoices.sounds,
+          context,
+          from,
+          voices: true,
+          into,
+          audio: audioStagesOf(v),
+          values: (v.audio ?? []).flatMap((a, n) => (engineOfStage(a) === undefined ? [v.audioValues?.[n]] : [])),
+        });
         lanes.push(lane);
-        handed.push(() => lane.close());
+        const free = chainPlaying(`part:${v.part}`, lane.move);
+        handed.push(() => (free(), lane.close()));
       } catch (e) {
         notify(`${laneName(vi)} is not heard through its processors of audio: ${e instanceof Error ? e.message : String(e)}`, 'warn');
       }

@@ -806,6 +806,12 @@ try {
       const lane = perform.locator('[data-audio-part="Audio 1"]');
       await lane.waitFor({ timeout: 5000 }).catch(() => fail.push('the audio part has no lane'));
       await lane.getByLabel('Audio 1: its sound through a processor').selectOption({ label: 'Tape echo' });
+      // (its echo's controls set here, kept on the play, moved as it plays; decision 186's values)
+      await lane.getByRole('button', { name: 'Tape echo’s controls on Audio 1’s sound' }).click();
+      const face = perform.locator('[data-stage-face="audio:Audio 1"]');
+      const knob = face.getByRole('slider').first();
+      await knob.waitFor({ timeout: 10000 }).catch(() => fail.push('the tape echo’s controls not opened on the audio part'));
+      if (await knob.count()) await turnTo(knob, 0.7);
       const buffers = await page.evaluate(() => window.__buffers);
       await shells('an audio part through the tape echo', 2);
       if ((await page.evaluate(() => window.__buffers)) <= buffers) fail.push('the audio part’s recording not started');

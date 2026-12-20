@@ -3,7 +3,10 @@
 // last into where it goes. A setup's main chain, a play's main chain and a part's own chain are each one. A part's own
 // is behind its instrument, played on a shell of its own (`laneOf`), its start laid on the play's: what it plays is held
 // back on a delay until it is heard with the rest, so the play keeps one clock.
-import { isItem, type ItemPage } from '../core';
+import { compileSource } from '@yggi/cells';
+import { controlsOf, type Control } from '@yggi/cells/edit';
+import { isItem, type ItemPage, type StageValues } from '../core';
+import { freeValuesOf } from '../core/perform/face';
 import { takesInput, AUDIO_INPUT } from '../core/cells/audio';
 import { instrumentText } from '../core/cells/through';
 import { HANDS_RING, playLive, type LiveAsk, type LivePiece } from '../web/cells/live';
@@ -15,12 +18,29 @@ export const CHAIN_MOST = 3;
 /** The longest a part's chain is held back to be heard with the rest, in seconds: a shell's start and its rings, and more. */
 export const LANE_HOLD_MOST = 4;
 
-/** A chain played: where what goes through it is played in, the seconds it adds, and a stop. */
+/** A chain played: where what goes through it is played in, the seconds it adds, a control moved as it plays, and a stop. */
 export interface PlayedChain {
   readonly head: AudioNode;
   readonly latency: number;
+  /** Its `stage`th processor's control at `index` moved, from now, no compile (cells' decision 127); false where it can't be. */
+  move(stage: number, index: number, value: number): Promise<boolean>;
   close(): void;
 }
+
+/** The play's chains as it plays, by where they are (`main`, `part:<id>`, `audio:<name>`): what moves their controls. */
+const playing = new Map<string, PlayedChain['move']>();
+
+/** A chain of the play that plays kept for its controls to be moved; a stop that lets it go. */
+export function chainPlaying(where: string, move: PlayedChain['move']): () => void {
+  playing.set(where, move);
+  return () => void (playing.get(where) === move && playing.delete(where));
+}
+
+/** A control of a processor of audio on a chain of the play that plays moved, from now; false where none plays there. */
+export const moveStage = (where: string, stage: number, index: number, value: number): Promise<boolean> => playing.get(where)?.(stage, index, value) ?? Promise.resolve(false);
+
+/** A processor of audio's controls: its piece's `free()`s it plays. */
+export const audioControls = (text: string): Control[] => controlsOf(compileSource(text), text).filter((c) => c.played);
 
 /** Each processor's piece over its live input, by page, in order; why not where one is none. */
 export async function chainTexts(names: readonly string[]): Promise<{ readonly texts: string[] } | { readonly why: string }> {
@@ -36,24 +56,40 @@ export async function chainTexts(names: readonly string[]): Promise<{ readonly t
 }
 
 /** Processors of audio played into `into`, the last first: the gain the first plays over is where its sound comes in. */
-export async function playChain(context: AudioContext, texts: readonly string[], into: AudioNode, stopped: () => boolean = () => false): Promise<PlayedChain> {
+export async function playChain(
+  context: AudioContext,
+  texts: readonly string[],
+  into: AudioNode,
+  stopped: () => boolean = () => false,
+  /** Each processor's values where it is used (decision 186), by its place: set as it starts. */
+  values: readonly (StageValues | undefined)[] = [],
+): Promise<PlayedChain> {
   const pieces: LivePiece[] = [];
+  /** By place in the chain, first to last. */
+  const at: (LivePiece | undefined)[] = [];
   const close = () => pieces.forEach((p) => p.close());
-  let at: AudioNode = into;
+  let next: AudioNode = into;
   try {
     for (let i = texts.length - 1; i >= 0; i--) {
       if (stopped()) break;
-      const piece = await playLive({ text: texts[i]!, pages: [], sounds: {}, context, destination: at, ring: HANDS_RING, voices: true, inputs: [AUDIO_INPUT] });
+      const piece = await playLive({ text: texts[i]!, pages: [], sounds: {}, context, destination: next, ring: HANDS_RING, voices: true, inputs: [AUDIO_INPUT] });
       pieces.push(piece);
+      at[i] = piece;
+      for (const m of freeValuesOf(audioControls(texts[i]!), values[i])) await piece.set(m.index, m.value);
       const gain = context.createGain();
       piece.connect(AUDIO_INPUT, gain);
-      at = gain;
+      next = gain;
     }
   } catch (e) {
     close();
     throw e;
   }
-  return { head: at, latency: pieces.reduce((a, p) => a + p.latency, 0), close };
+  return {
+    head: next,
+    latency: pieces.reduce((a, p) => a + p.latency, 0),
+    move: async (stage, index, value) => !!(await at[stage]?.set(index, value))?.ok,
+    close,
+  };
 }
 
 /** A part with processors of audio, played on its own: its instrument's piece, its chain, held back to be heard with the rest. */
@@ -62,6 +98,7 @@ export interface Lane {
   readonly heard: number;
   /** Lays it on the play's start: what its piece plays at a second is heard when the play's piece plays that second. */
   align(start: number): boolean;
+  move: PlayedChain['move'];
   close(): void;
 }
 
@@ -69,7 +106,9 @@ export interface Lane {
  * A part's instrument and its processors of audio played into `into` (decision 185 step 7): silent till laid on the
  * play's start, then held back by as much as its own start came before it.
  */
-export async function laneOf(ask: Omit<LiveAsk, 'destination'> & { readonly into: AudioNode; readonly audio: readonly string[] }): Promise<Lane> {
+export async function laneOf(
+  ask: Omit<LiveAsk, 'destination'> & { readonly into: AudioNode; readonly audio: readonly string[]; readonly values?: readonly (StageValues | undefined)[] },
+): Promise<Lane> {
   const { context } = ask;
   const texts = await chainTexts(ask.audio);
   if ('why' in texts) throw new Error(texts.why);
@@ -78,7 +117,7 @@ export async function laneOf(ask: Omit<LiveAsk, 'destination'> & { readonly into
   const hold = context.createDelay(LANE_HOLD_MOST);
   hold.connect(gate);
   gate.connect(ask.into);
-  const chain = await playChain(context, texts.texts, hold);
+  const chain = await playChain(context, texts.texts, hold, undefined, ask.values);
   let piece: LivePiece;
   try {
     piece = await playLive({ ...ask, destination: chain.head });
@@ -96,6 +135,7 @@ export async function laneOf(ask: Omit<LiveAsk, 'destination'> & { readonly into
       gate.gain.setValueAtTime(1, Math.max(context.currentTime, start));
       return by >= 0 && by <= LANE_HOLD_MOST;
     },
+    move: chain.move,
     close() {
       piece.close();
       chain.close();

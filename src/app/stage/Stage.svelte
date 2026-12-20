@@ -21,6 +21,7 @@
     withAudioParts,
     type AudioPart,
     type ItemPage,
+    type StageValues,
     type MidiFile,
     type Performance,
     type ScorePart,
@@ -67,7 +68,7 @@
   import { knobLearn } from '../knob-learn.svelte';
   import Face from './Face.svelte';
   import Transport from './Transport.svelte';
-  import type { Face as FaceOf, FaceParam } from '../../core/perform/face';
+  import { freeFace, freeKeyOf, freeValue, type Face as FaceOf, type FaceParam } from '../../core/perform/face';
   import { controlName, latest, voicesTurned } from '../../core/perform/learn';
   import { setupReadiness } from '../../core/perform/readiness';
   import { setups } from '../setups.svelte';
@@ -79,7 +80,8 @@
   import TargetPicker from '../TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
   import { isAudioCellsProcessor, isEventProcessor } from '../auditions.svelte';
-  import { CHAIN_MOST } from '../audio-chain';
+  import { CHAIN_MOST, audioControls, chainTexts, moveStage } from '../audio-chain';
+  import type { Control } from '@yggi/cells/edit';
   import { OWN_OUTPUT, playOutputs } from '../play-outputs';
   import { measurable } from '../suggest.svelte';
   import { lengthOf } from '../kinds';
@@ -244,7 +246,11 @@
       }),
     });
   /** Its main chain set anew: what it plays on this computer through it, after the parts' strips. */
-  const setMain = (main: readonly string[]) => set({ ...perf, mix: { strips: perf.mix?.strips ?? [], main: [...main] } });
+  const setMain = (main: readonly string[], values?: readonly (StageValues | undefined)[]) => {
+    const was = perf.mix?.main ?? [];
+    const keep = values ?? main.map((a) => perf.mix?.mainValues?.[was.indexOf(a)]);
+    set({ ...perf, mix: { strips: perf.mix?.strips ?? [], main: [...main], ...(keep.some((x) => x) ? { mainValues: [...keep] } : {}) } });
+  };
   /** The processors of audio a part or the main chain may go through: every one written in cells, by title. */
   const audioProcessors = $derived(
     everyPage()
@@ -262,7 +268,71 @@
   /** Its audio parts (a recording, this computer's input), each a lane after its score's parts (decision 185 step 7). */
   const audioParts = $derived(audioPartsOf(perf));
   const setAudioParts = (next: readonly AudioPart[]) => set(withAudioParts(perf, next));
-  const changeAudioPart = (name: string, change: Partial<AudioPart>) => setAudioParts(audioParts.map((a) => (a.name === name ? { ...a, ...change } : a)));
+  const changeAudioPart = (name: string, change: Partial<AudioPart>) =>
+    setAudioParts(
+      audioParts.map((a) => {
+        if (a.name !== name) return a;
+        // (its processors' values kept by place where a processor stays)
+        const values = change.values ?? (change.stages ? change.stages.map((x) => a.values?.[a.stages.indexOf(x)]) : a.values);
+        const { values: _, ...rest } = { ...a, ...change };
+        return values?.some((v) => v) ? { ...rest, values } : rest;
+      }),
+    );
+  /**
+   * A processor of audio's controls opened where it is used (decision 186's values): on a part's sound (`part:<id>`), an
+   * audio part's (`audio:<name>`) or the main chain (`main`), the `n`th of its processors; moved as it plays.
+   */
+  let opened = $state<{ readonly where: string; readonly n: number; readonly name: string } | null>(null);
+  let openedControls = $state.raw<Control[]>([]);
+  $effect(() => {
+    const o = opened;
+    openedControls = [];
+    if (!o) return;
+    void chainTexts([o.name]).then((t) => {
+      if (opened === o) openedControls = 'why' in t ? [] : audioControls(t.texts[0]!);
+    });
+  });
+  const openStage = (where: string, n: number, name: string) => (opened = opened?.where === where && opened.n === n ? null : { where, n, name });
+  /** A chain's processors and their values, where it is. */
+  const chainAt = (where: string): { readonly stages: readonly string[]; readonly values: readonly (StageValues | undefined)[] } => {
+    if (where === 'main') return { stages: perf.mix?.main ?? [], values: perf.mix?.mainValues ?? [] };
+    if (where.startsWith('audio:')) {
+      const a = audioParts.find((x) => `audio:${x.name}` === where);
+      return { stages: a?.stages ?? [], values: a?.values ?? [] };
+    }
+    const v = perf.voicings.find((x) => `part:${x.part}` === where);
+    return { stages: v?.audio ?? [], values: v?.audioValues ?? [] };
+  };
+  const openedFace = $derived.by((): FaceOf | null => {
+    if (!opened || !openedControls.length) return null;
+    const mine = chainAt(opened.where).values[opened.n];
+    return {
+      params: freeFace(openedControls, (c) => {
+        const v = mine?.[freeKeyOf(c, openedControls)];
+        return typeof v === 'number' ? v : typeof v === 'string' ? freeValue(c, v) : c.value;
+      }),
+    };
+  });
+  /** An opened processor's control moved: kept where it is used, and moved on its chain as it plays. */
+  function stageMoved(name: string, x: FaceParam['value']) {
+    const o = opened;
+    const c = openedControls.find((k) => String(k.index) === name);
+    if (!o || !c) return;
+    const { stages, values } = chainAt(o.where);
+    const key = freeKeyOf(c, openedControls);
+    const stored = c.choices?.length && typeof x === 'string' ? x : Number(x);
+    const next = stages.map((_, i) => (i === o.n ? { ...(values[i] ?? {}), [key]: stored } : values[i]));
+    if (o.where === 'main') setMain(stages, next);
+    else if (o.where.startsWith('audio:')) changeAudioPart(o.where.slice(6), { values: next });
+    else
+      set({
+        ...perf,
+        voicings: perf.voicings.map((v) => (`part:${v.part}` === o.where ? { ...v, audioValues: next } : v)),
+      });
+    // (its place on the chain as it plays: engines aren't on it)
+    const at = stages.slice(0, o.n).filter((a) => engineOfStage(a) === undefined).length;
+    void moveStage(o.where, at, c.index, freeValue(c, x));
+  }
   /** An audio part taken off, its strip with it. */
   const dropAudioPart = (name: string) => {
     const next = withAudioParts(
@@ -757,6 +827,14 @@
   });
 </script>
 
+{#snippet stageFace(where: string, label: string)}
+  {#if opened?.where === where && openedFace}
+    <div class="stage-face" role="group" aria-label="{titleOf(opened.name)} on {label}" data-stage-face={where}>
+      <Face face={openedFace} label={titleOf(opened.name)} onchange={stageMoved} />
+    </div>
+  {/if}
+{/snippet}
+
 <section class="performer" aria-label="Perform">
   {#if setupLine && setupLine.verdict !== 'clear'}
     <p class="row needs">
@@ -973,6 +1051,16 @@
                 <button
                   type="button"
                   class="ghost icon"
+                  aria-label="{titleOf(a)}’s controls on {p.label}’s sound"
+                  aria-pressed={opened?.where === `part:${p.id}` && opened.n === n}
+                  title="Its controls here: kept on this play, moved as it plays"
+                  onclick={() => openStage(`part:${p.id}`, n, a)}
+                >
+                  <Icon name="settings" />
+                </button>
+                <button
+                  type="button"
+                  class="ghost icon"
                   aria-label="Take {titleOf(a)} off {p.label}’s sound"
                   onclick={() =>
                     setAudio(
@@ -1038,6 +1126,7 @@
             {/if}
           </span>
         </div>
+        {@render stageFace(`part:${p.id}`, `${p.label}’s sound`)}
         {#if isChosen && mine.length}
           {#if mixedHere(p)}
             <div class="strip" role="group" aria-label="{p.label}’s strip">
@@ -1159,6 +1248,16 @@
                 <button
                   type="button"
                   class="ghost icon"
+                  aria-label="{titleOf(x)}’s controls on {a.name}’s sound"
+                  aria-pressed={opened?.where === `audio:${a.name}` && opened.n === n}
+                  title="Its controls here: kept on this play, moved as it plays"
+                  onclick={() => openStage(`audio:${a.name}`, n, x)}
+                >
+                  <Icon name="settings" />
+                </button>
+                <button
+                  type="button"
+                  class="ghost icon"
                   aria-label="Take {titleOf(x)} off {a.name}’s sound"
                   onclick={() => changeAudioPart(a.name, { stages: a.stages.filter((y) => y !== x) })}
                 >
@@ -1209,6 +1308,7 @@
             </span>
           </span>
         </div>
+        {@render stageFace(`audio:${a.name}`, `${a.name}’s sound`)}
       </div>
     {/each}
     <div class="add-audio">
@@ -1244,8 +1344,18 @@
           <i style:height="{audioStrip(a.name)?.mute ? 0 : Math.round((audioStrip(a.name)?.level ?? 1) * 100)}%"></i>
         </span>{/each}
       <span class="soft" aria-hidden="true">→</span>
-      {#each perf.mix?.main ?? [] as a (a)}<span class="card audio-card" data-main={a} title="What it plays on this computer goes through {titleOf(a)}">
+      {#each perf.mix?.main ?? [] as a, n (a)}<span class="card audio-card" data-main={a} title="What it plays on this computer goes through {titleOf(a)}">
           {titleOf(a)}
+          <button
+            type="button"
+            class="ghost icon"
+            aria-label="{titleOf(a)}’s controls on the main chain"
+            aria-pressed={opened?.where === 'main' && opened.n === n}
+            title="Its controls here: kept on this play, moved as it plays"
+            onclick={() => openStage('main', n, a)}
+          >
+            <Icon name="settings" />
+          </button>
           <button type="button" class="ghost icon" aria-label="Take {titleOf(a)} off the main chain" onclick={() => setMain((perf.mix?.main ?? []).filter((x) => x !== a))}>
             <Icon name="close" />
           </button>
@@ -1277,6 +1387,7 @@
       {:else}<span class="soft small">its devices’ own outputs</span>{/if}
     </span>
   </div>
+  {@render stageFace('main', 'the main chain')}
   {#if keys && handsVoice && handsSpan}
     <div class="hands" aria-label="Keys">
       <p class="soft small keys-head" data-part={handsVoice.part.id}>
@@ -1723,5 +1834,8 @@
   }
   .presets input {
     min-width: 12rem;
+  }
+  .stage-face {
+    padding: 0.4rem 0.6rem;
   }
 </style>

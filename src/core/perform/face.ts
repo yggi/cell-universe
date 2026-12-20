@@ -151,11 +151,28 @@ export interface FreeLike {
   readonly choices?: readonly string[];
 }
 
+/** A processor of audio's control's name where it is used (decision 186's values): its cell, with what it sets where its cell has more. */
+export const freeKeyOf = <C extends FreeLike>(c: C, controls: readonly C[]): string =>
+  controls.filter((x) => x.cell === c.cell).length > 1 && c.key ? `${c.cell} ${c.key}` : c.cell;
+
+/** A processor of audio's controls set where it is used, by their names, as the piece takes them: by place, each its value. */
+export function freeValuesOf<C extends FreeLike>(
+  controls: readonly C[],
+  values: Readonly<Record<string, unknown>> | undefined,
+): { readonly index: number; readonly value: number }[] {
+  if (!values) return [];
+  return controls.flatMap((c) => {
+    const v = values[freeKeyOf(c, controls)];
+    if (typeof v === 'number' && Number.isFinite(v)) return [{ index: c.index, value: clamp(v, c.lo, c.hi) }];
+    if (typeof v === 'string' && c.choices?.includes(v)) return [{ index: c.index, value: freeValue(c, v) }];
+    return [];
+  });
+}
+
 /** A processor of audio's controls as a face, named by their place (`0`, `1`, …), labelled by their cell; a keypad's as a choice. */
 export const freeFace = <C extends FreeLike>(controls: readonly C[], valueOf: (c: C) => number = (c) => c.value): FaceParam[] =>
   controls.map((c): FaceParam => {
-    const shared = controls.filter((x) => x.cell === c.cell).length > 1;
-    const base = { name: String(c.index), label: shared && c.key ? `${c.cell} ${c.key}` : c.cell, about: c.label };
+    const base = { name: String(c.index), label: freeKeyOf(c, controls), about: c.label };
     if (c.choices?.length) {
       const at = (v: number) => c.choices![clamp(Math.round(v - c.lo), 0, c.choices!.length - 1)]!;
       return { ...base, domain: { kind: 'choice', choices: c.choices }, value: at(valueOf(c)), rest: at(c.value) };
