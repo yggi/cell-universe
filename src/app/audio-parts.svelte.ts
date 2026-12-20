@@ -70,7 +70,7 @@ export async function startAudioParts(o: {
       // (what comes in and what its chain plays out, metered)
       const out = context.createGain();
       out.connect(o.into);
-      const chain = await playChain(context, texts.texts, out, o.stopped, a.values);
+      const chain = await playChain(context, texts.stages, out, o.stopped, a.values);
       pan.connect(chain.head);
       const inMeter = context.createAnalyser();
       const outMeter = context.createAnalyser();

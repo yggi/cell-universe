@@ -1009,7 +1009,7 @@ export async function perform(
       else {
         const played = await playChain(
           context,
-          texts.texts,
+          texts.stages,
           node,
           undefined,
           mainAt.map((n) => p.mix?.mainValues?.[n]),
