@@ -4,6 +4,7 @@
  * keeps them among its other parts (`others`). Pure.
  */
 import type { PlayAudioIn, PlayPart, StageValues } from '../format/play';
+import type { MidiFile } from '../midi/smf';
 import type { Performance } from './performance';
 
 /** An audio part as a performance keeps it: its name, what it plays, its processors of audio. */
@@ -56,4 +57,13 @@ export function audioInWords(a: PlayAudioIn, title: (page: string) => string): s
   if ('recording' in a) return title(a.recording);
   if ('input' in a) return `input ${a.input.join('+')}`;
   return `after ${a.after}`;
+}
+
+/** Bars of silence an audio lane alone plays over, looped: its transport's length where no score is (an audio processor's page). */
+export const SILENT_BARS = 4;
+
+/** A score of no notes, `bars` of 4/4 at `bpm`: what a play of audio parts alone keeps time by. */
+export function silentScore(bars = SILENT_BARS, bpm = 120): MidiFile {
+  const ppq = 96;
+  return { format: 0, ppq, tracks: [], notes: [], tempos: [{ tick: 0, micros: Math.round(60e6 / bpm) }], meters: [{ tick: 0, numerator: 4, denominator: 4 }], end: bars * 4 * ppq };
 }

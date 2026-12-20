@@ -68,7 +68,7 @@
   import { knobLearn } from '../knob-learn.svelte';
   import Face from './Face.svelte';
   import Transport from './Transport.svelte';
-  import { freeFace, freeKeyOf, freeValue, type Face as FaceOf, type FaceParam } from '../../core/perform/face';
+  import { freeFace, freeKeyOf, freeValue, readoutOf, type Face as FaceOf, type FaceParam } from '../../core/perform/face';
   import { controlName, latest, voicesTurned } from '../../core/perform/learn';
   import { setupReadiness } from '../../core/perform/readiness';
   import { setups } from '../setups.svelte';
@@ -80,10 +80,11 @@
   import TargetPicker from '../TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
   import { isAudioCellsProcessor, isEventProcessor } from '../auditions.svelte';
-  import { CHAIN_MOST, audioControls, chainTexts, moveStage } from '../audio-chain';
+  import { CHAIN_MOST, audioControls, chainPlays, chainTexts, moveStage } from '../audio-chain';
   import type { Control } from '@yggi/cells/edit';
   import { OWN_OUTPUT, playOutputs } from '../play-outputs';
   import { audioInput } from '../audio-input.svelte';
+  import { audioMeters } from '../audio-parts.svelte';
   import { measurable } from '../suggest.svelte';
   import { lengthOf } from '../kinds';
   import { everyPage, pageNamed } from '../remotes.svelte';
@@ -293,6 +294,26 @@
       if (opened === o) openedControls = 'why' in t ? [] : audioControls(t.texts[0]!);
     });
   });
+  /** Each processor of audio's controls on the play, by page, read once: its cards' values at a glance. */
+  let stageControls = $state.raw<Readonly<Record<string, Control[]>>>({});
+  const audioNames = $derived([...new Set([...perf.voicings.flatMap((v) => v.audio ?? []), ...audioParts.flatMap((a) => a.stages), ...(perf.mix?.main ?? [])])]);
+  $effect(() => {
+    for (const name of audioNames)
+      if (!(name in untrack(() => stageControls)) && engineOfStage(name) === undefined)
+        void chainTexts([name]).then((t) => (stageControls = { ...stageControls, [name]: 'why' in t ? [] : audioControls(t.texts[0]!) }));
+  });
+  /** A processor of audio's card's values at a glance, where it is used. */
+  const audioSummary = (where: string, n: number, name: string): string => {
+    const controls = stageControls[name];
+    if (!controls?.length) return '';
+    const mine = chainAt(where).values[n];
+    return cardSummary({
+      params: freeFace(controls, (c) => {
+        const v = mine?.[freeKeyOf(c, controls)];
+        return typeof v === 'number' ? v : typeof v === 'string' ? freeValue(c, v) : c.value;
+      }),
+    });
+  };
   const openStage = (where: string, n: number, name: string) => (opened = opened?.where === where && opened.n === n ? null : { where, n, name });
   /** A chain's processors and their values, where it is. */
   const chainAt = (where: string): { readonly stages: readonly string[]; readonly values: readonly (StageValues | undefined)[] } => {
@@ -330,6 +351,8 @@
         ...perf,
         voicings: perf.voicings.map((v) => (`part:${v.part}` === o.where ? { ...v, audioValues: next } : v)),
       });
+    // (moved on it as it plays: not played again for it)
+    if (chainPlays(o.where)) liveTurn = JSON.stringify(perf);
     // (its place on the chain as it plays: engines aren't on it)
     const at = stages.slice(0, o.n).filter((a) => engineOfStage(a) === undefined).length;
     void moveStage(o.where, at, c.index, freeValue(c, x));
@@ -396,6 +419,18 @@
   const holds = (v: Voicing, k: DeviceKnob) => (k.choices ? v.chosen?.[k.name] : v.knobs?.[k.name]) !== undefined;
   const knobLabel = (to: string, name: string) => deviceKnob(to, name)?.label ?? name;
   /** A voice's knobs as a face (the one stage, step 1): a device's choice picked, any other knob a share turned. */
+  const meterDb = (x: number) => (x > 0 ? 20 * Math.log10(x) : -Infinity);
+  const meterShare = (x: number) => Math.max(0, (meterDb(x) + METER_FLOOR) / METER_FLOOR);
+  const meterWords = (x: number) => (Number.isFinite(meterDb(x)) ? `${meterDb(x).toFixed(0)} dBFS` : 'silent');
+  /** A card's values at a glance: its first few, each its label and its reading. */
+  const SUMMARY_MOST = 3;
+  const cardSummary = (f: FaceOf | null | undefined): string =>
+    (f?.params ?? [])
+      .filter((x) => x.domain.kind === 'range' || x.domain.kind === 'choice')
+      .slice(0, SUMMARY_MOST)
+      .map((x) => `${x.label} ${readoutOf(x)}`)
+      .join(' · ');
+  const kindWords = (t: AuditionTarget): string => (t.kind === 'cells' ? 'cells' : t.kind === 'browser' ? 'this browser' : `device · ${t.group}`);
   const voiceFace = (v: Voicing): FaceOf => ({
     params: shownKnobs(v).map((k): FaceParam => {
       const dk = deviceKnob(v.to, k.name);
@@ -731,7 +766,7 @@
     naming = '';
     if (at) openPerformance(at);
   }
-  const rendered = $derived(perf.voicings.some((v) => targetOf(v.to)?.kind !== 'midi' && !!targetOf(v.to)));
+  const rendered = $derived(perf.voicings.some((v) => targetOf(v.to)?.kind !== 'midi' && !!targetOf(v.to)) || audioParts.length > 0);
   const pick = (t: AuditionTarget) => chosen.choose(t);
   // the clock it runs on (decision 080): a device leading, its tempo and its Start; or this computer sending one
   const leader = $derived(clocks.leader());
@@ -901,12 +936,13 @@
         </button>
       {/if}
     {/snippet}
-    <div class="slide transpose">
-      <span class="label">Transpose</span>
-      <Segmented small label="When a transposition is heard" options={WHEN} value={transposeMode} onchange={(v) => (transposeMode = v)} />
-      <Transpose compact value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={setTranspose} />
-      {#if perf.transpose}<span class="soft small">{intervalName(perf.transpose)}</span>{/if}
-    </div>
+    <!-- (no notes, nothing to transpose: an audio lane alone) -->
+    {#if parts.length}<div class="slide transpose">
+        <span class="label">Transpose</span>
+        <Segmented small label="When a transposition is heard" options={WHEN} value={transposeMode} onchange={(v) => (transposeMode = v)} />
+        <Transpose compact value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={setTranspose} />
+        {#if perf.transpose}<span class="soft small">{intervalName(perf.transpose)}</span>{/if}
+      </div>{/if}
   </Transport>
   {#if text && fromItsText.by[key] !== undefined}
     <p class="how small" class:own={fromItsText.by[key] === ''} data-from-text={fromItsText.by[key] === '' ? 'yes' : 'no'}>
@@ -1034,6 +1070,9 @@
                   showLabel={false}
                   withOutput={false}
                 />{/if}
+              <!-- what it is and how it is set, at a glance (the mockups' instrument card) -->
+              {@const summary = cardSummary(voiceFace(v))}
+              {#if targetOf(v.to)}<span class="sum isum" data-summary={v.to}>{kindWords(targetOf(v.to)!)}{summary ? ` · ${summary}` : ''}</span>{/if}
             {:else}
               <button type="button" class="ghost add" onclick={() => addVoice(p)}>silent · give it a voice</button>
             {/each}
@@ -1041,6 +1080,7 @@
           <span class="col audio" role="group" aria-label="{p.label}’s processors of audio">
             {#each audio as a, n (a)}
               <span class="card audio-card" data-audio={a}>
+                {#if audioSummary(`part:${p.id}`, n, a)}<span class="sum">{audioSummary(`part:${p.id}`, n, a)}</span>{/if}
                 <a
                   href={engineOfStage(a) === undefined && pageNamed(a) ? pageHref(pageNamed(a)!) : undefined}
                   title={targetOf(mine[0]?.v.to ?? '')?.cells
@@ -1219,7 +1259,7 @@
       <div class="part audio-part" role="listitem" style:--part="var(--accent)" data-audio-part={a.name}>
         <div class="line">
           <span class="head">
-            <span class="who"><Icon name="wave" size="1em" /><span class="name">{a.name}</span></span>
+            <span class="who" title={a.name}><Icon name="wave" size="1em" /><span class="name">{a.name}</span></span>
             <button type="button" class="ghost icon" aria-label="Take {a.name} off" title="Take {a.name} off the play" onclick={() => dropAudioPart(a.name)}>
               <Icon name="close" />
             </button>
@@ -1262,6 +1302,7 @@
           <span class="col audio" role="group" aria-label="{a.name}’s processors of audio">
             {#each a.stages as x, n (x)}
               <span class="card audio-card" data-audio={x}>
+                {#if audioSummary(`audio:${a.name}`, n, x)}<span class="sum">{audioSummary(`audio:${a.name}`, n, x)}</span>{/if}
                 <a href={pageNamed(x) ? pageHref(pageNamed(x)!) : undefined} title="Its sound goes through {titleOf(x)}{n ? `, after ${titleOf(a.stages[n - 1]!)}` : ''}">
                   {titleOf(x)}
                 </a>
@@ -1328,6 +1369,15 @@
             </span>
           </span>
         </div>
+        {#if audioMeters.of[a.name]}
+          {@const m = audioMeters.of[a.name]!}
+          <!-- what comes in and what its chain plays out, as it plays (an audio processor's page's meters) -->
+          <div class="meters" role="group" aria-label="{a.name}’s levels" data-latency={m.latency}>
+            <span class="soft small">in</span><Meter thin value={meterShare(m.input)} label="{a.name}: what comes in" text={meterWords(m.input)} />
+            <span class="soft small">out</span><Meter thin value={meterShare(m.out)} label="{a.name}: what it plays out" text={meterWords(m.out)} />
+            {#if a.stages.length}<span class="soft small full">heard {Math.round(m.latency * 1000)} ms after it comes in</span>{/if}
+          </div>
+        {/if}
         {@render stageFace(`audio:${a.name}`, `${a.name}’s sound`)}
       </div>
     {/each}
@@ -1365,6 +1415,7 @@
         </span>{/each}
       <span class="soft" aria-hidden="true">→</span>
       {#each perf.mix?.main ?? [] as a, n (a)}<span class="card audio-card" data-main={a} title="What it plays on this computer goes through {titleOf(a)}">
+          {#if audioSummary('main', n, a)}<span class="sum">{audioSummary('main', n, a)}</span>{/if}
           {titleOf(a)}
           <button
             type="button"
@@ -1542,7 +1593,7 @@
   /* the lanes: a part each, its columns as its notes go (input, events, instrument, audio, mix), under one row of heads;
      the part chosen lit in its colour, its voices open under it */
   .parts {
-    --lanes: minmax(6.5rem, 1fr) 4.2rem minmax(6rem, 1.2fr) minmax(6rem, 1.2fr) minmax(2.5rem, 0.6fr) 7.2rem;
+    --lanes: minmax(6.5rem, 1fr) 4.2rem minmax(6rem, 1.1fr) minmax(6.5rem, 1.2fr) minmax(6.5rem, 1.1fr) 7.2rem;
     display: grid;
     gap: 0.35rem;
   }
@@ -1612,6 +1663,7 @@
   }
   .card {
     max-width: 100%;
+    flex-wrap: wrap;
   }
   .col select.add {
     width: auto;
@@ -1626,6 +1678,19 @@
   }
   .card .icon {
     padding: 0 0.15rem;
+  }
+  .sum {
+    flex-basis: 100%;
+    order: 9;
+    font-family: var(--mono, ui-monospace, monospace);
+    font-size: 0.72rem;
+    color: var(--soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sum.isum {
+    order: 0;
   }
   .none {
     color: var(--soft);
@@ -1708,6 +1773,10 @@
     text-align: left;
     cursor: pointer;
     font: inherit;
+  }
+  .audio-part .who {
+    gap: 0.3rem;
+    padding-right: 0;
   }
   .who .name {
     font-weight: 600;
@@ -1854,6 +1923,16 @@
   }
   .presets input {
     min-width: 12rem;
+  }
+  .meters {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 14rem);
+    gap: 0.2rem 0.5rem;
+    align-items: center;
+    padding: 0.2rem 0.6rem 0.4rem;
+  }
+  .meters .full {
+    grid-column: 1 / -1;
   }
   .stage-face {
     padding: 0.4rem 0.6rem;

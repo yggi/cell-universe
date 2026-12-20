@@ -8,6 +8,24 @@ import { audioInput } from './audio-input.svelte';
 import { fileOf } from './page-file';
 import { pageNamed } from './remotes.svelte';
 
+/** A meter's reading, a peak from 0 to 1 over its last tenth of a second. */
+const peakOf = (a: AnalyserNode, buf: Float32Array<ArrayBuffer>): number => {
+  a.getFloatTimeDomainData(buf);
+  let m = 0;
+  for (const x of buf) m = Math.max(m, Math.abs(x));
+  return m;
+};
+
+/** How often an audio part's meters are read, ms, and over how many frames each reading looks back (170 ms at 48 kHz). */
+const METER_MS = 100;
+const METER_WINDOW = 8192;
+
+/** Each audio part's levels as it plays, by its name: what comes in, what its chain plays out, and how late it is heard. */
+class AudioMeters {
+  of = $state<Record<string, { readonly input: number; readonly out: number; readonly latency: number }>>({});
+}
+export const audioMeters = new AudioMeters();
+
 /** A play's audio parts started: laid on its start (the context's second its first frame is heard at), and a stop. */
 export interface AudioParts {
   align(start: number): void;
@@ -49,10 +67,34 @@ export async function startAudioParts(o: {
       const pan = context.createStereoPanner();
       pan.pan.value = clamp(s?.pan ?? 0, -1, 1);
       gate.connect(level).connect(pan);
-      const chain = await playChain(context, texts.texts, o.into, o.stopped, a.values);
+      // (what comes in and what its chain plays out, metered)
+      const out = context.createGain();
+      out.connect(o.into);
+      const chain = await playChain(context, texts.texts, out, o.stopped, a.values);
       pan.connect(chain.head);
+      const inMeter = context.createAnalyser();
+      const outMeter = context.createAnalyser();
+      // (a window longer than a reading's interval, so no peak between two readings is missed)
+      inMeter.fftSize = outMeter.fftSize = METER_WINDOW;
+      gate.connect(inMeter);
+      out.connect(outMeter);
+      // (pulled with the rest, silent: a meter off the way to the output is read as nothing in Chromium)
+      const hush = context.createGain();
+      hush.gain.value = 0;
+      inMeter.connect(hush);
+      outMeter.connect(hush);
+      hush.connect(o.into);
+      const buf = new Float32Array(inMeter.fftSize);
+      const reading = setInterval(() => {
+        audioMeters.of = { ...audioMeters.of, [a.name]: { input: peakOf(inMeter, buf), out: peakOf(outMeter, buf), latency: chain.latency } };
+      }, METER_MS);
       const free = chainPlaying(`audio:${a.name}`, chain.move);
       closes.push(() => {
+        clearInterval(reading);
+        const { [a.name]: _, ...rest } = audioMeters.of;
+        audioMeters.of = rest;
+        out.disconnect();
+        hush.disconnect();
         free();
         chain.close();
         pan.disconnect();

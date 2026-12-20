@@ -44,7 +44,7 @@ import {
 import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
 import { SWUNG, withSwing, type CellsPlayer } from '../core/cells/player';
 import { chainPlaying, chainTexts, laneOf, playChain, type Lane } from './audio-chain';
-import { startAudioParts, type AudioParts } from './audio-parts';
+import { startAudioParts, type AudioParts } from './audio-parts.svelte';
 import { heardOn } from './play-outputs';
 import { paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
