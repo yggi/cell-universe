@@ -41,6 +41,7 @@ import {
   type YamlValue,
 } from '../core';
 import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
+import { SWUNG, withSwing, type CellsPlayer } from '../core/cells/player';
 import { paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
 import { startAt } from '../core/perform/from';
@@ -376,7 +377,7 @@ function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: strin
  * of the same text, so both keep one clock (#272).
  */
 function scoreText(
-  text: string,
+  score: ScoreText,
   file: MidiFile,
   p: Performance,
   c: CellsVoicing,
@@ -387,6 +388,12 @@ function scoreText(
   if (p.voicings.some((v) => v.sweeps && Object.keys(v.sweeps).length)) return { why: 'a knob plays a sweep' };
   if (p.events?.length || p.voicings.some((v) => eventsOfVoicing(v).length)) return { why: 'a part goes through a processor' };
   if (p.mix?.strips.length) return { why: 'its mix moves a part' };
+  // (its swing its bar's free(), decision 187: set where the text offers one)
+  let text = typeof score === 'string' ? score : score.text;
+  if (p.swing !== 0.5) {
+    if (!SWUNG.test(text)) return { why: 'it is swung, and its text offers no swing' };
+    text = withSwing(text, p.swing);
+  }
   const given = new Map<string, number>();
   for (const [i, v] of p.voicings.entries()) {
     if (given.has(v.part)) return { why: 'a part has two voices' };
@@ -395,7 +402,8 @@ function scoreText(
   const names = new Map<number, readonly string[]>();
   const parts: TextPart[] = [];
   for (const part of scorePartsOf(file)) {
-    const ns = partNames(part.label);
+    // (a MIDI score's cells player names each part's voices itself, decision 187; cells' own MIDI out names its tracks by them)
+    const ns = typeof score === 'string' ? partNames(part.label) : [...(score.voices.get(part.id) ?? [])];
     const i = given.get(part.id);
     const voice = i === undefined ? undefined : c.voices[c.of.indexOf(i)];
     const page = i === undefined ? undefined : c.pages.find((x) => x.name === p.voicings[i]!.to);
@@ -898,14 +906,17 @@ function runAlong(p: Performance): () => void {
   return along.run(crossingsOf(live));
 }
 
+/** A score's text of cells: its own (decision 154), or a MIDI score's cells player (decision 187). */
+export type ScoreText = string | CellsPlayer;
+
 /** Plays a score as performed, every voice together; settles once it has begun, or throws why not. */
 export async function perform(
   file: MidiFile,
   performed: Performance,
   said: { key: string; title: string; page?: string; /** Seconds into it, as played, where it starts (decision 143). */ from?: number },
   record = false,
-  /** The score's own text of cells, where it has one: played as it is, its parts on their instruments (decision 154). */
-  text?: string,
+  /** The score's text of cells, where it has one: played as it is, its parts on their instruments (decisions 154, 187). */
+  text?: ScoreText,
 ): Promise<void> {
   // its parts of other scores laid beside its own (decision 184): their text of cells no longer its own
   const others = await accompaniedOf(file, performed);
@@ -974,7 +985,7 @@ export async function perform(
       const rest = (q: Performance) => JSON.stringify({ ...q, voicings: [] });
       const keyOf = (v: Voicing | undefined) => (v ? JSON.stringify([v.part, v.to, v.transpose ?? 0]) : '');
       let laid = out.map((part, k) => ({ key: keyOf(p.voicings[outOf[k]!]), part }));
-      const revoice = async (score: string, next: Performance): Promise<boolean> => {
+      const revoice = async (score: ScoreText, next: Performance): Promise<boolean> => {
         const q = followed(file, next);
         if (rest(q) !== rest(p)) return false;
         const v = await voicesOf(file, q);
@@ -1169,7 +1180,7 @@ class Armed {
   key = $state<string | null>(null);
   #off: (() => void) | null = null;
 
-  arm(file: MidiFile, p: Performance, said: { key: string; title: string; page?: string }, failed: (why: string) => void, text?: string): void {
+  arm(file: MidiFile, p: Performance, said: { key: string; title: string; page?: string }, failed: (why: string) => void, text?: ScoreText): void {
     this.disarm();
     this.key = said.key;
     this.#off = clocks.onRun((what) => {

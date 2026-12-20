@@ -25,7 +25,8 @@
   import Icon from '../Icon.svelte';
   import OutputPicker from '../OutputPicker.svelte';
   import { clocks } from '../clock.svelte';
-  import type { Knob } from '../../core/cells/perform';
+  import { transportOf, type Knob } from '../../core/cells/perform';
+  import { withClick } from '../../core/cells/player';
   import { panelOfPage } from '../../web/cells/client';
   import { Keys } from '@yggi/cell-ui/widgets';
   import { groupHex } from '@yggi/cell-ui/dsp';
@@ -54,6 +55,7 @@
     updatePerformance,
     suggestionsFor,
     voiceFor,
+    type ScoreText,
   } from '../perform.svelte';
   import { knobLearn } from '../knob-learn.svelte';
   import Face from './Face.svelte';
@@ -105,8 +107,8 @@
     from?: number;
     /** Its length as played, in seconds: the time bar's. */
     duration?: number;
-    /** The score's own text of cells, where it has one: played as it is where its parts allow (decision 154). */
-    text?: string;
+    /** The score's text of cells: its own, or a MIDI score's cells player; played as it is where its parts allow (decisions 154, 187). */
+    text?: ScoreText;
     /** The part chosen (its id): highlighted, its voices and knobs open, its keys below, a note added into it. */
     selected?: string;
   } = $props();
@@ -407,7 +409,7 @@
       return;
     }
     try {
-      await perform(file, perf, { key, title, from, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record, text);
+      await perform(file, perf, { key, title, from, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record, played);
       recording = record && playsLive(key);
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
@@ -463,6 +465,16 @@
     // (where it can't move in place, played again as changed once the slider settles)
     if (!(await tempoLive(key, file, now))) tempoLater = setTimeout(() => void play(), 200);
   });
+  // a click on its beats (decision 187), off unless asked for: a line of cells' kit mixed into the text it plays from
+  let click = $state(false);
+  const played = $derived.by((): ScoreText | undefined => {
+    if (!text || !click) return text;
+    const m = file.meters[0];
+    const meter = m ? `${m.numerator}/${m.denominator}` : '4/4';
+    return typeof text === 'string' ? withClick(text, meter) : { ...text, text: withClick(text.text, meter) };
+  });
+  // the transport its score's text offers (decision 187): its tempo's and swing's free()s on its bar
+  const transport = $derived(text ? transportOf(typeof text === 'string' ? text : text.text) : null);
   function setTempo(v: number) {
     set({ ...perf, tempo: v });
     if (!playsLive(key)) return;
@@ -530,7 +542,7 @@
   function arm(on: boolean) {
     if (!on) return armed.disarm();
     problem = '';
-    armed.arm(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, (why) => (problem = why), text);
+    armed.arm(file, perf, { key, title, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, (why) => (problem = why), played);
   }
   $effect(() => {
     // re-armed as changed, so its Start plays it as it stands now
@@ -623,6 +635,8 @@
     bpm={bpm(file.tempos[0]!)}
     tempo={perf.tempo}
     swing={perf.swing}
+    tempoRange={transport?.tempo}
+    swingRange={transport?.swing}
     {duration}
     {from}
     onplay={() => play()}
@@ -653,6 +667,21 @@
           <Icon name="record" />
         </button>
       {/if}
+      {#if text}
+        <button
+          type="button"
+          class="icon"
+          aria-label="Click"
+          aria-pressed={click}
+          title={click ? 'A click on every beat, its downbeat louder: tap to stop it' : 'Add a click on every beat of its meter, its downbeat louder'}
+          onclick={() => {
+            click = !click;
+            if (playback.playing(key)) void play();
+          }}
+        >
+          <Icon name="clock" />
+        </button>
+      {/if}
     {/snippet}
     <div class="slide transpose">
       <span class="label">Transpose</span>
@@ -662,8 +691,8 @@
   </Transport>
   {#if text && fromItsText.by[key] !== undefined}
     <p class="how small" class:own={fromItsText.by[key] === ''} data-from-text={fromItsText.by[key] === '' ? 'yes' : 'no'}>
-      {#if fromItsText.by[key] === ''}<Icon name="cells" size="1em" /> Live from its own text of cells, each part on the instrument chosen below{:else}Live from its notes, as
-        {fromItsText.by[key]}; played as written, its parts of cells play its own text{/if}
+      {#if fromItsText.by[key] === ''}<Icon name="cells" size="1em" /> Live from {typeof text === 'string' ? 'its own text' : 'its player'} of cells, each part on the instrument chosen
+        below{:else}Live from its notes, as {fromItsText.by[key]}; played as written, its parts of cells play {typeof text === 'string' ? 'its own text' : 'its player'}{/if}
     </p>
   {/if}
   {#if leader}

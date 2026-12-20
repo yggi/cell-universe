@@ -231,3 +231,17 @@ export function tempoOf(text: string, options: CompileOptions = {}): { readonly 
   const c = all.find((x) => x.address === 'bar/step') ?? all.find((x) => x.unit === 'bpm');
   return c ? { free: c.index, lo: c.lo, hi: c.hi } : null;
 }
+
+/**
+ * A score's transport as its text offers it (decision 187: the transport is the score's face): its tempo's range in bpm
+ * and its swing's, each a played `free()` on its bar; null where it offers none.
+ */
+export function transportOf(
+  text: string,
+  options: CompileOptions = {},
+): { readonly tempo: { readonly lo: number; readonly hi: number } | null; readonly swing: { readonly lo: number; readonly hi: number } | null } {
+  const all = controlsOf(compileSource(text, undefined, options), text).filter((x) => x.played);
+  const t = all.find((x) => x.address === 'bar/step') ?? all.find((x) => x.unit === 'bpm');
+  const s = all.find((x) => x.address === 'bar/param:swing');
+  return { tempo: t ? { lo: t.lo, hi: t.hi } : null, swing: s ? { lo: s.lo, hi: s.hi } : null };
+}

@@ -28,7 +28,7 @@ A processor's settings lived on its page (`parameters`), so a page used twice pl
 
 ## Next
 
-- **Cells for every score** (the owner, 2026-12-19): a MIDI score played by a cells player that gives its tempo, its swing and its parts as `free()`s, the transport its face; an empty score an empty cells score with `&bar`, `&tempo` and `&meter`; a click track that fits its meter. This replaces the two keys of point 6 with the score's own face, a step of its own before decision 185's step 6.
+- **Cells for every score**: built as [decision 187](187-cells-for-every-score.md).
 - A stage's face on its lane (step 6): its values turned there and kept on the play, not its page.
 - When a stage's change lands (Now, Next, Once) for any stage, the transposition's modes generalised.
 - A submix per output (the owner's follow-up), with step 7's outputs.

@@ -15,6 +15,8 @@
     bpm,
     tempo,
     swing,
+    tempoRange,
+    swingRange,
     duration,
     from,
     onplay,
@@ -35,6 +37,10 @@
     bpm: number;
     tempo: number;
     swing: number;
+    /** The tempo its score's text offers, in BPM (decision 187: the transport is the score's face); else a half to twice. */
+    tempoRange?: { readonly lo: number; readonly hi: number } | null | undefined;
+    /** The swing its score's text offers; else straight to a triplet's and past (0.5 to 0.75). */
+    swingRange?: { readonly lo: number; readonly hi: number } | null | undefined;
     /** Its length as played, in seconds; 0 where it isn't known. */
     duration: number;
     /** Seconds into it where Play starts it. */
@@ -82,12 +88,18 @@
   </div>
   <label class="slide">
     <span class="label">Tempo</span>
-    <Slider min="0.5" max="2" step="0.01" value={tempo} oninput={ontempo} />
+    <Slider
+      min={tempoRange ? String(Math.ceil((tempoRange.lo / bpm) * 100) / 100) : '0.5'}
+      max={tempoRange ? String(Math.floor((tempoRange.hi / bpm) * 100) / 100) : '2'}
+      step="0.01"
+      value={tempo}
+      oninput={ontempo}
+    />
     <span class="num">{Math.round(bpm * tempo)} BPM</span>
   </label>
   <label class="slide">
     <span class="label">Swing</span>
-    <Slider min="0.5" max="0.75" step="0.01" value={swing} oninput={onswing} />
+    <Slider min={String(swingRange?.lo ?? 0.5)} max={String(swingRange?.hi ?? 0.75)} step="0.01" value={swing} oninput={onswing} />
     <span class="num">{Math.round(swing * 100)} %</span>
   </label>
   {@render children?.()}

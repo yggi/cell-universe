@@ -712,6 +712,31 @@ try {
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
+  step('a MIDI score played live from its cells player, its part on an instrument of cells, then with a click on its beats (decision 187)');
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/melody-a-minor`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    await perform
+      .getByRole('button', { name: 'Play', exact: true })
+      .waitFor({ timeout: 15000 })
+      .catch(() => fail.push('the melody has no Perform'));
+    const loop = perform.getByRole('button', { name: 'Loop' });
+    if ((await loop.getAttribute('aria-pressed')) === 'true') await loop.click();
+    for (const clicked of [false, true]) {
+      if (clicked) await perform.getByRole('button', { name: 'Click', exact: true }).click();
+      const before = await page.evaluate(() => window.__live);
+      if (!clicked) await perform.getByRole('button', { name: 'Play', exact: true }).click();
+      await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push(`the melody${clicked ? ' with a click' : ''} not played live`));
+      const how = page.locator('[data-from-text]').first();
+      if ((await how.getAttribute('data-from-text', { timeout: 5000 }).catch(() => null)) !== 'yes')
+        fail.push(`the melody${clicked ? ' with a click' : ''} plays from its notes: ${await how.innerText().catch(() => '')}`);
+      else if (!/its player of cells/.test(await how.innerText())) fail.push('the melody says it plays from a text of its own');
+      await page.waitForTimeout(1000);
+    }
+    await perform.getByRole('button', { name: 'Click', exact: true }).click();
+    await perform.getByRole('button', { name: 'Stop', exact: true }).click();
+  }
+
   step('the bassline’s part put through the arpeggio written in cells, played on the saw bass from its notes, and taken out again (decision 166)');
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/bassline-root-fifth`);
