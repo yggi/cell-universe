@@ -793,6 +793,32 @@ try {
     // (the play's piece on a shell, its main chain's echo on another)
     await shells('the play through its main chain', 2);
     await perform.getByRole('button', { name: 'Take Tape echo off the main chain' }).click();
+    // (an audio part: a recording laid on the play's start, through its own echo; decision 186's audio parts)
+    const add = perform.getByLabel('Add an audio part');
+    const recording = await add
+      .locator('option')
+      .nth(2)
+      .getAttribute('value')
+      .catch(() => null);
+    if (!recording) fail.push('no recording offered for an audio part');
+    else {
+      await add.selectOption(recording);
+      const lane = perform.locator('[data-audio-part="Audio 1"]');
+      await lane.waitFor({ timeout: 5000 }).catch(() => fail.push('the audio part has no lane'));
+      await lane.getByLabel('Audio 1: its sound through a processor').selectOption({ label: 'Tape echo' });
+      // (its echo's controls set here, kept on the play, moved as it plays; decision 186's values)
+      await lane.getByRole('button', { name: 'Tape echo’s controls on Audio 1’s sound' }).click();
+      const face = perform.locator('[data-stage-face="audio:Audio 1"]');
+      const knob = face.getByRole('slider').first();
+      await knob.waitFor({ timeout: 10000 }).catch(() => fail.push('the tape echo’s controls not opened on the audio part'));
+      if (await knob.count()) await turnTo(knob, 0.7);
+      const buffers = await page.evaluate(() => window.__buffers);
+      await shells('an audio part through the tape echo', 2);
+      if ((await page.evaluate(() => window.__buffers)) <= buffers) fail.push('the audio part’s recording not started');
+      await shot(page, '6g-audio-part');
+      await perform.getByRole('button', { name: 'Take Audio 1 off', exact: true }).click();
+      if (await perform.locator('[data-audio-part]').count()) fail.push('the audio part still there after it was taken off');
+    }
   }
 
   step('the bassline’s part put through the arpeggio written in cells, played on the saw bass from its notes, and taken out again (decision 166)');

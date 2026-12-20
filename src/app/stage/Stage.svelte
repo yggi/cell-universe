@@ -15,7 +15,13 @@
     scorePartsOf,
     stripOf,
     withStrip,
+    audioInWords,
+    audioPartName,
+    audioPartsOf,
+    withAudioParts,
+    type AudioPart,
     type ItemPage,
+    type StageValues,
     type MidiFile,
     type Performance,
     type ScorePart,
@@ -62,7 +68,7 @@
   import { knobLearn } from '../knob-learn.svelte';
   import Face from './Face.svelte';
   import Transport from './Transport.svelte';
-  import type { Face as FaceOf, FaceParam } from '../../core/perform/face';
+  import { freeFace, freeKeyOf, freeValue, type Face as FaceOf, type FaceParam } from '../../core/perform/face';
   import { controlName, latest, voicesTurned } from '../../core/perform/learn';
   import { setupReadiness } from '../../core/perform/readiness';
   import { setups } from '../setups.svelte';
@@ -74,7 +80,11 @@
   import TargetPicker from '../TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
   import { isAudioCellsProcessor, isEventProcessor } from '../auditions.svelte';
-  import { CHAIN_MOST } from '../audio-chain';
+  import { CHAIN_MOST, audioControls, chainTexts, moveStage } from '../audio-chain';
+  import type { Control } from '@yggi/cells/edit';
+  import { OWN_OUTPUT, playOutputs } from '../play-outputs';
+  import { measurable } from '../suggest.svelte';
+  import { lengthOf } from '../kinds';
   import { everyPage, pageNamed } from '../remotes.svelte';
   import { pageHref, route } from '../route.svelte';
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
@@ -236,13 +246,116 @@
       }),
     });
   /** Its main chain set anew: what it plays on this computer through it, after the parts' strips. */
-  const setMain = (main: readonly string[]) => set({ ...perf, mix: { strips: perf.mix?.strips ?? [], main: [...main] } });
+  const setMain = (main: readonly string[], values?: readonly (StageValues | undefined)[]) => {
+    const was = perf.mix?.main ?? [];
+    const keep = values ?? main.map((a) => perf.mix?.mainValues?.[was.indexOf(a)]);
+    set({ ...perf, mix: { strips: perf.mix?.strips ?? [], main: [...main], ...(keep.some((x) => x) ? { mainValues: [...keep] } : {}) } });
+  };
   /** The processors of audio a part or the main chain may go through: every one written in cells, by title. */
   const audioProcessors = $derived(
     everyPage()
       .filter((x): x is ItemPage => isAudioCellsProcessor(x as ItemPage))
       .sort((a, b) => a.title.localeCompare(b.title)),
   );
+
+  /** The audio interfaces it may be heard on, and the one it is (its first output; this computer's own the app's choice). */
+  const interfaces = $derived(playOutputs());
+  const ownOutput = $derived((perf.outputs ?? []).find((o) => o !== OWN_OUTPUT) ?? '');
+  const setOutput = (name: string) => {
+    const { outputs: _, ...rest } = perf;
+    set(name ? { ...rest, outputs: [name] } : rest);
+  };
+  /** Its audio parts (a recording, this computer's input), each a lane after its score's parts (decision 185 step 7). */
+  const audioParts = $derived(audioPartsOf(perf));
+  const setAudioParts = (next: readonly AudioPart[]) => set(withAudioParts(perf, next));
+  const changeAudioPart = (name: string, change: Partial<AudioPart>) =>
+    setAudioParts(
+      audioParts.map((a) => {
+        if (a.name !== name) return a;
+        // (its processors' values kept by place where a processor stays)
+        const values = change.values ?? (change.stages ? change.stages.map((x) => a.values?.[a.stages.indexOf(x)]) : a.values);
+        const { values: _, ...rest } = { ...a, ...change };
+        return values?.some((v) => v) ? { ...rest, values } : rest;
+      }),
+    );
+  /**
+   * A processor of audio's controls opened where it is used (decision 186's values): on a part's sound (`part:<id>`), an
+   * audio part's (`audio:<name>`) or the main chain (`main`), the `n`th of its processors; moved as it plays.
+   */
+  let opened = $state<{ readonly where: string; readonly n: number; readonly name: string } | null>(null);
+  let openedControls = $state.raw<Control[]>([]);
+  $effect(() => {
+    const o = opened;
+    openedControls = [];
+    if (!o) return;
+    void chainTexts([o.name]).then((t) => {
+      if (opened === o) openedControls = 'why' in t ? [] : audioControls(t.texts[0]!);
+    });
+  });
+  const openStage = (where: string, n: number, name: string) => (opened = opened?.where === where && opened.n === n ? null : { where, n, name });
+  /** A chain's processors and their values, where it is. */
+  const chainAt = (where: string): { readonly stages: readonly string[]; readonly values: readonly (StageValues | undefined)[] } => {
+    if (where === 'main') return { stages: perf.mix?.main ?? [], values: perf.mix?.mainValues ?? [] };
+    if (where.startsWith('audio:')) {
+      const a = audioParts.find((x) => `audio:${x.name}` === where);
+      return { stages: a?.stages ?? [], values: a?.values ?? [] };
+    }
+    const v = perf.voicings.find((x) => `part:${x.part}` === where);
+    return { stages: v?.audio ?? [], values: v?.audioValues ?? [] };
+  };
+  const openedFace = $derived.by((): FaceOf | null => {
+    if (!opened || !openedControls.length) return null;
+    const mine = chainAt(opened.where).values[opened.n];
+    return {
+      params: freeFace(openedControls, (c) => {
+        const v = mine?.[freeKeyOf(c, openedControls)];
+        return typeof v === 'number' ? v : typeof v === 'string' ? freeValue(c, v) : c.value;
+      }),
+    };
+  });
+  /** An opened processor's control moved: kept where it is used, and moved on its chain as it plays. */
+  function stageMoved(name: string, x: FaceParam['value']) {
+    const o = opened;
+    const c = openedControls.find((k) => String(k.index) === name);
+    if (!o || !c) return;
+    const { stages, values } = chainAt(o.where);
+    const key = freeKeyOf(c, openedControls);
+    const stored = c.choices?.length && typeof x === 'string' ? x : Number(x);
+    const next = stages.map((_, i) => (i === o.n ? { ...(values[i] ?? {}), [key]: stored } : values[i]));
+    if (o.where === 'main') setMain(stages, next);
+    else if (o.where.startsWith('audio:')) changeAudioPart(o.where.slice(6), { values: next });
+    else
+      set({
+        ...perf,
+        voicings: perf.voicings.map((v) => (`part:${v.part}` === o.where ? { ...v, audioValues: next } : v)),
+      });
+    // (its place on the chain as it plays: engines aren't on it)
+    const at = stages.slice(0, o.n).filter((a) => engineOfStage(a) === undefined).length;
+    void moveStage(o.where, at, c.index, freeValue(c, x));
+  }
+  /** An audio part taken off, its strip with it. */
+  const dropAudioPart = (name: string) => {
+    const next = withAudioParts(
+      perf,
+      audioParts.filter((a) => a.name !== name),
+    );
+    const strips = (next.mix?.strips ?? []).filter((x) => x.part !== name);
+    const { mix: _, ...rest } = next;
+    set(strips.length || next.mix?.main.length ? { ...rest, mix: { strips, main: next.mix?.main ?? [] } } : rest);
+  };
+  const audioStrip = (name: string) => perf.mix?.strips.find((x) => x.part === name);
+  /** The recordings an audio part may play: a loop's length or more, by title, at most this many listed. */
+  const RECORDINGS_LISTED = 200;
+  const RECORDING_SHORTEST = 1;
+  const recordings = $derived(
+    everyPage()
+      .filter((x): x is ItemPage => measurable(x) && (lengthOf(x) ?? 0) >= RECORDING_SHORTEST)
+      .sort((a, b) => a.title.localeCompare(b.title))
+      .slice(0, RECORDINGS_LISTED),
+  );
+  /** A new audio part: `input` this computer's first two inputs, else a recording by page. */
+  const addAudioPart = (what: string) =>
+    setAudioParts([...audioParts, { name: audioPartName(perf), audio: what === 'input' ? { input: [1, 2] } : { recording: what }, stages: [] }]);
 
   /** The processors a part's notes may go through (#272): every processor of events but a performance, by title. */
   const processors = $derived(
@@ -714,6 +827,14 @@
   });
 </script>
 
+{#snippet stageFace(where: string, label: string)}
+  {#if opened?.where === where && openedFace}
+    <div class="stage-face" role="group" aria-label="{titleOf(opened.name)} on {label}" data-stage-face={where}>
+      <Face face={openedFace} label={titleOf(opened.name)} onchange={stageMoved} />
+    </div>
+  {/if}
+{/snippet}
+
 <section class="performer" aria-label="Perform">
   {#if setupLine && setupLine.verdict !== 'clear'}
     <p class="row needs">
@@ -930,6 +1051,16 @@
                 <button
                   type="button"
                   class="ghost icon"
+                  aria-label="{titleOf(a)}’s controls on {p.label}’s sound"
+                  aria-pressed={opened?.where === `part:${p.id}` && opened.n === n}
+                  title="Its controls here: kept on this play, moved as it plays"
+                  onclick={() => openStage(`part:${p.id}`, n, a)}
+                >
+                  <Icon name="settings" />
+                </button>
+                <button
+                  type="button"
+                  class="ghost icon"
                   aria-label="Take {titleOf(a)} off {p.label}’s sound"
                   onclick={() =>
                     setAudio(
@@ -995,6 +1126,7 @@
             {/if}
           </span>
         </div>
+        {@render stageFace(`part:${p.id}`, `${p.label}’s sound`)}
         {#if isChosen && mine.length}
           {#if mixedHere(p)}
             <div class="strip" role="group" aria-label="{p.label}’s strip">
@@ -1081,6 +1213,121 @@
         {/if}
       </div>
     {/each}
+    {#each audioParts as a (a.name)}
+      {@const st = audioStrip(a.name)}
+      <div class="part audio-part" role="listitem" style:--part="var(--accent)" data-audio-part={a.name}>
+        <div class="line">
+          <span class="head">
+            <span class="who"><Icon name="wave" size="1em" /><span class="name">{a.name}</span></span>
+            <button type="button" class="ghost icon" aria-label="Take {a.name} off" title="Take {a.name} off the play" onclick={() => dropAudioPart(a.name)}>
+              <Icon name="close" />
+            </button>
+          </span>
+          <span class="col input">
+            {#if 'recording' in a.audio}
+              <select
+                class="ghost small"
+                aria-label="{a.name}: what it plays"
+                value={a.audio.recording}
+                onchange={(e) => changeAudioPart(a.name, { audio: e.currentTarget.value === 'input' ? { input: [1, 2] } : { recording: e.currentTarget.value } })}
+              >
+                {#if !recordings.some((x) => x.name === (a.audio as { recording: string }).recording)}<option value={a.audio.recording}>{titleOf(a.audio.recording)}</option>{/if}
+                {#each recordings as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+                <option value="input">This computer’s input</option>
+              </select>
+            {:else}<span class="chip" title="This computer’s audio input, heard live as it comes"><Icon name="plug" size="1em" />{audioInWords(a.audio, titleOf)}</span>{/if}
+          </span>
+          <span class="col events"><span class="none" title="An audio part has no notes">–</span></span>
+          <span class="col instrument"><span class="soft small">its sound</span></span>
+          <span class="col audio" role="group" aria-label="{a.name}’s processors of audio">
+            {#each a.stages as x, n (x)}
+              <span class="card audio-card" data-audio={x}>
+                <a href={pageNamed(x) ? pageHref(pageNamed(x)!) : undefined} title="Its sound goes through {titleOf(x)}{n ? `, after ${titleOf(a.stages[n - 1]!)}` : ''}">
+                  {titleOf(x)}
+                </a>
+                <button
+                  type="button"
+                  class="ghost icon"
+                  aria-label="{titleOf(x)}’s controls on {a.name}’s sound"
+                  aria-pressed={opened?.where === `audio:${a.name}` && opened.n === n}
+                  title="Its controls here: kept on this play, moved as it plays"
+                  onclick={() => openStage(`audio:${a.name}`, n, x)}
+                >
+                  <Icon name="settings" />
+                </button>
+                <button
+                  type="button"
+                  class="ghost icon"
+                  aria-label="Take {titleOf(x)} off {a.name}’s sound"
+                  onclick={() => changeAudioPart(a.name, { stages: a.stages.filter((y) => y !== x) })}
+                >
+                  <Icon name="close" />
+                </button>
+              </span>
+            {/each}
+            {#if audioProcessors.length && a.stages.length < CHAIN_MOST}
+              <select
+                class="ghost small add"
+                aria-label="{a.name}: its sound through a processor"
+                value=""
+                onchange={(e) => {
+                  const name = e.currentTarget.value;
+                  e.currentTarget.value = '';
+                  if (name) changeAudioPart(a.name, { stages: [...a.stages, name] });
+                }}
+              >
+                <option value="">+ audio</option>
+                {#each audioProcessors.filter((x) => !a.stages.includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+              </select>
+            {/if}
+          </span>
+          <span class="col mix">
+            <Slider min="0" max="1" step="0.01" value={st?.level ?? 1} aria-label="{a.name}: level" oninput={(x) => set(withStrip(perf, a.name, { level: x }))} />
+            <span class="ms">
+              <button
+                type="button"
+                class="ghost small"
+                aria-pressed={!!st?.mute}
+                aria-label="Mute {a.name}"
+                title="Mute: {a.name} not heard as it plays"
+                onclick={() => set(withStrip(perf, a.name, { mute: !st?.mute }))}
+              >
+                M
+              </button>
+              <button
+                type="button"
+                class="ghost small"
+                class:quiet={soloed && !st?.solo}
+                aria-pressed={!!st?.solo}
+                aria-label="Solo {a.name}"
+                title="Solo: only the soloed parts heard"
+                onclick={() => set(withStrip(perf, a.name, { solo: !st?.solo }))}
+              >
+                S
+              </button>
+            </span>
+          </span>
+        </div>
+        {@render stageFace(`audio:${a.name}`, `${a.name}’s sound`)}
+      </div>
+    {/each}
+    <div class="add-audio">
+      <!-- an audio part (decision 186): a recording laid on the play's start, or this computer's input, through its own chain -->
+      <select
+        class="ghost small add"
+        aria-label="Add an audio part"
+        value=""
+        onchange={(e) => {
+          const what = e.currentTarget.value;
+          e.currentTarget.value = '';
+          if (what) addAudioPart(what);
+        }}
+      >
+        <option value="">+ audio part</option>
+        <option value="input">This computer’s input</option>
+        {#each recordings as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+      </select>
+    </div>
   </div>
   <!-- the mix (decision 184): the parts' strips into the main chain, out where this computer plays -->
   <div class="master" role="group" aria-label="The mix">
@@ -1093,9 +1340,22 @@
         >
           <i style:height="{voicesOf(p).length && !strip(p)?.mute ? Math.round((strip(p)?.level ?? 1) * 100) : 0}%"></i>
         </span>{/each}
+      {#each audioParts as a (a.name)}<span class="mx" title="{a.name}: {audioStrip(a.name)?.mute ? 'muted' : `${Math.round((audioStrip(a.name)?.level ?? 1) * 100)} %`}">
+          <i style:height="{audioStrip(a.name)?.mute ? 0 : Math.round((audioStrip(a.name)?.level ?? 1) * 100)}%"></i>
+        </span>{/each}
       <span class="soft" aria-hidden="true">→</span>
-      {#each perf.mix?.main ?? [] as a (a)}<span class="card audio-card" data-main={a} title="What it plays on this computer goes through {titleOf(a)}">
+      {#each perf.mix?.main ?? [] as a, n (a)}<span class="card audio-card" data-main={a} title="What it plays on this computer goes through {titleOf(a)}">
           {titleOf(a)}
+          <button
+            type="button"
+            class="ghost icon"
+            aria-label="{titleOf(a)}’s controls on the main chain"
+            aria-pressed={opened?.where === 'main' && opened.n === n}
+            title="Its controls here: kept on this play, moved as it plays"
+            onclick={() => openStage('main', n, a)}
+          >
+            <Icon name="settings" />
+          </button>
           <button type="button" class="ghost icon" aria-label="Take {titleOf(a)} off the main chain" onclick={() => setMain((perf.mix?.main ?? []).filter((x) => x !== a))}>
             <Icon name="close" />
           </button>
@@ -1116,9 +1376,18 @@
         </select>
       {:else if !(perf.mix?.main ?? []).length}<span class="soft small">no main chain</span>{/if}
       <span class="soft" aria-hidden="true">→</span>
-      {#if rendered}<OutputPicker />{:else}<span class="soft small">its devices’ own outputs</span>{/if}
+      {#if rendered}
+        <!-- its own output (decision 186): an audio interface it is heard on while it plays, else the app's choice -->
+        {#if interfaces.length || ownOutput}<select class="ghost small" aria-label="Its output" value={ownOutput} onchange={(e) => setOutput(e.currentTarget.value)}>
+            <option value="">the app’s output</option>
+            {#each interfaces as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+            {#if ownOutput && !interfaces.some((x) => x.name === ownOutput)}<option value={ownOutput}>{titleOf(ownOutput)} (not plugged in)</option>{/if}
+          </select>{/if}
+        {#if !ownOutput}<OutputPicker />{/if}
+      {:else}<span class="soft small">its devices’ own outputs</span>{/if}
     </span>
   </div>
+  {@render stageFace('main', 'the main chain')}
   {#if keys && handsVoice && handsSpan}
     <div class="hands" aria-label="Keys">
       <p class="soft small keys-head" data-part={handsVoice.part.id}>
@@ -1565,5 +1834,8 @@
   }
   .presets input {
     min-width: 12rem;
+  }
+  .stage-face {
+    padding: 0.4rem 0.6rem;
   }
 </style>

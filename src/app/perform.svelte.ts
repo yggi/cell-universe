@@ -39,10 +39,13 @@ import {
   type Sweep,
   type Voicing,
   type YamlValue,
+  audioPartsOf,
 } from '../core';
 import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
 import { SWUNG, withSwing, type CellsPlayer } from '../core/cells/player';
-import { chainTexts, laneOf, playChain, type Lane } from './audio-chain';
+import { chainPlaying, chainTexts, laneOf, playChain, type Lane } from './audio-chain';
+import { startAudioParts, type AudioParts } from './audio-parts';
+import { heardOn } from './play-outputs';
 import { paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
 import { startAt } from '../core/perform/from';
@@ -942,7 +945,9 @@ export async function perform(
   }
   fromItsText.say(said.key, !text ? 'it has no text of cells' : own && 'why' in own ? own.why : '');
   const fromText = own && !('why' in own) ? own : null;
-  if (!used.length) throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
+  const audioParts = audioPartsOf(p);
+  if (!used.length && !audioParts.length)
+    throw new Error(p.voicings.length ? 'None of its voices is here: a device not plugged in, or an instrument gone.' : 'No part has a voice.');
   // a device's voice's patch and knobs set before it begins (decisions 117 and 119), asked first where that is the rule
   const refused = await sendDeviceKnobs(p, used, said.title);
   if (refused.length) notify(`Not sent: ${refused.join(', ')}’s patch and knobs. It plays on with the sound the device has.`, 'warn');
@@ -984,15 +989,26 @@ export async function perform(
     if (record && !written) throw new Error('Only a performance with a voice of cells records as it plays: render it instead.');
     recording = record ? await recordOutput({ context, node, format: 'float32', prefix: `take-${Date.now()}` }) : null;
     const recordedFrom = recording?.start ?? 0;
+    // its outputs (decision 186): heard on the first of them that is here while it plays
+    const back = await heardOn(p.outputs ?? [], (w) => notify(w, 'warn'));
+    if (back) handed.push(back);
     // its own main chain (decision 185 step 7): what it plays on this computer through it, then on as the rest is
     let into: AudioNode = node;
-    const mainNames = (p.mix?.main ?? []).filter((a) => engineOfStage(a) === undefined);
+    const mainAt = (p.mix?.main ?? []).flatMap((a, n) => (engineOfStage(a) === undefined ? [n] : []));
+    const mainNames = mainAt.map((n) => p.mix!.main[n]!);
     if (mainNames.length) {
       const texts = await chainTexts(mainNames);
       if ('why' in texts) notify(`Its main chain is passed by: ${texts.why}`, 'warn');
       else {
-        const played = await playChain(context, texts.texts, node);
-        handed.push(() => played.close());
+        const played = await playChain(
+          context,
+          texts.texts,
+          node,
+          undefined,
+          mainAt.map((n) => p.mix?.mainValues?.[n]),
+        );
+        const free = chainPlaying('main', played.move);
+        handed.push(() => (free(), played.close()));
         into = played.head;
       }
     }
@@ -1008,13 +1024,42 @@ export async function perform(
         continue;
       }
       try {
-        const lane = await laneOf({ text: r.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, from, voices: true, into, audio: audioStagesOf(p.voicings[vi]) });
+        const v = p.voicings[vi]!;
+        const lane = await laneOf({
+          text: r.text,
+          pages: cellsVoices.pages,
+          sounds: cellsVoices.sounds,
+          context,
+          from,
+          voices: true,
+          into,
+          audio: audioStagesOf(v),
+          values: (v.audio ?? []).flatMap((a, n) => (engineOfStage(a) === undefined ? [v.audioValues?.[n]] : [])),
+        });
         lanes.push(lane);
-        handed.push(() => lane.close());
+        const free = chainPlaying(`part:${v.part}`, lane.move);
+        handed.push(() => (free(), lane.close()));
       } catch (e) {
         notify(`${laneName(vi)} is not heard through its processors of audio: ${e instanceof Error ? e.message : String(e)}`, 'warn');
       }
       if (playback.preparing !== said.key) return; // stopped while it started
+    }
+    // its audio parts (a recording, this computer's input), each through its strip and its processors of audio, laid on its start
+    let sounding: AudioParts | null = null;
+    if (audioParts.length) {
+      const started = await startAudioParts({
+        context,
+        into,
+        parts: audioParts,
+        performance: p,
+        from,
+        loop: p.loop,
+        warn: (w) => notify(w, 'warn'),
+        stopped: () => playback.preparing !== said.key,
+      });
+      sounding = started;
+      handed.push(() => started.close());
+      if (playback.preparing !== said.key) return;
     }
     // (the MIDI side's parts laid anew as it plays, once it plays)
     let reroute: ((parts: readonly Part[]) => void) | null = null;
@@ -1022,6 +1067,7 @@ export async function perform(
       piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: into, from, voices: true, probe: probing() });
       if (playback.preparing !== said.key) return piece.close(); // stopped while it started
       for (const l of lanes) if (!l.align(piece.start)) notify('A part with processors of audio started too late to be laid on the rest: heard late.', 'warn');
+      sounding?.align(piece.start);
       // (its text's tempo moved as it starts, the transport laid at it: written as the score is, set on its bar's control)
       if (fromText && ownTempo) await piece.set(ownTempo.free, ownBpm);
       const lines = new Map(liveVoices.of.map((v, i) => [v, voiceLine(i)]));
@@ -1157,9 +1203,10 @@ export async function perform(
     reroute = (parts) => playing.reroute(parts);
     // its live parts (this computer's keys, a device's) through their chains while it plays (decision 184)
     // (its parts' chains and its main chain stop with it; with no piece of its own, its parts' chains laid on the latest of them)
-    if (!it && lanes.length) {
-      const last = Math.max(...lanes.map((l) => l.heard));
+    if (!it && (lanes.length || sounding)) {
+      const last = Math.max(context.currentTime + 0.1, ...lanes.map((l) => l.heard));
       lanes.forEach((l) => l.align(last));
+      sounding?.align(last);
     }
     const ends = handed.splice(0);
     void playing.ended.then(() => ends.forEach((f) => f()));
