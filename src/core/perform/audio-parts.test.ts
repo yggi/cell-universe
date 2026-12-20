@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { audioInWords, audioPartName, audioPartsOf, withAudioParts } from './audio-parts';
+import { audioInWords, audioPartName, audioPartsOf, silentScore, withAudioParts } from './audio-parts';
 import { performanceFrontmatter, performanceOf, plainPerformance } from './performance';
 
 describe('a play’s audio parts (decisions 185 step 7, 186)', () => {
@@ -17,5 +17,11 @@ describe('a play’s audio parts (decisions 185 step 7, 186)', () => {
   it('says what each plays', () => {
     expect(audioInWords({ recording: 'recordings/a' }, () => 'A loop')).toBe('A loop');
     expect(audioInWords({ input: [1, 2] }, String)).toBe('input 1+2');
+  });
+
+  it('keeps time with no score: bars of silence', () => {
+    const f = silentScore(4, 120);
+    expect(f.notes).toEqual([]);
+    expect(f.end / f.ppq / 2).toBe(8); // (16 beats at 120 BPM, 8 s)
   });
 });

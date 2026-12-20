@@ -36,6 +36,9 @@ export function chainPlaying(where: string, move: PlayedChain['move']): () => vo
   return () => void (playing.get(where) === move && playing.delete(where));
 }
 
+/** Whether a chain plays there now: its controls are moved on it rather than played again. */
+export const chainPlays = (where: string): boolean => playing.has(where);
+
 /** A control of a processor of audio on a chain of the play that plays moved, from now; false where none plays there. */
 export const moveStage = (where: string, stage: number, index: number, value: number): Promise<boolean> => playing.get(where)?.(stage, index, value) ?? Promise.resolve(false);
 
