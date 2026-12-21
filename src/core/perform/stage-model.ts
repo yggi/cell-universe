@@ -7,6 +7,7 @@
  */
 import { groupHex } from '@yggi/cell-ui/dsp';
 import { isHost } from '../format/library';
+import type { Route } from '../format/library';
 import type { PlayChain, PlayMix, PlayPart } from '../format/play';
 import type { ReadyLine } from './readiness';
 import type { GraphPart, GraphStage, GraphVoice, Ready, StageGraphIn } from './stage-graph';
@@ -36,21 +37,33 @@ export function stageOfPage(name: string, k: StageKnows): GraphStage {
   return { name, title: v.words, ...ready(v) };
 }
 
+/**
+ * Where a device's sound comes back, in words, from a setup's routes (decision 189, setups and stages step 4): the
+ * interface (or this computer) its audio goes into, the channels where the route names them; none, undefined.
+ */
+export function backOf(device: string, routes: readonly Route[], k: StageKnows): string | undefined {
+  const r = routes.find((x) => x.signal === 'audio' && x.from === device);
+  if (!r) return undefined;
+  const ch = r.channels?.in;
+  return `back on ${pageVerdict(r.to, k).words}${ch?.length ? ` in ${ch.join('–')}` : ''}`;
+}
+
 /** Whether an instrument is heard through this computer (cells or this computer), not a device's own. */
 const heardHere = (to: string, k: StageKnows) => isHost(to) || k.kind(to) !== 'device';
 
 /** A chain's instrument, or each of its layers', as voices, judged. */
-function voicesOfChain(c: PlayChain, k: StageKnows): GraphVoice[] {
-  if (c.layers) return c.layers.flatMap((l) => voicesOfChain(l, k));
+function voicesOfChain(c: PlayChain, k: StageKnows, routes: readonly Route[]): GraphVoice[] {
+  if (c.layers) return c.layers.flatMap((l) => voicesOfChain(l, k, routes));
   const i = c.instrument;
   if (!i) return [];
   const v = pageVerdict(i.to, k);
   const device = !isHost(i.to) && k.kind(i.to) === 'device';
+  const back = device ? backOf(i.to, routes, k) : undefined;
   return [
     {
       title: i.voice ? `${v.words} ${i.voice}` : v.words,
       heard: heardHere(i.to, k),
-      ...(device ? { device: i.to, deviceTitle: v.words } : isHost(i.to) ? {} : { page: i.to }),
+      ...(device ? { device: i.to, deviceTitle: v.words, ...(back ? { back } : {}) } : isHost(i.to) ? {} : { page: i.to }),
       ...ready(v),
     },
   ];
@@ -78,7 +91,7 @@ export function liveStageOf(
   parts: readonly PlayPart[],
   mix: PlayMix | undefined,
   k: StageKnows,
-  opts: { readonly first?: number; readonly mixed?: boolean; readonly output?: string } = {},
+  opts: { readonly first?: number; readonly mixed?: boolean; readonly output?: string; readonly routes?: readonly Route[] } = {},
 ): StageGraphIn {
   const out: GraphPart[] = [];
   for (const p of parts) {
@@ -95,13 +108,13 @@ export function liveStageOf(
         ? { kind: 'audio', ...audioFrom(p.audio, k) }
         : {
             kind: 'live',
-            title: from?.words ?? p.part ?? 'a part',
+            title: p.from && isHost(p.from) ? 'This computer’s keys' : (from?.words ?? p.part ?? 'a part'),
             ...(channel ? { sub: channel } : {}),
             ...(from ? ready(from) : {}),
             ...(p.from && !isHost(p.from) ? { page: p.from } : {}),
           },
       events: p.chain.events.map((e) => stageOfPage(e, k)),
-      voices: voicesOfChain(p.chain, k),
+      voices: voicesOfChain(p.chain, k, opts.routes ?? []),
       audio: p.chain.audio.map((a) => stageOfPage(a, k)),
       ...(s ? { strip: { level: s.level ?? 1, ...(s.mute ? { mute: true } : {}), ...(s.solo ? { solo: true } : {}) } } : {}),
     });

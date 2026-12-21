@@ -82,7 +82,7 @@
   import { controlName, latest, voicesTurned } from '../../core/perform/learn';
   import { setupReadiness } from '../../core/perform/readiness';
   import { setups } from '../setups.svelte';
-  import { hardwareRouteOf } from '../hardware-stage';
+  import { hardwareRouteOf, isDeviceStage } from '../hardware-stage';
   import { channelsSet } from '../drivers/channels';
   import { session } from '../session.svelte';
   import type { SetupControl, SetupPage, DevicePage, ProgramSelect } from '../../core';
@@ -106,7 +106,9 @@
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
   import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, eventsOfVoicing, withEvents } from '../../core/perform/rig';
-  import { pageVerdict } from '../../core/perform/stage-model';
+  import { backOf, pageVerdict } from '../../core/perform/stage-model';
+  import { busyOf, seamOf } from './graph/seams.svelte';
+  import { traffic } from '../traffic.svelte';
   import { stageGraphOf, type ChainPlace, type GraphNode, type GraphPart, type GraphVoice } from '../../core/perform/stage-graph';
   import { keepText, keptText } from '../kept';
   import { MediaQuery } from 'svelte/reactivity';
@@ -993,7 +995,18 @@
     const { verdict, says } = pageVerdict(name, knows);
     return verdict ? { verdict, ...(says ? { says } : {}) } : {};
   };
-  const stageOf = (name: string) => ({ name, title: titleOf(name), ...(name === subject ? { subject: true } : {}), ...judged(name) });
+  // where a device's sound comes back, from the loaded setup's routes (decision 189, setups and stages step 4)
+  const withBack = (device: string) => {
+    const back = backOf(device, setups.loadedPage()?.routes ?? [], knows);
+    return back ? { back } : {};
+  };
+  // a device as a stage of audio: where its send goes out and its return comes back, or why it can't (decision 185)
+  const hardwareSub = (name: string) => {
+    if (!isDeviceStage(name)) return {};
+    const r = hardwareRouteOf(name, setups.loadedPage()?.routes ?? []);
+    return 'why' in r ? { sub: 'no send and return', verdict: 'warn' as const, says: r.why } : { sub: `via ${titleOf(r.via)} · out ${r.out.join('–')} · back ${r.in.join('–')}` };
+  };
+  const stageOf = (name: string) => ({ name, title: titleOf(name), ...(name === subject ? { subject: true } : {}), ...judged(name), ...hardwareSub(name) });
   const voiceOf = (to: string, pin = false): GraphVoice => {
     const t = targetOf(to);
     if (!t) return { title: to, sub: 'not here', heard: false, verdict: 'warn', says: `${titleOf(to)} is not here` };
@@ -1001,7 +1014,7 @@
       title: t.label,
       sub: kindWords(t),
       heard: t.kind !== 'midi',
-      ...(t.kind === 'midi' && t.device ? { device: t.device, deviceTitle: t.group } : {}),
+      ...(t.kind === 'midi' && t.device ? { device: t.device, deviceTitle: t.group, ...withBack(t.device) } : {}),
       ...(engineOfStage(to) === undefined && pageNamed(to) ? { page: to } : {}),
       ...(pin ? { subject: true } : {}),
       ...(t.kind === 'midi' && t.device ? judged(t.device) : pageNamed(to) ? judged(to) : {}),
@@ -1057,8 +1070,14 @@
       mixed: audioLanes,
       main: (perf.mix?.main ?? []).map(stageOf),
       output: rendered ? (ownOutput ? titleOf(ownOutput) : 'the app’s output') : 'its devices’ own outputs',
+      ...(rendered && ownOutput ? { outputPage: ownOutput } : {}),
     });
   });
+  // the wires into a device lit while the app sees MIDI pass to it (decision 189, setups and stages step 4): traffic
+  // watched while the graph is drawn
+  $effect(() => (graphed ? traffic.watch() : undefined));
+  const graphDevices = $derived([...new Set((graph?.nodes ?? []).filter((n) => n.kind === 'device' && n.page).map((n) => n.page!))]);
+  const graphBusy = $derived(graphDevices.length ? busyOf(graphDevices) : new Set<string>());
   // what the graph lights as it plays: each part heard (on, not muted, soloed where any is) and its meter's share
   const heardNow = (strip: { mute?: boolean; solo?: boolean } | undefined) => !strip?.mute && (!soloed || !!strip?.solo);
   const sounding = $derived(
@@ -1480,6 +1499,8 @@
       onmove={graphMove}
       canMove={graphCanMove}
       face={graphFace}
+      {seamOf}
+      busy={graphBusy}
     />{/if}
   <!-- the stage's lanes (decision 185): a part each, its input, its processors of events, its instruments, its processors
        of audio and its strip, read left to right as its notes go; the part chosen open under its line -->
