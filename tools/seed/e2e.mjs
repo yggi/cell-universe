@@ -1277,7 +1277,27 @@ try {
       .locator('button[aria-pressed="true"]')
       .first()
       .waitFor({ timeout: 10000 })
-      .catch(() => fail.push('no key of the patch lit while the bassline plays on it'));
+      .catch(async () =>
+        // (what there was instead, for a run that misses it on the runner alone: the panel's lines, its groups, the
+        // transport's buttons and the notes sent since Play, cell-universe#266)
+        fail.push(
+          `no key of the patch lit while the bassline plays on it: ${JSON.stringify(
+            await play
+              .evaluate(
+                (el, n) => ({
+                  lines: [...el.querySelectorAll('.lines li')].map((l) => l.textContent.trim().slice(0, 80)),
+                  groups: [...el.querySelectorAll('[role=group]')].map((g) => g.getAttribute('aria-label')),
+                  transport: [...el.querySelectorAll('[aria-label=Transport] button')].map(
+                    (b) => `${b.textContent.trim()}${b.getAttribute('aria-pressed') ? `:${b.getAttribute('aria-pressed')}` : ''}`,
+                  ),
+                  sent: window.__sent.slice(n).slice(0, 8),
+                }),
+                before,
+              )
+              .catch((e) => e.message),
+          )}`,
+        ),
+      );
     const sent = await page.evaluate((n) => window.__sent.slice(n), before);
     const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90);
     if (!ons.length || !ons.every((b) => (b[0] & 0x0f) === 0)) fail.push(`the patch auto-played: expected notes on channel 1 alone, saw ${JSON.stringify(sent.slice(0, 6))}`);
