@@ -174,7 +174,7 @@
           <!-- svelte-ignore a11y_click_events_have_key_events: the field holds the focus and its keys choose -->
           <li id="{uid}-{i}" data-at={i} data-key={r.key} role="option" aria-selected={i === at} onpointermove={() => (at = i)} onclick={() => pick(r, r.places[0])}>
             <span class="l">{r.c.title}</span>{#if r.c.group}<span class="g">{r.c.group}</span>{/if}
-            {#if r.places[0]}<span class="to">→ {r.places[0].label}{r.places.length > 1 ? ` +${r.places.length - 1}` : ''}</span>{/if}
+            {#if r.places[0]?.label}<span class="to">→ {r.places[0].label}{r.places.length > 1 ? ` +${r.places.length - 1}` : ''}</span>{/if}
           </li>
         {/each}
         {#if g.more}<li class="none" role="presentation">{more(g.more)}</li>{/if}
@@ -195,13 +195,13 @@
               <label><input type="radio" name="{uid}-place" checked={k === placeAt} onchange={() => (placeAt = k)} />{p.label}</label>
             {/each}
           </div>
-        {:else}<p class="to">→ {place.label}</p>{/if}
+        {:else if place.label}<p class="to">→ {place.label}</p>{/if}
         {#if preview}{@render preview(row, place)}{/if}
         <p class="acts">
           {#if onhear}<button type="button" class="small" aria-pressed={hearing} onclick={() => onhear(hearing ? undefined : row, place)}>
               {hearing ? 'Stop' : 'Hear it'}
             </button>{/if}
-          <button type="button" class="small primary" onclick={() => pick(row, place)}>Put it in</button>
+          <button type="button" class="small primary" onclick={() => pick(row, place)}>{place.label ? 'Put it in' : 'Choose it'}</button>
         </p>
       {/if}
     </aside>

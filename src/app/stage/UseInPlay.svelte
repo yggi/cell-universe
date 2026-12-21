@@ -9,6 +9,8 @@
   import { everyPage, pageNamed } from '../remotes.svelte';
   import { session } from '../session.svelte';
   import Icon from '../Icon.svelte';
+  import { PickButton } from '../../ui/pick';
+  import { listPick, pageChoice } from '../pick.svelte';
 
   let { subject }: { subject: PlaySubject } = $props();
 
@@ -18,6 +20,14 @@
     everyPage()
       .filter((p) => isPerformancePage(p))
       .sort((a, b) => a.title.localeCompare(b.title))),
+  );
+  // the play, picked in the window (decision 191 step 4)
+  const playPick = $derived(
+    listPick(
+      'play',
+      'A play to use it in',
+      plays.map((p) => pageChoice(p)),
+    ),
   );
   let play = $state<LibraryPage>();
   let slots = $state.raw<readonly PlaySlot[]>([]);
@@ -57,10 +67,15 @@
 </script>
 
 <span class="use" role="group" aria-label="Use in play">
-  <select class="ghost" aria-label="Use in play" value={play?.name ?? ''} onchange={(e) => void choose(e.currentTarget.value)} disabled={!plays.length}>
-    <option value="">{plays.length ? 'Use in play…' : 'Use in play: no play yet'}</option>
-    {#each plays as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
-  </select>
+  <PickButton
+    chosen={playPick.titleOf(play?.name, plays.length ? 'Use in play…' : 'Use in play: no play yet')}
+    label="Use in play"
+    class="ghost"
+    disabled={!plays.length}
+    scope={playPick.scope}
+    search={playPick.search}
+    onpick={(r) => void choose(playPick.valueOf(r))}
+  />
   {#if play && slots.length}
     <select class="ghost" aria-label="Where in {play.title}" bind:value={slot}>
       {#each slots as s (s.id)}<option value={s.id}>{s.label}</option>{/each}

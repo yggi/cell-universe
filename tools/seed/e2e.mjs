@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
+import { offeredBy, pickIn, pickKey, pickWindow, rowsOf } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -52,34 +53,6 @@ const voiceOf = (perform, n) => perform.locator('.ons .chooser-trigger').nth(n);
 async function loopSet(scope, on) {
   const loop = scope.getByRole('button', { name: 'Loop' });
   if (((await loop.getAttribute('aria-pressed')) === 'true') !== on) await loop.click();
-}
-/** The pick window a "+" opens (decision 191): the dialog its button names. */
-const pickWindow = (button) =>
-  button
-    .page()
-    .getByRole('dialog')
-    .filter({ has: button.page().locator('input[role="combobox"]') });
-/** A title picked through a "+" (decision 191): the window opened, the title typed, its row put in where it goes first. */
-async function pickIn(button, title) {
-  await button.click();
-  const dialog = pickWindow(button);
-  await dialog.getByRole('combobox').fill(title);
-  await dialog
-    .locator('li[role="option"]')
-    .filter({ has: dialog.page().locator('.l').getByText(title, { exact: true }) })
-    .first()
-    .click();
-  await dialog.waitFor({ state: 'detached', timeout: 5000 });
-}
-/** What a "+" offers: its window's rows' titles, the window closed again. */
-async function offeredBy(button) {
-  await button.click();
-  const dialog = pickWindow(button);
-  await dialog.locator('li[role="option"]').first().waitFor({ timeout: 5000 });
-  const titles = await dialog.locator('li[role="option"] .l').allTextContents();
-  await dialog.getByRole('combobox').press('Escape');
-  await dialog.waitFor({ state: 'detached', timeout: 5000 });
-  return titles;
 }
 const turnTo = async (knob, x) => {
   await knob.focus();
@@ -294,9 +267,9 @@ try {
     await panel.waitFor({ timeout: 10000 }).catch(() => fail.push(`${name}: no panel to play it`));
     if (await page.locator('section.audition').count()) fail.push(`${name}: still an Audition below its text`);
     const auto = panel.getByRole('group', { name: 'Auto-play' });
-    const chosen = await auto.getByLabel('Auto-play over').evaluate((s) => s.selectedOptions[0]?.textContent ?? '');
+    const chosen = ((await auto.getByLabel('Auto-play over').textContent()) ?? '').trim();
     if (name === 'saw-bass' && chosen !== over) fail.push(`${name}: auto-plays over ${chosen} first, not ${over}`);
-    await auto.getByLabel('Auto-play over').selectOption({ label: over });
+    await pickIn(auto.getByLabel('Auto-play over'), over);
     const knobs = page.locator('section[aria-label="Knobs"]');
     if (name === 'saw-bass') {
       const names = await knobs.getByRole('slider').evaluateAll((all) => all.map((k) => k.getAttribute('aria-label')));
@@ -422,12 +395,13 @@ try {
     await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/saw-bass`);
     const over = page.getByLabel('Auto-play over');
     await over.waitFor({ timeout: 20000 }).catch(() => fail.push('saw bass has no Auto-play over'));
-    const options = await over.locator('option').evaluateAll((all) => all.map((o) => o.value));
-    const was = await over.inputValue();
-    const other = options.find((o) => o !== was);
-    if (!other) fail.push(`saw bass has one score to play over: ${options}`);
+    const was = ((await over.textContent()) ?? '').trim();
+    const rows = await rowsOf(over);
+    const row = rows.find((r) => r.title !== was);
+    const other = row?.key.replace(/^score:/, '');
+    if (!row || !other) fail.push(`saw bass has one score to play over: ${rows.map((r) => r.title).join(', ')}`);
     else {
-      await over.selectOption(other);
+      await pickKey(over, `score:${other}`);
       const changed = page.getByRole('group', { name: 'Changed here' });
       await changed.waitFor({ timeout: 10000 }).catch(() => fail.push('a score chosen to play over shows no change to keep'));
       await changed.getByRole('button', { name: 'Keep as its audition' }).click();
@@ -440,7 +414,8 @@ try {
       if (!md.includes(`audition:\n  over: "[[${other}]]"`)) fail.push(`saw bass's page keeps no audition over ${other}:\n${md}`);
       await page.reload();
       await over.waitFor({ timeout: 20000 }).catch(() => {});
-      if ((await over.inputValue().catch(() => '')) !== other) fail.push(`saw bass opens over ${await over.inputValue().catch(() => 'nothing')}, not ${other}`);
+      const now = ((await over.textContent().catch(() => '')) ?? '').trim();
+      if (now !== row.title) fail.push(`saw bass opens over ${now || 'nothing'}, not ${row.title}`);
       if (await page.getByRole('group', { name: 'Changed here' }).count()) fail.push('saw bass opens changed from the audition it keeps');
     }
   }
@@ -620,12 +595,12 @@ try {
     // edited on the graph (decision 189 steps 3 and 4): two processors of audio put on Channel 1's wire into the mix,
     // the first dragged past the second, one's face opened, both taken off by their ✕
     const one = ids[0];
-    await graph.locator(`select.plus[data-at="audio:${one}:0"]`).selectOption({ label: 'Tape echo' });
+    await pickIn(graph.locator(`.plus[data-at="audio:${one}:0"] button`), 'Tape echo');
     await graph
       .locator(`[data-node="audio-${one}-0"]`)
       .waitFor({ timeout: 5000 })
       .catch(() => fail.push('a processor put on a wire is not on the graph'));
-    await graph.locator(`select.plus[data-at="audio:${one}:0"]`).first().selectOption({ label: 'Compressor' });
+    await pickIn(graph.locator(`.plus[data-at="audio:${one}:0"] button`).first(), 'Compressor');
     const audioOrder = () =>
       graph.locator(`[data-kind="audio"][data-part="${one}"]`).evaluateAll((all) =>
         all
@@ -1232,7 +1207,7 @@ try {
   const track = play.getByRole('group', { name: 'Auto-play' });
   await track.waitFor({ timeout: 10000 });
   for (const name of ['Bassline', 'Arpeggiator']) {
-    await track.getByLabel('Auto-play over').selectOption({ label: name });
+    await pickIn(track.getByLabel('Auto-play over'), name);
     const before = await page.evaluate(() => window.__sent.length);
     await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForTimeout(700);
@@ -1246,7 +1221,7 @@ try {
     await play.getByRole('button', { name: 'Add drums' }).click();
     const backing = play.getByRole('group', { name: 'Accompaniment' });
     await backing.getByLabel('Accompaniment plays').waitFor({ timeout: 5000 });
-    await track.getByLabel('Auto-play over').selectOption({ label: 'Bassline' });
+    await pickIn(track.getByLabel('Auto-play over'), 'Bassline');
     const before = await page.evaluate(() => window.__sent.length);
     await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForTimeout(1500);
@@ -1294,7 +1269,7 @@ try {
       );
     const auto = play.getByRole('group', { name: 'Auto-play' });
     await auto.waitFor({ timeout: 10000 }).catch(() => fail.push('no auto-play on the patch once Synth 1 holds it'));
-    await auto.getByLabel('Auto-play over').selectOption({ label: 'Bassline' });
+    await pickIn(auto.getByLabel('Auto-play over'), 'Bassline');
     const before = await page.evaluate(() => window.__sent.length);
     await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Play', exact: true }).click();
     await play
@@ -1699,7 +1674,7 @@ try {
     const play = page.locator('section[aria-label="Play it"]');
     await play.waitFor({ timeout: 10000 });
     await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Synth 2', exact: true }).click();
-    await play.getByRole('group', { name: 'Auto-play' }).getByLabel('Auto-play over').selectOption({ label: 'Bassline' });
+    await pickIn(play.getByRole('group', { name: 'Auto-play' }).getByLabel('Auto-play over'), 'Bassline');
     await play.getByRole('button', { name: 'Add drums' }).click();
     await play.getByRole('group', { name: 'Accompaniment' }).getByLabel('Accompaniment plays').waitFor({ timeout: 5000 });
     // its patch picked and a macro turned on its Setup view, kept with it
@@ -1775,9 +1750,9 @@ try {
     await page.goto(`http://localhost:${port}/#/processors/processors/seed/arpeggiator`);
     const use = page.getByRole('group', { name: 'Use in play' });
     await use.waitFor({ timeout: 15000 }).catch(() => fail.push('the Arpeggiator’s page offers no Use in play'));
-    const plays = await use.getByLabel('Use in play').locator('option').allTextContents();
-    if (plays.length < 2) fail.push(`no play to use the Arpeggiator in: ${plays.join(', ')}`);
-    await use.getByLabel('Use in play').selectOption({ index: 1 });
+    const plays = await rowsOf(use.getByLabel('Use in play'));
+    if (plays.length < 1) fail.push('no play to use the Arpeggiator in');
+    else await pickKey(use.getByLabel('Use in play'), plays[0].key);
     const where = use.getByLabel(/^Where in /);
     await where.waitFor({ timeout: 10000 }).catch(() => fail.push('a play chosen offers no slot'));
     const slots = await where.locator('option').allTextContents();

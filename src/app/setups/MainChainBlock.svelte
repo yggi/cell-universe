@@ -9,6 +9,8 @@
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import { runSetup } from '../run-setup';
+  import { PickButton } from '../../ui/pick';
+  import { listPick, pageChoice } from '../pick.svelte';
 
   let { page }: { page: SetupPage } = $props();
 
@@ -19,6 +21,14 @@
       .filter((p) => isAudioCellsProcessor(p))
       .sort((a, b) => a.title.localeCompare(b.title));
   });
+  // a processor added, picked in the window (decision 191 step 4)
+  const processorPick = $derived(
+    listPick(
+      'main',
+      'The main chain',
+      processors.map((p) => pageChoice(p, 'audio')),
+    ),
+  );
   const titleOf = (n: string) => session.library?.pages.get(n)?.title ?? n;
   const loaded = $derived(setups.loaded === page.name);
   const runs = $derived(loaded && JSON.stringify(mainChain.running) === JSON.stringify(main) && main.length > 0);
@@ -37,18 +47,14 @@
     <span class="soft" aria-hidden="true">→</span>
   {/each}
   {#if main.length < MAIN_MOST && processors.length}
-    <select
+    <PickButton
+      chosen="+ processor"
+      label="Add a processor of audio to the main chain"
       class="ghost small"
-      aria-label="Add a processor of audio to the main chain"
-      onchange={(e) => {
-        const v = e.currentTarget.value;
-        e.currentTarget.value = '';
-        if (v) change([...main, v]);
-      }}
-    >
-      <option value="">+ processor</option>
-      {#each processors as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
-    </select>
+      scope={processorPick.scope}
+      search={processorPick.search}
+      onpick={(r) => change([...main, processorPick.valueOf(r)])}
+    />
   {/if}
   <span class="soft small">outputs</span>
 </div>

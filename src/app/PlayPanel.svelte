@@ -18,6 +18,8 @@
   import Icon from './Icon.svelte';
   import InstrumentPanel from './InstrumentPanel.svelte';
   import UseInPlay from './stage/UseInPlay.svelte';
+  import { PickButton } from '../ui/pick';
+  import { listPick, pageChoice } from './pick.svelte';
   import { isCellsInstrument } from './instrument.svelte';
   import { session } from './session.svelte';
   import { setups } from './setups.svelte';
@@ -33,6 +35,21 @@
   const drums = $derived(instrument.drums(page));
   const backing = $derived(instrument.accompaniment(page));
   const backingList = $derived(instrument.backingList(page));
+  // the scores it plays over and is accompanied by, picked in the window (decision 191 step 4)
+  const overPick = $derived(
+    listPick(
+      'over',
+      'A score it plays over',
+      list.map((a) => pageChoice(a, 'score')),
+    ),
+  );
+  const backingPick = $derived(
+    listPick(
+      'backing',
+      'A score that accompanies it',
+      backingList.map((a) => pageChoice(a, 'score')),
+    ),
+  );
   const backingVoices = $derived(instrument.backingVoices(page));
   const inSetup = $derived((void session.library, setups.loadedPage()));
   let keeping = $state(false);
@@ -210,9 +227,14 @@
       {#if firstLead === p.id}
         <span class="pick" role="group" aria-label="Auto-play">
           {#if list.length}
-            <select aria-label="Auto-play over" value={chosen?.name} onchange={(e) => instrument.pick(page, e.currentTarget.value)}>
-              {#each list as a (a.name)}<option value={a.name}>{a.title}</option>{/each}
-            </select>
+            <PickButton
+              chosen={overPick.titleOf(chosen?.name, 'Choose a score')}
+              label="Auto-play over"
+              class="ghost small"
+              scope={overPick.scope}
+              search={overPick.search}
+              onpick={(r) => instrument.pick(page, overPick.valueOf(r))}
+            />
           {:else}
             <span class="soft small">
               nothing to play: add the seed, or tag a score {#if drums}<code>drums</code>{:else}<code>audition</code>{/if}
@@ -235,9 +257,14 @@
       {#if backing && p.id === firstBacking}
         <span class="pick" role="group" aria-label="Accompaniment">
           {#if backingList.length}
-            <select aria-label="Accompaniment plays" value={backing.score?.name} onchange={(e) => instrument.backWith(page, e.currentTarget.value)}>
-              {#each backingList as a (a.name)}<option value={a.name}>{a.title}</option>{/each}
-            </select>
+            <PickButton
+              chosen={backingPick.titleOf(backing.score?.name, 'Choose a score')}
+              label="Accompaniment plays"
+              class="ghost small"
+              scope={backingPick.scope}
+              search={backingPick.search}
+              onpick={(r) => instrument.backWith(page, backingPick.valueOf(r))}
+            />
           {:else}
             <span class="soft small">
               nothing to accompany with: tag a score {#if drums}<code>audition</code>{:else}<code>drums</code>{/if}
@@ -403,7 +430,7 @@
     align-items: center;
     min-width: 0;
   }
-  .pick select {
+  .pick :global(.pick-button) {
     max-width: 100%;
   }
   .front-panel {

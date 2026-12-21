@@ -43,6 +43,8 @@
   import { now, session } from './session.svelte';
   import ScoreView from './ScoreView.svelte';
   import UseInPlay from './stage/UseInPlay.svelte';
+  import { PickButton } from '../ui/pick';
+  import { listPick, pageChoice } from './pick.svelte';
   import Icon from './Icon.svelte';
 
   let { page }: { page: ItemPage } = $props();
@@ -54,6 +56,14 @@
   const face = $derived(engine ? eventFace(engine, values) : undefined);
   const inCells = $derived(isCellsProcessor(page));
   const inputs = $derived(scores());
+  // what it runs over, picked in the window (decision 191 step 4)
+  const overPick = $derived(
+    listPick(
+      'over',
+      'A score it runs over',
+      inputs.map((x) => pageChoice(x, 'score')),
+    ),
+  );
   let chosen = $state<{ readonly for: string; readonly over: string } | undefined>();
   // what it runs over: chosen here, else what its page keeps as its audition (decision 190 step 4), else the first score
   const input = $derived((chosen?.for === page.name ? chosen.over : undefined) ?? auditionOf(page.meta)?.over ?? defaultInput()?.name);
@@ -231,18 +241,22 @@
         />
       {/if}
     {/if}
+    {#snippet overButton()}
+      <PickButton
+        chosen={overPick.titleOf(input, 'Choose a score')}
+        label="Over"
+        class="ghost small"
+        scope={overPick.scope}
+        search={overPick.search}
+        onpick={(r) => runOver(overPick.valueOf(r))}
+      />
+    {/snippet}
     {#snippet overIn(p: ScorePart)}
       <!-- what plays into it, chosen in its ministage's Input row (decision 190 step 3) -->
-      {#if p.id === firstPart}<select aria-label="Over" value={input ?? ''} onchange={(e) => runOver(e.currentTarget.value)}>
-          {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
-        </select>{:else}<span class="soft small">{p.notes} notes</span>{/if}
+      {#if p.id === firstPart}{@render overButton()}{:else}<span class="soft small">{p.notes} notes</span>{/if}
     {/snippet}
     <div class="controls">
-      {#if !(result && over && over.for === result.for)}<label>
-          Over <select value={input ?? ''} onchange={(e) => runOver(e.currentTarget.value)}>
-            {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
-          </select>
-        </label>{/if}
+      {#if !(result && over && over.for === result.for)}<span class="over-label">Over {@render overButton()}</span>{/if}
       <button type="button" disabled={!result || !!session.busy} onclick={save}><Icon name="plus" />Save as a score</button>
       <UseInPlay subject={{ kind: 'events', name: page.name }} />
     </div>
@@ -283,7 +297,7 @@
     gap: 0.5rem 1rem;
     align-items: center;
   }
-  label {
+  .over-label {
     display: flex;
     gap: 0.4rem;
     align-items: center;

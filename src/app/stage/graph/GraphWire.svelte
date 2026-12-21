@@ -6,6 +6,8 @@
   import type { GraphWire } from '../../../core';
   import type { Point } from '../../../ui/graph';
   import { Marks, wirePath } from '../../../ui/graph';
+  import { PickButton } from '../../../ui/pick';
+  import { listPick } from '../../pick.svelte';
 
   type Data = GraphWire & {
     lit?: boolean;
@@ -22,6 +24,14 @@
   const MARKS = 3;
   const drawn = $derived(wirePath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }, data?.points, 0.35));
   const path = $derived(drawn[0]);
+  // what may go on the wire, picked in the window (decision 191 step 4)
+  const offerPick = $derived(
+    listPick(
+      'wire',
+      data?.part ? 'This part, here' : 'The main chain, here',
+      (data?.offers ?? []).map((o) => ({ value: o.value, title: o.title, kind: data?.at?.chain === 'audio' || data?.at?.chain === 'main' ? 'audio' : 'events' })),
+    ),
+  );
 </script>
 
 {#if data}
@@ -46,21 +56,17 @@
   {#if data.offers?.length}
     <!-- a stage put on the wire, at its place in its chain: the table's "+ processor" where it goes -->
     <EdgeLabel x={drawn[1]} y={drawn[2]} class="wire-plus nodrag nopan">
-      <select
-        class="plus"
-        data-at="{data.at?.chain}:{data.at?.part ?? ''}:{data.at?.index}"
-        aria-label="Put a processor on {data.part ? 'this part' : 'the main chain'} here"
-        title="Put a processor here"
-        value=""
-        onchange={(e) => {
-          const name = e.currentTarget.value;
-          e.currentTarget.value = '';
-          if (name) data.oninsert?.(name);
-        }}
-      >
-        <option value="">+</option>
-        {#each data.offers as o (o.value)}<option value={o.value}>{o.title}</option>{/each}
-      </select>
+      <span class="plus" data-at="{data.at?.chain}:{data.at?.part ?? ''}:{data.at?.index}">
+        <PickButton
+          chosen="+"
+          label="Put a processor on {data.part ? 'this part' : 'the main chain'} here"
+          title="Put a processor here"
+          class="ghost small"
+          scope={offerPick.scope}
+          search={offerPick.search}
+          onpick={(r) => data.oninsert?.(offerPick.valueOf(r))}
+        />
+      </span>
     </EdgeLabel>
   {/if}
 {/if}
@@ -87,7 +93,7 @@
   :global(.wire-plus) {
     pointer-events: all;
   }
-  .plus {
+  .plus :global(.pick-button) {
     appearance: none;
     width: 18px;
     height: 18px;
@@ -99,12 +105,12 @@
     color: var(--soft);
     font: 600 12px/16px var(--sans);
     text-align: center;
-    text-align-last: center;
+    min-width: 0;
     cursor: pointer;
     opacity: 0.7;
   }
-  .plus:hover,
-  .plus:focus-visible {
+  .plus :global(.pick-button:hover),
+  .plus :global(.pick-button:focus-visible) {
     opacity: 1;
     color: var(--text);
     border-color: var(--text);
