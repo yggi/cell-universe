@@ -190,8 +190,8 @@ const cmp = (a: unknown, b: unknown): number => {
   return collate(String(a), String(b));
 };
 
-function test(c: Condition, page: LibraryPage, fields: Fields): boolean {
-  const v = fieldOf(page, c.field, fields);
+/** Whether a value answers one condition. */
+function testValue(c: Condition, v: unknown): boolean {
   let ok: boolean;
   if (!c.op) ok = !empty(v);
   else {
@@ -222,6 +222,12 @@ function test(c: Condition, page: LibraryPage, fields: Fields): boolean {
   }
   return c.not ? !ok : ok;
 }
+
+/** Whether what a field reads answers a query's `where` (any group, all of its conditions): for things that are not pages (core/find's candidates). */
+export const holdsWhere = (where: readonly (readonly Condition[])[], get: (field: string) => unknown): boolean =>
+  !where.length || where.some((g) => g.every((c) => testValue(c, get(c.field))));
+
+const test = (c: Condition, page: LibraryPage, fields: Fields): boolean => testValue(c, fieldOf(page, c.field, fields));
 
 /** Whether a page answers a query's `from`, kinds and `where`, its order and limit aside. */
 export const answers = (p: LibraryPage, q: Query, fields: Fields = {}): boolean =>
