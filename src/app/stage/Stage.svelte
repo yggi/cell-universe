@@ -35,7 +35,7 @@
     type Performance,
     type ScorePart,
   } from '../../core';
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { Fader as LevelFader, Knob as PanKnob, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
   import type { TransposeMode } from '../player';
   import Icon from '../Icon.svelte';
@@ -137,6 +137,7 @@
     audioLanes = true,
     subject,
     onsave,
+    score,
   }: {
     file: MidiFile;
     /** Who plays it, for the one playback. */
@@ -173,6 +174,8 @@
     audioLanes?: boolean;
     /** The page it stands on, where that is a stage of its own (a processor's): its card lit and kept, till it is saved as a play. */
     subject?: string;
+    /** The score's own row, its roll, at the top of the rack (decision 190 step 2: the score page holds the stage). */
+    score?: Snippet | undefined;
     /** Keeps it as a play, where the page it stands on can (an instrument's): offered once it is changed from its defaults. */
     onsave?: () => void;
   } = $props();
@@ -1388,6 +1391,7 @@
           </button>
         {/if}
       {/snippet}
+      {#if !narrow.current}{@render lensSwitch()}{/if}
     </Transport>{/if}
   {#if text && fromItsText.by[key] !== undefined}
     <p class="how small" class:own={fromItsText.by[key] === ''} data-from-text={fromItsText.by[key] === '' ? 'yes' : 'no'}>
@@ -1473,8 +1477,8 @@
       onmove={(x) => onpan(Math.round((clamp01(x) * 2 - 1) * 20) / 20)}
     />
   {/snippet}
-  {#if !narrow.current}
-    <div class="lens">
+  {#snippet lensSwitch()}
+    <span class="lens">
       <Segmented
         small
         label="The stage as"
@@ -1485,6 +1489,14 @@
         ]}
         onchange={setLens}
       />
+    </span>
+  {/snippet}
+  {#if !narrow.current && !hasTransport}<div class="lens">{@render lensSwitch()}</div>{/if}
+  {#if score}
+    <!-- the score at the top of the rack, its roll a row of its own above the parts (decision 190 step 2) -->
+    <div class="score-row" role="group" aria-label="The score">
+      <span class="row-label"><Icon name="score" size="1em" />Score</span>
+      <div class="score-cell">{@render score()}</div>
     </div>
   {/if}
   {#snippet graphFace(n: GraphNode)}
@@ -2190,7 +2202,7 @@
   {#if audioLanes}
     <!-- the mix (decision 184): the parts' strips into the main chain, out where this computer plays -->
     <div class="master" role="group" aria-label="The mix">
-      <span class="label">Mix</span>
+      <span class="row-label"><Icon name="gain" size="1em" />Master</span>
       <span class="mixrow">
         {#each parts as p, at (p.id)}<span
             class="mx"
@@ -2380,6 +2392,27 @@
   .lens {
     display: flex;
     justify-content: flex-end;
+    margin-left: auto;
+  }
+  .score-row {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    column-gap: 0.35rem;
+  }
+  .row-label {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.3rem;
+    padding: 0.4rem 0.2rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .score-cell {
+    display: grid;
+    gap: 0.4rem;
+    min-width: 0;
   }
   .how {
     display: flex;
@@ -2767,8 +2800,9 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
   }
-  .master .label {
-    font-weight: 600;
+  .master .row-label {
+    width: 6.5rem;
+    padding: 0;
   }
   .mixrow {
     display: inline-flex;

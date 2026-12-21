@@ -244,72 +244,75 @@
 {#if 'problem' in file}
   <p class="warn">{file.problem}</p>
 {:else}
-  {#if notes.length}
-    <Expand label="{title}, its notes" live>
-      {#snippet peek()}
-        <!-- a tap moves where it plays (decision 185): played from there at once where it plays; its badge opens it large -->
-        <div class="peek">
-          <Roll {notes} {duration} {playhead} keys={false} look={pictures.look} {colour} label="The score's notes" onpick={(p) => seek(p.time)} />
-        </div>
-      {/snippet}
-      {#snippet large()}
-        <div class="roll">
-          <Roll
-            {notes}
-            {duration}
-            {playhead}
-            bind:view
-            bind:pitches={rows}
-            onnote={(e) => (e.on ? press(e.note, e.velocity) : release(e.note))}
-            onpick={(p) =>
-              editing ? pickToEdit(p) : p.note ? (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250)) : seek(p.time)}
-            look={pictures.look}
-            {colour}
-            label="The score's notes"
-          />
-        </div>
-      {/snippet}
-      {#snippet head()}
-        {#if editable}{@render tools()}{/if}
-      {/snippet}
-    </Expand>
-  {/if}
-  <p class="soft">
-    {file.tracks.length} track{file.tracks.length === 1 ? '' : 's'}{file.tracks.some((t) => t.name)
-      ? ` (${file.tracks
-          .map((t) => t.name)
-          .filter(Boolean)
-          .join(', ')})`
-      : ''} · {'problem' in shown ? file.notes.length : shown.notes.length} notes{heard ? ' as it plays' : ''} ·
-    {bpm(file.tempos[0]!)} BPM{file.tempos.length > 1 ? `, ${file.tempos.length - 1} tempo change${file.tempos.length > 2 ? 's' : ''}` : ''}{file.meters[0]
-      ? ` · ${file.meters[0].numerator}/${file.meters[0].denominator}`
-      : ''}
-    {#if parts.length > 1}<button
-        type="button"
-        class="ghost small"
-        aria-pressed={byPart}
-        title={byPart ? 'Its notes coloured by part, as the parts below; click to colour them as the pictures say' : 'Colour its notes by part, as the parts below'}
-        onclick={() => (byPart = !byPart)}
-      >
-        {byPart ? 'by part' : 'as pictured'}
-      </button>{/if}
-    <a class="tune" href="#/settings/pictures" title="How pictures look" aria-label="The pictures' settings"><Icon name="settings" /></a>
-  </p>
-  {#if editable && changed && page}{@render tools()}{/if}
-  {#if drums && !('problem' in saved)}
-    {#key content}<StepGrid
-        {file}
-        {saved}
-        {page}
-        at={playhead === undefined ? undefined : Math.floor((playhead * tempo) / ((saved.tempos[0]?.micros ?? 500000) / 4e6) + 1e-6)}
-        edit={key}
-        of={content}
-      />{/key}
-  {/if}
-  {#if from > 0}<p class="soft from">
-      Plays from {clockOf(from)}
-      <button type="button" class="ghost small" title="Play it from the top again" onclick={() => seek(0)}>from the top</button>
-    </p>{/if}
+  <!-- the roll and what it says, the rack's first row: the score page holds the stage (decision 190 step 2) -->
+  {#snippet scoreRow()}
+    {#if notes.length}
+      <Expand label="{title}, its notes" live>
+        {#snippet peek()}
+          <!-- a tap moves where it plays (decision 185): played from there at once where it plays; its badge opens it large -->
+          <div class="peek">
+            <Roll {notes} {duration} {playhead} keys={false} look={pictures.look} {colour} label="The score's notes" onpick={(p) => seek(p.time)} />
+          </div>
+        {/snippet}
+        {#snippet large()}
+          <div class="roll">
+            <Roll
+              {notes}
+              {duration}
+              {playhead}
+              bind:view
+              bind:pitches={rows}
+              onnote={(e) => (e.on ? press(e.note, e.velocity) : release(e.note))}
+              onpick={(p) =>
+                editing ? pickToEdit(p) : p.note ? (press(p.note.pitch, Math.round((p.note.velocity ?? 0.8) * 127)), setTimeout(() => release(p.note!.pitch), 250)) : seek(p.time)}
+              look={pictures.look}
+              {colour}
+              label="The score's notes"
+            />
+          </div>
+        {/snippet}
+        {#snippet head()}
+          {#if editable}{@render tools()}{/if}
+        {/snippet}
+      </Expand>
+    {/if}
+    <p class="soft">
+      {file.tracks.length} track{file.tracks.length === 1 ? '' : 's'}{file.tracks.some((t) => t.name)
+        ? ` (${file.tracks
+            .map((t) => t.name)
+            .filter(Boolean)
+            .join(', ')})`
+        : ''} · {'problem' in shown ? file.notes.length : shown.notes.length} notes{heard ? ' as it plays' : ''} ·
+      {bpm(file.tempos[0]!)} BPM{file.tempos.length > 1 ? `, ${file.tempos.length - 1} tempo change${file.tempos.length > 2 ? 's' : ''}` : ''}{file.meters[0]
+        ? ` · ${file.meters[0].numerator}/${file.meters[0].denominator}`
+        : ''}
+      {#if parts.length > 1}<button
+          type="button"
+          class="ghost small"
+          aria-pressed={byPart}
+          title={byPart ? 'Its notes coloured by part, as the parts below; click to colour them as the pictures say' : 'Colour its notes by part, as the parts below'}
+          onclick={() => (byPart = !byPart)}
+        >
+          {byPart ? 'by part' : 'as pictured'}
+        </button>{/if}
+      <a class="tune" href="#/settings/pictures" title="How pictures look" aria-label="The pictures' settings"><Icon name="settings" /></a>
+    </p>
+    {#if editable && changed && page}{@render tools()}{/if}
+    {#if drums && !('problem' in saved)}
+      {#key content}<StepGrid
+          {file}
+          {saved}
+          {page}
+          at={playhead === undefined ? undefined : Math.floor((playhead * tempo) / ((saved.tempos[0]?.micros ?? 500000) / 4e6) + 1e-6)}
+          edit={key}
+          of={content}
+        />{/key}
+    {/if}
+    {#if from > 0}<p class="soft from">
+        Plays from {clockOf(from)}
+        <button type="button" class="ghost small" title="Play it from the top again" onclick={() => seek(0)}>from the top</button>
+      </p>{/if}
+  {/snippet}
   <Stage
     bind:this={performer}
     {file}
@@ -324,6 +327,7 @@
     text={changed ? undefined : (ownText ?? player)}
     bind:performance={perf}
     bind:selected
+    score={scoreRow}
   />
 {/if}
 
