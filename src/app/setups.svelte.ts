@@ -38,6 +38,9 @@ import {
   slug,
   withKey,
   innerGraph,
+  liveStageOf,
+  stageLines,
+  type StageKnows,
   partYaml,
   withLivePart,
   type PlayPart,
@@ -198,12 +201,25 @@ class Setups {
     const lib = session.library?.pages;
     const kindOf = (n: string) => lib?.get(n)?.kind;
     const { parts } = partsOfPatch(shape.patch ?? [], page?.parts ?? [], kindOf);
+    return innerGraph(parts, page?.mix, this.knows());
+  }
+
+  /**
+   * The computer's stage in a setup (decision 189, setups and stages step 3): its live parts, its mix and its main chain as
+   * the stage's graph draws them, each stage judged, and what its readiness says; the current setup's from the app's patch.
+   */
+  stage(page: SetupPage | undefined, shape: SetupShape = page ?? this.current()) {
+    const lib = session.library?.pages;
+    const { parts } = partsOfPatch(shape.patch ?? [], page?.parts ?? [], (n: string) => lib?.get(n)?.kind);
+    const input = liveStageOf(parts, page?.mix, this.knows());
+    return { input, lines: stageLines(input) };
+  }
+
+  /** What a stage is told of the world (decision 189): each page's title and kind in the library, and which devices are plugged in. */
+  knows(): StageKnows {
+    const lib = session.library?.pages;
     const p = this.plugged();
-    return innerGraph(parts, page?.mix, {
-      title: (n) => lib?.get(n)?.title,
-      kind: kindOf,
-      here: (n) => p.midi(n) || p.audioIn(n) || p.audioOut(n),
-    });
+    return { title: (n) => lib?.get(n)?.title, kind: (n) => lib?.get(n)?.kind, here: (n) => p.midi(n) || p.audioIn(n) || p.audioOut(n) };
   }
 
   /** How a setup stands against what is plugged in now: the current one, every device here, some, or none. */

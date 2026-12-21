@@ -17,6 +17,8 @@
   import { fresh } from '../attention/moments';
   import { journalWhen } from '../journal/journal.svelte';
   import DeviceGraph from '../setups/DeviceGraph.svelte';
+  import ComputerStage from '../setups/ComputerStage.svelte';
+  import { setups } from '../setups.svelte';
   import Icon from '../Icon.svelte';
   import SayRoles from './SayRoles.svelte';
   import { isHostDevice, isKept } from '../host-page';
@@ -160,6 +162,13 @@
     </section>
   {/snippet}
 </Split>
+
+<!-- the computer opens into what it plays, as the stage's graph draws a play (decision 189, setups and stages step 3), the
+     page's width its own -->
+{#if isHostDevice(page)}
+  {@const loaded = (void session.library, setups.loadedPage())}
+  <ComputerStage page={loaded} />
+{/if}
 
 <div class="line soft">
   <Facts facts={stats} />{#if isKept(page)}<SayRoles {page} />{/if}

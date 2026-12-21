@@ -42,6 +42,6 @@ describe('the computer’s inner graph (decision 184, #350 step 7)', () => {
     expect(g.rows[0]!.stages.map((s) => s.words)).toContain('2 layers');
     expect(g.rows[0]!.layers!.map((l) => l.stages.map((s) => s.words).join(' > '))).toEqual(['Saw bass', 'Circuit Tracks']);
     expect(rowVerdict(g.rows[0]!)).toBe('warn');
-    expect(g.lines.map((l) => l.says)).toEqual(['computer, layer 2: Circuit Tracks is not plugged in']);
+    expect(g.lines.map((l) => l.says)).toEqual(['computer: Circuit Tracks is not plugged in']);
   });
 });

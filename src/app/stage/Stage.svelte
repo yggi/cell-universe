@@ -106,6 +106,7 @@
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
   import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, eventsOfVoicing, withEvents } from '../../core/perform/rig';
+  import { pageVerdict } from '../../core/perform/stage-model';
   import { stageGraphOf, type ChainPlace, type GraphNode, type GraphPart, type GraphVoice } from '../../core/perform/stage-graph';
   import { keepText, keptText } from '../kept';
   import { MediaQuery } from 'svelte/reactivity';
@@ -984,10 +985,18 @@
   const setLens = (l: 'table' | 'graph') => ((lens = l), keepText('lens.stage', l));
   const narrow = new MediaQuery('max-width: 640px');
   const graphed = $derived(lens === 'graph' && !narrow.current);
-  const stageOf = (name: string) => ({ name, title: titleOf(name), ...(name === subject ? { subject: true } : {}) });
+  // what readiness says of each stage and voice, as the setup's computer judges it (decision 189): a page the library
+  // lacks, a device not plugged in; an engine's stage is always here
+  const knows = $derived(setups.knows());
+  const judged = (name: string) => {
+    if (engineOfStage(name) !== undefined) return {};
+    const { verdict, says } = pageVerdict(name, knows);
+    return verdict ? { verdict, ...(says ? { says } : {}) } : {};
+  };
+  const stageOf = (name: string) => ({ name, title: titleOf(name), ...(name === subject ? { subject: true } : {}), ...judged(name) });
   const voiceOf = (to: string, pin = false): GraphVoice => {
     const t = targetOf(to);
-    if (!t) return { title: to, sub: 'not here', heard: false };
+    if (!t) return { title: to, sub: 'not here', heard: false, verdict: 'warn', says: `${titleOf(to)} is not here` };
     return {
       title: t.label,
       sub: kindWords(t),
@@ -995,6 +1004,7 @@
       ...(t.kind === 'midi' && t.device ? { device: t.device, deviceTitle: t.group } : {}),
       ...(engineOfStage(to) === undefined && pageNamed(to) ? { page: to } : {}),
       ...(pin ? { subject: true } : {}),
+      ...(t.kind === 'midi' && t.device ? judged(t.device) : pageNamed(to) ? judged(to) : {}),
     };
   };
   const graph = $derived.by(() => {
@@ -1021,6 +1031,7 @@
         kind: 'live',
         title: x.from === COMPUTER ? 'This computer’s keys' : fromWords(x.from!),
         ...(x.channel !== undefined && !Array.isArray(x.channel) ? { sub: `played live · ch ${x.channel}` } : {}),
+        ...(x.from && x.from !== COMPUTER ? judged(x.from) : {}),
       },
       events: (x.chain?.events ?? []).map(stageOf),
       voices: liveTargetOf(x) ? [voiceOf(liveTargetOf(x)!)] : [],
@@ -1032,7 +1043,7 @@
       colour: groupHex(parts.length + liveParts.length + at),
       from:
         'recording' in a.audio
-          ? { kind: 'audio', title: titleOf(a.audio.recording), sub: 'a recording', page: a.audio.recording }
+          ? { kind: 'audio', title: titleOf(a.audio.recording), sub: 'a recording', page: a.audio.recording, ...judged(a.audio.recording) }
           : { kind: 'audio', title: audioInWords(a.audio, titleOf), sub: 'this computer’s input' },
       events: [],
       voices: [],

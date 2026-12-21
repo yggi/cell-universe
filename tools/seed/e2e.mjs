@@ -1446,13 +1446,23 @@ try {
     await into.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain into cells runs'));
     const words = (await into.textContent().catch(() => '')) ?? '';
     if (!/Circuit Tracks → Arpeggiator → Saw bass/.test(words)) fail.push(`the chain reads ${JSON.stringify(words)}`);
-    // the computer's inner graph (decision 184, #350 step 7): the chain a row, source to strip, each stage clear
-    const row = page.getByRole('list', { name: 'This computer’s chains' }).getByRole('listitem', { name: 'Circuit Tracks' });
-    const stages = await row
-      .locator('.stage')
-      .evaluateAll((all) => all.map((x) => `${x.querySelector('.words')?.textContent?.trim()}:${x.getAttribute('data-verdict')}`))
+    // the computer's stage (decision 189, setups and stages step 3): the chain drawn as the stage's graph, source to
+    // strip, each stage clear
+    const computer = page.locator('[data-computer-stage] [data-stage-graph]');
+    await computer
+      .locator('[data-node]')
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('the computer’s stage draws no graph'));
+    const stages = await computer
+      .locator('[data-node]')
+      .evaluateAll((all) =>
+        all.map(
+          (x) => `${x.getAttribute('data-kind')} ${x.querySelector('.title')?.textContent?.trim()}${x.getAttribute('data-verdict') ? ` ${x.getAttribute('data-verdict')}` : ''}`,
+        ),
+      )
       .catch(() => []);
-    if (stages.join('|') !== 'Circuit Tracks:clear|Arpeggiator:clear|Saw bass:clear|as played:clear') fail.push(`the computer's chain row: ${JSON.stringify(stages)}`);
+    if (stages.join('|') !== 'source Circuit Tracks|events Arpeggiator|instrument Saw bass|mix Mix') fail.push(`the computer's stage: ${JSON.stringify(stages)}`);
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 60, 100]));
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 64, 100]));
     const waited = await page
@@ -1473,10 +1483,9 @@ try {
     // the computer's device page opens into the same row
     await page.goto(`http://localhost:${port}/#/devices/computer`);
     await page
-      .getByRole('list', { name: 'This computer’s chains' })
-      .getByRole('listitem', { name: 'Circuit Tracks' })
+      .locator('[data-computer-stage] [data-node="events-live:Circuit Tracks-0"]')
       .waitFor({ timeout: 10000 })
-      .catch(() => fail.push('the computer’s page does not open into its chains'));
+      .catch(() => fail.push('the computer’s page does not open into its stage'));
     await shot(page, '9b-computer-chains');
   }
 
