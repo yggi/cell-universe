@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CLEAR, LANE, labelAt, roundedPath, routeWires, type Box, type Point } from './index';
+import { CLEAR, LANE, labelAt, roundedPath, routeWires, type Box, type Point } from './route';
+import * as layout from '../../core/setups/layout';
 
 // two columns of devices and the computer: a at the top left, b under it, c in the middle, the computer at the right
 const boxes: Box[] = [
@@ -74,5 +75,11 @@ describe("a setup's wires routed (cell-universe#282)", () => {
         false,
       ),
     ).toEqual({ x: 50, y: 50 });
+  });
+});
+
+describe('the kit’s lanes and a setup’s layout', () => {
+  it('keep the same widths, so a setup’s gaps fit its wires’ lanes', () => {
+    expect([LANE, CLEAR]).toEqual([layout.LANE, layout.CLEAR]);
   });
 });

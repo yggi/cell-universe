@@ -12,7 +12,7 @@ import type { Node, Wire } from './setup';
 
 /** The room between nodes in a column, in the graph's units (pixels at zoom 1). */
 export const GAP = 40;
-/** Between columns: a wire's lane's width, the clearance its lanes keep from a node, and the room a USB cable's label takes beside its device. */
+/** Between columns: a wire's lane's width, the clearance its lanes keep from a node (the graph kit's router's, src/ui/graph/route.ts), and the room a USB cable's label takes beside its device. */
 export const LANE = 8;
 export const CLEAR = 14;
 export const LABEL_ROOM = 120;

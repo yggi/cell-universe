@@ -8,7 +8,12 @@ import { UI_TOKENS } from '@yggi/cell-ui/ui';
 
 const ROOT = join(import.meta.dirname, '..');
 const UI = join(ROOT, 'src/ui');
-const files = readdirSync(UI).filter((f) => /\.(ts|svelte|css)$/.test(f) && !f.endsWith('.test.ts'));
+// (and the graph kit, decision 189, kept to be lifted into cell-ui: Svelte Flow its one more import)
+const files = ['', 'graph/'].flatMap((d) =>
+  readdirSync(join(UI, d))
+    .filter((f) => /\.(ts|svelte|css)$/.test(f) && !f.endsWith('.test.ts'))
+    .map((f) => d + f),
+);
 const read = (f: string) => readFileSync(join(UI, f), 'utf8');
 // the meters' silent zone, read by cell-ui's LiveFlow and the rails, named by cell-ui#46 after v0.10.0
 const TOKENS: readonly string[] = [...new Set([...UI_TOKENS, '--cell-ui-cool'])];
@@ -18,7 +23,14 @@ describe('the rails beside cell-ui’s ui layer (decision 061)', () => {
     for (const f of files) {
       const from = [...read(f).matchAll(/(?:^|\n)\s*import\s[^'"]*?['"]([^'"]+)['"]/g)].map((m) => m[1]!);
       for (const m of from)
-        expect(m === 'svelte' || m.startsWith('svelte/') || m.startsWith('@yggi/cell-ui/') || (m.startsWith('./') && !m.includes('/', 2)), `${f} imports ${m}`).toBe(true);
+        expect(
+          m === 'svelte' ||
+            m.startsWith('svelte/') ||
+            m.startsWith('@yggi/cell-ui/') ||
+            (m.startsWith('./') && !m.includes('/', 2)) ||
+            (f.startsWith('graph/') && m === '@xyflow/svelte'),
+          `${f} imports ${m}`,
+        ).toBe(true);
     }
   });
 

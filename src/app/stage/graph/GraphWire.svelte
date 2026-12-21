@@ -1,11 +1,11 @@
 <script lang="ts">
   // A wire of the stage's graph (decision 189): a part's notes (thin) or its sound (thick), in the part's colour; what is
   // no one part's (the mix's out, the main chain) in the soft ink. Lit while its part is heard, what it carries moving
-  // along it; pointed at, its part followed. Its path in right angles, routed as the setup's are (`stageRoutes`).
+  // along it; pointed at, its part followed. Its path in right angles, routed as the setup's are (the kit's `routeWires`).
   import { BaseEdge, EdgeLabel, type Edge, type EdgeProps } from '@xyflow/svelte';
-  import type { GraphWire, Point } from '../../../core';
-  import { wirePath } from '../../graph/path';
-  import Marks from '../../graph/Marks.svelte';
+  import type { GraphWire } from '../../../core';
+  import type { Point } from '../../../ui/graph';
+  import { Marks, wirePath } from '../../../ui/graph';
 
   type Data = GraphWire & {
     lit?: boolean;
