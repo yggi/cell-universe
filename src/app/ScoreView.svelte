@@ -5,9 +5,9 @@
   // plays (decision 185); large in a sheet from its badge, where its keys play, it zooms and its notes are edited (decision 079).
   import { Roll } from '@yggi/cell-ui/widgets';
   import { Expand } from '@yggi/cell-ui/ui';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, type Snippet } from 'svelte';
   import type { RollPick } from '@yggi/cell-ui/widgets';
-  import { bpm, isDrumScore, stepAt, readMidi, scorePartsOf, withNote, withNotes, withoutNote, type ItemPage, type NoteToWrite, type Performance } from '../core';
+  import { bpm, isDrumScore, stepAt, readMidi, scorePartsOf, withNote, withNotes, withoutNote, type ItemPage, type NoteToWrite, type Performance, type ScorePart } from '../core';
   import { saveScore, savedInPlace } from './score-save';
   import { hold, timed } from './player';
   import { pictures } from './pictures.svelte';
@@ -33,6 +33,8 @@
     heard,
     seed,
     subject,
+    mini = false,
+    input,
   }: {
     bytes: Uint8Array;
     title?: string;
@@ -45,6 +47,10 @@
     seed?: Performance;
     /** The stage the page it stands on is (an event processor's): its card lit and kept on the stage. */
     subject?: string;
+    /** Its stage a ministage (decision 190 step 3): a processor's page auditioning it. */
+    mini?: boolean;
+    /** What its parts' input cells hold, where the page chooses it (the score run through a processor). */
+    input?: Snippet<[ScorePart]> | undefined;
   } = $props();
 
   // a drum score's steps changed here (decision 118): what is heard and drawn till they are saved or reverted
@@ -328,6 +334,8 @@
     bind:performance={perf}
     bind:selected
     score={scoreRow}
+    {mini}
+    {input}
   />
 {/if}
 

@@ -138,6 +138,9 @@
     subject,
     onsave,
     score,
+    mini = false,
+    input,
+    onpin,
   }: {
     file: MidiFile;
     /** Who plays it, for the one playback. */
@@ -176,6 +179,15 @@
     subject?: string;
     /** The score's own row, its roll, at the top of the rack (decision 190 step 2: the score page holds the stage). */
     score?: Snippet | undefined;
+    /**
+     * A ministage (decision 190 step 3): an instrument's or a processor's page auditioning its subject, only the rows that
+     * apply or hold something, no graph, no parts or chains added beside it, its output alone below.
+     */
+    mini?: boolean;
+    /** What a part's input cell holds where the page chooses it (a ministage's score or keys), in place of its notes' chip. */
+    input?: Snippet<[ScorePart]> | undefined;
+    /** A pinned voice chosen in its row where the page pins it (a ministage's accompaniment), by part id. */
+    onpin?: ((part: string, to: string) => void) | undefined;
     /** Keeps it as a play, where the page it stands on can (an instrument's): offered once it is changed from its defaults. */
     onsave?: () => void;
   } = $props();
@@ -818,6 +830,24 @@
     liveTurn = JSON.stringify(perf);
   }
 
+  /**
+   * A processor's ministage (decision 190 step 3): its subject's controls opened as it starts, drawn on the front panel and
+   * not again on its card; the parts it runs on, whose level the panel turns.
+   */
+  const subjectParts = $derived(mini && subject ? parts.filter((p) => eventsOfPart(perf, p.id).includes(subject)) : []);
+  $effect(() => {
+    if (!mini || !subject || opened) return;
+    const p = subjectParts[0];
+    const n = p ? eventsOfPart(perf, p.id).indexOf(subject) : -1;
+    if (p && n >= 0 && engineOfStage(subject) === undefined) untrack(() => openStage(`events:${p.id}`, n, subject));
+  });
+  /** Its level on these parts, 0 to 1 (the first's): what a ministage's front panel turns. */
+  export const levelOf = (ids: readonly string[]): number => stripOf(perf, ids[0] ?? '')?.level ?? 1;
+  /** These parts' level set from the page (a ministage's front panel), heard as it plays as a strip's fader is. */
+  export function setLevel(ids: readonly string[], level: number) {
+    set(ids.reduce((p, id) => withStrip(p, id, { level }), perf));
+  }
+
   /** Played from where Play starts it, or stopped where it plays: what an instrument's Hear does. */
   export function hear(): Promise<void> {
     if (playing || busy) return Promise.resolve(playback.stop());
@@ -997,7 +1027,7 @@
     tabbed = id;
     if (parts.some((p) => p.id === id)) selected = id;
   }
-  const graphed = $derived(lens === 'graph' && !narrow.current);
+  const graphed = $derived(lens === 'graph' && !narrow.current && !mini);
   // what readiness says of each stage and voice, as the setup's computer judges it (decision 189): a page the library
   // lacks, a device not plugged in; an engine's stage is always here
   const knows = $derived(setups.knows());
@@ -1391,9 +1421,9 @@
           </button>
         {/if}
       {/snippet}
-      {#if !narrow.current}{@render lensSwitch()}{/if}
+      {#if !narrow.current && !mini}{@render lensSwitch()}{/if}
     </Transport>{/if}
-  {#if text && fromItsText.by[key] !== undefined}
+  {#if text && fromItsText.by[key] !== undefined && !mini}
     <p class="how small" class:own={fromItsText.by[key] === ''} data-from-text={fromItsText.by[key] === '' ? 'yes' : 'no'}>
       {#if fromItsText.by[key] === ''}<Icon name="cells" size="1em" /> Live from {typeof text === 'string' ? 'its own text' : 'its player'} of cells, each part on the instrument chosen
         below{:else}Live from its notes, as {fromItsText.by[key]}; played as written, its parts of cells play {typeof text === 'string' ? 'its own text' : 'its player'}{/if}
@@ -1491,7 +1521,7 @@
       />
     </span>
   {/snippet}
-  {#if !narrow.current && !hasTransport}<div class="lens">{@render lensSwitch()}</div>{/if}
+  {#if !narrow.current && !hasTransport && !mini}<div class="lens">{@render lensSwitch()}</div>{/if}
   {#if score}
     <!-- the score at the top of the rack, its roll a row of its own above the parts (decision 190 step 2) -->
     <div class="score-row" role="group" aria-label="The score">
@@ -1543,6 +1573,9 @@
     hidden={graphed}
     class="parts"
     class:tabbed={narrow.current}
+    class:mini
+    class:single={columnKeys.length === 1}
+    class:one-voice={mini && parts.every((p) => voicesOf(p).every(({ v }) => v.to === own))}
     class:shut-events={eventsShut}
     class:shut-audio={audioShut}
     class:row-shut-input={rowsShut.has('input')}
@@ -1654,15 +1687,18 @@
               {#if parts.length > 1}<span class="swatch" title="Its notes’ colour on the roll"></span>{/if}
               <span class="name">{p.label}</span>
             </button>
-            {@render addTo(p, mine, events, audio)}
+            {#if !mini}{@render addTo(p, mine, events, audio)}{/if}
           </span>
           <span class="col input">
-            <span class="chip" title="Its notes in the score: {p.notes}, {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]} to ${p.range[1]}`}{p.drums ? ', drums' : ''}">
-              <Icon name="score" size="1em" /><span class="num">{p.notes}</span>
-            </span>
-            {#if isChosen && handsVoice?.part.id === p.id}<span class="chip keys" title="This computer’s keys, below, play this part while it is chosen; not kept">
-                <Icon name="keyboard" size="1em" /><span class="sr">keys</span>
-              </span>{/if}
+            {#if input}{@render input(p)}{:else}<span
+                class="chip"
+                title="Its notes in the score: {p.notes}, {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]} to ${p.range[1]}`}{p.drums ? ', drums' : ''}"
+              >
+                <Icon name="score" size="1em" /><span class="num">{p.notes}</span>
+              </span>
+              {#if isChosen && handsVoice?.part.id === p.id}<span class="chip keys" title="This computer’s keys, below, play this part while it is chosen; not kept">
+                  <Icon name="keyboard" size="1em" /><span class="sr">keys</span>
+                </span>{/if}{/if}
           </span>
           <span class="col events" role="group" aria-label="{p.label}’s processors of events">
             {#if !p.drums && mine.length && (laneTransposed[p.id] || mine.some(({ v }) => v.transpose))}
@@ -1743,14 +1779,14 @@
             {#each mine as { v, i } (i)}
               {@const summary = cardSummary(voiceFace(v))}
               <div class="card voice-card" class:subject={pinned[p.id] === v.to} data-voice={v.to}>
-                {#if pinned[p.id] === v.to}
+                {#if pinned[p.id] === v.to && (!onpin || v.to === own)}
                   <span class="locked" data-pinned={v.to} title="{p.label} plays {targetOf(v.to)?.label ?? v.to}: this page’s instrument, chosen on the page">
                     <Icon name="instrument" size="1em" />{targetOf(v.to)?.label ?? v.to}
                   </span>
                 {:else}<TargetPicker
                     {targets}
                     chosen={targetOf(v.to)}
-                    onchoose={(t) => (pick(t), changeVoice(i, { to: t.id }))}
+                    onchoose={(t) => (onpin && pinned[p.id] === v.to ? onpin(p.id, t.id) : (pick(t), changeVoice(i, { to: t.id })))}
                     label="{p.label}{mine.length > 1 ? ` voice ${mine.findIndex((x) => x.i === i) + 1}` : ''} on"
                     suggested={fitting(p)}
                     compact
@@ -2165,7 +2201,7 @@
       </div>
     {/each}
   </div>
-  <div class="add-audio">
+  <div class="add-audio" hidden={mini}>
     <!-- (the play's own processors, on every part, a row of their own once there is one) -->
     {#if parts.length && !everyUsed}{@render everySelect('+ processor on every part')}{/if}
     <!-- a live part (decision 184): this computer's keys or a controller played into an instrument while it plays -->
@@ -2199,7 +2235,27 @@
         {#each recordings as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
       </select>{/if}
   </div>
-  {#if audioLanes}
+  {#snippet outputPick()}
+    {#if rendered}
+      <!-- its own output (decision 186): an audio interface it is heard on while it plays, else the app's choice -->
+      {#if interfaces.length || ownOutput}<select class="ghost small" aria-label="Its output" value={ownOutput} onchange={(e) => setOutput(e.currentTarget.value)}>
+          <option value="">the app’s output</option>
+          {#each interfaces as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
+          {#if ownOutput && !interfaces.some((x) => x.name === ownOutput)}<option value={ownOutput}>{titleOf(ownOutput)} (not plugged in)</option>{/if}
+        </select>{/if}
+      {#if !ownOutput}<OutputPicker />{/if}
+    {:else}<span class="soft small">its devices’ own outputs</span>{/if}
+  {/snippet}
+  {#if mini && audioLanes && !(perf.mix?.main ?? []).length}
+    <!-- a ministage's output alone (decision 190 step 3): where it is heard; its level is on the front panel -->
+    <div class="master mini-out" role="group" aria-label="Its output">
+      <span class="row-label"><Icon name="speaker" size="1em" />Output</span>
+      <span class="mixrow">
+        {#if rendered && !interfaces.length && !ownOutput}<span class="soft small">the app’s output</span>{/if}
+        {@render outputPick()}
+      </span>
+    </div>
+  {:else if audioLanes}
     <!-- the mix (decision 184): the parts' strips into the main chain, out where this computer plays -->
     <div class="master" role="group" aria-label="The mix">
       <span class="row-label"><Icon name="gain" size="1em" />Master</span>
@@ -2260,17 +2316,50 @@
           </select>
         {:else if !(perf.mix?.main ?? []).length}<span class="soft small">no main chain</span>{/if}
         <span class="soft" aria-hidden="true">→</span>
-        {#if rendered}
-          <!-- its own output (decision 186): an audio interface it is heard on while it plays, else the app's choice -->
-          {#if interfaces.length || ownOutput}<select class="ghost small" aria-label="Its output" value={ownOutput} onchange={(e) => setOutput(e.currentTarget.value)}>
-              <option value="">the app’s output</option>
-              {#each interfaces as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-              {#if ownOutput && !interfaces.some((x) => x.name === ownOutput)}<option value={ownOutput}>{titleOf(ownOutput)} (not plugged in)</option>{/if}
-            </select>{/if}
-          {#if !ownOutput}<OutputPicker />{/if}
-        {:else}<span class="soft small">its devices’ own outputs</span>{/if}
+        {@render outputPick()}
       </span>
     </div>{/if}
+  {#if mini && (subjectParts.length || handsVoice)}
+    <!-- the front panel (decision 190): the page's subject's face and the level of what it runs on, and the face of what
+         the keys play, between the stage and the keys -->
+    <section class="front-panel" aria-label="Front panel">
+      {#if subject && subjectParts.length}
+        <div class="module" data-module={subject}>
+          <span class="module-name"><Icon name="processor" size="1em" />{titleOf(subject)}</span>
+          <div class="module-face">
+            {#if opened?.name === subject}{@render stageFace(opened.where, opened.n, titleOf(subject))}{/if}
+            <Face
+              face={{
+                params: [
+                  {
+                    name: 'level',
+                    label: 'level',
+                    domain: { kind: 'range', lo: 0, hi: 100, step: 1, unit: '%' },
+                    value: Math.round(levelOf(subjectParts.map((p) => p.id)) * 100),
+                    rest: 100,
+                  },
+                ],
+              }}
+              label={titleOf(subject)}
+              onchange={(_, x) =>
+                setLevel(
+                  subjectParts.map((p) => p.id),
+                  Number(x) / 100,
+                )}
+            />
+          </div>
+        </div>
+      {/if}
+      {#if handsVoice && handsVoice.v.to !== own}
+        <div class="module" data-module={handsVoice.v.to} style:--part={groupHex(parts.indexOf(handsVoice.part))}>
+          <span class="module-name"><Icon name="instrument" size="1em" />{handsVoice.target.label}<span class="soft small">the keys play it</span></span>
+          <div class="module-face">
+            <Face face={voiceFace(handsVoice.v)} label={handsVoice.part.label} onchange={(name, x) => faceMoved(handsVoice!.i, handsVoice!.v, name, x)} />
+          </div>
+        </div>
+      {/if}
+    </section>
+  {/if}
   {#if keys && handsVoice && handsSpan}
     <div class="hands" aria-label="Keys">
       <p class="soft small keys-head" data-part={handsVoice.part.id}>
@@ -2393,6 +2482,42 @@
     display: flex;
     justify-content: flex-end;
     margin-left: auto;
+  }
+  .front-panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding: 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+  .module {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--part, var(--accent));
+    border-radius: var(--radius);
+    background: var(--raise);
+  }
+  .module-name {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: baseline;
+    font-weight: 600;
+  }
+  .module-face {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    align-items: center;
+  }
+  .module-face .stage-face {
+    order: 0;
+    flex-basis: auto;
+    padding: 0;
   }
   .score-row {
     display: grid;
@@ -2520,6 +2645,35 @@
   }
   .part.away .line > * {
     display: none;
+  }
+  /* a ministage (decision 190 step 3): only the rows that apply or hold something; its level on the front panel */
+  .mini .heads > :nth-child(6),
+  .mini .line > .col.mix,
+  .mini.shut-events .heads > :nth-child(3),
+  .mini.shut-events .line > .col.events,
+  .mini.shut-audio .heads > :nth-child(5),
+  .mini.shut-audio .line > .col.audio,
+  .mini.one-voice .heads > :nth-child(4),
+  .mini.one-voice .line > .col.ons,
+  .mini.one-voice .line > .col.instrument {
+    display: none;
+  }
+  .mini .card.subject .stage-face,
+  .mini .card.subject :global(button[aria-label*='controls on']),
+  .mini .voice-face,
+  .mini .col .add,
+  .mini .col select.add,
+  .mini.single .line > .head,
+  .mini.single .heads > :nth-child(1) {
+    display: none;
+  }
+  .mini.single .line > .col.input {
+    border-top: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .mini .line > :last-child,
+  .mini .line > .col.ons {
+    border-radius: 0 0 var(--radius) var(--radius);
   }
   /* the play's own processors: a row of their own above the parts, across every column */
   .part.every .line > .head {

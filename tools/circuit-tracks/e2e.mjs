@@ -240,7 +240,11 @@ try {
   const newPatch = page.url();
   const keys = play.getByRole('group', { name: /on Synth 1$/ });
   await keys.waitFor({ timeout: 5000 }).catch(() => fail.push('no keys once it is loaded'));
-  if (!(await play.getByRole('group', { name: 'Auto-play' }).count())) fail.push('no auto-play once it is loaded');
+  // (its score chosen in its ministage's Input row, drawn once its audition is staged, decision 190)
+  await play
+    .getByRole('group', { name: 'Auto-play' })
+    .waitFor({ timeout: 10000 })
+    .catch(() => fail.push('no auto-play once it is loaded'));
   const beforeKeys = await page.evaluate(() => window.__sent.length);
   const c4 = keys.getByRole('button', { name: 'C4', exact: true });
   // (the keyboard takes the pointer, not its keys: pressed where C4 is, low on it, where no black key reaches)
