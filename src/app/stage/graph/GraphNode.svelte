@@ -26,6 +26,8 @@
     open?: boolean;
     onopen?: () => void;
     face?: Snippet<[GraphNode]> | undefined;
+    /** Where it meets the setup: a link and its words. */
+    seam?: { readonly href: string; readonly words: string } | undefined;
   };
   let { data }: NodeProps<Node<Data & Record<string, unknown>, 'stage'>> = $props();
 
@@ -89,6 +91,7 @@
     {#if data.href}<a href={data.href} class="nodrag">{data.title}</a>{:else}{data.title}{/if}
   </div>
   {#if data.sub}<div class="sub">{data.sub}</div>{/if}
+  {#if data.seam}<a class="seam nodrag" href={data.seam.href} data-seam>{data.seam.words} ↗</a>{/if}
   {#if data.open && data.face}<div class="face nodrag nowheel">{@render data.face(data)}</div>{/if}
   {#if data.rows}
     <ul>
@@ -186,6 +189,15 @@
   }
   .node.look .said {
     color: var(--look);
+  }
+  .seam {
+    display: block;
+    margin-top: 2px;
+    font: 10px var(--mono);
+    color: var(--soft);
+  }
+  .seam:hover {
+    color: var(--text);
   }
   .node.faded {
     opacity: 0.25;

@@ -211,7 +211,7 @@ class Setups {
   stage(page: SetupPage | undefined, shape: SetupShape = page ?? this.current()) {
     const lib = session.library?.pages;
     const { parts } = partsOfPatch(shape.patch ?? [], page?.parts ?? [], (n: string) => lib?.get(n)?.kind);
-    const input = liveStageOf(parts, page?.mix, this.knows());
+    const input = liveStageOf(parts, page?.mix, this.knows(), { routes: shape.routes });
     return { input, lines: stageLines(input) };
   }
 

@@ -10,6 +10,8 @@
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import StageGraph from '../stage/graph/StageGraph.svelte';
+  import { busyOf, seamOf } from '../stage/graph/seams.svelte';
+  import { traffic } from '../traffic.svelte';
 
   let { page, heading = true }: { page?: SetupPage | undefined; heading?: boolean } = $props();
 
@@ -18,6 +20,9 @@
     return setups.stage(page);
   });
   const graph = $derived(stageGraphOf(stage.input));
+  // the wires into a device lit while the app sees MIDI pass to it, as the setup's are
+  $effect(() => traffic.watch());
+  const busy = $derived(busyOf(graph.nodes.filter((n) => n.kind === 'device' && n.page).map((n) => n.page!)));
   const hrefOf = (name: string) => {
     if (isHost(name)) return undefined;
     const p = session.library?.pages.get(name);
@@ -28,7 +33,7 @@
 <section class="computer-stage" aria-label="This computer’s stage" data-computer-stage>
   {#if heading}<h3 class="label">What this computer plays</h3>{/if}
   {#if stage.input.parts.length}
-    <StageGraph {graph} {hrefOf} onselect={() => {}} />
+    <StageGraph {graph} {hrefOf} onselect={() => {}} {seamOf} {busy} />
   {:else}
     <p class="soft small" data-computer-main>
       No live part goes through this computer in this setup{#if stage.input.main.length}; its main chain: {stage.input.main.map((m) => m.title).join(' → ')}{/if}.

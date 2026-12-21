@@ -29,7 +29,7 @@ Phase 0 under way: the order of work in [docs/roadmap.md](docs/roadmap.md), what
 - **`src/core/`**: pure, no DOM, no Node, no timers (`tsconfig.pure.json`).
 - **`src/web/`**: what the browser hands core; this computer's MIDI, audio and APIs in `src/web/local/` alone (decision 078); the library's home in OPFS, its mirror (decision 015) or SilverBullet backend (decision 060).
 - **`src/app/`** and `src/App.svelte`: Svelte 5, a view per file, state in `*.svelte.ts`, colours as tokens in `theme.css`; imports core and web, never the other way.
-- **`src/ui/`**: the sampler's rails, beside cell-ui's ui layer (`@yggi/cell-ui/ui`, decision 061), importing nothing but themselves, Svelte and cell-ui, styled by `--cell-ui-*` tokens the app maps in `theme.css`.; the graph kit in `src/ui/graph/` likewise, Svelte Flow its one more import (decision 189).
+- **`src/ui/`**: the sampler's rails, beside cell-ui's ui layer (`@yggi/cell-ui/ui`, decision 061), importing nothing but themselves, Svelte and cell-ui, styled by `--cell-ui-*` tokens the app maps in `theme.css`; the graph kit in `src/ui/graph/` likewise, Svelte Flow its one more import (decision 189).
 - **`public/`**: manifest, icons, service worker, copied as they are (decision 011).
 
 ## Rules

@@ -37,6 +37,8 @@ export interface GraphVoice extends Ready {
   readonly subject?: boolean;
   /** Its key for the one who drew the graph (a voicing's place): a ✕ names it. */
   readonly key?: string;
+  /** A device's: where its sound comes back, in words (`back on the Scarlett 2i2`), from the setup's routes. */
+  readonly back?: string;
 }
 
 /** A part as the graph takes it: a score's, a live one or an audio one. */
@@ -66,6 +68,8 @@ export interface StageGraphIn {
   readonly main: readonly GraphStage[];
   /** Where it is heard, in words to follow `out ·`: an interface's title, or the app's output. */
   readonly output?: string;
+  /** The interface it is heard on, by its page, where it is one: the output's node its link. */
+  readonly outputPage?: string;
 }
 
 /** A place in one of the play's chains: what a "+" on a wire inserts at, what a node's ✕ takes off (decision 189 step 3). */
@@ -300,7 +304,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
             x: xVoices,
             y: band.y + i * GRAPH_LANE + (GRAPH_LANE - GRAPH_NODE_HIGH) / 2,
             title: v.deviceTitle ?? v.device,
-            sub: v.heard ? 'device' : 'device · mixed on itself',
+            sub: v.back ? `device · ${v.back}` : v.heard ? 'device' : 'device · mixed on itself',
             page: v.device,
             rows: d.rows,
           });
@@ -383,7 +387,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       from = { id };
     });
     if (g.main.length) {
-      nodes.push({ id: 'out', kind: 'output', x: xOut, y: mid, title: capital(g.output ?? 'the app’s output'), sub: 'output' });
+      nodes.push({ id: 'out', kind: 'output', x: xOut, y: mid, title: capital(g.output ?? 'the app’s output'), sub: 'output', ...(g.outputPage ? { page: g.outputPage } : {}) });
       wire(from, { id: 'out' }, undefined, 'audio', { chain: 'main', index: g.main.length });
     }
   }

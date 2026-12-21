@@ -50,4 +50,16 @@ describe('one stage from a play (decision 189, setups and stages step 2)', () =>
     const g = liveStageOf([{ audio: { input: [1, 2] }, name: 'Guitar', chain: { events: [], audio: ['processors/seed/tape-echo'] } }], undefined, knows([]));
     expect(g.parts[0]!.from).toEqual({ kind: 'audio', title: 'Inputs 1 and 2', sub: 'this computer’s input' });
   });
+
+  it('says where a device’s sound comes back, from the setup’s routes', () => {
+    const scarlett = { title: 'Scarlett 2i2', kind: 'device' };
+    const k: StageKnows = {
+      ...knows(['ct']),
+      title: (n) => (n === 'scarlett' ? scarlett.title : pages[n]?.title),
+      kind: (n) => (n === 'scarlett' ? scarlett.kind : pages[n]?.kind),
+    };
+    const g = liveStageOf(parts, undefined, k, { routes: [{ from: 'ct', to: 'scarlett', signal: 'audio', channels: { in: [1, 2] } }] });
+    expect(g.parts[1]!.voices[0]!.back).toBe('back on Scarlett 2i2 in 1–2');
+    expect(stageGraphOf(g).nodes.find((n) => n.kind === 'device')!.sub).toBe('device · back on Scarlett 2i2 in 1–2');
+  });
 });

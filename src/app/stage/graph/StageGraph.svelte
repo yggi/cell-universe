@@ -28,6 +28,8 @@
     face,
     onmove,
     canMove,
+    seamOf,
+    busy = new Set(),
   }: {
     graph: StageGraph;
     /** The part chosen, by id: its rows lit. */
@@ -53,6 +55,11 @@
     /** A stage dragged to another place in its chain, or onto another part's chain of its kind (decision 189 step 4). */
     onmove?: ((n: Node_, to: ChainPlace) => void) | undefined;
     canMove?: ((n: Node_) => boolean) | undefined;
+    /** Where a node meets the setup (decision 189, setups and stages step 4): a device's node its place in the setup, an
+     * output's or a device stage's its jacks; a link and its words. */
+    seamOf?: ((n: Node_) => { readonly href: string; readonly words: string } | undefined) | undefined;
+    /** The devices the app sees MIDI pass to now, by page: the wires into their nodes lit, as a setup's wires are. */
+    busy?: ReadonlySet<string>;
   } = $props();
   /** Bumped when a drag lands nowhere, so the nodes are laid where the graph says again. */
   let laid = $state(0);
@@ -99,6 +106,7 @@
         open: !!isOpen?.(n),
         onopen: () => onopen?.(n),
         face,
+        seam: seamOf?.(n),
       },
       zIndex: isOpen?.(n) ? 10 : 1,
       draggable: !!onmove && !!canMove?.(n),
@@ -108,6 +116,8 @@
   // (the wires drawn anew only when which are lit or followed changes: a wire drawn anew starts its marks again)
   const litKey = $derived([...sounding].sort().join('\n'));
   const lit = $derived(new Set(litKey ? litKey.split('\n') : []));
+  const busyKey = $derived([...busy].sort().join('\n'));
+  const busied = $derived(new Set(busyKey ? busyKey.split('\n').map((d) => `device-${d}`) : []));
   let edges = $state.raw<Edge[]>([]);
   // (each wire's corners, worked out from where the graph lays its nodes: a node dragged is laid there again as it lands)
   const routes = $derived.by(() => {
@@ -124,7 +134,8 @@
       targetHandle: w.toRow !== undefined ? `in-${w.toRow}` : 'in',
       data: {
         ...w,
-        lit: w.part ? lit.has(w.part) : lit.size > 0,
+        // (a wire into a device lit while the app sees MIDI pass to it, whatever its part is doing)
+        lit: busied.has(w.to) || (w.part ? lit.has(w.part) : lit.size > 0),
         faded: !!path && !path.wires.has(w.id),
         onfollow: follow,
         offers: w.at && offers ? offers(w.at) : [],

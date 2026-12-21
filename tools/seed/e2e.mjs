@@ -1527,6 +1527,14 @@ try {
     await running.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain through the arpeggiator runs'));
     const words = (await running.textContent().catch(() => '')) ?? '';
     if (!/keys → Arpeggiator → Circuit Tracks/.test(words)) fail.push(`the arpeggiator's chain reads ${JSON.stringify(words)}`);
+    // the computer's stage meets the setup there (decision 189, setups and stages step 4): the Circuit Tracks' node links
+    // to its place in the setup, and the wire into it is lit while the keys' notes pass to it
+    const ctNode = page.locator('[data-computer-stage] [data-node="device-devices/circuit-tracks"]');
+    const seam = await ctNode
+      .locator('[data-seam]')
+      .getAttribute('href', { timeout: 10000 })
+      .catch(() => null);
+    if (seam !== '#/setups/setups/arpeggio-out') fail.push(`the Circuit Tracks' node links into the setup at ${seam}`);
     const midiTab = page.getByRole('button', { name: /^MIDI/ }).first();
     if ((await midiTab.getAttribute('aria-pressed')) !== 'true') await midiTab.click();
     // (its piece read before a key: the plan made at the first)
@@ -1536,6 +1544,7 @@ try {
     await d.hover({ force: true });
     await page.mouse.down();
     await page.waitForTimeout(800);
+    if (!(await page.locator('[data-computer-stage] g.wire[data-lit]').count())) fail.push('the wire into the Circuit Tracks is not lit as notes pass to it');
     await page.mouse.up();
     await page.waitForTimeout(400);
     const sent = await page.evaluate((n) => window.__sent.slice(n), before);
