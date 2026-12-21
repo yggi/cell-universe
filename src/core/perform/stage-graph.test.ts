@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GRAPH_COLUMN, GRAPH_NODE_WIDE, dropPlace, nodeHigh, pathOf, stageGraphOf, stageRoutes, type GraphPart, type StageGraphIn } from './stage-graph';
+import { routeWires } from '../../ui/graph/route';
+import { GRAPH_COLUMN, dropPlace, nodeHigh, nodeWide, pathOf, stageEnds, stageGraphOf, type GraphPart, type StageGraphIn } from './stage-graph';
 
 const cells = (title: string) => ({ title, heard: true, page: `instruments/${title}` });
 const part = (id: string, more: Partial<GraphPart> = {}): GraphPart => ({
@@ -147,19 +148,20 @@ describe('a play’s stage as a graph', () => {
 
   it('routes each wire in right angles from its source’s right to its target’s left, never through a node', () => {
     const g = stageGraphOf(band);
-    const routes = stageRoutes(g);
+    const { boxes, ends } = stageEnds(g);
+    const routes = routeWires(boxes, ends);
     const byId = new Map(g.nodes.map((n) => [n.id, n]));
     for (const w of g.wires) {
       const p = routes.get(w.id)!;
       expect(p.length).toBeGreaterThanOrEqual(2);
-      expect(p[0]!.x).toBe(byId.get(w.from)!.x + GRAPH_NODE_WIDE);
+      expect(p[0]!.x).toBe(byId.get(w.from)!.x + nodeWide(byId.get(w.from)!));
       expect(p[p.length - 1]!.x).toBe(byId.get(w.to)!.x);
       for (let i = 1; i < p.length; i++) expect(p[i]!.x === p[i - 1]!.x || p[i]!.y === p[i - 1]!.y).toBe(true);
       // (no run crosses a node's inside but at its own ends)
       for (let i = 1; i < p.length; i++) {
         const [a, b] = [p[i - 1]!, p[i]!];
         for (const n of g.nodes) {
-          const inX = Math.max(a.x, b.x) > n.x + 1 && Math.min(a.x, b.x) < n.x + GRAPH_NODE_WIDE - 1;
+          const inX = Math.max(a.x, b.x) > n.x + 1 && Math.min(a.x, b.x) < n.x + nodeWide(n) - 1;
           const inY = Math.max(a.y, b.y) > n.y + 1 && Math.min(a.y, b.y) < n.y + nodeHigh(n) - 1;
           expect(inX && inY, `${w.id} through ${n.id}`).toBe(false);
         }

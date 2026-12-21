@@ -3,8 +3,13 @@
 // the columns between in a corridor free of nodes (between two of them, or above or below them all), runs a lane in the
 // gap before its target's column and enters its input from the left. A wire back to an earlier column, or within one,
 // goes round the same way. Lanes and corridors keep a wire's width apart, so two wires never run on top of each other
-// and each can be followed by eye. Pure: boxes and ends come in, points go out.
-import { CLEAR, LANE } from './layout';
+// and each can be followed by eye. Pure: boxes and ends come in, points go out. Part of the graph kit (decision 189), its
+// own: lifted from cell-universe's core (src/core/setups/wiring.ts), where a setup's layout keeps its columns' gaps
+// to these lanes.
+
+/** A wire's lane's width, and the clearance its lanes keep from a node, in the graph's units (pixels at zoom 1). */
+export const LANE = 8;
+export const CLEAR = 14;
 
 /** A node as drawn: its place and size, what hangs under it included. */
 export interface Box {

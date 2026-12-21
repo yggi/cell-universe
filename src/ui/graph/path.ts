@@ -1,7 +1,7 @@
-// A wire's path on a graph, the setup's or the stage's (decision 189): its routed corners (core's `routeWires`) where it
+// A wire's path on a graph, the setup's or the stage's (decision 189): its routed corners (`routeWires`) where it
 // has them, its ends moved to where its handles are drawn and its first and last runs level with them; else a curve.
 import { getBezierPath, type Position } from '@xyflow/svelte';
-import { labelAt, roundedPath, type Point } from '../../core';
+import { labelAt, roundedPath, type Point } from './route';
 
 export interface Ends {
   readonly sourceX: number;

@@ -30,10 +30,7 @@
     heightOf,
     HEAD,
     ROW,
-    routeWires,
     widthOf,
-    type Box,
-    type WireEnds,
     NODE_WIDE,
     rowVerdict,
     NODE_WIDTH,
@@ -57,8 +54,7 @@
   import { LOCAL_DRIVER } from '../../core';
   import { devices } from '../devices.svelte';
   import DeviceNode from './DeviceNode.svelte';
-  import Refit from '../graph/Refit.svelte';
-  import GraphBox from '../graph/GraphBox.svelte';
+  import { GraphBox, Refit, routeWires, type Box, type WireEnds } from '../../ui/graph';
   import WireEdge from './WireEdge.svelte';
 
   let {

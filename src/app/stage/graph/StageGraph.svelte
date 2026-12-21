@@ -5,13 +5,12 @@
   // pointed at (its node, its row, its wire) is followed, its whole path lit and the rest faded.
   import { SvelteFlow, Controls, type Edge, type Node } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
-  import { dropPlace, pathOf, stageRoutes, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
+  import { dropPlace, pathOf, stageEnds, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
   import { setContext, type Snippet } from 'svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
   import GraphNode from './GraphNode.svelte';
   import GraphWire from './GraphWire.svelte';
-  import Fit from '../../graph/Fit.svelte';
-  import GraphBox from '../../graph/GraphBox.svelte';
+  import { Fit, GraphBox, routeWires } from '../../../ui/graph';
 
   let {
     graph,
@@ -111,7 +110,10 @@
   const lit = $derived(new Set(litKey ? litKey.split('\n') : []));
   let edges = $state.raw<Edge[]>([]);
   // (each wire's corners, worked out from where the graph lays its nodes: a node dragged is laid there again as it lands)
-  const routes = $derived(stageRoutes(graph));
+  const routes = $derived.by(() => {
+    const { boxes, ends } = stageEnds(graph);
+    return routeWires(boxes, ends);
+  });
   $effect(() => {
     edges = graph.wires.map((w) => ({
       id: w.id,

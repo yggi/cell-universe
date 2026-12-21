@@ -6,9 +6,7 @@
   // accent, its label `found` (decision 109). A wire is lit while the app sees MIDI or sound pass on it, and dim while
   // idle (cell-universe#282); a control bound is a dotted wire with no arrow, labelled with what it turns (decision 129).
   import { BaseEdge, EdgeLabel, type Edge, type EdgeProps } from '@xyflow/svelte';
-  import type { Point } from '../../core';
-  import { wirePath } from '../graph/path';
-  import Marks from '../graph/Marks.svelte';
+  import { Marks, wirePath, type Point } from '../../ui/graph';
 
   type Data = {
     state: string;

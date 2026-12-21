@@ -21,22 +21,22 @@
 <style>
   .graph-box {
     position: relative;
-    border: 1px solid var(--line);
+    border: 1px solid var(--cell-ui-line);
     border-radius: 8px;
-    background: var(--bg);
+    background: var(--cell-ui-field);
     overflow: hidden;
     --xy-background-color: transparent;
     --xy-node-border-radius: 8px;
     --xy-attribution-background-color: transparent;
-    --xy-handle-background-color: var(--line-strong);
-    --xy-handle-border-color: var(--panel);
-    --xy-connectionline-stroke: var(--accent);
+    --xy-handle-background-color: var(--cell-ui-line-strong);
+    --xy-handle-border-color: var(--cell-ui-panel);
+    --xy-connectionline-stroke: var(--cell-ui-accent);
     --xy-connectionline-stroke-width: 2;
-    --xy-controls-button-background-color: var(--panel);
-    --xy-controls-button-background-color-hover: var(--hover);
-    --xy-controls-button-color: var(--text);
-    --xy-controls-button-border-color: var(--line);
-    --xy-controls-button-color-hover: var(--text);
+    --xy-controls-button-background-color: var(--cell-ui-panel);
+    --xy-controls-button-background-color-hover: var(--cell-ui-hover);
+    --xy-controls-button-color: var(--cell-ui-text);
+    --xy-controls-button-border-color: var(--cell-ui-line);
+    --xy-controls-button-color-hover: var(--cell-ui-text);
     --xy-controls-box-shadow: none;
   }
   /* the app's buttons are unlayered and would win over the graph's own (its styles are in a layer) */

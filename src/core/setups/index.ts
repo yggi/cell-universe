@@ -11,7 +11,6 @@ export * from './presets';
 export * from './tables';
 export * from './by-hand';
 export * from './flow';
-export * from './wiring';
 export * from './match';
 export * from './layers';
 export * from './ranges';
