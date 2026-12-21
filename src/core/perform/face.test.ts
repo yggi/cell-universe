@@ -64,6 +64,22 @@ describe('a stage’s face', () => {
     expect(freeFace([{ ...c, choices: undefined, unit: 'hz', scale: 'log', lo: 20, hi: 2000 }])[0]!.domain).toMatchObject({ unit: 'hz', log: true });
   });
 
+  it('names a processor’s controls in a performer’s words: a keypad by its choices, a voicing’s counts by their order (cells#1282)', () => {
+    const at = (index: number, cell: string, key: string, more: object = {}) => ({ index, cell, key, label: key, lo: 0, hi: 4, step: 1, value: 0, ...more });
+    expect(
+      freeFace([
+        at(0, 'arp', 'choice', { choices: ['latch', 'gaps'] }),
+        at(1, 'arp', 'by'),
+        at(2, 'arp', 'choice', { choices: ['up', 'down', 'updown', 'played', 'pick'] }),
+        at(3, 'arp', 'laps'),
+        at(4, 'key', 'even', { choices: ['locrian', 'phrygian', 'aeolian', 'dorian', 'mixolydian', 'ionian', 'lydian'] }),
+        at(5, 'chord', 'voicing'),
+        at(6, 'chord', 'voicing'),
+        at(7, 'chord', 'choice', { choices: ['one', 'two'] }),
+      ]).map((p) => p.label),
+    ).toEqual(['latch', 'rate', 'order', 'octaves', 'mode', 'inversion', 'spread', 'chord choice']);
+  });
+
   it('changes a step sequencer’s steps and accents', () => {
     expect(stepsWith([0, 7], { at: 1, to: null })).toEqual([0, null]);
     expect(stepsWith([0, 7], 'add')).toEqual([0, 7, 7]);

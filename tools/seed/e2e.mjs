@@ -190,6 +190,10 @@ try {
       .catch(() => {});
     const controls = (await face.getByRole('slider').count()) + (await face.getByRole('group').count()) + (await face.locator('select').count());
     if (controls !== 5) fail.push(`cells’ arpeggiator shows ${controls} controls on its face, not its five`);
+    // (each named as a performer calls it, not by cells' words: choice, by, laps, cells#1282)
+    const words = (await face.textContent()) ?? '';
+    for (const word of ['latch', 'rate', 'gate', 'order', 'octaves'])
+      if (!words.includes(word)) fail.push(`cells’ arpeggiator’s face names no control ${word}: ${words.slice(0, 200)}`);
     await shot(page, '4b-arpeggiator-face');
     // (latched on its card, decision 186's values: the keys of its lane through it, the chord held playing on once let go)
     const perform = page.locator('section[aria-label="Perform"]');

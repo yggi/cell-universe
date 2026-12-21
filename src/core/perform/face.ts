@@ -174,8 +174,31 @@ export function freeValuesOf<C extends FreeLike>(
   });
 }
 
-/** A control's label on a face: what it sets (`lpf`) where no other control sets the same, else its cell with it (`tape erase`), else its cell. */
+/**
+ * What a control is called on a face, in a performer's words: cells names a control by what it sets (`by`, `laps`,
+ * `even`) and a keypad only `choice`, so a keypad is named by its choices and a few of cells' words by what they do.
+ * (cells has no name a text gives its own control yet: yggi/cells#1282; till then, this table.)
+ */
+const WORDS: Readonly<Record<string, string>> = { by: 'rate', laps: 'octaves', legato: 'gate', even: 'mode', euclid: 'hits', swing: 'swing', step: 'drift' };
+const CHOICES: Readonly<Record<string, string>> = {
+  'latch gaps': 'latch',
+  'lowest each': 'chord on',
+  'up down updown played pick': 'order',
+  'nearest down up off': 'snap',
+};
+/** A voicing's counts in the order the seed's Chords writes them, `spread(invert(&shape, n), m)` (cells#1247). */
+const VOICINGS = ['inversion', 'spread', 'drop'];
+const wordOf = <C extends FreeLike>(c: C, controls: readonly C[]): string | undefined => {
+  const choice = c.choices?.length ? CHOICES[c.choices.join(' ')] : undefined;
+  if (choice) return choice;
+  if (c.key === 'voicing') return VOICINGS[controls.filter((x) => x.cell === c.cell && x.key === 'voicing').indexOf(c)];
+  return c.key ? WORDS[c.key] : undefined;
+};
+
+/** A control's label on a face: its performer's word where it has one, else what it sets (`lpf`) where no other control sets the same, else its cell with it (`tape erase`), else its cell. */
 const freeLabelOf = <C extends FreeLike>(c: C, controls: readonly C[]): string => {
+  const word = wordOf(c, controls);
+  if (word && controls.filter((x) => wordOf(x, controls) === word).length === 1) return word;
   const short = (x: C) => (controls.filter((y) => y.cell === x.cell).length > 1 && x.key ? x.key : x.cell);
   return controls.filter((x) => short(x) === short(c)).length > 1 ? freeKeyOf(c, controls) : short(c);
 };
