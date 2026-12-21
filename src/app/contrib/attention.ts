@@ -96,7 +96,7 @@ function status(): Attention[] {
   // what stands in the way of a chain the loaded setup's computer plays (decision 184, #350 step 7), on the computer
   const loaded = setups.loadedPage();
   if (loaded)
-    for (const l of setups.inner(loaded).lines)
+    for (const l of setups.stage(loaded).lines)
       out.push({
         key: `chain:${l.says}`,
         subject: 'computer',

@@ -38,6 +38,8 @@ import {
   slug,
   withKey,
   innerGraph,
+  liveStageOf,
+  stageLines,
   type StageKnows,
   partYaml,
   withLivePart,
@@ -200,6 +202,17 @@ class Setups {
     const kindOf = (n: string) => lib?.get(n)?.kind;
     const { parts } = partsOfPatch(shape.patch ?? [], page?.parts ?? [], kindOf);
     return innerGraph(parts, page?.mix, this.knows());
+  }
+
+  /**
+   * The computer's stage in a setup (decision 189, setups and stages step 3): its live parts, its mix and its main chain as
+   * the stage's graph draws them, each stage judged, and what its readiness says; the current setup's from the app's patch.
+   */
+  stage(page: SetupPage | undefined, shape: SetupShape = page ?? this.current()) {
+    const lib = session.library?.pages;
+    const { parts } = partsOfPatch(shape.patch ?? [], page?.parts ?? [], (n: string) => lib?.get(n)?.kind);
+    const input = liveStageOf(parts, page?.mix, this.knows());
+    return { input, lines: stageLines(input) };
   }
 
   /** What a stage is told of the world (decision 189): each page's title and kind in the library, and which devices are plugged in. */

@@ -16,7 +16,7 @@
   import { session } from '../session.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
   import MainChainBlock from './MainChainBlock.svelte';
-  import ComputerChains from './ComputerChains.svelte';
+  import ComputerStage from './ComputerStage.svelte';
   import SetupStage from './SetupStage.svelte';
 
   let { setup, page }: { setup: SetupShape; page?: SetupPage | undefined } = $props();
@@ -119,7 +119,7 @@
 {:else}
   <p class="soft small">No device here takes MIDI from this computer.</p>
 {/if}
-<ComputerChains {page} />
+<ComputerStage {page} />
 {#if page}<SetupStage {page} />{/if}
 {#if page}<MainChainBlock {page} />{/if}
 
