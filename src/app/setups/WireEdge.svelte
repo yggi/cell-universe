@@ -5,8 +5,10 @@
   // carries the setup's clock glows (decision 080). A wire an evaluation found and the setup lacks is dashed in the
   // accent, its label `found` (decision 109). A wire is lit while the app sees MIDI or sound pass on it, and dim while
   // idle (cell-universe#282); a control bound is a dotted wire with no arrow, labelled with what it turns (decision 129).
-  import { BaseEdge, EdgeLabel, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
-  import { labelAt, roundedPath, type Point } from '../../core';
+  import { BaseEdge, EdgeLabel, type Edge, type EdgeProps } from '@xyflow/svelte';
+  import type { Point } from '../../core';
+  import { wirePath } from '../graph/path';
+  import Marks from '../graph/Marks.svelte';
 
   type Data = {
     state: string;
@@ -27,26 +29,9 @@
   };
   let { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<Data, 'wire'>> = $props();
 
-  // a wire back to the left of where it starts (the computer's own output to a device's input) loops out wide
-  // routed, its ends where its handles are drawn and its first and last runs level with them
-  const routed = $derived.by(() => {
-    const p = data?.points;
-    if (!p || p.length < 2) return undefined;
-    const pts = p.map((x) => ({ ...x }));
-    pts[0] = { x: sourceX, y: sourceY };
-    pts[1] = { ...pts[1]!, y: sourceY };
-    pts[pts.length - 1] = { x: targetX, y: targetY };
-    pts[pts.length - 2] = { ...pts[pts.length - 2]!, y: targetY };
-    return pts;
-  });
-  const drawn = $derived.by((): [string, number, number] => {
-    if (!routed) {
-      const [d, x, y] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, curvature: targetX < sourceX ? 0.6 : 0.3 });
-      return [d, x, y];
-    }
-    const at = labelAt(routed, false);
-    return [roundedPath(routed), at.x, at.y];
-  });
+  // routed, its ends where its handles are drawn; a wire back to the left of where it starts (the computer's own output
+  // to a device's input) loops out wide
+  const drawn = $derived(wirePath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }, data?.points, targetX < sourceX ? 0.6 : 0.3));
 </script>
 
 {#if data}
@@ -64,9 +49,7 @@
   >
     <BaseEdge path={drawn[0]} markerEnd={data.bundle || data.control ? undefined : `url(#${data.marker}-${data.state})`} interactionWidth={data.control ? 0 : 14} />
     {#if data.flowing && !data.still}
-      <circle r={data.signal === 'audio' ? 3.5 : 2.5} class="pulse">
-        <animateMotion dur={data.signal === 'audio' ? '1.4s' : '1s'} repeatCount="indefinite" path={drawn[0]} />
-      </circle>
+      <Marks path={drawn[0]} r={data.signal === 'audio' ? 3.5 : 2.5} seconds={data.signal === 'audio' ? 1.4 : 1} fill="var(--accent)" />
     {/if}
   </g>
   <!-- above every wire, so a label stays read where wires cross (a route's channels, cell-universe#204) -->
@@ -142,9 +125,6 @@
     color: var(--accent);
   }
 
-  .pulse {
-    fill: var(--accent);
-  }
   :global(.wire-label) {
     font-family: var(--mono);
     font-size: 9px;

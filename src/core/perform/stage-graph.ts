@@ -6,6 +6,8 @@
  * where each node stands is worked out here every time and never kept, so the format knows nothing of it. Pure.
  */
 
+import { routeWires, type Box, type Point, type WireEnds } from '../setups/wiring';
+
 /** A stage on the graph: a processor's page (or an engine's stage) and its title. */
 export interface GraphStage {
   readonly name: string;
@@ -410,4 +412,24 @@ export function dropPlace(g: StageGraph, id: string, x: number, y: number): Chai
   const index = others.filter((m) => m.x < x).length;
   const to: ChainPlace = { chain: at.chain, ...(part !== undefined ? { part } : {}), index };
   return part === at.part && index === at.index ? undefined : to;
+}
+
+/** A node's height as laid out: its head and a row each, or a plain card's (a face opened in it is drawn above the wires). */
+export const nodeHigh = (n: GraphNode): number => (n.rows ? rowsHigh(n.rows.length) : GRAPH_NODE_HIGH);
+
+/**
+ * Each wire's path in straight runs and right angles, never behind a node (decision 189, the setup's routing shared):
+ * from its row's handle on the right, or the node's middle, to its row's or middle on the left.
+ */
+export function stageRoutes(g: StageGraph): ReadonlyMap<string, readonly Point[]> {
+  const byId = new Map(g.nodes.map((n) => [n.id, n]));
+  const boxes: Box[] = g.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, w: GRAPH_NODE_WIDE, h: nodeHigh(n) }));
+  const at = (n: GraphNode, row: number | undefined) => n.y + (row !== undefined ? GRAPH_HEAD + row * GRAPH_ROW + GRAPH_ROW / 2 : nodeHigh(n) / 2);
+  const ends: WireEnds[] = [];
+  for (const w of g.wires) {
+    const a = byId.get(w.from);
+    const b = byId.get(w.to);
+    if (a && b) ends.push({ id: w.id, from: w.from, to: w.to, sx: a.x + GRAPH_NODE_WIDE, sy: at(a, w.fromRow), tx: b.x, ty: at(b, w.toRow) });
+  }
+  return routeWires(boxes, ends);
 }

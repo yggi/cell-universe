@@ -1,9 +1,11 @@
 <script lang="ts">
   // A wire of the stage's graph (decision 189): a part's notes (thin) or its sound (thick), in the part's colour; what is
   // no one part's (the mix's out, the main chain) in the soft ink. Lit while its part is heard, what it carries moving
-  // along it; pointed at, its part followed.
-  import { BaseEdge, EdgeLabel, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
-  import type { GraphWire } from '../../../core';
+  // along it; pointed at, its part followed. Its path in right angles, routed as the setup's are (`stageRoutes`).
+  import { BaseEdge, EdgeLabel, type Edge, type EdgeProps } from '@xyflow/svelte';
+  import type { GraphWire, Point } from '../../../core';
+  import { wirePath } from '../../graph/path';
+  import Marks from '../../graph/Marks.svelte';
 
   type Data = GraphWire & {
     lit?: boolean;
@@ -12,11 +14,13 @@
     /** What a stage put on it may be; none, no "+". */
     offers?: readonly { readonly value: string; readonly title: string }[];
     oninsert?: (name: string) => void;
+    /** Its path's corners; none, a curve. */
+    points?: readonly Point[] | undefined;
   };
   let { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<Data & Record<string, unknown>, 'wire'>> = $props();
-  /** What moves along a lit wire: so many marks, so long a way, the sound's slower. */
-  const MARKS = [0, 1 / 3, 2 / 3];
-  const drawn = $derived(getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, curvature: 0.35 }));
+  /** What moves along a lit wire: so many marks, the sound's slower. */
+  const MARKS = 3;
+  const drawn = $derived(wirePath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }, data?.points, 0.35));
   const path = $derived(drawn[0]);
 </script>
 
@@ -36,11 +40,7 @@
   >
     <BaseEdge {path} interactionWidth={data.part ? 12 : 0} />
     {#if data.lit}
-      {#each MARKS as at (at)}
-        <circle r={data.signal === 'audio' ? 3 : 2.2} class="mark">
-          <animateMotion dur="{seconds}s" begin="-{at * seconds}s" repeatCount="indefinite" {path} />
-        </circle>
-      {/each}
+      <Marks {path} count={MARKS} {seconds} r={data.signal === 'audio' ? 3 : 2.2} fill="var(--text)" />
     {/if}
   </g>
   {#if data.offers?.length}
@@ -108,9 +108,5 @@
     opacity: 1;
     color: var(--text);
     border-color: var(--text);
-  }
-  .mark {
-    fill: var(--text);
-    pointer-events: none;
   }
 </style>
