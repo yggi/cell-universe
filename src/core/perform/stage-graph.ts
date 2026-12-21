@@ -29,6 +29,8 @@ export interface GraphVoice {
   readonly heard: boolean;
   /** Whether it is the instrument the page it stands on chooses: lit and locked. */
   readonly subject?: boolean;
+  /** Its key for the one who drew the graph (a voicing's place): a ✕ names it. */
+  readonly key?: string;
 }
 
 /** A part as the graph takes it: a score's, a live one or an audio one. */
@@ -57,6 +59,16 @@ export interface StageGraphIn {
   readonly main: readonly GraphStage[];
   /** Where it is heard, in words to follow `out ·`: an interface's title, or the app's output. */
   readonly output?: string;
+}
+
+/** A place in one of the play's chains: what a "+" on a wire inserts at, what a node's ✕ takes off (decision 189 step 3). */
+export interface ChainPlace {
+  /** The play's own events, a part's events, a part's audio, the main chain. */
+  readonly chain: 'every' | 'events' | 'audio' | 'main';
+  /** The part it is of, for a part's chain. */
+  readonly part?: string;
+  /** Its place among the chain's stages: where an insert goes, which stage a ✕ takes off. */
+  readonly index: number;
 }
 
 export type NodeKind = 'score' | 'source' | 'every' | 'events' | 'instrument' | 'device' | 'audio' | 'mix' | 'main' | 'output';
@@ -89,6 +101,10 @@ export interface GraphNode {
   readonly rows?: readonly GraphRow[];
   /** The page the stage stands on: lit and locked. */
   readonly subject?: boolean;
+  /** A stage's place in its chain, for a ✕. */
+  readonly at?: ChainPlace;
+  /** A voice's key, as the graph was given it, for a ✕. */
+  readonly voice?: string;
 }
 
 export interface GraphWire {
@@ -102,11 +118,15 @@ export interface GraphWire {
   /** Notes or sound: a thin wire or a thick one. */
   readonly signal: 'events' | 'audio';
   readonly part?: string;
+  /** Where a stage put on it goes, where one can be. */
+  readonly at?: ChainPlace;
 }
 
 export interface StageGraph {
   readonly nodes: readonly GraphNode[];
   readonly wires: readonly GraphWire[];
+  /** Each part's band, top to bottom: where a stage dragged onto it lands. */
+  readonly bands: readonly { readonly part: string; readonly y: number; readonly high: number }[];
   /** How far it reaches, for the box it is drawn in. */
   readonly width: number;
   readonly height: number;
@@ -167,8 +187,9 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
 
   // where each part's notes stand last, to wire on from: a node and, on a node with rows, a row
   const last = new Map<string, { id: string; row?: number }>();
-  const wire = (from: { id: string; row?: number }, to: { id: string; row?: number }, p: GraphPart | undefined, signal: 'events' | 'audio') =>
+  const wire = (from: { id: string; row?: number }, to: { id: string; row?: number }, p: GraphPart | undefined, signal: 'events' | 'audio', at?: ChainPlace) =>
     wires.push({
+      ...(at ? { at } : {}),
       id: `w${wires.length}`,
       from: from.id,
       to: to.id,
@@ -207,6 +228,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
         nodes.push({
           id,
           kind: 'every',
+          at: { chain: 'every', index: k },
           x: xEvery + k * GRAPH_COLUMN,
           y: centred(ids, rowsHigh(scored.length)),
           ...stageNode(s),
@@ -214,7 +236,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
           rows: scored.map((p) => ({ label: p.label, colour: p.colour, part: p.id, ...(p.voices.length ? {} : { dim: true }) })),
         });
         scored.forEach((p, i) => {
-          if (p.voices.length) wire(last.get(p.id)!, { id, row: i }, p, 'events');
+          if (p.voices.length) wire(last.get(p.id)!, { id, row: i }, p, 'events', { chain: 'every', index: k });
           last.set(p.id, { id, row: i });
         });
       });
@@ -241,8 +263,9 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     if (!p.voices.length && p.from.kind !== 'audio') continue;
     p.events.forEach((s, k) => {
       const id = `events-${p.id}-${k}`;
-      nodes.push({ id, kind: 'events', x: xEvents + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id });
-      wire(last.get(p.id)!, { id }, p, 'events');
+      const at: ChainPlace = { chain: 'events', part: p.id, index: k };
+      nodes.push({ id, kind: 'events', x: xEvents + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id, at });
+      wire(last.get(p.id)!, { id }, p, 'events', at);
       last.set(p.id, { id });
     });
   }
@@ -286,9 +309,10 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
           part: p.id,
           ...(v.page ? { page: v.page } : {}),
           ...subjectOf(v),
+          ...(v.key !== undefined ? { voice: v.key } : {}),
         });
       }
-      wire(last.get(p.id)!, to, p, 'events');
+      wire(last.get(p.id)!, to, p, 'events', { chain: 'events', part: p.id, index: p.events.length });
       // (a device's node sends nothing on: what it plays is heard from it)
       if (v.heard && !v.device) ends.push(to);
     });
@@ -303,12 +327,13 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     if (!ends.length) continue;
     p.audio.forEach((s, k) => {
       const id = `audio-${p.id}-${k}`;
-      nodes.push({ id, kind: 'audio', x: xAudio + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id });
-      for (const e of ends) wire(e, { id }, p, 'audio');
+      const at: ChainPlace = { chain: 'audio', part: p.id, index: k };
+      nodes.push({ id, kind: 'audio', x: xAudio + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id, at });
+      for (const e of ends) wire(e, { id }, p, 'audio', at);
       ends = [{ id }];
     });
     const row = mixRows.indexOf(p);
-    if (row >= 0) for (const e of ends) wire(e, { id: mixId, row }, p, 'audio');
+    if (row >= 0) for (const e of ends) wire(e, { id: mixId, row }, p, 'audio', { chain: 'audio', part: p.id, index: p.audio.length });
   }
   if (mixRows.length) {
     const high = rowsHigh(mixRows.length);
@@ -340,18 +365,19 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     let from: { id: string } = { id: mixId };
     g.main.forEach((s, k) => {
       const id = `main-${k}`;
-      nodes.push({ id, kind: 'main', x: xMain + k * GRAPH_COLUMN, y: mid, ...stageNode(s), sub: s.sub ?? 'the main chain' });
-      wire(from, { id }, undefined, 'audio');
+      const at: ChainPlace = { chain: 'main', index: k };
+      nodes.push({ id, kind: 'main', x: xMain + k * GRAPH_COLUMN, y: mid, ...stageNode(s), sub: s.sub ?? 'the main chain', at });
+      wire(from, { id }, undefined, 'audio', at);
       from = { id };
     });
     if (g.main.length) {
       nodes.push({ id: 'out', kind: 'output', x: xOut, y: mid, title: capital(g.output ?? 'the app’s output'), sub: 'output' });
-      wire(from, { id: 'out' }, undefined, 'audio');
+      wire(from, { id: 'out' }, undefined, 'audio', { chain: 'main', index: g.main.length });
     }
   }
 
   const bottom = Math.max(y, ...nodes.map((n) => n.y + (n.rows ? rowsHigh(n.rows.length) : GRAPH_NODE_HIGH)));
-  return { nodes, wires, width: Math.max(GRAPH_NODE_WIDE, x - GRAPH_COLUMN + GRAPH_NODE_WIDE), height: bottom };
+  return { nodes, wires, bands: g.parts.map((p) => ({ part: p.id, ...bands.get(p.id)! })), width: Math.max(GRAPH_NODE_WIDE, x - GRAPH_COLUMN + GRAPH_NODE_WIDE), height: bottom };
 }
 
 /** Every node and wire a part's notes or sound pass, by id: what lights as it is followed (decision 189). */
@@ -361,4 +387,27 @@ export function pathOf(g: StageGraph, part: string): { readonly nodes: ReadonlyS
   for (const w of g.wires) if (wires.has(w.id)) (nodes.add(w.from), nodes.add(w.to));
   for (const n of g.nodes) if (n.part === part) nodes.add(n.id);
   return { nodes, wires };
+}
+
+/**
+ * Where a stage dragged to (x, y) lands (decision 189 step 4): in its own chain at the place its x falls among the
+ * others' (counted without it), or a part's chain of the same kind where its y falls in another part's band that has one (a processor of
+ * events onto a part that plays something, of audio onto one heard here); undefined where it can't go or stays put.
+ */
+export function dropPlace(g: StageGraph, id: string, x: number, y: number): ChainPlace | undefined {
+  const n = g.nodes.find((m) => m.id === id);
+  const at = n?.at;
+  if (!n || !at) return undefined;
+  let part = at.part;
+  if (at.chain === 'events' || at.chain === 'audio') {
+    const centre = y + GRAPH_NODE_HIGH / 2;
+    const band = g.bands.find((b) => centre >= b.y && centre < b.y + b.high);
+    // (a part's chain of that kind takes it where the part has somewhere for it: a node of that chain, or a wire that offers one)
+    if (band && band.part !== at.part && g.wires.some((w) => w.at?.chain === at.chain && w.at.part === band.part)) part = band.part;
+  }
+  const others = g.nodes.filter((m) => m.id !== id && m.at?.chain === at.chain && m.at.part === part);
+  // (its place counted among the others, as the chain will be once it is taken out of it)
+  const index = others.filter((m) => m.x < x).length;
+  const to: ChainPlace = { chain: at.chain, ...(part !== undefined ? { part } : {}), index };
+  return part === at.part && index === at.index ? undefined : to;
 }

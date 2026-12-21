@@ -2,14 +2,22 @@
   // A wire of the stage's graph (decision 189): a part's notes (thin) or its sound (thick), in the part's colour; what is
   // no one part's (the mix's out, the main chain) in the soft ink. Lit while its part is heard, what it carries moving
   // along it; pointed at, its part followed.
-  import { BaseEdge, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
+  import { BaseEdge, EdgeLabel, getBezierPath, type Edge, type EdgeProps } from '@xyflow/svelte';
   import type { GraphWire } from '../../../core';
 
-  type Data = GraphWire & { lit?: boolean; faded?: boolean; onfollow?: (part: string | null) => void };
+  type Data = GraphWire & {
+    lit?: boolean;
+    faded?: boolean;
+    onfollow?: (part: string | null) => void;
+    /** What a stage put on it may be; none, no "+". */
+    offers?: readonly { readonly value: string; readonly title: string }[];
+    oninsert?: (name: string) => void;
+  };
   let { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<Data & Record<string, unknown>, 'wire'>> = $props();
   /** What moves along a lit wire: so many marks, so long a way, the sound's slower. */
   const MARKS = [0, 1 / 3, 2 / 3];
-  const path = $derived(getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, curvature: 0.35 })[0]);
+  const drawn = $derived(getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, curvature: 0.35 }));
+  const path = $derived(drawn[0]);
 </script>
 
 {#if data}
@@ -35,6 +43,26 @@
       {/each}
     {/if}
   </g>
+  {#if data.offers?.length}
+    <!-- a stage put on the wire, at its place in its chain: the table's "+ processor" where it goes -->
+    <EdgeLabel x={drawn[1]} y={drawn[2]} class="wire-plus nodrag nopan">
+      <select
+        class="plus"
+        data-at="{data.at?.chain}:{data.at?.part ?? ''}:{data.at?.index}"
+        aria-label="Put a processor on {data.part ? 'this part' : 'the main chain'} here"
+        title="Put a processor here"
+        value=""
+        onchange={(e) => {
+          const name = e.currentTarget.value;
+          e.currentTarget.value = '';
+          if (name) data.oninsert?.(name);
+        }}
+      >
+        <option value="">+</option>
+        {#each data.offers as o (o.value)}<option value={o.value}>{o.title}</option>{/each}
+      </select>
+    </EdgeLabel>
+  {/if}
 {/if}
 
 <style>
@@ -55,6 +83,31 @@
   }
   .wire.faded {
     opacity: 0.15;
+  }
+  :global(.wire-plus) {
+    pointer-events: all;
+  }
+  .plus {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line-strong);
+    background: var(--panel);
+    color: var(--soft);
+    font: 600 12px/16px var(--sans);
+    text-align: center;
+    text-align-last: center;
+    cursor: pointer;
+    opacity: 0.7;
+  }
+  .plus:hover,
+  .plus:focus-visible {
+    opacity: 1;
+    color: var(--text);
+    border-color: var(--text);
   }
   .mark {
     fill: var(--text);

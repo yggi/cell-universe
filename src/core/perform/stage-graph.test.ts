@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRAPH_COLUMN, pathOf, stageGraphOf, type GraphPart, type StageGraphIn } from './stage-graph';
+import { GRAPH_COLUMN, dropPlace, pathOf, stageGraphOf, type GraphPart, type StageGraphIn } from './stage-graph';
 
 const cells = (title: string) => ({ title, heard: true, page: `instruments/${title}` });
 const part = (id: string, more: Partial<GraphPart> = {}): GraphPart => ({
@@ -101,5 +101,47 @@ describe('a play’s stage as a graph', () => {
     const g = stageGraphOf(band);
     const p = pathOf(g, '2');
     expect([...p.nodes].sort()).toEqual(['events-2-0', 'every-0', 'mix', 'score', 'voice-2-0', 'voice-2-1']);
+  });
+
+  it('says where a stage put on a wire goes, and which stage a node is in its chain', () => {
+    const g = stageGraphOf(band);
+    const at = (from: string, to: string) => g.wires.find((w) => w.from === from && w.to === to)!.at;
+    expect(at('score', 'every-0')).toEqual({ chain: 'every', index: 0 });
+    expect(at('every-0', 'events-2-0')).toEqual({ chain: 'events', part: '2', index: 0 });
+    expect(at('events-2-0', 'voice-2-1')).toEqual({ chain: 'events', part: '2', index: 1 });
+    expect(at('every-0', 'voice-1-0')).toEqual({ chain: 'events', part: '1', index: 0 });
+    expect(at('voice-1-0', 'audio-1-0')).toEqual({ chain: 'audio', part: '1', index: 0 });
+    expect(at('audio-1-0', 'mix')).toEqual({ chain: 'audio', part: '1', index: 1 });
+    expect(at('mix', 'main-0')).toEqual({ chain: 'main', index: 0 });
+    expect(at('main-0', 'out')).toEqual({ chain: 'main', index: 1 });
+    expect(g.nodes.find((n) => n.id === 'audio-1-0')!.at).toEqual({ chain: 'audio', part: '1', index: 0 });
+    const keyed = stageGraphOf({ ...band, parts: [part('1', { voices: [{ ...cells('lead'), key: '3' }] })] });
+    expect(keyed.nodes.find((n) => n.kind === 'instrument')!.voice).toBe('3');
+  });
+
+  it('lands a stage dragged along its lane at its new place, or on another part’s chain of its kind', () => {
+    const g = stageGraphOf({
+      ...band,
+      parts: [
+        part('1', {
+          events: [
+            { name: 'a', title: 'A' },
+            { name: 'b', title: 'B' },
+          ],
+        }),
+        part('2'),
+        part('3', { voices: [] }),
+      ],
+    });
+    const a = g.nodes.find((n) => n.id === 'events-1-0')!;
+    const b = g.nodes.find((n) => n.id === 'events-1-1')!;
+    expect(dropPlace(g, a.id, b.x + 10, a.y)).toEqual({ chain: 'events', part: '1', index: 1 });
+    expect(dropPlace(g, a.id, a.x + 5, a.y)).toBeUndefined();
+    const two = g.bands.find((x) => x.part === '2')!;
+    expect(dropPlace(g, b.id, a.x - 50, two.y + 4)).toEqual({ chain: 'events', part: '2', index: 0 });
+    // (a part that plays nothing takes no processor)
+    const three = g.bands.find((x) => x.part === '3')!;
+    expect(dropPlace(g, b.id, b.x, three.y + 4)).toBeUndefined();
+    expect(dropPlace(g, 'mix', 0, 0)).toBeUndefined();
   });
 });
