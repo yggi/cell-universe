@@ -58,6 +58,9 @@
   onpointerenter={() => data.part && data.onfollow?.(data.part)}
   onpointerleave={() => data.part && data.onfollow?.(null)}
   class:rows={!!data.rows}
+  class:warn={data.verdict === 'warn'}
+  class:look={data.verdict === 'look'}
+  data-verdict={data.verdict}
   style:--c={data.colour ?? 'var(--line-strong)'}
   data-node={data.id}
   data-kind={data.kind}
@@ -66,6 +69,7 @@
   {#if ins}<Handle type="target" position={Position.Left} id="in" isConnectable={false} />{/if}
   <div class="head">
     <span class="kind">{KIND[data.kind]}</span>
+    {#if data.verdict}<span class="said" title={data.says}>{data.verdict === 'warn' ? '⚠' : '?'} {data.says}</span>{/if}
     {#if data.subject}<span class="here" title="The page this stage stands on: kept on it till it is saved as a play">this page</span>{/if}
     {#if data.openable}<button
         type="button"
@@ -101,6 +105,7 @@
           <button type="button" class="row nodrag" title="Choose {r.label}" onclick={() => data.onselect?.(r.part)}>
             <i class="sw"></i>
             <span class="rl">{r.label}</span>
+            {#if r.verdict}<span class="said" title={r.says}>{r.verdict === 'warn' ? '⚠' : '?'}</span>{/if}
             {#if r.level !== undefined && !r.dim}
               <span class="fader" title="Its level: {pct(r.level)}"><i style:width={width(r.level)}></i></span>
               <span class="ms" class:on={r.mute} title={r.mute ? 'Muted' : undefined}>M</span>
@@ -162,6 +167,25 @@
   .head :global(button.icon:hover),
   .head :global(button.icon[aria-pressed='true']) {
     color: var(--text);
+  }
+  /* what readiness says of it, as the setup's computer and the table say it */
+  .node.warn {
+    border-color: var(--warn);
+    background: color-mix(in srgb, var(--warn) 8%, var(--panel));
+  }
+  .node.look {
+    border-color: var(--look);
+  }
+  .said {
+    font: 9px var(--mono);
+    color: var(--warn);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .node.look .said {
+    color: var(--look);
   }
   .node.faded {
     opacity: 0.25;

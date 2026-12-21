@@ -7,6 +7,7 @@
 import { isHost } from '../format/library';
 import type { PlayChain, PlayMix, PlayPart } from '../format/play';
 import type { ReadyLine } from '../perform/readiness';
+import { liveNameOf, liveStageOf, pageVerdict, stageLines, type StageKnows } from '../perform/stage-model';
 
 /** What a stage is in its row. */
 export type StageKind = 'source' | 'events' | 'instrument' | 'audio' | 'strip' | 'main' | 'out';
@@ -28,24 +29,16 @@ export interface InnerRow {
   readonly layers?: readonly InnerRow[];
 }
 
-/** What the graph is told of the world: each page's title and kind where the library has it, and which devices are here. */
-export interface InnerKnows {
-  readonly title: (page: string) => string | undefined;
-  readonly kind: (page: string) => string | undefined;
-  /** A device plugged in (this computer always is). */
-  readonly here: (page: string) => boolean;
-}
+/** What the graph is told of the world: the stage's (decision 189). */
+export type InnerKnows = StageKnows;
 
 const WORST = { clear: 0, look: 1, warn: 2 } as const;
 const worst = (stages: readonly Stage[]): ReadyLine['verdict'] => stages.reduce<ReadyLine['verdict']>((a, s) => (WORST[s.verdict] > WORST[a] ? s.verdict : a), 'clear');
 
 /** A page's stage: warned where the library lacks it, a device's where it isn't plugged in. */
 function pageStage(kind: StageKind, page: string, k: InnerKnows): Stage {
-  if (isHost(page)) return { kind, page, words: 'this computer', verdict: 'clear' };
-  const title = k.title(page);
-  if (title === undefined) return { kind, page, words: page, verdict: 'warn', says: `${page} is not in the library` };
-  if (k.kind(page) === 'device' && !k.here(page)) return { kind, page, words: title, verdict: 'warn', says: `${title} is not plugged in` };
-  return { kind, page, words: title, verdict: 'clear' };
+  const v = pageVerdict(page, k);
+  return { kind, page, words: v.words, verdict: v.verdict ?? 'clear', ...(v.says ? { says: v.says } : {}) };
 }
 
 function chainRow(name: string, source: Stage | undefined, c: PlayChain, k: InnerKnows, strip: Stage | undefined): InnerRow {
@@ -64,8 +57,7 @@ function chainRow(name: string, source: Stage | undefined, c: PlayChain, k: Inne
   return { name, stages: [...(source ? [source] : []), ...events, instrument, ...audio, ...(strip ? [strip] : [])] };
 }
 
-/** A part's name in the mix: its own, else its source's title, else its `track:channel`. */
-const nameOf = (p: PlayPart, k: InnerKnows): string => p.name ?? (p.from ? (isHost(p.from) ? 'computer' : (k.title(p.from) ?? p.from)) : (p.part ?? 'a part'));
+const nameOf = liveNameOf;
 
 /** Whether a row's sound is heard through this computer: its instrument (or every layer's) is of cells or this computer, not a device's. */
 function heardHere(c: PlayChain, k: InnerKnows): boolean {
@@ -100,14 +92,8 @@ export function innerGraph(
     return [chainRow(name, source, p.chain, k, strip)];
   });
   const main: Stage[] = [...(mix?.main ?? []).map((m) => pageStage('main', m, k)), { kind: 'out', words: 'outputs', verdict: 'clear' }];
-  const said = (r: InnerRow): ReadyLine[] => [
-    ...r.stages.filter((s) => s.verdict !== 'clear').map((s) => ({ verdict: s.verdict, says: `${r.name}: ${s.says ?? s.words}` })),
-    ...(r.layers ?? []).flatMap(said),
-  ];
-  const lines: ReadyLine[] = [
-    ...rows.flatMap(said),
-    ...main.filter((s) => s.verdict !== 'clear').map((s) => ({ verdict: s.verdict, says: `The main chain: ${s.says ?? s.words}` })),
-  ];
+  // (what readiness says, read from the one stage the stage's graph draws: a part's under its name, the main chain's under its own)
+  const lines: ReadyLine[] = stageLines(liveStageOf(parts, mix, k));
   return { rows, main, lines };
 }
 

@@ -6,8 +6,14 @@
  * where each node stands is worked out here every time and never kept, so the format knows nothing of it. Pure.
  */
 
+/** What readiness says of a stage, a voice or a source, where it is not clear (decision 089's wheel): its verdict and why. */
+export interface Ready {
+  readonly verdict?: 'look' | 'warn';
+  readonly says?: string;
+}
+
 /** A stage on the graph: a processor's page (or an engine's stage) and its title. */
-export interface GraphStage {
+export interface GraphStage extends Ready {
   readonly name: string;
   readonly title: string;
   /** A line on how it is set here (Transpose's interval). */
@@ -17,7 +23,7 @@ export interface GraphStage {
 }
 
 /** An instrument a part plays on: its title and a line on it; a device's voices gather on one node, by `device`. */
-export interface GraphVoice {
+export interface GraphVoice extends Ready {
   readonly title: string;
   readonly sub?: string;
   /** The page this voice is of, where it is one: its link. */
@@ -39,7 +45,8 @@ export interface GraphPart {
   readonly label: string;
   readonly colour: string;
   /** Where its notes or its sound come from: a part of the score (a row on the score's node, through the play's own events), a live source, a recording or an input. */
-  readonly from: { readonly kind: 'score'; readonly note?: string } | { readonly kind: 'live' | 'audio'; readonly title: string; readonly sub?: string; readonly page?: string };
+  readonly from:
+    { readonly kind: 'score'; readonly note?: string } | ({ readonly kind: 'live' | 'audio'; readonly title: string; readonly sub?: string; readonly page?: string } & Ready);
   readonly events: readonly GraphStage[];
   readonly voices: readonly GraphVoice[];
   /** Its processors of audio, after its voices (the part's, as the table keeps them). */
@@ -73,7 +80,7 @@ export interface ChainPlace {
 
 export type NodeKind = 'score' | 'source' | 'every' | 'events' | 'instrument' | 'device' | 'audio' | 'mix' | 'main' | 'output';
 
-export interface GraphRow {
+export interface GraphRow extends Ready {
   readonly label: string;
   readonly colour: string;
   /** The part it is of, by id. */
@@ -85,7 +92,7 @@ export interface GraphRow {
   readonly solo?: boolean;
 }
 
-export interface GraphNode {
+export interface GraphNode extends Ready {
   readonly id: string;
   readonly kind: NodeKind;
   readonly x: number;
@@ -143,7 +150,10 @@ export const GRAPH_HEAD = 50;
 export const GRAPH_MIXED = 'var(--soft)';
 
 const subjectOf = (x: { readonly subject?: boolean }) => (x.subject ? { subject: true } : {});
-const stageNode = (s: GraphStage) => ({ title: s.title, page: s.name, ...(s.sub ? { sub: s.sub } : {}), ...subjectOf(s) });
+const readyOf = (x: Ready): Ready => (x.verdict ? { verdict: x.verdict, ...(x.says ? { says: x.says } : {}) } : {});
+const stageNode = (s: GraphStage) => ({ title: s.title, page: s.name, ...(s.sub ? { sub: s.sub } : {}), ...subjectOf(s), ...readyOf(s) });
+/** The worst of what readiness says of some, the first said of it the why. */
+const worstOf = (xs: readonly Ready[]): Ready => readyOf(xs.find((x) => x.verdict === 'warn') ?? xs.find((x) => x.verdict === 'look') ?? {});
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const rowsHigh = (n: number) => GRAPH_HEAD + n * GRAPH_ROW;
@@ -254,6 +264,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       colour: p.colour,
       part: p.id,
       ...(p.from.page ? { page: p.from.page } : {}),
+      ...readyOf(p.from),
     });
     last.set(p.id, { id });
   }
@@ -294,7 +305,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
             rows: d.rows,
           });
         }
-        d.rows.push({ label: v.title, colour: p.colour, part: p.id });
+        d.rows.push({ label: v.title, colour: p.colour, part: p.id, ...readyOf(v) });
         to = { id: d.id, row: d.rows.length - 1 };
       } else {
         to = { id: `voice-${p.id}-${i}` };
@@ -310,6 +321,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
           ...(v.page ? { page: v.page } : {}),
           ...subjectOf(v),
           ...(v.key !== undefined ? { voice: v.key } : {}),
+          ...readyOf(v),
         });
       }
       wire(last.get(p.id)!, to, p, 'events', { chain: 'events', part: p.id, index: p.events.length });
@@ -375,6 +387,9 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       wire(from, { id: 'out' }, undefined, 'audio', { chain: 'main', index: g.main.length });
     }
   }
+
+  // a device's node as ready as the worst of its voices
+  for (const [i, n] of nodes.entries()) if (n.kind === 'device' && n.rows) nodes[i] = { ...n, ...worstOf(n.rows) };
 
   const bottom = Math.max(y, ...nodes.map((n) => n.y + (n.rows ? rowsHigh(n.rows.length) : GRAPH_NODE_HIGH)));
   return { nodes, wires, bands: g.parts.map((p) => ({ part: p.id, ...bands.get(p.id)! })), width: Math.max(GRAPH_NODE_WIDE, x - GRAPH_COLUMN + GRAPH_NODE_WIDE), height: bottom };

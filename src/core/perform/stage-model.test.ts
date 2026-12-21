@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { liveStageOf, stageLines, type StageKnows } from './stage-model';
+import { stageGraphOf } from './stage-graph';
+import type { PlayPart } from '../format/play';
+
+const pages: Record<string, { title: string; kind: string }> = {
+  launchkey: { title: 'Launchkey', kind: 'device' },
+  ct: { title: 'Circuit Tracks', kind: 'device' },
+  'processors/seed/arp': { title: 'Arpeggiator', kind: 'processor' },
+  'instruments/seed/saw-bass': { title: 'Saw bass', kind: 'instrument' },
+  'processors/seed/tape-echo': { title: 'Tape echo', kind: 'processor' },
+};
+const knows = (here: string[]): StageKnows => ({ title: (n) => pages[n]?.title, kind: (n) => pages[n]?.kind, here: (n) => here.includes(n) });
+const ev = (to: string, events: string[] = [], audio: string[] = []) => ({ events, instrument: { to }, audio });
+const parts: PlayPart[] = [
+  { from: 'launchkey', channel: 2, chain: ev('instruments/seed/saw-bass', ['processors/seed/arp'], ['processors/seed/tape-echo']) },
+  { from: 'computer', name: 'Keys', chain: ev('ct') },
+];
+
+describe('one stage from a play (decision 189, setups and stages step 2)', () => {
+  it('takes a setup’s live parts as the stage’s graph does: source, events, voices, audio, strip and the main chain', () => {
+    const g = liveStageOf(parts, { strips: [{ part: 'Launchkey', level: 0.5 }], main: ['processors/seed/tape-echo'] }, knows(['launchkey', 'ct']));
+    expect(g.parts.map((p) => p.label)).toEqual(['Launchkey', 'Keys']);
+    expect(g.parts[0]).toMatchObject({
+      from: { kind: 'live', title: 'Launchkey', sub: 'played live · ch 2', page: 'launchkey' },
+      events: [{ name: 'processors/seed/arp', title: 'Arpeggiator' }],
+      voices: [{ title: 'Saw bass', heard: true, page: 'instruments/seed/saw-bass' }],
+      audio: [{ title: 'Tape echo' }],
+      strip: { level: 0.5 },
+    });
+    expect(g.parts[1]!.voices).toEqual([{ title: 'Circuit Tracks', heard: false, device: 'ct', deviceTitle: 'Circuit Tracks' }]);
+    expect(g.main.map((s) => s.title)).toEqual(['Tape echo']);
+    expect(stageLines(g)).toEqual([]);
+  });
+
+  it('judges each stage as readiness does, and the graph shows it on its node', () => {
+    const g = liveStageOf(parts, { strips: [], main: ['processors/gone'] }, knows([]));
+    expect(stageLines(g).map((l) => [l.verdict, l.says])).toEqual([
+      ['warn', 'Launchkey: Launchkey is not plugged in'],
+      ['warn', 'Keys: Circuit Tracks is not plugged in'],
+      ['warn', 'The main chain: processors/gone is not in the library'],
+    ]);
+    const drawn = stageGraphOf(g);
+    expect(drawn.nodes.find((n) => n.id === 'from-live:Launchkey')).toMatchObject({ verdict: 'warn', says: 'Launchkey is not plugged in' });
+    expect(drawn.nodes.find((n) => n.kind === 'device')).toMatchObject({ verdict: 'warn', rows: [{ verdict: 'warn' }] });
+    expect(drawn.nodes.find((n) => n.id === 'main-0')).toMatchObject({ verdict: 'warn', title: 'processors/gone' });
+  });
+
+  it('names an audio part’s source', () => {
+    const g = liveStageOf([{ audio: { input: [1, 2] }, name: 'Guitar', chain: { events: [], audio: ['processors/seed/tape-echo'] } }], undefined, knows([]));
+    expect(g.parts[0]!.from).toEqual({ kind: 'audio', title: 'Inputs 1 and 2', sub: 'this computer’s input' });
+  });
+});
