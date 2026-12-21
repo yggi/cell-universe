@@ -47,7 +47,7 @@
   } from '../../core';
   import { addInSlot } from '../../core/perform/use-in-play';
   import { PickButton, type PickPlace, type PickRow } from '../../ui/pick';
-  import { listPick, pageChoice, picked, searchOf, voiceCandidate, type ListChoice } from '../pick.svelte';
+  import { listPick, pageChoice, picked, pickHere, searchOf, voiceCandidate, type ListChoice } from '../pick.svelte';
   import { untrack, type Snippet } from 'svelte';
   import { Fader as LevelFader, FrontPanel, Knob as PanKnob, PanelModule, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
   import type { TransposeMode } from '../player';
@@ -116,7 +116,7 @@
   import { measurable } from '../suggest.svelte';
   import { lengthOf } from '../kinds';
   import { everyPage, pageNamed } from '../remotes.svelte';
-  import { pageHref, route } from '../route.svelte';
+  import { pageHref, route, viewOf } from '../route.svelte';
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
   import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, eventsOfVoicing, withEvents } from '../../core/perform/rig';
@@ -980,6 +980,13 @@
   function putPicked(row: PickRow, place: PickPlace) {
     void hearPicked(undefined);
     const id = idOfRow(row);
+    if (place.id === 'go') {
+      // the play's scope widened to everywhere: going to it
+      const at = pageNamed(id);
+      if (at) route.go(viewOf(at.kind), at.name);
+      picked(row.key, place.id);
+      return;
+    }
     if (id === TRANSPOSE_CARD) {
       if (place.id === 'events:every') transposeShown = true;
       else laneTransposed = { ...laneTransposed, [place.id.slice(7)]: true };
@@ -997,7 +1004,7 @@
       return;
     }
     const id = idOfRow(row);
-    if (id === TRANSPOSE_CARD || place.id === 'event-part' || place.id === 'output') return;
+    if (id === TRANSPOSE_CARD || place.id === 'event-part' || place.id === 'output' || place.id === 'go') return;
     hearingPick = true;
     try {
       const copy = addInSlot($state.snapshot(perf) as Performance, place.id, id);
@@ -1007,6 +1014,22 @@
       hearingPick = false;
     }
   }
+  // Ctrl K adds to this play while it is shown (decision 191 step 5)
+  $effect(() =>
+    pickHere.set({
+      get candidates() {
+        return pickCandidates;
+      },
+      get scope() {
+        return pickScope;
+      },
+      put: putPicked,
+      hear: hearPicked,
+      get hearing() {
+        return hearingPick;
+      },
+    }),
+  );
   /** What it began as where it plays: a transposition while it plays is heard as a move from it. */
   let began: Performance | null = null;
   /**

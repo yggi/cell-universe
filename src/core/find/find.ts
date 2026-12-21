@@ -209,7 +209,7 @@ function placedOf(index: FindIndex, scope: Scope, uses: readonly Use[]): Placed 
   for (const e of index.entries) {
     const places = slotsOf.get(e.c.kind)!.filter((s) => !s.has?.includes(e.c.id));
     if (!places.length) continue;
-    const fits = places.map((s) => ({ s, fit: fitOf(e, s, counts) })).sort((a, b) => b.fit - a.fit);
+    const fits = places.map((s) => ({ s, fit: fitOf(e, s, counts) })).sort((a, b) => Number(!!b.s.lead) - Number(!!a.s.lead) || b.fit - a.fit);
     out.set(e.key, { places: fits.map((x) => x.s), fit: fits[0]!.fit });
   }
   byUses.set(uses, out);
