@@ -9,6 +9,8 @@
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import FromLayer from './FromLayer.svelte';
+  import PickList from '../PickList.svelte';
+  import { pageChoice } from '../pick.svelte';
 
   let { page }: { page: SetupPage } = $props();
   const absent = $derived(page.absent ?? []);
@@ -26,6 +28,7 @@
   // the devices it could say must be away: known, and not among its own
   const others = $derived(devices.pages().filter((d) => !isHost(d.name) && !page.devices.includes(d.name) && !absent.some((a) => 'device' in a && a.device === d.name)));
   const ends = $derived([COMPUTER, ...devices.pages().map((d) => d.name)]);
+  const endChoices = $derived(ends.map((e) => ({ value: e, title: setups.title(e) })));
   let device = $state('');
   let from = $state('');
   let to = $state('');
@@ -60,22 +63,22 @@
     <Table columns={COLUMNS} rows={absent} key={absenceKey} {cell} label="What {page.title} says must be absent" />
   {:else}<p class="soft small">Nothing yet: a device that must not be plugged in, or a route that must not be heard, stands against this setup when it is there.</p>{/if}
   <form class="row" onsubmit={(e) => (e.preventDefault(), device && add({ device }), (device = ''))}>
-    <select bind:value={device} aria-label="A device that must not be plugged in">
-      <option value="">A device…</option>
-      {#each others as d (d.name)}<option value={d.name}>{d.title}</option>{/each}
-    </select>
+    <PickList
+      scope="absent"
+      label="A device that must not be plugged in"
+      none="A device…"
+      value={device}
+      choices={others.map((d) => pageChoice(d))}
+      onchoose={(v) => (device = v)}
+    />
     <button disabled={!device || session.busy}>Must be away</button>
   </form>
   <form class="row" onsubmit={(e) => (e.preventDefault(), from && to && add({ route: { from, to, signal } }))}>
     <select bind:value={signal} aria-label="What the route must not carry">
       {#each SIGNALS as s (s)}<option value={s}>{SIGNAL_NAMES[s]}</option>{/each}
     </select>
-    <select bind:value={from} aria-label="Route that must not be heard, from">
-      <option value="">from…</option>{#each ends as e (e)}<option value={e}>{setups.title(e)}</option>{/each}
-    </select>
-    <select bind:value={to} aria-label="Route that must not be heard, to">
-      <option value="">to…</option>{#each ends as e (e)}<option value={e}>{setups.title(e)}</option>{/each}
-    </select>
+    <PickList scope="from" label="Route that must not be heard, from" none="from…" value={from} choices={endChoices} onchoose={(v) => (from = v)} />
+    <PickList scope="to" label="Route that must not be heard, to" none="to…" value={to} choices={endChoices} onchoose={(v) => (to = v)} />
     <button disabled={!from || !to || session.busy}>Must not be heard</button>
   </form>
 </section>

@@ -18,6 +18,7 @@ import { createHash, createPrivateKey, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fakeDevices } from '../fakes/devices.mjs';
+import { choose } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -276,7 +277,7 @@ try {
     await field.waitForTimeout(800);
     await factory(0);
     n = await at();
-    await editor.getByLabel('Load a kept preset').selectOption({ label: 'Glow test' });
+    await choose(editor.getByLabel('Load a kept preset'), 'Glow test');
     await field.getByRole('button', { name: 'Load', exact: true }).click({ timeout: 5000 });
     await field.waitForTimeout(500);
     const loaded = await cfg(n);

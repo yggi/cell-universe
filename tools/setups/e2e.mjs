@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices, SCARLETT } from '../fakes/devices.mjs';
 import { keepNow } from './keep-now.mjs';
+import { choose } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -129,8 +130,8 @@ try {
 
   step('Routes: a route from the Circuit Tracks to the Scarlett declared from the jacks offered');
   await tier('routes');
-  await page.locator('form.add select[aria-label="Route from"]').selectOption({ label: 'Circuit Tracks' });
-  await page.locator('form.add select[aria-label="Route to"]').selectOption({ label: 'Scarlett 2i2 USB' });
+  await choose(page.locator('form.add [aria-label="Route from"]'), 'Circuit Tracks');
+  await choose(page.locator('form.add [aria-label="Route to"]'), 'Scarlett 2i2 USB');
   const offered = await page.locator('form.add select[aria-label="Its input"] option').allInnerTexts();
   expect(offered.join('|') === 'Inputs', `the Scarlett's free inputs offered: ${offered.join(' | ')}`);
   await page.getByRole('button', { name: 'Add a route' }).click();
@@ -287,7 +288,7 @@ try {
     }
   };
   await keepNow(page, port, 'Phones');
-  await page.getByLabel('The setup Phones is a layer on').selectOption({ label: 'Studio' });
+  await choose(page.getByLabel('The setup Phones is a layer on'), 'Studio');
   await written('its base', (t) => t.includes('base: "[[setups/studio]]"'));
   await page.evaluate(() => (location.hash = '#/setups/setups/phones/~routes'));
   await page.locator('a.from', { hasText: 'from Studio' }).first().waitFor({ timeout: 10000 });
@@ -297,16 +298,16 @@ try {
   step('a route that must not be heard, on Devices: written as `absent`');
   await page.evaluate(() => (location.hash = '#/setups/setups/phones/~devices'));
   const absent = page.getByRole('region', { name: 'What must be absent' });
-  await absent.getByLabel('Route that must not be heard, from').selectOption({ label: 'Circuit Tracks' });
-  await absent.getByLabel('Route that must not be heard, to').selectOption({ label: 'Circuit Tracks' });
-  await absent.getByRole('button', { name: 'Must not be heard' }).click();
+  await choose(absent.getByLabel('Route that must not be heard, from'), 'Circuit Tracks');
+  await choose(absent.getByLabel('Route that must not be heard, to'), 'Circuit Tracks');
+  await absent.getByRole('button', { name: 'Must not be heard', exact: true }).click();
   await written('its absence', (t) => t.includes('absent:') && t.includes('signal: audio'));
   await absent.getByText('not heard').first().waitFor({ timeout: 5000 });
   await shot(page, '7-absent');
 
   step('a range on Settings › Ranges (#234): a parameter of the Circuit Tracks kept at most 0, written as `ranges`');
   await page.evaluate(() => (location.hash = '#/setups/setups/phones/~settings/ranges'));
-  await page.getByLabel('The device a range is kept on').selectOption({ label: 'Circuit Tracks' });
+  await choose(page.getByLabel('The device a range is kept on'), 'Circuit Tracks');
   await page.getByLabel('The parameter kept in range').selectOption({ index: 1 });
   await page.getByLabel('Its highest value').fill('0');
   await page.getByRole('button', { name: 'Keep in range' }).click();

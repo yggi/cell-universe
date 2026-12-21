@@ -6,6 +6,8 @@
   import { hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
+  import PickList from '../PickList.svelte';
+  import { pageChoice } from '../pick.svelte';
 
   let { page }: { page: SetupPage } = $props();
   const bases = $derived((void session.library, setups.bases(page)));
@@ -14,18 +16,17 @@
 
 {#if isKept(page) && (bases.length || page.base)}
   <p class="base">
-    <label>
+    <span class="as-label">
       <span class="soft">A layer on</span>
-      <select
-        value={page.base ?? ''}
+      <PickList
+        scope="base"
+        label="The setup {page.title} is a layer on"
         disabled={session.busy}
-        aria-label="The setup {page.title} is a layer on"
-        onchange={(e) => setups.setBase(page, (e.currentTarget as HTMLSelectElement).value || undefined)}
-      >
-        <option value="">no other setup</option>
-        {#each bases as b (b.name)}<option value={b.name}>{b.title}</option>{/each}
-      </select>
-    </label>
+        value={page.base ?? ''}
+        choices={[{ value: '', title: 'no other setup' }, ...bases.map((b) => pageChoice(b))]}
+        onchoose={(v) => setups.setBase(page, v || undefined)}
+      />
+    </span>
     {#if folded.layers.length > 1}
       <span class="soft small">
         {folded.layers.length - 1 === 1 ? 'its base' : 'its bases'}:
@@ -45,7 +46,7 @@
     flex-wrap: wrap;
     margin: 0;
   }
-  label {
+  .as-label {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;

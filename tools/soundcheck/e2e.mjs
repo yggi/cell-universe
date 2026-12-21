@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices, SCARLETT } from '../fakes/devices.mjs';
 import { keepNow } from '../setups/keep-now.mjs';
+import { choose, offeredBy } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -47,8 +48,8 @@ try {
   await keepNow(page, port, 'Studio');
   // on the page's Edit › Routes (decision 152), its input one of the Scarlett's free jacks
   await page.evaluate(() => (location.hash = '#/setups/setups/studio/~routes'));
-  await page.locator('form.add select[aria-label="Route from"]').selectOption({ label: 'Circuit Tracks' });
-  await page.locator('form.add select[aria-label="Route to"]').selectOption({ label: 'Scarlett 2i2 USB' });
+  await choose(page.locator('form.add [aria-label="Route from"]'), 'Circuit Tracks');
+  await choose(page.locator('form.add [aria-label="Route to"]'), 'Scarlett 2i2 USB');
   await page.getByRole('button', { name: 'Add a route' }).click();
   await page.locator('[data-wire="audio:cable:devices/circuit-tracks>computer:outputs.audio.out>devices/scarlett-2i2-usb#inputs.audio.in"]').waitFor({ timeout: 10000 });
 
@@ -57,12 +58,15 @@ try {
   await page.waitForURL(/#\/soundcheck\/setups\/studio/, { timeout: 10000 });
   const voice = page.getByLabel('Voice');
   await voice.waitFor({ timeout: 10000 });
-  const voices = await voice.locator('option').allInnerTexts();
+  const voices = await offeredBy(voice);
   expect(
     voices.some((v) => v.includes('Synth 1')),
     `the Circuit Tracks' voices offered: ${voices.join(' | ')}`,
   );
-  await voice.selectOption({ label: voices.find((v) => v.includes('Synth 1')) });
+  await choose(
+    voice,
+    voices.find((v) => v.includes('Synth 1')),
+  );
   await page.getByLabel('From').fill('C3');
   await page.getByLabel('to', { exact: true }).fill('C4');
   await page.getByLabel('every').fill('4');

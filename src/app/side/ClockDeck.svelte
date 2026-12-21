@@ -8,6 +8,8 @@
   import { clocks } from '../clock.svelte';
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
+  import PickList from '../PickList.svelte';
+  import { pageChoice } from '../pick.svelte';
   import { session } from '../session.svelte';
   import { Dot, NumberField, PlayButton } from '@yggi/cell-ui/ui';
 
@@ -65,14 +67,16 @@
   const listInputs = () => void inputDevices().then((d) => (inputs = d));
 </script>
 
-<label class="who cell-ui-row nowrap">
+<span class="as-label who cell-ui-row nowrap">
   <span class="label">Leads</span>
-  <select value={chosen?.leader ?? ''} aria-label="Who leads the app's clock" onchange={(e) => lead((e.currentTarget as HTMLSelectElement).value)}>
-    <option value="">Nobody</option>
-    <option value={COMPUTER}>{hostWords()}</option>
-    {#each leaders as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
-  </select>
-</label>
+  <PickList
+    scope="clock"
+    label="Who leads the app's clock"
+    value={chosen?.leader ?? ''}
+    choices={[{ value: '', title: 'Nobody' }, { value: COMPUTER, title: hostWords() }, ...leaders.map((p) => pageChoice(p))]}
+    onchoose={lead}
+  />
+</span>
 
 {#if !chosen}
   <p class="soft small">Nobody leads: the app follows no clock and sends none. Choose this computer to send its followers a clock, Start and Stop.</p>
@@ -214,7 +218,7 @@
   .who {
     margin-bottom: var(--cell-ui-space-4);
   }
-  .who select {
+  .who :global(.pick-button) {
     flex: 1;
     min-width: 0;
   }

@@ -10,6 +10,8 @@
   import { programControls, programPanel, type DevicePage } from '../../../core';
   import { devices } from '../../devices.svelte';
   import { notify } from '../../notify.svelte';
+  import PickList from '../../PickList.svelte';
+  import { pageChoice } from '../../pick.svelte';
   import { route } from '../../route.svelte';
   import { states, parametersOf } from '../../states.svelte';
   import { channelsSet } from '../channels';
@@ -122,22 +124,18 @@
         </select>
       </label>
       {#if kept.length}
-        <label class="small">
+        <span class="as-label small">
           Load
-          <select
-            aria-label="Load a kept preset"
+          <PickList
+            scope="kept-preset"
+            label="Load a kept preset"
             disabled={!online || !!busy}
             value=""
-            onchange={(e) => {
-              const v = e.currentTarget.value;
-              e.currentTarget.value = '';
-              if (v) void load(v);
-            }}
-          >
-            <option value="" disabled>a kept preset…</option>
-            {#each kept as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
-          </select>
-        </label>
+            none="a kept preset…"
+            choices={kept.map((p) => pageChoice(p))}
+            onchoose={(v) => v && void load(v)}
+          />
+        </span>
       {/if}
       <form class="keep" onsubmit={(e) => (e.preventDefault(), keep())}>
         <input bind:value={title} placeholder="{page.title} {engine.label}" aria-label="The preset's name" />
@@ -171,7 +169,8 @@
   .keep {
     margin-left: auto;
   }
-  label {
+  label,
+  .as-label {
     display: flex;
     gap: 0.4rem;
     align-items: center;

@@ -29,6 +29,8 @@
   import FromLayer from './FromLayer.svelte';
   import { isKept } from '../host-page';
   import { limits } from './ranges.svelte';
+  import PickList from '../PickList.svelte';
+  import { pageChoice } from '../pick.svelte';
 
   let { page }: { page: SetupPage } = $props();
   const parametersOf = (device: string): readonly DeviceParameter[] => {
@@ -158,10 +160,14 @@
   {/if}
   {#if isKept(page)}
     <form class="row add" onsubmit={(e) => (e.preventDefault(), add())}>
-      <select bind:value={device} aria-label="The device a range is kept on">
-        <option value="">A device…</option>
-        {#each candidates as d (d)}<option value={d}>{setups.title(d)}</option>{/each}
-      </select>
+      <PickList
+        scope="range-device"
+        label="The device a range is kept on"
+        none="A device…"
+        value={device}
+        choices={candidates.map((d) => ({ value: d, title: setups.title(d) }))}
+        onchoose={(v) => (device = v)}
+      />
       <select bind:value={how} aria-label="How the range is given">
         <option value="parameter">one parameter</option>
         <option value="between">between two presets</option>
@@ -174,14 +180,16 @@
         <input class="n" bind:value={min} inputmode="numeric" placeholder="min" aria-label="Its lowest value" />
         <input class="n" bind:value={max} inputmode="numeric" placeholder="max" aria-label="Its highest value" />
       {:else}
-        <select bind:value={lo} aria-label="One preset" disabled={!device}>
-          <option value="">A preset…</option>
-          {#each presets as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
-        </select>
-        <select bind:value={hi} aria-label="The other preset" disabled={!device}>
-          <option value="">and another…</option>
-          {#each presets as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
-        </select>
+        <PickList scope="range-lo" label="One preset" none="A preset…" disabled={!device} value={lo} choices={presets.map((p) => pageChoice(p))} onchoose={(v) => (lo = v)} />
+        <PickList
+          scope="range-hi"
+          label="The other preset"
+          none="and another…"
+          disabled={!device}
+          value={hi}
+          choices={presets.map((p) => pageChoice(p))}
+          onchoose={(v) => (hi = v)}
+        />
       {/if}
       <select bind:value={act} aria-label="How the range acts">
         <option value="warn">warns</option>

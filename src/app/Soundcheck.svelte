@@ -11,6 +11,7 @@
   import { setups } from './setups.svelte';
   import { namedTracks, soundcheck, voices } from './soundcheck.svelte';
   import ViewHead from './ViewHead.svelte';
+  import PickList from './PickList.svelte';
   import Says from './Says.svelte';
   import Verdict from './Verdict.svelte';
   import { Fold, Steps, type Step } from '@yggi/cell-ui/ui';
@@ -148,12 +149,18 @@
             · no route of the setup reaches an input from {voice.group}: choose where it is heard{/if}
         </span>{/snippet}
       <form class="plan cell-ui-row" onsubmit={(e) => (e.preventDefault(), start())}>
-        <label>
+        <span class="as-label">
           Voice
-          <select bind:value={voiceId} disabled={soundcheck.running}>
-            {#each list as v (v.id)}<option value={v.id}>{v.group}: {v.label}</option>{/each}
-          </select>
-        </label>
+          <PickList
+            scope="voice"
+            label="Voice"
+            disabled={soundcheck.running}
+            value={voice?.id}
+            none="no voice"
+            choices={list.map((v) => ({ value: v.id, title: `${v.group}: ${v.label}`, group: v.group, kind: 'voice' as const }))}
+            onchoose={(v) => (voiceId = v)}
+          />
+        </span>
         {#if drums}
           <span class="soft">its {keys.length} pads, one by one</span>
         {:else}
@@ -254,7 +261,8 @@
     gap: var(--cell-ui-space-3);
     align-items: center;
   }
-  .plan label {
+  .plan label,
+  .plan .as-label {
     display: flex;
     gap: var(--cell-ui-space-3);
     align-items: center;

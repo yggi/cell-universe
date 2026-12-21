@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
 import { keepNow } from '../setups/keep-now.mjs';
+import { choose } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -109,7 +110,7 @@ try {
   await shot(page, '2b-grid', grid);
 
   step('this computer leads, the Circuit Tracks follows: its part said, and the run on its out row (decision 095)');
-  await pane.getByRole('combobox', { name: "Who leads the app's clock" }).selectOption({ label: 'This computer' });
+  await choose(pane.getByRole('button', { name: "Who leads the app's clock" }), 'This computer');
   const part = grid.locator('.part').first();
   await part.waitFor({ timeout: 5000 });
   check((await part.innerText()).trim() === 'follows' && (await part.getAttribute('class')).includes('quiet'), `it follows, quiet while stopped (${await part.innerText()})`);
@@ -121,7 +122,7 @@ try {
   check((await part.getAttribute('class')).includes('normal'), 'it follows, the clock reaching its port');
   await shot(page, '2c-follows', grid);
   await pane.getByRole('button', { name: 'Stop', exact: true }).click();
-  await pane.getByRole('combobox', { name: "Who leads the app's clock" }).selectOption({ label: 'Nobody' });
+  await choose(pane.getByRole('button', { name: "Who leads the app's clock" }), 'Nobody');
 
   step('the current setup saved and expected from its row');
   await keepNow(page, port, 'Jam');

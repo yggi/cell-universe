@@ -47,3 +47,7 @@ export async function offeredBy(button) {
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
   return titles;
 }
+/** A pick button's choice by its title (decision 191 step 4), where a select's option was chosen by its label. */
+export const choose = (button, title) => pickIn(button, title);
+/** What a pick button says is chosen. */
+export const chosenOf = async (button) => ((await button.textContent()) ?? '').trim();

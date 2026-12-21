@@ -29,6 +29,7 @@
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import TierCheck from './TierCheck.svelte';
+  import PickList from '../PickList.svelte';
   import { tableState } from './tables.svelte';
 
   let { page }: { page: SetupPage } = $props();
@@ -62,6 +63,7 @@
 
   // a route being added: what it carries, its ends, each end's free jacks
   const members = $derived([COMPUTER, ...page.devices.filter((n) => !isHost(n))]);
+  const memberChoices = $derived(members.map((n) => ({ value: n, title: setups.title(n) })));
   let signal = $state<Signal>('audio');
   let from = $state('');
   let to = $state('');
@@ -181,18 +183,12 @@
     <select bind:value={signal} aria-label="What the route carries">
       {#each SIGNALS as s (s)}<option value={s}>{SIGNAL_NAMES[s]}</option>{/each}
     </select>
-    <select bind:value={from} aria-label="Route from">
-      <option value="" disabled>from…</option>
-      {#each members as n (n)}<option value={n}>{setups.title(n)}</option>{/each}
-    </select>
+    <PickList scope="from" label="Route from" none="from…" value={from} choices={memberChoices} onchoose={(v) => (from = v)} />
     <select bind:value={out} aria-label="Its output" disabled={!outs.length}>
       {#each outs as o (o.words)}<option value={o.words}>{o.words}</option>{:else}<option value="">{from ? 'no free output' : 'its output'}</option>{/each}
     </select>
     <span>→</span>
-    <select bind:value={to} aria-label="Route to">
-      <option value="" disabled>to…</option>
-      {#each members as n (n)}<option value={n}>{setups.title(n)}</option>{/each}
-    </select>
+    <PickList scope="to" label="Route to" none="to…" value={to} choices={memberChoices} onchoose={(v) => (to = v)} />
     <select bind:value={into} aria-label="Its input" disabled={!ins.length}>
       {#each ins as o (o.words)}<option value={o.words}>{o.words}</option>{:else}<option value="">{to ? 'no free input' : 'its input'}</option>{/each}
     </select>

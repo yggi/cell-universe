@@ -48,6 +48,8 @@
   import { states } from '../states.svelte';
   import { session } from '../session.svelte';
   import { notify } from '../notify.svelte';
+  import PickList from '../PickList.svelte';
+  import { pageChoice } from '../pick.svelte';
 
   // On a setup's page in tiers (decisions 152 and 156), one part of it: its overview (the graph), its summary alone (the
   // line over the Overview's Table), its clock or its modes; with none, the whole of it in one column, as the current
@@ -234,6 +236,7 @@
   const ins = $derived(jackWords(to, 'in'));
   const listId = $props.id();
   const ends = $derived([COMPUTER, ...devices.pages().map((p) => p.name)]);
+  const endChoices = $derived(ends.map((n) => ({ value: n, title: setups.title(n) })));
   function add() {
     if (!page || !to || from === to) return;
     const route: Route = { from, to, signal, ...(out.trim() ? { out: out.trim() } : {}), ...(into.trim() ? { in: into.trim() } : {}) };
@@ -408,17 +411,13 @@
               {#each recaller.domain.choices as c (c.from)}<option value={String(c.from)}>{recaller.name} {c.label}</option>{/each}
             </select>
           {/if}
-          <select
-            aria-label="{label}'s preset"
+          <PickList
+            scope="preset"
+            label="{label}'s preset"
             value={load?.preset ?? ''}
-            onchange={(e) => {
-              const v = (e.currentTarget as HTMLSelectElement).value;
-              void setups.setLoad(page, n.id, part, { ...(load?.slot !== undefined ? { slot: load.slot } : {}), ...(v ? { preset: v } : {}) });
-            }}
-          >
-            <option value="">No preset</option>
-            {#each presetsFor(n, part) as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
-          </select>
+            choices={[{ value: '', title: 'No preset' }, ...presetsFor(n, part).map((p) => pageChoice(p))]}
+            onchoose={(v) => void setups.setLoad(page, n.id, part, { ...(load?.slot !== undefined ? { slot: load.slot } : {}), ...(v ? { preset: v } : {}) })}
+          />
           {#if plan}<span class="soft small plan">{loadWords(plan, label)}</span>{/if}
         </li>
       {/each}
@@ -458,13 +457,16 @@
 
   {#if shows('clock')}<h3 class="label">Clock</h3>
     <div class="clock">
-      <label>
+      <span class="as-label">
         Leads
-        <select value={setup.clock?.leader ?? ''} aria-label="Who leads the clock" onchange={(e) => lead((e.currentTarget as HTMLSelectElement).value)}>
-          <option value="">Nobody</option>
-          {#each graph.nodes as n (n.id)}<option value={n.id}>{n.title}</option>{/each}
-        </select>
-      </label>
+        <PickList
+          scope="clock"
+          label="Who leads the clock"
+          value={setup.clock?.leader ?? ''}
+          choices={[{ value: '', title: 'Nobody' }, ...graph.nodes.map((n) => ({ value: n.id, title: n.title }))]}
+          onchoose={lead}
+        />
+      </span>
       {#if hostLeads(setup.clock)}
         <label>
           Tempo <input
@@ -515,17 +517,13 @@
 
   {#if whole && page}
     <form class="add" onsubmit={(e) => (e.preventDefault(), add())}>
-      <select bind:value={from} aria-label="Route from">
-        {#each ends as n (n)}<option value={n}>{setups.title(n)}</option>{/each}
-      </select>
+      <PickList scope="from" label="Route from" value={from} choices={endChoices} onchoose={(v) => (from = v)} />
       <input bind:value={out} placeholder="its output (optional)" aria-label="Its output" list="{listId}-outs" />
       <datalist id="{listId}-outs">
         {#each outs as o, i (i)}<option value={o}></option>{/each}
       </datalist>
       <span>→</span>
-      <select bind:value={to} aria-label="Route to">
-        <option value="" disabled>to…</option>{#each ends as n (n)}<option value={n}>{setups.title(n)}</option>{/each}
-      </select>
+      <PickList scope="to" label="Route to" value={to} none="to…" choices={endChoices} onchoose={(v) => (to = v)} />
       <input bind:value={into} placeholder="its input (optional)" aria-label="Its input" list="{listId}-ins" />
       <datalist id="{listId}-ins">
         {#each ins as o, i (i)}<option value={o}></option>{/each}

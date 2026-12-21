@@ -12,6 +12,8 @@
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import HandChecks from './HandChecks.svelte';
+  import PickList from '../PickList.svelte';
+  import { pageChoice } from '../pick.svelte';
   import FromLayer from './FromLayer.svelte';
   import TierCheck from './TierCheck.svelte';
   import { tableState } from './tables.svelte';
@@ -128,17 +130,13 @@
       </select>
     {:else}<span class="soft">–</span>{/if}
   {:else if c.id === 'preset'}
-    <select
-      aria-label="{r.label}'s preset"
+    <PickList
+      scope="preset"
+      label="{r.label}'s preset"
       value={load?.preset ?? ''}
-      onchange={(e) => {
-        const v = (e.currentTarget as HTMLSelectElement).value;
-        void setups.setLoad(page, r.node.id, r.part, { ...(load?.slot !== undefined ? { slot: load.slot } : {}), ...(v ? { preset: v } : {}) });
-      }}
-    >
-      <option value="">No preset</option>
-      {#each presetsFor(r.node, r.part) as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
-    </select>
+      choices={[{ value: '', title: 'No preset' }, ...presetsFor(r.node, r.part).map((p) => pageChoice(p))]}
+      onchoose={(v) => void setups.setLoad(page, r.node.id, r.part, { ...(load?.slot !== undefined ? { slot: load.slot } : {}), ...(v ? { preset: v } : {}) })}
+    />
   {:else if c.id === 'says'}<span class="soft" class:warn={!!plan?.problems.length}>{plan ? loadWords(plan, r.label) : 'loads nothing'}</span>
   {:else if r.at >= 0}
     <span class="acts">
