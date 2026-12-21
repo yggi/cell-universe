@@ -11,14 +11,15 @@ import { cellsOfEngine, eventEngineOf, parametersOf } from '../events/processors
 import { writePiece } from '@yggi/cells';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/10';
+export const FORMAT = 'cell-universe/11';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
  * recipe's effect (decision 075), version 6 version 5 with a recipe's curves and gain envelope and a bundle's mix
  * (decision 084), version 7 version 6 with a recipe's channels and their pan (decision 088), version 8 version 7 with
  * plays, chains and a setup's parts and mix (decision 184), version 9 version 8 with stages set where used (decision 186),
- * version 10 version 9 with cells' processors for the engines' (decision 188); `migrateLibrary` writes any as version 10.
+ * version 10 version 9 with cells' processors for the engines' (decision 188), version 11 version 10 with a stage's place on
+ * the front panel (`panel: true`, decision 190); `migrateLibrary` writes any as version 11.
  */
 export const FORMATS = [
   'cell-universe/1',
@@ -30,6 +31,7 @@ export const FORMATS = [
   'cell-universe/7',
   'cell-universe/8',
   'cell-universe/9',
+  'cell-universe/10',
   FORMAT,
 ] as const;
 /** Whether a library's format is `at` or later. */
@@ -448,6 +450,19 @@ export interface SetupControl {
   readonly voice?: string;
   readonly knob: string;
 }
+
+/**
+ * The front panel as a control's `to` (decision 190 step 6, format 11): a control learned to a slot of it, written
+ * `slot: <n>` in place of `to` and `knob`, turns whatever stands at that place on the panel; its knob is `slot<n>`.
+ */
+export const PANEL_TARGET = '#front-panel';
+/** The most slots a control may be learned to. */
+export const SLOT_MOST = 64;
+/** A front panel slot's number, where a control turns one. */
+export const slotOfControl = (c: Pick<SetupControl, 'to' | 'knob'>): number | undefined =>
+  c.to === PANEL_TARGET && /^slot\d+$/.test(c.knob) ? Number(c.knob.slice(4)) : undefined;
+/** A control turning slot `n` of the front panel, as a binding names it. */
+export const slotTarget = (n: number): { readonly to: string; readonly knob: string } => ({ to: PANEL_TARGET, knob: `slot${n}` });
 
 /** What a control turns as a voice's id, as a performance names it: an instrument's page, or a device's `<page>#<voice>`. */
 export const controlTarget = (c: Pick<SetupControl, 'to' | 'voice'>): string => (c.voice ? `${c.to}#${c.voice}` : c.to);
@@ -1266,7 +1281,8 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
       // (version 8's pages from version 7's, then version 9's from those: a file written twice is written as the last wrote it)
       const v8 = formatAtLeast(read.format, 'cell-universe/8') ? [] : toVersion8(texts);
       const v9 = formatAtLeast(read.format, 'cell-universe/9') ? [] : toVersion9({ ...texts, ...Object.fromEntries(v8.map((f) => [f.path, f.data])) });
-      const v10 = toVersion10({ ...texts, ...Object.fromEntries([...v8, ...v9].map((f) => [f.path, f.data])) });
+      // (version 11's pages are version 10's: only its library page says so)
+      const v10 = formatAtLeast(read.format, 'cell-universe/10') ? [] : toVersion10({ ...texts, ...Object.fromEntries([...v8, ...v9].map((f) => [f.path, f.data])) });
       const files = new Map([...v8, ...v9, ...v10].map((f) => [f.path, f.data]));
       return [{ path: `${LIBRARY_PAGE}.md`, data }, ...[...files].map(([path, d]) => ({ path, data: d }))];
     }
@@ -1454,8 +1470,11 @@ export function setupControlsOf(v: unknown, linked: (text: string) => string | u
     if (typeof r !== 'object' || r === null || Array.isArray(r)) continue;
     const o = r as Record<string, unknown>;
     const from = typeof o.from === 'string' ? linked(o.from) : undefined;
-    const to = typeof o.to === 'string' ? linked(o.to) : undefined;
-    const { channel, cc, knob, voice } = o;
+    // (a slot of the front panel in place of a knob: format 11)
+    const slot = typeof o.slot === 'number' && Number.isInteger(o.slot) && o.slot >= 1 && o.slot <= SLOT_MOST ? o.slot : undefined;
+    const to = slot !== undefined ? PANEL_TARGET : typeof o.to === 'string' ? linked(o.to) : undefined;
+    const { channel, cc, voice } = o;
+    const knob = slot !== undefined ? `slot${slot}` : o.knob;
     if (from === undefined || to === undefined) continue;
     if (typeof channel !== 'number' || !Number.isInteger(channel) || channel < 1 || channel > 16) continue;
     if (typeof cc !== 'number' || !Number.isInteger(cc) || cc < 0 || cc > 119) continue;

@@ -1769,6 +1769,38 @@ try {
       .catch(() => fail.push('the play opened has no Arpeggiator on its stage'));
     await shot(page, '13-used-in-play');
   }
+
+  step('a processor’s controls put on the front panel (decision 190 step 6): drawn there and not on its card, numbered as slots, kept with the play');
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    await perform.getByLabel('Channel 1: through a processor').selectOption({ label: 'Arpeggiator' });
+    const toggle = perform.getByRole('button', { name: 'Arpeggiator on the front panel' });
+    await toggle.click();
+    const panel = perform.locator('section[aria-label="Front panel"]');
+    const module = panel.getByRole('group', { name: 'Arpeggiator', exact: true });
+    await module.waitFor({ timeout: 10000 }).catch(() => fail.push('the Arpeggiator toggled is not on the front panel'));
+    const slots = async () => panel.locator('[data-slot-number]').evaluateAll((all) => all.map((e) => `${e.getAttribute('data-slot-number')} ${e.getAttribute('aria-label')}`));
+    let numbered = [];
+    for (let t = Date.now(); Date.now() - t < 10000 && !(numbered = await slots()).length;) await page.waitForTimeout(200);
+    if (!numbered[0]?.startsWith('1 Arpeggiator on Channel 1: ')) fail.push(`the front panel's slots: ${numbered.join(' | ')}`);
+    await shot(page, '14-front-panel');
+    // kept as a play, the toggle written on its stage (`panel: true`, format 11) and read back as the play opens
+    await perform.getByLabel('The performance’s title').or(perform.getByLabel("The performance's title")).fill('Band on the panel');
+    await perform.getByRole('button', { name: 'Keep this performance' }).click();
+    await page.waitForURL(/#\/processors\/processors\/performances\/band-on-the-panel/, { timeout: 10000 }).catch(() => fail.push(`the play not opened: ${page.url()}`));
+    const text = await page.evaluate(async () => {
+      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+      for (const d of ['processors', 'performances']) dir = await dir.getDirectoryHandle(d);
+      return (await (await dir.getFileHandle('band-on-the-panel.md')).getFile()).text();
+    });
+    if (!/page: "\[\[processors\/seed\/arpeggiator\]\]"\n(\s+values:[^]*?)?\s+panel: true/.test(text)) fail.push(`the play keeps no panel toggle:\n${text}`);
+    await module.waitFor({ timeout: 15000 }).catch(() => fail.push('the play opened has no Arpeggiator on its front panel'));
+    if ((await perform.getByRole('button', { name: 'Arpeggiator on the front panel' }).getAttribute('aria-pressed')) !== 'true')
+      fail.push('its toggle is not on in the play opened');
+    await module.getByRole('button', { name: 'Take Arpeggiator off the panel' }).click();
+    await module.waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail.push('the Arpeggiator taken off stays on the front panel'));
+  }
 } finally {
   await browser.close();
   process.kill(-vite.pid);

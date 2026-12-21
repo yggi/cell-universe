@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { driverOf } from '../devices';
 import { writePage } from '../format/page';
-import { COMPUTER, readEntry, readLibrary, FORMAT, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
+import { COMPUTER, readEntry, readLibrary, FORMAT, slotOfControl, slotTarget, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
 import { currentSetup, graphOf, heard, listenPath, narrow, peakDb, routeEnd, setupFrontmatter, stateOf, type Plugged } from './index';
 
 const page = (name: string, text: string) => (readEntry(name, text) as { page: LibraryPage }).page;
@@ -41,6 +41,15 @@ describe('a setup (decision 048)', () => {
     expect(lib.problems.map((p) => p.message)).toEqual([expect.stringContaining('devices/ep'), expect.stringContaining('devices/card')]);
   });
 
+  it('keeps a control learned to a slot of the front panel as `slot: n` (decision 190 step 6, format 11)', () => {
+    const controls = [{ from: 'devices/launchkey', channel: 1, cc: 21, ...slotTarget(3) }];
+    const text = writePage({ frontmatter: setupFrontmatter('Studio', '2026-12-09T12:00:00Z', { ...studio, controls }), body: '' });
+    expect(text).toContain('slot: 3');
+    expect(text).not.toContain('knob: slot3');
+    const read = (page('setups/studio', text) as SetupPage).controls!;
+    expect(read).toEqual(controls);
+    expect(slotOfControl(read[0]!)).toBe(3);
+  });
   it('keeps a controller’s controls bound to instruments’ knobs, passing by one it can’t read or that binds twice (decision 129)', () => {
     const controls = [
       { from: 'devices/launchkey', channel: 1, cc: 42, to: 'instruments/seed/saw-bass', knob: 'cutoff' },

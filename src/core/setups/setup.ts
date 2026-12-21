@@ -5,7 +5,7 @@
  * is plugged in and what was checked come in, states and sentences go out.
  */
 
-import { COMPUTER, isHost, hostWords, linkTo, type DevicePage, type PatchRoute, type Route, type SetupPage, type Signal } from '../format/library';
+import { COMPUTER, isHost, hostWords, linkTo, slotOfControl, type DevicePage, type PatchRoute, type Route, type SetupPage, type Signal } from '../format/library';
 import { crossingsOf, mixYaml, partsOfCrossings, partYaml, type PlayPart } from '../format/play';
 import { speaksMidi } from '../devices/audio';
 import type { Driver } from '../devices/driver';
@@ -419,14 +419,11 @@ export function setupFrontmatter(
     ...(setup.mix && (setup.mix.strips.length || setup.mix.main.length) ? { mix: mixYaml(setup.mix) } : {}),
     ...(setup.controls?.length
       ? {
-          controls: setup.controls.map((c) => ({
-            from: linkTo(c.from),
-            channel: c.channel,
-            cc: c.cc,
-            to: linkTo(c.to),
-            ...(c.voice ? { voice: c.voice } : {}),
-            knob: c.knob,
-          })),
+          controls: setup.controls.map((c) => {
+            const slot = slotOfControl(c);
+            const at = { from: linkTo(c.from), channel: c.channel, cc: c.cc };
+            return slot !== undefined ? { ...at, slot } : { ...at, to: linkTo(c.to), ...(c.voice ? { voice: c.voice } : {}), knob: c.knob };
+          }),
         }
       : {}),
     ...(setup.base ? { base: linkTo(setup.base) } : {}),

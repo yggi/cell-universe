@@ -31,12 +31,16 @@
     type AudioPart,
     type ItemPage,
     type StageValues,
+    onPanel,
+    withPanel,
+    slotOfControl,
+    slotTarget,
     type MidiFile,
     type Performance,
     type ScorePart,
   } from '../../core';
   import { untrack, type Snippet } from 'svelte';
-  import { Fader as LevelFader, Knob as PanKnob, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
+  import { Fader as LevelFader, FrontPanel, Knob as PanKnob, PanelModule, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
   import type { TransposeMode } from '../player';
   import Icon from '../Icon.svelte';
   import type { IconName } from '../icons';
@@ -524,13 +528,16 @@
   });
   /** One value of a stage of audio set where it is used: its chain's values written anew, by place. */
   function setStageValue(where: string, n: number, key: string, value: number | string | undefined) {
-    const { stages, values } = chainAt(where);
-    const next = stages.map((_, i) => {
-      if (i !== n) return values[i];
-      const { [key]: _drop, ...rest } = values[i] ?? {};
-      const was = value === undefined ? rest : { ...rest, [key]: value };
-      return Object.keys(was).length ? was : undefined;
+    setValuesAt(where, n, (was) => {
+      const { [key]: _drop, ...rest } = was ?? {};
+      const next = value === undefined ? rest : { ...rest, [key]: value };
+      return Object.keys(next).length ? next : undefined;
     });
+  }
+  /** A stage's values where it is used set anew from what they were: its chain's values written anew, by place. */
+  function setValuesAt(where: string, n: number, change: (was: StageValues | undefined) => StageValues | undefined) {
+    const { stages, values } = chainAt(where);
+    const next = stages.map((_, i) => (i === n ? change(values[i]) : values[i]));
     const kept = next.some((x) => x) ? next : undefined;
     if (where === 'main') setMain(stages, next);
     else if (where === 'events:play') {
@@ -554,20 +561,100 @@
   }
   /** An opened processor's control moved: kept where it is used, and moved on its chain as it plays. */
   function stageMoved(name: string, x: FaceParam['value']) {
-    const o = opened;
-    const c = openedControls.find((k) => String(k.index) === name);
-    if (!o || !c) return;
-    const key = freeKeyOf(c, openedControls);
-    setStageValue(o.where, o.n, key, c.choices?.length && typeof x === 'string' ? x : Number(x));
-    // (a processor of events' values heard as the play starts again from where it is)
-    if (o.where.startsWith('events:')) return;
-    const { stages } = chainAt(o.where);
-    // (moved on it as it plays: not played again for it)
-    if (chainPlays(o.where)) liveTurn = JSON.stringify(perf);
-    // (its place on the chain as it plays: engines aren't on it)
-    const at = stages.slice(0, o.n).filter((a) => engineOfStage(a) === undefined).length;
-    void moveStage(o.where, at, c.index, freeValue(c, x));
+    if (opened) movedAt(opened.where, opened.n, openedControls, name, x);
   }
+  /** A processor's control moved where it is used (opened on its card, or on the front panel): kept, and moved as it plays. */
+  function movedAt(where: string, n: number, controls: readonly Control[], name: string, x: FaceParam['value']) {
+    const c = controls.find((k) => String(k.index) === name);
+    if (!c) return;
+    const key = freeKeyOf(c, controls);
+    setStageValue(where, n, key, c.choices?.length && typeof x === 'string' ? x : Number(x));
+    // (a processor of events' values heard as the play starts again from where it is)
+    if (where.startsWith('events:')) return;
+    const { stages } = chainAt(where);
+    // (moved on it as it plays: not played again for it)
+    if (chainPlays(where)) liveTurn = JSON.stringify(perf);
+    // (its place on the chain as it plays: engines aren't on it)
+    const at = stages.slice(0, n).filter((a) => engineOfStage(a) === undefined).length;
+    void moveStage(where, at, c.index, freeValue(c, x));
+  }
+
+  // the front panel (decision 190 step 6): the stages toggled onto it, kept on the play (`panel: true`, format 11), their
+  // faces drawn there and not on their cards; cell-ui numbers their controls as slots a controller learned turns
+  /** Every chain of the play by where it is: the play's events, each part's events and sound, each audio part's, the main. */
+  const chainWheres = $derived(['events:play', ...parts.flatMap((p) => [`events:${p.id}`, `part:${p.id}`]), ...audioParts.map((a) => `audio:${a.name}`), 'main']);
+  /** The stages on the front panel, in the order the play's notes go through them. */
+  const panelStages = $derived(
+    chainWheres.flatMap((where) => {
+      const { stages, values } = chainAt(where);
+      return stages.flatMap((name, n) => (onPanel(values[n]) && engineOfStage(name) === undefined && name !== subject ? [{ where, n, name }] : []));
+    }),
+  );
+  let frontPanel = $state<ReturnType<typeof FrontPanel>>();
+  /** The panel's slots by their controls' names, as cell-ui numbers them. */
+  let slotNames = $state<readonly string[]>([]);
+  /** The slot waiting for a control, while a controller is learned to them one after another; 0, none. */
+  let learningSlot = $state(0);
+  const boundSlots = $derived(knobLearn.controls().filter((c) => slotOfControl(c) !== undefined).length);
+  function learnSlot(n: number) {
+    learningSlot = n;
+    void knobLearn.learn(slotTarget(n));
+  }
+  function stopLearningSlots() {
+    learningSlot = 0;
+    knobLearn.cancel();
+  }
+  // (each control heard binds its slot, then the next waits, until the last)
+  $effect(() => {
+    const n = learningSlot;
+    if (!n || knobLearn.learning) return;
+    if (n < slotNames.length) untrack(() => learnSlot(n + 1));
+    else learningSlot = 0;
+  });
+  const onPanelAt = (where: string, n: number): boolean => onPanel(chainAt(where).values[n]);
+  const togglePanel = (where: string, n: number) => {
+    const on = onPanelAt(where, n);
+    if (!on && opened?.where === where && opened.n === n) opened = null;
+    setValuesAt(where, n, (was) => withPanel(was, !on));
+  };
+  /** Each stage's controls on the front panel, by page, read once. */
+  let panelControls = $state.raw<Readonly<Record<string, Control[]>>>({});
+  $effect(() => {
+    for (const { where, name } of panelStages)
+      if (!(name in untrack(() => panelControls))) {
+        panelControls = { ...untrack(() => panelControls), [name]: [] };
+        if (where.startsWith('events:')) void eventControls(name).then((c) => (panelControls = { ...panelControls, [name]: c }));
+        else void chainTexts([name]).then((t) => (panelControls = { ...panelControls, [name]: 'why' in t || !t.texts[0] ? [] : audioControls(t.texts[0]) }));
+      }
+  });
+  /** A stage's face on the front panel: its controls at its values where it is used. */
+  const panelFace = (where: string, n: number, name: string): FaceOf | null => {
+    const controls = panelControls[name] ?? [];
+    if (!controls.length) return null;
+    const mine = chainAt(where).values[n];
+    return {
+      params: freeFace(controls, (c) => {
+        const v = mine?.[freeKeyOf(c, controls)];
+        return typeof v === 'number' ? v : typeof v === 'string' ? freeValue(c, v) : c.value;
+      }),
+    };
+  };
+  /** Where a stage on the front panel is, in words. */
+  const placeWords = (where: string): string =>
+    where === 'main'
+      ? 'the main chain'
+      : where === 'events:play'
+        ? 'every part'
+        : where.startsWith('events:')
+          ? (partOf(where.slice(7))?.label ?? where.slice(7))
+          : where.startsWith('part:')
+            ? `${partOf(where.slice(5))?.label ?? where.slice(5)}’s sound`
+            : `${where.slice(6)}’s sound`;
+  const placeTint = (where: string): string | undefined => {
+    const id = where.startsWith('events:') ? where.slice(7) : where.startsWith('part:') ? where.slice(5) : undefined;
+    const part = id ? parts.find((p) => p.id === id) : undefined;
+    return part ? groupHex(parts.indexOf(part)) : undefined;
+  };
   /** An audio part taken off, its strip with it. */
   const dropAudioPart = (name: string) => {
     const next = withAudioParts(
@@ -738,6 +825,9 @@
   // turn at a time, ending on the last value it sent, on every voice of its instrument whatever part it plays
   const turners = new Map<string, (x: number) => void>();
   function turnBound(c: SetupControl, x: number) {
+    // (a control learned to a slot of the front panel turns whatever stands there, as a hand on it would: cell-ui's slots)
+    const slot = slotOfControl(c);
+    if (slot !== undefined) return void frontPanel?.turn(slot, { x });
     const id = `${c.to}#${c.voice ?? ''} ${c.knob}`;
     let push = turners.get(id);
     if (!push)
@@ -1339,8 +1429,23 @@
     >
       <Icon name="settings" />
     </button>
+    {@render panelToggle(where, n, e)}
     {@render stageFace(where, n, label)}
   {/if}
+{/snippet}
+
+{#snippet panelToggle(where: string, n: number, name: string)}
+  <!-- its face on the front panel (decision 190 step 6): kept on the play, drawn there and not on its card -->
+  <button
+    type="button"
+    class="ghost icon panel-toggle"
+    aria-label="{titleOf(name)} on the front panel"
+    aria-pressed={onPanelAt(where, n)}
+    title={onPanelAt(where, n) ? 'On the front panel: its controls there, turned by a controller learned to its slots' : 'Put its controls on the front panel'}
+    onclick={() => togglePanel(where, n)}
+  >
+    <Icon name="tiles" />
+  </button>
 {/snippet}
 
 {#snippet stageFace(where: string, n: number, label: string)}
@@ -1361,7 +1466,7 @@
         </select>
       </label>
     </div>
-  {:else if opened?.where === where && opened.n === n && openedFace}
+  {:else if opened?.where === where && opened.n === n && openedFace && !onPanelAt(where, n)}
     <div class="stage-face" role="group" aria-label="{titleOf(opened.name)} on {label}" data-stage-face={where}>
       <Face face={openedFace} label={titleOf(opened.name)} onchange={stageMoved} />
     </div>
@@ -1898,6 +2003,7 @@
                 >
                   <Icon name="settings" />
                 </button>
+                {@render panelToggle(`part:${p.id}`, n, a)}
                 <button
                   type="button"
                   class="ghost icon"
@@ -2046,6 +2152,7 @@
                 >
                   <Icon name="settings" />
                 </button>
+                {@render panelToggle(`audio:${a.name}`, n, x)}
                 <button
                   type="button"
                   class="ghost icon"
@@ -2263,6 +2370,7 @@
             >
               <Icon name="settings" />
             </button>
+            {@render panelToggle('main', n, a)}
             <button
               type="button"
               class="ghost icon"
@@ -2293,46 +2401,62 @@
         {@render outputPick()}
       </span>
     </div>{/if}
-  {#if mini && (subjectParts.length || handsVoice)}
-    <!-- the front panel (decision 190): the page's subject's face and the level of what it runs on, and the face of what
-         the keys play, between the stage and the keys -->
-    <section class="front-panel" aria-label="Front panel">
-      {#if subject && subjectParts.length}
-        <div class="module" data-module={subject}>
-          <span class="module-name"><Icon name="processor" size="1em" />{titleOf(subject)}</span>
-          <div class="module-face">
-            {#if opened?.name === subject}{@render stageFace(opened.where, opened.n, titleOf(subject))}{/if}
-            <Face
-              face={{
-                params: [
-                  {
-                    name: 'level',
-                    label: 'level',
-                    domain: { kind: 'range', lo: 0, hi: 100, step: 1, unit: '%' },
-                    value: Math.round(levelOf(subjectParts.map((p) => p.id)) * 100),
-                    rest: 100,
-                  },
-                ],
-              }}
-              label={titleOf(subject)}
-              onchange={(_, x) =>
-                setLevel(
-                  subjectParts.map((p) => p.id),
-                  Number(x) / 100,
-                )}
-            />
-          </div>
-        </div>
+  {#if (mini && (subjectParts.length || handsVoice)) || panelStages.length}
+    <!-- the front panel (decision 190): on a ministage the page's subject's face and the level of what it runs on, and the
+         face of what the keys play; the stages toggled onto it; between the stage and the keys, its controls numbered as
+         cell-ui's slots (its decision 021) -->
+    <FrontPanel bind:this={frontPanel} onslots={(all) => (slotNames = all.map((x) => x.label))}>
+      {#if mini && subject && subjectParts.length}
+        <PanelModule name={titleOf(subject)} kind="this page" pinned>
+          {#if opened?.name === subject}{@render stageFace(opened.where, opened.n, titleOf(subject))}{/if}
+          <Face
+            face={{
+              params: [
+                {
+                  name: 'level',
+                  label: 'level',
+                  domain: { kind: 'range', lo: 0, hi: 100, step: 1, unit: '%' },
+                  value: Math.round(levelOf(subjectParts.map((p) => p.id)) * 100),
+                  rest: 100,
+                },
+              ],
+            }}
+            label={titleOf(subject)}
+            onchange={(_, x) =>
+              setLevel(
+                subjectParts.map((p) => p.id),
+                Number(x) / 100,
+              )}
+          />
+        </PanelModule>
       {/if}
-      {#if handsVoice && handsVoice.v.to !== own}
-        <div class="module" data-module={handsVoice.v.to} style:--part={groupHex(parts.indexOf(handsVoice.part))}>
-          <span class="module-name"><Icon name="instrument" size="1em" />{handsVoice.target.label}<span class="soft small">the keys play it</span></span>
-          <div class="module-face">
-            <Face face={voiceFace(handsVoice.v)} label={handsVoice.part.label} onchange={(name, x) => faceMoved(handsVoice!.i, handsVoice!.v, name, x)} />
-          </div>
-        </div>
+      {#if mini && handsVoice && handsVoice.v.to !== own}
+        <PanelModule name={handsVoice.target.label} kind="the keys play it" tint={groupHex(parts.indexOf(handsVoice.part))} pinned>
+          <Face face={voiceFace(handsVoice.v)} label={handsVoice.part.label} onchange={(name, x) => faceMoved(handsVoice!.i, handsVoice!.v, name, x)} />
+        </PanelModule>
       {/if}
-    </section>
+      {#each panelStages as x (`${x.where} ${x.n}`)}
+        {@const f = panelFace(x.where, x.n, x.name)}
+        <PanelModule name={titleOf(x.name)} kind={placeWords(x.where)} tint={placeTint(x.where)} onclose={() => togglePanel(x.where, x.n)}>
+          {#if f}<Face face={f} label="{titleOf(x.name)} on {placeWords(x.where)}" onchange={(name, v) => movedAt(x.where, x.n, panelControls[x.name] ?? [], name, v)} />
+          {:else}<span class="soft small">its controls…</span>{/if}
+        </PanelModule>
+      {/each}
+    </FrontPanel>
+    <!-- a controller learned to the panel's slots, one after another, kept on the setup the app runs on (decision 129) -->
+    <p class="row soft small panel-learn" role="group" aria-label="The front panel’s controller">
+      {#if learningSlot}
+        <span>Turn the control for slot {learningSlot} ({slotNames[learningSlot - 1] ?? ''})…</span>
+        <button type="button" class="ghost small" onclick={stopLearningSlots}>Done</button>
+      {:else}
+        <span>
+          {boundSlots
+            ? `${boundSlots} of ${slotNames.length} slots turned by a controller`
+            : 'Its controls are numbered: a controller learned to them turns whatever stands there.'}
+        </span>
+        <button type="button" class="ghost small" disabled={!slotNames.length} onclick={() => learnSlot(1)}>Learn a controller</button>
+      {/if}
+    </p>
   {/if}
   {#if keys && handsVoice && handsSpan}
     <div class="hands" aria-label="Keys">
@@ -2457,39 +2581,14 @@
     justify-content: flex-end;
     margin-left: auto;
   }
-  .front-panel {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
+  /* cell-ui's front panel (its decision 021), framed as the stage's rows are */
+  .performer :global(.front-panel) {
     padding: 0.6rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--panel);
   }
-  .module {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--line);
-    border-top: 2px solid var(--part, var(--accent));
-    border-radius: var(--radius);
-    background: var(--raise);
-  }
-  .module-name {
-    display: inline-flex;
-    gap: 0.4rem;
-    align-items: baseline;
-    font-weight: 600;
-  }
-  .module-face {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.8rem;
-    align-items: center;
-  }
-  .module-face .stage-face {
-    order: 0;
+  .performer :global(.front-panel .stage-face) {
     flex-basis: auto;
     padding: 0;
   }

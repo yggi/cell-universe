@@ -13,8 +13,11 @@ import {
   partsOf,
   partsOfCrossings,
   partYaml,
+  onPanel,
+  PANEL_KEY,
   stagesOf,
   stagesYaml,
+  withPanel,
   type PlayPart,
 } from './play';
 import { setupFrontmatter } from '../setups/setup';
@@ -344,5 +347,28 @@ describe('version 9 to 10 (decision 188)', () => {
     // (the autochord runs here still: its page as it was)
     expect(files['processors/chord.md']).toBeUndefined();
     expect(migrateLibrary({ ...v9, ...files })).toEqual([]);
+  });
+});
+
+describe('a stage on the front panel (decision 190 step 6, format 11)', () => {
+  const linked = (v: string) => linkedPage(v);
+  it('reads `panel: true` beside its values, and writes it back so', () => {
+    const st = stagesOf(['[[processors/a]]', { page: '[[processors/b]]', panel: true }, { page: '[[processors/c]]', values: { rate: 2 }, panel: true }], linked);
+    expect(st.values?.map(onPanel)).toEqual([false, true, true]);
+    expect(st.values?.[2]).toEqual({ rate: 2, [PANEL_KEY]: true });
+    expect(stagesYaml(st.stages, st.values)).toEqual([
+      '[[processors/a]]',
+      { page: '[[processors/b]]', panel: true },
+      { page: '[[processors/c]]', values: { rate: 2 }, panel: true },
+    ]);
+  });
+  it('toggles without touching its values', () => {
+    expect(withPanel({ rate: 2 }, true)).toEqual({ rate: 2, [PANEL_KEY]: true });
+    expect(withPanel({ rate: 2, [PANEL_KEY]: true }, false)).toEqual({ rate: 2 });
+    expect(withPanel({ [PANEL_KEY]: true }, false)).toBeUndefined();
+  });
+  it('a library of version 10 is written as 11 by its page alone', () => {
+    const v10 = { 'universe.md': '---\nformat: cell-universe/10\n---\n', 'plays/a.md': '---\nkind: play\ntitle: A\n---\n' };
+    expect(migrateLibrary(v10)).toEqual([{ path: 'universe.md', data: `---\nformat: ${FORMAT}\n---\n` }]);
   });
 });

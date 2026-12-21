@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readEntry } from '../format/library';
-import { writePage } from '../format/page';
+import { readPage, writePage } from '../format/page';
+import { onPanel, PANEL_KEY } from '../format/play';
 import { intervalName, performanceFrontmatter, performanceOf, performanceParameters, plainPerformance, samePerformance } from './performance';
 
 describe('a performance (decision 069)', () => {
@@ -123,5 +124,33 @@ describe('a performance (decision 069)', () => {
       'two octaves up',
       'a minor second down',
     ]);
+  });
+});
+
+describe('a play’s stages on the front panel (decision 190 step 6, format 11)', () => {
+  it('keeps each toggle through its page and back', () => {
+    const p = {
+      ...plainPerformance([
+        {
+          part: '0:0',
+          to: 'instruments/seed/saw-bass',
+          through: 'processors/seed/arpeggiator',
+          eventValues: [{ [PANEL_KEY]: true }],
+          audio: ['processors/seed/tape-echo'],
+          audioValues: [{ time: 0.3, [PANEL_KEY]: true }],
+        },
+      ]),
+      events: ['processors/seed/chords'],
+      eventValues: [{ [PANEL_KEY]: true }],
+    };
+    const fm = performanceFrontmatter('A', '2026-12-21T00:00:00Z', 'scores/a', p);
+    const text = writePage({ frontmatter: fm, body: '' });
+    expect(text.match(/panel: true/g)?.length).toBe(3);
+    const page = readPage(text);
+    if ('problems' in page) throw new Error('unread');
+    const back = performanceOf(page.frontmatter);
+    expect(onPanel(back.eventValues?.[0])).toBe(true);
+    expect(onPanel(back.voicings[0]!.eventValues?.[0])).toBe(true);
+    expect(back.voicings[0]!.audioValues?.[0]).toEqual({ time: 0.3, [PANEL_KEY]: true });
   });
 });
