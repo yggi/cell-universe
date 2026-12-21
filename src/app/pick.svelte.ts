@@ -15,7 +15,7 @@ import {
   type Scope,
   type Use,
 } from '../core';
-import type { PickFacets, PickRow, PickScope } from '../ui/pick';
+import type { PickFacets, PickPlace, PickRow, PickScope } from '../ui/pick';
 import { keepJson, keptJson } from './kept';
 import type { AuditionTarget } from './targets.svelte';
 
@@ -91,3 +91,27 @@ export function listPick(id: string, label: string, choices: readonly ListChoice
     titleOf: (value, none) => (value !== undefined && titles.get(value)) || none,
   };
 }
+
+/** What is open that Ctrl K may add to (decision 191 step 5): a stage's candidates, its scope, how a pick is put in and heard. */
+export interface PickHere {
+  readonly candidates: readonly Candidate[];
+  readonly scope: Scope;
+  readonly put: (row: PickRow, place: PickPlace) => void;
+  readonly hear?: (row: PickRow | undefined, place?: PickPlace) => void;
+  readonly hearing?: boolean;
+}
+
+let open = $state.raw<PickHere | undefined>();
+/** The stage open now, the last one shown: Ctrl K adds to it. */
+export const pickHere = {
+  get current(): PickHere | undefined {
+    return open;
+  },
+  /** A stage shown; its cleanup takes it off again where it is still the one. */
+  set(h: PickHere): () => void {
+    open = h;
+    return () => {
+      if (open === h) open = undefined;
+    };
+  },
+};

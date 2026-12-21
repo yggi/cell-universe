@@ -128,6 +128,13 @@ describe('finding what to pick (decision 191)', () => {
     expect(scope.wider).toBe(EVERYWHERE);
   });
 
+  it('goes to it first on Ctrl K, its adds to the play after', () => {
+    const both = { ...EVERYWHERE, slots: [...EVERYWHERE.slots, ...scope.slots] };
+    const f = find(index, { text: 'echo' }, both);
+    expect(f.rows[0]!.places[0]!.id).toBe('go');
+    expect(f.rows[0]!.places.length).toBeGreaterThan(1);
+  });
+
   it('answers a keystroke over 5,000 candidates within 8 ms, twice that beside the other tests', () => {
     const many: Candidate[] = Array.from({ length: 5000 }, (_, i) => ({
       id: `p/${i}`,
