@@ -36,9 +36,10 @@
     type ScorePart,
   } from '../../core';
   import { untrack } from 'svelte';
-  import { Fader as LevelFader, Knob as PanKnob, Transpose, Dot, Meter, Segmented } from '@yggi/cell-ui/ui';
+  import { Fader as LevelFader, Knob as PanKnob, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
   import type { TransposeMode } from '../player';
   import Icon from '../Icon.svelte';
+  import type { IconName } from '../icons';
   import OutputPicker from '../OutputPicker.svelte';
   import { clocks } from '../clock.svelte';
   import { transportOf, type Knob } from '../../core/cells/perform';
@@ -352,27 +353,21 @@
   const audioParts = $derived(audioPartsOf(perf));
   const setAudioParts = (next: readonly AudioPart[]) => set(withAudioParts(perf, next));
   /**
-   * A column no lane uses shut to a narrow strip, a "+ event processor" or "+ audio processor" down it, opened by it (decision 185
-   * step 8): the lanes read as what they go through.
-   */
-  const SHUT_COL = '1.7rem';
-  /**
-   * The lanes as one grid (decision 185 step 8): a column each for input, events, instruments, audio and mix, the one
-   * last worked in widened for every lane, the chosen part's row open on its faces.
+   * The stage as a rack (decision 190): a column a part, its rows as its notes go down (input, events, voices, audio, mix),
+   * the play's own processors above them; a row no part uses shut to a thin line with its "+", opened by it.
    */
   type Column = 'input' | 'events' | 'ons' | 'audio' | 'mix';
   let focusCol = $state<Column>('ons');
-  const NARROW: Record<Column | 'head', string> = {
-    head: 'minmax(9.5rem, 0.9fr)',
-    input: '4.2rem',
-    events: 'minmax(8rem, 1.1fr)',
-    ons: 'minmax(6.5rem, 1.2fr)',
-    audio: 'minmax(6.5rem, 1.1fr)',
-    mix: '7.2rem',
-  };
-  const WIDE: Record<Column, string> = { input: 'minmax(8rem, 1.3fr)', events: 'minmax(11rem, 2fr)', ons: 'minmax(13rem, 2.6fr)', audio: 'minmax(11rem, 2fr)', mix: '10rem' };
-  const widthOf = (c: Column) => ((c === 'events' && eventsShut) || (c === 'audio' && audioShut) ? SHUT_COL : c === focusCol ? WIDE[c] : NARROW[c]);
-  const lanes = $derived([NARROW.head, ...(['input', 'events', 'ons', 'audio', 'mix'] as const).map(widthOf)].join(' '));
+  /** Its rows shut to their summaries, kept per browser as the lens is: the same for every column, so they stay level. */
+  const ROWS: readonly Column[] = ['input', 'events', 'ons', 'audio', 'mix'];
+  let rowsShut = $state<ReadonlySet<Column>>(new Set((keptText('stage.rows.shut') ?? '').split(',').filter((x): x is Column => (ROWS as readonly string[]).includes(x))));
+  function toggleRow(r: Column) {
+    const next = new Set(rowsShut);
+    if (next.has(r)) next.delete(r);
+    else next.add(r);
+    rowsShut = next;
+    keepText('stage.rows.shut', [...next].join(','));
+  }
   // (after a click, never on the press: a column widened under the pointer would move what it lets go on; a key's
   // focus counts too, a pointer's doesn't)
   let partsEl = $state<HTMLElement>();
@@ -986,6 +981,19 @@
   let lens = $state<'table' | 'graph'>(keptText('lens.stage') === 'graph' ? 'graph' : 'table');
   const setLens = (l: 'table' | 'graph') => ((lens = l), keepText('lens.stage', l));
   const narrow = new MediaQuery('max-width: 640px');
+  /** The rack's columns as tabs when narrow (decision 190): the score's parts, then its audio parts and live parts. */
+  const columnKeys = $derived([...parts.map((p) => p.id), ...audioParts.map((a) => `audio:${a.name}`), ...liveParts.map((x) => `live:${x.name}`)]);
+  const columnTabs = $derived([
+    ...parts.map((p) => ({ id: p.id, label: p.label })),
+    ...audioParts.map((a) => ({ id: `audio:${a.name}`, label: a.name ?? 'audio' })),
+    ...liveParts.map((x) => ({ id: `live:${x.name}`, label: x.name ?? 'live' })),
+  ]);
+  let tabbed = $state<string>();
+  const shownColumn = $derived(tabbed && columnKeys.includes(tabbed) ? tabbed : (chosenPart?.id ?? columnKeys[0] ?? ''));
+  function chooseColumn(id: string) {
+    tabbed = id;
+    if (parts.some((p) => p.id === id)) selected = id;
+  }
   const graphed = $derived(lens === 'graph' && !narrow.current);
   // what readiness says of each stage and voice, as the setup's computer judges it (decision 189): a page the library
   // lacks, a device not plugged in; an engine's stage is always here
@@ -1502,14 +1510,35 @@
       {seamOf}
       busy={graphBusy}
     />{/if}
-  <!-- the stage's lanes (decision 185): a part each, its input, its processors of events, its instruments, its processors
-       of audio and its strip, read left to right as its notes go; the part chosen open under its line -->
+  <!-- the stage as a rack (decisions 185, 190): a column a part, read top to bottom as its notes go: its input, its
+       processors of events, its voices, its processors of audio, its strip; the play's own processors above them -->
+  {#snippet rowHead(r: Column, icon: IconName, label: string)}
+    <button
+      type="button"
+      class="ghost col-head"
+      aria-expanded={!rowsShut.has(r)}
+      aria-label="{label}: {rowsShut.has(r) ? 'open the row' : 'shut the row to its summary'}"
+      onclick={() => toggleRow(r)}
+    >
+      <Icon name={icon} size="1em" />{label}<span class="fold" aria-hidden="true">{rowsShut.has(r) ? '▸' : '▾'}</span>
+    </button>
+  {/snippet}
+  {#if narrow.current && columnKeys.length > 1}
+    <!-- narrow, the columns are tabs: one part at a time, the rows as they are (decision 190) -->
+    <TabList tabs={columnTabs} value={shownColumn} label="Parts" onchange={chooseColumn} />
+  {/if}
   <div
     hidden={graphed}
     class="parts"
+    class:tabbed={narrow.current}
     class:shut-events={eventsShut}
     class:shut-audio={audioShut}
-    style:--lanes={lanes}
+    class:row-shut-input={rowsShut.has('input')}
+    class:row-shut-events={rowsShut.has('events')}
+    class:row-shut-ons={rowsShut.has('ons')}
+    class:row-shut-audio={rowsShut.has('audio')}
+    class:row-shut-mix={rowsShut.has('mix')}
+    style:--cols={narrow.current ? 1 : columnKeys.length}
     data-focus={focusCol}
     bind:this={partsEl}
     role="list"
@@ -1517,31 +1546,31 @@
   >
     <div class="heads">
       <span class="col-head" aria-hidden="true"><Icon name="list" size="1em" />Part</span>
-      <span class="col-head" aria-hidden="true"><Icon name="note" size="1em" />Input</span>
+      {@render rowHead('input', 'note', 'Input')}
       <span class="shut-head">
         {#if eventsShut}<button
             type="button"
             class="ghost shut"
             aria-label="Add an event processor"
-            title="Events: no lane goes through a processor of events yet; open the column to add one"
+            title="Events: no part goes through a processor of events yet; open the row to add one"
             onclick={() => (eventsOpen = true)}
           >
-            <Icon name="processor" size="1em" />
-          </button>{:else}<span class="col-head" aria-hidden="true"><Icon name="processor" size="1em" />Events</span>{/if}
+            <Icon name="processor" size="1em" />+ events
+          </button>{:else}{@render rowHead('events', 'processor', 'Events')}{/if}
       </span>
-      <span class="col-head" aria-hidden="true"><Icon name="instrument" size="1em" />Instrument</span>
+      {@render rowHead('ons', 'instrument', 'Voices')}
       <span class="shut-head">
         {#if audioShut && !audioLanes}<span aria-hidden="true"></span>{:else if audioShut}<button
             type="button"
             class="ghost shut"
             aria-label="Add an audio processor"
-            title="Audio: no lane goes through a processor of audio yet; open the column to add one"
+            title="Audio: no part goes through a processor of audio yet; open the row to add one"
             onclick={() => (audioOpen = true)}
           >
-            <Icon name="wave" size="1em" />
-          </button>{:else}<span class="col-head" aria-hidden="true"><Icon name="wave" size="1em" />Audio</span>{/if}
+            <Icon name="wave" size="1em" />+ audio
+          </button>{:else}{@render rowHead('audio', 'wave', 'Audio')}{/if}
       </span>
-      <span class="col-head" aria-hidden="true"><Icon name="gain" size="1em" />Mix</span>
+      {@render rowHead('mix', 'gain', 'Mix')}
     </div>
     {#if parts.length && !eventsShut && everyUsed}
       <!-- the play's own processors of events, after the score and before it is split into parts: each part's notes go through
@@ -1589,7 +1618,16 @@
       {@const isChosen = chosenPart?.id === p.id}
       {@const events = eventsOfPart(perf, p.id)}
       {@const audio = audioOf(p)}
-      <div class="part" class:off={!mine.length} class:chosen={isChosen} role="listitem" style:--part={parts.length > 1 ? groupHex(at) : 'var(--accent)'} data-part={p.id}>
+      <div
+        class="part"
+        class:off={!mine.length}
+        class:chosen={isChosen}
+        class:away={narrow.current && shownColumn !== p.id}
+        role="listitem"
+        style:--part={parts.length > 1 ? groupHex(at) : 'var(--accent)'}
+        style:--at={narrow.current ? 2 : at + 2}
+        data-part={p.id}
+      >
         <div class="line">
           <span class="head">
             <input type="checkbox" class="on" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} />
@@ -1847,6 +1885,7 @@
                 (x) => setStrip(p, { pan: x }),
               )}
             {:else if mine.length}<span class="soft small device-mix" title="Mixed on its device: its level and pan are the device’s own">on its device</span>{/if}
+            {#if mine.length && mixedHere(p)}<span class="sum-level">{strip(p)?.mute ? 'muted' : `${Math.round((strip(p)?.level ?? 1) * 100)} %`}</span>{/if}
             <span class="ms">
               <button
                 type="button"
@@ -1882,9 +1921,16 @@
         </div>
       </div>
     {/each}
-    {#each audioParts as a (a.name)}
+    {#each audioParts as a, at (a.name)}
       {@const st = audioStrip(a.name)}
-      <div class="part audio-part" role="listitem" style:--part="var(--accent)" data-audio-part={a.name}>
+      <div
+        class="part audio-part"
+        class:away={narrow.current && shownColumn !== `audio:${a.name}`}
+        role="listitem"
+        style:--part="var(--accent)"
+        style:--at={narrow.current ? 2 : parts.length + at + 2}
+        data-audio-part={a.name}
+      >
         <div class="line">
           <span class="head">
             <span class="who" title={a.name}><Icon name="wave" size="1em" /><span class="name">{a.name}</span></span>
@@ -2019,7 +2065,14 @@
     {#each liveParts as x, at (x.name)}
       {@const to = liveTargetOf(x)}
       {@const evs = x.chain?.events ?? []}
-      <div class="part live-part" role="listitem" style:--part="var(--accent)" data-live-part={x.name}>
+      <div
+        class="part live-part"
+        class:away={narrow.current && shownColumn !== `live:${x.name}`}
+        role="listitem"
+        style:--part="var(--accent)"
+        style:--at={narrow.current ? 2 : parts.length + audioParts.length + at + 2}
+        data-live-part={x.name}
+      >
         <div class="line">
           <span class="head">
             <span class="who" title={x.name}><Icon name="keyboard" size="1em" /><span class="name">{x.name}</span></span>
@@ -2335,12 +2388,163 @@
     margin: 0;
     color: var(--soft);
   }
-  /* the lanes: a part each, its columns as its notes go (input, events, instrument, audio, mix), under one row of heads;
-     the part chosen lit in its colour, its voices open under it */
+  /* the rack (decision 190): a column a part, its rows as its notes go down (input, events, voices, audio, mix), the row
+     heads at the left, the play's own processors in a row above the parts; the part chosen lit in its colour */
   .parts {
-    position: relative;
     display: grid;
-    gap: 0.35rem;
+    grid-template-columns: 6.5rem repeat(var(--cols, 1), minmax(9.5rem, 1fr));
+    grid-template-rows: [every] auto [part] auto [input] auto [events] auto [ons] auto [audio] auto [mix] auto;
+    column-gap: 0.35rem;
+    overflow-x: auto;
+  }
+  .parts.tabbed {
+    grid-template-columns: 5.2rem minmax(0, 1fr);
+  }
+  .heads,
+  .part,
+  .line {
+    display: contents;
+  }
+  .heads {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .heads > :nth-child(1) {
+    grid-row: part;
+  }
+  .heads > :nth-child(2) {
+    grid-row: input;
+  }
+  .heads > :nth-child(3) {
+    grid-row: events;
+  }
+  .heads > :nth-child(4) {
+    grid-row: ons;
+  }
+  .heads > :nth-child(5) {
+    grid-row: audio;
+  }
+  .heads > :nth-child(6) {
+    grid-row: mix;
+  }
+  .heads > * {
+    grid-column: 1;
+    align-self: stretch;
+    display: flex;
+    align-items: flex-start;
+    padding: 0.4rem 0.2rem;
+    border-top: 1px solid var(--line);
+  }
+  .heads > :nth-child(1) {
+    border-top: 0;
+  }
+  .line > .head {
+    grid-row: part;
+  }
+  .line > .col.input {
+    grid-row: input;
+  }
+  .line > .col.events {
+    grid-row: events;
+  }
+  .line > .col.ons,
+  .line > .col.instrument {
+    grid-row: ons;
+  }
+  .line > .col.audio {
+    grid-row: audio;
+  }
+  .line > .col.mix {
+    grid-row: mix;
+  }
+  /* a column: its cells one strip down the rows, its spine in its part's colour */
+  .line > * {
+    grid-column: var(--at);
+    align-self: stretch;
+    align-content: flex-start;
+    padding: 0.35rem 0.5rem;
+    border-top: 1px solid var(--line);
+    border-left: 3px solid color-mix(in srgb, var(--part) 35%, transparent);
+    background: var(--raise);
+    transition: background 0.12s;
+  }
+  .line > .head {
+    border-top: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .line > .col.mix {
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+  .line > .head .name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .part.chosen .line > * {
+    border-left-color: var(--part);
+    background: color-mix(in srgb, var(--part) 9%, var(--raise));
+  }
+  .part.away .line > * {
+    display: none;
+  }
+  /* the play's own processors: a row of their own above the parts, across every column */
+  .part.every .line > .head {
+    grid-row: every;
+    grid-column: 1;
+    border: 0;
+    background: none;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .part.every .line > .col.input {
+    display: none;
+  }
+  .part.every .line > .col.events {
+    grid-row: every;
+    grid-column: 2 / -1;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--soft);
+    border-radius: var(--radius);
+  }
+  /* a row shut to its summary (decision 190): its cards' names, no faces, no "+" */
+  .row-shut-input .col.input :global(select),
+  .row-shut-events .col.events .stage-face,
+  .row-shut-events .col.events select.add,
+  .row-shut-events .col.events :global(button[aria-label$='controls on']),
+  .row-shut-ons .col.ons .stage-face,
+  .row-shut-ons .col.ons .add,
+  .row-shut-audio .col.audio .stage-face,
+  .row-shut-audio .col.audio select.add,
+  .row-shut-mix .col.mix :global(.fader),
+  .row-shut-mix .col.mix :global(.knob),
+  .row-shut-mix .col.mix .level {
+    display: none;
+  }
+  .row-shut-mix .col.mix .sum-level {
+    display: inline;
+  }
+  .sum-level {
+    display: none;
+    font-size: 0.78rem;
+    color: var(--soft);
+  }
+  .heads :global(.col-head) {
+    gap: 0.3rem;
+    padding: 0.4rem 0.2rem;
+    border: 0;
+    background: none;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  .fold {
+    margin-left: 0.2rem;
   }
   /* the cell worked in: its column widened, lit on the chosen part */
   .parts[data-focus='input'] .part.chosen .col.input,
@@ -2352,7 +2556,7 @@
     background: color-mix(in srgb, var(--part) 7%, transparent);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--part) 35%, transparent);
   }
-  /* a shut column: its lanes' cells empty, one strip down the lanes to open it */
+  /* a row no part uses: its cells empty, its "+" in its head */
   .shut-events .col.events > *,
   .shut-audio .col.audio > * {
     display: none;
@@ -2366,17 +2570,11 @@
     gap: 0.3rem;
   }
   .shut {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    z-index: 1;
-    width: 1.7rem;
-    padding: 0.4rem 0;
-    display: flex;
+    padding: 0.05rem 0.4rem;
+    display: inline-flex;
     gap: 0.3rem;
     align-items: center;
-    justify-content: flex-start;
-    writing-mode: vertical-rl;
+    white-space: nowrap;
     font-size: 0.7rem;
     letter-spacing: 0.08em;
     text-transform: none;
@@ -2388,16 +2586,6 @@
   .shut:hover {
     color: var(--text);
     border-color: var(--accent);
-  }
-  .heads {
-    display: grid;
-    grid-template-columns: var(--lanes);
-    gap: 0.5rem;
-    padding: 0 0.5rem 0 calc(0.5rem + 3px);
-    font-size: 0.7rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--soft);
   }
   .head {
     display: flex;
@@ -2602,28 +2790,6 @@
     right: 0;
     bottom: 0;
     background: var(--part);
-  }
-  .part {
-    border: 1px solid var(--line);
-    border-left: 3px solid color-mix(in srgb, var(--part) 35%, transparent);
-    border-radius: var(--radius);
-    background: var(--raise);
-    transition:
-      background 0.12s,
-      border-color 0.12s;
-  }
-  .part.chosen {
-    border-color: color-mix(in srgb, var(--part) 55%, var(--line));
-    border-left-color: var(--part);
-    background: color-mix(in srgb, var(--part) 9%, var(--raise));
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--part) 30%, transparent);
-  }
-  .line {
-    display: grid;
-    grid-template-columns: var(--lanes);
-    align-items: start;
-    gap: 0.5rem;
-    padding: 0.3rem 0.5rem;
   }
   .part .who,
   .part .who:hover,

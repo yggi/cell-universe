@@ -1,0 +1,29 @@
+# 190 · The stage as a rack, and a ministage
+
+**Date:** 2026-12-21 · **Status:** accepted, step 1 built (the owner, 2026-12-21: "we should turn the table by 90 degrees. columns/tabs for parts, data flow from top to bottom ... on wide screen it's a table, on narrow screen the columns are tabs. rows have summary/expand. score page holds the stage directly, view toggle at the top. instrument and processor pages has a 'ministage' ... it offers 'new play' and 'use in play' ... one should not be able to build out an instrument page itself to a full score arrangement"; then "each element with a face has a 'frontpanel' toggle ... all faces with panel toggled on are shown in the frontpanel-rack, between the stage table/graph and the keyboard/pads control surface ... an extension of the surface mechanism itself"; "panel toggles saved in the play"; on the proposal: "go ahead. your 'input' is better than my 'control'", the ministage even smaller, with no "Hear it" wrapper, its input and output chosen in its rows, only the rows that apply shown, the subject's face and its level on the front panel, accompanying kept as a quick choice) · Builds on [184](184-parts-chains-and-the-mix.md), [185](185-one-stage-for-every-page-that-plays.md) and [189](189-the-stage-as-a-graph.md)
+
+## Context
+
+The stage's table (decision 185) read a part a row and what it goes through left to right. A play's notes go one way, from the score down to the outputs, and a rack of gear is read that way: each part a column, what it passes through stacked under it. An instrument or a processor page held a whole stage too, so it could be built out into an arrangement that belongs on a play's own page.
+
+## Decision
+
+1. **The table turned by 90°**: a column a part (the score's, then its audio parts and live parts), its rows top to bottom as its notes go: Input, Events, Voices, Audio, Mix; the play's own processors a row above the parts, across them. Table | Graph stays the lens.
+2. **Rows shut to their summaries** for every column at once, so the columns stay level: a shut row shows its cards' names and a strip's level, no faces and no "+". Which rows are shut is kept in this browser (`stage.rows.shut`), as the lens is. A row no part uses is a thin line with its "+" in its head.
+3. **Narrow (640 px or less), the columns are tabs**: one part at a time, its rows as they are; choosing a score part's tab chooses the part.
+4. **The score page holds the stage** directly under its head, the lens at the top (step 2).
+5. **A ministage on instrument and processor pages** (step 3): the page's subject fixed; only the rows that apply shown; its input (a score's part, the keys) and its output, and a processor's instrument, chosen in their rows; free elements chosen straight from their row; the subject's face and its level on the front panel, not in its row; accompanying ("with …") kept as a quick choice where it applies.
+6. **Kept on the page** (step 4, library format 11): a ministage's values as the page's audition (`audition:`), and on a play each stage's front-panel toggle (`panel: true`).
+7. **New play, Use in play** (step 5): a new play page made from the ministage (replacing "Keep as a play"), or the subject put into a slot of a play that exists, chosen from those it fits.
+8. **The front panel** (step 6): a face toggled onto it is shown between the stage and the keys or pads, the face of what the keys play always; built in cell-ui as an extension of its surface (numbered control slots beside the note regions), then drawn here.
+
+## Why
+
+- Top to bottom is how the notes go and how a rack is read; a part's column keeps everything that shapes it together, and a phone shows one column as a tab.
+- An instrument or processor page auditions and chooses; building beyond that is a play's own page, reached by New play or Use in play.
+
+## Consequences
+
+- Built (step 1): [the band's rack](190/built-rack.png), [Voices and Mix shut](190/built-rows-shut.png), [a phone's tabs](190/built-narrow.png). The rack is today's table's markup laid out by CSS grid (a part and its line `display: contents`, each cell placed by its row and its column `--at`), so its cards, faces, "+" and strips are unchanged, and so are the end-to-end runs' selectors.
+- The mix's block and the page's other blocks stay under the rack until step 2; the voices' faces still open on the part chosen.
+- Steps 2 to 6 follow in their own pull requests; step 4 is the format change, step 6 starts in cell-ui.
