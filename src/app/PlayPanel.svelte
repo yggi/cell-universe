@@ -5,7 +5,7 @@
   // as they sound, the keys widened to reach them. Moved by octaves where played by hand; a voice of drums its pads. The
   // audition stands on the stage every page that plays shares (decision 185 step 6): its transport, its lanes (the lead
   // and the accompaniment pinned to the voices chosen here), their processors and the mix.
-  import { KEY_NAMES, isReady, type AuditionStage, type LibraryPage, type Performance } from '../core';
+  import { KEY_NAMES, isItem, isReady, scorePartsOf, stripOf, type AuditionStage, type LibraryPage, type Performance, type ScorePart } from '../core';
   import Stage from './stage/Stage.svelte';
   import { untrack } from 'svelte';
   import { playableOf } from './contrib/index';
@@ -13,9 +13,11 @@
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
   import { Dot, Segmented } from '@yggi/cell-ui/ui';
+  import Face from './stage/Face.svelte';
   import { Keys, Pads } from '@yggi/cell-ui/widgets';
   import Icon from './Icon.svelte';
-  import TargetPicker from './TargetPicker.svelte';
+  import InstrumentPanel from './InstrumentPanel.svelte';
+  import { isCellsInstrument } from './instrument.svelte';
   import { session } from './session.svelte';
   import { setups } from './setups.svelte';
 
@@ -55,6 +57,16 @@
   });
   let stage = $state<ReturnType<typeof Stage> | undefined>();
   let staged = $state.raw<Performance | undefined>();
+  /** The lead's first part and the accompaniment's, whose Input cells choose what each plays: the lead pinned to this instrument. */
+  const leadIds = $derived(seed ? Object.keys(seed.stage.pinned).filter((id) => seed!.stage.pinned[id] === playable?.voice?.id) : []);
+  const stageParts = $derived(seed ? scorePartsOf(seed.stage.file).map((p) => p.id) : []);
+  // (the lead's chooser in the first column where the lead has none on the stage: a score it can't lay beside the other)
+  const firstLead = $derived(leadIds.find((id) => stageParts.includes(id)) ?? stageParts[0]);
+  const firstBacking = $derived(stageParts.find((id) => !leadIds.includes(id)));
+  /** The lead's level, as its strip has it: the front panel's level knob. */
+  const level = $derived(staged && seed ? (stripOf(staged, leadIds[0] ?? '')?.level ?? 1) : 1);
+  /** Its page as an instrument of cells, whose knobs the front panel shows (its face, decision 190). */
+  const cellsPage = $derived(isItem(page) && isCellsInstrument(page) ? page : undefined);
   $effect(() => {
     const s = seed;
     const p = staged;
@@ -178,74 +190,67 @@
         {/each}
       </ul>
     {/if}
-    {#if playable.voice && ready}
-      <!-- its audition, a mini performance of two tracks (decision 160): the lead on it, locked; an accompaniment, optional, on any other voice -->
-      <div class="tracks">
-        <div class="track" role="group" aria-label="Auto-play">
-          <span class="what">{drums ? 'Drums' : 'Melody'}</span>
+    {#snippet inputOf(p: ScorePart)}
+      <!-- a ministage's input chosen in its row (decision 190 step 3): the lead's score, "with" an accompaniment, the accompaniment's -->
+      {#if firstLead === p.id}
+        <span class="pick" role="group" aria-label="Auto-play">
           {#if list.length}
-            <label>
-              <span class="soft">over</span>
-              <select aria-label="Auto-play over" value={chosen?.name} onchange={(e) => instrument.pick(page, e.currentTarget.value)}>
-                {#each list as a (a.name)}<option value={a.name}>{a.title}</option>{/each}
-              </select>
-            </label>
+            <select aria-label="Auto-play over" value={chosen?.name} onchange={(e) => instrument.pick(page, e.currentTarget.value)}>
+              {#each list as a (a.name)}<option value={a.name}>{a.title}</option>{/each}
+            </select>
           {:else}
-            <span class="soft">
-              nothing to play yet: add the seed (in the palette, Ctrl K), or tag a score {#if drums}<code>drums</code>{:else}<code>audition</code>{/if}.
+            <span class="soft small">
+              nothing to play: add the seed, or tag a score {#if drums}<code>drums</code>{:else}<code>audition</code>{/if}
             </span>
           {/if}
-          <span class="soft locked" title="The track it auditions plays on it alone">on {playable.voice.label}</span>
-        </div>
-        <div class="track" class:off={!backing} role="group" aria-label="Accompaniment">
-          <span class="what">{drums ? 'Melody' : 'Drums'}</span>
-          {#if backing}
-            {#if backingList.length}
-              <label>
-                <span class="soft">plays</span>
-                <select aria-label="Accompaniment plays" value={backing.score?.name} onchange={(e) => instrument.backWith(page, e.currentTarget.value)}>
-                  {#each backingList as a (a.name)}<option value={a.name}>{a.title}</option>{/each}
-                </select>
-              </label>
-            {:else}
-              <span class="soft">
-                nothing to accompany with: tag a score {#if drums}<code>audition</code>{:else}<code>drums</code>{/if}.
-              </span>
-            {/if}
-            <span class="soft">on</span>
-            <TargetPicker
-              targets={backingVoices}
-              chosen={backing.voice}
-              onchoose={(t) => instrument.accompany(page, t.id)}
-              label="Accompaniment on"
-              showLabel={false}
-              compact
-              withOutput={false}
-            />
+          {#if !backing && backingVoices.length}
+            <!-- an accompaniment as a quick choice: drums under a melody, a melody over drums, on another voice -->
             <button
               type="button"
               class="ghost small"
-              aria-pressed={instrument.playsAlong(page)}
-              title="Play along: the accompaniment alone, the lead shown on the keys for your hands"
-              disabled={!backing.score}
-              onclick={() => instrument.setAlong(page, !instrument.playsAlong(page))}
+              aria-label={drums ? 'Add a melody' : 'Add drums'}
+              title="Another voice playing along with it: {drums ? 'a melody' : 'drums'}"
+              onclick={() => instrument.accompany(page, (backingVoices.find((t) => t.kind === 'cells') ?? backingVoices[0])!.id)}
             >
-              Play along
+              <Icon name="plus" size="0.9em" />with {drums ? 'a melody' : 'drums'}
             </button>
-            <button type="button" class="ghost small" aria-label="No accompaniment" title="Take the accompaniment off" onclick={() => instrument.accompany(page, undefined)}>
-              ×
-            </button>
-          {:else if backingVoices.length}
-            <button type="button" class="ghost" onclick={() => instrument.accompany(page, (backingVoices.find((t) => t.kind === 'cells') ?? backingVoices[0])!.id)}>
-              <Icon name="plus" size="0.9em" />
-              {drums ? 'Add a melody' : 'Add drums'}
-            </button>
-            <span class="soft small">optional, on another voice</span>
-          {:else}
-            <span class="soft small">no other voice to accompany it: add the seed’s {drums ? 'instruments' : 'kits'}.</span>
           {/if}
-        </div>
-      </div>
+        </span>
+      {/if}
+      {#if backing && p.id === firstBacking}
+        <span class="pick" role="group" aria-label="Accompaniment">
+          {#if backingList.length}
+            <select aria-label="Accompaniment plays" value={backing.score?.name} onchange={(e) => instrument.backWith(page, e.currentTarget.value)}>
+              {#each backingList as a (a.name)}<option value={a.name}>{a.title}</option>{/each}
+            </select>
+          {:else}
+            <span class="soft small">
+              nothing to accompany with: tag a score {#if drums}<code>audition</code>{:else}<code>drums</code>{/if}
+            </span>
+          {/if}
+          <button
+            type="button"
+            class="ghost small"
+            aria-pressed={instrument.playsAlong(page)}
+            title="Play along: the accompaniment alone, the lead shown on the keys for your hands"
+            disabled={!backing.score}
+            onclick={() => instrument.setAlong(page, !instrument.playsAlong(page))}
+          >
+            Play along
+          </button>
+          <button type="button" class="ghost icon" aria-label="No accompaniment" title="Take the accompaniment off" onclick={() => instrument.accompany(page, undefined)}>
+            <Icon name="close" />
+          </button>
+        </span>
+      {:else if firstLead !== p.id}<span class="soft small">{p.notes} notes</span>{/if}
+    {/snippet}
+    {#if ready && playable.voice && !seed}
+      <!-- nothing staged to audition it over yet: what would give it one -->
+      <p class="pick" role="group" aria-label="Auto-play">
+        <span class="soft small">
+          Nothing to play it over yet: add the seed (in the palette, Ctrl K), or tag a score {#if drums}<code>drums</code>{:else}<code>audition</code>{/if}.
+        </span>
+      </p>
     {/if}
     {#if seed && ready}
       {#key seed.at}
@@ -260,8 +265,27 @@
           keys={false}
           own={playable?.voice?.id}
           onsave={() => keep(false)}
+          mini
+          input={inputOf}
+          onpin={(_, to) => instrument.accompany(page, to)}
         />
       {/key}
+    {/if}
+    {#if cellsPage || (seed && ready)}
+      <!-- the front panel (decision 190): the subject's face and its level, between the stage and the keys -->
+      <section class="front-panel" aria-label="Front panel">
+        <div class="module">
+          <span class="module-name"><Icon name="instrument" size="1em" />{playable?.voice?.label ?? page.title}</span>
+          <div class="module-face">
+            {#if cellsPage}<InstrumentPanel page={cellsPage} />{/if}
+            {#if seed && ready}<Face
+                face={{ params: [{ name: 'level', label: 'level', domain: { kind: 'range', lo: 0, hi: 100, step: 1, unit: '%' }, value: Math.round(level * 100), rest: 100 }] }}
+                label={playable?.voice?.label ?? page.title}
+                onchange={(_, x) => stage?.setLevel(leadIds, Number(x) / 100)}
+              />{/if}
+          </div>
+        </div>
+      </section>
     {/if}
     <!-- its keys under its stage, playing its instrument (decision 185: the surface under everything) -->
     {#if keys?.pads}
@@ -346,42 +370,45 @@
     align-self: flex-start;
     max-width: 100%;
   }
-  .tracks {
-    display: flex;
-    flex-direction: column;
-    gap: var(--cell-ui-space-3);
-    max-width: 52rem;
+  .pick {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--cell-ui-space-2);
+    align-items: center;
+    min-width: 0;
   }
-  .track {
+  .pick select {
+    max-width: 100%;
+  }
+  .front-panel {
     display: flex;
     flex-wrap: wrap;
     gap: var(--cell-ui-space-3);
-    align-items: center;
-    padding: var(--cell-ui-space-3) var(--cell-ui-space-4);
+    padding: var(--cell-ui-space-3);
     border: 1px solid var(--line);
     border-radius: var(--cell-ui-radius);
+    background: var(--panel);
   }
-  .track.off {
-    border-style: dashed;
-  }
-  .what {
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--faint);
-    min-width: 4.5rem;
-  }
-  .end {
-    margin-left: auto;
+  .module {
     display: flex;
-    gap: var(--cell-ui-space-3);
-    align-items: center;
+    flex-direction: column;
+    gap: var(--cell-ui-space-2);
+    padding: var(--cell-ui-space-3) var(--cell-ui-space-4);
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--accent);
+    border-radius: var(--cell-ui-radius);
+    background: var(--raise);
   }
-  .track label {
+  .module-name {
+    display: inline-flex;
+    gap: var(--cell-ui-space-2);
+    align-items: center;
+    font-weight: 600;
+  }
+  .module-face {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--cell-ui-space-3);
+    gap: var(--cell-ui-space-4);
     align-items: center;
   }
   .soft {

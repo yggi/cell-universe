@@ -175,14 +175,10 @@ try {
     .catch(() => '');
   if (!/\b(1[0-9]{2}|[4-9][0-9]) notes/.test(notes ?? '')) fail.push(`the arpeggiator gave few notes: ${notes}`);
   await shot(page, '4-arpeggiator');
-  // (every control of cells' a knob or a choice on its face: its latch, rate, gate, order and octaves)
+  // (every control of cells' a knob or a choice on its face: its latch, rate, gate, order and octaves; on its ministage's
+  // front panel, opened as the page opens, decision 190)
   {
-    await page
-      .getByRole('button', { name: /^Arpeggiator’s controls on / })
-      .first()
-      .click({ timeout: 10000 })
-      .catch(() => fail.push('cells’ arpeggiator’s card opens no controls'));
-    const face = page.locator('[data-stage-face]').first();
+    const face = page.locator('section[aria-label="Front panel"] [data-stage-face]').first();
     await face
       .getByRole('slider')
       .first()

@@ -226,11 +226,12 @@ describe('what the providers offer where', () => {
     expect(ids(blocksHere(page('instruments/wobble')))).not.toContain('ct-patch-audition');
   });
 
-  it('plays an instrument of cells from its page: its keys auto-play on it, its knobs above its folded text (decisions 122 and 125)', () => {
+  it('plays an instrument of cells from its page: its keys auto-play on it, its knobs on its front panel, above its folded text (decisions 122, 125, 190)', () => {
     const here = ids(actionsHere(page('cells/bass')));
     expect(here).toEqual(expect.arrayContaining(['instrument-hear', 'use-in-performance']));
     expect(here).not.toContain('cells-hear');
-    expect(ids(blocksHere(page('cells/bass')))).toEqual(['play', 'cells-instrument', 'cells-page']);
+    // (its knobs on the play panel's front panel, not a block of their own, decision 190)
+    expect(ids(blocksHere(page('cells/bass')))).toEqual(['play', 'cells-page']);
     expect(playableOf(lib.pages.get('cells/bass')!)).toMatchObject({ lines: [], voice: { id: 'cells/bass', kind: 'cells' }, keys: { low: 36, high: 60 } });
     expect(ids(actionsHere(page('cells/low')))).not.toContain('instrument-hear');
   });

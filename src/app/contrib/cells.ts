@@ -15,6 +15,7 @@ import { route } from '../route.svelte';
 import { everyPage } from '../remotes.svelte';
 import { renderSamples } from '../samples.svelte';
 import { action, block, section, type Provider } from './types';
+import { playableOf } from './index';
 
 export const cellsProvider: Provider = {
   id: 'cells',
@@ -125,7 +126,8 @@ export const cellsProvider: Provider = {
       id: 'cells-instrument',
       on: 'page',
       order: 5,
-      when: (s) => isItem(s.page) && isCellsInstrument(s.page),
+      // (on its play panel's front panel where it has one, decision 190)
+      when: (s) => isItem(s.page) && isCellsInstrument(s.page) && !playableOf(s.page),
       component: InstrumentPanel,
       props: (s) => ({ page: s.page }),
     }),

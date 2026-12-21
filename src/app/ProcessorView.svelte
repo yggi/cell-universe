@@ -20,6 +20,7 @@
     type MidiFile,
     type Performance,
     type YamlValue,
+    type ScorePart,
   } from '../core';
   import { withEvents } from '../core/perform/rig';
   import { defaultPerformance } from './perform.svelte';
@@ -55,6 +56,8 @@
   let result = $state.raw<{ for: string; file: MidiFile; bytes: Uint8Array } | null>(null);
   /** The score it runs over, as the stage plays it: its bytes, and each pitched part through this processor. */
   let over = $state.raw<{ for: string; bytes: Uint8Array; seed: Performance } | null>(null);
+  /** The part whose Input cell chooses the score (its first voiced). */
+  const firstPart = $derived(over?.seed.voicings[0]?.part);
   let problem = $state('');
   /** A processor in cells: what it plays over and the fragment its keys go through, read off its text. */
   let read = $state.raw<{ for: string; over: 'score' | 'notes' | 'keys' | undefined; fragment: string | undefined; voiced: boolean; scoreOnly: boolean } | null>(null);
@@ -215,12 +218,18 @@
         />
       {/if}
     {/if}
-    <div class="controls">
-      <label>
-        Over <select value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>
+    {#snippet overIn(p: ScorePart)}
+      <!-- what plays into it, chosen in its ministage's Input row (decision 190 step 3) -->
+      {#if p.id === firstPart}<select aria-label="Over" value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>
           {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
-        </select>
-      </label>
+        </select>{:else}<span class="soft small">{p.notes} notes</span>{/if}
+    {/snippet}
+    <div class="controls">
+      {#if !(result && over && over.for === result.for)}<label>
+          Over <select value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>
+            {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
+          </select>
+        </label>{/if}
       <button type="button" disabled={!result || !!session.busy} onclick={save}><Icon name="plus" />Save as a score</button>
     </div>
     {#if !inputs.length}<p class="soft">No score to run it over: import a MIDI file, or add the seed (in the palette, Ctrl K).</p>{/if}
@@ -231,6 +240,8 @@
           heard={result.bytes}
           seed={over.seed}
           subject={page.name}
+          mini
+          input={overIn}
           title={`${page.title}, over ${pageNamed(result.for.slice(page.name.length + 1))?.title ?? 'a score'}`}
           key={`processor:${page.name}`}
         />{/key}
