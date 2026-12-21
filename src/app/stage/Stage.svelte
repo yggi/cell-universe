@@ -1048,6 +1048,24 @@
       output: rendered ? (ownOutput ? titleOf(ownOutput) : 'the app’s output') : 'its devices’ own outputs',
     });
   });
+  // what the graph lights as it plays: each part heard (on, not muted, soloed where any is) and its meter's share
+  const heardNow = (strip: { mute?: boolean; solo?: boolean } | undefined) => !strip?.mute && (!soloed || !!strip?.solo);
+  const sounding = $derived(
+    new Set(
+      playing
+        ? [
+            ...parts.filter((p) => voicesOf(p).length && heardNow(strip(p))).map((p) => p.id),
+            ...audioParts.filter((a) => heardNow(audioStrip(a.name))).map((a) => `audio:${a.name}`),
+          ]
+        : [],
+    ),
+  );
+  const levels = $derived.by(() => {
+    const out: Record<string, number> = {};
+    if (liveLevels.key === key) for (const p of parts) out[p.id] = meterShare(Math.max(0, ...voicesOf(p).map(({ i }) => liveLevels.of[i] ?? 0)));
+    for (const a of audioParts) if (audioMeters.of[a.name]) out[`audio:${a.name}`] = meterShare(audioMeters.of[a.name]!.out);
+    return out;
+  });
   const graphHref = (name: string) => {
     const p = pageNamed(name);
     return engineOfStage(name) === undefined && p ? pageHref(p) : undefined;
@@ -1340,7 +1358,7 @@
       />
     </div>
   {/if}
-  {#if graph}<StageGraph {graph} chosen={chosenPart?.id} hrefOf={graphHref} onselect={(id) => (selected = id)} />{/if}
+  {#if graph}<StageGraph {graph} chosen={chosenPart?.id} hrefOf={graphHref} onselect={(id) => (selected = id)} {sounding} {levels} />{/if}
   <!-- the stage's lanes (decision 185): a part each, its input, its processors of events, its instruments, its processors
        of audio and its strip, read left to right as its notes go; the part chosen open under its line -->
   <div

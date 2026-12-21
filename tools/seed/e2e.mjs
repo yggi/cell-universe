@@ -548,6 +548,14 @@ try {
     if (await graph.locator(`[data-wire][data-part="${ids[2]}"]`).count()) fail.push('Channel 3, off, is wired on the graph');
     if (!(await perform.locator('.parts').isHidden())) fail.push('the table is still shown beside the graph');
     if ((await page.evaluate(() => localStorage.getItem('cell-universe.lens.stage'))) !== 'graph') fail.push('the graph is not kept as the stage’s lens');
+    // as it plays (decision 189 step 2): the parts heard lit, their meters moving; a part pointed at followed, the rest faded
+    if (!(await graph.locator('[data-wire][data-lit]').count())) fail.push('no wire is lit on the graph as the band plays');
+    await page
+      .waitForFunction(() => [...document.querySelectorAll('[data-stage-graph] [data-meter] i')].some((i) => parseFloat(i.style.width) > 0), undefined, { timeout: 5000 })
+      .catch(() => fail.push('no meter moves on the graph’s mix as the band plays'));
+    await graph.locator(`[data-node="score"] li[data-row="${ids[1]}"]`).hover();
+    const faded = await graph.locator('.node.faded').evaluateAll((all) => all.map((n) => n.getAttribute('data-part')));
+    if (!faded.length || faded.includes(ids[1])) fail.push(`Channel 2 followed fades ${JSON.stringify(faded)}`);
     await shot(page, '6g-graph');
     await graph.locator(`[data-node="score"] li[data-row="${ids[0]}"] button`).click();
     await perform.getByRole('button', { name: 'Table', exact: true }).click();

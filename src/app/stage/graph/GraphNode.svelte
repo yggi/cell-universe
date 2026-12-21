@@ -4,6 +4,8 @@
   // each, with a handle each, a row a part's; the page the stage stands on lit and locked, as on the table.
   import { Handle, Position, type Node, type NodeProps } from '@xyflow/svelte';
   import type { GraphNode } from '../../../core';
+  import { getContext } from 'svelte';
+  import { GRAPH_LIVE, type GraphLive } from './live';
 
   type Data = GraphNode & {
     href?: string | undefined;
@@ -11,6 +13,10 @@
     onselect?: ((part: string) => void) | undefined;
     /** Whether a wire leaves it from its side (not a row's): its handle drawn. */
     sends?: boolean;
+    /** A part pointed at, to be followed; null, none. */
+    onfollow?: ((part: string | null) => void) | undefined;
+    /** Faded while another part is followed. */
+    faded?: boolean;
   };
   let { data }: NodeProps<Node<Data & Record<string, unknown>, 'stage'>> = $props();
 
@@ -30,12 +36,18 @@
   const outs = $derived(!!data.sends);
   const rowIn = $derived(['every', 'mix', 'device'].includes(data.kind));
   const rowOut = $derived(['score', 'every'].includes(data.kind));
+  const live = getContext<GraphLive | undefined>(GRAPH_LIVE);
   const pct = (x: number) => `${Math.round(x * 100)} %`;
+  const width = (x: number) => `${Math.round(Math.max(0, Math.min(1, x)) * 100)}%`;
 </script>
 
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="node {data.kind}"
   class:subject={data.subject}
+  class:faded={data.faded}
+  onpointerenter={() => data.part && data.onfollow?.(data.part)}
+  onpointerleave={() => data.part && data.onfollow?.(null)}
   class:rows={!!data.rows}
   style:--c={data.colour ?? 'var(--line-strong)'}
   data-node={data.id}
@@ -54,15 +66,23 @@
   {#if data.rows}
     <ul>
       {#each data.rows as r, i (i)}
-        <li class:dim={r.dim} class:chosen={data.chosen === r.part} style:--rc={r.colour} data-row={r.part}>
+        <li
+          class:dim={r.dim}
+          class:chosen={data.chosen === r.part}
+          style:--rc={r.colour}
+          data-row={r.part}
+          onpointerenter={() => data.onfollow?.(r.part)}
+          onpointerleave={() => data.onfollow?.(null)}
+        >
           {#if rowIn}<Handle type="target" position={Position.Left} id="in-{i}" isConnectable={false} />{/if}
           <button type="button" class="row nodrag" title="Choose {r.label}" onclick={() => data.onselect?.(r.part)}>
             <i class="sw"></i>
             <span class="rl">{r.label}</span>
             {#if r.level !== undefined && !r.dim}
-              <span class="fader" title="Its level: {pct(r.level)}"><i style:width={pct(r.level)}></i></span>
+              <span class="fader" title="Its level: {pct(r.level)}"><i style:width={width(r.level)}></i></span>
               <span class="ms" class:on={r.mute} title={r.mute ? 'Muted' : undefined}>M</span>
               <span class="ms" class:on={r.solo} title={r.solo ? 'Soloed' : undefined}>S</span>
+              {#if data.kind === 'mix'}<span class="vu" data-meter={r.part}><i style:width={width(live?.levels[r.part] ?? 0)}></i></span>{/if}
             {:else if r.note}
               <span class="note">{r.note}</span>
             {/if}
@@ -102,6 +122,9 @@
   .node.main,
   .node.output {
     border-left-width: 1px;
+  }
+  .node.faded {
+    opacity: 0.25;
   }
   .node.subject {
     border-color: var(--text);
@@ -194,7 +217,7 @@
     color: var(--faint);
   }
   .fader {
-    width: 46px;
+    width: 36px;
     height: 4px;
     background: var(--hover);
     border-radius: 2px;
@@ -204,6 +227,19 @@
     display: block;
     height: 100%;
     background: var(--soft);
+  }
+  .vu {
+    width: 22px;
+    height: 4px;
+    background: var(--hover);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .vu i {
+    display: block;
+    height: 100%;
+    background: var(--ok);
+    transition: width 100ms linear;
   }
   .ms {
     font: 9px var(--mono);
