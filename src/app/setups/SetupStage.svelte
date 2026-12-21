@@ -24,10 +24,12 @@
   // Undo) is the stage's anew, never written back over by what the stage held before (cell-universe#403)
   let base = untrack(() => said(seed));
   let generation = $state(0);
+  // (the stage's own write in flight: the page it comes back as, read through its YAML, is the stage's, never a change from elsewhere)
+  let writing = 0;
   $effect(() => {
     const now = said(seed);
     untrack(() => {
-      if (now === base) return;
+      if (writing || now === base) return;
       base = now;
       if (staged && said(staged) !== now) generation++;
     });
@@ -35,7 +37,13 @@
   $effect(() => {
     const now = staged;
     if (!now || said(now) === base) return;
-    const t = setTimeout(() => void setups.partsChanged(page, [...(page.parts ?? []).filter((x) => x.from === undefined), ...livePartsOf(now)]), 300);
+    const t = setTimeout(() => {
+      writing++;
+      void setups.partsChanged(page, [...(page.parts ?? []).filter((x) => x.from === undefined), ...livePartsOf(now)]).finally(() => {
+        writing--;
+        base = untrack(() => said(seed));
+      });
+    }, 300);
     return () => clearTimeout(t);
   });
 </script>
