@@ -40,6 +40,7 @@
   import { keep } from './changes.svelte';
   import { now, session } from './session.svelte';
   import ScoreView from './ScoreView.svelte';
+  import UseInPlay from './stage/UseInPlay.svelte';
   import Icon from './Icon.svelte';
 
   let { page }: { page: ItemPage } = $props();
@@ -231,6 +232,7 @@
           </select>
         </label>{/if}
       <button type="button" disabled={!result || !!session.busy} onclick={save}><Icon name="plus" />Save as a score</button>
+      <UseInPlay subject={{ kind: 'events', name: page.name }} />
     </div>
     {#if !inputs.length}<p class="soft">No score to run it over: import a MIDI file, or add the seed (in the palette, Ctrl K).</p>{/if}
     {#if problem}<p class="warn">{problem}</p>{/if}

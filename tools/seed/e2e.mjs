@@ -1719,6 +1719,29 @@ try {
     await stage.getByRole('button', { name: `Take ${named} off`, exact: true }).click();
     if ((await stage.locator('[data-live-part]').count()) !== lanes) fail.push('the event part still there after it was taken off');
   }
+
+  step('the Arpeggiator used in a play that exists (decision 190 step 5): a slot it fits chosen, the play kept with it there and opened');
+  {
+    await page.goto(`http://localhost:${port}/#/processors/processors/seed/arpeggiator`);
+    const use = page.getByRole('group', { name: 'Use in play' });
+    await use.waitFor({ timeout: 15000 }).catch(() => fail.push('the Arpeggiator’s page offers no Use in play'));
+    const plays = await use.getByLabel('Use in play').locator('option').allTextContents();
+    if (plays.length < 2) fail.push(`no play to use the Arpeggiator in: ${plays.join(', ')}`);
+    await use.getByLabel('Use in play').selectOption({ index: 1 });
+    const where = use.getByLabel(/^Where in /);
+    await where.waitFor({ timeout: 10000 }).catch(() => fail.push('a play chosen offers no slot'));
+    const slots = await where.locator('option').allTextContents();
+    if (!slots.some((x) => /^Every part/.test(x))) fail.push(`a processor of events is not offered every part: ${slots.join(', ')}`);
+    await where.selectOption({ index: slots.findIndex((x) => /’s events$/.test(x)) });
+    await use.getByRole('button', { name: 'Put it there and open the play' }).click();
+    await page.waitForURL((u) => !String(u).includes('arpeggiator'), { timeout: 10000 }).catch(() => fail.push(`the play is not opened: ${page.url()}`));
+    await page
+      .locator('section[aria-label="Perform"] .card[data-event="processors/seed/arpeggiator"]')
+      .first()
+      .waitFor({ timeout: 15000 })
+      .catch(() => fail.push('the play opened has no Arpeggiator on its stage'));
+    await shot(page, '13-used-in-play');
+  }
 } finally {
   await browser.close();
   process.kill(-vite.pid);

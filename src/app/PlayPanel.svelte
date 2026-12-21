@@ -17,6 +17,7 @@
   import { Keys, Pads } from '@yggi/cell-ui/widgets';
   import Icon from './Icon.svelte';
   import InstrumentPanel from './InstrumentPanel.svelte';
+  import UseInPlay from './stage/UseInPlay.svelte';
   import { isCellsInstrument } from './instrument.svelte';
   import { session } from './session.svelte';
   import { setups } from './setups.svelte';
@@ -319,7 +320,10 @@
     {#if ready && chosen}
       <!-- what plays on it now kept (decision 184, #350 step 8): a play of its own, and in the setup the app runs on -->
       <p class="keep" role="group" aria-label="Keep this audition">
-        <button type="button" class="ghost" disabled={keeping} onclick={() => keep(false)}><Icon name="plus" size="0.9em" />Keep as a play</button>
+        <!-- a new play from the ministage, or it put into a play that exists (decision 190 step 5): built out on the play's own page -->
+        <button type="button" class="ghost" disabled={keeping} title="A play of its own, made from this audition, opened with its full stage" onclick={() => keep(false)}>
+          <Icon name="plus" size="0.9em" />New play
+        </button>
         {#if inSetup}<button
             type="button"
             class="ghost"
@@ -329,7 +333,9 @@
           >
             <Icon name="plus" size="0.9em" />Keep in {inSetup.title}
           </button>{/if}
-        <span class="soft small">{inSetup ? 'its keys then play it while the app runs on the setup' : 'with its accompaniment and its keys'}</span>
+        {#if playable?.voice}<UseInPlay
+            subject={{ kind: 'instrument', to: playable.voice.id, ...(instrument.knobsFor(page, playable.voice) ? { knobs: instrument.knobsFor(page, playable.voice) } : {}) }}
+          />{/if}
       </p>
     {/if}
     {#if problem || instrument.problem}<p class="warn">{problem || instrument.problem}</p>{/if}

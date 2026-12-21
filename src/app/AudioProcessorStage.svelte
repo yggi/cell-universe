@@ -5,6 +5,7 @@
   // 180's own player, AudioThrough).
   import { plainPerformance, silentScore, withAudioParts, type ItemPage } from '../core';
   import Stage from './stage/Stage.svelte';
+  import UseInPlay from './stage/UseInPlay.svelte';
   import { everyPage } from './remotes.svelte';
   import { measurable } from './suggest.svelte';
   import { lengthOf } from './kinds';
@@ -30,9 +31,14 @@
   {#key page.name}
     <Stage {file} key="audio-processor:{page.name}" title={page.title} {seed} keys={false} subject={page.name} />
   {/key}
+  <!-- it put into a play that exists, on a part's sound or the master (decision 190 step 5) -->
+  <p class="use"><UseInPlay subject={{ kind: 'audio', name: page.name }} /></p>
 </section>
 
 <style>
+  .use {
+    margin: 0;
+  }
   .through {
     display: flex;
     flex-direction: column;
