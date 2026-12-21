@@ -106,7 +106,7 @@
   {#if duration > 0}
     <label class="slide time">
       <Slider min="0" max={duration} step="0.01" value={Math.min(shown, duration)} aria-label="Where it plays" oninput={onseek} />
-      <span class="num" data-at={shown.toFixed(2)}>{clock(shown)} / {clock(duration)}</span>
+      <span class="num" data-at={shown.toFixed(2)}>{clock(Math.min(shown, duration))} / {clock(duration)}</span>
     </label>
   {/if}
 </div>

@@ -96,15 +96,15 @@ export function seedVoiceFor(part: ScorePart, nth: number, page: (slug: string) 
  */
 export function seedPerformance(file: MidiFile, page: (slug: string) => string, taken: ReadonlyMap<string, string> = new Map()): Performance {
   let high = 0;
-  return plainPerformance(
-    scorePartsOf(file).map((part) => {
-      const of = taken.get(partVoice(part));
-      if (of && DEFAULT_FOR[of]) return { part: part.id, to: page(DEFAULT_FOR[of]) };
-      const mid = (part.range[0] + part.range[1]) / 2;
-      const nth = !part.drums && mid >= 60 ? high++ : 0;
-      return { part: part.id, to: seedVoiceFor(part, nth, page) };
-    }),
-  );
+  // (looping, as cells loops a piece: the Loop toggle lets it end after its lap, decision 190)
+  const voicings = scorePartsOf(file).map((part) => {
+    const of = taken.get(partVoice(part));
+    if (of && DEFAULT_FOR[of]) return { part: part.id, to: page(DEFAULT_FOR[of]) };
+    const mid = (part.range[0] + part.range[1]) / 2;
+    const nth = !part.drums && mid >= 60 ? high++ : 0;
+    return { part: part.id, to: seedVoiceFor(part, nth, page) };
+  });
+  return { ...plainPerformance(voicings), loop: true };
 }
 
 /** A piece's MIDI file as this app reads it, or the problem thrown. */

@@ -129,7 +129,8 @@ export function pageDefault(page: string, parts: readonly ScorePart[], list: rea
   const own = performancesOf(page)
     .map((x) => performanceOf(x.meta))
     .find((x) => x.voicings.length && x.voicings.every((v) => ids.has(v.to)));
-  return own ?? defaultPerformance(parts, list);
+  // (a score loops by default, as cells loops a piece; the Loop toggle lets it end after its lap, decision 190)
+  return own ?? { ...defaultPerformance(parts, list), loop: true };
 }
 
 export const keepPerformance = (page: string, p: Performance): void => keepJson(KEY(page), performanceParameters(p));
@@ -389,7 +390,7 @@ function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: strin
 
 /**
  * A performance played from its score's own text (decision 154): every part on an instrument of cells or off, as
- * written (not moved, not looped, no sweep), each part a voice the text takes `from` an instrument; the text with those
+ * written (not moved, no sweep; looped as cells loops a piece, decision 190), each part a voice the text takes `from` an instrument; the text with those
  * lines written anew, and the voices that hold each voicing's knobs. Else why it plays its notes instead. A part on a
  * device or this browser's synth is off in the text and played from the score's MIDI beside it, cells' own rendition
  * of the same text, so both keep one clock (#272).
@@ -401,7 +402,6 @@ function scoreText(
   c: CellsVoicing,
 ): { readonly text: string; readonly names: ReadonlyMap<number, readonly string[]> } | { readonly why: string } {
   if (c.problems.length) return { why: c.problems[0]! };
-  if (p.loop) return { why: 'it loops' };
   if (p.transpose || p.voicings.some((v) => v.transpose)) return { why: 'it is transposed' };
   if (p.voicings.some((v) => v.sweeps && Object.keys(v.sweeps).length)) return { why: 'a knob plays a sweep' };
   if (p.events?.length || p.voicings.some((v) => eventsOfVoicing(v).length)) return { why: 'a part goes through a processor' };
@@ -621,7 +621,8 @@ export async function mixLive(key: string, p: Performance): Promise<boolean> {
  */
 export async function reloadLive(key: string, file: MidiFile, p: Performance): Promise<boolean> {
   const now = live;
-  if (!now || now.key !== key || !now.alone || now.text) return false;
+  // (one played from its text too: the score changed is no longer its text, so it goes on as its notes, decision 190)
+  if (!now || now.key !== key || !now.alone) return false;
   const q = mixed({ ...followed(file, p), tempo: now.tempo });
   const { out, cellsVoices } = await voicesOf(file, q);
   if (out.length || cellsVoices.problems.length || live !== now) return false;
@@ -632,8 +633,9 @@ export async function reloadLive(key: string, file: MidiFile, p: Performance): P
   now.take.take.moves.push({ frame: l.frame, load: r.text });
   // (a knob turned after it rebuilt from this score)
   if (live === now) {
+    const { text: _, ...notText } = now;
     live = {
-      ...now,
+      ...notText,
       stems: lineStems(cellsVoices, q.voicings.length),
       rebuild: (next) => {
         const b = livePiece(file, { ...q, voicings: next.voicings }, cellsVoices, now.title);
