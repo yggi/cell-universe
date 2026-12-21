@@ -12,7 +12,8 @@ import { HANDS_RING, playLive, type LivePiece } from '../web/cells/live';
 import { output as audioOutput } from './audio';
 import { soundsFor } from './cells-sounds';
 import type { AuditionTarget } from './targets.svelte';
-import { eventEngineOf, isItem, parametersOf } from '../core';
+import { eventEngineOf, isItem, parametersOf, type StageValues } from '../core';
+import { latchedText } from '../core/cells/events';
 import { processorText } from './auditions.svelte';
 import { pageNamed } from './remotes.svelte';
 
@@ -52,11 +53,18 @@ class Hands {
   #open: Open | null = null;
   /** What each page's keys go through, where the person chose it: cells' arpeggiator (`held_arp`), or a processor's page by its name (#272). */
   through = $state<Record<string, string>>({});
+  /** Where a stage's card sets what its keys go through (decision 186's values): those values, by page, over the processor's own. */
+  values: Record<string, StageValues> = {};
 
-  /** Its keys through an arpeggiator or a processor's page, or (none) note for note: the shell opened anew at the next key. */
-  choose(page: string, through: string | undefined): void {
+  /**
+   * Its keys through an arpeggiator or a processor's page, or (none) note for note, with the values its card sets where it
+   * is used: the shell opened anew at the next key.
+   */
+  choose(page: string, through: string | undefined, values?: StageValues): void {
     const { [page]: _, ...rest } = this.through;
     this.through = through ? { ...rest, [page]: through } : rest;
+    const { [page]: __, ...kept } = this.values;
+    this.values = through && values ? { ...kept, [page]: values } : kept;
     this.close(page);
   }
 
@@ -115,8 +123,9 @@ class Hands {
     const open = this.#open;
     if (open?.page !== page || !this.held.has(note)) return;
     this.held = new Set([...this.held].filter((n) => n !== note));
-    // (latched: the chord held plays on, nothing loaded)
-    if (open.latch) return;
+    // (latched: the chord held plays on, nothing loaded; a piece's latch is known once its text is read)
+    if (!open.latch) await open.piece.catch(() => {});
+    if (open.latch || this.#open !== open) return;
     open.order = open.order.filter((n) => n !== note);
     open.velocities.delete(note);
     try {
@@ -182,6 +191,7 @@ class Hands {
     this.problem = '';
     const drums = target.role === 'drums';
     const through = drums ? undefined : this.through[page];
+    const here = through ? this.values[page] : undefined;
     // (its text, its instrument and its kit's members read before the shell can load: the first key waits for them)
     const ready = (async () => {
       const text = await target.cells!();
@@ -193,7 +203,7 @@ class Hands {
       // (a processor's page: its own piece, over `&in` or `&held`, the keys held its input; else its first fragment, #272)
       const processor = through?.includes('/') ? pageNamed(through) : undefined;
       // (an engine's page the piece its parameters write, as a stage plays it, decision 066)
-      const md = processor && isItem(processor) ? await processorText(processor).catch(() => undefined) : undefined;
+      const md = processor && isItem(processor) ? await processorText(processor, here).catch(() => undefined) : undefined;
       const piece = md ? instrumentText(md) : undefined;
       const fragment = processor ? (md ? instrumentOf(md) : undefined) : through;
       const hands = handsPiece({
@@ -207,7 +217,8 @@ class Hands {
       });
       if (processor && !hands.held) this.problem = `${processor.title} has no voice to play its notes on, nor a fragment its keys go through: they play note for note.`;
       const { sounds } = await soundsFor(text);
-      return { text, instrument, head, hands, sounds, piece, fragment };
+      // (cells' latch chosen on its card: the last chord kept once its keys are let go, as the engine's was)
+      return { text, instrument, head, hands, sounds, piece, fragment, latch: !!piece && latchedText(piece) };
     })();
     const { context, node } = audioOutput();
     void context.resume();
@@ -219,14 +230,18 @@ class Hands {
       target,
       drums,
       ...(through ? { through } : {}),
-      ...(engine && item && parametersOf(engine, item.meta).latch === true ? { latch: true } : {}),
+      ...(engine && item && parametersOf(engine, item.meta, here).latch === true ? { latch: true } : {}),
       order: [],
       velocities: new Map(),
       // (both set once its text is read: every key waits behind it)
       instrument: '',
       hands: { text: '' },
-      piece: ready.then(({ text, instrument, head, hands, sounds, piece, fragment }) => {
+      piece: ready.then(({ text, instrument, head, hands, sounds, piece, fragment, latch }) => {
         open.instrument = instrument;
+        if (latch) {
+          open.latch = true;
+          this.latched = [...open.order];
+        }
         if (piece) open.own = piece;
         if (fragment) open.fragment = fragment;
         if (head) open.head = head;

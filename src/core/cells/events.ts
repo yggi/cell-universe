@@ -130,6 +130,11 @@ export function runCellsProcessor(midi: Uint8Array, piece: string, input: MidiFi
   };
 }
 
+/** Whether a processor's piece is latched as it stands: a choice of its offering `latch`, set to it (cells' Arpeggiator's `gaps`). */
+export function latchedText(text: string): boolean {
+  return controlsOf(compileSource(text), text).some((c) => c.choices?.includes('latch') && c.choices[Math.round(c.value - c.lo)] === 'latch');
+}
+
 /**
  * A processor's piece with its values where it is used written into its free()s (decision 186's values, decision 188):
  * each by its name as a stage's face keys it, the last in the text written first so the others' places hold.
