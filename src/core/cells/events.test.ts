@@ -8,6 +8,8 @@ import { readEntry } from '../format/library';
 import { SEED_CELLS_PROCESSORS } from '../seed';
 import { processorInput, processorPiece, runCellsProcessor, latchedText, withStageValues } from './events';
 import { seedFilesOnce } from '../../../tools/seed-files';
+import { controlsOf } from '@yggi/cells/edit';
+import { freeKeyOf } from '../perform/face';
 
 const STAND_IN = '&bar meter("4/4") step=120bpm laps=4\n&in step=1m [0,4,7] [5,9,12] [7,11,14] [0,4,7]\n';
 const ARP = STAND_IN + '&arp over=&in step=16n 0 1 2 3\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .3]';
@@ -115,6 +117,23 @@ describe('the seed’s processors in cells (decision 059)', () => {
       [57, 60, 64, 53, 57, 60],
       [56, 60, 63, 53, 56, 60],
     ]);
+  });
+  it('voices cells’ Chords by its controls: turned once over A minor it is C E G A, spread once it opens (cells#1247, #1272)', async () => {
+    const { midi, input } = await chords();
+    const text = SEED_CELLS_PROCESSORS.find((p) => p.slug === 'chords')!.text;
+    const keys = controlsOf(compileSource(text), text).map((c, _, all) => freeKeyOf(c, all));
+    expect(keys).toEqual(expect.arrayContaining(['chord voicing', 'chord voicing 2']));
+    const first = (values: Record<string, number>) => {
+      const out = runCellsProcessor(midi, withStageValues(text, values), input);
+      if ('problem' in out) throw new Error(out.problem);
+      return out.notes
+        .filter((n) => n.tick === out.notes[0]!.tick)
+        .map((n) => n.key)
+        .sort((a, b) => a - b);
+    };
+    expect(first({})).toEqual([57, 60, 64, 67]);
+    expect(first({ 'chord voicing': 1 })).toEqual([60, 64, 67, 69]);
+    expect(first({ 'chord voicing 2': 1 })).not.toEqual([57, 60, 64, 67]);
   });
 });
 

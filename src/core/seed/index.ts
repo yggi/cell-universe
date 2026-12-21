@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 19;
+export const SEED_VERSION = 20;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -155,9 +155,9 @@ export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
     slug: 'chords',
     title: 'Chords',
     tags: ['autochord', 'cells'],
-    text: `${STAND_IN}\n&key scale(even(7, 12, free(5, 0..6, "locrian phrygian aeolian dorian mixolydian ionian lydian")), free(C))\n&chord over=&key on=&in step=&in lead each=free(0, 0..1, "lowest each") free([0,2,4,6])\n&pad s=saw loop=C4\n&out map=sample [&chord * &inLevel * &pad]`,
+    text: `${STAND_IN}\n&key scale(even(7, 12, free(5, 0..6, "locrian phrygian aeolian dorian mixolydian ionian lydian")), free(C))\n&shape free([0,2,4,6])\n&chord over=&key on=&in step=&in lead each=free(0, 0..1, "lowest each") spread(invert(&shape, free(0, -3..3)), free(0, 0..2))\n&pad s=saw loop=C4\n&out map=sample [&chord * &inLevel * &pad]`,
     about:
-      'The key’s chord on each note held: counted from the key’s degree nearest the lowest note (`on=&in`), its mode (locrian to lydian, ionian as it starts), its tonic, and its shape a braid left free (`[0,2,4,6]` a seventh, `[0,2,4]` a triad); its voices led, each tone the octave that moves least from the chord before (`lead`), a tone both chords hold sounding on over the keys, and a chord on the lowest note held or on each (`each`). cells’ Chords, in place of the autochord (whose pages still run here).',
+      'The key’s chord on each note held: counted from the key’s degree nearest the lowest note (`on=&in`), its mode (locrian to lydian, ionian as it starts), its tonic, and its shape a braid left free (`[0,2,4,6]` a seventh, `[0,2,4]` a triad), turned through its inversions (-3 to 3) and spread open (0 to 2) by octaves of the key; its voices led, each tone the octave that moves least from the chord before (`lead`), a tone both chords hold sounding on over the keys, and a chord on the lowest note held or on each (`each`). cells’ Chords, in place of the autochord (whose pages still run here).',
   },
   {
     slug: 'transpose',

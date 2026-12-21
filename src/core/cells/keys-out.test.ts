@@ -66,8 +66,7 @@ describe('a processor of cells played out from the keys held (decision 188)', ()
     expect(c.keep.sort((x, y) => x - y)).toEqual([57, 60]);
     expect(c.strike.length).toBe(2);
     expect(c.release.length).toBe(2);
-    // (cells takes some 400 ms to lay each held chord, cells#1274: three plans here)
-  }, 30_000);
+  });
   it('plays an older piece over `&held` through its fragment, and reads neither a score’s notes nor a piece with no input', () => {
     expect(
       out('keys-arpeggio', [57, 60, 64], 0)
