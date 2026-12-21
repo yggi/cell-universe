@@ -1,0 +1,90 @@
+// Where what is picked goes (decision 191): a scope is the slots an add may fill, each taking some kinds and saying what
+// would fit it best. The play's scope is every slot of a play (a part's voice, its events, its sound, every part's
+// events, the master, a score laid over, an audio part); a field's is one of them; everywhere is going to a page.
+// Only what cannot work at all is left out (an audio processor in a slot of events, a processor already on that chain):
+// what fits better is said by ranking, never by hiding (the owner's ask of 2026-12-21).
+import type { ScorePart } from '../midi/parts';
+import type { Performance } from '../perform/performance';
+import { eventsOfPart } from '../perform/rig';
+import { CANDIDATE_KINDS, type Candidate, type CandidateKind } from './candidates';
+
+export interface ScopeSlot {
+  /** As `slotsFor` names them (`voice:<part>`, `events:<part>`, `events:every`, `audio:<part>`, `audio:main`), and `over`, `audio-part`, `go`. */
+  readonly id: string;
+  readonly label: string;
+  readonly kinds: readonly CandidateKind[];
+  /** Words a candidate fitting it is named or tagged by: the part's name, its role (`bass`, `lead`, `drums`). */
+  readonly words?: readonly string[];
+  /** The part's own tags (a part of cells' says them). */
+  readonly tags?: readonly string[];
+  /** A part of drums (true), of pitches (false). */
+  readonly drums?: boolean;
+  /** The ids already in it, which it does not take twice. */
+  readonly has?: readonly string[];
+}
+
+export interface Scope {
+  readonly id: string;
+  /** Its chip's words: `The play`, `Channel 2 › Events`, `Everywhere`. */
+  readonly label: string;
+  readonly slots: readonly ScopeSlot[];
+  /** The scope one step wider, its chip's ✕ (a field → the play → everywhere). */
+  readonly wider?: Scope;
+}
+
+/** A slot's kind of place, by its id's first word (`voice`, `events`, `audio`): what recent use is kept by. */
+export const placeKind = (slot: string): string => slot.split(':')[0]!;
+
+/** Everywhere: every kind, to go to. */
+export const EVERYWHERE: Scope = { id: 'everywhere', label: 'Everywhere', slots: [{ id: 'go', label: 'Go to it', kinds: CANDIDATE_KINDS.map((k) => k.kind) }] };
+
+/** One slot of a wider scope as a scope of its own (a field's "+"). */
+export const fieldScope = (slot: ScopeSlot, wider: Scope, label = slot.label): Scope => ({ id: slot.id, label, slots: [slot], wider });
+
+/** The slots a candidate may go to in a scope: of its kind, it not already there. */
+export const slotsTaking = (c: Candidate, scope: Scope): ScopeSlot[] => scope.slots.filter((s) => s.kinds.includes(c.kind) && !(s.has ?? []).includes(c.id));
+
+/** Words a part is known by: its role from its range or drums (below E3 a bass, from C4 a lead or keys, between a pad), and the words of its name. */
+export function partWords(part: ScorePart): string[] {
+  const role = part.drums ? ['drums', 'kit', 'percussion'] : part.range[1] < 52 ? ['bass'] : part.range[0] >= 60 ? ['lead', 'keys'] : ['pad', 'keys', 'chords'];
+  const own = part.label
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter((w) => w.length >= 3 && !['channel', 'track', 'part'].includes(w));
+  return [...new Set([...role, ...own])];
+}
+
+/** A play's processors on one chain at most this many (as `slotsFor`). */
+const CHAIN_MOST = 8;
+
+/**
+ * Every slot of a play, in the play's order: each part's voice, every part's events, each part's events (not a drum
+ * part's) and its sound, the master, a score laid over, an audio part. `tags` gives a part's own tags where its score says them.
+ */
+export function playScope(p: Performance, parts: readonly ScorePart[], tags: Readonly<Record<string, readonly string[]>> = {}): Scope {
+  const voiced = parts.filter((x) => p.voicings.some((v) => v.part === x.id));
+  const about = (x: ScorePart) => ({ words: partWords(x), drums: x.drums, ...(tags[x.id]?.length ? { tags: tags[x.id]! } : {}) });
+  const full = (on: readonly string[]) => on.length >= CHAIN_MOST;
+  const slots: ScopeSlot[] = [
+    ...voiced.map((x) => ({
+      id: `voice:${x.id}`,
+      label: `${x.label} › Voice`,
+      kinds: ['voice'] as const,
+      ...about(x),
+      has: p.voicings.filter((v) => v.part === x.id).map((v) => v.to),
+    })),
+    ...(full(p.events ?? []) ? [] : [{ id: 'events:every', label: 'Every part › Events', kinds: ['events'] as const, has: p.events ?? [] }]),
+    ...voiced
+      .filter((x) => !x.drums && !full(eventsOfPart(p, x.id)))
+      .map((x) => ({ id: `events:${x.id}`, label: `${x.label} › Events`, kinds: ['events'] as const, ...about(x), has: eventsOfPart(p, x.id) })),
+    ...voiced.flatMap((x) => {
+      const on = p.voicings.find((v) => v.part === x.id)?.audio ?? [];
+      return full(on) ? [] : [{ id: `audio:${x.id}`, label: `${x.label} › Audio`, kinds: ['audio'] as const, ...about(x), has: on }];
+    }),
+    ...(full(p.mix?.main ?? []) ? [] : [{ id: 'audio:main', label: 'Master › Audio', kinds: ['audio'] as const, has: p.mix?.main ?? [] }]),
+    { id: 'over', label: 'A score laid over', kinds: ['score'] },
+    { id: 'audio-part', label: 'An audio part', kinds: ['recording'] },
+    { id: 'output', label: 'Its output', kinds: ['output'], has: p.outputs ?? [] },
+  ];
+  return { id: 'play', label: 'The play', slots, wider: EVERYWHERE };
+}
