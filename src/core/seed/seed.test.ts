@@ -18,7 +18,6 @@ import {
   SEED_PITCHED,
   SEED_AUDIO_PROCESSORS,
   SEED_PIECES,
-  SEED_PROCESSORS,
   SEED_RECORDINGS,
   SEED_SCORES,
   SEED_SOURCE,
@@ -52,7 +51,7 @@ describe('the seed', () => {
     const kinds = (k: string) => pages.filter((p) => p.kind === k);
     expect(kinds('recording')).toHaveLength(SEED_RECORDINGS.length);
     expect(kinds('score')).toHaveLength(SEED_SCORES.length + SEED_PIECES.length);
-    expect(kinds('processor')).toHaveLength(SEED_PROCESSORS.length + SEED_CELLS_PROCESSORS.length + SEED_AUDIO_PROCESSORS.length);
+    expect(kinds('processor')).toHaveLength(SEED_CELLS_PROCESSORS.length + SEED_AUDIO_PROCESSORS.length);
     // (a piece's performance is a play, decision 184)
     expect(kinds('play')).toHaveLength(SEED_PIECES.length);
     expect(library.pages.get('processors/seed/tape-echo')?.meta).toMatchObject({ stream: 'audio', engine: 'cells' });

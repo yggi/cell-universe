@@ -10,7 +10,7 @@ import type { YamlValue } from '../format/yaml';
 import type { LibraryFile, Sha256 } from '../format/names';
 import { encodeWav16 } from '../wav';
 import { midiFacts, readMidi, writeMidi } from '../midi/smf';
-import { AUTOCHORD, STAND_IN, type EventEngine } from '../events/processors';
+import { STAND_IN } from '../events/processors';
 import * as sound from './sound';
 import { SEED_PPQ, SEED_SCORES } from './scores';
 import { writePiece } from '@yggi/cells';
@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 17;
+export const SEED_VERSION = 18;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -95,27 +95,6 @@ export const SEED_RECORDINGS: readonly SeedRecording[] = [
   { folder: 'fx', slug: 'impact', title: 'Impact', tags: ['fx'], about: 'A deep falling boom with a crack of noise.', make: sound.impact },
 ];
 
-/** A seed processor: its file's name, title, tags, engine and parameters. */
-export interface SeedProcessor {
-  readonly slug: string;
-  readonly title: string;
-  readonly tags: readonly string[];
-  readonly engine: EventEngine;
-  readonly parameters: { readonly [name: string]: YamlValue };
-  readonly about: string;
-}
-
-export const SEED_PROCESSORS: readonly SeedProcessor[] = [
-  {
-    slug: 'autochord-c-major',
-    title: 'Autochord, C major',
-    tags: ['autochord'],
-    engine: AUTOCHORD,
-    parameters: { key: 'C', scale: 'major', chord: 'seventh', voicing: 'close' },
-    about: 'Each key a seventh chord of C major built on it, run here note for note: cross the keys into it and it into a synth.',
-  },
-];
-
 /**
  * A seed processor written in cells (decision 059): a piece that plays on its own over a stand-in `&in`, the seed's
  * chords, and in place of it over the score it is run over, or over the keys held; the Arpeggiator and the Sequencer are auditions.
@@ -153,7 +132,7 @@ export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
     tags: ['autochord', 'cells'],
     text: `${STAND_IN}\n&key scale(even(7, 12, free(5, 0..6, "locrian phrygian aeolian dorian mixolydian ionian lydian")), free(C))\n&chord over=&key on=&in step=&in free([0,2,4,6])\n&pad s=saw loop=C4\n&out map=sample [&chord * &inLevel * &pad]`,
     about:
-      'The key’s chord on each note held: counted from the key’s degree nearest the lowest note (`on=&in`), its mode (locrian to lydian, ionian as it starts), its tonic, and its shape a braid left free (`[0,2,4,6]` a seventh, `[0,2,4]` a triad). cells’ Chords, in place of the autochord.',
+      'The key’s chord on each note held: counted from the key’s degree nearest the lowest note (`on=&in`), its mode (locrian to lydian, ionian as it starts), its tonic, and its shape a braid left free (`[0,2,4,6]` a seventh, `[0,2,4]` a triad). cells’ Chords, in place of the autochord (whose pages still run here).',
   },
   {
     slug: 'transpose',
@@ -305,20 +284,8 @@ export const SEED_SCORE_PAGES: readonly BroughtPage[] = SEED_SCORES.map((s) =>
   }),
 );
 
-/** The seed's processors: the event engines' pages, those written in cells over a score, and those over the keys held. */
+/** The seed's processors, all written in cells: of events (over a score or the keys held) and of audio. The autochord's page left with seed 18: cells' Chords plays from the keys (cells#1234). */
 export const SEED_PROCESSOR_PAGES: readonly BroughtPage[] = [
-  ...SEED_PROCESSORS.map((p) =>
-    brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
-      const frontmatter: { [key: string]: YamlValue } = {
-        kind: 'processor',
-        ...common(p.title, p.tags, 'the cells engine'),
-        engine: p.engine.id,
-        stream: 'events',
-        parameters: p.parameters,
-      };
-      return [{ path: `processors/seed/${p.slug}.md`, data: writePage({ frontmatter, body: `\n${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) }];
-    }),
-  ),
   ...SEED_CELLS_PROCESSORS.map((p) =>
     brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
       const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), engine: 'cells', stream: 'events' };

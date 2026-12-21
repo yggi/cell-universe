@@ -1000,18 +1000,22 @@
     const low = lo - (((lo % 12) + 12) % 12);
     return { low, high: Math.max(low + 24, hi + ((12 - (hi % 12)) % 12)) };
   });
-  const struck = new Map<number, (data: readonly number[]) => void>();
+  const struck = new Map<number, { readonly send: (data: readonly number[]) => void; readonly as: number }>();
   function strikeKey(note: number, velocity: number) {
     const h = handsVoice;
     if (!h) return;
     const send = h.target.cells
       ? (data: readonly number[]) => hands.send(handsId, h.target, data, h.v.knobs, partVoice(h.part))
       : (data: readonly number[]) => h.target.output?.()?.send([(data[0]! & 0xf0) | (h.target.channel! - 1), data[1]!, data[2]!]);
-    struck.set(note, send);
-    send([0x90, note, Math.max(1, Math.min(127, velocity))]);
+    // (moved as its notes are, by the play's and its voice's Transpose, decision 188; a part of drums kept on its keys)
+    const shift = h.part.drums || h.target.role === 'drums' ? 0 : (perf.transpose ?? 0) + (h.v.transpose ?? 0);
+    const as = Math.max(0, Math.min(127, note + shift));
+    struck.set(note, { send, as });
+    send([0x90, as, Math.max(1, Math.min(127, velocity))]);
   }
   function unstrikeKey(note: number) {
-    struck.get(note)?.([0x80, note, 0]);
+    const was = struck.get(note);
+    was?.send([0x80, was.as, 0]);
     struck.delete(note);
   }
   // (a part chosen anew, or the view gone: what was held let go, its shell closed)
