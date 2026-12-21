@@ -4,7 +4,7 @@
  * let go, the harmony struck there (`struckAnew`, cells#1222), and the notes it plays between two times read off the
  * plan as MIDI keys, so a device plays them. The piece's own voice gives the pitch; its card is not heard. Pure.
  */
-import { codeShifts, compileSource, eventsBetween, plan, struckAnew, type Plan } from '@yggi/cells';
+import { codeShifts, compileSource, eventsBetween, plan, struckAnew, type Plan, type Played } from '@yggi/cells';
 import { withHeldNotes } from '@yggi/cells/edit';
 import { resolverOf } from '@yggi/cells/library';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
@@ -58,14 +58,64 @@ export function keysPlan(
 /** A frequency's MIDI key, the nearest. */
 const keyOf = (freq: number): number => Math.round(69 + 12 * Math.log2(freq / 440));
 
-/** The notes a plan starts from `from` up to `to` seconds, as MIDI keys within 0 to 127, each its velocity from its level (`map=amp`'s square law). */
+/** A note as MIDI plays it, or none out of MIDI's keys or unheard. */
+const outNote = (e: Played, at = e.at): OutNote[] => {
+  const key = keyOf(e.freq);
+  const level = (e.levels[0]?.level ?? 1) * Math.max(e.gains[0], e.gains[1]);
+  if (key < 0 || key > 127 || !(level > 0)) return [];
+  return [{ key, velocity: Math.max(1, Math.min(127, Math.round(127 * Math.sqrt(level)))), at, dur: Math.max(0.005, e.dur - (at - e.at)) }];
+};
+
+/** How far back a lasting note may have begun: a line stepped by the keys held is struck again every ten minutes. */
+const LASTING_BACK = 601;
+
+/**
+ * The lasting notes under way at `at` (cells#1234): those of the lines the keys held step, one step that lasts till a
+ * takeover. As cells' live player reads them where a piece takes over (its `lastingAt`, not exported).
+ */
+export function lastingUnder(p: Plan, at: number): Played[] {
+  const tracks = p.tracks.filter((t) => p.result.clocks.get(t.clock)?.held);
+  if (!tracks.length) return [];
+  // (read once a plan and a ten minutes' reach: cells takes some 400 ms to lay a lasting note, cells#1274)
+  const from = Math.max(0, at - LASTING_BACK);
+  const was = LASTING.get(p);
+  const all =
+    was && was.from <= from && was.to >= at + 1e-6
+      ? was.notes
+      : eventsBetween({ ...p, tracks, drones: [] }, from, from + LASTING_BACK, true).filter((e) => e.lasting && e.freq > 0);
+  if (all !== was?.notes) LASTING.set(p, { from, to: from + LASTING_BACK, notes: all });
+  return all.filter((e) => e.at <= at + 1e-6 && e.at + e.dur > at);
+}
+const LASTING = new WeakMap<Plan, { readonly from: number; readonly to: number; readonly notes: readonly Played[] }>();
+
+/**
+ * A plan taking over from another at `at`, as cells' live player takes over (cells#1243, #1244): a line under `lead`
+ * leads from the chord sounding; its lasting notes there struck, but for a tone the one before sounds and this one ties,
+ * held on (`keep`); the rest of what sounded let go (`release`).
+ */
+export function takeover(was: Plan | null, next: Plan, at: number): { readonly plan: Plan; readonly strike: OutNote[]; readonly keep: number[]; readonly release: number[] } {
+  const before = was ? lastingUnder(was, at) : [];
+  const by = new Map<string, number[]>();
+  for (const w of before) if (w.output) by.set(w.output, [...(by.get(w.output) ?? []), 69 + 12 * Math.log2(w.freq / 440)]);
+  const led = by.size ? new Map([...by].map(([o, notes]) => [o, { at, notes }])) : undefined;
+  const p = led ? { ...next, led } : next;
+  const keep: number[] = [];
+  const strike: OutNote[] = [];
+  for (const n of lastingUnder(p, at)) {
+    const on = n.ties ? before.find((w) => Math.abs(1200 * Math.log2(w.freq / n.freq)) < 1) : undefined;
+    if (on) keep.push(keyOf(on.freq));
+    else strike.push(...outNote(n, at));
+  }
+  const release = [...new Set(before.map((w) => keyOf(w.freq)))].filter((k) => !keep.includes(k));
+  return { plan: p, strike, keep, release };
+}
+
+/**
+ * The notes a plan starts from `from` up to `to` seconds, as MIDI keys within 0 to 127, each its velocity from its level
+ * (`map=amp`'s square law); its lasting notes not among them: a takeover strikes and lets them go (`takeover`).
+ */
 export function notesOut(p: Plan, from: number, to: number): OutNote[] {
   return eventsBetween(p, from, to)
-    .filter((e) => e.at >= from && e.at < to && e.freq > 0)
-    .flatMap((e) => {
-      const key = keyOf(e.freq);
-      const level = (e.levels[0]?.level ?? 1) * Math.max(e.gains[0], e.gains[1]);
-      if (key < 0 || key > 127 || !(level > 0)) return [];
-      return [{ key, velocity: Math.max(1, Math.min(127, Math.round(127 * Math.sqrt(level)))), at: e.at, dur: Math.max(0.005, e.dur) }];
-    });
+    .filter((e) => e.at >= from && e.at < to && e.freq > 0 && !e.lasting)
+    .flatMap((e) => outNote(e));
 }

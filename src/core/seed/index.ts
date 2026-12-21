@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 18;
+export const SEED_VERSION = 19;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -122,17 +122,42 @@ export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
     slug: 'sequencer',
     title: 'Sequencer',
     tags: ['step-sequencer', 'cells', 'audition'],
-    text: `${STAND_IN}\n&clock step=4n*free(4, 1..8) 0\n&root over=&in gaps hold step=&in 0\n&steps step=&clock legato=free(.5, .1..1) free(0 0 12 0 3 ~ 7 0 0 12 ~ 10 0 7 12 3 0)\n&accent map=amp step=&clock free(1 .5 .5 .5)\n&bass s=saw loop=C4\n&out map=sample [(&root + &steps + free(-24, -48..24)) * &accent * &inLevel * &bass]`,
+    text: [
+      STAND_IN.replace('step=120bpm', 'step=120bpm swing=16n:free(.5, .5..1)'),
+      '&clock step=4n*free(4, 1..8) 0',
+      '&root over=&in gaps hold step=&in 0',
+      '&cutoff step=&clock free(.5!16)',
+      '&bass s=saw loop=C4 lpf=200..6000 * &cutoff',
+      '&track from lane(clock=&clock, root=&root, voice=&bass, shift=free(-24, -48..24), notes=free(0 0 12 0 3 ~ 7 0 0 12 ~ 10 0 7 12 3), velocity=free(1 .5 .5 .5 1 .5 .5 .5 1 .5 .5 .5 1 .5 .5 .5))',
+      '&out map=sample [&track * &inLevel]',
+    ].join('\n'),
     about:
-      'Steps over the root of the chord in force, resting where nothing is held: its rate in steps a beat (1 to 8), its gate, its steps and accents as braids left free (each step semitones over the root, `~` a rest), and how far down it plays (-48 to 24 semitones, two octaves down as it starts). cells’ Sequencer.',
+      'A lane over the root of the chord in force, resting where nothing is held: its rate in steps a beat (1 to 8) and swing, each step’s note, velocity, gate, chance and ratchet a braid left free (a note semitones over the root, `~` a rest), a cutoff lock a step, and how far down it plays (-48 to 24 semitones, two octaves down as it starts). cells’ Sequencer, a copy of its seed’s `lane`.',
+  },
+  {
+    slug: 'euclid',
+    title: 'Euclid',
+    tags: ['step-sequencer', 'cells'],
+    text: [
+      STAND_IN.replace('step=120bpm', 'step=120bpm swing=16n:free(.5, .5..1)'),
+      '&root over=&in gaps hold step=&in 0',
+      '&clock step=16n*free(1, 1..4) 0',
+      '&rotation step=cycle(&hits) seed=free(1, 0..99) brown(16, free(.05, .01..1), 0..15)',
+      '&hits step=&clock legato=free(.5, .1..1) euclid(free(5, 0..16), 16, &rotation)',
+      '&accent map=amp free(1 .6)',
+      '&lead s=saw loop=C4',
+      '&out map=sample [(&root + &hits) * &(map=amp over=&accent hold step=&hits &hits.hit) * &inLevel * &lead]',
+    ].join('\n'),
+    about:
+      'The root of the chord in force, k hits spread over 16 steps (`euclid`, 0 to 16), turned by a rotation that drifts at each lap (its seed and its mutation, the walk’s step), its first hit accented, its rate (1 to 4 sixteenths) and gate and swing. cells’ Euclid.',
   },
   {
     slug: 'chords',
     title: 'Chords',
     tags: ['autochord', 'cells'],
-    text: `${STAND_IN}\n&key scale(even(7, 12, free(5, 0..6, "locrian phrygian aeolian dorian mixolydian ionian lydian")), free(C))\n&chord over=&key on=&in step=&in free([0,2,4,6])\n&pad s=saw loop=C4\n&out map=sample [&chord * &inLevel * &pad]`,
+    text: `${STAND_IN}\n&key scale(even(7, 12, free(5, 0..6, "locrian phrygian aeolian dorian mixolydian ionian lydian")), free(C))\n&chord over=&key on=&in step=&in lead each=free(0, 0..1, "lowest each") free([0,2,4,6])\n&pad s=saw loop=C4\n&out map=sample [&chord * &inLevel * &pad]`,
     about:
-      'The key’s chord on each note held: counted from the key’s degree nearest the lowest note (`on=&in`), its mode (locrian to lydian, ionian as it starts), its tonic, and its shape a braid left free (`[0,2,4,6]` a seventh, `[0,2,4]` a triad). cells’ Chords, in place of the autochord (whose pages still run here).',
+      'The key’s chord on each note held: counted from the key’s degree nearest the lowest note (`on=&in`), its mode (locrian to lydian, ionian as it starts), its tonic, and its shape a braid left free (`[0,2,4,6]` a seventh, `[0,2,4]` a triad); its voices led, each tone the octave that moves least from the chord before (`lead`), a tone both chords hold sounding on over the keys, and a chord on the lowest note held or on each (`each`). cells’ Chords, in place of the autochord (whose pages still run here).',
   },
   {
     slug: 'transpose',
@@ -150,6 +175,23 @@ export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
     ].join('\n'),
     about:
       'Every note of a score moved by its `shift` (-48 to 48 semitones), each with its own start and length; the drums go past it. On its page it moves a stand-in bass and tune; run over a score, the score’s notes take their place. A play’s transposition is a stage of it, played as it plays (Now, Next, Once). cells’ Transpose.',
+  },
+  {
+    slug: 'scale-lock',
+    title: 'Scale lock',
+    tags: ['scale', 'cells'],
+    text: [
+      '&bar meter("4/4") step=120bpm laps=4',
+      '&inBass step=1m -15 -19 -12 -17',
+      '&inTune step=4n 9 12 16 12 5 9 12 9 7 12 16 12 7 11 14 11',
+      '&inBassVoice s=saw loop=C4',
+      '&inTuneVoice s=saw loop=C4',
+      '&inNotes [&inBass * &inBassVoice * .25, &inTune * &inTuneVoice * .2]',
+      '&key scale(even(7, 12, free(2, 0..6, "locrian phrygian aeolian dorian mixolydian ionian lydian")), free(C))',
+      '&out over=&key snap=free(0, 0..3, "nearest down up off") [&inNotes]',
+    ].join('\n'),
+    about:
+      'Every note of a score moved onto a key, each with its own start and length: to the nearest degree (a tie going down), the one below, the one above, or left as it is (`snap`), the key’s mode (aeolian as it starts) and tonic controls; the drums go past it. On its page it locks a stand-in bass and tune; run over a score, the score’s notes take their place. cells’ Scale lock.',
   },
 ];
 
