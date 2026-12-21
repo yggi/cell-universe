@@ -66,6 +66,7 @@ export * from './perform/shifts';
 export * from './perform/performance';
 export * from './perform/readiness';
 export * from './perform/face';
+export * from './perform/stage-graph';
 export * from './perform/rig';
 export * from './devices';
 export * from './setups';

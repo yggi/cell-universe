@@ -531,6 +531,28 @@ try {
     if (!(await bar.textContent().catch(() => ''))?.includes('Band, four parts')) fail.push(`the bar says ${await bar.textContent().catch(() => '')}`);
     await shot(page, '6-perform');
 
+    // the same stage as a graph (decision 189): the score a row a part, the play's Transpose on every part, Channel 2 fanned
+    // out over its two voices, Channel 3 off; the choice kept in this browser, then back to the table
+    await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+    const graph = perform.locator('[data-stage-graph]');
+    await graph
+      .locator('[data-node="score"]')
+      .waitFor({ timeout: 5000 })
+      .catch(() => fail.push('the stage has no graph'));
+    const scoreRows = await graph.locator('[data-node="score"] li .rl').allTextContents();
+    if (scoreRows.join('|') !== 'Channel 1|Channel 2|Channel 3|Drums') fail.push(`the graph's score rows: ${JSON.stringify(scoreRows)}`);
+    if (!(await graph.locator('[data-kind="every"]', { hasText: 'Transpose' }).count())) fail.push('the graph has no Transpose on every part');
+    const ids = await graph.locator('[data-node="score"] li').evaluateAll((all) => all.map((li) => li.getAttribute('data-row')));
+    const voices2 = await graph.locator(`[data-kind="instrument"][data-part="${ids[1]}"], [data-kind="device"] li[data-row="${ids[1]}"]`).count();
+    if (voices2 !== 2) fail.push(`Channel 2 on ${voices2} nodes in the graph, not 2`);
+    if (await graph.locator(`[data-wire][data-part="${ids[2]}"]`).count()) fail.push('Channel 3, off, is wired on the graph');
+    if (!(await perform.locator('.parts').isHidden())) fail.push('the table is still shown beside the graph');
+    if ((await page.evaluate(() => localStorage.getItem('cell-universe.lens.stage'))) !== 'graph') fail.push('the graph is not kept as the stage’s lens');
+    await shot(page, '6g-graph');
+    await graph.locator(`[data-node="score"] li[data-row="${ids[0]}"] button`).click();
+    await perform.getByRole('button', { name: 'Table', exact: true }).click();
+    if (!(await perform.locator(`.part.chosen[data-part="${ids[0]}"]`).count())) fail.push('a part chosen on the graph is not the table’s');
+
     // what is heard, seen: the audio tab from the bar's speaker, the output and a picture (decision 076)
     await page
       .locator('header.bar')

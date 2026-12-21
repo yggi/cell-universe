@@ -1,0 +1,364 @@
+/**
+ * A play's stage as a graph (decision 189): the same play the stage's table draws, its stages as nodes and what passes
+ * between them as wires, laid out by columns left to right as the table reads (the sources, the play's own events, each
+ * part's events, its instruments, its audio, the mix, the main chain, the output). A column nothing uses is left out (the
+ * output a line on the mix's node where there is no main chain);
+ * where each node stands is worked out here every time and never kept, so the format knows nothing of it. Pure.
+ */
+
+/** A stage on the graph: a processor's page (or an engine's stage) and its title. */
+export interface GraphStage {
+  readonly name: string;
+  readonly title: string;
+  /** A line on how it is set here (Transpose's interval). */
+  readonly sub?: string;
+  /** Whether it is the page the stage stands on: lit and locked, as on the table. */
+  readonly subject?: boolean;
+}
+
+/** An instrument a part plays on: its title and a line on it; a device's voices gather on one node, by `device`. */
+export interface GraphVoice {
+  readonly title: string;
+  readonly sub?: string;
+  /** The page this voice is of, where it is one: its link. */
+  readonly page?: string;
+  /** The device page it is a voice of: every part that plays that device meets on one node, a row a voice. */
+  readonly device?: string;
+  readonly deviceTitle?: string;
+  /** Whether it is heard through this computer (cells or this browser), so into its audio and the mix; a device's own mix is its own. */
+  readonly heard: boolean;
+  /** Whether it is the instrument the page it stands on chooses: lit and locked. */
+  readonly subject?: boolean;
+}
+
+/** A part as the graph takes it: a score's, a live one or an audio one. */
+export interface GraphPart {
+  readonly id: string;
+  readonly label: string;
+  readonly colour: string;
+  /** Where its notes or its sound come from: a part of the score (a row on the score's node, through the play's own events), a live source, a recording or an input. */
+  readonly from: { readonly kind: 'score'; readonly note?: string } | { readonly kind: 'live' | 'audio'; readonly title: string; readonly sub?: string; readonly page?: string };
+  readonly events: readonly GraphStage[];
+  readonly voices: readonly GraphVoice[];
+  /** Its processors of audio, after its voices (the part's, as the table keeps them). */
+  readonly audio: readonly GraphStage[];
+  /** Its strip, where it is mixed here. */
+  readonly strip?: { readonly level: number; readonly mute?: boolean; readonly solo?: boolean };
+}
+
+export interface StageGraphIn {
+  /** The score, where the play has one: its title and a line on it. */
+  readonly score?: { readonly title: string; readonly sub?: string; readonly page?: string; readonly subject?: boolean };
+  /** The play's own processors of events, on every part of the score before its own (decision 186). */
+  readonly every: readonly GraphStage[];
+  readonly parts: readonly GraphPart[];
+  /** Whether it has a mix of its own (a setup's live parts haven't: their main chain is a block of its own). */
+  readonly mixed: boolean;
+  readonly main: readonly GraphStage[];
+  /** Where it is heard, in words to follow `out ·`: an interface's title, or the app's output. */
+  readonly output?: string;
+}
+
+export type NodeKind = 'score' | 'source' | 'every' | 'events' | 'instrument' | 'device' | 'audio' | 'mix' | 'main' | 'output';
+
+export interface GraphRow {
+  readonly label: string;
+  readonly colour: string;
+  /** The part it is of, by id. */
+  readonly part: string;
+  readonly note?: string;
+  readonly dim?: boolean;
+  readonly level?: number;
+  readonly mute?: boolean;
+  readonly solo?: boolean;
+}
+
+export interface GraphNode {
+  readonly id: string;
+  readonly kind: NodeKind;
+  readonly x: number;
+  readonly y: number;
+  readonly title: string;
+  readonly sub?: string;
+  readonly colour?: string;
+  /** The part it is of, where it is one part's. */
+  readonly part?: string;
+  /** The page it stands for, where there is one: its link. */
+  readonly page?: string;
+  /** A row each, with a handle each: the score's parts, the play's own events on each, a device's voices, the mix's strips. */
+  readonly rows?: readonly GraphRow[];
+  /** The page the stage stands on: lit and locked. */
+  readonly subject?: boolean;
+}
+
+export interface GraphWire {
+  readonly id: string;
+  readonly from: string;
+  readonly to: string;
+  /** The row it leaves from or comes into, by place, on a node with rows. */
+  readonly fromRow?: number;
+  readonly toRow?: number;
+  readonly colour: string;
+  /** Notes or sound: a thin wire or a thick one. */
+  readonly signal: 'events' | 'audio';
+  readonly part?: string;
+}
+
+export interface StageGraph {
+  readonly nodes: readonly GraphNode[];
+  readonly wires: readonly GraphWire[];
+  /** How far it reaches, for the box it is drawn in. */
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A column's step, a node's width, a voice's lane, a node's height, a row's and a head's, in pixels at zoom 1. */
+export const GRAPH_COLUMN = 250;
+export const GRAPH_NODE_WIDE = 184;
+export const GRAPH_LANE = 76;
+export const GRAPH_NODE_HIGH = 58;
+export const GRAPH_ROW = 30;
+export const GRAPH_HEAD = 50;
+/** The colour of what is no one part's: the mix's out, the main chain. */
+export const GRAPH_MIXED = 'var(--soft)';
+
+const subjectOf = (x: { readonly subject?: boolean }) => (x.subject ? { subject: true } : {});
+const stageNode = (s: GraphStage) => ({ title: s.title, page: s.name, ...(s.sub ? { sub: s.sub } : {}), ...subjectOf(s) });
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const rowsHigh = (n: number) => GRAPH_HEAD + n * GRAPH_ROW;
+
+/** A play's stage laid out as a graph: nodes by column, a part's band as high as its voices, wires in its colour. */
+export function stageGraphOf(g: StageGraphIn): StageGraph {
+  const nodes: GraphNode[] = [];
+  const wires: GraphWire[] = [];
+  const scored = g.parts.filter((p) => p.from.kind === 'score');
+  const hasEvery = scored.length > 0 && g.every.length > 0;
+
+  // columns, each left out where nothing uses it
+  let x = 0;
+  const col = (n: number) => {
+    const at = x;
+    x += n * GRAPH_COLUMN;
+    return at;
+  };
+  const xSource = col(1);
+  const xEvery = col(hasEvery ? g.every.length : 0);
+  const xEvents = col(Math.max(0, ...g.parts.map((p) => p.events.length)));
+  const xVoices = col(g.parts.some((p) => p.voices.length) ? 1 : 0);
+  const xAudio = col(Math.max(0, ...g.parts.map((p) => (p.voices.some((v) => v.heard) || p.from.kind === 'audio' ? p.audio.length : 0))));
+  const mixRows = g.mixed ? g.parts.filter((p) => p.strip || p.voices.some((v) => v.heard) || p.from.kind === 'audio') : [];
+  const xMix = col(mixRows.length ? 1 : 0);
+  const xMain = col(mixRows.length ? g.main.length : 0);
+  // (with no main chain, the output is a line on the mix's node, not a column of its own)
+  const xOut = col(mixRows.length && g.main.length ? 1 : 0);
+
+  // bands: a part as high as its voices, one lane at least
+  const bands = new Map<string, { y: number; high: number }>();
+  let y = 0;
+  for (const p of g.parts) {
+    const high = Math.max(1, p.voices.length) * GRAPH_LANE;
+    bands.set(p.id, { y, high });
+    y += high;
+  }
+  const centre = (id: string) => bands.get(id)!.y + bands.get(id)!.high / 2;
+  const centred = (ids: readonly string[], high: number) => (ids.length ? Math.max(0, ids.reduce((s, id) => s + centre(id), 0) / ids.length - high / 2) : 0);
+  const one = (id: string) => centre(id) - GRAPH_NODE_HIGH / 2;
+
+  // where each part's notes stand last, to wire on from: a node and, on a node with rows, a row
+  const last = new Map<string, { id: string; row?: number }>();
+  const wire = (from: { id: string; row?: number }, to: { id: string; row?: number }, p: GraphPart | undefined, signal: 'events' | 'audio') =>
+    wires.push({
+      id: `w${wires.length}`,
+      from: from.id,
+      to: to.id,
+      ...(from.row !== undefined ? { fromRow: from.row } : {}),
+      ...(to.row !== undefined ? { toRow: to.row } : {}),
+      colour: p?.colour ?? GRAPH_MIXED,
+      signal,
+      ...(p ? { part: p.id } : {}),
+    });
+
+  // the sources: the score, a row a part; each live or audio part its own
+  if (scored.length) {
+    const ids = scored.map((p) => p.id);
+    nodes.push({
+      id: 'score',
+      kind: 'score',
+      x: xSource,
+      y: centred(ids, rowsHigh(scored.length)),
+      title: g.score?.title ?? 'The score',
+      ...(g.score?.sub ? { sub: g.score.sub } : {}),
+      ...(g.score?.page ? { page: g.score.page } : {}),
+      ...subjectOf(g.score ?? {}),
+      rows: scored.map((p) => ({
+        label: p.label,
+        colour: p.colour,
+        part: p.id,
+        ...(p.from.kind === 'score' && p.from.note ? { note: p.from.note } : {}),
+        ...(p.voices.length ? {} : { dim: true }),
+      })),
+    });
+    scored.forEach((p, i) => last.set(p.id, { id: 'score', row: i }));
+    // the play's own events: a node a stage, a row a part, each part's notes through them in turn
+    if (hasEvery)
+      g.every.forEach((s, k) => {
+        const id = `every-${k}`;
+        nodes.push({
+          id,
+          kind: 'every',
+          x: xEvery + k * GRAPH_COLUMN,
+          y: centred(ids, rowsHigh(scored.length)),
+          ...stageNode(s),
+          sub: [s.sub, scored.length > 1 ? 'every part' : 'the score'].filter(Boolean).join(' · '),
+          rows: scored.map((p) => ({ label: p.label, colour: p.colour, part: p.id, ...(p.voices.length ? {} : { dim: true }) })),
+        });
+        scored.forEach((p, i) => {
+          if (p.voices.length) wire(last.get(p.id)!, { id, row: i }, p, 'events');
+          last.set(p.id, { id, row: i });
+        });
+      });
+  }
+  for (const p of g.parts) {
+    if (p.from.kind === 'score') continue;
+    const id = `from-${p.id}`;
+    nodes.push({
+      id,
+      kind: 'source',
+      x: xSource,
+      y: one(p.id),
+      title: p.from.title,
+      sub: p.from.sub ?? (p.from.kind === 'audio' ? 'audio in' : 'played live'),
+      colour: p.colour,
+      part: p.id,
+      ...(p.from.page ? { page: p.from.page } : {}),
+    });
+    last.set(p.id, { id });
+  }
+
+  // each part's events, in turn
+  for (const p of g.parts) {
+    if (!p.voices.length && p.from.kind !== 'audio') continue;
+    p.events.forEach((s, k) => {
+      const id = `events-${p.id}-${k}`;
+      nodes.push({ id, kind: 'events', x: xEvents + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id });
+      wire(last.get(p.id)!, { id }, p, 'events');
+      last.set(p.id, { id });
+    });
+  }
+
+  // the instruments: a node a voice, a device's voices gathered on one node, a row each, where the first of them stands
+  const devices = new Map<string, { id: string; rows: GraphRow[] }>();
+  const heardFrom = new Map<string, { id: string; row?: number }[]>();
+  for (const p of g.parts) {
+    const band = bands.get(p.id)!;
+    const ends: { id: string; row?: number }[] = [];
+    p.voices.forEach((v, i) => {
+      let to: { id: string; row?: number };
+      if (v.device) {
+        let d = devices.get(v.device);
+        if (!d) {
+          d = { id: `device-${v.device}`, rows: [] };
+          devices.set(v.device, d);
+          nodes.push({
+            id: d.id,
+            kind: 'device',
+            x: xVoices,
+            y: band.y + i * GRAPH_LANE + (GRAPH_LANE - GRAPH_NODE_HIGH) / 2,
+            title: v.deviceTitle ?? v.device,
+            sub: v.heard ? 'device' : 'device · mixed on itself',
+            page: v.device,
+            rows: d.rows,
+          });
+        }
+        d.rows.push({ label: v.title, colour: p.colour, part: p.id });
+        to = { id: d.id, row: d.rows.length - 1 };
+      } else {
+        to = { id: `voice-${p.id}-${i}` };
+        nodes.push({
+          id: to.id,
+          kind: 'instrument',
+          x: xVoices,
+          y: band.y + i * GRAPH_LANE + (GRAPH_LANE - GRAPH_NODE_HIGH) / 2,
+          title: v.title,
+          ...(v.sub ? { sub: v.sub } : {}),
+          colour: p.colour,
+          part: p.id,
+          ...(v.page ? { page: v.page } : {}),
+          ...subjectOf(v),
+        });
+      }
+      wire(last.get(p.id)!, to, p, 'events');
+      // (a device's node sends nothing on: what it plays is heard from it)
+      if (v.heard && !v.device) ends.push(to);
+    });
+    if (p.from.kind === 'audio') ends.push(last.get(p.id)!);
+    heardFrom.set(p.id, ends);
+  }
+
+  // each part's audio, its heard voices meeting in its first processor, then the mix
+  const mixId = 'mix';
+  for (const p of g.parts) {
+    let ends = heardFrom.get(p.id) ?? [];
+    if (!ends.length) continue;
+    p.audio.forEach((s, k) => {
+      const id = `audio-${p.id}-${k}`;
+      nodes.push({ id, kind: 'audio', x: xAudio + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id });
+      for (const e of ends) wire(e, { id }, p, 'audio');
+      ends = [{ id }];
+    });
+    const row = mixRows.indexOf(p);
+    if (row >= 0) for (const e of ends) wire(e, { id: mixId, row }, p, 'audio');
+  }
+  if (mixRows.length) {
+    const high = rowsHigh(mixRows.length);
+    const my = centred(
+      g.parts.map((p) => p.id),
+      high,
+    );
+    nodes.push({
+      id: mixId,
+      kind: 'mix',
+      x: xMix,
+      y: my,
+      title: 'Mix',
+      ...(g.main.length ? {} : { sub: `out · ${g.output ?? 'the app’s output'}` }),
+      rows: mixRows.map((p) => {
+        const heard = p.voices.some((v) => v.heard) || p.from.kind === 'audio';
+        return {
+          label: p.label,
+          colour: p.colour,
+          part: p.id,
+          level: p.strip?.level ?? 1,
+          ...(p.strip?.mute ? { mute: true } : {}),
+          ...(p.strip?.solo ? { solo: true } : {}),
+          ...(heard ? {} : { dim: true, note: 'on its device' }),
+        };
+      }),
+    });
+    const mid = my + high / 2 - GRAPH_NODE_HIGH / 2;
+    let from: { id: string } = { id: mixId };
+    g.main.forEach((s, k) => {
+      const id = `main-${k}`;
+      nodes.push({ id, kind: 'main', x: xMain + k * GRAPH_COLUMN, y: mid, ...stageNode(s), sub: s.sub ?? 'the main chain' });
+      wire(from, { id }, undefined, 'audio');
+      from = { id };
+    });
+    if (g.main.length) {
+      nodes.push({ id: 'out', kind: 'output', x: xOut, y: mid, title: capital(g.output ?? 'the app’s output'), sub: 'output' });
+      wire(from, { id: 'out' }, undefined, 'audio');
+    }
+  }
+
+  const bottom = Math.max(y, ...nodes.map((n) => n.y + (n.rows ? rowsHigh(n.rows.length) : GRAPH_NODE_HIGH)));
+  return { nodes, wires, width: Math.max(GRAPH_NODE_WIDE, x - GRAPH_COLUMN + GRAPH_NODE_WIDE), height: bottom };
+}
+
+/** Every node and wire a part's notes or sound pass, by id: what lights as it is followed (decision 189). */
+export function pathOf(g: StageGraph, part: string): { readonly nodes: ReadonlySet<string>; readonly wires: ReadonlySet<string> } {
+  const wires = new Set(g.wires.filter((w) => w.part === part).map((w) => w.id));
+  const nodes = new Set<string>();
+  for (const w of g.wires) if (wires.has(w.id)) (nodes.add(w.from), nodes.add(w.to));
+  for (const n of g.nodes) if (n.part === part) nodes.add(n.id);
+  return { nodes, wires };
+}
