@@ -106,6 +106,10 @@
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
   import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, eventsOfVoicing, withEvents } from '../../core/perform/rig';
+  import { stageGraphOf, type GraphPart, type GraphVoice } from '../../core/perform/stage-graph';
+  import { keepText, keptText } from '../kept';
+  import { MediaQuery } from 'svelte/reactivity';
+  import StageGraph from './graph/StageGraph.svelte';
 
   /** A part's meter, in dB below full scale at its empty end: its voices' peak as cells' taps read it. */
   const METER_FLOOR = 48;
@@ -973,6 +977,99 @@
 
   // each part a line, its instrument chosen there; the part chosen highlighted, its voices and knobs open under it
   const chosenPart = $derived(parts.find((p) => p.id === selected) ?? parts[0]);
+
+  // the stage as its table or as a graph (decision 189), the same play either way; the choice kept in this browser for
+  // every stage, the table first, and a stage as narrow as a phone's the table whatever was kept
+  let lens = $state<'table' | 'graph'>(keptText('lens.stage') === 'graph' ? 'graph' : 'table');
+  const setLens = (l: 'table' | 'graph') => ((lens = l), keepText('lens.stage', l));
+  const narrow = new MediaQuery('max-width: 640px');
+  const graphed = $derived(lens === 'graph' && !narrow.current);
+  const stageOf = (name: string) => ({ name, title: titleOf(name), ...(name === subject ? { subject: true } : {}) });
+  const voiceOf = (to: string, pin = false): GraphVoice => {
+    const t = targetOf(to);
+    if (!t) return { title: to, sub: 'not here', heard: false };
+    return {
+      title: t.label,
+      sub: kindWords(t),
+      heard: t.kind !== 'midi',
+      ...(t.kind === 'midi' && t.device ? { device: t.device, deviceTitle: t.group } : {}),
+      ...(engineOfStage(to) === undefined && pageNamed(to) ? { page: to } : {}),
+      ...(pin ? { subject: true } : {}),
+    };
+  };
+  const graph = $derived.by(() => {
+    if (!graphed) return undefined;
+    const many = parts.length > 1;
+    const scored = parts.map((p, at): GraphPart => ({
+      id: p.id,
+      label: p.label,
+      colour: many ? groupHex(at) : 'var(--accent)',
+      from: { kind: 'score', note: String(p.notes) },
+      events: eventsOfPart(perf, p.id).map(stageOf),
+      voices: voicesOf(p).map(({ v }) => {
+        const x = voiceOf(v.to, pinned[p.id] === v.to);
+        return v.transpose ? { ...x, sub: [x.sub, intervalName(v.transpose)].filter(Boolean).join(' · ') } : x;
+      }),
+      audio: audioOf(p).map(stageOf),
+      ...(strip(p) || mixedHere(p) ? { strip: { level: strip(p)?.level ?? 1, mute: !!strip(p)?.mute, solo: !!strip(p)?.solo } } : {}),
+    }));
+    const live = liveParts.map((x, at): GraphPart => ({
+      id: `live:${x.name ?? at}`,
+      label: x.name ?? `Live ${at + 1}`,
+      colour: groupHex(parts.length + at),
+      from: {
+        kind: 'live',
+        title: x.from === COMPUTER ? 'This computer’s keys' : fromWords(x.from!),
+        ...(x.channel !== undefined && !Array.isArray(x.channel) ? { sub: `played live · ch ${x.channel}` } : {}),
+      },
+      events: (x.chain?.events ?? []).map(stageOf),
+      voices: liveTargetOf(x) ? [voiceOf(liveTargetOf(x)!)] : [],
+      audio: [],
+    }));
+    const audio = audioParts.map((a, at): GraphPart => ({
+      id: `audio:${a.name}`,
+      label: a.name,
+      colour: groupHex(parts.length + liveParts.length + at),
+      from:
+        'recording' in a.audio
+          ? { kind: 'audio', title: titleOf(a.audio.recording), sub: 'a recording', page: a.audio.recording }
+          : { kind: 'audio', title: audioInWords(a.audio, titleOf), sub: 'this computer’s input' },
+      events: [],
+      voices: [],
+      audio: a.stages.map(stageOf),
+      strip: { level: audioStrip(a.name)?.level ?? 1, mute: !!audioStrip(a.name)?.mute, solo: !!audioStrip(a.name)?.solo },
+    }));
+    return stageGraphOf({
+      score: { title, sub: `${parts.length} part${parts.length === 1 ? '' : 's'}`, ...(page ? { page: page.name, subject: !subject && !own } : {}) },
+      every: [...(perf.transpose ? [{ name: TRANSPOSE_STAGE, title: 'Transpose', sub: intervalName(perf.transpose) }] : []), ...(perf.events ?? []).map(stageOf)],
+      parts: [...scored, ...live, ...audio],
+      mixed: audioLanes,
+      main: (perf.mix?.main ?? []).map(stageOf),
+      output: rendered ? (ownOutput ? titleOf(ownOutput) : 'the app’s output') : 'its devices’ own outputs',
+    });
+  });
+  // what the graph lights as it plays: each part heard (on, not muted, soloed where any is) and its meter's share
+  const heardNow = (strip: { mute?: boolean; solo?: boolean } | undefined) => !strip?.mute && (!soloed || !!strip?.solo);
+  const sounding = $derived(
+    new Set(
+      playing
+        ? [
+            ...parts.filter((p) => voicesOf(p).length && heardNow(strip(p))).map((p) => p.id),
+            ...audioParts.filter((a) => heardNow(audioStrip(a.name))).map((a) => `audio:${a.name}`),
+          ]
+        : [],
+    ),
+  );
+  const levels = $derived.by(() => {
+    const out: Record<string, number> = {};
+    if (liveLevels.key === key) for (const p of parts) out[p.id] = meterShare(Math.max(0, ...voicesOf(p).map(({ i }) => liveLevels.of[i] ?? 0)));
+    for (const a of audioParts) if (audioMeters.of[a.name]) out[`audio:${a.name}`] = meterShare(audioMeters.of[a.name]!.out);
+    return out;
+  });
+  const graphHref = (name: string) => {
+    const p = pageNamed(name);
+    return engineOfStage(name) === undefined && p ? pageHref(p) : undefined;
+  };
   $effect(() => {
     if (chosenPart && selected !== chosenPart.id) selected = chosenPart.id;
   });
@@ -1247,9 +1344,25 @@
       onmove={(x) => onpan(Math.round((clamp01(x) * 2 - 1) * 20) / 20)}
     />
   {/snippet}
+  {#if !narrow.current}
+    <div class="lens">
+      <Segmented
+        small
+        label="The stage as"
+        value={lens}
+        options={[
+          { value: 'table', label: 'Table' },
+          { value: 'graph', label: 'Graph' },
+        ]}
+        onchange={setLens}
+      />
+    </div>
+  {/if}
+  {#if graph}<StageGraph {graph} chosen={chosenPart?.id} hrefOf={graphHref} onselect={(id) => (selected = id)} {sounding} {levels} />{/if}
   <!-- the stage's lanes (decision 185): a part each, its input, its processors of events, its instruments, its processors
        of audio and its strip, read left to right as its notes go; the part chosen open under its line -->
   <div
+    hidden={graphed}
     class="parts"
     class:shut-events={eventsShut}
     class:shut-audio={audioShut}
@@ -2065,6 +2178,13 @@
 </section>
 
 <style>
+  .parts[hidden] {
+    display: none;
+  }
+  .lens {
+    display: flex;
+    justify-content: flex-end;
+  }
   .how {
     display: flex;
     gap: 0.4rem;

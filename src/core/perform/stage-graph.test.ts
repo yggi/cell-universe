@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { GRAPH_COLUMN, pathOf, stageGraphOf, type GraphPart, type StageGraphIn } from './stage-graph';
+
+const cells = (title: string) => ({ title, heard: true, page: `instruments/${title}` });
+const part = (id: string, more: Partial<GraphPart> = {}): GraphPart => ({
+  id,
+  label: `Part ${id}`,
+  colour: `#${id}${id}${id}`,
+  from: { kind: 'score', note: '12' },
+  events: [],
+  voices: [cells(`lead ${id}`)],
+  audio: [],
+  strip: { level: 1 },
+  ...more,
+});
+const band: StageGraphIn = {
+  score: { title: 'Band', page: 'scores/band' },
+  every: [{ name: 'engine:transpose', title: 'Transpose' }],
+  parts: [
+    part('1', { audio: [{ name: 'processors/echo', title: 'Tape echo' }] }),
+    part('2', { events: [{ name: 'processors/chords', title: 'Chords' }], voices: [cells('pad'), cells('piano')], strip: { level: 0.7, mute: true } }),
+    part('3', { voices: [{ title: 'Drums', device: 'devices/ct', deviceTitle: 'Circuit Tracks', heard: false }] }),
+  ],
+  mixed: true,
+  main: [{ name: 'processors/comp', title: 'Compressor' }],
+  output: 'Speakers',
+};
+
+describe('a play’s stage as a graph', () => {
+  it('reads left to right as the table: score, the play’s events, the part’s, instruments, audio, mix, main, output', () => {
+    const g = stageGraphOf(band);
+    const at = (id: string) => g.nodes.find((n) => n.id === id)!;
+    expect(['score', 'every-0', 'events-2-0', 'voice-1-0', 'audio-1-0', 'mix', 'main-0', 'out'].map((id) => at(id).x)).toEqual(
+      [0, 1, 2, 3, 4, 5, 6, 7].map((c) => c * GRAPH_COLUMN),
+    );
+    expect(at('score').rows!.map((r) => r.label)).toEqual(['Part 1', 'Part 2', 'Part 3']);
+    expect(at('every-0').sub).toBe('every part');
+  });
+
+  it('fans a part out over its layers and gathers them again in its one strip', () => {
+    const g = stageGraphOf(band);
+    const into = (id: string) => g.wires.filter((w) => w.to === id).map((w) => w.from);
+    expect(into('voice-2-0')).toEqual(['events-2-0']);
+    expect(into('voice-2-1')).toEqual(['events-2-0']);
+    expect(g.wires.filter((w) => w.to === 'mix' && w.toRow === 1).map((w) => w.from)).toEqual(['voice-2-0', 'voice-2-1']);
+    expect(g.nodes.find((n) => n.id === 'mix')!.rows![1]).toMatchObject({ level: 0.7, mute: true });
+  });
+
+  it('gathers a device’s voices on one node and leaves what it plays out of this mix', () => {
+    const g = stageGraphOf({
+      ...band,
+      parts: [...band.parts, part('4', { voices: [{ title: 'Synth 1', device: 'devices/ct', deviceTitle: 'Circuit Tracks', heard: false }] })],
+    });
+    const ct = g.nodes.filter((n) => n.kind === 'device');
+    expect(ct.map((n) => n.rows!.map((r) => r.label))).toEqual([['Drums', 'Synth 1']]);
+    expect(g.wires.filter((w) => w.to === 'device-devices/ct').map((w) => w.toRow)).toEqual([0, 1]);
+    expect(g.wires.some((w) => w.from === 'device-devices/ct')).toBe(false);
+    expect(g.nodes.find((n) => n.id === 'mix')!.rows!.find((r) => r.part === '3')).toMatchObject({ dim: true, note: 'on its device' });
+  });
+
+  it('leaves out a column nothing uses, so a short play stays short', () => {
+    const g = stageGraphOf({
+      every: [],
+      parts: [part('a', { from: { kind: 'audio', title: 'A breakbeat' }, voices: [], audio: [{ name: 'processors/echo', title: 'Tape echo' }] })],
+      mixed: true,
+      main: [],
+    });
+    expect(g.nodes.map((n) => [n.id, n.x / GRAPH_COLUMN])).toEqual([
+      ['from-a', 0],
+      ['audio-a-0', 1],
+      ['mix', 2],
+    ]);
+    expect(g.nodes.find((n) => n.id === 'mix')!.sub).toBe('out · the app’s output');
+    expect(g.wires.map((w) => `${w.from}>${w.to}`)).toEqual(['from-a>audio-a-0', 'audio-a-0>mix']);
+  });
+
+  it('draws a setup’s live parts with no mix of their own', () => {
+    const g = stageGraphOf({
+      every: [],
+      parts: [
+        part('k', {
+          from: { kind: 'live', title: 'Computer keys' },
+          events: [{ name: 'processors/arp', title: 'Arpeggiator' }],
+          voices: [{ title: 'Synth 2', device: 'devices/ct', heard: false }],
+        }),
+      ],
+      mixed: false,
+      main: [],
+    });
+    expect(g.nodes.map((n) => n.kind)).toEqual(['source', 'events', 'device']);
+  });
+
+  it('skips a part that plays on nothing past the score', () => {
+    const g = stageGraphOf({ ...band, parts: [part('1'), part('2', { voices: [], strip: undefined })] });
+    expect(g.nodes.find((n) => n.id === 'score')!.rows![1]!.dim).toBe(true);
+    expect(g.wires.filter((w) => w.part === '2')).toEqual([]);
+    expect(g.nodes.find((n) => n.id === 'mix')!.rows!.map((r) => r.part)).toEqual(['1']);
+  });
+
+  it('follows one part from score to strip', () => {
+    const g = stageGraphOf(band);
+    const p = pathOf(g, '2');
+    expect([...p.nodes].sort()).toEqual(['events-2-0', 'every-0', 'mix', 'score', 'voice-2-0', 'voice-2-1']);
+  });
+});
