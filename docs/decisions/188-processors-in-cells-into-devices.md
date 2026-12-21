@@ -22,7 +22,7 @@ A processor of cells passed only into an instrument of cells: a chain into a dev
 
 ## Consequences
 
-- The autochord engine stays until Chords plays from the keys: Chords is not played from the keys yet: `step=&in` over the keys held, a stack with no step, starts no notes (asked of cells). Over a score it plays.
+- Chords plays from the keys held since cells#1234 (pinned at cells' main past v0.39.0 till its release): one step that lasts, struck again at each key struck or let go. The seed brings no autochord page from seed 18; the owner chose (2026-12-21) to keep a library's own autochord pages on the engine, run here, rather than convert them: Chords strikes one chord on the lowest key, where the autochord struck one a key, and has no open voicing nor harmonic minor.
 - A processor's notes reach a device 20 to 80 ms after they are planned, read ahead; a key struck is heard at the processor's next step, as on cells' own player.
 - Keys played by hand on a lane play its first processor with the values its card sets there, its latch too; an instrument page's "Its keys play" has no card and plays the processor's own.
 - A fader for each output waits for a submix of the outputs: one audio context reaches one output today.

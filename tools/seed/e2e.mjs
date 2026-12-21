@@ -1475,11 +1475,31 @@ try {
     await shot(page, '10b-arpeggiator-out');
   }
 
-  step('this computer’s keys through the seed’s autochord into the Circuit Tracks: a chain of processors run here, a key a seventh chord on Synth 1 (decision 183)');
+  step('this computer’s keys through an autochord of the person’s into the Circuit Tracks: a chain of processors run here, a key a seventh chord on Synth 1 (decision 183)');
   {
     await page.evaluate(async () => {
-      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
-      dir = await dir.getDirectoryHandle('setups', { create: true });
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+      // (the person's own autochord, run here: the seed brings cells' Chords in its place since seed 18)
+      const procs = await root.getDirectoryHandle('processors', { create: true });
+      const p = await (await procs.getFileHandle('autochord-c-major.md', { create: true })).createWritable();
+      await p.write(
+        [
+          '---',
+          'kind: processor',
+          'title: Autochord, C major',
+          'engine: autochord',
+          'stream: events',
+          'parameters:',
+          '  key: C',
+          '  scale: major',
+          '  chord: seventh',
+          '  voicing: close',
+          '---',
+          '',
+        ].join('\n'),
+      );
+      await p.close();
+      const dir = await root.getDirectoryHandle('setups', { create: true });
       const w = await (await dir.getFileHandle('chords.md', { create: true })).createWritable();
       await w.write(
         [
@@ -1492,7 +1512,7 @@ try {
           '  - from: computer',
           '    chain:',
           '      events:',
-          '        - "[[processors/seed/autochord-c-major]]"',
+          '        - "[[processors/autochord-c-major]]"',
           '      instrument:',
           '        to: "[[devices/circuit-tracks]]"',
           '---',
