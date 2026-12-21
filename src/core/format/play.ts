@@ -119,6 +119,29 @@ export function channelOf(v: unknown): number | readonly number[] | undefined {
 
 const linkTo = (page: string) => `[[${page}]]`;
 
+/**
+ * A stage's place on the front panel (decision 190 step 6, format 11): written `panel: true` beside its `values`, carried
+ * among its values under this key, which no free()'s name can be (a name is a word), so wherever a stage's values go its
+ * toggle goes too, and a piece's free()s never see it.
+ */
+export const PANEL_KEY = '#panel';
+
+/** Whether a stage's values put it on the front panel. */
+export const onPanel = (values: StageValues | undefined): boolean => values?.[PANEL_KEY] === true;
+
+/** A stage's values without its front panel's toggle: what its piece and its face are set to. */
+export function withoutPanel(values: StageValues | undefined): StageValues | undefined {
+  if (!values || !(PANEL_KEY in values)) return values;
+  const { [PANEL_KEY]: _, ...rest } = values;
+  return Object.keys(rest).length ? rest : undefined;
+}
+
+/** A stage's values with its front panel's toggle set; none where nothing is left. */
+export function withPanel(values: StageValues | undefined, on: boolean): StageValues | undefined {
+  const rest = withoutPanel(values);
+  return on ? { ...(rest ?? {}), [PANEL_KEY]: true } : rest;
+}
+
 /** A stage's values as written: a map of names to values, a name a word; none, undefined. */
 function valuesOf(v: unknown): StageValues | undefined {
   if (!isMap(v)) return undefined;
@@ -141,7 +164,7 @@ export function stagesOf(v: unknown, linked: Linked): Stages {
     const stage = page ?? engine;
     if (stage === undefined) continue;
     stages.push(stage);
-    values.push(isMap(x) ? valuesOf(x.values) : undefined);
+    values.push(isMap(x) ? withPanel(valuesOf(x.values), x.panel === true) : undefined);
   }
   return { stages, ...(values.some((x) => x) ? { values } : {}) };
 }
@@ -149,8 +172,10 @@ export function stagesOf(v: unknown, linked: Linked): Stages {
 /** A stage as a page writes it: its link where it has no values of its own, else a map. */
 export function stageYaml(stage: string, values?: StageValues): YamlValue {
   const engine = engineOfStage(stage);
-  if (engine === undefined && !values) return linkTo(stage);
-  return { ...(engine !== undefined ? { engine } : { page: linkTo(stage) }), ...(values ? { values: { ...values } } : {}) };
+  const own = withoutPanel(values);
+  const panel = onPanel(values);
+  if (engine === undefined && !own && !panel) return linkTo(stage);
+  return { ...(engine !== undefined ? { engine } : { page: linkTo(stage) }), ...(own ? { values: { ...own } } : {}), ...(panel ? { panel: true } : {}) };
 }
 
 /** Stages as a page writes them. */
