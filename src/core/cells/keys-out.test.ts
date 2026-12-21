@@ -1,7 +1,7 @@
 // A processor of cells over the keys held, its notes played out (decision 188).
 import { describe, expect, it } from 'vitest';
 import { SEED_CELLS_PROCESSORS } from '../seed';
-import { keysPieceOf, keysPlan, notesOut } from './keys-out';
+import { keysPieceOf, keysPlan, notesOut, takeover } from './keys-out';
 
 // (the seed's arpeggio of the keys held up to seed 16, through cells' `held_arp`)
 const HELD_ARP = '&bar meter("4/4") step=120bpm\n&held ~\n&arp from held_arp &held\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead * .25]';
@@ -42,11 +42,32 @@ describe('a processor of cells played out from the keys held (decision 188)', ()
     ).toEqual([33, 33, 45, 33]);
     expect(out('sequencer', [], 0)).toEqual([]);
   });
-  it('plays cells’ Chords on the key held, the key’s seventh struck once and held while the key is (cells#1234)', () => {
-    const notes = out('chords', [57], 0, 2);
-    expect(notes.map((n) => n.key).sort((a, b) => a - b)).toEqual([57, 60, 64, 67]);
-    expect(notes.every((n) => n.dur > 1)).toBe(true);
-  });
+  it('plays cells’ Chords on the key held, the key’s seventh struck once and held while the key is, its shared tones tied and led (cells#1234, #1243, #1244)', () => {
+    const piece = keysPieceOf(seed('chords'))!;
+    const plan = (keys: number[], at: number) => {
+      const p = keysPlan(
+        piece,
+        keys,
+        keys.map(() => 100),
+        at,
+      );
+      if ('problem' in p) throw new Error(p.problem);
+      return p;
+    };
+    const a = takeover(null, plan([57], 0.5), 0.5);
+    expect(a.strike.map((n) => n.key).sort((x, y) => x - y)).toEqual([57, 60, 64, 67]);
+    expect(notesOut(a.plan, 0.5, 2)).toEqual([]);
+    // (a key added that keeps the chord: nothing struck, nothing let go)
+    const b = takeover(a.plan, plan([57, 64], 1), 1);
+    expect([b.strike, b.release]).toEqual([[], []]);
+    expect(b.keep.sort((x, y) => x - y)).toEqual([57, 60, 64, 67]);
+    // (D held: D minor's seventh, A and C held on, the rest moved the least)
+    const c = takeover(b.plan, plan([62], 1.5), 1.5);
+    expect(c.keep.sort((x, y) => x - y)).toEqual([57, 60]);
+    expect(c.strike.length).toBe(2);
+    expect(c.release.length).toBe(2);
+    // (cells takes some 400 ms to lay each held chord, cells#1274: three plans here)
+  }, 30_000);
   it('plays an older piece over `&held` through its fragment, and reads neither a score’s notes nor a piece with no input', () => {
     expect(
       out('keys-arpeggio', [57, 60, 64], 0)
