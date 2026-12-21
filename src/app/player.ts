@@ -259,7 +259,8 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     tick();
     // (a live piece alone counts no laps by its notes: it ends with the lap its loop was let go in, or its first)
     const lapNow = Math.max(laps, lastLap);
-    if (!loop && next >= sorted.length && scoreAt(now()) > lapNow * seconds + last + 0.3) finish();
+    // (nothing laid here, its parts all on shells of their own behind their chains: it sounds its whole lap)
+    if (!loop && next >= sorted.length && scoreAt(now()) > lapNow * seconds + (last > 0 ? last : seconds) + 0.3) finish();
   }, 100);
   let done = false;
   function finish() {

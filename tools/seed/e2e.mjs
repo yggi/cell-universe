@@ -53,6 +53,34 @@ async function loopSet(scope, on) {
   const loop = scope.getByRole('button', { name: 'Loop' });
   if (((await loop.getAttribute('aria-pressed')) === 'true') !== on) await loop.click();
 }
+/** The pick window a "+" opens (decision 191): the dialog its button names. */
+const pickWindow = (button) =>
+  button
+    .page()
+    .getByRole('dialog')
+    .filter({ has: button.page().locator('input[role="combobox"]') });
+/** A title picked through a "+" (decision 191): the window opened, the title typed, its row put in where it goes first. */
+async function pickIn(button, title) {
+  await button.click();
+  const dialog = pickWindow(button);
+  await dialog.getByRole('combobox').fill(title);
+  await dialog
+    .locator('li[role="option"]')
+    .filter({ has: dialog.page().locator('.l').getByText(title, { exact: true }) })
+    .first()
+    .click();
+  await dialog.waitFor({ state: 'detached', timeout: 5000 });
+}
+/** What a "+" offers: its window's rows' titles, the window closed again. */
+async function offeredBy(button) {
+  await button.click();
+  const dialog = pickWindow(button);
+  await dialog.locator('li[role="option"]').first().waitFor({ timeout: 5000 });
+  const titles = await dialog.locator('li[role="option"] .l').allTextContents();
+  await dialog.getByRole('combobox').press('Escape');
+  await dialog.waitFor({ state: 'detached', timeout: 5000 });
+  return titles;
+}
 const turnTo = async (knob, x) => {
   await knob.focus();
   for (let i = 0; i < 120; i++) {
@@ -538,15 +566,15 @@ try {
     await perform.getByRole('button', { name: 'Choose Channel 2' }).click();
     // (a "+" in every part's Events cell, decision 190: no row shut on the full stage); transposing a card there (step 8)
     if (await perform.locator('.parts.shut-events').count()) fail.push('the events row is shut on a full stage');
-    await perform.getByLabel('Channel 2: through a processor').selectOption({ label: 'Transpose' });
+    await pickIn(perform.getByLabel('Channel 2: through a processor'), 'Transpose');
     await perform.getByLabel('Channel 2 on this voice, transposed').nth(1).selectOption({ label: '+oct' });
     // and the chords' semitone list reaches a major third
     await perform.getByRole('button', { name: 'Choose Channel 1' }).click();
-    await perform.getByLabel('Channel 1: through a processor').selectOption({ label: 'Transpose' });
+    await pickIn(perform.getByLabel('Channel 1: through a processor'), 'Transpose');
     if (!(await perform.getByLabel('Channel 1 on this voice, transposed').locator('option', { hasText: '+4 · a major third up' }).count()))
       fail.push('no semitone between the steps');
     // the whole a fourth up
-    await perform.getByLabel('Every part: through a processor').selectOption({ label: 'Transpose' });
+    await pickIn(perform.getByLabel('Every part: through a processor'), 'Transpose');
     await perform.getByRole('combobox', { name: 'Transpose', exact: true }).selectOption('5');
     if (!(await perform.getByText('a fourth up', { exact: true }).isVisible())) fail.push('the transposition is not named');
     await loopSet(perform, true);
@@ -918,26 +946,16 @@ try {
     };
     // (a "+" in every part's Audio cell, decision 190)
     // (the seed's general processors of audio offered beside the echo: a filter, a compressor)
-    const offered = await perform
-      .getByLabel(/: its sound through a processor$/)
-      .first()
-      .locator('option')
-      .allTextContents();
+    const offered = await offeredBy(perform.getByLabel(/: its sound through a processor$/).first());
     for (const want of ['Filter', 'Compressor']) if (!offered.includes(want)) fail.push(`${want} not offered as a processor of audio: ${offered.join(', ')}`);
-    await perform
-      .getByLabel(/: its sound through a processor$/)
-      .first()
-      .selectOption({ label: 'Tape echo' });
+    await pickIn(perform.getByLabel(/: its sound through a processor$/).first(), 'Tape echo');
     if (!(await perform.locator('[data-audio]').count())) fail.push('the tape echo is not on the part’s lane');
     // (its instrument on a shell, the echo on another)
     await shells('a part through the tape echo', 2);
     await shot(page, '6f-lane-audio');
     await perform.getByRole('button', { name: /^Take Tape echo off .*sound$/ }).click();
     // (the filter on the lane in its place, its six knobs on its card's face)
-    await perform
-      .getByLabel(/: its sound through a processor$/)
-      .first()
-      .selectOption({ label: 'Filter' });
+    await pickIn(perform.getByLabel(/: its sound through a processor$/).first(), 'Filter');
     await perform.getByRole('button', { name: /^Filter’s controls on / }).click();
     const filterFace = perform.locator('[data-audio="processors/seed/filter"] [data-stage-face]').getByRole('slider');
     await filterFace
@@ -948,23 +966,28 @@ try {
     if (knobs < 6) fail.push(`the filter's card shows ${knobs} controls, not 6`);
     await shot(page, '6f-lane-filter');
     await perform.getByRole('button', { name: /^Take Filter off .*sound$/ }).click();
-    await perform.getByLabel('The main chain: through a processor').selectOption({ label: 'Tape echo' });
+    await pickIn(perform.getByLabel('The main chain: through a processor'), 'Tape echo');
     // (the play's piece on a shell, its main chain's echo on another)
     await shells('the play through its main chain', 2);
     await perform.getByRole('button', { name: 'Take Tape echo off the main chain' }).click();
     // (an audio part: a recording laid on the play's start, through its own echo; decision 186's audio parts)
     const add = perform.getByLabel('Add a part');
-    const recording = await add
-      .locator('optgroup[label="An audio part"] option')
-      .nth(1)
-      .getAttribute('value')
-      .catch(() => null);
-    if (!recording) fail.push('no recording offered for an audio part');
-    else {
-      await add.selectOption(recording);
+    // (a recording found in the "+ part" window, decision 191: the first that is not this computer's input)
+    await add.click();
+    const parts = pickWindow(add);
+    const row = parts.locator('li[role="option"][data-key^="recording:"]:not([data-key="recording:input"])').first();
+    const recording = await row.waitFor({ timeout: 5000 }).then(
+      () => true,
+      () => false,
+    );
+    if (!recording) {
+      fail.push('no recording offered for an audio part');
+      await parts.getByRole('combobox').press('Escape');
+    } else {
+      await row.click();
       const lane = perform.locator('[data-audio-part="Audio 1"]');
       await lane.waitFor({ timeout: 5000 }).catch(() => fail.push('the audio part has no lane'));
-      await lane.getByLabel('Audio 1: its sound through a processor').selectOption({ label: 'Tape echo' });
+      await pickIn(lane.getByLabel('Audio 1: its sound through a processor'), 'Tape echo');
       // (its echo's controls set here, kept on the play, moved as it plays; decision 186's values)
       await lane.getByRole('button', { name: 'Tape echo’s controls on Audio 1’s sound' }).click();
       const face = perform.locator('[data-stage-face="audio:Audio 1"]');
@@ -986,7 +1009,7 @@ try {
     const perform = page.locator('section[aria-label="Perform"]');
     const through = perform.getByLabel(/through a processor$/).first();
     await through.waitFor({ timeout: 15000 }).catch(() => fail.push('the bassline’s part offers no processor to go through'));
-    await through.selectOption({ label: 'Arpeggiator' });
+    await pickIn(through, 'Arpeggiator');
     const before = await page.evaluate(() => window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('the bassline through the arpeggio not played'));
@@ -1733,12 +1756,12 @@ try {
     await keys.waitFor({ timeout: 15000 }).catch(() => fail.push('Chords’ keys are no lane on its live stage'));
     if (!(await stage.locator('[data-live-part] [data-event]').count())) fail.push('no live lane shows the autochord the patch goes through');
     if (await stage.getByRole('group', { name: 'Transport' }).count()) fail.push('a setup’s live stage has a transport');
-    await keys.getByLabel('Keys: through a processor').selectOption({ label: 'Arpeggiator' });
+    await pickIn(keys.getByLabel('Keys: through a processor'), 'Arpeggiator');
     let chords = '';
     for (let t = Date.now(); Date.now() - t < 10000 && !(chords = await read('setups/chords')).includes('processors/seed/arpeggiator');) await page.waitForTimeout(200);
     if (!chords.includes('processors/seed/arpeggiator')) fail.push(`the arpeggio put on the keys’ lane not kept on Chords:\n${chords}`);
     const lanes = await stage.locator('[data-live-part]').count();
-    await stage.getByLabel('Add a part').selectOption({ label: 'This computer’s keys' });
+    await pickIn(stage.getByLabel('Add a part'), 'This computer’s keys');
     const added = stage.locator('[data-live-part]').nth(lanes);
     await added.waitFor({ timeout: 5000 }).catch(() => fail.push('an event part added has no lane'));
     await shot(page, '12-setup-stage');
@@ -1774,7 +1797,7 @@ try {
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
     const perform = page.locator('section[aria-label="Perform"]');
-    await perform.getByLabel('Channel 1: through a processor').selectOption({ label: 'Arpeggiator' });
+    await pickIn(perform.getByLabel('Channel 1: through a processor'), 'Arpeggiator');
     const toggle = perform.getByRole('button', { name: 'Arpeggiator on the front panel' });
     await toggle.click();
     const panel = perform.locator('section[aria-label="Front panel"]');
@@ -1800,6 +1823,65 @@ try {
       fail.push('its toggle is not on in the play opened');
     await module.getByRole('button', { name: 'Take Arpeggiator off the panel' }).click();
     await module.waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail.push('the Arpeggiator taken off stays on the front panel'));
+  }
+
+  step(
+    'the play’s one "+" (decision 191): beside the lens, scoped to the play, a word finding every kind, each row saying where it goes, a query as chips, a place chosen by Tab, what was picked ranked first next time',
+  );
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    const plus = perform.getByRole('button', { name: 'Add to the play' });
+    await plus.waitFor({ timeout: 15000 }).catch(() => fail.push('the play has no "+" beside its lens'));
+    await plus.click();
+    const dialog = pickWindow(plus);
+    if ((await dialog.locator('[data-scope]').getAttribute('data-scope')) !== 'play') fail.push('the play’s "+" is not scoped to the play');
+    const field = dialog.getByRole('combobox');
+    await field.fill('echo');
+    const echo = dialog.locator('li[role="option"][data-key="audio:processors/seed/tape-echo"]');
+    await echo.waitFor({ timeout: 5000 }).catch(() => fail.push('the tape echo not found for "echo"'));
+    const goes =
+      (await echo
+        .locator('.to')
+        .textContent()
+        .catch(() => '')) ?? '';
+    if (!/→ .*Audio/.test(goes)) fail.push(`the tape echo's row says no place it goes: ${goes}`);
+    // a query after the words: its condition a chip, the library's own syntax (decision 035)
+    await field.fill('where tags has "arpeggiator"');
+    await dialog
+      .locator('.chip.query')
+      .first()
+      .waitFor({ timeout: 5000 })
+      .catch(() => fail.push('a query typed shows no chip'));
+    await field.fill('arpeggiator');
+    const arp = dialog.locator('li[role="option"][data-key="events:processors/seed/arpeggiator"]');
+    await arp.waitFor({ timeout: 5000 }).catch(() => fail.push('the Arpeggiator not found in the play’s "+"'));
+    await shot(page, '15-pick-play');
+    // Tab chooses its place: the second, then Enter puts it there
+    const places = await dialog.getByRole('radiogroup', { name: 'Where it goes' }).getByRole('radio').count();
+    if (places < 2) fail.push(`the Arpeggiator may go to ${places} place(s) only`);
+    await field.press('ArrowDown');
+    await field.press('ArrowUp');
+    await field.press('Tab');
+    const second = await dialog.getByRole('radiogroup', { name: 'Where it goes' }).locator('label').nth(1).textContent();
+    await field.press('Enter');
+    await dialog.waitFor({ state: 'detached', timeout: 5000 }).catch(() => fail.push('the window stays open after Enter'));
+    const part = (second ?? '').split(' › ')[0]?.trim() ?? '';
+    const chain =
+      part === 'Every part' ? perform.getByRole('group', { name: 'The play’s own processors of events' }) : perform.getByRole('group', { name: `${part}’s processors of events` });
+    await chain
+      .locator('[data-event="processors/seed/arpeggiator"]')
+      .first()
+      .waitFor({ timeout: 5000 })
+      .catch(() => fail.push(`the Arpeggiator not put in ${second}`));
+    const uses = await page.evaluate(() => localStorage.getItem('cell-universe.pick.uses') ?? '');
+    if (!uses.includes('events:processors/seed/arpeggiator')) fail.push(`the pick not remembered: ${uses}`);
+    // next time it is suggested first for a part's events
+    await perform.getByLabel(part === 'Every part' ? 'Channel 2: through a processor' : 'Every part: through a processor').click();
+    const field2 = pickWindow(plus).getByRole('combobox');
+    const first = await pickWindow(plus).locator('li[role="option"]').first().getAttribute('data-key');
+    if (first !== 'events:processors/seed/arpeggiator') fail.push(`what was picked last is not first next time: ${first}`);
+    await field2.press('Escape');
   }
 } finally {
   await browser.close();
