@@ -48,6 +48,11 @@ const chooseIn = async (scope, trigger, name) => {
 const chosenOn = (perform) => perform.locator('.ons .chooser-trigger .name').allTextContents();
 const voiceOf = (perform, n) => perform.locator('.ons .chooser-trigger').nth(n);
 // a stage's knob (a cell-ui knob, role slider) turned by its keys to a share, a hundredth a press: 0 to 1 as 0 to 100
+/** The transport's Loop set on or off, whatever it was: a score loops by default, as cells loops a piece (decision 190). */
+async function loopSet(scope, on) {
+  const loop = scope.getByRole('button', { name: 'Loop' });
+  if (((await loop.getAttribute('aria-pressed')) === 'true') !== on) await loop.click();
+}
 const turnTo = async (knob, x) => {
   await knob.focus();
   for (let i = 0; i < 120; i++) {
@@ -396,7 +401,7 @@ try {
     const perform = page.locator('section[aria-label="Perform"]');
     const on = await chosenOn(perform);
     if (on.join('|') !== 'Sample kit') fail.push(`the breakbeat is on ${JSON.stringify(on)}`);
-    await perform.getByRole('button', { name: 'Loop' }).click();
+    await loopSet(perform, true);
     // recorded as a take (decision 116), so what played live is set against its moves rendered headless: the steps
     // struck as it plays are loads among them, heard where they were struck
     const live0 = await page.evaluate(() => window.__live);
@@ -503,9 +508,8 @@ try {
     await perform.getByRole('button', { name: 'Add a voice to Channel 2' }).click();
     await chooseIn(perform, voiceOf(perform, 2), 'Synth');
     await perform.getByRole('button', { name: 'Choose Channel 2' }).click();
-    // no lane goes through a processor of events yet: its column shut, opened by its strip; transposing a card there (step 8)
-    if (!(await perform.locator('.parts.shut-events').count())) fail.push('the events column is not shut while no lane uses it');
-    await perform.getByRole('button', { name: 'event processor' }).click();
+    // (a "+" in every part's Events cell, decision 190: no row shut on the full stage); transposing a card there (step 8)
+    if (await perform.locator('.parts.shut-events').count()) fail.push('the events row is shut on a full stage');
     await perform.getByLabel('Channel 2: through a processor').selectOption({ label: 'Transpose' });
     await perform.getByLabel('Channel 2 on this voice, transposed').nth(1).selectOption({ label: '+oct' });
     // and the chords' semitone list reaches a major third
@@ -517,7 +521,7 @@ try {
     await perform.getByLabel('Every part: through a processor').selectOption({ label: 'Transpose' });
     await perform.getByRole('combobox', { name: 'Transpose', exact: true }).selectOption('5');
     if (!(await perform.getByText('a fourth up', { exact: true }).isVisible())) fail.push('the transposition is not named');
-    await perform.getByRole('button', { name: 'Loop' }).click();
+    await loopSet(perform, true);
     const before = await page.evaluate(() => window.__buffers + window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
     // (its parts on instruments of cells rendered together, one piece, decision 105)
@@ -657,7 +661,7 @@ try {
     const level = await kept.getByRole('slider', { name: 'Channel 2: level' }).getAttribute('aria-valuenow');
     if (Number(level) !== 50) fail.push(`the bassline's level kept as ${level} %, not 50 %`);
     await shot(page, '6c-kept');
-    await kept.getByRole('button', { name: 'Loop' }).click();
+    await loopSet(kept, false);
   }
 
   step(
@@ -677,7 +681,7 @@ try {
     await perform.locator('.part .who').nth(1).click();
     if (!(await perform.getByRole('slider', { name: /^arpeggio: cutoff$/ }).isVisible())) fail.push('the arpeggio’s knobs not shown when its part opens');
     const before = await page.evaluate(() => window.__live);
-    await perform.getByRole('button', { name: 'Loop' }).click();
+    await loopSet(perform, true);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('Zelluläre Aktivität not played live'));
     await page.waitForTimeout(1500);
@@ -884,8 +888,7 @@ try {
       if (toast.some((t) => /not heard|passed by|too late/.test(t))) fail.push(`${what}: ${toast.join(' / ')}`);
       await transport.getByRole('button', { name: 'Stop', exact: true }).click();
     };
-    // (no lane goes through a processor of audio yet: its column shut, opened by its strip, decision 185 step 8)
-    await perform.getByRole('button', { name: 'audio processor' }).click();
+    // (a "+" in every part's Audio cell, decision 190)
     // (the seed's general processors of audio offered beside the echo: a filter, a compressor)
     const offered = await perform
       .getByLabel(/: its sound through a processor$/)
@@ -922,10 +925,10 @@ try {
     await shells('the play through its main chain', 2);
     await perform.getByRole('button', { name: 'Take Tape echo off the main chain' }).click();
     // (an audio part: a recording laid on the play's start, through its own echo; decision 186's audio parts)
-    const add = perform.getByLabel('Add an audio part');
+    const add = perform.getByLabel('Add a part');
     const recording = await add
-      .locator('option')
-      .nth(2)
+      .locator('optgroup[label="An audio part"] option')
+      .nth(1)
       .getAttribute('value')
       .catch(() => null);
     if (!recording) fail.push('no recording offered for an audio part');
@@ -953,10 +956,6 @@ try {
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/bassline-root-fifth`);
     const perform = page.locator('section[aria-label="Perform"]');
-    await perform
-      .getByRole('button', { name: 'event processor' })
-      .click({ timeout: 15000 })
-      .catch(() => fail.push('the bassline’s shut events column has no strip to open it'));
     const through = perform.getByLabel(/through a processor$/).first();
     await through.waitFor({ timeout: 15000 }).catch(() => fail.push('the bassline’s part offers no processor to go through'));
     await through.selectOption({ label: 'Arpeggiator' });
@@ -1711,13 +1710,36 @@ try {
     for (let t = Date.now(); Date.now() - t < 10000 && !(chords = await read('setups/chords')).includes('processors/seed/arpeggiator');) await page.waitForTimeout(200);
     if (!chords.includes('processors/seed/arpeggiator')) fail.push(`the arpeggio put on the keys’ lane not kept on Chords:\n${chords}`);
     const lanes = await stage.locator('[data-live-part]').count();
-    await stage.getByLabel('Add an event part').selectOption({ label: 'This computer’s keys' });
+    await stage.getByLabel('Add a part').selectOption({ label: 'This computer’s keys' });
     const added = stage.locator('[data-live-part]').nth(lanes);
     await added.waitFor({ timeout: 5000 }).catch(() => fail.push('an event part added has no lane'));
     await shot(page, '12-setup-stage');
     const named = await added.getAttribute('data-live-part');
     await stage.getByRole('button', { name: `Take ${named} off`, exact: true }).click();
     if ((await stage.locator('[data-live-part]').count()) !== lanes) fail.push('the event part still there after it was taken off');
+  }
+
+  step('the Arpeggiator used in a play that exists (decision 190 step 5): a slot it fits chosen, the play kept with it there and opened');
+  {
+    await page.goto(`http://localhost:${port}/#/processors/processors/seed/arpeggiator`);
+    const use = page.getByRole('group', { name: 'Use in play' });
+    await use.waitFor({ timeout: 15000 }).catch(() => fail.push('the Arpeggiator’s page offers no Use in play'));
+    const plays = await use.getByLabel('Use in play').locator('option').allTextContents();
+    if (plays.length < 2) fail.push(`no play to use the Arpeggiator in: ${plays.join(', ')}`);
+    await use.getByLabel('Use in play').selectOption({ index: 1 });
+    const where = use.getByLabel(/^Where in /);
+    await where.waitFor({ timeout: 10000 }).catch(() => fail.push('a play chosen offers no slot'));
+    const slots = await where.locator('option').allTextContents();
+    if (!slots.some((x) => /^Every part/.test(x))) fail.push(`a processor of events is not offered every part: ${slots.join(', ')}`);
+    await where.selectOption({ index: slots.findIndex((x) => /’s events$/.test(x)) });
+    await use.getByRole('button', { name: 'Put it there and open the play' }).click();
+    await page.waitForURL((u) => !String(u).includes('arpeggiator'), { timeout: 10000 }).catch(() => fail.push(`the play is not opened: ${page.url()}`));
+    await page
+      .locator('section[aria-label="Perform"] .card[data-event="processors/seed/arpeggiator"]')
+      .first()
+      .waitFor({ timeout: 15000 })
+      .catch(() => fail.push('the play opened has no Arpeggiator on its stage'));
+    await shot(page, '13-used-in-play');
   }
 } finally {
   await browser.close();

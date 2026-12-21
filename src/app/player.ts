@@ -166,6 +166,8 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   let next = start ? sorted.findIndex(({ n }) => n.at >= start) : 0;
   if (next < 0) next = sorted.length;
   let laps = 0;
+  // (the lap it ends with once it doesn't loop: the first where it never did, the one it was in where its loop was let go)
+  let lastLap = 0;
   const browser = !!live || recordings.length > 0 || parts.some((p) => !p.output && p.notes.length);
   let tp0 = performance.now() + 100;
   let now = () => (performance.now() - tp0) / 1000;
@@ -255,8 +257,8 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     // (the heard clock read again: its estimate settles over the first readings, and the two clocks drift)
     if (live) tp0 = heardAt(tc0);
     tick();
-    // (the lap it is in, where no note counts them: a live piece alone, its loop let go mid-lap, ends with that lap)
-    const lapNow = live && seconds > 0 ? Math.max(laps, Math.floor(scoreAt(now()) / seconds)) : laps;
+    // (a live piece alone counts no laps by its notes: it ends with the lap its loop was let go in, or its first)
+    const lapNow = Math.max(laps, lastLap);
     if (!loop && next >= sorted.length && scoreAt(now()) > lapNow * seconds + last + 0.3) finish();
   }, 100);
   let done = false;
@@ -288,6 +290,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
       return { from: r.from, inMs: inMs(r.from), ...(r.back !== undefined ? { backInMs: inMs(r.back) } : {}) };
     },
     loop(on: boolean) {
+      if (loop && !on && seconds > 0) lastLap = Math.max(laps, Math.floor(scoreAt(now()) / seconds));
       loop = on && seconds > 0;
       sources.forEach((s) => (s.loop = loop));
     },

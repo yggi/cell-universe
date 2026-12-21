@@ -1467,34 +1467,6 @@
     </select>
   {/snippet}
   <!-- a lane's +: anything added to it, whichever column it goes in, a shut column opened by what it adds -->
-  {#snippet addTo(p: ScorePart, mine: { v: Voicing; i: number }[], events: readonly string[], audio: readonly string[])}
-    {@const evs = !p.drums && mine.length > 0 && events.length < STAGE_MOST}
-    {@const auds = mine.length > 0 && !!targetOf(mine[0]!.v.to)?.cells && audioProcessors.length > 0 && audio.length < CHAIN_MOST}
-    <select
-      class="ghost small row-add"
-      aria-label="Add to {p.label}"
-      title="Add to {p.label}: a processor its notes go through, another voice, a processor its sound goes through"
-      value=""
-      onchange={(e) => {
-        const to = e.currentTarget.value;
-        e.currentTarget.value = '';
-        if (to === 'voice') addVoice(p);
-        else if (to === `e:${TRANSPOSE_CARD}`) laneTransposed = { ...laneTransposed, [p.id]: true };
-        else if (to.startsWith('e:')) setEvents(p, [...events, to.slice(2)]);
-        else if (to.startsWith('a:')) setAudio(p, [...audio, to.slice(2)]);
-      }}
-    >
-      <option value="">+</option>
-      {#if evs}<optgroup label="Events">
-          {#if !laneTransposed[p.id] && !mine.some(({ v }) => v.transpose)}<option value="e:{TRANSPOSE_CARD}">Transpose</option>{/if}
-          {#each processors.filter((x) => !events.includes(x.name)) as x (x.name)}<option value="e:{x.name}">{x.title}</option>{/each}
-        </optgroup>{/if}
-      <optgroup label="Instrument"><option value="voice">{mine.length ? 'Another voice' : 'A voice'}</option></optgroup>
-      {#if auds}<optgroup label="Audio">
-          {#each audioProcessors.filter((x) => !audio.includes(x.name)) as x (x.name)}<option value="a:{x.name}">{x.title}</option>{/each}
-        </optgroup>{/if}
-    </select>
-  {/snippet}
   <!-- a strip's level, a fader standing, and its pan, a knob (decision 010's played controls) -->
   {#snippet faders(label: string, level: number, pan: number, onlevel: (x: number) => void, onpan: (x: number) => void)}
     <LevelFader value={level} {label} tint="var(--part)" readout="{Math.round(level * 100)} %" onmove={(x) => onlevel(Math.round(clamp01(x) * 100) / 100)} />
@@ -1576,8 +1548,8 @@
     class:mini
     class:single={columnKeys.length === 1}
     class:one-voice={mini && parts.every((p) => voicesOf(p).every(({ v }) => v.to === own))}
-    class:shut-events={eventsShut}
-    class:shut-audio={audioShut}
+    class:shut-events={mini && eventsShut}
+    class:shut-audio={mini && audioShut}
     class:row-shut-input={rowsShut.has('input')}
     class:row-shut-events={rowsShut.has('events')}
     class:row-shut-ons={rowsShut.has('ons')}
@@ -1590,10 +1562,35 @@
     aria-label="Parts and their voices"
   >
     <div class="heads">
-      <span class="col-head" aria-hidden="true"><Icon name="list" size="1em" />Part</span>
+      <span class="part-head">
+        <span class="col-head" aria-hidden="true"><Icon name="list" size="1em" />Part</span>
+        <!-- one "+ part": a live part of events (decision 184), this computer's keys or a controller played into an
+           instrument while it plays; or an audio part (decision 186), a recording laid on the play's start or this
+           computer's input, through its own chain -->
+        {#if !mini}<select
+            class="ghost small add"
+            aria-label="Add a part"
+            value=""
+            onchange={(e) => {
+              const what = e.currentTarget.value;
+              e.currentTarget.value = '';
+              if (what.startsWith('events:')) addLivePart(what.slice(7));
+              else if (what.startsWith('audio:')) addAudioPart(what.slice(6));
+            }}
+          >
+            <option value="">+ part</option>
+            <optgroup label="An event part">
+              {#each liveSources as x (x.name)}<option value={`events:${x.name}`}>{x.title}</option>{/each}
+            </optgroup>
+            {#if audioLanes}<optgroup label="An audio part">
+                <option value="audio:input">This computer’s input</option>
+                {#each recordings as x (x.name)}<option value={`audio:${x.name}`}>{x.title}</option>{/each}
+              </optgroup>{/if}
+          </select>{/if}
+      </span>
       {@render rowHead('input', 'note', 'Input')}
       <span class="shut-head">
-        {#if eventsShut}<button
+        {#if mini && eventsShut}<button
             type="button"
             class="ghost shut"
             aria-label="Add an event processor"
@@ -1605,7 +1602,7 @@
       </span>
       {@render rowHead('ons', 'instrument', 'Voices')}
       <span class="shut-head">
-        {#if audioShut && !audioLanes}<span aria-hidden="true"></span>{:else if audioShut}<button
+        {#if mini && audioShut && !audioLanes}<span aria-hidden="true"></span>{:else if mini && audioShut}<button
             type="button"
             class="ghost shut"
             aria-label="Add an audio processor"
@@ -1617,7 +1614,7 @@
       </span>
       {@render rowHead('mix', 'gain', 'Mix')}
     </div>
-    {#if parts.length && !eventsShut && everyUsed}
+    {#if parts.length && (mini ? !eventsShut && everyUsed : true)}
       <!-- the play's own processors of events, after the score and before it is split into parts: each part's notes go through
            them first (decision 186); its transposition one of them, a card like any other (decision 185 step 8) -->
       <div class="part every" role="listitem" data-part="every" style:--part="var(--soft)">
@@ -1687,7 +1684,6 @@
               {#if parts.length > 1}<span class="swatch" title="Its notes’ colour on the roll"></span>{/if}
               <span class="name">{p.label}</span>
             </button>
-            {#if !mini}{@render addTo(p, mine, events, audio)}{/if}
           </span>
           <span class="col input">
             {#if input}{@render input(p)}{:else}<span
@@ -1755,7 +1751,7 @@
                 {@render eventFace(`events:${p.id}`, n, e, p.label)}
               </span>
             {/each}
-            {#if !p.drums && mine.length && events.length < STAGE_MOST && (isChosen || !events.length)}
+            {#if !p.drums && mine.length && events.length < STAGE_MOST}
               <!-- a processor its notes go through (#272, decision 183): an arpeggiator, a sequence, one written in cells -->
               <select
                 class="ghost small add"
@@ -1858,7 +1854,7 @@
             {:else}
               <button type="button" class="ghost add" onclick={() => addVoice(p)}>silent · give it a voice</button>
             {/each}
-            {#if isChosen && mine.length}<button
+            {#if mine.length}<button
                 type="button"
                 class="ghost small add"
                 aria-label="Add a voice to {p.label}"
@@ -1906,7 +1902,7 @@
                 {@render stageFace(`part:${p.id}`, n, `${p.label}’s sound`)}
               </div>
             {/each}
-            {#if mine.length && targetOf(mine[0]!.v.to)?.cells && audioProcessors.length && audio.length < CHAIN_MOST && (isChosen || !audio.length)}
+            {#if mine.length && targetOf(mine[0]!.v.to)?.cells && audioProcessors.length && audio.length < CHAIN_MOST}
               <!-- a processor of audio its sound goes through (decision 185 step 7): its instrument on a shell of its own, the chain behind it -->
               <select
                 class="ghost small add"
@@ -2200,40 +2196,6 @@
         </div>
       </div>
     {/each}
-  </div>
-  <div class="add-audio" hidden={mini}>
-    <!-- (the play's own processors, on every part, a row of their own once there is one) -->
-    {#if parts.length && !everyUsed}{@render everySelect('+ processor on every part')}{/if}
-    <!-- a live part (decision 184): this computer's keys or a controller played into an instrument while it plays -->
-    <select
-      class="ghost small add"
-      aria-label="Add an event part"
-      value=""
-      onchange={(e) => {
-        const from = e.currentTarget.value;
-        e.currentTarget.value = '';
-        if (from) addLivePart(from);
-      }}
-    >
-      <option value="">+ event part</option>
-      {#each liveSources as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-    </select>
-    {#if audioLanes}
-      <!-- an audio part (decision 186): a recording laid on the play's start, or this computer's input, through its own chain -->
-      <select
-        class="ghost small add"
-        aria-label="Add an audio part"
-        value=""
-        onchange={(e) => {
-          const what = e.currentTarget.value;
-          e.currentTarget.value = '';
-          if (what) addAudioPart(what);
-        }}
-      >
-        <option value="">+ audio part</option>
-        <option value="input">This computer’s input</option>
-        {#each recordings as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-      </select>{/if}
   </div>
   {#snippet outputPick()}
     {#if rendered}
@@ -2646,6 +2608,14 @@
   .part.away .line > * {
     display: none;
   }
+  /* "+ part" under the Part row's head: a part added where parts stand (decision 190) */
+  .heads > .part-head {
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .part-head .add {
+    max-width: 100%;
+  }
   /* a ministage (decision 190 step 3): only the rows that apply or hold something; its level on the front panel */
   .mini .heads > :nth-child(6),
   .mini .line > .col.mix,
@@ -2926,24 +2896,6 @@
   .col.mix .device-mix,
   .col.mix .level {
     grid-column: 1 / -1;
-  }
-  /* (a + alone: the select's own arrow left off) */
-  .row-add {
-    flex: none;
-    width: 1.5rem;
-    height: 1.5rem;
-    margin-left: auto;
-    padding: 0;
-    appearance: none;
-    background-image: none;
-    text-align: center;
-    text-align-last: center;
-    font-size: 1rem;
-    line-height: 1;
-    color: var(--soft);
-  }
-  .row-add:hover {
-    color: var(--text);
   }
   .master {
     display: flex;
