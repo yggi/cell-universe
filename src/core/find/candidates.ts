@@ -4,8 +4,8 @@
 import type { LibraryPage } from '../format/library';
 import { isSeed } from '../seed';
 
-/** What a candidate is, by what it adds: a voice (a device's or an instrument of cells'), a processor of events or of audio, a score, a recording, an output, or a page to go to. */
-export type CandidateKind = 'voice' | 'events' | 'audio' | 'score' | 'recording' | 'output' | 'page';
+/** What a candidate is, by what it adds: a voice (a device's or an instrument of cells'), a processor of events or of audio, a score, a recording (or this computer's audio input), an input of notes (this computer's keys, a device that sends them), an output, or a page to go to. */
+export type CandidateKind = 'voice' | 'events' | 'audio' | 'score' | 'recording' | 'input' | 'output' | 'page';
 
 /** The kinds in the order their groups are shown, each with its words. */
 export const CANDIDATE_KINDS: readonly { readonly kind: CandidateKind; readonly one: string; readonly many: string }[] = [
@@ -14,6 +14,7 @@ export const CANDIDATE_KINDS: readonly { readonly kind: CandidateKind; readonly 
   { kind: 'audio', one: 'audio processor', many: 'audio processors' },
   { kind: 'score', one: 'score', many: 'scores' },
   { kind: 'recording', one: 'recording', many: 'recordings' },
+  { kind: 'input', one: 'input of notes', many: 'inputs of notes' },
   { kind: 'output', one: 'output', many: 'outputs' },
   { kind: 'page', one: 'page', many: 'pages' },
 ];

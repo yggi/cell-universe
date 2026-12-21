@@ -16,6 +16,8 @@ interface Entry {
   /** Its title, group, about, tags and kind's words, in lower case, one string. */
   readonly text: string;
   readonly tags: readonly string[];
+  /** Its place among every title as a person reads them: ties broken by a number, not a collator, at each keystroke. */
+  readonly order: number;
 }
 
 /** Candidates made ready to be found. */
@@ -30,10 +32,23 @@ const KIND_WORDS = new Map(CANDIDATE_KINDS.map((k) => [k.kind, `${k.one} ${k.man
 
 /** The candidates indexed, once for each change of them. */
 export function indexOf(candidates: readonly Candidate[]): FindIndex {
+  const order = new Map(
+    candidates
+      .map((c, i) => ({ t: c.title, i }))
+      .sort((a, b) => collate(a.t, b.t))
+      .map((x, k) => [x.i, k]),
+  );
   return {
-    entries: candidates.map((c) => {
+    entries: candidates.map((c, i) => {
       const tags = c.tags.map(lower);
-      return { c, key: candidateKey(c), title: lower(c.title), text: lower([c.title, c.group ?? '', c.about ?? '', ...c.tags, KIND_WORDS.get(c.kind) ?? ''].join(' ')), tags };
+      return {
+        c,
+        key: candidateKey(c),
+        title: lower(c.title),
+        text: lower([c.title, c.group ?? '', c.about ?? '', ...c.tags, KIND_WORDS.get(c.kind) ?? ''].join(' ')),
+        tags,
+        order: order.get(i)!,
+      };
     }),
   };
 }
@@ -215,6 +230,8 @@ export function find(index: FindIndex, ask: Ask, scope: Scope, uses: readonly Us
   const found: FoundRow[] = [];
   /** Each row's tags in lower case, as its entry keeps them. */
   const tagsOf = new Map<string, readonly string[]>();
+  /** Each row's place among the titles. */
+  const orderOf = new Map<string, number>();
   for (const e of index.entries) {
     if (read.kind && e.c.kind !== read.kind) continue;
     let score = 0;
@@ -233,6 +250,7 @@ export function find(index: FindIndex, ask: Ask, scope: Scope, uses: readonly Us
     if (!at) continue;
     found.push({ c: e.c, key: e.key, score: score + at.fit, fit: at.fit, places: at.places });
     tagsOf.set(e.key, e.tags);
+    orderOf.set(e.key, e.order);
   }
 
   const count = (name: FacetName, valuesOf: (r: FoundRow) => readonly string[], label: (v: string) => string, all: readonly string[] = []): FacetCount[] => {
@@ -293,7 +311,7 @@ export function find(index: FindIndex, ask: Ask, scope: Scope, uses: readonly Us
       const d = x === y ? 0 : x === undefined ? 1 : y === undefined ? -1 : typeof x === 'number' && typeof y === 'number' ? x - y : collate(String(x), String(y));
       if (d) return o.desc ? -d : d;
     }
-    return b.score - a.score || collate(a.c.title, b.c.title);
+    return b.score - a.score || orderOf.get(a.key)! - orderOf.get(b.key)!;
   });
   const limited = read.query?.limit !== undefined ? rows.slice(0, read.query.limit) : rows;
 

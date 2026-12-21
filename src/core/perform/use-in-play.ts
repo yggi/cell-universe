@@ -3,6 +3,8 @@
 // every part's; a processor of audio on a part's sound or on the main chain. Nothing here reads the library.
 import type { ScorePart } from '../midi/parts';
 import type { Performance } from './performance';
+import { audioPartName, audioPartsOf, withAudioParts } from './audio-parts';
+import { livePartsOf, withLiveEvents, withLiveParts } from './live-parts';
 import { eventsOfPart, withEvents } from './rig';
 
 /** What a page puts into a play: its instrument with its knobs, or a processor of events or of audio, by its page's name. */
@@ -57,5 +59,34 @@ export function putInSlot(p: Performance, slot: string, subject: PlaySubject): P
     if (part === 'main') return { ...p, mix: { strips: p.mix?.strips ?? [], ...p.mix, main: [...(p.mix?.main ?? []), subject.name] } };
     return { ...p, voicings: p.voicings.map((v) => (v.part === part ? { ...v, audio: [...(v.audio ?? []), subject.name] } : v)) };
   }
+  return p;
+}
+
+/**
+ * The play with a page or a voice added to one of its places, as the play's "+" adds (decision 191): a voice as one
+ * more layer of a part (its part's processors of events with it), a processor last on its chain (every part's, a
+ * part's, a live part's `events-of:<name>`, a part's sound, the master, an audio part's `audio-of:<name>`), a recording
+ * (or `input`, this computer's first two inputs) as an audio part, an output. Unchanged where the place takes it not.
+ */
+export function addInSlot(p: Performance, slot: string, id: string): Performance {
+  const [kind, ...rest] = slot.split(':');
+  const at = rest.join(':');
+  if (kind === 'voice') {
+    if (p.voicings.some((v) => v.part === at && v.to === id)) return p;
+    return withEvents({ ...p, voicings: [...p.voicings, { part: at, to: id }] }, at, eventsOfPart(p, at));
+  }
+  if (kind === 'events' || kind === 'audio') return putInSlot(p, slot, { kind, name: id });
+  if (kind === 'events-of')
+    return withLiveParts(
+      p,
+      livePartsOf(p).map((x) => (x.name === at ? withLiveEvents(x, [...(x.chain?.events ?? []), id]) : x)),
+    );
+  if (kind === 'audio-of')
+    return withAudioParts(
+      p,
+      audioPartsOf(p).map((a) => (a.name === at ? { ...a, stages: [...a.stages, id] } : a)),
+    );
+  if (kind === 'audio-part') return withAudioParts(p, [...audioPartsOf(p), { name: audioPartName(p), audio: id === 'input' ? { input: [1, 2] } : { recording: id }, stages: [] }]);
+  if (kind === 'output') return { ...p, outputs: [id] };
   return p;
 }

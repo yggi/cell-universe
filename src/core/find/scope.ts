@@ -5,6 +5,8 @@
 // what fits better is said by ranking, never by hiding (the owner's ask of 2026-12-21).
 import type { ScorePart } from '../midi/parts';
 import type { Performance } from '../perform/performance';
+import { audioPartsOf } from '../perform/audio-parts';
+import { livePartsOf } from '../perform/live-parts';
 import { eventsOfPart } from '../perform/rig';
 import { CANDIDATE_KINDS, type Candidate, type CandidateKind } from './candidates';
 
@@ -59,7 +61,7 @@ const CHAIN_MOST = 8;
 
 /**
  * Every slot of a play, in the play's order: each part's voice, every part's events, each part's events (not a drum
- * part's) and its sound, the master, a score laid over, an audio part. `tags` gives a part's own tags where its score says them.
+ * part's) and its sound, a live part's events, an audio part's sound, the master, a score laid over, an event part, an audio part, its output. `tags` gives a part's own tags where its score says them.
  */
 export function playScope(p: Performance, parts: readonly ScorePart[], tags: Readonly<Record<string, readonly string[]>> = {}): Scope {
   const voiced = parts.filter((x) => p.voicings.some((v) => v.part === x.id));
@@ -81,8 +83,14 @@ export function playScope(p: Performance, parts: readonly ScorePart[], tags: Rea
       const on = p.voicings.find((v) => v.part === x.id)?.audio ?? [];
       return full(on) ? [] : [{ id: `audio:${x.id}`, label: `${x.label} › Audio`, kinds: ['audio'] as const, ...about(x), has: on }];
     }),
+    ...livePartsOf(p).flatMap((x) => {
+      const on = x.chain?.events ?? [];
+      return full(on) ? [] : [{ id: `events-of:${x.name}`, label: `${x.name} › Events`, kinds: ['events'] as const, has: on }];
+    }),
+    ...audioPartsOf(p).flatMap((a) => (full(a.stages) ? [] : [{ id: `audio-of:${a.name}`, label: `${a.name} › Audio`, kinds: ['audio'] as const, has: a.stages }])),
     ...(full(p.mix?.main ?? []) ? [] : [{ id: 'audio:main', label: 'Master › Audio', kinds: ['audio'] as const, has: p.mix?.main ?? [] }]),
     { id: 'over', label: 'A score laid over', kinds: ['score'] },
+    { id: 'event-part', label: 'An event part', kinds: ['input'] },
     { id: 'audio-part', label: 'An audio part', kinds: ['recording'] },
     { id: 'output', label: 'Its output', kinds: ['output'], has: p.outputs ?? [] },
   ];

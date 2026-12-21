@@ -16,7 +16,6 @@
     stripOf,
     withStrip,
     audioInWords,
-    audioPartName,
     audioPartsOf,
     withAudioParts,
     livePartsOf,
@@ -38,7 +37,17 @@
     type MidiFile,
     type Performance,
     type ScorePart,
+    fieldScope,
+    indexOf,
+    pageCandidate,
+    playScope,
+    sourceOfPage,
+    type Candidate,
+    type Scope,
   } from '../../core';
+  import { addInSlot } from '../../core/perform/use-in-play';
+  import { PickButton, type PickPlace, type PickRow } from '../../ui/pick';
+  import { picked, searchOf, voiceCandidate } from '../pick.svelte';
   import { untrack, type Snippet } from 'svelte';
   import { Fader as LevelFader, FrontPanel, Knob as PanKnob, PanelModule, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
   import type { TransposeMode } from '../player';
@@ -675,9 +684,6 @@
       .sort((a, b) => a.title.localeCompare(b.title))
       .slice(0, RECORDINGS_LISTED),
   );
-  /** A new audio part: `input` this computer's first two inputs, else a recording by page. */
-  const addAudioPart = (what: string) =>
-    setAudioParts([...audioParts, { name: audioPartName(perf), audio: what === 'input' ? { input: [1, 2] } : { recording: what }, stages: [] }]);
 
   /** The processors a part's notes may go through (#272): every processor of events but a performance, by title; the Transpose is its card's. */
   const processors = $derived(
@@ -899,6 +905,87 @@
   let transposeMode = $state<TransposeMode>('now');
   /** The "+ processor" choice that shows a Transpose card (its stage is the play's or a voice's transposition, not a page). */
   const TRANSPOSE_CARD = 'transpose:';
+
+  // one pick for every add (decision 191): what the stage offers anywhere, said as candidates, found in the play's scope
+  const pickCandidates = $derived<Candidate[]>([
+    ...targets.map((t) => {
+      const at = t.page ? pageNamed(t.page) : undefined;
+      return voiceCandidate(t, t.kind === 'midi' ? 'device' : t.kind === 'browser' ? 'computer' : at ? sourceOfPage(at) : 'mine');
+    }),
+    { id: TRANSPOSE_CARD, kind: 'events', title: 'Transpose', about: 'Its notes moved by semitones, drums kept', tags: ['transpose'], source: 'computer' },
+    ...processors.map((x) => pageCandidate(x, 'events')),
+    ...audioProcessors.map((x) =>
+      x.kind === 'device' ? pageCandidate(x, 'audio', { source: 'device', about: 'A device the setup sends to and takes back from' }) : pageCandidate(x, 'audio'),
+    ),
+    { id: 'input', kind: 'recording', title: 'This computer’s input', about: 'Its first two inputs, live', tags: [], source: 'computer' },
+    ...recordings.map((x) => pageCandidate(x, 'recording', { facts: { length: lengthOf(x) } })),
+    ...liveSources.map((x): Candidate => ({ id: x.name, kind: 'input', title: x.title, tags: [], source: x.name === COMPUTER ? 'computer' : 'device' })),
+    ...interfaces.map((x): Candidate => ({ id: x.name, kind: 'output', title: x.title, about: x.label, tags: [], source: 'device' })),
+  ]);
+  const pickIndex = $derived(indexOf(pickCandidates));
+  const searchPick = $derived(searchOf(pickIndex));
+  /** The play's scope as this stage can fill it: a part's sound only where it plays on cells, the audio places where it has audio lanes, no score laid over yet. */
+  const pickScope = $derived.by((): Scope => {
+    const whole = playScope(perf, parts);
+    const voicedOnCells = (id: string) => !!targetOf(perf.voicings.find((v) => v.part === id)?.to ?? '')?.cells;
+    const slots = whole.slots
+      .filter((x) => x.id !== 'over' && (x.id !== 'output' || interfaces.length > 0))
+      .filter((x) => audioLanes || !(x.id === 'audio:main' || x.id === 'audio-part' || x.id.startsWith('audio-of:')))
+      .filter((x) => !x.id.startsWith('audio:') || x.id === 'audio:main' || voicedOnCells(x.id.slice(6)))
+      .map((x) => {
+        if (x.id === 'events:every' && (perf.transpose || transposeShown)) return { ...x, has: [...(x.has ?? []), TRANSPOSE_CARD] };
+        const part = x.id.startsWith('events:') ? x.id.slice(7) : '';
+        if (part && part !== 'every' && (laneTransposed[part] || perf.voicings.some((v) => v.part === part && v.transpose)))
+          return { ...x, has: [...(x.has ?? []), TRANSPOSE_CARD] };
+        if (x.id.startsWith('events-of:')) return { ...x, has: [...(x.has ?? []), TRANSPOSE_CARD] };
+        return x;
+      });
+    return { ...whole, slots };
+  });
+  /** A field's scope: its one slot, its ✕ the play's. */
+  const fieldPick = (slot: string): Scope | undefined => {
+    const s = pickScope.slots.find((x) => x.id === slot);
+    return s && fieldScope(s, pickScope);
+  };
+  /** The "+ part" scope: an event part or an audio part. */
+  const partPick = $derived.by((): Scope => ({
+    id: 'part',
+    label: 'A new part',
+    slots: pickScope.slots.filter((x) => x.id === 'event-part' || x.id === 'audio-part'),
+    wider: pickScope,
+  }));
+  const idOfRow = (row: PickRow) => row.key.slice(row.key.indexOf(':') + 1);
+  /** What is picked put in its place: a Transpose card shown, a live part made for its input, else added to the play. */
+  function putPicked(row: PickRow, place: PickPlace) {
+    void hearPicked(undefined);
+    const id = idOfRow(row);
+    if (id === TRANSPOSE_CARD) {
+      if (place.id === 'events:every') transposeShown = true;
+      else laneTransposed = { ...laneTransposed, [place.id.slice(7)]: true };
+    } else if (place.id === 'event-part') addLivePart(id);
+    else set(addInSlot(perf, place.id, id));
+    picked(row.key, place.id);
+  }
+  // a candidate heard on an ephemeral stage (the owner's ask, decision 191): a copy of the play with it put in, under a
+  // key of its own, never kept; the real stage untouched
+  let hearingPick = $state(false);
+  async function hearPicked(row: PickRow | undefined, place?: PickPlace) {
+    if (!row || !place) {
+      if (hearingPick) playback.stop();
+      hearingPick = false;
+      return;
+    }
+    const id = idOfRow(row);
+    if (id === TRANSPOSE_CARD || place.id === 'event-part' || place.id === 'output') return;
+    hearingPick = true;
+    try {
+      const copy = addInSlot($state.snapshot(perf) as Performance, place.id, id);
+      await perform(file, copy, { key: `${key}#pick`, title: `${title}, with ${row.c.title}`, from }, false, played);
+    } catch (e) {
+      problem = e instanceof Error ? e.message : String(e);
+      hearingPick = false;
+    }
+  }
   /** What it began as where it plays: a transposition while it plays is heard as a move from it. */
   let began: Performance | null = null;
   /**
@@ -1566,22 +1653,23 @@
       <button type="button" class="ghost small" onclick={revert}>Revert</button>
     </p>
   {/if}
-  {#snippet everySelect(first: string)}
-    <select
-      class="ghost small add"
-      aria-label="Every part: through a processor"
-      value=""
-      onchange={(e) => {
-        const name = e.currentTarget.value;
-        e.currentTarget.value = '';
-        if (name === TRANSPOSE_CARD) transposeShown = true;
-        else if (name) setOwnEvents([...(perf.events ?? []), name]);
-      }}
-    >
-      <option value="">{first}</option>
-      {#if !perf.transpose && !transposeShown}<option value={TRANSPOSE_CARD}>Transpose</option>{/if}
-      {#each processors.filter((x) => !(perf.events ?? []).includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-    </select>
+  {#snippet fieldPlus(slot: string, label: string, chosen: string)}
+    {@const scoped = fieldPick(slot)}
+    {#if scoped}<PickButton {chosen} {label} class="ghost small add" scope={scoped} search={searchPick} onpick={putPicked} onhear={hearPicked} hearing={hearingPick} />{/if}
+  {/snippet}
+  {#snippet everySelect(first: string)}{@render fieldPlus('events:every', 'Every part: through a processor', first)}{/snippet}
+  {#snippet playPlus()}
+    <PickButton
+      chosen="+"
+      label="Add to the play"
+      title="Add to the play: a voice, a processor, a part, an output"
+      class="small play-plus"
+      scope={pickScope}
+      search={searchPick}
+      onpick={putPicked}
+      onhear={hearPicked}
+      hearing={hearingPick}
+    />
   {/snippet}
   <!-- a lane's +: anything added to it, whichever column it goes in, a shut column opened by what it adds -->
   <!-- a strip's level, a fader standing, and its pan, a knob (decision 010's played controls) -->
@@ -1598,6 +1686,7 @@
   {/snippet}
   {#snippet lensSwitch()}
     <span class="lens">
+      {@render playPlus()}
       <Segmented
         small
         label="The stage as"
@@ -1656,7 +1745,7 @@
   {/snippet}
   {#if narrow.current && columnKeys.length > 1}
     <!-- narrow, the columns are tabs: one part at a time, the rows as they are (decision 190) -->
-    <TabList tabs={columnTabs} value={shownColumn} label="Parts" onchange={chooseColumn} />
+    <div class="narrow-head">{@render playPlus()}<TabList tabs={columnTabs} value={shownColumn} label="Parts" onchange={chooseColumn} /></div>
   {/if}
   <div
     hidden={graphed}
@@ -1684,26 +1773,16 @@
         <!-- one "+ part": a live part of events (decision 184), this computer's keys or a controller played into an
            instrument while it plays; or an audio part (decision 186), a recording laid on the play's start or this
            computer's input, through its own chain -->
-        {#if !mini}<select
+        {#if !mini && partPick.slots.length}<PickButton
+            chosen="+ part"
+            label="Add a part"
             class="ghost small add"
-            aria-label="Add a part"
-            value=""
-            onchange={(e) => {
-              const what = e.currentTarget.value;
-              e.currentTarget.value = '';
-              if (what.startsWith('events:')) addLivePart(what.slice(7));
-              else if (what.startsWith('audio:')) addAudioPart(what.slice(6));
-            }}
-          >
-            <option value="">+ part</option>
-            <optgroup label="An event part">
-              {#each liveSources as x (x.name)}<option value={`events:${x.name}`}>{x.title}</option>{/each}
-            </optgroup>
-            {#if audioLanes}<optgroup label="An audio part">
-                <option value="audio:input">This computer’s input</option>
-                {#each recordings as x (x.name)}<option value={`audio:${x.name}`}>{x.title}</option>{/each}
-              </optgroup>{/if}
-          </select>{/if}
+            scope={partPick}
+            search={searchPick}
+            onpick={putPicked}
+            onhear={hearPicked}
+            hearing={hearingPick}
+          />{/if}
       </span>
       {@render rowHead('input', 'note', 'Input')}
       <span class="shut-head">
@@ -1870,21 +1949,7 @@
             {/each}
             {#if !p.drums && mine.length && events.length < STAGE_MOST}
               <!-- a processor its notes go through (#272, decision 183): an arpeggiator, a sequence, one written in cells -->
-              <select
-                class="ghost small add"
-                aria-label="{p.label}: through a processor"
-                value=""
-                onchange={(e) => {
-                  const name = e.currentTarget.value;
-                  e.currentTarget.value = '';
-                  if (name === TRANSPOSE_CARD) laneTransposed = { ...laneTransposed, [p.id]: true };
-                  else if (name) setEvents(p, [...events, name]);
-                }}
-              >
-                <option value="">+ processor</option>
-                {#if !laneTransposed[p.id] && !mine.some(({ v }) => v.transpose)}<option value={TRANSPOSE_CARD}>Transpose</option>{/if}
-                {#each processors.filter((x) => !events.includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-              </select>
+              {@render fieldPlus(`events:${p.id}`, `${p.label}: through a processor`, '+ processor')}
             {:else if !events.length}<span class="none">–</span>{/if}
           </span>
           <span class="col ons" role="group" aria-label="{p.label}’s instruments">
@@ -2022,19 +2087,7 @@
             {/each}
             {#if mine.length && targetOf(mine[0]!.v.to)?.cells && audioProcessors.length && audio.length < CHAIN_MOST}
               <!-- a processor of audio its sound goes through (decision 185 step 7): its instrument on a shell of its own, the chain behind it -->
-              <select
-                class="ghost small add"
-                aria-label="{p.label}: its sound through a processor"
-                value=""
-                onchange={(e) => {
-                  const name = e.currentTarget.value;
-                  e.currentTarget.value = '';
-                  if (name) setAudio(p, [...audio, name]);
-                }}
-              >
-                <option value="">+ audio</option>
-                {#each audioProcessors.filter((x) => !audio.includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-              </select>
+              {@render fieldPlus(`audio:${p.id}`, `${p.label}: its sound through a processor`, '+ audio')}
             {:else if !audio.length}<span class="none">–</span>{/if}
           </span>
           <span class="col mix">
@@ -2166,19 +2219,7 @@
               </div>
             {/each}
             {#if audioProcessors.length && a.stages.length < CHAIN_MOST}
-              <select
-                class="ghost small add"
-                aria-label="{a.name}: its sound through a processor"
-                value=""
-                onchange={(e) => {
-                  const name = e.currentTarget.value;
-                  e.currentTarget.value = '';
-                  if (name) changeAudioPart(a.name, { stages: [...a.stages, name] });
-                }}
-              >
-                <option value="">+ audio</option>
-                {#each audioProcessors.filter((x) => !a.stages.includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-              </select>
+              {@render fieldPlus(`audio-of:${a.name}`, `${a.name}: its sound through a processor`, '+ audio')}
             {/if}
           </span>
           <span class="col mix">
@@ -2282,19 +2323,7 @@
               </span>
             {/each}
             {#if processors.length && evs.length < STAGE_MOST}
-              <select
-                class="ghost small add"
-                aria-label="{x.name}: through a processor"
-                value=""
-                onchange={(e) => {
-                  const name = e.currentTarget.value;
-                  e.currentTarget.value = '';
-                  if (name) changeLive(at, withLiveEvents(x, [...evs, name]));
-                }}
-              >
-                <option value="">+ processor</option>
-                {#each processors.filter((y) => !evs.includes(y.name)) as y (y.name)}<option value={y.name}>{y.title}</option>{/each}
-              </select>
+              {@render fieldPlus(`events-of:${x.name}`, `${x.name}: through a processor`, '+ processor')}
             {/if}
           </span>
           <span class="col ons">
@@ -2383,19 +2412,7 @@
             {@render stageFace('main', n, 'the main chain')}
           </div>{/each}
         {#if audioProcessors.length && (perf.mix?.main ?? []).length < CHAIN_MOST}
-          <select
-            class="ghost small add"
-            aria-label="The main chain: through a processor"
-            value=""
-            onchange={(e) => {
-              const name = e.currentTarget.value;
-              e.currentTarget.value = '';
-              if (name) setMain([...(perf.mix?.main ?? []), name]);
-            }}
-          >
-            <option value="">{(perf.mix?.main ?? []).length ? '+ audio' : 'no main chain · + audio'}</option>
-            {#each audioProcessors.filter((x) => !(perf.mix?.main ?? []).includes(x.name)) as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-          </select>
+          {@render fieldPlus('audio:main', 'The main chain: through a processor', (perf.mix?.main ?? []).length ? '+ audio' : 'no main chain · + audio')}
         {:else if !(perf.mix?.main ?? []).length}<span class="soft small">no main chain</span>{/if}
         <span class="soft" aria-hidden="true">→</span>
         {@render outputPick()}
@@ -2579,7 +2596,20 @@
   .lens {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
     margin-left: auto;
+  }
+  .narrow-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  /* the play's one "+" (decision 191), beside the lens */
+  .lens :global(.play-plus),
+  .narrow-head :global(.play-plus) {
+    font-weight: 700;
+    min-width: 2.2em;
   }
   /* cell-ui's front panel (its decision 021), framed as the stage's rows are */
   .performer :global(.front-panel) {
@@ -2724,7 +2754,7 @@
     flex-direction: column;
     gap: 0.3rem;
   }
-  .part-head .add {
+  .part-head :global(.add) {
     max-width: 100%;
   }
   /* a ministage (decision 190 step 3): only the rows that apply or hold something; its level on the front panel */
@@ -2743,7 +2773,7 @@
   .mini .card.subject :global(button[aria-label*='controls on']),
   .mini .voice-face,
   .mini .col .add,
-  .mini .col select.add,
+  .mini .col :global(.pick-button.add),
   .mini.single .line > .head,
   .mini.single .heads > :nth-child(1) {
     display: none;
@@ -2781,12 +2811,12 @@
   /* a row shut to its summary (decision 190): its cards' names, no faces, no "+" */
   .row-shut-input .col.input :global(select),
   .row-shut-events .col.events .stage-face,
-  .row-shut-events .col.events select.add,
+  .row-shut-events .col.events :global(.pick-button.add),
   .row-shut-events .col.events :global(button[aria-label$='controls on']),
   .row-shut-ons .col.ons .stage-face,
   .row-shut-ons .col.ons .add,
   .row-shut-audio .col.audio .stage-face,
-  .row-shut-audio .col.audio select.add,
+  .row-shut-audio .col.audio :global(.pick-button.add),
   .row-shut-mix .col.mix :global(.fader),
   .row-shut-mix .col.mix :global(.knob),
   .row-shut-mix .col.mix .level {
@@ -2954,7 +2984,7 @@
     max-width: 100%;
     flex-wrap: wrap;
   }
-  .col select.add {
+  .col :global(.pick-button.add) {
     width: auto;
     max-width: 100%;
   }

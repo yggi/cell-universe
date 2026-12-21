@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { ScorePart } from '../midi/parts';
 import type { Performance } from './performance';
 import { eventsOfPart } from './rig';
-import { putInSlot, slotsFor } from './use-in-play';
+import { audioPartsOf } from './audio-parts';
+import { livePartOf, livePartsOf, withLiveParts } from './live-parts';
+import { addInSlot, putInSlot, slotsFor } from './use-in-play';
 
 const part = (id: string, label: string, drums = false): ScorePart => ({ id, label, notes: 4, range: [40, 60], drums }) as unknown as ScorePart;
 const parts = [part('0:0', 'Lead'), part('1:9', 'Drums', true), part('2:1', 'Silent')];
@@ -37,5 +39,23 @@ describe('an instrument or a processor used in a play (decision 190 step 5)', ()
     expect(slotsFor(s, play, parts).map((x) => x.id)).toEqual(['audio:1:9', 'audio:main']);
     expect(putInSlot(play, 'audio:main', s).mix?.main).toEqual(['echo']);
     expect(putInSlot(play, 'audio:1:9', s).voicings.find((v) => v.part === '1:9')?.audio).toEqual(['echo']);
+  });
+});
+
+describe('the play’s "+" adding to a place (decision 191)', () => {
+  it('adds a voice as a layer with its part’s processors, a processor last on its chain, an audio part, an output', () => {
+    const withArp = putInSlot(play, 'events:0:0', { kind: 'events', name: 'processors/arp' });
+    const layered = addInSlot(withArp, 'voice:0:0', 'saw');
+    expect(layered.voicings.filter((v) => v.part === '0:0').map((v) => v.to)).toEqual(['square', 'pad', 'saw']);
+    expect(eventsOfPart(layered, '0:0')).toEqual(['processors/arp']);
+    expect(addInSlot(layered, 'voice:0:0', 'saw')).toBe(layered);
+    expect(addInSlot(play, 'audio:main', 'echo').mix?.main).toEqual(['echo']);
+    const audio = addInSlot(play, 'audio-part', 'recordings/take');
+    expect(audioPartsOf(audio).map((a) => [a.name, a.audio])).toEqual([['Audio 1', { recording: 'recordings/take' }]]);
+    expect(audioPartsOf(addInSlot(audio, 'audio-of:Audio 1', 'echo'))[0]!.stages).toEqual(['echo']);
+    expect(addInSlot(play, 'output', 'devices/interface').outputs).toEqual(['devices/interface']);
+    const live = withLiveParts(play, [livePartOf('computer', 'square', 'Keys')]);
+    expect(livePartsOf(addInSlot(live, 'events-of:Keys', 'processors/arp'))[0]!.chain?.events).toEqual(['processors/arp']);
+    expect(addInSlot(play, 'nowhere', 'x')).toBe(play);
   });
 });
