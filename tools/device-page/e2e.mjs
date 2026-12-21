@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices, SCARLETT } from '../fakes/devices.mjs';
 import { keepNow } from '../setups/keep-now.mjs';
+import { choose } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -44,8 +45,8 @@ try {
   step('Studio kept, a route from its outputs to the Scarlett, loaded');
   await keepNow(page, port, 'Studio');
   await page.evaluate(() => (location.hash = '#/setups/setups/studio/~routes'));
-  await page.locator('form.add select[aria-label="Route from"]').selectOption({ label: 'Circuit Tracks' });
-  await page.locator('form.add select[aria-label="Route to"]').selectOption({ label: 'Scarlett 2i2 USB' });
+  await choose(page.locator('form.add [aria-label="Route from"]'), 'Circuit Tracks');
+  await choose(page.locator('form.add [aria-label="Route to"]'), 'Scarlett 2i2 USB');
   await page.getByRole('button', { name: 'Add a route' }).click();
   await page.waitForTimeout(800);
   // loaded: its devices expected, from its row in the tree (decision 096)

@@ -31,6 +31,8 @@
   import { download } from './files';
   import { composer } from './composer.svelte';
   import PageList from './PageList.svelte';
+  import PickList from './PickList.svelte';
+  import { pageChoice } from './pick.svelte';
   import Waveicon from './Waveicon.svelte';
   import { TabList, Meter } from '@yggi/cell-ui/ui';
   import { carry, taken, takenPages } from './dnd';
@@ -90,8 +92,7 @@
     else await play(r.wav);
   }
 
-  const openSet = (e: Event) => {
-    const name = (e.currentTarget as HTMLSelectElement).value;
+  const openSet = (name: string) => {
     const set = sets.find((s) => s.name === name);
     if (set) composer.set(compositionOf(set), false);
     else if (name === '') composer.set(newComposition('New pack'), false);
@@ -142,12 +143,15 @@
     Circuit Tracks pack · {used('samples')} samples · {used('patches')} patches · {used('projects')} projects
   </ViewHead>
   <div class="bar cell-ui-row">
-    <label>
-      From <select onchange={openSet} value={c.bundle ?? ''}>
-        <option value="">A new pack</option>
-        {#each sets as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
-      </select>
-    </label>
+    <span class="as-label">
+      From <PickList
+        scope="pack"
+        label="The pack composed from"
+        value={c.bundle ?? ''}
+        choices={[{ value: '', title: 'A new pack' }, ...sets.map((s) => pageChoice(s))]}
+        onchoose={openSet}
+      />
+    </span>
     <label>Name <input value={c.title} oninput={(e) => composer.set({ ...c, title: e.currentTarget.value })} /></label>
     <label>Colour <input class="short" value={c.color} oninput={(e) => composer.set({ ...c, color: e.currentTarget.value })} /></label>
     <button disabled={session.busy} onclick={save}>{c.bundle ? 'Save' : 'Save as a bundle'}</button>
@@ -220,14 +224,15 @@
 {/if}
 
 <style>
-  label {
+  label,
+  .as-label {
     display: flex;
     gap: 0.4rem;
     align-items: center;
     min-width: 0;
   }
   label input,
-  label select {
+  .as-label :global(.pick-button) {
     min-width: 0;
     flex: 1;
   }
@@ -309,7 +314,8 @@
     margin: 0 0 0.5rem;
   }
   @media (max-width: 720px) {
-    .bar label {
+    .bar label,
+    .bar .as-label {
       flex: 1 1 100%;
     }
     .picker {

@@ -19,6 +19,8 @@
   import Says from './Says.svelte';
   import Verdict from './Verdict.svelte';
   import ViewHead from './ViewHead.svelte';
+  import PickList from './PickList.svelte';
+  import { pageChoice } from './pick.svelte';
   import { Delta, Dot, Fold, Meter, Pill, Section, Split, Steps, type Step, Table, type TableColumn, type Tone } from '@yggi/cell-ui/ui';
 
   // the setup it checks: the page open, if a setup, else what is plugged in now
@@ -179,13 +181,16 @@
   title="Checks"
   about="A setup checked tier by tier: its connections, its routing, its clock, its devices and its sound; each evaluated, captured as what should be, and verified against it."
 >
-  <label class="of">
+  <span class="as-label of">
     <span class="soft">of</span>
-    <select value={setupPage?.name ?? ''} aria-label="The setup checked" onchange={(e) => chooseSetup((e.currentTarget as HTMLSelectElement).value)}>
-      <option value="">what is plugged in now</option>
-      {#each setupPages as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
-    </select>
-  </label>
+    <PickList
+      scope="checked"
+      label="The setup checked"
+      value={setupPage?.name ?? ''}
+      choices={[{ value: '', title: 'what is plugged in now' }, ...setupPages.map((p) => pageChoice(p))]}
+      onchoose={chooseSetup}
+    />
+  </span>
 </ViewHead>
 
 <div class="modes">

@@ -1,6 +1,7 @@
 <script lang="ts">
   // A choice from a list that changes, as a button (cell-universe decision 191): it says what is chosen, as a select
   // would, and opens the pick window scoped to its setting; a "+" is one whose words say what it adds.
+  // Never inside a <label>: a click in its window would reach the label and open it again.
   import type { Snippet } from 'svelte';
   import Pick from './Pick.svelte';
   import type { PickFacets, PickFound, PickPlace, PickRow, PickScope } from './types';

@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
 import { keepNow } from '../setups/keep-now.mjs';
+import { choose, offeredBy } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -371,13 +372,10 @@ try {
   step(
     "Jam's Synth 2 then given the library's patch page whole: asked once, Synth 2 read and kept first, one Replace Current Patch, undone by loading back what it played (cell-universe#93)",
   );
-  const patchTitle = await page
-    .getByLabel("Circuit Tracks · Synth 2 patch's preset")
-    .locator('option')
-    .evaluateAll((os) => os.map((o) => o.textContent).filter((t) => t !== 'No preset'));
+  const patchTitle = (await offeredBy(page.getByLabel("Circuit Tracks · Synth 2 patch's preset"))).filter((t) => t !== 'No preset');
   if (!patchTitle.includes('Initial')) fail.push(`the new patch page offered for Synth 2: ${JSON.stringify(patchTitle)}`);
   patchTitle.unshift('Initial');
-  await page.getByLabel("Circuit Tracks · Synth 2 patch's preset").selectOption({ label: patchTitle[0] });
+  await choose(page.getByLabel("Circuit Tracks · Synth 2 patch's preset"), patchTitle[0]);
   await page.getByText(`loads ${patchTitle[0]} whole into Synth 2`).waitFor({ timeout: 5000 });
   const beforeWhole = await page.evaluate(() => window.__sent.length);
   await page.getByRole('button', { name: 'Load Jam' }).click();

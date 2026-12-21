@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices } from '../fakes/devices.mjs';
 import { keepNow } from '../setups/keep-now.mjs';
+import { choose } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -215,7 +216,7 @@ try {
   await page.evaluate(() => (location.hash = '#/setups/setups/show/~settings'));
   await page.getByLabel("LiveTrak L6max's slot to recall").selectOption({ label: 'SCENE B' });
   await page.getByText('recalls SCENE B').waitFor({ timeout: 5000 });
-  await page.getByLabel("LiveTrak L6max's preset").selectOption({ label: 'Podcast' });
+  await choose(page.getByLabel("LiveTrak L6max's preset"), 'Podcast');
   await page.getByText('recalls SCENE B, then sets 3 parameters').waitFor({ timeout: 5000 });
   const show = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
@@ -258,7 +259,7 @@ try {
   step("a limit on Show's Settings › Ranges, CH 2's level at most 80, held once switched on: the fader pushed past it comes back (decision 169)");
   await page.evaluate(() => (location.hash = '#/setups/setups/show/~settings/ranges'));
   const form = page.locator('form.add');
-  await form.getByLabel('The device a range is kept on').selectOption({ label: 'LiveTrak L6max' });
+  await choose(form.getByLabel('The device a range is kept on'), 'LiveTrak L6max');
   await form.getByLabel('The parameter kept in range').selectOption({ label: 'LEVEL CH 2' });
   await form.getByLabel('Its highest value').fill('80');
   await form.getByLabel('How the range acts').selectOption('limit');
@@ -299,9 +300,9 @@ try {
   const routes = page.locator('form.add');
   const route = async (from, out, to, into) => {
     await routes.getByLabel('What the route carries').selectOption('audio');
-    await routes.getByLabel('Route from').selectOption({ label: from });
+    await choose(routes.getByLabel('Route from'), from);
     if (out) await routes.getByLabel('Its output').selectOption({ label: out });
-    await routes.getByLabel('Route to').selectOption({ label: to });
+    await choose(routes.getByLabel('Route to'), to);
     if (into) await routes.getByLabel('Its input').selectOption({ label: into });
     await routes.getByRole('button', { name: 'Add a route' }).click();
     await page.waitForTimeout(500);

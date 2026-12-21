@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
 import { keepNow } from '../setups/keep-now.mjs';
+import { choose, chosenOf } from '../pick.mjs';
 
 const fileOf = (page, end) =>
   page.evaluate(async (end) => {
@@ -98,9 +99,9 @@ try {
 
   step('this computer leads the current setup, the Circuit Tracks following');
   await page.goto(`http://localhost:${port}/#/setups/now/~routes/clock`);
-  const leads = page.getByRole('combobox', { name: 'Who leads the clock' }).first();
+  const leads = page.getByRole('button', { name: 'Who leads the clock' }).first();
   await leads.waitFor({ timeout: 15000 });
-  await leads.selectOption({ label: 'This computer' });
+  await choose(leads, 'This computer');
   const follows = page.getByRole('list', { name: 'Who follows the clock' }).first();
   await follows.getByText('follows', { exact: true }).waitFor({ timeout: 5000 });
   const problems = await page.getByRole('list', { name: "What stands in the clock's way" }).count();
@@ -382,9 +383,9 @@ try {
   );
   // its clock on Edit › Clock, its matrix on Edit › Patch (decision 152)
   await page.goto(`http://localhost:${port}/#/setups/setups/clocked/~routes/clock`);
-  const pageLeads = page.getByRole('combobox', { name: 'Who leads the clock' }).first();
+  const pageLeads = page.getByRole('button', { name: 'Who leads the clock' }).first();
   await pageLeads.waitFor({ timeout: 10000 });
-  check((await pageLeads.inputValue()) === 'devices/circuit-tracks', "the setup's page reads its leader back");
+  check((await chosenOf(pageLeads)) === 'Circuit Tracks', `the setup's page reads its leader back (${await chosenOf(pageLeads)})`);
   await page.getByText('The app runs on it.').waitFor({ timeout: 5000 });
   await shot(page, '4-setup-page');
 
@@ -431,7 +432,7 @@ try {
   await page.getByText('always here', { exact: true }).first().waitFor({ timeout: 5000 });
   check(true, "this computer's page is always here");
   await page.goto(`http://localhost:${port}/#/devices/computer/~control/run`);
-  await page.getByRole('combobox', { name: "Who leads the app's clock" }).first().waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: "Who leads the app's clock" }).first().waitFor({ timeout: 5000 });
   check(true, 'its Run holds the clock: who leads, Start and Stop');
   await page.goto(`http://localhost:${port}/#/devices/computer/~control/keys`);
   const plays = page.getByRole('combobox', { name: "What this computer's keys play" });
