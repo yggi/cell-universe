@@ -47,7 +47,7 @@
   } from '../../core';
   import { addInSlot } from '../../core/perform/use-in-play';
   import { PickButton, type PickPlace, type PickRow } from '../../ui/pick';
-  import { picked, searchOf, voiceCandidate } from '../pick.svelte';
+  import { listPick, pageChoice, picked, searchOf, voiceCandidate, type ListChoice } from '../pick.svelte';
   import { untrack, type Snippet } from 'svelte';
   import { Fader as LevelFader, FrontPanel, Knob as PanKnob, PanelModule, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
   import type { TransposeMode } from '../player';
@@ -942,6 +942,27 @@
       });
     return { ...whole, slots };
   });
+  // the lists that change, picked in the window (decision 191 step 4): an audio part's source, its output, its setup, a kept play
+  const sourcePick = $derived(
+    listPick('source', 'What the audio part plays', [
+      ...recordings.map((x) => pageChoice(x, 'recording')),
+      { value: 'input', title: 'This computer’s input', about: 'Its first two inputs, live', kind: 'recording', source: 'computer' },
+    ]),
+  );
+  const outputChoice = $derived(
+    listPick('output', 'Where it is heard', [
+      { value: '', title: 'the app’s output', kind: 'output', source: 'computer' },
+      ...interfaces.map((x): ListChoice => ({ value: x.name, title: x.title, about: x.label, kind: 'output', source: 'device' })),
+    ]),
+  );
+  const setupPick = $derived(listPick('setup', 'The setup it is performed with', [{ value: '', title: 'any setup', source: 'computer' }, ...setupPages.map((x) => pageChoice(x))]));
+  const keptPick = $derived(
+    listPick(
+      'kept',
+      'A kept performance',
+      kept.map((x) => pageChoice(x)),
+    ),
+  );
   /** A field's scope: its one slot, its ✕ the play's. */
   const fieldPick = (slot: string): Scope | undefined => {
     const s = pickScope.slots.find((x) => x.id === slot);
@@ -2155,16 +2176,17 @@
           </span>
           <span class="col input">
             {#if 'recording' in a.audio}
-              <select
+              <PickButton
+                chosen={titleOf(a.audio.recording)}
+                label="{a.name}: what it plays"
                 class="ghost small"
-                aria-label="{a.name}: what it plays"
-                value={a.audio.recording}
-                onchange={(e) => changeAudioPart(a.name, { audio: e.currentTarget.value === 'input' ? { input: [1, 2] } : { recording: e.currentTarget.value } })}
-              >
-                {#if !recordings.some((x) => x.name === (a.audio as { recording: string }).recording)}<option value={a.audio.recording}>{titleOf(a.audio.recording)}</option>{/if}
-                {#each recordings as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-                <option value="input">This computer’s input</option>
-              </select>
+                scope={sourcePick.scope}
+                search={sourcePick.search}
+                onpick={(r) => {
+                  const v = sourcePick.valueOf(r);
+                  changeAudioPart(a.name, { audio: v === 'input' ? { input: [1, 2] } : { recording: v } });
+                }}
+              />
             {:else}
               <!-- this computer's input, which interface chosen in this browser (not kept on the play) -->
               <select
@@ -2348,11 +2370,14 @@
   {#snippet outputPick()}
     {#if rendered}
       <!-- its own output (decision 186): an audio interface it is heard on while it plays, else the app's choice -->
-      {#if interfaces.length || ownOutput}<select class="ghost small" aria-label="Its output" value={ownOutput} onchange={(e) => setOutput(e.currentTarget.value)}>
-          <option value="">the app’s output</option>
-          {#each interfaces as x (x.name)}<option value={x.name}>{x.title}</option>{/each}
-          {#if ownOutput && !interfaces.some((x) => x.name === ownOutput)}<option value={ownOutput}>{titleOf(ownOutput)} (not plugged in)</option>{/if}
-        </select>{/if}
+      {#if interfaces.length || ownOutput}<PickButton
+          chosen={ownOutput ? `${titleOf(ownOutput)}${interfaces.some((x) => x.name === ownOutput) ? '' : ' (not plugged in)'}` : 'the app’s output'}
+          label="Its output"
+          class="ghost small"
+          scope={outputChoice.scope}
+          search={outputChoice.search}
+          onpick={(r) => setOutput(outputChoice.valueOf(r))}
+        />{/if}
       {#if !ownOutput}<OutputPicker />{/if}
     {:else}<span class="soft small">its devices’ own outputs</span>{/if}
   {/snippet}
@@ -2536,19 +2561,18 @@
     <p class="row">
       <label class="soft small">
         Performed with
-        <select
-          aria-label="The setup it is performed with"
-          value={perf.setup ?? ''}
-          onchange={(e) => {
+        <PickButton
+          chosen={setupPick.titleOf(perf.setup, perf.setup ?? 'any setup')}
+          label="The setup it is performed with"
+          class="ghost small"
+          scope={setupPick.scope}
+          search={setupPick.search}
+          onpick={(r) => {
             const { setup: _, ...rest } = perf;
-            const name = e.currentTarget.value;
+            const name = setupPick.valueOf(r);
             set(name ? { ...rest, setup: name } : rest);
           }}
-        >
-          <option value="">any setup</option>
-          {#each setupPages as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
-          {#if perf.setup && !needs}<option value={perf.setup}>{perf.setup}</option>{/if}
-        </select>
+        />
       </label>
       {#if setupLine?.verdict === 'clear'}<span class="soft small">its controls, clock and patch are this setup's</span>{/if}
     </p>
@@ -2568,18 +2592,17 @@
         <button type="button" class="ghost" disabled={!changedFromPreset} onclick={() => preset && (perf = performanceOf(preset.meta))}>As kept</button>
       {:else if page}
         {#if kept.length}
-          <select
-            aria-label="A kept performance"
-            value=""
-            onchange={(e) => {
-              const k = kept.find((x) => x.name === e.currentTarget.value);
+          <PickButton
+            chosen="Recall a kept one…"
+            label="A kept performance"
+            class="ghost small"
+            scope={keptPick.scope}
+            search={keptPick.search}
+            onpick={(r) => {
+              const k = kept.find((x) => x.name === keptPick.valueOf(r));
               if (k) set(performanceOf(k.meta));
-              e.currentTarget.value = '';
             }}
-          >
-            <option value="">Recall a kept one…</option>
-            {#each kept as k (k.name)}<option value={k.name}>{k.title}</option>{/each}
-          </select>
+          />
         {/if}
         <input type="text" placeholder="{page.title}, performed" aria-label="The performance's title" bind:value={naming} />
         <button type="button" onclick={keepAs} disabled={!perf.voicings.length}><Icon name="plus" />Keep this performance</button>

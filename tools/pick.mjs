@@ -1,0 +1,49 @@
+// The pick window (decision 191) driven end to end: a button that opens it, a row put in, what it offers read.
+
+/** The pick window a "+" opens (decision 191): the dialog its button names. */
+export const pickWindow = (button) =>
+  button
+    .page()
+    .getByRole('dialog')
+    .filter({ has: button.page().locator('input[role="combobox"]') });
+/** A title picked through a "+" (decision 191): the window opened, the title typed, its row put in where it goes first. */
+export async function pickIn(button, title) {
+  await button.click();
+  const dialog = pickWindow(button);
+  await dialog.getByRole('combobox').fill(title);
+  await dialog
+    .locator('li[role="option"]')
+    .filter({ has: dialog.page().locator('.l').getByText(title, { exact: true }) })
+    .first()
+    .click();
+  await dialog.waitFor({ state: 'detached', timeout: 5000 });
+}
+/** What a pick button offers: its window's rows, each its key and title, the window closed again. */
+export async function rowsOf(button) {
+  await button.click();
+  const dialog = pickWindow(button);
+  await dialog.locator('li[role="option"]').first().waitFor({ timeout: 5000 });
+  const rows = await dialog
+    .locator('li[role="option"]')
+    .evaluateAll((all) => all.map((li) => ({ key: li.getAttribute('data-key') ?? '', title: li.querySelector('.l')?.textContent ?? '' })));
+  await dialog.getByRole('combobox').press('Escape');
+  await dialog.waitFor({ state: 'detached', timeout: 5000 });
+  return rows;
+}
+/** A row picked by its key (`score:scores/seed/bassline`). */
+export async function pickKey(button, key) {
+  await button.click();
+  const dialog = pickWindow(button);
+  await dialog.locator(`li[role="option"][data-key="${key}"]`).click();
+  await dialog.waitFor({ state: 'detached', timeout: 5000 });
+}
+/** What a "+" offers: its window's rows' titles, the window closed again. */
+export async function offeredBy(button) {
+  await button.click();
+  const dialog = pickWindow(button);
+  await dialog.locator('li[role="option"]').first().waitFor({ timeout: 5000 });
+  const titles = await dialog.locator('li[role="option"] .l').allTextContents();
+  await dialog.getByRole('combobox').press('Escape');
+  await dialog.waitFor({ state: 'detached', timeout: 5000 });
+  return titles;
+}

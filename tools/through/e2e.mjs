@@ -8,6 +8,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { keepNow } from '../setups/keep-now.mjs';
+import { pickIn } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -50,7 +51,7 @@ try {
   const lane = through.locator('[data-audio-part="Through"]');
   await lane.waitFor({ timeout: 15000 }).catch(() => fail.push('the tape echo’s page has no audio lane through it'));
   if (!(await lane.locator('[data-audio="processors/seed/tape-echo"]').count())) fail.push('the lane does not go through the tape echo');
-  await lane.getByLabel('Through: what it plays').selectOption('input');
+  await pickIn(lane.getByLabel('Through: what it plays'), 'This computer’s input');
   const transport = through.getByRole('group', { name: 'Transport' });
   await transport.getByRole('button', { name: 'Play', exact: true }).click();
   const out = through.getByRole('meter', { name: 'Through: what it plays out' });
@@ -101,7 +102,7 @@ try {
   await page.evaluate(() => (location.hash = '#/setups/setups/echoed/~routes/patch'));
   const main = page.getByRole('list', { name: 'The main chain' });
   await main.waitFor({ timeout: 10000 });
-  await page.getByLabel('Add a processor of audio to the main chain').selectOption({ label: 'Tape echo' });
+  await pickIn(page.getByLabel('Add a processor of audio to the main chain'), 'Tape echo');
   await main.getByRole('listitem').filter({ hasText: 'Tape echo' }).waitFor({ timeout: 10000 });
   // the computer's stage ends in it (decisions 184 and 189): with no live part, its main chain in words
   await page
